@@ -75,12 +75,16 @@ export function soundFrom(
   for (const s of ahead) sounds.scene(s.scene, s.start / MICROS, s.length / MICROS);
   sounds.play(t / MICROS, 1);
   for (const s of ahead) {
+    // By time as well as by scene: the running order can play a scene twice.
     const commands = (timeline.sounds ?? []).flatMap((m, seq) =>
-      m.scene === s.scene && m.start + m.duration > t
+      m.scene === s.scene &&
+      m.start >= s.start &&
+      m.start < s.start + s.length &&
+      m.start + m.duration > t
         ? [{ kind: 'sound', seq, sound: m.sound, start: m.start - s.start, duration: m.duration }]
         : [],
     );
-    if (commands.length > 0) sounds.commands(s.scene, commands);
+    if (commands.length > 0) sounds.commands(s.scene, commands, s.start / MICROS);
   }
 }
 
@@ -180,6 +184,8 @@ export class ScreeningPlayer {
   async seek(t: Micros): Promise<void> {
     const timeline = this.state.timeline;
     if (!timeline || this.disposed) return;
+    // The picture jumps at once, so the sounds go quiet now, and come back from there after.
+    if (this.state.playing) this.sounds?.made?.end();
     await this.busy;
     const segment = sceneAt(segments(this.options.production, timeline), t);
     if (!segment) return;

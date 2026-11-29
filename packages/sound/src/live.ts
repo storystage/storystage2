@@ -230,11 +230,12 @@ export class LiveSounds {
   /**
    * Voiced speak lines in `scene`, as soon as they're known: the music goes down under them. Ones
    * heard while paused aren't spoken, so they don't lower it; a line known late lowers it from
-   * where it is, over 10 ms.
+   * where it is, over 10 ms. `at`: which of the scene's places, by its start, for a scene the
+   * running order plays twice; the latest without it.
    */
-  speech(scene: SceneId, spans: readonly SpokenLike[]): void {
+  speech(scene: SceneId, spans: readonly SpokenLike[], at?: number): void {
     if (!this.#clock) return;
-    const place = [...this.#scenes].reverse().find((s) => s.scene === scene);
+    const place = this.#place(scene, at);
     if (!place) return;
     const before = this.#spoken.size;
     for (const s of spans)
@@ -254,11 +255,12 @@ export class LiveSounds {
 
   /**
    * The runtime's commands for `scene`: each `sound` command plays, from its block's start. Ones
-   * heard while paused (Rehearse to here running ahead) don't, as speak lines don't.
+   * heard while paused (Rehearse to here running ahead) don't, as speak lines don't. `at`: which
+   * of the scene's places, by its start (seconds), as for `speech`.
    */
-  commands(scene: SceneId, commands: readonly CommandLike[]): void {
+  commands(scene: SceneId, commands: readonly CommandLike[], at?: number): void {
     if (!this.#clock) return;
-    const place = [...this.#scenes].reverse().find((s) => s.scene === scene);
+    const place = this.#place(scene, at);
     if (!place) return;
     const p = this.#options.production;
     for (const c of commands) {
@@ -316,6 +318,13 @@ export class LiveSounds {
     this.#duck.disconnect();
     this.#buffers.clear();
     this.#ready.clear();
+  }
+
+  /** The scene's place starting at `at`, or its latest: live, the one playing. */
+  #place(scene: SceneId, at?: number): ScenePlace | undefined {
+    const places = this.#scenes.filter((s) => s.scene === scene);
+    if (at === undefined) return places[places.length - 1];
+    return places.find((s) => Math.abs(s.start - at) < 1 / MICROS);
   }
 
   /** Film time now, by the audio clock. */

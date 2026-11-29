@@ -276,8 +276,13 @@ function heard() {
     prepare: (scenes) => (calls.push(['prepare', [...scenes]]), Promise.resolve()),
     scene: (scene, at, length) => void calls.push(['scene', scene, ms(at), ms(length ?? NaN)]),
     play: (time, speed) => void calls.push(['play', ms(time), speed]),
-    commands: (scene, commands) =>
-      void calls.push(['commands', scene, commands.map((c) => [c.sound, c.start, c.duration])]),
+    commands: (scene, commands, at) =>
+      void calls.push([
+        'commands',
+        scene,
+        commands.map((c) => [c.sound, c.start, c.duration]),
+        ms(at ?? NaN),
+      ]),
     pause: () => void calls.push(['pause']),
     end: () => void calls.push(['end']),
     dispose: () => void calls.push(['dispose']),
@@ -333,13 +338,42 @@ describe('soundFrom (the measured film’s music and sounds)', () => {
           ['door', micros(1), micros(1)],
           ['rain', micros(6), micros(2)],
         ],
+        4,
       ],
-      ['commands', S3, [['bell', micros(1), micros(1)]]],
+      ['commands', S3, [['bell', micros(1), micros(1)]], 12],
     ]);
     // One that's just over isn't given.
     const later = heard();
     soundFrom(later.sounds, all, timeline, micros(6));
-    expect(later.calls.slice(4)[0]).toEqual(['commands', S2, [['rain', micros(6), micros(2)]]]);
+    expect(later.calls.slice(4)[0]).toEqual(['commands', S2, [['rain', micros(6), micros(2)]], 4]);
+  });
+
+  it('gives a scene the running order plays twice only its own sounds, in its own place', () => {
+    // A, B, A: a knock in each A.
+    const twice = {
+      ...timeline,
+      scenes: [
+        { scene: S1, transition: null, start: 0, length: micros(4), waits: false },
+        { scene: S2, transition: cut, start: micros(4), length: micros(2), waits: false },
+        { scene: S1, transition: cut, start: micros(6), length: micros(4), waits: false },
+      ],
+      sounds: [
+        { scene: S1, sound: 'knock', start: micros(1), duration: micros(1) },
+        { scene: S1, sound: 'knock', start: micros(7.5), duration: micros(1) },
+      ],
+      length: micros(10),
+    } as unknown as Timeline;
+    const parts = segments(exampleProduction(), twice);
+    /** Each sound given, at its film time: its place's start and its start in that place. */
+    const filmTimes = (t: number) => {
+      const h = heard();
+      soundFrom(h.sounds, parts, twice, micros(t));
+      return h.calls
+        .filter((c) => c[0] === 'commands')
+        .flatMap((c) => (c[2] as number[][]).map((k) => (c[3] as number) + k[1]! / 1e6));
+    };
+    expect(filmTimes(0)).toEqual([1, 7.5]);
+    expect(filmTimes(7)).toEqual([7.5]);
   });
 });
 
@@ -385,6 +419,20 @@ describe('ScreeningPlayer’s music and sounds', () => {
     expect(calls.some((c) => c[0] === 'prepare')).toBe(false);
     expect(calls[0]).toEqual(['end']);
     expect(calls.at(-1)).toEqual(['play', 0.3, 1]);
+  });
+
+  it('goes quiet as soon as a seek starts while playing, and plays on from there after', async () => {
+    await settle();
+    const h = heard();
+    const { player } = setup(exampleProduction(), { sounds: () => h.sounds });
+    const timeline = (await player.prepare())!;
+    await player.play();
+    h.take();
+    const seeking = player.seek(timeline.scenes[1]!.start);
+    // Before the new driver has fast-forwarded.
+    expect(h.calls).toEqual([['end']]);
+    await seeking;
+    expect(h.calls.at(-1)![0]).toBe('play');
   });
 
   it('follows a seek while playing, but not one while paused', async () => {

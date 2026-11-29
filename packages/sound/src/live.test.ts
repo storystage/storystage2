@@ -149,6 +149,29 @@ describe('LiveSounds', () => {
     expect(level(fx!, 3.5)).toBe(0);
   });
 
+  it('plays a sound in the place it names, for a scene the running order plays twice', async () => {
+    const { ctx, sounds } = await rig(p0);
+    sounds.scene(s1, 0, 3);
+    sounds.scene(s2, 3, 2);
+    sounds.scene(s1, 5, 3);
+    sounds.play(0, 1);
+    const knock = (seq: number, start: number) => ({
+      kind: 'sound',
+      seq,
+      start: start * 1_000_000,
+      duration: 1_000_000,
+      sound: 'sn1',
+    });
+    sounds.commands(s1, [knock(1, 1)], 0);
+    sounds.commands(s1, [knock(2, 0.5)], 5);
+    // Without a place, the latest: live, the one playing.
+    sounds.commands(s1, [knock(3, 2)]);
+    await flush();
+    // The ones heard: each plan starts again a sound still to come, stopping the one before.
+    const heard = ctx.sources.filter((s) => s.stopsAt > s.started!.when);
+    expect(heard.map((s) => s.started!.when)).toEqual([1, 5.5, 7]);
+  });
+
   it('plays no sound heard while paused, as Rehearse to here runs ahead', async () => {
     const { ctx, sounds } = await rig(withCues(s1, [cue(20)]));
     sounds.scene(s1, 0);
