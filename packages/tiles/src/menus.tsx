@@ -19,6 +19,7 @@ import {
   type CascadeOptions,
   type Choice,
   type NameInScope,
+  type ReferenceType,
   type ValuePlace,
   VARIABLE_TYPES,
   wantedAt,
@@ -95,6 +96,11 @@ export interface ValueMenuProps extends Anchored {
   readonly current?: string;
   readonly onChoose: (value: Expression) => void;
   readonly onAsk: (ask: Ask) => void;
+  /**
+   * "From the shelf…" was chosen: the editor opens the studio's picker (`pickReference`). Without
+   * it the menu doesn't offer the item, so an editor that can't open the picker never shows it.
+   */
+  readonly onPick?: (type: ReferenceType) => void;
   readonly onRemoveDetail?: () => void;
   /** For one of a list's items: offers taking it out (the owner, 24 Nov 2026). */
   readonly onRemoveItem?: () => void;
@@ -104,9 +110,10 @@ export interface ValueMenuProps extends Anchored {
 export function ValueMenu(props: ValueMenuProps) {
   const { program, place, options, anchor } = props;
   const anchorRef = useRef(anchor);
+  const picks = Boolean(props.onPick);
   const choices = useMemo(
-    () => cascadeFor(program, place, idMinter(program), options),
-    [program, place, options],
+    () => cascadeFor(program, place, idMinter(program), options).filter((c) => picks || !c.pick),
+    [program, place, options, picks],
   );
 
   // The value there now; for an empty slot, the one the cascade suggests (Alice's default).
@@ -126,6 +133,7 @@ export function ValueMenu(props: ValueMenuProps) {
     }
     if (choice?.value) props.onChoose(choice.value);
     else if (choice?.ask) props.onAsk(choice.ask);
+    else if (choice?.pick) props.onPick?.(choice.pick);
   };
 
   const items = (list: readonly Choice[], path: string): ReactNode[] =>

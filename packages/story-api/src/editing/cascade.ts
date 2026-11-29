@@ -30,6 +30,11 @@ export interface Choice {
   readonly value?: Expression;
   /** Asks the learner to type a value, checked by `answer`. */
   readonly ask?: Ask;
+  /**
+   * Opens the studio's picker for a reference of this type ("From the shelf…"): the editor calls
+   * `pickReference` and puts the id it gives in the slot, as text (the owner, 29 Nov 2026).
+   */
+  readonly pick?: ReferenceType;
   readonly choices?: readonly Choice[];
   /** The one to offer first. */
   readonly suggested?: true;
@@ -43,6 +48,12 @@ export interface CascadeOptions extends WordsOptions {
     readonly value: string;
     readonly words: string;
   }[];
+  /**
+   * The studio's picker for a reference (the shelf dialog, for a sound): resolves with the id
+   * chosen, or null when cancelled. Given, a sound's menu ends with "From the shelf…" (`pick`).
+   * The cascade never calls it; the editor does, so the menu stays as it is, worked out at once.
+   */
+  readonly pickReference?: (type: ReferenceType) => Promise<string | null>;
 }
 
 const typeRef = (name: string): TypeRef =>
@@ -347,7 +358,12 @@ export function cascadeFor(
         words: r.words,
         value: { id: mint(), kind: 'text', value: r.value },
       }));
-      return [...colours, ...references, ...variables];
+      // The shelf's other sounds are chosen in the studio's dialog, where each can be heard first.
+      const picker: Choice[] =
+        name === 'Audio' && options.pickReference
+          ? [{ words: word('cascade.fromShelf'), pick: name }]
+          : [];
+      return [...colours, ...references, ...picker, ...variables];
     }
 
     const wantedClass = types.classOf(wanted);
@@ -398,7 +414,7 @@ export function cascadeFor(
       });
       return [
         ...valuesFor(wanted.of, keys)
-          .filter((c) => !c.ask && c.value?.kind !== 'variableRef')
+          .filter((c) => !c.ask && !c.pick && c.value?.kind !== 'variableRef')
           .map(asList),
         ...variablesFor(wanted),
       ];

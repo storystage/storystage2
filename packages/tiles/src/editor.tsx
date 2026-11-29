@@ -35,6 +35,7 @@ import {
   type PaletteItem,
   type PaletteTab,
   type Place,
+  type ReferenceType,
   methodTitleIn,
   type StatementPlace,
   type ValuePlace,
@@ -210,6 +211,8 @@ export class TileEditor implements CodeEditor {
   private verdicts = new Map<string, boolean>();
   /** A check waiting for the frame to be drawn. */
   private checking: (() => void) | null = null;
+  /** The studio's picker is open ("From the shelf…"): no menu opens and nothing takes focus. */
+  private picking = false;
 
   private readonly options: TileEditorOptions;
 
@@ -615,7 +618,7 @@ export class TileEditor implements CodeEditor {
   /** Opens the cascade for the value a pending block is waiting for, on its pill. */
   private askPending(): void {
     const pending = this.pending;
-    if (!pending || this.menu || !this.element) return;
+    if (!pending || this.menu || this.picking || !this.element) return;
     const slot = pending.slots[pending.step]!;
     const holder = pending.node as unknown as Record<string, unknown>;
     const values = holder[slot.slot] as Record<string, { id: string }> | { id: string } | undefined;
@@ -763,6 +766,39 @@ export class TileEditor implements CodeEditor {
     this.apply(setValue(this.host!.program(), at, value));
   }
 
+  /**
+   * "From the shelf…": the studio's picker gives a reference's id, which goes in the slot as text,
+   * one undo step as any choice is. Cancelled, nothing changes, or a block being put in isn't put
+   * in, as Escape would. If the slot has gone by the time the picker closes, nothing is set.
+   */
+  private async pickReference(
+    type: ReferenceType,
+    at: ValuePlace,
+    pending: boolean,
+  ): Promise<void> {
+    const picker = this.options.pickReference;
+    const waiting = this.pending;
+    this.menu = null;
+    this.picking = true;
+    this.render();
+    // A picker that fails is a cancel.
+    const id = picker ? await picker(type).catch(() => null) : null;
+    this.picking = false;
+    const host = this.host;
+    if (!host) return;
+    if (pending && this.pending !== waiting) return this.render();
+    if (id === null) {
+      if (pending) return this.cancelPending();
+      this.refocus = true;
+      return this.render();
+    }
+    const program = host.program();
+    const value: Expression = { id: idMinter(program)(), kind: 'text', value: id };
+    if (pending) return this.answerPending(value);
+    if (!indexOf(program).has(at.node)) return this.render();
+    this.chose(value, at);
+  }
+
   private renderMenu(program: Program) {
     const menu = this.menu;
     if (!menu) return null;
@@ -870,6 +906,9 @@ export class TileEditor implements CodeEditor {
           };
           this.render();
         }}
+        {...(this.options.pickReference
+          ? { onPick: (type) => void this.pickReference(type, menu.place, Boolean(pending)) }
+          : {})}
         {...(menu.item
           ? {
               onRemoveItem: () => {
@@ -1019,11 +1058,11 @@ export class TileEditor implements CodeEditor {
     // A block being put in shows first, so its menu can open on the pill it asks about. It opens a
     // frame later, once the last menu has handed focus back: opened at once, the new menu would
     // keep focus on itself rather than on its suggestion.
-    if (this.pending && !this.menu) {
+    if (this.pending && !this.menu && !this.picking) {
       requestAnimationFrame(() => this.askPending());
       return;
     }
-    if (this.refocus && !this.menu) {
+    if (this.refocus && !this.menu && !this.picking) {
       this.refocus = false;
       const key = this.focusKey;
       const target = key
