@@ -1,0 +1,50 @@
+{
+  "id": "check-and-export",
+  "title": "Check and export your film",
+  "intro": "Your film is ready to watch. Let's check it against your storyboard, then make a film you can share.",
+  "steps": [
+    {
+      "id": "open-screening",
+      "say": "Open the Screening room.",
+      "check": "the Screening room is the open mode",
+      "where": "the Screening room tab",
+      "notYet": "Press the Screening room tab at the top."
+    },
+    {
+      "id": "play",
+      "say": "Press Play and watch your film.",
+      "check": "the rough cut has played since this step began",
+      "where": "Play",
+      "notYet": "Press Play to watch your film."
+    },
+    {
+      "id": "compare",
+      "say": "Press Compare with storyboard. Is each frame like your sketch?",
+      "check": "Compare with storyboard is open",
+      "where": "Compare with storyboard",
+      "notYet": "Press Compare with storyboard."
+    },
+    {
+      "id": "look",
+      "say": "Look at the automatic check. If something doesn't match, fix it, or press Keep it.",
+      "check": "every frame of scene 1 matches, or each thing to look at has been kept",
+      "where": "Automatic check",
+      "notYet": "Something still needs a look. Press Fix on the Production stage, or Keep it."
+    },
+    {
+      "id": "export",
+      "say": "Press Export film. Under the title, write who made it, the way your teacher says.",
+      "check": "Export film is open",
+      "where": "Export film",
+      "notYet": "Press Export film."
+    },
+    {
+      "id": "save",
+      "say": "Press Export film again, then save it where your teacher says.",
+      "check": "the exported film has been saved",
+      "where": "Export film, in the Export film window",
+      "notYet": "Press Export film. When it's made, choose where to save it."
+    }
+  ],
+  "done": "Your film is made! Your teacher can show it to the class."
+}
