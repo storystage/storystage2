@@ -110,6 +110,8 @@ Every step's undo label is written from the Story API's words, naming what chang
 
 The joints in a cascade come from the caller (`jointsOf`), because which joints a model has is in the manifest, not the program. Backstage surfaces, sounds, scenes and clips come the same way (`references`).
 
+**A block on a joint** ("penguin's head turn left"; S7's ask, 29 Nov 2026, for the Prompter's joint targets): the studio gives both editors `jointsOf` and `jointWord`, from the scene object a field declares, its class and its Backstage model, as the Pose panel lists its joints (`poseJoints`). In Blocks a joint is a block of its own (`ss_enum_JointId`), its words with ▾ for the joints of the object its `getJoint` is on; a joint that model hasn't got is kept and shown as written, so drawing never changes the code. In Tiles the slot's menu lists the same joints.
+
 **Variables.** The control bar's **variable** tile asks first for a name and what the variable holds (a number, a whole number, words, true or false, or an object), refusing a name that's empty, too long, not a name, or already in scope there (`namesAt`). Then the cascade asks what it starts as, like any value. The **assign** tile ("set") asks first which variable it sets, from those in scope that may change (not a loop's item or a constant), then its new value; where there's none it says so and puts nothing in. Escape at either question puts nothing in. A new loop's item takes a name that's free where the loop goes (`readyFor`: `item`, then `item2`), so a loop inside a loop isn't refused for both being called `item`.
 
 ### 2.6 A statement's menu

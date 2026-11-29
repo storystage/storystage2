@@ -1,0 +1,17 @@
+[
+  { "control": "Logline", "say": "A logline is one sentence: who wants what, and what stands in their way." },
+  { "control": "Arc", "say": "Choose a shape for your story. Each scene belongs to one part of it." },
+  { "control": "Add a scene", "say": "A scene happens in one place, at one time. Short films often have three to five." },
+  { "control": "Add a frame", "say": "A frame is one picture from your film. Most scenes need 3 to 9 frames." },
+  { "control": "Sketches", "say": "Drag a sketch onto the frame. Or choose it and press Enter." },
+  { "control": "Shot", "say": "Wide shows the whole place. Medium shows people from the waist up. Close-up shows one face, big." },
+  { "control": "Facing", "say": "Turn the sketch the way your character is looking." },
+  { "control": "Length", "say": "How many seconds this frame lasts in your film." },
+  { "control": "Pin", "say": "Pin a line to the frame where it is said." },
+  { "control": "Ends with", "say": "How this scene changes to the next one: a cut, a fade to black, or a crossfade." },
+  { "control": "Rehearse", "say": "Rehearse plays your code. Watch each block light up as it runs." },
+  { "control": "Tiles", "say": "Tiles show the same code in a different way. Your code stays the same." },
+  { "control": "Sound", "say": "Choose music for your scene, and make it louder or quieter." },
+  { "control": "Add music…", "say": "Pick a piece from the shelf. Press Play to hear it first." },
+  { "control": "the mic", "say": "Tap the mic, say your words, then tap it again." }
+]

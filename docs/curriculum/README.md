@@ -17,6 +17,7 @@ Session D keeps this folder. It shows where StoryStage 2 meets each nation's cur
 | [northern-ireland.md](northern-ireland.md) | 16.4 | The Northern Ireland Curriculum: language and literacy, the arts (including music), Using ICT |
 | [mapping.md](mapping.md) | 16.5 | All four together: each statement against feature, activity, arc template and age, with the most-touched statements highlighted |
 | [pathway-first-rung.md](pathway-first-rung.md) | 16.8 | From blocks to Python: what the text view carries over, where it meets KS3, GCSE, National 5 and Wales's step 4, and a three-lesson bridge activity |
+| [teacher-pack/](teacher-pack/README.md) | 16.9 | The KS1–KS2 teacher pack (decision 0077): the progression map for ages 6–11 first, then printable sheets, class films and slides |
 
 Each page arrives in its own pull request (#64 to #68); merge this one first.
 

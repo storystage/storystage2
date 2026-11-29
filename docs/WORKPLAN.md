@@ -172,10 +172,10 @@ The same dependencies, scheduled with a cap on parallel Claude Code sessions. Ow
 
 | Parallel lanes | Release candidate | Pilot ends |
 |---|---|---|
-| Unlimited (13 at the peak, in weeks 1.5–3) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
+| Unlimited (13 at the peak, in weeks 1.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
 | **8 (recommended)** | **week 18.5** | **week 24.5** |
 | 6 | week 24.5 | week 30.5 |
-| 5 | week 28 | week 34 |
+| 5 | week 28 | week 35 |
 | 4 | week 35.5 | week 41.5 |
 
 <!-- /schedule:lanes -->
@@ -190,7 +190,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 25 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 39 of 69 items finished and 18 more started:
+**As of 25 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 39 of 71 items finished and 19 more started:
 
 - **Release candidate:** week 8.5 (18 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Pilot ends:** week 14.5 (29 Jan 2027). The plan says week 24.5 (9 Apr 2027).
@@ -272,6 +272,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP9b | Map Alice worlds onto the AST (9.2, 9.3) | Productions | WP9a, WP2, WP4a, WP3c | 2 | wk 7.5 (10 Dec 2026) | 7 | 0.3 (8–9 Nov) |
 | WP13b | Prompter core: transport, context, AST tools, modes, plan before change, wizard | Prompter and speech | WP13a, WP2, WP4a, WP15k | 4.5 | wk 7.5 (10 Dec 2026) | 1.5 | 2 (8–21 Nov) |
 | WP5b | Stage extras: WebGPU, quality, scene picture, character machinery (5.6–5.8) | Stage | WP5a | 2 | wk 7.5 (10 Dec 2026) | 3 | started 8 Nov; ends about 30 Nov |
+| WP16c | KS1–KS2 teacher pack (16.9) | Curriculum and legal | WP16b | 3 | wk 8 (14 Dec 2026) | 13.5 | started 29 Nov; ends about 21 Dec |
 | WP8 | Scenes, running order, save and open (8.2–8.5) | Productions | WP8f, WP5a, WP6, WP0s | 3 | wk 8.5 (18 Dec 2026) | 2 | 0.1 (8 Nov) |
 | WP23a | Projection spike: surface bake renderer, Pixera build script (23.1, 23.2) | Projection | WP5a, WP6 | 2 | wk 8.5 (18 Dec 2026) | 13 | 2 (8–21 Nov) |
 | WP7 | Production stage and Code editor, Blockly option B | Interface | WP5a, WP6, WP12b, WP4b | 4 | wk 10.5 (1 Jan 2027) | **0 (critical)** | 1.4 (8–17 Nov) |
@@ -284,6 +285,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP17b | DPIA and privacy notice (17.3, 17.4) | Curriculum and legal | WP13b, WP14a | 3 | wk 12 (11 Jan 2027) | 3.5 | started 8 Nov; ends about 30 Nov |
 | WP10b | Frames to code links, storyboard rule | Interface | WP10a, WP7, WP8 | 2 | wk 14.5 (29 Jan 2027) | **0 (critical)** | 0.9 (14–19 Nov) |
 | WP10c | Backstage from the Storyboard, set the stage from the storyboard (10.9, 10.10) | Interface | WP10a, WP3i, WP8, WP5b | 1.5 | wk 14.5 (29 Jan 2027) | 2.5 | 0.1 (15 Nov) |
+| WP12c | Learn: guided films and first-time tips (12.6) | Interface | WP7, WP10a, WP11b | 2 | wk 14.5 (29 Jan 2027) | 2 | forecast: 26 Nov to 10 Dec |
 | WP7p | Parameters and a character's own moves (7.14) | Interface | WP7, WP7c, WP6 | 1 | wk 14.5 (29 Jan 2027) | 3 | 0.3 (21–22 Nov) |
 | WP7s | Sound in the studio: the Sound view, the trim dialog, choosing a sound (7.17) | Interface | WP11s, WP7, WP7c | 2 | wk 14.5 (29 Jan 2027) | 2 | started 21 Nov; ends about 4 Dec |
 | WP7v | Copy and paste of blocks (7.15) | Interface | WP7, WP7c | 0.5 | wk 14.5 (29 Jan 2027) | 3.5 | 0.3 (21–22 Nov) |
@@ -330,6 +332,7 @@ gantt
     WP17a CMU/EA letters, rights checks, contract :WP17a, 2026-10-19, 21d
     WP19a Website and teacher guide drafts :WP19a, 2026-11-02, 21d
     WP16b Curriculum templates and use cases :WP16b, 2026-11-23, 21d
+    WP16c KS1–KS2 teacher pack :WP16c, 2026-12-14, 21d
     WP17b DPIA and privacy notice :WP17b, 2027-01-11, 21d
     WP19 Pilot in schools :crit, WP19, 2027-02-26, 42d
     section Foundations
@@ -345,6 +348,7 @@ gantt
     WP7 Production stage and Code editor, Blockly option B :crit, WP7, 2027-01-01, 28d
     WP10b Frames to code links, storyboard rule :crit, WP10b, 2027-01-29, 14d
     WP10c Backstage from the Storyboard, set the stage from the storyboard :WP10c, 2027-01-29, 10d
+    WP12c Learn - guided films and first-time tips :WP12c, 2027-01-29, 14d
     WP7p Parameters and a character's own moves :WP7p, 2027-01-29, 7d
     WP7s Sound in the studio - the Sound view, the trim dialog, choosing a sound :WP7s, 2027-01-29, 14d
     WP7v Copy and paste of blocks :WP7v, 2027-01-29, 4d
@@ -775,13 +779,14 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** one designed, accessible interface for all three tabs.
 **Depends on:** nothing for the mock-ups (12.1), which start on day one; WP0 and 12.1 for the rest.
 <!-- schedule:wp12 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP12a needs nothing first; WP12b after WP0, WP12a.
+**Schedule items** (`tools/plan/schedule.yaml`): WP12a needs nothing first; WP12b after WP0, WP12a; WP12c after WP7, WP10a, WP11b.
 <!-- /schedule:wp12 -->
 - [ ] 12.1 Mock-ups of the three tabs, the Prompter panel, the set-up wizard and the teacher's class set-up, at laptop, Chromebook (1366×768) and iPad sizes. Reviewed against the teacher interviews (16.7) and the first use cases (16.6) before approval. (C drafts; U approves)
 - [x] 12.2 Design tokens (colour, type, spacing, sizes for touch and young users), light and dark themes, and an icon set. (C)
 - [x] 12.3 Component library on an accessible base (for example React Aria), with each component checked for keyboard access and contrast. (C)
 - [x] 12.4 Theatre vocabulary in the UI strings: Backstage (Cast, Props, Set, Backdrops), Rehearse, Storyboard, Production stage, Code editor (Blocks or Tiles), Screening room, Export for distribution, Projection stage. Wording follows StoryStage 1 spec 04 §5. All strings live in translation files. (C)
 - [x] 12.5 Automated accessibility checks (axe) in Playwright. (C)
+- [ ] 12.6 **Learn** (decision 0077, before the release candidate): guided films (Direction A screens 13a–13c), each a short sequence of steps checked against the film's state, with a step card (Check my step, Show me where, Read aloud, Back); first-time tips, each shown once, with Show tips and Read tips aloud; the first four films from the mock-up; no Prompter needed; not offered during a study task. Settings gains **Help and guides**, linking to the teacher guide and the teacher pack (16.9). (C: S5 builds; D writes the steps and tips)
 
 **Done when:** the owner approves the mock-ups, and axe reports no serious issues on any screen.
 
@@ -881,7 +886,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** find every touch point with the curricula of all four UK nations, and turn them into arc templates and classroom use cases.
 **Depends on:** nothing; runs from the start.
 <!-- schedule:wp16 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP16a needs nothing first; WP16b after WP16a.
+**Schedule items** (`tools/plan/schedule.yaml`): WP16a needs nothing first; WP16b after WP16a; WP16c after WP16b.
 <!-- /schedule:wp16 -->
 - [x] 16.1 **England:** the national curriculum programmes of study for computing (KS1–KS3), English (writing narrative, drafting, spoken language and drama, KS1–KS3), art and design, and other subjects where storytelling or modelling fits (for example history and science explanations). (C)
 - [x] 16.2 **Scotland:** Curriculum for Excellence experiences and outcomes and benchmarks, for technologies (computing science), literacy and English, and expressive arts (drama). (C)
@@ -890,6 +895,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [x] 16.5 **Mapping table:** for each statement, the StoryStage feature, the activity, the arc template and the age range. Highlight the statements with the most touch points. (C)
 - [ ] 16.6 Curriculum arc templates and 6–10 classroom use cases with lesson outlines. (C drafts; U reviews with teachers)
 - [ ] 16.7 **The teacher's job:** five interviews (computing, English, drama or media teachers, and a club leader) on what a teacher would hire StoryStage to do, in their words and circumstances; written into the doc's purpose section before the mock-ups (12.1) are approved. (U interviews; C prepares questions and writes up)
+- [ ] 16.9 **The KS1–KS2 teacher pack** (decision 0077, before the pilot): a progression map for ages 6–11 across the four nations (which use case when, and what each adds in story, film and coding); printable sheets (storyboard frames, block cards for away from the screen, a logline sheet); then, after the use cases' review with teachers (16.6), a ready-made class film for each use case that needs one and lesson slides for each. Published with the teacher guide (19.2). (C drafts; U reviews with teachers)
 - [x] 16.8 **The pathway's first rung:** map the text view to KS3 text programming and GCSE computer science (commonly Python), so the pathway guide (20.4) starts there, before Unreal and Unity. (C)
 
 **Done when:** the mapping is published as a doc, cited to the official curriculum documents, and the owner has chosen the curriculum templates to ship.
@@ -932,7 +938,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
 ### WP19: Pilot and website
 **Objective:** StoryStage 2 in real classrooms.
-**Depends on:** the release candidate, WP16.6 and WP17.3–17.4 for the pilot (19.3, 19.4). The website and teacher guide (19.1, 19.2) start once the mock-ups are approved.
+**Depends on:** the release candidate, WP16.6, WP16.9 and WP17.3–17.4 for the pilot (19.3, 19.4). The website and teacher guide (19.1, 19.2) start once the mock-ups are approved.
 <!-- schedule:wp19 -->
 **Schedule items** (`tools/plan/schedule.yaml`): WP19a after WP12a; WP19 after RC, WP16b, WP17b, WP19a.
 <!-- /schedule:wp19 -->
