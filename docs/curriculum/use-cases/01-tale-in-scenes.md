@@ -41,7 +41,7 @@ Learners retell a traditional tale as a short film of five to seven scenes, then
 1. Open the first scene. StoryStage offers to set the stage from the storyboard: accept it.
 2. Model three blocks: the pig **moves forward**, **turns** to face the wolf, and **speaks its line** (the **speak line** block, with the words from the script). Press **Hear it** in **Settings › Voices** to check the pig sounds right.
 3. Before pressing Rehearse, each pair predicts out loud what will happen. Then they rehearse and compare.
-4. In "three tries", show how **count 3 times** can repeat the wolf's huffing and puffing (a first loop). Add a **play** block with a whoosh from the sound shelf inside the loop, so the class hears it three times.
+4. In "three tries", show how **count up to 3** can repeat the wolf's huffing and puffing (a first loop). Add a **play** block with a whoosh from the sound shelf inside the loop, so the class hears it three times.
 5. End with **Check against the storyboard**, and fix one thing it finds.
 
 ## Lesson 4: screen it (Screening room)

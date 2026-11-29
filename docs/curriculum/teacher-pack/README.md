@@ -8,6 +8,8 @@ The materials for teaching StoryStage to ages 6 to 11 (decision 0077). The use c
 | Part | What it is | Status |
 |---|---|---|
 | [progression-map.md](progression-map.md) | The use cases in order for ages 6–11, with what each adds in story, film, coding and sound, and the gaps by age 11 | Draft, 29 Nov 2026 |
-| Printable sheets | A storyboard frame sheet, block cards for away from the screen, and a logline sheet | To draft next |
+| [sheets/](sheets/) | Printable sheets, each an HTML source with its PDF: [the storyboard sheet](sheets/storyboard-sheet.pdf) (A4 landscape, six frames, with shot and length), [the story plan](sheets/story-plan-sheet.pdf) (title, logline as who, wants and but, synopsis and characters, then the traditional tale's five parts) and [the block cards](sheets/block-cards.pdf) (33 cards to cut out, worded as the Blocks editor shows them) | Draft, 29 Nov 2026 |
 | Class films | A ready-made `.storystage` film for each use case that needs one (use case 1's model production; use case 2's storyboard with no code, and its version with a bug) | After the use cases are reviewed with teachers (16.6) |
 | Lesson slides | Slides for each use case | After the review with teachers |
+
+**Making the PDFs:** open each HTML file in Edge or Chrome and print it to PDF with headers and footers off, or run `msedge --headless --no-pdf-header-footer --print-to-pdf=<file>.pdf <file>.html`. Change the HTML, then make the PDF again.

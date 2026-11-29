@@ -32,7 +32,7 @@ Learners write an original five-part story whose dialogue reveals character and 
 ## Lesson 3: direct the performance
 
 1. Choose each character's voice in **Settings › Voices** (Woman, Man, Girl, Boy or Animal), and **Hear it**: does it fit what the character is like?
-2. Set the stage and code the scenes: each character **speaks their line** (**speak line**); add **delay** blocks for pauses, and gestures (turn a joint: the head, an arm) at the marked moments.
+2. Set the stage and code the scenes: each character **speaks their line** (**speak line**); add **wait** blocks for pauses, and gestures (turn a joint: the head, an arm) at the marked moments.
 3. Rehearse with eyes closed, then open. Is the pause in the right place? Does the gesture land with the line?
 4. Check each scene against the storyboard.
 
