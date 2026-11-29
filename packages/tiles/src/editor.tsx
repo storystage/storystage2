@@ -365,7 +365,7 @@ export class TileEditor implements CodeEditor {
         this.render();
         return;
       case 'removeDetail': {
-        const change = changeFor(this.host!.program(), node, action);
+        const change = changeFor(this.host!.program(), node, action, undefined, this.options);
         this.apply(change.ok ? { ...change, focus: node } : change);
         return;
       }
@@ -379,15 +379,16 @@ export class TileEditor implements CodeEditor {
     const statement = this.statementAt(key);
     switch (action) {
       case 'delete':
-        return !!statement && this.apply(removeStatement(program, statement.id));
+        return !!statement && this.apply(removeStatement(program, statement.id, this.options));
       case 'toggle':
-        return !!statement && this.apply(toggleEnabled(program, statement.id));
+        return !!statement && this.apply(toggleEnabled(program, statement.id, this.options));
       case 'duplicate':
-        return !!statement && this.apply(duplicate(program, statement.id));
+        return !!statement && this.apply(duplicate(program, statement.id, this.options));
       case 'moveUp':
       case 'moveDown':
         return (
-          !!statement && this.apply(moveBy(program, statement.id, action === 'moveUp' ? -1 : 1))
+          !!statement &&
+          this.apply(moveBy(program, statement.id, action === 'moveUp' ? -1 : 1, this.options))
         );
       case 'copy':
         if (!statement) return false;
@@ -404,7 +405,7 @@ export class TileEditor implements CodeEditor {
         const at = where
           ? place(where.parent, where.slot, where.index + 1)
           : place(parent, slot ?? 'body', 0);
-        return this.apply(putAt(program, at, copyOf(program, this.clipboard)));
+        return this.apply(putAt(program, at, copyOf(program, this.clipboard), this.options));
       }
       case 'pickUp':
         return !!statement && this.pickUp(statement.id);
@@ -490,7 +491,7 @@ export class TileEditor implements CodeEditor {
       this.render();
       return false;
     }
-    return this.apply(putAt(program, moving.at, { existing: moving.node }));
+    return this.apply(putAt(program, moving.at, { existing: moving.node }, this.options));
   }
 
   private cancelMove(): boolean {
@@ -527,7 +528,7 @@ export class TileEditor implements CodeEditor {
   /** Starts putting in a block: straight in if it needs nothing, else the cascade asks first. */
   private begin(node: Statement | Expression, at: Place): void {
     const program = this.host!.program();
-    const started = beginInsert(program, at, node);
+    const started = beginInsert(program, at, node, this.options);
     if (!isPending(started)) {
       this.apply(started);
       return;
@@ -763,7 +764,7 @@ export class TileEditor implements CodeEditor {
 
   private chose(value: Expression, at: ValuePlace): void {
     this.menu = null;
-    this.apply(setValue(this.host!.program(), at, value));
+    this.apply(setValue(this.host!.program(), at, value, this.options));
   }
 
   /**
@@ -913,7 +914,7 @@ export class TileEditor implements CodeEditor {
           ? {
               onRemoveItem: () => {
                 this.menu = null;
-                this.apply(removeItem(program, menu.place));
+                this.apply(removeItem(program, menu.place, this.options));
               },
             }
           : {})}
@@ -922,7 +923,7 @@ export class TileEditor implements CodeEditor {
               detail: menu.detail,
               onRemoveDetail: () => {
                 this.menu = null;
-                this.apply(removeDetail(program, menu.place.node, menu.detail!));
+                this.apply(removeDetail(program, menu.place.node, menu.detail!, this.options));
               },
             }
           : {})}
