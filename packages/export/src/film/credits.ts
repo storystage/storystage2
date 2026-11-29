@@ -1,17 +1,21 @@
 /**
  * WP11.4: the end credits (spec 08, section 7). They roll after the last scene, in this order:
- * the learners' names (story and code), the models by section, the sound, the notices a licence
- * requires, and "Made with StoryStage 2". Only the headings change with the interface's language.
+ * the learners' names (story and code), the models by section, the music and Sound effects the
+ * film plays, the recordings, the notices a licence requires, and "Made with StoryStage 2". Only
+ * the headings change with the interface's language.
  */
 import {
   LICENCES_NAMED_IN_CREDIT,
+  LICENCE_LINKS,
   creditsBySection,
   type BackstageItem,
   type CreditLine,
   type Section,
 } from '@storystage/backstage';
-import type { Production } from '@storystage/production';
+import type { Production, SoundClip, SoundRef } from '@storystage/production';
+import { musicOf } from '@storystage/sound';
 import type { BackstageId } from '@storystage/story-api';
+import { soundUses } from '@storystage/story-api/editing';
 
 /** What the credits need from a model's Backstage record. */
 export type FilmCreditable = Pick<
@@ -23,7 +27,7 @@ export interface FilmCreditLine {
   readonly text: string;
   /** The licence's short name and address, for a licence that asks for credit (CC BY, VRM). */
   readonly licence?: { readonly name: string; readonly url: string };
-  /** A model the class imported, carried in the production's file (decision 0049). */
+  /** A model or sound the class imported, carried in the production's file (decision 0049). */
   readonly imported?: true;
 }
 
@@ -33,7 +37,7 @@ export interface CreditBlock {
   readonly lines: readonly FilmCreditLine[];
 }
 
-export type CreditHeading = 'story' | Section | 'sound' | 'notices';
+export type CreditHeading = 'story' | Section | 'music' | 'effects' | 'sound' | 'notices';
 
 export const CREDIT_HEADINGS: Readonly<Record<CreditHeading, string>> = {
   story: 'Story and code',
@@ -41,6 +45,8 @@ export const CREDIT_HEADINGS: Readonly<Record<CreditHeading, string>> = {
   props: 'Props',
   set: 'Set',
   backdrops: 'Backdrops',
+  music: 'Music',
+  effects: 'Sound effects',
   sound: 'Sound',
   notices: 'Notices',
 };
@@ -52,6 +58,11 @@ export interface CreditOptions {
   readonly notices?: (item: FilmCreditable) => string | null;
   /** Headings in the interface's language; the rest stays as it is. */
   readonly headings?: Partial<Record<CreditHeading, string>>;
+  /**
+   * The sounds the film plays (`playedSounds`, from the measuring run), credited under Music and
+   * Sound effects. Without them, no sound is credited.
+   */
+  readonly played?: { readonly music: readonly SoundRef[]; readonly effects: readonly SoundRef[] };
 }
 
 /** Each model the production uses, once, in the order they first appear. Stand-ins aren't models. */
@@ -63,6 +74,22 @@ export function usedModels(production: Production): BackstageId[] {
     for (const o of setup.objects) if (typeof o.model === 'string') seen.add(o.model);
   }
   return [...seen];
+}
+
+/**
+ * Each imported sound the film uses, once, in the order imported (decision 0076): one a music cue
+ * plays in a scene of the running order, or one a value in the code names (`soundUses`), whether
+ * or not a run plays it. Export for distribution checks their licences.
+ */
+export function usedSounds(production: Production): SoundClip[] {
+  const cued = new Set(
+    production.manifest.runningOrder.flatMap(({ scene }) =>
+      musicOf(production, scene).map((c) => c.sound),
+    ),
+  );
+  return (production.manifest.sounds ?? []).filter(
+    (c) => cued.has(c.id) || soundUses(production.program, c.id).length > 0,
+  );
 }
 
 /**
@@ -115,6 +142,22 @@ function grouped(
 }
 
 /**
+ * The credit lines of the sounds `refs`, A to Z: each imported clip's own, marked imported, with
+ * its licence's name and deed if it asks for credit. A shelf sound's record comes with Backstage's
+ * sound shelf (spec 17 section 2b); until then it isn't credited.
+ */
+function soundLines(production: Production, refs: readonly SoundRef[]): FilmCreditLine[] {
+  const clips = new Map((production.manifest.sounds ?? []).map((c) => [c.id, c]));
+  return refs
+    .flatMap((ref) => clips.get(ref) ?? [])
+    .map((c): FilmCreditLine => {
+      const licence = asksForCredit(c.licence) ? LICENCE_LINKS[c.licence] : undefined;
+      return { text: c.credit, ...(licence ? { licence } : {}), imported: true };
+    })
+    .sort((a, b) => a.text.localeCompare(b.text, 'en'));
+}
+
+/**
  * The film's credits. `find` looks up a shipped model's Backstage record; a model the class
  * imported comes from the production's own file. A model neither knows is left out.
  */
@@ -140,6 +183,10 @@ export function filmCredits(
     blocks.push({ heading: heading('story'), lines: story.map((text) => ({ text })) });
   for (const section of creditsBySection([...items.values()]))
     blocks.push({ heading: heading(section.section), lines: grouped(section.lines, items) });
+  for (const h of ['music', 'effects'] as const) {
+    const lines = soundLines(production, options.played?.[h] ?? []);
+    if (lines.length > 0) blocks.push({ heading: heading(h), lines });
+  }
   const sound = production.manifest.audio.map((a) => a.label.trim()).filter((l) => l !== '');
   if (sound.length > 0)
     blocks.push({ heading: heading('sound'), lines: sound.map((text) => ({ text })) });

@@ -19,9 +19,15 @@ import { micros, type BackstageId, type Micros } from '@storystage/story-api';
 import type { AudioCodecChoice, EncoderBackend, Frame } from '../encoder/backend.ts';
 import { ExportError, exportMp4, probeExport } from '../encoder/export-mp4.ts';
 import { captionsFor, srt, webVtt } from './captions.ts';
-import { filmCredits, usedModels, type CreditOptions, type FilmCreditable } from './credits.ts';
+import {
+  filmCredits,
+  usedModels,
+  usedSounds,
+  type CreditOptions,
+  type FilmCreditable,
+} from './credits.ts';
 import { drawPart, filmPlan, partAt, type FramePart } from './overlay.ts';
-import { mixFilm, soundsToPrepare, type FilmSounds } from './mix.ts';
+import { mixFilm, playedSounds, soundsToPrepare, type FilmSounds } from './mix.ts';
 import { TRACK_RATE, voicedLines, type FilmVoices } from './soundtrack.ts';
 import { bylineFor, titleCard } from './titles.ts';
 
@@ -123,7 +129,11 @@ export class FilmRefused extends Error {
   }
 }
 
-/** Why the film can't be shared beyond the school: its non-commercial and unchecked models. */
+/**
+ * Why the film can't be shared beyond the school: the non-commercial and unchecked models it uses,
+ * then its sounds (`usedSounds`; decision 0076, format 1.11.0). A sound whose licence is "not
+ * sure" is the learner's to set, so its words say where.
+ */
 export function distributionProblems(
   production: Production,
   find: (id: BackstageId) => FilmModel | undefined,
@@ -133,6 +143,16 @@ export function distributionProblems(
   for (const id of usedModels(production)) {
     const item = packed.get(id) ?? find(id);
     const verdict = item ? mayDistribute(item) : { allowed: true as const };
+    if (!verdict.allowed) reasons.push(verdict.reason);
+  }
+  for (const clip of usedSounds(production)) {
+    if (clip.licence === 'not-sure') {
+      reasons.push(
+        `${clip.label}'s licence isn't set yet. Set where it came from in Sound, then export again.`,
+      );
+      continue;
+    }
+    const verdict = mayDistribute({ licence: clip.licence, displayName: clip.label });
     if (!verdict.allowed) reasons.push(verdict.reason);
   }
   return reasons;
@@ -186,7 +206,10 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
   const plan = filmPlan({
     title,
     filmLength: timeline.length,
-    credits: filmCredits(production, options.find, options),
+    credits: filmCredits(production, options.find, {
+      ...options,
+      played: playedSounds(production, timeline.sounds ?? [], timeline.scenes),
+    }),
     captions,
     captionsOnPicture: options.captionsOnPicture ?? true,
   });

@@ -1,8 +1,16 @@
 import type { BackstageItem } from '@storystage/backstage';
-import { exampleProduction, type Production } from '@storystage/production';
+import { nodeId, type Statement } from '@storystage/ast';
+import {
+  exampleProduction,
+  withSceneMusic,
+  withSound,
+  type MusicCue,
+  type Production,
+  type SoundClip,
+} from '@storystage/production';
 import type { BackstageId } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { filmCredits, usedModels, type FilmCreditable } from './credits.ts';
+import { filmCredits, usedModels, usedSounds, type FilmCreditable } from './credits.ts';
 
 const item = (over: Partial<FilmCreditable> & Pick<FilmCreditable, 'id'>): FilmCreditable => ({
   section: 'cast',
@@ -184,5 +192,120 @@ describe('filmCredits', () => {
     });
     expect(blocks[0]!.heading).toBe('Reparto');
     expect(blocks.at(-1)!.lines[0]!.text).toBe('Made with StoryStage 2');
+  });
+});
+
+/** An imported clip, with the credit `licensedSound` would give it. */
+const clip = (id: string, label: string, over: Partial<SoundClip> = {}): SoundClip => ({
+  id,
+  file: `${id}.wav`,
+  label,
+  length: 4,
+  bytes: 1000,
+  trim: { start: 0, end: 4 },
+  licence: 'own-work',
+  credit: `${label}, made for this film`,
+  ...over,
+});
+const BIRDSONG = clip('sn1', 'Birdsong', {
+  licence: 'CC-BY-4.0',
+  credit: 'Birdsong by Ana Lee (CC BY 4.0)',
+  source: { url: 'https://example.org/birdsong' },
+});
+const THEME = clip('sn2', 'Theme', { licence: 'CC0-1.0', credit: 'Theme by Sam Roe (CC0)' });
+const DOOR = clip('sn3', 'Door');
+const cue = (sound: string): MusicCue => ({
+  sound,
+  start: 0,
+  from: 0,
+  to: 4,
+  fadeIn: 0,
+  fadeOut: 0,
+  loop: false,
+  volume: 1,
+  carriesOn: false,
+});
+const withClips = (...clips: SoundClip[]) =>
+  clips.reduce<Production>((p, c) => withSound(p, c), using(['sc/Flyer/owl']));
+
+describe('filmCredits: the sounds the film plays (spec 08 section 7)', () => {
+  it('lists imported sounds under Music and Sound effects, A to Z, marked imported', () => {
+    const p = withClips(DOOR, BIRDSONG, THEME);
+    const blocks = filmCredits(p, find, {
+      played: { music: ['sn2'], effects: ['sn3', 'sn1', 'kenney/fx/door'] },
+    });
+    expect(blocks.map((b) => b.heading)).toEqual(['Cast', 'Music', 'Sound effects', null]);
+    expect(blocks[1]!.lines).toEqual([{ text: 'Theme by Sam Roe (CC0)', imported: true }]);
+    // A CC BY sound's line names its licence and deed; one that needs none has no link. A shelf
+    // sound isn't credited yet: its record comes with Backstage's sound shelf.
+    expect(blocks[2]!.lines).toEqual([
+      {
+        text: 'Birdsong by Ana Lee (CC BY 4.0)',
+        licence: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+        imported: true,
+      },
+      { text: 'Door, made for this film', imported: true },
+    ]);
+  });
+
+  it('lists only what the film plays, after the models and before the recordings', () => {
+    const p = withClips(DOOR, BIRDSONG);
+    const recorded: Production = {
+      ...p,
+      manifest: { ...p.manifest, audio: [{ file: 'a.webm', scene: null, label: 'Rain' }] },
+    };
+    const blocks = filmCredits(recorded, find, { played: { music: [], effects: ['sn3'] } });
+    expect(blocks.map((b) => b.heading)).toEqual(['Cast', 'Sound effects', 'Sound', null]);
+    expect(blocks[1]!.lines.map((l) => l.text)).toEqual(['Door, made for this film']);
+    // Without the sounds played, none are listed.
+    expect(filmCredits(recorded, find).map((b) => b.heading)).toEqual(['Cast', 'Sound', null]);
+  });
+
+  it('gives the sound headings in the interface’s language', () => {
+    const blocks = filmCredits(withClips(DOOR, THEME), find, {
+      played: { music: ['sn2'], effects: ['sn3'] },
+      headings: { music: 'Musique', effects: 'Bruitages' },
+    });
+    expect(blocks.map((b) => b.heading)).toEqual(['Cast', 'Musique', 'Bruitages', null]);
+  });
+});
+
+describe('usedSounds', () => {
+  it('gives the imported sounds a running-order scene’s cue or the code uses, in order', () => {
+    const p = withClips(BIRDSONG, THEME, DOOR);
+    const [s1] = p.manifest.runningOrder.map((r) => r.scene);
+    const cued = withSceneMusic(p, s1!, [cue('sn2')]);
+    const [type1, ...types] = cued.program.types;
+    const [method, ...methods] = type1!.methods;
+    const play: Statement = {
+      id: nodeId('doorusb'),
+      kind: 'call',
+      target: { id: nodeId('doorust'), kind: 'this' },
+      callee: { kind: 'story', name: 'playAudio' },
+      args: { audioSource: { id: nodeId('doorusx'), kind: 'text', value: 'sn3' } },
+      details: {},
+    };
+    const coded: Production = {
+      ...cued,
+      program: {
+        ...cued.program,
+        types: [
+          { ...type1!, methods: [{ ...method!, body: [play, ...method!.body] }, ...methods] },
+          ...types,
+        ],
+      },
+    };
+    expect(usedSounds(coded).map((c) => c.id)).toEqual(['sn2', 'sn3']);
+    expect(usedSounds(p)).toEqual([]);
+  });
+
+  it('leaves out a cue in a scene the running order doesn’t play', () => {
+    const p = withClips(THEME);
+    const s1 = p.manifest.runningOrder[0]!.scene;
+    const dropped: Production = {
+      ...withSceneMusic(p, s1, [cue('sn2')]),
+      manifest: { ...p.manifest, runningOrder: p.manifest.runningOrder.slice(1) },
+    };
+    expect(usedSounds(dropped)).toEqual([]);
   });
 });

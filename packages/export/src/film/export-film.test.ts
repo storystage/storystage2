@@ -21,6 +21,7 @@ import { ExportError } from '../encoder/export-mp4.ts';
 import {
   EXPORT_VIEWER_WAIT,
   FilmRefused,
+  distributionProblems,
   exportFilm,
   type ExportFilmOptions,
   type ExportProgress,
@@ -374,8 +375,8 @@ function playing(): Production {
     length: 4,
     bytes: 1000,
     trim: { start: 0, end: 1 },
-    licence: 'not-sure' as const,
-    credit: 'A sound, source not checked',
+    licence: 'own-work' as const,
+    credit: 'Knock, made for this film',
   };
   const p = withSound(exampleProduction(), clip);
   const [type1, ...types] = p.program.types;
@@ -443,5 +444,70 @@ describe('exportFilm: Sound FX and music (decision 0076)', () => {
     expect(encoder.log.config?.audio).toBeNull();
     // The knock and the music cue, both silent.
     expect(film.sound).toEqual({ voiced: 0, silent: 0, unencoded: false, unplayed: 2 });
+  });
+
+  it('credits the sounds it plays, with the models', async () => {
+    await settle();
+    const { options, parts } = setup({ production: playing() });
+    await exportFilm(options);
+    const credits = parts.find((p) => p.kind === 'credits');
+    const blocks = credits?.kind === 'credits' ? credits.blocks : [];
+    // The knock is a Sound FX and the music cue, so it's credited once, as music.
+    expect(blocks.find((b) => b.heading === 'Music')?.lines).toEqual([
+      { text: 'Knock, made for this film', imported: true },
+    ]);
+    expect(blocks.some((b) => b.heading === 'Sound effects')).toBe(false);
+  });
+
+  it('refuses a sound that may not leave the school, naming it, before it starts', async () => {
+    await settle();
+    const p = playing();
+    const unsure: Production = {
+      ...p,
+      manifest: {
+        ...p.manifest,
+        sounds: p.manifest.sounds!.map((c) => ({
+          ...c,
+          label: 'Birdsong',
+          licence: 'not-sure' as const,
+          credit: 'Birdsong, source not checked',
+        })),
+      },
+    };
+    const { options, workers } = setup({ production: unsure });
+    const refused = await exportFilm(options).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(FilmRefused);
+    expect((refused as FilmRefused).reasons).toEqual([
+      "Birdsong's licence isn't set yet. Set where it came from in Sound, then export again.",
+    ]);
+    expect(workers().started).toBe(0);
+  });
+});
+
+describe('distributionProblems: sounds (decision 0076, format 1.11.0)', () => {
+  const withLicence = (licence: 'CC-BY-NC-4.0' | 'not-sure' | 'CC0-1.0') => {
+    const p = playing();
+    return {
+      ...p,
+      manifest: {
+        ...p.manifest,
+        sounds: p.manifest.sounds!.map((c) => ({ ...c, licence, credit: 'Knock' })),
+      },
+    } satisfies Production;
+  };
+  const find = (): FilmModel | undefined => PENGUIN;
+
+  it('names a non-commercial sound the film uses, as a model is named', () => {
+    expect(distributionProblems(withLicence('CC-BY-NC-4.0'), find)).toEqual([
+      'Knock may only be used for non-commercial work, so this film can be shown in school but not shared outside it.',
+    ]);
+  });
+
+  it('lets a sound with a licence that allows it go, and one the film doesn’t use', () => {
+    expect(distributionProblems(withLicence('CC0-1.0'), find)).toEqual([]);
+    const unused = withSound(exampleProduction(), {
+      ...withLicence('not-sure').manifest.sounds![0]!,
+    });
+    expect(distributionProblems(unused, find)).toEqual([]);
   });
 });

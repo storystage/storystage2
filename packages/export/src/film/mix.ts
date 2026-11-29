@@ -98,6 +98,20 @@ export function soundsToPrepare(
   return [...names];
 }
 
+/**
+ * The sounds the film plays, for its credits (spec 08 section 7): each once, under `music` if a
+ * played scene's cue plays it, and otherwise under `effects`, in the order played.
+ */
+export function playedSounds(
+  p: Production,
+  sounds: readonly PlayedSound[],
+  scenes: readonly PlayedScene[],
+): { readonly music: readonly string[]; readonly effects: readonly string[] } {
+  const music = [...new Set(playsOf(p, scenes, 0).map((play) => play.sound))];
+  const effects = [...new Set(sounds.map((s) => s.sound))].filter((s) => !music.includes(s));
+  return { music, effects };
+}
+
 export interface MixInput {
   readonly production: Production;
   /** The measuring run's lines: the speak lines among them are voiced. */
