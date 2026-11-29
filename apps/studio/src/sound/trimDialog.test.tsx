@@ -120,14 +120,13 @@ describe('TrimDialog', () => {
     await user.type(name, '  Heavy rain ');
     end().focus();
     await user.keyboard('{Shift>}{ArrowLeft}{/Shift}');
+    await user.click(screen.getByRole('radio', { name: /Not sure/ }));
     await user.click(screen.getByRole('button', { name: 'Add sound' }));
-    expect(onAdd).toHaveBeenCalledWith({
-      ...CLIP,
-      label: 'Heavy rain',
-      trim: { start: 0, end: 11 },
-      licence: 'not-sure' as const,
-      credit: 'A sound, source not checked',
-    });
+    // Where it came from goes with it: the Sound view gives it its licence once its name is final.
+    expect(onAdd).toHaveBeenCalledWith(
+      { ...CLIP, label: 'Heavy rain', trim: { start: 0, end: 11 } },
+      { choice: 'not-sure' },
+    );
     expect(player.stop).toHaveBeenCalled();
   });
 
@@ -135,8 +134,11 @@ describe('TrimDialog', () => {
     const user = userEvent.setup();
     const { onAdd } = open();
     await user.clear(screen.getByRole('textbox', { name: 'Name' }));
+    await user.click(screen.getByRole('radio', { name: /Not sure/ }));
     await user.click(screen.getByRole('button', { name: 'Add sound' }));
-    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ label: 'Rain' }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ label: 'Rain' }), {
+      choice: 'not-sure',
+    });
   });
 
   it('adds nothing on Cancel or Esc', async () => {
@@ -147,6 +149,71 @@ describe('TrimDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalledTimes(2);
     expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it('asks where the sound came from before it adds it (the owner’s choice, 29 Nov)', async () => {
+    const user = userEvent.setup();
+    const { onAdd } = open();
+    expect(screen.getByRole('radiogroup', { name: 'Licence' })).toBeTruthy();
+    expect(screen.getAllByRole('radio').some((r) => (r as HTMLInputElement).checked)).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Add sound' }));
+    expect(screen.getByRole('alert').textContent).toContain('Choose where the sound came from.');
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it('asks a CC BY sound’s page and who made it, in plain words, then adds them', async () => {
+    const user = userEvent.setup();
+    const { onAdd } = open();
+    await user.click(screen.getByRole('radio', { name: /^CC BY Free, give credit/ }));
+    await user.click(screen.getByRole('button', { name: 'Add sound' }));
+    const alert = screen.getByRole('alert').textContent;
+    expect(alert).toContain('own page, where you found it.');
+    expect(alert).toContain('name who made the sound');
+    expect(onAdd).not.toHaveBeenCalled();
+    await user.type(
+      screen.getByRole('textbox', { name: 'Where is it from?' }),
+      'https://sounds.example.org/rain',
+    );
+    await user.type(screen.getByRole('textbox', { name: 'Who made it' }), 'A. Maker');
+    await user.click(screen.getByRole('button', { name: 'Add sound' }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ label: 'Rain' }), {
+      choice: 'CC BY',
+      version: '4.0',
+      sourceUrl: 'https://sounds.example.org/rain',
+      maker: 'A. Maker',
+    });
+  });
+
+  it('says the page is optional for "Made it myself" and "Not sure", and asks no maker', async () => {
+    const user = userEvent.setup();
+    open();
+    const said = () => {
+      const field = screen.getByRole('textbox', { name: 'Where is it from?' });
+      return (field.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent ?? '')
+        .join(' ');
+    };
+    await user.click(screen.getByRole('radio', { name: /Made it myself/ }));
+    expect(said()).toContain('Optional: a page about it, if there is one.');
+    expect(screen.queryByRole('textbox', { name: 'Who made it' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: /Not sure/ }));
+    expect(said()).toContain('Optional: a page about it, if there is one.');
+    await user.click(screen.getByRole('radio', { name: /^CC0/ }));
+    expect(said()).toContain('The address of the sound’s own page.');
+    expect(screen.getByRole('textbox', { name: 'Who made it' })).toBeTruthy();
+  });
+
+  it('says a film with a "Not sure" or CC BY-NC sound stays in school', async () => {
+    const user = userEvent.setup();
+    open();
+    const note = 'A film with this sound can be shown in school, but not shared outside it.';
+    await user.click(screen.getByRole('radio', { name: /Not sure/ }));
+    expect(screen.getByText(note)).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: /^CC BY-NC/ }));
+    expect(screen.getByText(note)).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: /^CC0/ }));
+    expect(screen.queryByText(note)).toBeNull();
   });
 
   it('hides the waveform from screen readers', () => {

@@ -14,7 +14,7 @@ import {
   type FilmExport,
   type FilmVoices,
 } from '@storystage/export';
-import { startRuntimeWorker, type RuntimeWorker } from '@storystage/playback';
+import { startRuntimeWorker, type RuntimeWorker, type Timeline } from '@storystage/playback';
 import type { HostInterface } from '@storystage/host';
 import {
   CheckPanel,
@@ -40,6 +40,7 @@ import {
   type SoundSource,
 } from '@storystage/screening';
 import '@storystage/screening/styles.css';
+import { LiveSounds } from '@storystage/sound';
 import { Button, NeutralNote } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { FrameId, Production, SceneId } from '@storystage/production';
@@ -51,6 +52,7 @@ import { decodeForExport } from './decodeSound.ts';
 import type { ExportSlot } from './exportSlot.ts';
 import { words } from '../strings.ts';
 import { saveFilm } from './saveFilm.ts';
+import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
 
@@ -92,6 +94,11 @@ export interface ScreeningTabProps {
    * (decision 0076). Without them, both are silent in the export, and the dialog counts them.
    */
   readonly sounds?: SoundSource;
+  /**
+   * The studio's one audio output (the App's, which Rehearse plays through too), for the rough
+   * cut's music and sounds as the export mixes them (decision 0076). Without it, they're silent.
+   */
+  readonly soundOut?: StudioSoundOut;
   /** For tests: how a sound file is decoded. Default: the browser's, at 48 kHz. */
   readonly decodeSound?: DecodeSound;
   /** For tests: how stages and runtime workers are made, and Backstage fetched. */
@@ -109,6 +116,28 @@ const NOT_YET: ScreeningState = {
   error: null,
   captions: [],
 };
+
+/**
+ * The rough cut's music and sounds, from its measured film: each scene's length is measured, for
+ * a cue carried in from before the scene played from.
+ */
+function measuredSounds(
+  p: Production,
+  timeline: Timeline,
+  out: NonNullable<ReturnType<StudioSoundOut['get']>>,
+  files: SoundSource | undefined,
+): LiveSounds {
+  const lengths = new Map(timeline.scenes.map((s) => [s.scene, s.length / 1_000_000]));
+  return new LiveSounds({
+    out,
+    production: p,
+    lengthOf: (scene) => lengths.get(scene) ?? 0,
+    bytes: (sound) => {
+      const clip = p.manifest.sounds?.find((c) => c.id === sound);
+      return clip ? (files?.bytes(clip) ?? null) : null;
+    },
+  });
+}
 
 /**
  * Holds the controller for the film as it is now, for `useSyncExternalStore`: each change to the
@@ -147,6 +176,11 @@ export function ScreeningTab(props: ScreeningTabProps) {
   const [stage, setStage] = useState<ShownStage | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [slot] = useState(controllerSlot);
+  // The film as it is now, for the music and sounds made on Play (a sound's trim, say).
+  const latest = useRef(production);
+  useEffect(() => {
+    latest.current = production;
+  }, [production]);
   // Compare (11.2): the frame chosen with its arrows, and its still.
   const [chosen, setChosen] = useState<FrameId | null>(null);
   const [still, setStill] = useState<StillState>({ kind: 'none' });
@@ -200,6 +234,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
       measureStage: () => make(hiddenCanvas(), { hidden: true, models: models.source }),
       startWorker,
       seed: SEED,
+      // Made on the first Play, in the press, so no audio starts before it.
+      wake: () => props.soundOut?.get()?.wake(),
+      sounds: (timeline) => {
+        const out = props.soundOut?.get();
+        return out ? measuredSounds(latest.current, timeline, out, props.sounds) : null;
+      },
     });
     const stop = new AbortController();
     slot.set(next);

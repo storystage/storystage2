@@ -2,14 +2,16 @@
  * The trim dialog, once, on import (`07-ux.md` section 7.7; decision 0076, workplan 7.17): the
  * sound's name, its waveform with a Start and an End handle, the same two as numbers, and Play
  * this part. The part kept is set here and never again: to trim it another way, the learner
- * imports it again.
+ * imports it again. Then where it came from (`SoundLicence.tsx`), asked before Add sound.
  */
+import type { LicenceAnswers } from '@storystage/backstage';
 import { SOUND_LIMITS, type SoundClip } from '@storystage/production';
 import { Button, Dialog, TextField } from '@storystage/ui';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Input, Label, NumberField } from 'react-aria-components';
 import { words } from '../strings.ts';
 import type { SoundPlayer } from './player.ts';
+import { licenceFor, LicenceProblems, LicenceStep, NO_LICENCE } from './SoundLicence.tsx';
 import { typeOfFile } from './player.ts';
 import './sound.css';
 
@@ -30,8 +32,11 @@ export interface TrimDialogProps {
   /** Its waveform, or `null` when the device couldn't draw it. */
   readonly peaks: Float32Array | null;
   readonly player: SoundPlayer;
-  /** Add sound: the clip with the name and the part the learner chose. */
-  readonly onAdd: (clip: SoundClip) => void;
+  /**
+   * Add sound: the clip with the name and the part the learner chose, and where it came from,
+   * checked. The Sound view gives it its licence once its name is final (`licensedSound`).
+   */
+  readonly onAdd: (clip: SoundClip, licence: LicenceAnswers) => void;
   readonly onCancel: () => void;
 }
 
@@ -40,6 +45,8 @@ export function TrimDialog({ clip, bytes, peaks, player, onAdd, onCancel }: Trim
   const [start, setStart] = useState(clip.trim.start);
   const [end, setEnd] = useState(clip.trim.end);
   const [playing, setPlaying] = useState(false);
+  const [licence, setLicence] = useState(NO_LICENCE);
+  const [problems, setProblems] = useState<readonly string[]>([]);
   const length = clip.length;
   // The furthest each handle can go: the other's place, less the shortest part.
   const startMax = Math.max(0, Math.round((end - SHORTEST_PART) * 1000) / 1000);
@@ -130,13 +137,25 @@ export function TrimDialog({ clip, bytes, peaks, player, onAdd, onCancel }: Trim
             </Button>
           )}
         </div>
+        <h3 className="sd-heading">{words.t('sound.licence.heading')}</h3>
+        <LicenceStep
+          value={licence}
+          onChange={(next) => {
+            setLicence(next);
+            setProblems([]);
+          }}
+        />
+        <LicenceProblems problems={problems} />
         <div className="sd-actions">
           <Button
             variant="primary"
             icon="add"
             onPress={() => {
+              const chosen = { ...clip, label: name.trim() || clip.label, trim: { start, end } };
+              const checked = licenceFor(chosen, licence);
+              if (!checked.ok) return setProblems(checked.problems);
               stop();
-              onAdd({ ...clip, label: name.trim() || clip.label, trim: { start, end } });
+              onAdd(chosen, checked.answers);
             }}
           >
             {words.t('sound.trim.add')}

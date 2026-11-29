@@ -32,6 +32,8 @@ pub fn content_type(path: &str) -> &'static str {
         "ktx2" => "image/ktx2",
         "svg" => "image/svg+xml",
         "txt" => "text/plain; charset=utf-8",
+        // The sound shelf (spec 17 section 2b): MP3 only.
+        "mp3" => "audio/mpeg",
         _ => "application/octet-stream",
     }
 }
@@ -42,7 +44,7 @@ mod tests {
 
     #[test]
     fn serves_plain_paths_inside_the_backstage() {
-        for path in ["backstage.json", "models/kaykit/Biped/knight.glb", "thumbnails/osa_Biped_teddy.webp", "sketches/p01/front.svg", "prompter-catalogue.txt"] {
+        for path in ["backstage.json", "models/kaykit/Biped/knight.glb", "thumbnails/osa_Biped_teddy.webp", "sketches/p01/front.svg", "prompter-catalogue.txt", "sounds/kenney/Effect/door-creak.mp3"] {
             assert!(is_served(path), "{path}");
         }
     }
@@ -60,6 +62,7 @@ mod tests {
         assert_eq!(content_type("models/a/B/c.GLB"), "model/gltf-binary");
         assert_eq!(content_type("thumbnails/x.webp"), "image/webp");
         assert_eq!(content_type("sketches/x.svg"), "image/svg+xml");
+        assert_eq!(content_type("sounds/freesound/Music/x.MP3"), "audio/mpeg");
         assert_eq!(content_type("no-extension"), "application/octet-stream");
     }
 }

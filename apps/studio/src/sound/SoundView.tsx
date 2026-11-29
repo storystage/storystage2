@@ -2,15 +2,19 @@
  * The Sound view (`07-ux.md` section 7.7; decision 0076, workplan 7.17), behind the Code | Sound
  * switch: the tracks' **Volumes**, for the whole film; the scene's **music** on its timeline
  * (`Music.tsx`); and **Sounds in this film**, the learner's imported sounds, each with the length
- * it plays, Play and Remove…, and Import a sound…, which opens the trim dialog.
+ * it plays, its licence, Play, Where it came from… and Remove…, and Import a sound…, which opens the
+ * trim dialog.
  */
 import type { NodeId } from '@storystage/ast';
+import type { LicenceAnswers } from '@storystage/backstage';
 import {
   importSound,
+  licensedSound,
   SOUND_ACCEPT,
   SOUND_LIMITS,
   withoutSound,
   withSound,
+  withSoundLicence,
   type SceneId,
   type SoundClip,
 } from '@storystage/production';
@@ -26,6 +30,7 @@ import type { Studio } from '../studio.ts';
 import { freeLabel, type FilmSounds } from './filmSounds.ts';
 import { devicePlayer, typeOfFile, type SoundPlayer } from './player.ts';
 import { DEVICE_READING, readSound, type SoundReading } from './readSound.ts';
+import { choiceOf, LicenceDialog, licenceWord } from './SoundLicence.tsx';
 import { secondsWords, TrimDialog } from './TrimDialog.tsx';
 import { addCue } from './music.ts';
 import { Music } from './Music.tsx';
@@ -92,6 +97,7 @@ export function SoundView({
   const [playing, setPlaying] = useState<string | null>(null);
   const [held, setHeld] = useState<Held | null>(null);
   const [asking, setAsking] = useState<{ clip: SoundClip; scenes: number[] } | null>(null);
+  const [licensing, setLicensing] = useState<SoundClip | null>(null);
   // Where a sound imported from Add music… starts, in the step that adds it.
   const placeAt = useRef<number | null>(null);
   // The production as the last change left it, for a pick read after the learner moved on.
@@ -134,9 +140,14 @@ export function SoundView({
     });
   };
 
-  const add = (chosen: SoundClip, bytes: Uint8Array) => {
+  const add = (chosen: SoundClip, bytes: Uint8Array, answers: LicenceAnswers) => {
     const now = latest.current;
-    const clip = { ...chosen, label: freeLabel(chosen.label, now, SOUND_LIMITS.label) };
+    // Its licence last, once its name is final, so the credit names it as the film does (S4).
+    const named = { ...chosen, label: freeLabel(chosen.label, now, SOUND_LIMITS.label) };
+    const licensed = licensedSound(named, answers);
+    // The dialog checked these answers, and a name the film gives is never empty.
+    if (!licensed.ok) return;
+    const clip = licensed.clip;
     sounds.add(clip, bytes);
     const withClip = withSound(now, clip);
     const at = placeAt.current;
@@ -157,6 +168,15 @@ export function SoundView({
   const importFile = (start: number | null) => {
     placeAt.current = start;
     input.current?.click();
+  };
+
+  const license = (clip: SoundClip, answers: LicenceAnswers) => {
+    const changed = withSoundLicence(latest.current, clip.id, answers);
+    if (!changed.ok) return;
+    const label = words.t('sound.step.licence', { name: clip.label });
+    studio.commit(label, changed.production);
+    onAnnounce(label);
+    setLicensing(null);
   };
 
   const remove = (clip: SoundClip) => {
@@ -237,6 +257,7 @@ export function SoundView({
                       ? secondsWords(clip.trim.end - clip.trim.start)
                       : words.t('sound.missing')}
                   </span>
+                  <span className="sd-licence">{licenceOf(clip)}</span>
                   <span className="sd-row-actions">
                     {bytes &&
                       (playing === clip.id ? (
@@ -267,6 +288,16 @@ export function SoundView({
                           {words.t('sound.play')}
                         </Button>
                       ))}
+                    {!readOnly && (
+                      <Button
+                        variant="quiet"
+                        icon="edit_note"
+                        aria-label={words.t('sound.licence.editNamed', { name: clip.label })}
+                        onPress={() => setLicensing(clip)}
+                      >
+                        {words.t('sound.licence.edit')}
+                      </Button>
+                    )}
                     {!readOnly && (
                       <Button
                         variant="quiet"
@@ -335,11 +366,18 @@ export function SoundView({
           bytes={trimming.bytes}
           peaks={trimming.peaks}
           player={player}
-          onAdd={(clip) => add(clip, trimming.bytes)}
+          onAdd={(clip, answers) => add(clip, trimming.bytes, answers)}
           onCancel={() => {
             placeAt.current = null;
             setTrimming(null);
           }}
+        />
+      )}
+      {licensing && (
+        <LicenceDialog
+          clip={licensing}
+          onSave={(answers) => license(licensing, answers)}
+          onCancel={() => setLicensing(null)}
         />
       )}
       {asking && (
@@ -371,6 +409,12 @@ export function SoundView({
       )}
     </section>
   );
+}
+
+/** A sound's licence in the list, as the short list names it ("Not sure", "CC BY"). */
+function licenceOf(clip: SoundClip): string {
+  const choice = choiceOf(clip.licence);
+  return choice ? licenceWord(choice) : '';
 }
 
 export default SoundView;

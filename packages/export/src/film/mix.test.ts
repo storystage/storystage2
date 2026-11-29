@@ -10,7 +10,7 @@ import {
 import { micros } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { SpokenLine } from './captions.ts';
-import { mixFilm, soundsToPrepare, type FilmSounds } from './mix.ts';
+import { mixFilm, playedSounds, soundsToPrepare, type FilmSounds } from './mix.ts';
 import { FADE, TRACK_RATE, type FilmVoices } from './soundtrack.ts';
 
 // The film's three tracks (spec 08 section 4; decision 0076): speak lines, Sound FX and music, at
@@ -219,5 +219,21 @@ describe('soundsToPrepare', () => {
       'kenney/music/theme',
     ]);
     expect(soundsToPrepare(p, [], [scenes[0]!])).toEqual(['sn1']);
+  });
+});
+
+describe('playedSounds', () => {
+  it('gives each sound once, under music if a cue plays it, else under effects', () => {
+    const p = withSceneMusic(full, s2, [cue({ sound: 'kenney/music/theme' })]);
+    const both = withSceneMusic(full, s1, [cue()]);
+    const fx = [knock(1, 1), knock(2, 1), { ...knock(3, 1), sound: 'kenney/fx/door' }];
+    expect(playedSounds(p, fx, scenes)).toEqual({
+      music: ['kenney/music/theme'],
+      effects: ['sn1', 'kenney/fx/door'],
+    });
+    // A clip that's a cue and a Sound FX is credited as music.
+    expect(playedSounds(both, [knock(1, 1)], scenes)).toEqual({ music: ['sn1'], effects: [] });
+    // A scene that wasn't played plays no music.
+    expect(playedSounds(p, [], [scenes[0]!])).toEqual({ music: [], effects: [] });
   });
 });
