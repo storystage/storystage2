@@ -9,7 +9,7 @@ import type { EnumName, TypeName } from '@storystage/story-api';
 import type { Extra } from './mapping.ts';
 import { styleOf } from './renderer.ts';
 import { keyChoices } from './keys.ts';
-import { soundChoices, soundPicker } from './sounds.ts';
+import { jointChoices, soundChoices, soundPicker } from './sounds.ts';
 import {
   ENTRY_NAMES,
   ENUM_NAMES,
@@ -21,6 +21,8 @@ import {
   USER_FUNCTION,
   FROM_SCRIPT,
   SOUND,
+  JOINT,
+  jointShape,
   entryNamed,
   enumShape,
   enumType,
@@ -54,6 +56,7 @@ export function shapeOf(type: string, extra: Extra = {}): Shape {
   if (type === METHOD) return methodShape();
   if (type === FROM_SCRIPT) return fromScriptShape();
   if (type === SOUND) return soundShape();
+  if (type === JOINT) return jointShape();
   if (type === LISTENER) return listenerShape(extra.event ?? '', extra.details ?? [], extra.phrase);
   if (type === USER_CALL || type === USER_FUNCTION)
     return userCallShape(
@@ -88,6 +91,7 @@ export function blockTypes(): string[] {
     USER_FUNCTION,
     FROM_SCRIPT,
     SOUND,
+    JOINT,
     ...ENTRY_NAMES.map((name) =>
       entryNamed(name)!.kind === 'procedure' ? storyStatementType(name) : storyValueType(name),
     ),
@@ -132,6 +136,12 @@ function build(block: StoryBlock, shape: Shape) {
       }
       case 'sound': {
         const f = new Blockly.FieldDropdown(soundChoices(block.ssExtra.sound ?? ''), soundPicker);
+        f.name = part.field;
+        pending.push(f);
+        break;
+      }
+      case 'joint': {
+        const f = new Blockly.FieldDropdown(jointChoices(block.ssExtra.joint ?? ''));
         f.name = part.field;
         pending.push(f);
         break;
