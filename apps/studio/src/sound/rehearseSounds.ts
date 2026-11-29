@@ -121,6 +121,8 @@ export function spokenOf(
 export interface SceneSounds {
   readonly out: () => SoundOut | null;
   readonly film: { bytes(clip: SoundClip): Uint8Array | null };
+  /** A shelf sound's file (spec 17 section 2b), read the first time it's asked for. */
+  readonly shelf?: (id: string) => Promise<Uint8Array | null>;
   readonly timings: RunTimings;
 }
 
@@ -141,7 +143,9 @@ export function rehearseSounds(
     spoken: (scene) => spokenOf(p, sounds()?.timings ?? NO_TIMINGS, voiced)(scene),
     bytes: (sound) => {
       const clip = p.manifest.sounds?.find((c) => c.id === sound);
-      return clip ? (sounds()?.film.bytes(clip) ?? null) : null;
+      if (clip) return sounds()?.film.bytes(clip) ?? null;
+      // Not the film's own: the shelf's, or silence if the shelf hasn't got it.
+      return sounds()?.shelf?.(sound) ?? null;
     },
   });
 }

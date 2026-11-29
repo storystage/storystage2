@@ -153,6 +153,29 @@ describe('ScreeningSpeech', () => {
     expect(starts(later.log)).toEqual([]);
   });
 
+  it('makes each line’s buffer once, however often it’s said again', () => {
+    // The line cache keeps a line's sound, so it gives the same one each time.
+    const kept = new Map<string, Float32Array>();
+    const v: FilmVoices = {
+      sampleRate: 10,
+      prepare: async () => undefined,
+      sound: (l) => {
+        if (!kept.has(l.text)) kept.set(l.text, new Float32Array(Math.round(l.seconds * 10)));
+        return kept.get(l.text);
+      },
+    };
+    const o = out(100);
+    const speech = speechOf(o.out, v, [line(1, 2), line(5, 1)]);
+    speech.from(0);
+    speech.from(micros(2));
+    speech.from(0);
+    expect(o.log.filter((e) => e[0] === 'buffer')).toEqual([
+      ['buffer', 20, 10],
+      ['buffer', 10, 10],
+    ]);
+    expect(starts(o.log).filter((e) => e[1] === 'start')).toHaveLength(6);
+  });
+
   it('stops what it’s saying over 10 ms, before saying it again from elsewhere', () => {
     const v = voices();
     const o = out(100);

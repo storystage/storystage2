@@ -160,6 +160,8 @@ export default function SceneView(props: SceneViewProps) {
   const speaker = useRef(props.speaker);
   // The output, the film's sounds and the last runs' lengths, read when the player needs them.
   const sounds = useRef(props.sounds);
+  // Backstage's sound shelf, empty until it opens.
+  const shelf = useRef(models.shelf);
   const onChoose = useRef(props.onChoose);
   const onMoved = useRef(props.onMoved);
   const onEditable = useRef(props.onEditable);
@@ -168,6 +170,7 @@ export default function SceneView(props: SceneViewProps) {
     onRehearsal.current = props.onRehearsal;
     speaker.current = props.speaker;
     sounds.current = props.sounds;
+    shelf.current = models.shelf;
     onChoose.current = props.onChoose;
     onMoved.current = props.onMoved;
     onEditable.current = props.onEditable;
@@ -238,6 +241,7 @@ export default function SceneView(props: SceneViewProps) {
         ),
       // Within the press: the studio's audio is made here the first time, and woken after.
       wake: () => sounds.current?.out()?.wake(),
+      shelf: () => shelf.current,
     });
     const before = changed.current;
     if (before?.running && before.scene === scene)

@@ -142,6 +142,41 @@ describe('a block’s sound (0076, 7.17)', () => {
   });
 });
 
+describe('From the shelf… (the owner, 29 Nov 2026)', () => {
+  const place = { kind: 'value', node: PLAY, slot: 'args', param: 'audioSource' } as const;
+  const references = (type: string) =>
+    type === 'Audio' ? [{ value: 'sn1', words: 'Splash' }] : [];
+
+  it('ends a sound’s choices, after the film’s sounds, when the studio has a picker', () => {
+    const choices = cascadeFor(withSound(), place, mint, {
+      references,
+      pickReference: () => Promise.resolve(null),
+    });
+    expect(choices.map((c) => c.words)).toEqual(['Splash', 'From the shelf…']);
+    expect(choices[1]).toEqual({ words: 'From the shelf…', pick: 'Audio' });
+  });
+
+  it('isn’t offered without a picker, nor for a value that isn’t a sound', () => {
+    expect(cascadeFor(withSound(), place, mint, { references }).some((c) => c.pick)).toBe(false);
+    const program = withSound();
+    const say = program.types[0]!.methods[0]!.body[3]!.id;
+    const said = cascadeFor(
+      program,
+      { kind: 'value', node: say, slot: 'args', param: 'text' },
+      mint,
+      { references, pickReference: () => Promise.resolve(null) },
+    );
+    expect(said.some((c) => c.pick)).toBe(false);
+  });
+
+  it('is offered with no sounds in the film yet, so the menu isn’t empty', () => {
+    const choices = cascadeFor(withSound(), place, mint, {
+      pickReference: () => Promise.resolve(null),
+    });
+    expect(choices).toEqual([{ words: 'From the shelf…', pick: 'Audio' }]);
+  });
+});
+
 describe('a sound in a block that isn’t in the film yet (S7’s #642)', () => {
   const door = 'kenney-audio/Sound/door-creak';
 

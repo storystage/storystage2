@@ -14,6 +14,7 @@ import {
   Playback,
   type MeasuredBlock,
   type Missing,
+  type PlaybackOptions,
   type RuntimeWorker,
 } from '@storystage/playback';
 import type {
@@ -59,6 +60,8 @@ export interface CheckRun {
   /** Hidden: the caller's, prepared with the film's models. Not disposed here. */
   readonly stage: Stage;
   readonly startWorker: () => RuntimeWorker;
+  /** Backstage's sound shelf (`Backstage.sounds`): a shelf sound isn't noted as missing. */
+  readonly shelf?: PlaybackOptions['shelf'];
   /** The learner leaves, or the code changes: the run stops with an `AbortError`. */
   readonly signal?: AbortSignal;
   /** Frames done of frames to do: "Checking frame 2 of 5…". */
@@ -144,6 +147,7 @@ async function runScene(
     from: scene,
     trace: true,
     viewerWait: VIEWER_WAIT,
+    ...(run.shelf ? { shelf: run.shelf } : {}),
   });
   const blocks: MeasuredBlock[] = [];
   const said: { object: string; text: string; start: Micros }[] = [];

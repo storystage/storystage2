@@ -185,6 +185,7 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
     seed: options.seed,
     viewerWait: EXPORT_VIEWER_WAIT,
     limit: options.limit ?? FILM_CAP,
+    ...(options.shelf ? { shelf: options.shelf } : {}),
     ...(signal ? { signal } : {}),
   }).catch((e: unknown) => {
     throw cancelled(e) ? new ExportError('cancelled') : e;
@@ -267,6 +268,7 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
     mode: 'production',
     seed: options.seed,
     viewerWait: EXPORT_VIEWER_WAIT,
+    ...(options.shelf ? { shelf: options.shelf } : {}),
   });
   const seconds = plan.total / 1_000_000;
   try {

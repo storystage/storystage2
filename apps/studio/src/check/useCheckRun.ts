@@ -92,6 +92,8 @@ export function useCheckRun({
           production: film,
           stage: hidden,
           startWorker: worker,
+          // A shelf sound a block plays lasts its length, and isn't noted as silent.
+          shelf: models.shelf,
           signal: stop.signal,
           // Check this frame plays its whole scene, but counts as the one frame.
           onProgress: (done: number, total: number) => {
