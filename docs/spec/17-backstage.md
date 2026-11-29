@@ -186,7 +186,7 @@ Backstage's sounds: openly licensed music and sound effects that any film can pl
     - The About screen's and the films' credits for shelf sounds (rule 7) come with the shelf's first build, when there are sounds to credit.
     - It's reviewed by S3 (Rehearse's player), S5 (the Sound view and the cascade), S7 (the Prompter's catalogue, which leaves sounds out) and S2 (the runtime's lengths and the export's credits).
     - An older manifest is rebuilt, not read (section 1, rule 4), so the change lands with a rebuilt Backstage pinned in `backstage.lock.json`.
-    - **S2:** the runtime adds shelf lengths once that type is on main.
+    - **S2:** the runtime adds shelf lengths once that type is on main. **Done** (29 Nov 2026): `PlaybackOptions.shelf` takes `Backstage.sounds`, and `soundLengths` gives each shelf sound its `length` in the `load`; the export (`exportFilm`'s `shelf`), the rough cut (`ScreeningPlayer`'s) and the check (`CheckRun`'s) pass it on. The studio gives it once the model source has the shelf (S5).
 
 ## 3. Sources and licences
 

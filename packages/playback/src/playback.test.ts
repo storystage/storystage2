@@ -26,7 +26,7 @@ import { describe, expect, it } from 'vitest';
 import { LiveClock } from './clock.ts';
 import { fastForward } from './fast-forward.ts';
 import { FILM_CAP, measure } from './measure.ts';
-import { Playback, type PlaybackEvent } from './playback.ts';
+import { Playback, type PlaybackEvent, type PlaybackOptions } from './playback.ts';
 import { errorWords } from './words.ts';
 
 // ---- A production to play --------------------------------------------------------------------
@@ -104,6 +104,7 @@ async function play(
     from?: string;
     seconds?: number;
     disabled?: readonly NodeId[];
+    shelf?: PlaybackOptions['shelf'];
     port?: Port<ToRuntime, FromRuntime>;
     at?: (t: number, playback: Playback, stage: FakeStage) => void | Promise<void>;
   } = {},
@@ -118,6 +119,7 @@ async function play(
     seed: 1,
     ...(options.from === undefined ? {} : { from: sceneId(options.from) }),
     ...(options.disabled === undefined ? {} : { disabled: options.disabled }),
+    ...(options.shelf === undefined ? {} : { shelf: options.shelf }),
   });
   const events: PlaybackEvent[] = [];
   playback.on((e) => events.push(e));
@@ -616,6 +618,30 @@ describe('sounds (decision 0076, workplan 11.7)', () => {
       .flatMap((c) => c.args[0] as StageCommand[])
       .find((c) => c.kind === 'say');
     expect(after?.start).toBe(micros(1.5));
+  });
+
+  it('plays a shelf sound whole, by the shelf’s length, beside the film’s own clips', async () => {
+    const loads: ToRuntime[] = [];
+    const door = 'kenney/Effect/door-creak';
+    const { stage, events } = await play(withSound(door), {
+      mode: 'rehearse',
+      shelf: [
+        { id: door, length: 0.8 },
+        // A length that can't be timed is left out, so that sound plays as missing.
+        { id: 'kenney/Effect/broken', length: Number.NaN },
+      ],
+      port: runtime((m) => {
+        if (m.type === 'load') loads.push(m);
+      }),
+    });
+    expect(loads[0]).toMatchObject({ sounds: { sn1: 1.5, [door]: 0.8 } });
+    expect(Object.keys((loads[0] as { sounds: object }).sounds)).not.toContain(
+      'kenney/Effect/broken',
+    );
+    expect(sounds(stage)).toMatchObject([{ kind: 'sound', sound: door, duration: micros(0.8) }]);
+    expect(
+      events.some((e) => e.kind === 'missing' && e.missing.some((m) => m.kind === 'sound')),
+    ).toBe(false);
   });
 
   it('says when a scene plays a sound the film hasn’t got, with the whole list, and plays on', async () => {
