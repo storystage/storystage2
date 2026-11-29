@@ -319,8 +319,10 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S5 Studio interface
 - In review:
-  - 29 Nov (this PR): the lane log, for #797, #798 and #804.
+  - 29 Nov (this PR; decision 0077, workplan 12.6; D's words in `docs/learn`; 07-ux §2.7, new): **Learn, first part**: Learn lists the guided films, with each one's mode, steps and progress, and Start, Continue or Again; a film's **step card** lies over the studio with Step n of N, the step's words, Read aloud, Check my step and Back, checked against the film (`learn/checks.ts`; a `changed` check for film 1's shot). Film 1, Plan your first frame, is offered; progress is kept on the device for each learner; no films during a study task. Read aloud moved to `speech/useReadAloud.ts`, shared with the study. Next: films 2 to 4, Show me where, the tips and Help and guides.
+  - 29 Nov (#813; after S7's #802): **the Prompter's step editor words a joint** (`penguin.jaw`) as the editors do, "penguin’s mouth" (`StepWorld.classOf`), not "not in this scene".
 - Merged:
+  - 29 Nov (#806, merged by the owner): the lane log, for #797, #798 and #804.
   - 29 Nov (#804, approved by S7 and S6, merged by the owner; S7's ask for the Prompter's joint targets; spec 14 §2): **a block on a joint**: Blocks draws "penguin's head turn left" (`JOINT`, `ss_enum_JointId`), its words with ▾ for the joints of the object its `getJoint` is on, keeping one that model hasn't got, which used to stop the method opening in Blocks. The studio gives both editors `jointsOf` and `jointWord` from the scene object's class and Backstage model (`poseJoints`, as the Pose panel lists them; `soundWords`). S7 ran #802's anim-06 build against it; S6 checked Tiles' menus. Next: StepEditor words a joint actor "penguin's head" after #802.
   - 29 Nov (#798, merged by the owner; the owner's words, 29 Nov; 07-ux §9.6a): **the owner's dedication on About StoryStage**, first on the card under its heading, set apart in larger italic with an amber rule. And the lane log, for #792 and #797.
   - 29 Nov (#797, approved by S6, merged by the owner; S6's #788): **Blocks' block menu names a sound by its name**, as Tiles' does: its actions pass the editor's words to `changeFor`, so "Switch off penguin play Waves".

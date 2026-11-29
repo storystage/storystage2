@@ -24,8 +24,8 @@ export interface ShellProps {
   subtitle?: ReactNode;
   /** The working area of each mode. WP10a, WP7 and WP11b build them. */
   panels: Readonly<Record<Mode, ReactNode>>;
-  /** What Learn and Settings show while open. */
-  learn?: ReactNode;
+  /** What Learn and Settings show while open. Learn's is given a way to close it (a film starting). */
+  learn?: ReactNode | ((close: () => void) => ReactNode);
   settings?: ReactNode;
   initialMode?: Mode;
   /** The mode, when the App needs to change it ("Go to the Storyboard"); the shell keeps it otherwise. */
@@ -149,7 +149,11 @@ export function Shell({
             <Button variant="quiet" icon="chevron_left" onPress={() => setOverlay(null)}>
               {words.t('shell.back', { mode: modeName })}
             </Button>
-            {overlay === 'learn' ? learn : settings}
+            {overlay === 'learn'
+              ? typeof learn === 'function'
+                ? learn(() => setOverlay(null))
+                : learn
+              : settings}
           </section>
         )}
       </div>
