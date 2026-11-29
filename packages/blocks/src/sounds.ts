@@ -10,10 +10,16 @@
  * there becomes the block's, one step as any choice is. Cancel changes nothing.
  */
 import type * as Blockly from 'blockly/core';
-import { word, type CascadeOptions } from '@storystage/story-api/editing';
+import { splitWords, word, type CascadeOptions } from '@storystage/story-api/editing';
 
-/** The film's sounds and their words, and the shelf's picker, as the editing model's options give them. */
-export type FilmSoundWords = Pick<CascadeOptions, 'references' | 'referenceWord' | 'pickReference'>;
+/**
+ * The film's sounds and their words, the shelf's picker, and the objects' joints and their words,
+ * as the editing model's options give them.
+ */
+export type FilmSoundWords = Pick<
+  CascadeOptions,
+  'references' | 'referenceWord' | 'pickReference' | 'jointsOf' | 'jointWord'
+>;
 
 const FILM_SOUNDS = new WeakMap<Blockly.Workspace, FilmSoundWords>();
 
@@ -81,4 +87,28 @@ export function soundPicker(this: Blockly.FieldDropdown, value: string): string 
       }
     });
   return null;
+}
+
+/**
+ * The joint block's choices (spec 02 section 5): the joints of the object its `getJoint` is on,
+ * by their words, and the joint the block holds even when that model hasn't it, shown as it's
+ * written, so drawing never changes the code. With no studio, or on something other than an
+ * object, it offers only its own joint.
+ */
+export function jointChoices(drawn: string): Blockly.MenuGeneratorFunction {
+  return function (this: Blockly.FieldDropdown) {
+    const block = this.getSourceBlock();
+    const film = block ? FILM_SOUNDS.get(block.workspace) : undefined;
+    const on = block?.getParent()?.getInputTargetBlock('TARGET') as
+      (Blockly.Block & { ssExtra?: { field?: string } }) | null | undefined;
+    const field = on?.type === 'ss_fieldRef' ? on.ssExtra?.field : undefined;
+    const choices: [string, string][] = (
+      field && film?.jointsOf ? film.jointsOf(field as never) : []
+    ).map((j) => [j.words, j.id]);
+    const current = this.getValue();
+    for (const value of [drawn, ...(typeof current === 'string' ? [current] : [])])
+      if (value !== '' && !choices.some(([, v]) => v === value))
+        choices.push([film?.jointWord?.(value) ?? splitWords(value), value]);
+    return choices.length > 0 ? choices : [['???', drawn]];
+  };
 }

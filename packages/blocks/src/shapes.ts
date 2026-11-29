@@ -33,6 +33,8 @@ export type Part =
   | { readonly kind: 'text'; readonly field: string }
   /** A block's sound, chosen from the film's sounds by label (`sounds.ts`). */
   | { readonly kind: 'sound'; readonly field: string }
+  /** A joint, chosen from the joints of the object the block is on (`sounds.ts`). */
+  | { readonly kind: 'joint'; readonly field: string }
   /**
    * A choice: each option's words, its value, and, where the words carry a drawn arrow
    * ("left ↺"), the plain words a screen reader says ("left").
@@ -68,6 +70,8 @@ export const USER_FUNCTION = 'ss_userfn';
 export const FROM_SCRIPT = 'ss_fromscript';
 /** A sound written as text (Story API section 8), shown by its label (7.17). */
 export const SOUND = 'ss_sound';
+/** A joint of the object a block is on (`JointId`): chosen from that object's own joints. */
+export const JOINT = enumType('JointId');
 export const METHOD = 'ss_method';
 export const LISTENER = 'ss_listener';
 
@@ -467,6 +471,19 @@ export function soundShape(): Shape {
     role: 'value',
     output: outputCheck('Audio'),
     parts: [{ kind: 'sound', field: 'VALUE' }],
+  };
+}
+
+/**
+ * The block for a joint (`getJoint`'s `JointId`; spec 02 section 5): its words ("head"), with ▾
+ * for the other joints of the object the block is on. The code holds the joint's id.
+ */
+export function jointShape(): Shape {
+  return {
+    type: JOINT,
+    role: 'value',
+    output: outputCheck('JointId'),
+    parts: [{ kind: 'joint', field: 'VALUE' }],
   };
 }
 

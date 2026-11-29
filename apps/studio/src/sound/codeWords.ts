@@ -7,20 +7,41 @@
  * The sound shelf's sounds the film uses, in a music cue or a block, are offered after the film's
  * own, by the shelf's names; the rest are found through From the shelf… (`pickReference`, which
  * the Code editor adds while the shelf has sounds).
+ *
+ * A block on a joint ("penguin's head turn left"; spec 02 section 5) chooses from the joints of
+ * the object it's on, as the Pose panel lists them (`poseJoints`): `jointsOf` and `jointWord`.
  */
-import { walkProgram } from '@storystage/ast';
-import type { ShelfSound } from '@storystage/backstage';
+import { walkProgram, type NodeId } from '@storystage/ast';
+import type { BackstageItem, ShelfSound } from '@storystage/backstage';
+import type { BackstageId } from '@storystage/story-api';
 import type { Production } from '@storystage/production';
 import { musicOf } from '@storystage/sound';
-import { referenceTypeAt, type CascadeOptions } from '@storystage/story-api/editing';
+import { referenceTypeAt, splitWords, type CascadeOptions } from '@storystage/story-api/editing';
+import { poseJoints, type PoseJoint } from '../production/pose.ts';
 
 /** What the editors and the shared cascade are given: the film's sounds, and the shelf's picker. */
-export type SoundWords = Pick<CascadeOptions, 'references' | 'referenceWord' | 'pickReference'>;
+export type SoundWords = Pick<
+  CascadeOptions,
+  'references' | 'referenceWord' | 'pickReference' | 'jointsOf' | 'jointWord'
+>;
 
 /** The open film, and Backstage's sound shelf (empty until it opens). */
 export interface SoundFilm {
   readonly production: Production;
   readonly shelf: readonly ShelfSound[];
+  /** A model's Backstage record, for its joints (`ModelSourceHandle.item`). */
+  readonly item?: (id: BackstageId) => BackstageItem | undefined;
+}
+
+/** The joints of the scene object `field` declares, or none if it's no object or has none. */
+function objectJoints(film: SoundFilm, field: NodeId): PoseJoint[] {
+  const { production: p, item } = film;
+  const type = p.program.types.find((t) => t.fields.some((f) => f.id === field));
+  const name = type?.fields.find((f) => f.id === field)?.name;
+  const scene = type && p.scenes.find((s) => type.methods.some((m) => m.id === s.method));
+  const object = scene?.setup.objects.find((o) => o.id === name);
+  if (!object || typeof object.model !== 'string' || !item) return [];
+  return poseJoints(object.class, item(object.model)?.joints);
 }
 
 /** The shelf's sounds `p` uses, in a music cue of any scene or a value in its code, in shelf order. */
@@ -51,6 +72,17 @@ export function soundWords(film: () => SoundFilm): SoundWords {
         production.manifest.sounds?.find((c) => c.id === value)?.label ??
         shelf.find((s) => s.id === value)?.displayName
       );
+    },
+    jointsOf: (field) => objectJoints(film(), field).map((j) => ({ id: j.id, words: j.word })),
+    // A joint's words don't depend on the object, so any of the film's objects that has it says.
+    jointWord: (joint) => {
+      const f = film();
+      for (const type of f.production.program.types)
+        for (const field of type.fields) {
+          const found = objectJoints(f, field.id).find((j) => j.id === joint);
+          if (found) return found.word;
+        }
+      return splitWords(joint);
     },
   };
 }
