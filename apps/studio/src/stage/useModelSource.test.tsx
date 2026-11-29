@@ -3,6 +3,9 @@ import { browserHost, type HostInterface } from '@storystage/host';
 import { exampleProduction, type Production, type ProductionFiles } from '@storystage/production';
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { servingShelf, shelfSound, SHELF_DOOR, SHELF_WAVES } from '../sound/testing.ts';
+
+const SHELF_RAIN = shelfSound('kenney/Effect/rain', 'Rain', 4);
 import { useModelSource } from './useModelSource.ts';
 
 const host: HostInterface = {
@@ -63,6 +66,49 @@ describe('useModelSource', () => {
     await result.current.prepare(['class/Biped/gran']);
     expect(f.checks()).toBe(1);
     await waitFor(() => expect(result.current.refused.map((r) => r.name)).toEqual(['Gran']));
+  });
+
+  it('lists the shipped sound shelf, and reads a shelf sound’s file once (spec 17 section 2b)', async () => {
+    const folder = '/shelf-test';
+    const served = servingShelf(folder, [SHELF_WAVES, SHELF_DOOR]);
+    const { result } = renderHook(() =>
+      useModelSource({ ...host, backstageFolder: folder }, exampleProduction(), NO_FILES, {
+        fetch: served.fetch,
+      }),
+    );
+    expect(result.current.shelf).toEqual([]);
+    await waitFor(() =>
+      expect(result.current.shelf.map((s) => s.id)).toEqual([SHELF_WAVES.id, SHELF_DOOR.id]),
+    );
+    const bytes = await result.current.shelfBytes(SHELF_DOOR.id);
+    expect([...(bytes ?? [])]).toEqual([1, 2, 3]);
+    await result.current.shelfBytes(SHELF_DOOR.id);
+    expect(served.fetched.get(`${folder}/sounds/door-creak.mp3`)).toBe(1);
+    // One the shelf hasn't got plays as silence.
+    expect(await result.current.shelfBytes('kenney/Effect/nothing')).toBeNull();
+  });
+
+  it('keeps only the most recently played shelf files, up to its cap (S4: a 4 GB Chromebook)', async () => {
+    const folder = '/shelf-cap-test';
+    const served = servingShelf(folder, [SHELF_WAVES, SHELF_DOOR, SHELF_RAIN]);
+    const { result } = renderHook(() =>
+      useModelSource({ ...host, backstageFolder: folder }, exampleProduction(), NO_FILES, {
+        fetch: served.fetch,
+        // Two 3-byte files.
+        shelfKept: 6,
+      }),
+    );
+    await waitFor(() => expect(result.current.shelf).toHaveLength(3));
+    const times = (id: string) => served.fetched.get(`${folder}/sounds/${id}.mp3`) ?? 0;
+    await result.current.shelfBytes(SHELF_WAVES.id);
+    await result.current.shelfBytes(SHELF_DOOR.id);
+    // Waves played again is the most recent, so Door creak goes when Rain comes.
+    await result.current.shelfBytes(SHELF_WAVES.id);
+    await result.current.shelfBytes(SHELF_RAIN.id);
+    await result.current.shelfBytes(SHELF_WAVES.id);
+    expect(times('waves')).toBe(1);
+    await result.current.shelfBytes(SHELF_DOOR.id);
+    expect(times('door-creak')).toBe(2);
   });
 
   it('answers from the shipped Backstage first, and finds nothing it has not got', () => {

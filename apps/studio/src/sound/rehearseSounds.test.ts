@@ -6,6 +6,8 @@ import { NO_TIMINGS, withTiming } from '../production/runTiming.ts';
 import { sceneSeconds } from '../storyboard/edits.ts';
 import { FilmSounds } from './filmSounds.ts';
 import { lengthsOf, rehearseSounds, spokenOf, StudioSoundOut } from './rehearseSounds.ts';
+import { addCue, shelfCueSound } from './music.ts';
+import { SHELF_WAVES } from './testing.ts';
 
 // Rehearse's music and sounds in the studio (decision 0076, workplan 7.17; S3's LiveSounds).
 
@@ -99,6 +101,28 @@ describe('spokenOf', () => {
 });
 
 describe('rehearseSounds', () => {
+  it('reads a shelf sound’s file from the shelf (spec 17 section 2b)', async () => {
+    const p = exampleProduction();
+    const scene = p.manifest.runningOrder[0]!.scene;
+    const added = addCue(p, scene, shelfCueSound(SHELF_WAVES), 0);
+    if (!added.ok) throw new Error('not added');
+    const context = new FakeAudioContext();
+    const out = new StudioSoundOut(SOUND_MIX_DEFAULT, () => context);
+    const asked: string[] = [];
+    const played = rehearseSounds(added.production, () => ({
+      out: () => out.get(),
+      film: new FilmSounds(),
+      shelf: async (id) => {
+        asked.push(id);
+        return new Uint8Array([1, 2, 3]);
+      },
+      timings: NO_TIMINGS,
+    }))!;
+    await played.prepare([scene]);
+    expect(asked).toEqual([SHELF_WAVES.id]);
+    played.dispose();
+  });
+
   it('is nothing without an output', () => {
     const p = exampleProduction();
     const film = new FilmSounds();

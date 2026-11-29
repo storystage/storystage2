@@ -21,12 +21,12 @@ import {
   type MusicCue,
   type Production,
   type SceneId,
-  type SoundClip,
 } from '@storystage/production';
 import { Button } from '@storystage/ui';
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -42,6 +42,7 @@ import type { RehearsalState } from '../production/rehearsal.ts';
 import type { SceneTiming, TimedSound } from '../production/runTiming.ts';
 import { AddMusic } from './AddMusic.tsx';
 import { CueControls } from './CueControls.tsx';
+import { ShelfDialog, type ShelfSource } from './ShelfDialog.tsx';
 import type { FilmSounds } from './filmSounds.ts';
 import {
   addCue,
@@ -53,10 +54,14 @@ import {
   musicOf,
   partOf,
   removeCue,
+  shelfCueSound,
+  soundOf,
   rulerStep,
   SHORTEST_CUE,
   tenth,
   type CueChange,
+  type CueSound,
+  type ShelfLookup,
   type CueGrip,
   type HeardCue,
   type SceneLength,
@@ -117,11 +122,20 @@ export interface MusicProps {
   readonly onGoToBlock?: ((node: NodeId) => void) | undefined;
   /** Rehearse in this scene, if a run has been made: the playhead follows it while it runs. */
   readonly rehearse?: RehearseClock | null;
+  /** Backstage's sound shelf, for music from it (spec 17 section 2b). */
+  readonly shelf?: ShelfSource | undefined;
 }
 
 export function Music(props: MusicProps) {
   const { studio, scene, readOnly, sounds, player, onAnnounce, onGoToScene, onImport } = props;
-  const { timing = null, onGoToBlock, rehearse = null } = props;
+  const { timing = null, onGoToBlock, rehearse = null, shelf } = props;
+  const shelfSounds = shelf?.sounds;
+  // A shelf sound by id: its name and length, for a cue that plays it.
+  const lookup = useMemo<ShelfLookup>(() => {
+    const byId = new Map((shelfSounds ?? []).map((s) => [s.id, s]));
+    return (id) => byId.get(id);
+  }, [shelfSounds]);
+  const [fromShelf, setFromShelf] = useState(false);
   const following = rehearse !== null && FOLLOWS.includes(rehearse.status);
   const time = following ? rehearse.time : null;
   const p = studio.production;
@@ -204,10 +218,11 @@ export function Music(props: MusicProps) {
   const at = draft ? draft.index : chosen;
   const cue = at !== null ? (music[at] ?? null) : null;
 
-  const nameOf = (c: MusicCue) => clipOf(p, c)?.label ?? words.t('sound.missing');
+  const nameOf = (c: MusicCue) => soundOf(p, c, lookup)?.label ?? words.t('sound.missing');
+  // A shelf sound's file is read when it's first played; one the shelf hasn't got is missing.
   const missing = (c: MusicCue) => {
     const clip = clipOf(p, c);
-    return !clip || !sounds.bytes(clip);
+    return clip ? !sounds.bytes(clip) : !lookup(c.sound);
   };
 
   const refuse = (message: string) => {
@@ -237,11 +252,14 @@ export function Music(props: MusicProps) {
     patch: Partial<Omit<MusicCue, 'sound'>>,
     label: string,
     key?: string,
-  ) => apply(label, changeCue(latest.current, scene, index, patch), key);
+  ) => apply(label, changeCue(latest.current, scene, index, patch, lookup), key);
 
-  const add = (clip: SoundClip) => {
+  const add = (clip: CueSound) => {
     const label = words.t('sound.step.addMusic', { name: clip.label });
-    if (apply(label, addCue(latest.current, scene, clip, playhead))) setAdding(false);
+    if (apply(label, addCue(latest.current, scene, clip, playhead))) {
+      setAdding(false);
+      setFromShelf(false);
+    }
   };
 
   const remove = (index: number) => {
@@ -282,7 +300,7 @@ export function Music(props: MusicProps) {
     at = Math.max(0, at);
     if (at === now.start) return;
     const label = words.t('sound.step.moveCue', { name: nameOf(now), time: secondsWords(at) });
-    const moved = changeCue(latest.current, scene, h.index, { start: at });
+    const moved = changeCue(latest.current, scene, h.index, { start: at }, lookup);
     if (apply(label, moved, 'cue:bar')) {
       onAnnounce(label);
       // Past another cue, its bar is another in start order: focus follows it.
@@ -351,7 +369,7 @@ export function Music(props: MusicProps) {
     const dx = e.clientX - d.x0;
     if (!d.moved && Math.abs(dx) < DRAG_AFTER) return;
     d.moved = true;
-    const result = dragCue(d.base, scene, d.index, d.grip, dx / d.px);
+    const result = dragCue(d.base, scene, d.index, d.grip, dx / d.px, lookup);
     // Onto another cue's start, the drag stays where it last could be.
     if (!result.ok) return;
     d.last = { production: result.production, index: result.index, px: d.px };
@@ -509,7 +527,7 @@ export function Music(props: MusicProps) {
                     sounds={played}
                     kind={track === 'speech' ? 'speech' : 'sound'}
                     chosen={heardIndex}
-                    nameOf={(s) => heardName(p, s)}
+                    nameOf={(s) => heardName(p, s, lookup)}
                     onChoose={(i) => {
                       setChosen(null);
                       setHeardChosen({ sounds: played, index: i });
@@ -588,7 +606,7 @@ export function Music(props: MusicProps) {
                         </button>
                         {at === h.index &&
                           !readOnly &&
-                          gripsOf(h, widthOf(h), px, clipOf(shown, h.cue)).map((g) => (
+                          gripsOf(h, widthOf(h), px, soundOf(shown, h.cue, lookup)).map((g) => (
                             <div
                               key={g.grip}
                               className="sd-grip"
@@ -635,7 +653,7 @@ export function Music(props: MusicProps) {
       </div>
       {chosenSound && (
         <div className="sd-heard-chosen">
-          <p>{heardWords(chosenSound, heardName(p, chosenSound))}</p>
+          <p>{heardWords(chosenSound, heardName(p, chosenSound, lookup))}</p>
           {onGoToBlock && (
             <Button
               variant="secondary"
@@ -688,7 +706,7 @@ export function Music(props: MusicProps) {
           cue={cue}
           name={nameOf(cue)}
           scene={n}
-          clip={clipOf(p, cue)}
+          clip={soundOf(p, cue, lookup)}
           readOnly={readOnly}
           onChange={(patch, label, key) => change(at, patch, label, key)}
           onSeal={() => studio.seal()}
@@ -708,7 +726,27 @@ export function Music(props: MusicProps) {
             setAdding(false);
             onImport(playhead);
           }}
+          {...(shelfSounds && shelfSounds.length > 0
+            ? {
+                onShelf: () => {
+                  setAdding(false);
+                  setFromShelf(true);
+                },
+              }
+            : {})}
           onClose={() => setAdding(false)}
+        />
+      )}
+      {fromShelf && shelf && (
+        <ShelfDialog
+          sounds={shelf.sounds}
+          bytes={shelf.bytes}
+          player={player}
+          choose={words.t('sound.music.addOne')}
+          chooseNamed={(name) => words.t('sound.music.addNamed', { name })}
+          refusal={music.length >= SOUND_LIMITS.cues ? words.t('sound.music.fullAdd') : refusal}
+          onChoose={(s) => add(shelfCueSound(s))}
+          onClose={() => setFromShelf(false)}
         />
       )}
     </section>
@@ -716,7 +754,7 @@ export function Music(props: MusicProps) {
 }
 
 /** Where the chosen bar's handles and corners are, and the times each can say. */
-function gripsOf(h: HeardCue, width: number, px: number, clip: SoundClip | null) {
+function gripsOf(h: HeardCue, width: number, px: number, clip: CueSound | null) {
   const c = h.cue;
   const part = partOf(c);
   const x = (seconds: number) => Math.min(width, Math.max(0, seconds * px));
@@ -775,12 +813,13 @@ function gripLabel(grip: CueGrip, cue: MusicCue, name: string, scene: number): s
 }
 
 /** A bar's name: the sound, when it's heard, and what it does. */
-/** A speak line by its words; a sound by its name, from the film or its own. */
-function heardName(p: Production, s: TimedSound): string {
+/** A speak line by its words; a sound by its name, from the film, the shelf or its own id. */
+function heardName(p: Production, s: TimedSound, shelf: ShelfLookup): string {
   if (s.kind === 'speech') return words.t('sound.heard.line', { text: s.text ?? '' });
   if (s.missing) return words.t('sound.missing');
   const clip = p.manifest.sounds?.find((c) => c.id === s.ref);
-  return clip?.label ?? (s.ref ?? '').split('/').at(-1)!.replaceAll('-', ' ');
+  if (clip) return clip.label;
+  return shelf(s.ref ?? '')?.displayName ?? (s.ref ?? '').split('/').at(-1)!.replaceAll('-', ' ');
 }
 
 /** A speak line's or sound's bar, said: what it is and when it played. */

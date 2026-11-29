@@ -417,7 +417,19 @@ export function ProductionStage({
   const soundHere = studio !== undefined && sounds !== undefined;
   // Rehearse's music and sounds: read by the scene view's player each time it needs them.
   const sceneSounds: SceneSounds | undefined =
-    sounds && soundOut ? { out: () => soundOut.get(), film: sounds, timings } : undefined;
+    sounds && soundOut
+      ? {
+          out: () => soundOut.get(),
+          film: sounds,
+          timings,
+          // The shelf's sounds a cue or block plays (spec 17 section 2b).
+          ...(models ? { shelf: models.shelfBytes } : {}),
+        }
+      : undefined;
+  const shelf = useMemo(
+    () => (models ? { sounds: models.shelf, bytes: models.shelfBytes } : undefined),
+    [models],
+  );
   const shownView: CodeView = soundHere ? (view ?? ownView) : 'code';
   const changeView = (next: CodeView) => {
     setOwnView(next);
@@ -897,6 +909,7 @@ export function ProductionStage({
                         scene={scene}
                         timing={timingOf(timings, p, scene)}
                         rehearse={rehearse}
+                        shelf={shelf}
                         onGoToScene={
                           onPlaceChange && ((at) => onPlaceChange({ scene: at, frame: null }))
                         }

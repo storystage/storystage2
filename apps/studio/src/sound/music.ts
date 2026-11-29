@@ -32,8 +32,30 @@ export const tenth = (seconds: number) => Math.round(seconds * 10) / 10;
 const between = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const round = (seconds: number) => Math.round(seconds * 1000) / 1000;
 
+/**
+ * What a cue's sums need of the sound it plays: an imported clip, as trimmed, or a shelf sound,
+ * played whole (spec 17 section 2b), which `shelfCueSound` makes.
+ */
+export interface CueSound {
+  readonly id: string;
+  readonly label: string;
+  readonly trim: { readonly start: number; readonly end: number };
+}
+
+/** The shelf's sounds by id, as the timeline needs them: a name and the file's length. */
+export type ShelfLookup = (
+  id: string,
+) => { readonly displayName: string; readonly length: number } | undefined;
+
+/** A shelf sound as a cue plays it: the whole file. */
+export const shelfCueSound = (s: {
+  readonly id: string;
+  readonly displayName: string;
+  readonly length: number;
+}): CueSound => ({ id: s.id, label: s.displayName, trim: { start: 0, end: s.length } });
+
 /** A new cue: the whole trimmed sound from `start`, at full volume, no fades or loop. */
-export const cueFor = (clip: SoundClip, start: number): MusicCue => ({
+export const cueFor = (clip: CueSound, start: number): MusicCue => ({
   sound: clip.id,
   start: tenth(between(start, 0, LATEST_START)),
   from: 0,
@@ -51,7 +73,7 @@ export type CueChange =
   | { readonly ok: false; readonly reason: 'full' | 'gone' };
 
 /** `clip` as a new cue at `start`, unless music starts then or the scene has all it can hold. */
-export function addCue(p: Production, scene: SceneId, clip: SoundClip, start: number): CueChange {
+export function addCue(p: Production, scene: SceneId, clip: CueSound, start: number): CueChange {
   const music = musicOf(p, scene);
   if (music.length >= SOUND_LIMITS.cues) return { ok: false, reason: 'full' };
   const cue = cueFor(clip, start);
@@ -70,13 +92,13 @@ export function changeCue(
   scene: SceneId,
   index: number,
   patch: Partial<Omit<MusicCue, 'sound'>>,
-  clipLength?: number,
+  shelf?: ShelfLookup,
 ): CueChange {
   const music = musicOf(p, scene);
   const old = music[index];
   if (!old) return { ok: false, reason: 'gone' };
-  const clip = clipOf(p, old);
-  const length = clipLength ?? (clip ? trimmedOf(clip) : Math.max(old.to, patch.to ?? 0));
+  const sound = soundOf(p, old, shelf);
+  const length = sound ? trimmedOf(sound) : Math.max(old.to, patch.to ?? 0);
   const start = tenth(between(patch.start ?? old.start, 0, LATEST_START));
   // Each end of the part moves alone, as far as the other allows.
   const from = round(between(patch.from ?? old.from, 0, old.to - SHORTEST_CUE));
@@ -124,25 +146,26 @@ export function dragCue(
   index: number,
   grip: CueGrip,
   seconds: number,
+  shelf?: ShelfLookup,
 ): CueChange {
   const old = musicOf(p, scene)[index];
   if (!old) return { ok: false, reason: 'gone' };
   const by = tenth(seconds);
   switch (grip) {
     case 'move':
-      return changeCue(p, scene, index, { start: old.start + by });
+      return changeCue(p, scene, index, { start: old.start + by }, shelf);
     case 'from': {
       const d = round(
         between(by, -Math.min(old.from, old.start), old.to - SHORTEST_CUE - old.from),
       );
-      return changeCue(p, scene, index, { start: old.start + d, from: old.from + d });
+      return changeCue(p, scene, index, { start: old.start + d, from: old.from + d }, shelf);
     }
     case 'to':
-      return changeCue(p, scene, index, { to: old.to + by });
+      return changeCue(p, scene, index, { to: old.to + by }, shelf);
     case 'fadeIn':
-      return changeCue(p, scene, index, { fadeIn: old.fadeIn + by });
+      return changeCue(p, scene, index, { fadeIn: old.fadeIn + by }, shelf);
     case 'fadeOut':
-      return changeCue(p, scene, index, { fadeOut: old.fadeOut - by });
+      return changeCue(p, scene, index, { fadeOut: old.fadeOut - by }, shelf);
   }
 }
 
@@ -166,11 +189,19 @@ function placed(
 }
 
 /** How long a sound plays as trimmed. */
-export const trimmedOf = (clip: SoundClip) => round(clip.trim.end - clip.trim.start);
+export const trimmedOf = (clip: CueSound) => round(clip.trim.end - clip.trim.start);
 
 /** The film's sound a cue plays, or `null` when the film hasn't got it. */
 export const clipOf = (p: Production, cue: MusicCue): SoundClip | null =>
   p.manifest.sounds?.find((c) => c.id === cue.sound) ?? null;
+
+/** The sound a cue plays: the film's own, or the shelf's, or `null` when neither has it. */
+export function soundOf(p: Production, cue: MusicCue, shelf?: ShelfLookup): CueSound | null {
+  const clip = clipOf(p, cue);
+  if (clip) return clip;
+  const onShelf = shelf?.(cue.sound);
+  return onShelf ? shelfCueSound({ id: cue.sound, ...onShelf }) : null;
+}
 
 const RULER_STEPS = [1, 2, 5, 10, 15, 30, 60];
 

@@ -60,6 +60,8 @@ const models: ModelSourceHandle = {
   catalogue: [],
   thumbnail: () => null,
   sketch: () => null,
+  shelf: [],
+  shelfBytes: async () => null,
 };
 const host = { program: () => exampleProduction().program } as unknown as EditorHost;
 

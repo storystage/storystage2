@@ -20,7 +20,8 @@ import type { SoundPlayer } from './player.ts';
 import type { SoundReading } from './readSound.ts';
 import { SoundView } from './SoundView.tsx';
 import type { RehearseClock } from './Music.tsx';
-import { playedInScene2, RAIN } from './testing.ts';
+import { playedInScene2, RAIN, SHELF_DOOR, SHELF_WAVES } from './testing.ts';
+import type { ShelfSound } from '@storystage/backstage';
 
 // Sounds in this film, importing and removing (07-ux 7.7).
 
@@ -64,6 +65,7 @@ function open(
     scene?: SceneId;
     timing?: SceneTiming;
     rehearse?: () => RehearseClock | null;
+    shelf?: readonly ShelfSound[];
   } = {},
 ): Opened {
   const sounds = new FilmSounds();
@@ -97,6 +99,9 @@ function open(
         timing={options.timing ?? null}
         onGoToScene={onGoToScene}
         rehearse={options.rehearse?.() ?? null}
+        {...(options.shelf
+          ? { shelf: { sounds: options.shelf, bytes: async () => new Uint8Array([1, 2, 3]) } }
+          : {})}
       />
     );
   }
@@ -635,6 +640,55 @@ describe('SoundView: the playhead follows Rehearse (07-ux 7.7)', () => {
     clock = null;
     rerender();
     expect(time).toHaveProperty('value', '1');
+  });
+});
+
+describe('SoundView: music from the shelf (the owner’s choice, 29 Nov)', () => {
+  it('adds a shelf sound at the playhead from Add music…, named as the shelf names it', async () => {
+    const user = userEvent.setup();
+    const { studio } = open(exampleProduction(), { shelf: [SHELF_WAVES, SHELF_DOOR] });
+    await user.click(screen.getByRole('button', { name: 'Add music…' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Add music' })).getByRole('button', {
+        name: 'From the shelf…',
+      }),
+    );
+    const shelf = screen.getByRole('dialog', { name: 'The sound shelf' });
+    await user.click(within(shelf).getByRole('button', { name: 'Add Waves' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(firstMusic(studio())).toEqual([
+      expect.objectContaining({ sound: SHELF_WAVES.id, start: 0, from: 0, to: 30 }),
+    ]);
+    expect(studio().undoLabel).toBe('Add music Waves');
+    const bar = within(musicTrack()).getByRole('button', { name: /^Waves/ });
+    expect(bar.getAttribute('data-missing')).toBeNull();
+  });
+
+  it('names a shelf sound a block played as the shelf names it', () => {
+    open(exampleProduction(), {
+      shelf: [SHELF_DOOR],
+      timing: {
+        changed: false,
+        timing: {
+          whole: true,
+          length: 3,
+          sounds: [
+            { node: nodeId('play1'), kind: 'sound', start: 1, length: 1.5, ref: SHELF_DOOR.id },
+          ],
+        },
+      },
+    });
+    const effects = within(timeline()).getByRole('list', { name: 'Sound FX' });
+    expect(
+      within(effects).getByRole('button', { name: 'Door creak, 1 to 2.5 seconds' }),
+    ).toBeTruthy();
+  });
+
+  it('offers no shelf when Backstage has none', async () => {
+    const user = userEvent.setup();
+    open(exampleProduction());
+    await user.click(screen.getByRole('button', { name: 'Add music…' }));
+    expect(screen.queryByRole('button', { name: 'From the shelf…' })).toBeNull();
   });
 });
 

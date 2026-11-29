@@ -4,11 +4,11 @@
  * scene, and Remove. Each change is one undo step; a run of keys on one control is one step until
  * focus leaves it, named where it stopped.
  */
-import type { MusicCue, SoundClip } from '@storystage/production';
+import type { MusicCue } from '@storystage/production';
 import { Button, Toggle } from '@storystage/ui';
 import { Input, Label, NumberField } from 'react-aria-components';
 import { words } from '../strings.ts';
-import { LATEST_START, SHORTEST_CUE, tenth, trimmedOf } from './music.ts';
+import { LATEST_START, SHORTEST_CUE, tenth, trimmedOf, type CueSound } from './music.ts';
 import { PercentControl } from './PercentControl.tsx';
 import { secondsWords } from './TrimDialog.tsx';
 import './sound.css';
@@ -22,7 +22,8 @@ export interface CueControlsProps {
   /** The scene's number, for "Trim Rain in scene 1". */
   readonly scene: number;
   /** The sound it plays, for how much of it there is; `null` when the film hasn't got it. */
-  readonly clip: SoundClip | null;
+  /** The sound it plays, the film's or the shelf's, or `null` when neither has it. */
+  readonly clip: CueSound | null;
   readonly readOnly: boolean;
   /** A change, its step's name, and the key a run of changes to one control shares. */
   readonly onChange: (patch: Patch, label: string, key?: string) => void;

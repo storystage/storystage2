@@ -13,6 +13,11 @@
  * later (one imported in Settings while the tab stays mounted) is found too. Its identity never
  * changes, so a stage made with it keeps working as Backstages open and films change. Until the
  * shipped Backstage opens, or if it can't, scenes show stand-ins for its models.
+ *
+ * The shipped Backstage's sound shelf (manifest 2.5.0) is listed here too. A shelf sound's file is
+ * fetched when it's played, and the most recently played are kept, up to `SHELF_KEPT_BYTES`: the
+ * shelf is about 200 MB and a piece of music up to about 15 MB, and a learner trying piece after
+ * piece in the shelf dialog mustn't fill a 4 GB Chromebook (S4's review).
  */
 import {
   filmBackstage,
@@ -23,6 +28,7 @@ import {
   type ClassBackstageView,
   type Facing,
   type DisposableBackstage,
+  type ShelfSound,
 } from '@storystage/backstage';
 import {
   checkFilmInWorker,
@@ -59,17 +65,30 @@ export interface ModelSourceHandle {
    * `pose` or standing. A class model's is `null` until it's prepared.
    */
   sketch(id: BackstageId, facing: Facing, pose: string | null): string | null;
+  /** The shipped Backstage's sound shelf (spec 17 section 2b). Empty until it opens. */
+  readonly shelf: readonly ShelfSound[];
+  /**
+   * A shelf sound's file, fetched the first time and kept, or `null` if the shelf hasn't got it
+   * or it can't be read: it plays as silence (rule 2).
+   */
+  shelfBytes(id: string): Promise<Uint8Array | null>;
 }
+
+/** How much of the shelf's files is kept in memory, the most recently played first. */
+export const SHELF_KEPT_BYTES = 32 * 1024 * 1024;
 
 export interface ModelSourceOptions {
   /** For tests: how the shipped Backstage's `backstage.json` is fetched. */
   readonly fetch?: typeof globalThis.fetch;
+  /** For tests: how many bytes of shelf files are kept (`SHELF_KEPT_BYTES`). */
+  readonly shelfKept?: number;
   /** For tests: the import worker that checks a film's packed models. */
   readonly startWorker?: () => ImportWorker;
 }
 
 const NOTHING_REFUSED: readonly RefusedModel[] = [];
 const NO_ITEMS: readonly BackstageItem[] = [];
+const NO_SOUNDS: readonly ShelfSound[] = [];
 
 export function useModelSource(
   host: HostInterface,
@@ -77,13 +96,18 @@ export function useModelSource(
   files: ProductionFiles,
   options: ModelSourceOptions = {},
 ): ModelSourceHandle {
-  const { fetch, startWorker = startImportWorker } = options;
+  const { fetch, startWorker = startImportWorker, shelfKept = SHELF_KEPT_BYTES } = options;
   const shipped = useRef<Backstage | null>(null);
   const film = useRef<Backstage | null>(null);
   const classView = useRef<ClassBackstageView | null>(null);
   const [refused, setRefused] = useState<readonly RefusedModel[]>(NOTHING_REFUSED);
   // Listed again whenever a Backstage opens.
   const [catalogue, setCatalogue] = useState<readonly BackstageItem[]>(NO_ITEMS);
+  const [shelf, setShelf] = useState<readonly ShelfSound[]>(NO_SOUNDS);
+  // Shelf sounds' files, in the order they were last asked for: `size` once read.
+  const shelfFiles = useRef(
+    new Map<string, { readonly read: Promise<Uint8Array | null>; size: number }>(),
+  );
   const listCatalogue = useCallback(() => {
     const seen = new Set<string>();
     const items: BackstageItem[] = [];
@@ -104,6 +128,7 @@ export function useModelSource(
         if (!live) return;
         shipped.current = b;
         listCatalogue();
+        setShelf(b.sounds.length > 0 ? b.sounds : NO_SOUNDS);
       },
       // Missing or damaged: stand-ins show, and the rough cut still plays.
       () => undefined,
@@ -222,8 +247,49 @@ export function useModelSource(
         await checkFilm();
         await classView.current?.prepare(ids);
       },
+      shelfBytes: (id: string): Promise<Uint8Array | null> => {
+        const files = shelfFiles.current;
+        const kept = files.get(id);
+        if (kept) {
+          // The most recently asked for goes last, so it's the last to go.
+          files.delete(id);
+          files.set(id, kept);
+          return kept.read;
+        }
+        const file = shipped.current?.sound(id);
+        if (!file) return Promise.resolve(null);
+        const entry = {
+          size: 0,
+          read: (fetch ?? globalThis.fetch)(file.url)
+            .then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : null))
+            .catch(() => null)
+            .then((bytes) => {
+              // One that couldn't be read is asked for again next time.
+              if (bytes === null) {
+                if (files.get(id) === entry) files.delete(id);
+                return null;
+              }
+              entry.size = bytes.length;
+              // Over the cap, the least recently asked for go, never this one.
+              let total = 0;
+              for (const f of files.values()) total += f.size;
+              for (const [other, f] of files) {
+                if (total <= shelfKept) break;
+                if (other === id || f.size === 0) continue;
+                files.delete(other);
+                total -= f.size;
+              }
+              return bytes;
+            }),
+        };
+        files.set(id, entry);
+        return entry.read;
+      },
     }),
-    [checkFilm],
+    [checkFilm, fetch, shelfKept],
   );
-  return useMemo(() => ({ ...handle, refused, catalogue }), [handle, refused, catalogue]);
+  return useMemo(
+    () => ({ ...handle, refused, catalogue, shelf }),
+    [handle, refused, catalogue, shelf],
+  );
 }
