@@ -34,6 +34,7 @@ import { choiceOf, LicenceDialog, licenceWord } from './SoundLicence.tsx';
 import { secondsWords, TrimDialog } from './TrimDialog.tsx';
 import { addCue } from './music.ts';
 import { Music, type RehearseClock } from './Music.tsx';
+import type { ShelfSource } from './ShelfDialog.tsx';
 import { Volumes } from './Volumes.tsx';
 import './sound.css';
 
@@ -57,6 +58,8 @@ export interface SoundViewProps {
   readonly onGoToScene?: ((scene: SceneId) => void) | undefined;
   /** Rehearse in this scene, for the playhead to follow. */
   readonly rehearse?: RehearseClock | null;
+  /** Backstage's sound shelf (spec 17 section 2b), for music from it. */
+  readonly shelf?: ShelfSource | undefined;
   /** The device's own, unless a test gives others. */
   readonly player?: SoundPlayer;
   readonly reading?: SoundReading;
@@ -87,6 +90,7 @@ export function SoundView({
   timing,
   onGoToScene,
   rehearse = null,
+  shelf,
   player: given,
   reading = DEVICE_READING,
 }: SoundViewProps) {
@@ -242,6 +246,7 @@ export function SoundView({
         timing={timing ?? null}
         onImport={(start) => importFile(start)}
         rehearse={rehearse}
+        shelf={shelf}
       />
       <h3 className="sd-heading" id="sd-film-title">
         {words.t('sound.film.title')}

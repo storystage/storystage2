@@ -1,7 +1,8 @@
 /**
  * Add music… (`07-ux.md` section 7.7): the film's sounds by name, each with Play and Stop and Add,
- * and Import a sound…. The cue starts at the playhead and plays the whole trimmed sound. The
- * Backstage shelf's sounds join the list when it has them (S4, 11.7).
+ * **From the shelf…** when Backstage's sound shelf has sounds (its own dialog, the owner's choice of
+ * 29 Nov 2026), and Import a sound…. The cue starts at the playhead and plays the whole trimmed
+ * sound.
  */
 import type { SoundClip } from '@storystage/production';
 import { Button, Dialog } from '@storystage/ui';
@@ -25,11 +26,13 @@ export interface AddMusicProps {
   readonly refusal: string | null;
   readonly onAdd: (clip: SoundClip) => void;
   readonly onImport: () => void;
+  /** From the shelf…: Backstage's sound shelf, when it has sounds (spec 17 section 2b). */
+  readonly onShelf?: () => void;
   readonly onClose: () => void;
 }
 
 export function AddMusic(props: AddMusicProps) {
-  const { clips, sounds, player, start, full, refusal, onAdd, onImport, onClose } = props;
+  const { clips, sounds, player, start, full, refusal, onAdd, onImport, onShelf, onClose } = props;
   const [playing, setPlaying] = useState<string | null>(null);
   useEffect(() => () => player.stop(), [player]);
   const stop = () => {
@@ -116,6 +119,19 @@ export function AddMusic(props: AddMusicProps) {
           </ul>
         )}
         <div className="sd-actions">
+          {onShelf && (
+            <Button
+              variant="secondary"
+              icon="music_note"
+              isDisabled={full}
+              onPress={() => {
+                stop();
+                onShelf();
+              }}
+            >
+              {words.t('sound.shelf.open')}
+            </Button>
+          )}
           <Button
             variant="secondary"
             icon="upload_file"

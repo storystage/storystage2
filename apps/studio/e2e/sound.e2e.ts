@@ -498,6 +498,66 @@ async function addRainMusic(page: Page, sound: Locator) {
   await expect(undoButton(page)).toHaveText('Undo: Add music rain');
 }
 
+test('music from the shelf: found, heard, added at the playhead and named on the timeline', async ({
+  page,
+}) => {
+  // The owner's choice of 29 Nov: a shelf dialog. Backstage here has two sounds on its shelf and
+  // no models; the MP3s aren't there, so Play says it can't be played.
+  const shelfSound = (id: string, displayName: string, length: number) => ({
+    id,
+    displayName,
+    themes: ['sea'],
+    files: { sound: `sounds/${id.split('/').at(-1)}.mp3` },
+    length,
+    bytes: 3,
+    licence: 'CC0-1.0',
+    credit: `${displayName} (CC0)`,
+    source: { url: 'https://sounds.example.org/' },
+    origin: 'shipped',
+  });
+  await page.route(
+    (url) => url.pathname.startsWith('/backstage/'),
+    (route) =>
+      route.request().url().endsWith('/backstage/backstage.json')
+        ? route.fulfill({
+            json: {
+              manifestVersion: '2.5.0',
+              items: [],
+              sounds: [
+                shelfSound('kenney/Music/waves', 'Waves', 30),
+                shelfSound('kenney/Effect/door-creak', 'Door creak', 1.5),
+              ],
+            },
+          })
+        : route.fulfill({ status: 404 }),
+  );
+  const sound = await openSound(page);
+  await sound.getByRole('textbox', { name: 'Time' }).fill('2');
+  await sound.getByRole('textbox', { name: 'Time' }).press('Enter');
+  await sound.getByRole('button', { name: 'Add music…' }).click();
+  await page
+    .getByRole('dialog', { name: 'Add music' })
+    .getByRole('button', { name: 'From the shelf…' })
+    .click();
+  const shelf = page.getByRole('dialog', { name: 'The sound shelf' });
+  await expect(shelf.getByRole('heading', { name: 'Music' })).toBeVisible();
+  await expect(shelf.getByRole('heading', { name: 'Sound effects' })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+  expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  await shelf.getByRole('searchbox', { name: 'Find a sound' }).fill('sea');
+  await expect(shelf.getByRole('listitem')).toHaveCount(2);
+  await shelf.getByRole('searchbox', { name: 'Find a sound' }).fill('door');
+  await expect(shelf.getByRole('listitem')).toHaveCount(1);
+  await shelf.getByRole('searchbox', { name: 'Find a sound' }).fill('');
+  await shelf.getByRole('button', { name: 'Play Waves' }).click();
+  await expect(shelf.getByText('Waves can’t be played on this device.')).toBeVisible();
+  await shelf.getByRole('button', { name: 'Add Waves' }).click();
+  await expect(shelf).toBeHidden();
+  await expect(undoButton(page)).toHaveText('Undo: Add music Waves');
+  const timeline = sound.getByRole('region', { name: 'Scene 1’s music' });
+  await expect(timeline.getByRole('button', { name: 'Waves, 2 to 32 seconds' })).toBeVisible();
+});
+
 test('the playhead follows Rehearse, and is the learner’s again once it ends', async ({ page }) => {
   // 07-ux 7.7: while Rehearse runs, the playhead is where it is; while nothing runs, the Time box
   // and the ruler move it.

@@ -8,8 +8,17 @@ import {
   type SceneId,
 } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
-import { addCue, changeCue, cueFor, dragCue, removeCue, rulerStep } from './music.ts';
-import { RAIN } from './testing.ts';
+import {
+  addCue,
+  changeCue,
+  cueFor,
+  dragCue,
+  removeCue,
+  rulerStep,
+  shelfCueSound,
+  soundOf,
+} from './music.ts';
+import { RAIN, SHELF_WAVES } from './testing.ts';
 
 // The music timeline's cue changes (07-ux 7.7). Where each cue is heard is @storystage/sound's.
 
@@ -133,5 +142,35 @@ describe('rulerStep', () => {
     expect(rulerStep(80)).toBe(1);
     expect(rulerStep(20)).toBe(5);
     expect(rulerStep(4)).toBe(15);
+  });
+});
+
+describe('a shelf sound as music (spec 17 section 2b)', () => {
+  const shelf = (id: string) => (id === SHELF_WAVES.id ? SHELF_WAVES : undefined);
+
+  it('plays whole, from 0 to its length, named as the shelf names it', () => {
+    const added = addCue(p0, s1, shelfCueSound(SHELF_WAVES), 2);
+    if (!added.ok) throw new Error('not added');
+    const cue = added.production.scenes.find((s) => s.id === s1)!.music![0]!;
+    expect(cue).toMatchObject({ sound: SHELF_WAVES.id, start: 2, from: 0, to: 30 });
+    expect(soundOf(added.production, cue, shelf)).toEqual({
+      id: SHELF_WAVES.id,
+      label: 'Waves',
+      trim: { start: 0, end: 30 },
+    });
+    // The film's own sounds come first; one neither has is nothing.
+    expect(soundOf(p0, cueFor(RAIN, 0), shelf)?.label).toBe('Rain');
+    expect(soundOf(p0, { ...cue, sound: 'kenney/Music/gone' }, shelf)).toBeNull();
+  });
+
+  it('keeps a shelf cue within its file', () => {
+    const added = addCue(p0, s1, shelfCueSound(SHELF_WAVES), 0);
+    if (!added.ok) throw new Error('not added');
+    const longer = changeCue(added.production, s1, 0, { to: 45 }, shelf);
+    if (!longer.ok) throw new Error('not changed');
+    expect(longer.production.scenes.find((s) => s.id === s1)!.music![0]!.to).toBe(30);
+    const dragged = dragCue(added.production, s1, 0, 'to', 20, shelf);
+    if (!dragged.ok) throw new Error('not dragged');
+    expect(dragged.production.scenes.find((s) => s.id === s1)!.music![0]!.to).toBe(30);
   });
 });

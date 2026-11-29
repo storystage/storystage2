@@ -15,6 +15,12 @@ import type { SoundPlayer } from './player.ts';
 import { secondsWords } from './TrimDialog.tsx';
 import './sound.css';
 
+/** The shelf as the studio has it: its sounds, and each one's file once it's asked for. */
+export interface ShelfSource {
+  readonly sounds: readonly ShelfSound[];
+  readonly bytes: (id: string) => Promise<Uint8Array | null>;
+}
+
 export interface ShelfDialogProps {
   readonly sounds: readonly ShelfSound[];
   /** A sound's file, read the first time it's played: `null` if it can't be. */
