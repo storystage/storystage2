@@ -177,6 +177,7 @@ impl PolicyInForce {
             dictation: false,
             cap_action: CapAction::Off,
             import: BackstageImport::Off,
+            search: false,
             channel: UpdateChannel::Off,
             ..Settings::default()
         };
