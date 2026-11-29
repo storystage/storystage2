@@ -86,6 +86,17 @@ interface Voice {
 const MICROS = 1_000_000;
 
 /**
+ * A loop's end this near its file's decoded end is that end: a shelf sound's `length` is given
+ * to the millisecond (spec 17 section 2b, rule 4), so a loop of the whole file would otherwise
+ * stop up to half a millisecond short of it at every repeat.
+ */
+export const LOOP_END_SNAP_SECONDS = 0.001;
+
+/** Where a loop of `buffer` ends: its decoded end, when `to` is within a millisecond of it. */
+export const loopEndOf = (to: number, buffer: BufferLike): number =>
+  Math.abs(buffer.duration - to) <= LOOP_END_SNAP_SECONDS ? buffer.duration : to;
+
+/**
  * How long after its start a line from the last run waits to be known live, in film seconds,
  * and how near a live line's start must be to it to be that line. The runtime gives a line a
  * moment ahead of the picture (its lookahead, 0.1 s), less a frame; this leaves room for a frame
@@ -434,8 +445,11 @@ export class LiveSounds {
     }
   }
 
-  #start(key: string, w: Wanted, buffer: BufferLike, now: number): void {
+  #start(key: string, wanted: Wanted, buffer: BufferLike, now: number): void {
     const { out } = this.#options;
+    // A loop of the whole file joins where its decoded audio ends, sample for sample.
+    const to = wanted.loop ? loopEndOf(wanted.to, buffer) : wanted.to;
+    const w = to === wanted.to ? wanted : { ...wanted, to };
     const from = Math.max(now, w.start);
     const source = out.context.createBufferSource();
     const gain = out.context.createGain();

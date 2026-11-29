@@ -79,6 +79,26 @@ describe('LiveSounds', () => {
     expect(level(rain!, 3)).toBe(0);
   });
 
+  it('loops a whole file to its decoded end, though its length is given to the millisecond', async () => {
+    // A shelf sound: no clip in the film, so no trim; its file decodes to 40 s (the fake's bytes).
+    const shelf = 'kenney/Music/rain-loop';
+    const whole = cue(0, { sound: shelf, to: 39.9996, loop: true });
+    const part = cue(0, { sound: shelf, to: 30, loop: true });
+    for (const [c, end] of [
+      [whole, 40],
+      [part, 30],
+    ] as const) {
+      const { ctx, sounds } = await rig(withCues(s1, [c]), {
+        bytes: (s) => (s === shelf ? new Uint8Array(40) : null),
+      });
+      sounds.scene(s1, 0);
+      sounds.play(0, 1);
+      await flush();
+      const [loop] = ctx.sources;
+      expect([loop!.loopStart, loop!.loopEnd]).toEqual([0, end]);
+    }
+  });
+
   it('keeps a cue that carries on playing over the cut, until the next cue takes over', async () => {
     const p = withCues(s2, [cue(2)], withCues(s1, [cue(0, { loop: true, carriesOn: true })]));
     const { ctx, sounds, level } = await rig(p);
