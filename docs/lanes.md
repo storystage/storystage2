@@ -310,8 +310,10 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S5 Studio interface
 - In review:
-  - 29 Nov (this PR): the lane log, for #758 and #762.
+  - 29 Nov (this PR): the lane log, for #771.
 - Merged:
+  - 29 Nov (#771, approved by S3, merged by the owner; 07-ux §7.7's seventh part): **the Sound view's playhead follows Rehearse**: while a run in the scene is starting, playing or paused, the line moves each frame (`Rehearsal.time()`, read through SceneView's `onClock`), the Time box shows it to a tenth and is read-only, a ruler click doesn't move it, and the timeline holds its zoom and scrolls to keep it in sight; ended or stopped, it stays where the run got to and is the learner's again. Also `rehearseSounds` falls back to `NO_TIMINGS` (S3's nit on #749).
+  - 29 Nov (#766, merged by the owner): the lane log, for #758 and #762.
   - 29 Nov (#762, approved by S4, merged by the owner; on S4's #751, format 1.11.0; the owner's choice of 29 Nov; 07-ux §7.7's seventh part): **where an imported sound came from**: the trim dialog asks the licence from the models' short list, its page and, for CC0 and the CC BY licences, who made it, with nothing chosen to start with; Add sound says what's missing. The licence is given last, once the name is final (`licensedSound` after `freeLabel`). **Sounds in this film** says each sound's licence and has **Where it came from…**, one undo step (`withSoundLicence`); a CC BY maker is asked again, as for models (S4). `SoundLicence.tsx`.
   - 29 Nov (#758, merged by the owner; found by S2): the hand-built clip in `sceneView.test.tsx` gets its licence and credit, after #739 and #751 crossed and main's studio typecheck failed.
   - 28 Nov (#754, merged by the owner): the lane log, for #748 and #749.
