@@ -9,8 +9,10 @@ publish = false
 name = "spike_android_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+# Kept to the minor versions the app's Cargo.lock has (tauri 2.12.4, tauri-build 2.7.3), as in
+# spike 1.6: with no lock of its own, `"2"` takes each new Tauri as it comes out. Move both with the app.
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "~2.7", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "~2.12", features = [] }

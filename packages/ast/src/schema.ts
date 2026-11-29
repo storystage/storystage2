@@ -84,7 +84,8 @@ const typed = (kind: string, properties: Readonly<Record<string, Schema>>): Sche
 
 export const PROGRAM_SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
-  $id: 'https://storystage.github.io/storystage2/schema/program.json',
+  // Where the open specification publishes it (decision 0055), numbered by the format's major version.
+  $id: 'https://storystage.org/spec/program/1/program.schema.json',
   title: 'StoryStage program',
   type: 'object',
   required: ['schemaVersion', 'types'],
