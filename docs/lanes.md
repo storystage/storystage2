@@ -308,8 +308,11 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S5 Studio interface
 - In review:
-  - 28 Nov (this PR): the lane log, for #748 and #749.
+  - 29 Nov (this PR): the lane log, for #758 and #762.
 - Merged:
+  - 29 Nov (#762, approved by S4, merged by the owner; on S4's #751, format 1.11.0; the owner's choice of 29 Nov; 07-ux §7.7's seventh part): **where an imported sound came from**: the trim dialog asks the licence from the models' short list, its page and, for CC0 and the CC BY licences, who made it, with nothing chosen to start with; Add sound says what's missing. The licence is given last, once the name is final (`licensedSound` after `freeLabel`). **Sounds in this film** says each sound's licence and has **Where it came from…**, one undo step (`withSoundLicence`); a CC BY maker is asked again, as for models (S4). `SoundLicence.tsx`.
+  - 29 Nov (#758, merged by the owner; found by S2): the hand-built clip in `sceneView.test.tsx` gets its licence and credit, after #739 and #751 crossed and main's studio typecheck failed.
+  - 28 Nov (#754, merged by the owner): the lane log, for #748 and #749.
   - 28 Nov (#749, approved by S3, merged by the owner; on S3's #740 and S2's #731; 07-ux §7.7's sixth part): **Rehearse's music goes down under voiced speak lines**: a scene's lines from its last whole run of the code as it is now at its start (`spokenOf`), and each line as the runtime gets to it (`speech`); only lines the voices have the sound for (`Voices.voiced`). S3's #753 brings the music back up when a line from the last run doesn't come.
   - 28 Nov (#748, approved by S4, merged by the owner; on S4's #741): the model import dialog says a page is optional for "Not sure" too.
   - 28 Nov (#746, merged by the owner): the lane log, for #733, #736 and #739.
