@@ -104,6 +104,7 @@ function overBytes(
     // A class imports a sound into a film, not into Backstage (spec 17 section 2b).
     sounds: [],
     sound: () => null,
+    soundCredits: () => [],
   };
   return {
     backstage,

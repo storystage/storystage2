@@ -17,7 +17,12 @@
  * across the scene (`packages/stage`). The manifest is read once a session.
  */
 import { catalogueText } from './catalogue.ts';
-import { creditsBySection, type CreditSection } from './credits.ts';
+import {
+  creditsBySection,
+  shelfCredits,
+  type CreditSection,
+  type SoundCreditSection,
+} from './credits.ts';
 import {
   MANIFEST_VERSION,
   validateManifest,
@@ -73,6 +78,8 @@ export interface Backstage {
    * Backstage, or one taken off the shelf, plays as silence (spec 17 section 2b, rule 2).
    */
   sound(id: string): BackstageSound | null;
+  /** Credits for every shelf sound, under Music and Sound effects, for the About screen after the models (rule 7). */
+  soundCredits(): SoundCreditSection[];
 }
 
 export type BackstageErrorCode = 'missing' | 'damaged';
@@ -134,6 +141,7 @@ export function backstageFrom(manifest: BackstageManifest, folder: string): Back
       const s = soundsById.get(id);
       return s ? { url: address(folder, s.files.sound), length: s.length } : null;
     },
+    soundCredits: () => shelfCredits([...soundsById.values()]),
     item: (id) => byId.get(id),
     find(id) {
       const i = byId.get(id);
@@ -219,10 +227,12 @@ export function combineBackstages(...backstages: readonly Backstage[]): Backstag
   const soundOwner = new Map<string, Backstage>();
   for (const b of backstages)
     for (const s of b.sounds) if (!soundOwner.has(s.id)) soundOwner.set(s.id, b);
+  const sounds = [...soundOwner].map(([id, b]) => b.sounds.find((s) => s.id === id)!);
   return {
     items,
-    sounds: [...soundOwner].map(([id, b]) => b.sounds.find((s) => s.id === id)!),
+    sounds,
     sound: (id) => soundOwner.get(id)?.sound(id) ?? null,
+    soundCredits: () => shelfCredits(sounds),
     item: (id) => owner.get(id)?.item(id),
     find: (id) => owner.get(id)?.find(id) ?? null,
     thumbnail: (id) => owner.get(id)?.thumbnail(id) ?? null,

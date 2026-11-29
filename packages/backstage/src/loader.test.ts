@@ -273,3 +273,35 @@ describe('the sound shelf (manifest 2.5.0; spec 17 section 2b)', () => {
     expect(both.sound('freesound/Effect/thunder')).toBeNull();
   });
 });
+
+describe('the shelf on the About screen (rule 7)', () => {
+  it('gives the shelf sounds’ credits, and none for a class’s Backstage', () => {
+    const tick = {
+      id: 'kenney/Effect/tick',
+      displayName: 'Tick',
+      themes: [],
+      files: { sound: 'sounds/kenney/Effect/tick.mp3' },
+      length: 0.2,
+      bytes: 3200,
+      licence: 'CC0-1.0',
+      credit: 'Tick by Kenney (CC0)',
+      source: { url: 'https://kenney.nl/assets/interface-sounds' },
+      origin: 'shipped',
+    } as const;
+    const b = backstageFrom({ ...manifest(), sounds: [tick] }, '/b');
+    expect(b.soundCredits()).toEqual([
+      {
+        kind: 'Effect',
+        title: 'Sound effects',
+        lines: [
+          {
+            id: 'kenney/Effect/tick',
+            text: 'Tick by Kenney (CC0)',
+            source: 'https://kenney.nl/assets/interface-sounds',
+          },
+        ],
+      },
+    ]);
+    expect(combineBackstages(b).soundCredits()).toEqual(b.soundCredits());
+  });
+});

@@ -5,6 +5,7 @@ import {
   LICENCES_NAMED_IN_CREDIT,
   creditFor,
   creditsBySection,
+  shelfCredits,
   type Creditable,
 } from './credits.ts';
 import { LICENCES } from './manifest.ts';
@@ -108,5 +109,46 @@ describe('creditFor', () => {
   it('leaves other licences as written: CC0 and permission ask for no such notice', () => {
     expect(creditFor({ licence: 'CC0-1.0', credit: 'Knight (CC0)' }, true)).toBe('Knight (CC0)');
     expect(creditFor({ licence: 'permission', credit: 'Cat, CMU' }, true)).toBe('Cat, CMU');
+  });
+});
+
+describe('shelfCredits (spec 17 section 2b, rule 7)', () => {
+  const sound = (id: string, licence: string, credit: string) =>
+    ({ id, licence, credit, source: { url: `https://example.org/${id}` } }) as const;
+
+  it('credits Music, then Sound effects, A to Z, linking only a licence that asks for credit', () => {
+    const credits = shelfCredits([
+      sound('kenney/Effect/door', 'CC0-1.0', 'Door by Kenney (CC0)'),
+      sound(
+        'macleod/Music/duck',
+        'CC-BY-4.0',
+        'Fluffing a Duck Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0, changed for StoryStage',
+      ),
+      sound(
+        'musopen/Music/morning',
+        'public-domain',
+        'Morning Mood by Edvard Grieg, recording by Musopen, public domain',
+      ),
+      sound('freesound/Effect/bark', 'CC0-1.0', 'Dog bark by tec_studio (CC0)'),
+      sound('kenney/Effect/door', 'CC0-1.0', 'Door by Kenney (CC0)'),
+    ] as never);
+    expect(credits.map((c) => [c.title, c.lines.map((l) => l.id)])).toEqual([
+      ['Music', ['macleod/Music/duck', 'musopen/Music/morning']],
+      ['Sound effects', ['freesound/Effect/bark', 'kenney/Effect/door']],
+    ]);
+    expect(credits[0]!.lines[0]!.licence).toEqual(LICENCE_LINKS['CC-BY-4.0']);
+    expect(credits[0]!.lines[1]!.licence).toBeUndefined();
+    expect(credits[1]!.lines[0]).toEqual({
+      id: 'freesound/Effect/bark',
+      text: 'Dog bark by tec_studio (CC0)',
+      source: 'https://example.org/freesound/Effect/bark',
+    });
+  });
+
+  it('leaves out a heading with no sounds', () => {
+    expect(shelfCredits([])).toEqual([]);
+    expect(
+      shelfCredits([sound('kenney/Effect/door', 'CC0-1.0', 'Door')] as never).map((c) => c.title),
+    ).toEqual(['Sound effects']);
   });
 });
