@@ -296,7 +296,7 @@ Backstage ships with a curated catalogue: every item licence-checked, within the
 - **Who:** a teacher setting, `backstage.import`: off, teacher only (the default), or learners. Imports go into the class's Backstage, not the shipped catalogue.
 - **What happens on import,** on the device with no server: the file is checked; reduced to fit the device (fewer triangles, smaller textures) with the open-source glTF Transform library; a character's skeleton is mapped to the vocabulary, or it becomes a "prop only" if it can't be; and its sketches are drawn. A plain-words report shows what changed, for example "Reduced from 180,000 to 12,000 triangles; textures from 4K to 1K". glTF, GLB, VRM and OBJ files are accepted; FBX files are converted first.
 - **Licences, as a skill:** the learner records where the model came from and its licence. Credits for CC BY models go into the film's credits automatically. Non-commercial or "not sure" models can be used in class but can't go into the industry exports or public distribution, and the app says why.
-- **No open gallery browsing inside the app:** big model sites aren't moderated for children. An optional search of Poly Pizza's CC0 models only (`backstage.search`, off by default) will be decided after the data protection impact assessment.
+- **No open gallery browsing inside the app for learners:** big model sites aren't moderated for children. Teachers can search Poly Pizza's CC0 models (`backstage.search`, on for teachers by default, decision 0058), with models about guns screened out; a school can switch it off, and the browser version doesn't have it.
 
 ## 8. Beyond the first release
 

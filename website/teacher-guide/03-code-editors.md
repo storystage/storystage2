@@ -16,21 +16,23 @@ StoryStage has two code editors. They show **the same code** in two ways, and le
 
 ![The Tiles editor, with "do together" making the owl speak while the key moves](../../docs/design/direction-a/screenshots/04-tiles-editor.png)
 
-The first time a learner switches, StoryStage explains that the program stays the same, "like one story in a picture book or a chapter book". Teachers set the **default editor** for each class, and can **lock** it ([Class set-up](06-class-set-up.md)).
+The first time a learner switches, StoryStage explains that the program stays the same, "like one story in a picture book or a chapter book". The school sets the **default editor**, and can **lock** it so pupils can't switch ([Class set-up](06-class-set-up.md)).
 
 **The pilot study.** In the pilot, StoryStage studies which editor works better for which learners (WP19.5). Your class may be given one default, and another class the other. The study measures what learners achieve, not just which they prefer.
 
 ## What learners code
 
-Each character has **actions** (move, turn, turn to face, say, think, and moving parts of the body such as the head or an arm) and **questions** (how far away something is, whether it can be seen). Learners combine them with:
+Each character has **actions** (move, turn, turn to face, say, think, **speak line** aloud in the character's voice, **play** a sound, and moving parts of the body such as the head or an arm) and **questions** (how far away something is, whether it can be seen). Learners combine them with:
 
 - **do in order** and **do together** (actions at the same time);
 - **count** (repeat a number of times), **while**, and **for each**;
 - **if** (a choice);
-- **variables**, and their own named actions;
-- **events**: when the frame starts, when something is clicked, when a key is pressed.
+- **variables**, and their own named actions and questions, which can take **inputs** (parameters), such as how many times to hop. An action can belong to a character, such as "penguin waddles": written once, it works in every scene;
+- **events**: when the scene starts, when something is clicked, when a key is pressed, when something comes into view.
 
 These are the ideas the computing curricula ask for at primary and early secondary: sequence, repetition, selection, variables, and decomposition. Learners meet them by making characters act.
+
+**Blocks go inside a method.** A block dropped anywhere else goes back where it came from, so nothing is ever left loose. Blocks can be **copied and pasted**, in both editors.
 
 ## The text view
 

@@ -13,12 +13,12 @@ StoryStage is built to the Web Content Accessibility Guidelines (WCAG) 2.2 at le
 | **Keyboard only** | Everything in all three tabs can be done from the keyboard. Every drag has a keyboard alternative: select it, choose **Move to…**, and use the arrow keys. Focus is always clearly shown. Keyboard shortcuts are listed in **Learn**. |
 | **Larger text** | **Settings › Accessibility › Text size**: 100%, 125% or 150%, without shrinking the working area. Settings, Learn and dialogs also reflow when the browser is zoomed. |
 | **Reading** | Tips and guided steps can be **read aloud**. Words are short and plain, and every main control has an icon as well as a label. |
-| **Writing** | A **microphone** button beside every text box turns speech into text, on the device, in the apps (not in the browser version). The one exception is the Claude key, which is never spoken. |
-| **Hearing** | All speech has **captions**, always, in the app and in exported films. |
+| **Writing** | **Talk to type** (in Settings) puts a mic beside every place a learner writes: tap it, say the words, tap it again. Speech becomes text on the device, in the apps (not the browser version), with or without the Prompter. The one exception is the Claude key, which is never spoken. |
+| **Hearing** | All speech has **captions**, always, in the app and in exported films, even when a voice can't play. A film's **Speech**, **Music** and **Sound FX** have their own volumes, and music is quieter under speech. |
 | **Sight** | Text contrast meets WCAG AA in both themes; status is never shown by colour alone; screen readers get a name and role for every control, and changes the learner didn't make (such as export progress) are announced. |
 | **Touch and motor** | Every target is at least 44 × 44 pixels. |
 | **Light or dark** | **Settings**: Dark (the default), Light, or Match this device. |
-| **Two code editors** | Some learners find Blocks easier; others find Tiles' structure clearer. Teachers can set the default per class. |
+| **Two code editors** | Some learners find Blocks easier; others find Tiles' structure clearer. The school can set the default. |
 
 ## Devices
 

@@ -51,7 +51,7 @@ A production is a file, and files can be passed on. Anything a learner types int
 
 The Prompter is an AI helper in the apps (not the browser version). It explains, asks questions to help learners plan their stories, and, when asked, suggests a plan in plain words before it changes anything. It never writes the learner's story.
 
-**It is off until an adult switches it on.** An adult (18 or over) completes the set-up and adds a key from **their own Claude account** at Anthropic. That adult is Anthropic's customer, and agrees to the sending described here. **[Open: whether a parent at home may hold the key, which Anthropic is asked to confirm (WP17.5).]** At school, the teacher chooses how much of the Prompter each class gets (off, explain only, plan only, or full), and the school can lock it off.
+**It is off until an adult switches it on.** An adult (18 or over) completes the set-up and adds a key from **their own Claude account** at Anthropic. That adult is Anthropic's customer, and agrees to the sending described here. **[Open: whether a parent at home may hold the key, which Anthropic is asked to confirm (WP17.5).]** At school, the school chooses how much of the Prompter learners get (off, explain only, plan only, or full), with its school lock, and can switch it off.
 
 **What is sent to Anthropic,** each time a learner asks the Prompter something:
 
@@ -67,11 +67,11 @@ The Prompter is an AI helper in the apps (not the browser version). It explains,
 
 **Please** help learners not to type names, addresses, or other personal details into the Prompter. It is told never to ask for them, and it always says it is a computer program, not a person.
 
-**Cost:** requests are charged to the key holder's Claude account. We recommend a monthly spending limit in the Claude Console, and teachers can set a daily limit per pupil.
+**Cost:** requests are charged to the key holder's Claude account. We recommend a monthly spending limit in the Claude Console, and schools can set a daily limit per pupil.
 
 ### Voice
 
-Learners can speak instead of typing, in any text box in the apps (the Claude key's box excepted), with or without the Prompter. The microphone is used only while the learner holds the microphone button, for at most 30 seconds, and the device's microphone light shows when it's on. The sound is turned into text on the device, kept only in memory, and then deleted. It is never saved or sent anywhere. ✔ The text goes into the box for the learner to check, and nothing goes to the Prompter until they press Send. The device asks for permission to use the microphone the first time. A school can turn voice input off.
+Learners can speak instead of typing, in any text box in the apps (the Claude key's box excepted), with or without the Prompter. The microphone is used only between the learner tapping the mic and tapping it again, for at most 30 seconds, and the device's microphone light shows when it's on. The sound is turned into text on the device, kept only in memory, and then deleted. It is never saved or sent anywhere. ✔ The text goes into the box for the learner to check, and nothing goes to the Prompter until they press Send. The device asks for permission to use the microphone the first time. A school can turn voice input off.
 
 The speech model is built into the app, so voice input works without the internet. ✔ If you want a larger, more accurate model, Settings can download it once from GitHub, where StoryStage's updates are published; as with any download, GitHub sees the device's IP address.
 
@@ -89,12 +89,12 @@ The Windows and Mac apps check for updates at most once a day, by reading a file
 
 ### Problem reports
 
-**Report a problem** (in Settings) makes a file on the device with information that helps fix problems: versions, the settings in force, and a check of the app. The Claude key and personal details are removed. Nothing is sent automatically; a teacher can attach the file to an email to **feedback@storystage.org** ([how](https://storystage.org/feedback)). We copy what helps into our public list of issues on GitHub without anyone's name or school, and keep the email until the issue is closed, plus 12 months. Emails to us pass through **Bluehost**, which hosts our domain, and are kept in our **Microsoft 365** mailbox.
+**Report a problem** (in Settings) makes a report on the device, to copy into an email or save as a file, with information that helps fix problems: versions, the settings in force, and a check of the app. The Claude key and personal details are removed. Nothing is sent automatically; a teacher can paste it into, or attach it to, an email to **feedback@storystage.org** ([how](https://storystage.org/feedback)). We copy what helps into our public list of issues on GitHub without anyone's name or school, and keep the email until the issue is closed, plus 12 months. Emails to us pass through **Bluehost**, which hosts our domain, and are kept in our **Microsoft 365** mailbox.
 
 ### Optional features a school can switch on
 
 - **The school's own storage:** a teacher can collect a class's work into a school drive, OneDrive or Google Drive, and hand it back, using the device's own file picker. StoryStage doesn't sign in to Google or Microsoft; the files are held under the school's agreement with them.
-- **Model search (Poly Pizza),** for teachers only: teachers can search Poly Pizza's free models from inside StoryStage, unless the school switches it off. The search words, and the device's IP address, go to Poly Pizza. Learners can't use search. Models about guns are screened out.
+- **Model search (Poly Pizza),** for teachers only: teachers can search Poly Pizza's free models from inside StoryStage, unless the school switches it off. The search words, and the device's IP address, go to Poly Pizza. Learners can't use search, and the browser version doesn't have it. Models about guns are screened out.
 - **AR (augmented reality), in a later release:** placing a film's set on a real table using the camera. Camera images stay on the device and never go to the Prompter. Recording a film with the camera background is off unless a teacher allows it, and no location is stored.
 
 ### This website

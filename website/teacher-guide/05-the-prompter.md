@@ -30,7 +30,7 @@ Learners can always press **Stop**, and **Undo this request** removes everything
 
 ## The four levels
 
-Teachers choose one level for each class in **Settings › Class set-up**:
+The level is set by the school lock for now, so agree it with your IT manager ([Class set-up](06-class-set-up.md#the-school-lock)). **[Open: whether a teacher can also choose it in Class set-up (WP24).]**
 
 | Level | What learners get | Good for |
 |---|---|---|
@@ -39,11 +39,11 @@ Teachers choose one level for each class in **Settings › Class set-up**:
 | **Plan only** | As Explain only, plus plans, but learners build every block themselves | Computing lessons: the plan is pseudocode, and learners turn it into code |
 | **Full** | Every mode, including Build it | Older learners, and projects where the film matters more than the coding |
 
-A **daily limit** per pupil, and what happens when it is reached (for example, switch to Explain only), keep use and cost in hand. A school lock can fix the level so it can't be changed on the device.
+A **daily limit** per pupil, and what happens when it is reached (for example, switch to Explain only), keep use and cost in hand. **The Prompter's use today**, in Class set-up, shows each pupil's requests.
 
 ## Who pays, and whose key
 
-The Prompter runs on **Claude**, from Anthropic, using a key from an **adult's own Claude account**. Learners never see or type the key. [Getting started](../set-up.md)
+The Prompter runs on **Claude**, from Anthropic, using a key from an **adult's own Claude account**. Learners never see or type the key. The adult chooses **Set up…**, in the Prompter's panel or on **The Prompter** card in Settings, and adds the key in a small box from the device's own system. [Getting started](../set-up.md)
 
 **[Open: how the Prompter reaches a whole class (WP24.3, M1). For the pilot, it runs where the adult who owns the key is working with a small group or club. This section gains the class options when that is decided.]**
 
@@ -53,4 +53,4 @@ The Prompter runs on **Claude**, from Anthropic, using a key from an **adult's o
 - **Plan only is a computing lesson in itself.** Learners compare the plan in plain words with the blocks they build: algorithm to code.
 - **It can be wrong.** Teach learners to check what it suggests, by rehearsing and running the automatic check. That's a good habit with any AI.
 - **No personal details.** Learners shouldn't type names, addresses or other personal information into it, and it is told never to ask.
-- **Something worrying?** If the Prompter ever says something inappropriate or upsetting, stop, keep a note of what was asked and said, and follow your school's safeguarding procedure. **Report a problem** in Settings makes a file you can attach when you email us ([Feedback and problems](../feedback.md)); nothing is sent automatically.
+- **Something worrying?** If the Prompter ever says something inappropriate or upsetting, stop, keep a note of what was asked and said, and follow your school's safeguarding procedure. Tell us too: **Report a problem** in Settings makes a report about the device to copy into your email or attach ([Feedback and problems](../feedback.md)); nothing is sent automatically.
