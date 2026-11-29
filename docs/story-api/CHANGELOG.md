@@ -2,6 +2,12 @@
 
 Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
+## 0.12.1
+
+29 November 2026. A block's words changed, so a patch version.
+
+- `getJoint` reads as a possessive: "’s {joint}", so a joint is "penguin’s head", and a block on it "penguin’s head turn left". An editor puts no space before "’s". Programs are unchanged.
+
 ## 0.12.0
 
 23 November 2026. A detail added, so a minor version.

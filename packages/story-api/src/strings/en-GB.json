@@ -92,7 +92,7 @@
   "entry.Model.say": "say {text}",
   "entry.Model.think": "think {text}",
   "entry.Model.speakLine": "speak line {text}",
-  "entry.JointedModel.getJoint": "{joint}",
+  "entry.JointedModel.getJoint": "’s {joint}",
   "entry.JointedModel.getJointChain": "all of the {chain}",
   "entry.JointedModel.straightenOutJoints": "straighten out joints",
   "entry.JointedModel.playAnimation": "play animation {clip}",

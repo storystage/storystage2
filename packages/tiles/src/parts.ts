@@ -8,6 +8,7 @@ import { DETAILS, findEntry } from '@storystage/story-api';
 import {
   arrowFor,
   isSceneScriptIn,
+  joinPhrase,
   listenerPhrase,
   word,
   type Describer,
@@ -178,7 +179,7 @@ function withWhole(parts: Part[], node: NodeId, lead?: string): Part[] | null {
   const first = parts[0];
   if (lead !== undefined) {
     const words = first?.kind === 'text';
-    const text = words ? `${lead} ${first.text}` : lead;
+    const text = words ? joinPhrase(lead, first.text) : lead;
     return [{ kind: 'whole', text: text.trim(), node }, ...(words ? parts.slice(1) : parts)];
   }
   const at = parts.findIndex((p) => p.kind === 'text');
