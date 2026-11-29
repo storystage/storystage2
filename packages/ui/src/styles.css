@@ -116,7 +116,7 @@
   align-items: center;
   padding: 1px 6px;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: calc(14px * var(--ss-text-size, 1));
   font-weight: 700;
   line-height: 1.2;
   color: var(--ss-on-prompter);
@@ -128,7 +128,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 14px;
+  font-size: calc(14px * var(--ss-text-size, 1));
   font-weight: 700;
   line-height: 1;
 }
@@ -196,6 +196,26 @@
   cursor: pointer;
   outline: none;
 }
+/* A badge in the tab's corner (an export running): over the tab's edge, so it takes no width. */
+.ss-mode-tab {
+  position: relative;
+}
+.ss-mode-tab-badge {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  min-width: 28px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--ss-on-strong);
+  background: var(--ss-strong);
+  box-shadow: 0 0 0 2px var(--ss-stage-0);
+}
 .ss-mode-tab-label {
   font-family: var(--ss-font-display);
   font-size: 16px;
@@ -225,6 +245,7 @@
 /* Segmented: 44 px segments in a stage-coloured track; the chosen one is the strong fill. */
 .ss-segmented {
   display: inline-flex;
+  align-self: flex-start;
   gap: 4px;
   padding: 3px;
   border-radius: 12px;
@@ -347,13 +368,14 @@
 
 /* Radio cards: 44 px or taller; the chosen one is amber-tinted with a 1.5 px amber line and dot. */
 .ss-radio-cards {
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 .ss-group-label {
   font-family: var(--ss-font-display);
-  font-size: 19px;
+  font-size: calc(19px * var(--ss-text-size, 1));
   font-weight: 700;
 }
 .ss-radio-card {
@@ -428,6 +450,13 @@
   box-shadow: inset 0 0 0 1px var(--ss-line-2);
   outline: none;
 }
+.ss-textarea {
+  height: auto;
+  min-height: 72px;
+  padding: 10px 14px;
+  line-height: 1.4;
+  resize: vertical;
+}
 .ss-input::placeholder {
   color: var(--ss-placeholder);
 }
@@ -440,11 +469,11 @@
 }
 .ss-field-description {
   color: var(--ss-muted);
-  font-size: 15px;
+  font-size: calc(15px * var(--ss-text-size, 1));
 }
 
 /* Dialog: radius 20 over a dark scrim. Scrims stay dark in both themes. */
-.ss-scrim {
+.ss-root.ss-scrim {
   position: fixed;
   inset: 0;
   z-index: 100;
@@ -478,7 +507,7 @@
   flex: 1;
   margin: 0;
   font-family: var(--ss-font-display);
-  font-size: 28px;
+  font-size: calc(28px * var(--ss-text-size, 1));
   font-weight: 800;
   letter-spacing: -0.01em;
 }
@@ -496,4 +525,231 @@
 }
 .ss-note .ss-icon {
   fill: var(--ss-muted);
+}
+
+/* Prompter plan step: 52 px or taller, radius 12, panel-3, a drag handle and a chalk number disc. */
+.ss-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  outline: none;
+}
+.ss-plan-step {
+  --ss-surface: var(--ss-panel-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 2px 4px 2px 2px;
+  border-radius: 12px;
+  background: var(--ss-panel-3);
+  box-shadow: inset 0 0 0 1px var(--ss-line-1);
+  outline: none;
+}
+.ss-plan-step[data-focus-visible] {
+  background: var(--ss-amber-tint);
+  box-shadow:
+    inset 0 0 0 1.5px var(--ss-amber-line),
+    0 0 0 2px var(--ss-panel-2),
+    0 0 0 5px var(--ss-focus);
+}
+.ss-plan-step[data-dragging] {
+  opacity: 0.6;
+}
+.ss-plan-step[data-drop-target] {
+  box-shadow: inset 0 0 0 2px var(--ss-amber-line);
+}
+.ss-plan-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 48px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ss-muted);
+  background: transparent;
+  cursor: grab;
+  outline: none;
+}
+.ss-plan-handle[data-focus-visible] {
+  box-shadow: 0 0 0 3px var(--ss-focus);
+}
+.ss-plan-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-weight: 700;
+  color: var(--ss-on-strong);
+  background: var(--ss-strong);
+}
+/* Plan only: a step the learner has built (04-prompter section 6.6). */
+.ss-plan-number[data-done] {
+  color: var(--ss-ok);
+  background: none;
+}
+.ss-plan-number[data-done] .ss-icon {
+  fill: var(--ss-ok);
+}
+.ss-plan-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 0;
+  line-height: 1.3;
+}
+/* Inside a repeat (04-prompter section 6.8): indented, with the count block's loop colour down
+   its left, so the end of the loop shows at a glance. */
+.ss-plan-step[data-inside] {
+  margin-inline-start: 28px;
+  box-shadow:
+    inset 0 0 0 1px var(--ss-line-1),
+    inset 4px 0 0 var(--ss-block-loop);
+}
+.ss-plan-step[data-problem] {
+  box-shadow: inset 0 0 0 1.5px var(--ss-stop);
+}
+.ss-plan-problem {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  color: var(--ss-text-2);
+  font-size: calc(15px * var(--ss-text-size, 1));
+}
+/* Why, Change and Delete, in a row under the step's words, lined up with them. */
+.ss-plan-actions {
+  display: flex;
+  flex: 1 0 100%;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-block-start: -6px;
+}
+.ss-plan-why {
+  color: var(--ss-text-2);
+  font-size: calc(15px * var(--ss-text-size, 1));
+  font-style: italic;
+}
+.ss-plan-problem .ss-icon {
+  flex: none;
+  fill: var(--ss-stop);
+}
+
+/* Frame strip: 140 × 50 cards grouped by scene; the current frame has a 2 px amber line on amber-tint. */
+.ss-frame-strip {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  outline: none;
+}
+.ss-frame-scene {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  padding-top: calc(20px * var(--ss-text-size, 1));
+}
+.ss-frame-scene-title {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: calc(14px * var(--ss-text-size, 1));
+  font-weight: 700;
+  color: var(--ss-muted);
+}
+.ss-frame-card {
+  --ss-surface: var(--ss-panel-1);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: calc(140px * var(--ss-text-size, 1));
+  min-height: calc(52px * var(--ss-text-size, 1));
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--ss-panel-3);
+  box-shadow: inset 0 0 0 1px var(--ss-line-1);
+  cursor: pointer;
+  outline: none;
+}
+.ss-frame-card[data-selected] {
+  background: var(--ss-amber-tint);
+  box-shadow: inset 0 0 0 2px var(--ss-amber-line);
+}
+.ss-frame-card[data-focus-visible] {
+  box-shadow:
+    inset 0 0 0 1px var(--ss-line-1),
+    0 0 0 2px var(--ss-panel-1),
+    0 0 0 5px var(--ss-focus);
+}
+.ss-frame-card[data-selected][data-focus-visible] {
+  box-shadow:
+    inset 0 0 0 2px var(--ss-amber-line),
+    0 0 0 2px var(--ss-panel-1),
+    0 0 0 5px var(--ss-focus);
+}
+.ss-frame-thumb {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  width: 38px;
+  height: 38px;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--ss-sketch-paper);
+}
+.ss-frame-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1;
+}
+.ss-frame-number {
+  font-weight: 700;
+}
+
+/* Talk to type (spec 06 section 1.5): the mic shows it's on, with a level meter under it. */
+.ss-mic {
+  position: relative;
+  display: inline-flex;
+}
+.ss-mic[data-phase='listening'] .ss-button {
+  color: var(--ss-on-strong);
+  background: var(--ss-strong);
+}
+.ss-mic-level {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  left: 6px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--ss-line-2);
+  pointer-events: none;
+}
+.ss-mic-level > span {
+  display: block;
+  height: 100%;
+  background: var(--ss-amber);
+  transform-origin: left;
+  transition: transform 80ms linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss-mic-level > span {
+    transition: none;
+  }
+}
+.ss-field-status {
+  font-size: calc(14px * var(--ss-text-size, 1));
+  color: var(--ss-text);
+}
+.ss-field-status:empty {
+  display: none;
 }

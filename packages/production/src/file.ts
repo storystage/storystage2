@@ -1,0 +1,755 @@
+/**
+ * WP8.4: saving and opening a `.storystage` file (`docs/spec/03-production-format.md`, section 1;
+ * `docs/spec/15-security.md`, section 3).
+ *
+ * Saving gives the same bytes for the same production: entries in the order section 1 lists and
+ * then by name, JSON with its keys sorted, the script as Fountain, and the archive writer's fixed
+ * dates. Opening reads only the entries the format names, through the one archive reader, checks
+ * every part's shape and then every reference before anything loads, and decides on the versions:
+ * a newer file opens read-only, an older one is migrated and its original handed back to be kept.
+ *
+ * Both are pure: bytes in and bytes out. Where the bytes live (a pupil's folder, the system's file
+ * picker) is the host's (`@storystage/host`, decision 0065).
+ */
+import {
+  compareVersions,
+  openProgram,
+  serializeProgram,
+  type OpenOptions,
+  type Program,
+  type TypeRef,
+} from '@storystage/ast';
+import type { ObjectId } from '@storystage/story-api';
+import {
+  ARCHIVE_LIMITS,
+  readArchive,
+  readJson,
+  writeArchive,
+  type ArchiveEntry,
+} from './archive.ts';
+import { readFountain, writeFountain, type FountainProblem } from './fountain.ts';
+import {
+  FORMAT_VERSION,
+  SAFE_ID,
+  ZIP_LAYOUT,
+  checkReferences,
+  lineId,
+  sceneId,
+  type Frame,
+  type Production,
+  type ProductionManifest,
+  type Scene,
+  type Storyboard,
+} from './types.ts';
+import {
+  checkFrameCheck,
+  checkFramePlan,
+  checkFrameShape,
+  checkManifestShape,
+  checkSceneShape,
+  checkStoryboardShape,
+} from './validate.ts';
+import { keptJoints } from './pose.ts';
+import { keptVoices, voiceNames } from './voices.ts';
+import { SOUND_TYPES, soundTypeOf } from './sound.ts';
+
+/** Files a production carries besides its JSON and script, by their path inside the file. */
+export interface ProductionFiles {
+  /** Learner-recorded lines and narration, by `audio/<file>`. */
+  readonly audio: ReadonlyMap<string, Uint8Array>;
+  /**
+   * Each packed model's files (model, thumbnail, sketches), by `models/<folder>/<path>`. They
+   * are untrusted: each is checked as an import before it reaches the stage (spec 03, 1.3).
+   */
+  readonly models: ReadonlyMap<string, Uint8Array>;
+  /**
+   * Imported sounds (format 1.9.0), by `sounds/<file>`, as picked. Optional, so a host with no
+   * sound yet passes none; a film whose manifest names a sound must have it.
+   */
+  readonly sounds?: ReadonlyMap<string, Uint8Array>;
+}
+
+const NO_FILES: ProductionFiles = { audio: new Map(), models: new Map() };
+
+/** Saving refused: the production is broken, which is a bug, so `problems` are for developers. */
+export class SaveRefused extends Error {
+  readonly problems: readonly string[];
+  constructor(problems: readonly string[]) {
+    super(`This production can't be saved: ${problems[0]}`);
+    this.name = 'SaveRefused';
+    this.problems = problems;
+  }
+}
+
+/** JSON with every object's keys sorted, so the same value always gives the same text. */
+export function stableJson(value: unknown): string {
+  const sort = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(sort);
+    if (typeof v !== 'object' || v === null) return v;
+    const o = v as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.keys(o)
+        .filter((k) => o[k] !== undefined)
+        .sort()
+        .map((k) => [k, sort(o[k])]),
+    );
+  };
+  return JSON.stringify(sort(value));
+}
+
+const text = (s: string) => new TextEncoder().encode(s);
+const byName = (a: ArchiveEntry, b: ArchiveEntry) =>
+  a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+
+/** The paths of a packed model's files: its model, thumbnail and sketches. */
+function packedPaths(manifest: ProductionManifest): string[] {
+  return manifest.models.flatMap(({ folder, item }) =>
+    [item.files.model, item.files.thumbnail, ...item.sketches.map((s) => s.file)].map((file) =>
+      ZIP_LAYOUT.model(folder, file),
+    ),
+  );
+}
+
+/**
+ * The production as a `.storystage` file. Refuses (`SaveRefused`) a production whose references
+ * are broken, or whose audio or packed model files aren't all in `files`, so a saved file always
+ * opens.
+ */
+export function saveProduction(p: Production, files: ProductionFiles = NO_FILES): Uint8Array {
+  return writeArchive(productionEntries(p, files));
+}
+
+/** The entries `saveProduction` writes, in its order. Refuses as it does. */
+function productionEntries(p: Production, files: ProductionFiles): ArchiveEntry[] {
+  const problems = checkReferences(p);
+  const audio = p.manifest.audio.map((a) => `${ZIP_LAYOUT.audio}${a.file}`);
+  const sounds = (p.manifest.sounds ?? []).map((c) => `${ZIP_LAYOUT.sounds}${c.file}`);
+  const given = (path: string) =>
+    path.startsWith(ZIP_LAYOUT.audio)
+      ? files.audio
+      : path.startsWith(ZIP_LAYOUT.sounds)
+        ? (files.sounds ?? new Map<string, Uint8Array>())
+        : files.models;
+  for (const path of [...audio, ...sounds, ...packedPaths(p.manifest)])
+    if (!given(path).has(path)) problems.push(`${path} is named in the manifest, but not given.`);
+  if (problems.length > 0) throw new SaveRefused(problems);
+
+  const json = (name: string, value: unknown): ArchiveEntry => ({
+    name,
+    bytes: text(stableJson(value)),
+  });
+  const entries: ArchiveEntry[] = [
+    json(ZIP_LAYOUT.manifest, p.manifest),
+    { name: ZIP_LAYOUT.program, bytes: text(serializeProgram(p.program)) },
+    ...p.scenes.map((s) => json(ZIP_LAYOUT.scene(s.id), s)).sort(byName),
+    json(ZIP_LAYOUT.storyboard, p.storyboard),
+    { name: ZIP_LAYOUT.script, bytes: text(writeFountain(p)) },
+    ...p.frames.map((f) => json(ZIP_LAYOUT.frame(f.id), f)).sort(byName),
+    ...audio.map((name) => ({ name, bytes: files.audio.get(name)! })).sort(byName),
+    ...sounds.map((name) => ({ name, bytes: files.sounds!.get(name)! })).sort(byName),
+    ...[...new Set(packedPaths(p.manifest))]
+      .map((name) => ({ name, bytes: files.models.get(name)! }))
+      .sort(byName),
+  ];
+  return entries;
+}
+
+// ---- Versions in a pupil's folder (spec 03, section 1.4.1) -----------------------------------
+
+/**
+ * The entry a version in a pupil's folder has in place of its sounds: `{ "version": 1, "sounds":
+ * { "<clip file>": "<kept name>" } }`. It's never in a whole film, and opening a picked file
+ * ignores it, as any entry the format doesn't name.
+ */
+export const KEPT_SOUNDS = 'kept-sounds.json';
+
+/** A kept sound's name: by its bytes' SHA-256, with its type (`@storystage/host`'s `KEPT_FILE`). */
+export const KEPT_SOUND_NAME = new RegExp(
+  `^sound-[0-9a-f]{32}\\.(${Object.keys(SOUND_TYPES).join('|')})$`,
+);
+
+/** An imported clip's file name: its id, then its type. */
+const CLIP_FILE = new RegExp(`^([^/.]+)\\.(${Object.keys(SOUND_TYPES).join('|')})$`);
+
+/** A production packed for a pupil's folder: the film without its sounds, and the sounds. */
+export interface PackedVersion {
+  /** The version: `saveProduction`'s file with `kept-sounds.json` in place of `sounds/`. */
+  readonly bytes: Uint8Array;
+  /** Every kept sound the version uses, each once, sorted. */
+  readonly uses: readonly string[];
+  /** Each kept sound's bytes, by its name. */
+  readonly sounds: ReadonlyMap<string, Uint8Array>;
+  /** At least the size of the whole film `saveProduction` would give, for its limit. */
+  readonly wholeBytes: number;
+}
+
+/** An archive entry's share of the file, beyond its data: its local and central headers. */
+const entryOverhead = (name: string) => 30 + 46 + 2 * new TextEncoder().encode(name).length;
+
+/**
+ * Packs a production for a pupil's folder (spec 03, section 1.4.1, point 2). `names` gives each
+ * clip file's kept name (`keptSoundName`). A film with no sounds packs as `saveProduction` does,
+ * so its version is the whole film. Refuses as `saveProduction` does.
+ */
+export function packVersion(
+  p: Production,
+  files: ProductionFiles,
+  names: ReadonlyMap<string, string>,
+): PackedVersion {
+  const entries = productionEntries(p, files);
+  const clips = p.manifest.sounds ?? [];
+  if (clips.length === 0) {
+    const bytes = writeArchive(entries);
+    return { bytes, uses: [], sounds: new Map(), wholeBytes: bytes.length };
+  }
+  const kept: Record<string, string> = {};
+  const sounds = new Map<string, Uint8Array>();
+  let soundBytes = 0;
+  for (const c of clips) {
+    const path = `${ZIP_LAYOUT.sounds}${c.file}`;
+    const name = names.get(c.file);
+    if (name === undefined || !KEPT_SOUND_NAME.test(name))
+      throw new Error(`No kept name for ${path}.`);
+    const bytes = files.sounds!.get(path)!;
+    kept[c.file] = name;
+    sounds.set(name, bytes);
+    soundBytes += entryOverhead(path) + bytes.length;
+  }
+  // Where the sounds would be, so putting them back gives `saveProduction`'s bytes (point 5).
+  const at = entries.findIndex((e) => e.name.startsWith(ZIP_LAYOUT.sounds));
+  const rest = entries.filter((e) => !e.name.startsWith(ZIP_LAYOUT.sounds));
+  rest.splice(at, 0, { name: KEPT_SOUNDS, bytes: text(stableJson({ version: 1, sounds: kept })) });
+  const bytes = writeArchive(rest);
+  return { bytes, uses: [...sounds.keys()].sort(), sounds, wholeBytes: bytes.length + soundBytes };
+}
+
+/** A version's kept sounds: each clip file's kept name, or `null` for a whole film. */
+export type VersionSounds =
+  | { readonly ok: true; readonly kept: ReadonlyMap<string, string> | null }
+  | { readonly ok: false; readonly opened: OpenedProduction };
+
+/**
+ * Reads a version's `kept-sounds.json` (spec 03, section 1.4.1, point 4). A version without one is
+ * a whole film: a folder's from before kept sounds, or one with no sounds. One that isn't what
+ * StoryStage writes makes the version damaged.
+ */
+export function versionSounds(bytes: Uint8Array): VersionSounds {
+  const read = readArchive(bytes, { wanted: (name) => name === KEPT_SOUNDS });
+  if (!read.ok) return { ok: false, opened: broken(read.problem.message, [read.problem.code]) };
+  const entry = read.entries.get(KEPT_SOUNDS);
+  if (!entry) return { ok: true, kept: null };
+  const damaged = (problem: string) => ({ ok: false as const, opened: broken(DAMAGED, [problem]) });
+  const parsed = readJson(entry);
+  if (!parsed.ok) return damaged(`${KEPT_SOUNDS}: ${parsed.problem.code}`);
+  const value = parsed.value as { version?: unknown; sounds?: unknown } | null;
+  if (!isRecord(value) || value.version !== 1 || !isRecord(value.sounds))
+    return damaged(`${KEPT_SOUNDS} isn't a list of kept sounds.`);
+  const kept = new Map<string, string>();
+  for (const [file, name] of Object.entries(value.sounds)) {
+    const clip = CLIP_FILE.exec(file);
+    const sound = typeof name === 'string' ? KEPT_SOUND_NAME.exec(name) : null;
+    if (!clip || !SAFE_ID.test(clip[1]!) || !sound || sound[1] !== clip[2])
+      return damaged(`${KEPT_SOUNDS} names a sound it can't have.`);
+    kept.set(file, name as string);
+  }
+  return { ok: true, kept };
+}
+
+/** A version's entries in its order, with its sounds (by `sounds/<clip file>`) put back. */
+function wholeEntries(
+  names: readonly string[],
+  entries: ReadonlyMap<string, Uint8Array>,
+  sounds: ReadonlyMap<string, Uint8Array>,
+): ArchiveEntry[] {
+  const back = [...sounds].map(([name, bytes]) => ({ name, bytes })).sort(byName);
+  return names.flatMap((name) => {
+    if (name === KEPT_SOUNDS) return back;
+    const bytes = entries.get(name);
+    return bytes ? [{ name, bytes }] : [];
+  });
+}
+
+/**
+ * The whole film from a version and its sounds (spec 03, section 1.4.1, point 5), by
+ * `sounds/<clip file>`: the version's entries, every one, with `kept-sounds.json` replaced by the
+ * sounds. For a version `packVersion` wrote, the same bytes as `saveProduction`. A whole film is
+ * given back as it is.
+ */
+export function wholeFilm(
+  version: Uint8Array,
+  sounds: ReadonlyMap<string, Uint8Array>,
+): Uint8Array {
+  const read = readArchive(version, { wanted: () => true });
+  if (!read.ok || !read.names.includes(KEPT_SOUNDS)) return version;
+  return writeArchive(wholeEntries(read.names, read.entries, sounds));
+}
+
+// ---- Opening ---------------------------------------------------------------------------------
+
+const DAMAGED = "This file can't be opened: part of it is damaged.";
+const TOO_OLD = "This film was made with a very old StoryStage, so this one can't open it.";
+const NOT_A_FILM = "This isn't a StoryStage film.";
+const TOO_BIG = 'This film is too big to open.';
+const NEWER =
+  'This film was made with a newer StoryStage. You can watch it and read its code, but not change it. Update StoryStage to change it.';
+
+/**
+ * One step up the format's versions: from the version it's keyed by, `to` the next. `manifest`
+ * changes the manifest as read, before its shape is checked; `formatVersion` is set to `to` after.
+ * `frame`, where a step has one, changes each frame file as read, before its shape is checked.
+ * `program`, where a step has one, changes the opened program, with the scenes beside it, once
+ * every part's shape has been checked and before the references between them are.
+ * Each version that adds only optional fields has a step that changes nothing else.
+ */
+export interface FormatMigration {
+  readonly to: string;
+  readonly manifest: (m: Partial<ProductionManifest>) => Partial<ProductionManifest>;
+  readonly frame?: (f: Readonly<Record<string, unknown>>) => Record<string, unknown>;
+  readonly program?: (program: Program, scenes: readonly Scene[]) => Program;
+}
+
+const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * 1.7.0 to 1.8.0: every step of a frame's plan gains `holds` 0, as no step held others before
+ * repeat steps (spec 04 section 6.8). A plan that isn't shaped as one is left for the shape check.
+ */
+function planStepsHoldNothing(f: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const plan = f['plan'];
+  if (!isRecord(plan)) return { ...f };
+  const steps = (list: unknown) =>
+    Array.isArray(list)
+      ? list.map((step) => (isRecord(step) && !('holds' in step) ? { ...step, holds: 0 } : step))
+      : list;
+  return { ...f, plan: { ...plan, shown: steps(plan['shown']), agreed: steps(plan['agreed']) } };
+}
+
+const TEXT_MODEL: TypeRef = { kind: 'story', name: 'TextModel' };
+const isWords = (t: TypeRef) => t.kind === 'story' && t.name === 'Text';
+
+/**
+ * 1.9.0 to 1.10.0: 3D text is `TextModel` in code, as `Text` is words (spec 02, section 1, rule 3;
+ * the owner's choice of 22 Nov 2026). Before, a 3D text object's field, and a learner's class of
+ * 3D text, were typed `Text`. Now the field of each set-up object of class `Text` that was typed
+ * `Text`, and each class that extends `Text`, is `TextModel`. Words stay words: every other
+ * field, variable and input of type `Text` is left as it is.
+ */
+function textIsTextModel(program: Program, scenes: readonly Scene[]): Program {
+  let changed = false;
+  const types = program.types.map((type) => {
+    const texts = new Set(
+      scenes
+        .filter((s) => type.methods.some((m) => m.id === s.method))
+        .flatMap((s) => s.setup.objects.filter((o) => o.class === 'Text').map((o) => o.id)),
+    );
+    let mine = false;
+    const fields = type.fields.map((f) => {
+      if (f.initial !== null || !texts.has(f.name as ObjectId) || !isWords(f.type)) return f;
+      mine = true;
+      return { ...f, type: TEXT_MODEL };
+    });
+    if (isWords(type.extends)) mine = true;
+    if (!mine) return type;
+    changed = true;
+    return { ...type, extends: isWords(type.extends) ? TEXT_MODEL : type.extends, fields };
+  });
+  return changed ? { ...program, types } : program;
+}
+
+export type FormatMigrations = Readonly<Record<string, FormatMigration>>;
+
+/** The format's migrations (spec 03, section 1.2; `packages/production/CHANGELOG.md`). */
+export const FORMAT_MIGRATIONS: FormatMigrations = {
+  // 1.1.0 adds two optional fields (credit names, retake notes): nothing else changes.
+  '1.0.0': { to: '1.1.0', manifest: (m) => m },
+  // 1.2.0 lets a stand-in carry its size (S6's `StandIn.size`): nothing else changes.
+  '1.1.0': { to: '1.2.0', manifest: (m) => m },
+  // 1.3.0 lets a frame keep its latest automatic check (S2's `Frame.check`): nothing else changes.
+  '1.2.0': { to: '1.3.0', manifest: (m) => m },
+  // 1.4.0 lets a production keep its characters' speak-line voices (`manifest.voices`): nothing
+  // else changes.
+  '1.3.0': { to: '1.4.0', manifest: (m) => m },
+  // 1.5.0 lets a set-up object keep its pose (S3's `SceneObjectSetup.joints`): nothing else
+  // changes.
+  '1.4.0': { to: '1.5.0', manifest: (m) => m },
+  // 1.6.0 lets a frame keep its agreed plan (spec 04 section 6.7, `Frame.plan`): nothing else
+  // changes.
+  '1.5.0': { to: '1.6.0', manifest: (m) => m },
+  // 1.7.0 lets a frame's plan keep the steps Plan only ticked off (spec 04 section 6.6,
+  // `FramePlan.done`): nothing else changes.
+  '1.6.0': { to: '1.7.0', manifest: (m) => m },
+  // 1.8.0 lets a plan repeat several steps (spec 04 section 6.8): `repeat` steps, and `holds` on
+  // every step, which a plan kept before gains as 0.
+  '1.7.0': { to: '1.8.0', manifest: (m) => m, frame: planStepsHoldNothing },
+  // 1.9.0 lets a film keep imported sounds, its tracks' volumes and each scene's music (decision
+  // 0076, `sounds/`, `manifest.sounds`, `manifest.mix`, `Scene.music`): nothing else changes.
+  '1.8.0': { to: '1.9.0', manifest: (m) => m },
+  // 1.10.0 types 3D text as `TextModel` in code, where it was `Text`, which is words: the first
+  // migration that changes the program.
+  '1.9.0': { to: '1.10.0', manifest: (m) => m, program: textIsTextModel },
+  // 1.11.0 says where each imported sound came from (spec 03 section 1.7; the owner's choice of
+  // 28 Nov 2026): a clip kept before is "not sure", so the film shows in school until it's set.
+  '1.10.0': { to: '1.11.0', manifest: soundsNotSure },
+};
+
+/** 1.10.0 to 1.11.0: each imported clip gains the licence "not sure", and its credit. */
+function soundsNotSure<M extends object>(m: M): M {
+  const sounds = (m as { sounds?: unknown }).sounds;
+  if (!Array.isArray(sounds)) return m;
+  return {
+    ...m,
+    sounds: sounds.map((c: unknown) =>
+      c !== null && typeof c === 'object' && !Array.isArray(c)
+        ? {
+            ...c,
+            licence: 'not-sure',
+            credit: `${String((c as { label?: unknown }).label ?? '')}, source not checked`,
+          }
+        : c,
+    ),
+  };
+}
+
+/**
+ * A frame's saved check is only a cached result (spec 08 section 9.6): one that doesn't fit its
+ * shape is dropped, so the frame opens without it, rather than the file being refused.
+ */
+function withReadableCheck(
+  frame: Frame,
+  where: string,
+  shape: { allowExtra: boolean },
+  dropped: string[],
+): Frame {
+  if (!('check' in frame)) return frame;
+  const problems = checkFrameCheck(frame.check, where, shape);
+  if (problems.length === 0) return frame;
+  dropped.push(...problems.map((p) => `${p} (the check is dropped)`));
+  const rest: { -readonly [K in keyof Frame]?: Frame[K] } = { ...frame };
+  delete rest.check;
+  return rest as Frame;
+}
+
+/**
+ * A frame's agreed plan is a record for the teacher (spec 04 section 6.7): one that doesn't fit
+ * its shape is dropped whole, so the frame opens without it, rather than the file being refused.
+ */
+function withReadablePlan(
+  frame: Frame,
+  where: string,
+  shape: { allowExtra: boolean },
+  dropped: string[],
+): Frame {
+  if (!('plan' in frame)) return frame;
+  const problems = checkFramePlan(frame.plan, where, shape);
+  if (problems.length === 0) return frame;
+  dropped.push(...problems.map((p) => `${p} (the plan is dropped)`));
+  const rest: { -readonly [K in keyof Frame]?: Frame[K] } = { ...frame };
+  delete rest.plan;
+  return rest as Frame;
+}
+
+type ObjectSetup = Scene['setup']['objects'][number];
+
+/**
+ * A scene with each set-up object's pose as the format keeps it (spec 03 section 2.2): entries
+ * that don't fit are dropped, and so is a pose with nothing left, rather than the file refused.
+ */
+function withReadablePoses(scene: Scene, where: string, dropped: string[]): Scene {
+  if (!scene.setup.objects.some((o) => 'joints' in o)) return scene;
+  const objects = scene.setup.objects.map((object, i): ObjectSetup => {
+    if (!('joints' in object)) return object;
+    const kept = keptJoints(object, `${where}: setup.objects[${i}].joints`);
+    dropped.push(...kept.dropped);
+    const rest: { -readonly [K in keyof ObjectSetup]?: ObjectSetup[K] } = { ...object };
+    delete rest.joints;
+    return kept.joints ? { ...(rest as ObjectSetup), joints: kept.joints } : (rest as ObjectSetup);
+  });
+  return { ...scene, setup: { ...scene.setup, objects } };
+}
+
+export type OpenedProduction =
+  | {
+      /** `ok`: this version. `migrated`: older, brought up to date; keep `original` beside it. */
+      readonly status: 'ok' | 'migrated' | 'readOnly';
+      readonly production: Production;
+      readonly files: ProductionFiles;
+      /** For `readOnly`: why, in plain words, for the session's `readOnly` option. */
+      readonly message: string | null;
+      /** For `migrated`: the file as it was, for `PupilFolder.keepOriginal` (spec 03, 1.2). */
+      readonly original: Uint8Array | null;
+      /**
+       * What opening left out rather than refusing the file, for developers and logs: a pose's
+       * entries that don't fit (spec 03, 2.2), a voice (1.6) or a frame's check (6). Empty when
+       * nothing was. `openProduction` always gives it; a production made some other way may not.
+       */
+      readonly dropped?: readonly string[];
+    }
+  | {
+      readonly status: 'broken';
+      /** In plain words, for the learner; never quotes the file. */
+      readonly message: string;
+      /** For developers and logs. */
+      readonly problems: readonly string[];
+    };
+
+const broken = (message: string, problems: readonly string[]): OpenedProduction => ({
+  status: 'broken',
+  message,
+  problems,
+});
+
+/** The entries the format names (spec 03, section 1). Anything else is ignored, never unpacked. */
+const FORMAT_ENTRY =
+  /^(manifest\.json|program\.json|storyboard\.json|script\.fountain|scenes\/[^/]+\.json|frames\/[^/]+\.json|audio\/[^/]+|sounds\/[^/]+|models\/[^/]+\/.+)$/;
+
+const SCENE_FILE = /^scenes\/([^/]+)\.json$/;
+const FRAME_FILE = /^frames\/([^/]+)\.json$/;
+
+/** Ids for script lines and scenes that arrive without one (a script from another tool). */
+function freshIds(): { scene(): ReturnType<typeof sceneId>; line(): ReturnType<typeof lineId> } {
+  let n = 0;
+  return { scene: () => sceneId(`new-s${++n}`), line: () => lineId(`new-l${++n}`) };
+}
+
+const FOUNTAIN_WORDS: Readonly<Record<FountainProblem['code'], string>> = {
+  tooBig: 'its script is too long',
+  tooManyScenes: 'its script has too many scenes',
+  tooManyLines: 'its script has too many lines',
+  lineTooLong: 'a line in its script is too long',
+  headingTooLong: 'a scene heading in its script is too long',
+  nameTooLong: "a speaker's name in its script is too long",
+};
+
+/**
+ * Opens a `.storystage` file: the archive reader's checks (spec 15, 3.1 and 3.2), then every
+ * part's shape (3.3), the versions (spec 03, 1.2), the script, and `checkReferences`. A problem
+ * anywhere opens nothing.
+ */
+export function openProduction(
+  bytes: Uint8Array,
+  options: {
+    /** The format version this build reads. Tests pretend to be a later build. */
+    readonly formatVersion?: string;
+    /** For the program (`openProgram`): tests pass their own versions and migrations. */
+    readonly program?: OpenOptions;
+    /** The format's migrations. Tests pass their own. */
+    readonly migrations?: FormatMigrations;
+    /**
+     * For a version from a pupil's folder (spec 03, section 1.4.1, point 4): its kept sounds, by
+     * `sounds/<clip file>`, already checked against their names. They're read as if they were in
+     * the file, so every check is the one a whole film has.
+     */
+    readonly sounds?: ReadonlyMap<string, Uint8Array>;
+  } = {},
+): OpenedProduction {
+  const current = options.formatVersion ?? FORMAT_VERSION;
+  const read = readArchive(bytes, { wanted: (name) => FORMAT_ENTRY.test(name) });
+  if (!read.ok) return broken(read.problem.message, [read.problem.code]);
+  let entries = read.entries;
+  /** The file as it was, whole: for a version, with its sounds put back. */
+  let whole = () => bytes;
+  if (options.sounds !== undefined && options.sounds.size > 0) {
+    const sounds = options.sounds;
+    let size = bytes.length;
+    for (const [path, got] of sounds) {
+      // A version keeps its sounds beside it, never in it; and the whole film has the limits.
+      if (!path.startsWith(ZIP_LAYOUT.sounds) || entries.has(path))
+        return broken(DAMAGED, [`${path} is in the version and beside it.`]);
+      if (got.length > ARCHIVE_LIMITS.entryBytes)
+        return broken(DAMAGED, [`${path} is larger than an entry may be.`]);
+      size += entryOverhead(path) + got.length;
+    }
+    if (size > ARCHIVE_LIMITS.fileBytes)
+      return broken(TOO_BIG, ['The whole film is larger than a file may be.']);
+    entries = new Map([...entries, ...sounds]);
+    whole = () => writeArchive(wholeEntries(read.names, entries, sounds));
+  }
+  const json = (name: string): { ok: true; value: unknown } | { ok: false; problem: string } => {
+    const entry = entries.get(name);
+    if (!entry) return { ok: false, problem: `${name} is missing.` };
+    const parsed = readJson(entry);
+    return parsed.ok ? parsed : { ok: false, problem: `${name}: ${parsed.problem.code}` };
+  };
+
+  // The manifest first: it says which version the rest is.
+  const manifestJson = json(ZIP_LAYOUT.manifest);
+  // No manifest at all: some other zip. A manifest that won't parse: a damaged film.
+  if (!manifestJson.ok)
+    return broken(entries.has(ZIP_LAYOUT.manifest) ? DAMAGED : NOT_A_FILM, [manifestJson.problem]);
+  const m = manifestJson.value as Partial<ProductionManifest> | null;
+  if (typeof m !== 'object' || m === null || m.format !== 'storystage')
+    return broken(NOT_A_FILM, ['manifest.json is not a StoryStage manifest.']);
+  if (typeof m.formatVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(m.formatVersion))
+    return broken(DAMAGED, ['manifest.json has no format version.']);
+  let order = compareVersions(m.formatVersion, current);
+  // An older file is brought up to date one step at a time (spec 03, section 1.2).
+  let upgraded: Partial<ProductionManifest> = m;
+  let formatMigrated = false;
+  const frameSteps: NonNullable<FormatMigration['frame']>[] = [];
+  const programSteps: NonNullable<FormatMigration['program']>[] = [];
+  const migrations = options.migrations ?? FORMAT_MIGRATIONS;
+  while (order < 0) {
+    const from = upgraded.formatVersion!;
+    const step = migrations[from];
+    if (!step) return broken(TOO_OLD, [`Nothing migrates format ${from} to ${current}.`]);
+    // Migrations are code, but a step that doesn't go up would never end: refuse it.
+    if (compareVersions(step.to, from) <= 0)
+      return broken(TOO_OLD, [`The migration from format ${from} doesn't go to a newer one.`]);
+    upgraded = { ...step.manifest(upgraded), formatVersion: step.to };
+    if (step.frame) frameSteps.push(step.frame);
+    if (step.program) programSteps.push(step.program);
+    formatMigrated = true;
+    order = compareVersions(step.to, current);
+  }
+  const newer = order > 0;
+  const shape = { allowExtra: newer };
+
+  const problems: string[] = [...checkManifestShape(upgraded, shape)];
+  const manifest = upgraded as ProductionManifest;
+
+  const scenes: Scene[] = [];
+  const frames: Frame[] = [];
+  const dropped: string[] = [];
+  for (const name of [...entries.keys()].sort()) {
+    const scene = SCENE_FILE.exec(name);
+    const frame = FRAME_FILE.exec(name);
+    if (!scene && !frame) continue;
+    const parsed = json(name);
+    if (!parsed.ok) {
+      problems.push(parsed.problem);
+      continue;
+    }
+    // A frame from an older file is brought up to date as the manifest was, step by step.
+    const value =
+      frame && isRecord(parsed.value)
+        ? frameSteps.reduce<Readonly<Record<string, unknown>>>((f, up) => up(f), parsed.value)
+        : parsed.value;
+    const v = value as { id?: unknown };
+    const found = scene ? checkSceneShape(v, name, shape) : checkFrameShape(v, name, shape);
+    const id = (scene ?? frame)![1]!;
+    if (!SAFE_ID.test(id) || v?.id !== id) found.push(`${name}: its id doesn't match its name.`);
+    problems.push(...found);
+    if (found.length > 0) continue;
+    if (scene) scenes.push(withReadablePoses(v as Scene, name, dropped));
+    else
+      frames.push(
+        withReadablePlan(withReadableCheck(v as Frame, name, shape, dropped), name, shape, dropped),
+      );
+  }
+
+  const storyboardJson = json(ZIP_LAYOUT.storyboard);
+  if (!storyboardJson.ok) problems.push(storyboardJson.problem);
+  else problems.push(...checkStoryboardShape(storyboardJson.value, shape));
+
+  const programJson = json(ZIP_LAYOUT.program);
+  let program: Program | null = null;
+  let programStatus: 'ok' | 'migrated' | 'readOnly' = 'ok';
+  if (!programJson.ok) problems.push(programJson.problem);
+  else {
+    const opened = openProgram(programJson.value, options.program);
+    if (opened.status === 'broken')
+      return broken(opened.message, [...problems, ...opened.problems.map((p) => p.message)]);
+    program = opened.program;
+    programStatus = opened.status;
+  }
+
+  const scriptBytes = entries.get(ZIP_LAYOUT.script);
+  let script: Production['script'] = [];
+  if (!scriptBytes) problems.push('script.fountain is missing.');
+  else {
+    let source: string | null = null;
+    try {
+      source = new TextDecoder('utf-8', { fatal: true }).decode(scriptBytes);
+    } catch {
+      problems.push('script.fountain is not UTF-8.');
+    }
+    if (source !== null) {
+      const result = readFountain(source, freshIds());
+      if (!result.ok)
+        return broken(`This film can't be opened: ${FOUNTAIN_WORDS[result.problem.code]}.`, [
+          `script.fountain: ${result.problem.code}`,
+        ]);
+      script = result.script.lines;
+    }
+  }
+
+  if (problems.length > 0 || program === null) return broken(DAMAGED, problems);
+  // The program of an older file is brought up to date as its frames were, with its scenes
+  // beside it, before the references between them are checked.
+  program = programSteps.reduce((prog, up) => up(prog, scenes), program);
+
+  // Voices are a cache of the learner's choices: one that doesn't fit, or whose character no
+  // scene has, is dropped rather than refusing the file (spec 03 section 1.6).
+  const voices = keptVoices(manifest.voices, voiceNames({ scenes }));
+  if (manifest.voices !== undefined) {
+    const written =
+      typeof manifest.voices === 'object' && manifest.voices !== null
+        ? Object.keys(manifest.voices)
+        : [];
+    const lost = written.filter((name) => !voices || !Object.hasOwn(voices, name));
+    if (written.length === 0 && !voices) dropped.push('manifest.json: voices: dropped');
+    for (const name of lost)
+      dropped.push(
+        `manifest.json: voices.${name}: dropped: it doesn't fit, or no set-up object has that name`,
+      );
+  }
+  const withoutVoices: { -readonly [K in keyof ProductionManifest]?: ProductionManifest[K] } = {
+    ...manifest,
+  };
+  delete withoutVoices.voices;
+  const production: Production = {
+    manifest: voices
+      ? { ...(withoutVoices as ProductionManifest), voices }
+      : (withoutVoices as ProductionManifest),
+    program,
+    // Scenes and frames in file-name order: their order carries no meaning (the running order
+    // and each frame's `order` do), so the same file always opens the same way.
+    scenes,
+    storyboard: (storyboardJson as { value: unknown }).value as Storyboard,
+    script,
+    frames,
+  };
+  const references = checkReferences(production);
+  if (references.length > 0) return broken(DAMAGED, references);
+
+  // The files the manifest names, and nothing else.
+  const audio = new Map<string, Uint8Array>();
+  for (const a of manifest.audio) {
+    const path = `${ZIP_LAYOUT.audio}${a.file}`;
+    const got = entries.get(path);
+    if (!got) return broken(DAMAGED, [`${path} is named in the manifest, but missing.`]);
+    audio.set(path, got);
+  }
+  // An imported sound must be what its manifest says: its size, and its type by its first bytes.
+  const sounds = new Map<string, Uint8Array>();
+  for (const c of manifest.sounds ?? []) {
+    const path = `${ZIP_LAYOUT.sounds}${c.file}`;
+    const got = entries.get(path);
+    if (!got) return broken(DAMAGED, [`${path} is named in the manifest, but missing.`]);
+    if (got.length !== c.bytes || `${c.id}.${soundTypeOf(got) ?? '?'}` !== c.file)
+      return broken(DAMAGED, [`${path} isn't the sound the manifest says.`]);
+    sounds.set(path, got);
+  }
+  const models = new Map<string, Uint8Array>();
+  for (const path of packedPaths(manifest)) {
+    const got = entries.get(path);
+    if (!got) return broken(DAMAGED, [`${path} is named in the manifest, but missing.`]);
+    models.set(path, got);
+  }
+
+  const status =
+    newer || programStatus === 'readOnly'
+      ? 'readOnly'
+      : formatMigrated || programStatus === 'migrated'
+        ? 'migrated'
+        : 'ok';
+  return {
+    status,
+    production,
+    files: { audio, models, sounds },
+    message: status === 'readOnly' ? NEWER : null,
+    original: status === 'migrated' ? whole() : null,
+    dropped,
+  };
+}

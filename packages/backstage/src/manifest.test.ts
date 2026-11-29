@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { MANIFEST_VERSION, creditLines, mayDistribute, validateManifest } from './manifest.ts';
+import {
+  MANIFEST_VERSION,
+  SHIPPED_LICENCES,
+  creditLines,
+  mayDistribute,
+  validateManifest,
+} from './manifest.ts';
 
 const cat = {
   id: 'kenney/Quadruped/cat',
@@ -10,6 +16,7 @@ const cat = {
   files: { model: 'models/kenney/cat.glb', thumbnail: 'thumbs/kenney/cat.webp' },
   joints: ['head', 'neck'],
   defaultSize: { height: 0.3 },
+  budget: { triangles: 4386, textureMaxPx: 512 },
   licence: 'CC0-1.0',
   credit: 'Cat by Kenney (CC0)',
   source: { url: 'https://kenney.nl/assets', retrieved: '2026-10-20' },
@@ -21,6 +28,23 @@ const manifest = (...items: unknown[]) => ({ manifestVersion: MANIFEST_VERSION, 
 describe('validateManifest', () => {
   it('accepts a complete item', () => {
     expect(validateManifest(manifest(cat))).toMatchObject({ ok: true });
+  });
+
+  // 2.4.0 (owner, 20 Nov 2026; agreed with S3): the frog hops, in the stage's code.
+  it('takes a gait only for a shipped animal in the cast whose class has joints, not a Biped', () => {
+    const frog = { ...cat, id: 'sketchfab/Quadruped/frog', joints: 'prop-only', gait: 'hop' };
+    expect(validateManifest(manifest(frog))).toMatchObject({ ok: true });
+    for (const [over, why] of [
+      [{ gait: 'waddle' }, /gait must be one of hop/],
+      [{ section: 'props' }, /a gait is for an animal in the cast/],
+      [{ class: 'Biped' }, /a gait is for an animal in the cast/],
+      [{ class: 'Prop' }, /a gait is for an animal in the cast/],
+      [{ origin: 'imported' }, /imported model cannot have a gait/],
+    ] as const) {
+      const r = validateManifest(manifest({ ...frog, ...over }));
+      expect(r.ok, JSON.stringify(over)).toBe(false);
+      if (!r.ok) expect(r.errors.join('\n')).toMatch(why);
+    }
   });
 
   it('needs a section, a licence and a credit for every item', () => {
@@ -62,6 +86,17 @@ describe('validateManifest', () => {
     expect(validateManifest(manifest(own))).toMatchObject({ ok: true });
   });
 
+  it('lets an imported "not sure" model leave out the source (owner, 28 Nov 2026)', () => {
+    const unsure = {
+      ...cat,
+      id: 'class/Prop/crate',
+      licence: 'not-sure',
+      source: undefined,
+      origin: 'imported',
+    };
+    expect(validateManifest(manifest(unsure))).toMatchObject({ ok: true });
+  });
+
   it('needs a permission record for a "permission" licence', () => {
     expect(validateManifest(manifest({ ...cat, licence: 'permission' })).ok).toBe(false);
     expect(
@@ -70,7 +105,105 @@ describe('validateManifest', () => {
     ).toBe(true);
   });
 
+  it('takes the VRM Public License for a shipped VRM file only', () => {
+    const seed = {
+      ...cat,
+      licence: 'VRM-PL-1.0',
+      vrm: '1',
+      files: { model: 'models/vrmc/seed-san.vrm', thumbnail: 'thumbs/vrmc/seed-san.webp' },
+    };
+    expect(validateManifest(manifest(seed)).ok).toBe(true);
+    const glb = validateManifest(manifest({ ...seed, files: cat.files }));
+    expect(glb.ok).toBe(false);
+    if (!glb.ok) expect(glb.errors.join('\n')).toMatch(/VRM file/);
+    const imported = validateManifest(manifest({ ...seed, origin: 'imported' }));
+    expect(imported.ok).toBe(false);
+    if (!imported.ok) expect(imported.errors.join('\n')).toMatch(/short list/);
+  });
+
+  it('needs a record for a "public-domain" licence, and keeps it for shipped models', () => {
+    expect(validateManifest(manifest({ ...cat, licence: 'public-domain' })).ok).toBe(false);
+    const nasa = {
+      ...cat,
+      licence: 'public-domain',
+      publicDomain: 'docs/legal/public-domain/nasa.md',
+    };
+    expect(validateManifest(manifest(nasa)).ok).toBe(true);
+    const imported = validateManifest(manifest({ ...nasa, origin: 'imported' }));
+    expect(imported.ok).toBe(false);
+    if (!imported.ok) expect(imported.errors.join('\n')).toMatch(/short list/);
+    expect(
+      validateManifest(
+        manifest({
+          ...cat,
+          origin: 'imported',
+          licence: 'permission',
+          permission: 'docs/legal/cmu.md',
+        }),
+      ).ok,
+    ).toBe(false);
+  });
+
+  it('ships only the licences the audit allows: CC0, CC BY, written permission and public domain', () => {
+    for (const licence of ['CC-BY-SA-4.0', 'CC-BY-NC-4.0', 'own-work', 'not-sure']) {
+      const r = validateManifest(manifest({ ...cat, licence }));
+      expect(r.ok, licence).toBe(false);
+      if (!r.ok) expect(r.errors.join('\n')).toMatch(/shipped/);
+    }
+    for (const licence of ['CC0-1.0', 'CC-BY-3.0', 'CC-BY-4.0'])
+      expect(validateManifest(manifest({ ...cat, licence })).ok, licence).toBe(true);
+    // A class may still import a share-alike or non-commercial model (3.12).
+    const imported = { ...cat, origin: 'imported' };
+    expect(validateManifest(manifest({ ...imported, licence: 'CC-BY-SA-4.0' })).ok).toBe(true);
+    expect(validateManifest(manifest({ ...imported, licence: 'CC-BY-NC-4.0' })).ok).toBe(true);
+    expect(SHIPPED_LICENCES).toEqual([
+      'CC0-1.0',
+      'CC-BY-3.0',
+      'CC-BY-4.0',
+      'permission',
+      'public-domain',
+      'VRM-PL-1.0',
+    ]);
+  });
+
+  it('needs what every model was reduced to', () => {
+    const noBudget = { ...cat, budget: undefined };
+    for (const bad of [
+      noBudget,
+      { ...cat, budget: { triangles: -1, textureMaxPx: 512 } },
+      { ...cat, budget: { triangles: 4386.5, textureMaxPx: 512 } },
+      { ...cat, budget: { triangles: 4386 } },
+    ]) {
+      const r = validateManifest(manifest(bad));
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.errors.join('\n')).toMatch(/budget/);
+    }
+    // A model with no textures has a largest texture of 0.
+    expect(
+      validateManifest(manifest({ ...cat, budget: { triangles: 12, textureMaxPx: 0 } })).ok,
+    ).toBe(true);
+  });
+
+  it('takes a short one-line description, or none', () => {
+    const described = (description: unknown) =>
+      validateManifest(manifest({ ...cat, description })).ok;
+    expect(described('a ginger cat with a white chest')).toBe(true);
+    expect(validateManifest(manifest(cat)).ok).toBe(true);
+    expect(described('')).toBe(false);
+    expect(described('two\nlines')).toBe(false);
+    expect(described('x'.repeat(121))).toBe(false);
+    expect(described(7)).toBe(false);
+  });
+
+  it("records a VRM file's version, and nothing else there", () => {
+    expect(validateManifest(manifest({ ...cat, vrm: '0' })).ok).toBe(true);
+    expect(validateManifest(manifest({ ...cat, vrm: '1' })).ok).toBe(true);
+    expect(validateManifest(manifest({ ...cat, vrm: '2' })).ok).toBe(false);
+  });
+
   it('refuses the wrong version and junk', () => {
+    expect(MANIFEST_VERSION).toBe('2.4.0');
+    expect(validateManifest({ manifestVersion: '1.0.0', items: [] }).ok).toBe(false);
     expect(validateManifest({ manifestVersion: '0.1', items: [] }).ok).toBe(false);
     expect(validateManifest(null).ok).toBe(false);
     expect(validateManifest(manifest('cat')).ok).toBe(false);

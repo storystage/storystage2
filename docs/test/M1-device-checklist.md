@@ -7,7 +7,7 @@ The steps around the device runs: getting the devices ready, the order to run th
 | # | Do | ✓ |
 |---|---|---|
 | 1 | **Choose the reference iPad** (#6): a current non-Pro iPad, ideally the base model schools buy most. Safari 26 is needed for spike 1.8, so it must run iPadOS 26. Note its model and storage size. | |
-| 2 | **Decide the Android tablet for spike 1.9 (AR).** Workplan 1.9 and 21.6 ask for an Android tablet with ARCore, as well as the Chromebook and the iPad. The M1 runs of 1.2–1.8 don't need it. Either choose one, or ask S1 to propose trying AR on the Chromebook instead (a plan change). | |
+| 2 | **No Android tablet needed.** AR is iPad-first (decision 0042): spike 1.9 runs on the reference iPad. Don't buy an Android tablet unless the school IT managers (1.11) show schools have them. | |
 | 3 | Comment on #6 with the Chromebook (Acer Chromebook Spin 314, N100, 4 GB) and the iPad: model, and whether school-managed Chromebooks allow Android apps, if you know. S1 records them in `docs/spikes/devices.md`. | |
 | 4 | Use the devices as **your own**, signed in with a personal account, not enrolled in a school's management. Spike 1.7 needs developer settings that school management usually blocks. | |
 
@@ -23,16 +23,18 @@ The steps around the device runs: getting the devices ready, the order to run th
 
 ## 3. The runs, in this order
 
-Browser spikes first, then spike 1.7 last on the Chromebook, because turning its developer settings off again erases the Chromebook. The times are rough and include reading the results.
+Browser spikes first, then spike 1.7 last on the Chromebook, because turning its developer settings off again erases the Chromebook. The Chromebook's runs needn't wait for the iPad: do rows 1 to 5a and 7 when it arrives, and row 6 once the iPad is chosen. The times are rough and include reading the results.
 
 | Order | Device | Spike (steps in M1-spikes.md) | About | ✓ |
 |---|---|---|---|---|
 | 1 | Chromebook, Chrome | **1.4** interpreter and scheduler | 5 min | |
 | 2 | Chromebook, Chrome | **1.5** both code editors, by touch and keyboard | 15 min | |
 | 3 | Chromebook, Chrome | **1.2** characters, budget sweep | 10 min | |
+| 3a | Chromebook, Chrome | **5.6 and 5.8**, the real stage: open **stage/device.html** from the index, tap **Run**, wait for "Done", then **Copy the results** | 5 min | |
 | 4 | Chromebook, Chrome | **1.8** MP4 export, including the **AAC** answer | 10 min | |
 | 5 | Chromebook, Chrome | **1.3** speech to text, including airplane mode | 20 min | |
-| 6 | iPad, Safari | **1.4**, **1.5** (touch), **1.2**, **1.8**, **1.3**, in that order | 1 hour | |
+| 5a | Chromebook, Chrome | Optional: **14.3** voices. Tap **Speak the test lines**, wait for the ten lines, and note `loadMs` and each line's `speakMs` and `realTimeFactor`: how much slower than real time Kokoro is on the Chromebook decides how long a film's lines take to prepare (spec 06, 4.6) | 10 min | |
+| 6 | iPad, Safari | **1.4**, **1.5** (touch), **1.2**, **5.6 and 5.8** (stage/device.html), **1.8**, **1.3**, in that order | 1 hour | |
 | 7 | Chromebook | **1.7** the Android app: developer settings, install, run | 45 min | |
 
 Before each spike: close other apps and tabs, note the battery level and whether the device is warm, and keep the page in view until its results appear. If a page crashes or reloads by itself, note it: that is a result, especially for 1.3 (memory) on the Chromebook.
@@ -52,6 +54,7 @@ The quickest way: **paste each page's results into a chat with S1**, with the de
 ## 1.4  Chromebook: ___  iPad: ___
 ## 1.5  Chromebook: ___  iPad: ___  Which felt easier by touch, and why: ___
 ## 1.2  Chromebook: ___  iPad: ___  Where motion starts to feel jerky: ___
+## 5.6 and 5.8 (stage/device.html)  Chromebook: ___  iPad: ___
 ## 1.8  Chromebook (probe.aac = ___): ___  iPad: ___
 ## 1.3  Chromebook: ___  iPad: ___  Airplane mode worked: ___
 ## 1.7  Android WebView version: ___  Results: ___  Install steps that differed: ___
@@ -66,6 +69,7 @@ S1 does these from your results. The decisions are yours.
 | Spike | The device run answers | Then |
 |---|---|---|
 | **1.2** | The largest preset that holds **30 fps on the Chromebook at "low"** (WP5's done-when) | S1 proposes go and the budgets per model and per scene. You record go or no-go. The budgets go to S4 (WP3.9) and S3 (WP5a), replacing the working assumption of about 20k triangles per character and 100k per scene. |
+| **5.6 and 5.8** | How many of Backstage's heaviest people (MakeHuman's) the real stage holds at **30 fps** at each quality; what the stage's own work, a crossfade and view and occlusion events cost | S3 proposes the budget per device (5.6) and records 5.8's costs; you decide occlusion events (decision 0051). The results go to S3. |
 | **1.3** | Whether whisper fits in 4 GB without the tab crashing, and how long a 5-second request takes | S1 proposes go, or a plan change such as a smaller starting memory or the quantised model only (WP14.1). |
 | **1.4** | Timing on the devices | Already go (21 Oct). Recorded as confirmed, or reopened if `lateCommands` isn't 0. |
 | **1.5** | Touch on both editors, and Blockly's stutter as a drag starts | Already go for both (21 Oct). Your touch impressions and the stutter numbers go to WP7 (S5) and WP7c (S6). |
@@ -77,6 +81,6 @@ Then S1:
 - fills in the M1 rows of `docs/spikes/REPORT.md`, and the go or no-go record for each spike in `docs/decisions/`, once you've decided;
 - writes `docs/spikes/devices.md` and closes #6 (WP1.1);
 - records the actual dates for WP1.1 and WP1 in `tools/plan/schedule.yaml`, and says what moved;
-- starts building spike 1.9 (AR), once the Android tablet question (section 1, row 2) is settled.
+- starts building spike 1.9 (AR) on the reference iPad (decision 0042), then adds its steps to `M1-spikes.md`.
 
 WP1 is done when you've read the report and recorded go or no-go for each spike.

@@ -1,0 +1,474 @@
+import { nodeId, type Expression, type Statement } from '@storystage/ast';
+import { exampleProduction, type Production } from '@storystage/production';
+import {
+  inMemoryPorts,
+  serve,
+  type FromRuntime,
+  type Port,
+  type Timers,
+  type ToRuntime,
+} from '@storystage/runtime';
+import { FakeStage } from '@storystage/stage/testing';
+import { STORY_LIBRARY, micros, StageError } from '@storystage/story-api';
+import { describe, expect, it } from 'vitest';
+import type { Timeline } from '@storystage/playback';
+import { sceneId } from '@storystage/production';
+import { segments } from './rough-cut.ts';
+import {
+  ScreeningPlayer,
+  soundFrom,
+  type ScreeningPlayerOptions,
+  type ScreeningSounds,
+} from './screening-player.ts';
+
+const settle = async () => {
+  for (let i = 0; i < 50; i++) await Promise.resolve();
+};
+
+/** Workers over in-memory ports, counting the ones ended. */
+function workers() {
+  let started = 0;
+  let ended = 0;
+  const start = () => {
+    started++;
+    const { main, worker } = inMemoryPorts();
+    const timers: Timers = { now: () => 0, every: () => () => undefined };
+    serve(worker, STORY_LIBRARY, timers);
+    const port: Port<ToRuntime, FromRuntime> = main;
+    return { port, terminate: () => ended++ };
+  };
+  return { start, started: () => started, ended: () => ended };
+}
+
+/** A FakeStage that counts its disposal. */
+class CountedStage extends FakeStage {
+  disposed = 0;
+  override dispose(): void {
+    this.disposed++;
+    super.dispose();
+  }
+}
+
+function setup(
+  production: Production = exampleProduction(),
+  more: Partial<ScreeningPlayerOptions> = {},
+) {
+  let wall = 0;
+  const shown = new CountedStage();
+  const hidden: CountedStage[] = [];
+  const w = workers();
+  const player = new ScreeningPlayer({
+    production,
+    stage: shown,
+    measureStage: () => {
+      const s = new CountedStage();
+      hidden.push(s);
+      return s;
+    },
+    startWorker: w.start,
+    seed: 1,
+    wall: () => wall,
+    ...more,
+  });
+  return {
+    player,
+    shown,
+    hidden,
+    workers: w,
+    /** Moves the wall clock on and draws a frame. */
+    async after(ms: number) {
+      wall += ms;
+      await player.tick();
+    },
+  };
+}
+
+describe('ScreeningPlayer', () => {
+  it('measures the film on a hidden stage, and lets that stage and its worker go', async () => {
+    await settle();
+    const { player, hidden, workers: w } = setup();
+    const timeline = await player.prepare();
+    expect(timeline?.scenes.map((s) => s.scene)).toEqual(['s1', 's2', 's3']);
+    expect(player.state.timeline).toBe(timeline);
+    expect(hidden).toHaveLength(1);
+    expect(hidden[0]!.disposed).toBe(1);
+    expect(w.ended()).toBe(w.started());
+  });
+
+  it('stops measuring when the learner leaves, and lets the stage go', async () => {
+    await settle();
+    const { player, hidden } = setup();
+    const controller = new AbortController();
+    const preparing = player.prepare(controller.signal);
+    controller.abort();
+    expect(await preparing).toBeNull();
+    expect(hidden[0]!.disposed).toBe(1);
+    expect(player.state.timeline).toBeNull();
+  });
+
+  it('plays on the shown stage with the clock, from the start', async () => {
+    await settle();
+    const { player, shown, after } = setup();
+    await player.prepare();
+    await player.play();
+    expect(player.state.playing).toBe(true);
+    await after(500);
+    expect(player.state.time).toBe(micros(0.5));
+    expect(shown.calls.filter((c) => c.method === 'load').length).toBeGreaterThan(0);
+  });
+
+  it('shows the captions of the moment', async () => {
+    await settle();
+    const { player, after } = setup();
+    await player.prepare();
+    await player.play();
+    await after(200);
+    expect(player.state.captions).toEqual(['PIP: Oh no, the ice is moving!']);
+  });
+
+  it('holds still on Pause, and goes on from there', async () => {
+    await settle();
+    const { player, after } = setup();
+    await player.prepare();
+    await player.play();
+    await after(300);
+    player.pause();
+    await after(1000);
+    expect(player.state.time).toBe(micros(0.3));
+    expect(player.state.playing).toBe(false);
+    await player.play();
+    await after(100);
+    expect(player.state.time).toBe(micros(0.4));
+  });
+
+  it('plays from a moment in a later scene, loading that scene', async () => {
+    await settle();
+    const { player, shown } = setup();
+    const timeline = (await player.prepare())!;
+    const s2 = timeline.scenes[1]!;
+    await player.seek(s2.start + micros(0.2));
+    expect(player.state.time).toBe(s2.start + micros(0.2));
+    const loads = shown.calls.filter((c) => c.method === 'load');
+    expect(loads.length).toBeGreaterThan(0);
+  });
+
+  it('stops at the end of the film', async () => {
+    await settle();
+    const { player, after } = setup();
+    const timeline = (await player.prepare())!;
+    await player.play();
+    for (let i = 0; i < 200 && player.state.playing; i++) await after(100);
+    expect(player.state.playing).toBe(false);
+    expect(player.state.time).toBe(timeline.length);
+  });
+
+  it("says at once when the film can't be played, from measuring", async () => {
+    await settle();
+    const w = workers();
+    const player = new ScreeningPlayer({
+      production: exampleProduction(),
+      stage: new CountedStage(),
+      // A hidden stage that can't make sense of the set-up. (A model it can't find no longer
+      // stops a scene: it plays on as a stand-in, spec 03 section 1.3.)
+      measureStage: () =>
+        new (class extends CountedStage {
+          override async load(): Promise<void> {
+            throw new StageError('bad_argument', 'There is no paint called rainbow.');
+          }
+        })(),
+      startWorker: w.start,
+      seed: 1,
+      wall: () => 0,
+    });
+    await player.prepare();
+    expect(player.state.error).toEqual({
+      words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+      node: null,
+    });
+  });
+
+  it('stops at an error, in plain words, at its block', async () => {
+    await settle();
+    const p = exampleProduction();
+    const [first, ...rest] = p.program.types;
+    const bad: Statement = {
+      id: nodeId('badbad'),
+      kind: 'call',
+      target: {
+        id: nodeId('badtgt'),
+        kind: 'fieldRef',
+        target: { id: nodeId('badslf'), kind: 'this' },
+        field: nodeId('scene1p'),
+      } satisfies Expression,
+      callee: { kind: 'story', name: 'say' },
+      args: { text: { id: nodeId('badnum'), kind: 'number', value: 3 } },
+      details: {},
+    };
+    const broken: Production = {
+      ...p,
+      program: {
+        ...p.program,
+        types: [{ ...first!, methods: [{ ...first!.methods[0]!, body: [bad] }] }, ...rest],
+      },
+    };
+    const { player, after } = setup(broken);
+    await player.prepare();
+    await player.play();
+    for (let i = 0; i < 10 && player.state.playing; i++) await after(100);
+    expect(player.state.playing).toBe(false);
+    expect(player.state.error).toMatchObject({ node: bad.id });
+    expect(player.state.error?.words).toMatch(/can't use/);
+  });
+
+  it("draws a still in the scene on the stage without moving, and moves to another scene's first", async () => {
+    await settle();
+    const { player, shown } = setup();
+    const timeline = (await player.prepare())!;
+    await player.seek(micros(0.2));
+    const s1 = timeline.scenes[0]!;
+    const here = await player.still(s1.start + micros(0.5), 64, 36);
+    expect(here).toMatchObject({ width: 64, height: 36 });
+    expect(player.state.time).toBe(micros(0.2));
+    const pictures = shown.calls.filter((c) => c.method === 'picture');
+    expect(pictures.at(-1)!.args).toEqual([micros(0.5), 64, 36]);
+    const s2 = timeline.scenes[1]!;
+    await player.still(s2.start + micros(0.3), 64, 36);
+    expect(player.state.time).toBe(s2.start + micros(0.3));
+    expect(shown.calls.filter((c) => c.method === 'picture').at(-1)!.args).toEqual([
+      micros(0.3),
+      64,
+      36,
+    ]);
+  });
+
+  it('tells its listeners when anything changes', async () => {
+    await settle();
+    const { player, after } = setup();
+    let heard = 0;
+    const stop = player.subscribe(() => heard++);
+    await player.prepare();
+    await player.play();
+    await after(100);
+    const before = heard;
+    stop();
+    await after(100);
+    expect(before).toBeGreaterThan(0);
+    expect(heard).toBe(before);
+  });
+
+  it('ends every worker it started when disposed', async () => {
+    await settle();
+    const { player, workers: w, shown } = setup();
+    await player.prepare();
+    await player.play();
+    player.dispose();
+    expect(w.ended()).toBe(w.started());
+    // The shown stage is the host's to dispose.
+    expect(shown.disposed).toBe(0);
+  });
+});
+
+/** A `ScreeningSounds` that writes down what it's told, seconds rounded to the millisecond. */
+function heard() {
+  const calls: unknown[][] = [];
+  const ms = (n: number) => Math.round(n * 1000) / 1000;
+  const sounds: ScreeningSounds = {
+    prepare: (scenes) => (calls.push(['prepare', [...scenes]]), Promise.resolve()),
+    scene: (scene, at, length) => void calls.push(['scene', scene, ms(at), ms(length ?? NaN)]),
+    play: (time, speed) => void calls.push(['play', ms(time), speed]),
+    commands: (scene, commands, at) =>
+      void calls.push([
+        'commands',
+        scene,
+        commands.map((c) => [c.sound, c.start, c.duration]),
+        ms(at ?? NaN),
+      ]),
+    pause: () => void calls.push(['pause']),
+    end: () => void calls.push(['end']),
+    dispose: () => void calls.push(['dispose']),
+  };
+  /** The calls since the last `take`. */
+  const take = () => calls.splice(0);
+  return { sounds, calls, take };
+}
+
+describe('soundFrom (the measured film’s music and sounds)', () => {
+  const [S1, S2, S3] = [sceneId('s1'), sceneId('s2'), sceneId('s3')];
+  const cut = { kind: 'cut', duration: 0 } as const;
+  const timeline = {
+    scenes: [
+      { scene: S1, transition: null, start: 0, length: micros(4), waits: false },
+      { scene: S2, transition: cut, start: micros(4), length: micros(8), waits: false },
+      { scene: S3, transition: cut, start: micros(12), length: micros(3), waits: false },
+    ],
+    blocks: [],
+    lines: [],
+    sounds: [
+      { scene: S1, sound: 'bell', start: micros(1), duration: micros(2) },
+      { scene: S2, sound: 'door', start: micros(5), duration: micros(1) },
+      { scene: S2, sound: 'rain', start: micros(10), duration: micros(2) },
+      { scene: S3, sound: 'bell', start: micros(13), duration: micros(1) },
+    ],
+    length: micros(15),
+    end: { kind: 'finished' },
+    missing: [],
+  } as unknown as Timeline;
+  const all = segments(exampleProduction(), timeline);
+
+  it('places each scene from the one playing, at its measured start and length, then plays', () => {
+    const h = heard();
+    soundFrom(h.sounds, all, timeline, micros(6));
+    expect(h.calls.slice(0, 4)).toEqual([
+      ['end'],
+      ['scene', S2, 4, 8],
+      ['scene', S3, 12, 3],
+      ['play', 6, 1],
+    ]);
+  });
+
+  it('gives each sound not over yet, from its scene’s start, so one playing is heard part-way', () => {
+    const h = heard();
+    soundFrom(h.sounds, all, timeline, micros(5.5));
+    expect(h.calls.slice(4)).toEqual([
+      // The door (5 to 6 s) is half over: the player starts it half-way through its file.
+      [
+        'commands',
+        S2,
+        [
+          ['door', micros(1), micros(1)],
+          ['rain', micros(6), micros(2)],
+        ],
+        4,
+      ],
+      ['commands', S3, [['bell', micros(1), micros(1)]], 12],
+    ]);
+    // One that's just over isn't given.
+    const later = heard();
+    soundFrom(later.sounds, all, timeline, micros(6));
+    expect(later.calls.slice(4)[0]).toEqual(['commands', S2, [['rain', micros(6), micros(2)]], 4]);
+  });
+
+  it('gives a scene the running order plays twice only its own sounds, in its own place', () => {
+    // A, B, A: a knock in each A.
+    const twice = {
+      ...timeline,
+      scenes: [
+        { scene: S1, transition: null, start: 0, length: micros(4), waits: false },
+        { scene: S2, transition: cut, start: micros(4), length: micros(2), waits: false },
+        { scene: S1, transition: cut, start: micros(6), length: micros(4), waits: false },
+      ],
+      sounds: [
+        { scene: S1, sound: 'knock', start: micros(1), duration: micros(1) },
+        { scene: S1, sound: 'knock', start: micros(7.5), duration: micros(1) },
+      ],
+      length: micros(10),
+    } as unknown as Timeline;
+    const parts = segments(exampleProduction(), twice);
+    /** Each sound given, at its film time: its place's start and its start in that place. */
+    const filmTimes = (t: number) => {
+      const h = heard();
+      soundFrom(h.sounds, parts, twice, micros(t));
+      return h.calls
+        .filter((c) => c[0] === 'commands')
+        .flatMap((c) => (c[2] as number[][]).map((k) => (c[3] as number) + k[1]! / 1e6));
+    };
+    expect(filmTimes(0)).toEqual([1, 7.5]);
+    expect(filmTimes(7)).toEqual([7.5]);
+  });
+});
+
+describe('ScreeningPlayer’s music and sounds', () => {
+  const order = ['s1', 's2', 's3'];
+
+  it('makes them on the first Play, in the press, from the measured film', async () => {
+    await settle();
+    const h = heard();
+    const woken: string[] = [];
+    let given: Timeline | null = null;
+    const { player } = setup(exampleProduction(), {
+      sounds: (t) => ((given = t), h.sounds),
+      wake: () => void woken.push(h.calls.length === 0 ? 'before' : 'after'),
+    });
+    const timeline = (await player.prepare())!;
+    await player.seek(0);
+    expect(h.take()).toEqual([]);
+    await player.play();
+    expect(woken).toEqual(['before']);
+    expect(given).toBe(timeline);
+    const calls = h.take();
+    expect(calls[0]).toEqual(['prepare', order]);
+    expect(calls[1]).toEqual(['end']);
+    expect(calls.filter((c) => c[0] === 'scene').map((c) => c[1])).toEqual(order);
+    expect(calls.at(-1)).toEqual(['play', 0, 1]);
+  });
+
+  it('goes quiet on Pause, and on Play goes on from there, sounds and all', async () => {
+    await settle();
+    const h = heard();
+    const { player, after } = setup(exampleProduction(), { sounds: () => h.sounds });
+    await player.prepare();
+    await player.play();
+    await after(300);
+    h.take();
+    player.pause();
+    expect(h.take()).toEqual([['pause']]);
+    await after(1000);
+    await player.play();
+    const calls = h.take();
+    // Read once only, and told everything again from the paused place.
+    expect(calls.some((c) => c[0] === 'prepare')).toBe(false);
+    expect(calls[0]).toEqual(['end']);
+    expect(calls.at(-1)).toEqual(['play', 0.3, 1]);
+  });
+
+  it('goes quiet as soon as a seek starts while playing, and plays on from there after', async () => {
+    await settle();
+    const h = heard();
+    const { player } = setup(exampleProduction(), { sounds: () => h.sounds });
+    const timeline = (await player.prepare())!;
+    await player.play();
+    h.take();
+    const seeking = player.seek(timeline.scenes[1]!.start);
+    // Before the new driver has fast-forwarded.
+    expect(h.calls).toEqual([['end']]);
+    await seeking;
+    expect(h.calls.at(-1)![0]).toBe('play');
+  });
+
+  it('follows a seek while playing, but not one while paused', async () => {
+    await settle();
+    const h = heard();
+    const { player } = setup(exampleProduction(), { sounds: () => h.sounds });
+    const timeline = (await player.prepare())!;
+    const s2 = timeline.scenes[1]!;
+    await player.seek(s2.start);
+    expect(h.take()).toEqual([]);
+    await player.play();
+    h.take();
+    await player.seek(s2.start + micros(0.5));
+    const calls = h.take();
+    expect(calls.filter((c) => c[0] === 'scene').map((c) => c[1])).toEqual(['s2', 's3']);
+    expect(calls.at(-1)).toEqual(['play', (s2.start + micros(0.5)) / 1e6, 1]);
+  });
+
+  it('ends them at the film’s end, and lets them go when disposed', async () => {
+    await settle();
+    const h = heard();
+    const { player, after } = setup(exampleProduction(), { sounds: () => h.sounds });
+    await player.prepare();
+    await player.play();
+    for (let i = 0; i < 200 && player.state.playing; i++) await after(100);
+    expect(h.calls.at(-1)).toEqual(['end']);
+    player.dispose();
+    expect(h.calls.at(-1)).toEqual(['dispose']);
+  });
+
+  it('plays the picture without them where there’s no audio', async () => {
+    await settle();
+    const { player, after } = setup(exampleProduction(), { sounds: () => null });
+    await player.prepare();
+    await player.play();
+    await after(200);
+    expect(player.state.time).toBe(micros(0.2));
+  });
+});

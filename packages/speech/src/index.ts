@@ -1,8 +1,28 @@
 /**
  * @storystage/speech: whisper.cpp WASM input, speech synthesis output, narration queue.
  *
- * Owner: S7. Workplan: WP14.
- * Stub created by WP0.2. Other sessions use this package only through its
- * WP0.8 contract; changes to the contract go in their own pull request.
+ * Owner: S7. Workplan: WP14. Spec: `docs/spec/06-speech.md`.
+ *
+ * WP14.2: voices (`voices.ts`), the sanitiser (`speakable.ts`), the narration queue
+ * (`narration.ts`) and the browser's speaker (`browser-speaker.ts`). WP14.1: dictation
+ * (`dictation.ts`), with audio for whisper (`resample.ts`) and cleaning what it hears
+ * (`transcript.ts`); the browser's microphone (`microphone.ts`), the whisper worker
+ * (`whisper-core.ts`, `whisper-worker.ts`, `worker-recogniser.ts`) and dictation in the app
+ * (`browser.ts`).
+ *
+ * WP14b (S1): speak line's voices, in `speak-line/` (spec 06, section 4).
  */
-export {};
+export * from './browser-speaker.ts';
+export * from './browser.ts';
+export * from './dictation.ts';
+export * from './microphone.ts';
+export * from './narration.ts';
+export * from './read-aloud.ts';
+export * from './resample.ts';
+export * from './speak-line/index.ts';
+export * from './speakable.ts';
+export * from './transcript.ts';
+export * from './voices.ts';
+export * from './whisper-core.ts';
+export type * from './whisper-protocol.ts';
+export * from './worker-recogniser.ts';
