@@ -39,6 +39,7 @@ function rehearse(
   speaker?: Speaker,
   sounds?: () => RehearsalSounds | null,
   wake?: () => void,
+  shelf?: () => readonly { id: string; length: number }[],
 ) {
   const stage = new FakeStage();
   let ms = 0;
@@ -51,6 +52,7 @@ function rehearse(
     ...(speaker ? { speaker } : {}),
     ...(sounds ? { sounds } : {}),
     ...(wake ? { wake } : {}),
+    ...(shelf ? { shelf } : {}),
     startWorker: () => {
       const { main, worker } = inMemoryPorts();
       const timers: Timers = { now: () => 0, every: () => () => undefined };
@@ -152,6 +154,35 @@ describe('Rehearsal', () => {
     expect(played).toMatchObject({ node: sound.id, kind: 'sound', ref: 'sn9', missing: true });
     expect(played!.start).toBe(spoken!.length);
     expect(timing.length).toBeGreaterThan(spoken!.length);
+  });
+
+  it('plays a shelf sound by the shelf’s length, as it is when the run starts', async () => {
+    const door = 'kenney/Effect/door-creak';
+    const sound: Statement = {
+      id: id(),
+      kind: 'call',
+      target: the(PENGUIN),
+      callee: { kind: 'story', name: 'playAudio' },
+      args: { audioSource: words(door) },
+      details: {},
+    };
+    // Backstage opens after the view is made: the shelf is read as each run starts.
+    let shelf: readonly { id: string; length: number }[] = [];
+    const { rehearsal, frames } = rehearse(
+      withSceneOne([sound, say(words('Bye'))]),
+      undefined,
+      undefined,
+      undefined,
+      () => shelf,
+    );
+    shelf = [{ id: door, length: 0.8 }];
+    await rehearsal.start();
+    await frames(30);
+    expect(rehearsal.state.status).toBe('ended');
+    const [played] = rehearsal.state.timing!.sounds;
+    expect(played).toMatchObject({ node: sound.id, kind: 'sound', ref: door, length: 0.8 });
+    expect(played).not.toHaveProperty('missing', true);
+    expect(rehearsal.state.missing.filter((m) => m.kind === 'sound')).toEqual([]);
   });
 
   it('times a scene that waits for the viewer when it’s stopped after doing everything', async () => {

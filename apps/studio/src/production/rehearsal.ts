@@ -12,6 +12,7 @@ import {
   type Missing,
   type PlaybackEvent,
   type RuntimeWorker,
+  type ShelfLength,
 } from '@storystage/playback';
 import type { Production, SceneId } from '@storystage/production';
 import type { LiveSounds } from '@storystage/sound';
@@ -96,6 +97,11 @@ export interface RehearsalOptions {
    * after an `await` suspended, so Rehearse, Rehearse to here and Play call it before any (S3).
    */
   readonly wake?: () => void;
+  /**
+   * Backstage's sound shelf (`ModelSourceHandle.shelf`), read as each run starts, since it opens
+   * after the view is made: a shelf sound a block plays lasts its length and isn't missing.
+   */
+  readonly shelf?: () => readonly ShelfLength[];
 }
 
 /** What Rehearse tells the film's music and sounds: each scene, its commands, play and pause. */
@@ -299,9 +305,10 @@ export class Rehearsal {
     // Its failure is the scene view's to report; the run loads the set-up again anyway.
     await this.setupLoad?.catch(() => undefined);
     if (run !== this.run) return null;
-    const { production, scene, stage, startWorker } = this.options;
+    const { production, scene, stage, startWorker, shelf } = this.options;
     const worker = startWorker();
     const playback = new Playback({
+      ...(shelf ? { shelf: shelf() } : {}),
       production,
       stage,
       port: worker.port,
