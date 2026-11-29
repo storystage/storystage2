@@ -3,8 +3,9 @@
  * imported clip's bytes, as the studio keeps them, decoded once and made one channel. The export
  * asks for the sounds it plays (`FilmSounds.prepare`), then reads each (`sound`).
  *
- * Shelf sounds aren't here yet: their files come with Backstage's sound shelf (spec 17 section
- * 2b). Until then one plays silent, and the export counts it as a sound it couldn't play.
+ * A shelf sound's file comes from Backstage's shelf (`SoundSource.shelf`; spec 17 section 2b),
+ * decoded in the same way. One the shelf hasn't got, or that won't read, plays silent, and the
+ * export counts it as a sound it couldn't play.
  */
 import type { DecodedSound, FilmSounds } from '@storystage/export';
 import type { Production, SoundClip } from '@storystage/production';
@@ -13,6 +14,8 @@ import type { Production, SoundClip } from '@storystage/production';
 export interface SoundSource {
   /** The clip's file, or `null` when the film hasn't got it. */
   bytes(clip: SoundClip): Uint8Array | null;
+  /** A shelf sound's MP3 (the studio's `shelfBytes`), or `null` when the shelf hasn't got it. */
+  shelf?(id: string): Promise<Uint8Array | null> | Uint8Array | null;
 }
 
 /** Decodes a file to its channels at its own rate; `null` when this device can't. */
@@ -42,7 +45,9 @@ export function filmSoundFiles(
         if (signal?.aborted) return;
         if (decoded.has(name)) continue;
         const clip = production.manifest.sounds?.find((c) => c.id === name);
-        const bytes = clip ? source.bytes(clip) : null;
+        const bytes = clip
+          ? source.bytes(clip)
+          : await Promise.resolve(source.shelf?.(name) ?? null).catch(() => null);
         const out = bytes ? await decode(bytes).catch(() => null) : null;
         decoded.set(name, out ? { samples: mono(out.channels), sampleRate: out.sampleRate } : null);
       }

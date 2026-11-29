@@ -48,6 +48,36 @@ describe('filmSoundFiles', () => {
     expect([...sound.samples].map((v) => Math.round(v * 10) / 10)).toEqual([0.4, 0.4, 0.4, 0.4]);
   });
 
+  it('reads a shelf sound’s file from the shelf, once, and decodes it as a clip’s', async () => {
+    const { decode, decoded } = decoder();
+    const asked: string[] = [];
+    const door = 'kenney/Effect/door-creak';
+    const files = filmSoundFiles(
+      p,
+      {
+        ...source,
+        shelf: async (id) => (asked.push(id), id === door ? new Uint8Array([3]) : null),
+      },
+      decode,
+    );
+    await files.prepare([door, 'kenney/Effect/not-there', door]);
+    expect(asked).toEqual([door, 'kenney/Effect/not-there']);
+    expect(decoded).toEqual([3]);
+    expect(files.sound(door)?.sampleRate).toBe(44_100);
+    expect(files.sound('kenney/Effect/not-there')).toBeUndefined();
+  });
+
+  it('has nothing for a shelf sound whose file won’t read', async () => {
+    const { decode } = decoder();
+    const files = filmSoundFiles(
+      p,
+      { ...source, shelf: async () => Promise.reject(new Error('offline')) },
+      decode,
+    );
+    await files.prepare(['kenney/Effect/door-creak']);
+    expect(files.sound('kenney/Effect/door-creak')).toBeUndefined();
+  });
+
   it('has nothing for a file it couldn’t decode, one it hasn’t got, or a shelf sound', async () => {
     const { decode } = decoder();
     const files = filmSoundFiles(p, { bytes: () => null }, decode);
