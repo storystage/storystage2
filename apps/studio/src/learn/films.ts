@@ -33,7 +33,7 @@ export interface FilmEntry {
   readonly film: GuidedFilm;
   /** The mode it's made in, for its tag on the list (13a). */
   readonly mode: Mode;
-  /** Built and offered: every step has its check. The others follow (12.6). */
+  /** Built and offered: every step has its check. */
   readonly offered: boolean;
 }
 
@@ -41,7 +41,7 @@ export const FILMS: readonly FilmEntry[] = [
   { film: firstFrame, mode: 'storyboard', offered: true },
   { film: makeThemSpeak, mode: 'production', offered: true },
   { film: sameCodeTiles, mode: 'production', offered: true },
-  { film: checkAndExport, mode: 'screening', offered: false },
+  { film: checkAndExport, mode: 'screening', offered: true },
 ];
 
 export const filmNamed = (id: string): FilmEntry | undefined => FILMS.find((f) => f.film.id === id);

@@ -106,3 +106,39 @@ test('films 2 and 3 check what the Code editor shows, and Rehearse', async ({ pa
   await check3.click();
   await expect(card3.getByText('Step 4 of 6')).toBeVisible();
 });
+
+test('film 4 checks the Screening room: Play since its step began, then the automatic check', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/?example');
+  await page.evaluate(() => localStorage.clear());
+  await page.getByRole('button', { name: 'Learn' }).click();
+  await page
+    .getByRole('list', { name: 'Guided films' })
+    .getByRole('button', { name: 'Start Check and export your film' })
+    .click();
+  const card = page.getByRole('region', { name: 'Guided film 4: Check and export your film' });
+  const check = card.getByRole('button', { name: 'Check my step' });
+  await check.click();
+  await expect(card.getByRole('status')).toHaveText('Press the Screening room tab at the top.');
+  await page.getByRole('tab', { name: /Screening room/ }).click();
+  await check.click();
+  await expect(card.getByText('Step 2 of 6')).toBeVisible();
+
+  // Play, since the step began.
+  await check.click();
+  await expect(card.getByRole('status')).toHaveText('Press Play to watch your film.');
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  await expect(play).toBeEnabled();
+  await play.click();
+  await check.click();
+  await expect(card.getByText('Step 3 of 6')).toBeVisible();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+
+  // Compare is beside the film: a looking step. Then the demo's frames haven't been checked.
+  await check.click();
+  await expect(card.getByText('Step 4 of 6')).toBeVisible();
+  await check.click();
+  await expect(card.getByRole('status')).toContainText('Press Check the whole film.');
+});
