@@ -17,6 +17,7 @@
     "@storystage/export": "workspace:*",
     "@storystage/playback": "workspace:*",
     "@storystage/production": "workspace:*",
+    "@storystage/sound": "workspace:*",
     "@storystage/stage": "workspace:*",
     "@storystage/story-api": "workspace:*",
     "@storystage/ui": "workspace:*",
