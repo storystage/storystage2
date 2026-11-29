@@ -81,7 +81,11 @@ export function StepCard({ guide }: { guide: Guide }) {
         {text}
       </p>
       <p className="ln-card-said" role="status">
-        {guide.said?.kind === 'notYet' ? step.notYet : ''}
+        {guide.said?.kind === 'notYet'
+          ? step.notYet
+          : guide.said?.kind === 'notShown'
+            ? `${words.t('learn.notShown')} ${step.notYet}`
+            : ''}
       </p>
       <div className="ln-card-actions">
         {reader && (

@@ -194,7 +194,7 @@ describe('Learn’s guided films', () => {
       await user.click(showMe());
       expect(ring()).toBeNull();
       expect(within(card()).getByRole('status').textContent).toBe(
-        'Press the Storyboard tab at the top.',
+        'You can’t see it yet. Press the Storyboard tab at the top.',
       );
     });
   });

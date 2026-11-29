@@ -94,11 +94,23 @@ describe('Show me where', () => {
 
   it('finds Check the whole film under Automatic check, and Export film in its window', () => {
     page(`
-      <section><h2 id="sr-check-title">Automatic check</h2><button id="run">Check the whole film</button></section>
+      <section><h2 id="sr-check-title">Automatic check</h2>
+        <button>Keep</button><button id="run">Check the whole film</button></section>
       <button id="open">Export film</button>
       <div role="dialog"><button id="save">Export film</button></div>`);
     expect(found('check-and-export', 'look')?.id).toBe('run');
     expect(found('check-and-export', 'export')?.id).toBe('open');
     expect(found('check-and-export', 'save')?.id).toBe('save');
+  });
+
+  it('finds Save it once the film is made but not saved', () => {
+    page(`<div role="dialog"><button id="again">Save it</button></div>`);
+    expect(found('check-and-export', 'save')?.id).toBe('again');
+  });
+
+  it('finds Tiles and Blocks by the Code editor’s own words', () => {
+    page(`<div role="radiogroup"><label id="b">Blocks</label><label id="t">Tiles</label></div>`);
+    expect(found('same-code-tiles', 'switch')?.id).toBe('t');
+    expect(found('same-code-tiles', 'back-to-blocks')?.id).toBe('b');
   });
 });

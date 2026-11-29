@@ -7,6 +7,9 @@
  */
 import { messages } from '@storystage/ui';
 import { words } from '../strings.ts';
+// The Screening room's own words (`@storystage/screening` doesn't export them), read as it shows
+// them, so a renamed button is still found.
+import screening from '../../../../packages/screening/src/strings/en-GB.json' with { type: 'json' };
 import { castUses, sceneOne, type LearnView } from './checks.ts';
 
 export type Finder = (doc: Document, view: LearnView) => Element | null;
@@ -159,22 +162,21 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
   },
   'same-code-tiles': {
     'open-production': tab('production'),
-    switch: editorChoice('Tiles'),
+    switch: editorChoice(words.t('production.tiles')),
     find: (doc, view) => drawn(doc, view, 'say'),
     'turn-tile': palette('turn'),
     rehearse,
-    'back-to-blocks': editorChoice('Blocks'),
+    'back-to-blocks': editorChoice(words.t('production.blocks')),
   },
   'check-and-export': {
     'open-screening': tab('screening'),
     play: button('screening.play'),
     compare: (doc) => named(doc, 'section', words.t('screening.compare')),
     // Check the whole film, under Automatic check: the Screening room's check panel's button.
-    look: (doc) =>
-      [
-        ...(doc.getElementById('sr-check-title')?.closest('section')?.querySelectorAll('button') ??
-          []),
-      ].find(shown) ?? null,
+    look: (doc) => {
+      const panel = doc.getElementById('sr-check-title')?.closest('section');
+      return panel ? named(panel, BUTTON, screening['check.run']) : null;
+    },
     export: (doc) =>
       [...doc.querySelectorAll(BUTTON)].find(
         (b) =>
@@ -184,7 +186,11 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
       ) ?? null,
     save: (doc) => {
       const dialog = [...doc.querySelectorAll('[role="dialog"]')].find(shown);
-      return dialog ? named(dialog, BUTTON, words.t('screening.exportFilm')) : null;
+      // Export film starts it; once the film is made, Save it saves it.
+      return dialog
+        ? (named(dialog, BUTTON, screening['export.start']) ??
+            named(dialog, BUTTON, screening['export.saveAgain']))
+        : null;
     },
   },
 };
