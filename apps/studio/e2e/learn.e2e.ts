@@ -40,7 +40,69 @@ test('a guided film starts from Learn, and its card checks each step against the
   await card.getByRole('button', { name: 'Close the guided film' }).click();
   await expect(card).toBeHidden();
   await page.getByRole('button', { name: 'Learn' }).click();
-  await expect(films.getByRole('listitem')).toContainText('2 of 11');
+  await expect(films.getByRole('listitem').first()).toContainText('2 of 11');
   await films.getByRole('button', { name: 'Continue Plan your first frame' }).click();
   await expect(card.getByText('Step 3 of 11')).toBeVisible();
+});
+
+test('films 2 and 3 check what the Code editor shows, and Rehearse', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/?example');
+  await page.evaluate(() => localStorage.clear());
+  await page.getByRole('button', { name: 'Learn' }).click();
+  const films = page.getByRole('list', { name: 'Guided films' });
+  await films.getByRole('button', { name: 'Start Make your character speak' }).click();
+  const card = page.getByRole('region', { name: 'Guided film 2: Make your character speak' });
+  const check = card.getByRole('button', { name: 'Check my step' });
+
+  // The Production stage, on scene 1, where the demo's penguin is placed.
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
+  await check.click();
+  await expect(card.getByText('Step 2 of 9')).toBeVisible();
+  await check.click();
+  await expect(card.getByText('Step 3 of 9')).toBeVisible();
+
+  // Blocks for the scene isn't the penguin's; Blocks for the penguin is.
+  await check.click();
+  await expect(card.getByRole('status')).toHaveText(
+    "Choose your character's name next to Blocks for.",
+  );
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
+  await check.click();
+  await expect(card.getByText('Step 4 of 9')).toBeVisible();
+  // The demo's penguin already says its line.
+  await check.click();
+  await check.click();
+  await expect(card.getByText('Step 6 of 9')).toBeVisible();
+
+  // Rehearse, since the step began.
+  await check.click();
+  await expect(card.getByRole('status')).toHaveText('Press Rehearse to see your code run.');
+  const view = page.getByRole('region', { name: 'Scene view' });
+  const rehearse = view.getByRole('button', { name: 'Rehearse', exact: true });
+  await expect(rehearse).toBeEnabled();
+  await rehearse.click();
+  await check.click();
+  await expect(card.getByText('Step 7 of 9')).toBeVisible();
+  await view.getByRole('button', { name: 'Stop' }).click();
+
+  // Film 3: Tiles, then the say in Tiles.
+  await card.getByRole('button', { name: 'Close the guided film' }).click();
+  await page.getByRole('button', { name: 'Learn' }).click();
+  await films.getByRole('button', { name: 'Start Same code, new look: Tiles' }).click();
+  const card3 = page.getByRole('region', { name: 'Guided film 3: Same code, new look: Tiles' });
+  const check3 = card3.getByRole('button', { name: 'Check my step' });
+  await check3.click();
+  await expect(card3.getByText('Step 2 of 6')).toBeVisible();
+  await check3.click();
+  await expect(card3.getByRole('status')).toContainText('Press Tiles, then Show me Tiles.');
+  await page.locator('.pr-editor-switch .ss-segment', { hasText: 'Tiles' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Show me Tiles' }).click();
+  await expect(page.getByRole('region', { name: 'Code for scene 1, in Tiles' })).toBeVisible();
+  await check3.click();
+  await expect(card3.getByText('Step 3 of 6')).toBeVisible();
+  await check3.click();
+  await expect(card3.getByText('Step 4 of 6')).toBeVisible();
 });

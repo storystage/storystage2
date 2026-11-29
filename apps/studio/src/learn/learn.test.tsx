@@ -1,10 +1,11 @@
 import { exampleProduction, type Production } from '@storystage/production';
 import { ThemeRoot, type Mode } from '@storystage/ui';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { newProduction } from '../storyboard/edits.ts';
 import { LearnPanel } from './LearnPanel.tsx';
+import { screenSignals } from './signals.ts';
 import { StepCard } from './StepCard.tsx';
 import { useGuide } from './useGuide.ts';
 
@@ -20,7 +21,10 @@ function Harness({
   mode: Mode;
   studying?: boolean;
 }) {
-  const guide = useGuide(production, mode, 'sam');
+  const guide = useGuide(
+    { production, mode, scene: null, exportOpen: false, exported: 'idle' },
+    'sam',
+  );
   return (
     <ThemeRoot>
       <LearnPanel
@@ -41,15 +45,31 @@ function open(production: Production = newProduction(), mode: Mode = 'production
 }
 
 const films = () => screen.getByRole('list', { name: 'Guided films' });
+/** Film `n`'s place on the list. */
+const listed = (n = 1) => within(films()).getAllByRole('listitem')[n - 1]!;
 const card = () => screen.getByRole('region', { name: 'Guided film 1: Plan your first frame' });
 const check = () => within(card()).getByRole('button', { name: 'Check my step' });
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  screenSignals.reset();
+});
 
 describe('Learn’s guided films', () => {
-  it('lists film 1 with its mode, its steps and Start', () => {
+  it('lists films 1 to 3 with their modes, steps and Start; film 4 waits for its words', () => {
     open();
-    const film = within(films()).getByRole('listitem');
+    expect(
+      within(films())
+        .getAllByRole('heading')
+        .map((h) => h.textContent),
+    ).toEqual([
+      '1 · Plan your first frame',
+      '2 · Make your character speak',
+      '3 · Same code, new look: Tiles',
+    ]);
+    expect(listed(2).textContent).toContain('Production stage');
+    expect(listed(2).textContent).toContain('9 steps · Not started');
+    const film = listed();
     expect(within(film).getByRole('heading', { name: '1 · Plan your first frame' })).toBeTruthy();
     expect(film.textContent).toContain('Storyboard');
     expect(film.textContent).toContain('11 steps · Not started');
@@ -78,7 +98,7 @@ describe('Learn’s guided films', () => {
     expect(card().textContent).toContain('Step 2 of 11');
     expect(within(card()).getByRole('status').textContent).toBe('');
     // Its place is kept: Continue, 1 of 11.
-    expect(within(films()).getByRole('listitem').textContent).toContain('1 of 11');
+    expect(listed().textContent).toContain('1 of 11');
     expect(
       within(films()).getByRole('button', { name: 'Continue Plan your first frame' }),
     ).toBeTruthy();
@@ -107,6 +127,25 @@ describe('Learn’s guided films', () => {
     expect(card().textContent).toContain('Step 11 of 11');
   });
 
+  it('counts a Rehearse of scene 1 since its step began', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      'storystage.learn.sam',
+      JSON.stringify({ 'make-them-speak': { step: 5 } }),
+    );
+    open(exampleProduction(), 'production');
+    await user.click(screen.getByRole('button', { name: 'Continue Make your character speak' }));
+    const card2 = screen.getByRole('region', { name: 'Guided film 2: Make your character speak' });
+    expect(card2.textContent).toContain('Step 6 of 9');
+    await user.click(within(card2).getByRole('button', { name: 'Check my step' }));
+    expect(within(card2).getByRole('status').textContent).toBe(
+      'Press Rehearse to see your code run.',
+    );
+    act(() => screenSignals.rehearsed(exampleProduction().manifest.runningOrder[0]!.scene));
+    await user.click(within(card2).getByRole('button', { name: 'Check my step' }));
+    expect(card2.textContent).toContain('Step 7 of 9');
+  });
+
   it('finishes the film on its last step, and offers it again', async () => {
     const user = userEvent.setup();
     localStorage.setItem('storystage.learn.sam', JSON.stringify({ 'first-frame': { step: 10 } }));
@@ -115,7 +154,7 @@ describe('Learn’s guided films', () => {
     await user.click(check());
     expect(card().textContent).toMatch(/planned your first frame!/);
     await user.click(within(card()).getByRole('button', { name: 'Finish' }));
-    expect(within(films()).getByRole('listitem').textContent).toContain('Done');
+    expect(listed().textContent).toContain('Done');
     await user.click(
       within(films()).getByRole('button', { name: 'Start Plan your first frame again' }),
     );

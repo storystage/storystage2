@@ -17,6 +17,7 @@ import { Button, NeutralNote, Segmented } from '@storystage/ui';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
+import { screenSignals } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import {
   onlyMusicChanged,
@@ -387,6 +388,7 @@ export default function SceneView(props: SceneViewProps) {
     }
     setHint(null);
     quiet();
+    screenSignals.rehearsed(props.scene);
     void rehearsal()?.toHere(node);
   };
   const running = state.status === 'playing' || state.status === 'paused';
@@ -407,6 +409,7 @@ export default function SceneView(props: SceneViewProps) {
                 onPress={() => {
                   setHint(null);
                   quiet();
+                  screenSignals.rehearsed(props.scene);
                   void rehearsal()?.start();
                 }}
               >

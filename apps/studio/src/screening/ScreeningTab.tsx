@@ -51,6 +51,7 @@ import { makeStage, hiddenCanvas, type ShownStage, type StageMaker } from '../st
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { decodeForExport } from './decodeSound.ts';
 import type { ExportSlot } from './exportSlot.ts';
+import { screenSignals } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import { saveFilm } from './saveFilm.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
@@ -473,6 +474,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
               // Playing again: Compare follows the film rather than the frame chosen.
               setChosen(null);
               askedFor.current = null;
+              screenSignals.played();
               void player?.play();
             }
           }}

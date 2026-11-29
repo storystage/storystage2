@@ -295,7 +295,16 @@ export function App({
   // Study mode (spec 14 section 6): a session while a taking-part learner's folder is open.
   const study = useStudy({ host, folder, hasClass, inStudio: phase.kind === 'studio', studio });
   // Learn's guided film under way (decision 0077): its step card, over the studio.
-  const guide = useGuide(p, mode, folder?.pupil.id ?? null);
+  const guide = useGuide(
+    {
+      production: p,
+      mode,
+      scene: currentPlace(p, place).scene,
+      exportOpen,
+      exported: exportState.kind,
+    },
+    folder?.pupil.id ?? null,
+  );
   // The Prompter for the open film, on the pupil's level (WP13c); none in the browser version.
   const prompter = usePrompter({
     host,

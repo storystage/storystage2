@@ -1,8 +1,11 @@
-import { exampleProduction, type Production } from '@storystage/production';
+import type { Expression, NodeId, Statement } from '@storystage/ast';
+import { basisFor } from '@storystage/check';
+import { exampleProduction, type CheckItem, type Production } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
 import { newProduction } from '../storyboard/edits.ts';
 import { CHECKS, passes, type LearnView } from './checks.ts';
 import { FILMS, filmNamed } from './films.ts';
+import { NO_SCREEN, type Screen } from './signals.ts';
 
 // Learn's guided films (decision 0077; D's words in docs/learn): each step's check, read from the
 // film and the screen, as its `check` says in plain words.
@@ -10,6 +13,10 @@ import { FILMS, filmNamed } from './films.ts';
 const view = (production: Production, more: Partial<LearnView> = {}): LearnView => ({
   production,
   mode: 'storyboard',
+  scene: null,
+  screen: NO_SCREEN,
+  exportOpen: false,
+  exported: 'idle',
   ...more,
 });
 
@@ -97,6 +104,10 @@ describe('film 1, Plan your first frame', () => {
     expect(check('sketch', view(withFirstFrame(p, { sketches: [sketch] })))).toBe(true);
     const notCast = { ...sketch, item: 'example/Prop/nobody' as never };
     expect(check('sketch', view(withFirstFrame(p, { sketches: [notCast] })))).toBe(false);
+    // A stand-in in the cast is the same stand-in sketched, though read from the file apart.
+    const owl = withCard(p, { cast: [{ standIn: 'owl', size: { x: 1, y: 1, z: 1 } }] });
+    const owlSketch = { ...sketch, item: { standIn: 'owl', size: { x: 1, y: 1, z: 1 } } };
+    expect(check('sketch', view(withFirstFrame(owl, { sketches: [owlSketch] })))).toBe(true);
     expect(check('caption', view(withFirstFrame(p, { caption: ' ' })))).toBe(false);
     expect(check('caption', view(withFirstFrame(p, { caption: 'The penguin looks up.' })))).toBe(
       true,
@@ -107,6 +118,207 @@ describe('film 1, Plan your first frame', () => {
     const p = withFirstFrame(example(), { shot: 'medium' });
     expect(check('shot', view(p), view(p))).toBe(false);
     expect(check('shot', view(withFirstFrame(p, { shot: 'closeUp' })), view(p))).toBe(true);
+  });
+});
+
+// Scene 1's code: the example's, where the penguin (field scene1p) says "Oh no, the ice is moving!"
+const PENGUIN = 'scene1p' as NodeId;
+const FOX = 'scene1f' as NodeId;
+let n = 0;
+const id = () => `t${n++}` as NodeId;
+const on = (field: NodeId): Expression => ({
+  id: id(),
+  kind: 'fieldRef',
+  target: { id: id(), kind: 'this' },
+  field,
+});
+const text = (value: string): Expression => ({ id: id(), kind: 'text', value });
+const call = (
+  field: NodeId,
+  name: string,
+  args: Record<string, Expression> = {},
+  details: Record<string, Expression> = {},
+): Statement => ({
+  id: id(),
+  kind: 'call',
+  target: on(field),
+  callee: { kind: 'story', name },
+  args,
+  details,
+});
+const say = (field: NodeId, words = 'Hello') => call(field, 'say', { text: text(words) });
+const speak = (field: NodeId, words = 'Hello', details: Record<string, Expression> = {}) =>
+  call(field, 'speakLine', { text: text(words) }, details);
+const turn = (field: NodeId) =>
+  call(field, 'turn', {
+    direction: { id: id(), kind: 'enum', type: 'TurnDirection', value: 'left' },
+    amount: { id: id(), kind: 'number', value: 0.25 },
+  });
+
+/** The example, with scene 1's "When the scene starts" holding `body`. */
+function coded(...body: Statement[]): Production {
+  const p = example();
+  const method = p.scenes.find((s) => s.id === scene1(p))!.method;
+  return {
+    ...p,
+    program: {
+      ...p.program,
+      types: p.program.types.map((t) => ({
+        ...t,
+        methods: t.methods.map((m) => (m.id === method ? { ...m, body } : m)),
+      })),
+    },
+  };
+}
+
+const screen = (more: Partial<Screen>): Screen => ({ ...NO_SCREEN, ...more });
+const rehearsedOnce = (p: Production) => screen({ rehearsed: { [scene1(p)]: 1 } });
+
+describe('film 2, Make your character speak', () => {
+  const check = (step: string, v: LearnView, start?: LearnView) =>
+    passes(CHECKS['make-them-speak']![step]!, v, start ?? v);
+  const p = example();
+  const at = (more: Partial<LearnView>) => view(p, { mode: 'production', ...more });
+
+  it('checks the Production stage is open on scene 1', () => {
+    expect(check('open-production', at({ scene: scene1(p) }))).toBe(true);
+    expect(check('open-production', at({ scene: scene1(p), mode: 'storyboard' }))).toBe(false);
+    expect(check('open-production', at({ scene: p.manifest.runningOrder[1]!.scene }))).toBe(false);
+  });
+
+  it('checks one of scene 1’s cast is on the stage', () => {
+    expect(check('place', at({}))).toBe(true);
+    const empty = {
+      ...p,
+      scenes: p.scenes.map((s) =>
+        s.id === scene1(p) ? { ...s, setup: { ...s.setup, objects: [] } } : s,
+      ),
+    };
+    expect(check('place', view(empty))).toBe(false);
+    // The fox is on the stage, but not in scene 1's cast.
+    const foxOnly = withCard(p, { cast: [] });
+    expect(check('place', view(foxOnly))).toBe(false);
+  });
+
+  it('checks Blocks for shows one of scene 1’s cast', () => {
+    const blocksFor = (field: NodeId | null, scene = scene1(p)) =>
+      at({ screen: screen({ blocksFor: { scene, field } }) });
+    expect(check('blocks-for', blocksFor(PENGUIN))).toBe(true);
+    expect(check('blocks-for', blocksFor(FOX))).toBe(false);
+    expect(check('blocks-for', blocksFor(null))).toBe(false);
+    expect(check('blocks-for', at({}))).toBe(false);
+    expect(check('blocks-for', blocksFor(PENGUIN, p.manifest.runningOrder[1]!.scene))).toBe(false);
+  });
+
+  it('checks scene 1’s code has a say for its cast, with words in it', () => {
+    expect(check('say-block', view(coded()))).toBe(false);
+    expect(check('say-block', view(coded(say(FOX))))).toBe(false);
+    expect(check('say-block', view(coded(say(PENGUIN, ''))))).toBe(true);
+    expect(check('words', view(coded(say(PENGUIN, ' '))))).toBe(false);
+    expect(check('words', view(coded(say(PENGUIN, 'Oh no!'))))).toBe(true);
+  });
+
+  it('checks scene 1 was rehearsed since the step began', () => {
+    expect(check('rehearse', at({}), at({}))).toBe(false);
+    expect(check('rehearse', at({ screen: rehearsedOnce(p) }), at({}))).toBe(true);
+    const other = screen({ rehearsed: { [p.manifest.runningOrder[1]!.scene]: 1 } });
+    expect(check('listen', at({ screen: other }), at({}))).toBe(false);
+    expect(check('listen', at({ screen: rehearsedOnce(p) }), at({}))).toBe(true);
+  });
+
+  it('checks a speak line comes after the say, with words or a line from the script', () => {
+    expect(check('speak-line', view(coded(say(PENGUIN), speak(PENGUIN))))).toBe(true);
+    expect(check('speak-line', view(coded(speak(PENGUIN), say(PENGUIN))))).toBe(false);
+    expect(check('speak-line', view(coded(say(PENGUIN), speak(FOX))))).toBe(false);
+    expect(check('line', view(coded(say(PENGUIN), speak(PENGUIN, ''))))).toBe(false);
+    expect(check('line', view(coded(say(PENGUIN), speak(PENGUIN, 'Hi'))))).toBe(true);
+    const line = { line: { id: id(), kind: 'text', value: 'line-1' } as Expression };
+    expect(check('line', view(coded(say(PENGUIN), speak(PENGUIN, '', line))))).toBe(true);
+  });
+});
+
+describe('film 3, Same code, new look: Tiles', () => {
+  const check = (step: string, v: LearnView, start?: LearnView) =>
+    passes(CHECKS['same-code-tiles']![step]!, v, start ?? v);
+  const tiles = screen({ editor: 'tiles' });
+  const blocks = screen({ editor: 'blocks' });
+
+  it('checks the Production stage is open, and scene 1 has code', () => {
+    expect(check('open-production', view(coded(say(PENGUIN)), { mode: 'production' }))).toBe(true);
+    expect(check('open-production', view(coded(), { mode: 'production' }))).toBe(false);
+    expect(check('open-production', view(coded(say(PENGUIN))))).toBe(false);
+  });
+
+  it('checks Tiles is showing, with the say', () => {
+    expect(check('switch', view(example(), { screen: tiles }))).toBe(true);
+    expect(check('switch', view(example(), { screen: blocks }))).toBe(false);
+    expect(check('find', view(coded(say(PENGUIN)), { screen: tiles }))).toBe(true);
+    expect(check('find', view(coded(say(PENGUIN)), { screen: blocks }))).toBe(false);
+    expect(check('find', view(coded(), { screen: tiles }))).toBe(false);
+  });
+
+  it('checks a turn comes before the say, and is still there in Blocks', () => {
+    expect(check('turn-tile', view(coded(turn(PENGUIN), say(PENGUIN))))).toBe(true);
+    expect(check('turn-tile', view(coded(say(PENGUIN), turn(PENGUIN))))).toBe(false);
+    expect(check('turn-tile', view(coded(turn(FOX), say(PENGUIN))))).toBe(false);
+    const turned = coded(turn(PENGUIN), say(PENGUIN));
+    expect(check('back-to-blocks', view(turned, { screen: blocks }))).toBe(true);
+    expect(check('back-to-blocks', view(turned, { screen: tiles }))).toBe(false);
+    expect(check('back-to-blocks', view(coded(say(PENGUIN)), { screen: blocks }))).toBe(false);
+  });
+
+  it('checks scene 1 was rehearsed since the step began', () => {
+    const p = example();
+    expect(check('rehearse', view(p, { screen: rehearsedOnce(p) }), view(p))).toBe(true);
+    expect(check('rehearse', view(p), view(p))).toBe(false);
+  });
+});
+
+describe('film 4, Check and export your film', () => {
+  const check = (step: string, v: LearnView, start?: LearnView) =>
+    passes(CHECKS['check-and-export']![step]!, v, start ?? v);
+  const p = example();
+  const room = (more: Partial<LearnView> = {}) => view(p, { mode: 'screening', ...more });
+
+  it('checks the Screening room is open, and the film played since the step began', () => {
+    expect(check('open-screening', room())).toBe(true);
+    expect(check('open-screening', view(p))).toBe(false);
+    expect(check('compare', room())).toBe(true);
+    expect(check('play', room(), room())).toBe(false);
+    expect(check('play', room({ screen: screen({ played: 1 }) }), room())).toBe(true);
+  });
+
+  it('checks every frame of scene 1 has a current result, each flag on it kept', () => {
+    // The example's frames haven't been checked.
+    expect(check('look', room())).toBe(false);
+    /** Scene 1's frames, each checked now with `flag` flagged, and `kept` kept. */
+    const checked = (flag: boolean, kept: boolean): Production => {
+      const items: CheckItem[] = flag
+        ? [{ id: 'shot', kind: 'shot', outcome: 'flag', words: 'The shot is wider.' }]
+        : [{ id: 'shot', kind: 'shot', outcome: 'passed', words: 'The shot matches.' }];
+      return {
+        ...p,
+        frames: p.frames.map((f) =>
+          f.scene === scene1(p)
+            ? { ...f, check: { basis: basisFor(p, f, items), items, kept: kept ? ['shot'] : [] } }
+            : f,
+        ),
+      };
+    };
+    expect(check('look', view(checked(false, false), { mode: 'screening' }))).toBe(true);
+    expect(check('look', view(checked(true, false), { mode: 'screening' }))).toBe(false);
+    expect(check('look', view(checked(true, true), { mode: 'screening' }))).toBe(true);
+    // Changed since it was checked: its result is stale.
+    const changed = withFirstFrame(checked(false, false), { caption: 'Something new.' });
+    expect(check('look', view(changed, { mode: 'screening' }))).toBe(false);
+  });
+
+  it('checks Export film is open, and the film was saved', () => {
+    expect(check('export', room({ exportOpen: true }))).toBe(true);
+    expect(check('export', room())).toBe(false);
+    expect(check('save', room({ exported: 'done' }))).toBe(true);
+    expect(check('save', room({ exported: 'running' }))).toBe(false);
+    expect(check('save', room({ exported: 'unsaved' }))).toBe(false);
   });
 });
 

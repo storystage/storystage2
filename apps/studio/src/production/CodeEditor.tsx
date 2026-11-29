@@ -32,6 +32,7 @@ import {
   Tabs,
   type Key,
 } from 'react-aria-components';
+import { useReportEditor } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import type { Highlights } from './BlocksPanel.tsx';
 import { sceneNumber } from '../storyboard/edits.ts';
@@ -243,6 +244,12 @@ export function CodeEditor({
       ? null
       : characterOf(p, scene, picked as NodeId, modelName);
   const target = useMemo(() => paletteTarget(picked), [picked]);
+  // What Learn's checks see: whose blocks show, and Blocks or Tiles (decision 0077).
+  useReportEditor(
+    scene,
+    picked === SCENE ? null : (picked as NodeId),
+    open === null ? null : shown,
+  );
   // The open method's panel is our own, not React Aria's TabPanel, whose search for a tab stop
   // walked the whole editor on every change (S6, #526; `useTabPanel`).
   const { tabRef, panelRef } = useTabPanel();
