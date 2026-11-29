@@ -1,0 +1,7 @@
+id,mode,requests,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens
+anim-01,buildIt,6,28,1756,319210,66164
+anim-02,buildIt,4,20,1133,253718,6922
+anim-03,buildIt,5,24,1471,319972,7680
+anim-04,showMeHow,7,32,2230,446692,9174
+anim-05,buildIt,4,20,994,248152,5012
+anim-06,buildIt,7,32,1817,472096,12844

@@ -402,7 +402,7 @@
             },
             "position": {
               "type": "string",
-              "description": "\"end\", or a whole number as text for the place among the blocks there, from 0. Each step's block goes straight after the previous step's; only the plan's first block may go anywhere."
+              "description": "\"end\", or a whole number as text for the place among the blocks there, from 0. Each step's block goes straight after the previous step's; only the plan's first block may go anywhere. A step's words go above its block as a comment, which takes a place too: after step 1's comment and block at 0 and 1, step 2 goes at 2."
             },
             "target": {
               "type": "string",
@@ -493,7 +493,7 @@
             },
             "position": {
               "type": "string",
-              "description": "\"end\", or a whole number as text for the place among the blocks there, from 0. Each step's block goes straight after the previous step's; only the plan's first block may go anywhere."
+              "description": "\"end\", or a whole number as text for the place among the blocks there, from 0. Each step's block goes straight after the previous step's; only the plan's first block may go anywhere. A step's words go above its block as a comment, which takes a place too: after step 1's comment and block at 0 and 1, step 2 goes at 2."
             },
             "kind": {
               "type": "string",

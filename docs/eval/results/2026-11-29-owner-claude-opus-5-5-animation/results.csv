@@ -1,0 +1,20 @@
+id,check,pass,notes
+anim-01,method_has_call,true,1 found
+anim-01,method_has_call,true,1 found
+anim-01,method_order,true,comment say comment turn
+anim-01,no_errors,true,
+anim-02,method_has_call,true,1 found
+anim-02,no_errors,true,
+anim-03,method_has_call,true,1 found
+anim-03,method_has_call,true,1 found
+anim-03,method_order,true,comment think comment moveToward
+anim-03,no_errors,true,
+anim-04,method_has_call,true,2 found
+anim-04,narrated_steps,true,2 captioned
+anim-04,no_errors,true,
+anim-05,method_has_call,true,1 found
+anim-05,argument,true,
+anim-05,no_errors,true,
+anim-06,method_has_call,true,1 found
+anim-06,joint_call,true,1 found
+anim-06,no_errors,true,

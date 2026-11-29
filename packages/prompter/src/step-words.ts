@@ -18,7 +18,7 @@ import {
   type TypeName,
 } from '@storystage/story-api';
 import type { Expression, NodeId } from '@storystage/ast';
-import { describer, fill, word } from '@storystage/story-api/editing';
+import { describer, fill, joinPhrase, word } from '@storystage/story-api/editing';
 import { onlyInput, type OwnMove, type PlanCode } from './own-moves.ts';
 import { stageAfter, stepMove } from './plan-stage.ts';
 import { targetOf, type NameValue, type PlanStep, type PlanWorld } from './plans.ts';
@@ -36,8 +36,9 @@ function valueWords(value: string, type: TypeName | undefined): string {
 
 /**
  * Who does it: an object's name, the scene's words for the scene itself (`this`), or an object
- * and its joint as the editors read one, by the joint map's word for its class ("penguin mouth"
- * for `penguin.jaw`, section 6.11), or the joint's id split into words.
+ * and its joint as the editors read one: the object's name and the Story API's possessive, with the
+ * joint map's word for its class ("penguin’s mouth" for `penguin.jaw`, section 6.11), or the
+ * joint's id split into words.
  */
 function who(
   actor: string,
@@ -51,7 +52,7 @@ function who(
   const words = skeleton
     ? jointWord(skeleton, joint.joint as JointName)
     : joint.joint.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-  return `${joint.object} ${words}`;
+  return joinPhrase(joint.object, fill(word('entry.JointedModel.getJoint'), { joint: words }));
 }
 
 /** A call of the learner's own in the editors' words: "penguin waddle steps 3" (section 6.9). */

@@ -181,60 +181,64 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
     });
   });
 
-  it("plans and builds anim-06's head turn on Backstage's penguin (spec 04, section 6.11)", async () => {
-    const row = rowById('anim-06');
-    const plan = [
-      step({
-        words: 'The camera looks at the penguin.',
-        actor: 'camera',
-        action: 'pointAt',
-        target: 'penguin',
-        details: [],
-      }),
-      step({
-        words: 'The penguin turns its head.',
-        actor: 'penguin.head',
-        action: 'turn',
-        details: [
-          { name: 'direction', value: 'left' },
-          { name: 'amount', value: '0.25' },
-        ],
-      }),
-    ];
-    const block = (id: string, number: number, input: Record<string, unknown>) =>
-      use(id, 'insert_statement', {
-        method: 'myFirstMethod',
-        position: 'end',
-        narration: plan[number - 1]!.words,
-        plan_step: number,
-        ...input,
-      });
-    const { done, scores } = await run(row, [
-      testReply([use('p1', 'propose_plan', { steps: plan })]),
-      text("Here's my plan."),
-      testReply([
-        block('b1', 1, {
-          target: 'camera',
-          procedure: 'pointAt',
-          arguments: [{ name: 'target', value: 'penguin' }],
+  // The camera may point at the penguin or turn to face it (the owner, 29 Nov 2026).
+  it.each(['pointAt', 'turnToFace'])(
+    "plans and builds anim-06's head turn on Backstage's penguin, the camera's %s (spec 04, section 6.11)",
+    async (look) => {
+      const row = rowById('anim-06');
+      const plan = [
+        step({
+          words: 'The camera looks at the penguin.',
+          actor: 'camera',
+          action: look,
+          target: 'penguin',
+          details: [],
         }),
-        block('b2', 2, {
-          target: 'penguin.head',
-          procedure: 'turn',
-          arguments: [
+        step({
+          words: 'The penguin turns its head.',
+          actor: 'penguin.head',
+          action: 'turn',
+          details: [
             { name: 'direction', value: 'left' },
             { name: 'amount', value: '0.25' },
           ],
         }),
-      ]),
-      text('Done.'),
-    ]);
-    expect(done.calls.filter((c) => !c.outcome.ok)).toEqual([]);
-    expect(programText(done.after.program).text).toContain(
-      'self.penguin.getJoint(joint=JointId.head).turn(',
-    );
-    expect(byCheck(scores)).toEqual({ method_has_call: true, joint_call: true, no_errors: true });
-  });
+      ];
+      const block = (id: string, number: number, input: Record<string, unknown>) =>
+        use(id, 'insert_statement', {
+          method: 'myFirstMethod',
+          position: 'end',
+          narration: plan[number - 1]!.words,
+          plan_step: number,
+          ...input,
+        });
+      const { done, scores } = await run(row, [
+        testReply([use('p1', 'propose_plan', { steps: plan })]),
+        text("Here's my plan."),
+        testReply([
+          block('b1', 1, {
+            target: 'camera',
+            procedure: look,
+            arguments: [{ name: 'target', value: 'penguin' }],
+          }),
+          block('b2', 2, {
+            target: 'penguin.head',
+            procedure: 'turn',
+            arguments: [
+              { name: 'direction', value: 'left' },
+              { name: 'amount', value: '0.25' },
+            ],
+          }),
+        ]),
+        text('Done.'),
+      ]);
+      expect(done.calls.filter((c) => !c.outcome.ok)).toEqual([]);
+      expect(programText(done.after.program).text).toContain(
+        'self.penguin.getJoint(joint=JointId.head).turn(',
+      );
+      expect(byCheck(scores)).toEqual({ method_has_call: true, joint_call: true, no_errors: true });
+    },
+  );
 
   it("refuses a joint Backstage's penguin hasn't got, before the plan is shown", async () => {
     const row = rowById('anim-06');

@@ -231,9 +231,10 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
       return result(has);
     }
     case 'method_has_call': {
+      // The block may be a list, any of which will do.
+      const wanted: unknown[] = [check.procedure].flat();
       const n = calls(allStatements(after, scene)).filter(
-        (c) =>
-          callee(c) === check.procedure && targetName(after.program, c.target) === check.target,
+        (c) => wanted.includes(callee(c)) && targetName(after.program, c.target) === check.target,
       ).length;
       return result(n >= Number(check.min ?? 1), `${n} found`);
     }
