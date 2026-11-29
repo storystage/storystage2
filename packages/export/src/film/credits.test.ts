@@ -309,3 +309,45 @@ describe('usedSounds', () => {
     expect(usedSounds(dropped)).toEqual([]);
   });
 });
+
+describe('filmCredits: shelf sounds (spec 17 section 2b, rule 7)', () => {
+  const SHELF = [
+    {
+      id: 'kenney/Effect/door-creak',
+      length: 1,
+      licence: 'CC0-1.0' as const,
+      credit: 'Door creak by Kenney (CC0)',
+    },
+    {
+      id: 'incompetech/Music/carefree',
+      length: 60,
+      licence: 'CC-BY-4.0' as const,
+      credit:
+        'Carefree Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0, changed for StoryStage',
+    },
+  ];
+
+  it('credits each shelf sound the film plays by its own line, beside the imported ones', () => {
+    const p = withClips(DOOR);
+    const blocks = filmCredits(p, find, {
+      played: {
+        music: ['incompetech/Music/carefree'],
+        effects: ['kenney/Effect/door-creak', 'sn3', 'kenney/Effect/not-on-this-shelf'],
+      },
+      shelf: SHELF,
+    });
+    expect(blocks.map((b) => b.heading)).toEqual(['Cast', 'Music', 'Sound effects', null]);
+    // A CC BY line links its deed; a shelf sound is shipped, so it isn't marked imported.
+    expect(blocks[1]!.lines).toEqual([
+      {
+        text: SHELF[1]!.credit,
+        licence: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+      },
+    ]);
+    // A to Z with the imported clip; one the shelf hasn't got isn't credited.
+    expect(blocks[2]!.lines).toEqual([
+      { text: 'Door creak by Kenney (CC0)' },
+      { text: 'Door, made for this film', imported: true },
+    ]);
+  });
+});

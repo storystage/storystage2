@@ -12,13 +12,7 @@
  * later: they need their times.
  */
 import { mayDistribute, type BackstageItem } from '@storystage/backstage';
-import {
-  FILM_CAP,
-  Playback,
-  measure,
-  type PlaybackOptions,
-  type RuntimeWorker,
-} from '@storystage/playback';
+import { FILM_CAP, Playback, measure, type RuntimeWorker } from '@storystage/playback';
 import type { Production } from '@storystage/production';
 import type { FrameImage, Stage } from '@storystage/stage';
 import { micros, type BackstageId, type Micros } from '@storystage/story-api';
@@ -73,8 +67,6 @@ export interface ExportFilmOptions extends CreditOptions {
   readonly find: (id: BackstageId) => FilmModel | undefined;
   /** A stage that's never shown (`createBabylonStage({ offscreen: true })`). The caller disposes of it. */
   readonly stage: Stage;
-  /** Backstage's sound shelf (`Backstage.sounds`): how long each shelf sound the film plays lasts. */
-  readonly shelf?: PlaybackOptions['shelf'];
   /** Starts a runtime worker. The export ends every one it starts. */
   readonly startWorker: () => RuntimeWorker;
   readonly seed: number;
