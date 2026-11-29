@@ -202,7 +202,31 @@ export interface ShelfProvenance {
   readonly built: { readonly sha256: string; readonly bytes: number; readonly length: number };
   readonly trim?: ShelfSource['trim'];
   readonly level?: ShelfSource['level'];
+  /** The bit rate and sample rate it was made at; absent in the first build, which used today's. */
+  readonly encoding?: { readonly bitrate: string; readonly sampleRate: number };
   readonly ffmpeg: string;
+}
+
+/**
+ * Whether `previous` was made from exactly what `s` asks for now: the same file (its address, and its
+ * SHA-256 where the list pins one), trim, level, bit rate and sample rate. If so, the build keeps the
+ * MP3 it made then, byte for byte, so a sound's `length` stays put between releases whatever ffmpeg
+ * the build has now (S2's review: ffmpeg 8.0.1 and 9.1 trim a source MP3 about 70 ms apart).
+ */
+export function unchanged(s: ShelfSource, previous: ShelfProvenance | undefined): boolean {
+  if (!previous) return false;
+  const encoding = previous.encoding ?? {
+    bitrate: SHELF_BITRATE[s.kind],
+    sampleRate: SHELF_SAMPLE_RATE,
+  };
+  return (
+    previous.fetched.url === soundUrl(s.fetch) &&
+    (!('sha256' in s.fetch) || previous.fetched.sha256 === s.fetch.sha256) &&
+    JSON.stringify(previous.trim ?? null) === JSON.stringify(s.trim ?? null) &&
+    (previous.level ?? null) === (s.level ?? null) &&
+    encoding.bitrate === SHELF_BITRATE[s.kind] &&
+    encoding.sampleRate === SHELF_SAMPLE_RATE
+  );
 }
 
 export type Encoder = (args: string[]) => Promise<void>;
@@ -256,12 +280,19 @@ export interface ShelfReport {
   readonly music: number;
   readonly effects: number;
   readonly bytes: number;
+  /** Kept byte for byte from the last build, and made now. */
+  readonly kept: number;
+  readonly made: number;
+  /** Sounds whose length differs from the last build's, for the reviewer. */
+  readonly moved: readonly { readonly id: string; readonly from: number; readonly to: number }[];
 }
 
 /**
  * Builds the shelf in the Backstage folder `dir`: every list in `shelf/`, each sound fetched,
  * checked against its hash, encoded and measured, then the manifest's `sounds` replaced and
- * checked. Nothing is written unless every sound builds.
+ * checked. A sound whose inputs are `unchanged` since the last build keeps its MP3 byte for byte,
+ * unfetched. Nothing is written unless every sound builds. `shelf-report.md` says what was kept, what
+ * was made, and any length that moved.
  */
 export async function buildShelf(
   dir: string,
@@ -278,13 +309,39 @@ export async function buildShelf(
     if (!checked.ok) throw new Error(`shelf/${name} is not valid:\n${checked.errors.join('\n')}`);
     lists.push(checked.list);
   }
+  const provenancePath = join(dir, 'shelf-provenance.json');
+  const previous: Record<string, ShelfProvenance> = existsSync(provenancePath)
+    ? JSON.parse(await readFile(provenancePath, 'utf8'))
+    : {};
   const work = await mkdtemp(join(tmpdir(), 'shelf-'));
   const made: { record: ShelfSound; bytes: Uint8Array; provenance: ShelfProvenance }[] = [];
+  let kept = 0;
   const version = await ffmpegVersion();
   try {
     for (const list of lists)
       for (const s of list.sounds) {
         const url = soundUrl(s.fetch);
+        const keptId = `${list.source}/${s.kind}/${s.name}`;
+        const before = previous[keptId];
+        const keptFile = join(dir, 'sounds', `${keptId}.mp3`);
+        if (before && unchanged(s, before) && existsSync(keptFile)) {
+          const bytes = new Uint8Array(await readFile(keptFile));
+          if (sha256(bytes) === before.built.sha256) {
+            made.push({
+              record: shelfRecord(
+                list.source,
+                s,
+                `sounds/${keptId}.mp3`,
+                before.built.length,
+                bytes.length,
+              ),
+              bytes,
+              provenance: before,
+            });
+            kept++;
+            continue;
+          }
+        }
         const original = await fetcher(url);
         const got = sha256(original);
         if ('sha256' in s.fetch && got !== s.fetch.sha256)
@@ -314,6 +371,7 @@ export async function buildShelf(
             built: { sha256: sha256(bytes), bytes: bytes.length, length: facts.length },
             ...(s.trim ? { trim: s.trim } : {}),
             ...(s.level ? { level: s.level } : {}),
+            encoding: { bitrate: SHELF_BITRATE[s.kind], sampleRate: SHELF_SAMPLE_RATE },
             ffmpeg: version,
           },
         });
@@ -343,8 +401,35 @@ export async function buildShelf(
       .map((m) => [m.record.id, m.provenance] as const)
       .sort(([a], [b]) => a.localeCompare(b, 'en')),
   );
-  await writeFile(join(dir, 'shelf-provenance.json'), `${JSON.stringify(provenance, null, 2)}\n`);
+  await writeFile(provenancePath, `${JSON.stringify(provenance, null, 2)}\n`);
+  const was = new Map((old.sounds ?? []).map((s) => [s.id, s.length]));
+  const moved = sounds
+    .filter((s) => was.has(s.id) && was.get(s.id) !== s.length)
+    .map((s) => ({ id: s.id, from: was.get(s.id)!, to: s.length }));
+  const gone = [...was.keys()].filter((id) => !sounds.some((s) => s.id === id));
+  await writeFile(
+    join(dir, 'shelf-report.md'),
+    [
+      '# Sound shelf build report',
+      '',
+      `${sounds.length} sounds: ${kept} kept byte for byte from the last build, ${made.length - kept} made now (${version}).`,
+      '',
+      '## Lengths that moved',
+      '',
+      moved.length
+        ? moved.map((m) => `- \`${m.id}\`: ${m.from} s → ${m.to} s`).join('\n')
+        : 'None: every sound the last build had keeps its length.',
+      '',
+      '## Taken off the shelf',
+      '',
+      gone.length ? gone.map((id) => `- \`${id}\``).join('\n') : 'None.',
+      '',
+    ].join('\n'),
+  );
   return {
+    kept,
+    made: made.length - kept,
+    moved,
     sounds: sounds.length,
     music: sounds.filter((s) => s.id.includes('/Music/')).length,
     effects: sounds.filter((s) => s.id.includes('/Effect/')).length,
