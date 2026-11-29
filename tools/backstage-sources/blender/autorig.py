@@ -13,7 +13,8 @@ never linked into the app (CLAUDE.md, rule 8); the models keep their own licence
 For each model it:
 
 1. imports the file (glTF or FBX), drops any skeleton, clips and flat ground plane it brought, and
-   joins its meshes, standing on the ground at the middle;
+   joins its meshes, standing on the ground at the middle; `turn` (degrees about the vertical,
+   anticlockwise seen from above) first turns a model made facing the side to face the front;
 2. finds the joints from the shape, as a person standing in a T-pose facing the front: the arms
    are the widest part, the legs the two columns at the bottom, and the rest is in proportion.
    `landmarks` overrides any of them as a fraction of the height (`hips`, `shoulders`, `knees`)
@@ -70,8 +71,9 @@ def select_only(objs, active=None):
     bpy.context.view_layer.objects.active = active or (objs[0] if objs else None)
 
 
-def one_mesh():
-    """The model's meshes as one object, in world space, without the skeleton or clips it came with."""
+def one_mesh(turn=0.0):
+    """The model's meshes as one object, in world space, without the skeleton or clips it came with,
+    turned `turn` degrees about the vertical (anticlockwise seen from above) so it faces the front."""
     scene = bpy.context.scene
     meshes = [o for o in scene.objects if o.type == "MESH"]
     if not meshes:
@@ -107,6 +109,11 @@ def one_mesh():
         bpy.ops.object.join()
     body = bpy.context.view_layer.objects.active
     body.name = "body"
+
+    # A model made facing the side is turned to face the front, as the joints are found from it.
+    if turn:
+        body.data.transform(Matrix.Rotation(math.radians(turn), 4, "Z"))
+        body.data.update()
 
     # Standing on the ground, at the middle.
     v = corners(body)
@@ -361,7 +368,10 @@ def main():
                 raise ValueError(f"still may name only {', '.join(PARTS)}, not {', '.join(sorted(unknown))}")
             clear_scene()
             import_model(os.path.join(folder, spec["file"]))
-            body, removed = one_mesh()
+            turn = spec.get("turn", 0)
+            if not isinstance(turn, (int, float)) or isinstance(turn, bool) or not -180 <= turn <= 180:
+                raise ValueError("turn is degrees about the vertical, from -180 to 180")
+            body, removed = one_mesh(turn)
             points, fractions, how = landmarks(corners(body), spec.get("landmarks", {}))
             rig = make_skeleton(points, spec.get("still", []))
             missed = bind(body, rig)
@@ -373,6 +383,7 @@ def main():
                 "name": name,
                 "file": spec["file"],
                 "removed": removed,
+                **({"turn": turn} if turn else {}),
                 "landmarks": {k: round(v, 3) for k, v in fractions.items()},
                 "how": how,
                 "still": spec.get("still", []),
