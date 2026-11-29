@@ -19,17 +19,17 @@
     },
     {
       "id": "compare",
-      "say": "Press Compare with storyboard. Is each frame like your sketch?",
-      "check": "Compare with storyboard is open",
-      "where": "Compare with storyboard",
-      "notYet": "Press Compare with storyboard."
+      "say": "Look at Compare with storyboard, beside the film. Is each frame like your sketch? Press Check my step when you've looked.",
+      "check": "the Screening room is open",
+      "where": "Compare with storyboard, beside the film",
+      "notYet": "Open the Screening room to compare."
     },
     {
       "id": "look",
-      "say": "Look at the automatic check. If something doesn't match, fix it, or press Keep it.",
-      "check": "every frame of scene 1 matches, or each thing to look at has been kept",
-      "where": "Automatic check",
-      "notYet": "Something still needs a look. Press Fix on the Production stage, or Keep it."
+      "say": "Press Check the whole film. If something doesn't match, fix it, or press Keep.",
+      "check": "every frame of scene 1 has an automatic check result since it last changed, and every thing to look at on it is kept",
+      "where": "Check the whole film, under Automatic check",
+      "notYet": "Press Check the whole film. Then, for each thing to look at, press Fix on the Production stage, or Keep."
     },
     {
       "id": "export",
@@ -41,7 +41,7 @@
     {
       "id": "save",
       "say": "Press Export film again, then save it where your teacher says.",
-      "check": "the exported film has been saved",
+      "check": "the Screening room's export has finished and the film is saved (a film saved earlier counts)",
       "where": "Export film, in the Export film window",
       "notYet": "Press Export film. When it's made, choose where to save it."
     }
