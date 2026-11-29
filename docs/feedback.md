@@ -61,7 +61,7 @@ The feedback mailbox holds teachers' and parents' emails, and sometimes, despite
 
 ## 7. Safeguarding steps
 
-**Draft by session D (28 Nov 2026), for the owner to approve and, ideally, for a safeguarding adviser to check before the pilot.** The code of conduct ("Children and safeguarding") points here.
+**Approved by the owner (29 Nov 2026, #750).** Drafted by session D. A safeguarding adviser should still check it before the pilot; the open items below (a deputy, training, how long to keep the log) are for then. The code of conduct ("Children and safeguarding") points here.
 
 StoryStage isn't a school and never meets the children who use it. Its part in safeguarding is to **pass a concern quickly to the people who can act on it** (the school, the police or the local authority), to stop harm spreading through the project's own spaces, and to fix the app when the app is the cause. It never investigates.
 
