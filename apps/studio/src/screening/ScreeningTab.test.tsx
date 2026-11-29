@@ -508,7 +508,7 @@ describe('ScreeningTab', () => {
       length: 2,
       bytes: 4,
       trim: { start: 0, end: 1 },
-      licence: 'not-sure' as const,
+      licence: 'own-work' as const,
       credit: 'A sound, source not checked',
     };
     const p = withSound(exampleProduction(), clip);
