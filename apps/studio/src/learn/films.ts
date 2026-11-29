@@ -39,8 +39,8 @@ export interface FilmEntry {
 
 export const FILMS: readonly FilmEntry[] = [
   { film: firstFrame, mode: 'storyboard', offered: true },
-  { film: makeThemSpeak, mode: 'production', offered: false },
-  { film: sameCodeTiles, mode: 'production', offered: false },
+  { film: makeThemSpeak, mode: 'production', offered: true },
+  { film: sameCodeTiles, mode: 'production', offered: true },
   { film: checkAndExport, mode: 'screening', offered: false },
 ];
 

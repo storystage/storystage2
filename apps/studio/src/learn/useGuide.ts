@@ -2,12 +2,11 @@
  * The guided film under way (decision 0077; 13b): which film and step, the film as the step began,
  * and Check my step's answer. A `changed` check remembers a change it saw while its step was open.
  */
-import type { Production } from '@storystage/production';
-import type { Mode } from '@storystage/ui';
 import { useState } from 'react';
 import { CHECKS, changedFrom, passes, type LearnView } from './checks.ts';
 import { filmNamed } from './films.ts';
 import { readProgress, writeProgress, type Progress } from './progress.ts';
+import { useScreen } from './signals.ts';
 
 export type Said = { readonly kind: 'notYet' } | { readonly kind: 'done' } | null;
 
@@ -23,10 +22,14 @@ export interface Guide {
   close(): void;
 }
 
-export function useGuide(production: Production, mode: Mode, learner: string | null): Guide {
+/** What the studio shows that a check reads: all but the screen's own reports (`signals.ts`). */
+export type StudioView = Omit<LearnView, 'screen'>;
+
+export function useGuide(studio: StudioView, learner: string | null): Guide {
+  const now: LearnView = { ...studio, screen: useScreen() };
   const [progress, setProgress] = useState<Progress>(() => readProgress(learner));
   const [open, setOpen] = useState<Guide['open']>(null);
-  const [start, setStart] = useState<LearnView>({ production, mode });
+  const [start, setStart] = useState<LearnView>(now);
   const [seen, setSeen] = useState(false);
   const [said, setSaid] = useState<Said>(null);
   const [forLearner, setForLearner] = useState(learner);
@@ -41,7 +44,6 @@ export function useGuide(production: Production, mode: Mode, learner: string | n
   const step = open && entry ? entry.film.steps[open.step] : undefined;
   const stepCheck = step && open ? CHECKS[open.film]?.[step.id] : undefined;
   // A change a `changed` check saw while its step was open counts, even if it's changed back.
-  const now: LearnView = { production, mode };
   const changed = stepCheck !== undefined && changedFrom(stepCheck, now, start);
   if (changed && !seen) setSeen(true);
 
@@ -51,7 +53,7 @@ export function useGuide(production: Production, mode: Mode, learner: string | n
   };
   const go = (film: string, to: number) => {
     setOpen({ film, step: to });
-    setStart({ production, mode });
+    setStart(now);
     setSeen(false);
     setSaid(null);
   };

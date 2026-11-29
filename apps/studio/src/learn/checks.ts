@@ -4,13 +4,25 @@
  * step began (`changed`): film 1's shot is already Medium on a new frame, so its step looks for a
  * change, and the step card remembers one it saw, even if the learner changed it back.
  */
+import { walk, type AstNode, type Call, type Expression, type NodeId } from '@storystage/ast';
+import { checkState } from '@storystage/check';
 import type { Frame, Production, SceneCard, SceneId } from '@storystage/production';
+import type { ExportJobState } from '@storystage/screening';
+import { sceneType } from '@storystage/staging';
+import type { BackstageId, StandIn } from '@storystage/story-api';
 import type { Mode } from '@storystage/ui';
+import type { Screen } from './signals.ts';
 
-/** What a check can look at: the film, and which mode is showing. */
+/** What a check can look at: the film, and what the screen shows. */
 export interface LearnView {
   readonly production: Production;
   readonly mode: Mode;
+  /** The scene the Storyboard and the Production stage have chosen. */
+  readonly scene: SceneId | null;
+  readonly screen: Screen;
+  /** Whether the Screening room's Export film is open, and how its export has got on. */
+  readonly exportOpen: boolean;
+  readonly exported: ExportJobState['kind'];
 }
 
 export type StepCheck =
@@ -30,6 +42,10 @@ export const changedFrom = (check: StepCheck, now: LearnView, start: LearnView):
 
 const filled = (s: string | undefined) => (s ?? '').trim() !== '';
 
+/** The same model: the same Backstage id, or stand-ins alike (as `@storystage/staging` has it). */
+const sameModel = (a: BackstageId | StandIn, b: BackstageId | StandIn): boolean =>
+  typeof a === 'string' || typeof b === 'string' ? a === b : a.standIn === b.standIn;
+
 /** Scene 1: the first in the running order. */
 const sceneOne = (p: Production): SceneId | null => p.manifest.runningOrder[0]?.scene ?? null;
 const cardOf = (p: Production, scene: SceneId | null): SceneCard | undefined =>
@@ -38,11 +54,81 @@ const firstFrame = (p: Production, scene: SceneId | null): Frame | undefined =>
   p.frames.filter((f) => f.scene === scene).sort((a, b) => a.order - b.order)[0];
 
 const now = (test: (v: LearnView) => boolean): StepCheck => ({ kind: 'now', test });
-const inScene1 = (test: (p: Production, scene: SceneId) => boolean) =>
-  now(({ production: p }) => {
-    const scene = sceneOne(p);
-    return scene !== null && test(p, scene);
+/** A check of scene 1, and of what the screen shows (`also`) if it says. */
+const inScene1 = (
+  test: (p: Production, scene: SceneId) => boolean,
+  also: (v: LearnView) => boolean = () => true,
+) =>
+  now((v) => {
+    const scene = sceneOne(v.production);
+    return scene !== null && also(v) && test(v.production, scene);
   });
+const editorIs = (editor: 'blocks' | 'tiles') => (v: LearnView) => v.screen.editor === editor;
+
+/** Scene 1's fields whose objects are of its storyboard cast: the cast on its stage. */
+function castFields(p: Production, scene: SceneId): ReadonlySet<NodeId> {
+  const cast = cardOf(p, scene)?.cast ?? [];
+  const objects = p.scenes.find((s) => s.id === scene)?.setup.objects ?? [];
+  const names = new Set<string>(
+    objects.filter((o) => cast.some((c) => sameModel(c, o.model))).map((o) => o.id),
+  );
+  return new Set(
+    (sceneType(p, scene)?.fields ?? []).filter((f) => names.has(f.name)).map((f) => f.id),
+  );
+}
+
+/** A block in scene 1's code: its block's name, and whose it is. */
+interface Use {
+  readonly name: string;
+  readonly field: NodeId;
+  readonly call: Call;
+}
+
+/** The scene's code, each block run by one of its characters, in the order the code reads. */
+function usesIn(p: Production, scene: SceneId): readonly Use[] {
+  const type = sceneType(p, scene);
+  const uses: Use[] = [];
+  const visit = (node: AstNode) => {
+    if (node.kind !== 'call' || node.callee.kind !== 'story') return;
+    const t = node.target;
+    if (t.kind === 'fieldRef' && t.target.kind === 'this')
+      uses.push({ name: node.callee.name, field: t.field, call: node });
+  };
+  for (const m of type?.methods ?? []) walk(m, visit);
+  for (const l of type?.listeners ?? []) walk(l, visit);
+  return uses;
+}
+
+/** Words in a block's gap: typed words, not just spaces, or anything else that makes some. */
+const hasWords = (e: Expression | undefined): boolean =>
+  e !== undefined && (e.kind !== 'text' || filled(e.value));
+
+/** A cast member's `name` block in scene 1's code, after (or before) its `other` if given. */
+function castUses(
+  p: Production,
+  scene: SceneId,
+  name: string,
+  order?: { readonly after?: string; readonly before?: string },
+): readonly Use[] {
+  const cast = castFields(p, scene);
+  const uses = usesIn(p, scene);
+  return uses.filter((u, i) => {
+    if (u.name !== name || !cast.has(u.field)) return false;
+    const mine = (other: string) => (x: Use) => x.name === other && x.field === u.field;
+    if (order?.after && !uses.slice(0, i).some(mine(order.after))) return false;
+    if (order?.before && !uses.slice(i + 1).some(mine(order.before))) return false;
+    return true;
+  });
+}
+
+/** Rehearse has run scene 1 since the step began. */
+const rehearsed: StepCheck = {
+  kind: 'changed',
+  value: ({ production: p, screen }) => {
+    const scene = sceneOne(p);
+    return scene === null ? 0 : (screen.rehearsed[scene] ?? 0);
+  },
+};
 
 /** Each film's checks, by step id, as D's `check` words them. */
 export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>>> = {
@@ -57,12 +143,65 @@ export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>
     'add-frame': inScene1((p, s) => firstFrame(p, s) !== undefined),
     sketch: inScene1((p, s) => {
       const cast = cardOf(p, s)?.cast ?? [];
-      return (firstFrame(p, s)?.sketches ?? []).some((k) => cast.includes(k.item));
+      return (firstFrame(p, s)?.sketches ?? []).some((k) => cast.some((c) => sameModel(c, k.item)));
     }),
     shot: {
       kind: 'changed',
       value: ({ production: p }) => firstFrame(p, sceneOne(p))?.shot ?? null,
     },
     caption: inScene1((p, s) => filled(firstFrame(p, s)?.caption)),
+  },
+  'make-them-speak': {
+    'open-production': now((v) => v.mode === 'production' && v.scene === sceneOne(v.production)),
+    place: inScene1((p, s) => castFields(p, s).size > 0),
+    'blocks-for': now(({ production: p, screen }) => {
+      const scene = sceneOne(p);
+      const shown = screen.blocksFor;
+      return (
+        scene !== null &&
+        shown?.scene === scene &&
+        shown.field !== null &&
+        castFields(p, scene).has(shown.field)
+      );
+    }),
+    'say-block': inScene1((p, s) => castUses(p, s, 'say').length > 0),
+    words: inScene1((p, s) => castUses(p, s, 'say').some((u) => hasWords(u.call.args['text']))),
+    rehearse: rehearsed,
+    'speak-line': inScene1((p, s) => castUses(p, s, 'speakLine', { after: 'say' }).length > 0),
+    line: inScene1((p, s) =>
+      castUses(p, s, 'speakLine', { after: 'say' }).some(
+        (u) => hasWords(u.call.args['text']) || u.call.details['line'] !== undefined,
+      ),
+    ),
+    listen: rehearsed,
+  },
+  'same-code-tiles': {
+    'open-production': inScene1(
+      (p, s) => (sceneType(p, s)?.methods ?? []).some((m) => m.body.length > 0),
+      (v) => v.mode === 'production',
+    ),
+    switch: now(editorIs('tiles')),
+    find: inScene1((p, s) => castUses(p, s, 'say').length > 0, editorIs('tiles')),
+    'turn-tile': inScene1((p, s) => castUses(p, s, 'turn', { before: 'say' }).length > 0),
+    rehearse: rehearsed,
+    'back-to-blocks': inScene1(
+      (p, s) => castUses(p, s, 'turn', { before: 'say' }).length > 0,
+      editorIs('blocks'),
+    ),
+  },
+  'check-and-export': {
+    'open-screening': now((v) => v.mode === 'screening'),
+    play: { kind: 'changed', value: (v) => v.screen.played },
+    // Compare with storyboard is always open, beside the film.
+    compare: now((v) => v.mode === 'screening'),
+    look: inScene1((p, s) => {
+      const frames = p.frames.filter((f) => f.scene === s);
+      return frames.every((f) => {
+        const state = checkState(f, p);
+        return state !== null && !state.stale && state.flags === 0;
+      });
+    }),
+    export: now((v) => v.exportOpen),
+    save: now((v) => v.exported === 'done'),
   },
 };
