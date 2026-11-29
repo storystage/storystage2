@@ -109,7 +109,3 @@ jobs:
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:java-kotlin/android
-      # TEMPORARY (S8's review of #760): the source files in the database.
-      - name: TEMPORARY what the Kotlin scan read
-        if: always()
-        run: unzip -Z1 "$RUNNER_TEMP/codeql_databases/java/src.zip" | grep -vE "\.(class|jar)$" | sort
