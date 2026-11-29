@@ -36,15 +36,31 @@ export interface ShelfDialogProps {
   readonly onClose: () => void;
 }
 
-/** Sounds whose name, themes or description holds `query`, ignoring case. */
+/**
+ * Sounds whose name, themes or description has `query` at the start of a word, ignoring case:
+ * "rain" finds "light rain" but not "steam train".
+ */
 export function findOnShelf(sounds: readonly ShelfSound[], query: string): ShelfSound[] {
   const q = query.trim().toLocaleLowerCase('en-GB');
   if (q === '') return [...sounds];
-  return sounds.filter((s) =>
-    [s.displayName, s.description ?? '', ...s.themes].some((w) =>
-      w.toLocaleLowerCase('en-GB').includes(q),
-    ),
-  );
+  const atWordStart = (w: string) => {
+    const text = w.toLocaleLowerCase('en-GB');
+    for (let i = text.indexOf(q); i >= 0; i = text.indexOf(q, i + 1))
+      if (i === 0 || !/[\p{L}\p{N}]/u.test(text[i - 1]!)) return true;
+    return false;
+  };
+  return sounds.filter((s) => [s.displayName, s.description ?? '', ...s.themes].some(atWordStart));
+}
+
+const byName = (a: ShelfSound, b: ShelfSound) =>
+  a.displayName.localeCompare(b.displayName, 'en-GB', { sensitivity: 'base', numeric: true });
+
+/** A shelf sound's length: seconds to the tenth, or minutes and whole seconds from a minute. */
+export function lengthWords(seconds: number): string {
+  const whole = Math.round(seconds);
+  return whole < 60
+    ? secondsWords(seconds)
+    : words.t('sound.shelf.minutes', { minutes: Math.floor(whole / 60), seconds: whole % 60 });
 }
 
 export function ShelfDialog(props: ShelfDialogProps) {
@@ -78,7 +94,10 @@ export function ShelfDialog(props: ShelfDialogProps) {
     { kind: 'Music', title: words.t('sound.shelf.music') },
     { kind: 'Effect', title: words.t('sound.shelf.effects') },
   ]
-    .map((g) => ({ ...g, sounds: found.filter((s) => shelfSoundKind(s.id) === g.kind) }))
+    .map((g) => ({
+      ...g,
+      sounds: found.filter((s) => shelfSoundKind(s.id) === g.kind).sort(byName),
+    }))
     .filter((g) => g.sounds.length > 0);
 
   return (
@@ -106,54 +125,57 @@ export function ShelfDialog(props: ShelfDialogProps) {
         {groups.length === 0 && (
           <p className="sd-note">{words.t('sound.shelf.noMatch', { query: query.trim() })}</p>
         )}
-        {groups.map((g) => (
-          <section key={g.kind} className="sd-shelf-group">
-            <h3 className="sd-heading" id={`sd-shelf-${g.kind}`}>
-              {g.title}
-            </h3>
-            <ul className="sd-list" aria-labelledby={`sd-shelf-${g.kind}`}>
-              {g.sounds.map((s) => (
-                <li key={s.id} className="sd-row">
-                  <span className="sd-name">{s.displayName}</span>
-                  <span className="sd-length">{secondsWords(s.length)}</span>
-                  <span className="sd-row-actions">
-                    {playing === s.id ? (
+        {/* The lists scroll on their own, so Find, the title and Cancel stay in sight. */}
+        <div className="sd-shelf-lists" hidden={groups.length === 0}>
+          {groups.map((g) => (
+            <section key={g.kind} className="sd-shelf-group">
+              <h3 className="sd-heading" id={`sd-shelf-${g.kind}`}>
+                {g.title}
+              </h3>
+              <ul className="sd-list" aria-labelledby={`sd-shelf-${g.kind}`}>
+                {g.sounds.map((s) => (
+                  <li key={s.id} className="sd-row">
+                    <span className="sd-name">{s.displayName}</span>
+                    <span className="sd-length">{lengthWords(s.length)}</span>
+                    <span className="sd-row-actions">
+                      {playing === s.id ? (
+                        <Button
+                          variant="quiet"
+                          icon="stop"
+                          aria-label={words.t('sound.stopNamed', { name: s.displayName })}
+                          onPress={stop}
+                        >
+                          {words.t('sound.stop')}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="quiet"
+                          icon="play_arrow"
+                          aria-label={words.t('sound.playNamed', { name: s.displayName })}
+                          onPress={() => void play(s)}
+                        >
+                          {words.t('sound.play')}
+                        </Button>
+                      )}
                       <Button
-                        variant="quiet"
-                        icon="stop"
-                        aria-label={words.t('sound.stopNamed', { name: s.displayName })}
-                        onPress={stop}
+                        variant="secondary"
+                        icon="add"
+                        isDisabled={refusal !== null}
+                        aria-label={chooseNamed(s.displayName)}
+                        onPress={() => {
+                          stop();
+                          onChoose(s);
+                        }}
                       >
-                        {words.t('sound.stop')}
+                        {choose}
                       </Button>
-                    ) : (
-                      <Button
-                        variant="quiet"
-                        icon="play_arrow"
-                        aria-label={words.t('sound.playNamed', { name: s.displayName })}
-                        onPress={() => void play(s)}
-                      >
-                        {words.t('sound.play')}
-                      </Button>
-                    )}
-                    <Button
-                      variant="secondary"
-                      icon="add"
-                      isDisabled={refusal !== null}
-                      aria-label={chooseNamed(s.displayName)}
-                      onPress={() => {
-                        stop();
-                        onChoose(s);
-                      }}
-                    >
-                      {choose}
-                    </Button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
         <div className="sd-actions">
           <Button
             variant="quiet"
