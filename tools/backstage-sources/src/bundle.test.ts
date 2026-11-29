@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MANIFEST_VERSION, catalogueJson, catalogueText } from '@storystage/backstage';
+import { fakeMp3 } from './mp3-fake.ts';
 import {
   BUNDLED,
   checkBundle,
@@ -210,7 +211,7 @@ describe('the sound shelf in a bundle (manifest 2.5.0)', () => {
     displayName: 'Rain',
     themes: ['weather'],
     files: { sound: 'sounds/freesound/Effect/rain.mp3' },
-    length: 27.941,
+    length: 1,
     bytes: 4,
     licence: 'CC0-1.0',
     credit: 'Rain by orb1t (CC0)',
@@ -238,10 +239,44 @@ describe('the sound shelf in a bundle (manifest 2.5.0)', () => {
       'freesound/Effect/rain: sounds/freesound/Effect/rain.mp3 is missing.',
     ]);
     await mkdir(join(dir, 'sounds/freesound/Effect'), { recursive: true });
-    await writeFile(join(dir, 'sounds/freesound/Effect/rain.mp3'), 'ID3 ');
+    await writeFile(join(dir, 'sounds/freesound/Effect/rain.mp3'), fakeMp3({ frames: 40 }));
     expect(await checkBundle(dir, { ...lock, sounds: 1 })).toEqual([]);
     expect(await checkBundle(dir, lock)).toEqual([
       "backstage.json's shelf has 1 sounds, but backstage.lock.json says 0.",
     ]);
+  });
+});
+
+describe('each shelf MP3 measured (S2 and S3: gapless only with its tag)', () => {
+  const tick = {
+    id: 'kenney/Effect/tick',
+    displayName: 'Tick',
+    themes: [],
+    files: { sound: 'sounds/kenney/Effect/tick.mp3' },
+    length: 1,
+    bytes: 4,
+    licence: 'CC0-1.0',
+    credit: 'Tick by Kenney (CC0)',
+    source: { url: 'https://kenney.nl/assets/ui-audio' },
+    origin: 'shipped',
+  };
+  afterEach(() => {
+    manifest.sounds = [];
+  });
+
+  it('refuses a file without its LAME header, and one whose length isn’t the manifest’s', async () => {
+    manifest.sounds = [tick];
+    const lock = { ...(await bundle()), sounds: 1 };
+    await mkdir(join(dir, 'sounds/kenney/Effect'), { recursive: true });
+    const untagged = fakeMp3({ frames: 40 });
+    untagged[21] = 0; // "Info" spoilt
+    await writeFile(join(dir, 'sounds/kenney/Effect/tick.mp3'), untagged);
+    expect((await checkBundle(dir, lock)).join('\n')).toMatch(
+      /tick.mp3 can't be measured: No Xing\/Info frame/,
+    );
+    await writeFile(join(dir, 'sounds/kenney/Effect/tick.mp3'), fakeMp3({ frames: 80 }));
+    expect((await checkBundle(dir, lock)).join('\n')).toMatch(
+      /lasts 2.045 s, but backstage.json says 1/,
+    );
   });
 });

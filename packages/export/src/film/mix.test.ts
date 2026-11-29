@@ -143,6 +143,20 @@ describe('mixFilm', () => {
     );
   });
 
+  it('loops at the file’s end when a cue’s end is past it, as Web Audio does (S3)', () => {
+    // A cue made with an older build's length: this file decodes 70 ms shorter than `to`.
+    const short: FilmSounds = {
+      prepare: async () => undefined,
+      sound: () => ({ samples: timed(3.43, TRACK_RATE), sampleRate: TRACK_RATE }),
+    };
+    const p = withSceneMusic(full, s1, [cue({ sound: 'kenney/Music/theme', to: 3.5 })]);
+    const mix = mixFilm({ ...base, production: p, files: short }).samples;
+    // Just past the file's end it's back at the file's start, not silent for 70 ms...
+    expect(mix[at(3.46)]).toBeCloseTo(0.0003, 5);
+    // ...and each repeat is the file's own length.
+    expect(mix[at(4)]).toBeCloseTo(0.0057, 5);
+  });
+
   it('lowers the music to 0.4 under a voiced line, and brings it back after', () => {
     // A file of a steady 0.25, so the level shows plainly.
     const steady: FilmSounds = {

@@ -47,6 +47,7 @@ const models: ModelSourceHandle = {
   sketch: () => null,
   shelf: [],
   shelfBytes: async () => null,
+  credits: { models: [], sounds: [] },
 };
 const host = { program: () => exampleProduction().program } as unknown as EditorHost;
 const example = exampleProduction();

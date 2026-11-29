@@ -24,7 +24,7 @@ StoryStage's 6–13 covers First, Second and Third level. A learner may work at 
 | Technologies benchmarks | Benchmarks: Technologies (Education Scotland, March 2017) | [education.gov.scot](https://education.gov.scot/media/irimoozl/technologiesbenchmarkspdf.pdf) |
 | Literacy and English | Curriculum for Excellence: Literacy and English, experiences and outcomes | [education.gov.scot](https://education.gov.scot/media/qhxmxnfq/literacy-english-eo.pdf) |
 | Literacy principles | Literacy and English: principles and practice | [education.gov.scot](https://education.gov.scot/Documents/literacy-english-pp.pdf) |
-| Expressive arts | Curriculum for Excellence: Expressive arts, experiences and outcomes | [education.gov.scot](https://education.gov.scot/media/ogyjyehk/expressive-arts-eo.pdf) |
+| Expressive arts | Curriculum for Excellence: Expressive arts, experiences and outcomes (art and design, dance, drama and music; music added to this page 29 November 2026) | [education.gov.scot](https://education.gov.scot/media/ogyjyehk/expressive-arts-eo.pdf) |
 | Sciences | Curriculum for Excellence: Sciences, experiences and outcomes | [education.gov.scot](https://education.gov.scot/media/hpidflxa/sciences-eo.pdf) |
 | Social studies | Curriculum for Excellence: Social studies, experiences and outcomes | [education.gov.scot](https://education.gov.scot/media/rh3fq1gi/social-studies-eo.pdf) |
 
@@ -83,6 +83,9 @@ The experiences and outcomes are also published in Gaelic, and Gaelic-medium sch
 | `SC-EXA-x-02` | `EXA 1-02a`, `2-02a`, `3-02a` | Choose and explore media and technologies to create images and objects (the glossary includes moving image media) | `F-SET`, `F-FRM`, `F-EXP` | `A-STAGE`, `A-BOARD` | — | 5–14 | Partial: images are made from library models, not drawn from scratch |
 | `SC-EXA-x-03` | `EXA 1-03a`, `2-03a`, `3-03a` | Use the visual elements (line, shape, form, colour, tone, pattern, texture) to convey ideas | `F-SET`, `F-FRM` | `A-STAGE` | — | 5–14 | Partial |
 | `SC-EXA-x-07` | `EXA 1-07a` to `3-07a` | Respond to the work of artists and designers; give and accept constructive comment | `F-SCRN`, `F-LIC` (who made each model) | `A-SCREEN` | — | 5–14 | Partial |
+| `SC-EXA-x-17` | `EXA 1-17a`, `2-17a` | Use voice, musical instruments and music technology to discover, enjoy and experiment with sound, rhythm, pitch and dynamics (Second level adds melody and timbre) | `F-SND`, `F-CODE` (play blocks in order, together and in loops) | `A-SOUND` | — | 5–11 | Partial: StoryStage is music technology for placing, layering, timing and balancing recorded sounds; it has no pitch or melody of its own |
+| `SC-EXA-x-18` | `EXA 1-18a`, `2-18a` | Inspired by a range of stimuli, on their own or with others, express and communicate ideas, thoughts and feelings through musical activities | `F-SND`, `F-SCN` (music for each part of the arc) | `A-SOUND` | `ARC-TALE`, `ARC-MYTH` | 5–11 | Partial: by choosing and placing music, not composing it |
+| `SC-EXA-x-19` | `EXA 1-19a`, `2-19a`, `3-19a` | Listen to a range of music and respond by discussing thoughts and feelings; give and accept constructive comment on their own and others' work (Third level: identify features and concepts) | `F-SND`, `F-SCRN` (notes) | `A-SOUND`, `A-SCREEN` | `ARC-SCENE` | 5–14 | Partial: the comment is on the music chosen for a film, not on music the learners made |
 
 ## Other areas
 
@@ -97,12 +100,13 @@ The experiences and outcomes are also published in Gaelic, and Gaelic-medium sch
 
 ## No touch point
 
-`TCH 1-14b`, `2-14b`, `3-14b` (how computers process and store information, networks, computer architecture); the web mark-up and list parts of `TCH 3-14a` and `3-15a`; Fourth level throughout (beyond 6–13); the music and dance outcomes of expressive arts; the tools-for-writing outcomes on spelling and punctuation (`LIT x-21a`, `x-22a`), which StoryStage neither teaches nor checks.
+`TCH 1-14b`, `2-14b`, `3-14b` (how computers process and store information, networks, computer architecture); the web mark-up and list parts of `TCH 3-14a` and `3-15a`; Fourth level throughout (beyond 6–13); the dance outcomes of expressive arts, and music's singing, playing, improvising and composing (`EXA x-16a`, `EXA 3-17a`); the tools-for-writing outcomes on spelling and punctuation (`LIT x-21a`, `x-22a`), which StoryStage neither teaches nor checks.
 
 ## What Scotland shows
 
 - **Computing science is the strongest fit of any nation.** The First and Second level benchmarks for `TCH 1-14a`, `2-14a` and `2-15a` read almost like a description of StoryStage: predict the movement and visual effect of a visual program, explain how parallel activities interact (do together), and find the mismatch between the task and the program (the storyboard check, `F-CHK`).
 - **Literacy fits strongly because a film is a text.** `ENG x-31a` (stories, poems and plays with structure, characters and settings) and `LIT x-20a` (creating texts of their choice) run from First to Third level.
+- **Music is partial** (added 29 November 2026): StoryStage is music technology for choosing, layering, timing and balancing recorded sound (`EXA x-17a`), and choosing music to express a scene's feeling (`x-18a`) and talking about it (`x-19a`) are natural, but learners don't sing, play or compose in it.
 - **Drama fits well** through the script, rehearsal and screening (`EXA x-14a`, `x-15a`, `x-01a`); playing a role in person (`EXA x-12a`) only partly.
 - **History and science at First and Second level** have two of the clearest cross-curricular uses: recreating a historical setting (`SOC 1-04a`) and modelling the solar system (`SCN 2-06a`).
 - **For the age decision (0030):** the fit is strong from First level (P2, age 5–6) to Third level (S1–S3), so 6–13 holds.

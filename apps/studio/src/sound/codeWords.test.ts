@@ -1,6 +1,8 @@
 import { nodeId, type Statement } from '@storystage/ast';
 import { exampleProduction, type Production } from '@storystage/production';
+import type { BackstageItem } from '@storystage/backstage';
 import { describe, expect, it } from 'vitest';
+import { poseJoints } from '../production/pose.ts';
 import { shownSoundWords, soundWords } from './codeWords.ts';
 import { addCue, shelfCueSound } from './music.ts';
 import { RAIN, SHELF_DOOR, SHELF_WAVES } from './testing.ts';
@@ -91,5 +93,36 @@ describe('soundWords', () => {
       { value: SHELF_WAVES.id, words: 'Waves' },
     ]);
     expect(words.referenceWord?.('Audio', 'sn1')).toBe('Rain');
+  });
+
+  describe('the objects’ joints (spec 02 section 5; S7’s ask)', () => {
+    // The example's penguin is a Flyer whose model has a neck, a head and a joint of its own.
+    const JOINTS = ['neck', 'head', 'plumageTip'] as const;
+    const item = (id: string) =>
+      id === 'example/Flyer/penguin' ? ({ joints: JOINTS } as unknown as BackstageItem) : undefined;
+    const PENGUIN = nodeId('scene1p');
+
+    it('offers a jointed object’s own joints, as the Pose panel lists them, by their words', () => {
+      const words = soundWords(() => ({ production: exampleProduction(), shelf: [], item }));
+      const joints = words.jointsOf?.(PENGUIN);
+      expect(joints).toEqual(
+        poseJoints('Flyer', JOINTS as never).map((j) => ({ id: j.id, words: j.word })),
+      );
+      expect(joints).toContainEqual({ id: 'head', words: 'head' });
+      expect(joints).toContainEqual({ id: 'plumageTip', words: 'plumage tip' });
+    });
+
+    it('offers none for a model it can’t find, or a field that’s no object', () => {
+      const words = soundWords(() => ({ production: exampleProduction(), shelf: [], item }));
+      expect(words.jointsOf?.(nodeId('nofield'))).toEqual([]);
+      const none = soundWords(() => ({ production: exampleProduction(), shelf: [] }));
+      expect(none.jointsOf?.(PENGUIN)).toEqual([]);
+    });
+
+    it('words a joint as the film’s objects do, or by splitting its id', () => {
+      const words = soundWords(() => ({ production: exampleProduction(), shelf: [], item }));
+      expect(words.jointWord?.('plumageTip')).toBe('plumage tip');
+      expect(words.jointWord?.('leftWingTip')).toBe('left wing tip');
+    });
   });
 });

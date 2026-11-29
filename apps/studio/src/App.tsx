@@ -41,6 +41,7 @@ import { QuestionsDialog, TaskCard, TasksDialog, useStudyTasks } from './study/S
 import { useStudy } from './study/useStudy.ts';
 import { useEditorHost } from './production/editorHost.ts';
 import { ClassSetup } from './settings/ClassSetup.tsx';
+import { AboutCard } from './settings/AboutCard.tsx';
 import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
@@ -679,6 +680,7 @@ export function App({
                   {...(phase.kind === 'studio' ? { film: () => studio.session.production() } : {})}
                 />
                 <ReportProblemCard host={host} models={models} />
+                <AboutCard version={host.version} credits={models.credits} />
               </>
             }
             panels={{

@@ -36,6 +36,7 @@ function checking(shelf: ModelSourceHandle['shelf']) {
     sketch: () => null,
     shelf,
     shelfBytes: async () => null,
+    credits: { models: [], sounds: [] },
   };
   const makeStage: StageMaker = async () => new FakeStage() as Stage;
   return renderHook(() => {

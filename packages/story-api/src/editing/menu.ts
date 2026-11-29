@@ -23,7 +23,7 @@ import { DETAILS } from '../catalog/details.ts';
 import { detailsToAdd } from './cascade.ts';
 import { canDrop, type ValuePlace } from './drop.ts';
 import { labelFor } from './labels.ts';
-import { fill, word } from './words.ts';
+import { fill, word, type WordsOptions } from './words.ts';
 
 /** What the menu offers for a statement. */
 export type MenuAction =
@@ -106,9 +106,9 @@ type Unlabelled = {
 }[EditOperation['kind']];
 
 /** One edit, checked, with the shared label. */
-function single(program: Program, edit: Unlabelled): MenuChange {
+function single(program: Program, edit: Unlabelled, words: WordsOptions = {}): MenuChange {
   const labelled = { ...edit, label: '' } as EditOperation;
-  const label = labelFor(program, labelled);
+  const label = labelFor(program, labelled, words);
   const done = { ...labelled, label } as EditOperation;
   try {
     applyAll(program, [done]);
@@ -138,19 +138,21 @@ export function changeFor(
   node: NodeId,
   action: MenuAction,
   value?: Expression,
+  /** The editor's words, so a label names a sound by its name (`labelFor`). */
+  words: WordsOptions = {},
 ): MenuChange {
   const place = placeOf(program, node);
   switch (action.kind) {
     case 'switch':
       if (!place) return gone();
-      return single(program, {
-        kind: 'setEnabled',
-        node,
-        enabled: place.statement.enabled === false,
-      });
+      return single(
+        program,
+        { kind: 'setEnabled', node, enabled: place.statement.enabled === false },
+        words,
+      );
     case 'addDetail': {
       if (!value) return gone();
-      const drop = canDrop(program, detailPlace(node, action.detail), value);
+      const drop = canDrop(program, detailPlace(node, action.detail), value, words);
       return drop.ok
         ? { ok: true, edits: drop.edits, label: drop.label }
         : { ok: false, reason: drop.reason };
@@ -161,16 +163,18 @@ export function changeFor(
       const index = place.index + (action.kind === 'moveUp' ? -1 : 1);
       if (index < 0) return { ok: false, reason: word('menu.top') };
       if (index >= place.length) return { ok: false, reason: word('menu.bottom') };
-      return single(program, { kind: 'move', node, parent: place.parent, slot: place.slot, index });
+      return single(
+        program,
+        { kind: 'move', node, parent: place.parent, slot: place.slot, index },
+        words,
+      );
     }
     case 'removeDetail':
-      return single(program, {
-        kind: 'setArgument',
-        node,
-        slot: 'details',
-        param: action.detail,
-        value: null,
-      });
+      return single(
+        program,
+        { kind: 'setArgument', node, slot: 'details', param: action.detail, value: null },
+        words,
+      );
     case 'duplicate': {
       if (!place) return gone();
       const copy = copyNode(place.statement, idMinter(program));
@@ -178,6 +182,7 @@ export function changeFor(
         program,
         { kind: 'statement', parent: place.parent, slot: place.slot, index: place.index + 1 },
         copy,
+        words,
       );
       return drop.ok
         ? { ok: true, edits: drop.edits, label: drop.label }
@@ -185,6 +190,6 @@ export function changeFor(
     }
     case 'delete':
       if (!place) return gone();
-      return single(program, { kind: 'remove', node });
+      return single(program, { kind: 'remove', node }, words);
   }
 }

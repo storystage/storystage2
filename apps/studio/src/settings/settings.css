@@ -363,3 +363,59 @@
 .st-study-label {
   font-weight: 700;
 }
+
+/* Settings › About StoryStage: the owner's dedication, first on the card. */
+.st-dedication {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 4px solid var(--ss-amber);
+  border-radius: 8px;
+  background: var(--ss-panel-2);
+  color: var(--ss-text);
+  font-size: calc(17px * var(--ss-text-size, 1));
+  font-style: italic;
+  line-height: 1.45;
+}
+
+/* Settings › About StoryStage: the credits dialog (spec 17 section 3a). */
+.st-credits-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.st-credits-title {
+  margin: 0 0 6px;
+  font-size: calc(17px * var(--ss-text-size, 1));
+  font-weight: 800;
+}
+.st-credits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.st-credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.st-credit-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.st-credit-link {
+  color: var(--ss-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border-radius: 4px;
+}
+.st-credit-link:focus-visible {
+  outline: 3px solid var(--ss-focus);
+  outline-offset: 2px;
+}

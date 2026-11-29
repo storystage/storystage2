@@ -55,7 +55,7 @@ StoryStage's 6–13 covers Key Stages 1 to 3.
 | `NI-LL-KS2-TL3` | KS2, talking and listening | Prepare and give a short presentation to a familiar group, aware of the audience, including multimedia | `F-SCRN`, `F-EXP` | `A-SCREEN`, `A-PUBLISH` | — | 8–11 | Strong |
 | `NI-LL-KS2-R1` | KS2, reading | Show understanding of texts in visual, oral, dramatic and digital ways | The whole journey | `A-RETELL` | `ARC-TALE`, `ARC-MYTH` | 8–11 | Strong |
 | `NI-LL-KS2-R2` | KS2, reading | Begin to see how different media present information, ideas and events differently | `F-SCR`, `F-FRM`, `F-SCRN` | `A-SHAKES`, `A-RETELL` | — | 8–11 | Partial |
-| `NI-LL-KS2-W1` | KS2, writing | Write for purposes and audiences, choosing style and form; plan, revise and redraft, including digitally; use style to create mood and effect; create, refine and present ideas combining text, sound or graphics | `F-LOG`, `F-SCR`, `F-SET` (mood), `F-SCRN` | `A-PLAN`, `A-SCRIPT`, `A-SCREEN` | `ARC-5` | 8–11 | Strong |
+| `NI-LL-KS2-W1` | KS2, writing | Write for purposes and audiences, choosing style and form; plan, revise and redraft, including digitally; use style to create mood and effect; create, refine and present ideas combining text, sound or graphics | `F-LOG`, `F-SCR`, `F-SET` (mood), `F-SND` (sound), `F-SCRN` | `A-PLAN`, `A-SCRIPT`, `A-SCREEN` | `ARC-5` | 8–11 | Strong |
 | `NI-LL-KS3-1` | KS3, English with Media Education | Write and present in different media for different audiences and purposes; use a range of techniques, forms and media to convey information creatively | The whole journey, `F-EXP` | `A-PLAN` to `A-PUBLISH` | `ARC-5` | 11–13 | Strong |
 | `NI-LL-KS3-2` | KS3, English with Media Education | Interpret visual stimuli, including the moving image; understand forms, genres and how meaning is created | `F-FRM` (shots and framing), `F-SCRN` | `A-BOARD`, `A-SCREEN` | — | 11–13 | Strong |
 | `NI-LL-KS3-3` | KS3, English with Media Education (media awareness) | Consider how meanings change when texts are adapted to different media | `F-SCR`, `F-SET`, `F-SCRN` | `A-SHAKES`, `A-RETELL` (from page to film) | `ARC-SCENE`, `ARC-MYTH` | 11–13 | Strong |
@@ -71,6 +71,10 @@ StoryStage's 6–13 covers Key Stages 1 to 3.
 | `NI-AR-KS3-DR` | KS3, drama | Devise scripts and use drama forms to present ideas; explore characterisation through masks, costume, props, **puppets and electronic media**; experience recorded drama; evaluate their own and others' work | `F-SCR`, `F-BKS`, `F-CODE`, `F-SCRN` | `A-SCRIPT`, `A-STAGE`, `A-SCREEN` | `ARC-SCENE` | 11–13 | Strong |
 | `NI-AR-KS1-AD` | KS1–2, art and design | Explore the visual elements (colour, tone, line, shape, form, space, texture, pattern); talk about their own and others' work and suggest changes; look at the work of artists and designers | `F-SET`, `F-FRM`, `F-SCRN`, `F-LIC` | `A-STAGE`, `A-SCREEN` | — | 6–11 | Partial |
 | `NI-AR-KS3-AD` | KS3, art and design | Develop creative responses through lens-based and digital media and 3D construction; evaluate their own and others' work | `F-SET`, `F-FRM`, `F-SCRN` | `A-STAGE`, `A-SCREEN` | — | 11–13 | Partial |
+| `NI-MU-KS1-1` | KS1, music | Work creatively with sound: investigate, experiment with, select and combine sounds to express feelings, ideas, mood and atmosphere | `F-SND`, `F-CODE` (the play block), `F-VOX` | `A-SOUND` | `ARC-TALE` | 6–8 | Strong: choosing and combining sound effects, music and voices for a scene's mood is what scoring a StoryStage film is |
+| `NI-MU-KS1-3` | KS1–2, music | Listen and respond to their own and others' music-making, thinking and talking about sounds, effects and musical features | `F-SND`, `F-SCRN` | `A-SOUND`, `A-SCREEN` | — | 6–11 | Partial: they talk about the sound in their films, which they chose rather than made |
+| `NI-MU-KS2-1` | KS2, music | Work creatively with sound by creating musical stories, pictures, patterns, conversations and accompaniments, and find ways to preserve the music they create | `F-SND`, `F-EXP` (the film keeps the soundtrack) | `A-SOUND`, `A-PUBLISH` | `ARC-5` | 8–11 | Partial: a soundtrack accompanies a story, but it is built from recorded pieces, not the learners' own music |
+| `NI-MU-KS3` | KS3, music | Explore the power of music to evoke mood and atmosphere; listen to and appraise their own and others' music, discussing its content and effect; use existing and emerging music technology | `F-SND`, `F-SCRN` | `A-SOUND`, `A-SHAKES` | `ARC-SCENE` | 11–13 | Partial: StoryStage's music technology places and balances music; it doesn't compose it |
 
 ## Other areas
 
@@ -85,13 +89,14 @@ StoryStage's 6–13 covers Key Stages 1 to 3.
 
 ## No touch point
 
-Music at every key stage; spelling, grammar and handwriting in language and literacy; the physical making in art and design (printmaking, textiles, ceramics); the manufacturing strand of KS3 technology and design.
+Music's singing and playing at every key stage, and improvising and composing at KS3 (music added 29 November 2026); spelling, grammar and handwriting in language and literacy; the physical making in art and design (printmaking, textiles, ceramics); the manufacturing strand of KS3 technology and design.
 
 ## What Northern Ireland shows
 
 - **Using ICT is the strongest single fit.** Its Explore and Express requirements, with "film and animation" and "coding" among CCEA's named kinds of ICT, describe the whole StoryStage journey, and Evaluate and Exhibit match the Screening room and export.
 - **KS3 English with Media Education** fits strongly: moving image, adapting texts to different media, and presenting in different media are statutory.
 - **Drama fits from KS2:** freeze frames and tableaux map onto storyboard frames, and KS3 names puppets and electronic media for characterisation.
+- **Music, from KS1** (added 29 November 2026): KS1's "work creatively with sound", selecting and combining sounds to express mood and atmosphere, is what scoring a film is. Listening and responding, KS2's musical stories and KS3's music for mood and atmosphere fit partly, as learners choose the music rather than make it.
 - **Coding is spread across subjects** (Using ICT, maths, KS3 technology and design), so the teacher guide should show NI teachers where StoryStage's coding counts, rather than pointing to a computing subject.
 - **Cú Chulainn:** CCEA already publishes KS2 units with animations on the life and times of Cú Chulainn, which supports including him in the storybook cast, with the care noted in `docs/legal/storybook-characters.md`.
 - **For the age decision (0030):** Key Stages 1–3 (ages 6–14) fit, so 6–13 holds.

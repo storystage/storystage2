@@ -49,7 +49,7 @@ import { useTextViewSetting } from './textViewSetting.ts';
 import { EditorSwitch, editorName } from './EditorSwitch.tsx';
 import { editorShown, useEditorSetting } from './editorSetting.ts';
 import { useHandoff } from './handoff.ts';
-import { shownSoundWords, type SoundWords } from '../sound/codeWords.ts';
+import { shownSoundWords, type SoundFilm, type SoundWords } from '../sound/codeWords.ts';
 import { devicePlayer } from '../sound/player.ts';
 import type { ShelfSource } from '../sound/ShelfDialog.tsx';
 
@@ -82,6 +82,8 @@ export interface CodeEditorProps {
    * opens the shelf dialog (the owner's choice of 29 Nov 2026).
    */
   shelf?: ShelfSource | undefined;
+  /** A model's Backstage record (`ModelSourceHandle.item`): a block on a joint lists its joints. */
+  modelItem?: SoundFilm['item'];
 }
 
 const STORY = STORY_WORDS as Readonly<Record<string, string>>;
@@ -166,6 +168,7 @@ export function CodeEditor({
   modelName = () => null,
   onReveal,
   shelf,
+  modelItem,
 }: CodeEditorProps) {
   const themeStyle = useThemeStyle();
   // Blocks or Tiles (14-editors section 4): the learner's choice, the class default, or locked.
@@ -178,8 +181,9 @@ export function CodeEditor({
   // The film's sounds, for a block's sound (7.17): read as the editors ask, so they aren't made
   // again when one is imported.
   const shelfSounds = shelf?.sounds ?? NO_SHELF;
-  const [film] = useState(() => shownSoundWords({ production: p, shelf: shelfSounds }));
-  useEffect(() => film.show({ production: p, shelf: shelfSounds }));
+  const filmNow = { production: p, shelf: shelfSounds, ...(modelItem ? { item: modelItem } : {}) };
+  const [film] = useState(() => shownSoundWords(filmNow));
+  useEffect(() => film.show(filmNow));
   // From the shelf…, while the shelf has sounds: the dialog's answer goes to the editor that asked.
   // The editors are made again once when the shelf first has sounds, so they offer it.
   const [picking, setPicking] = useState<((id: string | null) => void) | null>(null);

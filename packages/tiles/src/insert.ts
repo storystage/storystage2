@@ -22,6 +22,7 @@ import {
   type Place,
   type StatementPlace,
   type ValuePlace,
+  type WordsOptions,
 } from '@storystage/story-api/editing';
 import type { Change } from './actions.ts';
 import { indexOf, place, whereIs } from './places.ts';
@@ -37,6 +38,8 @@ export interface Pending {
   readonly step: number;
   /** `base` with the block in, as far as it's been filled: what the editor shows meanwhile. */
   readonly preview: Program;
+  /** The editor's words, for the label once it's filled: a sound by its name. */
+  readonly words: WordsOptions;
 }
 
 /** The node with one of its empty values filled. */
@@ -52,21 +55,22 @@ export function beginInsert(
   base: Program,
   at: Place,
   given: Statement | Expression,
+  words: WordsOptions = {},
 ): Pending | Change {
   // A loop inside a loop gets an item name of its own (`item2`), not a clash (spec 14, 2.3).
   const node = at.kind === 'statement' && isStatement(given) ? readyFor(base, at, given) : given;
-  const result = canDrop(base, at, node);
+  const result = canDrop(base, at, node, words);
   if (!result.ok) return { ok: false, reason: result.reason };
   const slots = emptySlots(node);
   if (slots.length === 0)
     return { ok: true, edits: result.edits, label: result.label, focus: node.id };
-  return { base, at, node, slots, step: 0, preview: result.program };
+  return { base, at, node, slots, step: 0, preview: result.program, words };
 }
 
 /** Fills the value being asked for: the next question, or the finished change. */
 export function answerSlot(pending: Pending, value: Expression): Pending | Change {
   const node = filled(pending.node, pending.slots[pending.step]!, value);
-  const result = canDrop(pending.base, pending.at, node);
+  const result = canDrop(pending.base, pending.at, node, pending.words);
   if (!result.ok) return { ok: false, reason: result.reason };
   const step = pending.step + 1;
   if (step < pending.slots.length) return { ...pending, node, step, preview: result.program };

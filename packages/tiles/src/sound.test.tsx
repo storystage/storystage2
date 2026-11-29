@@ -4,6 +4,7 @@ import { TestHost } from '@storystage/editor-contract/testing';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { duplicate, moveBy, putAt, removeStatement, setValue, toggleEnabled } from './actions.ts';
 import { ValueMenu } from './cascade.ts';
 import { TileEditor, type TileEditorOptions } from './editor.tsx';
 import { fixture, IDS } from './fixture.ts';
@@ -144,6 +145,47 @@ describe('a block’s sound in Tiles (7.17)', () => {
   });
 });
 
+describe('Tiles’ labels name a sound, as Blocks’ do (S6’s check of #787)', () => {
+  const program = withPlay('sn1');
+  const words = (label: string) => {
+    expect(label).toContain('Splash');
+    expect(label).not.toContain('sn1');
+  };
+
+  it('in each of a row’s edits', () => {
+    for (const change of [
+      removeStatement(program, PLAY, studio),
+      toggleEnabled(program, PLAY, studio),
+      duplicate(program, PLAY, studio),
+      moveBy(program, PLAY, 1, studio),
+      putAt(
+        program,
+        { kind: 'statement', parent: IDS.main, slot: 'body', index: 2 },
+        { existing: PLAY },
+        studio,
+      ),
+    ]) {
+      expect(change.ok).toBe(true);
+      if (change.ok) words(change.label);
+    }
+  });
+
+  it('when a sound is chosen', () => {
+    const change = setValue(
+      withPlay(),
+      { kind: 'value', node: PLAY, slot: 'args', param: 'audioSource' },
+      { id: nodeId('newsnd'), kind: 'text', value: 'sn1' },
+      studio,
+    );
+    expect(change.ok && change.label).toContain('Splash');
+  });
+
+  it('as the id, without the studio’s words', () => {
+    const change = removeStatement(program, PLAY);
+    expect(change.ok && change.label).toContain('sn1');
+  });
+});
+
 describe('a sound from the shelf in Tiles (the owner, 29 Nov 2026)', () => {
   const DOOR = 'kenney-audio/Sound/door-creak';
 
@@ -181,6 +223,9 @@ describe('a sound from the shelf in Tiles (the owner, 29 Nov 2026)', () => {
     const play = host.program().types[0]!.methods[0]!.body[0]!;
     expect(play).toMatchObject({ args: { audioSource: { kind: 'text', value: DOOR } } });
     expect(host.changes.length).toBe(before + 1);
+    // Its label names it, as Blocks' does (S6's check of #787).
+    expect(host.announcements.at(-1)).toContain('Door');
+    expect(host.announcements.at(-1)).not.toContain('kenney');
     const row = document.querySelector<HTMLElement>(`[data-key="${PLAY}"]`)!;
     expect((row.textContent ?? '').replace(/\s+/g, ' ')).toContain('play Door');
   });
@@ -209,6 +254,7 @@ describe('a sound from the shelf in Tiles (the owner, 29 Nov 2026)', () => {
     expect(host.changes).toHaveLength(0);
     await act(async () => resolve(DOOR));
     expect(host.changes).toHaveLength(1);
+    expect(host.announcements.at(-1)).toBe('Make cat play Door');
     expect(host.program().types[0]!.methods[0]!.body.at(-1)).toMatchObject({
       callee: { name: 'playAudio' },
       args: { audioSource: { kind: 'text', value: DOOR } },

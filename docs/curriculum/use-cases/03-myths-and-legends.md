@@ -9,7 +9,7 @@ Learners retell, or invent, a myth or legend as a quest in four parts, with sett
 | **Time** | Five lessons of 50–60 minutes |
 | **Groups** | Threes: a writer, a director and a programmer, swapping each lesson |
 | **Prompter** | Explain only or Plan only. The story coach asks about the hero's goal and the trial, and never writes the story |
-| **Curriculum** | `EN-EN-LKS2-2`, `EN-EN-LKS2-4`, `EN-EN-UKS2-1`, `EN-EN-UKS2-2`, `EN-EN-UKS2-4`, `EN-HI-KS2-1`, `EN-HI-KS2-2`; `SC-ENG-x-31`, `SC-ENG-x-19`, `SC-LIT-x-26`; `WA-LLC-LI-2`, `WA-LLC-LI-3`, `WA-EA-EX-3`, `WA-EA-CR-3`; `NI-LL-KS2-TL1`, `NI-LL-KS2-R1`, `NI-LL-KS2-W1`, `NI-ICT-EXPRESS` |
+| **Curriculum** | `EN-EN-LKS2-2`, `EN-EN-LKS2-4`, `EN-EN-UKS2-1`, `EN-EN-UKS2-2`, `EN-EN-UKS2-4`, `EN-HI-KS2-1`, `EN-HI-KS2-2`, `EN-MU-KS2-5`; `SC-ENG-x-31`, `SC-ENG-x-19`, `SC-LIT-x-26`, `SC-EXA-x-18`; `WA-LLC-LI-2`, `WA-LLC-LI-3`, `WA-EA-EX-3`, `WA-EA-CR-3`; `NI-LL-KS2-TL1`, `NI-LL-KS2-R1`, `NI-LL-KS2-W1`, `NI-ICT-EXPRESS` |
 
 ## Learners will
 

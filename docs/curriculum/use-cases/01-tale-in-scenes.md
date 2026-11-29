@@ -9,7 +9,7 @@ Learners retell a traditional tale as a short film of five to seven scenes, then
 | **Time** | Four lessons of 45–60 minutes |
 | **Groups** | Pairs or threes, one device each; the teacher leads the first lesson on the board |
 | **Prompter** | Off works. Explain only if available: the story coach asks the questions in each part |
-| **Curriculum** | `EN-EN-Y1-1`, `EN-EN-Y1-2`, `EN-EN-Y2-3`, `EN-CO-KS1-1`, `EN-CO-KS1-2`, `EN-CO-KS1-3`; `SC-ENG-x-31`, `SC-TCH-1-14`, `SC-TCH-1-15`; `WA-LLC-LI-1`, `WA-LLC-LI-2`, `WA-LLC-EX-1`, `WA-ST-CO-2`, `WA-DCF-PSM`; `NI-LL-KS1-TL1`, `NI-LL-KS1-R1`, `NI-ICT-EXPLORE`, `NI-MA-KS1` |
+| **Curriculum** | `EN-EN-Y1-1`, `EN-EN-Y1-2`, `EN-EN-Y2-3`, `EN-CO-KS1-1`, `EN-CO-KS1-2`, `EN-CO-KS1-3`, `EN-MU-KS1-4`; `SC-ENG-x-31`, `SC-TCH-1-14`, `SC-TCH-1-15`; `WA-LLC-LI-1`, `WA-LLC-LI-2`, `WA-LLC-EX-1`, `WA-ST-CO-2`, `WA-DCF-PSM`; `NI-LL-KS1-TL1`, `NI-LL-KS1-R1`, `NI-ICT-EXPLORE`, `NI-MA-KS1`, `NI-MU-KS1-1` |
 
 ## Learners will
 
