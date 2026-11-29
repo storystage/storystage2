@@ -603,14 +603,15 @@
 }
 
 /*
- * Move the view (07-ux 7.2): four groups of 44 px icon buttons, each under its own word, in a row
- * that wraps on a narrow window. Under the view, so it never covers a handle.
+ * Move the view (07-ux 7.2): four groups, each one bar of 44 px icon buttons under its word, as
+ * the segmented controls are drawn, so the ten read as four controls. In a row that wraps only
+ * on a narrow window. Under the view, so it never covers a handle.
  */
 .pr-view-pad {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 8px 20px;
+  gap: 8px 12px;
 }
 .pr-view-pad-group {
   display: flex;
@@ -618,23 +619,58 @@
   gap: 4px;
 }
 .pr-view-pad-label {
-  font-size: 0.8125rem;
-  color: var(--ss-text-2);
+  padding-left: 4px;
+  font-size: calc(13px * var(--ss-text-size, 1));
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ss-muted);
 }
 .pr-view-pad-buttons {
-  display: flex;
-  gap: 4px;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--ss-field);
+  box-shadow: inset 0 0 0 1px var(--ss-line-1);
 }
 .pr-view-pad .ss-button {
-  padding: 0 10px;
+  width: 44px;
+  padding: 0;
+  border-radius: 10px;
+  color: var(--ss-text-2);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
-/* A button's words, as it's hovered or focused. */
-.pr-tooltip {
-  padding: 4px 8px;
+.pr-view-pad .ss-button[data-hovered] {
+  color: var(--ss-text);
+  background: var(--ss-panel-3);
+}
+/* Held: amber, as the view moves. */
+.pr-view-pad .ss-button[data-pressed] {
+  color: var(--ss-amber-text);
+  background: var(--ss-amber-tint);
+  translate: none;
+}
+/* While a run plays or the stage loads, the bar is quiet as a whole. */
+.pr-view-pad .ss-button[data-disabled] {
+  color: var(--ss-unavailable-text);
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pr-view-pad .ss-button {
+    transition: none;
+  }
+}
+/* A button's words, as it's hovered or focused: drawn in a portal, so it brings the theme. */
+.ss-root.pr-tooltip {
+  padding: 4px 10px;
   border-radius: 8px;
-  font-size: 0.875rem;
-  color: var(--ss-surface);
-  background: var(--ss-text);
+  font-size: calc(14px * var(--ss-text-size, 1));
+  font-weight: 700;
+  color: var(--ss-on-strong);
+  background: var(--ss-strong);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
   pointer-events: none;
 }
 

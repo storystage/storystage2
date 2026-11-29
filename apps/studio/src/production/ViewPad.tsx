@@ -7,7 +7,7 @@
  * in Camera view, the scene's camera, as one undo step for each press or hold (`onMoveEnd`).
  */
 import type { ViewStep } from '@storystage/stage';
-import { Button, type IconName } from '@storystage/ui';
+import { Button, useThemeStyle, type IconName } from '@storystage/ui';
 import { useEffect, useRef } from 'react';
 import { Toolbar, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { words } from '../strings.ts';
@@ -76,6 +76,7 @@ export function ViewPad({
   isDisabled = false,
   repeat = { first: FIRST_REPEAT_MS, every: REPEAT_MS },
 }: ViewPadProps) {
+  const themeStyle = useThemeStyle();
   const timer = useRef<{ first: number; every: number } | null>(null);
   const stop = () => {
     if (!timer.current) return;
@@ -122,7 +123,7 @@ export function ViewPad({
                 // Its words as a tooltip too: on hover after a moment, and at once on focus.
                 <TooltipTrigger key={step} delay={600}>
                   <Button
-                    variant="secondary"
+                    variant="quiet"
                     icon={icon}
                     aria-label={name}
                     data-step={step}
@@ -130,7 +131,8 @@ export function ViewPad({
                     onPressStart={() => start(step)}
                     onPressEnd={end}
                   />
-                  <Tooltip className="pr-tooltip" offset={6}>
+                  {/* Drawn in a portal, outside the studio's root: it brings the theme with it. */}
+                  <Tooltip className="ss-root pr-tooltip" style={themeStyle} offset={8}>
                     {name}
                   </Tooltip>
                 </TooltipTrigger>
