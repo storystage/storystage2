@@ -531,7 +531,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - per model: id (Alice gallery path where one exists, for example `Quadruped/Cat/AbyssinianCat`; otherwise `source/class/name`), **section** (cast, props, set or backdrops), class, display name, joints, default size, thumbnail, licence, credit line, source;
     - a catalog generator for the Prompter;
     - credits generated from it for the About screen and exported films (WP11.4).
-    - **The About screen** (Settings → About StoryStage) lists every shipped model's and shelf sound's credit, with its licence and page (`Backstage.credits()`, `Backstage.soundCredits()`): **S5**, before the pilot or any build leaves the team (owner, 29 Nov 2026), as the CC BY models and music ask for credit where they're shared.
+    - **The About screen** (Settings → About StoryStage) lists every shipped model's and shelf sound's credit, with its licence and page (`Backstage.credits()`, `Backstage.soundCredits()`): **S5**, before the pilot or any build leaves the team (owner, 29 Nov 2026), as the CC BY models and music ask for credit where they're shared. Built (S5; 07-ux §9.6a): the card, with the version, and its Credits dialog. Left: the apps opening its links in the system's browser (S8).
 
     (C)
 - [x] 3.5 **Everyday people from MakeHuman:** a pipeline (`tools/makehuman-export`) that generates a set of diverse, rigged people from MakeHuman's CC0 assets, exports them to glTF, maps them to the biped joints, and simplifies them to the device budget (3.9). First set: about 30 people (children, teenagers, adults, older people; a range of body types, skin tones and clothes), checked by the owner for respectful, varied representation. (C; U reviews)
