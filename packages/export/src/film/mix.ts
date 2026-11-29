@@ -13,7 +13,7 @@
  * is silent, and counted.
  */
 import { mixOf, type Production, type SceneId } from '@storystage/production';
-import { duckOf, levelsFrom, musicPlays, type ScenePlace } from '@storystage/sound';
+import { duckOf, levelsFrom, loopEndOf, musicPlays, type ScenePlace } from '@storystage/sound';
 import type { Micros } from '@storystage/story-api';
 import type { SpokenLine } from './captions.ts';
 import { FADE, TRACK_RATE, soundtrack, type FilmVoices } from './soundtrack.ts';
@@ -169,7 +169,11 @@ export function mixFilm(input: MixInput): FilmMix {
       continue;
     }
     heard = true;
-    const part = play.to - play.from;
+    // A loop of the whole file joins where its decoded audio ends (S3's `loopEndOf`, #780).
+    const to = play.loop
+      ? loopEndOf(play.to, { duration: file.samples.length / file.sampleRate })
+      : play.to;
+    const part = to - play.from;
     const first = sampleAt(play.start);
     const last = Number.isFinite(play.end) ? Math.min(sampleAt(play.end), length) : length;
     const gain = levelsFrom(play.gain);

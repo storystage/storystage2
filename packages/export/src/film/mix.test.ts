@@ -125,6 +125,24 @@ describe('mixFilm', () => {
     expect(mix.samples[at(10) + 10]).toBe(0);
   });
 
+  it('loops a whole file where its decoded audio ends, as Rehearse does (S3’s #780)', () => {
+    // A shelf sound's length is to the millisecond: this file decodes 0.4 ms longer than `to`.
+    const long: FilmSounds = {
+      prepare: async () => undefined,
+      sound: () => ({ samples: timed(3.5004, TRACK_RATE), sampleRate: TRACK_RATE }),
+    };
+    const p = withSceneMusic(full, s1, [cue({ sound: 'kenney/Music/theme', to: 3.5 })]);
+    const mix = mixFilm({ ...base, production: p, files: long });
+    // At 3.5002 s it's still in the file's last 0.4 ms, not back at its start.
+    expect(mix.samples[at(3.5002)]).toBeCloseTo(0.035, 4);
+    // A loop's end well inside the file is kept.
+    const inside = withSceneMusic(full, s1, [cue({ sound: 'kenney/Music/theme', to: 2 })]);
+    expect(mixFilm({ ...base, production: inside, files: long }).samples[at(2.5)]).toBeCloseTo(
+      0.005,
+      4,
+    );
+  });
+
   it('lowers the music to 0.4 under a voiced line, and brings it back after', () => {
     // A file of a steady 0.25, so the level shows plainly.
     const steady: FilmSounds = {
