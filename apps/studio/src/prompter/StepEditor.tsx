@@ -10,12 +10,22 @@
 import {
   SETTABLE_PROPERTIES,
   settingWords,
+  splitJoint,
   type PlanStep,
   type StepBlock,
   type StepInput,
 } from '@storystage/prompter';
-import { DETAILS, enumValues, findEvent, isEnumName, type TypeName } from '@storystage/story-api';
-import { arrowOf, word } from '@storystage/story-api/editing';
+import { jointWord, skeletonOf } from '@storystage/backstage';
+import {
+  DETAILS,
+  enumValues,
+  findEvent,
+  isEnumName,
+  type JointName,
+  type StoryClass,
+  type TypeName,
+} from '@storystage/story-api';
+import { arrowOf, splitWords, word } from '@storystage/story-api/editing';
 import { Button, Checkbox, Dialog, heldWords } from '@storystage/ui';
 import { useId, useState } from 'react';
 import { words } from '../strings.ts';
@@ -24,6 +34,11 @@ import { words } from '../strings.ts';
 export interface StepWorld {
   /** The scene's script lines, in order, with their words. */
   readonly lines: readonly { readonly id: string; readonly words: string }[];
+  /**
+   * An object's class, for a joint's words ("penguin’s mouth" for `penguin.jaw`, from its joint
+   * map, as the editors word it). Without it, or for one it doesn't know, the id is split.
+   */
+  readonly classOf?: (name: string) => StoryClass | null;
 }
 
 /** What the panel gives for one place in the plan (spec 04 section 6.9, "The studio's half"). */
@@ -120,8 +135,25 @@ export function newStep(choices: StepChoices): PlanStep {
   };
 }
 
-const objectWords = (name: string) =>
-  name === 'this' || name === 'scene' ? word('words.scene') : name;
+/**
+ * Who or what, in the editors' words: the scene, an object's name, or an object's joint
+ * (`penguin.head`, spec 04 section 6.11) as "penguin’s head", by its class's joint map.
+ */
+const objectWords = (name: string, world?: StepWorld) => {
+  if (name === 'this' || name === 'scene') return word('words.scene');
+  const joint = splitJoint(name);
+  if (!joint) return name;
+  const cls = world?.classOf?.(joint.object);
+  const skeleton = cls ? skeletonOf(cls) : null;
+  return words.t('prompter.step.joint', {
+    object: joint.object,
+    joint: skeleton ? jointWord(skeleton, joint.joint as JointName) : splitWords(joint.joint),
+  });
+};
+
+/** An actor the step's place offers, or a joint of one (the panel lists objects only). */
+const offered = (actors: readonly string[], name: string) =>
+  actors.includes(name) || actors.includes(splitJoint(name)?.object ?? '');
 
 /** The names to choose from, with the one the step has kept even when it no longer fits. */
 const withCurrent = (names: readonly string[], current: string) =>
@@ -375,8 +407,8 @@ export function StepEditor({
             >
               {actors.map((n) => (
                 <option key={n} value={n}>
-                  {choices.actors.includes(n)
-                    ? objectWords(n)
+                  {offered(choices.actors, n)
+                    ? objectWords(n, world)
                     : words.t('prompter.step.notHere', { name: n })}
                 </option>
               ))}
@@ -473,7 +505,7 @@ export function StepEditor({
                 draft.target,
               ).map((n) => (
                 <option key={n} value={n}>
-                  {objectWords(n)}
+                  {objectWords(n, world)}
                 </option>
               ))}
             </select>

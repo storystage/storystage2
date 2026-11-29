@@ -558,6 +558,10 @@ export function ProductionStage({
       lines: p.script
         .filter((l) => l.scene === scene)
         .map((l) => ({ id: l.id, words: l.character ? `${l.character}: ${l.text}` : l.text })),
+      // An object's class, so a joint reads by its joint map ("penguin’s mouth").
+      classOf: (name: string) =>
+        p.scenes.find((s) => s.id === scene)?.setup.objects.find((o) => o.id === name)?.class ??
+        null,
     };
   }, [p, scene]);
   // The blocks the Prompter's request added, marked as they land (spec 04 section 6.1, step 8).
