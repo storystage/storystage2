@@ -7,7 +7,13 @@
  * error. The Prompter's requests are sent as built and pinned, which is why this is plain HTTP
  * rather than the SDK, which would build its own body.
  */
-import type { JsonObject, PrompterTransport } from '@storystage/prompter';
+import {
+  buildRequest,
+  settingsOn,
+  type Json,
+  type JsonObject,
+  type PrompterTransport,
+} from '@storystage/prompter';
 import { CHECK_TYPES, type CheckType, type EvalRow } from '../eval.ts';
 import { httpTransport } from '../http-transport.ts';
 import { replyText } from './checks.ts';
@@ -21,6 +27,30 @@ export const API_VERSION = '2023-06-01';
 export function liveTransport(key: string, baseUrl = ANTHROPIC): PrompterTransport {
   if (!/^\S{20,}$/.test(key)) throw new Error('ANTHROPIC_API_KEY is not set to a key.');
   return httpTransport(baseUrl, { 'x-api-key': key, 'anthropic-version': API_VERSION });
+}
+
+/** A model id as the API names one, so nothing else rides in the model field. */
+export const MODEL_ID = /^claude-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * The Prompter's requests on another model (spec 04, section 1.3): each is built again by
+ * `buildRequest` with its mode's settings on that model, so the body is what the settings table
+ * would send once routing moves the mode. System, tools and messages go through untouched.
+ */
+export function onModel(inner: PrompterTransport, model: string): PrompterTransport {
+  if (!MODEL_ID.test(model)) throw new Error(`--model ${model} isn't a model id.`);
+  return {
+    status: () => inner.status(),
+    send(request, signal) {
+      const { system, tools, messages } = request.body as unknown as {
+        readonly system: readonly Json[];
+        readonly tools: readonly Json[];
+        readonly messages: readonly Json[];
+      };
+      const parts = { id: request.id, mode: request.mode, system, tools, messages };
+      return inner.send(buildRequest(parts, settingsOn(request.mode, model)), signal);
+    },
+  };
 }
 
 // ---- The judge ----------------------------------------------------------------------------------
