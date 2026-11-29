@@ -88,6 +88,22 @@ describe('useModelSource', () => {
     expect(await result.current.shelfBytes('kenney/Effect/nothing')).toBeNull();
   });
 
+  it('gives the shipped Backstage’s credits for the About screen, once it opens', async () => {
+    const folder = '/credits-test';
+    const served = servingShelf(folder, [SHELF_WAVES, SHELF_DOOR]);
+    const { result } = renderHook(() =>
+      useModelSource({ ...host, backstageFolder: folder }, exampleProduction(), NO_FILES, {
+        fetch: served.fetch,
+      }),
+    );
+    expect(result.current.credits).toEqual({ models: [], sounds: [] });
+    await waitFor(() =>
+      expect(result.current.credits.sounds.map((s) => s.title)).toEqual(['Music', 'Sound effects']),
+    );
+    expect(result.current.credits.sounds[0]!.lines.map((l) => l.id)).toEqual([SHELF_WAVES.id]);
+    expect(result.current.credits.models).toEqual([]);
+  });
+
   it('keeps only the most recently played shelf files, up to its cap (S4: a 4 GB Chromebook)', async () => {
     const folder = '/shelf-cap-test';
     const served = servingShelf(folder, [SHELF_WAVES, SHELF_DOOR, SHELF_RAIN]);

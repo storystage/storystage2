@@ -28,7 +28,9 @@ import {
   type ClassBackstageView,
   type Facing,
   type DisposableBackstage,
+  type CreditSection,
   type ShelfSound,
+  type SoundCreditSection,
 } from '@storystage/backstage';
 import {
   checkFilmInWorker,
@@ -72,7 +74,20 @@ export interface ModelSourceHandle {
    * or it can't be read: it plays as silence (rule 2).
    */
   shelfBytes(id: string): Promise<Uint8Array | null>;
+  /**
+   * The shipped Backstage's credits, for Settings › About StoryStage (spec 17 section 3a, rule 7):
+   * every model's, then every shelf sound's. Empty until it opens; a class's models aren't in it.
+   */
+  readonly credits: ShippedCredits;
 }
+
+/** Every shipped model's credit by section, then every shelf sound's by kind. */
+export interface ShippedCredits {
+  readonly models: readonly CreditSection[];
+  readonly sounds: readonly SoundCreditSection[];
+}
+
+const NO_CREDITS: ShippedCredits = { models: [], sounds: [] };
 
 /** How much of the shelf's files is kept in memory, the most recently played first. */
 export const SHELF_KEPT_BYTES = 32 * 1024 * 1024;
@@ -104,6 +119,7 @@ export function useModelSource(
   // Listed again whenever a Backstage opens.
   const [catalogue, setCatalogue] = useState<readonly BackstageItem[]>(NO_ITEMS);
   const [shelf, setShelf] = useState<readonly ShelfSound[]>(NO_SOUNDS);
+  const [credits, setCredits] = useState<ShippedCredits>(NO_CREDITS);
   // Shelf sounds' files, in the order they were last asked for: `size` once read.
   const shelfFiles = useRef(
     new Map<string, { readonly read: Promise<Uint8Array | null>; size: number }>(),
@@ -129,6 +145,7 @@ export function useModelSource(
         shipped.current = b;
         listCatalogue();
         setShelf(b.sounds.length > 0 ? b.sounds : NO_SOUNDS);
+        setCredits({ models: b.credits(), sounds: b.soundCredits() });
       },
       // Missing or damaged: stand-ins show, and the rough cut still plays.
       () => undefined,
@@ -289,7 +306,7 @@ export function useModelSource(
     [checkFilm, fetch, shelfKept],
   );
   return useMemo(
-    () => ({ ...handle, refused, catalogue, shelf }),
-    [handle, refused, catalogue, shelf],
+    () => ({ ...handle, refused, catalogue, shelf, credits }),
+    [handle, refused, catalogue, shelf, credits],
   );
 }

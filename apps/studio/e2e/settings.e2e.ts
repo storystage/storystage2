@@ -109,3 +109,73 @@ test('the teacher imports a model through the real worker, and it joins the clas
   await dialog.getByRole('button', { name: 'Add to class models' }).click();
   await expect(models.getByText('Wooden crate', { exact: true })).toBeVisible();
 });
+
+test('About StoryStage gives the version and every shipped credit, with its links', async ({
+  page,
+}) => {
+  // The owner's choice of 29 Nov: credits in Settings › About StoryStage. Backstage here has no
+  // models and two sounds on its shelf, one CC BY with its page and one CC0.
+  const sound = (id: string, displayName: string, licence: string, credit: string) => ({
+    id,
+    displayName,
+    themes: [],
+    files: { sound: `sounds/${id.split('/').at(-1)}.mp3` },
+    length: 2,
+    bytes: 3,
+    licence,
+    credit,
+    source: { url: `https://sounds.example.org/${id.split('/').at(-1)}` },
+    origin: 'shipped',
+  });
+  await page.route(
+    (url) => url.pathname.startsWith('/backstage/'),
+    (route) =>
+      route.request().url().endsWith('/backstage/backstage.json')
+        ? route.fulfill({
+            json: {
+              manifestVersion: '2.5.0',
+              items: [],
+              sounds: [
+                sound(
+                  'macleod/Music/waves',
+                  'Waves',
+                  'CC-BY-4.0',
+                  'Waves by Kevin MacLeod (CC BY 4.0)',
+                ),
+                sound(
+                  'kenney/Effect/door-creak',
+                  'Door creak',
+                  'CC0-1.0',
+                  'Door creak from Kenney (CC0)',
+                ),
+              ],
+            },
+          })
+        : route.fulfill({ status: 404 }),
+  );
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/?example');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const about = page.getByRole('region', { name: 'About StoryStage' });
+  await expect(about.getByText('The browser version')).toBeVisible();
+  await about.getByRole('button', { name: 'Credits…' }).click();
+  const credits = page.getByRole('dialog', { name: 'Credits' });
+  await expect(credits.getByRole('heading', { name: 'Music' })).toBeVisible();
+  await expect(credits.getByRole('heading', { name: 'Sound effects' })).toBeVisible();
+  const music = credits.getByRole('list', { name: 'Music' });
+  await expect(music.getByText('Waves by Kevin MacLeod (CC BY 4.0)')).toBeVisible();
+  await expect(music.getByRole('link', { name: 'CC BY 4.0', exact: true })).toHaveAttribute(
+    'href',
+    'https://creativecommons.org/licenses/by/4.0/',
+  );
+  await expect(
+    music.getByRole('link', { name: 'Where it came from: Waves by Kevin MacLeod (CC BY 4.0)' }),
+  ).toHaveAttribute('href', 'https://sounds.example.org/waves');
+  // A CC0 line has no licence link, but still its page.
+  const effects = credits.getByRole('list', { name: 'Sound effects' });
+  await expect(effects.getByRole('link')).toHaveCount(1);
+  expect(await seriousIssues(page)).toEqual([]);
+  await credits.getByRole('button', { name: 'Close' }).click();
+  await expect(credits).toBeHidden();
+  await expect(about.getByRole('button', { name: 'Credits…' })).toBeFocused();
+});
