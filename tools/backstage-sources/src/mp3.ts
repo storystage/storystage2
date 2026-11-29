@@ -1,7 +1,7 @@
 /**
  * A shelf sound's length, read from the MP3 the build ships (spec 17 section 2b, rule 4): its
  * frames times the samples in each, at its sample rate, less the encoder's delay and padding that
- * its LAME header gives. Browsers that honour the header (Chrome, Edge, Safari) decode exactly that
+ * its LAME header gives. Chrome and Edge honour the header (Safari unconfirmed) and decode exactly that
  * many samples, so a loop from 0 to `length` starts on time (S3's review of #763).
  *
  * No decoding and no dependencies: the frame headers and the Xing/Info and LAME tags are read

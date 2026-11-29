@@ -20,6 +20,7 @@ import {
   SHELF_SOUND_KINDS,
   SHELF_SOUND_LICENCES,
   SHELF_SOUND_LIMITS,
+  SHELF_SOUND_USUAL_SECONDS,
   creditFor,
   validateManifest,
   type BackstageManifest,
@@ -56,6 +57,11 @@ export interface ShelfSource {
   readonly trim?: { readonly start: number; readonly end: number };
   /** Evened out to a common loudness, for an effect recorded quietly or loudly. */
   readonly level?: 'even';
+  /**
+   * Who allowed it to run over an import's 10 minutes, and when ("the owner, 29 Nov 2026"): up to
+   * the manifest's 15, whole (spec 17 section 2b, rule 3).
+   */
+  readonly overLimit?: string;
 }
 
 export interface ShelfList {
@@ -152,6 +158,8 @@ export function validateShelfList(
         e('a CC BY sound ships whole: no trim.');
     }
     if (s.level !== undefined && s.level !== 'even') e('level must be "even", or left out.');
+    if (s.overLimit !== undefined && !isText(s.overLimit))
+      e('overLimit must say who allowed it and when, or be left out.');
   });
   return errors.length ? { ok: false, errors } : { ok: true, list: json as unknown as ShelfList };
 }
@@ -298,12 +306,12 @@ export async function buildShelf(
         const bytes = new Uint8Array(await readFile(output));
         const facts = mp3Facts(bytes);
         const id = `${list.source}/${s.kind}/${s.name}`;
-        if (
-          facts.length > SHELF_SOUND_LIMITS.seconds ||
-          bytes.length > SHELF_SOUND_LIMITS.fileBytes
-        )
+        const longest = s.overLimit ? SHELF_SOUND_LIMITS.seconds : SHELF_SOUND_USUAL_SECONDS;
+        if (facts.length > longest || bytes.length > SHELF_SOUND_LIMITS.fileBytes)
           throw new Error(
-            `${id} is over an import's limits (10 minutes, 25 MB): trim it, or leave it off.`,
+            s.overLimit
+              ? `${id} is over the shelf's limits even by the owner's exception (15 minutes, 25 MB).`
+              : `${id} is over an import's limits (10 minutes, 25 MB): trim it, leave it off, or name the owner's exception (overLimit).`,
           );
         const file = `sounds/${id}.mp3`;
         made.push({

@@ -229,3 +229,34 @@ describe.skipIf(!hasFfmpeg)('with ffmpeg', () => {
     }
   });
 });
+
+describe('the owner\u2019s exception for longer pieces (29 Nov 2026)', () => {
+  let dir: string;
+  afterEach(async () => {
+    if (dir) await rm(dir, { recursive: true, force: true });
+  });
+  // 11 minutes: 25,266 frames of 1,152 samples, less the delay and padding.
+  const long = async (args: string[]) => writeFile(args.at(-1)!, fakeMp3({ frames: 25_266 }));
+  const build = async (sound: ShelfSource) => {
+    dir = await mkdtemp(join(tmpdir(), 'shelf-long-'));
+    await writeFile(
+      join(dir, 'backstage.json'),
+      JSON.stringify({ manifestVersion: MANIFEST_VERSION, items: [], sounds: [] }),
+    );
+    await mkdir(join(dir, 'shelf'));
+    await writeFile(
+      join(dir, 'shelf', 'musopen.json'),
+      JSON.stringify({ source: 'musopen', sounds: [sound] }),
+    );
+    return buildShelf(dir, async () => original, long);
+  };
+  const vltava: ShelfSource = { ...door, name: 'vltava', kind: 'Music', level: undefined };
+
+  it('refuses a piece over 10 minutes unless its list names the exception', async () => {
+    await expect(build(vltava)).rejects.toThrow(/over an import's limits .*(overLimit)/);
+    await expect(build({ ...vltava, overLimit: 'the owner, 29 Nov 2026' })).resolves.toMatchObject({
+      sounds: 1,
+    });
+    expect(validateShelfList(list({ ...vltava, overLimit: ' ' })).ok).toBe(false);
+  });
+});
