@@ -63,7 +63,9 @@ async function smallBackstage(page: Page) {
     (url) => url.pathname.startsWith('/backstage/'),
     (route) =>
       route.request().url().endsWith('/backstage/backstage.json')
-        ? route.fulfill({ json: { manifestVersion: '2.4.0', items: [item('Owl'), item('Hare')] } })
+        ? route.fulfill({
+            json: { manifestVersion: '2.5.0', items: [item('Owl'), item('Hare')], sounds: [] },
+          })
         : route.fulfill({ status: 404 }),
   );
 }

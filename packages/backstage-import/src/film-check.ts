@@ -160,7 +160,11 @@ export async function checkFilmModels(
       continue;
     }
     seen.add(folder);
-    const valid = validateManifest({ manifestVersion: MANIFEST_VERSION, items: [record] });
+    const valid = validateManifest({
+      manifestVersion: MANIFEST_VERSION,
+      sounds: [],
+      items: [record],
+    });
     if (!valid.ok) {
       refuse('Its record in the film is damaged.');
       continue;

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   MANIFEST_VERSION,
+  SHELF_SOUND_LIMITS,
   SHIPPED_LICENCES,
   creditLines,
   mayDistribute,
+  shelfSoundKind,
   validateManifest,
 } from './manifest.ts';
 
@@ -23,7 +25,88 @@ const cat = {
   origin: 'shipped',
   sketches: [{ facing: 'front', file: 'sketches/kenney/cat-front.svg' }],
 };
-const manifest = (...items: unknown[]) => ({ manifestVersion: MANIFEST_VERSION, items });
+const manifest = (...items: unknown[]) => ({
+  manifestVersion: MANIFEST_VERSION,
+  items,
+  sounds: [],
+});
+const door = {
+  id: 'kenney/Effect/door-creak',
+  displayName: 'Door creak',
+  themes: ['home', 'spooky'],
+  description: 'a wooden door creaks slowly open',
+  files: { sound: 'sounds/kenney/Effect/door-creak.mp3' },
+  length: 1.234,
+  bytes: 19_744,
+  licence: 'CC0-1.0',
+  credit: 'Door creak by Kenney (CC0)',
+  source: { url: 'https://kenney.nl/assets/rpg-audio', retrieved: '2026-11-22' },
+  origin: 'shipped',
+};
+const shelf = (...sounds: unknown[]) => ({ ...manifest(cat), sounds });
+
+// 2.5.0 (decision 0076; spec 17 section 2b): the sound shelf.
+describe('the sound shelf (manifest 2.5.0)', () => {
+  it('accepts a complete sound, and an empty shelf', () => {
+    expect(validateManifest(shelf(door))).toMatchObject({ ok: true });
+    expect(validateManifest(shelf())).toMatchObject({ ok: true });
+  });
+
+  it('needs the shelf, even an empty one', () => {
+    const r = validateManifest({ manifestVersion: MANIFEST_VERSION, items: [cat] });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.join('\n')).toMatch(/sounds must be a list/);
+  });
+
+  it('refuses each broken field, saying which', () => {
+    for (const [over, why] of [
+      [{ id: 'kenney/Sound/door' }, /source\/Music\/name or source\/Effect\/name/],
+      [{ id: 'Kenney/Effect/Door' }, /source\/Music\/name/],
+      [{ displayName: ' ' }, /display name/],
+      [{ themes: 'home' }, /themes must be a list/],
+      [{ description: 'a door\ncreaks' }, /description must be one line/],
+      [{ files: { sound: 'sounds/door.ogg' } }, /an MP3 file/],
+      [{ length: 0 }, /length must be more than 0/],
+      [
+        { length: SHELF_SOUND_LIMITS.seconds + 1 },
+        /length must be more than 0 seconds and at most 600/,
+      ],
+      [{ bytes: 1.5 }, /bytes must be a whole number/],
+      [{ bytes: SHELF_SOUND_LIMITS.fileBytes + 1 }, /bytes must be a whole number/],
+      [{ licence: 'CC-BY-NC-4.0' }, /licence must be one of CC0-1.0, CC-BY-4.0, public-domain/],
+      [{ licence: 'not-sure' }, /licence must be one of/],
+      [{ credit: '' }, /credit line/],
+      [{ source: undefined }, /source URL/],
+      [{ licence: 'public-domain' }, /must name its record in docs\/legal/],
+      [{ origin: 'imported' }, /the shelf is shipped only/],
+    ] as const) {
+      const r = validateManifest(shelf({ ...door, ...over }));
+      expect(r.ok, JSON.stringify(over)).toBe(false);
+      if (!r.ok) expect(r.errors.join('\n')).toMatch(why);
+    }
+    expect(
+      validateManifest(
+        shelf({
+          ...door,
+          licence: 'public-domain',
+          publicDomain: 'docs/legal/public-domain/musopen.md',
+        }),
+      ),
+    ).toMatchObject({ ok: true });
+  });
+
+  it('never shares an id with another sound or a model', () => {
+    const r = validateManifest(shelf(door, { ...door, displayName: 'Door creak 2' }));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.join('\n')).toMatch(/same id as an earlier model or sound/);
+  });
+
+  it('tells a sound’s kind by its id', () => {
+    expect(shelfSoundKind('kenney/Effect/door-creak')).toBe('Effect');
+    expect(shelfSoundKind('macleod/Music/morning-walk')).toBe('Music');
+    expect(shelfSoundKind('kenney/Quadruped/cat')).toBeNull();
+  });
+});
 
 describe('validateManifest', () => {
   it('accepts a complete item', () => {
@@ -202,7 +285,7 @@ describe('validateManifest', () => {
   });
 
   it('refuses the wrong version and junk', () => {
-    expect(MANIFEST_VERSION).toBe('2.4.0');
+    expect(MANIFEST_VERSION).toBe('2.5.0');
     expect(validateManifest({ manifestVersion: '1.0.0', items: [] }).ok).toBe(false);
     expect(validateManifest({ manifestVersion: '0.1', items: [] }).ok).toBe(false);
     expect(validateManifest(null).ok).toBe(false);

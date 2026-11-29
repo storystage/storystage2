@@ -252,7 +252,7 @@ describe('openClassBackstage (decision 0066)', () => {
       source: { url: 'https://example.org' },
     } as BackstageItem;
     const shipped = backstageFrom(
-      { manifestVersion: MANIFEST_VERSION, items: [shippedItem] },
+      { manifestVersion: MANIFEST_VERSION, items: [shippedItem], sounds: [] },
       '/b/',
     );
     const film = filmBackstage(

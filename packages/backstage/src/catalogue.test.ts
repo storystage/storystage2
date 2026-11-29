@@ -36,6 +36,7 @@ const item = (over: Record<string, unknown> & { id: string }): BackstageItem =>
 const manifest = (...items: BackstageItem[]): BackstageManifest => ({
   manifestVersion: MANIFEST_VERSION,
   items,
+  sounds: [],
 });
 
 const shipped = manifest(

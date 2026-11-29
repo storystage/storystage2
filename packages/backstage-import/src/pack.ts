@@ -75,7 +75,11 @@ export interface Packed {
 
 /** An imported model's record, if `record` is one. */
 function importedRecord(record: unknown): BackstageItem | null {
-  const checked = validateManifest({ manifestVersion: MANIFEST_VERSION, items: [record] });
+  const checked = validateManifest({
+    manifestVersion: MANIFEST_VERSION,
+    sounds: [],
+    items: [record],
+  });
   if (!checked.ok) return null;
   const item = checked.manifest.items[0]!;
   return item.origin === 'imported' ? item : null;

@@ -22,6 +22,7 @@ import {
 import {
   IMPORT_LICENCES,
   needsSourcePage,
+  SHELF_SOUND_ID,
   webPage,
   type BackstageItem,
   type Facing,
@@ -595,7 +596,7 @@ function checkSounds(p: Production, problems: string[]): void {
     music.forEach((cue, i) => {
       const at = `Scene ${scene.id}'s music cue ${i + 1}`;
       const clip = clips.get(cue.sound);
-      if (!clip && !SHELF_SOUND.test(cue.sound))
+      if (!clip && !SHELF_SOUND_ID.test(cue.sound))
         problems.push(`${at} plays ${cue.sound}, which isn't an imported sound or a shelf id.`);
       const span = clip ? clip.trim.end - clip.trim.start : Infinity;
       if (!(cue.from >= 0 && cue.from < cue.to && cue.to <= span))
@@ -603,9 +604,6 @@ function checkSounds(p: Production, problems: string[]): void {
     });
   }
 }
-
-/** A sound's Backstage id: `source/Class/name`. */
-const SHELF_SOUND = /^[a-z0-9-]+\/[A-Za-z]+\/[a-z0-9-]+$/;
 
 /** Packed models: safe folders, one of each, imported only, files inside their folder. */
 function checkModels(models: readonly PackedModel[], problems: string[]): void {

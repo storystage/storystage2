@@ -112,7 +112,11 @@ export async function openModelPack(
         : 'A model';
     const leave = (reason: string) => leftOut.push({ name, reason });
 
-    const checked = validateManifest({ manifestVersion: MANIFEST_VERSION, items: [record] });
+    const checked = validateManifest({
+      manifestVersion: MANIFEST_VERSION,
+      sounds: [],
+      items: [record],
+    });
     if (typeof folder !== 'string' || !SAFE_ID.test(folder) || !checked.ok) {
       leave('Its record in the pack is damaged.');
       continue;

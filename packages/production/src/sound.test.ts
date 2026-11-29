@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SHELF_SOUND_LIMITS } from '@storystage/backstage';
 import { readArchive, writeArchive } from './archive.ts';
 import { exampleProduction } from './example.ts';
 import { openProduction, saveProduction } from './file.ts';
@@ -247,10 +248,12 @@ describe('sound in a film (format 1.9.0)', () => {
 
   it('checks each cue plays an imported sound or a shelf id, within the clip’s trim', () => {
     expect(checkReferences(withMusic())).toEqual([]);
-    expect(checkReferences(withMusic({ sound: 'kenney/Sound/door-creak', to: 60 }))).toEqual([]);
+    expect(checkReferences(withMusic({ sound: 'kenney/Effect/door-creak', to: 60 }))).toEqual([]);
     for (const bad of [
       { sound: 'sn9' },
       { sound: 'door creak' },
+      // A kind the shelf hasn't got (manifest 2.5.0: Music or Effect; S5's review of #763).
+      { sound: 'kenney/Sfx/door-creak' },
       { from: 8, to: 8 },
       { to: 8.5 },
       { from: -1 },
@@ -467,5 +470,14 @@ describe('sound changes in the production’s history (agreed with S5)', () => {
     expect(s.undoLabel()).toBe('Add sound Birdsong');
     s.undo();
     expect(s.production().manifest.sounds).toBeUndefined();
+  });
+});
+
+describe('a shelf sound keeps within an import’s limits (spec 17 section 2b, rule 3)', () => {
+  it('has the same longest length and largest file as an imported sound', () => {
+    expect(SHELF_SOUND_LIMITS).toEqual({
+      seconds: SOUND_LIMITS.seconds,
+      fileBytes: SOUND_LIMITS.fileBytes,
+    });
   });
 });

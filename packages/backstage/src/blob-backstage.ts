@@ -100,7 +100,10 @@ function overBytes(
       return i && file !== null ? urlOf(i, file) : null;
     },
     credits: () => creditsBySection(list),
-    catalogue: () => catalogueText({ manifestVersion: MANIFEST_VERSION, items: list }),
+    catalogue: () => catalogueText({ manifestVersion: MANIFEST_VERSION, items: list, sounds: [] }),
+    // A class imports a sound into a film, not into Backstage (spec 17 section 2b).
+    sounds: [],
+    sound: () => null,
   };
   return {
     backstage,
@@ -119,7 +122,11 @@ function overBytes(
 
 /** A record if it's a valid imported model's. Anything else is left out. */
 function importedRecord(record: unknown): BackstageItem | null {
-  const checked = validateManifest({ manifestVersion: MANIFEST_VERSION, items: [record] });
+  const checked = validateManifest({
+    manifestVersion: MANIFEST_VERSION,
+    sounds: [],
+    items: [record],
+  });
   if (!checked.ok) return null;
   const item = checked.manifest.items[0]!;
   return item.origin === 'imported' ? item : null;

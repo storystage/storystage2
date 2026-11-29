@@ -145,7 +145,7 @@ export async function buildSources(
   const manifestPath = join(dir, 'backstage.json');
   const old: BackstageManifest = existsSync(manifestPath)
     ? JSON.parse(await readFile(manifestPath, 'utf8'))
-    : { manifestVersion: MANIFEST_VERSION, items: [] };
+    : { manifestVersion: MANIFEST_VERSION, items: [], sounds: [] };
   const provenancePath = join(dir, 'provenance.json');
   const provenance: Record<string, Provenance> = existsSync(provenancePath)
     ? JSON.parse(await readFile(provenancePath, 'utf8'))
@@ -304,6 +304,8 @@ export async function buildSources(
   const manifest: BackstageManifest = {
     manifestVersion: MANIFEST_VERSION,
     items: [...kept, ...built.values()].sort((a, b) => a.id.localeCompare(b.id, 'en')),
+    // The sound shelf (2.5.0): kept as it is. A manifest from before 2.5.0 has none.
+    sounds: old.sounds ?? [],
   };
   const checked = validateManifest(manifest);
   if (!checked.ok)
