@@ -19,11 +19,14 @@ path = "src/main.rs"
 name = "spike-key"
 path = "src/bin/spike-key.rs"
 
+# Kept to the minor versions the app's Cargo.lock has (tauri 2.12.4, tauri-build 2.7.3). The spike
+# has no lock of its own, so `"2"` took tauri 2.13 when it came out, and the Tauri CLI refused it
+# beside @tauri-apps/api 2.12.4 in pnpm-lock.yaml. Move both with the app.
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "~2.7", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "~2.12", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 keyring = { version = "3", features = ["windows-native", "apple-native"] }
