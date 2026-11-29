@@ -3,7 +3,7 @@
 Eight lesson sequences built on the curriculum mapping ([../mapping.md](../mapping.md), section 6) and the curriculum arc templates ([../arc-templates.md](../arc-templates.md)). Between them they cover all four UK nations and ages 6 to 13.
 
 - **Workplan:** 16.6, "6–10 classroom use cases with lesson outlines (C drafts; U reviews with teachers)". They feed the teacher guide (19.2) and the pilot (WP19).
-- **Status:** draft, for the owner to review with teachers. The timings are estimates, to be tested in the pilot.
+- **Status:** draft, for the owner to review with teachers. The timings are estimates, to be tested in the pilot. Brought up to date on 29 Nov 2026 with sound (decision 0076) and the bundled voices (0068): each use case now says where voices, music and sound effects help.
 - **Licence:** CC BY 4.0 (decision 0041). Teachers may copy and adapt them.
 
 ## The eight
@@ -34,14 +34,29 @@ Eight lesson sequences built on the curriculum mapping ([../mapping.md](../mappi
 
 Each use case gives the full list of ids, which link back to the nation pages.
 
+## Sound in each one
+
+| No. | What sound adds |
+|---|---|
+| 1 | Characters speak their lines; one sound effect at the right moment; music to open and close the tale |
+| 2 | A sound that plays at the wrong moment is a sequencing bug to find |
+| 3 | Music that changes with each part of the quest, and carries on into the next scene |
+| 4 | Choosing each character's voice; pauses and timing heard, not just seen |
+| 5 | A clear narration over quiet music: checking that the sound helps the explanation |
+| 6 | The sounds of the place, chosen from evidence, and honesty about music that isn't from the period |
+| 7 | Two pieces of music under the same words: how sound changes the meaning |
+| 8 | Sounds have makers and licences too; the credits name them |
+
 ## Common to all eight
 
 - **Devices and groups:** one device per pair or three works best: one learner "drives" and the others direct, swapping each lesson. StoryStage runs in the apps or the browser version.
 - **Storyboard first:** a scene's code editor opens only once the scene has a heading and a frame (decision 0012). That is the point, not an obstacle: every lesson plans before it builds.
 - **Sketches, not drawings:** frames are built from the sketch library, which mirrors Backstage (decision 0014). If a character isn't in Backstage, learners place a labelled **stand-in** ("dragon") that keeps its code when the real model arrives.
-- **The Prompter is optional.** Every use case works with the Prompter **Off**, and the browser version has none. Where a teacher has a key, each use case suggests a level (decision 0034: Off, Explain only, Plan only, Full). The story coach asks questions; it never writes the learner's story or lines.
-- **Voices:** characters speak script lines with the device's own voices, with captions always on. Recording learners' own voices comes in a later release (WP14.4).
+- **The Prompter is optional.** Every use case works with the Prompter **Off**, and the browser version has none. Where a teacher has a key, each use case suggests a level (decision 0034: Off, Explain only, Plan only, Full); for now the school lock sets it, so agree it with the IT manager. The story coach asks questions; it never writes the learner's story or lines.
+- **Voices:** the **speak line** block has a character say its script line aloud, in StoryStage's own voices (decision 0068), with captions always on. Each character keeps one voice for the film; learners can change it and hear it in **Settings › Voices** (Woman, Man, Girl, Boy or Animal; British or American English). **Say** shows a speech bubble without a voice. Speaking lines in the learners' own voices comes in a later release (WP14.4).
+- **Music and sound effects:** Backstage's **sound shelf** has openly licensed music and effects. A **play** block plays a sound effect where the code puts it; music goes on each scene's **music timeline** (the Production stage's **Sound** view, **Add music…**), with fades, loops and music that carries on into the next scene. A film has three volumes (Speech, Music, Sound FX), and music is quieter under speech. Learners can **import a sound** of their own (MP3, WAV or M4A, up to 10 minutes), choosing its licence as for a model. The teacher guide's page 11 has the detail.
+- **Sound in class:** headphones, or one group at a time on sound, keep a room of films bearable. A recording of a learner's voice is personal data: use one only as the school's policy allows, and keep it out of films shared outside school unless consent covers it.
 - **The check:** the "check against the storyboard" (WP11.6) works without the Prompter or the internet. Use it at the end of every coding lesson.
 - **Personal information:** learners don't type real full names, addresses or other personal details into stories, scripts or the Prompter. Film credits use first names or initials, as the school's policy allows; sharing a film outside the school follows the school's consent arrangements.
-- **Block names** follow Alice's vocabulary (move, turn, turn to face, say, delay, count, do together), as the Story API keeps it; the final names come from the Story API spec (`docs/spec/02-story-api.md`, WP4.1).
-- **Accessibility:** both code editors work by keyboard; text size can be increased (decision 0035); captions are always on; voice input can stand in for typing for learners who find typing hard.
+- **Block names** follow Alice's vocabulary (move, turn, turn to face, say, speak line, play, delay, count, do together), as the Story API keeps it (`docs/spec/02-story-api.md`).
+- **Accessibility:** both code editors work by keyboard; text size can be increased (decision 0035); captions are always on; **talk to type** (in Settings) can stand in for typing for learners who find typing hard.

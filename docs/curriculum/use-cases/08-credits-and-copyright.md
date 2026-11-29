@@ -19,22 +19,22 @@ A short sequence, run alongside any of the other seven, in which learners find o
 
 ## Lesson 1: who made this?
 
-1. Open Backstage and pick three models from the class's film. Each shows who made it, where it came from and its licence.
+1. Open Backstage and pick three models and one piece of music from the class's film. Each shows who made it, where it came from and its licence.
 2. Explain three licences in plain words:
    - **CC0:** anyone may use it, no credit needed (but giving credit is still kind);
    - **CC BY:** anyone may use it, and must say who made it;
    - **not sure:** we don't know, so we keep it in class and don't share the film outside school.
-3. Pairs find one model of each kind they can, and write who made it.
+3. Pairs find one model or sound of each kind they can, and write who made it. (Much of the shelf's music is CC BY: its composer must be named.)
 
 ## Lesson 2: the credits
 
-1. Export a short test of the film and look at the credits StoryStage generated: the CC BY models are named automatically.
+1. Export a short test of the film and look at the credits StoryStage generated: the CC BY models and sounds are named automatically.
 2. Add the learners' own credits: who wrote, directed, coded (first names or initials, as the school allows).
 3. Discuss: what if someone used your film without saying you made it? Why does a credit matter to the people who made the models?
-4. If imports are allowed in the class (`backstage.import`), show how the import asks for the licence, and why "not sure" stops a film being shared outside school.
+4. If imports are allowed in the class (`backstage.import`), show how the import asks for the licence, and why "not sure" stops a film being shared outside school. Importing a sound asks the same: "A film with this sound can be shown in school, but not shared outside it." Ask: why can't we use a song we streamed?
 
 ## What to look for
 
 - The learner can say who made a model and what its licence lets them do (Wales's digital rights, licensing and ownership element, steps 2–4).
-- The film's credits name the makers of every CC BY model, and the learners (`LIT 2-25a`, acknowledging sources).
+- The film's credits name the makers of every CC BY model and sound, and the learners (`LIT 2-25a`, acknowledging sources).
 - The learner explains why crediting and respecting licences matters, for themselves as creators too.

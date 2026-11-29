@@ -14,7 +14,7 @@ Learners stage one short scene from Shakespeare, or another play the class is st
 ## Learners will
 
 - analyse a short scene: what each character wants, and where it turns;
-- make deliberate staging choices (setting, lighting, camera distance, timing, movement) that support an interpretation;
+- make deliberate staging choices (setting, lighting, camera distance, timing, movement, voices, music and sound) that support an interpretation;
 - compare two stagings of the same words and explain how the choices change the meaning.
 
 ## Choosing the scene
@@ -34,20 +34,21 @@ Twenty to forty lines with two or three characters and a clear turning point: fo
 
 ## Lesson 3: stage and direct
 
-1. Set the stage and code the performance: entrances, where each character moves, the voices, pauses on the key lines, gestures.
-2. Rehearse, check against the storyboard, and adjust the camera.
+1. Set the stage and code the performance: entrances, where each character moves, each character's voice (**Settings › Voices**), pauses on the key lines, gestures.
+2. Score the scene: music, or silence, chosen for the interpretation, on the scene's music timeline, with sound effects where the action needs them.
+3. Rehearse, check against the storyboard, and adjust the camera.
 
 ## Lesson 4: compare
 
 1. Screen the two versions of each scene one after the other.
-2. The class discusses: what does each version make us think about the characters? Which choices did that: the setting, the camera, the timing?
+2. The class discusses: what does each version make us think about the characters? Which choices did that: the setting, the camera, the timing, the music?
 3. Each learner writes a short comparison, using evidence from both films.
-4. Export with credits that name the playwright, and the models' sources.
+4. Export with credits that name the playwright, and the models' and sounds' sources.
 
 ## Support and stretch
 
 - **Support:** a shorter extract (10–15 lines) and a modern-English summary alongside.
-- **Stretch:** stage the same scene as a film and as a play seen from the audience's seats (one fixed wide camera), and compare. That is Northern Ireland's "how meanings change when texts are adapted to different media".
+- **Stretch:** stage the same scene as a film and as a play seen from the audience's seats (one fixed wide camera), and compare. That is Northern Ireland's "how meanings change when texts are adapted to different media". Or keep one staging and change only the music: what changes in what the audience thinks?
 
 ## What to look for
 

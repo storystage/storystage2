@@ -33,12 +33,12 @@ Learners make a short narrated explanation film with an animated model of the Ea
 
 1. Set the stage: the Sun's light on one side, the Earth in the middle, a person on its surface.
 2. Code the Earth to **turn** a full turn slowly, with **do together** so the narration plays while it turns.
-3. Write the narration for each scene. A narrator character (or a caption-only title) speaks the lines with an on-device voice; captions are always on.
+3. Write the narration for each scene. A narrator character speaks the lines (**speak line**), or a caption-only title shows them; captions are always on. If the film has music, keep it quiet and calm: the explanation is the point. Music is lowered under speech, and the **Music** volume can come down further.
 4. Predict: when the person faces away from the Sun, what does the narration say? Rehearse and check.
 
 ## Lesson 3: test the explanation
 
-1. Pairs swap films and check the science against a short checklist: Does the Earth turn, not the Sun? Is one turn one day? Does the narration say the same as the model shows?
+1. Pairs swap films and check the science against a short checklist: Does the Earth turn, not the Sun? Is one turn one day? Does the narration say the same as the model shows? Does the sound help the explanation, or distract from it?
 2. Fix anything the checklist finds, then export.
 
 ## Extension (ages 11–13): seasons

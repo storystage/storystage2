@@ -9,13 +9,13 @@ Learners write an original five-part story whose dialogue reveals character and 
 | **Time** | Four lessons of 50–60 minutes |
 | **Groups** | Pairs |
 | **Prompter** | Explain only. The story coach asks "What does she want? What stops her?"; it never writes lines |
-| **Curriculum** | `EN-EN-UKS2-1`, `EN-EN-UKS2-2`, `EN-EN-UKS2-3`, `EN-EN-SL-2`; `SC-ENG-x-31`, `SC-ENG-x-03`, `SC-EXA-x-14`, `SC-EXA-x-15`, `SC-LIT-x-23`; `WA-LLC-EX-3`, `WA-EA-RE-2`, `WA-EA-CR-3`; `NI-LL-KS2-W1`, `NI-AR-KS2-DR`, `NI-LL-KS2-TL3` |
+| **Curriculum** | `EN-EN-UKS2-1`, `EN-EN-UKS2-2`, `EN-EN-UKS2-3`, `EN-EN-SL-2`; `SC-ENG-x-31`, `SC-ENG-x-03`, `SC-EXA-x-14`, `SC-EXA-x-15`, `SC-LIT-x-23`; `WA-LLC-EX-3`, `WA-EA-RE-2`, `WA-EA-CR-3`; `NI-LL-KS2-W1`, `NI-AR-KS2-DR`, `NI-LL-KS2-TL3`, `NI-ICT-EXPRESS` |
 
 ## Learners will
 
 - write dialogue that shows what a character is like without saying it;
 - use dialogue to move the action from one part of the story to the next;
-- direct a performance: the voice, the timing, the pauses and the gestures;
+- direct a performance: the voice, the timing, the pauses and the gestures, heard as well as seen;
 - give, receive and act on feedback.
 
 ## Lesson 1: two characters who want different things
@@ -31,15 +31,16 @@ Learners write an original five-part story whose dialogue reveals character and 
 
 ## Lesson 3: direct the performance
 
-1. Set the stage and code the scenes: each character **says** their line with a chosen voice; add **delay** blocks for pauses, and gestures (turn a joint: the head, an arm) at the marked moments.
-2. Rehearse. Is the pause in the right place? Does the gesture land with the line?
-3. Check each scene against the storyboard.
+1. Choose each character's voice in **Settings › Voices** (Woman, Man, Girl, Boy or Animal), and **Hear it**: does it fit what the character is like?
+2. Set the stage and code the scenes: each character **speaks their line** (**speak line**); add **delay** blocks for pauses, and gestures (turn a joint: the head, an arm) at the marked moments.
+3. Rehearse with eyes closed, then open. Is the pause in the right place? Does the gesture land with the line?
+4. Check each scene against the storyboard.
 
 ## Lesson 4: feedback and the final cut
 
 1. Pairs swap films in the Screening room and leave two notes: one strength and one improvement, linked to a scene.
 2. Act on at least one note, then explain to the class what changed and why.
-3. Export with captions.
+3. Export with captions. If there's music, check the lines are still clear: music is lowered under speech, and the **Music** volume can come down further.
 
 ## Support and stretch
 

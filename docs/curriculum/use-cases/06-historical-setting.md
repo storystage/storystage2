@@ -27,19 +27,21 @@ Learners recreate a historical setting and a day in someone's life there, using 
 
 1. Look at the sources. What do they tell us about where people lived, what they wore, what they used?
 2. Write the logline: "A Roman soldier's day at the fort." Make three scene cards: morning, midday, evening.
-3. For each scene, list the objects the evidence shows, and find them in Backstage.
+3. For each scene, list the objects the evidence shows, and find them in Backstage. Then ask: what would you have **heard** there?
 
 ## Lesson 2: build the setting
 
 1. Set each scene: the backdrop, the set and the props, placed where the evidence suggests.
 2. Code a simple sequence: the person walks to a place, uses an object, speaks one line about what they're doing.
-3. Check against the storyboard.
+3. Add one or two sounds the place would have had (animals, a bell, the sea, footsteps) from the sound shelf, with **play** blocks, and say what makes them likely.
+4. Check against the storyboard.
 
 ## Lesson 3: then and now
 
 1. Screen the films. For each one, ask: what is the same as our day, and what is different?
 2. Add a final title or line in each film that says how we know one thing (from a source).
-3. Export, with credits that name the museums whose objects were used. StoryStage generates those credits from Backstage.
+3. If a film uses music, ask whether it's from the period. Most of the shelf's music isn't: say so in the film, as a reconstruction would.
+4. Export, with credits that name the museums whose objects were used, and the sounds' makers. StoryStage generates those credits from Backstage.
 
 ## Support and stretch
 

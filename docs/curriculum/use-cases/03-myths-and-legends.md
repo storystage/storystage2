@@ -9,7 +9,7 @@ Learners retell, or invent, a myth or legend as a quest in four parts, with sett
 | **Time** | Five lessons of 50–60 minutes |
 | **Groups** | Threes: a writer, a director and a programmer, swapping each lesson |
 | **Prompter** | Explain only or Plan only. The story coach asks about the hero's goal and the trial, and never writes the story |
-| **Curriculum** | `EN-EN-LKS2-2`, `EN-EN-LKS2-4`, `EN-EN-UKS2-1`, `EN-EN-UKS2-2`, `EN-EN-UKS2-4`, `EN-HI-KS2-1`, `EN-HI-KS2-2`; `SC-ENG-x-31`, `SC-ENG-x-19`, `SC-LIT-x-26`; `WA-LLC-LI-2`, `WA-LLC-LI-3`, `WA-EA-CR-3`; `NI-LL-KS2-TL1`, `NI-LL-KS2-R1`, `NI-LL-KS2-W1` |
+| **Curriculum** | `EN-EN-LKS2-2`, `EN-EN-LKS2-4`, `EN-EN-UKS2-1`, `EN-EN-UKS2-2`, `EN-EN-UKS2-4`, `EN-HI-KS2-1`, `EN-HI-KS2-2`; `SC-ENG-x-31`, `SC-ENG-x-19`, `SC-LIT-x-26`; `WA-LLC-LI-2`, `WA-LLC-LI-3`, `WA-EA-EX-3`, `WA-EA-CR-3`; `NI-LL-KS2-TL1`, `NI-LL-KS2-R1`, `NI-LL-KS2-W1`, `NI-ICT-EXPRESS` |
 
 ## Learners will
 
@@ -43,13 +43,14 @@ Pick one the class is studying, or let groups choose from a short list that reac
 
 1. Set the stage from the storyboard, then code each scene: entrances, movement, the characters speaking their lines.
 2. For the trial, use **do together** so the hero and the monster act at once.
-3. Check each scene against the storyboard.
+3. Give each part of the quest its own music from the sound shelf: what should the audience feel at the call, on the journey, in the trial, at the return? Let the journey's music **carry on into the next scene**, and choose where it crossfades. Add sound effects for the trial.
+4. Check each scene against the storyboard.
 
 ## Lesson 5: screen and reflect
 
 1. Watch the films in the Screening room, compared with the storyboards.
 2. Each group answers: how has the hero changed between the call and the return? Where does the film show it?
-3. Export with title, captions and credits. The credits list each model's source automatically.
+3. Export with title, captions and credits. The credits list each model's and sound's source automatically.
 
 ## Support and stretch
 
@@ -61,3 +62,4 @@ Pick one the class is studying, or let groups choose from a short list that reac
 - The film keeps the structure of the myth, with a clear trial and return.
 - Settings are described and shown, and each character's lines reveal what they want (English, literacy).
 - The learner explains how the hero changes (reading, `ENG 2-19a`, Wales's literature descriptions).
+- The music is chosen for the mood of each part, and the learner can say why (`WA-EA-EX-3`; Northern Ireland's "use style to create mood and effect").

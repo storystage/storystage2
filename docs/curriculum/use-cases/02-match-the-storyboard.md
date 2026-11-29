@@ -21,7 +21,7 @@ A computing sequence in which the storyboard is the specification and StoryStage
 ## Before you start
 
 - Make a short class production (three scenes, two characters each) with a finished storyboard but **no code**. Share the `.storystage` file with every pair. Each pair codes the same storyboard, so the class can compare.
-- Seed one deliberate bug in a version for Lesson 3 (a character turns the wrong way, or speaks before it arrives).
+- Seed one deliberate bug in a version for Lesson 3 (a character turns the wrong way, speaks before it arrives, or a door's creak plays before the door opens).
 
 ## Lesson 1: from frame to steps
 
@@ -35,10 +35,11 @@ A computing sequence in which the storyboard is the specification and StoryStage
 1. Scene 2 has a character who hops three times. Ask pairs to do it with three blocks, then with **count 3 times**. Which is easier to change to five hops?
 2. Scene 2 also has two characters arriving together. Show the difference between **do in order** and **do together**: predict first, then rehearse both.
 3. Open the **text view**: the same program as text. Which lines are the loop?
+4. Add a **play** block so a sound effect plays when the hopping character lands. Where does it go: before the hop, after it, or inside the loop? Predict, rehearse and listen.
 
 ## Lesson 3: bug hunt
 
-1. Give pairs the bugged version. They predict, rehearse, run the check, find the bug and fix it, then explain in one sentence what was wrong.
+1. Give pairs the bugged version. They predict, rehearse, run the check, find the bug and fix it, then explain in one sentence what was wrong. A sound in the wrong place is heard, not seen: the check doesn't find it, so learners must listen.
 2. Pairs plant a bug in their own scene 3 and swap with another pair.
 3. Finish with the Screening room: the whole film against the storyboard.
 

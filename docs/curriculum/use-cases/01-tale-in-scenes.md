@@ -9,7 +9,7 @@ Learners retell a traditional tale as a short film of five to seven scenes, then
 | **Time** | Four lessons of 45–60 minutes |
 | **Groups** | Pairs or threes, one device each; the teacher leads the first lesson on the board |
 | **Prompter** | Off works. Explain only if available: the story coach asks the questions in each part |
-| **Curriculum** | `EN-EN-Y1-1`, `EN-EN-Y1-2`, `EN-EN-Y2-3`, `EN-CO-KS1-1`, `EN-CO-KS1-2`, `EN-CO-KS1-3`; `SC-ENG-x-31`, `SC-TCH-1-14`, `SC-TCH-1-15`; `WA-LLC-LI-1`, `WA-LLC-LI-2`, `WA-ST-CO-2`, `WA-DCF-PSM`; `NI-LL-KS1-TL1`, `NI-LL-KS1-R1`, `NI-ICT-EXPLORE`, `NI-MA-KS1` |
+| **Curriculum** | `EN-EN-Y1-1`, `EN-EN-Y1-2`, `EN-EN-Y2-3`, `EN-CO-KS1-1`, `EN-CO-KS1-2`, `EN-CO-KS1-3`; `SC-ENG-x-31`, `SC-TCH-1-14`, `SC-TCH-1-15`; `WA-LLC-LI-1`, `WA-LLC-LI-2`, `WA-LLC-EX-1`, `WA-ST-CO-2`, `WA-DCF-PSM`; `NI-LL-KS1-TL1`, `NI-LL-KS1-R1`, `NI-ICT-EXPLORE`, `NI-MA-KS1` |
 
 ## Learners will
 
@@ -33,15 +33,15 @@ Learners retell a traditional tale as a short film of five to seven scenes, then
 ## Lesson 2: frames and lines (Storyboard)
 
 1. For each scene, drag sketches into a frame: who is there, and which way they face.
-2. Write one or two lines of script for each scene: what the characters say. Younger learners can use voice input and edit what it types.
+2. Write one or two lines of script for each scene: what the characters say. Younger learners can use **talk to type** and edit what it types.
 3. Pairs swap and check each other's storyboard against the tale: is anything missing, or out of order?
 
 ## Lesson 3: set the stage and code (Production stage)
 
 1. Open the first scene. StoryStage offers to set the stage from the storyboard: accept it.
-2. Model three blocks: the pig **moves forward**, **turns** to face the wolf, **says** its line.
+2. Model three blocks: the pig **moves forward**, **turns** to face the wolf, and **speaks its line** (the **speak line** block, with the words from the script). Press **Hear it** in **Settings › Voices** to check the pig sounds right.
 3. Before pressing Rehearse, each pair predicts out loud what will happen. Then they rehearse and compare.
-4. In "three tries", show how **count 3 times** can repeat the wolf's huffing and puffing (a first loop).
+4. In "three tries", show how **count 3 times** can repeat the wolf's huffing and puffing (a first loop). Add a **play** block with a whoosh from the sound shelf inside the loop, so the class hears it three times.
 5. End with **Check against the storyboard**, and fix one thing it finds.
 
 ## Lesson 4: screen it (Screening room)
@@ -49,12 +49,13 @@ Learners retell a traditional tale as a short film of five to seven scenes, then
 1. Finish and check the remaining scenes.
 2. Watch the whole film in the Screening room, side by side with the storyboard.
 3. Pairs watch another pair's film and give one "I liked" and one "Next time" note.
-4. Export the film with a title card and credits (first names or initials).
+4. Add music to the first and last scenes: in the **Sound** view, **Add music…**, and fade it out at the end. (The teacher can choose two pieces in advance.)
+5. Export the film with a title card and credits (first names or initials).
 
 ## Support and stretch
 
 - **Support:** the teacher sets up the scene cards in advance; learners add frames and lines only. Use three scenes (the 3-part template) instead of five.
-- **Stretch:** add a sixth scene that changes the ending; use **do together** so two characters move at once.
+- **Stretch:** add a sixth scene that changes the ending; use **do together** so two characters move at once, or so a sound plays while a character moves.
 
 ## What to look for
 
