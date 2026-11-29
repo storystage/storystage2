@@ -1,6 +1,7 @@
 # Storybook characters: rights check (WP17.8)
 
 - **Status:** research done for the candidates in WP3.6 and others that suit the four nations' curricula. The owner decides each one (the "Decision" column), with legal advice where a row says so.
+- **Updated 29 Nov 2026:** nothing is being commissioned (the owner, 14 Nov: no budget; `docs/backstage/storybook-cast-brief.md`). The characters come from open models, from KayKit's CC0 parts, or from Alice 3 if CMU agrees. Section 4 says what Backstage has now and how it meets the curriculum mapping (WP16a); section 3 is brought up to date. The rules below apply to every character however it's made or found.
 - **Workplan:** 17.8, "before commissioning (WP3.6), check each candidate for remaining rights … Record the decision for each character. Leave out anything doubtful." WP3d (the commission, S4 and the owner) waits for this and for WP16a.
 - **Checked:** 25 October 2026. UK law (copyright: the author's life plus 70 years, ending on 31 December). Not legal advice. **No trade mark register search has been done** (the UK IPO register blocks automated searches); the "Register check" column says what the owner or attorney should look up before commissioning.
 
@@ -18,9 +19,9 @@ Three kinds of rights can survive after a story is out of copyright:
 - **Include with care:** free, but a famous later version (usually Disney's) must be avoided, or there is a cultural question; the "Design from / avoid" column says how.
 - **Leave out:** a right survives or the position is doubtful. Following the workplan, doubtful means out.
 
-### Rules for every commissioned design
+### Rules for every character design
 
-These go into the design brief (WP3.6) and the contract (17.9, the artist's warranty):
+These apply to every character, made from parts, found or (if it ever happens) commissioned. They're in the storybook brief (WP3.6, section 4) and would go into 17.9's contract as the artist's warranty:
 
 - Work only from the public-domain sources named in the table: the original text, and illustrations whose illustrator died before 1956. Keep a list of the references used, with dates; it is part of the delivery.
 - Never look at, trace or "refer to" a film, TV, game or modern book version while designing. If a design ends up close to a famous version anyway (a blue Alice dress with a white pinafore and black hairband, as in Disney's 1951 film), change it.
@@ -80,7 +81,62 @@ Curriculum hooks are first guesses, to be confirmed by the curriculum mapping (W
 
 ## 3. What the owner does
 
-1. **Choose the shortlist** (12 to 20) with the curriculum mapping (WP16a), from the Include and Include with care rows.
-2. **Run the register checks** for the shortlisted names in classes 9, 28 and 41 (the UK IPO's [search for a trade mark](https://www.gov.uk/search-for-trademark), or the attorney from 17.6 in the same session). A live mark held by an active rights holder for software, games or entertainment moves the row to Leave out, or to legal advice.
-3. **Take legal advice** on any row you want to keep that says "subject to the register check" and finds a live mark, and on Peter Pan if you want to ask GOSH.
-4. **Fill in the Decision column** (include, leave out, or ask), and date it. Session D then turns the decisions into the design brief's character list for WP3.6.
+1. **Confirm the characters already in Backstage** (section 4.1) by filling in the Decision column for them. They follow this check's Include and Include-with-care rows and its design rules, and the owner's cultural review of Anansi (16 Nov 2026) is done.
+2. **Run the register checks before release for the two shipped names that need one: SHERLOCK HOLMES and DR WATSON**, in classes 9, 28 and 41. Use the UK IPO's [search for a trade mark](https://www.gov.uk/search-for-trademark), or the attorney from 17.6 (#53) in the same session. MERLIN (class 41) is worth the same look. A live mark held by an active rights holder for software, games or entertainment means legal advice, or renaming the model ("the detective").
+3. **For Alice 3's characters, wait for CMU** (17.1). Alice and the Mad Hatter need the register check on "Alice in Wonderland" before they ship, and Alice's dress the 17.8 design check.
+4. **Leave out stays out** (section 2): the teacher guide explains why.
+
+## 4. What Backstage has now, and the curriculum (29 Nov 2026)
+
+Checked against the pinned Backstage (`backstage.lock.json`: backstage-assets `90b846c`, manifest 2.5.0, 553 items) and the curriculum mapping's themes and use cases (`docs/curriculum/`).
+
+### 4.1 The storybook characters
+
+| Character | In Backstage | Made from | Licence | 17.8 row |
+|---|---|---|---|---|
+| Robin Hood | Yes | KayKit Rogue (Hooded) | CC0 | Include |
+| Maid Marian | Yes | KayKit Rogue, recoloured, with a long dress and circlet | CC0 | Include |
+| King Arthur | Yes | KayKit Knight, without the helmet | CC0 | Include |
+| Merlin | Yes (young, in a purple hat) | KayKit Mage | CC0 | Include (check MERLIN, class 41) |
+| Beowulf | Yes | KayKit Barbarian | CC0 | Include |
+| Fionn mac Cumhaill | Yes (a giant) | KayKit Barbarian, 5 m tall | CC0 | Include |
+| Branwen | Yes | KayKit Rogue, with a long dress and circlet | CC0 | Include |
+| Medusa | Yes | KayKit Rogue, with snakes for hair | CC0 | Include |
+| A selkie | Yes | KayKit Rogue (Hooded), in a sealskin cloak | CC0 | Include |
+| Anansi | Yes (cultural review done, 16 Nov) | KayKit Barbarian, with a headwrap and spider legs | CC0 | Include with care |
+| Sherlock Holmes | Yes | KayKit Mage, with a deerstalker and magnifying glass | CC0 | **Include, subject to the register check** |
+| Dr Watson | Yes | KayKit Mage and Barbarian, with a bowler | CC0 | **As Holmes** |
+| Little Red Riding Hood | Yes | Sketchfab, "Capuchinho Vermelho", rigged for StoryStage | CC BY 4.0 | Include with care |
+| Grandmother | Yes | Sketchfab, "Old Village Granny", rigged for StoryStage | CC BY 4.0 | (generic) |
+| The wolf | Yes (on four legs) | Sketchfab, "Low Poly wolf" | CC BY 4.0 | Include with care |
+| Alice, the White Rabbit, the Mad Hatter, the dragon, Grendel (Troll or Ogre), Puck (Pixie) | Test only, in a private pack | Alice 3's gallery | Waits for CMU (17.1) | Include / Include with care |
+
+Backstage also has what many tales need without a named character:
+- **Animals:** a pig (copied for the three little pigs), three bears (brown, black and a cub, for Goldilocks), a goat (the Billy Goats Gruff), two owls and several cats (the Owl and the Pussycat), a horse, a mole, a rat and a badger (*The Wind in the Willows*, though no toad), a lion, a tiger and a monkey (the *Just So Stories*).
+- **People:** 37 everyday people of every age, among them children for Goldilocks and Jack, and older people for the Enormous Turnip.
+- **Fantasy figures:** knights, a mage, a jester, a yeti, a cyclops, fairies and pixies.
+- **Settings:** a castle, a tower, a well, toadstools, a rose bush, forests and rocks; for history, museum scans and a Viking longship.
+
+### 4.2 Against the curriculum mapping
+
+| Where the mapping uses them | What it needs | What Backstage has | Gap |
+|---|---|---|---|
+| **Use case 1, a traditional tale** (`ARC-TALE`, ages 6–8; 18 statements) | The tales in the use case: the Three Little Pigs, Goldilocks, the Enormous Turnip, the Gingerbread Man; and Red Riding Hood | Pigs and wolf; bears and a girl; people (no turnip); Red Riding Hood, Grandmother and wolf | **The Gingerbread Man** (no model), and a **turnip** prop. A labelled stand-in covers both for now |
+| **Use case 3, myths and legends** (`ARC-MYTH`, ages 8–11; 15 statements, 10 strong) | A myth from Greece, Ireland, Wales or Scotland, with a hero and a trial | Medusa; Fionn and the selkie; Branwen, Arthur and Merlin; Beowulf; Anansi | **A dragon** (St George, Wales's red dragon, Beowulf's last fight) and **Grendel**: both wait for CMU. Greek heroes (Perseus, Odysseus) can be KayKit's knight or rogue under a new name |
+| **Theme 2, stories with characters, settings and plot** (every nation) | Characters with a plot to borrow | Holmes and Watson; Robin Hood and Marian | None, once Holmes and Watson's register check is done |
+| **Use case 7, a scene staged two ways** (`ARC-SCENE`, ages 11–13; 18 statements) | Shakespeare's characters | Everyday people and teenagers, in modern dress | **No period costume, no Puck, no witches.** Staging in modern dress is itself a valid interpretation; Puck and the Witch wait for CMU |
+| **Use case 6 and theme 13, the past** | Settings and objects | Museum scans, a knight, a longship, a castle | None for the storybook cast |
+| **Each nation's own stories** | England, Scotland, Wales and Northern Ireland | England: Robin Hood, Arthur. Scotland and Northern Ireland: Fionn, the selkie. Wales: Branwen, Merlin. Plus Anansi and the Greek myths | **Wales's red dragon** (as above) |
+
+### 4.3 What this means for commissioning (17.9, #55)
+
+**No new character needs commissioning for the pilot.** Every arc template and every nation has storybook characters in Backstage now. The gaps are a few props and creatures, and a labelled stand-in covers each of them until a source turns up (the brief, section 5).
+
+- **If CMU agrees** (17.1), Alice 3's characters fill the dragon, Grendel, Puck, the witches and the Wonderland characters.
+- **If CMU says no**, the dragon matters most, because of St George, Wales and Beowulf. The cheapest routes come first:
+  1. a CC0 or CC BY dragon found at a Backstage refresh;
+  2. Quaternius's CC0 monsters, if its letter (`docs/legal/letters/quaternius.md`) is sent and answered;
+  3. a college course taking the brief (the brief, section 5, item 3).
+
+  Only the third needs 17.9's contract.
+- **So #55 can wait.** The contract template is needed only if someone makes a character for us. It can stay a draft until then.
