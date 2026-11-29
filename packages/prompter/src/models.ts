@@ -35,3 +35,16 @@ export const MODE_SETTINGS: Readonly<Record<PrompterMode, ModeSettings>> = {
   showMeHow: { ...BUILDING },
   buildIt: { ...BUILDING },
 };
+
+/** The models with a server-side refusal fallback (section 1.4). Haiku 5.5 has none. */
+export const FALLBACK_MODELS: ReadonlySet<string> = new Set(['claude-opus-5-5']);
+
+/**
+ * A mode's settings on another model (section 1.3): the same effort and `max_tokens`, and the
+ * fallback only where that model has one. It is what the table becomes when routing moves a mode
+ * (WP24.3), and what the evaluation sends to try a model before then (13.7).
+ */
+export function settingsOn(mode: PrompterMode, model: string): ModeSettings {
+  const settings = MODE_SETTINGS[mode];
+  return { ...settings, model, fallback: settings.fallback && FALLBACK_MODELS.has(model) };
+}

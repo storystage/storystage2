@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODE_SETTINGS } from './models.ts';
+import { MODE_SETTINGS, settingsOn } from './models.ts';
 import { buildRequest } from './request.ts';
 import { buildSystem } from './system-prompt.ts';
 import { ALLOWED_BETAS, PROMPTER_MODES, containsSecret, type PrompterMode } from './transport.ts';
@@ -25,6 +25,16 @@ describe('MODE_SETTINGS (spec 04, section 1.3)', () => {
     for (const mode of PROMPTER_MODES)
       if (MODE_SETTINGS[mode].model.startsWith('claude-haiku'))
         expect(MODE_SETTINGS[mode].fallback).toBe(false);
+  });
+
+  it("moves a mode to another model with only the model changed, and Haiku's fallback off", () => {
+    expect(settingsOn('explain', 'claude-haiku-5-5')).toEqual({
+      ...MODE_SETTINGS.explain,
+      model: 'claude-haiku-5-5',
+      fallback: false,
+    });
+    for (const mode of PROMPTER_MODES)
+      expect(settingsOn(mode, 'claude-opus-5-5')).toEqual(MODE_SETTINGS[mode]);
   });
 });
 
@@ -59,7 +69,7 @@ describe('buildRequest (spec 04, section 1.2)', () => {
   });
 
   it('leaves out the fallback and its beta when a mode has none', () => {
-    const haiku = { ...MODE_SETTINGS.explain, model: 'claude-haiku-5-5', fallback: false };
+    const haiku = settingsOn('explain', 'claude-haiku-5-5');
     const request = buildRequest({ id: 'r1', mode: 'explain', system, tools, messages }, haiku);
     expect(request.body).not.toHaveProperty('fallbacks');
     expect(request).not.toHaveProperty('betas');

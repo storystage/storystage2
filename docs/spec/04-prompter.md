@@ -65,6 +65,13 @@ One table in `packages/prompter/src/models.ts`, the one place decision 0019 asks
 - Haiku's lower price holds only for prompts of 100,000 input tokens or fewer, which is one reason for the conversation limit in section 1.5.
 - Each model keeps its own prompt cache, so a learner switching between modes pays for a cache write on each model. The evaluation run should report this.
 
+**The evaluation on another model (13.7; the owner's choice of 29 Nov 2026).** Before a mode moves, its rows run on the new model: `pnpm eval -- --live --modes explain,storyCoach,scriptCheck --model claude-haiku-5-5 --judge`. `--modes` picks the rows of those modes, 31 of the 92 (20 Explain, 10 Story coach, 1 script check). `--model` sends every request of the run to that model. The Prompter builds each request as it does now, and the evaluation builds it again with `buildRequest` and `settingsOn(mode, model)` from `models.ts`: the mode's settings with only the model changed, and no fallback where the model has none (`FALLBACK_MODELS` holds only Opus 5.5). So the body is the one this table would send once it changes, with the same effort, `max_tokens`, system, tools and messages. The grammar probe takes `--model` too.
+
+- **Nothing the app sends changes.** The table, the pins (section 1.9) and the native layer's checks stay on Opus 5.5 until the owner decides 24.3. Moving a mode is a change of its own, with new pins that S8 checks.
+- **The judge stays on Opus 5.5**, so a reply is graded the same way whichever model wrote it.
+- **What it can't show:** each row is one mode's conversation, so the run measures each model's own cache, not a learner moving between modes on two models.
+- **What it's compared with:** each row's latest kept result on Opus 5.5, row by row.
+
 ### 1.4 Refusal fallback
 
 Requests on Opus 5.5 set `fallbacks: "default"` with the beta `server-side-fallback-2026-07-01`. If a safety classifier declines a request, the API runs it again on a suitable model in the same stream. This stops a wrong decline from becoming an outage in a lesson.

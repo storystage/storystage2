@@ -10,8 +10,18 @@
  *   node tools/fake-claude/src/eval/probe-grammar.ts            this release's tools, as pinned
  *   node tools/fake-claude/src/eval/probe-grammar.ts --groups   also each group strict, and each
  *                                                               change tool alone, to find room
+ *   node tools/fake-claude/src/eval/probe-grammar.ts --model claude-haiku-5-5
+ *                                                               on another model (spec 04, 1.3)
  */
 import { CHANGE_TOOLS, PLAN_TOOLS, READ_TOOLS, releaseTools } from '@storystage/prompter';
+import { MODEL_ID } from './live.ts';
+
+const at = process.argv.indexOf('--model');
+const model = at >= 0 ? (process.argv[at + 1] ?? '') : 'claude-opus-5-5';
+if (!MODEL_ID.test(model)) {
+  console.error(`--model ${model} isn't a model id.`);
+  process.exit(1);
+}
 
 const key = process.env.ANTHROPIC_API_KEY ?? '';
 if (!/^\S{20,}$/.test(key)) {
@@ -43,7 +53,7 @@ for (const [label, set] of variants) {
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: 'claude-opus-5-5',
+      model,
       max_tokens: 64,
       output_config: { effort: 'low' },
       tools: set,
@@ -58,8 +68,8 @@ for (const [label, set] of variants) {
   if (!response.ok && label === variants[0]![0]) refused++;
   console.log(
     response.ok
-      ? `compiles  ${label} (${strict} strict; ${body.usage?.input_tokens ?? '?'} input tokens)`
-      : `refused   ${label} (${strict} strict): ${response.status} ${body.error?.message ?? ''}`,
+      ? `compiles  ${label} on ${model} (${strict} strict; ${body.usage?.input_tokens ?? '?'} input tokens)`
+      : `refused   ${label} on ${model} (${strict} strict): ${response.status} ${body.error?.message ?? ''}`,
   );
 }
 process.exit(refused);

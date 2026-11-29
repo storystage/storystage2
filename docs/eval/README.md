@@ -72,6 +72,8 @@ The owner's choices of 17 Nov 2026: the key from the environment, recordings kep
 5. **Score with the grades**, for nothing: `pnpm eval -- --replay docs/eval/results/local/<run> --pilot --grades docs/eval/results/local/<run>/grades.csv`. This replays the recordings through the fake server and scores the run against the bars below.
 6. **Keep it.** Move the reviewed recordings, `results.csv`, `usage.csv` and `grades.csv` up to `docs/eval/results/`, named as Scoring says. Push protection is a second guard. Then run the whole set with `--all`.
 
+7. **On another model** (spec 04, section 1.3): `--modes explain,storyCoach,scriptCheck` picks the rows of those modes, and `--model claude-haiku-5-5` sends each of the run's requests to that model, built by the Prompter's own `buildRequest` with only the model changed and no fallback where the model has none. Run the probe with the same `--model` first. The output folder is named after the model, and the judge stays on Opus 5.5. `--model` is for a live run only: a replay sends nothing.
+
 A recording is valid only for the system prompt and tools that made it (Recorded runs, below). The harness runs with fixed node ids, so a replay builds the same blocks. `--all` is every row of the set as it is now, so a run kept before rows were added or changed (own-01 to own-05 and inject-11, 22 Nov 2026; own-06, and own-03's new request, 26 Nov 2026) replays with `--rows` and its own ids, or with `--all` on the commit that made it.
 
 ## Checks

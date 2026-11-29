@@ -31,7 +31,7 @@ import {
   runRow,
   type RowRun,
 } from './run.ts';
-import { judgeRequest, liveTransport, passesWhen } from './live.ts';
+import { judgeRequest, liveTransport, onModel, passesWhen } from './live.ts';
 import { httpTransport } from '../http-transport.ts';
 import { startFakeClaude } from '../server.ts';
 import { openStart } from './start.ts';
@@ -829,6 +829,43 @@ describe('a live run (docs/eval/README.md, "A live run")', () => {
       expect(done.phase).not.toBe('problem');
       expect(server.requests.at(-1)?.hadKey).toBe(true);
       expect(JSON.stringify(server.requests.map((r) => r.body))).not.toContain('test-key');
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("sends a run's requests on another model as the settings table would (spec 04, 1.3)", async () => {
+    expect(() => onModel(liveTransport('test-key-that-is-not-real-0000'), 'haiku; rm')).toThrow(
+      /isn't a model id/,
+    );
+    const server = await startFakeClaude({ requireKey: true });
+    try {
+      const recording = recordingOf(
+        (await run(rowById('story-01'), [text('Who is it about?')])).done,
+      );
+      const sent = async (model?: string) => {
+        server.use(recording);
+        const live = liveTransport('test-key-that-is-not-real-0000', server.url);
+        await runRow(
+          rowById('story-01'),
+          starts['blank-story']!,
+          model ? onModel(live, model) : live,
+        );
+        return server.requests.at(-1)!;
+      };
+      const opus = await sent();
+      const haiku = await sent('claude-haiku-5-5');
+      const { model, fallbacks, ...rest } = opus.body as Record<string, unknown>;
+      expect([model, fallbacks, opus.beta]).toEqual([
+        'claude-opus-5-5',
+        'default',
+        'server-side-fallback-2026-07-01',
+      ]);
+      // Only the model changes, and Haiku 5.5's fallback and its beta come off: it has none.
+      expect(haiku.body).toEqual({ ...rest, model: 'claude-haiku-5-5' });
+      expect(haiku.beta).toBeUndefined();
+      // On Opus 5.5 itself, the body is the one the table sends.
+      expect((await sent('claude-opus-5-5')).body).toEqual(opus.body);
     } finally {
       await server.close();
     }

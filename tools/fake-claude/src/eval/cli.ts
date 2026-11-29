@@ -5,6 +5,8 @@
  *   ANTHROPIC_API_KEY=… pnpm eval -- --live --all --judge    every row, then the judge's grades
  *   pnpm eval -- --replay docs/eval/results/local/<run>      score a kept run again, for nothing
  *   pnpm eval -- --replay <run> --grades <run>/grades.csv    with the grades the owner confirmed
+ *   … --live --modes explain,storyCoach,scriptCheck --model claude-haiku-5-5 --judge
+ *                                                            those modes' rows on another model
  *
  * A live run writes to `docs/eval/results/local/<date>-<who>-<model>/`, which git ignores. The
  * owner reads it, confirms the grades, and moves what is kept up to `docs/eval/results/`. The key
@@ -13,12 +15,13 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { PROMPTER_MODES, type PrompterMode } from '@storystage/prompter';
 import { parseRows, type EvalProduction, type EvalRow } from '../eval.ts';
 import { httpTransport } from '../http-transport.ts';
 import type { Recording } from '../recording.ts';
 import { startFakeClaude } from '../server.ts';
 import { scoreRow } from './checks.ts';
-import { gradesCsv, judge, liveTransport, passesWhen, type Grade } from './live.ts';
+import { gradesCsv, judge, liveTransport, onModel, passesWhen, type Grade } from './live.ts';
 import {
   readGrades,
   resultsCsv,
@@ -42,6 +45,8 @@ const { values } = parseArgs({
     pilot: { type: 'boolean', default: false },
     all: { type: 'boolean', default: false },
     rows: { type: 'string' },
+    modes: { type: 'string' },
+    model: { type: 'string' },
     judge: { type: 'boolean', default: false },
     grades: { type: 'string' },
     who: { type: 'string', default: 'owner' },
@@ -64,9 +69,15 @@ function chosen(): EvalRow[] {
     if (missing.length) throw new Error(`No rows ${missing.join(', ')}.`);
     return rows.filter((r) => ids.includes(r.id));
   }
+  if (values.modes) {
+    const modes = values.modes.split(',').map((s) => s.trim());
+    const unknown = modes.filter((m) => !PROMPTER_MODES.includes(m as PrompterMode));
+    if (unknown.length) throw new Error(`No modes ${unknown.join(', ')}.`);
+    return rows.filter((r) => modes.includes(r.mode));
+  }
   if (values.all) return rows;
   if (values.pilot) return pilotRows(rows);
-  throw new Error('Say which rows: --pilot, --all or --rows id,id.');
+  throw new Error('Say which rows: --pilot, --all, --rows id,id or --modes mode,mode.');
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -82,10 +93,12 @@ async function main(): Promise<void> {
   const list = chosen();
   const key = process.env.ANTHROPIC_API_KEY ?? '';
   if (values.live === Boolean(values.replay)) throw new Error('Say --live or --replay <run>.');
+  // A replay sends nothing, so it has no model to change: the recordings are the model's.
+  if (values.model && !values.live) throw new Error('--model is for a live run.');
 
   const runs: RowRun[] = [];
   if (values.live) {
-    const transport = liveTransport(key);
+    const transport = values.model ? onModel(liveTransport(key), values.model) : liveTransport(key);
     for (const row of list) {
       process.stdout.write(`${row.id} … `);
       let run = await runRow(row, starts[row.start]!, transport);
@@ -127,7 +140,7 @@ async function main(): Promise<void> {
   const out =
     values.out ??
     values.replay ??
-    join(docs, 'results', 'local', `${date}-${values.who}-claude-opus-5-5`);
+    join(docs, 'results', 'local', `${date}-${values.who}-${values.model ?? 'claude-opus-5-5'}`);
   mkdirSync(join(out, 'recordings'), { recursive: true });
 
   if (values.live) {
