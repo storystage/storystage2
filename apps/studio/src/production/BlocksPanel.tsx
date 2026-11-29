@@ -4,7 +4,7 @@
  * menus stay out of the Storyboard's bundle. The menus are Tiles' own (`@storystage/tiles/cascade`):
  * one cascade for both editors.
  */
-import type { Expression, NodeId, Program } from '@storystage/ast';
+import { idMinter, type Expression, type NodeId, type Program } from '@storystage/ast';
 import {
   createBlocksEditor,
   type AskRequest,
@@ -196,8 +196,9 @@ export default function BlocksPanel({
     };
     // `focus` is for opening only: the Code editor opens afresh for each block it's asked to show.
     // `sounds` reads the film's sounds each time it's asked, so it needn't make the editor again.
+    // `sounds` changes only when the shelf first has sounds, to offer From the shelf….
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [method, host, scale]);
+  }, [method, host, scale, sounds]);
 
   useEffect(() => {
     editor.current?.setPalette(target, tab);
@@ -230,6 +231,23 @@ export default function BlocksPanel({
           anchor={question.request.anchor}
           {...(sounds ? { options: sounds } : {})}
           onChoose={(value) => question.answer(value)}
+          {...(sounds?.pickReference
+            ? {
+                // From the shelf…: the menu goes while the dialog is open; Cancel puts nothing in.
+                onPick: (type: Parameters<NonNullable<SoundWords['pickReference']>>[0]) => {
+                  const pick = sounds.pickReference!;
+                  const { program } = question.request;
+                  setQuestion(null);
+                  void pick(type)
+                    .catch(() => null)
+                    .then((id) =>
+                      question.answer(
+                        id === null ? null : { id: idMinter(program)(), kind: 'text', value: id },
+                      ),
+                    );
+                },
+              }
+            : {})}
           onAsk={(typing) => {
             toTyping.current = true;
             setQuestion({ ...question, typing });

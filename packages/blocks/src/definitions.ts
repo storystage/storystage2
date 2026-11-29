@@ -9,7 +9,7 @@ import type { EnumName, TypeName } from '@storystage/story-api';
 import type { Extra } from './mapping.ts';
 import { styleOf } from './renderer.ts';
 import { keyChoices } from './keys.ts';
-import { soundChoices } from './sounds.ts';
+import { soundChoices, soundPicker } from './sounds.ts';
 import {
   ENTRY_NAMES,
   ENUM_NAMES,
@@ -131,7 +131,7 @@ function build(block: StoryBlock, shape: Shape) {
         break;
       }
       case 'sound': {
-        const f = new Blockly.FieldDropdown(soundChoices(block.ssExtra.sound ?? ''));
+        const f = new Blockly.FieldDropdown(soundChoices(block.ssExtra.sound ?? ''), soundPicker);
         f.name = part.field;
         pending.push(f);
         break;

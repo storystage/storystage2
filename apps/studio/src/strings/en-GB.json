@@ -356,6 +356,8 @@
   "sound.shelf.effects": "Sound effects",
   "sound.shelf.noMatch": "No sounds on the shelf match “{query}”.",
   "sound.shelf.unplayable": "{name} can’t be played on this device.",
+  "sound.shelf.choose": "Choose",
+  "sound.shelf.chooseNamed": "Choose {name}",
   "sound.licence.heading": "Where it came from",
   "sound.licence.choose": "Choose where the sound came from.",
   "sound.licence.sourceHelp": "The address of the sound’s own page.",

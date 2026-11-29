@@ -74,8 +74,9 @@ export default function TilesPanel({
       handoff?.leave(tiles.unmount());
     };
     // `focus` is for opening only, as in Blocks; `sounds` reads the film's sounds as it's asked.
+    // `sounds` changes only when the shelf first has sounds, to offer From the shelf….
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [method, host]);
+  }, [method, host, sounds]);
 
   useEffect(() => {
     editor.current?.setPalette(target, tab);

@@ -6,7 +6,7 @@ import {
   type NodeId,
 } from '@storystage/ast';
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
-import type { Production, SceneId, SoundClip } from '@storystage/production';
+import type { Production, SceneId } from '@storystage/production';
 import { STORY_WORDS } from '@storystage/story-api';
 import {
   PALETTE_TABS,
@@ -49,7 +49,9 @@ import { useTextViewSetting } from './textViewSetting.ts';
 import { EditorSwitch, editorName } from './EditorSwitch.tsx';
 import { editorShown, useEditorSetting } from './editorSetting.ts';
 import { useHandoff } from './handoff.ts';
-import { shownSoundWords } from '../sound/codeWords.ts';
+import { shownSoundWords, type SoundWords } from '../sound/codeWords.ts';
+import { devicePlayer } from '../sound/player.ts';
+import type { ShelfSource } from '../sound/ShelfDialog.tsx';
 
 export interface CodeEditorProps {
   production: Production;
@@ -75,6 +77,11 @@ export interface CodeEditorProps {
   modelName?: ModelName;
   /** Opens the Code editor at a block: where an input that can't be removed is used. */
   onReveal?: (node: NodeId) => void;
+  /**
+   * Backstage's sound shelf: while it has sounds, a block's sound offers From the shelf…, which
+   * opens the shelf dialog (the owner's choice of 29 Nov 2026).
+   */
+  shelf?: ShelfSource | undefined;
 }
 
 const STORY = STORY_WORDS as Readonly<Record<string, string>>;
@@ -127,6 +134,10 @@ function tabName(p: Production, scene: SceneId, m: MethodDecl | ListenerDecl): s
 }
 
 const BlocksPanel = lazy(() => import('./BlocksPanel.tsx'));
+const ShelfDialog = lazy(() =>
+  import('../sound/ShelfDialog.tsx').then((m) => ({ default: m.ShelfDialog })),
+);
+const NO_SHELF: ShelfSource['sounds'] = [];
 const TilesPanel = lazy(() => import('./TilesPanel.tsx'));
 
 /** The palette's object: the scene itself, or one of its objects. */
@@ -137,7 +148,6 @@ function paletteTarget(key: Key): Expression {
     : { id: 'palobj' as NodeId, kind: 'fieldRef', target: self, field: key as NodeId };
 }
 const SCENE = 'scene';
-const NO_SOUNDS: readonly SoundClip[] = [];
 
 /**
  * The Code editor (`07-ux.md` section 7.3; WP7): the palette's object and tab, then one tab per
@@ -155,6 +165,7 @@ export function CodeEditor({
   held = null,
   modelName = () => null,
   onReveal,
+  shelf,
 }: CodeEditorProps) {
   const themeStyle = useThemeStyle();
   // Blocks or Tiles (14-editors section 4): the learner's choice, the class default, or locked.
@@ -166,9 +177,28 @@ export function CodeEditor({
   const handoff = useHandoff();
   // The film's sounds, for a block's sound (7.17): read as the editors ask, so they aren't made
   // again when one is imported.
-  const [film] = useState(() => shownSoundWords(p.manifest.sounds ?? NO_SOUNDS));
-  useEffect(() => film.show(p.manifest.sounds ?? NO_SOUNDS));
-  const sounds = film.words;
+  const shelfSounds = shelf?.sounds ?? NO_SHELF;
+  const [film] = useState(() => shownSoundWords({ production: p, shelf: shelfSounds }));
+  useEffect(() => film.show({ production: p, shelf: shelfSounds }));
+  // From the shelf…, while the shelf has sounds: the dialog's answer goes to the editor that asked.
+  // The editors are made again once when the shelf first has sounds, so they offer it.
+  const [picking, setPicking] = useState<((id: string | null) => void) | null>(null);
+  const hasShelf = shelfSounds.length > 0;
+  const filmWords = film.words;
+  const sounds = useMemo<SoundWords>(
+    () =>
+      hasShelf
+        ? {
+            ...filmWords,
+            pickReference: (type) =>
+              type === 'Audio'
+                ? new Promise<string | null>((resolve) => setPicking(() => resolve))
+                : Promise.resolve(null),
+          }
+        : filmWords,
+    [filmWords, hasShelf, setPicking],
+  );
+  const [player] = useState(devicePlayer);
   const methods = codeTabs(p, scene);
   // Opened to show a block: its method first. Each reveal opens the editor afresh (a new key).
   const [chosen, setChosen] = useState<Key | null>(() =>
@@ -364,6 +394,25 @@ export function CodeEditor({
           )}
         </div>
       </div>
+      {picking && shelf && (
+        <Suspense fallback={null}>
+          <ShelfDialog
+            sounds={shelf.sounds}
+            bytes={shelf.bytes}
+            player={player}
+            choose={words.t('sound.shelf.choose')}
+            chooseNamed={(name) => words.t('sound.shelf.chooseNamed', { name })}
+            onChoose={(s) => {
+              picking(s.id);
+              setPicking(null);
+            }}
+            onClose={() => {
+              picking(null);
+              setPicking(null);
+            }}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

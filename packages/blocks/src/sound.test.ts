@@ -112,4 +112,84 @@ describe('a block’s sound in Blocks (7.17)', () => {
     const played = mainOf(applyEdits(p, result.edits)).body[0] as Statement & { kind: 'call' };
     expect(played.args.audioSource).toMatchObject({ kind: 'text', value: 'sn2' });
   });
+
+  describe('From the shelf… (the owner’s choice of 29 Nov: a shelf dialog)', () => {
+    const DOOR = 'kenney/Effect/door-creak';
+    /** The studio's sounds with a picker that answers `answer`, recording each time it's asked. */
+    function picking(answer: string | null) {
+      const asked: string[] = [];
+      let finish: (id: string | null) => void = () => {};
+      const options = {
+        ...STUDIO,
+        referenceWord: (type: string, value: string) =>
+          value === DOOR ? 'Door creak' : STUDIO.referenceWord(type, value),
+        pickReference: (type: string) => {
+          asked.push(type);
+          return new Promise<string | null>((done) => {
+            finish = done;
+          });
+        },
+      };
+      return { options, asked, answer: () => finish(answer) };
+    }
+    const field = (space: Blockly.Workspace) =>
+      space.getBlockById(VALUE)!.getField('VALUE') as Blockly.FieldDropdown;
+    const settle = () => new Promise((done) => setTimeout(done, 0));
+
+    it('is offered last, only when the studio can open the shelf', () => {
+      expect(
+        field(loaded(withPlay('sn1')))
+          .getOptions(false)
+          .map(([w]) => w),
+      ).toEqual(['Splash', 'Door']);
+      ws?.dispose();
+      const { options } = picking(DOOR);
+      const words = field(loaded(withPlay('sn1'), options))
+        .getOptions(false)
+        .map(([w]) => w);
+      expect(words).toEqual(['Splash', 'Door', 'From the shelf…']);
+    });
+
+    it('opens the shelf, and the sound chosen there is the block’s, one step named by it', async () => {
+      const p = withPlay('sn1');
+      const { options, asked, answer } = picking(DOOR);
+      const space = loaded(p, options);
+      const shelf = field(space).getOptions(false).at(-1)![1];
+      field(space).setValue(shelf);
+      // Nothing changes until the dialog closes.
+      expect(asked).toEqual(['Audio']);
+      expect(field(space).getValue()).toBe('sn1');
+      answer();
+      await settle();
+      expect(field(space).getValue()).toBe(DOOR);
+      expect(field(space).getText()).toBe('Door creak');
+      const after = fromBlocks(Blockly.serialization.workspaces.save(space) as WorkspaceState);
+      const result = editsFor(p, after, options);
+      expect(result.kind).toBe('edits');
+      if (result.kind !== 'edits') return;
+      expect(result.edits).toHaveLength(1);
+      expect(result.label).toContain('Door creak');
+      const played = mainOf(applyEdits(p, result.edits)).body[0] as Statement & { kind: 'call' };
+      expect(played.args.audioSource).toMatchObject({ kind: 'text', value: DOOR });
+    });
+
+    it('changes nothing on Cancel, or when the block has gone by then', async () => {
+      const cancelled = picking(null);
+      let space = loaded(withPlay('sn1'), cancelled.options);
+      field(space).setValue(field(space).getOptions(false).at(-1)![1]);
+      cancelled.answer();
+      await settle();
+      expect(field(space).getValue()).toBe('sn1');
+      ws?.dispose();
+
+      const gone = picking(DOOR);
+      space = loaded(withPlay('sn1'), gone.options);
+      const before = field(space);
+      before.setValue(before.getOptions(false).at(-1)![1]);
+      space.getBlockById(PLAY)!.dispose();
+      gone.answer();
+      await settle();
+      expect(space.getBlockById(VALUE)).toBeNull();
+    });
+  });
 });
