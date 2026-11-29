@@ -316,6 +316,18 @@ test('a block’s sound from the shelf: as the block is dropped, and from its �
   await expect(shelf).toBeHidden();
   await expect(undoButton(page)).toHaveText(/^Undo: .*Waves/);
   await expect(workspace).toContainText('Waves');
+
+  // The block's own menu names the sound too, as Tiles' does (S6's #788).
+  const chip = workspace.locator('.blocklyDraggable', { hasText: 'Waves' }).last();
+  const playId = await chip.evaluate(
+    (el) => (el.parentElement?.closest('.blocklyDraggable') as HTMLElement | null)?.dataset.id,
+  );
+  await workspace
+    .locator(`.blocklyDraggable[data-id="${playId}"]`)
+    .click({ button: 'right', position: { x: 8, y: 8 } });
+  await page.locator('.blocklyContextMenu').getByText('Switch off', { exact: true }).click();
+  await expect(undoButton(page)).toHaveText(/^Undo: Switch off .*Waves/);
+  await expect(undoButton(page)).not.toHaveText(/kenney\//);
 });
 
 test('the tracks’ volumes change by a drag and by keys, each one undo step', async ({ page }) => {

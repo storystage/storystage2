@@ -584,7 +584,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       if (!answer || !host) return;
       value = withNewIds(answer, idMinter(host.program()));
     }
-    const change = changeFor(host.program(), node, action, value);
+    // The editor's words, so a label names a sound by its name (S6's #788).
+    const change = changeFor(host.program(), node, action, value, options);
     if (!change.ok) return void host.announce(change.reason);
     const applied = host.apply(change.edits, change.label, 'blocks');
     host.announce(applied.ok ? change.label : applied.reason);
