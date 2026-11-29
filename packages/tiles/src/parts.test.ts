@@ -62,3 +62,62 @@ describe('a call to the scene’s script (spec 14, 3a)', () => {
     expect(describe_(again)).toBe('the scene run “When the scene starts” again');
   });
 });
+
+describe('a joint (S5’s ask, 29 Nov 2026)', () => {
+  it('reads as a possessive, with no space before it: “cat’s head turn left”', () => {
+    const program = fixture();
+    const joint = {
+      id: nodeId('jntget'),
+      kind: 'functionCall',
+      target: {
+        id: nodeId('jnttgt'),
+        kind: 'fieldRef',
+        target: { id: nodeId('jntslf'), kind: 'this' },
+        field: IDS.cat,
+      },
+      callee: { kind: 'story', name: 'getJoint' },
+      args: { joint: { id: nodeId('jntid1'), kind: 'enum', type: 'JointId', value: 'head' } },
+      details: {},
+    } as const;
+    const turn: Statement = {
+      id: nodeId('jntrn1'),
+      kind: 'call',
+      target: joint,
+      callee: { kind: 'story', name: 'turn' },
+      args: {
+        direction: { id: nodeId('jntdir'), kind: 'enum', type: 'TurnDirection', value: 'left' },
+        amount: { id: nodeId('jntamt'), kind: 'number', value: 0.25 },
+      },
+      details: {},
+    };
+    const main = program.types[0]!.methods[0]!;
+    const types = [
+      { ...program.types[0]!, methods: [{ ...main, body: [turn, ...main.body] }] },
+      ...program.types.slice(1),
+    ];
+    const withTurn = { ...program, types };
+    const parts = partsOf(turn, describer(withTurn));
+    expect(parts[0]).toMatchObject({ kind: 'object', text: 'cat’s head' });
+    expect(describer(withTurn)(turn)).toBe('cat’s head turn left 0.25');
+
+    // As a value: "cat point at" a pill of "cat’s", then the joint's own pill.
+    const point: Statement = {
+      ...turn,
+      callee: { kind: 'story', name: 'pointAt' },
+      target: joint.target,
+      args: { target: joint },
+    };
+    const withPoint = {
+      ...program,
+      types: [
+        { ...program.types[0]!, methods: [{ ...main, body: [point, ...main.body] }] },
+        ...program.types.slice(1),
+      ],
+    };
+    const pill = partsOf(point, describer(withPoint)).find((x) => x.kind === 'value');
+    const inner = (pill as { inner?: readonly { kind: string; text: string }[] } | undefined)
+      ?.inner;
+    expect(inner?.map((x) => x.text)).toEqual(['cat’s', 'head']);
+    expect(describer(withPoint)(point)).toBe('cat point at cat’s head');
+  });
+});

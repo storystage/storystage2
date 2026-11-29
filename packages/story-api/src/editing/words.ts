@@ -24,6 +24,13 @@ const all = strings as Readonly<Record<string, string>>;
 export const word = (key: string): string => all[key] ?? key;
 
 /**
+ * A call's target and its words, as one phrase: "cat move forward 1", and a joint's possessive
+ * without a space, "penguin’s head" (S5's ask, 29 Nov 2026; spec 14's "penguin’s head turn left").
+ */
+export const joinPhrase = (target: string, words: string): string =>
+  /^['’]s\b/.test(words) ? `${target}${words}` : `${target} ${words}`;
+
+/**
  * A listener's words, with `{name}` for each value it's given: the event's own, except where a
  * listener reads differently from the event in general. A scene's own `sceneStart` listener is
  * "also when the scene starts", as its script method is "When the scene starts" (spec 14, 2).
@@ -291,7 +298,7 @@ function describe(program: Program, options: WordsOptions): Describer {
         return [name, value(v, self, type ? { kind: 'story', name: type } : null)];
       }),
     );
-    return `${target} ${fill(phrase, given)}`;
+    return joinPhrase(target, fill(phrase, given));
   }
 
   function statement(s: AstNode, self: TypeRef, wanted?: TypeRef | null): string {

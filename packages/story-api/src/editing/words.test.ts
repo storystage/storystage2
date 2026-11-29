@@ -56,11 +56,18 @@ describe('describer', () => {
       args: { joint: choice('JointId', 'leftLowerArm') },
       details: {},
     };
-    expect(describe_.inside(elbow, ID.scene)).toBe('cat left lower arm');
+    // A possessive, with no space before it (S5's ask, 29 Nov 2026).
+    expect(describe_.inside(elbow, ID.scene)).toBe('cat’s left lower arm');
     const named = describer(program, {
       jointWord: (j) => (j === 'leftLowerArm' ? 'left elbow' : j),
     });
-    expect(named.inside(elbow, ID.scene)).toBe('cat left elbow');
+    expect(named.inside(elbow, ID.scene)).toBe('cat’s left elbow');
+    // As a target: "cat’s left elbow turn left 0.25".
+    const turn = call(elbow, 'turn', {
+      direction: choice('TurnDirection', 'left'),
+      amount: num(0.25),
+    });
+    expect(named.inside(turn, ID.scene)).toBe('cat’s left elbow turn left 0.25');
   });
 
   it('brackets sums inside sums', () => {

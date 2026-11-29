@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.12.0, a draft for comment.** 99 blocks, 14 events, 20 details and 19 value types.
+**Version 0.12.1, a draft for comment.** 99 blocks, 14 events, 20 details and 19 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
@@ -214,7 +214,7 @@ A whole number fits where a number is wanted, a colour where paint is, and a cla
 | `Model` | `resize` | procedure | `factor: Number` (positive) | — | `duration`, `animationStyle` | resize by {factor} |
 | `Model` | `say` | procedure | `text: Text` | — | `duration`, `textScale`, `textStyle`, `fontType`, `fontColor`, `bubbleFillColor`, `bubbleOutlineColor`, `bubblePosition` | say {text} |
 | `Model` | `think` | procedure | `text: Text` | — | `duration`, `textScale`, `textStyle`, `fontType`, `fontColor`, `bubbleFillColor`, `bubbleOutlineColor`, `bubblePosition` | think {text} |
-| `JointedModel` | `getJoint` | function | `joint: JointId` | `Joint` | — | {joint} |
+| `JointedModel` | `getJoint` | function | `joint: JointId` | `Joint` | — | ’s {joint} |
 | `JointedModel` | `getJointChain` | function | `chain: JointChain` | `Joint[]` | — | all of the {chain} |
 | `JointedModel` | `straightenOutJoints` | procedure | — | — | `duration`, `animationStyle` | straighten out joints |
 | `Billboard` | `getBackPaint` | function | — | `Paint` | — | back paint |

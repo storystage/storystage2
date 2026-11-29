@@ -171,7 +171,7 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 | `Model` | `getWidth` | — | `Number` | — | width | `query:size` |
 | `Model` | `getHeight` | — | `Number` | — | height | `query:size` |
 | `Model` | `getDepth` | — | `Number` | — | depth | `query:size` |
-| `JointedModel` | `getJoint` | `joint: JointId` | `Joint` | — | {joint} | `runtime` |
+| `JointedModel` | `getJoint` | `joint: JointId` | `Joint` | — | ’s {joint} | `runtime` |
 | `JointedModel` | `getJointChain` | `chain: JointChain` | `Joint[]` | — | all of the {chain} | `runtime` |
 | `Billboard` | `getBackPaint` | — | `Paint` | — | back paint | `query:look` |
 | `Text` | `getValue` | — | `Text` | — | words | `query:look` |
