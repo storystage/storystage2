@@ -6,7 +6,7 @@ order: 18
 
 # 8. The curriculum
 
-StoryStage has been mapped against the curricula in force in all four UK nations: 156 curriculum statements, 95 of them a strong fit. The full mapping, with every statement cited to the official documents, is published under CC BY 4.0, so you can copy it into your own planning. **[Link: the published curriculum pages; in the repository, `docs/curriculum/`.]**
+StoryStage has been mapped against the curricula in force in all four UK nations: 167 curriculum statements, 96 of them a strong fit. The full mapping, with every statement cited to the official documents, is published under CC BY 4.0, so you can copy it into your own planning. **[Link: the published curriculum pages; in the repository, `docs/curriculum/`.]**
 
 ## Where it fits best
 
@@ -17,7 +17,7 @@ StoryStage has been mapped against the curricula in force in all four UK nations
 | **Wales** | Expressive Arts, whose disciplines include film and digital media; languages, literacy and communication; computation; the Digital Competence Framework (creating, planning, evaluating, and digital rights and licensing) |
 | **Northern Ireland** | Using ICT (film and animation, and coding, are both named); KS3 English with Media Education; drama; the coding in KS1–KS2 maths |
 
-History, science and art fit partly everywhere: StoryStage helps learners tell or show what they know, and the substance is yours to teach. The clearest exceptions are the Earth and space (England Year 5; Scotland `SCN 2-06a`) and recreating a historical setting (Scotland `SOC 1-04a`).
+History, science, art and music fit partly everywhere: StoryStage helps learners tell or show what they know, and the substance is yours to teach. The clearest exceptions are the Earth and space (England Year 5; Scotland `SCN 2-06a`), recreating a historical setting (Scotland `SOC 1-04a`), and Northern Ireland's KS1 music, where selecting and combining sounds for mood and atmosphere is what scoring a film is. In music, learners choose, place and balance recorded music and sound effects and talk about their effect; they don't sing, play or compose in StoryStage.
 
 The curricula of England, Scotland and Northern Ireland change from 2027–28; the mapping is redone as each is published.
 

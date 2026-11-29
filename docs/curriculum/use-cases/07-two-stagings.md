@@ -9,7 +9,7 @@ Learners stage one short scene from Shakespeare, or another play the class is st
 | **Time** | Four lessons of 50–60 minutes |
 | **Groups** | Pairs; two pairs share a scene and stage it differently |
 | **Prompter** | Explain only or Plan only. The Prompter never writes script lines; the play's words are the playwright's, and the staging is the learners' |
-| **Curriculum** | `EN-EN-KS3-1`, `EN-EN-KS3-2`, `EN-EN-KS3-5`, `EN-CO-KS3-7`; `SC-EXA-x-14`, `SC-EXA-x-15`, `SC-ENG-x-31`; `WA-LLC-LI-4`, `WA-EA-CR-4`, `WA-EA-RE-4`; `NI-LL-KS3-2`, `NI-LL-KS3-3`, `NI-AR-KS3-DR`, `NI-LL-KS3-LO` |
+| **Curriculum** | `EN-EN-KS3-1`, `EN-EN-KS3-2`, `EN-EN-KS3-5`, `EN-CO-KS3-7`, `EN-MU-KS3-5`; `SC-EXA-x-14`, `SC-EXA-x-15`, `SC-EXA-x-19`, `SC-ENG-x-31`; `WA-LLC-LI-4`, `WA-EA-CR-4`, `WA-EA-RE-4`; `NI-LL-KS3-2`, `NI-LL-KS3-3`, `NI-AR-KS3-DR`, `NI-LL-KS3-LO`, `NI-MU-KS3` |
 
 ## Learners will
 

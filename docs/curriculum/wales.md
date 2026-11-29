@@ -38,7 +38,7 @@ Progression steps are reference points, not year groups: roughly ages 5 (step 1)
 
 | Id | Statement and step | Description of learning (paraphrased) | Features | Activity | Arc | Ages | Fit |
 |---|---|---|---|---|---|---|---|
-| `WA-LLC-EX-1` | Expressing ourselves, step 1 | Begin to communicate using text, image, sound, **animation and video**; contribute to shared writing for different audiences and purposes | `F-SCN`, `F-FRM`, `F-SET`, `F-VOX` | `A-RETELL`, `A-BOARD` | `ARC-3` | 5–6 | Strong |
+| `WA-LLC-EX-1` | Expressing ourselves, step 1 | Begin to communicate using text, image, sound, **animation and video**; contribute to shared writing for different audiences and purposes | `F-SCN`, `F-FRM`, `F-SET`, `F-VOX`, `F-SND` | `A-RETELL`, `A-BOARD` | `ARC-3` | 5–6 | Strong |
 | `WA-LLC-EX-2` | Expressing ourselves, step 2 | Speak clearly with varied expression and gesture; talk to plan writing; order writing logically; review work and explain changes | `F-VOX`, `F-LOG`, `F-SCN`, `F-SCRN` | `A-PLAN`, `A-PERFORM`, `A-SCREEN` | `ARC-3`, `ARC-5` | 6–8 | Strong |
 | `WA-LLC-EX-3` | Expressing ourselves, step 3 | Vary expression, vocabulary and tone to engage an audience; reflect on and improve the clarity of spoken, written and **visual** communication | `F-SCR`, `F-VOX`, `F-FRM`, `F-SCRN` | `A-SCRIPT`, `A-PERFORM`, `A-SCREEN` | `ARC-5` | 8–11 | Strong |
 | `WA-LLC-EX-4` | Expressing ourselves, step 4 | Choose and adapt language for a range of audiences and purposes; reflect on how to improve spoken, written and visual communication | `F-SCR`, `F-SCRN`, `F-EXP` | `A-SCRIPT`, `A-PUBLISH` | `ARC-5`, `ARC-SCENE` | 11–13 | Strong |
@@ -52,12 +52,14 @@ Progression steps are reference points, not year groups: roughly ages 5 (step 1)
 | Id | Statement and step | Description of learning (paraphrased) | Features | Activity | Arc | Ages | Fit |
 |---|---|---|---|---|---|---|---|
 | `WA-EA-EX-1` | Exploring, steps 1–2 | Explore and experiment with creative techniques, tools and technologies, then choose suitable ones; ask how creative work is made | `F-SET`, `F-FRM`, `F-CODE` | `A-STAGE`, `A-BOARD` | — | 5–8 | Strong |
-| `WA-EA-EX-3` | Exploring, step 3 | Experiment independently with technical control; explore how creative work communicates mood, feelings and ideas, and its effect on an audience | `F-SET` (lighting, fog, sky), `F-FRM` (camera), `F-SCRN` | `A-STAGE`, `A-SCREEN` | `ARC-5` | 8–11 | Strong |
+| `WA-EA-EX-3` | Exploring, step 3 | Experiment independently with technical control; explore how creative work communicates mood, feelings and ideas, and its effect on an audience | `F-SET` (lighting, fog, sky), `F-FRM` (camera), `F-SND` (music for mood), `F-SCRN` | `A-STAGE`, `A-SOUND`, `A-SCREEN` | `ARC-5` | 8–11 | Strong |
 | `WA-EA-RE-2` | Responding and reflecting, steps 2–3 | Give and accept feedback as artist and audience; reflect and make improvements | `F-SCRN` (notes), `F-CHK` | `A-SCREEN` | — | 6–11 | Strong |
 | `WA-EA-RE-4` | Responding and reflecting, step 4 | Evaluate their own and others' work with confidence, and how techniques make meaning | `F-SCRN` | `A-SCREEN` | — | 11–13 | Strong |
 | `WA-EA-CR-2` | Creating, step 2 | Communicate ideas, feelings and memories for an audience; create designs and develop ideas with others; perform, produce, design, exhibit and share work for different audiences | The whole journey, `F-EXP` | `A-PLAN` to `A-PUBLISH` | `ARC-5` | 6–8 | Strong |
 | `WA-EA-CR-3` | Creating, step 3 | Plan and communicate creative work for different audiences and purposes; share it, considering its impact on the audience | The whole journey | `A-PLAN` to `A-PUBLISH` | `ARC-5` | 8–11 | Strong |
 | `WA-EA-CR-4` | Creating, step 4 | Show awareness of artistic intent and audience; consider themselves, others, the audience and **intellectual property** when creating work | `F-LIC`, `F-EXP` (credits) | `A-PUBLISH` | — | 11–13 | Strong |
+
+**Music.** The Expressive Arts descriptions of learning are written for the whole area, not discipline by discipline, so music sits inside the rows above: choosing music and sound effects for a scene's mood and its effect on the audience is `WA-EA-EX-3`, and communicating with sound in a film is `WA-LLC-EX-1` (both checked again 29 November 2026, with the sound features). What StoryStage doesn't touch is making music.
 
 ## Humanities
 
@@ -80,7 +82,7 @@ Progression steps are reference points, not year groups: roughly ages 5 (step 1)
 
 ## No touch point
 
-Science and technology's sensors and actuators, networks, data storage and data-set descriptions (computation, steps 3–4); the living things and matter statements; the DCF's data and information literacy element and identity, image and reputation element; the languages descriptions on handwriting and spelling; dance and music in expressive arts.
+Science and technology's sensors and actuators, networks, data storage and data-set descriptions (computation, steps 3–4); the living things and matter statements; the DCF's data and information literacy element and identity, image and reputation element; the languages descriptions on handwriting and spelling; dance, and making music (singing, playing and composing), in expressive arts.
 
 ## What Wales shows
 
