@@ -32,7 +32,7 @@ A computing sequence in which the storyboard is the specification and StoryStage
 
 ## Lesson 2: loops and together
 
-1. Scene 2 has a character who hops three times. Ask pairs to do it with three blocks, then with **count 3 times**. Which is easier to change to five hops?
+1. Scene 2 has a character who hops three times. Ask pairs to do it with three blocks, then with **count up to 3**. Which is easier to change to five hops?
 2. Scene 2 also has two characters arriving together. Show the difference between **do in order** and **do together**: predict first, then rehearse both.
 3. Open the **text view**: the same program as text. Which lines are the loop?
 4. Add a **play** block so a sound effect plays when the hopping character lands. Where does it go: before the hop, after it, or inside the loop? Predict, rehearse and listen.

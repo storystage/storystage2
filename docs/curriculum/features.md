@@ -14,7 +14,7 @@ The fixed list the mapping rows point to. Features are as the workplan plans the
 | `F-BKS` | **Backstage**: the model library in four sections (Cast, Props, Set, Backdrops), including everyday people, a storybook cast and museum scans of real historical and scientific objects | WP3 |
 | `F-LIC` | **Licences and credits**: every model has a licence and credit line; imports record their licence; CC BY credits go into the film's credits; "not sure" items stay in class | WP3.11, 3.12, WP11.4 |
 | `F-SET` | **Set the stage**: place cast, props, set, backdrop and camera in the 3D scene, starting from the storyboard | Production stage (WP5, WP10.10) |
-| `F-CODE` | **Code editor** (Blocks or Tiles): procedures and functions on each character (move, turn, say, walk to, joints); do in order, do together, count, while, for each, if, variables, and events (when clicked, when a key is pressed) | Production stage (WP2, WP4, WP7, WP7c) |
+| `F-CODE` | **Code editor** (Blocks or Tiles): procedures and functions on each character (move, turn, say, walk to, joints); do in order, do together, count, while, for each, if, variables, and events (when an object is clicked, when a key is pressed) | Production stage (WP2, WP4, WP7, WP7c) |
 | `F-TXT` | **Text view**: the same program as read-only, Python-like text, highlighted as it runs | WP2.5, text-view |
 | `F-RUN` | **Rehearse**: run a scene, watch each block light up as it runs, stop, step, undo with named steps | Runtime and Production stage (WP6, WP7) |
 | `F-CHK` | **Check against the storyboard**: StoryStage rehearses each frame and says in plain words where the scene differs from the storyboard (who is on screen, position, facing, framing, lines, length) | WP11.6; no Prompter needed |

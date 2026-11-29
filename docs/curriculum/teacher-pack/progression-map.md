@@ -54,9 +54,9 @@ Each row is what a learner can do by the end of the stage, building on the stage
 
 | Stage | By the end, learners can… | Blocks | Where | Curriculum |
 |---|---|---|---|---|
-| **A** | give a character a short sequence of instructions, predict what it will do, and fix it when it doesn't; repeat with a loop | move, turn, speak line, count; Rehearse; the check | Use case 1 | `EN-CO-KS1-1` to `KS1-3`, `SC-TCH-1-14`, `SC-TCH-1-15`, `WA-ST-CO-2`, `NI-MA-KS1` |
-| **B** | turn a frame into a precise sequence; use a loop to shorten it; run two actions at once; find and fix where the program differs from the plan | do in order, do together, count; if and an event (stretch); the text view (a look) | Use case 2 | `EN-CO-KS2-1`, `EN-CO-KS2-3`, `SC-TCH-2-14`, `WA-ST-CO-3`, `NI-ICT-EXPLORE` |
-| **C** | time a scene with delays and do together; turn a joint for a gesture; model a process (a turning Earth) | delay, do together, joints, turn | Use cases 4, 5 | `EN-CO-KS2-1`, `SC-TCH-2-15`, `WA-ST-CO-3` |
+| **A** | give a character a short sequence of instructions, predict what it will do, and fix it when it doesn't; repeat with a loop | move, turn, speak line, count up to; Rehearse; the check | Use case 1 | `EN-CO-KS1-1` to `KS1-3`, `SC-TCH-1-14`, `SC-TCH-1-15`, `WA-ST-CO-2`, `NI-MA-KS1` |
+| **B** | turn a frame into a precise sequence; use a loop to shorten it; run two actions at once; find and fix where the program differs from the plan | do in order, do together, count up to; if and an event (stretch); the text view (a look) | Use case 2 | `EN-CO-KS2-1`, `EN-CO-KS2-3`, `SC-TCH-2-14`, `WA-ST-CO-3`, `NI-ICT-EXPLORE` |
+| **C** | time a scene with wait and do together; turn a joint for a gesture; model a process (a turning Earth) | wait, do together, joints, turn | Use cases 4, 5 | `EN-CO-KS2-1`, `SC-TCH-2-15`, `WA-ST-CO-3` |
 
 ### Sound and voices
 
@@ -79,7 +79,7 @@ Each row is what a learner can do by the end of the stage, building on the stage
 What the curricula ask for by the end of KS2 (or Second level, or step 3) that no use case for ages 6–11 teaches yet:
 
 - **Variables.** England KS2 asks pupils to "work with variables" (`EN-CO-KS2-2`), and Wales step 3 expects conditions and decisions. StoryStage has variables and **if**, but only use case 2's stretch uses **if**, and no use case uses a variable.
-- **Events and input.** The same England statement asks for "various forms of input". StoryStage has **when clicked** and **when a key is pressed**, but only use case 2's stretch uses one: no use case for ages 6–11 builds a scene around reacting to the viewer.
+- **Events and input.** The same England statement asks for "various forms of input". StoryStage has **when an object is clicked** and **when a key is pressed**, but only use case 2's stretch uses one: no use case for ages 6–11 builds a scene around reacting to the viewer.
 - **Procedures.** Characters can have their own actions, and a scene's code is its own procedure. Use case 2 could name this; at 9–11 a learner could make a character action and use it twice.
 - **A first look at text code.** Use case 2 shows the text view. The bridge to Python ([../pathway-first-rung.md](../pathway-first-rung.md)) is written for 11 and over.
 

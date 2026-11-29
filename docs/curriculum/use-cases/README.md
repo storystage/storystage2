@@ -58,5 +58,5 @@ Each use case gives the full list of ids, which link back to the nation pages.
 - **Sound in class:** headphones, or one group at a time on sound, keep a room of films bearable. A recording of a learner's voice is personal data: use one only as the school's policy allows, and keep it out of films shared outside school unless consent covers it.
 - **The check:** the "check against the storyboard" (WP11.6) works without the Prompter or the internet. Use it at the end of every coding lesson.
 - **Personal information:** learners don't type real full names, addresses or other personal details into stories, scripts or the Prompter. Film credits use first names or initials, as the school's policy allows; sharing a film outside the school follows the school's consent arrangements.
-- **Block names** follow Alice's vocabulary (move, turn, turn to face, say, speak line, play, delay, count, do together), as the Story API keeps it (`docs/spec/02-story-api.md`).
+- **Block names** follow Alice's vocabulary (move, turn, turn to face, say, speak line, play, wait, count up to, do together), as the Story API keeps it (`docs/spec/02-story-api.md`).
 - **Accessibility:** both code editors work by keyboard; text size can be increased (decision 0035); captions are always on; **talk to type** (in Settings) can stand in for typing for learners who find typing hard.

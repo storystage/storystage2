@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Block cards</title>
+<!-- StoryStage teacher pack (16.9), CC BY 4.0. Print on A4 portrait, on card if you can, and cut along the dashed lines.
+     The words are the Blocks editor's own (packages/story-api/src/strings/en-GB.json, 29 Nov 2026). -->
+<style>
+  @page { size: A4 portrait; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Atkinson Hyperlegible", Verdana, Arial, sans-serif; color: #000; margin: 0; }
+  h1 { font-size: 14pt; margin: 0 0 1mm; }
+  p.how { font-size: 9pt; margin: 0 0 3mm; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 36mm; border-top: 0.3mm dashed #555; border-left: 0.3mm dashed #555; }
+  .card { border-right: 0.3mm dashed #555; border-bottom: 0.3mm dashed #555; padding: 3mm; display: flex; flex-direction: column; justify-content: center; }
+  .block { border-radius: 2mm; padding: 3mm 3.5mm; font-size: 13pt; font-weight: bold; border: 0.6mm solid #000; }
+  .block .gap { display: inline-block; min-width: 13mm; border-bottom: 0.5mm solid #000; margin: 0 1.5mm; }
+  .kind { font-size: 8pt; margin-top: 1.5mm; color: #333; }
+  .act { background: #e8f0ff; }
+  .ctl { background: #fff3d6; }
+  .evt { background: #e9f7e6; }
+  .snd { background: #f6e8ff; }
+  .page { page-break-after: always; }
+  footer { font-size: 7.5pt; color: #444; margin-top: 2mm; }
+</style>
+</head>
+<body>
+<section class="page">
+  <h1>Block cards: actions</h1>
+  <p class="how">Cut out the cards. One learner plays the character; the others lay the cards in order and read them out. Fill in the gaps in pencil, so the cards can be used again.</p>
+  <div class="cards">
+    <div class="card"><div class="block act">move forward<span class="gap"></span></div><div class="kind">How far, in metres</div></div>
+    <div class="card"><div class="block act">move backward<span class="gap"></span></div><div class="kind">How far, in metres</div></div>
+    <div class="card"><div class="block act">turn left<span class="gap"></span></div><div class="kind">How much: 0.25 is a quarter turn</div></div>
+    <div class="card"><div class="block act">turn right<span class="gap"></span></div><div class="kind">How much: 0.25 is a quarter turn</div></div>
+    <div class="card"><div class="block act">turn to face<span class="gap"></span></div><div class="kind">Who or what</div></div>
+    <div class="card"><div class="block act">walk to<span class="gap"></span></div><div class="kind">Who or what</div></div>
+    <div class="card"><div class="block act">say<span class="gap"></span></div><div class="kind">The words, in a speech bubble</div></div>
+    <div class="card"><div class="block act">speak line<span class="gap"></span></div><div class="kind">A line from the script, spoken aloud</div></div>
+    <div class="card"><div class="block act">look at<span class="gap"></span></div><div class="kind">Who or what</div></div>
+    <div class="card"><div class="block act">sit on<span class="gap"></span></div><div class="kind">What to sit on</div></div>
+    <div class="card"><div class="block act">stand up</div><div class="kind">An action</div></div>
+    <div class="card"><div class="block snd">play<span class="gap"></span></div><div class="kind">A sound effect from the shelf</div></div>
+    <div class="card"><div class="block act">move forward<span class="gap"></span></div><div class="kind">A spare</div></div>
+    <div class="card"><div class="block act">turn left<span class="gap"></span></div><div class="kind">A spare</div></div>
+    <div class="card"><div class="block act">say<span class="gap"></span></div><div class="kind">A spare</div></div>
+    <div class="card"><div class="block act">speak line<span class="gap"></span></div><div class="kind">A spare</div></div>
+    <div class="card"><div class="block act">move forward<span class="gap"></span></div><div class="kind">A spare</div></div>
+    <div class="card"><div class="block act">turn right<span class="gap"></span></div><div class="kind">A spare</div></div>
+  </div>
+  <footer>StoryStage teacher pack · Block cards, page 1 of 2 · The words match the Blocks editor · CC BY 4.0</footer>
+</section>
+<section>
+  <h1>Block cards: order, timing and events</h1>
+  <p class="how">A "do" card holds the cards under it: lay them on top of it, or just below and indented. Cards inside <b>do together</b> all happen at once.</p>
+  <div class="cards">
+    <div class="card"><div class="block ctl">do in order</div><div class="kind">One after another</div></div>
+    <div class="card"><div class="block ctl">do together</div><div class="kind">All at the same time</div></div>
+    <div class="card"><div class="block ctl">count up to<span class="gap"></span></div><div class="kind">Do the cards inside this many times</div></div>
+    <div class="card"><div class="block ctl">wait<span class="gap"></span>seconds</div><div class="kind">A pause</div></div>
+    <div class="card"><div class="block ctl">if<span class="gap"></span></div><div class="kind">Only when this is true</div></div>
+    <div class="card"><div class="block ctl">else</div><div class="kind">When it isn't</div></div>
+    <div class="card"><div class="block evt">when the scene starts</div><div class="kind">Where the scene's code begins</div></div>
+    <div class="card"><div class="block evt">when an object is clicked</div><div class="kind">When the viewer clicks</div></div>
+    <div class="card"><div class="block evt">when a key is pressed</div><div class="kind">When the viewer presses a key</div></div>
+    <div class="card"><div class="block ctl">do in order</div><div class="kind">A spare</div></div>
+    <div class="card"><div class="block ctl">do together</div><div class="kind">A spare</div></div>
+    <div class="card"><div class="block ctl">count up to<span class="gap"></span></div><div class="kind">A spare</div></div>
+    <div class="card"><div class="block ctl">wait<span class="gap"></span>seconds</div><div class="kind">A spare</div></div>
+    <div class="card"><div class="block act">gesture<span class="gap"></span></div><div class="kind">Wave, point, nod…</div></div>
+    <div class="card"><div class="block act">look<span class="gap"></span></div><div class="kind">Happy, sad, surprised…</div></div>
+  </div>
+  <footer>StoryStage teacher pack · Block cards, page 2 of 2 · The words match the Blocks editor · CC BY 4.0</footer>
+</section>
+</body>
+</html>
