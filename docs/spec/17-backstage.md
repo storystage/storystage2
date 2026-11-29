@@ -130,7 +130,7 @@ The bone-name fixtures in the tests are written from each tool's documented nami
 
 ## 2b. The sound shelf
 
-Backstage's sounds: openly licensed music and sound effects that any film can play, as it can place any shipped model (decision 0076, workplan 11.7; the owner's choices of 21 and 22 Nov 2026). Each sound's `length` was agreed with S2 and S3 on 26 Nov 2026, so the runtime can time `playAudio` without decoding anything. This section is written before the code: the shelf's first build brings the manifest change (rule 10) with it.
+Backstage's sounds: openly licensed music and sound effects that any film can play, as it can place any shipped model (decision 0076, workplan 11.7; the owner's choices of 21 and 22 Nov 2026). Each sound's `length` was agreed with S2 and S3 on 26 Nov 2026, so the runtime can time `playAudio` without decoding anything. The manifest change (rule 10) is built (manifest 2.5.0, 29 Nov 2026), with the shelf empty until its first build.
 
 ### Each sound
 
@@ -180,6 +180,10 @@ Backstage's sounds: openly licensed music and sound effects that any film can pl
     - `checkBundle` checks the sound files as it checks every file the manifest names.
     - A sound is fetched only when a film plays it, never the whole shelf and never at start-up (S3's review). Rehearse's player (`packages/sound`, `LiveSounds.prepare`) reads a scene's sounds as the run starts, so music starts on time: its music cues, the cue carried in from an earlier scene, and each sound a `playAudio` block names in words. Any other, such as one named by a variable, is fetched when it's first heard, and starts part-way in, in time with the picture. A fetch that fails, offline for example, plays as silence (rule 2). The export decodes each sound it mixes (spec 08, section 4).
 10. **The manifest change:** version 2.5.0 adds `sounds`, required and possibly empty, and `ShelfSound`, in a `contract` pull request.
+    - **As built** (`@storystage/backstage`, 29 Nov 2026): `ShelfSound`, `SHELF_SOUND_ID` and `shelfSoundKind(id)`, `SHELF_SOUND_LICENCES` (CC0, CC BY 4.0, public domain) and `SHELF_SOUND_LIMITS`, which production's tests hold to `SOUND_LIMITS`. `validateManifest` checks each field above, and that no sound shares an id with a model or another sound. `Backstage.sounds` and `Backstage.sound(id)` give `{ url, length }`, or null for a sound the shelf hasn't got (rule 2). A combination answers from the first Backstage that has it, and a class's Backstage has none.
+    - **The lock** (`backstage.lock.json`) gains `sounds`, the number of shelf sounds the pinned manifest lists. `pnpm backstage:fetch` takes the `sounds` folder only when there are some, and `checkBundle` checks the count and each file. The build keeps the shelf as it is until the shelf's own build makes it.
+    - **For the apps (S8):** the `backstage` protocol serves an `.mp3` as `audio/mpeg`, and the Android install-time pack takes the `sounds` folder.
+    - The About screen's and the films' credits for shelf sounds (rule 7) come with the shelf's first build, when there are sounds to credit.
     - It's reviewed by S3 (Rehearse's player), S5 (the Sound view and the cascade), S7 (the Prompter's catalogue, which leaves sounds out) and S2 (the runtime's lengths and the export's credits).
     - An older manifest is rebuilt, not read (section 1, rule 4), so the change lands with a rebuilt Backstage pinned in `backstage.lock.json`.
     - **S2:** the runtime adds shelf lengths once that type is on main.
