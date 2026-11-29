@@ -6,7 +6,17 @@
  * tile editor's rows and the undo labels read ("penguin move forward 3").
  */
 import { PLAN_LIMITS } from '@storystage/production';
-import { DETAILS, enumValues, findEntry, isEnumName, type TypeName } from '@storystage/story-api';
+import { jointWord, skeletonOf } from '@storystage/backstage';
+import {
+  DETAILS,
+  enumValues,
+  findEntry,
+  isEnumName,
+  type ApiClass,
+  type JointName,
+  type StoryClass,
+  type TypeName,
+} from '@storystage/story-api';
 import type { Expression, NodeId } from '@storystage/ast';
 import { describer, fill, word } from '@storystage/story-api/editing';
 import { onlyInput, type OwnMove, type PlanCode } from './own-moves.ts';
@@ -26,13 +36,22 @@ function valueWords(value: string, type: TypeName | undefined): string {
 
 /**
  * Who does it: an object's name, the scene's words for the scene itself (`this`), or an object
- * and its joint as the editors read one ("penguin head", section 6.11).
+ * and its joint as the editors read one, by the joint map's word for its class ("penguin mouth"
+ * for `penguin.jaw`, section 6.11), or the joint's id split into words.
  */
-function who(actor: string): string {
+function who(
+  actor: string,
+  classOf: (name: string) => ApiClass | null | undefined = () => null,
+): string {
   if (actor === 'this') return word('words.scene');
   const joint = splitJoint(actor);
   if (!joint) return actor;
-  return `${joint.object} ${joint.joint.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()}`;
+  const cls = classOf(joint.object);
+  const skeleton = cls ? skeletonOf(cls as StoryClass) : null;
+  const words = skeleton
+    ? jointWord(skeleton, joint.joint as JointName)
+    : joint.joint.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+  return `${joint.object} ${words}`;
 }
 
 /** A call of the learner's own in the editors' words: "penguin waddle steps 3" (section 6.9). */
@@ -82,7 +101,8 @@ function doWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]):
   if (move) return ownWords(step, move, world.code!, world);
   const cls = splitJoint(step.actor) ? 'Joint' : stage.objects.get(step.actor);
   const entry = cls ? findEntry(cls, step.action) : undefined;
-  if (!entry || entry.kind !== 'procedure') return `${who(step.actor)} ${step.action}`;
+  const classOf = (name: string) => stage.objects.get(name);
+  if (!entry || entry.kind !== 'procedure') return `${who(step.actor, classOf)} ${step.action}`;
   const given = new Map(step.details.map((d: NameValue) => [d.name, d.value] as const));
   const target = targetOf(step);
   if (target && !given.has('target')) given.set('target', target);
@@ -99,7 +119,7 @@ function doWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]):
   const extra = step.details
     .filter((d) => !entry.params.some((p) => p.name === d.name) && d.name !== 'target')
     .map((d) => `${word(`detail.${d.name}`)} ${valueWords(d.value, DETAILS[d.name]?.type)}`);
-  return [`${who(step.actor)} ${phrase}`, ...extra].join(', ');
+  return [`${who(step.actor, classOf)} ${phrase}`, ...extra].join(', ');
 }
 
 /** The step's words, from what it does, after the steps before it. */

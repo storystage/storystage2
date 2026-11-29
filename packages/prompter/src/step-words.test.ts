@@ -63,6 +63,10 @@ describe('stepWords (spec 04, section 6.1, step 5)', () => {
       ],
     });
     expect(stepWords(turns, world)).toBe('Penguin left wing shoulder turn left 0.25.');
+    // The joint map's own word, as the editors' menus say it.
+    expect(stepWords(step({ ...turns, actor: 'penguin.jaw' }), world)).toBe(
+      'Penguin mouth turn left 0.25.',
+    );
   });
 
   it("uses a line's words exactly, and a new actor once the learner changes it", () => {
