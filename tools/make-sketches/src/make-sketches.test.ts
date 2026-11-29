@@ -38,6 +38,7 @@ beforeAll(async () => {
     join(dir, 'backstage.json'),
     JSON.stringify({
       manifestVersion: MANIFEST_VERSION,
+      sounds: [],
       items: [
         item('test/Biped/robot', 'cast', 'Biped', 'Robot', 'models/robot.glb'),
         item('test/Prop/crate', 'props', 'Prop', 'Crate', 'models/crate.glb'),

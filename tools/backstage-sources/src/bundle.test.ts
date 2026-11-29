@@ -19,6 +19,7 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 const manifest = {
   manifestVersion: MANIFEST_VERSION,
+  sounds: [] as unknown[],
   items: [
     {
       id: 'kaykit/Biped/knight',
@@ -200,5 +201,47 @@ describe('backstage.lock.json', () => {
     );
     expect(validateLock(lock)).toEqual([]);
     expect(lock.manifestVersion).toBe(MANIFEST_VERSION);
+  });
+});
+
+describe('the sound shelf in a bundle (manifest 2.5.0)', () => {
+  const rain = {
+    id: 'freesound/Effect/rain',
+    displayName: 'Rain',
+    themes: ['weather'],
+    files: { sound: 'sounds/freesound/Effect/rain.mp3' },
+    length: 27.941,
+    bytes: 4,
+    licence: 'CC0-1.0',
+    credit: 'Rain by orb1t (CC0)',
+    source: { url: 'https://freesound.org/s/723703/' },
+    origin: 'shipped',
+  };
+  afterEach(() => {
+    manifest.sounds = [];
+  });
+
+  it("fetches the sounds folder only when the lock counts some, as a build with none hasn't got one", async () => {
+    const lock = await bundle();
+    expect(fetchedFor(lock)).not.toContain('sounds');
+    expect(fetchedFor({ ...lock, sounds: 0 })).not.toContain('sounds');
+    expect(fetchedFor({ ...lock, sounds: 2 })).toEqual([...BUNDLED, 'sounds']);
+    expect(validateLock({ ...lock, sounds: -1 }).join('\n')).toMatch(
+      /sounds must be a whole number/,
+    );
+  });
+
+  it("checks each sound's file is there, and the lock's count", async () => {
+    manifest.sounds = [rain];
+    const lock = await bundle();
+    expect(await checkBundle(dir, { ...lock, sounds: 1 })).toEqual([
+      'freesound/Effect/rain: sounds/freesound/Effect/rain.mp3 is missing.',
+    ]);
+    await mkdir(join(dir, 'sounds/freesound/Effect'), { recursive: true });
+    await writeFile(join(dir, 'sounds/freesound/Effect/rain.mp3'), 'ID3 ');
+    expect(await checkBundle(dir, { ...lock, sounds: 1 })).toEqual([]);
+    expect(await checkBundle(dir, lock)).toEqual([
+      "backstage.json's shelf has 1 sounds, but backstage.lock.json says 0.",
+    ]);
   });
 });

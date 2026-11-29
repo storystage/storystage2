@@ -83,7 +83,9 @@ describe('importModel (spec 17, section 5)', () => {
       origin: 'imported',
     });
     expect(r.item).not.toHaveProperty('vrm');
-    expect(validateManifest({ manifestVersion: MANIFEST_VERSION, items: [r.item] }).ok).toBe(true);
+    expect(
+      validateManifest({ manifestVersion: MANIFEST_VERSION, items: [r.item], sounds: [] }).ok,
+    ).toBe(true);
     expect(fileNames(r)).toEqual([
       'model.glb',
       'thumbnail.webp',

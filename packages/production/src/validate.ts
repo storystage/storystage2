@@ -224,7 +224,11 @@ export function checkManifestShape(v: unknown, options: ShapeOptions = {}): stri
     if (!s.object(e, p, ['folder', 'item'])) return;
     s.string(e.folder, join(p, 'folder'));
     // A packed model's record is a Backstage item, checked by Backstage's own rules.
-    const checked = validateBackstage({ manifestVersion: MANIFEST_VERSION, items: [e.item] });
+    const checked = validateBackstage({
+      manifestVersion: MANIFEST_VERSION,
+      sounds: [],
+      items: [e.item],
+    });
     if (!checked.ok) for (const problem of checked.errors) s.fail(join(p, 'item'), problem);
   });
   return s.problems;

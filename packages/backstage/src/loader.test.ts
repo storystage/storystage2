@@ -30,6 +30,7 @@ const item = (id: string, over: Record<string, unknown> = {}): BackstageItem =>
 const manifest = (...items: BackstageItem[]): BackstageManifest => ({
   manifestVersion: MANIFEST_VERSION,
   items,
+  sounds: [],
 });
 
 const shipped = manifest(
@@ -234,5 +235,41 @@ describe('combineBackstages', () => {
   it("keeps imported models out of the Prompter's catalogue, but credits them", () => {
     expect(both.catalogue()).not.toContain('robot');
     expect(both.credits()[0]!.lines.map((l) => l.text)).toContain('Robot by Sam');
+  });
+});
+
+describe('the sound shelf (manifest 2.5.0; spec 17 section 2b)', () => {
+  const rain = {
+    id: 'freesound/Effect/rain',
+    displayName: 'Rain',
+    themes: ['weather'],
+    files: { sound: 'sounds/freesound/Effect/rain.mp3' },
+    length: 27.941,
+    bytes: 447_000,
+    licence: 'CC0-1.0',
+    credit: 'Rain by orb1t (CC0)',
+    source: { url: 'https://freesound.org/s/723703/' },
+    origin: 'shipped',
+  } as const;
+
+  it("gives a shelf sound's file and length, and null for one it hasn't got", () => {
+    const b = backstageFrom({ ...manifest(), sounds: [rain] }, '/backstage/');
+    expect(b.sounds).toEqual([rain]);
+    expect(b.sound('freesound/Effect/rain')).toEqual({
+      url: '/backstage/sounds/freesound/Effect/rain.mp3',
+      length: 27.941,
+    });
+    expect(b.sound('freesound/Effect/thunder')).toBeNull();
+  });
+
+  it('answers sounds through a combination, the first Backstage that has each', () => {
+    const shipped = backstageFrom({ ...manifest(), sounds: [rain] }, '/backstage');
+    const other = backstageFrom({ ...manifest(), sounds: [{ ...rain, length: 3 }] }, '/elsewhere');
+    const both = combineBackstages(shipped, other);
+    expect(both.sounds).toEqual([rain]);
+    expect(both.sound('freesound/Effect/rain')?.url).toBe(
+      '/backstage/sounds/freesound/Effect/rain.mp3',
+    );
+    expect(both.sound('freesound/Effect/thunder')).toBeNull();
   });
 });

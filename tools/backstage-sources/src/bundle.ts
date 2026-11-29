@@ -29,6 +29,11 @@ export interface BackstageLock {
   readonly catalogueSha256: string;
   /** `prompter-catalogue.json`'s, which the Prompter reads; absent for a build from before it. */
   readonly catalogueJsonSha256?: string;
+  /**
+   * How many sounds the pinned manifest's shelf lists (manifest 2.5.0); absent for none. The
+   * `sounds` folder is fetched only when there are some, as a build with none hasn't got it.
+   */
+  readonly sounds?: number;
 }
 
 /** What a release bundles from the assets repository: nothing else is needed at run time. */
@@ -41,8 +46,11 @@ export const BUNDLED = [
 ] as const;
 
 /** What a fetch takes for this lock: `BUNDLED`, and the Prompter's JSON when the lock pins it. */
-export const fetchedFor = (lock: BackstageLock): readonly string[] =>
-  lock.catalogueJsonSha256 === undefined ? BUNDLED : [...BUNDLED, 'prompter-catalogue.json'];
+export const fetchedFor = (lock: BackstageLock): readonly string[] => [
+  ...BUNDLED,
+  ...(lock.catalogueJsonSha256 === undefined ? [] : ['prompter-catalogue.json']),
+  ...((lock.sounds ?? 0) > 0 ? ['sounds'] : []),
+];
 
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
@@ -63,6 +71,8 @@ export function validateLock(json: unknown): string[] {
     (typeof l.catalogueJsonSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(l.catalogueJsonSha256))
   )
     errors.push('catalogueJsonSha256 must be a SHA-256.');
+  if (l.sounds !== undefined && !(Number.isInteger(l.sounds) && l.sounds >= 0))
+    errors.push('sounds must be a whole number, or left out for none.');
   return errors;
 }
 
@@ -122,6 +132,18 @@ export async function checkBundle(dir: string, lock: BackstageLock): Promise<str
           `${item.id}: ${f} has a name the apps can't serve. Use letters, digits, ".", "_" and "-".`,
         );
       else if (!existsSync(join(dir, f))) problems.push(`${item.id}: ${f} is missing.`);
+  }
+  if (manifest.sounds.length !== (lock.sounds ?? 0))
+    problems.push(
+      `backstage.json's shelf has ${manifest.sounds.length} sounds, but backstage.lock.json says ${lock.sounds ?? 0}.`,
+    );
+  for (const sound of manifest.sounds) {
+    const f = sound.files.sound;
+    if (!servedPath(f))
+      problems.push(
+        `${sound.id}: ${f} has a name the apps can't serve. Use letters, digits, ".", "_" and "-".`,
+      );
+    else if (!existsSync(join(dir, f))) problems.push(`${sound.id}: ${f} is missing.`);
   }
   if (new TextDecoder().decode(catalogueBytes) !== catalogueText(manifest))
     problems.push(

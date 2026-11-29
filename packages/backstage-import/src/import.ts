@@ -436,7 +436,11 @@ export async function buildModel(
       file: sketchPath(s.file),
     })),
   };
-  const checked = validateManifest({ manifestVersion: MANIFEST_VERSION, items: [item] });
+  const checked = validateManifest({
+    manifestVersion: MANIFEST_VERSION,
+    sounds: [],
+    items: [item],
+  });
   if (!checked.ok) return fail(DAMAGED);
 
   // Step 7: the report.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SHELF_SOUND_LIMITS } from '@storystage/backstage';
 import { readArchive, writeArchive } from './archive.ts';
 import { exampleProduction } from './example.ts';
 import { openProduction, saveProduction } from './file.ts';
@@ -467,5 +468,14 @@ describe('sound changes in the production’s history (agreed with S5)', () => {
     expect(s.undoLabel()).toBe('Add sound Birdsong');
     s.undo();
     expect(s.production().manifest.sounds).toBeUndefined();
+  });
+});
+
+describe('a shelf sound keeps within an import’s limits (spec 17 section 2b, rule 3)', () => {
+  it('has the same longest length and largest file as an imported sound', () => {
+    expect(SHELF_SOUND_LIMITS).toEqual({
+      seconds: SOUND_LIMITS.seconds,
+      fileBytes: SOUND_LIMITS.fileBytes,
+    });
   });
 });

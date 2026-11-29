@@ -26,7 +26,10 @@ const item = (id: string, height: number) => ({
 const host = (folder: string): HostInterface => ({ ...browserHost, backstageFolder: folder });
 
 const serving = (items: unknown[]) =>
-  vi.fn(async () => new Response(JSON.stringify({ manifestVersion: MANIFEST_VERSION, items })));
+  vi.fn(
+    async () =>
+      new Response(JSON.stringify({ manifestVersion: MANIFEST_VERSION, items, sounds: [] })),
+  );
 
 describe('aliceModelSource', () => {
   it('keys the shipped Backstage’s Alice models by gallery key, read once', async () => {

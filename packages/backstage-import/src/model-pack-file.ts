@@ -77,7 +77,11 @@ export async function modelPackFromClass(
   const leftOut: string[] = [];
   for (const stored of await classModels.list()) {
     if (stored.owner !== undefined && stored.owner !== 'class') continue;
-    const checked = validateManifest({ manifestVersion: MANIFEST_VERSION, items: [stored.record] });
+    const checked = validateManifest({
+      manifestVersion: MANIFEST_VERSION,
+      sounds: [],
+      items: [stored.record],
+    });
     if (!checked.ok) {
       leftOut.push(stored.id);
       continue;

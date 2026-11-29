@@ -97,7 +97,9 @@ describe('licenceRecord (spec 17, section 6)', () => {
         sketches: [],
         ...record,
       };
-      expect(validateManifest({ manifestVersion: MANIFEST_VERSION, items: [item] })).toMatchObject({
+      expect(
+        validateManifest({ manifestVersion: MANIFEST_VERSION, items: [item], sounds: [] }),
+      ).toMatchObject({
         ok: true,
       });
       expect(mayDistribute({ licence: record.licence, displayName: 'Robot' }).allowed).toBe(

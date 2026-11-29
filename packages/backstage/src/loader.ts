@@ -10,7 +10,8 @@
  * - Backstage's browse views: items and thumbnails;
  * - the Storyboard: a model's own sketches (`sketch`, WP10.9);
  * - the About screen and film credits: `credits()`;
- * - the Prompter: `catalogue()`, the shipped models only.
+ * - the Prompter: `catalogue()`, the shipped models only;
+ * - the sound shelf (manifest 2.5.0): `sounds`, and a sound's address and length (`sound`).
  *
  * Models load lazily: the stage fetches a model only when a scene places it, and shares one copy
  * across the scene (`packages/stage`). The manifest is read once a session.
@@ -23,6 +24,7 @@ import {
   type BackstageItem,
   type BackstageManifest,
   type Facing,
+  type ShelfSound,
 } from './manifest.ts';
 
 type Id = BackstageItem['id'];
@@ -36,6 +38,14 @@ export interface BackstageModel {
   readonly vrm?: '0' | '1';
   /** How it moves when it walks, in place of the stage's own choice (manifest 2.4.0): the frog hops. */
   readonly gait?: BackstageItem['gait'];
+}
+
+/** What a player needs of a shelf sound (spec 17 section 2b, rule 9). */
+export interface BackstageSound {
+  /** Where its MP3 file is. */
+  readonly url: string;
+  /** The whole file's length in seconds: a shelf sound plays whole, from 0 to `length`. */
+  readonly length: number;
 }
 
 export interface Backstage {
@@ -56,6 +66,13 @@ export interface Backstage {
   credits(): CreditSection[];
   /** The Prompter's catalogue: shipped models only (spec 17, section 4a). */
   catalogue(): string;
+  /** The sound shelf (manifest 2.5.0), each id once. A class's Backstage has none. */
+  readonly sounds: readonly ShelfSound[];
+  /**
+   * A shelf sound's file and length, or null if the shelf hasn't got it: an id from a newer
+   * Backstage, or one taken off the shelf, plays as silence (spec 17 section 2b, rule 2).
+   */
+  sound(id: string): BackstageSound | null;
 }
 
 export type BackstageErrorCode = 'missing' | 'damaged';
@@ -109,8 +126,14 @@ export function backstageFrom(manifest: BackstageManifest, folder: string): Back
   if (!checked.ok) throw new BackstageError('damaged', DAMAGED, checked.errors);
   const byId = new Map(manifest.items.map((i) => [i.id, i]));
   const items = [...byId.values()];
+  const soundsById = new Map(manifest.sounds.map((s) => [s.id, s]));
   return {
     items,
+    sounds: [...soundsById.values()],
+    sound(id) {
+      const s = soundsById.get(id);
+      return s ? { url: address(folder, s.files.sound), length: s.length } : null;
+    },
     item: (id) => byId.get(id),
     find(id) {
       const i = byId.get(id);
@@ -132,7 +155,7 @@ export function backstageFrom(manifest: BackstageManifest, folder: string): Back
       return file === null ? null : address(folder, file);
     },
     credits: () => creditsBySection(items),
-    catalogue: () => catalogueText({ manifestVersion: MANIFEST_VERSION, items }),
+    catalogue: () => catalogueText({ manifestVersion: MANIFEST_VERSION, items, sounds: [] }),
   };
 }
 
@@ -193,13 +216,18 @@ export function combineBackstages(...backstages: readonly Backstage[]): Backstag
   const owner = new Map<Id, Backstage>();
   for (const b of backstages) for (const i of b.items) if (!owner.has(i.id)) owner.set(i.id, b);
   const items = [...owner].map(([id, b]) => b.item(id)!);
+  const soundOwner = new Map<string, Backstage>();
+  for (const b of backstages)
+    for (const s of b.sounds) if (!soundOwner.has(s.id)) soundOwner.set(s.id, b);
   return {
     items,
+    sounds: [...soundOwner].map(([id, b]) => b.sounds.find((s) => s.id === id)!),
+    sound: (id) => soundOwner.get(id)?.sound(id) ?? null,
     item: (id) => owner.get(id)?.item(id),
     find: (id) => owner.get(id)?.find(id) ?? null,
     thumbnail: (id) => owner.get(id)?.thumbnail(id) ?? null,
     sketch: (id, facing, pose) => owner.get(id)?.sketch(id, facing, pose) ?? null,
     credits: () => creditsBySection(items),
-    catalogue: () => catalogueText({ manifestVersion: MANIFEST_VERSION, items }),
+    catalogue: () => catalogueText({ manifestVersion: MANIFEST_VERSION, items, sounds: [] }),
   };
 }
