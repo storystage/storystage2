@@ -184,8 +184,12 @@ export class LiveSounds {
     await Promise.all([...sounds].map((s) => this.#buffer(s)));
   }
 
-  /** A scene started at film time `at` (seconds): the one before it ended there. */
-  scene(scene: SceneId, at: number): void {
+  /**
+   * A scene started at film time `at` (seconds): the one before it ended there. Its `length`, when
+   * it's known already (the Screening room's measured film), places it as the export does; live,
+   * it's learned as the next scene starts.
+   */
+  scene(scene: SceneId, at: number, length?: number): void {
     const last = this.#scenes[this.#scenes.length - 1];
     if (last && !Number.isFinite(last.length))
       this.#scenes[this.#scenes.length - 1] = {
@@ -194,12 +198,16 @@ export class LiveSounds {
         length: Math.max(0, at - last.start),
       };
     const run = this.#options.runLength?.(scene) ?? null;
-    this.#scenes.push({
-      scene,
-      start: at,
-      length: Infinity,
-      ...(run !== null && run > 0 ? { expected: run } : {}),
-    });
+    this.#scenes.push(
+      length !== undefined && Number.isFinite(length)
+        ? { scene, start: at, length: Math.max(0, length) }
+        : {
+            scene,
+            start: at,
+            length: Infinity,
+            ...(run !== null && run > 0 ? { expected: run } : {}),
+          },
+    );
     this.#plan();
     const lines = this.#options.spoken?.(scene) ?? [];
     for (const s of lines) this.#hear(at + s.start, at + s.end, false);

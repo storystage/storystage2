@@ -415,12 +415,12 @@ test('a whole Rehearse run gives the timeline its length and its Speech and Soun
   ).toBeVisible();
 });
 
-test('Rehearse plays the scene’s music from its file, through its gain and the Music track', async ({
-  page,
-}) => {
-  // Decision 0076 (S3's LiveSounds): each sound the page starts, by its length, how many gains it
-  // goes through to the speakers (a cue's own, the music's lowering under speech, then its
-  // track's), and whether its audio is running.
+/**
+ * Notes each sound the page starts (decision 0076, S3's LiveSounds): its length, how many gains it
+ * goes through to the speakers (a cue's own, the music's lowering under speech, then its track's),
+ * and its audio, to ask whether that's running.
+ */
+async function listenForSounds(page: Page) {
   await page.addInitScript(() => {
     type Heard = { seconds: number; hops: number; context: BaseAudioContext };
     const started: Heard[] = [];
@@ -439,7 +439,21 @@ test('Rehearse plays the scene’s music from its file, through its gain and the
       return start.apply(this, args);
     };
   });
-  const sound = await openSound(page);
+  /** The 2 s tone's starts: its gains to the speakers, and whether its audio was running. */
+  return () =>
+    page.evaluate(() =>
+      (
+        window as unknown as {
+          started: { seconds: number; hops: number; context: BaseAudioContext }[];
+        }
+      ).started
+        .filter((s) => Math.abs(s.seconds - 2) < 0.01)
+        .map((s) => ({ hops: s.hops, state: s.context.state })),
+    );
+}
+
+/** Imports a 2 s tone as "rain" and puts it in Scene 1's music, from the Sound view. */
+async function addRainMusic(page: Page, sound: Locator) {
   await sound.locator('input[type="file"]').setInputFiles({
     name: 'rain.wav',
     mimeType: 'audio/wav',
@@ -456,21 +470,33 @@ test('Rehearse plays the scene’s music from its file, through its gain and the
     .getByRole('button', { name: 'Add rain' })
     .click();
   await expect(undoButton(page)).toHaveText('Undo: Add music rain');
+}
 
+test('Rehearse plays the scene’s music from its file, through its gain and the Music track', async ({
+  page,
+}) => {
+  const rain = await listenForSounds(page);
+  await addRainMusic(page, await openSound(page));
   const view = page.getByRole('region', { name: 'Scene view' });
   await view.getByRole('button', { name: 'Rehearse', exact: true }).click();
   // The cue's 2 s tone starts, through its own gain, the lowering under speech and the Music
   // track's, on running audio.
-  const rain = () =>
-    page.evaluate(() =>
-      (
-        window as unknown as {
-          started: { seconds: number; hops: number; context: BaseAudioContext }[];
-        }
-      ).started
-        .filter((s) => Math.abs(s.seconds - 2) < 0.01)
-        .map((s) => ({ hops: s.hops, state: s.context.state })),
-    );
   await expect.poll(rain, { timeout: 15_000 }).toContainEqual({ hops: 3, state: 'running' });
   await view.getByRole('button', { name: 'Stop' }).click();
+});
+
+test('the Screening room plays the film’s music on Play, as the export mixes it', async ({
+  page,
+}) => {
+  // S3's LiveSounds from the measured film (S2's ScreeningPlayer), through the studio's output.
+  const rain = await listenForSounds(page);
+  await addRainMusic(page, await openSound(page));
+  await page.getByRole('tab', { name: /Screening room/ }).click();
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  await expect(play).toBeVisible(LOADING);
+  // Nothing plays until the learner presses Play.
+  expect(await rain()).toEqual([]);
+  await play.click();
+  await expect.poll(rain, { timeout: 15_000 }).toContainEqual({ hops: 3, state: 'running' });
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
 });

@@ -66,6 +66,19 @@ describe('LiveSounds', () => {
     expect(level(rain!, 3)).toBe(0);
   });
 
+  it('places a scene whose length is known, as the export does, so a loop stops at the film’s end', async () => {
+    const { ctx, sounds, level } = await rig(withCues(s1, [cue(0, { loop: true })]), {
+      // A last run's length is for a scene still running: a known length is used instead.
+      runLength: () => 9,
+    });
+    sounds.scene(s1, 0, 3);
+    sounds.play(0, 1);
+    const [rain] = ctx.sources;
+    expect(rain!.stopsAt).toBe(3);
+    expect(level(rain!, 2.98)).toBeCloseTo(1, 5);
+    expect(level(rain!, 3)).toBe(0);
+  });
+
   it('keeps a cue that carries on playing over the cut, until the next cue takes over', async () => {
     const p = withCues(s2, [cue(2)], withCues(s1, [cue(0, { loop: true, carriesOn: true })]));
     const { ctx, sounds, level } = await rig(p);

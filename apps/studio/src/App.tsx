@@ -745,6 +745,8 @@ export function App({
                     {...(voices ? { voices: voices.forFilm() } : {})}
                     // Its Sound FX and music: the film's imported sounds (S2, decision 0076).
                     sounds={filmSounds}
+                    // The rough cut's music and sounds play through the studio's one output.
+                    soundOut={soundOut}
                     host={host}
                     models={models}
                     exports={exports}
