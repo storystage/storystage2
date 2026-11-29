@@ -49,6 +49,10 @@ function damaged(root: unknown): unknown[] {
 }
 
 describe('PROGRAM_SCHEMA', () => {
+  it('is named where it’s published (decision 0055)', () => {
+    expect(PROGRAM_SCHEMA.$id).toBe('https://storystage.org/spec/program/1/program.schema.json');
+  });
+
   it('is a real JSON Schema, which Ajv compiles and the sample passes', () => {
     expect(ajv.validateSchema(PROGRAM_SCHEMA)).toBe(true);
     expect(realValidator(sampleProgram())).toBe(true);

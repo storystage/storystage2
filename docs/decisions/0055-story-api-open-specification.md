@@ -15,5 +15,5 @@
 
 ## What follows
 
-- The program schema is published as `https://storystage.org/spec/program/1/program.schema.json`, numbered by the program format's own major version. S2's `PROGRAM_SCHEMA.$id` in `packages/ast` still says `storystage.github.io`; S2 aligns it, and the published copy matches S2's in every other respect (a test checks).
+- The program schema is published as `https://storystage.org/spec/program/1/program.schema.json`, numbered by the program format's own major version. S2's `PROGRAM_SCHEMA.$id` in `packages/ast` says the same (aligned 29 Nov 2026, once the owner confirmed the domain), and the published copy matches S2's in every respect (a test checks).
 - The joint map isn't yet among the published files: the reference points to it in the repository. S4 and S6 add it as a file before 1.0.
