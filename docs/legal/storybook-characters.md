@@ -39,24 +39,24 @@ Curriculum hooks are first guesses, to be confirmed by the curriculum mapping (W
 | **Alice** (*Alice's Adventures in Wonderland*, *Through the Looking-Glass*) | Lewis Carroll (died 1898) and John Tenniel (died 1914): free. Alice model | From Tenniel, using his own colours in *The Nursery "Alice"* (1890) rather than Disney's. Avoid Disney's 1951 blue dress, white pinafore and black hairband, and the 2010 film | "Alice in Wonderland" for classes 9, 28, 41 (Disney) | Include with care | |
 | **The Mad Hatter** | As Alice. Alice model | From Tenniel. Avoid the 2010 film's look (orange hair, painted eyes) | — | Include with care | |
 | **The White Rabbit** | As Alice. Alice model | From Tenniel (waistcoat, pocket watch, herald's tabard). Avoid Disney's | — | Include | |
-| **Sherlock Holmes** and **Dr Watson** | Arthur Conan Doyle (died 1930) and Sidney Paget (died 1908): free in the UK since 2001. The UK IPO has said it would object to SHERLOCK HOLMES as a trade mark because the name has long left the estate. Reports say the Conan Doyle estate registered EU marks in 2000 | From the stories and Paget's *Strand Magazine* drawings (deerstalker and Inverness cape are Paget's). Avoid the BBC *Sherlock* and the Ritchie films | SHERLOCK HOLMES, DR WATSON in classes 9, 28, 41 (Conan Doyle estate) | Include, subject to the register check | |
-| **Robin Hood** (with Maid Marian, Little John, Friar Tuck) | Medieval ballads and folklore: free | From the ballads and Howard Pyle's illustrations (Pyle died 1911). Avoid Disney's 1973 fox and any recent film | ROBIN HOOD in classes 9, 41 (the name is widely registered, mostly for unrelated goods) | Include | |
-| **King Arthur** and **Merlin** | Malory (1485), Geoffrey of Monmouth, the Welsh tradition: free | From the medieval sources, and Aubrey Beardsley's (died 1898) or Arthur Rackham's (died 1939) illustrations. Avoid Disney's *The Sword in the Stone* Merlin and the BBC *Merlin* | MERLIN in class 41 (Merlin Entertainments holds marks for attractions; a character's name inside an app is a low risk, but check) | Include | |
+| **Sherlock Holmes** and **Dr Watson** | Arthur Conan Doyle (died 1930) and Sidney Paget (died 1908): free in the UK since 2001. The UK IPO has said it would object to SHERLOCK HOLMES as a trade mark because the name has long left the estate. Reports say the Conan Doyle estate registered EU marks in 2000 | From the stories and Paget's *Strand Magazine* drawings (deerstalker and Inverness cape are Paget's). Avoid the BBC *Sherlock* and the Ritchie films | SHERLOCK HOLMES, DR WATSON in classes 9, 28, 41 (Conan Doyle estate) | Include, subject to the register check | **Include** (owner, 29 Nov 2026): in Backstage; **pending the register check** for SHERLOCK HOLMES and DR WATSON |
+| **Robin Hood** (with Maid Marian, Little John, Friar Tuck) | Medieval ballads and folklore: free | From the ballads and Howard Pyle's illustrations (Pyle died 1911). Avoid Disney's 1973 fox and any recent film | ROBIN HOOD in classes 9, 41 (the name is widely registered, mostly for unrelated goods) | Include | **Include** (owner, 29 Nov 2026): Robin Hood and Maid Marian in Backstage |
+| **King Arthur** and **Merlin** | Malory (1485), Geoffrey of Monmouth, the Welsh tradition: free | From the medieval sources, and Aubrey Beardsley's (died 1898) or Arthur Rackham's (died 1939) illustrations. Avoid Disney's *The Sword in the Stone* Merlin and the BBC *Merlin* | MERLIN in class 41 (Merlin Entertainments holds marks for attractions; a character's name inside an app is a low risk, but check) | Include | **Include** (owner, 29 Nov 2026): both in Backstage; Merlin **pending the register check** (MERLIN, class 41) |
 | **Shakespeare's characters** (for example Puck, the three witches, Romeo and Juliet, Prospero, Ariel) | Shakespeare (died 1616): free | From the plays and Victorian illustrations. Ariel: avoid anything that looks like Disney's mermaid of the same name | — | Include | |
-| **Greek myths** (for example Medusa, Perseus, Odysseus, the Minotaur, Pandora) | Ancient: free. Modern translations are protected as texts, but the characters aren't | From ancient pottery and sculpture. Avoid Disney's *Hercules* and the Percy Jackson books' look | — | Include | |
-| **Anansi** | Akan folklore from Ghana, carried to the Caribbean: free | From the oral tradition. Avoid recent picture-book, cartoon and novel versions | ANANSI in classes 9, 28, 41 | Include with care: review by someone from the Ghanaian or Caribbean tradition | |
-| **Beowulf** and **Grendel** | Old English poem: free. Modern translations (for example Seamus Heaney's) are protected texts | From the poem and Anglo-Saxon objects (the Sutton Hoo helmet is a good reference). Avoid the 2007 film | — | Include | |
+| **Greek myths** (for example Medusa, Perseus, Odysseus, the Minotaur, Pandora) | Ancient: free. Modern translations are protected as texts, but the characters aren't | From ancient pottery and sculpture. Avoid Disney's *Hercules* and the Percy Jackson books' look | — | Include | **Include** (owner, 29 Nov 2026): Medusa in Backstage |
+| **Anansi** | Akan folklore from Ghana, carried to the Caribbean: free | From the oral tradition. Avoid recent picture-book, cartoon and novel versions | ANANSI in classes 9, 28, 41 | Include with care: review by someone from the Ghanaian or Caribbean tradition | **Include** (owner, 29 Nov 2026): in Backstage; the owner's cultural review done 16 Nov 2026 |
+| **Beowulf** and **Grendel** | Old English poem: free. Modern translations (for example Seamus Heaney's) are protected texts | From the poem and Anglo-Saxon objects (the Sutton Hoo helmet is a good reference). Avoid the 2007 film | — | Include | **Include** (owner, 29 Nov 2026): Beowulf in Backstage; Grendel waits for CMU (17.1) |
 
 ### Others that suit the four nations
 
 | Character | Sources and status | Design from / avoid | Register check | Recommendation | Decision |
 |---|---|---|---|---|---|
-| **Fionn mac Cumhaill** (Finn McCool; the Giant's Causeway) | Irish and Scottish legend: free | From the legends. Northern Ireland and Scotland hook | — | Include | |
+| **Fionn mac Cumhaill** (Finn McCool; the Giant's Causeway) | Irish and Scottish legend: free | From the legends. Northern Ireland and Scotland hook | — | Include | **Include** (owner, 29 Nov 2026): in Backstage |
 | **Cú Chulainn** | The Ulster Cycle: free | From the medieval tales. Treat with care: in Northern Ireland the figure is used by more than one political tradition | — | Include with care | |
 | **The Children of Lir** | Irish legend: free | From the legend (swans) | — | Include | |
-| **Branwen** and **Bendigeidfran** (the Mabinogion) | Medieval Welsh: free. Lady Charlotte Guest's translation (1840s) is free | From the tales. Wales hook (Curriculum for Wales) | — | Include | |
+| **Branwen** and **Bendigeidfran** (the Mabinogion) | Medieval Welsh: free. Lady Charlotte Guest's translation (1840s) is free | From the tales. Wales hook (Curriculum for Wales) | — | Include | **Include** (owner, 29 Nov 2026): Branwen in Backstage |
 | **Gelert** (Beddgelert) | Welsh legend: free | From the legend | — | Include | |
-| **A selkie** | Scottish and Irish folklore: free | From the folklore. Scotland hook | — | Include | |
+| **A selkie** | Scottish and Irish folklore: free | From the folklore. Scotland hook | — | Include | **Include** (owner, 29 Nov 2026): in Backstage |
 | **St George and the dragon** | Legend: free | From medieval art. England hook | — | Include | |
 | **Long John Silver** (*Treasure Island*) | R. L. Stevenson (died 1894): free | From the book and N. C. Wyeth's 1911 illustrations (Wyeth died 1945). Avoid Disney's and the Muppets' | — | Include | |
 | **Mr Toad, Ratty, Mole and Badger** (*The Wind in the Willows*) | Kenneth Grahame (died 1932): text free. **E. H. Shepard's 1931 illustrations are protected until 1 January 2047**; Arthur Rackham's (1940; he died 1939) are free | From the text and Rackham only. Never from Shepard | — | Include with care | |
@@ -64,7 +64,7 @@ Curriculum hooks are first guesses, to be confirmed by the curriculum mapping (W
 | **Pinocchio** | Carlo Collodi (died 1890) and Enrico Mazzanti (died 1910): free | From Mazzanti. Avoid Disney's 1940 design (the hat, the shorts with braces) | PINOCCHIO (Disney) | Include with care | |
 | **Mowgli, Baloo, Bagheera, Shere Khan** (*The Jungle Book*); the *Just So Stories* animals | Rudyard Kipling (died 1936): free. Kipling illustrated the *Just So Stories* himself | From the text and Kipling's own drawings. Avoid Disney's 1967 and 2016 designs | JUNGLE BOOK (Disney) | Include with care | |
 | **The Owl and the Pussycat** | Edward Lear (died 1888): free | From Lear's own drawings. A good fit for the youngest learners | — | Include | |
-| **Fairy-tale characters** (Red Riding Hood, the wolf, the three little pigs, Goldilocks, Jack and the giant, Cinderella, Snow White, Hansel and Gretel, Rapunzel, the Snow Queen, the Little Mermaid) | Perrault, the Grimms, Andersen and folk tradition: free. Alice models of the Big Bad Wolf and a pig | From Walter Crane (died 1915), Arthur Rackham and other pre-1956 illustrators. Avoid every Disney design, especially Snow White's dress, Cinderella's ballgown and anything from *Frozen* | SNOW WHITE, CINDERELLA, FROZEN (Disney) | Include with care | |
+| **Fairy-tale characters** (Red Riding Hood, the wolf, the three little pigs, Goldilocks, Jack and the giant, Cinderella, Snow White, Hansel and Gretel, Rapunzel, the Snow Queen, the Little Mermaid) | Perrault, the Grimms, Andersen and folk tradition: free. Alice models of the Big Bad Wolf and a pig | From Walter Crane (died 1915), Arthur Rackham and other pre-1956 illustrators. Avoid every Disney design, especially Snow White's dress, Cinderella's ballgown and anything from *Frozen* | SNOW WHITE, CINDERELLA, FROZEN (Disney) | Include with care | **Include** (owner, 29 Nov 2026): Red Riding Hood, her grandmother and the wolf in Backstage; the others as they're found |
 | **Frankenstein's creature** | Mary Shelley (died 1851): free. Universal's 1931 make-up design (flat head, neck bolts) is likely still protected, and Universal has registered marks in it in some countries | From Shelley's text only. Avoid every part of the Universal look | — | Include with care | |
 | **Count Dracula** | Bram Stoker (died 1912): free. Universal's 1931 look (Bela Lugosi's evening dress, cape and swept-back hair) is likely still protected | From the novel (Stoker's Dracula is an old man with a long white moustache) | — | Include with care | |
 | **Gulliver** and the Lilliputians | Jonathan Swift (died 1745): free | From the text and Victorian illustrations | — | Include | |
@@ -81,8 +81,8 @@ Curriculum hooks are first guesses, to be confirmed by the curriculum mapping (W
 
 ## 3. What the owner does
 
-1. **Confirm the characters already in Backstage** (section 4.1) by filling in the Decision column for them. They follow this check's Include and Include-with-care rows and its design rules, and the owner's cultural review of Anansi (16 Nov 2026) is done.
-2. **Run the register checks before release for the two shipped names that need one: SHERLOCK HOLMES and DR WATSON**, in classes 9, 28 and 41. Use the UK IPO's [search for a trade mark](https://www.gov.uk/search-for-trademark), or the attorney from 17.6 (#53) in the same session. MERLIN (class 41) is worth the same look. A live mark held by an active rights holder for software, games or entertainment means legal advice, or renaming the model ("the detective").
+1. **Done (29 Nov 2026):** the owner confirmed the 15 characters in Backstage (section 4.1) as **include**; the Decision column says so.
+2. **Register checks before release for the shipped names: SHERLOCK HOLMES, DR WATSON and MERLIN**, in classes 9, 28 and 41, on the UK IPO's [search for a trade mark](https://www.gov.uk/search-for-trademark) (the owner asked D to search, 29 Nov 2026; section 5 has the results). A live mark held by an active rights holder for software, games or entertainment means legal advice, or renaming the model ("the detective").
 3. **For Alice 3's characters, wait for CMU** (17.1). Alice and the Mad Hatter need the register check on "Alice in Wonderland" before they ship, and Alice's dress the 17.8 design check.
 4. **Leave out stays out** (section 2): the teacher guide explains why.
 
@@ -140,3 +140,30 @@ Backstage also has what many tales need without a named character:
 
   Only the third needs 17.9's contract.
 - **So #55 can wait.** The contract template is needed only if someone makes a character for us. It can stay a draft until then.
+
+## 5. Register checks: SHERLOCK HOLMES, DR WATSON and MERLIN (29 Nov 2026)
+
+Searched by D on the UK IPO's [search for a trade mark](https://www.gov.uk/search-for-trademark) on 29 Nov 2026, at the owner's request: exact word, live marks, every class. This is not legal advice. The marks below are the ones in classes 9 (software, games), 16 (books), 28 (toys and games) or 41 (education and entertainment).
+
+| Name | Mark | Owner | Classes | What it covers that matters here |
+|---|---|---|---|---|
+| SHERLOCK HOLMES | UK00906758569 (filed 2008) | Frogwares Ireland Limited (the Sherlock Holmes video game maker) | 9, 41, 42 | Computer software, computer and video games; education and entertainment in the form of computer and video games |
+| SHERLOCK HOLMES | UK00909608068 (filed 2010) | Frogwares Ireland Limited | 9, 41, 42 | As above |
+| SHERLOCK HOLMES | UK00911266012 (filed 2000) | Frogwares Ireland Limited | 9 | Computer software; interactive computer software |
+| SHERLOCK HOLMES | UK00903756954 (filed 2004) | The Sherlock Holmes Memorabilia Company Limited | 3, 9, 18, 25, 28, 33 | Computer games software; games and toys |
+| DR WATSON | UK00003552648 (filed 2020) | Conan Doyle Estate Limited | 9, 16, 41 | Computer software, games, animated films; story books; education and entertainment services. **A cancellation action against it is pending** |
+| HOLMES & WATSON | UK00003983434 (filed 2023) | Conan Doyle Estate Limited | 3, 9, 16, 18, 21, 25, 28, 41 | Software, books, games, education and entertainment |
+| MERLIN | UK00002174112 (filed 1998) | Gambling Commission (the National Lottery) | 9, 28, 41 | Lottery and gaming goods and services, **"not including any such goods relating to the wizard Merlin or Arthurian legends"** |
+| MERLIN | 50 or so others | Many owners | Mostly unrelated fields (machinery, vehicles, finance, software tools) | None about the character |
+
+The Conan Doyle Estate also holds live UK marks in PROFESSOR MORIARTY, IRENE ADLER, MRS HUDSON and BASKERVILLE HALL, among others. None of those characters is in Backstage.
+
+**What it means:**
+
+- **Merlin: low risk.** No live mark covers the character in software or education, and the lottery's mark expressly excludes the wizard. Keep him.
+- **Sherlock Holmes and Dr Watson: live marks in exactly StoryStage's field.** They cover software, games and education, and are held by a games company (Frogwares) and by the Conan Doyle Estate, which is known to enforce its marks. Naming a public-domain character inside a learner's film is usually not "use as a trade mark". But a free app that ships models called Sherlock Holmes and Dr Watson, in the same classes, is the case this check was for. **Ask the trade mark attorney (17.6, #53) before release.**
+- **Until then, the safe course is to rename both models,** keeping their designs, which follow Paget's public-domain drawings:
+  - "Sherlock Holmes" becomes "The detective", in a deerstalker and cape, with a magnifying glass;
+  - "Dr Watson" becomes "The doctor", with a moustache and a bowler.
+
+  A teacher or learner can still call a character Holmes in their own film, as they can any character. That's the learner's story, not StoryStage's product. Renaming is S4's change (the display names and descriptions; the model ids can stay).
