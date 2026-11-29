@@ -120,13 +120,13 @@ const NOT_YET: ScreeningState = {
 
 /**
  * The rough cut's music and sounds, from its measured film: each scene's length is measured, for
- * a cue carried in from before the scene played from.
+ * a cue carried in from before the scene played from. A shelf sound's file is the shelf's.
  */
 function measuredSounds(
   p: Production,
   timeline: Timeline,
   out: NonNullable<ReturnType<StudioSoundOut['get']>>,
-  files: SoundSource | undefined,
+  files: SoundSource,
 ): LiveSounds {
   const lengths = new Map(timeline.scenes.map((s) => [s.scene, s.length / 1_000_000]));
   return new LiveSounds({
@@ -135,7 +135,7 @@ function measuredSounds(
     lengthOf: (scene) => lengths.get(scene) ?? 0,
     bytes: (sound) => {
       const clip = p.manifest.sounds?.find((c) => c.id === sound);
-      return clip ? (files?.bytes(clip) ?? null) : null;
+      return clip ? files.bytes(clip) : (files.shelf?.(sound) ?? null);
     },
   });
 }
@@ -226,12 +226,20 @@ export function ScreeningTab(props: ScreeningTabProps) {
     [production.program, production.scenes, production.manifest.runningOrder, production.script],
   );
 
-  // A controller for each version of the film: measured again after a change.
+  // The film's sound files: its imported ones (the App's), and the shelf's, read when played.
+  const soundSource: SoundSource = {
+    bytes: (clip) => props.sounds?.bytes(clip) ?? null,
+    shelf: (id) => models.shelfBytes(id),
+  };
+
+  // A controller for each version of the film: measured again after a change, or when the
+  // shelf opens, so a shelf sound is timed (spec 17 section 2b).
   useEffect(() => {
     if (!stage) return;
     const next = new ScreeningPlayer({
       production: playable,
       stage,
+      shelf: models.shelf,
       measureStage: () => make(hiddenCanvas(), { hidden: true, models: models.source }),
       startWorker,
       seed: SEED,
@@ -239,7 +247,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
       wake: () => props.soundOut?.get()?.wake(),
       sounds: (timeline) => {
         const out = props.soundOut?.get();
-        return out ? measuredSounds(latest.current, timeline, out, props.sounds) : null;
+        return out ? measuredSounds(latest.current, timeline, out, soundSource) : null;
       },
       // Its speak lines, in the voices the export uses (the owner's choice of 29 Nov 2026).
       speech: (timeline) => {
@@ -281,7 +289,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
     };
     // `make`, `startWorker` and the model source last as long as the tab.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, playable]);
+  }, [stage, playable, models.shelf]);
 
   // Out of sight: pause, and stop drawing until the tab shows again.
   const active = props.active ?? true;
@@ -365,15 +373,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
           signal,
           onProgress,
           ...(props.voices ? { voices: props.voices } : {}),
-          ...(props.sounds
-            ? {
-                sounds: filmSoundFiles(
-                  production,
-                  props.sounds,
-                  props.decodeSound ?? decodeForExport,
-                ),
-              }
-            : {}),
+          // Its Sound FX and music: the film's imported files and the shelf's.
+          shelf: models.shelf,
+          sounds: filmSoundFiles(production, soundSource, props.decodeSound ?? decodeForExport),
           ...props.exportOptions,
         });
       } finally {
