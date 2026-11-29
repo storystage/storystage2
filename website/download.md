@@ -6,11 +6,11 @@ order: 2
 
 # Get StoryStage
 
-StoryStage is free on every device. The apps include the optional Prompter; the browser version doesn't.
+StoryStage is free on every device. The apps include the optional Prompter and talk to type; the browser version doesn't.
 
 **[Open: download links and store listings arrive with the signed builds (WP15.4–15.6, M6). The apps are offered in the UK and US app stores (decision 0043).]**
 
-| Device | How to get it | The Prompter | Voice input |
+| Device | How to get it | The Prompter | Talk to type |
 |---|---|---|---|
 | **Windows** 10 or 11 | Download the installer **[link]** | Yes | Yes |
 | **Mac** (macOS **[version]** or later) | Download the app **[link]** | Yes | Yes |
@@ -22,11 +22,14 @@ StoryStage is free on every device. The apps include the optional Prompter; the 
 
 - **A screen at least 1024 pixels wide.** That means a laptop, a Chromebook, or an iPad held sideways. On a narrower window StoryStage asks you to turn the iPad or widen the window.
 - **3D graphics (WebGL 2),** which every recent laptop, Chromebook and iPad has. StoryStage is tested on a 4 GB Chromebook and a standard iPad, not just fast computers.
-- **The internet only for some things:** the apps work offline, except the Prompter and the daily update check. Voice input works offline too: its speech model is built into the app. The browser version needs the internet to open.
+- **Room for the app:** several hundred megabytes, because every model, sound and voice in Backstage comes with the app, so nothing has to download in class. **[Open: the size on each device, with the signed builds.]**
+- **The internet only for some things:** the apps work offline, except the Prompter and the daily update check. Talk to type works offline too: its speech model is built into the app. The browser version needs the internet to open.
 
 ## The browser version
 
-The browser version is the same StoryStage, run from this website: the Storyboard, the Production stage, the Screening room, Backstage, both code editors, the automatic check and MP4 export all work. It leaves out the Prompter and voice input, so it needs no Claude account and no set-up. It is the quickest way to try StoryStage, and it works where a school doesn't allow apps.
+The browser version is the same StoryStage, run from this website: the Storyboard, the Production stage, the Screening room, Backstage with its models and sounds, the characters' voices, both code editors, the automatic check and MP4 export all work. It leaves out the Prompter and talk to type, so it needs no Claude account and no set-up. It is the quickest way to try StoryStage, and it works where a school doesn't allow apps.
+
+Work in the browser version is kept in the browser until it's saved to a file. On a shared computer, save it before you go: StoryStage shows a reminder until you do.
 
 ![The Production stage in the browser version, with a note that the Prompter isn't part of it](../docs/design/direction-a/screenshots/12b-production-stage-browser.png)
 
@@ -34,8 +37,8 @@ The browser version is the same StoryStage, run from this website: the Storyboar
 
 - **Install through device management:** your usual tools (for example Microsoft Intune, Jamf or the Google Admin console) can push the apps to class devices and set the school lock. [The school lock](set-up.md#the-school-lock)
 - **Chromebooks:** if your school blocks Android apps, use the browser version; it needs nothing installed.
-- **Updates:** schools will be able to choose a pilot or a stable channel, and hold a version through a term. **[Open: details with the release (WP15.7).]**
+- **Updates:** the Windows and Mac apps check once a day. The school lock can choose the **stable** or **pilot** channel, hold a version through a term, or turn the check off. The iPad and Chromebook apps update through the App Store and Google Play.
 
 ## Older versions
 
-StoryStage 1, the earlier version built on Alice 3, is still used in the pilot schools until StoryStage 2 replaces it. **[Open: link to StoryStage 1's page, if it is kept.]**
+StoryStage 1, the earlier version built on Alice 3, is still used in the pilot schools until StoryStage 2 replaces it. StoryStage 2 can open Alice 3 worlds. **[Open: link to StoryStage 1's page, if it is kept.]**

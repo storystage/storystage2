@@ -14,9 +14,9 @@ There are three ways to start. Pick the one that fits.
 
 ## A learner on their own
 
-The first time StoryStage opens, it asks who is setting it up. Choose **I'm a learner**, and you go straight to your first film. Everything works without the Prompter. An adult can add it later in Settings.
+StoryStage opens straight onto your films: choose **New film** and start. Everything works without the Prompter, and an adult can add it at any time.
 
-**Learn** (top right) has short guided films that walk through the first steps, and tips that appear the first time you use something.
+**Learn** (top right) has short guided films that walk through the first steps, and tips appear the first time you use something. To talk instead of typing, turn on **Talk to type** in Settings: a mic appears beside every place you write.
 
 ## An adult adding the Prompter
 
@@ -28,30 +28,31 @@ It runs on **Claude**, an AI service from Anthropic, using **a Claude key from a
 
 ### Before you start
 
-You need to be **18 or over**. A learner can never hold or enter the key.
+You need to be **18 or over**. A learner never sees or types the key. Set it up on **your own login** on the device, not one that pupils share.
 
 **[Open: whether a parent at home may hold the key is being confirmed with Anthropic (WP17.5). Until it is, this section is for teachers and club leaders; parents follow once Anthropic confirms.]**
 
 ### Step 1: get a Claude key
 
-1. Sign up at Anthropic's **Claude Console [link]**. Anthropic calls the key an "API key".
+1. Go to the **Claude Console** at [platform.claude.com](https://platform.claude.com), and sign up or sign in with your own account. Anthropic calls the key an "API key".
 2. Add credit or billing.
-3. Create a workspace called "StoryStage", and **set a monthly spend limit** on it. This is the real cap on what you can be charged.
-4. Create a key in that workspace. Copy it straight away: the Console shows it only once.
+3. Make a workspace called "StoryStage", and **set a monthly spend limit** on it. This is the real cap on what you can be charged.
+4. Create a key in that workspace. If the Console asks about identity federation, choose to carry on with a key instead. Copy the key straight away: the Console shows it only once.
 
 Keep the key private, as you would a password. Never put it in an email, a document or a chat.
 
 ### Step 2: add it to StoryStage
 
-1. On the device, open StoryStage and choose **I'm the adult who owns the Claude key** (or go to **Settings › Prompter key** later).
-2. Read **Meet the Prompter** with the learner if you can, then tick the box to agree.
-3. Paste the key and choose **Save key and continue**. StoryStage checks it.
+1. Choose **Set up…**: it's in the Prompter's panel, under "Ask an adult to set up the Prompter.", and on **The Prompter** card in Settings.
+2. Choose **I'm the adult who owns the Claude key**.
+3. Read **Meet the Prompter** with the learner if you can, tick the box to agree, and choose **I agree, continue**.
+4. Press **Add key**. A small box from the device's own system opens: paste the key there and press **Add**. StoryStage checks it.
 
-The key is kept in the device's own secure store (Windows Credential Manager, the Mac and iPad Keychain, or the Android Keystore). It never appears on screen again, and it is never saved in films, exports or study logs. To remove it, go to **Settings › Prompter key › Remove key**; the Prompter switches off.
+The key never passes through StoryStage's own screens. It is kept in the device's secure store (Windows Credential Manager, the Mac and iPad Keychain, or the Android Keystore), never appears again, and is never saved in films, exports or study logs. To remove it, choose **Remove key** on **The Prompter** card in Settings; the Prompter switches off.
 
 ### What the Prompter sees
 
-When a learner asks the Prompter something, StoryStage sends Anthropic the request and what the Prompter needs to answer it, all as text: the storyboard, the script and the code. **It never sends camera pictures, microphone audio or images.** Voice input is turned into text on the device, and the audio is thrown away. Anthropic doesn't use what it receives to train its models. More in [Privacy](privacy.md).
+When a learner asks the Prompter something, StoryStage sends Anthropic the request and what the Prompter needs to answer it, all as text: the storyboard, the script and the code. **It never sends pictures, recordings of anyone's voice or the class list.** Talk to type turns speech into words on the device, and the sound is thrown away. Anthropic doesn't use what it receives to train its models. More in [Privacy](privacy.md).
 
 ## A school or club
 
@@ -59,40 +60,48 @@ When a learner asks the Prompter something, StoryStage sends Anthropic the reque
 
 ### Class set-up
 
-Teachers set each class up in **Settings › Class set-up**:
+Teachers set up each device's class in **Settings › Class set-up**:
 
-![Class set-up: the default code editor, the Prompter level, the daily limit and Backstage imports](../docs/design/direction-a/screenshots/11-settings-class-setup.png)
+| Part | What it does |
+|---|---|
+| **Pupils and folders** | Add the class once, by name, or paste a class list. Each pupil gets a folder; at the start of a lesson they choose their name on "Who's making films today?" and their work opens. Autosave keeps it there. Deleted films go to **the bin**, which only the teacher sees |
+| **Class models** | Import 3D models for the whole class, with where each came from and its licence, and copy them to other devices |
+| **Collect and hand back** | **Collect** copies every pupil's films into the school's own storage (a drive, OneDrive or Google Drive), one folder for each pupil; **Hand back** returns them next lesson. On iPad and Android it's one zip file. StoryStage doesn't sign in to anything |
+| **The Prompter's use today** | How many requests each pupil has made today, against the daily limit |
+| **Study** | Only in pilot schools taking part in the editor study: tick the pupils taking part, and export the study logs. The logs have no names |
 
-| Setting | Choices | What it does |
-|---|---|---|
-| **Default code editor** | Blocks or Tiles; **Lock for pupils** | The editor pupils see first, and whether they can switch |
-| **The Prompter** | Off, Explain only, Plan only, Full | How much of the Prompter pupils get ([the four levels](teacher-guide/05-the-prompter.md)) |
-| **Daily Prompter limit** | Requests per pupil per day, and what happens at the limit (for example, switch to Explain only) | Keeps use, and cost, in hand |
-| **Backstage imports** | Off, Teacher only, Learners | Who may bring their own 3D models in |
-| **Study logs** | Export | A record of Prompter use and checks for the pilot study, with no pupil names |
-
-**Pupils and folders:** add the class once (first names, or a word and a picture). At the start of a lesson each pupil chooses their name and their work opens; autosave keeps it there. To move work between devices, or keep a copy, **Collect** the class's work into the school's own storage (a drive, OneDrive or Google Drive) and **Hand back** next lesson. StoryStage doesn't sign in to anything.
+For now, how much of the Prompter pupils get, which code editor they see first and who may import models are set in the school lock, below. **[Open: whether a teacher can also choose these in Class set-up (WP24).]**
 
 ### The school lock
 
-IT managers can fix the settings so they can't be changed on the device: with a policy file on Windows and Mac, and through device management on iPad and Android Chromebooks (managed app configuration). A lock set this way overrides the class set-up, for example to keep the Prompter off during an exam.
+IT managers can fix the settings so they can't be changed on the device: with a policy file on Windows and Mac, and through device management on iPad and Chromebooks (managed app configuration). A lock set this way overrides everything on the device, for example to keep the Prompter off during an exam.
+
+**Where it goes:**
+
+- **Windows:** `%PROGRAMDATA%\StoryStage\policy.properties`, created by an administrator.
+- **Mac:** `/Library/Application Support/StoryStage/policy.properties`.
+- **iPad:** managed app configuration, from your device management.
+- **Chromebook (and Android):** managed configuration, through managed Google Play.
+
+StoryStage 1 used the same file on Windows and Mac, so a school running both sets one file.
 
 | Setting | In plain words |
 |---|---|
-| `prompter.enabled` | The Prompter on or off |
+| `prompter.enabled` | The Prompter allowed or not. Off means off: nobody can switch it on |
 | `prompter.explainOnly` | Explain only: explanations and the story coach, no plans |
 | `prompter.planOnly` | Plan only: plans, but pupils build every block themselves |
-| `prompter.dailyCap`, `prompter.capAction` | The daily limit, and what happens when it is reached |
-| `prompter.voiceInput` | Voice input on or off, in every text box |
-| `editor.default`, `editor.locked` | The default code editor, and whether pupils can switch |
-| `backstage.import` | Who may import models: off, teacher, learners |
-| `backstage.search` | An optional search of free (CC0) models; off |
+| `prompter.dailyCap`, `prompter.capAction` | Requests per pupil per day, and what happens at the limit: Explain only for the rest of the day, or off |
+| `prompter.voiceInput` | Speaking a request to the Prompter |
+| `speech.dictation` | Talk to type, in every place pupils write |
+| `editor.default`, `editor.locked` | The code editor pupils see first (Blocks or Tiles), and whether they can switch |
+| `backstage.import` | Who may import models: off, teachers, or learners too |
+| `backstage.search` | Teachers' search of Poly Pizza's free models from inside StoryStage. Learners never see it, and models about guns are screened out |
 | `storyboard.allowImportedWithoutStoryboard` | Let imported Alice worlds be coded before they are storyboarded |
-| `study.enabled` | Study logs for the pilot study |
-| `update.channel`, `update.pin` | Pilot or stable updates, and holding a version through a term |
+| `study.enabled` | The editor study, in pilot schools only |
+| `update.channel`, `update.pin` | Stable or pilot updates, or none; and holding a version through a term |
 
-If the policy can't be read, the Prompter stays off. **[Open: the file's location and format, and a managed-configuration example for each platform (WP15.3, spec 05).]**
+The Prompter's four levels come from the first three: off, Explain only, Plan only, or Full. A lock only ever narrows what's allowed: it can't switch the Prompter on for a learner, who still needs an adult to set it up. If the policy can't be read, the Prompter stays off. **[Open: a ready-made example for each platform, with the release (WP15.3).]**
 
 ## Something wrong?
 
-**Report a problem** (in Settings) makes a file you can attach to an email to us: the versions, the self-test result and the settings in force, with the key and personal details removed. Nothing is sent automatically. If the Prompter ever says something worrying, stop, keep a note of it, and follow your school's safeguarding procedure. How to send it, and what to leave out: [Feedback and problems](feedback.md).
+**Report a problem** (in Settings) makes a report about the device: the versions, the settings in force and a self-test, with the Claude key and pupils' names left out. Copy it into an email to **feedback@storystage.org**, or save it and attach it. Nothing is sent automatically. If the Prompter ever says something worrying, stop, keep a note of the words, follow your school's safeguarding procedure, and tell us. How to send it, and what to leave out: [Feedback and problems](feedback.md).
