@@ -29,8 +29,11 @@ Backstage sits on the left, so learners can find the characters, props and scene
 Learners:
 
 - **set the stage:** the first time a scene opens, StoryStage offers to place the cast, props, scenery and camera from the storyboard;
+- **pose** a character by dragging a hand or a foot on the stage: the arm or leg follows;
+- **look around** the scene, or line up the shot in **Camera view**, with the view buttons (**Slide**, **Circle round**, **Tilt** and **Zoom**), or with the keys, a drag, the mouse wheel or a pinch. In Camera view each move can be undone;
 - **code** what happens in each frame, in Blocks or Tiles ([The code editors](03-code-editors.md));
-- **Rehearse** to watch the frame play, and fix it until it does what they planned.
+- **Rehearse** to watch the frame play, with its voices and sounds, and fix it until it does what they planned;
+- switch the view from **Code** to **Sound** to add music to the scene ([Sound and voices](11-sound-and-voices.md)).
 
 Each frame shows its progress as a word and an icon: **Planned** (it has a storyboard frame), **Staged** (the actors are placed), **Coded**, **Rehearsed** (played since its last change) and **Checked** (it passed the automatic check, or its flags were kept). Changing a frame's code moves it back to Coded.
 
@@ -38,7 +41,7 @@ Each frame shows its progress as a word and an icon: **Planned** (it has a story
 
 ![The Screening room: the player, the running order, and the comparison with the storyboard](../../docs/design/direction-a/screenshots/03-screening-room.png)
 
-Learners watch the rough cut of the whole film, compare each frame with its storyboard, run the **automatic check**, and **export** an MP4 film. [The Screening room](04-screening-room.md)
+Learners watch the rough cut of the whole film, with its voices and music, compare each frame with its storyboard, run the **automatic check**, and **export** an MP4 film. [The Screening room](04-screening-room.md)
 
 ## Learn
 

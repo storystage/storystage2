@@ -10,7 +10,7 @@ The Screening room is where a film comes together: learners watch the rough cut,
 
 ## The rough cut
 
-The player shows the whole film, scene by scene, with transitions and captions. Learners can reorder scenes by dragging them in the **running order**.
+The player shows the whole film, scene by scene, with transitions, captions, the characters' voices and the music. Learners can reorder scenes by dragging them in the **running order**.
 
 ## Compare with the storyboard
 
@@ -40,11 +40,16 @@ The Screening room has **notes**: pairs can watch each other's films and leave a
 
 - a **title card** ("A film by Willow Class");
 - **captions** from the script;
-- **credits**, filled in automatically: the learners' credits, and the makers of every model that needs crediting.
+- the **soundtrack**: voices, music and sound effects, at the film's three volumes, with music quieter under speech ([Sound and voices](11-sound-and-voices.md));
+- **credits**, filled in automatically: the learners' credits, and the makers of every model and sound that needs crediting.
 
 ![Exporting a film, with the title card, credits and progress](../../docs/design/direction-a/screenshots/09-export.png)
 
 Export runs in the background, and learners can keep working.
 
 - **Names in credits:** use first names or initials, as your school's policy allows. Sharing a film outside school follows your school's consent arrangements.
-- **Licences can block public export.** If a film uses an imported model with a non-commercial licence, or one marked "not sure", StoryStage allows it in class but blocks export for public sharing, and says why. [Backstage and licences](07-backstage-and-licences.md)
+- **Licences can block public export.** If a film uses an imported model or sound with a non-commercial licence, or one marked "not sure", StoryStage allows it in class but blocks export for public sharing, and says why. [Backstage and licences](07-backstage-and-licences.md)
+
+## Projection shows (Windows)
+
+For a show projected onto a set, a stage or a building, the Windows app can send a film to **Pixera**, the media server many venues use. A guided **Build in Pixera** step, on the same network as the venue's Pixera computer, checks each surface, adds the media and builds the show's timeline. A one-page guide covers the steps done in Pixera itself, such as placing the projectors. **[Open: the operator guide (workplan 23.7).]**
