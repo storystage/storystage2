@@ -369,7 +369,8 @@ impl Default for Settings {
             study: false,
             dictation: true,
             import: BackstageImport::Teacher,
-            search: false,
+            // On for teachers with no policy (decision 0058); learners never see it.
+            search: true,
             channel: UpdateChannel::Stable,
             pin: None,
         }
@@ -440,7 +441,6 @@ impl Settings {
                 BackstageImport::Learners => defaults.import,
                 import => import,
             },
-            search: defaults.search,
             channel: defaults.channel,
             pin: defaults.pin,
             ..self
@@ -516,7 +516,7 @@ mod tests {
         assert!(!policy.editor.locked);
         assert!(!policy.study.enabled);
         assert_eq!(policy.backstage.import, BackstageImport::Teacher);
-        assert!(!policy.backstage.search);
+        assert!(policy.backstage.search);
         assert_eq!(policy.update.channel, UpdateChannel::Stable);
         assert_eq!(policy.update.pin, None);
     }
@@ -541,7 +541,7 @@ mod tests {
              study.enabled=true\n\
              speech.dictation=false\n\
              backstage.import=learners\n\
-             backstage.search=true\n\
+             backstage.search=false\n\
              update.channel=pilot\n\
              update.pin=1.4.2\n",
         );
@@ -556,7 +556,7 @@ mod tests {
         assert!(policy.study.enabled);
         assert!(!policy.speech.dictation);
         assert_eq!(policy.backstage.import, BackstageImport::Learners);
-        assert!(policy.backstage.search);
+        assert!(!policy.backstage.search);
         assert_eq!(policy.update.channel, UpdateChannel::Pilot);
         assert_eq!(policy.update.pin.as_deref(), Some("1.4.2"));
         assert_eq!(policy.set.len(), 12);
@@ -714,6 +714,7 @@ mod tests {
              prompter.capAction=off\n\
              editor.locked=true\n\
              backstage.import=off\n\
+             backstage.search=false\n\
              study.enabled=false\n\
              speech.dictation=false\n",
             false,
@@ -724,8 +725,9 @@ mod tests {
         assert_eq!(policy.prompter.cap_action, CapAction::Off);
         assert!(policy.editor.locked);
         assert_eq!(policy.backstage.import, BackstageImport::Off);
+        assert!(!policy.backstage.search);
         assert!(!policy.speech.dictation);
-        assert_eq!(policy.set.len(), 8);
+        assert_eq!(policy.set.len(), 9);
         assert_eq!(policy.diagnostic, None);
     }
 

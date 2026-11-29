@@ -193,7 +193,7 @@ Every platform uses these key names. Names are case-sensitive.
 | `editor.locked` | `true`, `false` | `false` | `false` | No |
 | `study.enabled` | `true`, `false` | `false` | `false` | Yes, for `true` |
 | `backstage.import` | `off`, `teacher`, `learners` | `teacher` | `off` | Yes, for `learners` |
-| `backstage.search` | `true`, `false` | `false` | `false` | Yes, for `true` |
+| `backstage.search` | `true`, `false`: Poly Pizza search for teachers; learners never see it (decision 0058) | `true` | `false` | Yes, for `true` |
 | `update.channel` | `stable`, `pilot`, `off` (section 4) | `stable` | `off` | Yes |
 | `update.pin` | A version, such as `1.4.2`, or empty for none | none | none | Yes |
 
@@ -240,7 +240,7 @@ Managed configuration on iPad and Android goes through the same checks. Its valu
 TR1 found that a standard Windows user can create the file if it doesn't exist yet: `C:\ProgramData` lets anyone create a folder there. A file a learner creates can't be allowed to widen anything, so:
 
 - On Windows, a policy file is **trusted** only if the owner of the file and of its folder is the Administrators group or SYSTEM. That is what an elevated prompt, Group Policy and Intune give. A file copied by someone signed in as themselves is not trusted until it is fixed with `takeown /a`, and the diagnostic says so.
-- If it isn't trusted, the keys marked "Widens?" in 3.3 go back to their "With no policy" values, and the rest still apply. So a file a learner makes can restrict that device, as in StoryStage 1, and can't switch on study logs, online search or a different update channel.
+- If it isn't trusted, the keys marked "Widens?" in 3.3 go back to their "With no policy" values, and the rest still apply. So a file a learner makes can restrict that device, as in StoryStage 1, and can't switch on study logs, imports by learners or a different update channel. Two keys are on with no policy, `speech.dictation` and `backstage.search` (decision 0058): such a file can switch them off, but its `true` is ignored, so it can't take them out of the teacher's hands.
 - On macOS, `/Library/Application Support` is writable only by administrators, so the file is trusted. Managed configuration is always trusted.
 - A broken file that isn't trusted is still unreadable (3.5). A learner can turn the Prompter off on a device by making a bad file, which they could do anyway by not using it.
 
@@ -268,7 +268,7 @@ The policy in force reaches the studio through the host interface as one object,
   "editor": { "default": "blocks", "locked": true },
   "study": { "enabled": false },
   "speech": { "dictation": true },
-  "backstage": { "import": "teacher", "search": false },
+  "backstage": { "import": "teacher", "search": true },
   "update": { "channel": "stable", "pin": null }
 }
 ```

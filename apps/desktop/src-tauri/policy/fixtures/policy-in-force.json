@@ -13,6 +13,6 @@
   "editor": { "default": "blocks", "locked": true },
   "study": { "enabled": false },
   "speech": { "dictation": true },
-  "backstage": { "import": "teacher", "search": false },
+  "backstage": { "import": "teacher", "search": true },
   "update": { "channel": "stable", "pin": null }
 }
