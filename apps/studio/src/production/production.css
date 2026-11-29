@@ -670,7 +670,7 @@
   font-weight: 700;
   color: var(--ss-on-strong);
   background: var(--ss-strong);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ss-sketch-ink) 35%, transparent);
   pointer-events: none;
 }
 
