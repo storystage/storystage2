@@ -461,13 +461,19 @@ describe('exportFilm: Sound FX and music (decision 0076)', () => {
     // Without the shelf, the film hasn't got it: nothing to prepare.
     expect(without.prepared).toEqual([]);
     const { sounds, prepared } = fakeSounds();
-    const { options } = setup({
+    const { options, parts } = setup({
       production: shelfPlay,
       sounds,
-      shelf: [{ id: door, length: 0.5 }],
+      shelf: [{ id: door, length: 0.5, licence: 'CC0-1.0', credit: 'Door creak by Kenney (CC0)' }],
     });
     await exportFilm(options);
     expect(prepared).toEqual([[door]]);
+    // And it's credited, as the film plays it.
+    const credits = parts.find((p) => p.kind === 'credits');
+    const blocks = credits?.kind === 'credits' ? credits.blocks : [];
+    expect(blocks.find((b) => b.heading === 'Sound effects')?.lines).toEqual([
+      { text: 'Door creak by Kenney (CC0)' },
+    ]);
   });
 
   it('credits the sounds it plays, with the models', async () => {

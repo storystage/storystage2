@@ -11,6 +11,7 @@ import {
   type BackstageItem,
   type CreditLine,
   type Section,
+  type ShelfSound,
 } from '@storystage/backstage';
 import type { Production, SoundClip, SoundRef } from '@storystage/production';
 import { musicOf } from '@storystage/sound';
@@ -53,6 +54,9 @@ export const CREDIT_HEADINGS: Readonly<Record<CreditHeading, string>> = {
 
 export const MADE_WITH = 'Made with StoryStage 2';
 
+/** What a film needs of a shelf sound (`Backstage.sounds`): its length, and its credit. */
+export type FilmShelfSound = Pick<ShelfSound, 'id' | 'length' | 'licence' | 'credit'>;
+
 export interface CreditOptions {
   /** The notice a model's licence requires, if any, such as CMU's for Alice's models. */
   readonly notices?: (item: FilmCreditable) => string | null;
@@ -63,6 +67,11 @@ export interface CreditOptions {
    * Sound effects. Without them, no sound is credited.
    */
   readonly played?: { readonly music: readonly SoundRef[]; readonly effects: readonly SoundRef[] };
+  /**
+   * Backstage's sound shelf (`Backstage.sounds`, manifest 2.5.0): a shelf sound the film plays is
+   * credited by its own line, and played for its `length`.
+   */
+  readonly shelf?: readonly FilmShelfSound[];
 }
 
 /** Each model the production uses, once, in the order they first appear. Stand-ins aren't models. */
@@ -142,17 +151,30 @@ function grouped(
 }
 
 /**
- * The credit lines of the sounds `refs`, A to Z: each imported clip's own, marked imported, with
- * its licence's name and deed if it asks for credit. A shelf sound's record comes with Backstage's
- * sound shelf (spec 17 section 2b); until then it isn't credited.
+ * The credit lines of the sounds `refs`, A to Z, with each one's licence and deed if it asks for
+ * credit: an imported clip's own line, marked imported, and a shelf sound's from its Backstage
+ * record (spec 17 section 2b, rule 7). A sound neither has isn't credited.
  */
-function soundLines(production: Production, refs: readonly SoundRef[]): FilmCreditLine[] {
+function soundLines(
+  production: Production,
+  refs: readonly SoundRef[],
+  shelf: readonly FilmShelfSound[],
+): FilmCreditLine[] {
   const clips = new Map((production.manifest.sounds ?? []).map((c) => [c.id, c]));
+  const shelved = new Map(shelf.map((s) => [s.id, s]));
   return refs
-    .flatMap((ref) => clips.get(ref) ?? [])
-    .map((c): FilmCreditLine => {
-      const licence = asksForCredit(c.licence) ? LICENCE_LINKS[c.licence] : undefined;
-      return { text: c.credit, ...(licence ? { licence } : {}), imported: true };
+    .flatMap((ref): FilmCreditLine[] => {
+      const clip = clips.get(ref);
+      const sound = clip ?? shelved.get(ref);
+      if (!sound) return [];
+      const licence = asksForCredit(sound.licence) ? LICENCE_LINKS[sound.licence] : undefined;
+      return [
+        {
+          text: sound.credit,
+          ...(licence ? { licence } : {}),
+          ...(clip ? { imported: true } : {}),
+        },
+      ];
     })
     .sort((a, b) => a.text.localeCompare(b.text, 'en'));
 }
@@ -184,7 +206,7 @@ export function filmCredits(
   for (const section of creditsBySection([...items.values()]))
     blocks.push({ heading: heading(section.section), lines: grouped(section.lines, items) });
   for (const h of ['music', 'effects'] as const) {
-    const lines = soundLines(production, options.played?.[h] ?? []);
+    const lines = soundLines(production, options.played?.[h] ?? [], options.shelf ?? []);
     if (lines.length > 0) blocks.push({ heading: heading(h), lines });
   }
   const sound = production.manifest.audio.map((a) => a.label.trim()).filter((l) => l !== '');
