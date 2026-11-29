@@ -1,12 +1,55 @@
+import { nodeId, type Statement } from '@storystage/ast';
+import { exampleProduction, type Production } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
 import { shownSoundWords, soundWords } from './codeWords.ts';
-import { RAIN } from './testing.ts';
+import { addCue, shelfCueSound } from './music.ts';
+import { RAIN, SHELF_DOOR, SHELF_WAVES } from './testing.ts';
 
-// The film's sounds as the code editors word them (7.17).
+// The film's sounds as the code editors word them (7.17), and the shelf sounds it uses.
+
+const withRain = (p: Production): Production => ({
+  ...p,
+  manifest: { ...p.manifest, sounds: [RAIN] },
+});
+
+/** The example with Rain imported and, if given, a shelf sound cued in its first scene. */
+function film(cued?: typeof SHELF_WAVES): Production {
+  const p = withRain(exampleProduction());
+  if (!cued) return p;
+  const added = addCue(p, p.scenes[0]!.id, shelfCueSound(cued), 0);
+  if (!added.ok) throw new Error('not cued');
+  return added.production;
+}
+
+/** `p` with scene 1's script playing `sound` first. */
+function playing(p: Production, sound: string): Production {
+  const play: Statement = {
+    id: nodeId('cwplay'),
+    kind: 'call',
+    target: {
+      id: nodeId('cwpeng'),
+      kind: 'fieldRef',
+      target: { id: nodeId('cwthis'), kind: 'this' },
+      field: nodeId('scene1p'),
+    },
+    callee: { kind: 'story', name: 'playAudio' },
+    args: { audioSource: { id: nodeId('cwtext'), kind: 'text', value: sound } },
+    details: {},
+  };
+  const [first, ...rest] = p.program.types;
+  const method = { ...first!.methods[0]!, body: [play, ...first!.methods[0]!.body] };
+  return {
+    ...p,
+    program: {
+      ...p.program,
+      types: [{ ...first!, methods: [method, ...first!.methods.slice(1)] }, ...rest],
+    },
+  };
+}
 
 describe('soundWords', () => {
   it('offers each sound by its label, written as its id, for a sound only', () => {
-    const words = soundWords(() => [RAIN]);
+    const words = soundWords(() => ({ production: film(), shelf: [] }));
     expect(words.references?.('Audio')).toEqual([{ value: 'sn1', words: 'Rain' }]);
     expect(words.references?.('SceneId')).toEqual([]);
     expect(words.referenceWord?.('Audio', 'sn1')).toBe('Rain');
@@ -14,12 +57,39 @@ describe('soundWords', () => {
     expect(words.referenceWord?.('SceneId', 'sn1')).toBeUndefined();
   });
 
-  it('reads the film’s sounds each time, so one imported since is offered', () => {
-    const film = shownSoundWords([]);
-    const words = film.words;
+  it('offers the shelf sounds the film uses after its own, and names any shelf sound', () => {
+    const words = soundWords(() => ({
+      production: film(SHELF_WAVES),
+      shelf: [SHELF_WAVES, SHELF_DOOR],
+    }));
+    // Waves is a cue; Door creak isn't used, so it's found on the shelf, not in the menu.
+    expect(words.references?.('Audio')).toEqual([
+      { value: 'sn1', words: 'Rain' },
+      { value: SHELF_WAVES.id, words: 'Waves' },
+    ]);
+    expect(words.referenceWord?.('Audio', SHELF_DOOR.id)).toBe('Door creak');
+  });
+
+  it('offers a shelf sound a block plays, as it does one a cue plays', () => {
+    const words = soundWords(() => ({
+      production: playing(film(), SHELF_DOOR.id),
+      shelf: [SHELF_WAVES, SHELF_DOOR],
+    }));
+    expect(words.references?.('Audio')).toEqual([
+      { value: 'sn1', words: 'Rain' },
+      { value: SHELF_DOOR.id, words: 'Door creak' },
+    ]);
+  });
+
+  it('reads the film’s sounds and the shelf each time, so one imported or opened since is offered', () => {
+    const shown = shownSoundWords({ production: exampleProduction(), shelf: [] });
+    const words = shown.words;
     expect(words.references?.('Audio')).toEqual([]);
-    film.show([RAIN]);
-    expect(words.references?.('Audio')).toEqual([{ value: 'sn1', words: 'Rain' }]);
+    shown.show({ production: film(SHELF_WAVES), shelf: [SHELF_WAVES] });
+    expect(words.references?.('Audio')).toEqual([
+      { value: 'sn1', words: 'Rain' },
+      { value: SHELF_WAVES.id, words: 'Waves' },
+    ]);
     expect(words.referenceWord?.('Audio', 'sn1')).toBe('Rain');
   });
 });

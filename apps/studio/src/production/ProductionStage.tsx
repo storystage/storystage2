@@ -896,6 +896,7 @@ export function ProductionStage({
                     held={heldEditor}
                     modelName={(id) => models?.item(id)?.displayName ?? null}
                     {...(onReveal ? { onReveal } : {})}
+                    shelf={shelf}
                   />
                 </div>
                 {shownView === 'sound' && studio && sounds && (

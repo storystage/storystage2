@@ -43,6 +43,74 @@ const main = example.program.types
 const undoButton = (page: Page) => page.getByRole('button', { name: /^Undo/ });
 const redoButton = (page: Page) => page.getByRole('button', { name: /^Redo/ });
 
+/** Drops the penguin's "play" block below scene 1's last statement, in Blocks. */
+async function dropPlay(page: Page) {
+  // Blocks for the penguin, whose Sound blocks include "play".
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
+  const play = page
+    .locator('.blocklyFlyout')
+    .getByRole('option', { name: /^this, penguin, play, / });
+  await expect(play).toBeAttached();
+  // The palette scrolls inside Blockly: wheel over it until "play" is in the window.
+  const flyout = (await page.locator('.blocklyFlyout').first().boundingBox())!;
+  await page.mouse.move(flyout.x + flyout.width / 2, flyout.y + 100);
+  for (let i = 0; i < 40; i++) {
+    const at = (await play.boundingBox())!;
+    if (at.y > flyout.y + 40 && at.y + 40 < page.viewportSize()!.height) break;
+    await page.mouse.wheel(0, 200);
+    await page.waitForTimeout(50);
+  }
+  // Below the scene script's last statement, as production.e2e drops one.
+  const lastId = main.body.at(-1)!.id;
+  const last = (await page
+    .locator(`.blocklyDraggable[data-id="${lastId}"]`)
+    .first()
+    .boundingBox())!;
+  const from = (await play.boundingBox())!;
+  expect(from.y + 8, 'the play block is in the window').toBeLessThan(page.viewportSize()!.height);
+  expect(last.y + last.height + 6, 'the drop is in the window').toBeLessThan(
+    page.viewportSize()!.height,
+  );
+  await page.mouse.move(from.x + 8, from.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + 40, { steps: 5 });
+  await page.mouse.move(last.x + 8, last.y + last.height + 6, { steps: 10 });
+  await page.mouse.up();
+}
+
+/** Backstage with two sounds on its shelf, Waves and Door creak, and no models. */
+async function servingShelf(page: Page) {
+  const shelfSound = (id: string, displayName: string, length: number) => ({
+    id,
+    displayName,
+    themes: ['sea'],
+    files: { sound: `sounds/${id.split('/').at(-1)}.mp3` },
+    length,
+    bytes: 3,
+    licence: 'CC0-1.0',
+    credit: `${displayName} (CC0)`,
+    source: { url: 'https://sounds.example.org/' },
+    origin: 'shipped',
+  });
+  await page.route(
+    (url) => url.pathname.startsWith('/backstage/'),
+    (route) =>
+      route.request().url().endsWith('/backstage/backstage.json')
+        ? route.fulfill({
+            json: {
+              manifestVersion: '2.5.0',
+              items: [],
+              sounds: [
+                shelfSound('kenney/Music/waves', 'Waves', 30),
+                shelfSound('kenney/Effect/door-creak', 'Door creak', 1.5),
+              ],
+            },
+          })
+        : route.fulfill({ status: 404 }),
+  );
+}
+
 async function openSound(page: Page) {
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/?example');
@@ -182,38 +250,7 @@ test('a block plays a sound chosen by its name, which the Sound view then keeps'
   await expect(sound).toBeHidden();
   await page.locator('.pr-workspace').scrollIntoViewIfNeeded();
 
-  // Blocks for the penguin, whose Sound blocks include "play".
-  await page.getByRole('button', { name: /Blocks for/ }).click();
-  await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
-  const play = page
-    .locator('.blocklyFlyout')
-    .getByRole('option', { name: /^this, penguin, play, / });
-  await expect(play).toBeAttached();
-  // The palette scrolls inside Blockly: wheel over it until "play" is in the window.
-  const flyout = (await page.locator('.blocklyFlyout').first().boundingBox())!;
-  await page.mouse.move(flyout.x + flyout.width / 2, flyout.y + 100);
-  for (let i = 0; i < 40; i++) {
-    const at = (await play.boundingBox())!;
-    if (at.y > flyout.y + 40 && at.y + 40 < page.viewportSize()!.height) break;
-    await page.mouse.wheel(0, 200);
-    await page.waitForTimeout(50);
-  }
-  // Below the scene script's last statement, as production.e2e drops one.
-  const lastId = main.body.at(-1)!.id;
-  const last = (await page
-    .locator(`.blocklyDraggable[data-id="${lastId}"]`)
-    .first()
-    .boundingBox())!;
-  const from = (await play.boundingBox())!;
-  expect(from.y + 8, 'the play block is in the window').toBeLessThan(page.viewportSize()!.height);
-  expect(last.y + last.height + 6, 'the drop is in the window').toBeLessThan(
-    page.viewportSize()!.height,
-  );
-  await page.mouse.move(from.x + 8, from.y + 8);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 40, from.y + 40, { steps: 5 });
-  await page.mouse.move(last.x + 8, last.y + last.height + 6, { steps: 10 });
-  await page.mouse.up();
+  await dropPlay(page);
 
   // The cascade offers the film's sound by its name; the block shows the name, not its id.
   const menu = page.getByRole('menu');
@@ -233,6 +270,52 @@ test('a block plays a sound chosen by its name, which the Sound view then keeps'
   await expect(
     sound.getByText('rain is played in scene 1’s code. Change that block first.'),
   ).toBeVisible();
+});
+
+test('a block’s sound from the shelf: as the block is dropped, and from its ▾', async ({
+  page,
+}) => {
+  // The owner's choice of 29 Nov: From the shelf… opens the shelf dialog, from the drop's menu and
+  // from the block's own ▾.
+  await servingShelf(page);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/?example');
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible(LOADING);
+  await page.locator('.pr-workspace').scrollIntoViewIfNeeded();
+  await dropPlay(page);
+
+  // The film has no sounds: the menu offers the shelf.
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'From the shelf…' }).click();
+  const shelf = page.getByRole('dialog', { name: 'The sound shelf' });
+  await expect(menu).toBeHidden();
+  await shelf.getByRole('button', { name: 'Choose Door creak' }).click();
+  await expect(shelf).toBeHidden();
+  await expect(undoButton(page)).toHaveText(/^Undo: .*play Door creak/);
+  const workspace = page.locator('.pr-workspace');
+  await expect(workspace).toContainText('Door creak');
+  await expect(workspace).not.toContainText('kenney/');
+
+  // The block's ▾ offers the shelf sound the film now plays, and the shelf again.
+  await workspace.locator('.blocklyDropdownText', { hasText: 'Door creak' }).first().click();
+  const dropdown = page.locator('.blocklyDropDownDiv');
+  await expect(dropdown.getByRole('option', { name: 'Door creak' })).toBeVisible();
+  await dropdown.getByRole('option', { name: 'From the shelf…' }).click();
+  await shelf.getByRole('searchbox', { name: 'Find a sound' }).fill('waves');
+  await shelf.getByRole('button', { name: 'Choose Waves' }).click();
+  await expect(shelf).toBeHidden();
+  await expect(undoButton(page)).toHaveText(/^Undo: .*Waves/);
+  await expect(workspace).toContainText('Waves');
+
+  // Cancel changes nothing.
+  await workspace.locator('.blocklyDropdownText', { hasText: 'Waves' }).first().click();
+  await dropdown.getByRole('option', { name: 'From the shelf…' }).click();
+  await shelf.getByRole('button', { name: 'Cancel' }).click();
+  await expect(shelf).toBeHidden();
+  await expect(undoButton(page)).toHaveText(/^Undo: .*Waves/);
+  await expect(workspace).toContainText('Waves');
 });
 
 test('the tracks’ volumes change by a drag and by keys, each one undo step', async ({ page }) => {
@@ -501,36 +584,9 @@ async function addRainMusic(page: Page, sound: Locator) {
 test('music from the shelf: found, heard, added at the playhead and named on the timeline', async ({
   page,
 }) => {
-  // The owner's choice of 29 Nov: a shelf dialog. Backstage here has two sounds on its shelf and
-  // no models; the MP3s aren't there, so Play says it can't be played.
-  const shelfSound = (id: string, displayName: string, length: number) => ({
-    id,
-    displayName,
-    themes: ['sea'],
-    files: { sound: `sounds/${id.split('/').at(-1)}.mp3` },
-    length,
-    bytes: 3,
-    licence: 'CC0-1.0',
-    credit: `${displayName} (CC0)`,
-    source: { url: 'https://sounds.example.org/' },
-    origin: 'shipped',
-  });
-  await page.route(
-    (url) => url.pathname.startsWith('/backstage/'),
-    (route) =>
-      route.request().url().endsWith('/backstage/backstage.json')
-        ? route.fulfill({
-            json: {
-              manifestVersion: '2.5.0',
-              items: [],
-              sounds: [
-                shelfSound('kenney/Music/waves', 'Waves', 30),
-                shelfSound('kenney/Effect/door-creak', 'Door creak', 1.5),
-              ],
-            },
-          })
-        : route.fulfill({ status: 404 }),
-  );
+  // The owner's choice of 29 Nov: a shelf dialog. The MP3s aren't there, so Play says it can't
+  // be played.
+  await servingShelf(page);
   const sound = await openSound(page);
   await sound.getByRole('textbox', { name: 'Time' }).fill('2');
   await sound.getByRole('textbox', { name: 'Time' }).press('Enter');
