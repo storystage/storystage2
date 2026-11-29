@@ -113,9 +113,15 @@ export const SHELF_SOUND_LICENCES = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-3.0', 'publi
 
 /**
  * A shelf sound keeps within an import's limits (rule 3; production's `SOUND_LIMITS`, which its
- * tests hold to these), so it plays wherever an imported one does.
+ * tests hold to these), so it plays wherever an imported one does: at most 25 MB, and 10 minutes
+ * (`SHELF_SOUND_USUAL_SECONDS`). The owner allowed two pieces of music to run longer, whole
+ * (29 Nov 2026: Vltava and The Hebrides), so the manifest takes up to 15 minutes, and the shelf's
+ * build refuses anything over 10 that its list doesn't name as the owner's exception.
  */
-export const SHELF_SOUND_LIMITS = { seconds: 600, fileBytes: 25 * 1024 * 1024 } as const;
+export const SHELF_SOUND_LIMITS = { seconds: 900, fileBytes: 25 * 1024 * 1024 } as const;
+
+/** An import's longest, and a shelf sound's unless the owner has made an exception (rule 3). */
+export const SHELF_SOUND_USUAL_SECONDS = 600;
 
 /**
  * A sound on Backstage's shelf (2.5.0; spec 17 section 2b): openly licensed music or a sound
