@@ -192,8 +192,9 @@ export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>
   'check-and-export': {
     'open-screening': now((v) => v.mode === 'screening'),
     play: { kind: 'changed', value: (v) => v.screen.played },
-    // Compare with storyboard is always open, beside the film.
+    // A looking step: Compare with storyboard is always open, beside the film.
     compare: now((v) => v.mode === 'screening'),
+    // `flags` counts the flags not kept, so a frame that matches or has each flag kept passes.
     look: inScene1((p, s) => {
       const frames = p.frames.filter((f) => f.scene === s);
       return frames.every((f) => {
