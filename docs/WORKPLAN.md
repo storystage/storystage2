@@ -662,7 +662,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [x] 7.16 **The Pose panel's drag (0073):** the hand and foot handles of 5.9 in the scene view's Pose panel; one drag is one undo step. S5. **Built (26 Nov, this PR): Pose on the stage, a drag as one step, Esc, a tap choosing the joint, and Hands and feet by keys.** (C)
 - [ ] 7.17 **Sound in the studio (0076):**
     - **the Sound view:** a scene's music on a timeline: where it starts, its trim, fades, loop and volume, on the Music track; a clip can carry on over a scene cut until another starts (S5). **Built (25 Nov): the volumes (#686), the timeline with Add music… and the cue controls (#688), and dragging on it (#692); the timing from Rehearse (#713, #714, #727); and Rehearse playing the music and sounds (28 Nov, on S3's #728), with the music quieter under speech (28 Nov, on S2's #731 and S3's #740).**
-    - **the trim dialog on import:** a waveform with start and end handles, set once (S5). **Built (23 Nov), with Sounds in this film to reach it;**
+    - **the trim dialog on import:** a waveform with start and end handles, set once (S5). **Built (23 Nov), with Sounds in this film to reach it; where the sound came from, asked in it and changed from Sounds in this film (29 Nov, on S4's #751);**
     - **`playAudio`'s choice of sound:** in Blocks (S5), and in Tiles (S6). **Built in both (24 Nov): the studio gives both editors and the shared cascade the film's imported sounds by name; in Blocks a sound is a chip with ▾.**
 
     (C)

@@ -145,6 +145,61 @@ describe('SoundView: sounds in this film', () => {
   });
 });
 
+describe('SoundView: where a sound came from (spec 03 section 1.7)', () => {
+  it('says each sound’s licence in the list', () => {
+    open(withSound(exampleProduction(), RAIN));
+    expect(within(list()).getByRole('listitem').textContent).toContain('Not sure');
+  });
+
+  it('changes it as one undo step, with its credit made again', async () => {
+    const user = userEvent.setup();
+    const { studio, onAnnounce } = open(withSound(exampleProduction(), RAIN));
+    await user.click(screen.getByRole('button', { name: 'Where Rain came from…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Where Rain came from' });
+    expect(
+      (within(dialog).getByRole('radio', { name: /Not sure/ }) as HTMLInputElement).checked,
+    ).toBe(true);
+    await user.click(within(dialog).getByRole('radio', { name: /Made it myself/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(studio().production.manifest.sounds?.[0]).toMatchObject({
+      licence: 'own-work',
+      credit: 'Rain, made by our class',
+    });
+    expect(studio().undoLabel).toBe('Change where Rain came from');
+    expect(onAnnounce).toHaveBeenCalledWith('Change where Rain came from');
+    act(() => studio().undo());
+    expect(studio().production.manifest.sounds?.[0]?.licence).toBe('not-sure');
+  });
+
+  it('keeps the page it had, and says what is missing without changing anything', async () => {
+    const user = userEvent.setup();
+    const paged = {
+      ...RAIN,
+      licence: 'CC0-1.0' as const,
+      source: { url: 'https://a.example/rain' },
+    };
+    const { studio } = open(withSound(exampleProduction(), paged));
+    await user.click(screen.getByRole('button', { name: 'Where Rain came from…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Where Rain came from' });
+    expect(within(dialog).getByRole('textbox', { name: 'Where is it from?' })).toHaveProperty(
+      'value',
+      'https://a.example/rain',
+    );
+    await user.click(within(dialog).getByRole('radio', { name: /^CC BY Free, give credit/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(within(dialog).getByRole('alert').textContent).toContain('name who made the sound');
+    expect(studio().production.manifest.sounds?.[0]).toEqual(paged);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('isn’t offered in a film that can’t be changed', () => {
+    open(withSound(exampleProduction(), RAIN), { readOnly: true });
+    expect(screen.queryByRole('button', { name: 'Where Rain came from…' })).toBeNull();
+  });
+});
+
 describe('SoundView: importing', () => {
   it('trims a picked file, then adds it as one undo step with its bytes kept', async () => {
     const user = userEvent.setup();
@@ -154,6 +209,7 @@ describe('SoundView: importing', () => {
     expect(within(dialog).getByRole('textbox', { name: 'Name' })).toHaveProperty('value', 'rain');
     within(dialog).getByRole('slider', { name: 'Start' }).focus();
     await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    await user.click(within(dialog).getByRole('radio', { name: /Not sure/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Add sound' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     const added = studio().production.manifest.sounds?.[0];
@@ -178,6 +234,23 @@ describe('SoundView: importing', () => {
     await user.upload(fileInput(), wavFile('Rain.wav'));
     const dialog = await screen.findByRole('dialog', { name: 'Trim your sound' });
     expect(within(dialog).getByRole('textbox', { name: 'Name' })).toHaveProperty('value', 'Rain 2');
+  });
+
+  it('credits the sound by the name it ends up with, a number given on Add included', async () => {
+    const user = userEvent.setup();
+    const { studio } = open(withSound(exampleProduction(), RAIN));
+    await user.upload(fileInput(), wavFile('wind.wav'));
+    const dialog = await screen.findByRole('dialog', { name: 'Trim your sound' });
+    const name = within(dialog).getByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'Rain');
+    await user.click(within(dialog).getByRole('radio', { name: /Made it myself/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add sound' }));
+    expect(studio().production.manifest.sounds?.[1]).toMatchObject({
+      label: 'Rain 2',
+      licence: 'own-work',
+      credit: 'Rain 2, made by our class',
+    });
   });
 
   it('names a file with no name by the id it is given, not one it was going to have', async () => {
@@ -507,7 +580,8 @@ describe('SoundView: adding music', () => {
     ).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Import a sound…' }));
     await user.upload(fileInput(), wavFile('rain.wav'));
-    await user.click(await screen.findByRole('button', { name: 'Add sound' }));
+    await user.click(await screen.findByRole('radio', { name: /Not sure/ }));
+    await user.click(screen.getByRole('button', { name: 'Add sound' }));
     expect(studio().production.manifest.sounds).toHaveLength(1);
     expect(firstMusic(studio())).toEqual([rainAt(0, { to: 4 })]);
     expect(studio().undoLabel).toBe('Add music rain');
