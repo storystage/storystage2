@@ -1,0 +1,22 @@
+{
+  "name": "@storystage/fake-claude",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Fake Claude server replaying recorded streams, and the evaluation set's checks. All Prompter tests use it; no live key in CI.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@storystage/ast": "workspace:*",
+    "@storystage/backstage": "workspace:*",
+    "@storystage/production": "workspace:*",
+    "@storystage/prompter": "workspace:*",
+    "@storystage/staging": "workspace:*",
+    "@storystage/story-api": "workspace:*"
+  }
+}

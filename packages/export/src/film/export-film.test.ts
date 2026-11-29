@@ -1,0 +1,513 @@
+import { nodeId, type Statement } from '@storystage/ast';
+import {
+  exampleProduction,
+  withSceneMusic,
+  withSound,
+  type Production,
+} from '@storystage/production';
+import {
+  inMemoryPorts,
+  serve,
+  type FromRuntime,
+  type Port,
+  type Timers,
+  type ToRuntime,
+} from '@storystage/runtime';
+import { FakeStage } from '@storystage/stage/testing';
+import { STORY_LIBRARY, micros, type BackstageId } from '@storystage/story-api';
+import { describe, expect, it } from 'vitest';
+import type { AudioChunk, EncoderBackend, Frame, SessionConfig } from '../encoder/backend.ts';
+import { ExportError } from '../encoder/export-mp4.ts';
+import {
+  EXPORT_VIEWER_WAIT,
+  FilmRefused,
+  distributionProblems,
+  exportFilm,
+  type ExportFilmOptions,
+  type ExportProgress,
+  type FilmModel,
+} from './export-film.ts';
+import type { FramePart } from './overlay.ts';
+import type { FilmSounds } from './mix.ts';
+import type { FilmVoices, VoicedLine } from './soundtrack.ts';
+
+const settle = async () => {
+  for (let i = 0; i < 50; i++) await Promise.resolve();
+};
+
+/** A backend that keeps nothing but counts: what the "device" encodes. */
+function backend(canAudio = true) {
+  const log = {
+    config: null as SessionConfig | null,
+    frames: 0,
+    opened: 0,
+    cancelled: false,
+    audio: [] as AudioChunk[],
+  };
+  const b: EncoderBackend = {
+    canEncodeVideo: async () => true,
+    canEncodeAudio: async () => canAudio,
+    open: async (config) => {
+      log.config = config;
+      log.opened++;
+      return {
+        addFrame: async () => {
+          log.frames++;
+        },
+        addAudio: async (chunk) => {
+          log.audio.push(chunk);
+        },
+        finish: async () => new ArrayBuffer(8),
+        cancel: async () => {
+          log.cancelled = true;
+        },
+      };
+    },
+  };
+  return { backend: b, log };
+}
+
+const PENGUIN: FilmModel = {
+  id: 'example/Flyer/penguin' as BackstageId,
+  section: 'cast',
+  licence: 'CC0-1.0',
+  credit: 'Penguin by Kenney (CC0)',
+  origin: 'shipped',
+  displayName: 'Penguin',
+};
+
+function setup(over: Partial<ExportFilmOptions> = {}, model: FilmModel = PENGUIN, canAudio = true) {
+  let started = 0;
+  let ended = 0;
+  const parts: FramePart[] = [];
+  const encoder = backend(canAudio);
+  const options: ExportFilmOptions = {
+    production: exampleProduction(),
+    find: (id) => (id === model.id ? model : undefined),
+    stage: new FakeStage(),
+    startWorker: () => {
+      started++;
+      const { main, worker } = inMemoryPorts();
+      const timers: Timers = { now: () => 0, every: () => () => undefined };
+      serve(worker, STORY_LIBRARY, timers);
+      const port: Port<ToRuntime, FromRuntime> = main;
+      return { port, terminate: () => ended++ };
+    },
+    seed: 1,
+    compositor: (size) => {
+      // One frame-sized buffer, reused: the encoder checks every frame is the film's size.
+      const frame: Frame = {
+        kind: 'rgba',
+        width: size.width,
+        height: size.height,
+        data: new Uint8ClampedArray(size.width * size.height * 4),
+      };
+      return {
+        frame: (part) => {
+          parts.push(part);
+          return frame;
+        },
+      };
+    },
+    backend: encoder.backend,
+    ...over,
+  };
+  return { options, parts, encoder, workers: () => ({ started, ended }) };
+}
+
+describe('exportFilm', () => {
+  it('draws the title card, the film and the credits, frame by frame at 30 a second', async () => {
+    await settle();
+    const { options, parts, encoder, workers } = setup();
+    const film = await exportFilm(options);
+    expect(encoder.log.frames).toBe(parts.length);
+    expect(parts.length).toBe(Math.round(film.seconds * 30));
+    const kinds = parts.map((p) => p.kind);
+    expect(kinds.slice(0, 120).every((k) => k === 'title')).toBe(true);
+    expect(kinds[120]).toBe('film');
+    expect(kinds.at(-1)).toBe('credits');
+    // In order: title, then film, then credits, never back.
+    const order = kinds.filter((k, i) => k !== kinds[i - 1]);
+    expect(order).toEqual(['title', 'film', 'credits']);
+    expect(workers().ended).toBe(workers().started);
+  });
+
+  it('starts with the film when the title card is off', async () => {
+    await settle();
+    const { options, parts } = setup({ titleCard: false });
+    await exportFilm(options);
+    expect(parts[0]!.kind).toBe('film');
+  });
+
+  it('puts the captions on the picture and in the files, timed from the film start', async () => {
+    await settle();
+    const { options, parts } = setup();
+    const film = await exportFilm(options);
+    const withWords = parts.filter((p) => p.kind === 'film' && p.captions.length > 0);
+    expect(withWords.length).toBeGreaterThan(0);
+    expect(withWords[0]).toMatchObject({ captions: ['PIP: Oh no, the ice is moving!'] });
+    expect(film.vtt).toContain('00:00:04.000 --> ');
+    expect(film.vtt).toContain('PIP: Oh no, the ice is moving!');
+    expect(film.srt).toContain('00:00:04,000 --> ');
+  });
+
+  it('leaves the captions off the picture when asked, and still writes the files', async () => {
+    await settle();
+    const { options, parts } = setup({ captionsOnPicture: false });
+    const film = await exportFilm(options);
+    expect(parts.some((p) => p.kind === 'film' && p.captions.length > 0)).toBe(false);
+    expect(film.vtt).toContain('PIP: Oh no, the ice is moving!');
+  });
+
+  it('makes 720p by default, and 1080p when asked', async () => {
+    await settle();
+    const small = setup();
+    await exportFilm(small.options);
+    expect(small.encoder.log.config).toMatchObject({ width: 1280, height: 720, fps: 30 });
+    const big = setup({ resolution: '1080p' });
+    await exportFilm(big.options);
+    expect(big.encoder.log.config).toMatchObject({ width: 1920, height: 1080 });
+  });
+
+  it('names the files after the title', async () => {
+    await settle();
+    const p = exampleProduction();
+    const { options } = setup({
+      production: { ...p, manifest: { ...p.manifest, title: 'Pip: the "Lost" Penguin?' } },
+    });
+    expect((await exportFilm(options)).name).toBe('Pip the Lost Penguin');
+  });
+
+  it('refuses before it starts when a model may not leave the school, naming it', async () => {
+    await settle();
+    const { options, encoder, workers } = setup({}, { ...PENGUIN, licence: 'CC-BY-NC-4.0' });
+    const refused = await exportFilm(options).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(FilmRefused);
+    expect((refused as FilmRefused).reasons[0]).toMatch(
+      /Penguin may only be used for non-commercial work/,
+    );
+    expect(encoder.log.opened).toBe(0);
+    expect(workers().started).toBe(0);
+  });
+
+  it('refuses a film that stops with an error, in plain words', async () => {
+    await settle();
+    const p = exampleProduction();
+    const [first, ...rest] = p.program.types;
+    const method = first!.methods[0]!;
+    const bad = {
+      ...method,
+      body: [
+        {
+          id: 'badbad',
+          kind: 'call',
+          target: {
+            id: 'badtgt',
+            kind: 'fieldRef',
+            target: { id: 'badslf', kind: 'this' },
+            field: 'scene1p',
+          },
+          callee: { kind: 'story', name: 'say' },
+          args: { text: { id: 'badnum', kind: 'number', value: 3 } },
+          details: {},
+        },
+      ],
+    } as unknown as typeof method;
+    const broken: Production = {
+      ...p,
+      program: { ...p.program, types: [{ ...first!, methods: [bad] }, ...rest] },
+    };
+    const { options, encoder } = setup({ production: broken });
+    const refused = await exportFilm(options).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(FilmRefused);
+    expect((refused as FilmRefused).reasons[0]).toMatch(/can't use/);
+    expect(encoder.log.opened).toBe(0);
+  });
+
+  it('stops at once when cancelled, keeps nothing, and ends its workers', async () => {
+    await settle();
+    const controller = new AbortController();
+    const { options, workers } = setup({
+      signal: controller.signal,
+      onProgress: (p) => {
+        if (p.step === 'frames' && p.fraction > 0.2) controller.abort();
+      },
+    });
+    const stopped = await exportFilm(options).catch((e: unknown) => e);
+    expect(stopped).toBeInstanceOf(ExportError);
+    expect((stopped as ExportError).code).toBe('cancelled');
+    expect(workers().ended).toBe(workers().started);
+  });
+
+  it('reports progress in three steps: frames, credits, then saving', async () => {
+    await settle();
+    const seen: ExportProgress[] = [];
+    const { options } = setup({ onProgress: (p) => seen.push(p) });
+    await exportFilm(options);
+    const steps = seen.map((p) => p.step).filter((s, i, all) => s !== all[i - 1]);
+    expect(steps).toEqual(['frames', 'credits', 'saving']);
+    expect(seen.at(-1)!.fraction).toBe(1);
+  });
+
+  it('stops at the length cap and says so', async () => {
+    await settle();
+    const { options } = setup({ limit: micros(1) });
+    const film = await exportFilm(options);
+    expect(film.capped).toBe(true);
+  });
+
+  it('waits 5 seconds for a scene that waits on the viewer', () => {
+    expect(EXPORT_VIEWER_WAIT).toBe(micros(5));
+  });
+});
+
+/** The example with the penguin speaking a line at the end of scene 1 (spec 06, 4.7). */
+function speaking(): Production {
+  const p = exampleProduction();
+  const [type1, ...types] = p.program.types;
+  const [method, ...methods] = type1!.methods;
+  const speak: Statement = {
+    id: nodeId('speakexb'),
+    kind: 'call',
+    target: {
+      id: nodeId('speakexr'),
+      kind: 'fieldRef',
+      target: { id: nodeId('speakexs'), kind: 'this' },
+      field: nodeId('scene1p'),
+    },
+    callee: { kind: 'story', name: 'speakLine' },
+    args: { text: { id: nodeId('speakexx'), kind: 'text', value: 'Wait for me!' } },
+    details: { duration: { id: nodeId('speakexd'), kind: 'number', value: 2 } },
+  };
+  return {
+    ...p,
+    program: {
+      ...p.program,
+      types: [
+        { ...type1!, methods: [{ ...method!, body: [...method!.body, speak] }, ...methods] },
+        ...types,
+      ],
+    },
+  };
+}
+
+/** Voices that give each line a steady 0.5 for its time, or nothing for the words in `silent`. */
+function fakeVoices(silent: readonly string[] = []) {
+  const prepared: VoicedLine[][] = [];
+  const voices: FilmVoices = {
+    sampleRate: 24_000,
+    prepare: async (lines) => void prepared.push([...lines]),
+    sound: (l) =>
+      silent.includes(l.text)
+        ? undefined
+        : new Float32Array(Math.round(l.seconds * 24_000)).fill(0.5),
+  };
+  return { voices, prepared };
+}
+
+describe('exportFilm: the speak lines’ sound (spec 08 section 4)', () => {
+  it('prepares the voices first, as its own step, then encodes one track at 48 kHz', async () => {
+    await settle();
+    const seen: ExportProgress[] = [];
+    const { voices, prepared } = fakeVoices();
+    const { options, encoder } = setup({
+      production: speaking(),
+      voices,
+      onProgress: (p) => seen.push(p),
+    });
+    const film = await exportFilm(options);
+    expect(prepared).toEqual([[expect.objectContaining({ text: 'Wait for me!', seconds: 2 })]]);
+    expect(seen[0]!.step).toBe('voices');
+    expect(encoder.log.config?.audio).toEqual({ codec: 'aac', channels: 1, sampleRate: 48_000 });
+    const samples = encoder.log.audio.reduce((n, c) => n + c.channels[0]!.length, 0);
+    expect(samples).toBe(Math.round(film.seconds * 48_000));
+    expect(encoder.log.audio.some((c) => c.channels[0]!.some((s) => s > 0.4))).toBe(true);
+    expect(film.sound).toEqual({ voiced: 1, silent: 0, unencoded: false, unplayed: 0 });
+  });
+
+  it('leaves a line with no sound silent, with no track when no line is voiced', async () => {
+    await settle();
+    const { voices } = fakeVoices(['Wait for me!']);
+    const { options, encoder } = setup({ production: speaking(), voices });
+    const film = await exportFilm(options);
+    expect(encoder.log.config?.audio).toBeNull();
+    expect(film.sound).toEqual({ voiced: 0, silent: 1, unencoded: false, unplayed: 0 });
+    expect(film.vtt).toContain('Wait for me!');
+  });
+
+  it('saves the film silent, and says so, on a device that can’t encode AAC', async () => {
+    await settle();
+    const { voices } = fakeVoices();
+    const { options, encoder } = setup({ production: speaking(), voices }, PENGUIN, false);
+    const film = await exportFilm(options);
+    expect(encoder.log.config?.audio).toBeNull();
+    expect(film.sound).toEqual({ voiced: 1, silent: 0, unencoded: true, unplayed: 0 });
+  });
+
+  it('counts speak lines as silent when the studio has no voices', async () => {
+    await settle();
+    const { options } = setup({ production: speaking() });
+    expect((await exportFilm(options)).sound).toEqual({
+      voiced: 0,
+      silent: 1,
+      unencoded: false,
+      unplayed: 0,
+    });
+  });
+
+  it('has no sound to speak of for a film with no speak lines, and prepares nothing', async () => {
+    await settle();
+    const { voices, prepared } = fakeVoices();
+    const { options, encoder } = setup({ voices });
+    const film = await exportFilm(options);
+    expect(prepared).toEqual([]);
+    expect(film.sound).toBeNull();
+    expect(encoder.log.config?.audio).toBeNull();
+  });
+});
+
+/** The example with a knock played at the start of scene 1, and the same clip as its music. */
+function playing(): Production {
+  const clip = {
+    id: 'sn1',
+    file: 'sn1.wav',
+    label: 'Knock',
+    length: 4,
+    bytes: 1000,
+    trim: { start: 0, end: 1 },
+    licence: 'own-work' as const,
+    credit: 'Knock, made for this film',
+  };
+  const p = withSound(exampleProduction(), clip);
+  const [type1, ...types] = p.program.types;
+  const [method, ...methods] = type1!.methods;
+  const play: Statement = {
+    id: nodeId('knockexb'),
+    kind: 'call',
+    target: { id: nodeId('knockexs'), kind: 'this' },
+    callee: { kind: 'story', name: 'playAudio' },
+    args: { audioSource: { id: nodeId('knockexx'), kind: 'text', value: 'sn1' } },
+    details: {},
+  };
+  const withPlay: Production = {
+    ...p,
+    program: {
+      ...p.program,
+      types: [
+        { ...type1!, methods: [{ ...method!, body: [play, ...method!.body] }, ...methods] },
+        ...types,
+      ],
+    },
+  };
+  const scene = p.manifest.runningOrder[0]!.scene;
+  return withSceneMusic(withPlay, scene, [
+    {
+      sound: 'sn1',
+      start: 0,
+      from: 0,
+      to: 1,
+      fadeIn: 0,
+      fadeOut: 0,
+      loop: true,
+      volume: 1,
+      carriesOn: false,
+    },
+  ]);
+}
+
+/** Decoded files: each a steady 0.5 for 4 seconds at 44.1 kHz. */
+function fakeSounds() {
+  const prepared: string[][] = [];
+  const sounds: FilmSounds = {
+    prepare: async (names) => void prepared.push([...names]),
+    sound: () => ({ samples: new Float32Array(4 * 44_100).fill(0.5), sampleRate: 44_100 }),
+  };
+  return { sounds, prepared };
+}
+
+describe('exportFilm: Sound FX and music (decision 0076)', () => {
+  it('prepares the film’s sound files, then mixes them into the track at 48 kHz', async () => {
+    await settle();
+    const { sounds, prepared } = fakeSounds();
+    const { options, encoder } = setup({ production: playing(), sounds });
+    const film = await exportFilm(options);
+    expect(prepared).toEqual([['sn1']]);
+    expect(encoder.log.config?.audio).toEqual({ codec: 'aac', channels: 1, sampleRate: 48_000 });
+    expect(encoder.log.audio.some((c) => c.channels[0]!.some((v) => v > 0.3))).toBe(true);
+    expect(film.sound).toEqual({ voiced: 0, silent: 0, unencoded: false, unplayed: 0 });
+  });
+
+  it('has no track when the studio gives no files, as nothing is heard', async () => {
+    await settle();
+    const { options, encoder } = setup({ production: playing() });
+    const film = await exportFilm(options);
+    expect(encoder.log.config?.audio).toBeNull();
+    // The knock and the music cue, both silent.
+    expect(film.sound).toEqual({ voiced: 0, silent: 0, unencoded: false, unplayed: 2 });
+  });
+
+  it('credits the sounds it plays, with the models', async () => {
+    await settle();
+    const { options, parts } = setup({ production: playing() });
+    await exportFilm(options);
+    const credits = parts.find((p) => p.kind === 'credits');
+    const blocks = credits?.kind === 'credits' ? credits.blocks : [];
+    // The knock is a Sound FX and the music cue, so it's credited once, as music.
+    expect(blocks.find((b) => b.heading === 'Music')?.lines).toEqual([
+      { text: 'Knock, made for this film', imported: true },
+    ]);
+    expect(blocks.some((b) => b.heading === 'Sound effects')).toBe(false);
+  });
+
+  it('refuses a sound that may not leave the school, naming it, before it starts', async () => {
+    await settle();
+    const p = playing();
+    const unsure: Production = {
+      ...p,
+      manifest: {
+        ...p.manifest,
+        sounds: p.manifest.sounds!.map((c) => ({
+          ...c,
+          label: 'Birdsong',
+          licence: 'not-sure' as const,
+          credit: 'Birdsong, source not checked',
+        })),
+      },
+    };
+    const { options, workers } = setup({ production: unsure });
+    const refused = await exportFilm(options).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(FilmRefused);
+    expect((refused as FilmRefused).reasons).toEqual([
+      "Birdsong's licence isn't set yet. Set where it came from in Sound, then export again.",
+    ]);
+    expect(workers().started).toBe(0);
+  });
+});
+
+describe('distributionProblems: sounds (decision 0076, format 1.11.0)', () => {
+  const withLicence = (licence: 'CC-BY-NC-4.0' | 'not-sure' | 'CC0-1.0') => {
+    const p = playing();
+    return {
+      ...p,
+      manifest: {
+        ...p.manifest,
+        sounds: p.manifest.sounds!.map((c) => ({ ...c, licence, credit: 'Knock' })),
+      },
+    } satisfies Production;
+  };
+  const find = (): FilmModel | undefined => PENGUIN;
+
+  it('names a non-commercial sound the film uses, as a model is named', () => {
+    expect(distributionProblems(withLicence('CC-BY-NC-4.0'), find)).toEqual([
+      'Knock may only be used for non-commercial work, so this film can be shown in school but not shared outside it.',
+    ]);
+  });
+
+  it('lets a sound with a licence that allows it go, and one the film doesn’t use', () => {
+    expect(distributionProblems(withLicence('CC0-1.0'), find)).toEqual([]);
+    const unused = withSound(exampleProduction(), {
+      ...withLicence('not-sure').manifest.sounds![0]!,
+    });
+    expect(distributionProblems(unused, find)).toEqual([]);
+  });
+});

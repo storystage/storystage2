@@ -1,0 +1,18 @@
+{
+  "source": "file",
+  "trusted": true,
+  "diagnostic": null,
+  "set": ["prompter.planOnly", "prompter.dailyCap", "editor.locked"],
+  "prompter": {
+    "level": "planOnly",
+    "voiceInput": true,
+    "dailyCap": 20,
+    "capAction": "explainOnly"
+  },
+  "storyboard": { "allowImportedWithoutStoryboard": false },
+  "editor": { "default": "blocks", "locked": true },
+  "study": { "enabled": false },
+  "speech": { "dictation": true },
+  "backstage": { "import": "teacher", "search": true },
+  "update": { "channel": "stable", "pin": null }
+}
