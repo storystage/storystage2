@@ -85,7 +85,7 @@ A check passes or fails. `code` checks read the production and the tool calls, s
 | `facing` | code | The two objects roughly face each other (`$1`, `$2`: the first and second objects added) |
 | `near` | code | The two objects are within `max_metres` |
 | `property` | code | An object has that paint or opacity |
-| `method_has_call` | code | The scene's method calls that block on that object (`min` times, default 1) |
+| `method_has_call` | code | The scene's method calls that block on that object (`min` times, default 1). The block may be a list, any of which will do |
 | `joint_call` | code | A block on that joint of that object, such as `turn` on the penguin's `head` (spec 04, section 6.11) |
 | `method_order` | code | Those blocks appear in that order (an item may be a list, any of which will do) |
 | `calls_own_move` | code | A new block calls that procedure of the learner's on that object, with those `values` by input name |

@@ -311,7 +311,7 @@ Adds one procedure call to a method.
 |---|---|---|
 | `method` | string | The method's name in the program text |
 | `parent_block` | string, optional | Id of a control block; default is the method's body |
-| `position` | string | `end`, or a whole number as text |
+| `position` | string | `end`, or a whole number as text. A step's words go above its block as a comment, which takes a place too (section 6.10) |
 | `target` | string | An object name, `this` for the scene, or one of an object's joints as `object.joint` (`penguin.head`, section 6.11) |
 | `procedure` | string | A Story API procedure (`move`, `turn`, `say`, `moveTo`, `turnToFace`), or the name of one of the learner's own (section 6.9) |
 | `arguments` | list of `{name, value}` | Required parameters |
@@ -985,7 +985,7 @@ Section 6.4 holds an event's objects and number to its step. Three more things:
 
 **Chosen by the owner on 29 Nov 2026.** anim-06, "The camera should look at the penguin, then the penguin turns its head", can't be built: `insert_statement`'s target was said to take "a joint in the catalog's form", but the runner only took an object's name or `this`. The Story API has the joint (`JointedModel.getJoint(joint: JointId) -> Joint`, and a `Joint` is `Turnable`), and the runtime runs it (`tr1.test.ts`, anim-06). **The editors show one** since S5's #804 (29 Nov): before it, in Blocks the joint became `ss_enum_JointId`, which no block defined, so a method holding a joint turn wouldn't open, and the studio gave neither editor the model's joints for its menus.
 
-**How a joint is written.** `object.joint`: the object's name in the program, a full stop, and the joint's id exactly as the model's joint set lists it in `<backstage_data>` or `find_models` (`penguin.head`, `fox.leftEar`). An object's name can't hold a full stop, so it can't be mistaken for one. It goes in a plan step's `actor` and in `insert_statement`'s `target`, and a plan's words read it as the editors do ("penguin head turn left 0.25"). A step's `target`, and an input that takes an object, still name whole objects.
+**How a joint is written.** `object.joint`: the object's name in the program, a full stop, and the joint's id exactly as the model's joint set lists it in `<backstage_data>` or `find_models` (`penguin.head`, `fox.leftEar`). An object's name can't hold a full stop, so it can't be mistaken for one. It goes in a plan step's `actor` and in `insert_statement`'s `target`, and a plan's words read it as the editors do, with the Story API's possessive ("penguin’s head turn left 0.25", `joinPhrase`, S6's #809). A step's `target`, and an input that takes an object, still name whole objects.
 
 **What is built.** `self.penguin.getJoint(joint=JointId.head).turn(...)` in the program text: a call whose target is a `getJoint` function call on the object, with the joint as a `JointId` enum node, as the Story API's editing menus (`cascade.ts`) make it. Its procedures are a `Joint`'s, which are `Turnable`'s (`turn`, `roll`, `turnToFace`, `pointAt` and the rest): a joint turns but doesn't move.
 
@@ -998,12 +998,13 @@ Section 6.4 holds an event's objects and number to its step. Three more things:
 
 The build matches the plan (6.4) on the joint too: a step for `penguin.head` isn't built as a turn of the whole penguin, or of another joint.
 
-**Evaluation.** anim-06 gets its own start, `backstage-penguin`: the `penguin` start with Backstage's penguin (`sketchfab/Flyer/penguin`, joint set J30, with `head`). A new code check, `joint_call`, wants a `turn` on the penguin's `head`. anim-06 came over from StoryStage 1, whose rows keep their start and checks so results stay comparable. The owner allowed this one row both, because the made-up `example/Flyer/penguin` has no Backstage line and so no joints.
+**Evaluation.** anim-06 gets its own start, `backstage-penguin`: the `penguin` start with Backstage's penguin (`sketchfab/Flyer/penguin`, joint set J30, with `head`). A new code check, `joint_call`, wants a `turn` on the penguin's `head`. anim-06 came over from StoryStage 1, whose rows keep their start and checks so results stay comparable. The owner allowed this one row both, because the made-up `example/Flyer/penguin` has no Backstage line and so no joints. Its camera check takes `pointAt` or `turnToFace`, as either has the camera look at the penguin: in the owner's live run of 29 Nov, Claude turned the camera to face it (the owner, 29 Nov).
 
 | Who | What |
 |---|---|
 | S7 | The written form, the checks, the build, the tool and prompt words, the pins, and the evaluation row |
-| S5 | A joint field in Blocks, the model's joints (`jointsOf`, `jointWord`) given to Blocks and Tiles, and a check of Tiles' menu (#804, merged); then the step editor's words for a joint actor ("penguin's head") |
+| S5 | A joint field in Blocks, the model's joints (`jointsOf`, `jointWord`) given to Blocks and Tiles, and a check of Tiles' menu (#804, merged); then the step editor's words for a joint actor ("penguin’s head", #813, merged) |
+| S6 | The possessive in the editors' words, "penguin’s head" (`joinPhrase`, Story API 0.12.1, #809, merged) |
 | S8 | Checks the pins |
 
 ## 7. Errors
