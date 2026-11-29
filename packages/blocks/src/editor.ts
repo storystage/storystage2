@@ -208,7 +208,15 @@ export type VariableType = (typeof VARIABLE_TYPES)[number];
 /** The Blocks editor, with the palette's object and tab, which the studio's picker sets. */
 export interface BlocksEditor extends CodeEditor {
   setPalette(target: Expression, tab: PaletteTab): void;
+  /**
+   * Scrolls the palette so the block drawn by `el` is in view, for Learn's Show me where: the
+   * palette is Blockly's flyout, which the page can't scroll. False if `el` isn't in the palette.
+   */
+  revealInPalette(el: Element): boolean;
 }
+
+/** Room left above a block the palette is scrolled to, in pixels. */
+const REVEAL_ROOM = 24;
 
 /**
  * Blockly 13 gives each connection's highlight a `figure` role, including inside the palette's
@@ -763,6 +771,20 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       target = next;
       tab = nextTab;
       updatePalette();
+    },
+
+    revealInPalette(el: Element) {
+      const palette = ws?.getFlyout()?.getWorkspace();
+      const block = palette?.getTopBlocks(false).find((b) => b.getSvgRoot().contains(el));
+      if (!palette || !block) return false;
+      // Already in view: left where it is.
+      const view = palette.getParentSvg().getBoundingClientRect();
+      const drawn = block.getSvgRoot().getBoundingClientRect();
+      if (drawn.top >= view.top && drawn.bottom <= view.bottom) return true;
+      // Near the top of the palette (`scroll` takes the canvas's offset, so it's negative).
+      const y = block.getRelativeToSurfaceXY().y * palette.scale;
+      palette.scroll(palette.scrollX, REVEAL_ROOM - y);
+      return true;
     },
 
     openMethod(method: NodeId) {

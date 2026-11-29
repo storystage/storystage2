@@ -46,28 +46,34 @@ export function nameOf(el: Element): string {
   return textOf(el);
 }
 
-/** The first shown element matching `selector` whose name is `name` (or starts with it). */
+/** The first shown element matching `selector` whose name is `name` (or holds it). */
 function named(
   root: ParentNode,
   selector: string,
   name: string,
-  how: 'is' | 'starts' = 'is',
+  how: 'is' | 'holds' = 'is',
 ): Element | null {
   for (const el of root.querySelectorAll(selector)) {
     if (!shown(el)) continue;
     const n = nameOf(el);
-    if (how === 'is' ? n === name : n.startsWith(name)) return el;
+    if (how === 'is' ? n === name : n.includes(name)) return el;
   }
   return null;
 }
 
 const BUTTON = 'button, [role="button"]';
-const tab = (mode: 'storyboard' | 'production' | 'screening'): Finder => (doc) =>
-  named(doc, '[role="tab"]', messages.t(`mode.${mode}`));
-const button = (key: Parameters<typeof words.t>[0]): Finder => (doc) =>
-  named(doc, BUTTON, words.t(key));
-const box = (key: Parameters<typeof words.t>[0]): Finder => (doc) =>
-  named(doc, 'input, textarea', words.t(key));
+const tab =
+  (mode: 'storyboard' | 'production' | 'screening'): Finder =>
+  (doc) =>
+    named(doc, '[role="tab"]', messages.t(`mode.${mode}`));
+const button =
+  (key: Parameters<typeof words.t>[0]): Finder =>
+  (doc) =>
+    named(doc, BUTTON, words.t(key));
+const box =
+  (key: Parameters<typeof words.t>[0]): Finder =>
+  (doc) =>
+    named(doc, 'input, textarea', words.t(key));
 
 /** A Blocks or Tiles palette's entry for one of the story's blocks, such as `say`. */
 const palette =
@@ -82,7 +88,9 @@ const editorChoice =
     const group = [...doc.querySelectorAll('[role="radiogroup"]')].find(
       (g) => shown(g) && [...g.querySelectorAll('label')].some((l) => textOf(l) === label),
     );
-    return group ? ([...group.querySelectorAll('label')].find((l) => textOf(l) === label) ?? null) : null;
+    return group
+      ? ([...group.querySelectorAll('label')].find((l) => textOf(l) === label) ?? null)
+      : null;
   };
 
 /** Where a block of scene 1's code is drawn, in Blocks or in Tiles: the first of a cast member's. */
@@ -106,13 +114,12 @@ const gapIn =
   (doc, view) => {
     const block = drawn(doc, view, name, after);
     if (!block) return null;
-    return (
-      [...block.querySelectorAll('.blocklyTextInputField, [data-pill]')].find(shown) ?? block
-    );
+    return [...block.querySelectorAll('.blocklyTextInputField, [data-pill]')].find(shown) ?? block;
   };
 
 const rehearse: Finder = (doc) =>
-  named(doc, BUTTON, words.t('production.rehearse')) ?? named(doc, BUTTON, messages.t('action.rehearse'));
+  named(doc, BUTTON, words.t('production.rehearse')) ??
+  named(doc, BUTTON, messages.t('action.rehearse'));
 
 /** Each film's finders, by step id: what D's `where` names. */
 export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> = {
@@ -142,7 +149,7 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
       named(doc, BUTTON, words.t('production.fromStoryboard.everything')) ??
       named(doc, BUTTON, words.t('production.setStage.placeAll')) ??
       named(doc, BUTTON, words.t('production.fromStoryboard.button')),
-    'blocks-for': (doc) => named(doc, BUTTON, words.t('production.blocksFor'), 'starts'),
+    'blocks-for': (doc) => named(doc, BUTTON, words.t('production.blocksFor'), 'holds'),
     'say-block': palette('say'),
     words: gapIn('say'),
     rehearse,
@@ -164,12 +171,16 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
     compare: (doc) => named(doc, 'section', words.t('screening.compare')),
     // Check the whole film, under Automatic check: the Screening room's check panel's button.
     look: (doc) =>
-      [...(doc.getElementById('sr-check-title')?.closest('section')?.querySelectorAll('button') ?? [])].find(
-        shown,
-      ) ?? null,
+      [
+        ...(doc.getElementById('sr-check-title')?.closest('section')?.querySelectorAll('button') ??
+          []),
+      ].find(shown) ?? null,
     export: (doc) =>
       [...doc.querySelectorAll(BUTTON)].find(
-        (b) => shown(b) && !b.closest('[role="dialog"]') && nameOf(b) === words.t('screening.exportFilm'),
+        (b) =>
+          shown(b) &&
+          !b.closest('[role="dialog"]') &&
+          nameOf(b) === words.t('screening.exportFilm'),
       ) ?? null,
     save: (doc) => {
       const dialog = [...doc.querySelectorAll('[role="dialog"]')].find(shown);
@@ -179,6 +190,11 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
 };
 
 /** The control a step's `where` names, if it's on the screen. */
-export function findWhere(film: string, step: string, view: LearnView, doc = document): Element | null {
+export function findWhere(
+  film: string,
+  step: string,
+  view: LearnView,
+  doc = document,
+): Element | null {
   return WHERE[film]?.[step]?.(doc, view) ?? null;
 }

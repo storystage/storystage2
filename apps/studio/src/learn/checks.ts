@@ -47,7 +47,8 @@ const sameModel = (a: BackstageId | StandIn, b: BackstageId | StandIn): boolean 
   typeof a === 'string' || typeof b === 'string' ? a === b : a.standIn === b.standIn;
 
 /** Scene 1: the first in the running order. */
-const sceneOne = (p: Production): SceneId | null => p.manifest.runningOrder[0]?.scene ?? null;
+export const sceneOne = (p: Production): SceneId | null =>
+  p.manifest.runningOrder[0]?.scene ?? null;
 const cardOf = (p: Production, scene: SceneId | null): SceneCard | undefined =>
   p.storyboard.cards.find((c) => c.id === scene);
 const firstFrame = (p: Production, scene: SceneId | null): Frame | undefined =>
@@ -104,7 +105,7 @@ const hasWords = (e: Expression | undefined): boolean =>
   e !== undefined && (e.kind !== 'text' || filled(e.value));
 
 /** A cast member's `name` block in scene 1's code, after (or before) its `other` if given. */
-function castUses(
+export function castUses(
   p: Production,
   scene: SceneId,
   name: string,

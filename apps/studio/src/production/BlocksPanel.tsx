@@ -23,6 +23,7 @@ import {
 } from '@storystage/tiles/cascade';
 import { useThemeStyle } from '@storystage/ui';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { palettes } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import type { Handoff } from './handoff.ts';
 import type { SoundWords } from '../sound/codeWords.ts';
@@ -180,6 +181,9 @@ export default function BlocksPanel({
     );
     editor.current = blocks;
     if (editorRef) editorRef.current = blocks;
+    // Learn's Show me where scrolls Blockly's palette through the editor.
+    const reveal = (el: Element) => blocks.revealInPalette(el);
+    palettes.set(reveal);
     // After a switch, focus goes back to the statement that had it, or into the editor (4.5): a
     // frame later, after the switch's dialog has handed focus back to where it opened from.
     const refocus = given
@@ -192,6 +196,7 @@ export default function BlocksPanel({
       cancelAnimationFrame(refocus);
       editor.current = null;
       if (editorRef?.current === blocks) editorRef.current = null;
+      palettes.unset(reveal);
       handoff?.leave(blocks.unmount());
     };
     // `focus` is for opening only: the Code editor opens afresh for each block it's asked to show.

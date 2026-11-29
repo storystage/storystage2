@@ -54,6 +54,29 @@ export const screenSignals = {
 export const useScreen = (): Screen =>
   useSyncExternalStore(screenSignals.subscribe, screenSignals.get);
 
+/**
+ * Show me where's way into a palette the page can't scroll: Blocks draws its palette in Blockly's
+ * flyout, which scrolls by Blockly, so the Code editor offers its `revealInPalette` here while it
+ * shows Blocks. It says whether it brought `el` into view.
+ */
+type Revealer = (el: Element) => boolean;
+let revealer: Revealer | null = null;
+
+export const palettes = {
+  /** The Code editor's, while it shows Blocks. */
+  set(next: Revealer): void {
+    revealer = next;
+  },
+  /** As that editor goes: only its own, since the next may already be in. */
+  unset(was: Revealer): void {
+    if (revealer === was) revealer = null;
+  },
+  /** Brings `el` into its palette's view, if a palette has it. */
+  reveal(el: Element): boolean {
+    return revealer?.(el) ?? false;
+  },
+};
+
 /** The Code editor's report: what it shows while it's open, nothing once it closes. */
 export function useReportEditor(
   scene: SceneId | null,

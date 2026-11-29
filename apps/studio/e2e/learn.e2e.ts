@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 // Learn in a real browser (decision 0077; Direction A 13a and 13b): a guided film started from
 // Learn, its step card over the studio, steps checked against the film, and axe on both.
@@ -141,4 +141,78 @@ test('film 4 checks the Screening room: Play since its step began, then the auto
   await expect(card.getByText('Step 4 of 6')).toBeVisible();
   await check.click();
   await expect(card.getByRole('status')).toContainText('Press Check the whole film.');
+});
+
+test('Show me where rings the control a step names, scrolling Blocks’ palette to it', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/?example');
+  await page.evaluate(() => localStorage.clear());
+  const ring = page.locator('.ln-spot');
+  /** The ring is shown, round `target`: the target's middle is inside it. */
+  const ringsRound = async (target: Locator) => {
+    await expect(ring).toBeVisible();
+    await expect(async () => {
+      const r = (await ring.boundingBox())!;
+      const t = (await target.boundingBox())!;
+      const x = t.x + t.width / 2;
+      const y = t.y + t.height / 2;
+      expect(x > r.x && x < r.x + r.width && y > r.y && y < r.y + r.height).toBe(true);
+      expect(y, 'in the window').toBeLessThan(900);
+    }).toPass();
+  };
+  const start = async (name: string) => {
+    await page.getByRole('button', { name: 'Learn' }).click();
+    await page.getByRole('list', { name: 'Guided films' }).getByRole('button', { name }).click();
+  };
+
+  // Film 1, step 1: the Storyboard tab. Pressing anything else takes the ring away.
+  await start('Start Plan your first frame');
+  let card = page.getByRole('region', { name: /^Guided film 1/ });
+  await card.getByRole('button', { name: 'Show me where' }).click();
+  await ringsRound(page.getByRole('tab', { name: /Storyboard/ }));
+  await page.screenshot({ path: testInfo.outputPath('show-me-tab.png') });
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(ring).toBeHidden();
+  await card.getByRole('button', { name: 'Close the guided film' }).click();
+
+  // Film 2: Blocks for, then the say block, low in Blockly's palette until it's scrolled there.
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
+  await start('Start Make your character speak');
+  card = page.getByRole('region', { name: /^Guided film 2/ });
+  const check = card.getByRole('button', { name: 'Check my step' });
+  await check.click();
+  await check.click();
+  await expect(card.getByText('Step 3 of 9')).toBeVisible();
+  await card.getByRole('button', { name: 'Show me where' }).click();
+  await ringsRound(page.getByRole('button', { name: /Blocks for/ }));
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
+  await check.click();
+  await expect(card.getByText('Step 4 of 9')).toBeVisible();
+  const say = page.locator('.blocklyFlyout [data-callee="story:say"]');
+  await card.getByRole('button', { name: 'Show me where' }).click();
+  await ringsRound(say);
+  await page.screenshot({ path: testInfo.outputPath('show-me-say.png') });
+  await card.getByRole('button', { name: 'Close the guided film' }).click();
+
+  // Film 4's automatic check: Check the whole film, under Automatic check.
+  await page.getByRole('tab', { name: /Screening room/ }).click();
+  await start('Start Check and export your film');
+  card = page.getByRole('region', { name: /^Guided film 4/ });
+  for (const n of [2, 3]) {
+    await card.getByRole('button', { name: 'Check my step' }).click();
+    if (n === 3) {
+      await page.getByRole('button', { name: 'Play', exact: true }).click();
+      await card.getByRole('button', { name: 'Check my step' }).click();
+      await page.getByRole('button', { name: 'Pause', exact: true }).click();
+    }
+    await expect(card.getByText(`Step ${n} of 6`)).toBeVisible();
+  }
+  await card.getByRole('button', { name: 'Check my step' }).click();
+  await expect(card.getByText('Step 4 of 6')).toBeVisible();
+  await card.getByRole('button', { name: 'Show me where' }).click();
+  await ringsRound(page.getByRole('button', { name: 'Check the whole film' }));
+  await page.screenshot({ path: testInfo.outputPath('show-me-check.png') });
 });

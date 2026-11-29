@@ -2,7 +2,7 @@ import { exampleProduction, type Production } from '@storystage/production';
 import { ThemeRoot, type Mode } from '@storystage/ui';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newProduction } from '../storyboard/edits.ts';
 import { LearnPanel } from './LearnPanel.tsx';
 import { screenSignals } from './signals.ts';
@@ -147,6 +147,56 @@ describe('Learn’s guided films', () => {
     act(() => screenSignals.rehearsed(exampleProduction().manifest.runningOrder[0]!.scene));
     await user.click(within(card2).getByRole('button', { name: 'Check my step' }));
     expect(card2.textContent).toContain('Step 7 of 9');
+  });
+
+  describe('Show me where', () => {
+    // jsdom lays nothing out: an element is drawn unless it's inside something hidden.
+    beforeEach(() => {
+      vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function (this: Element) {
+        return (this.closest('[hidden]')
+          ? []
+          : [new DOMRect(10, 20, 100, 40)]) as unknown as DOMRectList;
+      });
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(10, 20, 100, 40),
+      );
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      document.getElementById('the-tabs')?.remove();
+    });
+    const ring = () => document.querySelector('.ln-spot');
+    const showMe = () => within(card()).getByRole('button', { name: 'Show me where' });
+
+    it('rings the control a step names, until the step moves on', async () => {
+      const user = userEvent.setup();
+      const tabs = document.createElement('div');
+      tabs.id = 'the-tabs';
+      tabs.innerHTML = '<div role="tab">Storyboard</div>';
+      document.body.append(tabs);
+      const { show } = open();
+      await user.click(screen.getByRole('button', { name: 'Start Plan your first frame' }));
+      await user.click(showMe());
+      expect(ring()).not.toBeNull();
+      expect(ring()!.getAttribute('aria-hidden')).toBe('true');
+      expect((ring() as HTMLElement).style.left).toBe('4px');
+      expect(within(card()).getByRole('status').textContent).toBe('');
+      show(newProduction(), 'storyboard');
+      await user.click(check());
+      expect(card().textContent).toContain('Step 2 of 11');
+      expect(ring()).toBeNull();
+    });
+
+    it('says what to do when the control isn’t on the screen', async () => {
+      const user = userEvent.setup();
+      open();
+      await user.click(screen.getByRole('button', { name: 'Start Plan your first frame' }));
+      await user.click(showMe());
+      expect(ring()).toBeNull();
+      expect(within(card()).getByRole('status').textContent).toBe(
+        'Press the Storyboard tab at the top.',
+      );
+    });
   });
 
   it('finishes the film on its last step, and offers it again', async () => {
