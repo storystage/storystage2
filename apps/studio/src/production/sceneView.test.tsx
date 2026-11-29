@@ -270,6 +270,8 @@ describe('Rehearse (07-ux 7.4)', () => {
       length: 4,
       bytes: 4,
       trim: { start: 0, end: 4 },
+      licence: 'not-sure' as const,
+      credit: 'Rain, source not checked',
     };
     const before: Production = { ...p, manifest: { ...p.manifest, sounds: [clip] } };
     const { onAnnounce, rerender, ended } = harness(before);
