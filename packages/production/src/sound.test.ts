@@ -248,10 +248,12 @@ describe('sound in a film (format 1.9.0)', () => {
 
   it('checks each cue plays an imported sound or a shelf id, within the clip’s trim', () => {
     expect(checkReferences(withMusic())).toEqual([]);
-    expect(checkReferences(withMusic({ sound: 'kenney/Sound/door-creak', to: 60 }))).toEqual([]);
+    expect(checkReferences(withMusic({ sound: 'kenney/Effect/door-creak', to: 60 }))).toEqual([]);
     for (const bad of [
       { sound: 'sn9' },
       { sound: 'door creak' },
+      // A kind the shelf hasn't got (manifest 2.5.0: Music or Effect; S5's review of #763).
+      { sound: 'kenney/Sfx/door-creak' },
       { from: 8, to: 8 },
       { to: 8.5 },
       { from: -1 },
