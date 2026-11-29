@@ -73,7 +73,10 @@ describe('the sound shelf (manifest 2.5.0)', () => {
       ],
       [{ bytes: 1.5 }, /bytes must be a whole number/],
       [{ bytes: SHELF_SOUND_LIMITS.fileBytes + 1 }, /bytes must be a whole number/],
-      [{ licence: 'CC-BY-NC-4.0' }, /licence must be one of CC0-1.0, CC-BY-4.0, public-domain/],
+      [
+        { licence: 'CC-BY-NC-4.0' },
+        /licence must be one of CC0-1.0, CC-BY-4.0, CC-BY-3.0, public-domain/,
+      ],
       [{ licence: 'not-sure' }, /licence must be one of/],
       [{ credit: '' }, /credit line/],
       [{ source: undefined }, /source URL/],

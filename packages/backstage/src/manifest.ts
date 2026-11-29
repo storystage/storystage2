@@ -105,10 +105,11 @@ export function shelfSoundKind(id: string): ShelfSoundKind | null {
 }
 
 /**
- * The licences a shelf sound may have (spec 17 section 2b, rule 6): CC0, CC BY 4.0 and public
- * domain, each checked item by item.
+ * The licences a shelf sound may have (spec 17 section 2b, rule 6): CC0, CC BY 4.0 and 3.0, and
+ * public domain, each checked item by item. CC BY 3.0 joined with the first build, for a recording
+ * the owner picked (29 Nov 2026), as shipped models may have it.
  */
-export const SHELF_SOUND_LICENCES = ['CC0-1.0', 'CC-BY-4.0', 'public-domain'] as const;
+export const SHELF_SOUND_LICENCES = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-3.0', 'public-domain'] as const;
 
 /**
  * A shelf sound keeps within an import's limits (rule 3; production's `SOUND_LIMITS`, which its

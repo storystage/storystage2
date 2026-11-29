@@ -7,7 +7,15 @@
  * CC BY asks for. A CC BY model the build or an import changed says so in its credit line
  * (`creditFor`; owner, 8 Nov 2026).
  */
-import { SECTIONS, type BackstageItem, type Licence, type Section } from './manifest.ts';
+import {
+  SECTIONS,
+  shelfSoundKind,
+  type BackstageItem,
+  type Licence,
+  type Section,
+  type ShelfSound,
+  type ShelfSoundKind,
+} from './manifest.ts';
 
 /** What a credit needs from a manifest item. */
 export type Creditable = Pick<BackstageItem, 'id' | 'section' | 'licence' | 'credit' | 'source'>;
@@ -103,4 +111,58 @@ export function creditFor(
   if (!changed || !SAYS_CHANGED.includes(item.licence) || item.credit.endsWith(CHANGED))
     return item.credit;
   return `${item.credit}${CHANGED}`;
+}
+
+/** A shelf sound's credit (spec 17 section 2b, rule 7). */
+export interface SoundCreditLine {
+  readonly id: string;
+  /** Its credit line, as the manifest gives it. */
+  readonly text: string;
+  /** The licence's short name and deed, only where the licence asks for credit (CC BY). */
+  readonly licence?: { readonly name: string; readonly url: string };
+  /** Its own page. */
+  readonly source?: string;
+}
+
+export interface SoundCreditSection {
+  readonly kind: ShelfSoundKind;
+  /** The heading: "Music" or "Sound effects". */
+  readonly title: string;
+  readonly lines: readonly SoundCreditLine[];
+}
+
+const SOUND_TITLES: Readonly<Record<ShelfSoundKind, string>> = {
+  Music: 'Music',
+  Effect: 'Sound effects',
+};
+
+/**
+ * The shelf sounds' credits, for the About screen after the models (rule 7): under Music and Sound
+ * effects, each sound once, A to Z by its credit line. A CC BY line names and links its licence;
+ * a CC0 or public-domain line has no link. A heading with no sounds is left out.
+ */
+export function shelfCredits(
+  sounds: readonly Pick<ShelfSound, 'id' | 'licence' | 'credit' | 'source'>[],
+): SoundCreditSection[] {
+  const once = new Map(sounds.map((s) => [s.id, s]));
+  return (['Music', 'Effect'] as const)
+    .map((kind) => ({
+      kind,
+      title: SOUND_TITLES[kind],
+      lines: [...once.values()]
+        .filter((s) => shelfSoundKind(s.id) === kind)
+        .map((s): SoundCreditLine => {
+          const licence = LICENCES_NAMED_IN_CREDIT.includes(s.licence)
+            ? LICENCE_LINKS[s.licence]
+            : undefined;
+          return {
+            id: s.id,
+            text: s.credit,
+            ...(licence ? { licence } : {}),
+            ...(s.source?.url ? { source: s.source.url } : {}),
+          };
+        })
+        .sort((a, b) => a.text.localeCompare(b.text, 'en') || (a.id < b.id ? -1 : 1)),
+    }))
+    .filter((s) => s.lines.length > 0);
 }
