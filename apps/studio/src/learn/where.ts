@@ -1,0 +1,184 @@
+/**
+ * Show me where (Direction A screen 13b; decision 0077): for each guided film step, the control
+ * D's `where` names, found on the screen as the learner sees it. A control is found by its visible
+ * name, from the same strings the studio shows, so a renamed control is still found; a block or
+ * tile by its palette entry (`data-callee`) or by its place in the film's code. `null` when it
+ * isn't on the screen yet, and the step card then says the step's `notYet`.
+ */
+import { messages } from '@storystage/ui';
+import { words } from '../strings.ts';
+import { castUses, sceneOne, type LearnView } from './checks.ts';
+
+export type Finder = (doc: Document, view: LearnView) => Element | null;
+
+/** Drawn and taking up room: not hidden, and not inside a closed part of the screen. */
+const shown = (el: Element): boolean => el.getClientRects().length > 0;
+
+/** An element's text as read out: its own words, leaving out what's hidden from screen readers. */
+export function textOf(el: Element): string {
+  let text = '';
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) text += node.textContent ?? '';
+    else if (node instanceof Element && node.getAttribute('aria-hidden') !== 'true')
+      for (const child of node.childNodes) walk(child);
+  };
+  walk(el);
+  return text.replace(/\s+/gu, ' ').trim();
+}
+
+/** An element's name, as a screen reader has it: its label, else its words. */
+export function nameOf(el: Element): string {
+  const label = el.getAttribute('aria-label');
+  if (label) return label.trim();
+  const by = el.getAttribute('aria-labelledby');
+  if (by) {
+    const named = by
+      .split(/\s+/u)
+      .map((id) => el.ownerDocument.getElementById(id))
+      .filter((e): e is HTMLElement => e !== null)
+      .map(textOf)
+      .join(' ')
+      .trim();
+    if (named) return named;
+  }
+  const labels = (el as HTMLInputElement).labels;
+  if (labels && labels.length > 0) return [...labels].map(textOf).join(' ').trim();
+  return textOf(el);
+}
+
+/** The first shown element matching `selector` whose name is `name` (or starts with it). */
+function named(
+  root: ParentNode,
+  selector: string,
+  name: string,
+  how: 'is' | 'starts' = 'is',
+): Element | null {
+  for (const el of root.querySelectorAll(selector)) {
+    if (!shown(el)) continue;
+    const n = nameOf(el);
+    if (how === 'is' ? n === name : n.startsWith(name)) return el;
+  }
+  return null;
+}
+
+const BUTTON = 'button, [role="button"]';
+const tab = (mode: 'storyboard' | 'production' | 'screening'): Finder => (doc) =>
+  named(doc, '[role="tab"]', messages.t(`mode.${mode}`));
+const button = (key: Parameters<typeof words.t>[0]): Finder => (doc) =>
+  named(doc, BUTTON, words.t(key));
+const box = (key: Parameters<typeof words.t>[0]): Finder => (doc) =>
+  named(doc, 'input, textarea', words.t(key));
+
+/** A Blocks or Tiles palette's entry for one of the story's blocks, such as `say`. */
+const palette =
+  (name: string): Finder =>
+  (doc) =>
+    [...doc.querySelectorAll(`[data-callee="story:${name}"]`)].find(shown) ?? null;
+
+/** The Code editor's Blocks or Tiles choice (its segmented control). */
+const editorChoice =
+  (label: string): Finder =>
+  (doc) => {
+    const group = [...doc.querySelectorAll('[role="radiogroup"]')].find(
+      (g) => shown(g) && [...g.querySelectorAll('label')].some((l) => textOf(l) === label),
+    );
+    return group ? ([...group.querySelectorAll('label')].find((l) => textOf(l) === label) ?? null) : null;
+  };
+
+/** Where a block of scene 1's code is drawn, in Blocks or in Tiles: the first of a cast member's. */
+function drawn(doc: Document, view: LearnView, name: string, after?: string): Element | null {
+  const scene = sceneOne(view.production);
+  if (scene === null) return null;
+  for (const use of castUses(view.production, scene, name, after ? { after } : undefined)) {
+    const id = CSS.escape(use.call.id);
+    const el =
+      [...doc.querySelectorAll(`.blocklyBlockCanvas [data-id="${id}"]`)].find(
+        (b) => shown(b) && !b.closest('.blocklyFlyout'),
+      ) ?? [...doc.querySelectorAll(`[data-key="${id}"]`)].find(shown);
+    if (el) return el;
+  }
+  return null;
+}
+
+/** The gap a block's words go in: its text in Blocks, its first value in Tiles. */
+const gapIn =
+  (name: string, after?: string): Finder =>
+  (doc, view) => {
+    const block = drawn(doc, view, name, after);
+    if (!block) return null;
+    return (
+      [...block.querySelectorAll('.blocklyTextInputField, [data-pill]')].find(shown) ?? block
+    );
+  };
+
+const rehearse: Finder = (doc) =>
+  named(doc, BUTTON, words.t('production.rehearse')) ?? named(doc, BUTTON, messages.t('action.rehearse'));
+
+/** Each film's finders, by step id: what D's `where` names. */
+export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> = {
+  'first-frame': {
+    'open-storyboard': tab('storyboard'),
+    title: box('storyboard.title'),
+    logline: box('storyboard.logline'),
+    synopsis: box('storyboard.synopsis'),
+    'add-scene': button('storyboard.scene.add'),
+    heading: box('storyboard.scene.heading'),
+    // Backstage's Cast, beside the Storyboard: its button on the rail, not the scene's Cast.
+    cast: (doc) =>
+      [...doc.querySelectorAll('.pr-rail-button')].find(
+        (b) => shown(b) && textOf(b) === words.t('production.backstage.cast'),
+      ) ?? null,
+    'add-frame': button('storyboard.frames.add'),
+    sketch: (doc) => {
+      const heading = named(doc, 'h2, h3, h4, header, legend', words.t('storyboard.library.cast'));
+      return heading?.closest('section, [role="group"], fieldset') ?? heading;
+    },
+    shot: (doc) => named(doc, '[role="radiogroup"]', words.t('storyboard.shot')),
+    caption: box('storyboard.caption'),
+  },
+  'make-them-speak': {
+    'open-production': tab('production'),
+    place: (doc) =>
+      named(doc, BUTTON, words.t('production.fromStoryboard.everything')) ??
+      named(doc, BUTTON, words.t('production.setStage.placeAll')) ??
+      named(doc, BUTTON, words.t('production.fromStoryboard.button')),
+    'blocks-for': (doc) => named(doc, BUTTON, words.t('production.blocksFor'), 'starts'),
+    'say-block': palette('say'),
+    words: gapIn('say'),
+    rehearse,
+    'speak-line': palette('speakLine'),
+    line: gapIn('speakLine', 'say'),
+    listen: rehearse,
+  },
+  'same-code-tiles': {
+    'open-production': tab('production'),
+    switch: editorChoice('Tiles'),
+    find: (doc, view) => drawn(doc, view, 'say'),
+    'turn-tile': palette('turn'),
+    rehearse,
+    'back-to-blocks': editorChoice('Blocks'),
+  },
+  'check-and-export': {
+    'open-screening': tab('screening'),
+    play: button('screening.play'),
+    compare: (doc) => named(doc, 'section', words.t('screening.compare')),
+    // Check the whole film, under Automatic check: the Screening room's check panel's button.
+    look: (doc) =>
+      [...(doc.getElementById('sr-check-title')?.closest('section')?.querySelectorAll('button') ?? [])].find(
+        shown,
+      ) ?? null,
+    export: (doc) =>
+      [...doc.querySelectorAll(BUTTON)].find(
+        (b) => shown(b) && !b.closest('[role="dialog"]') && nameOf(b) === words.t('screening.exportFilm'),
+      ) ?? null,
+    save: (doc) => {
+      const dialog = [...doc.querySelectorAll('[role="dialog"]')].find(shown);
+      return dialog ? named(dialog, BUTTON, words.t('screening.exportFilm')) : null;
+    },
+  },
+};
+
+/** The control a step's `where` names, if it's on the screen. */
+export function findWhere(film: string, step: string, view: LearnView, doc = document): Element | null {
+  return WHERE[film]?.[step]?.(doc, view) ?? null;
+}
