@@ -102,7 +102,14 @@ import type { ToolRunner, RequestContext } from './session.ts';
 import type { ToolName } from './tool-names.ts';
 import type { ToolOutcome, ToolErrorCode } from './tools.ts';
 import type { Json, JsonObject } from './transport.ts';
-import { objectRef, toValue, type SceneObjects } from './values.ts';
+import {
+  jointRef,
+  objectRef,
+  splitJoint,
+  toValue,
+  type ModelJoints,
+  type SceneObjects,
+} from './values.ts';
 
 /**
  * What the runner works on. The studio supplies these for the open production. `S` is the
@@ -489,6 +496,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       type,
       classOf: (name) => {
         if (name === 'this') return 'Scene';
+        if (splitJoint(name)) return 'Joint';
         const field = fields.get(name);
         return field ? objects.classOf(field) : null;
       },
@@ -564,6 +572,25 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const where = indexProgram(program).get(scene.method);
     const type = where?.parent ? indexProgram(program).get(where.parent)?.node : undefined;
     return type?.kind === 'type' ? type : null;
+  }
+
+  /**
+   * What is known of an object's joints in a scene (section 6.11): a stand-in has none yet; an
+   * imported model has its own list; a shipped one its joint set's, from the catalogue.
+   */
+  #jointsOf(object: string, id: SceneId = this.#setup.scene()): ModelJoints {
+    const production = this.#setup.session.production();
+    const model = production.scenes
+      .find((s) => s.id === id)
+      ?.setup.objects.find((o) => o.id === object)?.model;
+    if (model === undefined) return 'unknown';
+    if (typeof model !== 'string') return 'standIn';
+    const imported = production.manifest.models.find((m) => m.item.id === model)?.item;
+    if (imported) return imported.joints === 'prop-only' ? 'none' : imported.joints;
+    const catalogue = this.#setup.catalogue ?? SHIPPED_CATALOGUE;
+    const shipped = catalogue.items.find((i) => i.id === model);
+    if (!shipped) return 'unknown';
+    return shipped.joints === 'none' ? 'none' : (catalogue.joints[shipped.joints] ?? 'unknown');
   }
 
   #sceneObjects(type: TypeDecl, program: Program): SceneObjects {
@@ -646,6 +673,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       sketches: new Set(onFrame ? onFrame.sketches.map((s) => s.id) : []),
       scenes: new Set(production.scenes.map((s) => String(s.id))),
       isBackstageItem: (id) => this.#modelClass(id) !== null,
+      jointsOf: (object) => this.#jointsOf(object, onFrame?.scene ?? this.#setup.scene()),
       ...(type ? { code: this.#code(program, type, onFrame !== undefined) } : {}),
       words: {
         forFrame: onFrame !== undefined,
@@ -1168,7 +1196,11 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     mint: () => NodeId,
   ): Statement | Result {
     const name = text(input.target);
-    const target = objectRef(name, scene, mint);
+    const joint = splitJoint(name)
+      ? jointRef(name, scene, mint, (object) => this.#jointsOf(object))
+      : null;
+    if (joint && 'message' in joint) return fail('unknown_object', joint.message);
+    const target = joint ?? objectRef(name, scene, mint);
     if (!target) return fail('unknown_object', `There's no ${name} in this scene.`);
     const procedure = text(input.procedure);
     const program = this.#setup.session.program();

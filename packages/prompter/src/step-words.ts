@@ -12,7 +12,7 @@ import { describer, fill, word } from '@storystage/story-api/editing';
 import { onlyInput, type OwnMove, type PlanCode } from './own-moves.ts';
 import { stageAfter, stepMove } from './plan-stage.ts';
 import { targetOf, type NameValue, type PlanStep, type PlanWorld } from './plans.ts';
-import { toValue } from './values.ts';
+import { splitJoint, toValue } from './values.ts';
 
 /** A step's words are under 20 words (section 6.2), which also keeps a kept plan in the format's limits. */
 export const STEP_WORDS_MAX = 19;
@@ -24,8 +24,16 @@ function valueWords(value: string, type: TypeName | undefined): string {
   return value;
 }
 
-/** Who does it: an object's name, or the scene's words for the scene itself (`this`). */
-const who = (actor: string): string => (actor === 'this' ? word('words.scene') : actor);
+/**
+ * Who does it: an object's name, the scene's words for the scene itself (`this`), or an object
+ * and its joint as the editors read one ("penguin head", section 6.11).
+ */
+function who(actor: string): string {
+  if (actor === 'this') return word('words.scene');
+  const joint = splitJoint(actor);
+  if (!joint) return actor;
+  return `${joint.object} ${joint.joint.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()}`;
+}
 
 /** A call of the learner's own in the editors' words: "penguin waddle steps 3" (section 6.9). */
 function ownWords(step: PlanStep, move: OwnMove, code: PlanCode, world: PlanWorld): string {
@@ -72,7 +80,7 @@ function doWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]):
   const stage = stageAfter(before, world);
   const move = stepMove(step, stage, world);
   if (move) return ownWords(step, move, world.code!, world);
-  const cls = stage.objects.get(step.actor);
+  const cls = splitJoint(step.actor) ? 'Joint' : stage.objects.get(step.actor);
   const entry = cls ? findEntry(cls, step.action) : undefined;
   if (!entry || entry.kind !== 'procedure') return `${who(step.actor)} ${step.action}`;
   const given = new Map(step.details.map((d: NameValue) => [d.name, d.value] as const));

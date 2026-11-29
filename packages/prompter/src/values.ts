@@ -49,6 +49,69 @@ export function objectRef(
   };
 }
 
+/** A joint written `object.joint` (section 6.11), or null for a name that isn't one. */
+export function splitJoint(
+  name: string,
+): { readonly object: string; readonly joint: string } | null {
+  const found = /^([^.\s]+)\.([A-Za-z][A-Za-z0-9]*)$/.exec(name.trim());
+  return found ? { object: found[1]!, joint: found[2]! } : null;
+}
+
+/**
+ * What is known of a model's joints: its list; `none` for a model without any (a prop's
+ * `prop-only`); `standIn` for a stand-in, which has no model yet; `unknown` when it can't be told,
+ * such as an object a plan adds before it.
+ */
+export type ModelJoints = readonly string[] | 'none' | 'standIn' | 'unknown';
+
+/** Why that joint of that object can't do a step, in words, or null when it can (section 6.11). */
+export function jointProblem(
+  object: string,
+  joint: string,
+  cls: ApiClass | null,
+  joints: ModelJoints,
+): string | null {
+  if ((cls !== null && !isKindOf(cls, 'JointedModel')) || joints === 'none')
+    return `The ${object} has no joints to move.`;
+  if (joints === 'standIn')
+    return `The ${object} is a stand-in, so it has no joints yet. Choose its model first.`;
+  if (joints === 'unknown') return null;
+  return joints.includes(joint) ? null : `The ${object} has no joint called ${joint}.`;
+}
+
+/**
+ * The joint a name like `penguin.head` refers to (section 6.11), as the editors' menus build it:
+ * `getJoint` on the object, with the joint as a `JointId`. A model whose joints can't be told
+ * is refused here, at the build, where every object in the scene has its model.
+ */
+export function jointRef(
+  name: string,
+  scene: SceneObjects,
+  mint: () => NodeId,
+  jointsOf: (object: string) => ModelJoints,
+): { readonly expression: Expression; readonly class: ApiClass } | { readonly message: string } {
+  const split = splitJoint(name);
+  const object = split ? objectRef(split.object, scene, mint) : null;
+  if (!split || !object || split.object === 'this')
+    return { message: `There's no ${name} in this scene.` };
+  const joints = jointsOf(split.object);
+  const problem =
+    jointProblem(split.object, split.joint, object.class, joints) ??
+    (joints === 'unknown' ? `I can't tell which joints the ${split.object} has.` : null);
+  if (problem) return { message: problem };
+  return {
+    expression: {
+      id: mint(),
+      kind: 'functionCall',
+      target: object.expression,
+      callee: { kind: 'story', name: 'getJoint' },
+      args: { joint: { id: mint(), kind: 'enum', type: 'JointId', value: split.joint } },
+      details: {},
+    },
+    class: 'Joint',
+  };
+}
+
 /** A plain value as a step writes it, or null for one no step can give (an expression). */
 export function plainText(e: Expression, fields: ReadonlyMap<NodeId, string>): string | null {
   switch (e.kind) {
@@ -64,6 +127,14 @@ export function plainText(e: Expression, fields: ReadonlyMap<NodeId, string>): s
       return 'this';
     case 'fieldRef':
       return e.target.kind === 'this' ? (fields.get(e.field) ?? null) : null;
+    case 'functionCall': {
+      // One of an object's joints, as `penguin.head` (section 6.11).
+      const joint = e.args.joint;
+      if (e.callee.kind !== 'story' || e.callee.name !== 'getJoint' || joint?.kind !== 'enum')
+        return null;
+      const object = plainText(e.target, fields);
+      return object === null || object === 'this' ? null : `${object}.${joint.value}`;
+    }
     case 'arrayOf': {
       const items = e.items.map((item) => plainText(item, fields));
       return items.every((item) => item !== null) ? items.join(', ') : null;

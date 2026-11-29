@@ -53,6 +53,18 @@ describe('stepWords (spec 04, section 6.1, step 5)', () => {
     expect(stepWords(turns, world)).toMatch(/^Penguin turn left 0\.25, how long 2\.$/);
   });
 
+  it('reads a joint as the editors do: the object, then the joint in words (6.11)', () => {
+    const turns = step({
+      actor: 'penguin.leftWingShoulder',
+      action: 'turn',
+      details: [
+        { name: 'direction', value: 'left' },
+        { name: 'amount', value: '0.25' },
+      ],
+    });
+    expect(stepWords(turns, world)).toBe('Penguin left wing shoulder turn left 0.25.');
+  });
+
   it("uses a line's words exactly, and a new actor once the learner changes it", () => {
     const says = step({ actor: 'fox', action: 'say', line: 'l3' });
     expect(stepWords(says, world)).toBe("Fox say Don't be scared. I'm lost too.");

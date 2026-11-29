@@ -111,6 +111,40 @@ describe('<production_data> (section 2.6)', () => {
     ]);
     expect(safeJson(data)).not.toContain('</production_data>');
   });
+
+  it("lists an imported model's own joints, which no catalogue line gives (6.11)", () => {
+    const p = exampleProduction();
+    const item = {
+      id: 'class/Biped/robot',
+      section: 'cast',
+      class: 'Biped',
+      displayName: 'Robot',
+      themes: [],
+      files: { model: 'robot.glb', thumbnail: 'robot.webp' },
+    };
+    const crate = { ...item, id: 'class/Prop/crate', class: 'Prop', displayName: 'Crate' };
+    const withImports = {
+      ...p,
+      manifest: {
+        ...p.manifest,
+        models: [
+          { folder: 'robot', item: { ...item, joints: ['neck', 'head'] } },
+          { folder: 'crate', item: { ...crate, joints: 'prop-only' } },
+        ],
+      },
+    } as unknown as Production;
+    const data = productionData(withImports, { scene: s1 });
+    expect(JSON.parse(safeJson(data.imported ?? null))).toEqual([
+      {
+        id: 'class/Biped/robot',
+        name: 'Robot',
+        section: 'cast',
+        class: 'Biped',
+        joints: ['neck', 'head'],
+      },
+      { id: 'class/Prop/crate', name: 'Crate', section: 'cast', class: 'Prop' },
+    ]);
+  });
 });
 
 describe('<storyboard_data> (section 2.6)', () => {
