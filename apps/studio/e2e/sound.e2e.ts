@@ -104,12 +104,22 @@ test('a picked sound is trimmed, added as one step, and the code is kept behind 
     timeout: 5000,
   });
 
+  // Where it came from is asked before it's added (the owner's choice, 29 Nov), by keys here.
+  await dialog.getByRole('button', { name: 'Add sound' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Choose where the sound came from.');
+  await dialog.getByRole('radio', { name: /^CC BY Free, give credit/ }).focus();
+  await page.keyboard.press('Space');
+  await expect(dialog.getByRole('textbox', { name: 'Who made it' })).toBeVisible();
+  const licenceAxe = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+  expect(licenceAxe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  await dialog.getByText('Made it myself', { exact: true }).click();
   await dialog.getByRole('button', { name: 'Add sound' }).click();
   await expect(dialog).toBeHidden();
   const list = sound.getByRole('list', { name: 'Sounds in this film' });
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await expect(list.getByRole('listitem')).toContainText('rain');
   await expect(list.getByRole('listitem')).toContainText('1 second');
+  await expect(list.getByRole('listitem')).toContainText('Made it myself');
   await expect(undoButton(page)).toHaveText('Undo: Add sound rain');
   const axe = await new AxeBuilder({ page }).include('.sd-view').analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
@@ -157,6 +167,10 @@ test('a block plays a sound chosen by its name, which the Sound view then keeps'
     mimeType: 'audio/wav',
     buffer: toneWav(2),
   });
+  await page
+    .getByRole('dialog', { name: 'Trim your sound' })
+    .getByText('Not sure', { exact: true })
+    .click();
   await page
     .getByRole('dialog', { name: 'Trim your sound' })
     .getByRole('button', { name: 'Add sound' })
@@ -272,6 +286,10 @@ test('music is added at the playhead, drawn on the timeline and changed by its c
   });
   await page
     .getByRole('dialog', { name: 'Trim your sound' })
+    .getByText('Not sure', { exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Trim your sound' })
     .getByRole('button', { name: 'Add sound' })
     .click();
 
@@ -333,6 +351,10 @@ test('a cue is dragged by its bar, its handles and its corners, and Esc puts one
     mimeType: 'audio/wav',
     buffer: toneWav(2),
   });
+  await page
+    .getByRole('dialog', { name: 'Trim your sound' })
+    .getByText('Not sure', { exact: true })
+    .click();
   await page
     .getByRole('dialog', { name: 'Trim your sound' })
     .getByRole('button', { name: 'Add sound' })
@@ -459,6 +481,10 @@ async function addRainMusic(page: Page, sound: Locator) {
     mimeType: 'audio/wav',
     buffer: toneWav(2),
   });
+  await page
+    .getByRole('dialog', { name: 'Trim your sound' })
+    .getByText('Not sure', { exact: true })
+    .click();
   await page
     .getByRole('dialog', { name: 'Trim your sound' })
     .getByRole('button', { name: 'Add sound' })
