@@ -1,15 +1,791 @@
-/** Placeholder shell from WP0.2. S5 replaces it with the three tabs (WP12). */
-export function App() {
+import type { NodeId } from '@storystage/ast';
+import {
+  FILE_LIMIT,
+  browserHost,
+  type BackupInfo,
+  type HostInterface,
+  type ProductionInfo,
+  type Pupil,
+  type PupilFolder,
+} from '@storystage/host';
+import {
+  ProductionSaver,
+  mixOf,
+  openFromFolder,
+  openFromPicker,
+  saveCopy,
+  type OpenedProduction,
+  type Production,
+  type ProductionFiles,
+} from '@storystage/production';
+import { Button, NeutralNote, ThemeRoot, type Mode } from '@storystage/ui';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
+import type { ImportReport } from '@storystage/a3p-import';
+import { AliceReport } from './lesson/AliceReport.tsx';
+import { aliceModelSource, startAliceWorker } from './lesson/aliceWorker.ts';
+import { FilmMenu, type FilmAction } from './lesson/FilmMenu.tsx';
+import { FilmList, FolderProblem, NamePage, OpenProblem } from './lesson/LessonPages.tsx';
+import { classPacking } from './lesson/packing.ts';
+import { useSaving, type OpenFilm } from './lesson/useSaving.ts';
+import { useStorageKept } from './lesson/useStorageKept.ts';
+import { NONE_REHEARSED, type Rehearsed } from './production/frameProgress.ts';
+import { NO_TIMINGS, type RunTimings } from './production/runTiming.ts';
+import { ProductionStage, type CodeView } from './production/ProductionStage.tsx';
+import { FilmSounds, packingSounds } from './sound/filmSounds.ts';
+import { StudioSoundOut } from './sound/rehearseSounds.ts';
+import { usePrompter } from './prompter/usePrompter.ts';
+import { usePrompterSetup } from './prompter/usePrompterSetup.tsx';
+import { StudyBar, StudyQuestion } from './study/StudyBar.tsx';
+import { QuestionsDialog, TaskCard, TasksDialog, useStudyTasks } from './study/StudyTasks.tsx';
+import { useStudy } from './study/useStudy.ts';
+import { useEditorHost } from './production/editorHost.ts';
+import { ClassSetup } from './settings/ClassSetup.tsx';
+import { LearnPanel } from './learn/LearnPanel.tsx';
+import { StepCard } from './learn/StepCard.tsx';
+import { useGuide } from './learn/useGuide.ts';
+import { AboutCard } from './settings/AboutCard.tsx';
+import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
+import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
+import { SelfTestCard } from './settings/SelfTestCard.tsx';
+import { useAppearance } from './settings/appearance.ts';
+import type { ExportJob, ExportJobState } from '@storystage/screening';
+import { exportSlot } from './screening/exportSlot.ts';
+import { Shell } from './shell/Shell.tsx';
+import { TalkToType, TalkToTypeCard, type DictationMaker } from './speech/talkToType.tsx';
+import { useModelSource } from './stage/useModelSource.ts';
+import { useVoices } from './speech/useVoices.ts';
+import { accentSetting } from './speech/accentSetting.ts';
+import { VoicesCard } from './speech/VoicesCard.tsx';
+import type { VoicesOptions } from './speech/voices.ts';
+import { words } from './strings.ts';
+import { newProduction } from './storyboard/edits.ts';
+import { NOWHERE, currentPlace, type Place } from './storyboard/place.ts';
+import { Storyboard } from './storyboard/Storyboard.tsx';
+import { SketchSourceProvider, type SketchSource } from './storyboard/sketchSource.tsx';
+import { useStudio } from './studio.ts';
+import { acceptFor } from './fileInputs.ts';
+
+/** Where the lesson is (`07-ux.md` section 9.1): before the studio, or in it. */
+type Phase =
+  | { readonly kind: 'starting' }
+  | { readonly kind: 'names'; readonly pupils: readonly Pupil[]; readonly problem?: string }
+  | { readonly kind: 'unavailable'; readonly message: string }
+  | { readonly kind: 'films'; readonly films: readonly ProductionInfo[] }
+  | {
+      readonly kind: 'problem';
+      readonly key: string;
+      readonly message: string;
+      readonly backups: readonly BackupInfo[];
+    }
+  | { readonly kind: 'settings' }
+  | { readonly kind: 'studio' };
+
+const NO_FILES: ProductionFiles = { audio: new Map(), models: new Map() };
+
+const NO_EXPORT: ExportJobState = { kind: 'idle' };
+
+/**
+ * What the header says about an export, while the learner isn't looking at its dialog: running,
+ * finished but not saved, or stopped. Nothing once it's saved, or before one starts.
+ */
+export function exportActivity(state: ExportJobState): { label: string; short: string } | null {
+  if (state.kind === 'running') {
+    const percent = Math.floor(state.fraction * 100);
+    return {
+      label: words.t('exportHeader.running', { percent }),
+      short: words.t('exportHeader.percent', { percent }),
+    };
+  }
+  if (state.kind === 'unsaved')
+    return {
+      label: words.t('exportHeader.unsaved'),
+      short: words.t('exportHeader.save'),
+    };
+  if (state.kind === 'failed' || state.kind === 'refused')
+    return {
+      label: words.t('exportHeader.stopped'),
+      short: words.t('exportHeader.stoppedShort'),
+    };
+  return null;
+}
+
+/**
+ * The Screening tab (S2), loaded when it's first opened, so Babylon.js, the runtime's worker and
+ * the encoder aren't in the studio's first download.
+ */
+const ScreeningTab = lazy(() =>
+  import('./screening/ScreeningTab.tsx').then((m) => ({ default: m.ScreeningTab })),
+);
+
+/** Whether this browser has shown the browser version's note about where films are kept. */
+const BROWSER_NOTE = 'storystage.browserNote';
+function browserNoteShown(): boolean {
+  try {
+    return window.localStorage.getItem(BROWSER_NOTE) === 'shown';
+  } catch {
+    return true;
+  }
+}
+function rememberBrowserNote() {
+  try {
+    window.localStorage.setItem(BROWSER_NOTE, 'shown');
+  } catch {
+    // A browser that keeps nothing shows the note again next time, which is harmless.
+  }
+}
+
+/**
+ * Which class models a film uses that this device doesn't have, by name: the last part of each id
+ * (`class/Biped/big-robot` is "big robot"), up to three, then how many more (S4's review of #280).
+ */
+export function missingWords(ids: readonly string[]): string {
+  const names = ids.map((id) => (id.split('/').pop() ?? id).replace(/-/g, ' '));
+  const shown = names.slice(0, 3).join(', ');
+  const more = names.length - 3;
+  return words.t('save.missing', {
+    names: more > 0 ? words.plural('save.missingMore', more, { names: shown }) : shown,
+  });
+}
+
+/** The host's `FileError` code, if `error` is one. */
+const codeOf = (error: unknown) => (error as { code?: unknown } | null)?.code;
+
+/** Why the class list or a films' folder couldn't be opened, in plain words. */
+const folderProblem = (error: unknown) =>
+  codeOf(error) === 'full' ? words.t('lesson.folderFull') : words.t('lesson.folderProblem');
+
+/** A film as opened, with its kept sounds' names when the folder gave them (S4's #711). */
+type OpenedFilm = OpenedProduction & { readonly soundNames?: ReadonlyMap<string, string> };
+
+/** A film the folder couldn't read opens as broken, with S4's words for why. */
+function unavailableAsBroken(result: Awaited<ReturnType<typeof openFromFolder>>): OpenedFilm {
+  return result.status === 'unavailable'
+    ? { status: 'broken', message: result.problem.message, problems: [result.problem.code] }
+    : result;
+}
+
+/**
+ * The studio. A lesson starts on the name page and the pupil's films (07-ux section 9), then
+ * the three tabs on the production's own session (`studio.ts`), saved into the pupil's folder as
+ * it changes. With `start` (tests, and `?example`) it opens on that production, unsaved.
+ */
+export function App({
+  start,
+  host = browserHost,
+  startAlice = startAliceWorker,
+  makeDictation,
+  makeVoices,
+}: {
+  start?: Production;
+  host?: HostInterface;
+  /** A fresh worker for opening an Alice world; tests pass their own. */
+  startAlice?: () => ImportWorker;
+  /** Talk to type's one `Dictation`; tests pass a fake. */
+  makeDictation?: DictationMaker;
+  /** Speak lines' engine and sound; tests pass fakes. */
+  makeVoices?: VoicesOptions;
+}) {
+  const studio = useStudio(start ?? newProduction());
+  // Settings › Accessibility on this device: the theme and the text size, for every screen.
+  const appearance = useAppearance();
+  const [phase, setPhase] = useState<Phase>(start ? { kind: 'studio' } : { kind: 'starting' });
+  const [folder, setFolder] = useState<PupilFolder | null>(null);
+  const [hasClass, setHasClass] = useState(false);
+  const [film, setFilm] = useState<OpenFilm | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [place, setPlace] = useState<Place>(NOWHERE);
+  const [mode, setMode] = useState<Mode>('storyboard');
+  // Learn or Settings over the panels: the Screening room pauses under them.
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  // One model source for every stage, and the running export, above the tabs (S5's review of
+  // #317), so an export goes on when the learner changes tab, and stops when the studio closes.
+  // A study task's film is in memory only, with the shipped Backstage's models (spec 14 6.4).
+  const models = useModelSource(
+    host,
+    studio.production,
+    studio.inTask ? NO_FILES : (film?.files ?? NO_FILES),
+  );
+  // Models' own sketches for the Storyboard (WP10.9): the cast's class models are read from the
+  // device first, as a stage reads them, and drawn again once they are.
+  const castIds = useMemo(
+    () =>
+      [
+        ...new Set(
+          studio.production.storyboard.cards.flatMap((c) =>
+            c.cast.flatMap((m) => (typeof m === 'string' ? [m] : [])),
+          ),
+        ),
+      ].join('\n'),
+    [studio.production],
+  );
+  const [castRead, setCastRead] = useState(0);
+  const { prepare } = models;
+  useEffect(() => {
+    let live = true;
+    if (castIds === '') return;
+    prepare(castIds.split('\n')).then(
+      () => live && setCastRead((n) => n + 1),
+      // Unread, a model is its outline.
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [castIds, prepare]);
+  const sketchSource = useMemo<SketchSource>(
+    () => ({ item: models.item, sketch: models.sketch }),
+    // A new source each time models are read or Backstage's catalogue opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [models, castRead],
+  );
+  // The studio's audio, made at the first Rehearse, at the open film's volumes (decision 0076).
+  // Speak lines play through it too, so they follow the film's Speech volume.
+  const [soundOut] = useState(() => new StudioSoundOut(mixOf(studio.production)));
+  const mix = mixOf(studio.production);
+  useEffect(() => soundOut.setMix(mix), [soundOut, mix]);
+  useEffect(() => () => soundOut.close(), [soundOut]);
+  // Speak lines' voices, for Rehearse and the export: asleep away from those two tabs.
+  const voices = useVoices(
+    studio.production,
+    mode === 'production' || mode === 'screening',
+    // The browser version downloads the voices once, with agreement; the apps bundle them.
+    {
+      browser: host.version === null,
+      accent: accentSetting.get,
+      context: () => soundOut.get()?.speechContext() ?? null,
+      ...makeVoices,
+    },
+  );
+  const [exports] = useState(() => exportSlot<ExportJob>());
+  const [exportOpen, setExportOpen] = useState(false);
+  useEffect(() => () => exports.get()?.stop(), [exports]);
+  const exportState = useSyncExternalStore(
+    (listener) => exports.subscribe(listener),
+    () => exports.get()?.state ?? NO_EXPORT,
+  );
+  const exporting = exportActivity(exportState);
+  const [said, setSaid] = useState('');
+  // A block for the Code editor to open at (Screening's Fix), until the learner leaves the tab.
+  const [reveal, setReveal] = useState<{ node: NodeId; n: number } | null>(null);
+  // What came across from the Alice world just opened, until it's read and closed.
+  const [alice, setAlice] = useState<{ title: string; report: ImportReport } | null>(null);
+  const aliceInput = useRef<HTMLInputElement>(null);
+  const editors = useEditorHost(studio.session, setSaid, host.policy.editor.locked);
+  // The frames Rehearse has played since they last changed (07-ux 2.3), for this session only.
+  const [rehearsed, setRehearsed] = useState<Rehearsed>(NONE_REHEARSED);
+  // Each film's last whole Rehearse runs, by its session, while the studio is open (07-ux 7.7):
+  // the last few films opened, so a study task's film doesn't lose the learner's own.
+  const [timingsByFilm, setTimingsByFilm] = useState<readonly (readonly [object, RunTimings])[]>(
+    [],
+  );
+  // The open film's imported sounds' bytes, kept while it's open so Undo and Redo work across a
+  // save (07-ux 7.7); each save gives them to the packer, and writes those the film names.
+  const filmSounds = useMemo(() => new FilmSounds(), []);
+  // Code or Sound under the scene view, for as long as the studio is open (07-ux 7.7).
+  const [codeView, setCodeView] = useState<CodeView>('code');
+  // One packer for the host: a new one each render would make every save look new to useSaving.
+  const pack = useMemo(() => packingSounds(classPacking(host), filmSounds), [host, filmSounds]);
+  // The shipped Backstage's Alice models, read when the first world is opened, then kept.
+  const aliceModels = useMemo(() => aliceModelSource(host), [host]);
+  // Nothing of a study task is saved: saving waits while one is open (spec 14 6.4).
+  const saving = useSaving(studio.production, studio.inTask ? null : film, studio.readOnly, pack);
+  const storageKept = useStorageKept(host);
+  const p = studio.production;
+  // Study mode (spec 14 section 6): a session while a taking-part learner's folder is open.
+  const study = useStudy({ host, folder, hasClass, inStudio: phase.kind === 'studio', studio });
+  // Learn's guided film under way (decision 0077): its step card, over the studio.
+  const guide = useGuide(p, mode, folder?.pupil.id ?? null);
+  // The Prompter for the open film, on the pupil's level (WP13c); none in the browser version.
+  const prompter = usePrompter({
+    host,
+    studio,
+    scene: currentPlace(p, place).scene,
+    models,
+    pupil: folder?.pupil.id ?? null,
+    heldOff: studio.inTask,
+  });
+  // Set up… in the panel and in Settings, and the wizard both open (WP13.6; the owner's choice).
+  const setup = usePrompterSetup({ host, panel: prompter, onAnnounce: setSaid });
+  const [tasksOpen, setTasksOpen] = useState(false);
+  const tasks = useStudyTasks({
+    study,
+    studio,
+    host,
+    models,
+    beforeOpen: () => saving.save('auto'),
+    onAnnounce: setSaid,
+  });
+
+  /** Starts working on `production`, saved with `saver`. */
+  const begin = (
+    production: Production,
+    saver: ProductionSaver,
+    files: ProductionFiles,
+    readOnly: string | null,
+    message: string | null,
+  ) => {
+    filmSounds.reset(files.sounds, production);
+    studio.open(production, readOnly);
+    setFilm({ saver, files });
+    setPlace(NOWHERE);
+    setMode('storyboard');
+    let shown = message;
+    // The browser version says once where its films are kept (07-ux 9.2).
+    if (host.version === null && !browserNoteShown()) {
+      rememberBrowserNote();
+      shown = message ?? words.t('save.browserNote');
+    }
+    setNote(shown);
+    setPhase({ kind: 'studio' });
+  };
+
+  const newFilm = (into: PupilFolder) =>
+    begin(newProduction(), new ProductionSaver(into, { key: null }), NO_FILES, null, null);
+
+  /** A film read from a folder, a backup or the picker: into the studio, or why it can't be. */
+  const opened = async (
+    into: PupilFolder,
+    result: OpenedFilm,
+    key: string | null,
+    saveAtOnce = false,
+  ) => {
+    if (result.status === 'broken') {
+      if (!key) return setNote(result.message);
+      const backups = await into.backups(key).catch(() => []);
+      return setPhase({ kind: 'problem', key, message: result.message, backups });
+    }
+    const readOnly = result.status === 'readOnly' ? result.message : null;
+    // Opening checked each kept sound, so the first save doesn't hash them again.
+    const saver = new ProductionSaver(into, {
+      key,
+      original: result.original,
+      readOnly,
+      ...('soundNames' in result && result.soundNames ? { soundNames: result.soundNames } : {}),
+    });
+    let message = result.status === 'migrated' ? words.t('lesson.migrated') : readOnly;
+    // An earlier version opened in place of a broken film becomes the film at once: the broken
+    // one is kept as a backup, and the next lesson opens this one. An Alice world, opened as a
+    // new film, is saved at once too, so it's in My films straight away.
+    if (saveAtOnce && readOnly === null) {
+      const saved = await saver.save(result.production, result.files, 'asked');
+      if (!saved.ok) message = saved.problem.message;
+    }
+    begin(result.production, saver, result.files, readOnly, message);
+  };
+
+  const showFilms = async (into: PupilFolder) => {
+    setFolder(into);
+    const films = await into.list();
+    if (films.length === 0) newFilm(into);
+    else setPhase({ kind: 'films', films });
+  };
+
+  const backToNames = async () => {
+    await host.classes.close();
+    setFolder(null);
+    setFilm(null);
+    setPhase({ kind: 'names', pupils: await host.classes.pupils() });
+  };
+
+  // The start of a lesson: the name page with a class list, or the device's own folder.
+  useEffect(() => {
+    if (phase.kind !== 'starting') return;
+    let gone = false;
+    const start = async (tries: number): Promise<void> => {
+      const pupils = await host.classes.pupils();
+      if (gone) return;
+      if (pupils.length > 0) {
+        setHasClass(true);
+        setPhase({ kind: 'names', pupils });
+        return;
+      }
+      try {
+        const device = await host.classes.openDevice();
+        if (!gone) await showFilms(device);
+      } catch (error) {
+        // A name added since (another window, or Settings on this device): the name page.
+        if (codeOf(error) === 'invalid' && tries > 0) return start(tries - 1);
+        throw error;
+      }
+    };
+    start(1).catch((error: unknown) => {
+      if (!gone) setPhase({ kind: 'unavailable', message: folderProblem(error) });
+    });
+    return () => {
+      gone = true;
+    };
+    // This runs as a lesson starts; `host` and the helpers stay the same for the lesson.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase.kind]);
+
+  const choosePupil = (id: string, pupils: readonly Pupil[]) =>
+    void host.classes
+      .open(id)
+      .then(showFilms)
+      .catch((error: unknown) =>
+        setPhase({ kind: 'names', pupils, problem: folderProblem(error) }),
+      );
+
+  const onFilmAction = async (action: FilmAction) => {
+    if (!folder) return;
+    if (action === 'saveCopy') {
+      // A copy carries the film's class models too, so it opens on any device.
+      const copy = await saving.packed();
+      const copied = await saveCopy(host.picker, copy.production, copy.files);
+      if (!copied.ok && copied.problem.code !== 'cancelled') setNote(copied.problem.message);
+      return;
+    }
+    if (action === 'openAlice') {
+      // The file is picked first; the film open now is saved once the world has come in.
+      aliceInput.current?.click();
+      return;
+    }
+    if (action === 'openCopy') {
+      const picked = await openFromPicker(host.picker);
+      if ('problem' in picked) {
+        if (picked.problem.code !== 'cancelled') setNote(picked.problem.message);
+        return;
+      }
+      if (!(await saving.save('auto'))) return;
+      // A copy opens as a new film in this folder, so the file picked is never changed.
+      return opened(folder, picked, null);
+    }
+    // A film whose save failed stays open: its words show with Try again, and nothing is lost.
+    if (!(await saving.save('auto'))) return;
+    if (action === 'new') return newFilm(folder);
+    if (action === 'myFilms') return showFilms(folder);
+    return backToNames();
+  };
+
+  /** An .a3p the learner picked: imported in S6's worker, then opened as a new film. */
+  const openAlice = async (file: File | undefined) => {
+    if (!file || !folder) return;
+    if (file.size > FILE_LIMIT) return setNote(words.t('alice.tooBig'));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    setNote(words.t('alice.opening'));
+    const result = await importAliceInWorker(startAlice, bytes, file.name, await aliceModels());
+    if (!result.ok) return setNote(result.problem.message);
+    // This film's save failed: it stays open, with the failure's words in place of "Opening…".
+    if (!(await saving.save('auto'))) return setNote(null);
+    const files = { audio: new Map(), models: new Map() };
+    await opened(
+      folder,
+      { status: 'ok', production: result.production, files, message: null, original: null },
+      null,
+      true,
+    );
+    setAlice({ title: result.production.manifest.title, report: result.report });
+  };
+
+  if (phase.kind !== 'studio') {
+    return (
+      <ThemeRoot theme={appearance.theme} textSize={appearance.textSize}>
+        <div className="ls-shell">
+          {phase.kind === 'names' && (
+            <NamePage
+              pupils={phase.pupils}
+              problem={phase.problem}
+              onChoose={(id) => choosePupil(id, phase.pupils)}
+              onSettings={() => setPhase({ kind: 'settings' })}
+            />
+          )}
+          {phase.kind === 'settings' && (
+            <main className="ls-settings" aria-labelledby="ls-settings-title">
+              <h1 id="ls-settings-title" className="ls-title">
+                {words.t('shell.settings.title')}
+              </h1>
+              <Button
+                variant="quiet"
+                icon="arrow_back"
+                onPress={() => setPhase({ kind: 'starting' })}
+              >
+                {words.t('lesson.backToNames')}
+              </Button>
+              {setup.card}
+              <ClassSetup host={host} />
+            </main>
+          )}
+          {phase.kind === 'unavailable' && (
+            <FolderProblem message={phase.message} onRetry={() => setPhase({ kind: 'starting' })} />
+          )}
+          {phase.kind === 'films' && folder && (
+            <FilmList
+              pupilName={folder.pupil.name || null}
+              films={phase.films}
+              onNew={() => newFilm(folder)}
+              onOpen={(key) =>
+                void openFromFolder(folder, key).then((r) =>
+                  opened(folder, unavailableAsBroken(r), key),
+                )
+              }
+              onSwitch={
+                hasClass
+                  ? () =>
+                      void backToNames().catch((error: unknown) =>
+                        setPhase({ kind: 'unavailable', message: folderProblem(error) }),
+                      )
+                  : undefined
+              }
+            />
+          )}
+          {phase.kind === 'problem' && folder && (
+            <OpenProblem
+              message={phase.message}
+              backups={phase.backups}
+              onOpenBackup={(index) =>
+                // As the film itself opens, with the kept sounds that version names.
+                void openFromFolder(folder, phase.key, { backup: index })
+                  .then((r) => opened(folder, unavailableAsBroken(r), phase.key, true))
+                  .catch(() => setPhase({ ...phase, message: words.t('lesson.cantOpen') }))
+              }
+              onBack={() =>
+                void showFilms(folder).catch((error: unknown) =>
+                  setPhase({ kind: 'unavailable', message: folderProblem(error) }),
+                )
+              }
+            />
+          )}
+        </div>
+        {setup.wizard}
+      </ThemeRoot>
+    );
+  }
+
+  const title = p.manifest.title.trim() || words.t('storyboard.untitled');
+  const status =
+    saving.status.kind === 'saving'
+      ? words.t('save.saving')
+      : saving.status.kind === 'saved'
+        ? words.t('save.saved')
+        : null;
+  const failed = saving.status.kind === 'failed' ? saving.status.problem.message : null;
+  const missing = saving.status.kind === 'saved' ? saving.status.missing : [];
   return (
-    <main>
-      <h1>StoryStage 2</h1>
-      <nav aria-label="Tabs">
-        <ul>
-          <li>Storyboard</li>
-          <li>Production stage</li>
-          <li>Screening room</li>
-        </ul>
-      </nav>
-    </main>
+    <ThemeRoot theme={appearance.theme} textSize={appearance.textSize}>
+      <input
+        ref={aliceInput}
+        type="file"
+        accept={acceptFor('.a3p')}
+        hidden
+        aria-label={words.t('alice.file')}
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          void openAlice(file).catch((error: unknown) => setNote(folderProblem(error)));
+        }}
+      />
+      <StudyQuestion isOpen={study.asking} onAnswer={study.answer} />
+      {study.session && (
+        <TasksDialog
+          session={study.session}
+          isOpen={tasksOpen}
+          onClose={() => setTasksOpen(false)}
+          onStart={(task) => {
+            setMode('production');
+            void tasks.start(task);
+          }}
+        />
+      )}
+      <QuestionsDialog tasks={tasks} />
+      {alice && (
+        <AliceReport title={alice.title} report={alice.report} onClose={() => setAlice(null)} />
+      )}
+      <SketchSourceProvider source={sketchSource}>
+        <TalkToType
+          host={host}
+          seal={() => studio.seal()}
+          {...(makeDictation ? { makeDictation } : {})}
+        >
+          <Shell
+            badges={
+              exporting ? { screening: { text: exporting.short, spoken: exporting.label } } : {}
+            }
+            onOverlayChange={(open, overlay) => {
+              setOverlayOpen(open);
+              if (overlay === 'learn') study.learnOpened();
+            }}
+            learn={(close) => (
+              <LearnPanel
+                progress={guide.progress}
+                studying={study.session !== null}
+                onStart={(film, again) => {
+                  guide.start(film, again);
+                  close();
+                }}
+              />
+            )}
+            {...(study.session
+              ? {
+                  studyBar: (
+                    <StudyBar
+                      session={study.session}
+                      inTask={studio.inTask}
+                      onTasks={() => setTasksOpen(true)}
+                    />
+                  ),
+                }
+              : {})}
+            title={
+              folder && !studio.inTask ? (
+                <FilmMenu
+                  title={title}
+                  pupilName={folder.pupil.name || null}
+                  canSwitch={hasClass}
+                  onAction={(action) =>
+                    void onFilmAction(action).catch((error: unknown) =>
+                      setNote(folderProblem(error)),
+                    )
+                  }
+                />
+              ) : (
+                title
+              )
+            }
+            subtitle={status && <span role="status">{status}</span>}
+            notice={
+              failed ? (
+                <NeutralNote>
+                  <span role="alert">{failed}</span>{' '}
+                  <Button
+                    variant="secondary"
+                    icon="history"
+                    onPress={() => void saving.save('asked')}
+                  >
+                    {words.t('save.tryAgain')}
+                  </Button>
+                </NeutralNote>
+              ) : note || missing.length > 0 ? (
+                <>
+                  {missing.length > 0 && <NeutralNote>{missingWords(missing)}</NeutralNote>}
+                  {note && (
+                    <NeutralNote>
+                      {note}
+                      {/* The browser's one note also says when the browser may clear films. */}
+                      {note === words.t('save.browserNote') &&
+                        storageKept === false &&
+                        ` ${words.t('save.mayClear')}`}
+                    </NeutralNote>
+                  )}
+                </>
+              ) : undefined
+            }
+            mode={mode}
+            onModeChange={(next) => {
+              // Changing tab is a moment to save.
+              void saving.save('auto');
+              // Back to the Screening room while an export needs the learner: its dialog, open.
+              if (next === 'screening' && exporting) setExportOpen(true);
+              // The learner chose a tab: a block Fix asked to show is no longer wanted.
+              setReveal(null);
+              setMode(next);
+            }}
+            settings={
+              <>
+                <AccessibilityCard />
+                <TalkToTypeCard host={host} />
+                <VoicesCard studio={phase.kind === 'studio' ? studio : null} voices={voices} />
+                {setup.card}
+                <ClassSetup
+                  host={host}
+                  open={{ pupil: folder?.pupil.id ?? null, film: film?.saver.key ?? null }}
+                />
+                <SelfTestCard
+                  models={models}
+                  {...(phase.kind === 'studio' ? { film: () => studio.session.production() } : {})}
+                />
+                <ReportProblemCard host={host} models={models} />
+                <AboutCard version={host.version} credits={models.credits} />
+              </>
+            }
+            panels={{
+              storyboard: (
+                <Storyboard
+                  studio={studio}
+                  place={place}
+                  onPlaceChange={setPlace}
+                  models={models}
+                  importing={host.policy.backstage.import}
+                  picker={host.picker}
+                />
+              ),
+              production: (
+                <ProductionStage
+                  production={p}
+                  scene={currentPlace(p, place).scene}
+                  frame={currentPlace(p, place).frame}
+                  onPlaceChange={setPlace}
+                  rehearsed={rehearsed}
+                  onRehearsed={setRehearsed}
+                  timings={
+                    timingsByFilm.find(([film]) => film === studio.session)?.[1] ?? NO_TIMINGS
+                  }
+                  onTimings={(next) =>
+                    setTimingsByFilm((kept) => [
+                      ...kept.filter(([film]) => film !== studio.session).slice(-3),
+                      [studio.session, next],
+                    ])
+                  }
+                  studio={studio}
+                  voices={voices}
+                  onReveal={(node) => setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }))}
+                  host={editors}
+                  editorDefault={host.policy.editor.default}
+                  allowImportedWithoutStoryboard={
+                    host.policy.storyboard.allowImportedWithoutStoryboard
+                  }
+                  onGoToStoryboard={() => setMode('storyboard')}
+                  announcement={said}
+                  reveal={reveal}
+                  models={models}
+                  onAnnounce={setSaid}
+                  active={!overlayOpen}
+                  prompter={prompter}
+                  {...(setup.openSetUp ? { onSetUp: setup.openSetUp } : {})}
+                  {...(tasks.open ? { taskCard: <TaskCard tasks={tasks} /> } : {})}
+                  heldEditor={tasks.heldNote}
+                  sounds={filmSounds}
+                  soundOut={soundOut}
+                  view={codeView}
+                  onViewChange={setCodeView}
+                  onGoToBlock={(scene, node) => {
+                    setPlace({ scene, frame: null });
+                    setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
+                  }}
+                />
+              ),
+              screening: (
+                <Suspense fallback={null}>
+                  <ScreeningTab
+                    studio={studio}
+                    // The export's voices: the same sounds as Rehearse (spec 08 section 4, S2's #367).
+                    {...(voices ? { voices: voices.forFilm() } : {})}
+                    // Its Sound FX and music: the film's imported sounds (S2, decision 0076).
+                    sounds={filmSounds}
+                    // The rough cut's music and sounds play through the studio's one output.
+                    soundOut={soundOut}
+                    host={host}
+                    models={models}
+                    exports={exports}
+                    exportOpen={exportOpen}
+                    onExportOpenChange={setExportOpen}
+                    active={!overlayOpen}
+                    onPlaceChange={setPlace}
+                    onOpenProductionStage={(node, at) => {
+                      if (at) setPlace(at);
+                      setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
+                      setMode('production');
+                    }}
+                  />
+                </Suspense>
+              ),
+            }}
+          />
+          {/* Not during a study task, which logs Learn as help (spec 14 section 6). */}
+          {phase.kind === 'studio' && !study.session && !overlayOpen && <StepCard guide={guide} />}
+        </TalkToType>
+      </SketchSourceProvider>
+      {setup.wizard}
+    </ThemeRoot>
   );
 }

@@ -1,0 +1,85 @@
+{
+  "id": "first-frame",
+  "title": "Plan your first frame",
+  "intro": "Every film starts with a plan. Let's plan the first picture of your film.",
+  "steps": [
+    {
+      "id": "open-storyboard",
+      "say": "Open the Storyboard. This is where you plan your film.",
+      "check": "the Storyboard is the open mode",
+      "where": "the Storyboard tab",
+      "notYet": "Press the Storyboard tab at the top."
+    },
+    {
+      "id": "title",
+      "say": "Give your film a name.",
+      "check": "the film's title isn't empty",
+      "where": "the Title box (Name your film)",
+      "notYet": "Type a name in the Title box."
+    },
+    {
+      "id": "logline",
+      "say": "Write one sentence. Who wants what, and what stands in their way?",
+      "check": "the logline isn't empty",
+      "where": "the Logline box",
+      "notYet": "Write your sentence in the Logline box."
+    },
+    {
+      "id": "synopsis",
+      "say": "Now say what happens, from the beginning to the end. Two or three sentences is plenty.",
+      "check": "the synopsis isn't empty",
+      "where": "the Synopsis box",
+      "notYet": "Write what happens in the Synopsis box."
+    },
+    {
+      "id": "add-scene",
+      "say": "Add your first scene.",
+      "check": "the film has at least one scene",
+      "where": "Add a scene",
+      "notYet": "Press Add a scene. You need a logline and a synopsis first."
+    },
+    {
+      "id": "heading",
+      "say": "Where and when does scene 1 happen? For example: Forest, night.",
+      "check": "scene 1 has a heading",
+      "where": "scene 1's Heading box",
+      "notYet": "Type a place and a time in the Heading box."
+    },
+    {
+      "id": "cast",
+      "say": "Choose someone from Backstage to be in scene 1.",
+      "check": "scene 1's cast has at least one member",
+      "where": "Backstage's Cast, beside the Storyboard",
+      "notYet": "Open Backstage, choose someone, and add them to scene 1."
+    },
+    {
+      "id": "add-frame",
+      "say": "Add a frame. A frame is one picture from your film.",
+      "check": "scene 1 has at least one frame",
+      "where": "Add a frame",
+      "notYet": "Press Add a frame."
+    },
+    {
+      "id": "sketch",
+      "say": "Drag your character onto the frame.",
+      "check": "scene 1's first frame has a sketch of someone in scene 1's cast on it",
+      "where": "the character's sketch in Sketches, under Cast and props",
+      "notYet": "Find your character in Sketches and drag them onto the frame."
+    },
+    {
+      "id": "shot",
+      "say": "How close is the camera? Try Close-up, then choose the shot you like best.",
+      "check": "the frame's shot has been changed at least once since this step began (to Wide, Medium or Close-up)",
+      "where": "the Shot buttons: Wide, Medium, Close-up",
+      "notYet": "Press Close-up, Wide or Medium and see what changes."
+    },
+    {
+      "id": "caption",
+      "say": "Say what happens in this frame.",
+      "check": "scene 1's first frame has a caption",
+      "where": "the frame's Caption box",
+      "notYet": "Write what happens in the Caption box."
+    }
+  ],
+  "done": "You've planned your first frame! Add more frames to tell the rest of scene 1."
+}

@@ -1,0 +1,158 @@
+/* Learn (Direction A screens 13a and 13b; decision 0077). */
+
+.ln-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(760px, 100%);
+}
+.ln-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 10px;
+  font-size: calc(19px * var(--ss-text-size, 1));
+  font-weight: 800;
+}
+.ln-heading-help {
+  font-size: calc(15px * var(--ss-text-size, 1));
+  font-weight: 400;
+  color: var(--ss-muted);
+}
+.ln-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ln-film {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'mode action'
+    'title action'
+    'meta action';
+  align-items: center;
+  gap: 2px 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--ss-panel-3);
+  box-shadow: inset 0 0 0 1px var(--ss-line-1);
+}
+.ln-film > .ss-button {
+  grid-area: action;
+}
+.ln-mode {
+  grid-area: mode;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ss-amber);
+  font-size: calc(13px * var(--ss-text-size, 1));
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ln-film-title {
+  grid-area: title;
+  margin: 0;
+  font-size: calc(17px * var(--ss-text-size, 1));
+  font-weight: 800;
+}
+.ln-film-meta {
+  grid-area: meta;
+  color: var(--ss-muted);
+}
+.ln-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ss-ok);
+  font-weight: 700;
+}
+
+/* The step card: over the studio, at its bottom right, while the learner works. */
+.ln-card {
+  --ss-surface: var(--ss-panel-1);
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, calc(100vw - 40px));
+  padding: 14px 16px 16px;
+  border-radius: 14px;
+  background: var(--ss-panel-1);
+  color: var(--ss-text);
+  box-shadow:
+    inset 0 0 0 1px var(--ss-line-2),
+    0 12px 32px rgb(0 0 0 / 0.45);
+}
+.ln-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ss-amber);
+}
+.ln-card-title {
+  flex: 1;
+  margin: 0;
+  color: var(--ss-text);
+  font-size: calc(15px * var(--ss-text-size, 1));
+  font-weight: 800;
+}
+.ln-card-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+.ln-bars {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+}
+.ln-bar {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--ss-line-2);
+}
+.ln-bar[data-state='done'] {
+  background: var(--ss-ok);
+}
+.ln-bar[data-state='now'] {
+  background: var(--ss-amber);
+}
+.ln-card-intro {
+  margin: 0;
+  color: var(--ss-muted);
+}
+.ln-card-words {
+  margin: 0;
+  font-size: calc(18px * var(--ss-text-size, 1));
+  line-height: 1.4;
+}
+.ln-card-words:focus-visible {
+  outline: 3px solid var(--ss-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.ln-card-said {
+  margin: 0;
+  color: var(--ss-amber);
+  font-weight: 700;
+}
+.ln-card-said:empty {
+  display: none;
+}
+.ln-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

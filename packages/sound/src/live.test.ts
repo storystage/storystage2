@@ -1,0 +1,459 @@
+import type { Production } from '@storystage/production';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FakeAudioContext, type FakeGain, type FakeSource } from './fake-audio.ts';
+import { LiveSounds, levelAt, soundsNamed, type LiveSoundsOptions } from './live.ts';
+import { createSoundOut } from './out.ts';
+import { cue, p0, s1, s2, withCues } from './testing.ts';
+
+// Rehearse's player (decision 0076, workplan 11.7): music by `musicPlays`, on the film's clock.
+
+const MIX = { speech: 1, music: 0.5, effects: 0.8 };
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** A player over a fake context, with Rain's bytes (and none for any other sound). */
+async function rig(p: Production, more: Partial<LiveSoundsOptions> = {}) {
+  const ctx = new FakeAudioContext();
+  const out = createSoundOut(MIX, ctx);
+  const sounds = new LiveSounds({
+    out,
+    production: p,
+    lengthOf: () => 10,
+    bytes: (s) => (s === 'sn1' ? new Uint8Array(40) : null),
+    ...more,
+  });
+  await sounds.prepare([s1, s2]);
+  /** The level a source is heard at, at context time `t`. */
+  const level = (source: FakeSource, t: number) =>
+    ctx.gains.find((g) => g === source.destination)!.gain.at(t);
+  /** The track a source reaches, through the music's lowering under speech for music. */
+  const track = (source: FakeSource) => {
+    let node = (source.destination as FakeGain).destination;
+    if (node === duck()) node = duck().destination;
+    return node;
+  };
+  /** The gain the music is lowered under speech by: the one feeding the Music track. */
+  const duck = () => ctx.gains.find((g) => g.destination === out.track('music'))!;
+  return { ctx, out, sounds, level, track, duck };
+}
+
+describe('LiveSounds', () => {
+  it('plays a scene’s music on the music track, from its clip’s trim, as `musicPlays` says', async () => {
+    const { ctx, out, sounds, level, track } = await rig(withCues(s1, [cue(1)]));
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    const [rain] = ctx.sources;
+    expect(track(rain!)).toBe(out.track('music'));
+    // Rain's trim starts 2 seconds into its file, and it plays 3.5 seconds.
+    expect(rain!.started).toEqual({ when: 1, offset: 2 });
+    expect(rain!.stopsAt).toBe(4.5);
+    expect(level(rain!, 2)).toBe(1);
+    expect(level(rain!, 4.5)).toBe(0);
+  });
+
+  it('stops a cue at its scene’s end once that’s known, without a click', async () => {
+    const { ctx, sounds, level } = await rig(withCues(s1, [cue(0, { loop: true })]));
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    const [rain] = ctx.sources;
+    expect(rain!.stopsAt).toBe(Infinity);
+    expect(rain!.loop).toBe(true);
+    expect([rain!.loopStart, rain!.loopEnd]).toEqual([2, 5.5]);
+    ctx.currentTime = 1;
+    sounds.scene(s2, 3);
+    expect(ctx.sources).toHaveLength(1);
+    expect(rain!.stopsAt).toBe(3);
+    expect(level(rain!, 2.98)).toBeCloseTo(1, 5);
+    expect(level(rain!, 3)).toBe(0);
+  });
+
+  it('places a scene whose length is known, as the export does, so a loop stops at the film’s end', async () => {
+    const { ctx, sounds, level } = await rig(withCues(s1, [cue(0, { loop: true })]), {
+      // A last run's length is for a scene still running: a known length is used instead.
+      runLength: () => 9,
+    });
+    sounds.scene(s1, 0, 3);
+    sounds.play(0, 1);
+    const [rain] = ctx.sources;
+    expect(rain!.stopsAt).toBe(3);
+    expect(level(rain!, 2.98)).toBeCloseTo(1, 5);
+    expect(level(rain!, 3)).toBe(0);
+  });
+
+  it('loops a whole file to its decoded end, though its length is given to the millisecond', async () => {
+    // A shelf sound: no clip in the film, so no trim; its file decodes to 40 s (the fake's bytes).
+    const shelf = 'kenney/Music/rain-loop';
+    const whole = cue(0, { sound: shelf, to: 39.9996, loop: true });
+    const part = cue(0, { sound: shelf, to: 30, loop: true });
+    // A cue made with an older build's length, 70 ms longer than this file: its end is the file's.
+    const older = cue(0, { sound: shelf, to: 40.07, loop: true });
+    for (const [c, end] of [
+      [whole, 40],
+      [part, 30],
+      [older, 40],
+    ] as const) {
+      const { ctx, sounds } = await rig(withCues(s1, [c]), {
+        bytes: (s) => (s === shelf ? new Uint8Array(40) : null),
+      });
+      sounds.scene(s1, 0);
+      sounds.play(0, 1);
+      await flush();
+      const [loop] = ctx.sources;
+      expect([loop!.loopStart, loop!.loopEnd]).toEqual([0, end]);
+    }
+  });
+
+  it('keeps a cue that carries on playing over the cut, until the next cue takes over', async () => {
+    const p = withCues(s2, [cue(2)], withCues(s1, [cue(0, { loop: true, carriesOn: true })]));
+    const { ctx, sounds, level } = await rig(p);
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    ctx.currentTime = 4;
+    sounds.scene(s2, 5);
+    const [rain, next] = ctx.sources;
+    expect(ctx.sources).toHaveLength(2);
+    expect(rain!.started!.when).toBe(0);
+    expect(next!.started).toEqual({ when: 7, offset: 2 });
+    // They crossfade over the second after the next cue's start, on equal-power curves.
+    expect(rain!.stopsAt).toBe(8);
+    expect(level(rain!, 7.5) ** 2 + level(next!, 7.5) ** 2).toBeCloseTo(1, 1);
+  });
+
+  it('keeps pace with the picture at another speed, so a cue plays faster or slower', async () => {
+    const { ctx, sounds } = await rig(withCues(s1, [cue(2)]));
+    sounds.scene(s1, 0);
+    sounds.play(0, 2);
+    const [rain] = ctx.sources;
+    expect(rain!.playbackRate.value).toBe(2);
+    expect(rain!.started!.when).toBe(1);
+    expect(rain!.stopsAt).toBe(2.75);
+    // Back to normal speed at film time 3, a second into the cue: the same voice, slower.
+    ctx.currentTime = 1.5;
+    sounds.play(3, 1);
+    expect(ctx.sources).toHaveLength(1);
+    expect(rain!.playbackRate.at(1.6)).toBe(1);
+    expect(rain!.stopsAt).toBe(4);
+  });
+
+  it('goes quiet on pause, and plays the music on from there, but not a sound', async () => {
+    const { ctx, sounds, level } = await rig(withCues(s1, [cue(0, { loop: true })]));
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    sounds.commands(s1, [
+      { kind: 'sound', seq: 4, start: 1_000_000, duration: 5_000_000, sound: 'sn1' },
+    ]);
+    ctx.currentTime = 2;
+    sounds.pause();
+    const [rain, fx] = ctx.sources;
+    expect(level(rain!, 2.01)).toBe(0);
+    expect([rain!.stopsAt, fx!.stopsAt]).toEqual([2.01, 2.01]);
+    ctx.currentTime = 10;
+    sounds.play(2, 1);
+    expect(ctx.sources).toHaveLength(3);
+    // Two seconds into the loop, from the trim's start.
+    expect(ctx.sources[2]!.started).toEqual({ when: 10, offset: 4 });
+  });
+
+  it('plays a `sound` command on the Sound FX track, from its block’s start for its part', async () => {
+    const { ctx, out, sounds, level, track } = await rig(p0);
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    sounds.commands(s1, [
+      { kind: 'say', start: 0, duration: 1_000_000 },
+      { kind: 'sound', seq: 2, start: 1_500_000, duration: 2_000_000, sound: 'sn1' },
+      { kind: 'sound', seq: 3, start: 0, duration: 0, sound: 'kenney/gone', missing: true },
+    ]);
+    // Rain isn't in this film's music or named in words, so it's read as it's asked for.
+    await flush();
+    const [fx] = ctx.sources;
+    expect(ctx.sources).toHaveLength(1);
+    expect(track(fx!)).toBe(out.track('effects'));
+    expect(fx!.started).toEqual({ when: 1.5, offset: 2 });
+    expect(fx!.stopsAt).toBe(3.5);
+    expect(level(fx!, 3.5)).toBe(0);
+  });
+
+  it('plays a sound in the place it names, for a scene the running order plays twice', async () => {
+    const { ctx, sounds } = await rig(p0);
+    sounds.scene(s1, 0, 3);
+    sounds.scene(s2, 3, 2);
+    sounds.scene(s1, 5, 3);
+    sounds.play(0, 1);
+    const knock = (seq: number, start: number) => ({
+      kind: 'sound',
+      seq,
+      start: start * 1_000_000,
+      duration: 1_000_000,
+      sound: 'sn1',
+    });
+    sounds.commands(s1, [knock(1, 1)], 0);
+    sounds.commands(s1, [knock(2, 0.5)], 5);
+    // Without a place, the latest: live, the one playing.
+    sounds.commands(s1, [knock(3, 2)]);
+    await flush();
+    // The ones heard: each plan starts again a sound still to come, stopping the one before.
+    const heard = ctx.sources.filter((s) => s.stopsAt > s.started!.when);
+    expect(heard.map((s) => s.started!.when)).toEqual([1, 5.5, 7]);
+  });
+
+  it('plays no sound heard while paused, as Rehearse to here runs ahead', async () => {
+    const { ctx, sounds } = await rig(withCues(s1, [cue(20)]));
+    sounds.scene(s1, 0);
+    sounds.commands(s1, [{ kind: 'sound', seq: 1, start: 0, duration: 3_000_000, sound: 'sn1' }]);
+    sounds.play(1, 1);
+    expect(ctx.sources.map((s) => s.started!.when)).toEqual([19]);
+  });
+
+  it('plays a sound it hasn’t got, or can’t read, as silence', async () => {
+    const p = withCues(s1, [cue(0, { sound: 'kenney/gone' }), cue(4)]);
+    const { ctx, sounds } = await rig(p, {
+      bytes: (s) => (s === 'sn1' ? new Uint8Array(0) : null),
+    });
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    await flush();
+    expect(ctx.sources).toEqual([]);
+  });
+
+  it('starts a sound read late part-way in, in time with the picture', async () => {
+    let give: (bytes: Uint8Array) => void = () => undefined;
+    const { ctx, sounds } = await rig(p0, {
+      bytes: (s) => (s === 'sn1' ? new Promise<Uint8Array>((resolve) => (give = resolve)) : null),
+    });
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    sounds.commands(s1, [{ kind: 'sound', seq: 1, start: 0, duration: 3_000_000, sound: 'sn1' }]);
+    ctx.currentTime = 0.5;
+    give(new Uint8Array(40));
+    await flush();
+    expect(ctx.sources[0]!.started).toEqual({ when: 0.5, offset: 2.5 });
+  });
+
+  it('fades live music out by the scene’s last whole run, as the timeline does', async () => {
+    const p = withCues(s1, [cue(0, { loop: true, fadeOut: 2 })]);
+    const { ctx, sounds, level } = await rig(p, { runLength: () => 8 });
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    expect(level(ctx.sources[0]!, 7)).toBeCloseTo(0.5, 5);
+  });
+
+  it('forgets the run’s scenes at its end', async () => {
+    const { ctx, sounds } = await rig(withCues(s1, [cue(0, { loop: true })]));
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    sounds.end();
+    sounds.play(0, 1);
+    expect(ctx.sources).toHaveLength(1);
+  });
+});
+
+describe('LiveSounds: music under speech', () => {
+  const line = (from: number, to: number) => ({ start: from * 1_000_000, end: to * 1_000_000 });
+
+  it('lowers the music under a voiced line, down before it and back up after, as the export does', async () => {
+    const { ctx, out, sounds, duck, track } = await rig(withCues(s1, [cue(0, { loop: true })]));
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    sounds.speech(s1, [line(2, 4)]);
+    // The music goes through it; the Sound FX don't.
+    expect(track(ctx.sources[0]!)).toBe(out.track('music'));
+    expect([1.7, 2, 4, 4.6].map((t) => duck().gain.at(t))).toEqual([1, 0.4, 0.4, 1]);
+    expect(duck().gain.at(1.85)).toBeCloseTo(0.7, 5);
+  });
+
+  it('stays down between lines less than a second apart, told of one after the other', async () => {
+    const { ctx, sounds, duck } = await rig(withCues(s1, [cue(0, { loop: true })]));
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    sounds.speech(s1, [line(2, 4)]);
+    ctx.currentTime = 3;
+    sounds.speech(s1, [line(4.5, 5)]);
+    expect([3.5, 4.3, 5, 5.6].map((t) => duck().gain.at(t))).toEqual([0.4, 0.4, 0.4, 1]);
+  });
+
+  it('lowers it from where it is, without a click, for a line known late', async () => {
+    const { ctx, sounds, duck } = await rig(withCues(s1, [cue(0, { loop: true })]));
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    ctx.currentTime = 1.9;
+    sounds.speech(s1, [line(2, 3)]);
+    expect(duck().gain.at(1.9)).toBe(1);
+    // Over 10 ms to where the ramp down is by then, then on down with it.
+    expect(duck().gain.at(1.91)).toBeCloseTo(1 - 0.6 * (0.21 / 0.3), 5);
+    expect(duck().gain.at(2)).toBe(0.4);
+  });
+
+  it('keeps pace with the picture at another speed', async () => {
+    const { sounds, duck } = await rig(withCues(s1, [cue(0, { loop: true })]));
+    sounds.scene(s1, 0);
+    sounds.play(0, 2);
+    sounds.speech(s1, [line(2, 4)]);
+    expect([0.85, 1, 2, 2.3].map((t) => duck().gain.at(t))).toEqual([1, 0.4, 0.4, 1]);
+  });
+
+  it('takes a scene’s lines from its last whole run at its start, so it goes down before each', async () => {
+    const { ctx, sounds, duck } = await rig(withCues(s1, [cue(0, { loop: true })]), {
+      spoken: (scene) => (scene === s2 ? [{ start: 1, end: 2 }] : null),
+    });
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    ctx.currentTime = 3;
+    sounds.scene(s2, 3);
+    expect([3.7, 4, 5, 5.6].map((t) => duck().gain.at(t))).toEqual([1, 0.4, 0.4, 1]);
+    // The same line, as it's known live a moment ahead, changes nothing.
+    ctx.currentTime = 3.9;
+    sounds.speech(s2, [line(1, 2)]);
+    expect([3.95, 4, 5, 5.6].map((t) => duck().gain.at(t))).toEqual([
+      duck().gain.at(3.95),
+      0.4,
+      0.4,
+      1,
+    ]);
+    expect(duck().gain.at(3.95)).toBeCloseTo(0.5, 5);
+  });
+
+  it('keeps the run’s lines still to come over a pause, as they’re spoken when Play gets there', async () => {
+    const { ctx, sounds, duck } = await rig(withCues(s1, [cue(0, { loop: true })]), {
+      spoken: () => [
+        { start: 2, end: 3 },
+        { start: 6, end: 7 },
+      ],
+    });
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    ctx.currentTime = 2.5;
+    sounds.pause();
+    ctx.currentTime = 10;
+    sounds.play(2.5, 1);
+    // The line playing at the pause isn't spoken again; the next one lowers the music.
+    expect([10, 13, 13.5, 14.5, 15.1].map((t) => duck().gain.at(t))).toEqual([1, 1, 0.4, 0.4, 1]);
+  });
+
+  it('forgets lines on pause, as they aren’t spoken after it, and takes none while paused', async () => {
+    const { ctx, sounds, duck } = await rig(withCues(s1, [cue(0, { loop: true })]));
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    sounds.speech(s1, [line(2, 4)]);
+    ctx.currentTime = 1;
+    sounds.pause();
+    sounds.speech(s1, [line(5, 6)]);
+    ctx.currentTime = 10;
+    sounds.play(1, 1);
+    expect([10, 11, 14, 15.5].map((t) => duck().gain.at(t))).toEqual([1, 1, 1, 1]);
+  });
+});
+
+describe('LiveSounds: a line from the last run that isn’t said this time', () => {
+  const line = (from: number, to: number) => ({ start: from * 1_000_000, end: to * 1_000_000 });
+  const timers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  afterEach(() => void vi.useRealTimers());
+
+  it('ends it 0.35 s after its start when it isn’t known live, and the music comes back up', async () => {
+    const { ctx, sounds, duck } = await rig(withCues(s1, [cue(0, { loop: true })]), {
+      spoken: () => [{ start: 2, end: 4 }],
+    });
+    timers();
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    expect(duck().gain.at(3)).toBe(0.4);
+    // A timer that comes early changes nothing: it's checked on the audio clock.
+    ctx.currentTime = 2.2;
+    vi.advanceTimersByTime(2350);
+    expect(duck().gain.at(3)).toBe(0.4);
+    ctx.currentTime = 2.35;
+    vi.advanceTimersByTime(150);
+    // Up over 0.6 s from 2.35, as after a line, instead of down until 4.
+    expect(duck().gain.at(2.35)).toBe(0.4);
+    expect(duck().gain.at(2.65)).toBeCloseTo(0.7, 5);
+    expect([2.95, 3.5, 4.5].map((t) => duck().gain.at(t))).toEqual([1, 1, 1]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('keeps one known live near it, and waits on for the next', async () => {
+    const { ctx, sounds, duck } = await rig(withCues(s1, [cue(0, { loop: true })]), {
+      spoken: () => [
+        { start: 2, end: 3 },
+        { start: 6, end: 7 },
+      ],
+    });
+    timers();
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    // This time it comes a little later, as a listener's line may.
+    ctx.currentTime = 1.95;
+    sounds.speech(s1, [line(2.05, 3.05)]);
+    ctx.currentTime = 2.2;
+    vi.advanceTimersByTime(2200);
+    expect([2.5, 3, 3.05].map((t) => duck().gain.at(t))).toEqual([0.4, 0.4, 0.4]);
+    expect(duck().gain.at(3.65)).toBe(1);
+    // The second line doesn't come.
+    ctx.currentTime = 6.35;
+    vi.advanceTimersByTime(4150);
+    expect([6.35, 6.95, 7].map((t) => duck().gain.at(t))).toEqual([0.4, 1, 1]);
+  });
+
+  it('waits on the picture’s time at another speed, and not while paused', async () => {
+    const { ctx, sounds, duck } = await rig(withCues(s1, [cue(0, { loop: true })]), {
+      spoken: () => [{ start: 4, end: 6 }],
+    });
+    timers();
+    sounds.scene(s1, 0);
+    sounds.play(0, 2);
+    // Film 2 at context 1: paused there, nothing is waited on.
+    ctx.currentTime = 1;
+    sounds.pause();
+    expect(vi.getTimerCount()).toBe(0);
+    ctx.currentTime = 10;
+    sounds.play(2, 2);
+    // Film 4.35 is context 11.175.
+    ctx.currentTime = 11.175;
+    vi.advanceTimersByTime(1175);
+    expect(duck().gain.at(11.175)).toBe(0.4);
+    expect(duck().gain.at(11.5)).toBe(1);
+  });
+});
+
+describe('levelAt', () => {
+  it('ramps in straight lines, holds at the ends, takes the later of two at one time, and is full with none', () => {
+    const points = [
+      [1, 0],
+      [3, 1],
+      [3, 0.5],
+    ] as const;
+    expect([0, 1, 2, 3, 9].map((t) => levelAt(points, t))).toEqual([0, 0, 0.5, 0.5, 0.5]);
+    expect(levelAt([], 4)).toBe(1);
+  });
+});
+
+describe('soundsNamed', () => {
+  it('finds each sound a `playAudio` block names in words', () => {
+    const call = (value: unknown) => ({
+      kind: 'call',
+      callee: { kind: 'story', name: 'playAudio' },
+      args: { audioSource: value },
+    });
+    const program = {
+      types: [
+        { methods: [{ body: [call({ kind: 'text', value: 'sn1' }), call({ kind: 'var' })] }] },
+      ],
+    };
+    expect(soundsNamed({ ...p0, program } as unknown as Production)).toEqual(['sn1']);
+  });
+});
+
+describe('createSoundOut', () => {
+  it('gives each track its volume, changed over 10 ms, and the speak lines their own', async () => {
+    const ctx = new FakeAudioContext();
+    const out = createSoundOut(MIX, ctx);
+    const speech = out.track('speech') as unknown as FakeGain;
+    expect(speech.destination).toBe(ctx.destination);
+    expect((out.track('music') as unknown as FakeGain).gain.value).toBe(0.5);
+    ctx.currentTime = 3;
+    out.setMix({ ...MIX, music: 0.25 });
+    expect((out.track('music') as unknown as FakeGain).gain.at(3.01)).toBe(0.25);
+    expect(out.speechContext().destination).toBe(speech);
+    expect(await out.decode(new Uint8Array(0))).toBeNull();
+    ctx.state = 'suspended';
+    out.wake();
+    expect(ctx.state).toBe('running');
+  });
+});

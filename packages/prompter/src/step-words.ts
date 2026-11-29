@@ -1,0 +1,163 @@
+/**
+ * A plan step's words from its fields (`docs/spec/04-prompter.md` section 6.1, step 5). When the
+ * learner changes a step with the dropdowns, or adds one from the menu, the words are written
+ * again from what the step now does, so the plan on show, and the comment the build puts above
+ * its blocks, never describe a different step. They use the Story API's own phrases, the ones the
+ * tile editor's rows and the undo labels read ("penguin move forward 3").
+ */
+import { PLAN_LIMITS } from '@storystage/production';
+import { jointWord, skeletonOf } from '@storystage/backstage';
+import {
+  DETAILS,
+  enumValues,
+  findEntry,
+  isEnumName,
+  type ApiClass,
+  type JointName,
+  type StoryClass,
+  type TypeName,
+} from '@storystage/story-api';
+import type { Expression, NodeId } from '@storystage/ast';
+import { describer, fill, word } from '@storystage/story-api/editing';
+import { onlyInput, type OwnMove, type PlanCode } from './own-moves.ts';
+import { stageAfter, stepMove } from './plan-stage.ts';
+import { targetOf, type NameValue, type PlanStep, type PlanWorld } from './plans.ts';
+import { splitJoint, toValue } from './values.ts';
+
+/** A step's words are under 20 words (section 6.2), which also keeps a kept plan in the format's limits. */
+export const STEP_WORDS_MAX = 19;
+
+/** A value's words: an enum's own words, anything else as given. */
+function valueWords(value: string, type: TypeName | undefined): string {
+  if (type && isEnumName(type) && enumValues(type).includes(value))
+    return word(`value.${type}.${value}`);
+  return value;
+}
+
+/**
+ * Who does it: an object's name, the scene's words for the scene itself (`this`), or an object
+ * and its joint as the editors read one, by the joint map's word for its class ("penguin mouth"
+ * for `penguin.jaw`, section 6.11), or the joint's id split into words.
+ */
+function who(
+  actor: string,
+  classOf: (name: string) => ApiClass | null | undefined = () => null,
+): string {
+  if (actor === 'this') return word('words.scene');
+  const joint = splitJoint(actor);
+  if (!joint) return actor;
+  const cls = classOf(joint.object);
+  const skeleton = cls ? skeletonOf(cls as StoryClass) : null;
+  const words = skeleton
+    ? jointWord(skeleton, joint.joint as JointName)
+    : joint.joint.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+  return `${joint.object} ${words}`;
+}
+
+/** A call of the learner's own in the editors' words: "penguin waddle steps 3" (section 6.9). */
+function ownWords(step: PlanStep, move: OwnMove, code: PlanCode, world: PlanWorld): string {
+  const id = code.scene.id;
+  const mint = (): NodeId => id;
+  // An object's words are its name, and one added earlier in the plan has no field yet.
+  const named = (name: string): Expression =>
+    name === 'this' ? { id, kind: 'this' } : { id, kind: 'text', value: name };
+  const given = new Map(step.details.map((d) => [d.name, d.value] as const));
+  const target = targetOf(step);
+  const targeted = onlyInput(move, 'object');
+  if (target !== '' && targeted && !given.has(targeted.name)) given.set(targeted.name, target);
+  const lined = onlyInput(move, 'text');
+  const line = step.line ? world.lines.get(step.line) : undefined;
+  if (line !== undefined && lined) given.set(lined.name, line);
+  const args: Record<string, Expression> = {};
+  for (const input of move.inputs) {
+    const value = given.get(input.name);
+    if (value === undefined) {
+      // Every input is the step's to give (6.9), so one it leaves out reads as empty.
+      args[input.id] = { id, kind: 'none' };
+      continue;
+    }
+    if (input.kind === 'object') args[input.id] = named(value);
+    else if (input.storyType) {
+      const made = toValue(value, input.storyType, { type: code.scene, classOf: () => null }, mint);
+      args[input.id] = made.ok ? made.expression : named(value);
+    }
+  }
+  return describer(code.program).inside(
+    {
+      id,
+      kind: 'call',
+      target: named(step.actor),
+      callee: { kind: 'user', method: move.method.id },
+      args,
+      details: {},
+    },
+    code.scene.id,
+  );
+}
+
+function doWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]): string {
+  const stage = stageAfter(before, world);
+  const move = stepMove(step, stage, world);
+  if (move) return ownWords(step, move, world.code!, world);
+  const cls = splitJoint(step.actor) ? 'Joint' : stage.objects.get(step.actor);
+  const entry = cls ? findEntry(cls, step.action) : undefined;
+  const classOf = (name: string) => stage.objects.get(name);
+  if (!entry || entry.kind !== 'procedure') return `${who(step.actor, classOf)} ${step.action}`;
+  const given = new Map(step.details.map((d: NameValue) => [d.name, d.value] as const));
+  const target = targetOf(step);
+  if (target && !given.has('target')) given.set('target', target);
+  // A line's words are the line's, exactly (section 6.5).
+  const line = step.line ? world.lines.get(step.line) : undefined;
+  if (line !== undefined) given.set('text', line);
+  const values: Record<string, string> = {};
+  for (const p of entry.params) {
+    const v = given.get(p.name);
+    if (v !== undefined) values[p.name] = valueWords(v, p.type);
+  }
+  const phrase = fill(word(`entry.${entry.on}.${entry.name}`), values);
+  // Details that aren't in the phrase, such as how long, follow it.
+  const extra = step.details
+    .filter((d) => !entry.params.some((p) => p.name === d.name) && d.name !== 'target')
+    .map((d) => `${word(`detail.${d.name}`)} ${valueWords(d.value, DETAILS[d.name]?.type)}`);
+  return [`${who(step.actor, classOf)} ${phrase}`, ...extra].join(', ');
+}
+
+/** The step's words, from what it does, after the steps before it. */
+export function stepWords(
+  step: PlanStep,
+  world: PlanWorld,
+  before: readonly PlanStep[] = [],
+): string {
+  let words: string;
+  switch (step.kind) {
+    case 'do':
+      words = doWords(step, world, before);
+      break;
+    case 'add':
+      words = `add ${step.actor}`;
+      break;
+    case 'change': {
+      const value = step.details.find((d) => d.name === step.action || d.name === 'value');
+      words = [who(step.actor), step.action, value?.value].filter(Boolean).join(' ');
+      break;
+    }
+    case 'when':
+      words = word(`event.${step.action}`);
+      break;
+    case 'stage':
+      words = 'set up the scene from the storyboard';
+      break;
+    case 'repeat':
+      // Spec 04 section 6.8: it heads the steps it holds.
+      return `Repeat ${step.repeat} times:`;
+  }
+  if (step.repeat > 1) words += `, ${step.repeat} times`;
+  if (step.together) words += ', at the same time as the step before';
+  // A long script line is cut short here; the block still says all of it.
+  const all = words.split(/\s+/);
+  if (all.length > STEP_WORDS_MAX) words = `${all.slice(0, STEP_WORDS_MAX).join(' ')}…`;
+  // And within the format's characters for a step's words (6.7), with room for the stop.
+  if (words.length > PLAN_LIMITS.text - 1) words = `${words.slice(0, PLAN_LIMITS.text - 2)}…`;
+  const end = /[.!?…]$/.test(words) ? '' : '.';
+  return words[0]!.toUpperCase() + words.slice(1) + end;
+}

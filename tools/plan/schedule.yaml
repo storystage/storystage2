@@ -18,6 +18,10 @@
 
 week0: 2026-10-19
 
+# The date the actual dates below were last brought up to date. The forecast in workplan 5a
+# starts from it (WP1.12).
+as_of: 2026-11-25
+
 # Lanes for strands that start only after the release candidate; their slack is measured to the
 # end of the whole plan rather than the end of the pilot.
 later_lanes: [Beyond, AR, Projection]
@@ -28,6 +32,10 @@ recommended_lanes: 8
 
 bases:
   first plan: The owner's estimate in the workplan of 17 Oct 2026, before anything was measured.
+  bundled voices: Decision 0068 (8 Nov 2026) adds a bundled speech engine, chosen by a spike, to WP14b's one-week speak line block.
+  Alice depth: S1's estimate (25 Nov 2026) for the work decisions 0073 to 0076 added on 21 Nov, from how long items of a similar size have taken.
+  Learn and teacher pack: D's estimate (29 Nov 2026) for decision 0077, from the mock-up's four guided films and the teacher guide's pace; for S1 to check.
+  Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
 
 items:
   - id: WP0
@@ -62,6 +70,8 @@ items:
     weeks: 1.5
     basis: first plan
     after: []
+    started: 2026-10-25
+    finished: 2026-11-06
   - id: WP12a
     label: Interface mock-ups (12.1)
     lane: Interface
@@ -69,6 +79,7 @@ items:
     weeks: 2
     basis: first plan
     after: []
+    started: 2026-10-23
   - id: WP16a
     label: Curriculum mapping, four nations (16.1–16.5)
     lane: Curriculum and legal
@@ -76,6 +87,8 @@ items:
     weeks: 5
     basis: first plan
     after: []
+    started: 2026-10-25
+    finished: 2026-11-08
   - id: WP17a
     label: CMU/EA letters, rights checks, contract (17.1, 17.5–17.9)
     lane: Curriculum and legal
@@ -83,6 +96,8 @@ items:
     weeks: 3
     basis: first plan
     after: []
+    started: 2026-10-25
+    finished: 2026-11-08
   - id: WP1
     label: Spikes 1.2–1.9, go/no-go per spike (1.10)
     lane: Spikes
@@ -98,6 +113,8 @@ items:
     weeks: 1.5
     basis: first plan
     after: [WP0]
+    started: 2026-11-01
+    finished: 2026-11-01
   - id: WP2
     label: AST and edit operations
     lane: Language
@@ -105,6 +122,8 @@ items:
     weeks: 3
     basis: first plan
     after: [WP0]
+    started: 2026-10-31
+    finished: 2026-11-01
   - id: WP4a
     label: Story API spec, types, crosswalk fields (4.1, 4.2, 4.7)
     lane: Language
@@ -112,6 +131,8 @@ items:
     weeks: 2
     basis: first plan
     after: [WP0, WP3a]
+    started: 2026-11-01
+    finished: 2026-11-07
   - id: WP3b
     label: 'Model pipelines: Alice converter, MakeHuman, Kenney, museum (3.2, 3.5, 3.7)'
     lane: Backstage
@@ -119,6 +140,7 @@ items:
     weeks: 4
     basis: first plan
     after: [WP0, WP3a]
+    started: 2026-10-25
   - id: WP10s
     label: Sketch library tool (10.5)
     lane: Backstage
@@ -126,6 +148,8 @@ items:
     weeks: 2
     basis: first plan
     after: [WP0, WP3a]
+    started: 2026-10-25
+    finished: 2026-11-07
   - id: WP9a
     label: '.a3p reader (9.1)'
     lane: Productions
@@ -133,6 +157,8 @@ items:
     weeks: 1
     basis: first plan
     after: [WP0, WP0s]
+    started: 2026-11-08
+    finished: 2026-11-08
   - id: WP12b
     label: Design system and components (12.2–12.5)
     lane: Interface
@@ -140,6 +166,15 @@ items:
     weeks: 3
     basis: first plan
     after: [WP0, WP12a]
+    started: 2026-10-25
+    finished: 2026-11-08
+  - id: WP12c
+    label: 'Learn: guided films and first-time tips (12.6)'
+    lane: Interface
+    who: C
+    weeks: 2
+    basis: Learn and teacher pack
+    after: [WP7, WP10a, WP11b]
   - id: WP13a
     label: Prompter spec, fake Claude, system prompt, eval set (13.1, 13.7, 13.8)
     lane: Prompter and speech
@@ -147,6 +182,8 @@ items:
     weeks: 3
     basis: first plan
     after: [WP0]
+    started: 2026-10-31
+    finished: 2026-11-08
   - id: WP15a
     label: Tauri targets, policy, release channels (15.1, 15.3, 15.7)
     lane: Apps
@@ -154,6 +191,8 @@ items:
     weeks: 2
     basis: first plan
     after: [WP0]
+    started: 2026-10-31
+    finished: 2026-11-07
   - id: WP18a
     label: Test harness, fake stage, self-test skeleton (18.1, 18.4)
     lane: Foundations
@@ -170,6 +209,8 @@ items:
     weeks: 3
     basis: first plan
     after: [WP12a]
+    started: 2026-10-25
+    finished: 2026-11-08
   - id: WP16b
     label: Curriculum templates and use cases (16.6)
     lane: Curriculum and legal
@@ -177,6 +218,16 @@ items:
     weeks: 3
     basis: first plan
     after: [WP16a]
+    started: 2026-10-25
+    finished: 2026-11-08
+  - id: WP16c
+    label: KS1–KS2 teacher pack (16.9)
+    lane: Curriculum and legal
+    who: C+U
+    weeks: 3
+    basis: Learn and teacher pack
+    after: [WP16b]
+    started: 2026-11-29
   - id: WP3d
     label: Storybook cast commissioned and delivered (3.6)
     lane: Backstage
@@ -191,6 +242,8 @@ items:
     weeks: 1
     basis: first plan
     after: [WP4a]
+    started: 2026-11-08
+    finished: 2026-11-08
   - id: WP8f
     label: Production format spec and data model (8.1)
     lane: Productions
@@ -198,6 +251,8 @@ items:
     weeks: 1.5
     basis: first plan
     after: [WP2]
+    started: 2026-10-31
+    finished: 2026-11-01
   - id: WP5a
     label: 'Stage core: scene, models, camera, picking, offscreen (5.1–5.5)'
     lane: Stage
@@ -205,6 +260,8 @@ items:
     weeks: 3
     basis: first plan
     after: [WP0, WP1]
+    started: 2026-11-01
+    finished: 2026-11-07
   - id: WP5b
     label: 'Stage extras: WebGPU, quality, scene picture, character machinery (5.6–5.8)'
     lane: Stage
@@ -212,6 +269,7 @@ items:
     weeks: 2
     basis: first plan
     after: [WP5a]
+    started: 2026-11-08
   - id: WP6
     label: Runtime interpreter
     lane: Language
@@ -219,6 +277,8 @@ items:
     weeks: 4
     basis: first plan
     after: [WP2, WP4a, WP1]
+    started: 2026-11-01
+    finished: 2026-11-08
   - id: WP3c
     label: Manifest, budgets, lazy loading (3.4, 3.9)
     lane: Backstage
@@ -226,6 +286,8 @@ items:
     weeks: 2
     basis: first plan
     after: [WP1, WP3b]
+    started: 2026-11-07
+    finished: 2026-11-08
   - id: WP3i
     label: Import into Backstage, in-app sketches, licence capture (3.11, 3.12)
     lane: Backstage
@@ -233,6 +295,7 @@ items:
     weeks: 3
     basis: first plan
     after: [WP3c, WP10s, WP8]
+    started: 2026-11-08
   - id: WP11a
     label: MP4 encoder module (11.3, 11.5)
     lane: Screening room
@@ -249,6 +312,7 @@ items:
     weeks: 3
     basis: first plan
     after: [WP1]
+    started: 2026-11-08
   - id: WP15k
     label: Key store, transport and policy enforcement point (15.2)
     lane: Apps
@@ -256,6 +320,8 @@ items:
     weeks: 3
     basis: first plan
     after: [WP15a, WP1, WP0s]
+    started: 2026-11-01
+    finished: 2026-11-08
   - id: WP15b
     label: Signing, stores, browser hosting (15.4–15.6)
     lane: Apps
@@ -263,6 +329,14 @@ items:
     weeks: 3
     basis: first plan
     after: [WP15a]
+    started: 2026-11-15
+  - id: WP15c
+    label: The Android app as a Play app bundle, with the Backstage in an install-time pack (15.8)
+    lane: Apps
+    who: C
+    weeks: 1.5
+    basis: Play asset pack
+    after: [WP15a, WP3c]
   - id: WP9b
     label: Map Alice worlds onto the AST (9.2, 9.3)
     lane: Productions
@@ -270,6 +344,8 @@ items:
     weeks: 2
     basis: first plan
     after: [WP9a, WP2, WP4a, WP3c]
+    started: 2026-11-08
+    finished: 2026-11-09
   - id: WP4b
     label: Story API procedures, new blocks, shot types (4.3, 4.4, 4.10)
     lane: Language
@@ -277,6 +353,8 @@ items:
     weeks: 3
     basis: first plan
     after: [WP4a, WP5a]
+    started: 2026-11-07
+    finished: 2026-11-15
   - id: WP8
     label: Scenes, running order, save and open (8.2–8.5)
     lane: Productions
@@ -284,6 +362,8 @@ items:
     weeks: 3
     basis: first plan
     after: [WP8f, WP5a, WP6, WP0s]
+    started: 2026-11-08
+    finished: 2026-11-08
   - id: WP10a
     label: 'Storyboard: script, arcs, cards, frame canvas, PDF'
     lane: Interface
@@ -291,6 +371,8 @@ items:
     weeks: 4
     basis: first plan
     after: [WP8f, WP12b, WP10s]
+    started: 2026-11-07
+    finished: 2026-11-15
   - id: WP13b
     label: 'Prompter core: transport, context, AST tools, modes, plan before change, wizard'
     lane: Prompter and speech
@@ -298,6 +380,8 @@ items:
     weeks: 4.5
     basis: first plan
     after: [WP13a, WP2, WP4a, WP15k]
+    started: 2026-11-08
+    finished: 2026-11-21
   - id: WP4c
     label: Character actions, animation, faces (4.5, 4.6)
     lane: Stage
@@ -305,6 +389,17 @@ items:
     weeks: 4
     basis: first plan
     after: [WP4b, WP5b, WP3c]
+    started: 2026-11-08
+    finished: 2026-11-14
+  - id: WP5d
+    label: 'Drag posing: hand and foot handles, by inverse kinematics (5.9)'
+    lane: Stage
+    who: C
+    weeks: 1
+    basis: Alice depth
+    after: [WP4c]
+    started: 2026-11-26
+    finished: 2026-11-26
   - id: WP7c
     label: Alice-style tile editor, full (option C)
     lane: Tile editor
@@ -312,6 +407,7 @@ items:
     weeks: 7
     basis: first plan
     after: [WP2, WP4a, WP12b]
+    started: 2026-11-08
   - id: WP7t
     label: Editor switch, parity tests, study build (7.11–7.13)
     lane: Tile editor
@@ -319,6 +415,8 @@ items:
     weeks: 1.5
     basis: first plan
     after: [WP7, WP7c]
+    started: 2026-11-17
+    finished: 2026-11-17
   - id: WP7
     label: Production stage and Code editor, Blockly option B
     lane: Interface
@@ -326,6 +424,43 @@ items:
     weeks: 4
     basis: first plan
     after: [WP5a, WP6, WP12b, WP4b]
+    started: 2026-11-08
+    finished: 2026-11-17
+  - id: WP7p
+    label: Parameters and a character's own moves (7.14)
+    lane: Interface
+    who: C
+    weeks: 1
+    basis: Alice depth
+    after: [WP7, WP7c, WP6]
+    started: 2026-11-21
+    finished: 2026-11-22
+  - id: WP7v
+    label: Copy and paste of blocks (7.15)
+    lane: Interface
+    who: C
+    weeks: 0.5
+    basis: Alice depth
+    after: [WP7, WP7c]
+    started: 2026-11-21
+    finished: 2026-11-22
+  - id: WP7d
+    label: The Pose panel's drag (7.16)
+    lane: Interface
+    who: C
+    weeks: 0.5
+    basis: Alice depth
+    after: [WP5d, WP7]
+    started: 2026-11-26
+    finished: 2026-11-26
+  - id: WP7s
+    label: 'Sound in the studio: the Sound view, the trim dialog, choosing a sound (7.17)'
+    lane: Interface
+    who: C
+    weeks: 2
+    basis: Alice depth
+    after: [WP11s, WP7, WP7c]
+    started: 2026-11-21
   - id: WP11b
     label: 'Screening room: rough cut, compare, titles, credits, captions'
     lane: Screening room
@@ -333,6 +468,8 @@ items:
     weeks: 3
     basis: first plan
     after: [WP8, WP11a, WP12b]
+    started: 2026-11-08
+    finished: 2026-11-10
   - id: WP11c
     label: Automatic check against the storyboard (11.6)
     lane: Screening room
@@ -340,6 +477,23 @@ items:
     weeks: 2
     basis: first plan
     after: [WP10b, WP11b]
+    started: 2026-11-10
+    finished: 2026-11-22
+  - id: WP11s
+    label: 'Sound: the Backstage shelf and importing sound files (11.7)'
+    lane: Backstage
+    who: C+U
+    weeks: 2
+    basis: Alice depth
+    after: [WP3c, WP8]
+    started: 2026-11-21
+  - id: WP11m
+    label: "Sound: three tracks, playing, and the export's mix (11.7)"
+    lane: Screening room
+    who: C
+    weeks: 2
+    basis: Alice depth
+    after: [WP11s, WP11b, WP6]
   - id: WP17b
     label: DPIA and privacy notice (17.3, 17.4)
     lane: Curriculum and legal
@@ -347,6 +501,7 @@ items:
     weeks: 3
     basis: first plan
     after: [WP13b, WP14a]
+    started: 2026-11-08
   - id: WP10b
     label: Frames to code links, storyboard rule
     lane: Interface
@@ -354,6 +509,8 @@ items:
     weeks: 2
     basis: first plan
     after: [WP10a, WP7, WP8]
+    started: 2026-11-14
+    finished: 2026-11-19
   - id: WP10c
     label: Backstage from the Storyboard, set the stage from the storyboard (10.9, 10.10)
     lane: Interface
@@ -361,6 +518,8 @@ items:
     weeks: 1.5
     basis: first plan
     after: [WP10a, WP3i, WP8, WP5b]
+    started: 2026-11-15
+    finished: 2026-11-15
   - id: WP13c
     label: Prompter panel, storyboard tools, story coach, live eval
     lane: Prompter and speech
@@ -368,13 +527,15 @@ items:
     weeks: 2
     basis: first plan
     after: [WP13b, WP10a, WP7]
+    started: 2026-11-17
   - id: WP14b
     label: Speak line and narration (14.3)
     lane: Prompter and speech
     who: C
-    weeks: 1
-    basis: first plan
-    after: [WP14a, WP13b, WP4b]
+    weeks: 3
+    basis: bundled voices
+    after: [WP14a, WP4b]
+    started: 2026-11-08
   - id: WP24a
     label: Teacher journey, Prompter access model, relay spike (24.1–24.3)
     lane: Apps
@@ -382,6 +543,7 @@ items:
     weeks: 2
     basis: first plan
     after: [WP1g, WP15a, WP8f]
+    started: 2026-11-08
   - id: WP24b
     label: 'Class set-up: pupil folders, class caps, log export (24.4–24.7)'
     lane: Apps
@@ -389,6 +551,7 @@ items:
     weeks: 3
     basis: first plan
     after: [WP24a, WP8, WP15k, WP13b]
+    started: 2026-11-08
   - id: WP18b
     label: Milestone gate tests and device runs (18.2, 18.3)
     lane: Foundations
@@ -396,13 +559,14 @@ items:
     weeks: 2
     basis: first plan
     after: [WP7, WP7t, WP8, WP9b, WP10b, WP11b, WP13c, WP14b, WP4c, WP5b, WP15k, WP15b, WP24b]
+    started: 2026-11-12
   - id: RC
     label: Release candidate (first release)
     lane: Foundations
     who: —
     weeks: 0
     basis: first plan
-    after: [WP18b, WP11c, WP3i, WP10c]
+    after: [WP18b, WP11c, WP3i, WP10c, WP7p, WP7v, WP7d, WP7s, WP11m, WP15c, WP12c]
   - id: WP19
     label: Pilot in schools (19.3, 19.4)
     lane: Curriculum and legal
@@ -452,6 +616,8 @@ items:
     weeks: 2
     basis: first plan
     after: [WP5a, WP6]
+    started: 2026-11-08
+    finished: 2026-11-21
   - id: WP23b
     label: 'Projection stage: surfaces, virtual projectors, preview (23.3, 23.4)'
     lane: Projection
@@ -485,22 +651,22 @@ sessions:
   S2:
     brief: S2-language-runtime-screening.md
     area: Language, runtime and Screening room
-    first_release: [WP2, WP8f, WP6, WP11b, WP11c]
+    first_release: [WP2, WP8f, WP6, WP11b, WP11c, WP11m]
     later: [WP20]
   S3:
     brief: S3-stage-story-api.md
     area: Stage and Story API procedures
-    first_release: [WP5a, WP4b, WP5b, WP4c]
+    first_release: [WP5a, WP4b, WP5b, WP4c, WP5d]
     later: [WP23b, WP23d]
   S4:
     brief: S4-backstage-productions.md
     area: Backstage and Productions
-    first_release: [WP3a, WP10s, WP3b, WP3c, WP8, WP3i]
+    first_release: [WP3a, WP10s, WP3b, WP3c, WP8, WP3i, WP11s]
     later: [WP22a]
   S5:
     brief: S5-studio-interface.md
     area: Studio interface
-    first_release: [WP12a, WP12b, WP10a, WP7, WP10b, WP10c]
+    first_release: [WP12a, WP12b, WP10a, WP7, WP10b, WP10c, WP7p, WP7v, WP7s, WP7d, WP12c]
     later: [WP23c]
   S6:
     brief: S6-story-api-spec-tiles-import.md
@@ -515,10 +681,10 @@ sessions:
   S8:
     brief: S8-apps-security-class-setup.md
     area: Apps, security and class set-up
-    first_release: [WP15a, WP0s, WP15k, WP24a, WP15b, WP24b]
+    first_release: [WP15a, WP0s, WP15k, WP24a, WP15b, WP24b, WP15c]
     later: []
   D:
     brief: D-documents.md
     area: 'Documents: curriculum, legal, privacy, website'
-    first_release: [WP17a, WP16a, WP16b, WP19a, WP17b]
+    first_release: [WP17a, WP16a, WP16b, WP19a, WP17b, WP16c]
     later: []
