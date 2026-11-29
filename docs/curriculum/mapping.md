@@ -2,17 +2,17 @@
 
 - **Workplan:** 16.5, "Mapping table: for each statement, the StoryStage feature, the activity, the arc template and the age range. Highlight the statements with the most touch points."
 - **Built from:** the four nation pages ([england.md](england.md), [scotland.md](scotland.md), [wales.md](wales.md), [northern-ireland.md](northern-ireland.md)), which hold one row per statement with its features, activity, arc template, ages and fit. This page lines those rows up by theme across the nations, counts them, highlights the statements with the most touch points, and draws out what follows for StoryStage. Ids and terms: [README.md](README.md), [features.md](features.md).
-- **Checked:** 25 October 2026.
+- **Checked:** 25 October 2026; music added 29 November 2026, with the sound features (decision 0076): 11 statements, 1 strong, and 3 earlier rows gained `F-SND`.
 
 ## 1. In numbers
 
 | Nation | Statements mapped | Strong | Partial |
 |---|---|---|---|
-| England | 54 | 31 | 23 |
-| Scotland | 38 | 21 | 17 |
+| England | 58 | 31 | 27 |
+| Scotland | 41 | 21 | 20 |
 | Wales | 30 | 24 | 6 |
-| Northern Ireland | 34 | 19 | 15 |
-| **All four** | **156** | **95** | **61** |
+| Northern Ireland | 38 | 20 | 18 |
+| **All four** | **167** | **96** | **71** |
 
 Wales has the highest share of strong fits (24 of 30), because its curriculum names film and digital media, animation, and digital rights and licensing outright. England has the most rows because its programmes are the most detailed, and many of its history, science, and art and design rows fit only partly.
 
@@ -37,6 +37,7 @@ Each theme gathers the statements across the four nations that StoryStage meets 
 | **13. Recreate the past** | `EN-HI-*` *(all partial)* | `SC-SOC-1-03`, `SC-SOC-1-04`; `SC-SOC-2-x` *(partial)* | `WA-HU-EV-3`, `WA-HU-EV-4` *(partial)* | `NI-WAU-KS2-2`, `NI-HI-KS3` *(partial)* | `F-BKS` (museum scans), `F-SET`, `F-SCR` | `A-HISTORY` | `ARC-RECOUNT` | 6–13 |
 | **14. From blocks to text code** | `EN-CO-KS3-3` *(partial)* | `SC-TCH-3-14` *(partial)* | `WA-ST-CO-4` | `NI-MA-KS2` *(partial)* | `F-TXT`, `F-PATH` (later) | `A-TEXT` | — | 11–13 |
 | **15. Visual art and design** | `EN-AD-*` *(all partial)* | `SC-EXA-x-02`, `x-03`, `x-07` *(partial)* | `WA-EA-EX-1`, `WA-EA-EX-3` | `NI-AR-KS1-AD`, `NI-AR-KS3-AD` *(partial)* | `F-SET`, `F-FRM` | `A-STAGE`, `A-BOARD` | — | 6–13 |
+| **16. Music and sound for a film** | `EN-MU-*` *(all partial)* | `SC-EXA-x-17`, `x-18`, `x-19` *(partial)* | `WA-EA-EX-3`, `WA-LLC-EX-1` | `NI-MU-KS1-1`; `NI-MU-KS1-3`, `NI-MU-KS2-1`, `NI-MU-KS3` *(partial)* | `F-SND`, `F-VOX` | `A-SOUND` | `ARC-TALE`, `ARC-MYTH`, `ARC-SCENE` | 6–13 |
 
 ## 3. The statements with the most touch points
 
@@ -67,19 +68,20 @@ How many statements use each feature (not counting the ten whole-journey stateme
 
 | Feature | Statements | Strong | Nations | What it tells us |
 |---|---|---|---|---|
-| `F-CODE` code editor | 44 | 29 | 4 | The backbone of the computing fit |
+| `F-CODE` code editor | 47 | 30 | 4 | The backbone of the computing fit |
 | `F-SET` set the stage | 41 | 20 | 4 | Used everywhere, often for partial fits (art, science, history) |
-| `F-SCRN` Screening room | 39 | 28 | 4 | Reviewing and responding is in every curriculum |
+| `F-SCRN` Screening room | 43 | 28 | 4 | Reviewing and responding is in every curriculum |
 | `F-SCR` script | 39 | 24 | 4 | The backbone of the English and drama fit |
-| `F-SCN` scene cards | 29 | 24 | 4 | Sequencing and structure |
+| `F-SCN` scene cards | 30 | 24 | 4 | Sequencing and structure |
 | `F-LOG` logline and synopsis | 24 | 20 | 4 | Planning |
 | `F-FRM` sketch frames | 24 | 12 | 4 | Framing and tableaux; partial where a curriculum wants drawing |
-| `F-VOX` voices and captions | 23 | 16 | 4 | Spoken performance |
+| `F-VOX` voices and captions | 24 | 17 | 4 | Spoken performance |
 | `F-BKS` Backstage | 21 | 11 | 4 | Tales, history and science content |
 | `F-CHK` check against the storyboard | 20 | **20** | 4 | **Every statement it serves fits strongly.** It is the clearest answer to "debug", "check against criteria" and "find the mismatch between task and program" |
-| `F-EXP` export | 19 | 15 | 4 | Showcasing and publishing |
+| `F-EXP` export | 20 | 15 | 4 | Showcasing and publishing |
 | `F-RUN` rehearse | 15 | 13 | 4 | Predicting and testing |
-| `F-LIC` licences and credits | 12 | 3 | 4 | Strong only in Wales (digital rights, licensing and ownership); partial elsewhere |
+| `F-SND` music and sound effects | 14 | 4 | 4 | New (29 Nov 2026): partial in music, where learners choose sound rather than make it; strong where sound serves mood and expression |
+| `F-LIC` licences and credits | 13 | 3 | 4 | Strong only in Wales (digital rights, licensing and ownership); partial elsewhere |
 | `F-TXT` text view | 7 | 4 | 4 | Weak: read-only text doesn't meet "a textual language" |
 | `F-ARC` arc template | 7 | 5 | 4 | Genre and structure |
 | `F-PLAN` plan before change (Prompter) | 5 | 5 | 4 | Useful, never essential |
@@ -92,6 +94,7 @@ How many statements use each feature (not counting the ten whole-journey stateme
 - **The curriculum value doesn't depend on the Prompter.** The Prompter's features appear in only 8 places in the mapping, and no statement needs them. The browser version and classes without a key keep the whole curriculum case, which matters because the Prompter needs an adult's key (17.5).
 - **The storyboard check (`F-CHK`, WP11.6) earns its place.** It serves 20 statements in all four nations, every one a strong fit. Session D suggests the owner treats it as a feature the pilot can't do without.
 - **The Screening room's notes and the export** carry the "respond, evaluate, showcase" statements in every nation.
+- **Music is a partial fit in every nation, strong only in Northern Ireland's KS1** ("select and combine sounds to express … mood and atmosphere"). StoryStage lets learners choose, place, time and balance music and sound effects, and talk about their effect; no curriculum's singing, playing or composing is met. Tell music coordinators it supports listening and choosing, not music-making.
 - **Credits and licences** are a strength to tell Welsh schools about, and a teaching point elsewhere.
 - **The text view is a bridge, not a destination** (16.8, WP20). KS3 computing in England and Third level in Scotland ask for more than StoryStage gives.
 
@@ -101,11 +104,11 @@ How many statements each arc template serves:
 
 | Template | Statements | Strong | Nations | Recommendation for WP16b |
 |---|---|---|---|---|
-| `ARC-5` (ships) | 41 | 41 | 4 | — |
+| `ARC-5` (ships) | 42 | 41 | 4 | — |
 | `ARC-3` (ships) | 22 | 19 | 4 | — |
-| `ARC-TALE` | 15 | 13 | 4 | Ship: the youngest learners' main use, in every nation |
-| `ARC-SCENE` | 15 | 11 | 4 | Ship: drama and Shakespeare, KS2 to KS3 |
-| `ARC-MYTH` | 13 | 10 | 4 | Ship: myths and legends at KS2, the storybook cast |
+| `ARC-TALE` | 18 | 14 | 4 | Ship: the youngest learners' main use, in every nation |
+| `ARC-SCENE` | 18 | 11 | 4 | Ship: drama and Shakespeare, KS2 to KS3 |
+| `ARC-MYTH` | 15 | 10 | 4 | Ship: myths and legends at KS2, the storybook cast |
 | `ARC-EXPLAIN` | 16 | 6 | 4 | Ship: most fits are partial, but it is the only template for science, and Scotland's solar-system outcomes fit strongly |
 | `ARC-RECOUNT` | 12 | 3 | 4 | Hold: history fits are mostly partial; teachers can use `ARC-3`. Revisit after the teacher interviews (16.7) |
 | `ARC-FREE` (ships) | 2 | 1 | 1 | — |

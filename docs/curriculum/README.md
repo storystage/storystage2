@@ -11,10 +11,10 @@ Session D keeps this folder. It shows where StoryStage 2 meets each nation's cur
 | File | Task | What it covers |
 |---|---|---|
 | [features.md](features.md) | — | The StoryStage features (`F-`), classroom activities (`A-`) and arc templates (`ARC-`) every mapping row points to |
-| [england.md](england.md) | 16.1 | National curriculum in England: computing (KS1–KS3), English, art and design, history and science |
-| [scotland.md](scotland.md) | 16.2 | Curriculum for Excellence: technologies, literacy and English, expressive arts |
+| [england.md](england.md) | 16.1 | National curriculum in England: computing (KS1–KS3), English, art and design, music, history and science |
+| [scotland.md](scotland.md) | 16.2 | Curriculum for Excellence: technologies, literacy and English, expressive arts (including music) |
 | [wales.md](wales.md) | 16.3 | Curriculum for Wales: science and technology; languages, literacy and communication; expressive arts; the Digital Competence Framework |
-| [northern-ireland.md](northern-ireland.md) | 16.4 | The Northern Ireland Curriculum: language and literacy, the arts, Using ICT |
+| [northern-ireland.md](northern-ireland.md) | 16.4 | The Northern Ireland Curriculum: language and literacy, the arts (including music), Using ICT |
 | [mapping.md](mapping.md) | 16.5 | All four together: each statement against feature, activity, arc template and age, with the most-touched statements highlighted |
 | [pathway-first-rung.md](pathway-first-rung.md) | 16.8 | From blocks to Python: what the text view carries over, where it meets KS3, GCSE, National 5 and Wales's step 4, and a three-lesson bridge activity |
 

@@ -19,6 +19,7 @@ The fixed list the mapping rows point to. Features are as the workplan plans the
 | `F-RUN` | **Rehearse**: run a scene, watch each block light up as it runs, stop, step, undo with named steps | Runtime and Production stage (WP6, WP7) |
 | `F-CHK` | **Check against the storyboard**: StoryStage rehearses each frame and says in plain words where the scene differs from the storyboard (who is on screen, position, facing, framing, lines, length) | WP11.6; no Prompter needed |
 | `F-VOX` | **Voices and captions**: characters speak script lines with on-device voices (the speak line block) and narration, captions always shown; voice input to type. Recording a learner's own voice is **later** (WP14.4, release 1.2) | WP14 |
+| `F-SND` | **Music and sound effects**: Backstage's sound shelf of openly licensed music and effects, each with its maker and licence; the play block puts a sound effect where the code says; music on each scene's music timeline, fading in and out and carrying on across a cut; Speech, Music and Sound FX volumes, with music lowered under speech; the class's own sound files imported and trimmed, with their licence. Making music in StoryStage is **later** (roadmap) | WP11.7 (decision 0076) |
 | `F-SCRN` | **Screening room**: the rough cut of every scene in order with transitions, compared side by side with the storyboard, with notes | WP11 |
 | `F-EXP` | **Export**: an MP4 film with title card, credits and captions | WP11 (decision 0017) |
 | `F-A3P` | **Open Alice worlds** (`.a3p`) | WP9 |
@@ -41,6 +42,7 @@ What a class does with the features. WP16b turns the strongest of these into use
 | `A-CODE` | Code the action: break each scene into steps, in order and together, with loops and events | `F-CODE`, `F-PLAN`, `F-TXT` |
 | `A-DEBUG` | Predict, rehearse, compare with the storyboard, find and fix the difference | `F-RUN`, `F-CHK` |
 | `A-PERFORM` | Direct the characters' performance: choose voices, timing, pauses, gestures and movement for each line | `F-VOX`, `F-CODE` |
+| `A-SOUND` | Score the film: choose music and sound effects for mood, place and time them, and balance them with the voices | `F-SND`, `F-VOX`, `F-CODE` |
 | `A-SCREEN` | Screen the rough cut, compare with the storyboard, give and act on peer feedback | `F-SCRN`, `F-CHK` |
 | `A-PUBLISH` | Export and show the film, with credits for every model and voice | `F-EXP`, `F-LIC` |
 | `A-EXPLAIN` | Explain a science process with an animated model (day and night, a skeleton moving, a lever) | `F-SET`, `F-CODE`, `F-VOX` |

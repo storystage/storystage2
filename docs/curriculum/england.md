@@ -1,7 +1,7 @@
 # England: the national curriculum (WP16.1)
 
 - **Workplan:** 16.1, "the national curriculum programmes of study for computing (KS1–KS3), English (writing narrative, drafting, spoken language and drama, KS1–KS3), art and design, and other subjects where storytelling or modelling fits (for example history and science explanations)".
-- **Checked:** 25 October 2026, against the programmes on gov.uk (below). Method, fit levels and ids: [README.md](README.md). Features, activities and arc templates: [features.md](features.md).
+- **Checked:** 25 October 2026, against the programmes on gov.uk (below); music added 29 November 2026, with the sound features (decision 0076). Method, fit levels and ids: [README.md](README.md). Features, activities and arc templates: [features.md](features.md).
 - **In force:** the national curriculum of 2014. New programmes are due in 2027 for first teaching from September 2028; the drafts aren't published yet (README, "Reform watch").
 
 ## Sources
@@ -11,6 +11,7 @@
 | Computing | National curriculum in England: computing programmes of study (DfE, 11 September 2013) | [gov.uk](https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study) |
 | English | National curriculum in England: English programmes of study, KS1–2 and KS3 (DfE, 2013; KS1–2 updated 2014) | [gov.uk](https://www.gov.uk/government/publications/national-curriculum-in-england-english-programmes-of-study/national-curriculum-in-england-english-programmes-of-study) |
 | Art and design | National curriculum in England: art and design programmes of study (DfE, 2013) | [gov.uk](https://www.gov.uk/government/publications/national-curriculum-in-england-art-and-design-programmes-of-study/national-curriculum-in-england-art-and-design-programmes-of-study) |
+| Music | National curriculum in England: music programmes of study (DfE, 2013; updated 26 March 2021) | [gov.uk](https://www.gov.uk/government/publications/national-curriculum-in-england-music-programmes-of-study/national-curriculum-in-england-music-programmes-of-study) |
 | History | National curriculum in England: history programmes of study (DfE, 2013) | [gov.uk](https://www.gov.uk/government/publications/national-curriculum-in-england-history-programmes-of-study/national-curriculum-in-england-history-programmes-of-study) |
 | Science | National curriculum in England: science programmes of study (DfE, 2013; KS1–2 updated 2015) | [gov.uk](https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study) |
 
@@ -73,6 +74,15 @@ Drama has no programme of its own in England; it sits in English (spoken languag
 | `EN-AD-KS2-2` | Learn about great artists, architects and designers in history | Art and design, KS2, bullet 3 | `F-BKS` (museum scans), `F-LIC` (who made each model) | `A-HISTORY`, `A-PUBLISH` | — | 7–11 | Partial |
 | `EN-AD-KS3-1` | Analyse and evaluate their own and others' work to strengthen its visual impact | Art and design, KS3, bullet 4 | `F-SCRN`, `F-FRM` (framing, camera) | `A-SCREEN` | — | 11–13 | Partial |
 
+## Music
+
+| Id | Statement (paraphrased) | Source | Features | Activity | Arc | Ages | Fit |
+|---|---|---|---|---|---|---|---|
+| `EN-MU-KS1-3` | Listen with concentration and understanding to a range of high-quality live and recorded music | Music, KS1, bullet 3 | `F-SND` (the shelf's recorded music) | `A-SOUND` | — | 6–7 | Partial: listening to choose music for a scene, with the teacher leading the listening |
+| `EN-MU-KS1-4` | Experiment with, create, select and combine sounds, using the interrelated dimensions of music | Music, KS1, bullet 4 | `F-SND`, `F-CODE` (the play block) | `A-SOUND` | `ARC-TALE` | 6–7 | Partial: learners select and combine recorded sounds and set their volume and timing; they don't create the sounds |
+| `EN-MU-KS2-5` | Appreciate and understand a wide range of high-quality live and recorded music from different traditions and from great composers and musicians | Music, KS2, bullet 5 | `F-SND`, `F-LIC` (each piece's composer and source) | `A-SOUND`, `A-PUBLISH` | `ARC-MYTH` | 7–11 | Partial: the shelf holds only openly licensed recordings, so its range is limited |
+| `EN-MU-KS3-5` | Listen with increasing discrimination to a wide range of music | Music, KS3, bullet 5 | `F-SND`, `F-SCRN` | `A-SOUND`, `A-SHAKES` | `ARC-SCENE` | 11–13 | Partial: comparing two pieces under the same scene (use case 7) |
+
 ## History
 
 | Id | Statement (paraphrased) | Source | Features | Activity | Arc | Ages | Fit |
@@ -99,12 +109,13 @@ History's fit is partial throughout: StoryStage helps learners tell a historical
 
 ## No touch point
 
-Listed so nobody over-claims: computing KS2 bullets 4 and 5 (networks; search); computing KS3 bullets 2 (sorting and searching algorithms), 5 and 6 (hardware; binary representation); art and design KS1 bullets 1 and 4, KS2 bullet 2, KS3 bullets 1–3 and 5 (making with physical materials, techniques and media, art history beyond the museum scans).
+Listed so nobody over-claims: computing KS2 bullets 4 and 5 (networks; search); computing KS3 bullets 2 (sorting and searching algorithms), 5 and 6 (hardware; binary representation); art and design KS1 bullets 1 and 4, KS2 bullet 2, KS3 bullets 1–3 and 5 (making with physical materials, techniques and media, art history beyond the museum scans); music KS1 bullets 1–2, KS2 bullets 1–4 and 6, KS3 bullets 1–4 and 6 (singing, playing, improvising and composing, notation, aural memory, the history of music).
 
 ## What England shows
 
 - **The strongest fit is English, throughout KS1 to KS3**: retelling traditional tales (Years 1–2), settings, characters and plot (Years 3–4), dialogue that moves the action on and performing compositions (Years 5–6), and staging Shakespeare two ways (KS3). Almost every writing-composition strand from Year 1 to KS3 has a touch point.
 - **Computing KS1–KS2 is a strong fit on programming** (algorithms, debugging, sequence, selection, repetition, variables, prediction), and **the storyboard check (`F-CHK`) is the best single feature for it**, because it turns "debug your program" into "make it match your plan".
 - **KS3 computing is weaker:** it asks for a textual language and theory StoryStage doesn't teach. The text view and the pathway (16.8, WP20) are the bridge, not the destination.
+- **Music is partial** (added 29 November 2026): learners listen to, select and combine recorded music and sound effects for a purpose, and set their volume and timing, but they don't sing, play or compose in StoryStage. The aims' "use technology appropriately" is the closest fit. Making music is on the roadmap.
 - **Art and design, history and science are partial**, apart from the Earth and space topics (Year 5, KS3), where an animated model is a natural explanation.
 - **For the age decision (0030):** the English touch points start in Year 1 (age 5–6); the computing ones run strongly to Year 6 (age 11) and partly to KS3. Ages 6–13 fits; the youngest learners need teacher-led use.
