@@ -19,10 +19,10 @@
     },
     {
       "id": "find",
-      "say": "Find your say tile. It's the same as your say block.",
-      "check": "the learner has chosen the say tile in scene 1's code",
+      "say": "Find your say tile. It's the same as your say block. Press Check my step when you've found it.",
+      "check": "Tiles is showing, and scene 1's code has a say for that character",
       "where": "the say tile in your code",
-      "notYet": "Click the say tile in your code."
+      "notYet": "Your code needs a say. Do guided film 2 first, then come back."
     },
     {
       "id": "turn-tile",
