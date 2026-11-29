@@ -51,6 +51,32 @@ export function voicedLines(lines: readonly SpokenLine[]): VoicedLine[] {
   return lines.filter((l) => l.kind === 'caption').map(voiced);
 }
 
+/** A speak line as the track has it, on the film's clock: from its start to where it's cut. */
+export interface SpeechPart {
+  readonly line: VoicedLine;
+  readonly scene: SceneId;
+  readonly start: Micros;
+  /** Where its scene cut it (`duration`), or where the next line starts. */
+  readonly end: Micros;
+}
+
+/**
+ * The film's speak lines in order, one at a time (section 4): each cut where the next starts and
+ * where its scene ends. The export's track and the rough cut's speech both follow it.
+ */
+export function speechParts(lines: readonly SpokenLine[]): SpeechPart[] {
+  const spoken = lines.filter((l) => l.kind === 'caption').sort((a, b) => a.start - b.start);
+  return spoken.map((l, i) => {
+    const next = spoken[i + 1];
+    return {
+      line: voiced(l),
+      scene: l.scene,
+      start: l.start,
+      end: Math.min(l.start + l.duration, next ? next.start : Infinity),
+    };
+  });
+}
+
 /** `samples` at `from` Hz, at the track's rate: linear between neighbours. */
 function resample(samples: Float32Array, from: number): Float32Array {
   if (from === TRACK_RATE) return samples;
@@ -91,21 +117,17 @@ export function soundtrack(
   options: { readonly offset: Micros; readonly total: Micros },
 ): Soundtrack {
   const samples = new Float32Array(sampleAt(options.total));
-  const spoken = lines.filter((l) => l.kind === 'caption').sort((a, b) => a.start - b.start);
   let voicedCount = 0;
   let silent = 0;
   const spans: { start: number; end: number }[] = [];
-  spoken.forEach((l, i) => {
-    const sound = voices.sound(voiced(l));
+  for (const { line, start, end } of speechParts(lines)) {
+    const sound = voices.sound(line);
     if (!sound) {
       silent++;
-      return;
+      continue;
     }
     voicedCount++;
-    const next = spoken[i + 1];
-    // Ends where its scene cut it (`duration`), or where the next line starts.
-    const end = Math.min(l.start + l.duration, next ? next.start : Infinity);
-    const from = sampleAt(options.offset + l.start);
+    const from = sampleAt(options.offset + start);
     const until = Math.min(sampleAt(options.offset + end), samples.length);
     const track = resample(sound, voices.sampleRate);
     const n = Math.max(0, Math.min(track.length, until - from));
@@ -117,6 +139,6 @@ export function soundtrack(
       const fade = Math.min(FADE, n);
       for (let k = 0; k < fade; k++) samples[from + n - fade + k]! *= 1 - (k + 1) / fade;
     }
-  });
+  }
   return { samples, voiced: voicedCount, silent, spans };
 }

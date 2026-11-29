@@ -19,6 +19,7 @@ import {
   soundFrom,
   type ScreeningPlayerOptions,
   type ScreeningSounds,
+  type ScreeningVoices,
 } from './screening-player.ts';
 
 const settle = async () => {
@@ -283,6 +284,8 @@ function heard() {
         commands.map((c) => [c.sound, c.start, c.duration]),
         ms(at ?? NaN),
       ]),
+    speech: (scene, spans, at) =>
+      void calls.push(['speech', scene, spans.map((s) => [s.start, s.end]), ms(at ?? NaN)]),
     pause: () => void calls.push(['pause']),
     end: () => void calls.push(['end']),
     dispose: () => void calls.push(['dispose']),
@@ -374,6 +377,32 @@ describe('soundFrom (the measured film’s music and sounds)', () => {
     };
     expect(filmTimes(0)).toEqual([1, 7.5]);
     expect(filmTimes(7)).toEqual([7.5]);
+  });
+
+  it('gives the lines heard, so the music goes down under them, one under way included', () => {
+    const h = heard();
+    const lines = [
+      { scene: S1, start: micros(1), end: micros(2) },
+      { scene: S2, start: micros(5), end: micros(7) },
+      { scene: S2, start: micros(9), end: micros(10) },
+    ];
+    soundFrom(h.sounds, all, timeline, micros(6), lines);
+    // After Play, scene-relative, in the place each was heard: the one under way at 6 s too.
+    const speech = h.calls.filter((c) => c[0] === 'speech');
+    expect(speech).toEqual([
+      [
+        'speech',
+        S2,
+        [
+          [micros(1), micros(3)],
+          [micros(5), micros(6)],
+        ],
+        4,
+      ],
+    ]);
+    expect(h.calls.findIndex((c) => c[0] === 'speech')).toBeGreaterThan(
+      h.calls.findIndex((c) => c[0] === 'play'),
+    );
   });
 });
 
@@ -470,5 +499,72 @@ describe('ScreeningPlayer’s music and sounds', () => {
     await player.play();
     await after(200);
     expect(player.state.time).toBe(micros(0.2));
+  });
+});
+
+/** Speech that records what it's told, with one line heard in scene 1. */
+function spoken(lines = [{ scene: sceneId('s1'), start: micros(0.5), end: micros(1) }]) {
+  const calls: unknown[][] = [];
+  const speech: ScreeningVoices = {
+    prepare: () => (calls.push(['prepare']), Promise.resolve()),
+    heard: () => lines,
+    from: (t) => void calls.push(['from', t]),
+    stop: () => void calls.push(['stop']),
+  };
+  return { speech, calls, take: () => calls.splice(0) };
+}
+
+describe('ScreeningPlayer’s speech (the owner’s choice of 29 Nov 2026)', () => {
+  it('makes it on the first Play, has the lines made first, then speaks from there', async () => {
+    await settle();
+    const h = heard();
+    const s = spoken();
+    let given: Timeline | null = null;
+    const { player } = setup(exampleProduction(), {
+      sounds: () => h.sounds,
+      speech: (t) => ((given = t), s.speech),
+    });
+    const timeline = (await player.prepare())!;
+    expect(s.take()).toEqual([]);
+    await player.play();
+    expect(given).toBe(timeline);
+    expect(s.take()).toEqual([['prepare'], ['from', 0]]);
+    // The music is told the lines heard, so it goes down under them.
+    expect(h.calls).toContainEqual(['speech', 's1', [[micros(0.5), micros(1)]], 0]);
+  });
+
+  it('stops on Pause, at a seek while playing and at the end; speaks again on Play', async () => {
+    await settle();
+    const s = spoken();
+    const { player, after } = setup(exampleProduction(), { speech: () => s.speech });
+    const timeline = (await player.prepare())!;
+    await player.play();
+    await after(300);
+    s.take();
+    player.pause();
+    expect(s.take()).toEqual([['stop']]);
+    await player.play();
+    expect(s.take()).toEqual([['from', micros(0.3)]]);
+    const seeking = player.seek(timeline.scenes[1]!.start);
+    expect(s.calls).toEqual([['stop']]);
+    await seeking;
+    expect(s.take().at(-1)).toEqual(['from', timeline.scenes[1]!.start]);
+    for (let i = 0; i < 200 && player.state.playing; i++) await after(100);
+    expect(s.calls.at(-1)).toEqual(['stop']);
+    player.dispose();
+    expect(s.calls.at(-1)).toEqual(['stop']);
+  });
+
+  it('speaks with no music and sounds, and plays silent without either', async () => {
+    await settle();
+    const s = spoken();
+    const { player } = setup(exampleProduction(), { sounds: () => null, speech: () => s.speech });
+    await player.prepare();
+    await player.play();
+    expect(s.calls).toContainEqual(['from', 0]);
+    const quiet = setup(exampleProduction(), { speech: () => null });
+    await quiet.player.prepare();
+    await quiet.player.play();
+    expect(quiet.player.state.playing).toBe(true);
   });
 });

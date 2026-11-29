@@ -27,12 +27,16 @@ import type { FrameImage, Stage } from '@storystage/stage';
 import type { Micros } from '@storystage/story-api';
 import type { RoughCutError } from './RoughCut.tsx';
 import { sceneAt, segments, type Segment } from './rough-cut.ts';
+import type { HeardLine, ScreeningSpeech } from './screening-speech.ts';
 
 /** What the player tells the film's music and sounds: S3's `LiveSounds`. */
 export type ScreeningSounds = Pick<
   LiveSounds,
-  'prepare' | 'scene' | 'play' | 'commands' | 'pause' | 'end' | 'dispose'
+  'prepare' | 'scene' | 'play' | 'commands' | 'speech' | 'pause' | 'end' | 'dispose'
 >;
+
+/** What the player tells the film's speak lines: `ScreeningSpeech`. */
+export type ScreeningVoices = Pick<ScreeningSpeech, 'prepare' | 'heard' | 'from' | 'stop'>;
 
 export interface ScreeningPlayerOptions {
   readonly production: Production;
@@ -52,6 +56,11 @@ export interface ScreeningPlayerOptions {
   readonly sounds?: (timeline: Timeline) => ScreeningSounds | null;
   /** Within the Play press, before anything waits: lets the audio start (iPad's Safari). */
   readonly wake?: () => void;
+  /**
+   * The film's speak lines, voiced as the export voices them (the owner's choice of 29 Nov 2026):
+   * made on the first Play, as the music is; `null` where there's no audio or no voices.
+   */
+  readonly speech?: (timeline: Timeline) => ScreeningVoices | null;
 }
 
 const MICROS = 1_000_000;
@@ -59,13 +68,16 @@ const MICROS = 1_000_000;
 /**
  * Tells `sounds` the measured film from film time `t`: each scene from the one playing at `t`,
  * at its start and length, then Play, then each sound not over by `t`, scene-relative. One
- * already playing at `t` is heard from part-way through, as the export hears it.
+ * already playing at `t` is heard from part-way through, as the export hears it. `lines` are
+ * the speak lines heard (`ScreeningSpeech.heard`): the music goes down under each one not over,
+ * one under way at `t` included, as the export's does (`duckOf`).
  */
 export function soundFrom(
   sounds: ScreeningSounds,
   all: readonly Segment[],
   timeline: Timeline,
   t: Micros,
+  lines: readonly HeardLine[] = [],
 ): void {
   sounds.end();
   const at = sceneAt(all, t);
@@ -85,6 +97,12 @@ export function soundFrom(
         : [],
     );
     if (commands.length > 0) sounds.commands(s.scene, commands, s.start / MICROS);
+    const spans = lines.flatMap((l) =>
+      l.scene === s.scene && l.start >= s.start && l.start < s.start + s.length && l.end > t
+        ? [{ start: l.start - s.start, end: l.end - s.start }]
+        : [],
+    );
+    if (spans.length > 0) sounds.speech(s.scene, spans, s.start / MICROS);
   }
 }
 
@@ -109,8 +127,15 @@ export class ScreeningPlayer {
   private offset: Micros = 0;
   private busy: Promise<void> | null = null;
   private disposed = false;
-  /** The film's music and sounds once made (`null` without audio), and their files read. */
-  private sounds: { made: ScreeningSounds | null; ready: Promise<void> } | null = null;
+  /**
+   * The film's music and sounds, and its speak lines, once made (`null` without audio), with
+   * their files read and lines made.
+   */
+  private sounds: {
+    made: ScreeningSounds | null;
+    speech: ScreeningVoices | null;
+    ready: Promise<void>;
+  } | null = null;
   state: ScreeningState = { timeline: null, time: 0, playing: false, error: null, captions: [] };
 
   constructor(options: ScreeningPlayerOptions) {
@@ -174,6 +199,7 @@ export class ScreeningPlayer {
   pause(): void {
     this.clock.pause();
     this.sounds?.made?.pause();
+    this.sounds?.speech?.stop();
     this.set({ playing: false });
   }
 
@@ -185,7 +211,10 @@ export class ScreeningPlayer {
     const timeline = this.state.timeline;
     if (!timeline || this.disposed) return;
     // The picture jumps at once, so the sounds go quiet now, and come back from there after.
-    if (this.state.playing) this.sounds?.made?.end();
+    if (this.state.playing) {
+      this.sounds?.made?.end();
+      this.sounds?.speech?.stop();
+    }
     await this.busy;
     const segment = sceneAt(segments(this.options.production, timeline), t);
     if (!segment) return;
@@ -243,6 +272,7 @@ export class ScreeningPlayer {
     if (over) {
       this.clock.pause();
       this.sounds?.made?.end();
+      this.sounds?.speech?.stop();
     }
     this.set({ time: t, playing: !over && this.state.playing, captions: this.captionsAt(t) });
   }
@@ -252,6 +282,7 @@ export class ScreeningPlayer {
     this.disposed = true;
     this.clock.pause();
     this.sounds?.made?.dispose();
+    this.sounds?.speech?.stop();
     this.sounds = null;
     this.playback?.dispose();
     this.playback = null;
@@ -262,20 +293,26 @@ export class ScreeningPlayer {
     if (e.kind === 'error') {
       this.clock.pause();
       this.sounds?.made?.pause();
+      this.sounds?.speech?.stop();
       this.set({ playing: false, error: { words: e.words, node: e.error.node } });
     }
   }
 
-  /** The film's music and sounds, made the first time, reading every file they need. */
-  private soundsFor(timeline: Timeline): { made: ScreeningSounds | null; ready: Promise<void> } {
+  /**
+   * The film's music and sounds, and its speak lines, made the first time: reading every file
+   * they need, and making every line not made yet, as the export does before it starts.
+   */
+  private soundsFor(timeline: Timeline): { ready: Promise<void> } {
     if (!this.sounds) {
       const made = this.options.sounds?.(timeline) ?? null;
+      const speech = this.options.speech?.(timeline) ?? null;
       const order = this.options.production.manifest.runningOrder.map((r) => r.scene);
-      // A file that won't read is silent, and the film plays on.
-      this.sounds = {
-        made,
-        ready: made ? made.prepare(order).catch(() => undefined) : Promise.resolve(),
-      };
+      // A file that won't read, or a line that can't be made, is silent, and the film plays on.
+      const ready = Promise.all([
+        made?.prepare(order).catch(() => undefined),
+        speech?.prepare().catch(() => undefined),
+      ]).then(() => undefined);
+      this.sounds = { made, speech, ready };
     }
     return this.sounds;
   }
@@ -285,10 +322,13 @@ export class ScreeningPlayer {
    * a pause too, so a sound effect goes on, as the exported film's does.
    */
   private sound(): void {
-    const made = this.sounds?.made;
     const timeline = this.state.timeline;
-    if (!made || !timeline) return;
-    soundFrom(made, segments(this.options.production, timeline), timeline, this.clock.time());
+    if (!this.sounds || !timeline) return;
+    const { made, speech } = this.sounds;
+    const t = this.clock.time();
+    const lines = speech?.heard() ?? [];
+    if (made) soundFrom(made, segments(this.options.production, timeline), timeline, t, lines);
+    speech?.from(t);
   }
 
   private captionsAt(t: Micros): string[] {
