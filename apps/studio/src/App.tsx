@@ -41,6 +41,9 @@ import { QuestionsDialog, TaskCard, TasksDialog, useStudyTasks } from './study/S
 import { useStudy } from './study/useStudy.ts';
 import { useEditorHost } from './production/editorHost.ts';
 import { ClassSetup } from './settings/ClassSetup.tsx';
+import { LearnPanel } from './learn/LearnPanel.tsx';
+import { StepCard } from './learn/StepCard.tsx';
+import { useGuide } from './learn/useGuide.ts';
 import { AboutCard } from './settings/AboutCard.tsx';
 import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
@@ -291,6 +294,8 @@ export function App({
   const p = studio.production;
   // Study mode (spec 14 section 6): a session while a taking-part learner's folder is open.
   const study = useStudy({ host, folder, hasClass, inStudio: phase.kind === 'studio', studio });
+  // Learn's guided film under way (decision 0077): its step card, over the studio.
+  const guide = useGuide(p, mode, folder?.pupil.id ?? null);
   // The Prompter for the open film, on the pupil's level (WP13c); none in the browser version.
   const prompter = usePrompter({
     host,
@@ -600,6 +605,16 @@ export function App({
               setOverlayOpen(open);
               if (overlay === 'learn') study.learnOpened();
             }}
+            learn={(close) => (
+              <LearnPanel
+                progress={guide.progress}
+                studying={study.session !== null}
+                onStart={(film, again) => {
+                  guide.start(film, again);
+                  close();
+                }}
+              />
+            )}
             {...(study.session
               ? {
                   studyBar: (
@@ -766,6 +781,8 @@ export function App({
               ),
             }}
           />
+          {/* Not during a study task, which logs Learn as help (spec 14 section 6). */}
+          {phase.kind === 'studio' && !study.session && !overlayOpen && <StepCard guide={guide} />}
         </TalkToType>
       </SketchSourceProvider>
       {setup.wizard}
