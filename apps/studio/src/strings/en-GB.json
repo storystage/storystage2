@@ -1180,6 +1180,7 @@
   "prompter.step.builtIn": "Built in",
   "prompter.step.missingBlock": "{name}, not found",
   "prompter.step.notHere": "{name}, not in this scene",
+  "prompter.step.joint": "{object}’s {joint}",
   "prompter.step.value": "New {setting}",
   "prompter.step.meets": "And what it meets",
   "prompter.step.choose": "Choose…",
