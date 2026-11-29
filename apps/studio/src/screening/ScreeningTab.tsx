@@ -24,6 +24,7 @@ import {
   RetakeNotes,
   RoughCut,
   ScreeningPlayer,
+  ScreeningSpeech,
   currentFrame,
   filmFlags,
   filmSoundFiles,
@@ -239,6 +240,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
       sounds: (timeline) => {
         const out = props.soundOut?.get();
         return out ? measuredSounds(latest.current, timeline, out, props.sounds) : null;
+      },
+      // Its speak lines, in the voices the export uses (the owner's choice of 29 Nov 2026).
+      speech: (timeline) => {
+        const out = props.soundOut?.get();
+        const voices = props.voices;
+        return out && voices ? new ScreeningSpeech({ out, voices, lines: timeline.lines }) : null;
       },
     });
     const stop = new AbortController();

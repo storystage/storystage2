@@ -2,7 +2,14 @@ import { sceneId } from '@storystage/production';
 import { lineDuration, micros } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { SpokenLine } from './captions.ts';
-import { FADE, TRACK_RATE, soundtrack, voicedLines, type FilmVoices } from './soundtrack.ts';
+import {
+  FADE,
+  TRACK_RATE,
+  soundtrack,
+  speechParts,
+  voicedLines,
+  type FilmVoices,
+} from './soundtrack.ts';
 
 const S1 = sceneId('s1');
 const line = (start: number, seconds: number, over: Partial<SpokenLine> = {}): SpokenLine => ({
@@ -127,5 +134,23 @@ describe('soundtrack', () => {
       { scene: S1, object: 'owl', text: 'Line at 0', seconds: 2 },
       { scene: S1, object: 'owl', text: 'Line at 2', seconds: 1 },
     ]);
+  });
+});
+
+describe('speechParts (shared with the rough cut)', () => {
+  it('gives each speak line in order, cut where the next starts or its scene cut it', () => {
+    const parts = speechParts([
+      line(4, 1),
+      line(1, 3),
+      { ...line(2, 1), kind: 'say' },
+      line(2.5, 1, { duration: micros(0.5) }),
+    ]);
+    expect(parts.map((p) => [p.line.text, p.scene, p.start, p.end])).toEqual([
+      ['Line at 1', S1, micros(1), micros(2.5)],
+      ['Line at 2.5', S1, micros(2.5), micros(3)],
+      ['Line at 4', S1, micros(4), micros(5)],
+    ]);
+    // Asked for by the block's own time, as the export asks.
+    expect(parts[1]!.line.seconds).toBe(0.5);
   });
 });

@@ -605,6 +605,55 @@ describe('ScreeningTab', () => {
     expect(rain!.stopsAt).toBeCloseTo(0.01, 5);
   });
 
+  it('speaks the rough cut’s lines in the studio’s voices, on Speech, from the first Play', async () => {
+    const p = exampleProduction();
+    const [type1, ...types] = p.program.types;
+    const [method, ...methods] = type1!.methods;
+    const speak: Statement = {
+      id: nodeId('roughsbb'),
+      kind: 'call',
+      target: {
+        id: nodeId('roughsbr'),
+        kind: 'fieldRef',
+        target: { id: nodeId('roughsbs'), kind: 'this' },
+        field: nodeId('scene1p'),
+      },
+      callee: { kind: 'story', name: 'speakLine' },
+      args: { text: { id: nodeId('roughsbx'), kind: 'text', value: 'Wait for me!' } },
+      details: {},
+    };
+    const production: Production = {
+      ...p,
+      program: {
+        ...p.program,
+        types: [
+          { ...type1!, methods: [{ ...method!, body: [speak, ...method!.body] }, ...methods] },
+          ...types,
+        ],
+      },
+    };
+    const prepared: VoicedLine[] = [];
+    const voices: FilmVoices = {
+      sampleRate: 24_000,
+      prepare: async (lines) => void prepared.push(...lines),
+      sound: (l) => new Float32Array(Math.round(l.seconds * 24_000)).fill(0.5),
+    };
+    const ctx = new FakeAudioContext();
+    let made = 0;
+    const soundOut = new StudioSoundOut(SOUND_MIX_DEFAULT, () => (made++, ctx));
+    harness({ production, voices, soundOut });
+    await screen.findByRole('button', { name: 'Play' });
+    expect(made).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(ctx.sources).toHaveLength(1));
+    expect(prepared.map((l) => l.text)).toEqual(['Wait for me!']);
+    const [said] = ctx.sources;
+    // From the line's start, as the film starts with it.
+    expect(said!.started!.offset).toBeCloseTo(0, 1);
+    await userEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+    expect(said!.stopsAt).toBeCloseTo(0.01, 5);
+  });
+
   it("says so in plain words when this device can't make a stage", async () => {
     harness({ stage: async () => Promise.reject(new Error('no WebGL')) });
     expect(await screen.findByText(/can't show the film here/)).toBeTruthy();
