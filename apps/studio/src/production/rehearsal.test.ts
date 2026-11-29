@@ -233,6 +233,23 @@ describe('Rehearsal', () => {
     expect(rehearsal.state.status).toBe('ended');
   });
 
+  it('says where it is in the scene, in seconds, for the Sound view’s playhead', async () => {
+    const p = withSceneOne([say(words('One')), say(words('Two')), say(words('Three'))]);
+    const { rehearsal, frames } = rehearse(p);
+    expect(rehearsal.time()).toBe(0);
+    await rehearsal.start();
+    await frames(0.5);
+    expect(rehearsal.time()).toBeCloseTo(0.5, 1);
+    rehearsal.pause();
+    const paused = rehearsal.time();
+    await frames(1);
+    expect(rehearsal.time()).toBe(paused);
+    rehearsal.setSpeed(2);
+    rehearsal.play();
+    await frames(0.5);
+    expect(rehearsal.time()).toBeCloseTo(paused + 1, 1);
+  });
+
   it('rehearses to a block: runs ahead without drawing, and pauses there', async () => {
     const first = say(words('One'));
     const third = say(words('Three'));

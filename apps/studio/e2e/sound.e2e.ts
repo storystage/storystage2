@@ -498,6 +498,30 @@ async function addRainMusic(page: Page, sound: Locator) {
   await expect(undoButton(page)).toHaveText('Undo: Add music rain');
 }
 
+test('the playhead follows Rehearse, and is the learner’s again once it ends', async ({ page }) => {
+  // 07-ux 7.7: while Rehearse runs, the playhead is where it is; while nothing runs, the Time box
+  // and the ruler move it.
+  const sound = await openSound(page);
+  const time = sound.getByRole('textbox', { name: 'Time' });
+  await expect(time).toHaveValue('0');
+  const line = sound.locator('.sd-playhead');
+  const startX = (await line.boundingBox())!.x;
+  const view = page.getByRole('region', { name: 'Scene view' });
+  await view.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  // It moves on as the scene plays, and the Time box can't move it meanwhile.
+  await expect(time).not.toHaveValue('0', { timeout: 30_000 });
+  await expect(time).toHaveAttribute('readonly', '');
+  await expect.poll(async () => (await line.boundingBox())!.x).toBeGreaterThan(startX);
+  await expect(view.getByRole('button', { name: 'Restart' })).toBeVisible({ timeout: 30_000 });
+  // Ended, it stays where the run got to, and it's the learner's to move.
+  const ended = Number(await time.inputValue());
+  expect(ended).toBeGreaterThan(0);
+  await expect(time).not.toHaveAttribute('readonly', '');
+  await time.fill('1');
+  await time.press('Enter');
+  await expect(time).toHaveValue('1');
+});
+
 test('Rehearse plays the scene’s music from its file, through its gain and the Music track', async ({
   page,
 }) => {

@@ -19,6 +19,7 @@ import { FilmSounds } from './filmSounds.ts';
 import type { SoundPlayer } from './player.ts';
 import type { SoundReading } from './readSound.ts';
 import { SoundView } from './SoundView.tsx';
+import type { RehearseClock } from './Music.tsx';
 import { playedInScene2, RAIN } from './testing.ts';
 
 // Sounds in this film, importing and removing (07-ux 7.7).
@@ -51,11 +52,19 @@ interface Opened {
   onAnnounce: ReturnType<typeof vi.fn>;
   onGoToBlock: ReturnType<typeof vi.fn>;
   onGoToScene: ReturnType<typeof vi.fn>;
+  /** Draws it again, reading `rehearse` afresh. */
+  rerender: () => void;
 }
 
 function open(
   start: Production,
-  options: { readOnly?: boolean; bytes?: boolean; scene?: SceneId; timing?: SceneTiming } = {},
+  options: {
+    readOnly?: boolean;
+    bytes?: boolean;
+    scene?: SceneId;
+    timing?: SceneTiming;
+    rehearse?: () => RehearseClock | null;
+  } = {},
 ): Opened {
   const sounds = new FilmSounds();
   sounds.reset(
@@ -87,15 +96,25 @@ function open(
         scene={scene}
         timing={options.timing ?? null}
         onGoToScene={onGoToScene}
+        rehearse={options.rehearse?.() ?? null}
       />
     );
   }
-  render(
+  const Harnessed = () => (
     <ThemeRoot>
       <Harness />
-    </ThemeRoot>,
+    </ThemeRoot>
   );
-  return { studio: () => studio!, sounds, player, onAnnounce, onGoToBlock, onGoToScene };
+  const { rerender } = render(Harnessed());
+  return {
+    studio: () => studio!,
+    sounds,
+    player,
+    onAnnounce,
+    onGoToBlock,
+    onGoToScene,
+    rerender: () => rerender(Harnessed()),
+  };
 }
 
 const list = () => screen.getByRole('list', { name: 'Sounds in this film' });
@@ -588,6 +607,34 @@ describe('SoundView: adding music', () => {
     act(() => studio().undo());
     expect(studio().production.manifest.sounds).toBeUndefined();
     expect(firstMusic(studio())).toBeUndefined();
+  });
+});
+
+describe('SoundView: the playhead follows Rehearse (07-ux 7.7)', () => {
+  it('goes where Rehearse is as it plays, and stays there when it stops', async () => {
+    const user = userEvent.setup();
+    let clock: RehearseClock | null = { status: 'playing', time: () => 2.34 };
+    const { rerender } = open(exampleProduction(), { rehearse: () => clock });
+    const time = screen.getByRole('textbox', { name: 'Time' });
+    await vi.waitFor(() => expect(time).toHaveProperty('value', '2.3'));
+    // While it runs, the playhead is Rehearse's: the Time box can't move it.
+    expect(time.hasAttribute('readonly')).toBe(true);
+    clock = { status: 'paused', time: () => 3.06 };
+    rerender();
+    await vi.waitFor(() => expect(time).toHaveProperty('value', '3.1'));
+    clock = { status: 'idle', time: () => 0 };
+    rerender();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(time).toHaveProperty('value', '3.1');
+    expect(time.hasAttribute('readonly')).toBe(false);
+    await user.clear(time);
+    await user.type(time, '1{Enter}');
+    expect(time).toHaveProperty('value', '1');
+    clock = null;
+    rerender();
+    expect(time).toHaveProperty('value', '1');
   });
 });
 

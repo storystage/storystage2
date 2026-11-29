@@ -153,6 +153,15 @@ export class Rehearsal {
     return () => void this.listeners.delete(listener);
   }
 
+  /**
+   * Where the run is in the scene, in seconds, for the Sound view's playhead (07-ux section 7.7):
+   * read each frame, not kept in `state`, so nothing redraws for it. A run covers its one scene
+   * from 0.
+   */
+  time(): number {
+    return this.clock.time() / 1_000_000;
+  }
+
   /** Whether a run is going, paused or not: what the code changing would stop. */
   get active(): boolean {
     return ['starting', 'playing', 'paused'].includes(this.current.status);

@@ -14,7 +14,7 @@ import {
   type SpeechSpan,
 } from '@storystage/sound';
 import type { RehearsalSounds } from '../production/rehearsal.ts';
-import { timingOf, type RunTimings } from '../production/runTiming.ts';
+import { NO_TIMINGS, timingOf, type RunTimings } from '../production/runTiming.ts';
 import { sceneSeconds } from '../storyboard/edits.ts';
 
 /** The page's audio, where it has Web Audio. */
@@ -132,13 +132,13 @@ export function rehearseSounds(
 ): RehearsalSounds | null {
   const out = sounds()?.out();
   if (!out) return null;
-  const lengths = () => lengthsOf(p, sounds()?.timings ?? new Map());
+  const lengths = () => lengthsOf(p, sounds()?.timings ?? NO_TIMINGS);
   return new LiveSounds({
     out,
     production: p,
     lengthOf: (scene) => lengths().lengthOf(scene),
     runLength: (scene) => lengths().runLength(scene),
-    spoken: (scene) => spokenOf(p, sounds()?.timings ?? new Map(), voiced)(scene),
+    spoken: (scene) => spokenOf(p, sounds()?.timings ?? NO_TIMINGS, voiced)(scene),
     bytes: (sound) => {
       const clip = p.manifest.sounds?.find((c) => c.id === sound);
       return clip ? (sounds()?.film.bytes(clip) ?? null) : null;
