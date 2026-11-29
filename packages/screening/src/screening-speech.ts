@@ -50,6 +50,11 @@ export class ScreeningSpeech {
   readonly #options: ScreeningSpeechOptions;
   readonly #parts: readonly SpeechPart[];
   #saying: { source: SourceLike; gain: GainLike }[] = [];
+  /**
+   * Each line's buffer, made once from its sound and played by any number of sources, so a
+   * Play or a jump copies nothing again (S3's review). A line made again has a new sound.
+   */
+  readonly #buffers = new WeakMap<Float32Array, unknown>();
 
   constructor(options: ScreeningSpeechOptions) {
     this.#options = options;
@@ -87,8 +92,13 @@ export class ScreeningSpeech {
       const until = now + (end - t) / MICROS;
       const offset = (start - part.start) / MICROS;
 
-      const buffer = context.createBuffer(1, sound.length, rate);
-      buffer.copyToChannel(sound, 0);
+      let buffer = this.#buffers.get(sound);
+      if (!buffer) {
+        const made = context.createBuffer(1, sound.length, rate);
+        made.copyToChannel(sound, 0);
+        this.#buffers.set(sound, made);
+        buffer = made;
+      }
       const source = context.createBufferSource();
       source.buffer = buffer;
       const gain = context.createGain();
