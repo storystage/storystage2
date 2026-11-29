@@ -573,7 +573,7 @@ items:
     who: U
     weeks: 6
     basis: first plan
-    after: [RC, WP16b, WP16c, WP17b, WP19a]
+    after: [RC, WP16b, WP17b, WP19a]
   - id: WP20
     label: 'Pathway: Unreal, Unity, Godot export; guide; MetaHuman trial'
     lane: Beyond
