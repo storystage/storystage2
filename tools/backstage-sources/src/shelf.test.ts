@@ -156,6 +156,9 @@ describe('buildShelf', () => {
       music: 1,
       effects: 1,
       bytes: 2 * 41 * 417,
+      kept: 0,
+      made: 2,
+      moved: [],
     });
     const manifest = JSON.parse(await readFile(join(dir, 'backstage.json'), 'utf8'));
     expect(manifest.sounds.map((s: { id: string; length: number }) => [s.id, s.length])).toEqual([
@@ -230,6 +233,76 @@ describe.skipIf(!hasFfmpeg)('with ffmpeg', () => {
   });
 });
 
+describe('a rebuild keeps what hasn’t changed (S2: lengths stay put between releases)', () => {
+  let dir: string;
+  afterEach(async () => {
+    if (dir) await rm(dir, { recursive: true, force: true });
+  });
+
+  it('keeps an unchanged sound byte for byte, unfetched, even if ffmpeg would now make it differently', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'shelf-keep-'));
+    await writeFile(
+      join(dir, 'backstage.json'),
+      JSON.stringify({ manifestVersion: MANIFEST_VERSION, items: [], sounds: [] }),
+    );
+    await mkdir(join(dir, 'shelf'));
+    await writeFile(join(dir, 'shelf', 'kenney.json'), JSON.stringify(list(door)));
+    const first = (args: string[]) => writeFile(args.at(-1)!, fakeMp3({ frames: 40 }));
+    await buildShelf(dir, async () => original, first);
+    const before = await readFile(join(dir, 'sounds/kenney/Effect/door-creak-1.mp3'));
+
+    // Another ffmpeg would make it 70 ms longer; the build mustn't ask it, or fetch the file.
+    let fetched = 0;
+    const later = (args: string[]) => writeFile(args.at(-1)!, fakeMp3({ frames: 43 }));
+    const again = await buildShelf(
+      dir,
+      async () => {
+        fetched++;
+        return original;
+      },
+      later,
+    );
+    expect(again).toMatchObject({ kept: 1, made: 0, moved: [] });
+    expect(fetched).toBe(0);
+    expect(await readFile(join(dir, 'sounds/kenney/Effect/door-creak-1.mp3'))).toEqual(before);
+    expect(await readFile(join(dir, 'shelf-report.md'), 'utf8')).toMatch(
+      /1 kept byte for byte[\s\S]*None: every sound the last build had keeps its length/,
+    );
+
+    // A changed input is made again, and its moved length is reported.
+    await writeFile(
+      join(dir, 'shelf', 'kenney.json'),
+      JSON.stringify(list({ ...door, trim: { start: 0.1, end: 0.9 } })),
+    );
+    const changed = await buildShelf(dir, async () => original, later);
+    expect(changed).toMatchObject({
+      kept: 0,
+      made: 1,
+      moved: [{ id: 'kenney/Effect/door-creak-1', from: 1, to: 1.078 }],
+    });
+    expect(await readFile(join(dir, 'shelf-report.md'), 'utf8')).toMatch(
+      /`kenney\/Effect\/door-creak-1`: 1 s → 1.078 s/,
+    );
+  });
+
+  it('doesn’t keep a file whose bytes no longer match the record', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'shelf-keep-'));
+    await writeFile(
+      join(dir, 'backstage.json'),
+      JSON.stringify({ manifestVersion: MANIFEST_VERSION, items: [], sounds: [] }),
+    );
+    await mkdir(join(dir, 'shelf'));
+    await writeFile(join(dir, 'shelf', 'kenney.json'), JSON.stringify(list(door)));
+    const encoder = (args: string[]) => writeFile(args.at(-1)!, fakeMp3({ frames: 40 }));
+    await buildShelf(dir, async () => original, encoder);
+    await writeFile(join(dir, 'sounds/kenney/Effect/door-creak-1.mp3'), fakeMp3({ frames: 41 }));
+    expect(await buildShelf(dir, async () => original, encoder)).toMatchObject({
+      kept: 0,
+      made: 1,
+    });
+  });
+});
+
 describe('the owner\u2019s exception for longer pieces (29 Nov 2026)', () => {
   let dir: string;
   afterEach(async () => {
@@ -258,5 +331,15 @@ describe('the owner\u2019s exception for longer pieces (29 Nov 2026)', () => {
       sounds: 1,
     });
     expect(validateShelfList(list({ ...vltava, overLimit: ' ' })).ok).toBe(false);
+  });
+
+  it('holds a kept piece to its limits as the list has them now (S2)', async () => {
+    await build({ ...vltava, overLimit: 'the owner, 29 Nov 2026' });
+    // The exception taken off: the kept 11-minute file is refused, not shipped unchecked.
+    await writeFile(
+      join(dir, 'shelf', 'musopen.json'),
+      JSON.stringify({ source: 'musopen', sounds: [vltava] }),
+    );
+    await expect(buildShelf(dir, async () => original, long)).rejects.toThrow(/overLimit/);
   });
 });
