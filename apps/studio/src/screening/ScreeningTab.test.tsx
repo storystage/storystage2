@@ -1,7 +1,9 @@
 import { basisFor } from '@storystage/check';
 import { browserHost, type HostInterface } from '@storystage/host';
 import {
+  SOUND_MIX_DEFAULT,
   exampleProduction,
+  withSceneMusic,
   withSound,
   type Production,
   type ProductionFiles,
@@ -27,6 +29,8 @@ import type { StageMaker } from '../stage/makeStage.ts';
 import type { ExportJob } from '@storystage/screening';
 import { useModelSource } from '../stage/useModelSource.ts';
 import { useStudio } from '../studio.ts';
+import { FakeAudioContext } from '@storystage/sound/fake-audio';
+import { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import { exportSlot } from './exportSlot.ts';
 import { ScreeningTab, type ScreeningTabProps } from './ScreeningTab.tsx';
 
@@ -88,6 +92,7 @@ function harness(
     saveFilm?: (film: FilmExport) => Promise<void>;
     voices?: FilmVoices;
     sounds?: ScreeningTabProps['sounds'];
+    soundOut?: StudioSoundOut;
     decodeSound?: ScreeningTabProps['decodeSound'];
   } = {},
 ) {
@@ -138,6 +143,7 @@ function harness(
         {...(over.saveFilm ? { saveFilm: over.saveFilm } : {})}
         {...(over.voices ? { voices: over.voices } : {})}
         {...(over.sounds ? { sounds: over.sounds } : {})}
+        {...(over.soundOut ? { soundOut: over.soundOut } : {})}
         {...(over.decodeSound ? { decodeSound: over.decodeSound } : {})}
         exportOptions={FAKE_ENCODING}
       />
@@ -508,7 +514,7 @@ describe('ScreeningTab', () => {
       length: 2,
       bytes: 4,
       trim: { start: 0, end: 1 },
-      licence: 'not-sure' as const,
+      licence: 'own-work' as const,
       credit: 'A sound, source not checked',
     };
     const p = withSound(exampleProduction(), clip);
@@ -552,6 +558,52 @@ describe('ScreeningTab', () => {
     expect(decoded).toEqual([file]);
     expect(saved[0]!.sound).toEqual({ voiced: 0, silent: 0, unencoded: false, unplayed: 0 });
   }, 30_000);
+
+  it('plays the film’s music on Play, through the studio’s output, and goes quiet on Pause', async () => {
+    const clip = {
+      id: 'sn1',
+      file: 'sn1.wav',
+      label: 'Rain',
+      length: 10,
+      bytes: 4,
+      trim: { start: 2, end: 6 },
+      licence: 'not-sure' as const,
+      credit: 'A sound, source not checked',
+    };
+    const p = withSound(exampleProduction(), clip);
+    const cue = {
+      sound: 'sn1',
+      start: 0,
+      from: 0,
+      to: 4,
+      fadeIn: 0,
+      fadeOut: 0,
+      loop: true,
+      volume: 1,
+      carriesOn: false,
+    };
+    const production = withSceneMusic(p, p.manifest.runningOrder[0]!.scene, [cue]);
+    const ctx = new FakeAudioContext();
+    let made = 0;
+    const soundOut = new StudioSoundOut(SOUND_MIX_DEFAULT, () => (made++, ctx));
+    harness({
+      production,
+      sounds: { bytes: (c) => (c.id === 'sn1' ? new Uint8Array(40) : null) },
+      soundOut,
+    });
+    await screen.findByRole('button', { name: 'Play' });
+    // No audio before the learner presses Play.
+    expect(made).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(ctx.sources).toHaveLength(1));
+    const [rain] = ctx.sources;
+    // From its trim, as the measured film places it, where the picture is (a moment in).
+    expect(rain!.started!.when).toBe(0);
+    expect(rain!.started!.offset).toBeCloseTo(2, 1);
+    expect(rain!.stopsAt).toBeLessThan(Infinity);
+    await userEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+    expect(rain!.stopsAt).toBeCloseTo(0.01, 5);
+  });
 
   it("says so in plain words when this device can't make a stage", async () => {
     harness({ stage: async () => Promise.reject(new Error('no WebGL')) });

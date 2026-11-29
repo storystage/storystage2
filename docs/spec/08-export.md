@@ -103,6 +103,7 @@ The Screening room's left column, as on screen 03, at the widths in `07-ux.md` s
 - **The current frame** is the frame linked to the block that ran most recently. If no block is linked, it's the frame whose planned length covers this moment, counting from the scene's start.
 - **The place:** the studio shares one current scene and frame between its tabs. The Screening room is told it, and tells the studio when it changes, through a type of the same shape as the studio's (`{ scene, frame }`), since it can't import the studio.
 - **Full screen** shows the player alone. Escape leaves it.
+- **Music and Sound FX** (decision 0076) play from the measuring run, as the export mixes them (section 4): S3's `LiveSounds` is given every scene from the one playing, at its measured start and length, then each sound the film played that isn't over yet, so one already playing is heard from part-way through. They play through the studio's one audio output, at the film's volumes, and the audio is first made in the Play press. Pause goes quiet; Play, and a jump while playing, give them again from where the picture is, so a sound effect goes on after a pause as it does in the film. Fast-forwarding plays nothing. Speak lines aren't voiced in the rough cut yet, so the music isn't lowered under them here.
 - **Captions** show under the picture while playing (section 6). They're always on in the Screening room (`CLAUDE.md` rule 7).
 - **Errors** stop play. They show in plain words, the block's frame is marked, and **Fix on the Production stage** opens that block: the Screening room calls `onOpenProductionStage(node)` with the block, and the place if it changes, so the Code editor can open the block's method and put focus on it.
 
@@ -150,6 +151,7 @@ The right column, as on screen 03.
 - **A scene that waits on the viewer** can't be exported as it plays, because there's no viewer. The dialog says so first, in plain words. The export gives the player `viewerWait` of 5 seconds (`PlayerOptions`, S4): such a scene ends as if it had finished 5 seconds after its last stage command, and goes on with its transition. A later command (a timer, a collision) moves that moment later. Agreed with S4, who changes spec 03 rule 11 to match. The rough cut and Rehearse leave it unset, so there a scene waits for the viewer.
 - **Length cap:** 10 minutes. A longer film stops at the cap with a plain message.
 - **Licences (3.12).** If the production uses a model whose licence is non-commercial or "not sure", **Export for distribution** is refused before it starts, with the reason and the models named. Watching the rough cut is never refused.
+    - **Sounds** (decision 0076, format 1.11.0; the owner's choice of 28 Nov 2026): the same goes for an imported sound the film uses (`usedSounds`): one a music cue plays in a scene of the running order, or one a value in the code names (`soundUses`), whether or not this run plays it. A non-commercial one is named as a model is. One that's "not sure", as every sound from before 1.11.0 opens, is the learner's to set: "Birdsong's licence isn't set yet. Set where it came from in Sound, then export again." A shelf sound's licence is checked when the shelf ships (spec 17 section 2b); all of its sounds may be shared.
 - **Before exporting,** the whole-production check runs and lists its flags, and the learner can export anyway (11.6, with WP11c).
 - **Saving** uses the host's file saving (decision 0028): the MP4 and its two caption files, named after the title. Nothing leaves the device unless the learner sends it. The host's picker saves one `.storystage` file at a time, so a way to save the three together (`saveFilm`) is asked of S8; until it's there, the browser saves them into a folder the learner picks where it can (Chrome, Edge), or else as one `.zip`, so "allow multiple downloads?" can never lose the captions. A learner who backs out of saving keeps the film made, and **Save it** tries again.
 - **In the studio:** the export runs in the Screening tab (`ExportJob`, `ExportDialog` in `packages/screening`). **Keep working** closes the dialog and the export goes on anywhere in the studio: the App keeps it (`exportSlot`), above the tabs, and stops it when the studio closes. Its hidden stage draws with WebGL2, for the same pixels on every machine.
@@ -184,9 +186,10 @@ The credits roll after the last scene, upwards at a steady pace, about 3 seconds
 
 1. **Story and code:** the names the learner chose, from the production's manifest (`manifest.credits.names`, spec 03, S4's #231). Left out if there are none. The title card's byline is written from them too.
 2. **Cast, Props, Set and Backdrops:** each model the production uses, its credit line from Backstage, grouped by S4's `creditsBySection`. A packed model (decision 0049) is marked "Imported". Shipped models from one source are grouped, as "Cat, Owl and Robot from the StoryStage Cast": the lines whose words after "by" or "from" are the same. A CC BY model's line gives its licence's name and deed, and a VRM model's (Seed-san) the VRM Public License 1.0's name and address. A CC0 line gives none.
-3. **Sound:** each recording's label, if there are any.
-4. **Notices** a licence requires, such as Carnegie Mellon University's acknowledgement for models made from Alice's, each once. Each model's record will say which notice it needs (spec 17, section 3a, rule 5); until it does, the caller passes `notices`.
-5. **Made with StoryStage 2.**
+3. **Music** and **Sound effects:** each sound the export mixes (`playedSounds`, from the measuring run), once: under Music if a played scene's cue plays it, and otherwise under Sound effects. Each is its imported clip's own credit line, marked "Imported", A to Z; a CC BY sound's line gives its licence's name and deed, as a model's does. A heading with none is left out. Shelf sounds are credited from their Backstage records when the shelf ships (spec 17 section 2b).
+4. **Sound:** each recording's label, if there are any.
+5. **Notices** a licence requires, such as Carnegie Mellon University's acknowledgement for models made from Alice's, each once. Each model's record will say which notice it needs (spec 17, section 3a, rule 5); until it does, the caller passes `notices`.
+6. **Made with StoryStage 2.**
 
 The credits are the same whatever language the interface is in, apart from the headings.
 
@@ -202,6 +205,7 @@ The credits are the same whatever language the interface is in, apart from the h
 | Captions: who says it, timing, stacking, WebVTT and SRT, escaping (section 6) | `packages/export` | Unit |
 | Sound: each speak line at its caption's start after the title card, cut by the next line and the scene's end with a fade, silent lines counted, no track with no voiced line, silent with a note when AAC can't be encoded (section 4) | `packages/export`, with a fake line source and encoder | Unit |
 | Credits: order, grouping, imported models, notices (section 7) | `packages/export` | Unit |
+| Credits for the sounds played; refusing a sound that may not leave school (sections 4, 7) | `packages/export` | Unit |
 | A three-scene production exports to an MP4 that plays, with captions and credits (WP11 done-when) | Playwright in CI, then the owner's device run on Windows, macOS, iPad and ChromeOS | End to end, device |
 | Keyboard path through the Screening room, axe clean, at the three sizes | Playwright | End to end |
 

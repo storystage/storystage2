@@ -282,7 +282,7 @@ Likelihood and severity before the measures in section 6: **remote**, **possible
 | 12 | **Profiling:** off by default | None at all | None |
 | 13 | **Nudge techniques:** don't nudge children to give more data or weaken protections | No dark patterns; "Skip" is always offered in set-up; nothing rewards using the Prompter | S5 to keep the set-up's Skip as visible as Continue |
 | 14 | **Connected toys and devices** | Not applicable | None |
-| 15 | **Online tools:** help children exercise their rights and report concerns | Report a problem (18.5); the project's safeguarding steps (`docs/feedback.md` §7) and the teacher guide's; `feedback@storystage.org` (live, 28 Nov 2026) | Owner: approve the safeguarding steps (#750) |
+| 15 | **Online tools:** help children exercise their rights and report concerns | Report a problem (18.5); the project's safeguarding steps (`docs/feedback.md` §7) and the teacher guide's; `feedback@storystage.org` (live, 28 Nov 2026) | Done: the owner approved the safeguarding steps (29 Nov 2026, #750). Before the pilot: a safeguarding adviser checks them; a deputy lead and training |
 
 ## Annex B: the United States (decision 0043)
 

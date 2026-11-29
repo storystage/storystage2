@@ -66,6 +66,19 @@ describe('LiveSounds', () => {
     expect(level(rain!, 3)).toBe(0);
   });
 
+  it('places a scene whose length is known, as the export does, so a loop stops at the film’s end', async () => {
+    const { ctx, sounds, level } = await rig(withCues(s1, [cue(0, { loop: true })]), {
+      // A last run's length is for a scene still running: a known length is used instead.
+      runLength: () => 9,
+    });
+    sounds.scene(s1, 0, 3);
+    sounds.play(0, 1);
+    const [rain] = ctx.sources;
+    expect(rain!.stopsAt).toBe(3);
+    expect(level(rain!, 2.98)).toBeCloseTo(1, 5);
+    expect(level(rain!, 3)).toBe(0);
+  });
+
   it('keeps a cue that carries on playing over the cut, until the next cue takes over', async () => {
     const p = withCues(s2, [cue(2)], withCues(s1, [cue(0, { loop: true, carriesOn: true })]));
     const { ctx, sounds, level } = await rig(p);
@@ -134,6 +147,29 @@ describe('LiveSounds', () => {
     expect(fx!.started).toEqual({ when: 1.5, offset: 2 });
     expect(fx!.stopsAt).toBe(3.5);
     expect(level(fx!, 3.5)).toBe(0);
+  });
+
+  it('plays a sound in the place it names, for a scene the running order plays twice', async () => {
+    const { ctx, sounds } = await rig(p0);
+    sounds.scene(s1, 0, 3);
+    sounds.scene(s2, 3, 2);
+    sounds.scene(s1, 5, 3);
+    sounds.play(0, 1);
+    const knock = (seq: number, start: number) => ({
+      kind: 'sound',
+      seq,
+      start: start * 1_000_000,
+      duration: 1_000_000,
+      sound: 'sn1',
+    });
+    sounds.commands(s1, [knock(1, 1)], 0);
+    sounds.commands(s1, [knock(2, 0.5)], 5);
+    // Without a place, the latest: live, the one playing.
+    sounds.commands(s1, [knock(3, 2)]);
+    await flush();
+    // The ones heard: each plan starts again a sound still to come, stopping the one before.
+    const heard = ctx.sources.filter((s) => s.stopsAt > s.started!.when);
+    expect(heard.map((s) => s.started!.when)).toEqual([1, 5.5, 7]);
   });
 
   it('plays no sound heard while paused, as Rehearse to here runs ahead', async () => {

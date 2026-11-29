@@ -1,0 +1,111 @@
+# CodeQL for the Android plugins' Kotlin (the key's store in the Android Keystore, and managed
+# configuration). codeql.yml scans Java without a build, which can't read Kotlin: CodeQL reported
+# "4 Kotlin files ... could not be processed without a build" (29 Nov 2026). So this builds them.
+# The plugins have no Gradle project of their own: `tauri android init` makes one for the whole app.
+# Instead of the app's build, this sets up a small project with Tauri's Android library and the two
+# plugins, using the versions tauri-cli's Android template uses, and compiles them under CodeQL.
+name: CodeQL (Kotlin)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/desktop/src-tauri/plugins/*/android/**
+      - apps/desktop/src-tauri/Cargo.lock
+      - .github/workflows/codeql-kotlin.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - apps/desktop/src-tauri/plugins/*/android/**
+      - apps/desktop/src-tauri/Cargo.lock
+      - .github/workflows/codeql-kotlin.yml
+  schedule:
+    - cron: '53 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-kotlin-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # tauri-cli 2.12.3's Android template (crates/tauri-cli/templates/mobile/android).
+  ANDROID_GRADLE_PLUGIN: '9.3.1'
+  KOTLIN_GRADLE_PLUGIN: '2.2.10'
+  GRADLE_VERSION: '9.6.1'
+  GRADLE_SHA256: '9c0f7faeeb306cb14e4279a3e084ca6b596894089a0638e68a07c945a32c9e14'
+
+jobs:
+  analyze:
+    name: Analyze (kotlin)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+      - name: Set up a Gradle project for the plugins
+        working-directory: apps/desktop/src-tauri
+        run: |
+          # Tauri's Android library, from the tauri crate Cargo.lock pins (what each plugin's build
+          # script copies into its android/.tauri/tauri-api).
+          tauri=$(cargo metadata --locked --format-version 1 | jq -r '.packages[] | select(.name == "tauri") | .manifest_path')
+          plugins="$PWD/plugins"
+          project="$RUNNER_TEMP/plugins-gradle"
+          mkdir -p "$project"
+          # The wrapper first, in an empty build, so the runner's own Gradle never configures the
+          # real one (Gradle won't run `wrapper` without a settings file; S8's review of #760).
+          echo 'rootProject.name = "storystage-plugins"' > "$project/settings.gradle.kts"
+          (cd "$project" && gradle wrapper --gradle-version "$GRADLE_VERSION" --gradle-distribution-sha256-sum "$GRADLE_SHA256")
+          cp -R "$(dirname "$tauri")/mobile/android" "$project/tauri-android"
+          cat > "$project/settings.gradle.kts" <<EOF
+          rootProject.name = "storystage-plugins"
+          include(":tauri-android")
+          project(":tauri-android").projectDir = file("tauri-android")
+          include(":tauri-plugin-secure-key")
+          project(":tauri-plugin-secure-key").projectDir = file("$plugins/secure-key/android")
+          include(":tauri-plugin-managed-config")
+          project(":tauri-plugin-managed-config").projectDir = file("$plugins/managed-config/android")
+          EOF
+          cat > "$project/build.gradle.kts" <<EOF
+          buildscript {
+              repositories { google(); mavenCentral() }
+              dependencies {
+                  classpath("com.android.tools.build:gradle:$ANDROID_GRADLE_PLUGIN")
+                  classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$KOTLIN_GRADLE_PLUGIN")
+              }
+          }
+          allprojects { repositories { google(); mavenCentral() } }
+          EOF
+          # As the template, and the Kotlin compiler in Gradle's process so CodeQL's tracer sees it.
+          cat > "$project/gradle.properties" <<EOF
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.proguard.failOnMissingFiles=false
+          android.builtInKotlin=false
+          android.newDsl=false
+          kotlin.compiler.execution.strategy=in-process
+          EOF
+          echo "sdk.dir=$ANDROID_HOME" > "$project/local.properties"
+          echo "PLUGINS_GRADLE=$project" >> "$GITHUB_ENV"
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: java-kotlin
+          build-mode: manual
+      - name: Compile the plugins' Kotlin
+        working-directory: ${{ env.PLUGINS_GRADLE }}
+        run: ./gradlew --no-daemon --no-build-cache --no-configuration-cache :tauri-plugin-secure-key:compileReleaseKotlin :tauri-plugin-managed-config:compileReleaseKotlin
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:java-kotlin/android
