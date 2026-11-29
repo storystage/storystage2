@@ -355,6 +355,7 @@
   "sound.shelf.music": "Music",
   "sound.shelf.effects": "Sound effects",
   "sound.shelf.noMatch": "No sounds on the shelf match “{query}”.",
+  "sound.shelf.minutes": "{minutes} min {seconds} s",
   "sound.shelf.unplayable": "{name} can’t be played on this device.",
   "sound.shelf.choose": "Choose",
   "sound.shelf.chooseNamed": "Choose {name}",

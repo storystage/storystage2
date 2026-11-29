@@ -1,3 +1,4 @@
+import type { ShelfSound } from '@storystage/backstage';
 import { ThemeRoot } from '@storystage/ui';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,7 +12,12 @@ import { shelfSound, SHELF_DOOR, SHELF_WAVES } from './testing.ts';
 
 const RAIN_FX = { ...shelfSound('kenney/Effect/rain', 'Rain', 4), themes: ['weather'] };
 
-function open(overrides: { bytes?: (id: string) => Promise<Uint8Array | null> } = {}) {
+function open(
+  overrides: {
+    bytes?: (id: string) => Promise<Uint8Array | null>;
+    sounds?: readonly ShelfSound[];
+  } = {},
+) {
   const onChoose = vi.fn();
   const onClose = vi.fn();
   const player: SoundPlayer = { play: vi.fn(), stop: vi.fn() };
@@ -19,7 +25,7 @@ function open(overrides: { bytes?: (id: string) => Promise<Uint8Array | null> } 
   render(
     <ThemeRoot>
       <ShelfDialog
-        sounds={[SHELF_WAVES, SHELF_DOOR, RAIN_FX]}
+        sounds={overrides.sounds ?? [SHELF_WAVES, SHELF_DOOR, RAIN_FX]}
         bytes={bytes}
         player={player}
         choose="Add"
@@ -44,6 +50,48 @@ describe('ShelfDialog', () => {
     expect(names('Music')).toEqual(['Waves']);
     expect(names('Sound effects')).toEqual(['Door creak', 'Rain']);
     expect(within(dialog()).getByText('30 seconds')).toBeTruthy();
+  });
+
+  it('lists each kind by name, whatever order Backstage has them in', () => {
+    open({
+      sounds: [
+        shelfSound('commons/Music/trinidad', 'Trinidad (paseo)', 170.1),
+        shelfSound('commons/Music/aloha', 'Aloha ʻOe waltz medley', 220.5),
+        shelfSound('musopen/Music/lark', 'String Quartet "The Lark"', 91.5),
+        shelfSound('kenney/Music/eight-bit', '8-bit jingles 1', 12),
+        SHELF_DOOR,
+        { ...RAIN_FX, displayName: 'applause' },
+      ],
+    });
+    expect(names('Music')).toEqual([
+      '8-bit jingles 1',
+      'Aloha ʻOe waltz medley',
+      'String Quartet "The Lark"',
+      'Trinidad (paseo)',
+    ]);
+    expect(names('Sound effects')).toEqual(['applause', 'Door creak']);
+  });
+
+  it('says a length of a minute or more in minutes and seconds', () => {
+    open({ sounds: [shelfSound('commons/Music/aloha', 'Aloha', 220.5), SHELF_WAVES] });
+    expect(within(dialog()).getByText('3 min 41 s')).toBeTruthy();
+    expect(within(dialog()).getByText('30 seconds')).toBeTruthy();
+  });
+
+  it('finds a word from its start: "rain" is not in "steam train"', async () => {
+    const user = userEvent.setup();
+    open({
+      sounds: [
+        RAIN_FX,
+        {
+          ...shelfSound('freesound/Effect/steam-whistle', 'Steam whistle', 3.2),
+          themes: ['steam train'],
+        },
+        { ...shelfSound('kenney/Effect/drizzle', 'Drizzle', 3), themes: ['light rain'] },
+      ],
+    });
+    await user.type(within(dialog()).getByRole('searchbox', { name: 'Find a sound' }), 'rain');
+    expect(names('Sound effects')).toEqual(['Drizzle', 'Rain']);
   });
 
   it('finds a sound by its name or its themes, and says when nothing matches', async () => {
