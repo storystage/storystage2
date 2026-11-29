@@ -1,0 +1,50 @@
+{
+  "id": "same-code-tiles",
+  "title": "Same code, new look: Tiles",
+  "intro": "Your code can look like blocks or like tiles. It's the same code either way. Let's try Tiles.",
+  "steps": [
+    {
+      "id": "open-production",
+      "say": "Open the Production stage.",
+      "check": "the Production stage is the open mode, and scene 1's code has at least one block",
+      "where": "the Production stage tab",
+      "notYet": "Press the Production stage tab. Do guided film 2 first, if your scene has no code yet."
+    },
+    {
+      "id": "switch",
+      "say": "Switch to Tiles.",
+      "check": "the Code editor shows Tiles",
+      "where": "Tiles, above the code",
+      "notYet": "Press Tiles, then Show me Tiles. If it says your school has set Blocks, you can stop here."
+    },
+    {
+      "id": "find",
+      "say": "Find your say tile. It's the same as your say block.",
+      "check": "the learner has chosen the say tile in scene 1's code",
+      "where": "the say tile in your code",
+      "notYet": "Click the say tile in your code."
+    },
+    {
+      "id": "turn-tile",
+      "say": "Drag a turn tile above the say tile. Make it turn left 0.25. That's a quarter turn.",
+      "check": "scene 1's code has a turn for that character before the say",
+      "where": "the turn tile, under orientation",
+      "notYet": "Drag a turn tile from the left, and drop it above the say tile."
+    },
+    {
+      "id": "rehearse",
+      "say": "Press Rehearse. Your character turns, then speaks.",
+      "check": "scene 1 has been rehearsed since this step began",
+      "where": "Rehearse",
+      "notYet": "Press Rehearse to see your code run."
+    },
+    {
+      "id": "back-to-blocks",
+      "say": "Switch back to Blocks. Your turn is there too.",
+      "check": "the Code editor shows Blocks, and the turn is still in scene 1's code",
+      "where": "Blocks, above the code",
+      "notYet": "Press Blocks, above the code."
+    }
+  ],
+  "done": "Blocks and Tiles show the same code. Use whichever you like."
+}

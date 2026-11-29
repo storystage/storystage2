@@ -1,0 +1,71 @@
+{
+  "id": "make-them-speak",
+  "title": "Make your character speak",
+  "intro": "Now let's bring your first frame to life. Your character will say something, then speak it out loud.",
+  "steps": [
+    {
+      "id": "open-production",
+      "say": "Open the Production stage. This is where you build and code your scenes.",
+      "check": "the Production stage is the open mode, with scene 1 chosen",
+      "where": "the Production stage tab",
+      "notYet": "Press the Production stage tab at the top."
+    },
+    {
+      "id": "place",
+      "say": "Put your storyboard on the stage. Press Place everything.",
+      "check": "a member of scene 1's cast is on the stage",
+      "where": "Place everything, in \"Set up this scene from your storyboard?\"",
+      "notYet": "Press Place everything. Or drag your character from Backstage onto the stage."
+    },
+    {
+      "id": "blocks-for",
+      "say": "Choose your character, to see the blocks it can use.",
+      "check": "the palette shows the blocks for a member of scene 1's cast",
+      "where": "Blocks for, above the blocks",
+      "notYet": "Choose your character's name next to Blocks for."
+    },
+    {
+      "id": "say-block",
+      "say": "Find the say block. Drag it into your code, under When the scene starts.",
+      "check": "scene 1's code has a say block for that character",
+      "where": "the say block, under say, think",
+      "notYet": "Drag a say block from the left into your code."
+    },
+    {
+      "id": "words",
+      "say": "Type what your character says.",
+      "check": "that say block has words in it",
+      "where": "the gap in the say block",
+      "notYet": "Click the gap in the say block and type the words."
+    },
+    {
+      "id": "rehearse",
+      "say": "Press Rehearse. Watch the block light up as it runs.",
+      "check": "scene 1 has been rehearsed since this step began",
+      "where": "Rehearse",
+      "notYet": "Press Rehearse to see your code run."
+    },
+    {
+      "id": "speak-line",
+      "say": "Now make them speak out loud. Drag a speak line block under the say block.",
+      "check": "scene 1's code has a speak line block for that character after the say block",
+      "where": "the speak line block, under say, think",
+      "notYet": "Drag a speak line block from the left, and drop it under the say block."
+    },
+    {
+      "id": "line",
+      "say": "Choose a line from the script, or type one.",
+      "check": "that speak line block has words in it, or a line from the script",
+      "where": "the gap in the speak line block",
+      "notYet": "Click the gap in the speak line block, and choose or type a line."
+    },
+    {
+      "id": "listen",
+      "say": "Rehearse again, and listen.",
+      "check": "scene 1 has been rehearsed since this step began",
+      "where": "Rehearse",
+      "notYet": "Press Rehearse, and listen to your character."
+    }
+  ],
+  "done": "Your character speaks! Try changing the words, then rehearse again."
+}
