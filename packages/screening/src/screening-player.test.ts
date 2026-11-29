@@ -492,6 +492,37 @@ describe('ScreeningPlayer’s music and sounds', () => {
     expect(h.calls.at(-1)).toEqual(['dispose']);
   });
 
+  it('measures a shelf sound by the shelf’s length, so the rough cut plays it', async () => {
+    await settle();
+    const door = 'kenney/Effect/door-creak';
+    const p = exampleProduction();
+    const [type1, ...types] = p.program.types;
+    const [method, ...methods] = type1!.methods;
+    const play: Statement = {
+      id: nodeId('shelfpbb'),
+      kind: 'call',
+      target: { id: nodeId('shelfpbs'), kind: 'this' },
+      callee: { kind: 'story', name: 'playAudio' },
+      args: { audioSource: { id: nodeId('shelfpbx'), kind: 'text', value: door } },
+      details: {},
+    };
+    const production: Production = {
+      ...p,
+      program: {
+        ...p.program,
+        types: [
+          { ...type1!, methods: [{ ...method!, body: [play, ...method!.body] }, ...methods] },
+          ...types,
+        ],
+      },
+    };
+    const { player } = setup(production, { shelf: [{ id: door, length: 0.5 }] });
+    const timeline = (await player.prepare())!;
+    expect(timeline.sounds).toEqual([
+      { scene: 's1', sound: door, start: 0, duration: micros(0.5) },
+    ]);
+  });
+
   it('plays the picture without them where there’s no audio', async () => {
     await settle();
     const { player, after } = setup(exampleProduction(), { sounds: () => null });

@@ -27,7 +27,7 @@ import type { Stage } from '@storystage/stage';
 
 /** Something a scene names that the stage couldn't find. */
 export type Missing = ReturnType<Stage['missing']>[number];
-import { soundLengths } from './sounds.ts';
+import { soundLengths, type ShelfLength } from './sounds.ts';
 import { errorWords } from './words.ts';
 import {
   StageError,
@@ -115,6 +115,11 @@ export interface PlaybackOptions {
   readonly viewerWait?: Micros;
   /** Asks the runtime when each block starts (`ran` events), for measuring. */
   readonly trace?: boolean;
+  /**
+   * Backstage's sound shelf (`Backstage.sounds`, manifest 2.5.0): a shelf sound a block plays
+   * lasts its `length`. Without it, one plays as missing, as it does on a shelf without it.
+   */
+  readonly shelf?: readonly ShelfLength[];
 }
 
 /** What `advance` is waiting for. */
@@ -409,7 +414,7 @@ export class Playback {
       seed: action.seed,
       disabled: this.options.disabled ?? [],
       scenes: action.scenes,
-      sounds: soundLengths(production),
+      sounds: soundLengths(production, this.options.shelf),
     });
     port.post({
       type: 'start',

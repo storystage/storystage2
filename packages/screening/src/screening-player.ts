@@ -18,6 +18,7 @@ import {
   fastForward,
   measure,
   type PlaybackEvent,
+  type PlaybackOptions,
   type RuntimeWorker,
   type Timeline,
 } from '@storystage/playback';
@@ -49,6 +50,8 @@ export interface ScreeningPlayerOptions {
   readonly seed: number;
   /** Milliseconds, for the clock: `performance.now()` unless a test gives another. */
   readonly wall?: () => number;
+  /** Backstage's sound shelf (`Backstage.sounds`): how long each shelf sound lasts. */
+  readonly shelf?: PlaybackOptions['shelf'];
   /**
    * The film's music and sounds for the measured film, made on the first Play, so no audio starts
    * before the learner presses it; `null` where there's no audio. The player disposes of them.
@@ -160,6 +163,7 @@ export class ScreeningPlayer {
         port: worker.port,
         terminate: worker.terminate,
         seed: this.options.seed,
+        ...(this.options.shelf ? { shelf: this.options.shelf } : {}),
         ...(signal ? { signal } : {}),
       });
       if (this.disposed) return null;
@@ -229,6 +233,7 @@ export class ScreeningPlayer {
         mode: 'production',
         seed: this.options.seed,
         from: segment.scene,
+        ...(this.options.shelf ? { shelf: this.options.shelf } : {}),
       });
       playback.on((e) => this.heard(e));
       this.playback = playback;

@@ -446,6 +446,30 @@ describe('exportFilm: Sound FX and music (decision 0076)', () => {
     expect(film.sound).toEqual({ voiced: 0, silent: 0, unencoded: false, unplayed: 2 });
   });
 
+  it('plays a shelf sound by the shelf’s length, so its file is prepared for the mix', async () => {
+    await settle();
+    const door = 'kenney/Effect/door-creak';
+    const p = playing();
+    const shelfPlay: Production = {
+      ...p,
+      manifest: { ...p.manifest, sounds: [] },
+      scenes: p.scenes.map((s) => ({ ...s, music: [] })),
+      program: JSON.parse(JSON.stringify(p.program).replaceAll('"sn1"', JSON.stringify(door))),
+    };
+    const without = fakeSounds();
+    await exportFilm(setup({ production: shelfPlay, sounds: without.sounds }).options);
+    // Without the shelf, the film hasn't got it: nothing to prepare.
+    expect(without.prepared).toEqual([]);
+    const { sounds, prepared } = fakeSounds();
+    const { options } = setup({
+      production: shelfPlay,
+      sounds,
+      shelf: [{ id: door, length: 0.5 }],
+    });
+    await exportFilm(options);
+    expect(prepared).toEqual([[door]]);
+  });
+
   it('credits the sounds it plays, with the models', async () => {
     await settle();
     const { options, parts } = setup({ production: playing() });
