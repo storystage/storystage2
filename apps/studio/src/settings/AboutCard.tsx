@@ -86,6 +86,8 @@ export function AboutCard({ version, credits }: AboutCardProps) {
         <h2 id="st-about-title" className="st-card-title">
           {words.t('about.title')}
         </h2>
+        {/* The owner's dedication, first on the card (29 Nov 2026). */}
+        <p className="st-dedication">{words.t('about.dedication')}</p>
         <p className="st-note">
           {version === null ? words.t('about.browser') : words.t('about.version', { version })}
         </p>
