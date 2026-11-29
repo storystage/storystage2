@@ -332,4 +332,14 @@ describe('the owner\u2019s exception for longer pieces (29 Nov 2026)', () => {
     });
     expect(validateShelfList(list({ ...vltava, overLimit: ' ' })).ok).toBe(false);
   });
+
+  it('holds a kept piece to its limits as the list has them now (S2)', async () => {
+    await build({ ...vltava, overLimit: 'the owner, 29 Nov 2026' });
+    // The exception taken off: the kept 11-minute file is refused, not shipped unchecked.
+    await writeFile(
+      join(dir, 'shelf', 'musopen.json'),
+      JSON.stringify({ source: 'musopen', sounds: [vltava] }),
+    );
+    await expect(buildShelf(dir, async () => original, long)).rejects.toThrow(/overLimit/);
+  });
 });

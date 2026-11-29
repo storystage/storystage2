@@ -325,6 +325,16 @@ export async function buildShelf(
   const made: { record: ShelfSound; bytes: Uint8Array; provenance: ShelfProvenance }[] = [];
   let kept = 0;
   const version = await ffmpegVersion();
+  // A sound's limits, kept or made: an import's 10 minutes, or 15 by the owner's exception (rule 3).
+  const withinLimits = (id: string, s: ShelfSource, length: number, bytes: number) => {
+    const longest = s.overLimit ? SHELF_SOUND_LIMITS.seconds : SHELF_SOUND_USUAL_SECONDS;
+    if (length > longest || bytes > SHELF_SOUND_LIMITS.fileBytes)
+      throw new Error(
+        s.overLimit
+          ? `${id} is over the shelf's limits even by the owner's exception (15 minutes, 25 MB).`
+          : `${id} is over an import's limits (10 minutes, 25 MB): trim it, leave it off, or name the owner's exception (overLimit).`,
+      );
+  };
   try {
     for (const list of lists)
       for (const s of list.sounds) {
@@ -335,6 +345,8 @@ export async function buildShelf(
         if (before && unchanged(s, before) && existsSync(keptFile)) {
           const bytes = new Uint8Array(await readFile(keptFile));
           if (sha256(bytes) === before.built.sha256) {
+            // Kept, but still held to its limits as the list has them now (S2).
+            withinLimits(keptId, s, before.built.length, bytes.length);
             made.push({
               record: shelfRecord(
                 list.source,
@@ -363,13 +375,7 @@ export async function buildShelf(
         const bytes = new Uint8Array(await readFile(output));
         const facts = mp3Facts(bytes);
         const id = `${list.source}/${s.kind}/${s.name}`;
-        const longest = s.overLimit ? SHELF_SOUND_LIMITS.seconds : SHELF_SOUND_USUAL_SECONDS;
-        if (facts.length > longest || bytes.length > SHELF_SOUND_LIMITS.fileBytes)
-          throw new Error(
-            s.overLimit
-              ? `${id} is over the shelf's limits even by the owner's exception (15 minutes, 25 MB).`
-              : `${id} is over an import's limits (10 minutes, 25 MB): trim it, leave it off, or name the owner's exception (overLimit).`,
-          );
+        withinLimits(id, s, facts.length, bytes.length);
         const file = `sounds/${id}.mp3`;
         made.push({
           record: shelfRecord(list.source, s, file, facts.length, bytes.length),
