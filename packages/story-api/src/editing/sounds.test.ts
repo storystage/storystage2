@@ -2,6 +2,7 @@ import { applyEdits, nodeId, type Expression, type Program, type Statement } fro
 import { describe, expect, it } from 'vitest';
 import { cascadeFor } from './cascade.ts';
 import { labelFor } from './labels.ts';
+import { changeFor } from './menu.ts';
 import { soundUses } from './sounds.ts';
 import { call, field, ID, mint, scene, text } from './testing.ts';
 import { describer, referenceTypeAt, type WordsOptions } from './words.ts';
@@ -212,6 +213,14 @@ describe('a sound in a block that isn’t in the film yet (S7’s #642)', () => 
   it('leaves words that only read like a sound, even with a sound’s node id', () => {
     const say = call(field(ID.cat), 'say', { text: { id: SPLASH, kind: 'text', value: 'sn1' } });
     expect(describer(withSound(), words).inside(say, ID.scene)).toBe('cat say sn1');
+  });
+
+  it('names the sound in a row menu’s labels, given the words (S6’s check of #787)', () => {
+    for (const action of [{ kind: 'delete' }, { kind: 'switch' }, { kind: 'duplicate' }] as const) {
+      const change = changeFor(withSound(), PLAY, action, undefined, words);
+      expect(change.ok && change.label).toContain('Splash');
+      expect(change.ok && change.label).not.toContain('sn1');
+    }
   });
 
   it('names the sound being chosen in the undo label', () => {

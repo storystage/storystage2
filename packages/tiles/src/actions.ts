@@ -1,7 +1,8 @@
 /**
  * The tile editor's edits (spec 14, 3c–3e): each is the shared model's (`canDrop`, `labelFor`),
  * so a refusal and a label read the same in both editors. Nothing here touches the host: the
- * editor sends a change with `host.apply`, which validates it again.
+ * editor sends a change with `host.apply`, which validates it again. Each takes the editor's words
+ * (`WordsOptions`), so a label names a sound by its name, as Blocks' do, not by its id.
  */
 import { applyAll, copyNode, EditRefused, idMinter, isStatement } from '@storystage/ast';
 import type { EditOperation, Expression, NodeId, Program, Statement } from '@storystage/ast';
@@ -11,6 +12,7 @@ import {
   labelFor,
   type StatementPlace,
   type ValuePlace,
+  type WordsOptions,
 } from '@storystage/story-api/editing';
 import { indexOf, place, whereIs } from './places.ts';
 import { t } from './words.ts';
@@ -33,10 +35,15 @@ type Unlabelled = {
 }[EditOperation['kind']];
 
 /** One edit, checked by S2's rules, with its label. */
-function single(program: Program, edit: Unlabelled, focus?: NodeId): Change {
+function single(
+  program: Program,
+  edit: Unlabelled,
+  focus: NodeId | undefined,
+  words: WordsOptions,
+): Change {
   const labelled = {
     ...edit,
-    label: labelFor(program, { ...edit, label: '' } as EditOperation),
+    label: labelFor(program, { ...edit, label: '' } as EditOperation, words),
   } as EditOperation;
   try {
     applyAll(program, [labelled]);
@@ -63,13 +70,18 @@ function after(program: Program, id: NodeId): NodeId | undefined {
   return (list[where.index + 1] ?? list[where.index - 1])?.id ?? where.parent;
 }
 
-export const removeStatement = (program: Program, id: NodeId): Change =>
-  single(program, { kind: 'remove', node: id }, after(program, id));
+export const removeStatement = (program: Program, id: NodeId, words: WordsOptions = {}): Change =>
+  single(program, { kind: 'remove', node: id }, after(program, id), words);
 
-export function toggleEnabled(program: Program, id: NodeId): Change {
+export function toggleEnabled(program: Program, id: NodeId, words: WordsOptions = {}): Change {
   const node = statementOf(program, id);
   if (!node) return gone();
-  return single(program, { kind: 'setEnabled', node: id, enabled: node.enabled === false }, id);
+  return single(
+    program,
+    { kind: 'setEnabled', node: id, enabled: node.enabled === false },
+    id,
+    words,
+  );
 }
 
 /** Puts a statement, new or already there, at a place. */
@@ -77,8 +89,9 @@ export function putAt(
   program: Program,
   at: StatementPlace,
   candidate: Statement | { existing: NodeId },
+  words: WordsOptions = {},
 ): Change {
-  const result = canDrop(program, at, candidate);
+  const result = canDrop(program, at, candidate, words);
   if (!result.ok) return refused(result.reason);
   const focus = 'existing' in candidate ? candidate.existing : candidate.id;
   return { ok: true, edits: result.edits, label: result.label, focus };
@@ -89,15 +102,25 @@ export function copyOf(program: Program, statement: Statement): Statement {
   return copyNode(statement, idMinter(program));
 }
 
-export function duplicate(program: Program, id: NodeId): Change {
+export function duplicate(program: Program, id: NodeId, words: WordsOptions = {}): Change {
   const node = statementOf(program, id);
   const where = whereIs(program, id);
   if (!node || !where) return gone();
-  return putAt(program, place(where.parent, where.slot, where.index + 1), copyOf(program, node));
+  return putAt(
+    program,
+    place(where.parent, where.slot, where.index + 1),
+    copyOf(program, node),
+    words,
+  );
 }
 
 /** Moves a statement one place up or down within its list. */
-export function moveBy(program: Program, id: NodeId, delta: -1 | 1): Change {
+export function moveBy(
+  program: Program,
+  id: NodeId,
+  delta: -1 | 1,
+  words: WordsOptions = {},
+): Change {
   const where = whereIs(program, id);
   if (!where) return gone();
   const holder = indexOf(program).get(where.parent)?.node as unknown as Record<string, Statement[]>;
@@ -109,13 +132,19 @@ export function moveBy(program: Program, id: NodeId, delta: -1 | 1): Change {
     program,
     { kind: 'move', node: id, parent: where.parent, slot: where.slot, index },
     id,
+    words,
   );
 }
 
 /** Puts a value in a slot: a block's parameter or detail, or a condition, count or list. */
-export function setValue(program: Program, at: ValuePlace, value: Expression): Change {
-  if (at.slot === 'items') return setItem(program, at, value);
-  const result = canDrop(program, at, value);
+export function setValue(
+  program: Program,
+  at: ValuePlace,
+  value: Expression,
+  words: WordsOptions = {},
+): Change {
+  if (at.slot === 'items') return setItem(program, at, value, words);
+  const result = canDrop(program, at, value, words);
   if (!result.ok) return refused(result.reason);
   return { ok: true, edits: result.edits, label: result.label, focus: at.node };
 }
@@ -124,8 +153,8 @@ export function setValue(program: Program, at: ValuePlace, value: Expression): C
  * One of a list's items (`at.param` is its index), or another past the last ("or ▾"): the
  * shared `itemChange`, as the AST sets a list as a whole.
  */
-function setItem(program: Program, at: ValuePlace, value: Expression): Change {
-  const change = itemChange(program, at.node, Number(at.param), value);
+function setItem(program: Program, at: ValuePlace, value: Expression, words: WordsOptions): Change {
+  const change = itemChange(program, at.node, Number(at.param), value, words);
   return change.ok ? { ...change, focus: at.node } : change;
 }
 
@@ -133,9 +162,19 @@ function setItem(program: Program, at: ValuePlace, value: Expression): Change {
  * Takes one of a list's items out (an item pill's Remove). The last of a listener's keys or
  * objects takes the detail out with it (the owner, 24 Nov 2026).
  */
-export const removeItem = (program: Program, at: ValuePlace): Change =>
-  itemChange(program, at.node, Number(at.param), null);
+export const removeItem = (program: Program, at: ValuePlace, words: WordsOptions = {}): Change =>
+  itemChange(program, at.node, Number(at.param), null, words);
 
 /** Takes a detail out of a block ("add detail" in reverse). */
-export const removeDetail = (program: Program, node: NodeId, detail: string): Change =>
-  single(program, { kind: 'setArgument', node, slot: 'details', param: detail, value: null }, node);
+export const removeDetail = (
+  program: Program,
+  node: NodeId,
+  detail: string,
+  words: WordsOptions = {},
+): Change =>
+  single(
+    program,
+    { kind: 'setArgument', node, slot: 'details', param: detail, value: null },
+    node,
+    words,
+  );
