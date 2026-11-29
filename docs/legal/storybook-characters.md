@@ -104,8 +104,8 @@ Checked against the pinned Backstage (`backstage.lock.json`: backstage-assets `9
 | Medusa | Yes | KayKit Rogue, with snakes for hair | CC0 | Include |
 | A selkie | Yes | KayKit Rogue (Hooded), in a sealskin cloak | CC0 | Include |
 | Anansi | Yes (cultural review done, 16 Nov) | KayKit Barbarian, with a headwrap and spider legs | CC0 | Include with care |
-| Sherlock Holmes | Yes | KayKit Mage, with a deerstalker and magnifying glass | CC0 | **Include, subject to the register check** |
-| Dr Watson | Yes | KayKit Mage and Barbarian, with a bowler | CC0 | **As Holmes** |
+| Sherlock Holmes, **renamed "The detective"** | Yes | KayKit Mage, with a deerstalker and magnifying glass | CC0 | Include, renamed (section 5) |
+| Dr Watson, **renamed "The doctor"** | Yes | KayKit Mage and Barbarian, with a bowler | CC0 | Include, renamed (section 5) |
 | Little Red Riding Hood | Yes | Sketchfab, "Capuchinho Vermelho", rigged for StoryStage | CC BY 4.0 | Include with care |
 | Grandmother | Yes | Sketchfab, "Old Village Granny", rigged for StoryStage | CC BY 4.0 | (generic) |
 | The wolf | Yes (on four legs) | Sketchfab, "Low Poly wolf" | CC BY 4.0 | Include with care |
@@ -121,19 +121,19 @@ Backstage also has what many tales need without a named character:
 
 | Where the mapping uses them | What it needs | What Backstage has | Gap |
 |---|---|---|---|
-| **Use case 1, a traditional tale** (`ARC-TALE`, ages 6–8; 18 statements) | The tales in the use case: the Three Little Pigs, Goldilocks, the Enormous Turnip, the Gingerbread Man; and Red Riding Hood | Pigs and wolf; bears and a girl; people (no turnip); Red Riding Hood, Grandmother and wolf | **The Gingerbread Man** (no model), and a **turnip** prop. A labelled stand-in covers both for now |
-| **Use case 3, myths and legends** (`ARC-MYTH`, ages 8–11; 15 statements, 10 strong) | A myth from Greece, Ireland, Wales or Scotland, with a hero and a trial | Medusa; Fionn and the selkie; Branwen, Arthur and Merlin; Beowulf; Anansi | **A dragon** (St George, Wales's red dragon, Beowulf's last fight) and **Grendel**: both wait for CMU. Greek heroes (Perseus, Odysseus) can be KayKit's knight or rogue under a new name |
-| **Theme 2, stories with characters, settings and plot** (every nation) | Characters with a plot to borrow | Holmes and Watson; Robin Hood and Marian | None, once Holmes and Watson's register check is done |
+| **Use case 1, a traditional tale** (`ARC-TALE`, ages 6–8; 18 statements) | The tales in the use case: the Three Little Pigs, Goldilocks, the Enormous Turnip, the Gingerbread Man; and Red Riding Hood | Pigs and wolf; bears and a girl; people; Red Riding Hood, Grandmother and wolf. **Being added (the owner's picks, 29 Nov):** the Gingerbread Man (Polygonal Mind, CC0, rigged) and a turnip (Poly by Google, CC BY 3.0) | None once S4's next build is pinned |
+| **Use case 3, myths and legends** (`ARC-MYTH`, ages 8–11; 15 statements, 10 strong) | A myth from Greece, Ireland, Wales or Scotland, with a hero and a trial | Medusa; Fionn and the selkie; Branwen, Arthur and Merlin; Beowulf; Anansi | **A dragon** is being added (the owner's picks, 29 Nov): two from Sketchfab, CC BY 4.0, as flyers, one rigged with walk, run and fly. **Grendel** still waits for CMU. Greek heroes (Perseus, Odysseus) can be KayKit's knight or rogue under a new name |
+| **Theme 2, stories with characters, settings and plot** (every nation) | Characters with a plot to borrow | The detective and the doctor (renamed, section 5); Robin Hood and Marian | None |
 | **Use case 7, a scene staged two ways** (`ARC-SCENE`, ages 11–13; 18 statements) | Shakespeare's characters | Everyday people and teenagers, in modern dress | **No period costume, no Puck, no witches.** Staging in modern dress is itself a valid interpretation; Puck and the Witch wait for CMU |
 | **Use case 6 and theme 13, the past** | Settings and objects | Museum scans, a knight, a longship, a castle | None for the storybook cast |
-| **Each nation's own stories** | England, Scotland, Wales and Northern Ireland | England: Robin Hood, Arthur. Scotland and Northern Ireland: Fionn, the selkie. Wales: Branwen, Merlin. Plus Anansi and the Greek myths | **Wales's red dragon** (as above) |
+| **Each nation's own stories** | England, Scotland, Wales and Northern Ireland | England: Robin Hood, Arthur. Scotland and Northern Ireland: Fionn, the selkie. Wales: Branwen, Merlin. Plus Anansi and the Greek myths | None once the dragons ship |
 
 ### 4.3 What this means for commissioning (17.9, #55)
 
 **No new character needs commissioning for the pilot.** Every arc template and every nation has storybook characters in Backstage now. The gaps are a few props and creatures, and a labelled stand-in covers each of them until a source turns up (the brief, section 5).
 
 - **If CMU agrees** (17.1), Alice 3's characters fill the dragon, Grendel, Puck, the witches and the Wonderland characters.
-- **If CMU says no**, the dragon matters most, because of St George, Wales and Beowulf. The cheapest routes come first:
+- **The dragon is covered either way:** two CC BY dragons are being added (the owner's picks, 29 Nov). Grendel is the one creature left waiting for CMU. If more are ever needed, the cheapest routes come first:
   1. a CC0 or CC BY dragon found at a Backstage refresh;
   2. Quaternius's CC0 monsters, if its letter (`docs/legal/letters/quaternius.md`) is sent and answered;
   3. a college course taking the brief (the brief, section 5, item 3).
