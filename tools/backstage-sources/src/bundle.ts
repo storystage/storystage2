@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { mp3Facts } from './mp3.ts';
 import {
   MANIFEST_VERSION,
   catalogueJson,
@@ -144,6 +145,19 @@ export async function checkBundle(dir: string, lock: BackstageLock): Promise<str
         `${sound.id}: ${f} has a name the apps can't serve. Use letters, digits, ".", "_" and "-".`,
       );
     else if (!existsSync(join(dir, f))) problems.push(`${sound.id}: ${f} is missing.`);
+    else {
+      // Edge and Chrome trim the encoder's delay only by the file's LAME/Xing tag, and neither
+      // Rehearse nor the export makes up for it (S2 and S3), so a file without one is refused.
+      try {
+        const facts = mp3Facts(new Uint8Array(await readFile(join(dir, f))));
+        if (Math.abs(facts.length - sound.length) > 0.001)
+          problems.push(
+            `${sound.id}: ${f} lasts ${facts.length} s, but backstage.json says ${sound.length}.`,
+          );
+      } catch (e) {
+        problems.push(`${sound.id}: ${f} can't be measured: ${(e as Error).message}`);
+      }
+    }
   }
   if (new TextDecoder().decode(catalogueBytes) !== catalogueText(manifest))
     problems.push(

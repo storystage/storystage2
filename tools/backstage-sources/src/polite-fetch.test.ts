@@ -37,7 +37,7 @@ describe('the shelf’s polite fetcher', () => {
     expect(f.calls).toHaveLength(2);
   });
 
-  it('waits a minute, then two, when a 429 or 503 gives no time, and gives up after its tries', async () => {
+  it('waits a minute, then two, then three, when a 429 or 5xx gives no time, and gives up after its tries', async () => {
     const f = fake([503, 429, 429, 429]);
     await expect(
       politeFetcher({ fetch: f.fetch, sleep: f.sleep, tries: 4 })('https://upload.example/x.flac'),
@@ -65,5 +65,42 @@ describe('the shelf’s polite fetcher', () => {
     ).toBe(30_000);
     expect(retryAfterMs('soon', 7)).toBe(7);
     expect(retryAfterMs(null, 7)).toBe(7);
+  });
+
+  it('goes one at a time even when fetches start together (S3’s review)', async () => {
+    const order: string[] = [];
+    const fetch = (async (url: string) => {
+      order.push(`start ${url}`);
+      await new Promise((r) => setTimeout(r, 5));
+      order.push(`end ${url}`);
+      return new Response('x');
+    }) as typeof globalThis.fetch;
+    const get = politeFetcher({ fetch, sleep: async () => {} });
+    await Promise.all([get('a'), get('b'), get('c')]);
+    expect(order).toEqual(['start a', 'end a', 'start b', 'end b', 'start c', 'end c']);
+  });
+
+  it('tries again when a body breaks part-way, and a failure doesn’t stop the next file', async () => {
+    let calls = 0;
+    const fetch = (async () => {
+      calls++;
+      if (calls === 1)
+        return new Response(
+          new ReadableStream({
+            pull(c) {
+              c.error(new Error('connection reset'));
+            },
+          }),
+        );
+      if (calls === 2) return new Response(null, { status: 404 });
+      return new Response('audio');
+    }) as typeof globalThis.fetch;
+    const get = politeFetcher({ fetch, sleep: async () => {} });
+    const [first, second] = await Promise.allSettled([
+      get('https://u.example/a'),
+      get('https://u.example/b'),
+    ]);
+    expect(first.status).toBe('rejected'); // the retry met the 404
+    expect(second).toMatchObject({ status: 'fulfilled' });
   });
 });
