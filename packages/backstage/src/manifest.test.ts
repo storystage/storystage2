@@ -69,7 +69,7 @@ describe('the sound shelf (manifest 2.5.0)', () => {
       [{ length: 0 }, /length must be more than 0/],
       [
         { length: SHELF_SOUND_LIMITS.seconds + 1 },
-        /length must be more than 0 seconds and at most 600/,
+        /length must be more than 0 seconds and at most 900/,
       ],
       [{ bytes: 1.5 }, /bytes must be a whole number/],
       [{ bytes: SHELF_SOUND_LIMITS.fileBytes + 1 }, /bytes must be a whole number/],
