@@ -95,7 +95,7 @@ StoryStage 1 used the same file on Windows and Mac, so a school running both set
 | `speech.dictation` | Talk to type, in every place pupils write |
 | `editor.default`, `editor.locked` | The code editor pupils see first (Blocks or Tiles), and whether they can switch |
 | `backstage.import` | Who may import models: off, teachers, or learners too |
-| `backstage.search` | Teachers' search of Poly Pizza's free models from inside StoryStage. Learners never see it, and models about guns are screened out |
+| `backstage.search` | Teachers' search of Poly Pizza's free models from inside StoryStage: on unless the lock switches it off. Learners never see it, and models about guns are screened out |
 | `storyboard.allowImportedWithoutStoryboard` | Let imported Alice worlds be coded before they are storyboarded |
 | `study.enabled` | The editor study, in pilot schools only |
 | `update.channel`, `update.pin` | Stable or pilot updates, or none; and holding a version through a term |

@@ -27,7 +27,7 @@ StoryStage is free on every device. The apps include the optional Prompter and t
 
 ## The browser version
 
-The browser version is the same StoryStage, run from this website: the Storyboard, the Production stage, the Screening room, Backstage with its models and sounds, the characters' voices, both code editors, the automatic check and MP4 export all work. It leaves out the Prompter and talk to type, so it needs no Claude account and no set-up. It is the quickest way to try StoryStage, and it works where a school doesn't allow apps.
+The browser version is the same StoryStage, run from this website: the Storyboard, the Production stage, the Screening room, Backstage with its models and sounds, the characters' voices, both code editors, the automatic check and MP4 export all work. It leaves out the Prompter, talk to type and teachers' model search, so it needs no Claude account, no set-up, and contacts no site but its own. It is the quickest way to try StoryStage, and it works where a school doesn't allow apps.
 
 Work in the browser version is kept in the browser until it's saved to a file. On a shared computer, save it before you go: StoryStage shows a reminder until you do.
 
