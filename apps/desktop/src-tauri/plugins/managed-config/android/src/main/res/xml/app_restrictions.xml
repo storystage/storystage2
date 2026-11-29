@@ -74,5 +74,5 @@
         android:key="backstage.search"
         android:title="@string/policy_backstage_search"
         android:restrictionType="bool"
-        android:defaultValue="false" />
+        android:defaultValue="true" />
 </restrictions>
