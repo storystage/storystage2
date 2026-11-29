@@ -11,6 +11,9 @@
  * A bar drags to move its cue; the chosen bar has a handle at each end of the part it plays and a
  * corner for each fade, each a slider by keys. A drag is drawn as it goes and written as one step
  * when it's let go; Esc during one puts it back.
+ *
+ * The playhead follows Rehearse while it runs in this scene, kept in sight; while nothing runs, a
+ * click on the ruler or the Time box moves it.
  */
 import {
   mixOf,
@@ -23,6 +26,7 @@ import {
 import { Button } from '@storystage/ui';
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -34,6 +38,7 @@ import { sceneNumber, sceneSeconds } from '../storyboard/edits.ts';
 import { words } from '../strings.ts';
 import type { Studio } from '../studio.ts';
 import type { NodeId } from '@storystage/ast';
+import type { RehearsalState } from '../production/rehearsal.ts';
 import type { SceneTiming, TimedSound } from '../production/runTiming.ts';
 import { AddMusic } from './AddMusic.tsx';
 import { CueControls } from './CueControls.tsx';
@@ -66,6 +71,15 @@ const ZOOMS = [5, 10, 20, 40, 80, 160, 320];
 const HEAD = 128;
 /** How far a pointer goes before a press on a bar is a drag. */
 const DRAG_AFTER = 4;
+
+/** Rehearse in this scene, for the playhead to follow: how it is, and where (seconds, each frame). */
+export interface RehearseClock {
+  readonly status: RehearsalState['status'];
+  readonly time: () => number;
+}
+
+/** While Rehearse is starting, playing or paused, the playhead is its. */
+const FOLLOWS: readonly RehearsalState['status'][] = ['starting', 'playing', 'paused'];
 
 /** A drag under way: what's held, and the production and zoom when it began. */
 interface Drag {
@@ -101,11 +115,15 @@ export interface MusicProps {
   readonly timing?: SceneTiming | null;
   /** Go to the block: Code, open at the block that played a speak line or a sound. */
   readonly onGoToBlock?: ((node: NodeId) => void) | undefined;
+  /** Rehearse in this scene, if a run has been made: the playhead follows it while it runs. */
+  readonly rehearse?: RehearseClock | null;
 }
 
 export function Music(props: MusicProps) {
   const { studio, scene, readOnly, sounds, player, onAnnounce, onGoToScene, onImport } = props;
-  const { timing = null, onGoToBlock } = props;
+  const { timing = null, onGoToBlock, rehearse = null } = props;
+  const following = rehearse !== null && FOLLOWS.includes(rehearse.status);
+  const time = following ? rehearse.time : null;
   const p = studio.production;
   const n = sceneNumber(p, scene);
   const length: SceneLength = timing
@@ -128,6 +146,9 @@ export function Music(props: MusicProps) {
   const [zoom, setZoom] = useState<number | null>(null);
   const [width, setWidth] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLDivElement>(null);
+  // The zoom when Rehearse began, so Fit doesn't rescale the timeline under the playhead.
+  const [heldPx, setHeldPx] = useState<number | null>(null);
   // The production as the last change left it, for a run of keys before React draws.
   const latest = useRef(p);
   useEffect(() => {
@@ -147,7 +168,38 @@ export function Music(props: MusicProps) {
   const span = Math.max(heard.span, playhead);
   const fit = width > HEAD ? (width - HEAD - 24) / span : 20;
   // A drag keeps the zoom it began with, so Fit doesn't move the timeline under it.
-  const px = draft?.px ?? zoom ?? Math.min(ZOOMS.at(-1)!, Math.max(ZOOMS[0]!, fit));
+  const px = draft?.px ?? zoom ?? heldPx ?? Math.min(ZOOMS.at(-1)!, Math.max(ZOOMS[0]!, fit));
+  const pxNow = useRef(px);
+  useEffect(() => {
+    pxNow.current = px;
+  });
+
+  useEffect(() => {
+    setHeldPx(following ? pxNow.current : null);
+  }, [following]);
+
+  // Each frame while Rehearse runs: the line moves smoothly, the Time box by tenths, and the
+  // timeline scrolls to keep it in sight. Its first step is before the paint, as the line is the
+  // loop's from then.
+  useLayoutEffect(() => {
+    if (!time) return;
+    let frame = 0;
+    const step = () => {
+      const t = Math.max(0, time());
+      const x = HEAD + t * pxNow.current;
+      if (line.current) line.current.style.left = `${x}px`;
+      const scroller = box.current;
+      if (
+        scroller &&
+        (x < scroller.scrollLeft + HEAD || x > scroller.scrollLeft + scroller.clientWidth - 24)
+      )
+        scroller.scrollLeft = Math.max(0, x - HEAD - 24);
+      setPlayhead(tenth(t));
+      frame = requestAnimationFrame(step);
+    };
+    step();
+    return () => cancelAnimationFrame(frame);
+  }, [time]);
   const music = musicOf(shown, scene);
   const at = draft ? draft.index : chosen;
   const cue = at !== null ? (music[at] ?? null) : null;
@@ -339,6 +391,7 @@ export function Music(props: MusicProps) {
   }, [dragging]);
 
   const onRuler = (e: MouseEvent<HTMLDivElement>) => {
+    if (following) return;
     const r = e.currentTarget.getBoundingClientRect();
     setPlayhead(tenth(Math.min(span, Math.max(0, (e.clientX - r.left) / px))));
   };
@@ -399,6 +452,7 @@ export function Music(props: MusicProps) {
         <NumberField
           className="pr-number sd-seconds sd-time"
           value={playhead}
+          isReadOnly={following}
           minValue={0}
           maxValue={LATEST_START}
           step={0.1}
@@ -428,7 +482,7 @@ export function Music(props: MusicProps) {
         <div className="sd-tl-body" style={{ width: HEAD + lane }}>
           <div className="sd-tl-row sd-tl-ruler-row">
             <div className="sd-tl-head" />
-            {/* A click moves the playhead; the Time box is the same by keyboard. */}
+            {/* A click moves the playhead, while Rehearse isn't running; the Time box is the same by keyboard. */}
             <div className="sd-ruler" aria-hidden="true" style={{ width: lane }} onClick={onRuler}>
               {ticks.map((t) => (
                 <span key={t} className="sd-tick" style={{ left: t * px }}>
@@ -570,7 +624,13 @@ export function Music(props: MusicProps) {
               </div>
             );
           })}
-          <div className="sd-playhead" aria-hidden="true" style={{ left: HEAD + playhead * px }} />
+          <div
+            ref={line}
+            className="sd-playhead"
+            aria-hidden="true"
+            // While Rehearse runs, the frame loop places it, to the frame.
+            style={following ? undefined : { left: HEAD + playhead * px }}
+          />
         </div>
       </div>
       {chosenSound && (

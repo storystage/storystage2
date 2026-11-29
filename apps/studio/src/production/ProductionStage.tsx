@@ -6,6 +6,7 @@ import { Button, Icon, NeutralNote, Segmented, messages as uiMessages } from '@s
 import {
   Suspense,
   lazy,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -448,6 +449,16 @@ export function ProductionStage({
         }
       : undefined;
   const [rehearsal, setRehearsal] = useState<RehearsalState | null>(null);
+  // Where Rehearse is, read each frame by the Sound view's playhead (07-ux section 7.7).
+  const clockRef = useRef<(() => number) | null>(null);
+  const onClock = useCallback((read: (() => number) | null) => {
+    clockRef.current = read;
+  }, []);
+  const status = rehearsal?.status ?? null;
+  const rehearse = useMemo(
+    () => (status === null ? null : { status, time: () => clockRef.current?.() ?? 0 }),
+    [status],
+  );
   // What the last add from Backstage said, when it couldn't.
   const [stageNote, setStageNote] = useState<string | null>(null);
   // What's chosen on the stage and in Objects in this scene, for the scene it was chosen in.
@@ -674,6 +685,7 @@ export function ProductionStage({
                   models={models}
                   unavailable={unavailable}
                   selectedBlock={() => editorRef.current?.selection()[0] ?? null}
+                  onClock={onClock}
                   onRehearsal={(state) => {
                     setRehearsal(state);
                     // A whole run's timing is kept for the Sound view, until the next one.
@@ -884,6 +896,7 @@ export function ProductionStage({
                         onAnnounce={onAnnounce}
                         scene={scene}
                         timing={timingOf(timings, p, scene)}
+                        rehearse={rehearse}
                         onGoToScene={
                           onPlaceChange && ((at) => onPlaceChange({ scene: at, frame: null }))
                         }

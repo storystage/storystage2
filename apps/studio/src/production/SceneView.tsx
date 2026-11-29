@@ -51,6 +51,11 @@ export interface SceneViewProps {
   readonly speaker?: Speaker | undefined;
   /** The film's music and sounds, for Rehearse (decision 0076): none without them. */
   readonly sounds?: SceneSounds | undefined;
+  /**
+   * Given how to read where Rehearse is in the scene, in seconds, and `null` when the view goes:
+   * the Sound view's playhead follows it.
+   */
+  readonly onClock?: ((read: (() => number) | null) => void) | undefined;
   /** Speak lines that are silent for now, with their captions: a note under the view. */
   readonly silentLines?: string | null;
   /** What's chosen, on the stage or in Objects in this scene. */
@@ -142,6 +147,12 @@ export default function SceneView(props: SceneViewProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [slot] = useState(rehearsalSlot);
+  const onClock = props.onClock;
+  useEffect(() => {
+    if (!onClock) return;
+    onClock(() => slot.get()?.time() ?? 0);
+    return () => onClock(null);
+  }, [onClock, slot]);
   // The App's callbacks, current for the effects below without making them run again.
   const announce = useRef(props.onAnnounce);
   const onRehearsal = useRef(props.onRehearsal);

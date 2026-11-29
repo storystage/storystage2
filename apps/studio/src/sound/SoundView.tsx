@@ -33,7 +33,7 @@ import { DEVICE_READING, readSound, type SoundReading } from './readSound.ts';
 import { choiceOf, LicenceDialog, licenceWord } from './SoundLicence.tsx';
 import { secondsWords, TrimDialog } from './TrimDialog.tsx';
 import { addCue } from './music.ts';
-import { Music } from './Music.tsx';
+import { Music, type RehearseClock } from './Music.tsx';
 import { Volumes } from './Volumes.tsx';
 import './sound.css';
 
@@ -55,6 +55,8 @@ export interface SoundViewProps {
   readonly timing?: SceneTiming | null;
   /** Go to another scene: where music carried in from it is changed. */
   readonly onGoToScene?: ((scene: SceneId) => void) | undefined;
+  /** Rehearse in this scene, for the playhead to follow. */
+  readonly rehearse?: RehearseClock | null;
   /** The device's own, unless a test gives others. */
   readonly player?: SoundPlayer;
   readonly reading?: SoundReading;
@@ -84,6 +86,7 @@ export function SoundView({
   scene,
   timing,
   onGoToScene,
+  rehearse = null,
   player: given,
   reading = DEVICE_READING,
 }: SoundViewProps) {
@@ -238,6 +241,7 @@ export function SoundView({
         onGoToBlock={(node) => onGoToBlock(scene, node)}
         timing={timing ?? null}
         onImport={(start) => importFile(start)}
+        rehearse={rehearse}
       />
       <h3 className="sd-heading" id="sd-film-title">
         {words.t('sound.film.title')}
