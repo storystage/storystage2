@@ -30,7 +30,14 @@ import {
 import { stageAdd, stageNow, stepMove, type Stage } from './plan-stage.ts';
 import { PLAN_EDIT_WORDS, heldBy, holdable } from './repeats.ts';
 import { LISTENER_EVENTS } from './tools.ts';
-import { listItems, listText, toValue } from './values.ts';
+import {
+  jointProblem,
+  listItems,
+  listText,
+  splitJoint,
+  toValue,
+  type ModelJoints,
+} from './values.ts';
 
 /**
  * A plan step, as `propose_plan` sends it (section 6.2). `""` means none. It's the production
@@ -50,6 +57,8 @@ export interface PlanWorld {
   readonly sketches: ReadonlySet<string>;
   readonly scenes: ReadonlySet<string>;
   readonly isBackstageItem: (id: string) => boolean;
+  /** What is known of an object's joints, for a step one of them does (section 6.11). */
+  readonly jointsOf?: (object: string) => ModelJoints;
   /**
    * The code, for the learner's own procedures and moves (section 6.9) and the class of a model a
    * step adds. Without it, a step can use only the Story API's blocks.
@@ -337,8 +346,20 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
 
   switch (step.kind) {
     case 'do': {
-      if (!has(step.actor)) return missing(step.actor);
-      const move = stepMove(step, stage, world);
+      // One of an object's joints does it (6.11): a Joint's blocks, checked against its model.
+      const joint = splitJoint(step.actor);
+      if (joint) {
+        if (!has(joint.object)) return missing(joint.object);
+        const known = world.jointsOf?.(joint.object) ?? 'unknown';
+        const problem = jointProblem(
+          joint.object,
+          joint.joint,
+          objects.get(joint.object) ?? null,
+          known,
+        );
+        if (problem) return problem;
+      } else if (!has(step.actor)) return missing(step.actor);
+      const move = joint ? null : stepMove(step, stage, world);
       const twice = givenTwice(step.details);
       if (twice !== undefined) {
         // An input of the learner's goes by its own name, never a built-in's word.
@@ -346,11 +367,13 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
         return `A ${step.action} block can have ${setting} only once.`;
       }
       if (move) return ownProblem(step, move, stage, world.code!, world);
-      const cls = objects.get(step.actor);
+      const cls = joint ? 'Joint' : objects.get(step.actor);
       // Without the code, an object added earlier in the plan has no class yet: its blocks are
       // checked as it's built.
       if (cls === null || cls === undefined) return null;
       const entry = findEntry(cls, step.action);
+      if (joint && (!entry || entry.kind !== 'procedure'))
+        return `A joint can turn, but it can't ${step.action}. Turn it, or have the whole ${joint.object} do it.`;
       if (!entry || entry.kind !== 'procedure') {
         const who = step.actor === 'this' ? 'scene' : step.actor;
         return `The ${who} has no ${step.action} block.`;

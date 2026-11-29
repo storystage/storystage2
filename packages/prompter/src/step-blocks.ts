@@ -8,6 +8,7 @@ import { word } from '@storystage/story-api/editing';
 import { defaultText, ownMove, ownNames, typesIn, unplannable } from './own-moves.ts';
 import type { Stage } from './plan-stage.ts';
 import { settingWords, type PlanWorld } from './plans.ts';
+import { splitJoint } from './values.ts';
 
 export interface StepInput {
   /** As a step's details name it. */
@@ -72,7 +73,8 @@ function ownBlocks(actor: string, stage: Stage, world: PlanWorld): StepBlock[] {
 }
 
 function builtInBlocks(actor: string, stage: Stage): StepBlock[] {
-  const cls = stage.objects.get(actor);
+  // One of an object's joints does a Joint's blocks: it turns, but doesn't move (6.11).
+  const cls = splitJoint(actor) ? 'Joint' : stage.objects.get(actor);
   if (!cls) return [];
   return entriesOf(cls)
     .filter((e) => e.kind === 'procedure')

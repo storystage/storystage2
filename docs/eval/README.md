@@ -28,6 +28,7 @@ Each request names the production it starts from, in `productions/`. They're pla
 |---|---|
 | `grass` | An empty scene |
 | `penguin` | A penguin and a tree |
+| `backstage-penguin` | `penguin`, with Backstage's own penguin (`sketchfab/Flyer/penguin`, whose joints include `head`), for anim-06 (spec 04, section 6.11) |
 | `two-animals` | A cat and a dog, 2 metres apart |
 | `penguin-animated` | `penguin`, plus three blocks |
 | `owl-and-key` | A full storyboard: script, frames, sketches and a flagged check. Frame `f2-3` is the workplan's example (13.9) |
@@ -85,6 +86,7 @@ A check passes or fails. `code` checks read the production and the tool calls, s
 | `near` | code | The two objects are within `max_metres` |
 | `property` | code | An object has that paint or opacity |
 | `method_has_call` | code | The scene's method calls that block on that object (`min` times, default 1) |
+| `joint_call` | code | A block on that joint of that object, such as `turn` on the penguin's `head` (spec 04, section 6.11) |
 | `method_order` | code | Those blocks appear in that order (an item may be a list, any of which will do) |
 | `calls_own_move` | code | A new block calls that procedure of the learner's on that object, with those `values` by input name |
 | `no_own_call` | code | No new block calls that procedure |

@@ -168,6 +168,7 @@ export function productionData(p: Production, { scene, open = null }: ContextPla
       section: item.section,
       class: item.class,
       ...(item.description ? { description: item.description } : {}),
+      ...(Array.isArray(item.joints) ? { joints: item.joints } : {}),
     })),
     program,
     ...(open ? { open } : {}),

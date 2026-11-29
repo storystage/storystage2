@@ -237,6 +237,21 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
       ).length;
       return result(n >= Number(check.min ?? 1), `${n} found`);
     }
+    case 'joint_call': {
+      // A block on one of the object's joints (spec 04, section 6.11): getJoint on it, then the block.
+      const n = calls(allStatements(after, scene)).filter((c) => {
+        const t = c.target;
+        return (
+          callee(c) === check.procedure &&
+          t.kind === 'functionCall' &&
+          t.callee.kind === 'story' &&
+          t.callee.name === 'getJoint' &&
+          targetName(after.program, t.target) === check.target &&
+          value(t.args.joint) === check.joint
+        );
+      }).length;
+      return result(n >= 1, `${n} found`);
+    }
     case 'calls_own_move': {
       const wanted = Object.entries((check.values ?? {}) as Record<string, unknown>);
       const n = newCalls(run).filter((c) => {

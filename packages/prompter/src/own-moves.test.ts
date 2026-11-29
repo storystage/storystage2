@@ -838,6 +838,14 @@ describe("the learner's own: a step's words, Plan only and stepBlocks", () => {
     ]);
   });
 
+  it("gives a joint's step a joint's blocks, which turn but don't move (6.11)", () => {
+    const blocks = setUp().runner.stepBlocks('penguin.head', [], null);
+    const names = blocks.map((b) => b.name);
+    expect(names).toEqual(expect.arrayContaining(['turn', 'roll', 'turnToFace', 'pointAt']));
+    expect(names).not.toContain('move');
+    expect(blocks.every((b) => !b.own)).toBe(true);
+  });
+
   it('gives each input its words, start, objects and what fills it', () => {
     const blocks = setUp().runner.stepBlocks('penguin', [], null);
     const inputs = (name: string) => blocks.find((b) => b.name === name)!.inputs;

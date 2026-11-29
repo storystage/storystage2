@@ -123,7 +123,7 @@
                   },
                   "actor": {
                     "type": "string",
-                    "description": "The object that acts, by its name in the scene; \"scene\" for stage; \"\" for repeat."
+                    "description": "The object that acts, by its name in the scene, or one of its joints as object.joint (\"penguin.head\"), the joint as its model's joint set lists it; \"scene\" for stage; \"\" for repeat."
                   },
                   "action": {
                     "type": "string",
@@ -225,7 +225,7 @@
                   },
                   "actor": {
                     "type": "string",
-                    "description": "The object that acts, by its name in the scene; \"scene\" for stage; \"\" for repeat."
+                    "description": "The object that acts, by its name in the scene, or one of its joints as object.joint (\"penguin.head\"), the joint as its model's joint set lists it; \"scene\" for stage; \"\" for repeat."
                   },
                   "action": {
                     "type": "string",
@@ -406,7 +406,7 @@
             },
             "target": {
               "type": "string",
-              "description": "An object name, \"this\" for the scene, or a joint in the catalog's form."
+              "description": "An object name, \"this\" for the scene, or one of its joints as object.joint (\"penguin.head\"), the joint as its model's joint set lists it."
             },
             "procedure": {
               "type": "string",

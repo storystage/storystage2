@@ -124,7 +124,9 @@ const PLAN_STEP = object({
     [...PLAN_STEP_KINDS],
     'do: a Story API block. add: add a model. change: how something starts. when: an event. stage: set the scene from the storyboard. repeat: run the steps right after it several times, as a count block holds blocks.',
   ),
-  actor: text('The object that acts, by its name in the scene; "scene" for stage; "" for repeat.'),
+  actor: text(
+    'The object that acts, by its name in the scene, or one of its joints as object.joint ("penguin.head"), the joint as its model\'s joint set lists it; "scene" for stage; "" for repeat.',
+  ),
   action: text(
     'For do, a Story API procedure, or one of the learner\'s own procedures by its exact name in the program text. For add, a Backstage id. For change, a property. For when, an event. For stage, a scene id. For repeat, "".',
   ),
@@ -248,7 +250,9 @@ const DEFINITIONS: Readonly<Record<ToolName, ToolDefinition>> = {
       method: METHOD,
       parent_block: PARENT,
       position: POSITION,
-      target: text('An object name, "this" for the scene, or a joint in the catalog\'s form.'),
+      target: text(
+        'An object name, "this" for the scene, or one of its joints as object.joint ("penguin.head"), the joint as its model\'s joint set lists it.',
+      ),
       procedure: text(
         'A Story API procedure on the target\'s class ("move", "turn", "say"), or one of the learner\'s own by its exact name in the program text.',
       ),

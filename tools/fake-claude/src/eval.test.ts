@@ -34,6 +34,17 @@ describe('the evaluation set', () => {
       const row = rows.find((r) => r.id === old.id);
       expect(row?.request).toBe(old.request);
       expect(row?.category).toBe(old.category);
+      // anim-06 alone has Backstage's penguin and a check that its head turns (spec 04, section
+      // 6.11; the owner, 29 Nov 2026): the made-up penguin had no Backstage line, so no joints.
+      if (old.id === 'anim-06') {
+        expect(row?.start).toBe('backstage-penguin');
+        expect(row?.checks.map((c) => c.type)).toEqual([
+          'method_has_call',
+          'joint_call',
+          'no_errors',
+        ]);
+        continue;
+      }
       expect(row?.start).toBe(old.start);
       expect(row?.checks.length).toBe(old.checks.length);
     }

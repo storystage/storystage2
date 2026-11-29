@@ -19,6 +19,7 @@ export const CHECK_TYPES = {
   near: 'code',
   property: 'code',
   method_has_call: 'code',
+  joint_call: 'code',
   method_order: 'code',
   calls_own_move: 'code',
   no_own_call: 'code',

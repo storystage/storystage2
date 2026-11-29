@@ -78,7 +78,7 @@ Requests on Opus 5.5 set `fallbacks: "default"` with the beta `server-side-fallb
 
 The order in a request is `tools`, then `system`, then `messages`. Nothing that changes between turns sits above the last cache breakpoint.
 
-**Shared between conversations** (28 Nov 2026). The top-level mark lands at the end of each request, which only that conversation's next request extends. So in the story rows' live rerun no row read another's cache, and each conversation's first request wrote all of `tools` and `system` again: about 60,000 tokens, US$0.30 on Opus 5.5, of a request of 60,000 to 68,000. The last `system` block carries its own mark, so every request writes or reads an entry for `tools` and `system` alone, and the top-level mark still follows the conversation (two of the four marks). The cache is kept for each API workspace, five minutes from the last request that used it, so a class on one school's key shares it while anyone is asking. It is one entry for each model (section 1.3).
+**Shared between conversations** (28 Nov 2026). The top-level mark lands at the end of each request, which only that conversation's next request extends. So in the story rows' live rerun no row read another's cache, and each conversation's first request wrote all of `tools` and `system` again: about 60,000 tokens, US$0.30 on Opus 5.5, of a request of 60,000 to 68,000. The last `system` block carries its own mark, so every request writes or reads an entry for `tools` and `system` alone, and the top-level mark still follows the conversation (two of the four marks). The cache is kept for each API workspace, five minutes from the last request that used it, so a class on one school's key shares it while anyone is asking. It is one entry for each model (section 1.3). **Measured live** on 29 Nov with story-01 to story-03, one after another: story-01 wrote 60,044 tokens to the cache, and story-02 and story-03 each read 59,298, the shared `tools` and `system`, and wrote only their own 762 and 1,526.
 
 **Scope.** One conversation per open production. It ends when the production closes, when the learner presses **New conversation**, or at the limit below. Conversations are never saved (`packages/production`: "Never stored in a production").
 
@@ -205,7 +205,7 @@ Each piece goes in its own block, as JSON, inside a named tag:
 | `scene` | The scene the learner is in |
 | `scenes` | Every scene in running order: `id` and `method`, the id of its script method |
 | `setup` | The current scene's set-up: `backdrop`; `objects`, each with `id`, `model` (a Backstage id or `{"standIn": …}`), `class`, `position` `[x, y, z]` in metres, and `rotation` `[x, y, z, w]` and `scale` `[x, y, z]` where they aren't the default; `camera`; `markers` |
-| `imported` | This production's class-imported models: `id`, `name`, `section`, `class`, and `description` where there is one |
+| `imported` | This production's class-imported models: `id`, `name`, `section`, `class`, and `description` where there is one, and `joints`, the model's own, where it has any (section 6.11) |
 | `program` | The program as text (section 2.2) |
 | `open` | The method open in the editor, if any |
 
@@ -312,7 +312,7 @@ Adds one procedure call to a method.
 | `method` | string | The method's name in the program text |
 | `parent_block` | string, optional | Id of a control block; default is the method's body |
 | `position` | string | `end`, or a whole number as text |
-| `target` | string | An object name, `this` for the scene, or a joint in the catalog's form |
+| `target` | string | An object name, `this` for the scene, or one of an object's joints as `object.joint` (`penguin.head`, section 6.11) |
 | `procedure` | string | A Story API procedure (`move`, `turn`, `say`, `moveTo`, `turnToFace`), or the name of one of the learner's own (section 6.9) |
 | `arguments` | list of `{name, value}` | Required parameters |
 | `details` | list of `{name, value}`, optional | `duration`, `animationStyle`, `asSeenBy` and so on |
@@ -574,7 +574,7 @@ The plan isn't a pending tool call: `propose_plan` returns at once, so nothing w
 |---|---|---|
 | `words` | string | The step in plain words, under 20 words |
 | `kind` | enum `do`, `add`, `change`, `when`, `stage`, `repeat` | A Story API call; add a model; change how something starts; an event; set the scene from the storyboard; repeat the steps after it (section 6.8, proposed) |
-| `actor` | string | Object name, or `scene` for `stage` |
+| `actor` | string | Object name, one of its joints as `object.joint` (section 6.11), or `scene` for `stage` |
 | `action` | string | For `do`: a Story API procedure, or one of the learner's own (section 6.9). For `add`: a Backstage id. For `change`: a property. For `when`: an event kind. For `stage`: a scene id |
 | `target` | string | Object or marker it acts on, or `""` for none |
 | `details` | list of `{name, value}` | For `do`, every setting the block needs, with the value to build, and any of its details. At most 20, names up to 64 characters, values up to 300 |
@@ -980,6 +980,31 @@ Section 6.4 holds an event's objects and number to its step. Three more things:
 | S5 | Reviews the panel's ending, and says what it announces |
 | S6 | Reviews the events' settings and keys against spec 02 |
 | Owner | Approves this section, then runs the rerun |
+
+### 6.11 A joint does a step
+
+**Chosen by the owner on 29 Nov 2026.** anim-06, "The camera should look at the penguin, then the penguin turns its head", can't be built: `insert_statement`'s target was said to take "a joint in the catalog's form", but the runner only took an object's name or `this`. The Story API has the joint (`JointedModel.getJoint(joint: JointId) -> Joint`, and a `Joint` is `Turnable`), and the runtime runs it (`tr1.test.ts`, anim-06). **The editors show one** since S5's #804 (29 Nov): before it, in Blocks the joint became `ss_enum_JointId`, which no block defined, so a method holding a joint turn wouldn't open, and the studio gave neither editor the model's joints for its menus.
+
+**How a joint is written.** `object.joint`: the object's name in the program, a full stop, and the joint's id exactly as the model's joint set lists it in `<backstage_data>` or `find_models` (`penguin.head`, `fox.leftEar`). An object's name can't hold a full stop, so it can't be mistaken for one. It goes in a plan step's `actor` and in `insert_statement`'s `target`, and a plan's words read it as the editors do ("penguin head turn left 0.25"). A step's `target`, and an input that takes an object, still name whole objects.
+
+**What is built.** `self.penguin.getJoint(joint=JointId.head).turn(...)` in the program text: a call whose target is a `getJoint` function call on the object, with the joint as a `JointId` enum node, as the Story API's editing menus (`cascade.ts`) make it. Its procedures are a `Joint`'s, which are `Turnable`'s (`turn`, `roll`, `turnToFace`, `pointAt` and the rest): a joint turns but doesn't move.
+
+**Checked, in the plan check (6.3) and again in the build:**
+- the object exists, and its model has joints: "The tree has no joints to move.";
+- its model's joint set has that joint: "The penguin has no joint called tail3." The set is the model's Backstage line's, or an imported model's own, which `production_data` now lists with the model;
+- a stand-in has no joints yet: "The penguin is a stand-in, so it has no joints yet. Choose its model first.";
+- the action is a `Joint`'s: "A joint can turn, but it can't move. Turn it, or have the whole penguin do it.";
+- and at the build only, where every object has its model, a model whose joints can't be told: "I can't tell which joints the penguin has.".
+
+The build matches the plan (6.4) on the joint too: a step for `penguin.head` isn't built as a turn of the whole penguin, or of another joint.
+
+**Evaluation.** anim-06 gets its own start, `backstage-penguin`: the `penguin` start with Backstage's penguin (`sketchfab/Flyer/penguin`, joint set J30, with `head`). A new code check, `joint_call`, wants a `turn` on the penguin's `head`. anim-06 came over from StoryStage 1, whose rows keep their start and checks so results stay comparable. The owner allowed this one row both, because the made-up `example/Flyer/penguin` has no Backstage line and so no joints.
+
+| Who | What |
+|---|---|
+| S7 | The written form, the checks, the build, the tool and prompt words, the pins, and the evaluation row |
+| S5 | A joint field in Blocks, the model's joints (`jointsOf`, `jointWord`) given to Blocks and Tiles, and a check of Tiles' menu (#804, merged); then the step editor's words for a joint actor ("penguin's head") |
+| S8 | Checks the pins |
 
 ## 7. Errors
 

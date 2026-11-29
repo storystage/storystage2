@@ -382,3 +382,72 @@ describe('a step with nobody or nothing to do', () => {
     ]);
   });
 });
+
+describe('a joint does a step (spec 04, section 6.11)', () => {
+  const jointed: PlanWorld = {
+    ...world,
+    jointsOf: (object) =>
+      object === 'owl' ? ['neck', 'head'] : object === 'cat' ? 'standIn' : 'unknown',
+  };
+  const turn = (s: Partial<PlanStep>) =>
+    step({
+      words: 'The owl turns its head.',
+      actor: 'owl.head',
+      action: 'turn',
+      target: '',
+      details: [
+        { name: 'direction', value: 'left' },
+        { name: 'amount', value: '0.25' },
+      ],
+      ...s,
+    });
+
+  it("passes a turn of one of the model's joints", () => {
+    expect(checkPlan([turn({})], jointed)).toEqual([]);
+  });
+
+  it("refuses a joint the model hasn't got, a stand-in's, a missing object, and a move", () => {
+    expect(checkPlan([turn({ actor: 'owl.tail' })], jointed)).toEqual([
+      { step: 1, message: 'The owl has no joint called tail.' },
+    ]);
+    expect(checkPlan([turn({ actor: 'cat.head' })], jointed)).toEqual([
+      {
+        step: 1,
+        message: 'The cat is a stand-in, so it has no joints yet. Choose its model first.',
+      },
+    ]);
+    expect(checkPlan([turn({ actor: 'fox.head' })], jointed)).toEqual([
+      {
+        step: 1,
+        message: "There's no fox in this scene yet. Add one first, or change who does this.",
+      },
+    ]);
+    const move = turn({
+      action: 'move',
+      details: [
+        { name: 'direction', value: 'forward' },
+        { name: 'amount', value: '1' },
+      ],
+    });
+    expect(checkPlan([move], jointed)).toEqual([
+      {
+        step: 1,
+        message: "A joint can turn, but it can't move. Turn it, or have the whole owl do it.",
+      },
+    ]);
+  });
+
+  it("holds the build to the step's joint (6.4)", () => {
+    const input = {
+      target: 'owl',
+      procedure: 'turn',
+      arguments: [
+        { name: 'direction', value: 'left' },
+        { name: 'amount', value: '0.25' },
+      ],
+      line: '',
+    };
+    expect(mismatch('insert_statement', input, turn({}))).toMatch(/with target owl\.head/);
+    expect(mismatch('insert_statement', { ...input, target: 'owl.head' }, turn({}))).toBeNull();
+  });
+});
