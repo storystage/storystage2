@@ -89,12 +89,17 @@ const MICROS = 1_000_000;
  * A loop's end this near its file's decoded end is that end: a shelf sound's `length` is given
  * to the millisecond (spec 17 section 2b, rule 4), so a loop of the whole file would otherwise
  * stop up to half a millisecond short of it at every repeat.
+ *
+ * A loop's end past the decoded end is that end too, as Web Audio takes it: a cue made with the
+ * length an older build of the shelf gave can be longer than the file it plays now (two ffmpeg
+ * versions trim the same piece up to 70 ms differently), and the export would otherwise loop in
+ * silence for the difference.
  */
 export const LOOP_END_SNAP_SECONDS = 0.001;
 
-/** Where a loop of `buffer` ends: its decoded end, when `to` is within a millisecond of it. */
+/** Where a loop of `buffer` ends: its decoded end, when `to` is past it or within a millisecond. */
 export const loopEndOf = (to: number, buffer: BufferLike): number =>
-  Math.abs(buffer.duration - to) <= LOOP_END_SNAP_SECONDS ? buffer.duration : to;
+  to >= buffer.duration - LOOP_END_SNAP_SECONDS ? buffer.duration : to;
 
 /**
  * How long after its start a line from the last run waits to be known live, in film seconds,

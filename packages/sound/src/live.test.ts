@@ -84,9 +84,12 @@ describe('LiveSounds', () => {
     const shelf = 'kenney/Music/rain-loop';
     const whole = cue(0, { sound: shelf, to: 39.9996, loop: true });
     const part = cue(0, { sound: shelf, to: 30, loop: true });
+    // A cue made with an older build's length, 70 ms longer than this file: its end is the file's.
+    const older = cue(0, { sound: shelf, to: 40.07, loop: true });
     for (const [c, end] of [
       [whole, 40],
       [part, 30],
+      [older, 40],
     ] as const) {
       const { ctx, sounds } = await rig(withCues(s1, [c]), {
         bytes: (s) => (s === shelf ? new Uint8Array(40) : null),
