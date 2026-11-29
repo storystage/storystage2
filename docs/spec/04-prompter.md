@@ -983,11 +983,11 @@ Section 6.4 holds an event's objects and number to its step. Three more things:
 
 ### 6.11 A joint does a step
 
-**Chosen by the owner on 29 Nov 2026.** anim-06, "The camera should look at the penguin, then the penguin turns its head", can't be built: `insert_statement`'s target was said to take "a joint in the catalog's form", but the runner only took an object's name or `this`. The Story API has the joint (`JointedModel.getJoint(joint: JointId) -> Joint`, and a `Joint` is `Turnable`), the runtime runs it (`tr1.test.ts`, anim-06), and the studio's menus already offer a model's joints.
+**Chosen by the owner on 29 Nov 2026.** anim-06, "The camera should look at the penguin, then the penguin turns its head", can't be built: `insert_statement`'s target was said to take "a joint in the catalog's form", but the runner only took an object's name or `this`. The Story API has the joint (`JointedModel.getJoint(joint: JointId) -> Joint`, and a `Joint` is `Turnable`), and the runtime runs it (`tr1.test.ts`, anim-06). **The editors can't show one yet** (S5, 29 Nov): in Blocks the joint becomes `ss_enum_JointId`, which no block defines, so a method holding a joint turn wouldn't open, and the studio gives neither editor the model's joints for its menus. S5 adds both, and the Prompter builds no joint until that is merged.
 
 **How a joint is written.** `object.joint`: the object's name in the program, a full stop, and the joint's id exactly as the model's joint set lists it in `<backstage_data>` or `find_models` (`penguin.head`, `fox.leftEar`). An object's name can't hold a full stop, so it can't be mistaken for one. It goes in a plan step's `actor` and in `insert_statement`'s `target`, and a plan's words read it as the editors do ("penguin head turn left 0.25"). A step's `target`, and an input that takes an object, still name whole objects.
 
-**What is built.** `self.penguin.getJoint(joint=JointId.head).turn(...)` in the program text: a call whose target is a `getJoint` function call on the object, with the joint as a `JointId` enum node, as the studio's menus make it. Its procedures are a `Joint`'s, which are `Turnable`'s (`turn`, `roll`, `turnToFace`, `pointAt` and the rest): a joint turns but doesn't move.
+**What is built.** `self.penguin.getJoint(joint=JointId.head).turn(...)` in the program text: a call whose target is a `getJoint` function call on the object, with the joint as a `JointId` enum node, as the Story API's editing menus (`cascade.ts`) make it. Its procedures are a `Joint`'s, which are `Turnable`'s (`turn`, `roll`, `turnToFace`, `pointAt` and the rest): a joint turns but doesn't move.
 
 **Checked, in the plan check (6.3) and again in the build:**
 - the object exists, and its model has joints: "The tree has no joints to move.";
@@ -1003,7 +1003,7 @@ The build matches the plan (6.4) on the joint too: a step for `penguin.head` isn
 | Who | What |
 |---|---|
 | S7 | The written form, the checks, the build, the tool and prompt words, the pins, and the evaluation row |
-| S5 | Says whether Blocks and Tiles show a turn on a joint, with the model's own joints in its menu |
+| S5 | A joint field in Blocks, the model's joints (`jointsOf`, `jointWord`) given to Blocks and Tiles, and a check of Tiles' menu. This section waits for it |
 | S8 | Checks the pins |
 
 ## 7. Errors
