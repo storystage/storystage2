@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "build-sources": "node src/cli.ts"
+    "build-sources": "node src/cli.ts",
+    "build-shelf": "node src/shelf-cli.ts"
   },
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",
