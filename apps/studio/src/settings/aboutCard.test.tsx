@@ -63,6 +63,14 @@ function open(credits: ShippedCredits = CREDITS, version: string | null = '1.2.3
 const dialog = () => screen.getByRole('dialog', { name: 'Credits' });
 
 describe('AboutCard', () => {
+  it('gives the owner’s dedication first, after the heading', () => {
+    const card = open();
+    const first = card.querySelector('h2')?.nextElementSibling;
+    expect(first?.textContent).toBe(
+      'Dedicated to my daughter Sigfrieda “Ziggy” Dakers who was my inspiration for building StoryStage, and collaborator in testing, as well as Randy Pausch and the Alice team for providing the foundations',
+    );
+  });
+
   it('says the version, or that this is the browser version', () => {
     expect(within(open()).getByText('Version 1.2.3')).toBeTruthy();
   });

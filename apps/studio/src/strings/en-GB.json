@@ -973,6 +973,7 @@
   "production.objects.gone": "{name} isn’t in this scene any more.",
   "production.objects.notDone": "That couldn’t be done.",
   "about.title": "About StoryStage",
+  "about.dedication": "Dedicated to my daughter Sigfrieda “Ziggy” Dakers who was my inspiration for building StoryStage, and collaborator in testing, as well as Randy Pausch and the Alice team for providing the foundations",
   "about.version": "Version {version}",
   "about.browser": "The browser version",
   "about.help": "StoryStage’s models, music and sound effects were made by many people, who share them for anyone to use. The credits say who made each one, its licence and where it came from.",
