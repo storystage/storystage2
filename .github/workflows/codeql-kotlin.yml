@@ -64,7 +64,9 @@ jobs:
           plugins="$PWD/plugins"
           project="$RUNNER_TEMP/plugins-gradle"
           mkdir -p "$project"
-          # The wrapper first, in the empty folder, so the runner's own Gradle never configures it.
+          # The wrapper first, in an empty build, so the runner's own Gradle never configures the
+          # real one (Gradle won't run `wrapper` without a settings file; S8's review of #760).
+          echo 'rootProject.name = "storystage-plugins"' > "$project/settings.gradle.kts"
           (cd "$project" && gradle wrapper --gradle-version "$GRADLE_VERSION" --gradle-distribution-sha256-sum "$GRADLE_SHA256")
           cp -R "$(dirname "$tauri")/mobile/android" "$project/tauri-android"
           cat > "$project/settings.gradle.kts" <<EOF
