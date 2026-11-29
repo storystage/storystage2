@@ -235,7 +235,7 @@ describe('the owner\u2019s exception for longer pieces (29 Nov 2026)', () => {
   afterEach(async () => {
     if (dir) await rm(dir, { recursive: true, force: true });
   });
-  // 11 minutes: 25,839 frames of 1,152 samples, less the delay and padding.
+  // 11 minutes: 25,266 frames of 1,152 samples, less the delay and padding.
   const long = async (args: string[]) => writeFile(args.at(-1)!, fakeMp3({ frames: 25_266 }));
   const build = async (sound: ShelfSource) => {
     dir = await mkdtemp(join(tmpdir(), 'shelf-long-'));
