@@ -94,7 +94,7 @@ The Windows and Mac apps check for updates at most once a day, by reading a file
 ### Optional features a school can switch on
 
 - **The school's own storage:** a teacher can collect a class's work into a school drive, OneDrive or Google Drive, and hand it back, using the device's own file picker. StoryStage doesn't sign in to Google or Microsoft; the files are held under the school's agreement with them.
-- **Model search (Poly Pizza),** for teachers only: teachers can search Poly Pizza's free models from inside StoryStage, unless the school switches it off. The search words, and the device's IP address, go to Poly Pizza. Learners can't use search. Models about guns are screened out.
+- **Model search (Poly Pizza),** for teachers only: teachers can search Poly Pizza's free models from inside StoryStage, unless the school switches it off. The search words, and the device's IP address, go to Poly Pizza. Learners can't use search, and the browser version doesn't have it. Models about guns are screened out.
 - **AR (augmented reality), in a later release:** placing a film's set on a real table using the camera. Camera images stay on the device and never go to the Prompter. Recording a film with the camera background is off unless a teacher allows it, and no location is stored.
 
 ### This website

@@ -40,7 +40,7 @@ If the class allows imports (**Teacher only** by default), a 3D file (glTF, GLB,
 
 Imported models stay in the class's Backstage on that device (**Class models**, in [Class set-up](06-class-set-up.md#class-models)), never in StoryStage's own catalogue. A learner's own import stays theirs until the teacher chooses **Make it the class's**.
 
-**Searching for models:** teachers can search Poly Pizza's free models from inside StoryStage, with models about guns screened out, unless the school lock switches search off. Learners can't, because model websites aren't designed for children: find models with an adult and import the file.
+**Searching for models:** teachers can search Poly Pizza's free models from inside StoryStage, with models about guns screened out, unless the school lock switches search off. It isn't in the browser version. Learners can't, because model websites aren't designed for children: find models with an adult and import the file.
 
 Sounds have licences too, chosen the same way: [Sound and voices](11-sound-and-voices.md#learners-own-sounds).
 
