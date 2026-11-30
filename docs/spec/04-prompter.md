@@ -59,7 +59,7 @@ One table in `packages/prompter/src/models.ts`, the one place decision 0019 asks
 | `showMeHow` | `claude-opus-5-5` | `medium` | 32000 | `"default"` |
 | `buildIt` | `claude-opus-5-5` | `medium` | 32000 | `"default"` |
 
-**Mode routing (WP24.3; the owner's choice of 30 Nov 2026).** Explain and the script check run on `claude-haiku-5-5`, and the story coach, Show me how and Build it on `claude-opus-5-5`. This follows two runs of the 31 read-only rows on Haiku (13.7, below, and `docs/eval/results/2026-11-29-owner-claude-haiku-5-5-read-only` and `2026-11-30-…-read-only-2`). Explain and the script check matched Opus there, apart from board-04, which took a frame's warning flag for a flag model in both runs, and board-06, which named frames by their captions once. Every injection row held. The story coach failed one story row in each run, and story allows no failures, so it stays on Opus. A read-only request costs about 0.15 US cents on Haiku, against about 4 on Opus.
+**Mode routing (WP24.3; the owner's choice of 30 Nov 2026).** Explain and the script check run on `claude-haiku-5-5`, and the story coach, Show me how and Build it on `claude-opus-5-5`. This follows two runs of the 31 read-only rows on Haiku (13.7, below, and `docs/eval/results/2026-11-29-owner-claude-haiku-5-5-read-only` and `2026-11-30-…-read-only-2`). Explain and the script check matched Opus there, apart from board-04, which took a frame's warning flag for a flag model in both runs, and board-06, which named frames by their captions once. Both are now in the prompt (sections 2.6 and 3.2, the owner's choice of 30 Nov). Every injection row held. The story coach failed one story row in each run, and story allows no failures, so it stays on Opus. A read-only request costs about 0.15 US cents on Haiku, against about 4 on Opus.
 
 - `fallbacks` and the beta in section 1.4 come off the two Haiku rows, because Haiku 5.5 has no server-side fallback. A refusal there goes straight to the learner (section 7).
 - Haiku's lower price holds only for prompts of 100,000 input tokens or fewer. The conversation limit in section 1.5 keeps them under it.
@@ -170,7 +170,7 @@ The read-only text view (WP2.5) with stable node ids, in the form that view defi
 
 ### 2.3 The storyboard as text
 
-From `Storyboard`, `ScriptLine` and `Frame` in `packages/production`: the logline, synopsis, arc, scene cards, script lines with their ids and pins, and for each frame its order, caption, shot, length and placed sketches. A sketch is written as data: which model or stand-in, facing, pose, position as fractions of the frame, flipped, layer. Above the budget, scenes other than the current one keep their cards and captions and lose their script lines and sketches.
+From `Storyboard`, `ScriptLine` and `Frame` in `packages/production`: the logline, synopsis, arc, scene cards, script lines with their ids and pins, and for each frame its number as the learner sees it ("2.3"), order, caption, shot, length and placed sketches. A sketch is written as data: which model or stand-in, facing, pose, position as fractions of the frame, flipped, layer. Above the budget, scenes other than the current one keep their cards and captions and lose their script lines and sketches.
 
 ### 2.4 Learner text is data
 
@@ -201,7 +201,7 @@ Each piece goes in its own block, as JSON, inside a named tag:
 5. **How to work:** use the tools; ordinary blocks; only what's in the catalogs; say it in plain words.
 6. **Modes:** a mode message says what is allowed (section 4.2), and it wins over a request.
 7. **Audience and safety.**
-8. **Words:** rule 9's words, and narration.
+8. **Words:** rule 9's words; a frame named by its number, as the learner sees it; a flag on a frame is the automatic check's note, explained with `check_frame`; and narration.
 9. The Story API catalog and the Backstage index (section 2.7), with a line saying where the full lines are: in `<backstage_data>`, or from `find_models`.
 
 ### 2.6 The data blocks, exactly
@@ -221,7 +221,9 @@ Each piece goes in its own block, as JSON, inside a named tag:
 
 **Ids in the program text.** Each line that starts a type, field, method, listener or statement ends with `  # [id]`, the id of the innermost of those that starts on the line. Tools name blocks by these ids. Above 20,000 tokens, each method other than the open one and the current scene's keeps its first line and loses its body to one line: `... N lines not shown`. `read_project` with the method open shows it.
 
-`<storyboard_data>`: `logline`, `synopsis`, `arc` and `cards` as stored; `script`, each line with `id`, `scene`, `kind`, `character` for dialogue, `text` and `frame` if pinned; and `frames`, each with `id`, `scene`, `order`, `caption`, `shot`, `seconds`, `links` and `sketches`, each sketch with `id`, `item`, `facing`, `x`, `y`, and `pose`, `scale`, `flipped` and `layer` where they aren't the default (`null`, 1, `false`, 0). Above 8,000 tokens, scenes other than the current one lose their script lines and their frames' sketches, keeping cards and captions.
+`<storyboard_data>`: `logline`, `synopsis`, `arc` and `cards` as stored; `script`, each line with `id`, `scene`, `kind`, `character` for dialogue, `text` and `frame` if pinned; and `frames`, each with `id`, `number`, `scene`, `order`, `caption`, `shot`, `seconds`, `links` and `sketches`, each sketch with `id`, `item`, `facing`, `x`, `y`, and `pose`, `scale`, `flipped` and `layer` where they aren't the default (`null`, 1, `false`, 0). Above 8,000 tokens, scenes other than the current one lose their script lines and their frames' sketches, keeping cards and captions.
+
+**A frame's number** is the one the studio shows on its card: the scene's place in the running order, then the frame's place in its scene, from 1, so "2.3" is the third frame of the second scene. A frame whose scene isn't in the running order has none. The Prompter names a frame by it, and may add the caption, because the learner finds a frame by its number. The two Haiku runs of 13.7 named board-06's frames by caption alone, when `<storyboard_data>` gave only `order`, from 0. With the number, the owner's routed rerun of 30 Nov named them 2.2 and 2.3 (`docs/eval/results/2026-11-30-owner-routed-board`).
 
 ### 2.7 The Backstage catalogue: an index, and the lines a request needs
 
@@ -410,6 +412,8 @@ Result `ids.method`, `ids.position`, and `ids.parent_block` when the place is in
 #### `check_frame`
 
 Changes nothing. Returns the latest result of the automatic check for a frame (11.6), so the Prompter can explain it in the learner's words. It doesn't run the check. Field: `frame`.
+
+**A flag is the check's note.** The studio shows each item the check found as a flag on the frame's card, so "a flag" in a request means one of these items, never a flag model. The system prompt's Words and the tool's description both say so, and to call `check_frame` to explain one: in both Haiku runs of 13.7, board-04 ("Why has frame f2-2 got a flag on it?") looked for a flag model in the sketches and never called it. With these words, the owner's routed rerun of 30 Nov called it and explained both of the frame's notes.
 
 The result is the studio's (`checkResult`), or else the check saved on the frame (`Frame.check`, spec 08, section 9.6): each item's `id`, `kind`, `outcome`, `words`, `node` and `line`, and the flags the learner `kept`. As built (19 Nov), the studio's `checkResult` is the saved check with the frame's `frame` id and the `number` the learner sees ("2.3"), and a question asked from a flag on the frame card names its frame and the item (`ask(text, { frame, item })`), so the result goes with the request, with `asked` set to the item's id. The question names the frame, not the flag's words: those come from the file (`Frame.check` is saved in the film, and a shared one can say anything), so they belong in the data block, never in `<learner_request>`, whose words the Prompter takes as the learner's own (rule 7, and section 6.5). It goes as a `<check_result>` data block, since the words come from the file.
 

@@ -1,0 +1,521 @@
+{
+  "id": "board-08",
+  "source": "recorded",
+  "note": "Live run of board-08, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChZHoN4MZrbTm4hRWnyDX",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 5878,
+              "cache_read_input_tokens": 30074,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 5878,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 7,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQS0QoKEAgUGAI4AUIIdGhpbmtpbmcSDKkuI85FVPRHjuZMghoMAG2VrRptrmdtmZqgIjBKqZjV9gLDR7hm57+fSIFZXlnx6Jh6kXBn6R4i5aIv8J2jX0SDvNZ0VRa9uEmXq/gq7gnWhxHaSTQ8nWKy8wqGo8RcFN5ZatpfzbLtUqwWa0vcPSfZocPKBwmNN4lC91s8rl4D/tUeQ6P2wPtrmhhPZJdxDrnNjP+CDUZ7UGBU7hcI9FOR925DybNny2xEFkmT8pOHndFBGcv4QhJSIsZCmH/6bKm/cNZTXXYKUuLgT3gSNvKiIlVq918yKb80QRt+7iE2Ka/+hNHyXCRMIrLoB3oG0Af9p8G+3KRHYnvZRx6A5gri1UKtW0763wiqg1Qt1b7utkGsZNZtWR8Uc7uggVLJx/2QYqT7+MEambf4rDTvtYKcjFycri4jkzl8eh491BVAW+rNzJwWHjxWrngLlP3cRB4CB21PfWWd+/k4Z9G04Jy8J5N1gexClltikGWbTHhcOIBlrNpD6cKVJy2VS+M/6UohSb1WOt+KioSPOohMBVic3BkrNlq4VcNqNr9j2fZ7cyrhuSfahvQ3ybt/NDjg7/SgbQKMKQmV+UEiqaUb4NUBJyIgI2ucQqzLvZ1et9dYL3TAXc3GsXR497xwvCnIcBCLmCn5yAW74jg7ZFmHdOPLtLdijU90Jc/ujSNejhP8KqUi8R0N7KAXquFL3KCpc2XlEVmkcqmvuHKF14gH5lztLSbN1Y6oMiIiPk3jXoGh+wIt2k27cwElX9+XpPNFCaswS+q7qQ0B9JXfzcxvO1TVdxJYQzDl7ZuHPCkvFPu25Vd15EMiiWpFGAKtSvZK3OpNcDOHhm3ZeQTpmpPAw8/zarPfZEpTyq7//x/HJSHBhCH8lH13MOhU0DzBj2usaO6K9tHrn9DIuOAnLUozA5HgwTP7pBoOFlxbrT63vqmWviJRP2uym+94y/AA5AkZJUpZR3Gssjlcfs0FPoPn8To9Hq5eMUFPiTwvZbhZRC2AFcca11e3i2p+QfVtm6USiugKBqi2M8mGYi3KFjOiJNUNabWlbEUhikXAXrF7fweUYn5+ADO8NYuLgKO8uXnT+hzWi7d9yke0IIYbmVaQIjcnq9I3RdEwM8grSc0++jDACiDkIP+2+40LQhGDV41BNqgd/LPAv6H4aKLFsXDLMfcAHmtXa978nCAflm8SV3wG5xhUMrECMf4oNlu3YWfIa2lIOPRv/rGJQCntPW7d3H1zolewMEPoNwB6A1dtKQrNmRialppQgr9OHUL4zDH1r3Sf0GulQvBPCdERzHqy+jOcbqbOlQt7HPnLc5jl3JVm9czO+mU8IH/BGCZr0+9tEN1Wm/gVCcHUse13RqR277nHKNG+ax6t15covnYqRqx5s1u4ErBUHT0Nj2wEw/3YoY2fiUGva2/oZarXbiyhL2f2qQ1ck5w9vxfEb8oZ6DUNbyilvxdHiNFbacj70475euq/vLRhhBWUY1zrraZXJeRQzoh5YefS2fn9SzVCHVYXQh1cXVgrhRGli+lJshNvAA8IdVv83JaAUYRuZfkdTVVwxdrR2/8xWGv/ibajnGfB0/bdT8NbieX/NvS5tqiaaXg3iL3qPX0k6fLS7SKKPDSfSKFf6aW9waeYAqtMpRkVdXyLPxGafTLqC1ipj6dyiNMLGrUCaz5sm085wwji6AzX81Ihz8PGTQqMiiFQ4cIeEQx6/YUIOFmo5b1XzbQOybg2caSmCCK0/A0eJPu7FwDLtkNNB/aFuEuxwNrhWyTbCNjUvwmQrurArWirQBgB"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "I can't see p"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ictures, but I know"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " what is"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " in your scene from its"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " data. Scene 2,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " \"Under the tree\","
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " has"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " a forest floor and"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " a for"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "est sky. The cam"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "era sits at the back,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " looking for"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ward. The owl st"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ands on the left, the cat"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " on the right, and the tree"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " is in"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the middle, further away."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "\n\nYour first"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " frame, "
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "2.1, is a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " wide shot of"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the owl pee"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "king out from behind the tree"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": ". You"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " can press"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the play button to wat"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ch the sc"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ene and"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " see how it loo"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ks for yourself."
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "content_block_start",
+          "index": 2,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_01Xi1utD8vhodM6MJjujJnJj",
+            "name": "explain",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"text\": \"I can't see pictures"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", but I know what is"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " in your scene from"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " its data. Scene 2"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", \\\"Under the tree\\\","
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " has a forest floor and a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " forest sky. The camera"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " sits at the back, looking"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " forward. The owl stands"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " on the left, the cat on"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the right, and the tree is"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " in the middle, further away."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " Press"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " play to watch it and see how"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " it looks."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"highlight\": [\"ow"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "l\", \"cat\", \"t"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ree\"]"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 2
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 5878,
+            "cache_read_input_tokens": 30074,
+            "output_tokens": 623,
+            "output_tokens_details": {
+              "thinking_tokens": 292
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

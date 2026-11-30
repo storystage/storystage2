@@ -202,9 +202,10 @@ function sketch(s: PlacedSketch): JsonObject {
   };
 }
 
-function frame(f: Frame, withSketches: boolean): JsonObject {
+function frame(f: Frame, number: string | null, withSketches: boolean): JsonObject {
   return {
     id: f.id,
+    ...(number !== null ? { number } : {}),
     scene: f.scene,
     order: f.order,
     caption: f.caption,
@@ -222,6 +223,16 @@ function storyboard(p: Production, keep: (scene: SceneId) => boolean): JsonObjec
       (position.get(a.scene) ?? Infinity) - (position.get(b.scene) ?? Infinity) ||
       a.order - b.order,
   );
+  // The number the studio shows on a frame's card: "2.3" is the second scene's third frame.
+  const inScene = new Map<SceneId, number>();
+  const numbers = new Map<Frame, string>();
+  for (const f of frames) {
+    const n = (inScene.get(f.scene) ?? 0) + 1;
+    inScene.set(f.scene, n);
+    const scene = position.get(f.scene);
+    if (scene !== undefined) numbers.set(f, `${scene + 1}.${n}`);
+  }
+  const numberOf = (f: Frame) => numbers.get(f) ?? null;
   const { logline, synopsis, arc, cards } = p.storyboard;
   return {
     logline,
@@ -229,11 +240,11 @@ function storyboard(p: Production, keep: (scene: SceneId) => boolean): JsonObjec
     arc: arc as unknown as Json,
     cards: cards as unknown as Json,
     script: p.script.filter((l) => keep(l.scene)).map(line),
-    frames: frames.map((f) => frame(f, keep(f.scene))),
+    frames: frames.map((f) => frame(f, numberOf(f), keep(f.scene))),
   };
 }
 
-/** `<storyboard_data>` (section 2.6). */
+/** `<storyboard_data>` (section 2.6). Each frame carries the number its card shows, "2.3". */
 export function storyboardData(p: Production, { scene }: ContextPlace): JsonObject {
   const whole = storyboard(p, () => true);
   return estimateTokens(JSON.stringify(whole)) <= STORYBOARD_TOKEN_BUDGET

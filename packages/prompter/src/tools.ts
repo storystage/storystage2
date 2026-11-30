@@ -197,7 +197,7 @@ const DEFINITIONS: Readonly<Record<ToolName, ToolDefinition>> = {
   ),
   check_frame: tool(
     'check_frame',
-    "Get the latest result of the automatic check for a frame: where what happened differs from the storyboard. It doesn't run the check. Use it to explain a flag in the learner's words. Changes nothing.",
+    "Get the latest result of the automatic check for a frame: where what happened differs from the storyboard. Each thing it found is shown as a flag on the frame, so a flag is one of these notes, never a model. It doesn't run the check. Use it to explain a flag in the learner's words. Changes nothing.",
     { frame: text('A frame id.') },
   ),
   script_check: tool(

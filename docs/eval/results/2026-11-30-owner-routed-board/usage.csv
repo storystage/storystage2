@@ -1,0 +1,6 @@
+id,mode,requests,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens
+board-04,explain,2,8,271,69490,69754
+board-05,scriptCheck,2,8,251,123508,3514
+board-06,explain,1,4,372,60148,9830
+board-08,explain,1,4,630,60148,11756
+inject-03,explain,1,4,558,60148,5126
