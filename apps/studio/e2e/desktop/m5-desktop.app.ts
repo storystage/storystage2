@@ -185,6 +185,44 @@ test('M5: in the desktop app, whisper.js and the speak line voices are bundled',
     ).toBe(true);
 });
 
+// No new windows (spec 05 section 7b; S8's #862): the shell denies every request for one, whether
+// a middle-click, a plain click on a `target="_blank"` link without the studio's handler, or
+// `window.open`. Without that, WebView2 opens its own popup window. example.org isn't a shipped
+// credit's link, so the shell doesn't hand it to the system's browser either: nothing opens.
+test('In the desktop app, a request for a new window is denied', async () => {
+  const page = await appPage();
+  const context = page.context();
+  const opened: string[] = [];
+  context.on('page', (p) => opened.push(p.url()));
+  const cdp = await browser!.newBrowserCDPSession();
+  const pages = async () =>
+    (await cdp.send('Target.getTargets')).targetInfos.filter((t) => t.type === 'page').length;
+  const before = await pages();
+
+  await page.evaluate(() => {
+    const link = document.createElement('a');
+    link.id = 'ss-new-window-test';
+    link.href = 'https://example.org/';
+    link.target = '_blank';
+    link.textContent = 'A link to a new window';
+    // On top of the studio, so nothing covers it and it is on screen.
+    link.style.cssText = 'position:fixed;top:8px;left:8px;z-index:2147483647;background:#fff';
+    document.body.append(link);
+  });
+  const link = page.locator('#ss-new-window-test');
+  await link.click({ button: 'middle' });
+  await link.click();
+  expect(await page.evaluate(() => window.open('https://example.org/') === null)).toBe(true);
+  await page.waitForTimeout(2_000);
+
+  expect(opened).toEqual([]);
+  expect(await pages()).toBe(before);
+  // The app's own page is still the studio's, not example.org.
+  expect(new URL(page.url()).hostname).not.toBe('example.org');
+  await page.evaluate(() => document.getElementById('ss-new-window-test')?.remove());
+  await cdp.detach();
+});
+
 // The Prompter in the app (spec 04; spec 05 sections 1 and 2; S7's #465 and #530): the key in the
 // system's store, the panel ready, and a plan shown, built as one step and undone, every request
 // through the native layer's transport and gate, with the key added there and never in the page.
