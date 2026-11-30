@@ -53,6 +53,11 @@ export const TILE_COLOURS = {
   prompter: '#6B4FD6',
   // A block the current frame links to (WP10.8): Direction A's Coded colour, as the frame strip's.
   link: '#6443C0',
+  // Learn's "Show me where" drop hint (decision 0077): Direction A's amber, as Learn's ring. The
+  // dashes are its darker line, light theme's `amber-line`, as Tiles' code is always white.
+  learn: '#F4B740',
+  'learn-text': '#1B1407',
+  'learn-line': '#B87300',
 } as const;
 
 export type TileColour = keyof typeof TILE_COLOURS;
@@ -78,6 +83,8 @@ export const TEXT_PAIRS: readonly (readonly [TileColour, TileColour])[] = [
   ['ink', 'panel'],
   // The AI badge.
   ['program', 'prompter'],
+  // The drop hint's words.
+  ['learn-text', 'learn'],
 ];
 
 /** Outlines and focus rings, each needing 3:1 against what's next to them (1.4.11). */
@@ -88,6 +95,7 @@ export const OUTLINE_PAIRS: readonly (readonly [TileColour, TileColour])[] = [
   ['error', 'program'],
   ['prompter', 'program'],
   ['link', 'program'],
+  ['learn-line', 'program'],
 ];
 
 /** The colours as the custom properties `tiles.css` reads. */

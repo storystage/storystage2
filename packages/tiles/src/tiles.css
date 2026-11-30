@@ -348,6 +348,22 @@
   border-left: 13px solid var(--tl-rehearse);
 }
 
+/* Learn's "Show me where" (decision 0077): the drop line, dashed, in Learn's amber (its line). */
+.tl-drop-hint {
+  background: repeating-linear-gradient(90deg, var(--tl-learn-line) 0 12px, transparent 12px 20px);
+}
+
+.tl-drop-hint::before {
+  border-left-color: var(--tl-learn-line);
+}
+
+.tl-drop-hint .tl-drop-label {
+  background: var(--tl-learn);
+  color: var(--tl-learn-text);
+  /* Scrolled into view with room for the rows round it, not flush with the edge. */
+  scroll-margin-block: 96px;
+}
+
 .tl-drop-label {
   position: absolute;
   right: 0;
