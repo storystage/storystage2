@@ -8,7 +8,7 @@ import {
   PROGRAM_SCHEMA_ID,
   STORY_API_VERSION,
 } from '../src/catalog/open-spec.ts';
-import { OPEN_SPEC_DIR, openSpecFiles, publishedProgramSchema } from './open-spec.ts';
+import { OPEN_SPEC_DIR, openSpecFiles } from './open-spec.ts';
 
 const onDisk = (name: string) =>
   readFileSync(new URL(name, OPEN_SPEC_DIR), 'utf8').replaceAll('\r\n', '\n');
@@ -89,14 +89,13 @@ describe('the catalog holds together', () => {
 });
 
 describe('the program schema', () => {
-  it('is S2’s, named as the specification names it', () => {
-    const published = publishedProgramSchema();
-    expect(published.$id).toBe(PROGRAM_SCHEMA_ID);
-    expect({ ...published, $id: PROGRAM_SCHEMA.$id }).toEqual(PROGRAM_SCHEMA);
+  it('is S2’s as it is, named where the specification publishes it', () => {
+    expect(PROGRAM_SCHEMA_ID).toBe('https://storystage.org/spec/program/1/program.schema.json');
+    expect(JSON.parse(openSpecFiles()['program.schema.json']!)).toEqual(PROGRAM_SCHEMA);
   });
 
   it('is a valid JSON Schema', () => {
     const ajv = new Ajv2020({ strict: false });
-    expect(() => ajv.compile(publishedProgramSchema())).not.toThrow();
+    expect(() => ajv.compile(PROGRAM_SCHEMA)).not.toThrow();
   });
 });
