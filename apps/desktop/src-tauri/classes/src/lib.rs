@@ -9,6 +9,7 @@
 //!
 //! `picked` is the same care for the files and folders a person picks in the system's dialog.
 
+pub mod app_pages;
 pub mod backstage_files;
 pub mod class_zip;
 pub mod credit_links;

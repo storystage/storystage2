@@ -4,13 +4,18 @@
 //! used from Rust only: no window is given its permissions, so the webview can't open anything
 //! itself.
 //!
-//! The main window is built here (`main_window`), not by Tauri from `tauri.conf.json`, so that on
-//! desktop a link that asks for a new window (`target="_blank"` reached without the studio's
-//! click handler, a middle-click, `window.open`) also comes here: a shipped credit's link opens in
-//! the system's browser, and no new window is ever opened.
+//! The main window is built here (`main_window`), not by Tauri from `tauri.conf.json`, so that
+//! links that don't go through the studio's click handler also come here:
+//! - on desktop, a link that asks for a new window (`target="_blank"`, a middle-click,
+//!   `window.open`): no new window is ever opened;
+//! - on every platform, a navigation away from the app's own pages (a plain link, `location` set
+//!   to an address; `storystage_classes::app_pages`): the studio stays where it is.
+//!
+//! Either way, a shipped credit's link opens in the system's browser.
 
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
+use storystage_classes::app_pages::may_navigate;
 use storystage_classes::credit_links::{may_open, shipped_links};
 use tauri::{App, AppHandle, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
@@ -31,26 +36,45 @@ pub async fn open_link(app: AppHandle, url: String) -> Result<(), &'static str> 
     app.opener().open_url(url, None::<&str>).map_err(|_| "internal")
 }
 
+/// For a link the window won't follow: if it is a shipped credit's, the system's browser opens it.
+/// Off the webview's thread, since the first check reads `backstage.json`.
+fn open_if_credit(app: &AppHandle, url: String) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if may_open(&url, links(&app)) {
+            let _ = app.opener().open_url(url, None::<&str>);
+        }
+    });
+}
+
 /// Builds the `main` window from its entry in `tauri.conf.json` (`"create": false`), as Tauri
-/// would, with one change on desktop: a request for a new window is always denied, and if its
-/// link is a shipped credit's, the link opens in the system's browser. Android and iOS don't
-/// open new windows from the webview, and Tauri has no handler for them there.
+/// would, with two changes:
+/// - a navigation away from the app's own pages is refused, on every platform;
+/// - on desktop, a request for a new window is always denied (Android and iOS don't open new
+///   windows from the webview, and Tauri has no handler for them there).
+///
+/// If the refused link is a shipped credit's, it opens in the system's browser.
 pub fn main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let windows = &app.config().app.windows;
     let config = windows.iter().find(|w| w.label == "main").ok_or("tauri.conf.json has no main window")?;
-    let builder = WebviewWindowBuilder::from_config(app.handle(), config)?;
+    // The dev server's address, only in `tauri dev`; a built app, even a debug one, has none.
+    let dev_origin = match &app.config().build.dev_url {
+        Some(url) if tauri::is_dev() => Some(url.origin().ascii_serialization()),
+        _ => None,
+    };
+    let handle = app.handle().clone();
+    let builder = WebviewWindowBuilder::from_config(app.handle(), config)?.on_navigation(move |url| {
+        let allowed = may_navigate(url.as_str(), dev_origin.as_deref());
+        if !allowed {
+            open_if_credit(&handle, url.to_string());
+        }
+        allowed
+    });
     #[cfg(desktop)]
     let builder = {
         let app = app.handle().clone();
         builder.on_new_window(move |url, _features| {
-            // Off the webview's thread: the first check reads `backstage.json`.
-            let app = app.clone();
-            let url = url.to_string();
-            std::thread::spawn(move || {
-                if may_open(&url, links(&app)) {
-                    let _ = app.opener().open_url(url, None::<&str>);
-                }
-            });
+            open_if_credit(&app, url.to_string());
             tauri::webview::NewWindowResponse::Deny
         })
     };
