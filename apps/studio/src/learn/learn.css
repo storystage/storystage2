@@ -182,3 +182,74 @@
     animation: none;
   }
 }
+
+/* A first-time tip (13c): a chalk bubble beside the control just used, over the studio. */
+.ss-root.ln-tip {
+  position: fixed;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(400px, calc(100vw - 16px));
+  padding: 14px 16px 16px;
+  border-radius: 14px;
+  background: var(--ss-panel-1);
+  color: var(--ss-text);
+  box-shadow:
+    inset 0 0 0 1px var(--ss-line-1),
+    0 10px 28px color-mix(in srgb, var(--ss-sketch-ink) 40%, transparent);
+}
+.ln-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ss-amber-text);
+}
+.ln-tip-title {
+  flex: 1;
+  margin: 0;
+  color: var(--ss-text);
+  font-size: calc(17px * var(--ss-text-size, 1));
+  font-weight: 800;
+}
+.ln-tip-new {
+  color: var(--ss-muted);
+  font-size: calc(13px * var(--ss-text-size, 1));
+}
+.ln-tip-words {
+  margin: 0;
+  font-size: calc(16px * var(--ss-text-size, 1));
+  line-height: 1.45;
+}
+.ln-tip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Learn's tip switches (13a): each with what it does under its name. */
+.ln-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--ss-panel-3);
+  box-shadow: inset 0 0 0 1px var(--ss-line-1);
+}
+.ln-tips .ss-toggle {
+  justify-content: space-between;
+  flex-direction: row-reverse;
+}
+.ln-tip-switch {
+  display: flex;
+  flex-direction: column;
+}
+.ln-tip-switch-name {
+  font-weight: 700;
+}
+.ln-tip-switch-help {
+  color: var(--ss-muted);
+  font-size: calc(14px * var(--ss-text-size, 1));
+}

@@ -2,12 +2,22 @@
  * Learn (Direction A screen 13a; decision 0077): the guided films, each with its mode, its steps
  * and how far the learner got, and Start, Continue or Again. Starting one closes Learn and opens
  * its step card over the studio. During a study task the films aren't offered (spec 14 section 6),
- * since the study logs Learn as help.
+ * since the study logs Learn as help. Under them, the first-time tips' switches: Show tips and Read
+ * tips aloud.
  */
-import { Button, Icon, NeutralNote, messages, type IconName, type Mode } from '@storystage/ui';
+import {
+  Button,
+  Icon,
+  NeutralNote,
+  Toggle,
+  messages,
+  type IconName,
+  type Mode,
+} from '@storystage/ui';
 import { words } from '../strings.ts';
 import { FILMS } from './films.ts';
 import type { Progress } from './progress.ts';
+import type { TipSettings } from './tips.ts';
 import './learn.css';
 
 export const MODE_ICON: Readonly<Record<Mode, IconName>> = {
@@ -21,9 +31,12 @@ export interface LearnPanelProps {
   /** A study task is under way: no guided films. */
   readonly studying: boolean;
   onStart(film: string, again: boolean): void;
+  /** Show tips and Read tips aloud, for this learner. */
+  readonly tips: TipSettings;
+  onTips(change: { show?: boolean; read?: boolean }): void;
 }
 
-export function LearnPanel({ progress, studying, onStart }: LearnPanelProps) {
+export function LearnPanel({ progress, studying, onStart, tips, onTips }: LearnPanelProps) {
   const offered = FILMS.filter((f) => f.offered);
   return (
     <div className="ln-panel">
@@ -85,7 +98,24 @@ export function LearnPanel({ progress, studying, onStart }: LearnPanelProps) {
           </ul>
         )}
       </section>
+      <div className="ln-tips">
+        <Toggle isSelected={tips.show} onChange={(show) => onTips({ show })}>
+          <TipSwitch name={words.t('learn.showTips')} help={words.t('learn.showTipsHelp')} />
+        </Toggle>
+        <Toggle isSelected={tips.read} onChange={(read) => onTips({ read })}>
+          <TipSwitch name={words.t('learn.readTips')} help={words.t('learn.readTipsHelp')} />
+        </Toggle>
+      </div>
       <NeutralNote>{words.t('learn.note')}</NeutralNote>
     </div>
+  );
+}
+
+function TipSwitch({ name, help }: { name: string; help: string }) {
+  return (
+    <span className="ln-tip-switch">
+      <span className="ln-tip-switch-name">{name}</span>
+      <span className="ln-tip-switch-help">{help}</span>
+    </span>
   );
 }
