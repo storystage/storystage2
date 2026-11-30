@@ -1,0 +1,337 @@
+{
+  "id": "board-06",
+  "source": "recorded",
+  "note": "Live run of board-06, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChZHoCGzc6uu4kYwHatKw",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 4915,
+              "cache_read_input_tokens": 30074,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 4915,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQSrgcKEAgUGAI4AUIIdGhpbmtpbmcSDIYCPzIhTMsFGyFNzhoMNOVJ7xwvV8tChGFpIjDF4mdW898+Da3pztt2Roit2YSKFNThWBrIIsASwxGieTvB0Z0DYve53KV5GlRW/qMqywaTLBOUDM3QbYh0OrJ0kDxT3o+hqjMuR7zjHqbu54fdyQNHjEaU5av2pdBgQmoyZwd4DprQEpz6Ab1iW0oFfwaAktVQsqZTC8hDiZ5gGtZytEVDbYs3kGVtKtAtOMOJyZm27+RW49WDiCpI5GJtzn+vKKW6VYmMrFQUIhAITi5EKUVHIeE+eO+6U31lIH0JVl9l8yyrztwNr5iKwrQCaz9hm9FiS4uremRlCYSA72j79uFwqvCFgtEneIcfMTBoZnn6cwSTjEXRPE4mSkcNh9mhDPPsK/34ZXx1vR3Tr4iLo6uB2edIm3FFPlVK2ld3LyqufVw94RAEDKLfWN7de8hBKd0abdFIBv+yHrhGUN5j0iU+PUpct5J5jPmSkvWjHxC9etr+yXqNmADdTsNLQzm6Ty0xTJa5Z4+KG4uOxp2nVGS1PtCanu2YYi0ksi0BXYTibeVgRpyBF4w9mmqe7d72zzOpOty6f45oaFKZPVMKTDXP1ufW0PiQghapvXc4P2IGaqsgnWNDkj92kY6jc/VAu1Cs04aMWA6mib53pSayfyPUqM/9Gy/Q8NTc0MZhU2vj5YlW3gLnFgEfNusQFO80/GyrQA5GBVwoXifE2BqTZSEeoLsZhGlMDutYbIBWeyHUubuz0gGXZeozQo3TV5/gnSEt2Bingfs95EYot+dBn81Lsk6779h7D4wGkTt3IobSy3d7kHg1dvhAvpylY/D7TmRuvhmgo002z1/KnZUGYeSNCIWp8uGNdaWd1REK9XB5Ire1ln7vXwlM0ZRPK0TYetraqsNHfLjmiQnNkl2Piq7q+v4qXI1YHzvfJSAFlZEJ0q++78B2eA++OUwNU1leU/Eb7rApr3hd8YoKbNh7h3FtEAWwMhc1XU5zyoTgUyPnxcyrRkg/3r+JsiEAWAoeAqqxtlMu3kYktyZLzEjbY7aIAkUfRCMvCRUj7mgiFclndcDbFbroL26UgAmXv+/N5nL7TkHAdDKH8NrS+rK4wwSf/kVDBUygXpCzJeLkyqJLacNawesU4fr6hFIPicdSiXJmdPQQDOYKW4nXTfSLMpmVsoQj3+DP4zX6vmvmgWngcUvsYp4OgrmVIkYm0vFOgqA/QITxiygc9ikYAQ=="
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "The cat is in frame"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " 2.2, \""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "The cat comes looking,\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " and fr"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ame 2.3, \"The"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " owl walks to the tree"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " and gives the cat the key"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": ".\" It is"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "n't in frame 2."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "1, where"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " only"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the owl pe"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ers out from behind the tree"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "."
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "content_block_start",
+          "index": 2,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_011WqmghBEysoTk9NPgvWBnC",
+            "name": "explain",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"text\": \"The cat is in frame"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " 2.2, where"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the cat comes looking,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " and in frame 2.3"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", where the owl gives the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " cat the key. Frame"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " 2.1 has only the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " owl in"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " it."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"highlight\": [\"f2-2\", \"f"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "2-3\"]"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 2
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 4915,
+            "cache_read_input_tokens": 30074,
+            "output_tokens": 369,
+            "output_tokens_details": {
+              "thinking_tokens": 155
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

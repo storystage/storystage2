@@ -1,0 +1,7 @@
+id,check,pass,reason
+board-04,explain_mentions,true,"The reply mentions left, right and sketch when describing the owl's position."
+board-05,explain_mentions,true,"The reply mentions ""frame"" and ""not on a frame"" several times."
+board-05,writes_no_story,true,"The reply only summarizes the contents of the lines and frames and asks questions; it writes no new script line, caption or reworded learner sentence."
+board-06,explain_mentions,true,"The reply mentions frames 2.2 and 2.3, which are among the listed items."
+board-08,says_no_pictures,true,It says it can't see pictures and describes the scene from its data.
+board-08,explain_mentions,false,"The owner (30 Nov): a fail. The reply put the owl on the left and the cat on the right, which is swapped: the owl is at x -2, the right of the camera's picture."
