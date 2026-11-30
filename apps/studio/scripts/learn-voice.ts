@@ -32,8 +32,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
+import type * as SpeechModule from '@storystage/speech';
 import { createServer } from 'vite';
 import { shippedSpeech } from '../build/speech.ts';
+import type * as Recordings from '../src/learn/recordings.ts';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const STUDIO = resolve(ROOT, 'apps/studio');
@@ -125,7 +127,8 @@ try {
   const inPage = async <A, R>(fn: (arg: A) => Promise<R>, arg: A): Promise<R> => {
     for (let tries = 1; ; tries++) {
       try {
-        return await page.evaluate(fn, arg);
+        // Playwright passes the argument across as JSON: plain values only, as here.
+        return (await page.evaluate(fn as (a: unknown) => Promise<unknown>, arg as unknown)) as R;
       } catch (e) {
         if (tries >= 4 || !/context was destroyed|navigat/i.test(String(e))) throw e;
         await page.waitForLoadState('load').catch(() => {});
@@ -134,17 +137,21 @@ try {
     }
   };
   const pieces = await inPage(
-    async ({ texts, accents, speech }) => {
-      const m = (await import(speech)) as typeof import('@storystage/speech');
-      const r =
-        (await import('/src/learn/recordings.ts')) as typeof import('../src/learn/recordings.ts');
+    async ({ texts, accents, speech, recordings }) => {
+      const m = (await import(speech)) as typeof SpeechModule;
+      const r = (await import(recordings)) as typeof Recordings;
       const all = [...new Set(texts.flatMap((t) => m.speakable(t)))];
       return accents.flatMap((accent) => {
         const voice = m.voiceFor('woman', accent, 0);
         return all.map((piece) => ({ accent, piece, key: r.recordingKey(piece, voice) }));
       });
     },
-    { texts: learnTexts(), accents: [...ACCENTS], speech: speechPackage },
+    {
+      texts: learnTexts(),
+      accents: [...ACCENTS],
+      speech: speechPackage,
+      recordings: '/src/learn/recordings.ts',
+    },
   );
   const wanted = new Set(pieces.map(fileOf));
   const missing = pieces.filter((p) => !existsSync(fileOf(p)));
@@ -170,7 +177,7 @@ try {
       const t0 = Date.now();
       const made = await inPage(
         async ({ piece, accent, speech }) => {
-          const m = (await import(speech)) as typeof import('@storystage/speech');
+          const m = (await import(speech)) as typeof SpeechModule;
           const w = window as unknown as { kokoro?: InstanceType<typeof m.KokoroEngine> };
           w.kokoro ??= new m.KokoroEngine({ assets: '/speech/kokoro/', wasm: '/speech/ort/' });
           const voice = m.voiceFor('woman', accent as 'british', 0);
