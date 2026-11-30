@@ -329,7 +329,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S5 Studio interface
 - In review:
-  - 30 Nov (this PR): the lane log, for #839.
+  - 30 Nov (this PR): the lane log, for #839; 7.17 ticked, as every part of it is built (S1 asked).
 - Merged:
   - 30 Nov (#839, approved by D and S6, merged by the owner; decision 0077, workplan 12.6; Direction A 13b; 07-ux §2.7; after S6's #836): **Learn: Show me where's drop target**: a step that drags a block into the code (the say, the speak line, the turn) also shows where it goes, a dashed amber line with "Drop the say block here", drawn by the Code editor showing (`dropHint`). Blocks draws it in Blockly's canvas at the connection the block would join, its words in a label under the line, hidden while a block is dragged, and scrolled into view; Tiles draws S6's. It stays after the ring goes, until the step moves on or the card closes. D to check the three lines' words.
   - 30 Nov (#831, merged by the owner): the lane log, for #829 and #830.
@@ -497,7 +497,7 @@ Each session keeps its own section current. Newest entries first. One line each.
   - 25 Oct (#58): **WP12a, mock-ups at three sizes (12.1)**: the screens 12.1 names at laptop (1536 × 864) and iPad (1180 × 820) in `docs/design/direction-a/sizes/`, a new screen 02c (Code editor closed until the scene is storyboarded, 10.8), the handoff README reconciled with `docs/decisions/`, `docs/spec/07-ux.md` §1 (screen sizes), and decisions 0032 (light theme) and 0033 (narrow windows). 12.1 stays unticked until the owner approves it.
 - Blocked on:
   - Owner: approving the mock-ups (12.1), which waits for the teacher interviews (16.7) and the first use cases (16.6).
-- Next: 7.17's code, in 07-ux §7.7: the trim dialog (#655), `playAudio`'s sound in Blocks (#670), the volumes (#686), the timeline (#688), dragging on it (#692) and the timing from Rehearse (#713) are in. Next, the playhead following Rehearse, then sounds playing in it on S3's `packages/sound`, with one output for the voices (`gain('speech')`). 7.16's drag is in (#702). WP7c's 7.8 screen-reader pass waits for a person, on S6's script (#521).
+- Next: 7.17 is done (29 Nov, #828), and Learn's Show me where (#830, #839). What's left of Learn (12.6): the first-time tips (`tips.json`, D's words), Read aloud with the bundled voices, and Settings › Help and guides. WP7c's 7.8 screen-reader pass waits for a person, on S6's script (#521).
 
 ## S6 Story API spec, Tile editor and Alice import
 - In review:
