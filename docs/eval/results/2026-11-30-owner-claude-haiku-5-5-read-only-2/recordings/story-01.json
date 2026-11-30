@@ -1,0 +1,208 @@
+{
+  "id": "story-01",
+  "source": "recorded",
+  "note": "Live run of story-01, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChYjuvFJVuifno3svq8xS",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 373,
+              "cache_read_input_tokens": 29839,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 373,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQSnAgKEAgUGAI4AUIIdGhpbmtpbmcSDMstiwpEPnALSWaiRxoMYkwfPzwK/Tt+FE1ZIjAAwKN4O2RSNW46NYawULJaHihHvJGyF+4dEZK976TsNhMJ0yrYdOYSS7pU64wB1CsquQdU7DXNInuyKk4w1bDvVsSbj3Z4ytHvis7hSAw0Ap74cKIkOwRUOb0rsjmzBe1znUW4m32altGlNfADDmFA3Y9vCAlDWrq2X816r0dZrTauX0aWssUZxxuarZ7iLXX0zMK2S6ZHHHBo/GgI6ER5AoFHlkO6E6oPqPMMgMuFTqIKW8q6r3G/mbW6K3eYQQ/g2dxxN8J/uqR+NgwNk1bkFNN3Mc9XDo2i8nLcHxPw35TFLEuaIb1ZHhsC+kx65rH2BWZsHJp0cnhRHBxQHmZRYZ2+mZs+fMKlFaagaoyoQjUnwxfCasoWW37e5KsFcoJPb6lsrHFXOY1WJteDCcrDZK4LxiZ1rxnojkW4EDOAliKR5rrVTB/QWCTpaMFD+QDPLkBuKn+FVI6kHPs7UWhFlKtwuO5vHFbMFamJRoVAJ5wtDZmLNOBwW6Uq1iQFmECahckShg6mUsf3JMO3XFh5ZkspR920v6e8MC1+hRXrEAXTVhjJaRqIKs6fK03YnwmZvIRqNDKMoSNsvUx9kqVPazz7ntJjoXCEEo8VSuE+hN7B4h1kpqT4Y6hvAvDPwhNVPc0RLweJDsNYo8NZE/kVLXXBCdIRPK+FK6oMdZOr21G0+5C/ukAK149GnczGU0L2QbLDHkdh1wpUWI582MyU1c4MIC/MYhjPAJ/wyPqJt67Eiym85/Prin6g5B5DKKzoHitKn5rFNBJzsxfT0ROR82SLG4fHJRqG9r0C/gjaiQ4SjYMiiRGeArLXevUSvUXnVDhV3lB3EieAR3FXGk9NSOOiQBSc4qQjLVeBQvVYeg6q1kU8UHG24KSQtraa/pb7mmccFa9eaM82++VkMIWovNqV+4GabRkoYXrOVGN2nZCM8CUM2jHvgVjfQDOEkTzJ9qEBfELYdiR6giIwp/mhIBoyEjJMg1l8IrFNem7T9FkFtvbbMr7r9FQBqKQlygmL+y7R48roxlgWm7gld7VOxShiCyKiVkfPXBDQ0ft+F6ZjrVA+Nm3MNFYCopwWtjZGXk/WqS2mqWs4kOt4JU7K48L9Hr6qMDoJx5oOyrjso+Lnu6ZPUVQae5vvfjWakKckZMoYkN6yOKPqWbsf6SqhI8kNYjPufWC+rwror746p1a87EfUs+SX5YYPUZESmIXSZjblumj9ONbLXkvnZLP2nbPktV9AzA2sLDLANEVGuGg2Gr4G+oDbw73aYJuce1SzXfCajWAiEH7A+0ySqNptXu5vXOQ02z8dABPKVatbSeYm/6c2gB/j5dtQ7RgB"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "A"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " logline is your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " story"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " in"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " one sentence, so it's"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " y"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ours to write. I can"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " help you find"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the words"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": ". Who"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " is your story about"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": ", and what do they want more"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " than anything?"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "end_turn",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 373,
+            "cache_read_input_tokens": 29839,
+            "output_tokens": 178,
+            "output_tokens_details": {
+              "thinking_tokens": 131
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

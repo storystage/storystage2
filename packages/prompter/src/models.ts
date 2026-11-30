@@ -1,8 +1,8 @@
 /**
  * The one place that names a model (decision 0019, `docs/spec/04-prompter.md` section 1.3).
- * Mode routing (WP24.3) moves Explain, the story coach and the script check to a lower-cost
- * model here, once the evaluation set has run on it. Haiku 5.5 has no server-side fallback, so
- * a mode moved to it sets `fallback: false`.
+ * Mode routing (WP24.3, the owner's choice of 30 Nov 2026): Explain and the script check run on
+ * Haiku 5.5, after two evaluation runs on it (13.7). The story coach stays on Opus 5.5, as story
+ * allows no failures and Haiku had one in each run. Haiku 5.5 has no server-side fallback.
  */
 import type { PrompterMode } from './transport.ts';
 
@@ -21,6 +21,13 @@ const READ_ONLY: ModeSettings = {
   maxTokens: 16000,
   fallback: true,
 };
+/** Explain and the script check: the read-only settings on Haiku 5.5, with no fallback. */
+const EXPLAINING: ModeSettings = {
+  model: 'claude-haiku-5-5',
+  effort: 'low',
+  maxTokens: 16000,
+  fallback: false,
+};
 const BUILDING: ModeSettings = {
   model: 'claude-opus-5-5',
   effort: 'medium',
@@ -29,9 +36,9 @@ const BUILDING: ModeSettings = {
 };
 
 export const MODE_SETTINGS: Readonly<Record<PrompterMode, ModeSettings>> = {
-  explain: { ...READ_ONLY },
+  explain: { ...EXPLAINING },
   storyCoach: { ...READ_ONLY },
-  scriptCheck: { ...READ_ONLY },
+  scriptCheck: { ...EXPLAINING },
   showMeHow: { ...BUILDING },
   buildIt: { ...BUILDING },
 };
@@ -45,6 +52,5 @@ export const FALLBACK_MODELS: ReadonlySet<string> = new Set(['claude-opus-5-5'])
  * (WP24.3), and what the evaluation sends to try a model before then (13.7).
  */
 export function settingsOn(mode: PrompterMode, model: string): ModeSettings {
-  const settings = MODE_SETTINGS[mode];
-  return { ...settings, model, fallback: settings.fallback && FALLBACK_MODELS.has(model) };
+  return { ...MODE_SETTINGS[mode], model, fallback: FALLBACK_MODELS.has(model) };
 }

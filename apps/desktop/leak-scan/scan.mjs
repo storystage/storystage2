@@ -4,7 +4,7 @@
 //
 //   node scan.mjs <out folder> <fake server's log> [port]
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const [outDir, logFile, port = '9222'] = process.argv.slice(2);
@@ -69,7 +69,8 @@ writeFileSync(join(outDir, 'page.html'), html);
 writeFileSync(join(outDir, 'heap.heapsnapshot'), snapshot);
 socket.close();
 
-const requests = readFileSync(logFile, 'utf8')
+// The fake server writes its log on the first request, so no log means none reached it.
+const requests = (existsSync(logFile) ? readFileSync(logFile, 'utf8') : '')
   .trim()
   .split('\n')
   .filter(Boolean)

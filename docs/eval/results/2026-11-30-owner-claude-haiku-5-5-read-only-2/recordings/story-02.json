@@ -1,0 +1,232 @@
+{
+  "id": "story-02",
+  "source": "recorded",
+  "note": "Live run of story-02, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChYjv4xBWqSxL5rwk3QfR",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 381,
+              "cache_read_input_tokens": 29839,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 381,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQSwQkKEAgUGAI4AUIIdGhpbmtpbmcSDOdxd9fAkDuB9IWkLRoMzKcJRr9CGWGn6gUlIjCAXj+cwcSzWaGky6M6yc5H9R1Qwom7BoG12HVzilz+0aEo7qHqRwSOn/xPoFrcTt4q3giCvfKWmhZZzagOfBtx9jQ1pIw7D1hFaUl822QeVvdGVxc80wnQOwHZoUnxG35UACi6ZqcmV6janSg7ZbBCkLU7LfEObMq32nh6IdsowprrYtFqFtSjDq6LF0MFqPO8MW4Kw9Mw7cIvUSl8mAzCD9WzsCqK5lfsqn+TruxGgdN8ozPimepOoTUv61ZL10t2nBvayiFliFr2/JqDTIDMpqbNDmvIqEqMR23o6pJKniO1yfwqWuOkmI3189pD+gper8NnkuWi658MTkbxpzkU/ZRceAW10XdxokVlW86VW0wIKChwj/3AOuPBFBBE3lUls8ZzOe13P2KnO5+oKvUnh1/89v+Cd41iiTkLRaRw62zpocU9jopEyT8doI2WfkqhFH6XB9Hrn+zq3XDC6z4fsyeDQGmmhq10QNXZH13VakxIfafAu8QfV4xYpgKLq+h0paG38BV9ZgWvjibVZXdJmMExfDDGYvgOQh35fx0vH4NMUBW5UbjaDZfxYVBSQl+FlCLFI9nzd3nGcxz+gU6+TzC9vZjqvqDIwahOklTX+iLKmk/r0J2r7XTgPgoUWsnj4/E2w7R5oa6vuWGS7uHAXdnxogSjQ1uVN8ONl45KyDuVcbA8iCeBu4KbEngDlHEhDuFWDNsl1bKG4zETmcJsdSM2i5rpICRr2yTrKBbie6bKqUNSJzepoULtQTxXvfEjM9FQGtnIiSQF5khFof/ARz3aLJvI/PxZCVIdiiTx1BpLuzcn/bp3VW3czw1pd/eCiKocdUJ+Mh/BAjDbC4zqAJ5c9+JmOWMYJ7APhiITzOr2EBWTfv+4jiWjnFzJ2bIvp+fz6dCDYXqFXrntJ5P2i4KmmWAb6S4tkE98R7JhEJLOs032gOdWTsKNJALp0+uNco9suUQFguVP4JRyNs84ELI7d7wnYQFcAytkLax0hHBhoAAO7LbjtxyAV/6BTXrQiKtXe1NlhfFqZcTMW9aOZcyTSiqI6aI3Y2XhdwK7wERiGbhwCbHQUFEke/ovhH19lh/7UPjm06u8ZDX3XV/1FLcRK5PlF9HiBoA1Q+/IBPZfSKb9IDozjHDQiLlJvvMgzWotGwF5doZaRMl1Y3AfrUSNd1tvAmaJsYWo17MB3wgFZiYgZHlD4WOBT/fvayT+3eyh/27x+JnBKBhA98sq87NUMfwt2MAh4JUDgBca3hP+5yzhnGbL3dZHI7Z4GM2Rtj71EubpY6tI/1AdFHb+FsbVsnUDUEV62Fq0b4yQ3aWMDpN8QI0LiOvKdJctLvEfTyRes8YSowzOUssiQhXdHp/pbP2oC7CBXjmQ5SJuSfe8IAMFt+IFF8+gDWbYC8cKmJULiCyJ73vGh5dT+YJjnZV3W6E2rYpLqdQCjL3u4fwPWA5A1NqrLCticCTQFOyjb7aU5Z2L5uMzi4q2aP+MUu+QgZN+1FjDHfGPYrPSycgkZjdWcX/zWN52TQ3jL/fmpSjIe6wMsl3kA67NoA8x1hgB"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "Good,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " let"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "'s get"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " synopsis ready for"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " today. It"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "'s your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " story, so you"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "'"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ll write it y"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ourself."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " I can"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " help you think it"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " through. Tell me in your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " own words: who is your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " story about?"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "end_turn",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 381,
+            "cache_read_input_tokens": 29839,
+            "output_tokens": 261,
+            "output_tokens_details": {
+              "thinking_tokens": 205
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

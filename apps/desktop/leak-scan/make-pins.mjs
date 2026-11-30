@@ -21,8 +21,19 @@ export function canonical(value) {
 }
 
 const fixture = read('request.json');
+const shipped = read('../src-tauri/gate/pins.json');
+
+// The page asks for Explain on one model. If pins.json moves Explain to another, say so here,
+// as the gate would refuse the page's request and no request would reach the fake server.
+const harness = readFileSync(new URL('harness.js', here), 'utf8');
+const model = /^ {2}model: '([^']+)',$/m.exec(harness)?.[1];
+if (!shipped.modes.explain.models.includes(model)) {
+  const allowed = shipped.modes.explain.models.join(', ');
+  console.error(`harness.js asks for Explain on ${model}; pins.json allows ${allowed}.`);
+  process.exit(1);
+}
 const pins = {
-  ...read('../src-tauri/gate/pins.json'),
+  ...shipped,
   system: sha256(canonical(fixture.system)),
   tools: sha256(canonical(fixture.tools)),
   modeMessages: [sha256(fixture.modeMessage)],

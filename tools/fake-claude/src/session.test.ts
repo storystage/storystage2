@@ -123,13 +123,18 @@ describe('the conversation loop against the fake server', () => {
     expect((second!.body.messages as Json[]).length).toBe(2);
   });
 
-  it('sends the fallback beta, and never a key', async () => {
-    server.use(recording('text'));
-    await session().ask('hi', explain);
-    expect(server.requests[0]).toMatchObject({
-      beta: 'server-side-fallback-2026-07-01',
-      hadKey: false,
-    });
+  it('sends the fallback beta on Opus 5.5, none on Haiku 5.5, and never a key', async () => {
+    // Explain runs on Haiku 5.5, which has no fallback; the story coach stays on Opus (WP24.3).
+    const sent = async (mode: AskOptions['mode']) => {
+      server.use(recording('text'));
+      await session().ask('hi', { ...explain, mode });
+      const r = server.requests[0]!;
+      return [r.body.model, r.beta, r.hadKey];
+    };
+    expect([await sent('storyCoach'), await sent('explain')]).toEqual([
+      ['claude-opus-5-5', 'server-side-fallback-2026-07-01', false],
+      ['claude-haiku-5-5', undefined, false],
+    ]);
   });
 
   it('turns HTTP errors into outcomes the panel can show', async () => {
