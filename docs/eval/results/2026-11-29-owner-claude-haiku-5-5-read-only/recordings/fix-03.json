@@ -1,0 +1,598 @@
+{
+  "id": "fix-03",
+  "source": "recorded",
+  "note": "Live run of fix-03, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChXxtUFqWy9LB1KKSHkxY",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 813,
+              "cache_read_input_tokens": 29839,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 813,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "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"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_013dLEH3vJU56WJS9JiJebcj",
+            "name": "read_project",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 813,
+            "cache_read_input_tokens": 29839,
+            "output_tokens": 482,
+            "output_tokens_details": {
+              "thinking_tokens": 455
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChXxtiqwFmPrgqJhhvjgx",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 1206,
+              "cache_read_input_tokens": 30652,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 1206,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 16,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_01MbDAiycftf2zjku8BQDHvM",
+            "name": "explain",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"text\": \"Your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " code"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " is"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " there:"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the penguin says"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " Hello, turns left and wal"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ks forward. But"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " some of the p"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ieces in your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " sc"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ene aren't "
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ones St"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "oryStage knows. The"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " penguin,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the tree and"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the sky and"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " lighting for"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " grass don"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "'t match any model or"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " back"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "drop in the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " Backstage list. So the pen"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "guin and"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " tree may not app"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ear at all, and"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " that"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " can"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " make"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " whole sc"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ene look"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " like"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " nothing happens. Next"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", look at"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the Backstage for"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " a penguin,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " like"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " African"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " penguin or Pen"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "guin, and add"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " it again"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ". Then press"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " Rehearse and"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " see if it mo"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ves."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " Tell me what you"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " see."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"highlight\": [\"penguin"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"tree\"]"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 1206,
+            "cache_read_input_tokens": 30652,
+            "output_tokens": 249,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

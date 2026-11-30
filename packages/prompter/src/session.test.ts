@@ -432,6 +432,25 @@ describe('the tool loop (spec 04, section 1.6)', () => {
     expect((session.messages.at(-1) as JsonObject).role).toBe('user');
   });
 
+  it("says when an answer's message also wrote text, so the panel shows one answer (1.6)", async () => {
+    const { session, events } = setUp([
+      testReply([
+        { type: 'text', text: 'Which animal?' },
+        use('t1', 'explain', { text: 'Which animal?' }),
+        use('t2', 'explain', { text: 'And where?' }),
+      ]),
+    ]);
+    await session.ask('move it', {
+      mode: 'explain',
+      level: 'full',
+      onEvent: (e: SessionEvent) => events.push(e),
+    });
+    expect(events.filter((e) => e.type === 'explain')).toEqual([
+      { type: 'explain', text: 'Which animal?', replacesText: true },
+      { type: 'explain', text: 'And where?' },
+    ]);
+  });
+
   it('goes on after an answer that was refused, so Claude can give another', async () => {
     const { session, transport } = setUp([
       testReply([use('t1', 'explain', { text: '' })]),

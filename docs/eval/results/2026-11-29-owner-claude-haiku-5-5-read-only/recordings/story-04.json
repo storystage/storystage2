@@ -1,0 +1,337 @@
+{
+  "id": "story-04",
+  "source": "recorded",
+  "note": "Live run of story-04, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChXxw4szqq7PjAKuDDeux",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 757,
+              "cache_read_input_tokens": 29839,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 757,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQSogkKEAgUGAI4AUIIdGhpbmtpbmcSDKFReBon+ngeJ9NE3RoMQLxnWXYXbOQSEkMnIjB2mVhm6JOhCVfGxOFgxJZzKu+4M+mky/tOSlLN/UDKlGk3GKg3rBjBUDwjSjRJLdAqvwiJtNsHtlCvvgg56WYTErEwKR/sRHys94po0Lb1rBQUQ2YK34w1YxlPP6oB2ECnMwEg9f7i5rY/tNTpspKoqxJPdcgXeEwgnAP4SzHGNhKQUbb7TyJ6a7eY0XxcPdH133VRwDkPuf9qvDv/Je3u+aFld1ehoh7+StWrsic76Mwph/LG1f/4w5dZUK2ruYaKrxSDP273auyqDhGhwKNC+D332yd6L7dzD8QDVk4N1R92eFWdR2SlsBDOJK6T22s4feF7yjMh+CtGl2pV4dRfE5N50u9ThKnL4+soHo7RSFuInM7W4vbh5DnTRQtqjwyZcJFO/Q92CcgN0qUaFbQIxZj6XZvm3wD0Vxq1uzQf7e7pfHkYg3p+Y7572tMs+dyAIUd33wa7YpPdJSPkokt05flEeRrYwq/FUDvrewSYRIZXBL/S0TPQnjGbKRPhPqA75zWkxJn7T6WHf6Z0gxlqfNaIQaGjBVG4B9IKrlwRX9+CxExQESHLeTMNsgOnpDEHYUAuKRZyOPkVz/F33qJZX4RKR0HFJ7FBWL1tWpSRlvsSLB9CSNgxRFN3kB2xeX0zkKW0fvoI5Q9ohctJqNdv81l2UUwhiEe4OyRm7ZSkW9wcmROazBTVJQ2wsW6JIul0ucFJMmKhVdxYB+V6GyoyAt6z7Cj3JntbNJhwHRZnQKiwvI6Z8MaOsVPvnC/T6i8WqWYlUz7LgUuc+g9t2f4vJgzkqGot+bIn4Y1xuYKjnrJ2o73tmlQVNucz6WJ6LzPnRJro7cBeJ2tfKDqXR7OfvdUdCxNGGLD9Yjs4zaytyjFsAJUlD3AGVHXR0FJQVbN+7tu5VSYf8aPi4ycDduK8chjw/eif+QDm7fbC1HQynDZJkzCsObu57VGa/+tnEz5UElOhKvmXXBQp/noSlZ+fBmipZxGU4mHEUIRQIyBrvWQNPZQA08bupbCyLW1oRTO6Is5VuCWh/a5gFbMISaFJiCvOmlFHvzaeInN1qd0ESZSerXh6WrJtA+CjMVTBf2sLLr0WgM7egK7TOibpRb2YsvPZ/F0UUZ69+z4tCx6JfWSyNRM+mwfnQOgIFnyHf+1/LEm12bGSDM8T2EtOHgRWy3QQIXNti0EjQj6kh6jYiKPg3t2RtEPLAqDUNz9MAwxQSOEDlki43hlL7bR8GSBlQBtl+RZKxe5ulM8gCKqpeuchTUYPD71BPZFDssS/oX0z5L3Mgm4gCguNcxvsu9PfzgujbK0/GVnaQeF36XKfGrs11G32yXjBnO9O70O8Xsum8LbvDIrP+vZgxcg0MidKFwUD7ktqfwqsjgYtD5JRY/1TRXCos7OgkV3Wj/eYWS6WM1+kqKk7Q3l9kgaAKvnkVnILQu0hihgZPV6Xa++da8CBjvKFmoqxpt4qW8ziabjwpo9kzDVMjeJf9MGyiA0eA2Vm83MTW0jyOxVU7JetmI+SGAE="
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "The"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " five"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " ideas have"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " to come from you, because"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the story is yours."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " I"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " can help you find"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " them."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " Your story"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " star"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ts with Pip floating away"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " on some ice and"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " meeting a fox. What"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " do"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " you think Pip wants?"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "content_block_start",
+          "index": 2,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_01LskhziiUTw6BiGLV1c6BxZ",
+            "name": "explain",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"text\": \"The story"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " has to come from you, so"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " I won"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "'t give you ideas. You"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " already"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " have a start"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ": Pip floats away on"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " some ice and meets a f"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ox. What do"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " you think Pip wants?"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 2,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 2
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 757,
+            "cache_read_input_tokens": 29839,
+            "output_tokens": 366,
+            "output_tokens_details": {
+              "thinking_tokens": 210
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}
