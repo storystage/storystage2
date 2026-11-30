@@ -7,6 +7,7 @@
  */
 import { messages } from '@storystage/ui';
 import tips from '../../../../docs/learn/tips.json' with { type: 'json' };
+import { words } from '../strings.ts';
 import { nameOf, textOf } from './where.ts';
 
 export interface Tip {
@@ -20,6 +21,18 @@ export const TIPS: readonly Tip[] = tips;
 
 /** The tip D calls "the mic": the mic beside every place you write, named "Say it: Logline". */
 const MIC = 'the mic';
+
+/**
+ * A tip's heading: "Tip · Shot". The mic shows only its icon, so its tip is headed by the feature's
+ * name in Settings, "Tip · Talk to type" (D, 30 Nov).
+ */
+export const tipHeading = (tip: Tip): string =>
+  words.t('learn.tip', {
+    control:
+      tip.control === MIC
+        ? words.t('settings.talkToType')
+        : tip.control.charAt(0).toUpperCase() + tip.control.slice(1),
+  });
 
 /** Is `name` the control's name? The mic by its name's start, as each is named for its box. */
 function named(tip: Tip, name: string): boolean {

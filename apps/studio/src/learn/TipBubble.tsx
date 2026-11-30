@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useReadAloud } from '../speech/useReadAloud.ts';
 import { words } from '../strings.ts';
-import { placeTip, type TipAt } from './tips.ts';
+import { placeTip, tipHeading, type TipAt } from './tips.ts';
 import './learn.css';
 
 /**
@@ -19,9 +19,6 @@ import './learn.css';
  * it, since a screen reader hears only what's in it.
  */
 const dialogOpen = () => document.querySelector('.ss-scrim, [data-trigger]') !== null;
-
-/** The control's name as a heading: "Shot", "The mic". */
-const title = (control: string) => control.charAt(0).toUpperCase() + control.slice(1);
 
 export function TipBubble({
   watching,
@@ -38,10 +35,7 @@ export function TipBubble({
 }) {
   const [waiting, setWaiting] = useState(false);
   // Said in the live region once it shows, and taken away when it goes.
-  const said =
-    open && !waiting
-      ? `${words.t('learn.tip', { control: title(open.tip.control) })}. ${open.tip.say}`
-      : '';
+  const said = open && !waiting ? `${tipHeading(open.tip)}. ${open.tip.say}` : '';
   // Waits while a dialog is open, looking again every quarter second.
   useLayoutEffect(() => {
     if (!open) return;
@@ -126,7 +120,7 @@ function Bubble({ open, read, onDismiss }: { open: TipAt; read: boolean; onDismi
     reader.toggle(tip.say);
   }, [read, reader, tip.say]);
 
-  const heading = words.t('learn.tip', { control: title(tip.control) });
+  const heading = tipHeading(tip);
   return createPortal(
     <section
       ref={self}

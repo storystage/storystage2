@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import enGB from '../strings/en-GB.json' with { type: 'json' };
 import ui from '../../../../packages/ui/src/strings/en-GB.json' with { type: 'json' };
-import { placeTip, readTips, tipAt, TIP_DEFAULTS, TIPS, writeTips } from './tips.ts';
+import { placeTip, readTips, tipAt, TIP_DEFAULTS, tipHeading, TIPS, writeTips } from './tips.ts';
 
 // The first-time tips (decision 0077; Direction A 13c): each found by the name its control shows.
 
@@ -71,6 +71,12 @@ describe('first-time tips', () => {
       <div role="grid" aria-label="Cast and props"><div role="row" aria-label="Add penguin to frame 1.1">
       <span>penguin</span></div></div></aside>`);
     expect(at('span')?.tip.control).toBe('Sketches');
+  });
+
+  it('heads each tip by its control, and the mic by Talk to type (D, 30 Nov)', () => {
+    const named = (control: string) => TIPS.find((t) => t.control === control)!;
+    expect(tipHeading(named('Shot'))).toBe('Tip · Shot');
+    expect(tipHeading(named('the mic'))).toBe('Tip · Talk to type');
   });
 
   it('finds the mic beside any place you write, by its name', () => {
