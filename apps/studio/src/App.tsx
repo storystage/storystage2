@@ -717,7 +717,11 @@ export function App({
                   {...(phase.kind === 'studio' ? { film: () => studio.session.production() } : {})}
                 />
                 <ReportProblemCard host={host} models={models} />
-                <AboutCard version={host.version} credits={models.credits} />
+                <AboutCard
+                  version={host.version}
+                  credits={models.credits}
+                  openLink={host.openLink}
+                />
               </>
             }
             panels={{

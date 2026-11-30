@@ -1,8 +1,9 @@
 import { backstageId } from '@storystage/story-api';
 import { ThemeRoot } from '@storystage/ui';
-import { render, screen, within } from '@testing-library/react';
+import type { OpenLink } from '@storystage/host';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ShippedCredits } from '../stage/useModelSource.ts';
 import { AboutCard } from './AboutCard.tsx';
 
@@ -51,10 +52,14 @@ const CREDITS: ShippedCredits = {
   ],
 };
 
-function open(credits: ShippedCredits = CREDITS, version: string | null = '1.2.3') {
+function open(
+  credits: ShippedCredits = CREDITS,
+  version: string | null = '1.2.3',
+  openLink: OpenLink | null = null,
+) {
   render(
     <ThemeRoot>
-      <AboutCard version={version} credits={credits} />
+      <AboutCard version={version} credits={credits} openLink={openLink} />
     </ThemeRoot>,
   );
   return screen.getByRole('region', { name: 'About StoryStage' });
@@ -114,6 +119,29 @@ describe('AboutCard', () => {
     // A CC0 line has no links.
     const effects = within(dialog()).getByRole('list', { name: 'Sound effects' });
     expect(within(effects).queryAllByRole('link')).toEqual([]);
+  });
+
+  it('opens a link through the app when it can (spec 07 section 9.6a), keeping the link', async () => {
+    const user = userEvent.setup();
+    const openLink = vi.fn<OpenLink>(() => Promise.resolve(true));
+    await user.click(
+      within(open(CREDITS, '1.2.3', openLink)).getByRole('button', { name: 'Credits…' }),
+    );
+    const music = within(dialog()).getByRole('list', { name: 'Music' });
+    const licence = within(music).getByRole('link', { name: 'CC BY 4.0' });
+    const page = within(music).getByRole('link', {
+      name: 'Where it came from: Waves by Kevin MacLeod (CC BY 4.0)',
+    });
+    // The app opens it in the system's browser, so the page itself goes nowhere.
+    expect(fireEvent.click(licence)).toBe(false);
+    expect(fireEvent.click(page)).toBe(false);
+    expect(openLink.mock.calls).toEqual([
+      ['https://creativecommons.org/licenses/by/4.0/'],
+      ['https://incompetech.com/waves'],
+    ]);
+    // Still a link, showing where it goes.
+    expect(page.getAttribute('href')).toBe('https://incompetech.com/waves');
+    expect(page.getAttribute('target')).toBe('_blank');
   });
 
   it('says the credits come once the models have loaded, and closes', async () => {
