@@ -6,10 +6,14 @@
  *
  * The lists are the shipped Backstage's (`ModelSourceHandle.credits`), so a class's own models
  * aren't here: a film credits those it uses itself (spec 08 section 7).
+ *
+ * In the apps a link opens in the system's browser through the host's `openLink` (spec 07
+ * section 9.6a), as a new tab may not open there; in the browser version it's a plain link.
  */
 import type { Section, ShelfSoundKind } from '@storystage/backstage';
+import type { OpenLink } from '@storystage/host';
 import { Button, Dialog } from '@storystage/ui';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import type { ShippedCredits } from '../stage/useModelSource.ts';
 import { words } from '../strings.ts';
 
@@ -17,6 +21,8 @@ export interface AboutCardProps {
   /** The installed version (`HostInterface.version`); `null` in the browser version. */
   readonly version: string | null;
   readonly credits: ShippedCredits;
+  /** The host's `openLink`: the apps' way to open a link; `null` in the browser version. */
+  readonly openLink: OpenLink | null;
 }
 
 interface Line {
@@ -39,8 +45,21 @@ const KIND_WORDS: Readonly<Record<ShelfSoundKind, Key>> = {
   Effect: 'about.effects',
 };
 
-/** A link out of StoryStage, to a licence's deed or an item's own page. */
-function Out({ href, label, children }: { href: string; label?: string; children: string }) {
+/**
+ * A link out of StoryStage, to a licence's deed or an item's own page. It stays a link, showing
+ * where it goes, and in the apps `openLink` opens it.
+ */
+function Out({
+  href,
+  label,
+  openLink,
+  children,
+}: {
+  href: string;
+  label?: string;
+  openLink: OpenLink | null;
+  children: string;
+}) {
   return (
     <a
       className="st-credit-link"
@@ -48,13 +67,31 @@ function Out({ href, label, children }: { href: string; label?: string; children
       target="_blank"
       rel="noopener noreferrer"
       {...(label ? { 'aria-label': label } : {})}
+      {...(openLink
+        ? {
+            onClick: (e: MouseEvent) => {
+              e.preventDefault();
+              void openLink(href);
+            },
+          }
+        : {})}
     >
       {children}
     </a>
   );
 }
 
-function Credits({ id, title, lines }: { id: string; title: string; lines: readonly Line[] }) {
+function Credits({
+  id,
+  title,
+  lines,
+  openLink,
+}: {
+  id: string;
+  title: string;
+  lines: readonly Line[];
+  openLink: OpenLink | null;
+}) {
   return (
     <section className="st-credits-section" aria-labelledby={id}>
       <h3 id={id} className="st-credits-title">
@@ -64,9 +101,17 @@ function Credits({ id, title, lines }: { id: string; title: string; lines: reado
         {lines.map((l) => (
           <li key={l.id} className="st-credit">
             <span className="st-credit-text">{l.text}</span>
-            {l.licence && <Out href={l.licence.url}>{l.licence.name}</Out>}
+            {l.licence && (
+              <Out href={l.licence.url} openLink={openLink}>
+                {l.licence.name}
+              </Out>
+            )}
             {l.source && (
-              <Out href={l.source} label={words.t('about.page', { credit: l.text })}>
+              <Out
+                href={l.source}
+                label={words.t('about.page', { credit: l.text })}
+                openLink={openLink}
+              >
                 {words.t('about.pageShort')}
               </Out>
             )}
@@ -77,7 +122,7 @@ function Credits({ id, title, lines }: { id: string; title: string; lines: reado
   );
 }
 
-export function AboutCard({ version, credits }: AboutCardProps) {
+export function AboutCard({ version, credits, openLink }: AboutCardProps) {
   const [open, setOpen] = useState(false);
   const none = credits.models.length === 0 && credits.sounds.length === 0;
   return (
@@ -116,6 +161,7 @@ export function AboutCard({ version, credits }: AboutCardProps) {
                   id={`st-credits-${s.section}`}
                   title={words.t(SECTION_WORDS[s.section])}
                   lines={s.lines}
+                  openLink={openLink}
                 />
               ))}
               {credits.sounds.map((s) => (
@@ -124,6 +170,7 @@ export function AboutCard({ version, credits }: AboutCardProps) {
                   id={`st-credits-${s.kind}`}
                   title={words.t(KIND_WORDS[s.kind])}
                   lines={s.lines}
+                  openLink={openLink}
                 />
               ))}
             </>
