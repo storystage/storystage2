@@ -191,7 +191,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 40 of 71 items finished and 21 more started:
+**As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 41 of 71 items finished and 20 more started:
 
 - **Release candidate:** week 8 (14 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Pilot ends:** week 15 (1 Feb 2027). The plan says week 24.5 (9 Apr 2027).
@@ -288,7 +288,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP10c | Backstage from the Storyboard, set the stage from the storyboard (10.9, 10.10) | Interface | WP10a, WP3i, WP8, WP5b | 1.5 | wk 14.5 (29 Jan 2027) | 2.5 | 0.1 (15 Nov) |
 | WP12c | Learn: guided films and first-time tips (12.6) | Interface | WP7, WP10a, WP11b | 2 | wk 14.5 (29 Jan 2027) | 2 | started 29 Nov; ends about 14 Dec |
 | WP7p | Parameters and a character's own moves (7.14) | Interface | WP7, WP7c, WP6 | 1 | wk 14.5 (29 Jan 2027) | 3 | 0.3 (21–22 Nov) |
-| WP7s | Sound in the studio: the Sound view, the trim dialog, choosing a sound (7.17) | Interface | WP11s, WP7, WP7c | 2 | wk 14.5 (29 Jan 2027) | 2 | started 21 Nov; ends about 4 Dec |
+| WP7s | Sound in the studio: the Sound view, the trim dialog, choosing a sound (7.17) | Interface | WP11s, WP7, WP7c | 2 | wk 14.5 (29 Jan 2027) | 2 | 1.3 (21–29 Nov) |
 | WP7v | Copy and paste of blocks (7.15) | Interface | WP7, WP7c | 0.5 | wk 14.5 (29 Jan 2027) | 3.5 | 0.3 (21–22 Nov) |
 | WP13c | Prompter panel, storyboard tools, story coach, live eval | Prompter and speech | WP13b, WP10a, WP7 | 2 | wk 14.5 (29 Jan 2027) | **0 (critical)** | started 17 Nov; ends about 4 Dec |
 | WP11m | Sound: three tracks, playing, and the export's mix (11.7) | Screening room | WP11s, WP11b, WP6 | 2 | wk 14.5 (29 Jan 2027) | 2 | started 27 Nov; ends about 10 Dec |

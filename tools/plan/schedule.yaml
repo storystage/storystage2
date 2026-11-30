@@ -464,6 +464,7 @@ items:
     basis: Alice depth
     after: [WP11s, WP7, WP7c]
     started: 2026-11-21
+    finished: 2026-11-29
   - id: WP11b
     label: 'Screening room: rough cut, compare, titles, credits, captions'
     lane: Screening room
