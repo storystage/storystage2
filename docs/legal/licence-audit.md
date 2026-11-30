@@ -96,7 +96,7 @@ What the shipped Backstage holds, source by source. Signing off this audit signs
 
 <!-- shipped -->
 
-Generated from `backstage.json` at storystage/backstage-assets 4273996 (the commit `backstage.lock.json` pins) by `tools/backstage-sources/src/audit-cli.ts`, which also checks every item against section 2. Each item's own licence, credit line, page and date are in `backstage.json`.
+Generated from `backstage.json` at storystage/backstage-assets c52f9e6 (the commit `backstage.lock.json` pins) by `tools/backstage-sources/src/audit-cli.ts`, which also checks every item against section 2. Each item's own licence, credit line, page and date are in `backstage.json`.
 
 | Source | Licence | Models | For example |
 |---|---|---|---|
@@ -108,21 +108,21 @@ Generated from `backstage.json` at storystage/backstage-assets 4273996 (the comm
 | MakeHuman people | CC0-1.0 | 37 | Alfie, made with MakeHuman (CC0) |
 | NASA's own models (public domain) | public-domain | 16 | Gemini spacesuit by NASA/Michael D. Carbajal (public domain) |
 | Open Source Avatars | CC0-1.0 | 95 | Agnes by Polygonal Mind, 100Avatars (CC0) |
-| Poly by Google's models, via Poly Pizza | CC-BY-3.0 | 74 | Astronaut by Google, CC BY 3.0, via Poly Pizza, changed for StoryStage |
+| Poly by Google's models, via Poly Pizza | CC-BY-3.0 | 75 | Astronaut by Google, CC BY 3.0, via Poly Pizza, changed for StoryStage |
 | Poly Haven models | CC0-1.0 | 40 | Anthurium Botany 01 by Rob Tuytel and Rico Cilliers, Poly Haven (CC0) |
 | Poly Pizza | CC-BY-3.0 | 51 | Apple by jeremy, CC BY 3.0, via Poly Pizza, changed for StoryStage |
-| Poly Pizza | CC0-1.0 | 18 | Alarm clock by CreativeTrio (CC0), via Poly Pizza |
+| Poly Pizza | CC0-1.0 | 19 | Gingerbread by Polygonal Mind (CC0), via Poly Pizza; rigged for StoryStage |
 | Scottish Maritime Museum (on Sketchfab) | CC0-1.0 | 8 | Locomotive Headlamp, Scottish Maritime Museum (CC0) |
 | Sketchfab history models: museum scans and reconstructions | CC-BY-4.0 | 24 | Amphora - Egyptian duty roster by Allard Pierson, CC BY 4.0, via Sketchfab, changed for StoryStage |
 | Sketchfab history models: museum scans and reconstructions | CC0-1.0 | 24 | Acheulean Hand Axe (518a2) by RLA Archaeology (CC0), via Sketchfab |
-| Sketchfab, per item | CC-BY-4.0 | 26 | Old Village Granny by Imagine, CC BY 4.0, via Sketchfab; rigged and reduced for StoryStage, changed for StoryStage |
+| Sketchfab, per item | CC-BY-4.0 | 28 | Old Village Granny by Imagine, CC BY 4.0, via Sketchfab; rigged and reduced for StoryStage, changed for StoryStage |
 | Smithsonian Open Access | CC0-1.0 | 7 | Abraham Lincoln's Patent Model, Smithsonian National Museum of American History (CC0) |
 | Storybook cast, KayKit models and characters made from their parts | CC0-1.0 | 12 | Anansi, made from Barbarian by Kay Lousberg, KayKit (CC0) |
 | Styloo, Animals Asset Pack | CC0-1.0 | 7 | Butterfly by styloo, Animals Asset Pack (CC0) |
 | The Sun, the Moon and the planets, from Solar System Scope's textures | CC-BY-4.0 | 10 | Earth from a texture by Solar System Scope, CC BY 4.0, changed for StoryStage |
 | VRM Consortium (Seed-san) | VRM-PL-1.0 | 1 | Seed-san by VirtualCast, Inc. (VRM Public License 1.0), changed for StoryStage |
 | Vuena, Free Low-Poly Animals | CC0-1.0 | 3 | Owl by Popyca (Vuena), Free Low-Poly Animals (CC0) |
-| **All** | | **553** | |
+| **All** | | **557** | |
 
 <!-- /shipped -->
 
