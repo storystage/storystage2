@@ -179,12 +179,13 @@ describe('<storyboard_data> (section 2.6)', () => {
     });
   });
 
-  it("numbers each frame as its card does, \"2.3\", and none outside the running order", () => {
+  it('numbers each frame as its card does, "2.3", and none outside the running order', () => {
     const p = exampleProduction();
     const numbers = (q: Production) =>
-      (storyboardData(q, { scene: s1 }).frames as { id: string; number?: string }[]).map(
-        (f) => [f.id, f.number ?? null],
-      );
+      (storyboardData(q, { scene: s1 }).frames as { id: string; number?: string }[]).map((f) => [
+        f.id,
+        f.number ?? null,
+      ]);
     expect(numbers(p)).toEqual([
       ['f1', '1.1'],
       ['f2', '2.1'],
