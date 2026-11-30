@@ -1,0 +1,162 @@
+import { voiceFor, type AudioOut, type SpeechEngine } from '@storystage/speech';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readingVoice, ReadingVoiceContext, type ReadingVoice } from './readingVoice.ts';
+import { useReadAloud } from './useReadAloud.ts';
+
+// Learn's Read aloud (decision 0077) in StoryStage's own voices (0068), the owner's choices of
+// 30 Nov: a woman's voice in the device's accent; the browser's voice until the browser version
+// has downloaded the voices; the study's card unchanged (it passes no voice).
+
+afterEach(() => {
+  delete (globalThis as { speechSynthesis?: unknown }).speechSynthesis;
+  vi.useRealTimers();
+});
+
+function Reader({ text = 'Press Rehearse.' }: { text?: string }) {
+  const reader = useReadAloud();
+  if (!reader) return <p>No voice</p>;
+  return (
+    <button type="button" onClick={() => reader.toggle(text)}>
+      {reader.reading ? 'Stop reading' : 'Read aloud'}
+    </button>
+  );
+}
+
+function fakeVoice(kept: boolean, recorded: readonly string[] = []) {
+  const looked: { piece: string; base: string; accent: string }[] = [];
+  const asked: { text: string; base: string; accent: string }[] = [];
+  const engine: SpeechEngine & { dispose(): void } = {
+    sampleRate: 1000,
+    speak: async (text, v) => {
+      asked.push({ text, base: v.base, accent: v.accent });
+      return new Float32Array(2000);
+    },
+    dispose: vi.fn(),
+  };
+  const out: AudioOut = { play: vi.fn(), stop: vi.fn() };
+  const voice = readingVoice({
+    engine,
+    accent: () => 'american',
+    kept: async () => kept,
+    rest: 60_000,
+    out: () => out,
+    recordings: {
+      has: (accent) => recorded.length > 0 && accent === 'american',
+      get: async (piece, v) => {
+        looked.push({ piece, base: v.base, accent: v.accent });
+        return recorded.includes(piece) ? { samples: new Float32Array(3000), rate: 1500 } : null;
+      },
+    },
+  });
+  return { voice, engine, out, asked, looked };
+}
+
+const page = (voice: ReadingVoice | null) =>
+  render(
+    <ReadingVoiceContext value={voice}>
+      <Reader />
+    </ReadingVoiceContext>,
+  );
+
+/** A browser with one on-device voice, saying each utterance at once. */
+function browserVoice() {
+  const spoken: string[] = [];
+  const synth = {
+    getVoices: () => [
+      { voiceURI: 'v', name: 'Libby', lang: 'en-GB', localService: true, default: true },
+    ],
+    speak: (u: { text: string; onend: (() => void) | null }) => {
+      spoken.push(u.text);
+      queueMicrotask(() => u.onend?.());
+    },
+    cancel: vi.fn(),
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  (globalThis as { speechSynthesis?: unknown }).speechSynthesis = synth;
+  (globalThis as { SpeechSynthesisUtterance?: unknown }).SpeechSynthesisUtterance = class {
+    text: string;
+    voice: unknown = null;
+    lang = '';
+    onend: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor(text: string) {
+      this.text = text;
+    }
+  };
+  return spoken;
+}
+
+describe('Read aloud', () => {
+  it('reads in a woman’s voice of StoryStage’s own, in the device’s accent', async () => {
+    const { voice, asked, out } = fakeVoice(true);
+    page(voice);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Read aloud' }));
+    const woman = voiceFor('woman', 'american', 0);
+    await waitFor(() =>
+      expect(asked).toEqual([{ text: 'Press Rehearse.', base: woman.base, accent: 'american' }]),
+    );
+    expect(out.play).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Stop reading' })).toBeTruthy();
+    await waitFor(() => screen.getByRole('button', { name: 'Read aloud' }), { timeout: 4000 });
+  });
+
+  it('plays the recording, with no Kokoro and no browser voice on the device', async () => {
+    const { voice, asked, looked, out } = fakeVoice(false, ['Press Rehearse.']);
+    page(voice);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Read aloud' }));
+    const woman = voiceFor('woman', 'american', 0);
+    await waitFor(() => expect(out.play).toHaveBeenCalledWith(expect.any(Float32Array), 1500));
+    expect(looked).toEqual([{ piece: 'Press Rehearse.', base: woman.base, accent: 'american' }]);
+    expect(asked).toEqual([]);
+  });
+
+  it('offers Read aloud with no browser voice, where StoryStage’s are', async () => {
+    page(fakeVoice(true).voice);
+    expect(await screen.findByRole('button', { name: 'Read aloud' })).toBeTruthy();
+  });
+
+  it('reads in the browser’s voice until the voices are downloaded', async () => {
+    const spoken = browserVoice();
+    const { voice, asked } = fakeVoice(false);
+    page(voice);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Read aloud' }));
+    await waitFor(() => expect(spoken).toEqual(['Press Rehearse.']));
+    expect(asked).toEqual([]);
+  });
+
+  it('has no button with neither voice', async () => {
+    page(fakeVoice(false).voice);
+    expect(await screen.findByText('No voice')).toBeTruthy();
+    await act(async () => {});
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('reads in the browser’s voice with no StoryStage voice given, as the study’s card', async () => {
+    const spoken = browserVoice();
+    page(null);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Read aloud' }));
+    await waitFor(() => expect(spoken).toEqual(['Press Rehearse.']));
+  });
+
+  it('lets Kokoro go a while after the last reading, not while reading', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { voice, engine } = fakeVoice(true);
+    voice.busy();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(engine.dispose).not.toHaveBeenCalled();
+    voice.idle();
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(engine.dispose).not.toHaveBeenCalled();
+    voice.busy();
+    voice.idle();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(engine.dispose).toHaveBeenCalledTimes(1);
+  });
+});

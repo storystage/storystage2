@@ -31,6 +31,10 @@ Each film also has an `intro`, and a `done` line for when its last step is check
 - **Film 4's export:** what goes under the title follows the school's policy on names, so the step says "the way your teacher says".
 - **Checks S5 can't make from the film's state:** S5 tells D, and D rewrites the step. Film 1's `shot` step is the likeliest: a new frame's shot is already Medium, so the check looks for a change made since the step began.
 
+## Read aloud's recordings
+
+Read aloud plays each step's words, each film's `done` line and each tip from a recording in StoryStage's own voice (`apps/studio/src/learn/voice/`), made by `pnpm learn:voice`, since the voice takes too long to make as a learner waits. **After changing any words here,** ask S5 to run it (it needs Kokoro's files, `pnpm speech:fetch`, and about 15 minutes for every piece in both accents). `pnpm learn:voice --check` lists the words not recorded yet. Until they're recorded, changed words are made as the learner presses, more slowly, or read in the browser's voice.
+
 ## Tips
 
 Each tip has `control` (the control it's anchored to, by its visible name) and `say`. It shows once, the first time that control is used, with Read aloud and Got it. The list starts with the Storyboard, which film 1 uses, and adds the controls learners meet next.

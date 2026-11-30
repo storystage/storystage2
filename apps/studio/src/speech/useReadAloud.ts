@@ -1,53 +1,91 @@
 /**
- * Reading words aloud with an on-device voice (spec 06 section 3.3), for the study's task card and
- * Learn's step cards and tips. The browser's voices; with none, there's no Read aloud button.
+ * Reading words aloud when the learner presses for it (spec 06 section 3.3), for the study's task
+ * card and Learn's step cards and tips. Learn is given StoryStage's own voice through
+ * `ReadingVoiceContext` (decision 0077, with 0068's voices; `readingVoice.ts`): its words'
+ * recordings, else Kokoro where it's on the device, else the browser's on-device voice. The
+ * study's card isn't given it, so it reads in the browser's voice. With no voice, there's no
+ * button.
  */
 import type * as Speech from '@storystage/speech';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import type * as Bundled from './bundledSpeaker.ts';
+import { ReadingVoiceContext } from './readingVoice.ts';
 
-/** Reads a text aloud with an on-device voice (spec 06 section 3.3); none, and there's no button. */
+type Loaded = typeof Speech & typeof Bundled;
+
 export function useReadAloud() {
-  const [speech, setSpeech] = useState<typeof Speech | null>(null);
+  const bundled = useContext(ReadingVoiceContext);
+  const [speech, setSpeech] = useState<Loaded | null>(null);
   const [voices, setVoices] = useState<readonly SpeechSynthesisVoice[]>([]);
+  // Whether StoryStage's voices are on the device, as the reader opened.
+  const [kept, setKept] = useState(false);
   const stopping = useRef<(() => void) | null>(null);
   const [reading, setReading] = useState(false);
   useEffect(() => {
     const synth = globalThis.speechSynthesis;
-    if (!synth) return;
+    if (!synth && !bundled) return;
     let live = true;
-    void import('@storystage/speech').then((m) => live && setSpeech(m));
-    const read = () => setVoices(synth.getVoices());
+    void Promise.all([import('@storystage/speech'), import('./bundledSpeaker.ts')]).then(
+      ([m, b]) => live && setSpeech({ ...m, ...b }),
+    );
+    void bundled?.kept().then((k) => live && setKept(k));
+    const read = () => setVoices(synth?.getVoices() ?? []);
     read();
-    synth.addEventListener('voiceschanged', read);
+    synth?.addEventListener('voiceschanged', read);
     return () => {
       live = false;
-      synth.removeEventListener('voiceschanged', read);
+      synth?.removeEventListener('voiceschanged', read);
       // Stopped when the card closes.
       stopping.current?.();
     };
-  }, []);
+  }, [bundled]);
   const voice = speech ? speech.chooseVoice(voices) : null;
-  if (!speech || !voice) return null;
+  // Learn's own voice: its recordings in the device's accent, or Kokoro on the device.
+  const own = bundled && (kept || bundled.recordedIn(bundled.accent())) ? bundled : null;
+  if (!speech || (!own && !voice)) return null;
   return {
     reading,
     toggle(text: string) {
       if (stopping.current) {
         stopping.current();
-        stopping.current = null;
         setReading(false);
         return;
       }
-      const speaker = speech.browserSpeaker(
-        globalThis.speechSynthesis,
-        voice,
-        // The browser's utterance, which the speaker sets as its UtteranceLike says.
-        (text) => new SpeechSynthesisUtterance(text) as never,
-      );
-      setReading(true);
-      stopping.current = speech.readAloud(speaker, text, () => {
+      const browser = voice
+        ? speech.browserSpeaker(
+            globalThis.speechSynthesis,
+            voice,
+            // The browser's utterance, which the speaker sets as its UtteranceLike says.
+            (text) => new SpeechSynthesisUtterance(text) as never,
+          )
+        : null;
+      let speaker: Speech.Speaker;
+      if (own) {
+        const reading = speech.voiceFor('woman', own.accent(), 0);
+        const mine = speech.bundledSpeaker({
+          recorded: (piece) => own.recorded(piece, reading),
+          engine: kept ? own.engine : null,
+          voice: reading,
+          out: own.out(() => speech.webAudioOut()),
+          browser,
+        });
+        mine.prepare(speech.speakable(text));
+        own.busy();
+        speaker = mine;
+      } else speaker = browser!;
+      const end = () => {
         stopping.current = null;
+        own?.idle();
+      };
+      setReading(true);
+      const stop = speech.readAloud(speaker, text, () => {
+        end();
         setReading(false);
       });
+      stopping.current = () => {
+        stop();
+        end();
+      };
     },
   };
 }

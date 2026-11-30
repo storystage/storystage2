@@ -58,6 +58,9 @@ import { TalkToType, TalkToTypeCard, type DictationMaker } from './speech/talkTo
 import { useModelSource } from './stage/useModelSource.ts';
 import { useVoices } from './speech/useVoices.ts';
 import { accentSetting } from './speech/accentSetting.ts';
+import { KOKORO_PLACES, KOKORO_RATE } from './speech/kokoroPlaces.ts';
+import { readingVoice, ReadingVoiceContext } from './speech/readingVoice.ts';
+import { SharedEngine } from './speech/sharedEngine.ts';
 import { VoicesCard } from './speech/VoicesCard.tsx';
 import type { VoicesOptions } from './speech/voices.ts';
 import { words } from './strings.ts';
@@ -247,6 +250,31 @@ export function App({
   const mix = mixOf(studio.production);
   useEffect(() => soundOut.setMix(mix), [soundOut, mix]);
   useEffect(() => () => soundOut.close(), [soundOut]);
+  // One Kokoro for speak lines and Learn's Read aloud, loaded at the first line either asks for
+  // and let go once neither is using it.
+  const [kokoro] = useState(
+    () =>
+      new SharedEngine(
+        () => import('@storystage/speech').then((m) => new m.KokoroEngine(KOKORO_PLACES)),
+        KOKORO_RATE,
+      ),
+  );
+  // Learn reads in StoryStage's own voice (decision 0077; the owner's choices of 30 Nov): the
+  // apps bundle it; the browser version has it once the learner has downloaded it for speak lines.
+  const [learnVoice] = useState(() =>
+    readingVoice({
+      engine: kokoro.user(),
+      accent: accentSetting.get,
+      kept:
+        host.version === null
+          ? () =>
+              import('@storystage/speech')
+                .then((m) => m.kokoroToDownload(KOKORO_PLACES))
+                .then((left) => left === 0)
+          : () => Promise.resolve(true),
+    }),
+  );
+  useEffect(() => () => learnVoice.dispose(), [learnVoice]);
   // Speak lines' voices, for Rehearse and the export: asleep away from those two tabs.
   const voices = useVoices(
     studio.production,
@@ -256,6 +284,7 @@ export function App({
       browser: host.version === null,
       accent: accentSetting.get,
       context: () => soundOut.get()?.speechContext() ?? null,
+      engine: () => kokoro.user(),
       ...makeVoices,
     },
   );
@@ -808,13 +837,18 @@ export function App({
             }}
           />
           {/* Not during a study task, which logs Learn as help (spec 14 section 6). */}
-          {phase.kind === 'studio' && !study.session && !overlayOpen && <StepCard guide={guide} />}
-          <TipBubble
-            watching={tips.watching}
-            open={tips.open}
-            read={tips.settings.read}
-            onDismiss={tips.dismiss}
-          />
+          {/* Learn reads in StoryStage's own voice; the study's card keeps the browser's. */}
+          <ReadingVoiceContext value={learnVoice}>
+            {phase.kind === 'studio' && !study.session && !overlayOpen && (
+              <StepCard guide={guide} />
+            )}
+            <TipBubble
+              watching={tips.watching}
+              open={tips.open}
+              read={tips.settings.read}
+              onDismiss={tips.dismiss}
+            />
+          </ReadingVoiceContext>
         </TalkToType>
       </SketchSourceProvider>
       {setup.wizard}
