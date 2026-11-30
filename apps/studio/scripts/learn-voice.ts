@@ -108,8 +108,7 @@ const server = await createServer({
   root: STUDIO,
   ...(args.cache ? { cacheDir: args.cache } : {}),
   // Kokoro's files from --speech; the studio's own plugin passes on what it hasn't got.
-  // Served only: without its build step, which closing the server would run, copying them all.
-  plugins: args.speech ? [{ ...shippedSpeech(resolve(args.speech)), closeBundle: undefined }] : [],
+  plugins: args.speech ? [shippedSpeech(resolve(args.speech))] : [],
   server: { port: 4199, strictPort: false },
   logLevel: 'warn',
 });
