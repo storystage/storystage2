@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { newCall, newControl } from './build.ts';
-import { canDrop, placeAfter, placeBefore } from './drop.ts';
+import type { Expression } from '@storystage/ast';
+import { canDrop, placeAfter, placeBefore, questionPlaces, valuePlacesIn } from './drop.ts';
 import { call, field, ID, mint, num, scene, text } from './testing.ts';
+import { word } from './words.ts';
 
 const program = scene();
 const end = { kind: 'statement', parent: ID.main, slot: 'body', index: 2 } as const;
@@ -138,6 +140,49 @@ describe('value places', () => {
 
   it('refuse to move a statement into a value', () => {
     expect(canDrop(program, amount, { existing: ID.say })).toMatchObject({ ok: false });
+  });
+});
+
+describe('where a question goes (the owner’s choice of 30 Nov)', () => {
+  const distance = (): Expression => ({
+    id: mint(),
+    kind: 'functionCall',
+    target: field(ID.cat),
+    callee: { kind: 'story', name: 'getDistanceTo' },
+    args: { other: field(ID.chair) },
+    details: {},
+  });
+
+  it('is any value in the code, in reading order, a value inside a value too', () => {
+    const inside = scene([call(field(ID.cat), 'move', { amount: distance() })]);
+    const places = valuePlacesIn(inside, ID.main).map(
+      (p) =>
+        `${p.node === ID.say ? 'say' : p.node === ID.move ? 'move' : 'other'} ${p.slot} ${p.param ?? ''}`,
+    );
+    expect(places.slice(0, 5)).toEqual([
+      'say target ',
+      'say args text',
+      'move target ',
+      'move args direction',
+      'move args amount',
+    ]);
+    // The distance's own target and its "other", inside the new move's amount.
+    expect(places.slice(5)).toEqual([
+      'other target ',
+      'other args amount',
+      'other target ',
+      'other args other',
+    ]);
+    expect(valuePlacesIn(inside, ID.say)).toEqual([]);
+  });
+
+  it('marks only the values a question fits', () => {
+    expect(questionPlaces(program, ID.main, distance())).toEqual([amount]);
+  });
+
+  it('has words for a question dropped where it can’t go', () => {
+    expect(word('drop.questionHere')).toMatch(/^A question goes into a value/);
+    expect(word('drop.questionNowhere')).toMatch(/^A question goes into a value/);
   });
 });
 

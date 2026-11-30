@@ -6,8 +6,9 @@
  * `checkProgram`. It refuses only for a problem the drop itself would make, so something wrong
  * elsewhere in a program never stops a learner putting a block down.
  */
-import { applyAll, EditRefused, isStatement } from '@storystage/ast';
+import { applyAll, childrenOf, EditRefused, isStatement } from '@storystage/ast';
 import type {
+  AstNode,
   EditOperation,
   Expression,
   NodeId,
@@ -56,6 +57,52 @@ function placeOf(program: Program, node: NodeId, after: boolean): StatementPlace
     slot: at.slot as StatementSlot,
     index: after ? at.key + 1 : at.key,
   };
+}
+
+/** What holds a name, not a value: never somewhere a question goes. */
+const NOT_VALUES: ReadonlySet<string> = new Set(['loopItem', 'parameter']);
+
+function valuesIn(node: AstNode, out: ValuePlace[]): void {
+  // A field is one value, "cat": the `this` it hangs from isn’t a value of its own.
+  if (node.kind === 'fieldRef') return;
+  for (const child of childrenOf(node)) {
+    if (!isStatement(child.node) && !NOT_VALUES.has(child.node.kind))
+      out.push({
+        kind: 'value',
+        node: node.id,
+        slot: child.slot,
+        ...(child.key === null ? {} : { param: String(child.key) }),
+      });
+    valuesIn(child.node, out);
+  }
+}
+
+/**
+ * Every value in a method's or event's code that a question could take the place of, in reading
+ * order: each statement's values, and each value inside a value (spec 14, 3c.1). These are the
+ * places the editors draw as pills or chips.
+ */
+export function valuePlacesIn(program: Program, method: NodeId): ValuePlace[] {
+  const at = indexOf(program).get(method)?.node;
+  if (!at || (at.kind !== 'method' && at.kind !== 'listener')) return [];
+  const out: ValuePlace[] = [];
+  for (const statement of at.body) valuesIn(statement, out);
+  return out;
+}
+
+/**
+ * The values in a method that `question` fits, so an editor can mark each while it's dragged
+ * (the owner's choice of 30 Nov; spec 14, 3c.4). Empty if it fits none: then the editor says
+ * `drop.questionNowhere` when it's dropped, and `drop.questionHere` when it's dropped
+ * anywhere else.
+ */
+export function questionPlaces(
+  program: Program,
+  method: NodeId,
+  question: Expression,
+  options: DropOptions = {},
+): ValuePlace[] {
+  return valuePlacesIn(program, method).filter((at) => canDrop(program, at, question, options).ok);
 }
 
 /**

@@ -40,7 +40,9 @@ import {
   methodTitleIn,
   type StatementPlace,
   type ValuePlace,
+  questionPlaces,
   readyFor,
+  valuePlacesIn,
   word,
 } from '@storystage/story-api/editing';
 import type { Expression } from '@storystage/ast';
@@ -113,6 +115,8 @@ function firstMethod(program: Program): NodeId | null {
 
 /** How long the pointer stays on a place during a drag before the place is checked. */
 const SETTLE_MS = 60;
+/** How long the words stay up when a question goes back: long enough to read twice. */
+const NOTE_MS = 8000;
 
 /** A drag's place as one string: a statement place, or a value a question would replace. */
 const anyKey = (p: Place) => (p.kind === 'statement' ? placeKey(p) : `value:${valueKey(p)}`);
@@ -216,6 +220,9 @@ export class TileEditor implements CodeEditor {
   private picking = false;
   /** Learn's "Show me where": a dashed drop line and its words (decision 0077). */
   private hint: DropHint | null = null;
+  /** Why a question went back, shown over the code until `NOTE_MS` pass or something is moved. */
+  private note: string | null = null;
+  private noteTimer: ReturnType<typeof setTimeout> | null = null;
 
   private readonly options: TileEditorOptions;
 
@@ -258,6 +265,7 @@ export class TileEditor implements CodeEditor {
     this.root?.unmount();
     this.host = this.root = this.element = this.stop = null;
     this.menu = this.moving = this.pending = this.fresh = this.hint = null;
+    this.say(null);
     return view;
   }
 
@@ -553,10 +561,7 @@ export class TileEditor implements CodeEditor {
     const question = item.tab === 'questions';
     const node = newCall(program, target, item.callee, question, mint);
     if (question) {
-      if (!this.pill) {
-        this.host!.announce(t('needsValue'));
-        return;
-      }
+      if (!this.pill) return this.say(t('needsValue'));
       this.begin(node, this.pill.place);
       return;
     }
@@ -681,12 +686,17 @@ export class TileEditor implements CodeEditor {
         const node = this.fresh;
         const ask = this.freshAsk;
         const at = this.moving?.at ?? this.moving?.value;
+        const fits = this.moving?.fits;
         this.fresh = null;
         this.freshAsk = null;
         this.moving = null;
         if (drop && node && at) {
           if (ask && at.kind === 'statement') this.askFirst(ask, at);
           else this.begin(node, at);
+        } else if (drop && node && !isStatement(node)) {
+          // A question dropped where it can't go goes back, and says why (the owner's choice of
+          // 30 Nov): before, nothing on screen did, and it looked broken.
+          this.say(word(fits && fits.size > 0 ? 'drop.questionHere' : 'drop.questionNowhere'));
         } else this.render();
       },
     };
@@ -695,9 +705,45 @@ export class TileEditor implements CodeEditor {
   private startFresh(node: Statement | Expression): void {
     this.fresh = node;
     this.startDrag(node.id);
+    if (!isStatement(node)) this.markFits(node);
+  }
+
+  /**
+   * A question being dragged: every value in the method it fits is marked (the owner's choice of
+   * 30 Nov). Worked out after the drag's first frame, so the ghost starts at once, and the
+   * answers are kept as each place's verdict, so the one under the pointer lights up at once too.
+   */
+  private markFits(question: Expression): void {
+    setTimeout(() => {
+      const host = this.host;
+      if (!host || this.fresh !== question || !this.moving || this.method === null) return;
+      const program = host.program();
+      const places = questionPlaces(program, this.method, question, this.options);
+      const fits = new Set(places.map(valueKey));
+      for (const at of valuePlacesIn(program, this.method))
+        this.verdicts.set(anyKey(at), fits.has(valueKey(at)));
+      this.moving = { ...this.moving, fits };
+      this.render();
+    }, 0);
+  }
+
+  /** Shows `words` over the code for a while and says them, or puts them away with `null`. */
+  private say(words: string | null): void {
+    if (this.noteTimer) clearTimeout(this.noteTimer);
+    this.noteTimer = null;
+    this.note = words;
+    if (words === null) return;
+    this.host?.announce(words);
+    this.noteTimer = setTimeout(() => {
+      this.noteTimer = null;
+      this.note = null;
+      this.render();
+    }, NOTE_MS);
+    this.render();
   }
 
   private startDrag(node: NodeId): void {
+    this.say(null);
     this.moving = { node, at: null, stops: [] };
     this.over = null;
     this.verdicts = new Map();
@@ -1026,6 +1072,7 @@ export class TileEditor implements CodeEditor {
                 focus={this.focusKey}
                 highlights={this.highlights}
                 hint={this.hint}
+                note={this.note}
                 {...(this.options.onRowDrawn ? { onRowDrawn: this.options.onRowDrawn } : {})}
                 moving={this.moving}
                 onFocus={(key, pill) => {

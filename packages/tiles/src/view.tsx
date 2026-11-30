@@ -99,6 +99,11 @@ export interface Moving {
   readonly at: StatementPlace | null;
   /** A question dragged from the palette: the value it would replace, outlined, or null. */
   readonly value?: ValuePlace | null;
+  /**
+   * A question dragged from the palette: every value it fits (`valueKey`s), each marked while it's
+   * dragged so it's plain where it can go (the owner's choice of 30 Nov). Null until worked out.
+   */
+  readonly fits?: ReadonlySet<string> | null;
 }
 
 /** A value place as one string, for the pill that shows it (`data-place`). */
@@ -134,6 +139,11 @@ export interface ViewProps extends ViewHandlers {
   readonly moving: Moving | null;
   /** Learn's "Show me where": drawn as a dashed drop line with its words, unless moving. */
   readonly hint?: DropHint | null;
+  /**
+   * Why a question went back (it goes into a value), shown over the code for a while. Drawing
+   * only: the editor announces the same words.
+   */
+  readonly note?: string | null;
   /** Told each time a row is drawn, not when one is skipped (spec 14, 3h). */
   readonly onRowDrawn?: (node: NodeId) => void;
 }
@@ -738,7 +748,7 @@ interface Pending {
 
 /** The open method, or a note when none is open. */
 export function TilesView(props: ViewProps) {
-  const { program, method, focus, highlights, moving, hint } = props;
+  const { program, method, focus, highlights, moving, hint, note } = props;
   const { words } = props;
   const describe = useMemo(() => describer(program, words), [program, words]);
   const shared = useMemo(
@@ -833,6 +843,20 @@ export function TilesView(props: ViewProps) {
     pill?.classList.add('tl-drop-target');
     return () => pill?.classList.remove('tl-drop-target');
   }, [value, program]);
+
+  // A dragged question marks every value it fits, so it's plain where it can go, not only once
+  // the pointer is on one (the owner's choice of 30 Nov).
+  const fits = moving?.fits;
+  useLayoutEffect(() => {
+    if (!fits || fits.size === 0 || !tree.current) return;
+    const marked = [...tree.current.querySelectorAll<HTMLElement>('[data-place]')].filter((pill) =>
+      fits.has(pill.dataset['place']!),
+    );
+    for (const pill of marked) pill.classList.add('tl-drop-fits');
+    return () => {
+      for (const pill of marked) pill.classList.remove('tl-drop-fits');
+    };
+  }, [fits, program]);
 
   // Dragging: a pointer pressed on a row (or a touch on its grip) becomes a drag once it moves.
   useEffect(() => {
@@ -1072,6 +1096,15 @@ export function TilesView(props: ViewProps) {
   const titleId = `tl-title-${method}`;
   return (
     <div className="tl-code" ref={code}>
+      {note ? (
+        // Over the title, so nothing moves when it comes or goes, and kept in sight when the code
+        // is scrolled.
+        <div className="tl-drop-note-place">
+          <p className="tl-drop-note" aria-hidden="true">
+            {note}
+          </p>
+        </div>
+      ) : null}
       <div className="tl-title">
         <span id={titleId}>
           {listener ? header(listener) : found.title}
