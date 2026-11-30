@@ -28,6 +28,17 @@ describe('the Tauri host', () => {
     expect((await tauriHost(invoke, native)).backstageFolder).not.toContain('example.com');
   });
 
+  it('opens credit links through the native layer', async () => {
+    const asked: unknown[] = [];
+    const invoke = async (command: string, args?: unknown): Promise<unknown> => {
+      if (command === 'open_link') return void asked.push(args);
+      return answering('1.4.2')(command);
+    };
+    const host = await tauriHost(invoke, native);
+    expect(await host.openLink?.('https://kenney.nl/assets')).toBe(true);
+    expect(asked).toEqual([{ url: 'https://kenney.nl/assets' }]);
+  });
+
   it('keeps files for sure, as the native store is never cleared by a browser', async () => {
     const host = await tauriHost(answering('1.4.2'), native);
     expect(await host.storagePersistent()).toBe(true);
@@ -121,6 +132,10 @@ describe('the browser host', () => {
 
   it('has no speech models', () => {
     expect(browserHost.speech).toBeNull();
+  });
+
+  it('leaves links to the browser, as a plain link opens a new tab', () => {
+    expect(browserHost.openLink).toBeNull();
   });
 });
 

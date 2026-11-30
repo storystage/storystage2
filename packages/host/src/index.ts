@@ -9,6 +9,7 @@ export * from './class-backstage.ts';
 export * from './class-folders.ts';
 export * from './files.ts';
 export * from './host.ts';
+export * from './links.ts';
 export * from './policy.ts';
 export * from './speech.ts';
 export * from './store.ts';

@@ -35,6 +35,7 @@ fn main() {
         "policy_in_force",
         "app_version",
         "backstage_folder",
+        "open_link",
         "prompter_send",
         "prompter_cancel",
         "prompter_status",

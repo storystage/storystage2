@@ -10,6 +10,7 @@ mod android_assets;
 mod backstage;
 mod classes;
 mod key_dialog;
+mod links;
 mod picker;
 mod prompter;
 mod speech;
@@ -52,7 +53,8 @@ pub fn run() {
     // Speak line's engine and whisper.js, from the app itself (spec 06, 1.11 and 4.6).
     let mut context = tauri::generate_context!();
     speech_files::SpeechAssets::wrap(&mut context);
-    let builder = tauri::Builder::default();
+    // Opens About's credit links in the system's browser, from Rust only (links.rs).
+    let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
     #[cfg(target_os = "android")]
     let builder = builder
         .plugin(tauri_plugin_managed_config::init())
@@ -98,6 +100,7 @@ pub fn run() {
             policy_in_force,
             app_version,
             backstage::backstage_folder,
+            links::open_link,
             prompter::prompter_send,
             prompter::prompter_cancel,
             prompter::prompter_status,

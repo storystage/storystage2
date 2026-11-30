@@ -11,6 +11,7 @@
 
 pub mod backstage_files;
 pub mod class_zip;
+pub mod credit_links;
 pub mod picked;
 
 use std::fs;

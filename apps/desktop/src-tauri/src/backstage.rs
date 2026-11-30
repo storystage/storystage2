@@ -24,7 +24,7 @@ pub fn backstage_folder() -> &'static str {
     }
 }
 
-fn read(app: &AppHandle, path: &str) -> Option<Vec<u8>> {
+pub(crate) fn read(app: &AppHandle, path: &str) -> Option<Vec<u8>> {
     // Inside the app's package on Android, read in place from Rust (src/android_assets.rs).
     #[cfg(target_os = "android")]
     {
