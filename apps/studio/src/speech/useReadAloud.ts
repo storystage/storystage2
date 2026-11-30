@@ -18,7 +18,7 @@ type Loaded = typeof Speech & typeof Bundled;
  * is there all the time, and loading the speech package as the studio started (on Android, with no
  * browser voice, since #872) left the apps' first seconds busy enough to lose a call's answer.
  */
-export function useReadAloud(shown = true) {
+export function useReadAloud(shown: boolean) {
   const bundled = useContext(ReadingVoiceContext);
   const [speech, setSpeech] = useState<Loaded | null>(null);
   const [voices, setVoices] = useState<readonly SpeechSynthesisVoice[]>([]);
