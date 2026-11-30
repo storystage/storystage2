@@ -714,6 +714,41 @@
     0 0 0 5px var(--tl-rehearse);
 }
 
+/* While a question is dragged, every value it fits (the owner's choice of 30 Nov): a white ring,
+   then a dashed ink outline, which keeps 3:1 against the ring on any tile. The one under the
+   pointer takes the solid outline above instead. */
+.tl-drop-fits {
+  box-shadow: 0 0 0 2px var(--tl-program);
+  outline: 2px dashed var(--tl-ink);
+  outline-offset: 2px;
+}
+
+.tl-drop-fits.tl-drop-target {
+  outline: none;
+}
+
+/* Why a question went back, for a few seconds: over the method's title, so nothing moves, and
+   kept at the top of the view when the code is scrolled. */
+.tl-drop-note-place {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 0;
+}
+
+.tl-drop-note {
+  position: absolute;
+  top: -6px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--tl-ink);
+  color: var(--tl-program);
+  font-weight: 600;
+}
+
 /* A value menu with nothing in it says why (7.17). */
 .tl-menu-note {
   color: var(--tl-ink-2);

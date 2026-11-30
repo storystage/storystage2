@@ -478,6 +478,10 @@ test('a question dragged from the palette goes into a value that takes it, and n
   await page.mouse.move(source.x + 10, source.y + 10);
   await page.mouse.down();
   await page.mouse.move(source.x + 60, source.y + 20, { steps: 5 });
+  // Every value it fits is marked from the start, before the pointer is on one (the owner's
+  // choice of 30 Nov); words aren't.
+  await expect(amount).toHaveClass(/tl-drop-fits/);
+  await expect(hello).not.toHaveClass(/tl-drop-fits/);
   // Words don't take a distance: no outline there, and no drop line anywhere.
   const words = (await hello.boundingBox())!;
   await page.mouse.move(words.x + 8, words.y + 8, { steps: 10 });
@@ -499,4 +503,31 @@ test('a question dragged from the palette goes into a value that takes it, and n
   await expect(
     item(page, 'cat move forward cat distance to chair how long 2 add detail'),
   ).toBeVisible();
+});
+
+test('a question dropped where it can’t go goes back and says why (the owner’s choice of 30 Nov)', async ({
+  page,
+}) => {
+  await open(page);
+  await chooseObject(page, 'cat');
+  await page.getByRole('tab', { name: 'Questions' }).click();
+  const source = (await page.getByRole('option', { name: 'cat distance to ???' }).boundingBox())!;
+  // Between two statements: a question never goes there.
+  const say = (await page.locator('[data-key="saystm"]').boundingBox())!;
+  await page.mouse.move(source.x + 10, source.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(say.x + say.width / 2, say.y + say.height + 2, { steps: 10 });
+  await page.waitForTimeout(150);
+  await expect(page.locator('.tl-drop-line')).toHaveCount(0);
+  await page.mouse.up();
+  const note = page.locator('.tl-drop-note');
+  await expect(note).toHaveText(
+    'A question goes into a value: drop it on one of the marked values.',
+  );
+  await expect(note).toBeInViewport();
+  expect(await last(page)).toBe(
+    'A question goes into a value: drop it on one of the marked values.',
+  );
+  await expect(page.locator('.tl-drop-fits')).toHaveCount(0);
+  await expect(item(page, 'cat say Hello add detail')).toBeVisible();
 });

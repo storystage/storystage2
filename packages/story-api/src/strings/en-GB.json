@@ -283,6 +283,8 @@
   "drop.blocksOnly": "Only a block that does something can go here.",
   "drop.valuesOnly": "A block that does something can’t go inside another block. Put it in a row of its own.",
   "drop.inside": "Blocks go inside a procedure or event, not on their own.",
+  "drop.questionHere": "A question goes into a value: drop it on one of the marked values.",
+  "drop.questionNowhere": "A question goes into a value, and no value here can take this one.",
   "answer.notANumber": "That isn’t a number. Type digits, like 2 or 0.5.",
   "answer.notWhole": "That needs a whole number, like 3.",
   "answer.portion": "That needs a number from 0 to 1.",
