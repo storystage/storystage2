@@ -183,7 +183,70 @@ test('M4: frame 1.1 is unlinked from its block and linked again, and shows when 
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-// Set the stage from the storyboard (10.10): first-frame sketches become models, by side, size,
-// facing, backdrop and shot, in one undo step; cast in later frames waits off stage. WP10c (S5),
-// after the Storyboard's Backstage (10.9).
-test.fixme('M4: the cast is placed from frame 1.1’s sketches in one undo step', () => {});
+// Set the stage from the storyboard (10.10, WP10c): the first frame's sketches go on the stage
+// where they're drawn, in one undo step, and cast in later frames waits just off stage. CI has
+// no shipped Backstage, so the cast are stand-ins (10.9), as on a device without the models; the
+// backdrop and the camera's shot, which need Backstage's sizes, are in the unit tests
+// (packages/staging/src/fromStoryboard.test.ts) and the manual script's section 4.
+test('M4: the cast is placed from frame 1.1’s sketches in one undo step', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/');
+  await page.getByRole('tab', { name: /Storyboard/ }).click();
+  await page.getByRole('textbox', { name: 'Title' }).fill('The Lost Key');
+  await page.getByRole('textbox', { name: 'Logline' }).fill('A shy owl must find a lost key.');
+  await page.getByRole('textbox', { name: 'Synopsis' }).fill('The owl finds the key, and home.');
+  await page.getByRole('button', { name: 'Add a scene' }).click();
+  await page.getByRole('textbox', { name: 'Heading' }).fill('Forest, night');
+  await page.getByRole('button', { name: 'Add a frame' }).click();
+
+  // The cast from the Storyboard's Backstage: the owl in frame 1.1, the fox only in frame 1.2.
+  await page.getByRole('button', { name: 'Cast', exact: true }).click();
+  for (const name of ['Owl', 'Fox']) {
+    await page.getByRole('textbox', { name: 'What is it?' }).fill(name);
+    await page.getByRole('button', { name: 'Stand it in for scene 1' }).click();
+    await expect(page.getByRole('row', { name: `Add ${name} to frame 1.1` })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Close Backstage' }).click();
+  await page.getByRole('row', { name: 'Add Owl to frame 1.1' }).click();
+  await page.getByRole('button', { name: 'Add a frame' }).click();
+  await page.getByRole('row', { name: 'Add Fox to frame 1.2' }).click();
+
+  // The first time the scene opens on the stage, the offer lists what the storyboard shows.
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  const offer = page.getByRole('region', { name: 'Set up this scene from your storyboard?' });
+  await expect(offer).toBeVisible({ timeout: 30_000 });
+  await expect(offer.getByRole('listitem')).toHaveText(['Owl', 'Fox, waiting just off stage']);
+  const objects = page.getByRole('region', { name: 'Objects in this scene' });
+  await expect(objects).toContainText('Nothing in this scene yet.');
+  const undo = page.getByRole('toolbar', { name: 'Undo and redo' });
+  const before = (await undo.getByRole('button', { name: /^Undo/ }).textContent()) ?? '';
+
+  // Place everything: both on the stage, the owl in the shot and the fox off it, as one step.
+  await offer.getByRole('button', { name: 'Place everything' }).click();
+  await expect(page.getByText('2 things from the storyboard are on the stage.')).toBeAttached();
+  await expect(offer).toHaveCount(0);
+  await expect(objects).toContainText('Stand-in Owl');
+  await expect(objects).toContainText('Stand-in Fox');
+  await expect(page.getByText('In this shot: owl', { exact: true })).toBeVisible();
+  await expect(undo.getByRole('button', { name: /^Undo/ })).toHaveText(
+    'Undo: Set up scene 1 from the storyboard',
+  );
+  const strip = page.getByRole('listbox', { name: 'Frames' });
+  await expect(strip.getByRole('option', { name: /Frame 1.1/ })).toContainText('Staged');
+
+  // One Undo takes it all off, and the offer waits behind Set up from storyboard.
+  await undo.getByRole('button', { name: /^Undo/ }).click();
+  await expect(objects).toContainText('Nothing in this scene yet.');
+  await expect(undo.getByRole('button', { name: /^Undo/ })).toHaveText(before);
+  await page.getByRole('button', { name: 'Set up from storyboard' }).click();
+  await expect(offer.getByRole('listitem')).toHaveText(['Owl', 'Fox, waiting just off stage']);
+
+  // Choose what to place: only what's ticked goes on.
+  await offer.getByRole('button', { name: 'Choose what to place' }).click();
+  await offer.getByText('Fox, waiting just off stage').click();
+  await offer.getByRole('button', { name: 'Place this one' }).click();
+  await expect(page.getByText('One thing from the storyboard is on the stage.')).toBeAttached();
+  await expect(objects).toContainText('Stand-in Owl');
+  await expect(objects).not.toContainText('Stand-in Fox');
+});
