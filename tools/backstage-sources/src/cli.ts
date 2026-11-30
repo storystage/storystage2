@@ -18,6 +18,6 @@ if (!dir || dir.startsWith('--') || (i > 0 && !only)) {
 }
 const report = await buildSources(dir, only ? { only } : {});
 console.log(
-  `${report.items} items built; ${report.sketches.written} sketches, ${report.sketches.flagged.length} to touch up. ` +
+  `${report.items} items built; ${report.takenOut.length} taken out; ${report.sketches.written} sketches, ${report.sketches.flagged.length} to touch up. ` +
     'See sources-report.md and sketches/touch-up.md.',
 );
