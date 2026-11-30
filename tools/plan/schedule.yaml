@@ -491,6 +491,7 @@ items:
     basis: Alice depth
     after: [WP3c, WP8]
     started: 2026-11-21
+    finished: 2026-11-30
   - id: WP11m
     label: "Sound: three tracks, playing, and the export's mix (11.7)"
     lane: Screening room

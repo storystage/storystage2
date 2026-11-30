@@ -191,7 +191,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 41 of 71 items finished and 20 more started:
+**As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 42 of 71 items finished and 19 more started:
 
 - **Release candidate:** week 8 (14 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Pilot ends:** week 15 (1 Feb 2027). The plan says week 24.5 (9 Apr 2027).
@@ -279,7 +279,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP7 | Production stage and Code editor, Blockly option B | Interface | WP5a, WP6, WP12b, WP4b | 4 | wk 10.5 (1 Jan 2027) | **0 (critical)** | 1.4 (8–17 Nov) |
 | WP14b | Speak line and narration (14.3) | Prompter and speech | WP14a, WP4b | 3 | wk 10.5 (1 Jan 2027) | 3 | started 8 Nov; ends about 4 Dec |
 | WP4c | Character actions, animation, faces (4.5, 4.6) | Stage | WP4b, WP5b, WP3c | 4 | wk 10.5 (1 Jan 2027) | 2 | 1 (8–14 Nov) |
-| WP11s | Sound: the Backstage shelf and importing sound files (11.7) | Backstage | WP3c, WP8 | 2 | wk 11.5 (7 Jan 2027) | 3 | started 21 Nov; ends about 4 Dec |
+| WP11s | Sound: the Backstage shelf and importing sound files (11.7) | Backstage | WP3c, WP8 | 2 | wk 11.5 (7 Jan 2027) | 3 | 1.4 (21–30 Nov) |
 | WP3i | Import into Backstage, in-app sketches, licence capture (3.11, 3.12) | Backstage | WP3c, WP10s, WP8 | 3 | wk 11.5 (7 Jan 2027) | 2.5 | started 8 Nov; ends about 4 Dec |
 | WP11b | Screening room: rough cut, compare, titles, credits, captions | Screening room | WP8, WP11a, WP12b | 3 | wk 11.5 (7 Jan 2027) | 2 | 0.4 (8–10 Nov) |
 | WP24b | Class set-up: pupil folders, class caps, log export (24.4–24.7) | Apps | WP24a, WP8, WP15k, WP13b | 3 | wk 12 (11 Jan 2027) | 1.5 | started 8 Nov; ends about 4 Dec |
@@ -766,7 +766,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
     (C)
 - [ ] 11.7 **Sound (0076):**
-    - **the Backstage sound shelf:** openly licensed effects and music, with their licences and credits (S4, with 3.12);
+    - **the Backstage sound shelf:** openly licensed effects and music, with their licences and credits (S4, with 3.12). Done 30 Nov: 331 sounds (backstage-assets#42 and #45);
     - **your own sound files:** picked with a plain file input on every host, as model packs and Alice worlds are (S5, with the import button; spec 05 section 6.5, file inputs, sound included: S8's PR), and imported into the film (S4), trimmed once on import in the studio's trim dialog (S5, 7.17); in the DPIA and the licences (D, 17.3);
     - **three tracks,** Speech, Music and Sound FX, each with its own volume;
     - **playing:** `playAudio` in Rehearse and on the stage, and music in Rehearse (S3); the runtime's `playAudio` timing (S2);
