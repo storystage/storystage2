@@ -1,0 +1,381 @@
+{
+  "id": "explain-03",
+  "source": "recorded",
+  "note": "Live run of explain-03, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChXxsCXGWLbQgijvvocyn",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 1087,
+              "cache_read_input_tokens": 29839,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 1087,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQSzwsKEAgUGAI4AUIIdGhpbmtpbmcSDIpw/EWJe6dcS/27khoMzde8mm+UEzvQ6bBKIjBKwuIbsk69EkLAW8gSpYVKv3Z7xqsVb8xaT38zZzn/BQs5MpA9ju3550+49VyGCYsq7AoIxiBSVR+iE2GkK1nFSKjzG6wnE78vCBQXIWgVFy3NWrMuXbPvilB32AVtsrFnUONSrZlP/wwm1Pj+YPFwm0m4oBUZIyDagTjTvgEf7Zq3ZmECbxzVOaHcfRFm3tsh6RJ+3+/Nrn8dvlJ2cZ+VZhVwEJoI+PGmA7FSNohwcsSfgVbFn0d6KXzwsBrSEqvZN0RQMQo67TLF15FVCdqN6Fbl4QMycAQv1E2XmchpK2jNM9Ex9Z2ufMoFywGzwmKY3npRmN9gkHnTTbGiQ2niJxnJi6FE+TQr6uYh57DXY/XOPKuVpuR9xn0fUQZ68kGvr/yn/I+M1rv2351W+jJalaBeHnuZMlfwAGGT9ubC5eVFWSsBVVAOwdM4iMFcZsnNoCZHHturZ70xgskqOxnmaPDkWPEKjRIvxqD6hasD1RfIM8kckMwwRO6VHZVEs7NSGajoBERgiVxSHWHHRaXFt8DzfBhvSeCvouMiEbLxU6b0WtqkcJjbzxHpdHvjNPL9mev+Ckwup9CTubqkdiMuk13xI5sO+4VHPV/RKy7dBqGb75X+Q3K1RQJBGpBQkUqkE319ts3KVuXD1s/u7od2fB6OySRAqpv2qWxU824gGeXdrOjbHTiof/nZLYWEXUYKtqF95nX0JvMC0d4PsLsCm25TPYYkOsFhcHBET4iNTFpgTLd8jsYOcCVUKE3H/8u3xU0dcwdg16r8J49SjlqupYqjDGgJGuq+19WoofAUWlXnSWJq6oROLT9i5pE3ecwMh+hNBaTtTSVH1l/H9gd33VlKhK/WzkJUv3oPEbW+f9ZdlsPBWF/enmX7BP2p5At+dXRGzhzbUXpGL7FQUjVr8dcNL6RuWELx/AiijJz4sGZJtG05kW4hfxnNWwUfFsfubUHX5P2djS+ETDmX+Ohn3WAMEdRMpt8rMzlPGbozW/QMMOKfCRlHo1z+cEOy/M6G1HAksXQ60iVdfZ4uds+kH9V96byGkab8vQubXFFJHU810+RyvCUzWpsa3TNPPDyfPmBiwgeQAtuYaA49rgH6x+NssG1mlabo52zVJ1CBMWQ/C+YuQZR3PFOLkAKZ+iYc49Y6g2sP+BhiNZmbp2NYcvqXKfsOFaQeaVnR4AzX6m95elWFjyrUNnj9FVL18htsZr9yKU/Em6MeS4hdgdBOzWq5EzD6tgeWCt9YP28YFrAu4q4hlixEzg68aBUZ5Aj4h0O5nrVAMkEUlWJXsvHFMzau4MC1w8e8NKF+4Dy045r0uxMSdj5hJVWdWyWVLTW1HNFsg27T8XHvgSFQ+EuM7meJfioimDAbSnVgNS15AHD6mrhgq3TzYrzBKx2j6qSvQ/THcyUmSJX/cEUyOz3037rkZJD00UGk6Jbfnve3Q5ei8rAlD56xD4mZCflkyI3JQqHn44RquSU/e03nOnfttDRZW7WE5PVthnM8uq+F7Z2RRUcr7csc7EVyeUrdn5a1uPlxlY4m6rqib/XiGEalJq/Nh0AhpoDNr57xpYgZBe2g5MK+GuCYng7NeJSmYw2bT5xne3TLWjt4bAgEU1guts7UK/Y7Td9In2G/q3u76qrnM56cbPaSIfklMiaUdb4Yc1afNMV+qOipKEnqc3q3/RwOYU2RFw7aOKrw1YGpV/UCqzT97+9Tt7tv/daXu3uDC1/9jcQmftA2s5KNQV7CVIPkR4B++ihCS0LCh+CZyL11bmNECNHT2CGoLDakGnGVn2qVHe5AIerx72FbwJdcsrgFpiw+n/EROusNFCxc8jLR3u0CgmQzQTiW3tF7p1B8nAZbZpmsjhUj3TDpkk+uXjte7oGRYK/EWPeUxJ3fhrU0qWan5D8nKuNlBMqBPxgB"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_01EQXGqouvze9vSCQXXkQQum",
+            "name": "explain",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"text\": \"Your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " penguin is a fl"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "yer, so it has"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " wing"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " blocks."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " Try these"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " steps."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " First, use the \\\"spread w"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ings\\\" block on the penguin"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " to"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " open its"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " wings. Then use a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " \\\"move\\\" block to"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " l"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ift it up, or move it for"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ward so"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " it loo"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ks like it is"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " flying. You can add"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " a \\\"w"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ait\\\" p"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ause between steps, and"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " \\\"fold wings\\\" block to"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " close"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " them again"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " when"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " it lands. Try it and"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " see how it loo"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ks!"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"highlight\": [\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "penguin\"]"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 1087,
+            "cache_read_input_tokens": 29839,
+            "output_tokens": 491,
+            "output_tokens_details": {
+              "thinking_tokens": 298
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

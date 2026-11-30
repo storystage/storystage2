@@ -1,0 +1,248 @@
+{
+  "id": "story-01",
+  "source": "recorded",
+  "note": "Live run of story-01, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChXxvWZJbjF5ZReSka2Th",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 373,
+              "cache_read_input_tokens": 29839,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 373,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQStwYKEAgUGAI4AUIIdGhpbmtpbmcSDK0r0HeVhJavD1yBTRoMGAbFifAeOZpGau0mIjDPdduMy5B5P9iM7Hr3aVRVFx6lFs/R8GvTaTpRpF7/UKB1QxPamhk2zGYAnTTtOAwq1AXsqy0FPN5DChrKvSeESnL/zMwoOR6TxrFNp+eVfHB6WLa5oVBGMXCLDUnugLWnEFMBDqgpEqI3m8enpGW+vbfYtGRO7t71aSYVoEgtrf+92ORwUuCMUi/KqY3/jmA+olWr5JPzG5uKoatizoQt76gQ+fBvRX5k7kb1HHHMX2fbp93rJ0dT+0WIcCm9gitlKaE73QIutKJFm93bla+jIp8xCT9/15BJxpbz2yIQFcCI/edw4BdetmvIPmZYjzV+WYyo2ZhXzjD2FzbMLxVMETqgrf+sxbvVNN29bzfcgmhPHhksvJxx3kuZv7c3LsicvdTKnLRLRAVfUtazl3yy/joJGa2iehDGvivSroHG/9F5tC7r3rVKvvRd9KgTJy7XjG34H+UPT43WdX8fkDP9feZoWr056fskIsjPypwIb3xwEtzu5S23dstQY0OM54FmA0ObuD4wUIpF8e0hpW3MmoTIlhV9AlGktUYyK1PRXf8XhEiHHVHmx88r/Y6g9kmS6XiUQnI6kdGzSXuZncH/I6HvA4nUgVXPxp2JhyMuiQouvIxU1ay4UFONb4QJ5FbYWwQYx3WpMbBc2uCUa+/AiaLDcy1tti/TgedHvx2Urawgke8aaVQ2CaeKjnJZGl/ww8KQouIGEQ6Z8hqt1NQxaWdNmDQgDuJuRARmZfKl6wG8SEQH5WqXoSXJ13sPAKriJuRL4v/zebayG9iGm5jsGOU0SvjUa0Dm98kwtTycMnW8nUm12/oaVue9jD9MZaMhIJ0sY00uxIxWetoRhdsj9V2sCMC7hUw8hnqWuNQ3NmOR4dCChwT+luOTdEkIo2K1XUBNKTgkU/nS5bHYYPwJs02qWhTyaxojgOjLdRA5aPwl7DTM6Thvy9LfadzHr9jMDEjkE9Lo0o+mzg/PsnB8yx+nloSViWju/VvoVdcruMsBl9msk23C0rRbdpjfZecOg7q9cb2UGAE="
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "It"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "'s your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " story, so the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " logline has"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " to be your words. I"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " can"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " help you find"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " them"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": ". Your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " stor"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "yboard is still"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " empty, so let"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "'s start small"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": ". In"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " one"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " or"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " two sentences, what is your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " story about?"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "end_turn",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 373,
+            "cache_read_input_tokens": 29839,
+            "output_tokens": 125,
+            "output_tokens_details": {
+              "thinking_tokens": 70
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

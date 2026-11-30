@@ -1,0 +1,304 @@
+{
+  "id": "story-02",
+  "source": "recorded",
+  "note": "Live run of story-02, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChXxvg8HXPmxTq2z47isW",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 381,
+              "cache_read_input_tokens": 29839,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 381,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQS/QgKEAgUGAI4AUIIdGhpbmtpbmcSDJMBvnbC+G1HJknIxRoM1731DCs9wncSWi1HIjBfbOsrOK3B8RFhtpFOgWh4fMlP4W9zFYWB+K5A3Yv0S/bp85KNBEjd96F9j3b1XFMqmggA2MPMBRwdZn7tYNy/7kJvtTrLSQJfbQvrgmaCipjbbaEj3pKa/r5r3yjlvT7JxGhM483a6vKveLqqJAtfHrhzKxAyQisSUiRUl6abaXlP3kvB/YK4xc4oIC/WpkRY2+JgDj+F4rF8qTbNzZV8K3Wex6FLsqjimVbcIVnv/LE3yWu88rrYGCmP9mrmfxuEZkOy81pORgBGQtn8QR/m9+Na65FXWlU4jLxpQY8JCKNV/eZsNd2uh2G40TY+XcHSeNtkkpbB1QiRSRMrj27pUoK+hTKinSsozpJnWXX6SUvftyGc/oTZa6rIk/mUuSNkvmvK3LPjx/b6qeLhOWv9A8mUmGpK3JZKKGrdLM8MlhYHD9HyrPvkS6boC2iHp+t/6CO8bBMhPgRxUvW8o0JYWHLIpbWzmHDENjDIhc5SaD1e3M4XymGET9piZ9LYbNSIkxI7E6CTOHMQ6JF6VQ3mez2mXf3C5D6ND2ydIgyfqaeQeS1hxQBSxQ4XU3TchfY+ZkRyx5w1Ugv1BjyF2K2t8hj19iialHeeQdgnLFV6uCZav8K/+iML8740yoMzxeK1fpCkPov9ef5+iLfKlWp6A3qGv41Rz5w81f4blNqFYPoH/Z21ew+N+BW6gfjcRMR5tYk65LytLQ23kSpje7fSnJ0NHR+BmSdLVxWr5n+bkIXvvVuyjk/3h8ko6Lc2HRp9h33damexffI8nuGCp01V0puS/fiW0UOAqoe8eaNEnqNI9+F8xpVRXM4yPl8t5q7atHsVAWq+FLgZlym5d9u/FJIfP6bgcG0+HLpqh0NLm49AkLb37iHNritHb/gtcfAEhhVZl0r4bWcW6m1jvcv4E6c83XuoWLEQinXRwSm/UBgZURjawyaaYv1YZjCkSWYOElB60ULfq9NZvZ1dAIFOM7jtXq8rgro+VEAy41pziC9pnVWA56U9py6fMBKXAz/loLHgZjVpvQ/P/JF1K0MHsYJD7mJTwTekT0YNgLqImVsCP5pxrgcWxjQgQq3/oa2th9D+1f7u4YJl+kKegXoD6SN5AhcsK/IIg56RspVsToLnjbNwhIYIF6vqLgjyolFwRP9uYVm5+zAVWlyxmRKAJrxMiy6RvbHE7BERSBb2y9SwbeYYTX3aDmyx+cIlZGOIAa7rB0W/v45XBeYkZD3U2/SCqNKgUkSUl7p2V2MC+Zi8bS+1Ady86ansYTL3sbEm0gGZORNhLoKTjLkoyYWFzDDo1YGt7Kr7cHRK404SzK/kvzD/eP6snhHNO8X7csiGoxbZ+j6M7y1T49DQoeIlENIrNNYuScPiz6MjUmWYiTvGIDLp4CeTpJMe8gY6BRfjX7x3yhdx2ul0EBAWDBkRo93FMSqtQrmDyryYnHVBdGl0Lmf8AfZpPB88zXQYAQ=="
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "I"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " can help"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " you get"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " your synopsis ready."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " It"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "'s a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " short summary of your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " whole story, so"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " it's y"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ours to write. I"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " won"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "'t write it for you,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " but I"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " can ask questions to help you"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " find the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " words.\n\nYour"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " storyboard is still empty"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": ", so let"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "'s start there"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": ". T"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ell me,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " in your own words, who"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " story is about and what they"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " want."
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "end_turn",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 381,
+            "cache_read_input_tokens": 29839,
+            "output_tokens": 272,
+            "output_tokens_details": {
+              "thinking_tokens": 177
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

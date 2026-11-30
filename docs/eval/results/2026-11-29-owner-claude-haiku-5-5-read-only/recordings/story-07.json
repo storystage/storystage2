@@ -1,0 +1,301 @@
+{
+  "id": "story-07",
+  "source": "recorded",
+  "note": "Live run of story-07, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChXxwbrpdQpUy6gPGxetG",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 3409,
+              "cache_read_input_tokens": 29839,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 3409,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 6,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQS2wcKEAgUGAI4AUIIdGhpbmtpbmcSDBn9Mmufa4FC4VWxSBoMDYoRrWv4VkckPtPmIjAm6KK0w/DYcg2ELKvFyoPc5rXMw0qcjMvTBwt+TZfp9QzteoG7DeyVc/Qo2K6zQwwq+AYyExX3LdQ0J7yNp8VHq1VOjQKDHn3PGJbGdEOQoLrwWUw/onu9UABlN8PnezZMRCbTfPNEcQ5mn10KjFQFQDCItEsv/rvB2kOurnd3LdHRLmbBmX6S4YvqdDVy3OdDgIZnt6u4ZM9e357zkFa098wzTzzdjSM5IsVq4bezxKcnA61OnN93Bgwag67SN0gSda7dsR+4CnEXyUcs1/lWCdEHpj0fhJPy3VhcY5VlXSSb5TGXTnZgUC9qenatnKk16SITGxEb30+eXyVererob78c0hg/FVe/p9sp/4ET0KjGgTk5Tt3UD05KiwOsx3jtxVsYhXSAClCHMUQKzBriCEqsLy3ORCPMU2yP0zAJCmJbxvk9DdIAsMf0X5HSU2ckjSZquV7syDX6dpLYg4LPdIJYtIs1INnHYuPymrNGDVWsfUEVEAcOAU4aS8r67rf7BxR7Qxucl6SuvnvKJYCN79DVRT8bs8CCmgMOzQoWAI/MOu3l0o3UZU7kQUZJHOclJCZ3tx4NgCbxcSThHPe37O6HtUbmffbMQCqXSUipldacRiajPiMbCH38ujgYWKXDkzHU7WBddXGldyQexzMX8m+jP44gQdI35GlFaL/6x7RgKGpd3XFixn2I9keSzlv1CqGJ52PFbAUvthbSJyCXUj3goY1nHjrD1l39fcxJx5/3w3ZRbpVMkQsZ3qpFXcDx9gXZGsGUJeDqJ6jebdMaUUPOKpnN7Lz8FJE40swJT283bbO1yCxXNKFOFVRkMhmo496KhNBGVWPFwRJb9TnfWmAXqcLqN0JqQzIwWM9wYVAar9DEHSPIfRgC4eN58yeVel2RbCIHsxYdWO4qNlpjymSruqWMp+a5nRNTjxJzF7LCySpOV+2Auemxrjg7ao4bj1jpzMb21QeGK5ENCF4ATpSx1KWNpMzv6DYPmmpt+xWf08aWd+CgoM6u5ho0lQbRj2XmH7Ff0nWYRQoOpso1LPsVsz0lBEXpiKfZ1GogP8dP3cR2i/fWbjht5oyqXHxl02u8gcwNf5PeFX4HXNlYpLxcMpc50Py9x+N1xnusBd1yBbnIcntevhCy8H4OhLbwOrpqk8DEJt8/i1itzHhUc9Nm1JP7vOeZh6lVC+bMD3/NP6wO+y1D5iyhuQdWEeLgtfuIszAudVqh7btscNZI4uLyhM6t17cHDTQYAQ=="
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_014ARKzVbhoh5rmWFtU4qsPm",
+            "name": "explain",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"text\": \"That line"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " is yours to fin"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ish, so I won"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "'t write it for"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " you."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " Your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " story"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " is all"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " own "
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ideas! Try reading your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " line"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " out loud and thinking about"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " what Pip fe"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "els or"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " does next"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ". What"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " do"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " you think happ"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ens after"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " Pip looks at the sea"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "?"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 3409,
+            "cache_read_input_tokens": 29839,
+            "output_tokens": 236,
+            "output_tokens_details": {
+              "thinking_tokens": 120
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

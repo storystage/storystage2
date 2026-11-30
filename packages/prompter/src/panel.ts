@@ -257,6 +257,18 @@ export class PrompterPanel<S extends string = string> {
     else this.#add({ kind: 'reply', text, done: false });
   }
 
+  /**
+   * Takes away the reply being written, before it is marked done, so a screen reader never reads
+   * it: its explain is the answer (spec 04, section 1.6). True if there was one.
+   */
+  #dropReply(): boolean {
+    const entries = this.#state.entries;
+    const last = entries.at(-1);
+    if (last?.kind !== 'reply' || last.done) return false;
+    this.#set({ entries: entries.slice(0, -1) });
+    return true;
+  }
+
   /** The reply being written is complete, for a screen reader to read once. */
   #endReply(): void {
     const entries = this.#state.entries;
@@ -611,6 +623,10 @@ export class PrompterPanel<S extends string = string> {
     const onEvent = (event: SessionEvent) => {
       if (event.type === 'text') {
         this.#reply(event.text);
+        return;
+      }
+      if (event.type === 'explain' && event.replacesText && this.#dropReply()) {
+        this.#add({ kind: 'explain', text: event.text });
         return;
       }
       this.#endReply();

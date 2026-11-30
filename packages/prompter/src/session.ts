@@ -56,8 +56,11 @@ export type SessionEvent =
   | { readonly type: 'text'; readonly text: string }
   /** A change landed: its narration, for the caption and the narration queue (spec 06, 3.1). */
   | { readonly type: 'narration'; readonly text: string; readonly step?: number }
-  /** An `explain` call: text for the panel, and to read aloud. */
-  | { readonly type: 'explain'; readonly text: string }
+  /**
+   * An `explain` call: text for the panel, and to read aloud. `replacesText` when the same message
+   * also wrote text: the answer is the explain, so the panel shows it in that text's place.
+   */
+  | { readonly type: 'explain'; readonly text: string; readonly replacesText?: true }
   /** The conversation started again, past the limit. */
   | { readonly type: 'fresh' };
 
@@ -287,6 +290,8 @@ export class PrompterSession {
       this.#messages.push({ role: 'assistant', content: echo });
       kept = true;
       const uses = echo.filter((b) => b.type === 'tool_use');
+      // Text beside an answer is the answer again, or a lead-in to it (section 1.6).
+      let wroteText = echo.some((b) => b.type === 'text' && String(b.text ?? '').trim() !== '');
       if (reply.stopReason === 'end_turn' || uses.length === 0) return done('done');
 
       const results: Json[] = [];
@@ -309,7 +314,12 @@ export class PrompterSession {
         }
         const input = (use.input ?? {}) as Record<string, unknown>;
         if (outcome.ok && use.name === 'explain' && typeof input.text === 'string') {
-          options.onEvent?.({ type: 'explain', text: input.text });
+          options.onEvent?.({
+            type: 'explain',
+            text: input.text,
+            ...(wroteText ? { replacesText: true as const } : {}),
+          });
+          wroteText = false;
           answered = true;
         }
         if (outcome.ok && isChange(String(use.name))) {

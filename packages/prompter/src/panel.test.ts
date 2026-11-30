@@ -179,6 +179,41 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     ]);
   });
 
+  it('shows an answer once when its message also wrote it as text (spec 04, 1.6)', async () => {
+    // Haiku 5.5 did this in three of 31 rows on 29 Nov, so a child saw the answer twice.
+    const { panel } = setUp([
+      testReply([
+        { type: 'text', text: 'The five ideas have to come from you.' },
+        use('t1', 'explain', { text: 'The story has to come from you. What does Pip want?' }),
+      ]),
+    ]);
+    await panel.refresh();
+    const done: string[] = [];
+    panel.subscribe((s) => {
+      for (const e of s.entries) if (e.kind === 'reply' && e.done) done.push(e.text);
+    });
+    await panel.ask('Give me five ideas.');
+    expect(panel.state.entries).toEqual([
+      { kind: 'asked', text: 'Give me five ideas.' },
+      { kind: 'explain', text: 'The story has to come from you. What does Pip want?' },
+    ]);
+    // The text was never marked done, so a screen reader didn't read it.
+    expect(done).toEqual([]);
+  });
+
+  it('keeps text from an earlier message, before a look at the project', async () => {
+    const { panel } = setUp([
+      testReply([{ type: 'text', text: 'I will look.' }, use('t1', 'read_project', {})]),
+      testReply([use('t2', 'explain', { text: 'The penguin is called Pip.' })]),
+    ]);
+    await panel.refresh();
+    await panel.ask("What's the penguin called?");
+    expect(panel.state.entries.slice(1)).toEqual([
+      { kind: 'reply', text: 'I will look.', done: true },
+      { kind: 'explain', text: 'The penguin is called Pip.' },
+    ]);
+  });
+
   it('grows one reply as it streams, and marks it done once, at the end', async () => {
     const { panel } = setUp([say('The penguin is called Pip.')]);
     await panel.refresh();

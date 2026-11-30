@@ -1,0 +1,397 @@
+{
+  "id": "fix-04",
+  "source": "recorded",
+  "note": "Live run of fix-04, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChXxtvMUkUD3NRj3rJ7tM",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 1200,
+              "cache_read_input_tokens": 29839,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 1200,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 6,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQSgQgKEAgUGAI4AUIIdGhpbmtpbmcSDLLOkioux3ZYHMIQ4hoM+3NKKfkBMduL72shIjAcq80Wj8zMLlpKGjP/MVbsgoPMFtm2OnaMkNocq+igS/MMxCR3B389xpkczPcmlgwqngfUBk56+lfp4HRgvlL6VUxJ4UtO+kvXNhdgjtzeGG3fkhxGt6z1gIzgCHF8A0AgEEKkhYJcXmFzY+xeSn0xy0lrJX9t2Im+qNb+mGGT2cCCXErM97fkcy2ppB9dRsx3+wMtOndhXCqcqVqL2Q6ka9uXY0KLfTgtvWx46w20UGEMmMCQJvhPTHB2qmuReAKQFD89c3LlVVk5BnV0aRgLF4ne+xBbnuZ4nRYOytZAT9g5SJJcFA8cNc46zwZqfYLjYIhsT62VKgw5NHADWAooddZguNfQFphSb5IDes5IpNtvnmhzvTJdMtt6MPxV6pS/d9IvmGOvjTucnotbCk+sc9a+Nx+k7/EjA0pBkGjdpUR30nOH7xPUhwn1xSgYGGeubdvoKTBweB1sA5PS2j7jRrOcLn1DhCkLGpqg+3kfoZZojOUFF3rjILW4eKkVOt7ORIPIZjO/DSFikkB6X+dsWKkxbAuaeiP+jflkHvEgZbY4lCVISfMFnpiOSGmKx4iJP0yo+Nlv69ubQ79zlDz9ONtBbRH4kaeJxovB/Vr8iFgNNueDOYS8W8Ji9BN9B68l/HTUFnIouDA7RAl+8h6p4p6mkpZrLC7zm31fCiuaZQfk1DVmG6OpkBc3tO9EjtR+eI8b0Arz20X1jAUxOYqe4+3l4fvj6shNrlIW2KpOUwPXMTLIQiOBMfcjjJNoXM8R5pU45tyvQXOlkQguMMwxbEhgDyFYj7zoj9igGLY6Oy41Ll2RryglH1YZxkRWp42Sso1CcKYOyVEyyaEIm4mluXqhj4c/oBola0diN2WIHvs55+K6kPGJZvoz0dfvaFSVbf7gilnw1iPmFWBB3ZYYhDh7H/FYiTKCVahg9hWVx1gFxWwghH6qjq2CcAdNHz7pf05yfnVvFBodPt1UCC5O5Di8+OH6p7nPzybZWt5MCI29UrCQNP1H7cTugSb/FlFX7CUxkN1reDTrZiNM2Mk3uuPH0r4bTwIVfe0I0HSVNRSsnfPYTPfGWl6D59Nj1/8SmJstszMHW7HF3KKn3yiCcZw6GfzSy44BcmvRhm3lJSeiQF6u4kFl9UtcS3hrMQabJsoaptMAQHYAPtjS4kv9mayRQA/AbFjePek96O5qtK3/UVQiKpeJy7xEFaC1yeHcAHUf15w7p+qJm7BCyMiZGv9LFodUtQqF5utS/c0SmqxPkMobYTGVjKvcGn66ylVjTvHdgJH5/qIpPTest/cAWxgB"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_01Uonj8ECfyphRCajEQRATUQ",
+            "name": "explain",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"text\": \"Your penguin turns to"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " its own"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " left,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " because the tur"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "n block in \\\"When the scene"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " starts\\\" says left. If you"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " want it to turn the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " other way, find"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the turn block that says left and"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " change it to right. Then press"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the green"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " play"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " button to"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " see it"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " again"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ". The amount,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " 0.25, is"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " a quarter of a full"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " turn, so it st"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ays the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " same. T"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ip"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ": the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " pen"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "guin's left"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " is its own left, not"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " y"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ours,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " so try"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " a test"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " run after"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " you change it."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"highlight\": [\"pen"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "guin\"]"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 1200,
+            "cache_read_input_tokens": 29839,
+            "output_tokens": 344,
+            "output_tokens_details": {
+              "thinking_tokens": 148
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

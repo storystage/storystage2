@@ -1,0 +1,269 @@
+{
+  "id": "story-03",
+  "source": "recorded",
+  "note": "Live run of story-03, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChXxvu2R1htYuUEqSuyGD",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 763,
+              "cache_read_input_tokens": 29839,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 763,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 6,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQSsQgKEAgUGAI4AUIIdGhpbmtpbmcSDAZUK6MXPuSnhPmkbRoMZZl43UG2C6f39E3FIjDo2zLFmbhc8pzK29JE+b7Q8ZtjaJmZQ4ePg5bfHcasx/LAGNknPhuf5xORMHUNHSEqzgc1pVfr7yf5Rr9e9rQ6XPto1fvEDWoRgxyRBRNhGxhWY6vOMwMTpVQMQKlqC2fJ3afvZQxmBKG1K/L8GFi8B5dTzJnSysLaKhicdb6SEVIBSzXeK8+6sqYhVWgPnC+SGYBb4OaF/9ana8GE7b04uyccZ3n7tI60TTr6uGcfqCXdZ8nBf6HqCE5ke9acx61HbymolivFQ7gKuXkNn2kidDbGyKuLshjjugmNzPCT8JZsB2cy9a+97HZVjS+2v1gLCp9UYPc6j2d6e8uch94l1uxdP4aIRh/zgQjoj7+uW7hMYWhD5GXXbTgxL8SWBmERjCSTJHqriKZb47CQ2okRvxJnPnZHNv8k+Cpe7RT384DIxGciyD4AOaxL/hj0NKJZ0LAFFhSJ0UCeJsiwmJMi8TV/CUr9IBEv5xQjx9J3zdjjdF1d3AmmmQnsZ/oBNkomzNVZZDIwaX/6/a3llPocCclNmQFtpHAqlCt2BgW9NOasC9vpO4lxATheofOtJ1CDVjNsfzpjF/3HEC7R12CJfF5xnRCtRS5a63fXEx1DDMd1JZo1UXYnppEujOqwWAfzfG85lkwJVzTZZcgfc1ZgwWtYVHlgDQXZhu+ZqR0kQsV9DGyhOWkbR964v9823fc46g85jHnl61yg3L4BLmILfYBPHu7sRgTtv7Clm+2aenhGWvZxqADJcSLbxunflccuUhLo84v7aTokAwanhX4u6SOWRc1p29ZdK8u8RutfrfWG9wv5vOGRzzxje//nO9PuJL4Ol6dB3w0JDMn5futdcSzvbRS/HHwjEGi0qrGuTAqv9cTQQRT+XrGkOnfXOrAsbVHrv+5DOqmweLlhMsE0BGzbpAoGMbJ95AYZvjns3STFcMtztPnAYKjt8QlpxncWWUqAlsKljemri/ynAKM2ZC7vAUB83UtsjQvWpRm/Xrpm7obgauYotTJG3MJwdqCuY6YbK3ssTvqgixtB64DlPTmcwA9yolpM2S76wg/OkC96HQbY/q/iIFkHxv1n9fMKvGstMFpmIGiexk1e4R8QD4g8ZnIk/YY3CAXX1Z+ltNbWJan1JmUzzpX1Q7wz5JmzNcU+S6NNm9OoZhBH1aeh5VYWdb3+FIStFAOB1sg/FvjYTiqAiofJu6BXRyexysdl07FJKlt2aQ/ZUphaODFLZHL9vbAcBSPrYJmjxSWN3H9bNtUSphZs1eaI9zSa+rBBr9aBdN2IC2AZS+X32b5NB5uich6wBHTOS/9URxgOvaPhHPPla2W1wCNCsROJeRq3Dv0TLzHvtAVkUH4JEYv1CxgB"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_018gin6MyqaXPVTBdAAe35Js",
+            "name": "explain",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"text\": \"I can"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "'t write a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " logline for you, because"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the story is y"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ours to write. But"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " I can help you find"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " your"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " own. You"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " already have a start"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ": \\\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "Pip the penguin go"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "es on a trip.\\\" What is"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " Pip h"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "oping to"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " get or"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " find on"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " that trip?"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " Tell me in your own words."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 763,
+            "cache_read_input_tokens": 29839,
+            "output_tokens": 263,
+            "output_tokens_details": {
+              "thinking_tokens": 142
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}
