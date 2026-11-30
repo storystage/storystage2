@@ -12,8 +12,9 @@ async function call(command, args) {
   return reply;
 }
 
+// Explain's model in pins.json (WP24.3): make-pins.mjs stops the scan if the two part.
 const body = (changes = {}) => ({
-  model: 'claude-opus-5-5',
+  model: 'claude-haiku-5-5',
   max_tokens: 1000,
   stream: true,
   system: fixture.system,
