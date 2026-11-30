@@ -52,9 +52,11 @@ export interface ShelfSource {
   readonly fetch: SoundFetch;
   /**
    * The part kept, in the source's seconds, where its notes say it needs a trim. Only for CC0 and
-   * public-domain sounds: a CC BY piece ships whole, as its maker made it.
+   * public-domain sounds: a CC BY piece ships whole, as its maker made it. `fadeIn` (seconds, at most
+   * `SHELF_FADE_IN_MAX`) fades the kept part in, for a cut that lands in a recording's hiss, so the
+   * hiss doesn't start with a step (S3's review of #850).
    */
-  readonly trim?: { readonly start: number; readonly end: number };
+  readonly trim?: { readonly start: number; readonly end: number; readonly fadeIn?: number };
   /** Evened out to a common loudness, for an effect recorded quietly or loudly. */
   readonly level?: 'even';
   /**
@@ -78,6 +80,9 @@ export const SHELF_BITRATE: Readonly<Record<ShelfSoundKind, string>> = {
 
 /** Every shelf file is MPEG-1 at this rate, so gapless decoders agree on its length (`mp3.ts`). */
 export const SHELF_SAMPLE_RATE = 44100;
+
+/** The longest fade-in a trim may ask for, in seconds: enough to soften a cut, never to hide music. */
+export const SHELF_FADE_IN_MAX = 1;
 
 /** The loudness `level: 'even'` brings an effect to: EBU R128, with headroom. */
 export const EVEN_LOUDNESS = 'loudnorm=I=-16:TP=-1.5:LRA=11';
@@ -154,6 +159,18 @@ export function validateShelfList(
         t.end > t.start
       ))
         e('trim must be { start, end } in seconds, with end after start.');
+      else if (
+        t.fadeIn !== undefined &&
+        !(
+          typeof t.fadeIn === 'number' &&
+          t.fadeIn > 0 &&
+          t.fadeIn <= SHELF_FADE_IN_MAX &&
+          t.fadeIn < t.end - t.start
+        )
+      )
+        e(
+          `trim.fadeIn must be seconds, over 0 and at most ${SHELF_FADE_IN_MAX}, inside the part kept.`,
+        );
       if (s.licence === 'CC-BY-4.0' || s.licence === 'CC-BY-3.0')
         e('a CC BY sound ships whole: no trim.');
     }
@@ -172,6 +189,15 @@ export function soundUrl(f: SoundFetch): string {
         f.path.split('/').map(encodeURIComponent).join('/');
 }
 
+/** The audio filters a sound asks for: its fade-in first, on the part kept, then its loudness. */
+function filters(s: ShelfSource): string[] {
+  const f = [
+    ...(s.trim?.fadeIn ? [`afade=t=in:st=0:d=${s.trim.fadeIn}`] : []),
+    ...(s.level === 'even' ? [EVEN_LOUDNESS] : []),
+  ];
+  return f.length ? ['-af', f.join(',')] : [];
+}
+
 /** ffmpeg's arguments to make a shelf MP3 from `input` (rule 3): MPEG-1, its kind's bit rate, a LAME header, no tags. */
 export function encodeArgs(s: ShelfSource, input: string, output: string): string[] {
   return [
@@ -187,7 +213,7 @@ export function encodeArgs(s: ShelfSource, input: string, output: string): strin
     '0:a:0',
     '-map_metadata',
     '-1',
-    ...(s.level === 'even' ? ['-af', EVEN_LOUDNESS] : []),
+    ...filters(s),
     '-ar',
     String(SHELF_SAMPLE_RATE),
     '-c:a',
