@@ -8,6 +8,7 @@ import type { EditorHost, HighlightMark } from '@storystage/editor-contract';
 import type { PaletteTab } from '@storystage/story-api/editing';
 import { TileEditor } from '@storystage/tiles';
 import { useEffect, useRef, useState } from 'react';
+import { dropHints, useDropHint } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import type { Highlights } from './BlocksPanel.tsx';
 import type { Handoff } from './handoff.ts';
@@ -59,6 +60,7 @@ export default function TilesPanel({
     );
     editor.current = tiles;
     if (editorRef) editorRef.current = tiles;
+    tiles.dropHint(dropHints.get());
     // After a switch, focus goes back to the statement that had it, or into the editor (4.5): a
     // frame later, after the switch's dialog has handed focus back to where it opened from.
     const refocus = given
@@ -95,6 +97,12 @@ export default function TilesPanel({
   useEffect(() => {
     editor.current?.highlight(built, 'prompter');
   }, [built, ready]);
+
+  // Learn's Show me where: where the step's block goes (`dropHints`), drawn by the editor.
+  const hint = useDropHint();
+  useEffect(() => {
+    editor.current?.dropHint(hint);
+  }, [hint, ready]);
 
   return (
     <div className="pr-workspace-frame pr-tiles-frame">

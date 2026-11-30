@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newProduction } from '../storyboard/edits.ts';
 import { LearnPanel } from './LearnPanel.tsx';
-import { screenSignals } from './signals.ts';
+import { dropHints, screenSignals } from './signals.ts';
 import { StepCard } from './StepCard.tsx';
 import { useGuide } from './useGuide.ts';
 
@@ -53,6 +53,7 @@ const check = () => within(card()).getByRole('button', { name: 'Check my step' }
 beforeEach(() => {
   localStorage.clear();
   screenSignals.reset();
+  dropHints.set(null);
 });
 
 describe('Learn’s guided films', () => {
@@ -185,6 +186,34 @@ describe('Learn’s guided films', () => {
       await user.click(check());
       expect(card().textContent).toContain('Step 2 of 11');
       expect(ring()).toBeNull();
+    });
+
+    it('shows the Code editor where the block goes, until the step moves on', async () => {
+      const user = userEvent.setup();
+      const tabs = document.createElement('div');
+      tabs.id = 'the-tabs';
+      tabs.innerHTML = '<div class="tl-palette"><div data-callee="story:say">say</div></div>';
+      document.body.append(tabs);
+      localStorage.setItem(
+        'storystage.learn.sam',
+        JSON.stringify({ 'make-them-speak': { step: 3 } }),
+      );
+      open(exampleProduction(), 'production');
+      await user.click(screen.getByRole('button', { name: 'Continue Make your character speak' }));
+      const card2 = screen.getByRole('region', {
+        name: 'Guided film 2: Make your character speak',
+      });
+      expect(card2.textContent).toContain('Step 4 of 9');
+      expect(dropHints.get()).toBeNull();
+      await user.click(within(card2).getByRole('button', { name: 'Show me where' }));
+      expect(dropHints.get()?.words).toBe('Drop the say block here');
+      // Pressing something else takes the ring away, but not where the block goes.
+      await user.click(document.body);
+      expect(ring()).toBeNull();
+      expect(dropHints.get()?.words).toBe('Drop the say block here');
+      await user.click(within(card2).getByRole('button', { name: 'Check my step' }));
+      expect(card2.textContent).toContain('Step 5 of 9');
+      expect(dropHints.get()).toBeNull();
     });
 
     it('says what to do when the control isn’t on the screen', async () => {

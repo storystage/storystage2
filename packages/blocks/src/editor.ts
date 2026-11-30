@@ -37,6 +37,8 @@ import {
 import {
   EMPTY_VIEW,
   type CodeEditor,
+  type DropHint,
+  type DropPlace,
   type EditorCommand,
   type EditorHost,
   type HighlightKind,
@@ -219,6 +221,27 @@ export interface BlocksEditor extends CodeEditor {
 const REVEAL_ROOM = 24;
 
 /**
+ * Learn's drop target, in the workspace's own units, so it scrolls and zooms with the blocks: the
+ * dashed line's length, the label's height and padding, the gap from the line down to the label,
+ * and the room left above it when the workspace is scrolled to it (as Tiles leaves, 96 px).
+ */
+const HINT_LINE = 96;
+const HINT_LABEL = 28;
+const HINT_PAD = 10;
+const HINT_GAP = 8;
+const HINT_ROOM = 96;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const sameHint = (a: DropHint | null, b: DropHint | null): boolean =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.words === b.words &&
+    a.at.parent === b.at.parent &&
+    a.at.slot === b.at.slot &&
+    a.at.index === b.at.index);
+
+/**
  * Blockly 13 gives each connection's highlight a `figure` role, including inside the palette's
  * list, where only options may be (axe: aria-required-children). The highlight is only drawing,
  * so it is hidden from screen readers. To report to Blockly; remove when it is fixed there.
@@ -293,6 +316,99 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   let asking = false;
   /** The block last picked up, by pointer or Blockly's move (M), until its drag is settled. */
   let moving: NodeId | null = null;
+  /** Learn's drop target, and its drawing while it shows; each draw waits for Blockly's. */
+  let hint: DropHint | null = null;
+  let hintDrawn: SVGGElement | null = null;
+  let hintTurn = 0;
+
+  /**
+   * Where a place in a list of statements is on the workspace: the connection a block put there
+   * would join (the list's own, or the one under the statement before), or null if it isn't drawn.
+   */
+  function pointOf(at: DropPlace): Blockly.utils.Coordinate | null {
+    const input = ws?.getBlockById(at.parent)?.getInput(at.slot.toUpperCase());
+    let connection = (input?.connection ?? null) as Blockly.RenderedConnection | null;
+    for (let i = 0; i < at.index && connection; i++)
+      connection = connection.targetBlock()?.nextConnection ?? null;
+    if (!connection) return null;
+    const block = connection.getSourceBlock().getRelativeToSurfaceXY();
+    const offset = connection.getOffsetInBlock();
+    return new Blockly.utils.Coordinate(block.x + offset.x, block.y + offset.y);
+  }
+
+  /**
+   * The drop target as drawn: a dashed line at the place, and its words in a label just under it,
+   * clear of the block above, so they're read where the block will go.
+   */
+  function hintAt(at: Blockly.utils.Coordinate, words: string): SVGGElement {
+    const doc = ws!.getParentSvg().ownerDocument;
+    const make = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>) => {
+      const el = doc.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    };
+    // Only a picture: Learn's step card says the words. It never takes the pointer from a drag.
+    const g = make('g', {
+      class: 'ss-drop-hint',
+      'aria-hidden': 'true',
+      'pointer-events': 'none',
+      transform: `translate(${at.x},${at.y})`,
+    });
+    g.append(
+      make('line', { class: 'ss-drop-line', x1: '0', y1: '0', x2: String(HINT_LINE), y2: '0' }),
+    );
+    const label = make('g', {
+      transform: `translate(0,${HINT_GAP})`,
+    });
+    const box = make('rect', {
+      class: 'ss-drop-label',
+      height: String(HINT_LABEL),
+      rx: String(HINT_LABEL / 2),
+    });
+    const text = make('text', {
+      class: 'ss-drop-words',
+      x: String(HINT_PAD),
+      y: String(HINT_LABEL / 2),
+      'dominant-baseline': 'central',
+    });
+    text.textContent = words;
+    label.append(box, text);
+    g.append(label);
+    return g;
+  }
+
+  /**
+   * Draws the drop target again where its place is now, once Blockly has drawn the blocks, or
+   * takes it away: with no hint, a place not in the open method, or while a block is moving (its
+   * own drop marker shows then). `scroll` brings a new one into view.
+   */
+  function drawHint(scroll = false) {
+    const turn = ++hintTurn;
+    hintDrawn?.remove();
+    hintDrawn = null;
+    if (!ws || !hint || moving !== null) return;
+    void Blockly.renderManagement.finishQueuedRenders().then(() => {
+      if (turn !== hintTurn || !ws || !hint || moving !== null) return;
+      const at = pointOf(hint.at);
+      if (!at) return;
+      const drawn = hintAt(at, hint.words);
+      ws.getCanvas().append(drawn);
+      hintDrawn = drawn;
+      const text = drawn.querySelector('text');
+      const width = text?.getComputedTextLength?.() || hint.words.length * 8;
+      drawn.querySelector('rect')?.setAttribute('width', String(width + 2 * HINT_PAD));
+      if (!scroll) return;
+      // Into the workspace's view, then the page's: the workspace often starts low on the page.
+      const view = ws.getParentSvg().getBoundingClientRect();
+      const box = drawn.getBoundingClientRect();
+      if (box.top < view.top || box.bottom > view.bottom)
+        ws.scroll(ws.scrollX, HINT_ROOM - at.y * ws.scale);
+      const still = drawn.ownerDocument.defaultView?.matchMedia?.(
+        '(prefers-reduced-motion: reduce)',
+      );
+      drawn.scrollIntoView?.({ block: 'nearest', behavior: still?.matches ? 'auto' : 'smooth' });
+    });
+  }
 
   /** The palette for the chosen object, as the program has it now. */
   function updatePalette() {
@@ -327,6 +443,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     }
     for (const [kind, marks] of highlights) paint(kind, marks);
     updatePalette();
+    drawHint();
   }
 
   /**
@@ -361,6 +478,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       settleNow();
     } finally {
       moving = null;
+      drawHint();
     }
   }
 
@@ -665,6 +783,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (loading || asking) return;
     if (e instanceof Blockly.Events.BlockDrag && e.isStart && e.blockId) {
       moving = e.blockId as NodeId;
+      drawHint();
     }
     // A drag's end is settled as soon as Blockly is done with it, not at the next look 50 ms on,
     // so a quick learner's next drag is less likely to begin before the drop is a step.
@@ -761,6 +880,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       if (settling !== null) clearTimeout(settling);
       stopListening?.();
       if (ws) menuActions.delete(ws);
+      hintTurn++;
+      hintDrawn = null;
+      hint = null;
       ws?.dispose();
       ws = null;
       host = null;
@@ -785,6 +907,12 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       const y = block.getRelativeToSurfaceXY().y * palette.scale;
       palette.scroll(palette.scrollX, REVEAL_ROOM - y);
       return true;
+    },
+
+    dropHint(next: DropHint | null) {
+      const fresh = next !== null && !sameHint(hint, next);
+      hint = next;
+      drawHint(fresh);
     },
 
     openMethod(method: NodeId) {

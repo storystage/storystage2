@@ -5,6 +5,8 @@
  * tile by its palette entry (`data-callee`) or by its place in the film's code. `null` when it
  * isn't on the screen yet, and the step card then says the step's `notYet`.
  */
+import type { DropHint } from '@storystage/editor-contract';
+import { placeAfter, placeBefore } from '@storystage/story-api/editing';
 import { messages } from '@storystage/ui';
 import { words } from '../strings.ts';
 // The Screening room's own words (`@storystage/screening` doesn't export them), read as it shows
@@ -203,4 +205,49 @@ export function findWhere(
   doc = document,
 ): Element | null {
   return WHERE[film]?.[step]?.(doc, view) ?? null;
+}
+
+/** Where a step's block goes in scene 1's code (its drop target), if the film has that place. */
+type Drop = (view: LearnView) => DropHint | null;
+
+/** At the end of When the scene starts: scene 1's own method. */
+const atTheEnd =
+  (key: Parameters<typeof words.t>[0]): Drop =>
+  ({ production: p }) => {
+    const scene = p.scenes.find((s) => s.id === sceneOne(p));
+    const method = p.program.types.flatMap((t) => t.methods).find((m) => m.id === scene?.method);
+    if (!method) return null;
+    return {
+      at: { parent: method.id, slot: 'body', index: method.body.length },
+      words: words.t(key),
+    };
+  };
+
+/** Just before or after the first say of scene 1's cast. */
+const bySay =
+  (key: Parameters<typeof words.t>[0], side: 'before' | 'after'): Drop =>
+  ({ production: p }) => {
+    const scene = sceneOne(p);
+    const say = scene === null ? undefined : castUses(p, scene, 'say')[0];
+    if (!say) return null;
+    const at = (side === 'before' ? placeBefore : placeAfter)(p.program, say.call.id);
+    return at
+      ? { at: { parent: at.parent, slot: at.slot, index: at.index }, words: words.t(key) }
+      : null;
+  };
+
+/** The steps that drag a block into the code, by film: where it goes, and D's words for it. */
+const DROPS: Readonly<Record<string, Readonly<Record<string, Drop>>>> = {
+  'make-them-speak': {
+    'say-block': atTheEnd('learn.drop.say'),
+    'speak-line': bySay('learn.drop.speakLine', 'after'),
+  },
+  'same-code-tiles': {
+    'turn-tile': bySay('learn.drop.turn', 'before'),
+  },
+};
+
+/** Where Show me where's drop target goes for a step, or `null` for a step that drops nothing. */
+export function dropFor(film: string, step: string, view: LearnView): DropHint | null {
+  return DROPS[film]?.[step]?.(view) ?? null;
 }

@@ -429,6 +429,31 @@
 }
 
 /*
+ * Learn's Show me where (decision 0077; Direction A 13b): where the step's block goes, a dashed
+ * line in Learn's amber with its words beside it, as Tiles draws it. The line takes the theme's
+ * amber line, at 3:1 on the light theme's code too.
+ */
+.pr-workspace .ss-drop-hint {
+  /* Scrolled into view with room for the blocks round it, as Tiles leaves. */
+  scroll-margin-block: 96px;
+}
+.pr-workspace .ss-drop-line {
+  stroke: var(--ss-amber-line);
+  stroke-width: 3px;
+  stroke-dasharray: 12 8;
+  stroke-linecap: round;
+}
+.pr-workspace .ss-drop-label {
+  fill: var(--ss-amber);
+}
+.pr-workspace .ss-drop-words {
+  fill: var(--ss-on-amber);
+  font-family: var(--ss-font-body);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/*
  * A switched-off statement (14-editors 3i.7): greyed, with a dashed outline, its words still at
  * 4.5:1, as Tiles draws one. Blockly's own fades the block to half and leaves its words white.
  */

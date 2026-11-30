@@ -23,7 +23,7 @@ import {
 } from '@storystage/tiles/cascade';
 import { useThemeStyle } from '@storystage/ui';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { palettes } from '../learn/signals.ts';
+import { dropHints, palettes, useDropHint } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import type { Handoff } from './handoff.ts';
 import type { SoundWords } from '../sound/codeWords.ts';
@@ -184,6 +184,7 @@ export default function BlocksPanel({
     // Learn's Show me where scrolls Blockly's palette through the editor.
     const reveal = (el: Element) => blocks.revealInPalette(el);
     palettes.set(reveal);
+    blocks.dropHint?.(dropHints.get());
     // After a switch, focus goes back to the statement that had it, or into the editor (4.5): a
     // frame later, after the switch's dialog has handed focus back to where it opened from.
     const refocus = given
@@ -223,6 +224,12 @@ export default function BlocksPanel({
   useEffect(() => {
     editor.current?.highlight(built, 'prompter');
   }, [built, mounts]);
+
+  // Learn's Show me where: where the step's block goes (`dropHints`), drawn by the editor.
+  const hint = useDropHint();
+  useEffect(() => {
+    editor.current?.dropHint?.(hint);
+  }, [hint, mounts]);
 
   return (
     <div className="pr-workspace-frame">
