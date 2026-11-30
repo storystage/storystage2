@@ -110,6 +110,19 @@ describe('ViewPad', () => {
     await user.keyboard('{ArrowRight}');
     const tip = await screen.findByRole('tooltip');
     expect(tip.textContent).toBe(document.activeElement?.getAttribute('aria-label'));
+    // Drawn outside the studio's root, so it takes the theme's colours and fonts with it.
+    expect(tip.closest('.ss-root')).not.toBeNull();
+    expect(tip.closest<HTMLElement>('.ss-root')!.style.getPropertyValue('--ss-text')).not.toBe('');
+  });
+
+  it('draws each group as one bar of quiet buttons, not ten boxes', () => {
+    open();
+    for (const group of within(pad()).getAllByRole('group')) {
+      const bar = group.querySelector('.pr-view-pad-buttons');
+      expect(bar).not.toBeNull();
+      for (const b of within(group).getAllByRole('button'))
+        expect(b.getAttribute('data-variant')).toBe('quiet');
+    }
   });
 
   it('ends a hold when the buttons turn off in the middle of it, as a run starts', async () => {
