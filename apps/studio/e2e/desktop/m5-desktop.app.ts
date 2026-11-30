@@ -209,18 +209,24 @@ test('In the desktop app, a request for a new window is denied', async () => {
     link.style.cssText = 'position:fixed;top:8px;left:8px;z-index:2147483647;background:#fff';
     document.body.append(link);
   });
-  const link = page.locator('#ss-new-window-test');
-  await link.click({ button: 'middle' });
-  await link.click();
-  expect(await page.evaluate(() => window.open('https://example.org/') === null)).toBe(true);
-  await page.waitForTimeout(2_000);
+  try {
+    const link = page.locator('#ss-new-window-test');
+    await link.click({ button: 'middle' });
+    await link.click();
+    expect(await page.evaluate(() => window.open('https://example.org/') === null)).toBe(true);
+    await page.waitForTimeout(2_000);
 
-  expect(opened).toEqual([]);
-  expect(await pages()).toBe(before);
-  // The app's own page is still the studio's, not example.org.
-  expect(new URL(page.url()).hostname).not.toBe('example.org');
-  await page.evaluate(() => document.getElementById('ss-new-window-test')?.remove());
-  await cdp.detach();
+    expect(opened).toEqual([]);
+    expect(await pages()).toBe(before);
+    // The app's own page is still the studio's, not example.org.
+    expect(new URL(page.url()).hostname).not.toBe('example.org');
+  } finally {
+    // The page is shared with the tests after this one: the link mustn't stay over the studio.
+    await page
+      .evaluate(() => document.getElementById('ss-new-window-test')?.remove())
+      .catch(() => {});
+    await cdp.detach().catch(() => {});
+  }
 });
 
 // The Prompter in the app (spec 04; spec 05 sections 1 and 2; S7's #465 and #530): the key in the
