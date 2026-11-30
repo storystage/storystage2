@@ -2,7 +2,8 @@ import { Segmented, ThemeRoot } from '@storystage/ui';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readingVoice, ReadingVoiceContext } from '../speech/readingVoice.ts';
 import { LearnPanel } from './LearnPanel.tsx';
 import { TipBubble } from './TipBubble.tsx';
 import { readTips } from './tips.ts';
@@ -137,5 +138,24 @@ describe('first-time tips', () => {
     expect(tip('Rehearse')).toBeNull();
     act(() => scrim.remove());
     expect(await screen.findByRole('region', { name: 'Tip · Rehearse' })).toBeTruthy();
+  });
+
+  it('loads nothing for reading while no tip is showing (S1, #876)', async () => {
+    const kept = vi.fn(async () => true);
+    const voice = readingVoice({
+      engine: { sampleRate: 24_000, speak: async () => new Float32Array(0), dispose() {} },
+      accent: () => 'british',
+      kept,
+      recordings: { has: () => true, get: async () => null },
+    });
+    render(
+      <ThemeRoot>
+        <ReadingVoiceContext value={voice}>
+          <TipBubble watching open={null} read onDismiss={() => {}} />
+        </ReadingVoiceContext>
+      </ThemeRoot>,
+    );
+    await act(async () => {});
+    expect(kept).not.toHaveBeenCalled();
   });
 });

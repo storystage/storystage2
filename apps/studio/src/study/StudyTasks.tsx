@@ -296,7 +296,8 @@ export function TaskCard({ tasks }: { tasks: StudyTasks }) {
       hint.current?.focus();
     }
   }, [hinted]);
-  const reader = useReadAloud();
+  // The task card is open. It isn't given Learn's voice, so with no browser voice it loads nothing.
+  const reader = useReadAloud(true);
   if (task === null) return null;
   const def = studyTask(task);
   const checking = tasks.said?.kind === 'checking';

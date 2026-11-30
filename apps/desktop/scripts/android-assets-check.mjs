@@ -82,14 +82,14 @@ async function findPage() {
 }
 
 let nextId = 1;
-function evaluate(socketUrl, expression) {
+function evaluate(socketUrl, expression, seconds = 120) {
   return new Promise((resolve, reject) => {
     const id = nextId++;
     const socket = new WebSocket(socketUrl);
     const timer = setTimeout(() => {
       socket.close();
-      reject(new Error('No answer from the page in 120 s.'));
-    }, 120_000);
+      reject(new Error(`No answer from the page in ${seconds} s.`));
+    }, seconds * 1000);
     socket.onerror = () => {
       clearTimeout(timer);
       reject(new Error("The page's DevTools socket failed."));
@@ -121,9 +121,18 @@ for (let i = 0; i < 60 && ready !== 'complete'; i++) {
 }
 if (ready !== 'complete') throw new Error("The studio's page never finished loading.");
 
+// Each read notes itself in `window.__assetsCheck` as it starts, with the page's timeOrigin, so a
+// page that never answers can be asked where it stopped, and whether it has since reloaded (S1,
+// after #872 lost a call's answer on 30 Nov). Nothing is asked before the reads, which would
+// change their timing.
+const PAGE =
+  '{ timeOrigin: performance.timeOrigin, now: Math.round(performance.now()), href: location.href }';
 const expression = `(async () => {
   const out = [];
+  const steps = (window.__assetsCheck = { timeOrigin: performance.timeOrigin, steps: [] }).steps;
+  const note = (what) => steps.push(what + ' at ' + Math.round(performance.now()) + ' ms');
   for (const w of ${JSON.stringify(fetched)}) {
+    note('fetch ' + w.name);
     try {
       const r = await fetch(w.url, { cache: 'no-store' });
       const body = await r.arrayBuffer();
@@ -134,16 +143,38 @@ const expression = `(async () => {
   }
   try {
     const invoke = window.__TAURI_INTERNALS__.invoke;
+    note('invoke speech_models');
     const models = await invoke('speech_models');
     const bundled = models.find((m) => m.bundled);
+    note('invoke speech_model_load');
     const body = await invoke('speech_model_load', { name: bundled.name });
+    note('done');
     out.push({ name: 'speech_model_load', status: 200, bytes: body.byteLength, pinned: bundled.bytes });
   } catch (e) {
     out.push({ name: 'speech_model_load', error: String(e) });
   }
   return JSON.stringify(out);
 })()`;
-const results = JSON.parse(await evaluate(page.webSocketDebuggerUrl, expression));
+let answer;
+try {
+  answer = await evaluate(page.webSocketDebuggerUrl, expression);
+} catch (e) {
+  // What the webview shows now, and where each page got to: a new timeOrigin means it reloaded.
+  try {
+    const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+    for (const t of targets) {
+      console.log(`Target: ${t.type} ${t.url}${t.id === page.id ? ' (the one checked)' : ''}`);
+      if (t.type === 'page' && t.webSocketDebuggerUrl) {
+        const where = `JSON.stringify({ page: ${PAGE}, check: window.__assetsCheck ?? null })`;
+        console.log(`  ${await evaluate(t.webSocketDebuggerUrl, where, 10).catch(String)}`);
+      }
+    }
+  } catch (more) {
+    console.log(`The webview's targets couldn't be listed: ${more}`);
+  }
+  throw e;
+}
+const results = JSON.parse(answer);
 
 const wanted = [...fetched, { name: 'speech_model_load', bytes: bundledModel }];
 let failed = 0;

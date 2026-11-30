@@ -2,6 +2,7 @@ import { voiceFor, type AudioOut, type SpeechEngine } from '@storystage/speech';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { learnVoice } from '../learn/recordings.ts';
 import { readingVoice, ReadingVoiceContext, type ReadingVoice } from './readingVoice.ts';
 import { useReadAloud } from './useReadAloud.ts';
 
@@ -14,8 +15,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function Reader({ text = 'Press Rehearse.' }: { text?: string }) {
-  const reader = useReadAloud();
+function Reader({ text = 'Press Rehearse.', shown = true }: { text?: string; shown?: boolean }) {
+  const reader = useReadAloud(shown);
   if (!reader) return <p>No voice</p>;
   return (
     <button type="button" onClick={() => reader.toggle(text)}>
@@ -25,6 +26,7 @@ function Reader({ text = 'Press Rehearse.' }: { text?: string }) {
 }
 
 function fakeVoice(kept: boolean, recorded: readonly string[] = []) {
+  const keptCheck = vi.fn(async () => kept);
   const looked: { piece: string; base: string; accent: string }[] = [];
   const asked: { text: string; base: string; accent: string }[] = [];
   const engine: SpeechEngine & { dispose(): void } = {
@@ -39,7 +41,7 @@ function fakeVoice(kept: boolean, recorded: readonly string[] = []) {
   const voice = readingVoice({
     engine,
     accent: () => 'american',
-    kept: async () => kept,
+    kept: keptCheck,
     rest: 60_000,
     out: () => out,
     recordings: {
@@ -50,7 +52,7 @@ function fakeVoice(kept: boolean, recorded: readonly string[] = []) {
       },
     },
   });
-  return { voice, engine, out, asked, looked };
+  return { voice, engine, out, asked, looked, keptCheck };
 }
 
 const page = (voice: ReadingVoice | null) =>
@@ -60,15 +62,15 @@ const page = (voice: ReadingVoice | null) =>
     </ReadingVoiceContext>,
   );
 
-/** A browser with one on-device voice, saying each utterance at once. */
+/** A browser with one on-device voice, saying each utterance at once: its words @ its rate. */
 function browserVoice() {
   const spoken: string[] = [];
   const synth = {
     getVoices: () => [
       { voiceURI: 'v', name: 'Libby', lang: 'en-GB', localService: true, default: true },
     ],
-    speak: (u: { text: string; onend: (() => void) | null }) => {
-      spoken.push(u.text);
+    speak: (u: { text: string; rate: number; onend: (() => void) | null }) => {
+      spoken.push(`${u.text} @ ${u.rate}`);
       queueMicrotask(() => u.onend?.());
     },
     cancel: vi.fn(),
@@ -80,6 +82,7 @@ function browserVoice() {
     text: string;
     voice: unknown = null;
     lang = '';
+    rate = 1;
     onend: (() => void) | null = null;
     onerror: (() => void) | null = null;
     constructor(text: string) {
@@ -95,7 +98,7 @@ describe('Read aloud', () => {
     page(voice);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Read aloud' }));
-    const woman = voiceFor('woman', 'american', 0);
+    const woman = learnVoice(voiceFor('woman', 'american', 0));
     await waitFor(() =>
       expect(asked).toEqual([{ text: 'Press Rehearse.', base: woman.base, accent: 'american' }]),
     );
@@ -109,7 +112,7 @@ describe('Read aloud', () => {
     page(voice);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Read aloud' }));
-    const woman = voiceFor('woman', 'american', 0);
+    const woman = learnVoice(voiceFor('woman', 'american', 0));
     await waitFor(() => expect(out.play).toHaveBeenCalledWith(expect.any(Float32Array), 1500));
     expect(looked).toEqual([{ piece: 'Press Rehearse.', base: woman.base, accent: 'american' }]);
     expect(asked).toEqual([]);
@@ -120,14 +123,35 @@ describe('Read aloud', () => {
     expect(await screen.findByRole('button', { name: 'Read aloud' })).toBeTruthy();
   });
 
-  it('reads in the browser’s voice until the voices are downloaded', async () => {
+  it('reads in the browser’s voice, slowed as Learn’s is, until the voices are downloaded', async () => {
     const spoken = browserVoice();
     const { voice, asked } = fakeVoice(false);
     page(voice);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Read aloud' }));
-    await waitFor(() => expect(spoken).toEqual(['Press Rehearse.']));
+    await waitFor(() => expect(spoken).toEqual(['Press Rehearse. @ 0.85']));
     expect(asked).toEqual([]);
+  });
+
+  it('loads nothing while there is nothing to read, as the step card with no film open', async () => {
+    const { voice, keptCheck } = fakeVoice(true, ['Press Rehearse.']);
+    const getVoices = vi.fn(() => []);
+    (globalThis as { speechSynthesis?: unknown }).speechSynthesis = {
+      getVoices,
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const shown = (on: boolean) => (
+      <ReadingVoiceContext value={voice}>
+        <Reader shown={on} />
+      </ReadingVoiceContext>
+    );
+    const { rerender } = render(shown(false));
+    await act(async () => {});
+    expect(keptCheck).not.toHaveBeenCalled();
+    expect(getVoices).not.toHaveBeenCalled();
+    rerender(shown(true));
+    expect(await screen.findByRole('button', { name: 'Read aloud' })).toBeTruthy();
   });
 
   it('has no button with neither voice', async () => {
@@ -142,7 +166,7 @@ describe('Read aloud', () => {
     page(null);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Read aloud' }));
-    await waitFor(() => expect(spoken).toEqual(['Press Rehearse.']));
+    await waitFor(() => expect(spoken).toEqual(['Press Rehearse. @ 1']));
   });
 
   it('lets Kokoro go a while after the last reading, not while reading', async () => {
