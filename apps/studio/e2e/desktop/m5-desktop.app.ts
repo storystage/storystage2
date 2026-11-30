@@ -234,7 +234,8 @@ test('In the desktop app, a request for a new window is denied', async () => {
 // credit's link, so nothing opens in the system's browser either.
 test("In the desktop app, the window stays on the app's pages", async () => {
   const page = await appPage();
-  const origin = new URL(page.url()).origin;
+  const start = page.url();
+  const origin = new URL(start).origin;
   const opened: string[] = [];
   page.context().on('page', (p) => opened.push(p.url()));
   try {
@@ -261,10 +262,15 @@ test("In the desktop app, the window stays on the app's pages", async () => {
     await expect(page.locator('#ss-navigation-test')).toHaveCount(1);
     expect(opened).toEqual([]);
   } finally {
-    // The page is shared with the tests after this one: the link mustn't stay over the studio.
+    // The page is shared with the tests after this one: the link mustn't stay over the studio,
+    // and if the guard ever lets the page leave, it goes back, so only this test fails.
     await page
       .evaluate(() => document.getElementById('ss-navigation-test')?.remove())
       .catch(() => {});
+    if (new URL(page.url()).origin !== origin) {
+      await page.goto(start).catch(() => {});
+      await expect.poll(() => page.url(), { timeout: 60_000 }).toMatch(/^https?:\/\//);
+    }
   }
 });
 
