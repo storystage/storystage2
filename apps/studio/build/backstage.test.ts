@@ -1,10 +1,10 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contentType, isServed, serveFrom } from './backstage.ts';
+import { contentType, isServed, serveFrom, shippedBackstage } from './backstage.ts';
 
 describe('isServed (the same rule as the apps’ protocol)', () => {
   it.each([
@@ -99,5 +99,37 @@ describe('serveFrom', () => {
 
   it('leaves every other address to the app', async () => {
     expect(await call('/index.html')).toEqual({ status: 0, passed: true });
+  });
+});
+
+describe('shippedBackstage', () => {
+  it('copies the Backstage into dist/backstage/ on vite build only, and not for Tauri', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'backstage-'));
+    writeFileSync(join(folder, 'backstage.json'), '{"items":[]}');
+    mkdirSync(join(folder, 'models'));
+    writeFileSync(join(folder, 'models', 'a.glb'), 'glb');
+    const closed = (command: 'build' | 'serve', tauri = false) => {
+      const out = mkdtempSync(join(tmpdir(), 'dist-'));
+      const plugin = shippedBackstage(folder);
+      (plugin.configResolved as (c: unknown) => void)({
+        root: out,
+        command,
+        build: { outDir: 'dist' },
+      });
+      const before = process.env.TAURI_ENV_PLATFORM;
+      if (tauri) process.env.TAURI_ENV_PLATFORM = 'windows';
+      else delete process.env.TAURI_ENV_PLATFORM;
+      try {
+        (plugin.closeBundle as () => void)();
+      } finally {
+        if (before === undefined) delete process.env.TAURI_ENV_PLATFORM;
+        else process.env.TAURI_ENV_PLATFORM = before;
+      }
+      return join(out, 'dist', 'backstage');
+    };
+    expect(readFileSync(join(closed('build'), 'models', 'a.glb'), 'utf8')).toBe('glb');
+    expect(existsSync(closed('build', true))).toBe(false);
+    // A dev server runs closeBundle as it closes: nothing is copied then.
+    expect(existsSync(closed('serve'))).toBe(false);
   });
 });
