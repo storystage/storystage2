@@ -9,6 +9,7 @@
 import type * as Speech from '@storystage/speech';
 import { useContext, useEffect, useRef, useState } from 'react';
 import type * as Bundled from './bundledSpeaker.ts';
+import { LEARN_SPEED, learnVoice } from '../learn/recordings.ts';
 import { ReadingVoiceContext } from './readingVoice.ts';
 
 type Loaded = typeof Speech & typeof Bundled;
@@ -55,13 +56,18 @@ export function useReadAloud() {
         ? speech.browserSpeaker(
             globalThis.speechSynthesis,
             voice,
-            // The browser's utterance, which the speaker sets as its UtteranceLike says.
-            (text) => new SpeechSynthesisUtterance(text) as never,
+            // The browser's utterance, which the speaker sets as its UtteranceLike says; slowed for
+            // Learn as its own voice is (the owner's choice of 30 Nov), not for the study's card.
+            (text) => {
+              const utterance = new SpeechSynthesisUtterance(text);
+              if (bundled) utterance.rate = LEARN_SPEED;
+              return utterance as never;
+            },
           )
         : null;
       let speaker: Speech.Speaker;
       if (own) {
-        const reading = speech.voiceFor('woman', own.accent(), 0);
+        const reading = learnVoice(speech.voiceFor('woman', own.accent(), 0));
         const mine = speech.bundledSpeaker({
           recorded: (piece) => own.recorded(piece, reading),
           engine: kept ? own.engine : null,
