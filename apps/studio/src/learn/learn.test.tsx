@@ -7,6 +7,7 @@ import { newProduction } from '../storyboard/edits.ts';
 import { LearnPanel } from './LearnPanel.tsx';
 import { dropHints, screenSignals } from './signals.ts';
 import { StepCard } from './StepCard.tsx';
+import { TIP_DEFAULTS } from './tips.ts';
 import { useGuide } from './useGuide.ts';
 
 // Learn (decision 0077; Direction A 13a and 13b): the guided films' list, and a film's step card
@@ -31,6 +32,8 @@ function Harness({
         progress={guide.progress}
         studying={studying}
         onStart={(film, again) => guide.start(film, again)}
+        tips={TIP_DEFAULTS}
+        onTips={() => {}}
       />
       <StepCard guide={guide} />
     </ThemeRoot>

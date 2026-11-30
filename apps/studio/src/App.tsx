@@ -43,7 +43,9 @@ import { useEditorHost } from './production/editorHost.ts';
 import { ClassSetup } from './settings/ClassSetup.tsx';
 import { LearnPanel } from './learn/LearnPanel.tsx';
 import { StepCard } from './learn/StepCard.tsx';
+import { TipBubble } from './learn/TipBubble.tsx';
 import { useGuide } from './learn/useGuide.ts';
+import { useTips } from './learn/useTips.ts';
 import { AboutCard } from './settings/AboutCard.tsx';
 import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
@@ -304,6 +306,12 @@ export function App({
       exported: exportState.kind,
     },
     folder?.pupil.id ?? null,
+  );
+  // Learn's first-time tips (decision 0077; 13c): not over Learn or Settings, a guided film's card,
+  // or a study task.
+  const tips = useTips(
+    folder?.pupil.id ?? null,
+    phase.kind !== 'studio' || study.session !== null || overlayOpen || guide.open !== null,
   );
   // The Prompter for the open film, on the pupil's level (WP13c); none in the browser version.
   const prompter = usePrompter({
@@ -622,6 +630,11 @@ export function App({
                   guide.start(film, again);
                   close();
                 }}
+                tips={tips.settings}
+                onTips={({ show, read }) => {
+                  if (show !== undefined) tips.setShow(show);
+                  if (read !== undefined) tips.setRead(read);
+                }}
               />
             )}
             {...(study.session
@@ -792,6 +805,12 @@ export function App({
           />
           {/* Not during a study task, which logs Learn as help (spec 14 section 6). */}
           {phase.kind === 'studio' && !study.session && !overlayOpen && <StepCard guide={guide} />}
+          <TipBubble
+            watching={tips.watching}
+            open={tips.open}
+            read={tips.settings.read}
+            onDismiss={tips.dismiss}
+          />
         </TalkToType>
       </SketchSourceProvider>
       {setup.wizard}

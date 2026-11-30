@@ -243,3 +243,53 @@ test('Show me where rings the control a step names, scrolling Blocks’ palette 
   await ringsRound(page.getByRole('button', { name: 'Check the whole film' }));
   await page.screenshot({ path: testInfo.outputPath('show-me-check.png') });
 });
+
+test('a first-time tip shows once, beside the control just used, with Got it', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/?example');
+  await page.evaluate(() => localStorage.clear());
+  // A browser a script drives starts with tips off: switched on in Learn, as a learner can.
+  await page.getByRole('button', { name: 'Learn' }).click();
+  const show = page.getByRole('switch', { name: /^Show tips/ });
+  await expect(show).not.toBeChecked();
+  // The switch is drawn as its track, which takes the press.
+  await page.locator('.ss-toggle', { hasText: 'Show tips' }).click();
+  await expect(show).toBeChecked();
+  await page.getByRole('button', { name: /^Back to/ }).click();
+
+  // Shot's first use: its tip, beside it, and the choice made; focus stays on the choice.
+  await page.getByRole('tab', { name: /Storyboard/ }).click();
+  const shot = page.getByRole('radiogroup', { name: 'Shot' });
+  await shot.getByText('Wide', { exact: true }).click();
+  const tip = page.getByRole('region', { name: 'Tip · Shot' });
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText('Wide shows the whole place.');
+  await expect(shot.getByRole('radio', { name: 'Wide' })).toBeChecked();
+  await expect(shot.getByRole('radio', { name: 'Wide' })).toBeFocused();
+  const tipBox = (await tip.boundingBox())!;
+  const shotBox = (await shot.boundingBox())!;
+  expect(tipBox.y).toBeGreaterThanOrEqual(shotBox.y + shotBox.height);
+  const axe = await new AxeBuilder({ page }).include('.ln-tip').analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('learn-tip.png') });
+  await tip.getByRole('button', { name: 'Got it' }).click();
+  await expect(tip).toBeHidden();
+
+  // Once only.
+  await shot.getByText('Medium', { exact: true }).click();
+  await expect(tip).toBeHidden();
+
+  // Rehearse's, though its button becomes Stop as the run starts; a press elsewhere closes it.
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  const rehearse = page.getByRole('region', { name: 'Tip · Rehearse' });
+  await expect(rehearse).toContainText('Watch each block light up');
+  await page
+    .getByRole('heading', { name: /^Scene 1/ })
+    .first()
+    .click();
+  await expect(rehearse).toBeHidden();
+});
