@@ -6,6 +6,10 @@
  *
  * It's loaded by `load`, which imports the speech package, so nothing of Kokoro is in the studio's
  * first download.
+ *
+ * So one user letting it go doesn't free it while another holds it: after a live reading (a piece
+ * Learn has no recording of), Learn keeps it for a minute (`readingVoice`'s `rest`), and in that
+ * minute `Voices.sleep()` leaves it loaded (S1's review, #872).
  */
 import type { SpeechEngine } from '@storystage/speech';
 
@@ -32,7 +36,11 @@ export class SharedEngine {
       sampleRate: this.#sampleRate,
       speak: async (text, voice) => {
         this.#using.add(me);
-        return (await this.#get()).speak(text, voice);
+        const engine = await this.#get();
+        // Let go while Kokoro loaded: the line fails, as Kokoro's own `dispose` fails it then
+        // (spec 06 section 4.6), and `Voices` takes this as a line cut off.
+        if (!this.#using.has(me)) throw new Error('Speak line was closed.');
+        return engine.speak(text, voice);
       },
       dispose: () => {
         this.#using.delete(me);

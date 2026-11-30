@@ -1,4 +1,6 @@
+import { KOKORO_SAMPLE_RATE } from '@storystage/speech';
 import { describe, expect, it, vi } from 'vitest';
+import { KOKORO_RATE } from './kokoroPlaces.ts';
 import { SharedEngine } from './sharedEngine.ts';
 
 // One Kokoro for the studio (spec 06 section 4.6): speak lines and Learn's Read aloud share it, and
@@ -65,5 +67,25 @@ describe('SharedEngine', () => {
     const user = new SharedEngine(load, 24_000).user();
     await expect(user.speak('Hello', WOMAN)).rejects.toThrow('no files');
     await expect(user.speak('Hello', WOMAN)).resolves.toHaveLength(1);
+  });
+
+  it('fails a line whose user let go while Kokoro was loading, as Kokoro does (S1)', async () => {
+    let loaded!: (e: {
+      sampleRate: number;
+      speak: () => Promise<Float32Array>;
+      dispose(): void;
+    }) => void;
+    const speak = vi.fn(async () => new Float32Array(1));
+    const load = vi.fn(() => new Promise<never>((resolve) => (loaded = resolve as never)));
+    const user = new SharedEngine(load, 24_000).user();
+    const line = user.speak('Hello', WOMAN);
+    user.dispose();
+    loaded({ sampleRate: 24_000, speak, dispose() {} });
+    await expect(line).rejects.toThrow('Speak line was closed.');
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('knows Kokoro’s sample rate before it loads, the same as Kokoro’s own', () => {
+    expect(KOKORO_RATE).toBe(KOKORO_SAMPLE_RATE);
   });
 });
