@@ -7,6 +7,7 @@
  * What stays out: how StoryStage runs each block (`runs`, `STAGE_NEEDS`), which is this
  * implementation's business, not the specification's.
  */
+import { PROGRAM_SCHEMA } from '@storystage/ast';
 import { MOVE_AXES, ROLL_AXES, TURN_AXES } from './axes.ts';
 import { DETAILS } from './details.ts';
 import { CLASS_MAP, DROPPED, DROPPED_VALUES } from './dropped.ts';
@@ -33,8 +34,11 @@ const [major, minor] = STORY_API_VERSION.split('.');
 export const SPEC_BASE = `https://storystage.org/spec/story-api/${major === '0' ? `${major}.${minor}` : major}`;
 export const CATALOG_ID = `${SPEC_BASE}/story-api.json`;
 export const CATALOG_SCHEMA_ID = `${SPEC_BASE}/story-api.schema.json`;
-/** Numbered by the program format's major version, which is S2's (`SCHEMA_VERSION`), not ours. */
-export const PROGRAM_SCHEMA_ID = 'https://storystage.org/spec/program/1/program.schema.json';
+/**
+ * S2's program schema's own `$id` (#775): numbered by the program format's major version
+ * (`SCHEMA_VERSION`), not ours.
+ */
+export const PROGRAM_SCHEMA_ID: string = PROGRAM_SCHEMA.$id;
 
 const word = (key: string): string => {
   const found = (words as Readonly<Record<string, string>>)[key];
