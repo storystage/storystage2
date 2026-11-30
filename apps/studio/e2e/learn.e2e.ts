@@ -271,6 +271,13 @@ test('a first-time tip shows once, beside the control just used, with Got it', a
   const tipBox = (await tip.boundingBox())!;
   const shotBox = (await shot.boundingBox())!;
   expect(tipBox.y).toBeGreaterThanOrEqual(shotBox.y + shotBox.height);
+  // The page doesn't move: the tip's words for a screen reader once made it 17 px too tall.
+  expect(
+    await page.evaluate(() => [
+      window.scrollY,
+      document.documentElement.scrollHeight - innerHeight,
+    ]),
+  ).toEqual([0, 0]);
   const axe = await new AxeBuilder({ page }).include('.ln-tip').analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('learn-tip.png') });

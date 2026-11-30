@@ -35,13 +35,10 @@ import {
   type Preset,
   type SpeechEngine,
 } from '@storystage/speech';
+import { KOKORO_PLACES } from './kokoroPlaces.ts';
 import { speakLines, type SpeakLineAt } from './speakLines.ts';
 
-/** Where the app serves Kokoro's files and ONNX Runtime's (S1's #371; S8 bundles them). */
-export const KOKORO_PLACES = {
-  assets: `${import.meta.env.BASE_URL}speech/kokoro/`,
-  wasm: `${import.meta.env.BASE_URL}speech/ort/`,
-};
+export { KOKORO_PLACES };
 
 /** What S1's engine says of a line cut off by `dispose`. */
 const CLOSED = 'Speak line was closed.';
