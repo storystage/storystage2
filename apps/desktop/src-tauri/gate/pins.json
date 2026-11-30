@@ -7,7 +7,7 @@
     "scriptCheck": { "models": ["claude-opus-5-5"], "maxTokens": 16000 }
   },
   "betas": ["server-side-fallback-2026-07-01"],
-  "system": "d0126bb355489647af2e4c4c1ed90ee6a12e5584552e6f2cbeb462724e0f9989",
+  "system": "03c67e3c79520cf2be293eab0189e97ede4cf112836ef9374ce82e38c56dbed1",
   "tools": "c152bcf2005e3e46f8cd9404410be48f973b4ff61c2618e465094f8f22c7810a",
   "modeMessages": [
     "639b439d2d9c2c8566e1e4683467abc8998eef839dee5faea6bde402928c3ffc",
