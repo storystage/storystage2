@@ -106,6 +106,20 @@ test('axe finds no serious issues with a frame open, its shots and its length', 
   await expect(page.getByRole('figure')).toContainText('4 s');
 });
 
+test('choosing a shot low in the column scrolls only the column, not the whole studio', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/?example');
+  await page.getByRole('tab', { name: /Storyboard/ }).click();
+  const wide = page.getByRole('radiogroup', { name: 'Shot' }).getByText('Wide', { exact: true });
+  await wide.click();
+  await expect(page.getByRole('radio', { name: 'Wide' })).toBeChecked();
+  // The studio's frame never moves: once it did, by 370 px, leaving black below it.
+  expect(await page.locator('main.studio-frame').evaluate((main) => main.scrollTop)).toBe(0);
+  await expect(wide).toBeInViewport();
+});
+
 const sketchNames = (page: Page) =>
   page
     .getByRole('listbox', { name: /^Sketches on frame/ })
