@@ -56,9 +56,12 @@ describe('the real schedule', () => {
 
   // The numbers themselves change with every estimate; `pnpm schedule:check` keeps section 5a's
   // table in step with them. These are the rules that always hold.
-  it('reaches the shortest schedule with eight lanes, and never sooner with fewer', () => {
-    expect(simulateCap(s, 8)).toMatchObject({ rc: s.rc, pilotEnd: s.pilotEnd });
-    const caps = [8, 6, 5, 4].map((cap) => simulateCap(s, cap).rc);
+  it('reaches the shortest schedule with the recommended lanes, and never sooner with fewer', () => {
+    expect(simulateCap(s, s.plan.recommendedLanes)).toMatchObject({
+      rc: s.rc,
+      pilotEnd: s.pilotEnd,
+    });
+    const caps = s.plan.laneCaps.map((cap) => simulateCap(s, cap).rc);
     for (let i = 1; i < caps.length; i++) expect(caps[i]).toBeGreaterThanOrEqual(caps[i - 1]!);
   });
 
