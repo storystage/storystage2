@@ -47,7 +47,7 @@ export function TipBubble({
   return (
     <>
       {watching && (
-        <p className="ss-visually-hidden" role="status">
+        <p className="ss-visually-hidden ln-tip-said" role="status">
           {said}
         </p>
       )}
