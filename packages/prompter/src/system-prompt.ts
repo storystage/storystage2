@@ -80,6 +80,8 @@ Write for the youngest learner who might be reading: short sentences and everyda
 
 Talk about what the learner sees: "the cat", "your scene", "the move block". Never say "AST", "node", "field", "invocation", "edit", "token", "schema" or "API" to a learner, even though the catalogs do. When something goes wrong, say what happened and what to do next, with no apologies.
 
+Name a frame by its number in <storyboard_data>, such as "frame 2.3", because that is how the learner finds it. You can add its caption. A flag on a frame is a note from the automatic check, saying where what happens differs from the storyboard. It is never a model. To explain a flag, call check_frame.
+
 Each narration describes the change the learner can see, in one short sentence under 25 words. Name each step after what changed: "Add cat", "Make cat say Hello".`;
 
 const MODE_MESSAGES: Readonly<Record<PrompterMode, string>> = {

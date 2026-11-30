@@ -168,6 +168,7 @@ describe('<storyboard_data> (section 2.6)', () => {
     expect((data.frames as { id: string }[]).map((f) => f.id)).toEqual(['f1', 'f2', 'f3']);
     expect((data.frames as unknown[])[0]).toEqual({
       id: 'f1',
+      number: '1.1',
       scene: 's1',
       order: 0,
       caption: 'Pip at the edge of the ice',
@@ -176,6 +177,52 @@ describe('<storyboard_data> (section 2.6)', () => {
       links: ['scene1b'],
       sketches: [{ id: 'k1', item: 'example/Flyer/penguin', facing: 'front', x: 0.4, y: 0.6 }],
     });
+  });
+
+  it("numbers each frame as its card does, \"2.3\", and none outside the running order", () => {
+    const p = exampleProduction();
+    const numbers = (q: Production) =>
+      (storyboardData(q, { scene: s1 }).frames as { id: string; number?: string }[]).map(
+        (f) => [f.id, f.number ?? null],
+      );
+    expect(numbers(p)).toEqual([
+      ['f1', '1.1'],
+      ['f2', '2.1'],
+      ['f3', '3.1'],
+    ]);
+    // Two frames in the first scene: the second is 1.2, by its order.
+    const two: Production = {
+      ...p,
+      frames: p.frames.map((f) => (f.id === 'f3' ? { ...f, scene: s1, order: 9 } : f)),
+    };
+    expect(numbers(two)).toEqual([
+      ['f1', '1.1'],
+      ['f3', '1.2'],
+      ['f2', '2.1'],
+    ]);
+    // The running order reversed: the numbers follow, and so does the frames' order.
+    const reversed: Production = {
+      ...p,
+      manifest: { ...p.manifest, runningOrder: [...p.manifest.runningOrder].reverse() },
+    };
+    expect(numbers(reversed)).toEqual([
+      ['f3', '1.1'],
+      ['f2', '2.1'],
+      ['f1', '3.1'],
+    ]);
+    // A scene that isn't in the running order: its frame has no number, and comes last.
+    const gone: Production = {
+      ...p,
+      manifest: {
+        ...p.manifest,
+        runningOrder: p.manifest.runningOrder.filter((r) => r.scene !== s2),
+      },
+    };
+    expect(numbers(gone)).toEqual([
+      ['f1', '1.1'],
+      ['f3', '2.1'],
+      ['f2', null],
+    ]);
   });
 
   it('keeps to its budget: other scenes keep their cards and captions', () => {
