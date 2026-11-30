@@ -12,7 +12,7 @@ async function call(command, args) {
   return reply;
 }
 
-// Explain's model in pins.json (WP24.3): make-pins.mjs stops the scan if the two part.
+// Explain's model in pins.json (WP24.3): make-pins.mjs stops the scan if the two differ.
 const body = (changes = {}) => ({
   model: 'claude-haiku-5-5',
   max_tokens: 1000,
