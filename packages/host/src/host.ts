@@ -16,6 +16,7 @@ import { browserPicker } from './browser-picker.ts';
 import { browserStore } from './browser-store.ts';
 import { storedClassFolders } from './class-folders.ts';
 import type { ClassFolders, FilePicker } from './files.ts';
+import { tauriOpenLink, type OpenLink } from './links.ts';
 import { readPickerKind, tauriPicker } from './tauri-picker.ts';
 import { tauriStore } from './tauri-store.ts';
 import { countingFor, tauriUsage, type PrompterUsage } from './usage.ts';
@@ -68,6 +69,12 @@ export interface HostInterface {
    * app (spec 05 section 7).
    */
   readonly backstageFolder: string;
+  /**
+   * Opens a shipped credit's link, a licence's deed or an item's own page, in the system's
+   * browser (spec 07 section 9.6a; spec 05 section 7b). The native layer opens only those links.
+   * `null` in the browser version, where a plain link opens a new tab.
+   */
+  readonly openLink: OpenLink | null;
 }
 
 const browserFiles = browserStore();
@@ -108,6 +115,7 @@ export const browserHost: HostInterface = {
   prompterUsage: null,
   storagePersistent: () => browserFiles.persistent(),
   backstageFolder: browserBackstageFolder(),
+  openLink: null,
 };
 
 /** The Tauri command that returns the installed version. It takes no arguments. */
@@ -158,5 +166,6 @@ export async function tauriHost(
     // The native store, in the app's own data: never cleared by a browser.
     storagePersistent: async () => true,
     backstageFolder,
+    openLink: tauriOpenLink(invoke),
   };
 }

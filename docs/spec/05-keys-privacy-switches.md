@@ -571,7 +571,12 @@ Decision 0062. The studio finds it at `HostInterface.backstageFolder`, a URL end
 
 The same way for speech's own files (spec 06 sections 1.11 and 4.6): `.speech/` is bundled as a resource, and the app serves it at `speech/...` on **its own origin**, by putting it in front of the studio's embedded files (`src/speech_files.rs`), so the studio finds it where the browser version does, with no other address, CSP or header. Only the files listed in `.speech/<folder>/files.json` when the app was built are served (`build.rs` makes the pins from them; `pnpm speech:fetch` checked each against its own pin first), and each is checked against its SHA-256 every time it is read. A file not pinned, or one that doesn't match, isn't served, and nothing is ever written there. On Android it reads from the app's package through the AssetManager reader (5.2), from Rust. Every build fetches `.speech/` first, as for the Backstage: speak line's engine with `pnpm speech:fetch`, and whisper.js with `apps/desktop/scripts/fetch-whisper.mjs`, from the `whisper-js-v1.9.5` release, against its pin in `src-tauri/whisper.json`.
 
-## 8. Tests
+### 7b. Credit links in the system's browser
+
+About's Credits (spec 07 section 9.6a) link to each licence's deed and to each shipped model's and shelf sound's own page. In the browser version they are plain links that open a new tab. In the Tauri apps the studio calls `HostInterface.openLink(url)`, and the native `open_link` command opens the link in the system's browser, through the opener plugin's Rust side, on every platform.
+
+- **Only the shipped credits' links.** `open_link` opens a link only if it is exactly one of them (`storystage_classes::credit_links`): a licence's deed, from the same list as `LICENCE_LINKS` in `@storystage/backstage` (a test keeps the two the same), or the `source.url` of an item or a shelf sound in the shipped `backstage.json`, read once, the first time a link is asked for. Each must be a plain `https` link: printable ASCII, at most 2,048 characters, with none of the characters a URL never has unescaped. Anything else is `not_allowed`, and `internal` if the system couldn't be asked to open it. `openLink` gives `true` or `false` and never throws.
+- **No plugin permission for the webview.** `open_link` has its own permission in `capabilities/`. The opener plugin's own commands aren't given to any window, so the webview can't open a link, a file or a program itself. A class's own models aren't in About, so their pages aren't opened.
 
 How each rule in this spec is tested, and at which level (`09-testing.md`).
 
@@ -588,6 +593,7 @@ How each rule in this spec is tested, and at which level (`09-testing.md`).
 | The store round trip (2.1) | Store, read, replace and delete under a test-only entry | Windows and macOS jobs |
 | What happens after the dialog (1.2, 1.3) | Stored only if the check passes, and nothing contacted if it's closed | Rust integration |
 | The system dialogs (1.2) | By hand on each platform | Device (owner) |
+| Only the shipped credits' links open (7b) | Each kind of link in and out, plain `https` only, an unreadable manifest, and the licences' deeds matching `LICENCE_LINKS` | Rust unit, `storystage-classes`, and Vitest |
 | The webview can't reach the Android plugin (2.1) | `plugin:secure-key` is refused, because no capability grants it | Android job, with the human review |
 | Parsing, values, defaults (3.3, 3.5) | One unit test per key and per way of being malformed | Rust unit, `storystage-policy` |
 | Fail closed, with every "When unreadable" value (3.5) | A table of broken files, all giving the same result | Rust unit |

@@ -35,6 +35,9 @@ storystage-gate = { path = "gate" }
 storystage-policy = { path = "policy" }
 storystage-speech = { path = "speech" }
 storystage-transport = { path = "transport" }
+# Opens About's credit links in the system's browser, from Rust only: no window is given its
+# permissions (src/links.rs, spec 05 section 7b).
+tauri-plugin-opener = "2"
 tokio = { version = "1", features = ["sync"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
