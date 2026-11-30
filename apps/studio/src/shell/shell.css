@@ -175,7 +175,14 @@ body,
   min-height: 0;
   border: 3px solid var(--ss-amber);
   border-radius: 0 0 8px 8px;
+  /*
+   * Clipped, never scrolled. React Aria's hidden inputs (a radio's, Wide's) are placed from this
+   * frame, the nearest positioned box, so they reach below a mode's own scrolling column and make
+   * the frame taller than it is. With `hidden`, focusing one scrolled the whole frame up, leaving
+   * black below it; `clip` can't be scrolled. (`hidden` first, for a browser without `clip`.)
+   */
   overflow: hidden;
+  overflow: clip;
 }
 .studio-panels,
 .studio-panels > .ss-mode-panel {
