@@ -10,7 +10,7 @@
  */
 import { walkProgram } from '@storystage/ast';
 import type { AstNode, NodeId, Program, Statement, StatementSlot } from '@storystage/ast';
-import type { HighlightKind } from '@storystage/editor-contract';
+import type { DropHint, DropPlace, HighlightKind } from '@storystage/editor-contract';
 import {
   describer,
   detailsToAdd,
@@ -132,6 +132,8 @@ export interface ViewProps extends ViewHandlers {
   readonly focus: FocusKey | null;
   readonly highlights: Highlights;
   readonly moving: Moving | null;
+  /** Learn's "Show me where": drawn as a dashed drop line with its words, unless moving. */
+  readonly hint?: DropHint | null;
   /** Told each time a row is drawn, not when one is skipped (spec 14, 3h). */
   readonly onRowDrawn?: (node: NodeId) => void;
 }
@@ -704,7 +706,7 @@ export function placeAt(
 function lineFor(
   tree: HTMLElement,
   code: HTMLElement,
-  at: StatementPlace,
+  at: DropPlace,
 ): { top: number; left: number; width: number } | null {
   const q = (index: number) =>
     tree.querySelector<HTMLElement>(
@@ -731,7 +733,7 @@ interface Pending {
 
 /** The open method, or a note when none is open. */
 export function TilesView(props: ViewProps) {
-  const { program, method, focus, highlights, moving } = props;
+  const { program, method, focus, highlights, moving, hint } = props;
   const { words } = props;
   const describe = useMemo(() => describer(program, words), [program, words]);
   const shared = useMemo(
@@ -741,6 +743,7 @@ export function TilesView(props: ViewProps) {
   const tree = useRef<HTMLUListElement>(null);
   const code = useRef<HTMLDivElement>(null);
   const [line, setLine] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [hinted, setHinted] = useState<{ top: number; left: number; width: number } | null>(null);
   const [ghost, setGhost] = useState<{ x: number; y: number; words: string } | null>(null);
   const pending = useRef<Pending | null>(null);
   const dragging = useRef(false);
@@ -780,6 +783,24 @@ export function TilesView(props: ViewProps) {
     const at = moving?.at;
     setLine(at && tree.current && code.current ? lineFor(tree.current, code.current, at) : null);
   }, [moving, program]);
+
+  // Learn's hint (decision 0077): hidden while moving, as the drop line shows then. It stays up
+  // for as long as the step does, so it's placed again when the code changes size, too.
+  useLayoutEffect(() => {
+    const place = () =>
+      setHinted(
+        hint && !moving && tree.current && code.current
+          ? lineFor(tree.current, code.current, hint.at)
+          : null,
+      );
+    place();
+    if (!hint || moving || !code.current || typeof ResizeObserver === 'undefined') return;
+    // Border boxes: the code area's and the tree's, so a row that wraps or grows moves it too.
+    const watch = new ResizeObserver(place);
+    watch.observe(code.current, { box: 'border-box' });
+    if (tree.current) watch.observe(tree.current, { box: 'border-box' });
+    return () => watch.disconnect();
+  }, [hint, moving, program, method]);
 
   // A dragged question outlines the value it would replace: drawn over the pill, so nothing
   // moves under the pointer (3c.2).
@@ -1074,6 +1095,15 @@ export function TilesView(props: ViewProps) {
           style={{ top: line.top, left: line.left, width: line.width }}
         >
           <span className="tl-drop-label">{t('dropsHere')}</span>
+        </div>
+      ) : null}
+      {hint && hinted ? (
+        <div
+          className="tl-drop-line tl-drop-hint"
+          aria-hidden="true"
+          style={{ top: hinted.top, left: hinted.left, width: hinted.width }}
+        >
+          <span className="tl-drop-label">{hint.words}</span>
         </div>
       ) : null}
       {ghost ? (

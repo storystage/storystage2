@@ -1,11 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import { newCall, newControl } from './build.ts';
-import { canDrop } from './drop.ts';
+import { canDrop, placeAfter, placeBefore } from './drop.ts';
 import { call, field, ID, mint, num, scene, text } from './testing.ts';
 
 const program = scene();
 const end = { kind: 'statement', parent: ID.main, slot: 'body', index: 2 } as const;
 const amount = { kind: 'value', node: ID.move, slot: 'args', param: 'amount' } as const;
+
+describe('a statement’s places (decision 0077)', () => {
+  it('are just before it and just after it, in its own list', () => {
+    expect(placeBefore(program, ID.say)).toEqual({
+      kind: 'statement',
+      parent: ID.main,
+      slot: 'body',
+      index: 0,
+    });
+    expect(placeAfter(program, ID.say)).toMatchObject({ parent: ID.main, index: 1 });
+    // Inside a container, the container's list.
+    expect(placeBefore(program, ID.move)).toMatchObject({
+      parent: ID.together,
+      slot: 'body',
+      index: 0,
+    });
+    // After the last is the end, where a new block goes.
+    expect(placeAfter(program, ID.together)).toEqual(end);
+  });
+
+  it('are null for what isn’t a statement, or isn’t there', () => {
+    expect(placeBefore(program, ID.amount)).toBeNull();
+    expect(placeAfter(program, ID.main)).toBeNull();
+    expect(placeBefore(program, ID.cat)).toBeNull();
+    expect(placeBefore(program, 'gone00' as typeof ID.say)).toBeNull();
+  });
+});
 
 describe('statement places', () => {
   it('take a new block, as one insert with its label', () => {

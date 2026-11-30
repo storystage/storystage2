@@ -43,6 +43,32 @@ export interface ValuePlace {
 
 export type Place = StatementPlace | ValuePlace;
 
+const STATEMENT_SLOTS: ReadonlySet<string> = new Set<StatementSlot>(['body', 'then', 'else']);
+
+/** Where `node` is in its list of statements, or null if it isn't a statement in one. */
+function placeOf(program: Program, node: NodeId, after: boolean): StatementPlace | null {
+  const at = indexOf(program).get(node);
+  if (!at || at.parent === null || !isStatement(at.node)) return null;
+  if (!STATEMENT_SLOTS.has(at.slot) || typeof at.key !== 'number') return null;
+  return {
+    kind: 'statement',
+    parent: at.parent,
+    slot: at.slot as StatementSlot,
+    index: after ? at.key + 1 : at.key,
+  };
+}
+
+/**
+ * The place just before a statement, so Learn can say "before the penguin's say" without counting
+ * (decision 0077). Null if `node` isn't a statement in a list.
+ */
+export const placeBefore = (program: Program, node: NodeId): StatementPlace | null =>
+  placeOf(program, node, false);
+
+/** The place just after a statement: after the last one is the end of its list. */
+export const placeAfter = (program: Program, node: NodeId): StatementPlace | null =>
+  placeOf(program, node, true);
+
 /** Something new (from the palette or the control bar), or a statement already in the program. */
 export type Candidate = Statement | Expression | { readonly existing: NodeId };
 

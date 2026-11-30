@@ -9,7 +9,7 @@
  * and the cascade that asks for arguments can be shared; they belong with the Story API's
  * metadata (WP4.2), not with either editor.
  */
-import type { EditOperation, NodeId, Program } from '@storystage/ast';
+import type { EditOperation, NodeId, Program, StatementSlot } from '@storystage/ast';
 
 export const EDITOR_IDS = ['blocks', 'tiles'] as const;
 export type EditorId = (typeof EDITOR_IDS)[number];
@@ -77,6 +77,28 @@ export interface HighlightMark {
   readonly message?: string;
 }
 
+/**
+ * A place in a list of statements: before the statement at `index` in `parent`'s `slot`, or at
+ * the end. The Story API's `StatementPlace` is one (its `kind` aside), and `placeBefore` and
+ * `placeAfter` in `@storystage/story-api/editing` make one from a statement.
+ */
+export interface DropPlace {
+  readonly parent: NodeId;
+  readonly slot: StatementSlot;
+  readonly index: number;
+}
+
+/**
+ * Where to show that something should go, and the words beside it ("Drop the turn tile here"):
+ * Learn's "Show me where" (decision 0077). The editor draws it as its own drop line, dashed, so
+ * it scrolls and moves with the code. It's drawing only: screen readers get the words from
+ * whoever asks for it (Learn's step card), not from the editor.
+ */
+export interface DropHint {
+  readonly at: DropPlace;
+  readonly words: string;
+}
+
 /** Commands the studio's keyboard shortcuts and menus send to the editor showing. */
 export const EDITOR_COMMANDS = [
   'delete',
@@ -107,4 +129,11 @@ export interface CodeEditor {
   selection(): readonly NodeId[];
   /** Runs a command on the selection. Returns false if it doesn't apply here. */
   command(command: EditorCommand): boolean;
+  /**
+   * Shows `hint` in place of any before it, or clears it with `null`. Hidden while the learner
+   * is moving something (the editor's own drop line shows then), and back once it's put down.
+   * Nothing is drawn while its place isn't in the open method, or is gone. Optional: an editor
+   * without it shows no hint.
+   */
+  dropHint?(hint: DropHint | null): void;
 }

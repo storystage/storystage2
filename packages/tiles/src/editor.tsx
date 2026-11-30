@@ -12,6 +12,7 @@ import { idMinter, isStatement, type NodeId, type Program, type Statement } from
 import {
   EMPTY_VIEW,
   type CodeEditor,
+  type DropHint,
   type EditorCommand,
   type EditorHost,
   type HighlightKind,
@@ -213,6 +214,8 @@ export class TileEditor implements CodeEditor {
   private checking: (() => void) | null = null;
   /** The studio's picker is open ("From the shelf…"): no menu opens and nothing takes focus. */
   private picking = false;
+  /** Learn's "Show me where": a dashed drop line and its words (decision 0077). */
+  private hint: DropHint | null = null;
 
   private readonly options: TileEditorOptions;
 
@@ -254,7 +257,7 @@ export class TileEditor implements CodeEditor {
     this.stop?.();
     this.root?.unmount();
     this.host = this.root = this.element = this.stop = null;
-    this.menu = this.moving = this.pending = this.fresh = null;
+    this.menu = this.moving = this.pending = this.fresh = this.hint = null;
     return view;
   }
 
@@ -269,6 +272,11 @@ export class TileEditor implements CodeEditor {
   highlight(marks: readonly HighlightMark[], kind: HighlightKind): void {
     const byNode = new Map(marks.map((m) => [m.node, m.message] as const));
     this.highlights = { ...this.highlights, [kind]: byNode };
+    this.render();
+  }
+
+  dropHint(hint: DropHint | null): void {
+    this.hint = hint;
     this.render();
   }
 
@@ -1017,6 +1025,7 @@ export class TileEditor implements CodeEditor {
                 method={this.method}
                 focus={this.focusKey}
                 highlights={this.highlights}
+                hint={this.hint}
                 {...(this.options.onRowDrawn ? { onRowDrawn: this.options.onRowDrawn } : {})}
                 moving={this.moving}
                 onFocus={(key, pill) => {
