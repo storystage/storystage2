@@ -6,7 +6,7 @@
  * `apps/studio/src/learn/voice/<accent>/<key>.mp3`.
  *
  * It runs the studio's own Vite server and Kokoro in a browser, the same engine and voice as the
- * app (`voiceFor('woman', accent, 0)`), and ffmpeg makes the MP3s. Only pieces not recorded yet
+ * app (`learnVoice`: the woman's voice at 0.85), and ffmpeg makes the MP3s. Only pieces not recorded yet
  * are made, and recordings no piece names any more are removed. Run it after D changes Learn's
  * words; until then, changed words are made live or read in the browser's voice.
  *
@@ -100,6 +100,7 @@ function wav(samples: Int16Array, rate: number): Buffer {
   return Buffer.concat([head, data]);
 }
 
+const RECORDINGS = '/src/learn/recordings.ts';
 const speechPackage = `/@fs/${resolve(ROOT, 'packages/speech/src/index.ts').replaceAll('\\', '/')}`;
 
 const server = await createServer({
@@ -142,7 +143,7 @@ try {
       const r = (await import(recordings)) as typeof Recordings;
       const all = [...new Set(texts.flatMap((t) => m.speakable(t)))];
       return accents.flatMap((accent) => {
-        const voice = m.voiceFor('woman', accent, 0);
+        const voice = r.learnVoice(m.voiceFor('woman', accent, 0));
         return all.map((piece) => ({ accent, piece, key: r.recordingKey(piece, voice) }));
       });
     },
@@ -150,7 +151,7 @@ try {
       texts: learnTexts(),
       accents: [...ACCENTS],
       speech: speechPackage,
-      recordings: '/src/learn/recordings.ts',
+      recordings: RECORDINGS,
     },
   );
   const wanted = new Set(pieces.map(fileOf));
@@ -176,11 +177,12 @@ try {
     for (const p of missing) {
       const t0 = Date.now();
       const made = await inPage(
-        async ({ piece, accent, speech }) => {
+        async ({ piece, accent, speech, recordings }) => {
           const m = (await import(speech)) as typeof SpeechModule;
+          const r = (await import(recordings)) as typeof Recordings;
           const w = window as unknown as { kokoro?: InstanceType<typeof m.KokoroEngine> };
           w.kokoro ??= new m.KokoroEngine({ assets: '/speech/kokoro/', wasm: '/speech/ort/' });
-          const voice = m.voiceFor('woman', accent as 'british', 0);
+          const voice = r.learnVoice(m.voiceFor('woman', accent as 'british', 0));
           const plain = await w.kokoro.speak(piece, voice);
           const samples = m.changeVoice(plain, w.kokoro.sampleRate, voice);
           const pcm = new Int16Array(samples.length);
@@ -192,7 +194,7 @@ try {
             text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
           return { pcm: btoa(text), rate: w.kokoro.sampleRate };
         },
-        { piece: p.piece, accent: p.accent, speech: speechPackage },
+        { piece: p.piece, accent: p.accent, speech: speechPackage, recordings: RECORDINGS },
       );
       const raw = Buffer.from(made.pcm, 'base64');
       const input = join(work, 'piece.wav');

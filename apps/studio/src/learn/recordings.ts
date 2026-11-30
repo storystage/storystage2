@@ -14,6 +14,13 @@ const FILES = import.meta.glob<string>('./voice/*/*.mp3', {
   eager: true,
 });
 
+/**
+ * Learn's reading voice: the woman's voice it's given, slowed to 0.85 (about 135 words a minute,
+ * from about 160), for 6 to 8 year olds (D's measure; the owner's choice of 30 Nov 2026).
+ */
+export const LEARN_SPEED = 0.85;
+export const learnVoice = (woman: CastVoice): CastVoice => ({ ...woman, speed: LEARN_SPEED });
+
 /** FNV-1a, 32 bits, as 8 hex digits: enough to tell a few hundred pieces apart. */
 function fnv(text: string): string {
   let h = 0x811c9dc5;
