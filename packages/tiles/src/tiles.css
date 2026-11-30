@@ -360,6 +360,8 @@
 .tl-drop-hint .tl-drop-label {
   background: var(--tl-learn);
   color: var(--tl-learn-text);
+  /* Scrolled into view with room for the rows round it, not flush with the edge. */
+  scroll-margin-block: 96px;
 }
 
 .tl-drop-label {

@@ -702,6 +702,11 @@ export function placeAt(
   return place(parent, slot, upper ? index : index + 1);
 }
 
+type Line = { readonly top: number; readonly left: number; readonly width: number };
+
+const sameLine = (a: Line | null, b: Line | null): boolean =>
+  a === b || (!!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width);
+
 /** Where the drop line goes for a place, relative to the code area. */
 function lineFor(
   tree: HTMLElement,
@@ -744,6 +749,9 @@ export function TilesView(props: ViewProps) {
   const code = useRef<HTMLDivElement>(null);
   const [line, setLine] = useState<{ top: number; left: number; width: number } | null>(null);
   const [hinted, setHinted] = useState<{ top: number; left: number; width: number } | null>(null);
+  const hintLabel = useRef<HTMLSpanElement>(null);
+  /** The hint last brought into view: a new one is, once, and not again on each resize. */
+  const scrolledTo = useRef<DropHint | null>(null);
   const [ghost, setGhost] = useState<{ x: number; y: number; words: string } | null>(null);
   const pending = useRef<Pending | null>(null);
   const dragging = useRef(false);
@@ -787,12 +795,14 @@ export function TilesView(props: ViewProps) {
   // Learn's hint (decision 0077): hidden while moving, as the drop line shows then. It stays up
   // for as long as the step does, so it's placed again when the code changes size, too.
   useLayoutEffect(() => {
-    const place = () =>
-      setHinted(
+    const place = () => {
+      const next =
         hint && !moving && tree.current && code.current
           ? lineFor(tree.current, code.current, hint.at)
-          : null,
-      );
+          : null;
+      // Only when it moved: a resize that leaves it where it was draws nothing again.
+      setHinted((was) => (sameLine(was, next) ? was : next));
+    };
     place();
     if (!hint || moving || !code.current || typeof ResizeObserver === 'undefined') return;
     // Border boxes: the code area's and the tree's, so a row that wraps or grows moves it too.
@@ -801,6 +811,18 @@ export function TilesView(props: ViewProps) {
     if (tree.current) watch.observe(tree.current, { box: 'border-box' });
     return () => watch.disconnect();
   }, [hint, moving, program, method]);
+
+  // A new hint is scrolled into view once it's drawn, so in a long method "Show me where" never
+  // points below the fold (S5's ask): to the nearest edge, smoothly unless motion is reduced.
+  useLayoutEffect(() => {
+    if (!hint) scrolledTo.current = null;
+    const label = hintLabel.current;
+    if (!hint || !hinted || !label || scrolledTo.current === hint) return;
+    scrolledTo.current = hint;
+    const still =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    label.scrollIntoView?.({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  }, [hint, hinted]);
 
   // A dragged question outlines the value it would replace: drawn over the pill, so nothing
   // moves under the pointer (3c.2).
@@ -1103,7 +1125,9 @@ export function TilesView(props: ViewProps) {
           aria-hidden="true"
           style={{ top: hinted.top, left: hinted.left, width: hinted.width }}
         >
-          <span className="tl-drop-label">{hint.words}</span>
+          <span className="tl-drop-label" ref={hintLabel}>
+            {hint.words}
+          </span>
         </div>
       ) : null}
       {ghost ? (

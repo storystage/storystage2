@@ -4,7 +4,7 @@ import { TestHost } from '@storystage/editor-contract/testing';
 import { placeBefore } from '@storystage/story-api/editing';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TileEditor } from './editor.tsx';
 import { fixture, IDS } from './fixture.ts';
 
@@ -73,6 +73,29 @@ describe('the drop hint (decision 0077, Learn’s "Show me where")', () => {
     const gone: NodeId = nodeId('gone00');
     act(() => editor.dropHint({ at: { parent: gone, slot: 'body', index: 0 }, words: 'Here' }));
     expect(shown()).toBeNull();
+  });
+
+  it('is scrolled into view once when set, not again on each redraw (S5’s ask)', () => {
+    const scroll = vi.fn();
+    const was = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      const { host, editor } = setup();
+      const hint = hintBeforeCount(host);
+      act(() => editor.dropHint(hint));
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.contexts[0]).toBe(shown()?.querySelector('.tl-drop-label'));
+      expect(scroll.mock.calls[0]![0]).toMatchObject({ block: 'nearest' });
+      // The same hint, redrawn after a change: not scrolled to again.
+      act(() => editor.focus(IDS.say));
+      act(() => editor.dropHint(hint));
+      expect(scroll).toHaveBeenCalledTimes(1);
+      // A new hint is.
+      act(() => editor.dropHint({ ...hint, words: 'Drop the say tile here' }));
+      expect(scroll).toHaveBeenCalledTimes(2);
+    } finally {
+      Element.prototype.scrollIntoView = was;
+    }
   });
 
   it('is put away when the editor is unmounted', () => {
