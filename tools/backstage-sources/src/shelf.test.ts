@@ -70,6 +70,9 @@ describe('validateShelfList', () => {
       [{ fetch: { url: 'https://x.org/a.mp3' } }, /fetch must be pinned/],
       [{ fetch: { github: 'a/b', commit: 'main', path: 'x.ogg' } }, /fetch must be pinned/],
       [{ trim: { start: 3, end: 2 } }, /trim must be/],
+      [{ trim: { start: 1, end: 2, fadeIn: 0 } }, /trim.fadeIn must be/],
+      [{ trim: { start: 1, end: 3, fadeIn: 1.5 } }, /trim.fadeIn must be/],
+      [{ trim: { start: 1, end: 1.5, fadeIn: 0.5 } }, /trim.fadeIn must be/],
       [{ level: 'loud' }, /level must be "even"/],
     ] as const) {
       const r = validateShelfList(list({ ...door, ...over }));
@@ -96,6 +99,24 @@ describe('encoding and records', () => {
     expect(music).toContain('-b:a 160k');
     expect(music).not.toContain('loudnorm');
     expect(music).not.toContain('-ss');
+  });
+
+  it('fades a trimmed part in before evening it, when the trim asks', () => {
+    const t = { start: 1.65, end: 288.59, fadeIn: 0.05 };
+    expect(
+      validateShelfList(
+        list({ ...tune, licence: 'public-domain', publicDomain: 'docs/legal/x.md', trim: t }),
+      ).ok,
+    ).toBe(true);
+    const music = encodeArgs({ ...tune, trim: t }, 'in', 'out.mp3').join(' ');
+    expect(music).toContain('-ss 1.65 -to 288.59 -i in');
+    expect(music).toContain('-af afade=t=in:st=0:d=0.05 -ar 44100');
+    const effect = encodeArgs(
+      { ...door, trim: { start: 0.5, end: 2, fadeIn: 0.1 } },
+      'in',
+      'out.mp3',
+    );
+    expect(effect.join(' ')).toContain(`-af afade=t=in:st=0:d=0.1,${EVEN_LOUDNESS} -ar`);
   });
 
   it('fetches a committed original by its commit, and a URL as listed', () => {
@@ -283,6 +304,13 @@ describe('a rebuild keeps what hasn’t changed (S2: lengths stay put between re
     expect(await readFile(join(dir, 'shelf-report.md'), 'utf8')).toMatch(
       /`kenney\/Effect\/door-creak-1`: 1 s → 1.078 s/,
     );
+
+    // So is the same trim with a fade-in added (S3's review of #858).
+    await writeFile(
+      join(dir, 'shelf', 'kenney.json'),
+      JSON.stringify(list({ ...door, trim: { start: 0.1, end: 0.9, fadeIn: 0.05 } })),
+    );
+    expect(await buildShelf(dir, async () => original, later)).toMatchObject({ kept: 0, made: 1 });
   });
 
   it('doesn’t keep a file whose bytes no longer match the record', async () => {
