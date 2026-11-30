@@ -20,7 +20,7 @@ Learners retell a traditional tale as a short film of five to seven scenes, then
 ## Before you start
 
 - Choose a tale the class knows well, with a clear "three tries" (The Three Little Pigs, Goldilocks, The Enormous Turnip, The Gingerbread Man).
-- Backstage has the cast for all four tales: a pig to copy and a wolf; three bears and a girl; a turnip to scale up, with people of every age, a dog, a cat and a mouse to pull it; and the Gingerbread Man, with a cow, a horse and a fox. For another tale, check that Backstage has the characters, or decide on stand-ins (a labelled "wolf" works fine).
+- Backstage has the cast for all four tales: a pig to copy and a wolf; three bears and a girl; a turnip to scale up, with people of every age, a dog, a cat and a mouse to pull it; and the Gingerbread Man, with a cow, a horse and a fox. For another tale, check that Backstage has the characters, or decide on stand-ins (a labelled "troll" works fine).
 - Prepare a class production on the board to model with.
 
 ## Lesson 1: the story in parts (Storyboard)
