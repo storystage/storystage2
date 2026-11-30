@@ -45,7 +45,7 @@ test('a guided film starts from Learn, and its card checks each step against the
   await expect(card.getByText('Step 3 of 11')).toBeVisible();
 });
 
-test('films 2 and 3 check what the Code editor shows, and Rehearse', async ({ page }) => {
+test('films 2 and 3 check what the Code editor shows, and Rehearse', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/?example');
   await page.evaluate(() => localStorage.clear());
@@ -105,6 +105,13 @@ test('films 2 and 3 check what the Code editor shows, and Rehearse', async ({ pa
   await expect(card3.getByText('Step 3 of 6')).toBeVisible();
   await check3.click();
   await expect(card3.getByText('Step 4 of 6')).toBeVisible();
+  // Show me where: the turn tile in the palette, and where it goes, above the say, as Tiles draws it.
+  await card3.getByRole('button', { name: 'Show me where' }).click();
+  const hint = page.locator('.tl-drop-hint');
+  await expect(hint).toBeVisible();
+  await expect(hint).toContainText('Drop the turn tile here');
+  await expect(card3).not.toContainText('You can’t see it yet.');
+  await page.screenshot({ path: testInfo.outputPath('show-me-turn.png') });
 });
 
 test('film 4 checks the Screening room: Play since its step began, then the automatic check', async ({
@@ -194,8 +201,28 @@ test('Show me where rings the control a step names, scrolling Blocks’ palette 
   const say = page.locator('.blocklyFlyout [data-callee="story:say"]');
   await card.getByRole('button', { name: 'Show me where' }).click();
   await ringsRound(say);
+  // And where it goes, in the code: at the end of When the scene starts, dashed, with its words,
+  // under the method's last block and inside the workspace, not the palette.
+  const hint = page.locator('.pr-workspace .ss-drop-hint');
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveText('Drop the say block here');
+  await expect(page.locator('.blocklyFlyout .ss-drop-hint')).toHaveCount(0);
+  await expect(async () => {
+    const h = (await hint.boundingBox())!;
+    const area = (await page.locator('.pr-workspace .blocklySvg').boundingBox())!;
+    const flyout = (await page.locator('.pr-workspace .blocklyFlyout').boundingBox())!;
+    expect(h.x).toBeGreaterThan(flyout.x + flyout.width);
+    expect(h.y).toBeGreaterThan(area.y);
+    expect(h.y + h.height).toBeLessThan(area.y + area.height);
+    expect(h.y + h.height, 'in the window').toBeLessThan(900);
+  }).toPass();
   await page.screenshot({ path: testInfo.outputPath('show-me-say.png') });
+  // It stays while the ring goes, and goes as the film closes.
+  await page.getByText('Blocks and Tiles edit the same code.').click();
+  await expect(ring).toBeHidden();
+  await expect(hint).toBeVisible();
   await card.getByRole('button', { name: 'Close the guided film' }).click();
+  await expect(hint).toHaveCount(0);
 
   // Film 4's automatic check: Check the whole film, under Automatic check.
   await page.getByRole('tab', { name: /Screening room/ }).click();

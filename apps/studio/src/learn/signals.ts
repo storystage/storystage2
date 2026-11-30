@@ -1,11 +1,12 @@
 /**
  * What a guided film's checks see on the screen that isn't in the film (decision 0077): whose
- * blocks the Code editor shows, Blocks or Tiles, and how often Rehearse and the rough cut have run.
+ * blocks the Code editor shows, Blocks or Tiles, and how often Rehearse and the rough cut have run;
+ * and, the other way, where Show me where wants a block dropped (`dropHints`).
  * The Code editor, the scene view and the Screening room report here, and `useGuide` reads it, so
  * Learn needs no props threaded through them. One studio a page, so one store.
  */
 import type { NodeId } from '@storystage/ast';
-import type { EditorId } from '@storystage/editor-contract';
+import type { DropHint, EditorId } from '@storystage/editor-contract';
 import type { SceneId } from '@storystage/production';
 import { useEffect, useSyncExternalStore } from 'react';
 
@@ -76,6 +77,39 @@ export const palettes = {
     return revealer?.(el) ?? false;
   },
 };
+
+/**
+ * Show me where's drop target (Direction A 13b): where the step's block goes in the code, which
+ * the Code editor showing draws (`CodeEditor.dropHint`), Blocks or Tiles, as it opens and as Learn
+ * changes it. `null` draws none.
+ */
+let hint: DropHint | null = null;
+const hintListeners = new Set<() => void>();
+const sameHint = (a: DropHint | null, b: DropHint | null): boolean =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.words === b.words &&
+    a.at.parent === b.at.parent &&
+    a.at.slot === b.at.slot &&
+    a.at.index === b.at.index);
+
+export const dropHints = {
+  get: (): DropHint | null => hint,
+  subscribe(listener: () => void): () => void {
+    hintListeners.add(listener);
+    return () => hintListeners.delete(listener);
+  },
+  /** Learn's, as Show me where is pressed and as its step moves on; the same place is no change. */
+  set(next: DropHint | null): void {
+    if (sameHint(hint, next)) return;
+    hint = next;
+    for (const l of hintListeners) l();
+  },
+};
+
+export const useDropHint = (): DropHint | null =>
+  useSyncExternalStore(dropHints.subscribe, dropHints.get);
 
 /** The Code editor's report: what it shows while it's open, nothing once it closes. */
 export function useReportEditor(

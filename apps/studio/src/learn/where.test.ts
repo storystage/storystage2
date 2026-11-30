@@ -1,9 +1,10 @@
 import { exampleProduction } from '@storystage/production';
+import { placeBefore } from '@storystage/story-api/editing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { castUses, sceneOne, type LearnView } from './checks.ts';
 import { FILMS } from './films.ts';
 import { NO_SCREEN } from './signals.ts';
-import { findWhere, nameOf, textOf, WHERE } from './where.ts';
+import { dropFor, findWhere, nameOf, textOf, WHERE } from './where.ts';
 
 // Show me where's finders (decision 0077; Direction A 13b): each step's control, found on the
 // screen by its visible name, its palette entry or its place in the film's code.
@@ -106,6 +107,50 @@ describe('Show me where', () => {
   it('finds Save it once the film is made but not saved', () => {
     page(`<div role="dialog"><button id="again">Save it</button></div>`);
     expect(found('check-and-export', 'save')?.id).toBe('again');
+  });
+
+  it('says where a step’s block goes in the code, for the editor to draw', () => {
+    const scene = sceneOne(example)!;
+    const method = example.scenes.find((s) => s.id === scene)!.method;
+    const body = example.program.types.flatMap((t) => t.methods).find((m) => m.id === method)!.body;
+    const say = castUses(example, scene, 'say')[0]!.call.id;
+    const { parent, slot, index } = placeBefore(example.program, say)!;
+    const place = { parent, slot, index };
+    // At the end of When the scene starts.
+    expect(dropFor('make-them-speak', 'say-block', view())).toEqual({
+      at: { parent: method, slot: 'body', index: body.length },
+      words: 'Drop the say block here',
+    });
+    // Under the say, and above it.
+    expect(dropFor('make-them-speak', 'speak-line', view())).toEqual({
+      at: { ...place, index: place.index + 1 },
+      words: 'Drop the speak line block here',
+    });
+    expect(dropFor('same-code-tiles', 'turn-tile', view())).toEqual({
+      at: place,
+      words: 'Drop the turn tile here',
+    });
+    // A step that drops nothing, and a say that isn't there yet.
+    expect(dropFor('make-them-speak', 'words', view())).toBeNull();
+    expect(dropFor('first-frame', 'title', view())).toBeNull();
+    const noCode: LearnView = view({
+      production: {
+        ...example,
+        program: {
+          ...example.program,
+          types: example.program.types.map((t) => ({
+            ...t,
+            methods: t.methods.map((m) => (m.id === method ? { ...m, body: [] } : m)),
+          })),
+        },
+      },
+    });
+    expect(dropFor('make-them-speak', 'speak-line', noCode)).toBeNull();
+    expect(dropFor('make-them-speak', 'say-block', noCode)?.at).toEqual({
+      parent: method,
+      slot: 'body',
+      index: 0,
+    });
   });
 
   it('finds Tiles and Blocks by the Code editor’s own words', () => {

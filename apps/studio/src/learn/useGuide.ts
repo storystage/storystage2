@@ -2,12 +2,12 @@
  * The guided film under way (decision 0077; 13b): which film and step, the film as the step began,
  * and Check my step's answer. A `changed` check remembers a change it saw while its step was open.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CHECKS, changedFrom, passes, type LearnView } from './checks.ts';
 import { filmNamed } from './films.ts';
 import { readProgress, writeProgress, type Progress } from './progress.ts';
-import { useScreen } from './signals.ts';
-import { findWhere } from './where.ts';
+import { dropHints, useScreen } from './signals.ts';
+import { dropFor, findWhere } from './where.ts';
 
 /** What the card last said: not yet, not on the screen (Show me where found nothing), or done. */
 export type Said =
@@ -23,7 +23,9 @@ export interface Guide {
   check(): void;
   /**
    * Show me where: the control the step names, if it's on the screen. If it isn't, the card says
-   * so, then the step's `notYet`, which says how to get there (D's words, 29 Nov).
+   * so, then the step's `notYet`, which says how to get there (D's words, 29 Nov). A step that
+   * drags a block into the code also shows the Code editor where it goes (`dropHints`), until
+   * the step moves on or the film closes.
    */
   showWhere(): Element | null;
   back(): void;
@@ -40,12 +42,15 @@ export function useGuide(studio: StudioView, learner: string | null): Guide {
   const [start, setStart] = useState<LearnView>(now);
   const [seen, setSeen] = useState(false);
   const [said, setSaid] = useState<Said>(null);
+  /** Show me where was pressed on this step: its drop target shows. */
+  const [dropping, setDropping] = useState(false);
   const [forLearner, setForLearner] = useState(learner);
   if (forLearner !== learner) {
     // Another learner's folder: their own progress, and no film left open.
     setForLearner(learner);
     setProgress(readProgress(learner));
     setOpen(null);
+    setDropping(false);
   }
 
   const entry = open ? filmNamed(open.film) : undefined;
@@ -54,6 +59,11 @@ export function useGuide(studio: StudioView, learner: string | null): Guide {
   // A change a `changed` check saw while its step was open counts, even if it's changed back.
   const changed = stepCheck !== undefined && changedFrom(stepCheck, now, start);
   if (changed && !seen) setSeen(true);
+
+  // Worked out again as the film changes, so it stays at its place as other blocks come and go.
+  const hint = dropping && open && step ? dropFor(open.film, step.id, now) : null;
+  useEffect(() => dropHints.set(hint));
+  useEffect(() => () => dropHints.set(null), []);
 
   const keep = (next: Progress) => {
     setProgress(next);
@@ -64,6 +74,7 @@ export function useGuide(studio: StudioView, learner: string | null): Guide {
     setStart(now);
     setSeen(false);
     setSaid(null);
+    setDropping(false);
   };
 
   return {
@@ -92,6 +103,7 @@ export function useGuide(studio: StudioView, learner: string | null): Guide {
       if (!open || !step) return null;
       const target = findWhere(open.film, step.id, now);
       setSaid(target ? null : { kind: 'notShown' });
+      if (target) setDropping(true);
       return target;
     },
     back() {
@@ -101,6 +113,7 @@ export function useGuide(studio: StudioView, learner: string | null): Guide {
     close() {
       setOpen(null);
       setSaid(null);
+      setDropping(false);
     },
   };
 }
