@@ -229,6 +229,45 @@ test('In the desktop app, a request for a new window is denied', async () => {
   }
 });
 
+// The window stays on the app's pages (spec 05 section 7b): the shell refuses a navigation away,
+// by a plain link or by `location`, so the studio stays where it is. example.org isn't a shipped
+// credit's link, so nothing opens in the system's browser either.
+test("In the desktop app, the window stays on the app's pages", async () => {
+  const page = await appPage();
+  const origin = new URL(page.url()).origin;
+  const opened: string[] = [];
+  page.context().on('page', (p) => opened.push(p.url()));
+  try {
+    await page.evaluate(() => {
+      const link = document.createElement('a');
+      link.id = 'ss-navigation-test';
+      link.href = 'https://example.org/';
+      link.textContent = 'A link away from the app';
+      // On top of the studio, so nothing covers it and it is on screen.
+      link.style.cssText = 'position:fixed;top:8px;left:8px;z-index:2147483647;background:#fff';
+      document.body.append(link);
+    });
+    await page.locator('#ss-navigation-test').click();
+    await page.waitForTimeout(2_000);
+    expect(new URL(page.url()).origin).toBe(origin);
+    // Still the studio's page: the link the test put there is still in it.
+    await expect(page.locator('#ss-navigation-test')).toHaveCount(1);
+
+    await page.evaluate(() => {
+      location.href = 'https://example.org/';
+    });
+    await page.waitForTimeout(2_000);
+    expect(new URL(page.url()).origin).toBe(origin);
+    await expect(page.locator('#ss-navigation-test')).toHaveCount(1);
+    expect(opened).toEqual([]);
+  } finally {
+    // The page is shared with the tests after this one: the link mustn't stay over the studio.
+    await page
+      .evaluate(() => document.getElementById('ss-navigation-test')?.remove())
+      .catch(() => {});
+  }
+});
+
 // The Prompter in the app (spec 04; spec 05 sections 1 and 2; S7's #465 and #530): the key in the
 // system's store, the panel ready, and a plan shown, built as one step and undone, every request
 // through the native layer's transport and gate, with the key added there and never in the page.
