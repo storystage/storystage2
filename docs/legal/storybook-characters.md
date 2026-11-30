@@ -39,7 +39,7 @@ Curriculum hooks are first guesses, to be confirmed by the curriculum mapping (W
 | **Alice** (*Alice's Adventures in Wonderland*, *Through the Looking-Glass*) | Lewis Carroll (died 1898) and John Tenniel (died 1914): free. Alice model | From Tenniel, using his own colours in *The Nursery "Alice"* (1890) rather than Disney's. Avoid Disney's 1951 blue dress, white pinafore and black hairband, and the 2010 film | "Alice in Wonderland" for classes 9, 28, 41 (Disney) | Include with care | |
 | **The Mad Hatter** | As Alice. Alice model | From Tenniel. Avoid the 2010 film's look (orange hair, painted eyes) | — | Include with care | |
 | **The White Rabbit** | As Alice. Alice model | From Tenniel (waistcoat, pocket watch, herald's tabard). Avoid Disney's | — | Include | |
-| **Sherlock Holmes** and **Dr Watson** | Arthur Conan Doyle (died 1930) and Sidney Paget (died 1908): free in the UK since 2001. The UK IPO has said it would object to SHERLOCK HOLMES as a trade mark because the name has long left the estate. Reports say the Conan Doyle estate registered EU marks in 2000 | From the stories and Paget's *Strand Magazine* drawings (deerstalker and Inverness cape are Paget's). Avoid the BBC *Sherlock* and the Ritchie films | SHERLOCK HOLMES, DR WATSON in classes 9, 28, 41 (Conan Doyle estate) | Include, subject to the register check | **Include, renamed** (owner, 29 Nov 2026): live marks found (section 5), so the models are renamed "The detective" and "The doctor"; the attorney (#53) is asked before release whether the names can come back |
+| **Sherlock Holmes** and **Dr Watson** | Arthur Conan Doyle (died 1930) and Sidney Paget (died 1908): free in the UK since 2001. The UK IPO has said it would object to SHERLOCK HOLMES as a trade mark because the name has long left the estate. Reports say the Conan Doyle estate registered EU marks in 2000 | From the stories and Paget's *Strand Magazine* drawings (deerstalker and Inverness cape are Paget's). Avoid the BBC *Sherlock* and the Ritchie films | SHERLOCK HOLMES, DR WATSON in classes 9, 28, 41 (Conan Doyle estate) | Include, subject to the register check | **Include, renamed** (owner, 29 Nov 2026): live marks found (section 5), so the models are renamed "The detective" and "The doctor". Their ids are unchanged (`storybook/Biped/sherlock-holmes` and `storybook/Biped/doctor-watson`). Before release the attorney (#53) is asked whether the ids can stay, and whether the names can come back (section 5) |
 | **Robin Hood** (with Maid Marian, Little John, Friar Tuck) | Medieval ballads and folklore: free | From the ballads and Howard Pyle's illustrations (Pyle died 1911). Avoid Disney's 1973 fox and any recent film | ROBIN HOOD in classes 9, 41 (the name is widely registered, mostly for unrelated goods) | Include | **Include** (owner, 29 Nov 2026): Robin Hood and Maid Marian in Backstage |
 | **King Arthur** and **Merlin** | Malory (1485), Geoffrey of Monmouth, the Welsh tradition: free | From the medieval sources, and Aubrey Beardsley's (died 1898) or Arthur Rackham's (died 1939) illustrations. Avoid Disney's *The Sword in the Stone* Merlin and the BBC *Merlin* | MERLIN in class 41 (Merlin Entertainments holds marks for attractions; a character's name inside an app is a low risk, but check) | Include | **Include** (owner, 29 Nov 2026): both in Backstage; Merlin's register check is clear (section 5) |
 | **Shakespeare's characters** (for example Puck, the three witches, Romeo and Juliet, Prospero, Ariel) | Shakespeare (died 1616): free | From the plays and Victorian illustrations. Ariel: avoid anything that looks like Disney's mermaid of the same name | — | Include | |
@@ -82,13 +82,13 @@ Curriculum hooks are first guesses, to be confirmed by the curriculum mapping (W
 ## 3. What the owner does
 
 1. **Done (29 Nov 2026):** the owner confirmed the 15 characters in Backstage (section 4.1) as **include**; the Decision column says so.
-2. **Done (29 Nov 2026): the register checks** for SHERLOCK HOLMES, DR WATSON and MERLIN (section 5). Merlin is clear. Holmes and Watson are renamed "The detective" and "The doctor" (S4), and **the attorney (17.6, #53) is asked before release** whether the names can come back. A live mark held by an active rights holder for software, games or entertainment means legal advice, or renaming the model ("the detective").
+2. **Done (29 Nov 2026): the register checks** for SHERLOCK HOLMES, DR WATSON and MERLIN (section 5). Merlin is clear. Holmes and Watson are renamed "The detective" and "The doctor" (S4), and **the attorney (17.6, #53) is asked before release** whether the models' unchanged ids can stay, and whether the names can come back (section 5). A live mark held by an active rights holder for software, games or entertainment means legal advice, or renaming the model ("the detective").
 3. **For Alice 3's characters, wait for CMU** (17.1). Alice and the Mad Hatter need the register check on "Alice in Wonderland" before they ship, and Alice's dress the 17.8 design check.
 4. **Leave out stays out** (section 2): the teacher guide explains why.
 
 ## 4. What Backstage has now, and the curriculum (29 Nov 2026)
 
-Checked against the pinned Backstage (`backstage.lock.json`: backstage-assets `90b846c`, manifest 2.5.0, 553 items) and the curriculum mapping's themes and use cases (`docs/curriculum/`).
+Checked against the pinned Backstage (`backstage.lock.json`: backstage-assets `90b846c`, manifest 2.5.0, 553 items; the Gingerbread Man, the turnip and the dragons from backstage-assets `c52f9e6`, 557 items, pinned by #833) and the curriculum mapping's themes and use cases (`docs/curriculum/`).
 
 ### 4.1 The storybook characters
 
@@ -109,7 +109,9 @@ Checked against the pinned Backstage (`backstage.lock.json`: backstage-assets `9
 | Little Red Riding Hood | Yes | Sketchfab, "Capuchinho Vermelho", rigged for StoryStage | CC BY 4.0 | Include with care |
 | Grandmother | Yes | Sketchfab, "Old Village Granny", rigged for StoryStage | CC BY 4.0 | (generic) |
 | The wolf | Yes (on four legs) | Sketchfab, "Low Poly wolf" | CC BY 4.0 | Include with care |
-| Alice, the White Rabbit, the Mad Hatter, the dragon, Grendel (Troll or Ogre), Puck (Pixie) | Test only, in a private pack | Alice 3's gallery | Waits for CMU (17.1) | Include / Include with care |
+| The Gingerbread Man | Yes (30 Nov) | "Gingerbread" by Polygonal Mind, via Poly Pizza, rigged for StoryStage | CC0 | Include (the owner's pick, 29 Nov) |
+| A dragon (two) | Yes (30 Nov) | Sketchfab, "European Dragon" by Regina Cachoa and "Dragon Idle" by kand8998 | CC BY 4.0 | Include (the owner's picks, 29 Nov) |
+| Alice, the White Rabbit, the Mad Hatter, Alice 3's dragon, Grendel (Troll or Ogre), Puck (Pixie) | Test only, in a private pack | Alice 3's gallery | Waits for CMU (17.1) | Include / Include with care |
 
 Backstage also has what many tales need without a named character:
 - **Animals:** a pig (copied for the three little pigs), three bears (brown, black and a cub, for Goldilocks), a goat (the Billy Goats Gruff), two owls and several cats (the Owl and the Pussycat), a horse, a mole, a rat and a badger (*The Wind in the Willows*, though no toad), a lion, a tiger and a monkey (the *Just So Stories*).
@@ -121,19 +123,19 @@ Backstage also has what many tales need without a named character:
 
 | Where the mapping uses them | What it needs | What Backstage has | Gap |
 |---|---|---|---|
-| **Use case 1, a traditional tale** (`ARC-TALE`, ages 6–8; 18 statements) | The tales in the use case: the Three Little Pigs, Goldilocks, the Enormous Turnip, the Gingerbread Man; and Red Riding Hood | Pigs and wolf; bears and a girl; people; Red Riding Hood, Grandmother and wolf. **Being added (the owner's picks, 29 Nov):** the Gingerbread Man (Polygonal Mind, CC0, rigged) and a turnip (Poly by Google, CC BY 3.0) | None once S4's next build is pinned |
-| **Use case 3, myths and legends** (`ARC-MYTH`, ages 8–11; 15 statements, 10 strong) | A myth from Greece, Ireland, Wales or Scotland, with a hero and a trial | Medusa; Fionn and the selkie; Branwen, Arthur and Merlin; Beowulf; Anansi | **A dragon** is being added (the owner's picks, 29 Nov): two from Sketchfab, CC BY 4.0, as flyers, one rigged with walk, run and fly. **Grendel** still waits for CMU. Greek heroes (Perseus, Odysseus) can be KayKit's knight or rogue under a new name |
+| **Use case 1, a traditional tale** (`ARC-TALE`, ages 6–8; 18 statements) | The tales in the use case: the Three Little Pigs, Goldilocks, the Enormous Turnip, the Gingerbread Man; and Red Riding Hood | Pigs and wolf; bears and a girl; people; Red Riding Hood, Grandmother and wolf; the Gingerbread Man (Polygonal Mind, CC0, rigged) and a turnip (Poly by Google, CC BY 3.0), the owner's picks of 29 Nov | None |
+| **Use case 3, myths and legends** (`ARC-MYTH`, ages 8–11; 15 statements, 10 strong) | A myth from Greece, Ireland, Wales or Scotland, with a hero and a trial | Medusa; Fionn and the selkie; Branwen, Arthur and Merlin; Beowulf; Anansi; two dragons | **Grendel** waits for CMU. The dragon is in: two from Sketchfab, CC BY 4.0 (the owner's picks, 29 Nov). Greek heroes (Perseus, Odysseus) can be KayKit's knight or rogue under a new name |
 | **Theme 2, stories with characters, settings and plot** (every nation) | Characters with a plot to borrow | The detective and the doctor (renamed, section 5); Robin Hood and Marian | None |
 | **Use case 7, a scene staged two ways** (`ARC-SCENE`, ages 11–13; 18 statements) | Shakespeare's characters | Everyday people and teenagers, in modern dress | **No period costume, no Puck, no witches.** Staging in modern dress is itself a valid interpretation; Puck and the Witch wait for CMU |
 | **Use case 6 and theme 13, the past** | Settings and objects | Museum scans, a knight, a longship, a castle | None for the storybook cast |
-| **Each nation's own stories** | England, Scotland, Wales and Northern Ireland | England: Robin Hood, Arthur. Scotland and Northern Ireland: Fionn, the selkie. Wales: Branwen, Merlin. Plus Anansi and the Greek myths | None once the dragons ship |
+| **Each nation's own stories** | England, Scotland, Wales and Northern Ireland | England: Robin Hood, Arthur. Scotland and Northern Ireland: Fionn, the selkie. Wales: Branwen, Merlin, the dragon. Plus Anansi and the Greek myths | None |
 
 ### 4.3 What this means for commissioning (17.9, #55)
 
 **No new character needs commissioning for the pilot.** Every arc template and every nation has storybook characters in Backstage now. The gaps are a few props and creatures, and a labelled stand-in covers each of them until a source turns up (the brief, section 5).
 
 - **If CMU agrees** (17.1), Alice 3's characters fill the dragon, Grendel, Puck, the witches and the Wonderland characters.
-- **The dragon is covered either way:** two CC BY dragons are being added (the owner's picks, 29 Nov). Grendel is the one creature left waiting for CMU. If more are ever needed, the cheapest routes come first:
+- **The dragon is covered either way:** two CC BY dragons are in Backstage (the owner's picks, 29 Nov). Grendel is the one creature left waiting for CMU. If more are ever needed, the cheapest routes come first:
   1. a CC0 or CC BY dragon found at a Backstage refresh;
   2. Quaternius's CC0 monsters, if its letter (`docs/legal/letters/quaternius.md`) is sent and answered;
   3. a college course taking the brief (the brief, section 5, item 3).
@@ -162,9 +164,15 @@ The Conan Doyle Estate also holds live UK marks in PROFESSOR MORIARTY, IRENE ADL
 
 - **Merlin: low risk.** No live mark covers the character in software or education, and the lottery's mark expressly excludes the wizard. Keep him.
 - **Sherlock Holmes and Dr Watson: live marks in exactly StoryStage's field.** They cover software, games and education, and are held by a games company (Frogwares) and by the Conan Doyle Estate, which is known to enforce its marks. Naming a public-domain character inside a learner's film is usually not "use as a trade mark". But a free app that ships models called Sherlock Holmes and Dr Watson, in the same classes, is the case this check was for. **Ask the trade mark attorney (17.6, #53) before release.**
-- **Decided (owner, 29 Nov 2026): rename both models now.** The attorney is still asked before release.
+- **Decided (owner, 29 Nov 2026): rename both models now.** The attorney is still asked before release (below).
 - **The renaming:** keeping their designs, which follow Paget's public-domain drawings:
   - "Sherlock Holmes" becomes "The detective", in a deerstalker and cape, with a magnifying glass;
   - "Dr Watson" becomes "The doctor", with a moustache and a bowler.
 
-  A teacher or learner can still call a character Holmes in their own film, as they can any character. That's the learner's story, not StoryStage's product. Renaming is S4's change (the display names and descriptions; the model ids can stay).
+  A teacher or learner can still call a character Holmes in their own film, as they can any character. That's the learner's story, not StoryStage's product. S4 renamed them (backstage-assets#44, pinned by #833): the display names, descriptions and credits.
+- **The ids are unchanged:** `storybook/Biped/sherlock-holmes` and `storybook/Biped/doctor-watson`. They're kept so saved projects still open. But they aren't hidden: the catalogue sends them to the Prompter, and a learner can see them in places such as the code. (S3 raised this in its review of #833.)
+- **For the attorney (17.6, #53), before release:**
+  1. Can the ids stay as they are? Each is the model's internal id, not its display name, but a learner can see it.
+  2. Can the display names "Sherlock Holmes" and "Dr Watson" come back?
+
+  If the answer to 1 is no, S4 renames the ids with a project migration (as for TextModel, 22 Nov), so saved projects still open.

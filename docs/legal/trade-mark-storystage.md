@@ -48,6 +48,7 @@
    4. Whose name should it be filed in, given that the long-term owner isn't settled?
    5. For the US: does application 98855490 (STORY STAGE, class 28) or anything of Scholastic's block us; should we file in the US directly or through the Madrid system from the UK filing; and does a free app need "use in commerce" evidence first?
    6. What does a clearance search and opinion cost, and how long does it take?
+   7. **Sherlock Holmes and Dr Watson** (`docs/legal/storybook-characters.md`, section 5): Frogwares and the Conan Doyle Estate hold live UK marks in classes 9, 28 and 41, so Backstage's two models were renamed "The detective" and "The doctor". Their ids are still `storybook/Biped/sherlock-holmes` and `storybook/Biped/doctor-watson`, which a learner can see in places such as the code. Can the ids stay as they are? And can the display names "Sherlock Holmes" and "Dr Watson" come back?
 4. **Decide:** file, rename, or carry on unregistered with the known risk. Record the outcome as a decision in `docs/decisions/`.
 5. **Domains:** the owner holds `storystage.org` (registered 21 Oct 2026; the website and `app.storystage.org`, decision 0046). `storystage.org.uk` is unregistered and the owner chose not to take it; ask the attorney whether someone else registering it is a risk worth a few pounds a year to avoid.
 
