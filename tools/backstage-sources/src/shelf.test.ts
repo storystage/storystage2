@@ -304,6 +304,13 @@ describe('a rebuild keeps what hasn’t changed (S2: lengths stay put between re
     expect(await readFile(join(dir, 'shelf-report.md'), 'utf8')).toMatch(
       /`kenney\/Effect\/door-creak-1`: 1 s → 1.078 s/,
     );
+
+    // So is the same trim with a fade-in added (S3's review of #858).
+    await writeFile(
+      join(dir, 'shelf', 'kenney.json'),
+      JSON.stringify(list({ ...door, trim: { start: 0.1, end: 0.9, fadeIn: 0.05 } })),
+    );
+    expect(await buildShelf(dir, async () => original, later)).toMatchObject({ kept: 0, made: 1 });
   });
 
   it('doesn’t keep a file whose bytes no longer match the record', async () => {
