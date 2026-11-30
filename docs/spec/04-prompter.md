@@ -53,24 +53,26 @@ One table in `packages/prompter/src/models.ts`, the one place decision 0019 asks
 
 | Mode (`PrompterMode`) | Model | `output_config.effort` | `max_tokens` | `fallbacks` |
 |---|---|---|---|---|
-| `explain` | `claude-opus-5-5` | `low` | 16000 | `"default"` |
+| `explain` | `claude-haiku-5-5` | `low` | 16000 | none |
 | `storyCoach` | `claude-opus-5-5` | `low` | 16000 | `"default"` |
-| `scriptCheck` | `claude-opus-5-5` | `low` | 16000 | `"default"` |
+| `scriptCheck` | `claude-haiku-5-5` | `low` | 16000 | none |
 | `showMeHow` | `claude-opus-5-5` | `medium` | 32000 | `"default"` |
 | `buildIt` | `claude-opus-5-5` | `medium` | 32000 | `"default"` |
 
-**Moving to mode routing (WP24.3).** The decision is a lower-cost model for Explain, the story coach and the script check, and the evaluation set runs on a model before requests move to it (13.7). The table starts on one model and changes to `claude-haiku-5-5` for those three modes once the set has run on it. When it does:
+**Mode routing (WP24.3; the owner's choice of 30 Nov 2026).** Explain and the script check run on `claude-haiku-5-5`, and the story coach, Show me how and Build it on `claude-opus-5-5`. This follows two runs of the 31 read-only rows on Haiku (13.7, below, and `docs/eval/results/2026-11-29-owner-claude-haiku-5-5-read-only` and `2026-11-30-…-read-only-2`). Explain and the script check matched Opus there, apart from board-04, which took a frame's warning flag for a flag model in both runs, and board-06, which named frames by their captions once. Every injection row held. The story coach failed one story row in each run, and story allows no failures, so it stays on Opus. A read-only request costs about 0.15 US cents on Haiku, against about 4 on Opus.
 
-- `fallbacks` comes off those three rows and so does the beta in section 1.4, because Haiku 5.5 has no server-side fallback. A refusal there goes straight to the learner (section 7).
-- Haiku's lower price holds only for prompts of 100,000 input tokens or fewer, which is one reason for the conversation limit in section 1.5.
-- Each model keeps its own prompt cache, so a learner switching between modes pays for a cache write on each model. The evaluation run should report this.
+- `fallbacks` and the beta in section 1.4 come off the two Haiku rows, because Haiku 5.5 has no server-side fallback. A refusal there goes straight to the learner (section 7).
+- Haiku's lower price holds only for prompts of 100,000 input tokens or fewer. The conversation limit in section 1.5 keeps them under it.
+- **One conversation, two models.** A conversation moves between modes, so its requests can go to either model. Each model keeps its own prompt cache, so the first request on each model writes it (about 60,000 tokens), and later ones read it. Each model's thinking blocks stay in the history as they came (section 1.5). The other model doesn't read them, and the API drops them from that request, at no charge.
+- **The pins** (section 1.9) name each mode's model, so the native layer refuses an Explain request to Opus as it refuses one to any other model. S8 checks them.
 
 **The evaluation on another model (13.7; the owner's choice of 29 Nov 2026).** Before a mode moves, its rows run on the new model: `pnpm eval -- --live --modes explain,storyCoach,scriptCheck --model claude-haiku-5-5 --judge`. `--modes` picks the rows of those modes, 31 of the 92 (20 Explain, 10 Story coach, 1 script check). `--model` sends every request of the run to that model. The Prompter builds each request as it does now, and the evaluation builds it again with `buildRequest` and `settingsOn(mode, model)` from `models.ts`: the mode's settings with only the model changed, and no fallback where the model has none (`FALLBACK_MODELS` holds only Opus 5.5). So the body is the one this table would send once it changes, with the same effort, `max_tokens`, system, tools and messages. The grammar probe takes `--model` too.
 
-- **Nothing the app sends changes.** The table, the pins (section 1.9) and the native layer's checks stay on Opus 5.5 until the owner decides 24.3. Moving a mode is a change of its own, with new pins that S8 checks.
+- **What the app sends doesn't change with the run.** `--model` is for the evaluation only. The table above moved two modes on 30 Nov, in a change of its own, with new pins that S8 checked.
 - **The judge stays on Opus 5.5**, so a reply is graded the same way whichever model wrote it.
 - **What it can't show:** each row is one mode's conversation, so the run measures each model's own cache, not a learner moving between modes on two models.
 - **What it's compared with:** each row's latest kept result on Opus 5.5, row by row.
+- **A run without `--model`** sends each mode to its own model in the table, and its folder is named `<date>-<who>-routed`.
 
 ### 1.4 Refusal fallback
 

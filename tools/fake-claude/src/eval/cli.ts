@@ -8,7 +8,8 @@
  *   … --live --modes explain,storyCoach,scriptCheck --model claude-haiku-5-5 --judge
  *                                                            those modes' rows on another model
  *
- * A live run writes to `docs/eval/results/local/<date>-<who>-<model>/`, which git ignores. The
+ * A live run writes to `docs/eval/results/local/<date>-<who>-<model>/` (`routed` when each mode
+ * goes to its own model in the settings table), which git ignores. The
  * owner reads it, confirms the grades, and moves what is kept up to `docs/eval/results/`. The key
  * is read from the environment and only ever sent in one header; nothing here writes or prints it.
  */
@@ -140,7 +141,7 @@ async function main(): Promise<void> {
   const out =
     values.out ??
     values.replay ??
-    join(docs, 'results', 'local', `${date}-${values.who}-${values.model ?? 'claude-opus-5-5'}`);
+    join(docs, 'results', 'local', `${date}-${values.who}-${values.model ?? 'routed'}`);
   mkdirSync(join(out, 'recordings'), { recursive: true });
 
   if (values.live) {

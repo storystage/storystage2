@@ -1,10 +1,10 @@
 {
   "modes": {
-    "explain": { "models": ["claude-opus-5-5"], "maxTokens": 16000 },
+    "explain": { "models": ["claude-haiku-5-5"], "maxTokens": 16000 },
     "showMeHow": { "models": ["claude-opus-5-5"], "maxTokens": 32000 },
     "buildIt": { "models": ["claude-opus-5-5"], "maxTokens": 32000 },
     "storyCoach": { "models": ["claude-opus-5-5"], "maxTokens": 16000 },
-    "scriptCheck": { "models": ["claude-opus-5-5"], "maxTokens": 16000 }
+    "scriptCheck": { "models": ["claude-haiku-5-5"], "maxTokens": 16000 }
   },
   "betas": ["server-side-fallback-2026-07-01"],
   "system": "03c67e3c79520cf2be293eab0189e97ede4cf112836ef9374ce82e38c56dbed1",

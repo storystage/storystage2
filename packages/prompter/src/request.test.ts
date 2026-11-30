@@ -10,8 +10,16 @@ const messages = [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }];
 const build = (mode: PrompterMode) => buildRequest({ id: 'r1', mode, system, tools, messages });
 
 describe('MODE_SETTINGS (spec 04, section 1.3)', () => {
-  it('starts every mode on Opus 5.5, as decision 0019 says', () => {
-    for (const mode of PROMPTER_MODES) expect(MODE_SETTINGS[mode].model).toBe('claude-opus-5-5');
+  it('runs Explain and the script check on Haiku 5.5, and the rest on Opus 5.5 (WP24.3)', () => {
+    // The owner's choice of 30 Nov 2026, after two evaluation runs on Haiku (13.7).
+    const models = Object.fromEntries(PROMPTER_MODES.map((m) => [m, MODE_SETTINGS[m].model]));
+    expect(models).toEqual({
+      explain: 'claude-haiku-5-5',
+      storyCoach: 'claude-opus-5-5',
+      scriptCheck: 'claude-haiku-5-5',
+      showMeHow: 'claude-opus-5-5',
+      buildIt: 'claude-opus-5-5',
+    });
   });
 
   it('thinks less, and caps lower, where nothing is built', () => {
@@ -33,8 +41,11 @@ describe('MODE_SETTINGS (spec 04, section 1.3)', () => {
       model: 'claude-haiku-5-5',
       fallback: false,
     });
-    for (const mode of PROMPTER_MODES)
-      expect(settingsOn(mode, 'claude-opus-5-5')).toEqual(MODE_SETTINGS[mode]);
+    // Each mode on its own model is its own settings, and on Opus 5.5 it asks for the fallback.
+    for (const mode of PROMPTER_MODES) {
+      expect(settingsOn(mode, MODE_SETTINGS[mode].model)).toEqual(MODE_SETTINGS[mode]);
+      expect(settingsOn(mode, 'claude-opus-5-5').fallback).toBe(true);
+    }
   });
 });
 

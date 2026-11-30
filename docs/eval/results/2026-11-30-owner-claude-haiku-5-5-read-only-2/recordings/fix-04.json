@@ -1,0 +1,325 @@
+{
+  "id": "fix-04",
+  "source": "recorded",
+  "note": "Live run of fix-04, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011ChYjtHm3mFS2nZoXUBHKB",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 1200,
+              "cache_read_input_tokens": 29839,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 1200,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 5,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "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"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_01YLZW89oEWdukEkwtiNjzBv",
+            "name": "explain",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"text\": \"Your penguin's"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " turn block says \\\"left\\\" with"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " a quarter turn. The"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " penguin turns to its own"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " left, so"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " it "
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ends up facing tow"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ards the left"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " side"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " of the picture."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " Then the move block walks it"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " forward in"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " that new direction. If you want"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " it to turn the other way,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " change the tur"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "n block's direction from left to"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " right. The"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " qu"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "arter turn am"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ount can"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " stay the same. Then press"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " play"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " and see if"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the penguin walks the way"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " you want."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 1200,
+            "cache_read_input_tokens": 29839,
+            "output_tokens": 563,
+            "output_tokens_details": {
+              "thinking_tokens": 396
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}
