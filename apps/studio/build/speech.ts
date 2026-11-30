@@ -43,10 +43,14 @@ export function shippedSpeech(folder = resolve(import.meta.dirname, '../../../.s
     passOnMissing: true,
   });
   let outDir = 'dist';
+  // Only `vite build` copies: a dev server runs closeBundle too, as it closes, and copied the
+  // whole folder into dist/ each time one stopped (S5's find, 30 Nov).
+  let building = false;
   return {
     name: 'storystage-shipped-speech',
     configResolved(config) {
       outDir = resolve(config.root, config.build.outDir);
+      building = config.command === 'build';
     },
     configureServer(server) {
       if (!fetched()) warn('the dev server');
@@ -57,6 +61,7 @@ export function shippedSpeech(folder = resolve(import.meta.dirname, '../../../.s
       server.middlewares.use(serve);
     },
     closeBundle() {
+      if (!building) return;
       if (process.env.TAURI_ENV_PLATFORM) return; // the apps bundle them (S8, WP15)
       if (!fetched()) return warn('this browser build');
       for (const dir of ['kokoro', 'ort'])

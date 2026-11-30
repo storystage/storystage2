@@ -62,10 +62,14 @@ describe('shippedSpeech', () => {
 
   it('copies kokoro/ and ort/ into dist/speech/ for the browser build, but not for Tauri', () => {
     const folder = fetched();
-    const build = (tauri: boolean) => {
+    const build = (tauri: boolean, command = 'build') => {
       const out = mkdtempSync(join(tmpdir(), 'dist-'));
       const plugin = shippedSpeech(folder);
-      (plugin.configResolved as (c: unknown) => void)({ root: out, build: { outDir: 'dist' } });
+      (plugin.configResolved as (c: unknown) => void)({
+        root: out,
+        command,
+        build: { outDir: 'dist' },
+      });
       const before = process.env.TAURI_ENV_PLATFORM;
       if (tauri) process.env.TAURI_ENV_PLATFORM = 'windows';
       else delete process.env.TAURI_ENV_PLATFORM;
@@ -83,6 +87,10 @@ describe('shippedSpeech', () => {
       'export {};',
     );
     expect(() => readFileSync(join(build(true), 'kokoro', 'model_quantized.onnx'))).toThrow();
+    // A dev server runs closeBundle as it closes: nothing is copied then.
+    expect(() =>
+      readFileSync(join(build(false, 'serve'), 'kokoro', 'model_quantized.onnx')),
+    ).toThrow();
   });
 
   it('says what each file is', () => {

@@ -99,10 +99,14 @@ export function shippedBackstage(
       `[backstage] No shipped Backstage at ${folder}, so ${what} shows stand-ins. Run \`pnpm backstage:fetch\` first.`,
     );
   let outDir = 'dist';
+  // Only `vite build` copies: a dev server runs closeBundle too, as it closes, and copied the
+  // whole folder into dist/ each time one stopped (S5's find, 30 Nov).
+  let building = false;
   return {
     name: 'storystage-shipped-backstage',
     configResolved(config) {
       outDir = resolve(config.root, config.build.outDir);
+      building = config.command === 'build';
     },
     configureServer(server) {
       if (!fetched()) warn('the dev server');
@@ -113,6 +117,7 @@ export function shippedBackstage(
       server.middlewares.use(serveFrom(folder));
     },
     closeBundle() {
+      if (!building) return;
       if (process.env.TAURI_ENV_PLATFORM) return; // the apps serve it through their protocol
       if (!fetched()) return warn('this browser build');
       cpSync(folder, join(outDir, 'backstage'), {
