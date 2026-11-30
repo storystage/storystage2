@@ -14,8 +14,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function Reader({ text = 'Press Rehearse.' }: { text?: string }) {
-  const reader = useReadAloud();
+function Reader({ text = 'Press Rehearse.', shown = true }: { text?: string; shown?: boolean }) {
+  const reader = useReadAloud(shown);
   if (!reader) return <p>No voice</p>;
   return (
     <button type="button" onClick={() => reader.toggle(text)}>
@@ -25,6 +25,7 @@ function Reader({ text = 'Press Rehearse.' }: { text?: string }) {
 }
 
 function fakeVoice(kept: boolean, recorded: readonly string[] = []) {
+  const keptCheck = vi.fn(async () => kept);
   const looked: { piece: string; base: string; accent: string }[] = [];
   const asked: { text: string; base: string; accent: string }[] = [];
   const engine: SpeechEngine & { dispose(): void } = {
@@ -39,7 +40,7 @@ function fakeVoice(kept: boolean, recorded: readonly string[] = []) {
   const voice = readingVoice({
     engine,
     accent: () => 'american',
-    kept: async () => kept,
+    kept: keptCheck,
     rest: 60_000,
     out: () => out,
     recordings: {
@@ -50,7 +51,7 @@ function fakeVoice(kept: boolean, recorded: readonly string[] = []) {
       },
     },
   });
-  return { voice, engine, out, asked, looked };
+  return { voice, engine, out, asked, looked, keptCheck };
 }
 
 const page = (voice: ReadingVoice | null) =>
@@ -128,6 +129,27 @@ describe('Read aloud', () => {
     await user.click(await screen.findByRole('button', { name: 'Read aloud' }));
     await waitFor(() => expect(spoken).toEqual(['Press Rehearse.']));
     expect(asked).toEqual([]);
+  });
+
+  it('loads nothing while there is nothing to read, as the step card with no film open', async () => {
+    const { voice, keptCheck } = fakeVoice(true, ['Press Rehearse.']);
+    const getVoices = vi.fn(() => []);
+    (globalThis as { speechSynthesis?: unknown }).speechSynthesis = {
+      getVoices,
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const shown = (on: boolean) => (
+      <ReadingVoiceContext value={voice}>
+        <Reader shown={on} />
+      </ReadingVoiceContext>
+    );
+    const { rerender } = render(shown(false));
+    await act(async () => {});
+    expect(keptCheck).not.toHaveBeenCalled();
+    expect(getVoices).not.toHaveBeenCalled();
+    rerender(shown(true));
+    expect(await screen.findByRole('button', { name: 'Read aloud' })).toBeTruthy();
   });
 
   it('has no button with neither voice', async () => {

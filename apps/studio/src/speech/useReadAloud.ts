@@ -13,7 +13,12 @@ import { ReadingVoiceContext } from './readingVoice.ts';
 
 type Loaded = typeof Speech & typeof Bundled;
 
-export function useReadAloud() {
+/**
+ * `shown`: whether there's anything to read now. Until there is, nothing is loaded: the step card
+ * is there all the time, and loading the speech package as the studio started (on Android, with no
+ * browser voice, since #872) left the apps' first seconds busy enough to lose a call's answer.
+ */
+export function useReadAloud(shown = true) {
   const bundled = useContext(ReadingVoiceContext);
   const [speech, setSpeech] = useState<Loaded | null>(null);
   const [voices, setVoices] = useState<readonly SpeechSynthesisVoice[]>([]);
@@ -23,7 +28,7 @@ export function useReadAloud() {
   const [reading, setReading] = useState(false);
   useEffect(() => {
     const synth = globalThis.speechSynthesis;
-    if (!synth && !bundled) return;
+    if (!shown || (!synth && !bundled)) return;
     let live = true;
     void Promise.all([import('@storystage/speech'), import('./bundledSpeaker.ts')]).then(
       ([m, b]) => live && setSpeech({ ...m, ...b }),
@@ -38,7 +43,7 @@ export function useReadAloud() {
       // Stopped when the card closes.
       stopping.current?.();
     };
-  }, [bundled]);
+  }, [bundled, shown]);
   const voice = speech ? speech.chooseVoice(voices) : null;
   // Learn's own voice: its recordings in the device's accent, or Kokoro on the device.
   const own = bundled && (kept || bundled.recordedIn(bundled.accent())) ? bundled : null;
