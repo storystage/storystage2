@@ -7,8 +7,11 @@ import { CHECKS, changedFrom, passes, type LearnView } from './checks.ts';
 import { filmNamed } from './films.ts';
 import { readProgress, writeProgress, type Progress } from './progress.ts';
 import { useScreen } from './signals.ts';
+import { findWhere } from './where.ts';
 
-export type Said = { readonly kind: 'notYet' } | { readonly kind: 'done' } | null;
+/** What the card last said: not yet, not on the screen (Show me where found nothing), or done. */
+export type Said =
+  { readonly kind: 'notYet' } | { readonly kind: 'notShown' } | { readonly kind: 'done' } | null;
 
 export interface Guide {
   /** The film and step showing, or nothing. */
@@ -18,6 +21,11 @@ export interface Guide {
   readonly said: Said;
   start(film: string, again?: boolean): void;
   check(): void;
+  /**
+   * Show me where: the control the step names, if it's on the screen. If it isn't, the card says
+   * so, then the step's `notYet`, which says how to get there (D's words, 29 Nov).
+   */
+  showWhere(): Element | null;
   back(): void;
   close(): void;
 }
@@ -79,6 +87,12 @@ export function useGuide(studio: StudioView, learner: string | null): Guide {
       }
       keep({ ...progress, [open.film]: { step: open.step + 1, done: before?.done ?? false } });
       go(open.film, open.step + 1);
+    },
+    showWhere() {
+      if (!open || !step) return null;
+      const target = findWhere(open.film, step.id, now);
+      setSaid(target ? null : { kind: 'notShown' });
+      return target;
     },
     back() {
       if (!open || open.step === 0) return;

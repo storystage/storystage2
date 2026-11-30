@@ -1,20 +1,26 @@
 /**
  * A guided film's step card (Direction A screen 13b; decision 0077), over the studio while the
- * learner works: the film, Step n of N with its progress, the step's words, Read aloud, Check my
- * step and Back. Check my step says what to do when the step isn't done yet, and moves on when it
- * is. Closing keeps the learner's place for Continue.
+ * learner works: the film, Step n of N with its progress, the step's words, Read aloud, Show me
+ * where, Check my step and Back. Check my step says what to do when the step isn't done yet, and
+ * moves on when it is. Show me where rings the control the step names (`Spotlight`) until the step
+ * moves on or the learner presses something else. Closing keeps the learner's place for Continue.
  */
 import { Button, Icon } from '@storystage/ui';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useReadAloud } from '../speech/useReadAloud.ts';
 import { words } from '../strings.ts';
 import { FILMS, filmNamed } from './films.ts';
+import { Spotlight } from './Spotlight.tsx';
 import type { Guide } from './useGuide.ts';
 import './learn.css';
 
 export function StepCard({ guide }: { guide: Guide }) {
   const reader = useReadAloud();
   const said = useRef<HTMLParagraphElement>(null);
+  const self = useRef<HTMLElement>(null);
+  const [spot, setSpot] = useState<{ readonly step: string; readonly target: Element } | null>(
+    null,
+  );
   const open = guide.open;
   const entry = open ? filmNamed(open.film) : undefined;
   const stepId = open && entry ? entry.film.steps[open.step]?.id : undefined;
@@ -24,6 +30,16 @@ export function StepCard({ guide }: { guide: Guide }) {
   useEffect(() => {
     if (stepId) said.current?.focus();
   }, [stepId, finished]);
+  // The ring goes when the learner presses anything but the card: they've found it, or moved on.
+  const ringed = spot !== null;
+  useEffect(() => {
+    if (!ringed) return;
+    const away = (e: PointerEvent) => {
+      if (!(e.target instanceof Node && self.current?.contains(e.target))) setSpot(null);
+    };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [ringed]);
   if (!open || !entry) return null;
   const { film } = entry;
   const number = FILMS.findIndex((f) => f.film.id === film.id) + 1;
@@ -31,7 +47,11 @@ export function StepCard({ guide }: { guide: Guide }) {
   const step = film.steps[open.step]!;
   const text = finished ? (film.done ?? words.t('learn.finished')) : step.say;
   return (
-    <section className="ln-card" aria-label={words.t('learn.card', { number, title: film.title })}>
+    <section
+      ref={self}
+      className="ln-card"
+      aria-label={words.t('learn.card', { number, title: film.title })}
+    >
       <div className="ln-card-head">
         <Icon name="school" size={22} />
         <h2 className="ln-card-title">
@@ -61,7 +81,11 @@ export function StepCard({ guide }: { guide: Guide }) {
         {text}
       </p>
       <p className="ln-card-said" role="status">
-        {guide.said?.kind === 'notYet' ? step.notYet : ''}
+        {guide.said?.kind === 'notYet'
+          ? step.notYet
+          : guide.said?.kind === 'notShown'
+            ? `${words.t('learn.notShown')} ${step.notYet}`
+            : ''}
       </p>
       <div className="ln-card-actions">
         {reader && (
@@ -71,6 +95,18 @@ export function StepCard({ guide }: { guide: Guide }) {
             onPress={() => reader.toggle(text)}
           >
             {words.t(reader.reading ? 'learn.stopReading' : 'learn.readAloud')}
+          </Button>
+        )}
+        {!finished && (
+          <Button
+            variant="secondary"
+            icon="lightbulb"
+            onPress={() => {
+              const target = guide.showWhere();
+              setSpot(target ? { step: step.id, target } : null);
+            }}
+          >
+            {words.t('learn.showMeWhere')}
           </Button>
         )}
         {finished ? (
@@ -90,6 +126,7 @@ export function StepCard({ guide }: { guide: Guide }) {
           </>
         )}
       </div>
+      {spot && spot.step === step.id && !finished && <Spotlight target={spot.target} />}
     </section>
   );
 }

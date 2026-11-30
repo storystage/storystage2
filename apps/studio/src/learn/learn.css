@@ -156,3 +156,29 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* Show me where (13b): an amber ring round the control, over everything, never in the way. */
+.ln-spot {
+  position: fixed;
+  z-index: 39;
+  border: 3px solid var(--ss-amber);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--ss-amber) 35%, transparent),
+    0 0 18px color-mix(in srgb, var(--ss-amber) 45%, transparent);
+  pointer-events: none;
+  animation: ln-spot-in 0.9s ease-out 2;
+}
+@keyframes ln-spot-in {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ss-amber) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--ss-amber) 0%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ln-spot {
+    animation: none;
+  }
+}

@@ -1,0 +1,116 @@
+import { exampleProduction } from '@storystage/production';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { castUses, sceneOne, type LearnView } from './checks.ts';
+import { FILMS } from './films.ts';
+import { NO_SCREEN } from './signals.ts';
+import { findWhere, nameOf, textOf, WHERE } from './where.ts';
+
+// Show me where's finders (decision 0077; Direction A 13b): each step's control, found on the
+// screen by its visible name, its palette entry or its place in the film's code.
+
+const example = exampleProduction();
+const view = (over: Partial<LearnView> = {}): LearnView => ({
+  production: example,
+  mode: 'production',
+  scene: null,
+  screen: NO_SCREEN,
+  exportOpen: false,
+  exported: 'idle',
+  ...over,
+});
+
+/** jsdom lays nothing out: an element is drawn unless it's inside something hidden. */
+beforeEach(() => {
+  vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function (this: Element) {
+    return (this.closest('[hidden]') ? [] : [new DOMRect(0, 0, 10, 10)]) as unknown as DOMRectList;
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  document.body.innerHTML = '';
+});
+
+const page = (html: string) => {
+  document.body.innerHTML = html;
+};
+const found = (film: string, step: string, v = view()) => findWhere(film, step, v);
+
+describe('Show me where', () => {
+  it('has a finder for every step of every film', () => {
+    for (const { film } of FILMS)
+      expect(Object.keys(WHERE[film.id] ?? {}).sort(), film.id).toEqual(
+        film.steps.map((s) => s.id).sort(),
+      );
+  });
+
+  it('names an element as a screen reader does', () => {
+    page(`
+      <button id="a" aria-label="Close the guided film">x</button>
+      <span id="t">Compare with storyboard</span><section id="b" aria-labelledby="t"></section>
+      <label for="c">Title</label><input id="c">
+      <div id="d"><span aria-hidden="true">movie</span> Production   stage</div>`);
+    const byId = (id: string) => document.getElementById(id)!;
+    expect(nameOf(byId('a'))).toBe('Close the guided film');
+    expect(nameOf(byId('b'))).toBe('Compare with storyboard');
+    expect(nameOf(byId('c'))).toBe('Title');
+    expect(textOf(byId('d'))).toBe('Production stage');
+  });
+
+  it('finds a mode tab, a box and a button by their names, and only if shown', () => {
+    page(`
+      <div role="tab"><span aria-hidden="true">edit</span>Storyboard</div>
+      <label for="t">Title</label><input id="t">
+      <div hidden><button>Add a scene</button></div>`);
+    expect(found('first-frame', 'open-storyboard')?.textContent).toContain('Storyboard');
+    expect(found('first-frame', 'title')?.id).toBe('t');
+    expect(found('first-frame', 'add-scene')).toBeNull();
+  });
+
+  it('finds Blocks for, whose picker is named by its choice and then its label', () => {
+    page(`
+      <button id="bf" aria-labelledby="v l"><span id="v">the scene</span></button>
+      <span id="l">Blocks for</span>`);
+    expect(found('make-them-speak', 'blocks-for')?.id).toBe('bf');
+  });
+
+  it('finds a palette’s say, in Blocks or Tiles, by its entry', () => {
+    page(
+      `<div class="tl-palette"><div role="option" data-callee="story:say">penguin say</div></div>`,
+    );
+    expect(found('make-them-speak', 'say-block')?.textContent).toBe('penguin say');
+    expect(found('same-code-tiles', 'turn-tile')).toBeNull();
+  });
+
+  it('finds the say in the film’s code, and the gap its words go in, not the palette’s', () => {
+    const scene = sceneOne(example)!;
+    const say = castUses(example, scene, 'say')[0]!.call.id;
+    page(`
+      <div class="blocklyFlyout"><div class="blocklyBlockCanvas"><g data-id="${say}"></g></div></div>
+      <div class="blocklyBlockCanvas"><g id="block" data-id="${say}">
+        <g id="gap" class="blocklyTextInputField"></g></g></div>`);
+    expect(found('same-code-tiles', 'find')?.id).toBe('block');
+    expect(found('make-them-speak', 'words')?.id).toBe('gap');
+  });
+
+  it('finds Check the whole film under Automatic check, and Export film in its window', () => {
+    page(`
+      <section><h2 id="sr-check-title">Automatic check</h2>
+        <button>Keep</button><button id="run">Check the whole film</button></section>
+      <button id="open">Export film</button>
+      <div role="dialog"><button id="save">Export film</button></div>`);
+    expect(found('check-and-export', 'look')?.id).toBe('run');
+    expect(found('check-and-export', 'export')?.id).toBe('open');
+    expect(found('check-and-export', 'save')?.id).toBe('save');
+  });
+
+  it('finds Save it once the film is made but not saved', () => {
+    page(`<div role="dialog"><button id="again">Save it</button></div>`);
+    expect(found('check-and-export', 'save')?.id).toBe('again');
+  });
+
+  it('finds Tiles and Blocks by the Code editor’s own words', () => {
+    page(`<div role="radiogroup"><label id="b">Blocks</label><label id="t">Tiles</label></div>`);
+    expect(found('same-code-tiles', 'switch')?.id).toBe('t');
+    expect(found('same-code-tiles', 'back-to-blocks')?.id).toBe('b');
+  });
+});
