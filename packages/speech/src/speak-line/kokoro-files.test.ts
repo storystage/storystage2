@@ -117,6 +117,28 @@ describe('downloadKokoro', () => {
     ]);
   });
 
+  it('keeps what it downloaded from the studio’s own relative places', async () => {
+    // As in the studio: the places are relative, and Cache Storage, like this fake, keeps each key
+    // as an absolute address on the page's origin and gives it back so from keys().
+    const origin = 'http://localhost:4192';
+    const relative = { assets: '/speech/kokoro/', wasm: '/speech/ort/' };
+    const s = site(contents);
+    const fetch = (url: string) => s.fetch(new URL(url, 'https://studio.test/').href);
+    const store = new Map<string, Response>();
+    const abs = (k: string) => new URL(k, origin).href;
+    const cache: CacheLike = {
+      match: async (k) => store.get(abs(k))?.clone(),
+      put: async (k, r) => void store.set(abs(k), r),
+      keys: async () => [...store.keys()].map((url) => ({ url })),
+      delete: async (k) => store.delete(abs(k)),
+    };
+    const caches: CachesLike = { open: async () => cache };
+    expect(await kokoroToDownload(relative, { fetch, caches })).toBe(20);
+    await downloadKokoro(relative, { fetch, caches });
+    expect(store.size).toBe(3);
+    expect(await kokoroToDownload(relative, { fetch, caches })).toBe(0);
+  });
+
   it('can’t download where nothing can be kept', async () => {
     await expect(downloadKokoro(places, { ...site(contents), caches: null })).rejects.toThrow(
       KokoroDownloadError,

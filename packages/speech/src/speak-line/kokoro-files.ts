@@ -143,9 +143,15 @@ export async function downloadKokoro(
       throw new KokoroDownloadError(`${f.path} didn’t arrive whole. Try again.`);
     await cache.put(key, new Response(blob));
   }
-  const wanted = new Set(list.map((f) => new URL(keyOf(places, f), 'http://x/').href));
-  for (const { url } of await cache.keys())
-    if (!wanted.has(new URL(url, 'http://x/').href)) await cache.delete(url);
+  // Cache Storage gives its keys back as absolute addresses on the page's own origin, while the
+  // studio's places are relative ("/speech/kokoro/"), so the two are compared by path and query.
+  // Compared whole, nothing matched and every file just kept was let go (S5's find, 30 Nov).
+  const at = (url: string) => {
+    const u = new URL(url, 'http://x/');
+    return u.pathname + u.search;
+  };
+  const wanted = new Set(list.map((f) => at(keyOf(places, f))));
+  for (const { url } of await cache.keys()) if (!wanted.has(at(url))) await cache.delete(url);
 }
 
 /**
