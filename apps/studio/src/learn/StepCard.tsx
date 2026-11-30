@@ -15,7 +15,8 @@ import type { Guide } from './useGuide.ts';
 import './learn.css';
 
 export function StepCard({ guide }: { guide: Guide }) {
-  const reader = useReadAloud();
+  // Nothing loaded for reading until a film's card is open.
+  const reader = useReadAloud(guide.open !== null);
   const said = useRef<HTMLParagraphElement>(null);
   const self = useRef<HTMLElement>(null);
   const [spot, setSpot] = useState<{ readonly step: string; readonly target: Element } | null>(

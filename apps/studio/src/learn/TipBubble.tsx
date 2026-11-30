@@ -60,7 +60,8 @@ export function TipBubble({
 
 function Bubble({ open, read, onDismiss }: { open: TipAt; read: boolean; onDismiss(): void }) {
   const themeStyle = useThemeStyle();
-  const reader = useReadAloud();
+  // Mounted only as a tip shows, so there's always something to read.
+  const reader = useReadAloud(true);
   const self = useRef<HTMLElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   const { tip, anchor } = open;
