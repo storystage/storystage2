@@ -94,6 +94,8 @@ pub fn run() {
                 app.manage(updates::Pending::default());
                 updates::start(app.handle());
             }
+            // Last, once every command's state is managed (links.rs).
+            links::main_window(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

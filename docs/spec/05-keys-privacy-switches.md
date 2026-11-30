@@ -577,6 +577,7 @@ About's Credits (spec 07 section 9.6a) link to each licence's deed and to each s
 
 - **Only the shipped credits' links.** `open_link` opens a link only if it is exactly one of them (`storystage_classes::credit_links`): a licence's deed, from the same list as `LICENCE_LINKS` in `@storystage/backstage` (a test keeps the two the same), or the `source.url` of an item or a shelf sound in the shipped `backstage.json`, read once, the first time a link is asked for. Each must be a plain `https` link: printable ASCII, at most 2,048 characters, with none of the characters a URL never has unescaped. Anything else is `not_allowed`, and `internal` if the system couldn't be asked to open it. `openLink` gives `true` or `false` and never throws.
 - **No plugin permission for the webview.** `open_link` has its own permission in `capabilities/`. The opener plugin's own commands aren't given to any window, so the webview can't open a link, a file or a program itself. A class's own models aren't in About, so their pages aren't opened.
+- **No new windows.** The main window is built by the shell (`links.rs`; `"create": false` in `tauri.conf.json`) so that, on desktop, a request for a new window (a link with `target="_blank"` reached without the studio's click handler, such as a middle-click, or `window.open`) is always denied. If its link is one `open_link` would open, it opens in the system's browser; anything else does nothing. Android and iOS webviews don't open new windows themselves.
 
 How each rule in this spec is tested, and at which level (`09-testing.md`).
 
