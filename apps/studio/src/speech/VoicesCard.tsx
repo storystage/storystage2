@@ -2,7 +2,8 @@
  * Settings › Voices (spec 06 section 4.3): the accent, British English by default or American
  * English, for films with no voices of their own on this device, and to change the open film's;
  * then each character's voice in the open film, a preset with a sample to hear. Choosing is one
- * undo step, kept in the film (`manifest.voices`), so it sounds the same on every device.
+ * undo step, kept in the film (`manifest.voices`), so it sounds the same on every device. Below it,
+ * this device's own voice, for Spoken steps and Read it to me (`DeviceVoiceCard`).
  */
 import { PRESETS, type Preset } from '@storystage/production';
 import { Button, Icon, Segmented, useThemeStyle } from '@storystage/ui';
@@ -19,6 +20,7 @@ import {
 import { words } from '../strings.ts';
 import type { Studio } from '../studio.ts';
 import { useAccentSetting, type DeviceAccent } from './accentSetting.ts';
+import { DeviceVoiceCard } from './DeviceVoiceCard.tsx';
 import { VoicesDownload } from './VoicesDownload.tsx';
 import type { Voices } from './voices.ts';
 import './voices.css';
@@ -125,6 +127,7 @@ export function VoicesCard({ studio, voices }: { studio: Studio | null; voices: 
           <p className="st-note">{words.t('voices.noCast')}</p>
         )}
       </section>
+      <DeviceVoiceCard />
     </div>
   );
 }

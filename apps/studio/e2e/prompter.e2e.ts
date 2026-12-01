@@ -4,7 +4,7 @@ import { exampleProduction } from '@storystage/production';
 import type { PlanStep, PrompterEvent } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
 import { DEV_STUDIO } from './devStudio.ts';
-import { cancelled, said, standInVoice } from './standInVoice.ts';
+import { cancelled, said, saidBy, standInVoice } from './standInVoice.ts';
 
 // The Prompter panel in a browser (07-ux section 2.4; spec 04 sections 4.5 and 6; WP13c), on the
 // studio's development server, where a test can give the Prompter scripted replies
@@ -461,6 +461,41 @@ test('Spoken steps reads each step as it lands, marked, and Stop or Esc stops it
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+});
+
+test('Spoken steps speaks in the voice chosen in Settings › Voices (spec 06, 2.1)', async ({
+  page,
+}) => {
+  await standInVoice(page, ['Test voice', 'Second voice']);
+  await openStage(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const card = page.getByRole('region', { name: 'This device’s voice' });
+  const picker = card.getByRole('button', { name: /Voice on this device/ });
+  // The system's default is offered first, and used until another is chosen.
+  await expect(picker).toContainText('Test voice');
+  await picker.click();
+  await page.getByRole('option', { name: 'Second voice' }).click();
+  await expect(picker).toContainText('Second voice');
+  await card.getByRole('button', { name: 'Hear it: this device’s voice' }).click();
+  await expect.poll(() => saidBy(page)).toEqual(['Second voice']);
+  const { violations } = await new AxeBuilder({ page })
+    .include('.vo-card')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+
+  // Kept on the device, and Spoken steps reads in it.
+  await page.reload();
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  const prompter = panel(page);
+  await prompter.locator('.ss-toggle', { hasText: 'Spoken steps' }).click();
+  await prompter.getByRole('radio', { name: 'Show me how' }).check();
+  const field = prompter.getByRole('textbox', { name: 'Ask the Prompter' });
+  await field.fill('Make the penguin walk to the fox.');
+  await field.press('Enter');
+  await prompter.getByRole('button', { name: 'Build these steps' }).click();
+  await expect.poll(() => said(page)).toContain('The penguin waddles forward.');
+  expect(new Set(await saidBy(page))).toEqual(new Set(['Second voice']));
 });
 
 test('Spoken steps on a device with no voice says so, and the captions show', async ({ page }) => {

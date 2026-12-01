@@ -4,13 +4,17 @@ import type { Page } from '@playwright/test';
 
 /**
  * The browser's speech synthesis stood in for by an on-device English voice (`voices`: none, for a
- * device without one) that keeps what it's asked to say and finishes only when told, so a test
- * can see a step being read. CI's runners have no voices of their own.
+ * device without one, or several by name, the first the system's default) that keeps what it's
+ * asked to say and in which voice, and finishes only when told, so a test can see a step being
+ * read. CI's runners have no voices of their own.
  */
-export async function standInVoice(page: Page, voices = 1) {
-  await page.addInitScript((count: number) => {
+export async function standInVoice(page: Page, voices: number | readonly string[] = 1) {
+  const names = typeof voices === 'number' ? (voices > 0 ? ['Test voice'] : []) : [...voices];
+  await page.addInitScript((names: string[]) => {
     const w = window as unknown as Record<string, unknown>;
     const said: string[] = [];
+    const saidBy: string[] = [];
+    w.__saidBy = saidBy;
     let live: { onend: (() => void) | null } | null = null;
     w.__said = said;
     w.__cancelled = 0;
@@ -21,19 +25,16 @@ export async function standInVoice(page: Page, voices = 1) {
     };
     const synth = {
       getVoices: () =>
-        count > 0
-          ? [
-              {
-                name: 'Test voice',
-                lang: 'en-GB',
-                localService: true,
-                default: true,
-                voiceURI: 'test',
-              },
-            ]
-          : [],
-      speak: (u: { text: string; onend: (() => void) | null }) => {
+        names.map((name, i) => ({
+          name,
+          lang: 'en-GB',
+          localService: true,
+          default: i === 0,
+          voiceURI: i === 0 ? 'test' : name,
+        })),
+      speak: (u: { text: string; voice: { name: string } | null; onend: (() => void) | null }) => {
         said.push(u.text);
+        saidBy.push(u.voice?.name ?? '');
         live = u;
       },
       cancel: () => {
@@ -54,11 +55,15 @@ export async function standInVoice(page: Page, voices = 1) {
         this.text = text;
       }
     };
-  }, voices);
+  }, names);
 }
 
 export const said = (page: Page) =>
   page.evaluate(() => (window as unknown as { __said: string[] }).__said);
+
+/** The voice each of `said` was said in. */
+export const saidBy = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __saidBy: string[] }).__saidBy);
 
 /** How many times the voice was told to stop (`speechSynthesis.cancel`). */
 export const cancelled = (page: Page) =>
