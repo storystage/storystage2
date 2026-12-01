@@ -3,7 +3,7 @@ import { exampleProduction } from '@storystage/production';
 import type { PlanStep, PrompterEvent } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
 import { DEV_STUDIO } from '../devStudio.ts';
-import { said, standInVoice } from '../standInVoice.ts';
+import { cancelled, said, standInVoice } from '../standInVoice.ts';
 
 // The M5 gate, "Prompter and speech" (workplan section 5; WP18.2): the Prompter works in the
 // desktop app with the owner's key, and voice in and out work on the device. The manual script
@@ -197,6 +197,8 @@ test.fixme('M5: Talk to type puts spoken words into the Logline as one undo step
 test('M5: Spoken steps reads the Prompter’s steps aloud, with captions', async ({ page }) => {
   await standInVoice(page);
   const prompter = await atLevel(page, 'full', [...plans, ...builds]);
+  // The toggle as drawn, as a learner presses it: its track covers the switch's own input, so
+  // Playwright can't click or check that.
   await prompter.locator('.ss-toggle', { hasText: 'Spoken steps' }).click();
   await expect(prompter.getByRole('switch', { name: 'Spoken steps' })).toBeChecked();
   await ask(prompter, 'Build it', 'Make the penguin walk to the fox.');
@@ -206,5 +208,7 @@ test('M5: Spoken steps reads the Prompter’s steps aloud, with captions', async
   await expect.poll(() => said(page)).toContain('The penguin waddles forward.');
   await expect(caption).toHaveAttribute('data-speaking', '');
   await prompter.getByRole('button', { name: 'Stop' }).click();
+  // The voice itself was stopped, not only the mark.
+  await expect.poll(() => cancelled(page)).toBeGreaterThan(0);
   await expect(prompter.locator('[data-speaking]')).toHaveCount(0);
 });

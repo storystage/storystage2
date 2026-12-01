@@ -59,3 +59,7 @@ export async function standInVoice(page: Page, voices = 1) {
 
 export const said = (page: Page) =>
   page.evaluate(() => (window as unknown as { __said: string[] }).__said);
+
+/** How many times the voice was told to stop (`speechSynthesis.cancel`). */
+export const cancelled = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __cancelled: number }).__cancelled);

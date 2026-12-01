@@ -4,7 +4,7 @@ import { exampleProduction } from '@storystage/production';
 import type { PlanStep, PrompterEvent } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
 import { DEV_STUDIO } from './devStudio.ts';
-import { said, standInVoice } from './standInVoice.ts';
+import { cancelled, said, standInVoice } from './standInVoice.ts';
 
 // The Prompter panel in a browser (07-ux section 2.4; spec 04 sections 4.5 and 6; WP13c), on the
 // studio's development server, where a test can give the Prompter scripted replies
@@ -419,7 +419,7 @@ test('Spoken steps reads each step as it lands, marked, and Stop or Esc stops it
   const prompter = panel(page);
   const spoken = prompter.getByRole('switch', { name: 'Spoken steps' });
   await expect(spoken).not.toBeChecked();
-  // The toggle as drawn, as a learner presses it (its switch is under the track).
+  // The toggle as drawn, as a learner presses it: its track covers the switch's own input.
   await prompter.locator('.ss-toggle', { hasText: 'Spoken steps' }).click();
   await expect(spoken).toBeChecked();
 
@@ -437,6 +437,8 @@ test('Spoken steps reads each step as it lands, marked, and Stop or Esc stops it
 
   // Stop: it stops at once, and the build stays.
   await prompter.getByRole('button', { name: 'Stop' }).click();
+  await expect.poll(() => cancelled(page)).toBeGreaterThan(0);
+  const afterStop = await cancelled(page);
   await expect(caption).not.toHaveAttribute('data-speaking');
   await expect(prompter.getByRole('button', { name: 'Stop' })).toHaveCount(0);
   await expect(prompter.getByRole('button', { name: 'Undo this request' })).toBeVisible();
@@ -446,6 +448,7 @@ test('Spoken steps reads each step as it lands, marked, and Stop or Esc stops it
   await field.press('Enter');
   await expect(prompter.getByRole('button', { name: 'Stop' })).toBeVisible();
   await field.press('Escape');
+  await expect.poll(() => cancelled(page)).toBeGreaterThan(afterStop);
   await expect(prompter.getByRole('button', { name: 'Stop' })).toHaveCount(0);
   await expect(prompter.locator('[data-speaking]')).toHaveCount(0);
 
