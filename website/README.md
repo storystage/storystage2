@@ -16,7 +16,7 @@ Session D keeps this folder. It holds the draft pages for **storystage.org**, an
 | [feedback.md](feedback.md) | Feedback and problems: what to send to feedback@storystage.org, and what never to send | — |
 | [credits.md](credits.md) | Who made what StoryStage is built from | The Alice credit wording (CMU's reply, WP17.1); the commissioned cast (WP3.6); the sound shelf's list; the full lists, generated at release |
 | [teacher-guide/](teacher-guide/index.md) | The teacher guide (19.2, merged in #81) | Its own open items |
-| The teacher pack (to come) | A page for the KS1–KS2 teacher pack (16.9), made from `docs/curriculum/teacher-pack/`: the progression map and the printable sheets as PDFs, then class films and slides | The pack's review with teachers (16.6); written by D before the pilot |
+| [teacher-pack.md](teacher-pack.md) | The KS1–KS2 teacher pack (16.9), from `docs/curriculum/teacher-pack/`: the progression map's stages and order, and the printable sheets as PDFs (uploaded to the media library); later class films and slides | The pack's review with teachers (16.6); the full progression map's own page |
 
 ### Fixed addresses
 
