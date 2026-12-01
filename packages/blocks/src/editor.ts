@@ -54,7 +54,14 @@ import { editsFor } from './gestures.ts';
 import { addItemAsk, addItemName, takeOutItem } from './listItems.ts';
 import { soundsFor, type FilmSoundWords } from './sounds.ts';
 import { RENDERER, registerRenderer, storyTheme } from './renderer.ts';
-import { BlocksMismatch, fromBlocks, toBlocks, type WorkspaceState } from './mapping.ts';
+import {
+  BlocksMismatch,
+  fromBlocks,
+  toBlocks,
+  type BlockState,
+  type WorkspaceState,
+} from './mapping.ts';
+import { inputOfPlace, missedQuestion, questionFits } from './questionDrop.ts';
 import blockWords from './strings/en-GB.json' with { type: 'json' };
 import { nodeType } from './shapes.ts';
 import { toolboxFor, withNewIds } from './toolbox.ts';
@@ -297,6 +304,9 @@ export function wrapped(text: string, width = 50): string {
   return lines.join('\n');
 }
 
+/** How long the words stay up when a question goes back: long enough to read twice, as in Tiles. */
+const NOTE_MS = 8000;
+
 /** The id of an error's warning on its block, so clearing it leaves any other warning alone. */
 const ERROR_WARNING = 'ss-error';
 
@@ -320,6 +330,75 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   let hint: DropHint | null = null;
   let hintDrawn: SVGGElement | null = null;
   let hintTurn = 0;
+  /**
+   * A question being dragged from the palette, and how many values in the method it fits (null
+   * until worked out), so a miss can say why (the owner's choice of 30 Nov; spec 14, 3i.4).
+   */
+  let question: { id: string; fits: number | null } | null = null;
+  /** Why a question went back, shown over the code until `NOTE_MS` pass or something is moved. */
+  let note: HTMLElement | null = null;
+  let noteTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * The values in the method a palette question fits, each marked while it's dragged, as Tiles
+   * marks them: worked out a tick after the drag starts, so the block moves at once.
+   */
+  function markFits(id: string) {
+    question = null;
+    if (!ws || !host || owner === null || tab !== 'questions') return;
+    const block = ws.getBlockById(id);
+    if (!block?.outputConnection || indexProgram(host.program()).has(id as NodeId)) return;
+    question = { id, fits: null };
+    setTimeout(() => {
+      if (question?.id !== id) return;
+      const places = fitsFor(block);
+      question = { id, fits: places.length };
+      for (const at of places) {
+        const value = ws?.getBlockById(at.node)?.getInput(inputOfPlace(at))?.connection;
+        const held = value?.targetBlock();
+        if (!(held instanceof Blockly.BlockSvg)) continue;
+        held.addClass('ss-drop-fits');
+        // A ring behind the block's outline, as Tiles draws a white ring round a dashed one.
+        const outline = held.pathObject.svgPath;
+        const ring = outline.cloneNode() as SVGElement;
+        ring.setAttribute('class', 'ss-drop-ring');
+        ring.removeAttribute('filter');
+        outline.before(ring);
+      }
+    }, 0);
+  }
+
+  function fitsFor(block: Blockly.Block) {
+    if (!host || owner === null) return [];
+    const saved = Blockly.serialization.blocks.save(block) as BlockState | null;
+    return saved ? questionFits(host.program(), owner, saved, options) : [];
+  }
+
+  function unmarkFits() {
+    for (const block of ws?.getAllBlocks(false) ?? []) block.removeClass('ss-drop-fits');
+    for (const ring of ws?.getCanvas().querySelectorAll('.ss-drop-ring') ?? []) ring.remove();
+  }
+
+  /**
+   * Shows `words` over the top of the code for a while, aria-hidden, and says them; or puts them
+   * away with `null`. Over the workspace, not the palette, and fixed there as the code scrolls.
+   */
+  function showNote(words: string | null) {
+    if (noteTimer) clearTimeout(noteTimer);
+    noteTimer = null;
+    note?.remove();
+    note = null;
+    if (words === null || !ws || !host) return;
+    host.announce(words);
+    const p = ws.getInjectionDiv().ownerDocument.createElement('p');
+    p.className = 'ss-drop-note';
+    p.setAttribute('aria-hidden', 'true');
+    p.textContent = words;
+    p.style.left = `${ws.getMetricsManager().getAbsoluteMetrics().left + 8}px`;
+    ws.getInjectionDiv().append(p);
+    note = p;
+    noteTimer = setTimeout(() => showNote(null), NOTE_MS);
+  }
 
   /**
    * Where a place in a list of statements is on the workspace: the connection a block put there
@@ -478,6 +557,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       settleNow();
     } finally {
       moving = null;
+      question = null;
       drawHint();
     }
   }
@@ -501,8 +581,12 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (fresh.some((f) => holdsKnown(program, f))) return putBack();
     if (fresh.length === 1) return void dropped(fresh[0]!);
     if (fresh.length > 1) return putBack();
-    if (ws.getTopBlocks(false).some((b) => b.id !== owner)) {
-      host.announce(WORDS['editor.looseBlock']!);
+    const loose = ws.getTopBlocks(false).filter((b) => b.id !== owner);
+    if (loose.length > 0) {
+      // A question dropped anywhere but a value goes back and says why, on screen and aloud.
+      const missed = question && loose.find((b) => b.id === question!.id);
+      if (missed) showNote(missedQuestion(question!.fits ?? fitsFor(missed).length));
+      else host.announce(WORDS['editor.looseBlock']!);
       putBack();
       return;
     }
@@ -784,10 +868,13 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (e instanceof Blockly.Events.BlockDrag && e.isStart && e.blockId) {
       moving = e.blockId as NodeId;
       drawHint();
+      showNote(null);
+      markFits(e.blockId);
     }
     // A drag's end is settled as soon as Blockly is done with it, not at the next look 50 ms on,
     // so a quick learner's next drag is less likely to begin before the drop is a step.
     if (e instanceof Blockly.Events.BlockDrag && !e.isStart) {
+      unmarkFits();
       if (settling !== null) clearTimeout(settling);
       settling = setTimeout(settle, 0);
       return;
@@ -878,6 +965,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
         focus: selected()[0] ?? null,
       };
       if (settling !== null) clearTimeout(settling);
+      showNote(null);
+      question = null;
       stopListening?.();
       if (ws) menuActions.delete(ws);
       hintTurn++;

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { exampleProduction } from '@storystage/production';
+import { flyoutBlock, flyoutScrolledTo, paletteTab } from './parity/ways.ts';
 
 // The Production stage's Code editor with the real Blocks editor (Blockly), in a browser
 // (docs/spec/07-ux.md section 7.3; 14-editors.md section 3i): the example production's scene 1,
@@ -126,6 +127,73 @@ test('a block dropped outside the method goes back, and the learner hears why', 
   );
   await expect(inMethod).toHaveCount(1);
   await expect(undoButton(page)).toHaveText('Undo');
+});
+
+test('a question dragged from the palette marks the values it fits, and a miss says why', async ({
+  page,
+}) => {
+  // The owner's choice of 30 Nov (spec 14, 3i.4), as in Tiles: while it's dragged every value it
+  // fits is marked, and dropped anywhere else it goes back, shown over the code and said.
+  await openCode(page);
+  const say = main.body[0]!.id;
+  const live = page.locator('.pr > p[aria-live="polite"]');
+  const note = page.locator('.pr-workspace .ss-drop-note');
+  const marked = page.locator('.pr-workspace .ss-drop-fits');
+  // A number for a distance to go into: the say's "how long".
+  await block(page, say).getByRole('button', { name: 'add detail' }).click();
+  await page
+    .getByRole('menu', { name: 'add detail' })
+    .getByRole('menuitem', { name: 'how long' })
+    .click();
+  await page
+    .getByRole('menu', { name: 'how long' })
+    .getByRole('menuitemradio', { name: '2', exact: true })
+    .click();
+  await expect(undoButton(page)).toHaveText(/^Undo: Add how long to /);
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
+  await paletteTab(page, 'Questions', 'pointer');
+  const area = (await page.locator('.pr-workspace').boundingBox())!;
+  const away = { x: area.x + area.width - 60, y: area.y + area.height - 40 };
+
+  /** Picks a question up and holds it at `to`. */
+  async function pickUp(name: string, to: { x: number; y: number }) {
+    const question = flyoutBlock(page, name);
+    await flyoutScrolledTo(page, question);
+    const box = (await question.boundingBox())!;
+    const grab = box.height / 2;
+    await page.mouse.move(box.x + grab, box.y + grab);
+    await page.mouse.down();
+    await page.mouse.move(box.x + grab + 30, box.y + grab + 20, { steps: 5 });
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+  }
+
+  // A distance fits the say's "how long", and not its words or who says it.
+  await pickUp('getDistanceTo', away);
+  await expect(marked).toHaveCount(1);
+  await expect(block(page, say).locator('.ss-drop-fits')).toHaveCount(1);
+  await expect(block(page, say).locator('.ss-drop-fits')).toContainText('2');
+  await expect(page.locator('.pr-workspace .ss-drop-ring')).toHaveCount(1);
+  await page.mouse.up();
+  const here = 'A question goes into a value: drop it on one of the marked values.';
+  await expect(note).toHaveText(here);
+  await expect(note).toHaveAttribute('aria-hidden', 'true');
+  await expect(note).toBeInViewport();
+  await expect(live).toHaveText(here);
+  await expect(page.locator('.pr-workspace :is(.ss-drop-fits, .ss-drop-ring)')).toHaveCount(0);
+  await expect(undoButton(page)).toHaveText(/^Undo: Add how long to /);
+
+  // True or false fits no value here: the next drag puts the note away, and the miss says no
+  // value here can take it.
+  await pickUp('isFacing', away);
+  await expect(note).toHaveCount(0);
+  await page.waitForTimeout(100);
+  await expect(marked).toHaveCount(0);
+  await page.mouse.up();
+  const nowhere = 'A question goes into a value, and no value here can take this one.';
+  await expect(note).toHaveText(nowhere);
+  await expect(live).toHaveText(nowhere);
+  await expect(undoButton(page)).toHaveText(/^Undo: Add how long to /);
 });
 
 test('New adds a procedure in its own tab, offered in the palette, one undo step', async ({

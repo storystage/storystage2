@@ -454,6 +454,37 @@
 }
 
 /*
+ * While a question is dragged from the palette, every value it fits (the owner's choice of 30 Nov;
+ * spec 14, 3i.4), as Tiles marks them: a ring in the code's own colour, then a dashed outline in
+ * its text colour, which keeps 3:1 against the ring on any block.
+ */
+.pr-workspace .ss-drop-ring {
+  fill: none;
+  stroke: var(--ss-code);
+  stroke-width: 8px;
+}
+.pr-workspace .ss-drop-fits > .blocklyPath {
+  stroke: var(--ss-text);
+  stroke-width: 2.5px;
+  stroke-dasharray: 6 4;
+}
+/* Why a question went back, for a few seconds, over the top of the code (aria-hidden: said too). */
+.pr-workspace .ss-drop-note {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--ss-text);
+  color: var(--ss-code);
+  font-family: var(--ss-font-body);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/*
  * A switched-off statement (14-editors 3i.7): greyed, with a dashed outline, its words still at
  * 4.5:1, as Tiles draws one. Blockly's own fades the block to half and leaves its words white.
  */
