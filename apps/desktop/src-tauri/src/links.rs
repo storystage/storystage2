@@ -1,6 +1,7 @@
-//! About's credit links, opened in the system's browser (spec 05 section 7b; spec 07 section 9.6a).
-//! Only a link that is exactly one of the shipped credits' opens (`storystage_classes::credit_links`),
-//! read from the shipped `backstage.json` the first time one is asked for. The opener plugin is
+//! About's credit links and Help and guides' two pages, opened in the system's browser (spec 05
+//! section 7b; spec 07 section 9.6a). Only a link that is exactly one of those opens
+//! (`storystage_classes::credit_links`); the credits' are read from the shipped `backstage.json`
+//! the first time one is asked for. The opener plugin is
 //! used from Rust only: no window is given its permissions, so the webview can't open anything
 //! itself.
 //!

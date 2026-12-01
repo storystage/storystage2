@@ -1,7 +1,9 @@
 //! The links the app may open in the system's browser: the shipped credits' (spec 05 section
-//! 7b; spec 07 section 9.6a). About lists each shipped model's and shelf sound's credit, with a
-//! link to its licence's deed and to its own page. The native layer opens a link only if it is
-//! exactly one of those, so the webview can't use the app to open anything else.
+//! 7b; spec 07 section 9.6a) and Help and guides' two pages. About lists each shipped model's and
+//! shelf sound's credit, with a link to its licence's deed and to its own page; Settings, Help and
+//! guides links to the teacher guide and the teacher pack (workplan 12.6). The native layer opens
+//! a link only if it is exactly one of those, so the webview can't use the app to open anything
+//! else.
 
 use std::collections::BTreeSet;
 
@@ -16,6 +18,11 @@ pub const LICENCE_PAGES: [&str; 6] = [
     "https://vrm.dev/licenses/1.0/",
 ];
 
+/// Settings, Help and guides' two pages: the teacher guide and the teacher pack, as
+/// `apps/studio/src/settings/help-links.json` gives them. A test reads that file and keeps the two
+/// the same, so a change there opens nothing new until it is made here too.
+pub const HELP_PAGES: [&str; 2] = ["https://storystage.org/teacher-guide/", "https://storystage.org/teacher-pack/"];
+
 /// The longest link opened. The manifest's are far shorter.
 const LONGEST: usize = 2048;
 
@@ -28,11 +35,12 @@ pub fn is_plain_https(url: &str) -> bool {
         && url.bytes().all(|b| (0x21..=0x7e).contains(&b) && !b"\"<>\\^`{|}".contains(&b))
 }
 
-/// Every link About shows: each licence's deed, and the `source.url` of each item and shelf
-/// sound in the shipped `backstage.json`. Only plain `https` links count. A manifest that can't
-/// be read gives the licences' deeds alone.
+/// Every link About and Help and guides show: each licence's deed, Help and guides' two pages,
+/// and the `source.url` of each item and shelf sound in the shipped `backstage.json`. Only plain
+/// `https` links count. A manifest that can't be read gives the deeds and the help pages alone.
 pub fn shipped_links(manifest: &[u8]) -> BTreeSet<String> {
-    let mut links: BTreeSet<String> = LICENCE_PAGES.iter().map(|page| page.to_string()).collect();
+    let mut links: BTreeSet<String> =
+        LICENCE_PAGES.iter().chain(HELP_PAGES.iter()).map(|page| page.to_string()).collect();
     let Ok(manifest) = serde_json::from_slice::<serde_json::Value>(manifest) else { return links };
     for list in ["items", "sounds"] {
         let Some(entries) = manifest[list].as_array() else { continue };
@@ -76,6 +84,8 @@ mod tests {
             "https://freesound.org/s/12345/",
             "https://creativecommons.org/licenses/by/4.0/",
             "https://vrm.dev/licenses/1.0/",
+            "https://storystage.org/teacher-guide/",
+            "https://storystage.org/teacher-pack/",
         ] {
             assert!(may_open(url, &links), "{url}");
         }
@@ -92,6 +102,10 @@ mod tests {
             "HTTPS://kenney.nl/assets/animal-pack",
             "file:///C:/Windows/System32/calc.exe",
             "https://example.org/a b",
+            "https://storystage.org/",
+            "https://storystage.org/teacher-guide",
+            "https://storystage.org/teacher-guide/../../evil",
+            "http://storystage.org/teacher-pack/",
             "",
         ] {
             assert!(!may_open(url, &links), "{url:?}");
@@ -99,10 +113,11 @@ mod tests {
     }
 
     #[test]
-    fn a_manifest_that_cant_be_read_leaves_only_the_licences() {
+    fn a_manifest_that_cant_be_read_leaves_the_licences_and_help_pages() {
         let links = shipped_links(b"not json");
-        assert_eq!(links.len(), LICENCE_PAGES.len());
+        assert_eq!(links.len(), LICENCE_PAGES.len() + HELP_PAGES.len());
         assert!(may_open("https://creativecommons.org/publicdomain/zero/1.0/", &links));
+        assert!(may_open("https://storystage.org/teacher-pack/", &links));
     }
 
     #[test]
@@ -136,5 +151,21 @@ mod tests {
             .collect();
         let native: BTreeSet<&str> = LICENCE_PAGES.into_iter().collect();
         assert_eq!(studio, native);
+    }
+
+    #[test]
+    fn the_help_pages_match_the_studios() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../studio/src/settings/help-links.json");
+        let source = std::fs::read_to_string(path).expect("apps/studio/src/settings/help-links.json");
+        let json: serde_json::Value = serde_json::from_str(&source).expect("help-links.json is JSON");
+        let entries = json.as_object().expect("an object");
+        let studio: BTreeSet<&str> =
+            entries.values().map(|url| url.as_str().expect("each value a string")).collect();
+        assert_eq!(studio.len(), entries.len(), "no address twice");
+        let native: BTreeSet<&str> = HELP_PAGES.into_iter().collect();
+        assert_eq!(studio, native);
+        for page in HELP_PAGES {
+            assert!(is_plain_https(page) && page.starts_with("https://storystage.org/"), "{page}");
+        }
     }
 }
