@@ -1,9 +1,9 @@
 {
   "repository": "storystage/backstage-assets",
-  "commit": "75795e3ecc05f3318800f4a6478d56f2f7129862",
+  "commit": "a8c94a5b900b68d6c7e5dccfee29294edffa7d95",
   "manifestVersion": "2.5.0",
-  "manifestSha256": "4a6260b8f1b25e4c8516c1b184fb0670f61e8d2f7fea8d850df64a3c6e15212b",
-  "catalogueSha256": "a31c446c74d6ef36e5dcec855fa90cc4885e132cc1661e30f8804e507c2836bb",
-  "catalogueJsonSha256": "16aef22282ecb68ba266cd48737823c0b9acc5b6b17d7d174eeca44e03bf21ae",
+  "manifestSha256": "7ee0e73d11d5313c507249a26e03f44fc1a1d25cba5970636a9cfab593365f10",
+  "catalogueSha256": "3068b992a9a9d628f2ba93695ca4f81d6e420e3986ee97339cd0fa49bf84da36",
+  "catalogueJsonSha256": "dc2ac0880cec08a0ad3a8d3372fff4d3282d54842887f9c2b43079cca4e05fa4",
   "sounds": 331
 }
