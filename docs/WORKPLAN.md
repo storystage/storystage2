@@ -845,7 +845,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Schedule items** (`tools/plan/schedule.yaml`): WP14a after WP1; WP14b after WP14a, WP4b.
 <!-- /schedule:wp14 -->
 - [ ] 14.1 whisper.cpp WebAssembly with the tiny model (base optional). The default model is bundled in the apps (decision 0057); the optional, more accurate one downloads on request after consent, with a checksum. Dictation into every text field, with or without the Prompter (decision 0060): a mic beside each field, tap to start and stop; the words go into the field for the learner to edit; audio is discarded after transcription. (C)
-- [ ] 14.2 Speech output with speech synthesis, filtered to voices marked `localService`, preferring en-GB. A narration queue tied to Prompter steps, stop, and captions always shown. (C)
+- [x] 14.2 Speech output with speech synthesis, filtered to voices marked `localService`, preferring en-GB. A narration queue tied to Prompter steps, stop, and captions always shown. (C) Done 1 Dec: S7's voices, sanitiser and `NarrationQueue` (#146); Spoken steps in the Prompter panel (S5; the owner's choice of 1 Dec, the device's own voice; 07-ux §2.4). Choosing the voice in Settings (spec 06 §2.1) isn't built: the first offered is used.
 - [ ] 14.3 **Speak line** block: characters speak script dialogue through the same voices, captioned. (C)
 - [ ] 14.4 **Later** (not in the first release): a voice-over recorder per script line, and Rhubarb Lip Sync (MIT) as a desktop sidecar driving the mouth joint. (C)
 

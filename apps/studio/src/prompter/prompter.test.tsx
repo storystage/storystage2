@@ -21,10 +21,12 @@ import { checkProgram } from '@storystage/story-api/program-check';
 import { ThemeRoot } from '@storystage/ui';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { NarrationQueue, type Speaker } from '@storystage/speech';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nodeId, type MethodDecl, type Statement, type TypeRef } from '@storystage/ast';
 import type { StudioSource } from '../studio.ts';
 import { PrompterAside, oneMove, repeatMove } from './PrompterAside.tsx';
+import { readSpokenSteps, writeSpokenSteps, type StepsVoice } from './spokenSteps.ts';
 import type { StepWorld } from './StepEditor.tsx';
 import { keepFramePlan, levelNow, prompterInBuild } from './usePrompter.ts';
 
@@ -130,6 +132,9 @@ interface Options {
   readonly world?: StepWorld;
   readonly onSetUp?: () => void;
   readonly production?: Production;
+  /** The device's voice for Spoken steps (`deviceVoice` in the studio). */
+  readonly voice?: StepsVoice;
+  readonly learner?: string | null;
 }
 
 function setUp(replies: PrompterEvent[][], options: Options = {}) {
@@ -161,6 +166,8 @@ function setUp(replies: PrompterEvent[][], options: Options = {}) {
         canChange={!options.readOnly}
         {...(options.world ? { world: options.world } : {})}
         {...(options.onSetUp ? { onSetUp: options.onSetUp } : {})}
+        {...(options.voice ? { voice: options.voice } : {})}
+        {...(options.learner !== undefined ? { learner: options.learner } : {})}
       />
     </ThemeRoot>,
   );
@@ -1001,6 +1008,121 @@ describe('the Prompter panel: Stop and problems (spec 04 section 7)', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Show the Prompter' }));
     expect(screen.getByRole('textbox', { name: 'Ask the Prompter' })).toBeTruthy();
+  });
+});
+
+/**
+ * A stand-in for the device's voice: what it was asked to say, and each utterance's end, to call
+ * as the voice finishes it. `null`: a device with no voice StoryStage can use.
+ */
+function fakeVoice(has = true) {
+  const said: string[] = [];
+  const ends: (() => void)[] = [];
+  const speaker: Speaker = {
+    speak: (text, onEnd) => {
+      said.push(text);
+      ends.push(onEnd);
+    },
+    cancel: vi.fn(),
+  };
+  const voice: StepsVoice = {
+    watch: (on) => {
+      on({ speaker: has ? speaker : null, Queue: NarrationQueue });
+      return () => {};
+    },
+  };
+  return { voice, said, ends, speaker };
+}
+
+/** Builds a one-step plan at Show me how, with Spoken steps turned on first if `on`. */
+async function buildOneStep(voice: StepsVoice, on = true) {
+  const set = setUp([proposes([step()]), say("Here's the plan."), moves, say('Done.')], {
+    voice,
+    learner: 'pupil-ava',
+  });
+  const user = userEvent.setup();
+  if (on) await user.click(screen.getByRole('switch', { name: 'Spoken steps' }));
+  await user.click(screen.getByRole('radio', { name: 'Show me how' }));
+  await ask('Make the penguin walk.');
+  await screen.findByRole('grid', { name: 'Plan before change' });
+  await user.click(screen.getByRole('button', { name: 'Build these steps' }));
+  await within(aside()).findByText('Step 1: The penguin waddles forward.');
+  return { ...set, user };
+}
+
+describe('the Prompter panel: Spoken steps (spec 06 section 3; the owner’s choice of 1 Dec)', () => {
+  afterEach(() => localStorage.clear());
+
+  it('is off until the learner turns it on, and then reads nothing', async () => {
+    const { voice, said } = fakeVoice();
+    await buildOneStep(voice, false);
+    expect(screen.getByRole('switch', { name: 'Spoken steps' })).toHaveProperty('checked', false);
+    expect(said).toEqual([]);
+  });
+
+  it('reads each step as it lands in the device’s voice, the caption marked while it’s read', async () => {
+    const { voice, said, ends } = fakeVoice();
+    await buildOneStep(voice);
+    // The plan's reply, cut short by Build these steps, a new request; then the step.
+    await waitFor(() => expect(said).toEqual(["Here's the plan.", 'The penguin waddles forward.']));
+    const caption = within(aside())
+      .getByText('Step 1: The penguin waddles forward.')
+      .closest('li')!;
+    expect(caption.hasAttribute('data-speaking')).toBe(true);
+    // Then the summing up, as the step ends.
+    act(() => ends[1]!());
+    await waitFor(() => expect(caption.hasAttribute('data-speaking')).toBe(false));
+    await waitFor(() => expect(said.at(-1)).toBe('Done.'));
+  });
+
+  it('stops at once at Stop, or Esc in the panel, and undoes nothing', async () => {
+    const { voice, speaker } = fakeVoice();
+    const { user, production } = await buildOneStep(voice);
+    const done = production.history().filter((h) => h.done).length;
+    await user.click(await within(aside()).findByRole('button', { name: 'Stop' }));
+    expect(speaker.cancel).toHaveBeenCalled();
+    expect(within(aside()).queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(aside().querySelector('[data-speaking]')).toBeNull();
+    expect(production.history().filter((h) => h.done)).toHaveLength(done);
+
+    // Esc, with the panel's own box in focus.
+    await ask('What does count do?');
+    await within(aside()).findByRole('button', { name: 'Stop' });
+    vi.mocked(speaker.cancel).mockClear();
+    await user.click(screen.getByRole('textbox', { name: 'Ask the Prompter' }));
+    await user.keyboard('{Escape}');
+    expect(speaker.cancel).toHaveBeenCalled();
+    expect(within(aside()).queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  it('says so with no voice on the device, and the captions still show', async () => {
+    const { voice } = fakeVoice(false);
+    await buildOneStep(voice);
+    expect(
+      within(aside()).getByText(
+        'This device has no voice StoryStage can use. Captions still show.',
+      ),
+    ).toBeTruthy();
+    expect(within(aside()).getByText('Step 1: The penguin waddles forward.')).toBeTruthy();
+  });
+
+  it('doesn’t read back what was there before it was turned on', async () => {
+    const { voice, said } = fakeVoice();
+    setUp([say('A count repeats the blocks inside it.')], { voice, learner: 'pupil-ava' });
+    await ask('What does count do?');
+    await screen.findByText('A count repeats the blocks inside it.');
+    await userEvent.setup().click(screen.getByRole('switch', { name: 'Spoken steps' }));
+    expect(said).toEqual([]);
+  });
+
+  it('is kept for each learner on the device, off until chosen', () => {
+    expect(readSpokenSteps('pupil-ava')).toBe(false);
+    writeSpokenSteps('pupil-ava', true);
+    expect(readSpokenSteps('pupil-ava')).toBe(true);
+    expect(readSpokenSteps('pupil-bo')).toBe(false);
+    expect(readSpokenSteps(null)).toBe(false);
+    localStorage.setItem('storystage.spokenSteps.pupil-bo', 'not json');
+    expect(readSpokenSteps('pupil-bo')).toBe(false);
   });
 });
 

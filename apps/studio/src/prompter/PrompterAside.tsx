@@ -12,12 +12,30 @@ import {
   type PrompterMode,
   type PrompterPanel,
 } from '@storystage/prompter';
-import { AiBadge, Button, Icon, NeutralNote, PlanSteps, TextField, messages } from '@storystage/ui';
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import {
+  AiBadge,
+  Button,
+  Icon,
+  NeutralNote,
+  PlanSteps,
+  TextField,
+  Toggle,
+  messages,
+} from '@storystage/ui';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { useFieldSpeech } from '../speech/talkToType.tsx';
 import type { StudioSource } from '../studio.ts';
 import { words } from '../strings.ts';
 import { StepEditor, newStep, type StepChoices, type StepWorld } from './StepEditor.tsx';
+import { deviceVoice, useSpokenSteps, type StepsVoice } from './spokenSteps.ts';
 
 const BUILDS: readonly PrompterMode[] = ['showMeHow', 'buildIt'];
 
@@ -38,6 +56,10 @@ export interface PrompterAsideProps {
   /** Whether the panel is open or folded to its rail, when the stage holds it. Default: its own. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Whose Spoken steps setting it is: the open folder's pupil, or null for the device. */
+  learner?: string | null;
+  /** Spoken steps' voice: the device's own (spec 06 section 2.1), or a stand-in in tests. */
+  voice?: StepsVoice;
 }
 
 /**
@@ -125,7 +147,17 @@ export function repeatMove(length: number, from: number, holds: number, to: numb
   return before.length === 0 ? 0 : rest.indexOf(before.at(-1)!) + 1;
 }
 
-function Entry({ entry, step }: { entry: PanelEntry; step: number | undefined }) {
+function Entry({
+  entry,
+  step,
+  speaking,
+}: {
+  entry: PanelEntry;
+  step: number | undefined;
+  /** Being read aloud by Spoken steps: its caption is marked. */
+  speaking: boolean;
+}) {
+  const read = speaking ? { 'data-speaking': '' } : {};
   switch (entry.kind) {
     case 'asked':
       return (
@@ -136,20 +168,20 @@ function Entry({ entry, step }: { entry: PanelEntry; step: number | undefined })
       );
     case 'reply':
       return (
-        <li className="pm-reply" aria-busy={!entry.done || undefined}>
+        <li className="pm-reply" aria-busy={!entry.done || undefined} {...read}>
           {entry.text}
         </li>
       );
     case 'explain':
       return (
-        <li className="pm-explain">
+        <li className="pm-explain" {...read}>
           <Icon name="lightbulb" size={20} />
           <span>{entry.text}</span>
         </li>
       );
     case 'change':
       return (
-        <li className="pm-change">
+        <li className="pm-change" {...read}>
           <Icon name="check_circle" size={20} filled />
           <span>
             {step === undefined
@@ -173,9 +205,12 @@ export function PrompterAside({
   onSetUp,
   open: heldOpen,
   onOpenChange,
+  learner = null,
+  voice = deviceVoice,
 }: PrompterAsideProps) {
   const state = usePanelState(panel);
   useAnnouncements(state, onAnnounce);
+  const spoken = useSpokenSteps(state.entries, learner, voice);
   const [ownOpen, setOwnOpen] = useState(true);
   const open = heldOpen ?? ownOpen;
   const setOpen = onOpenChange ?? setOwnOpen;
@@ -309,8 +344,15 @@ export function PrompterAside({
   const built = plan?.done.filter(Boolean).length ?? 0;
   const showPlan = plan !== null && (phase === 'planned' || phase === 'working');
 
+  // Esc in the panel stops the reading (spec 06 section 3.1), as Stop does.
+  const escape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || spoken.speaking === null) return;
+    e.stopPropagation();
+    spoken.stop();
+  };
+
   return (
-    <aside className="pm" aria-labelledby={titleId}>
+    <aside className="pm" aria-labelledby={titleId} onKeyDown={escape}>
       {band}
       <div className="pm-modes" role="radiogroup" aria-label={words.t('prompter.modes')}>
         {modes.map((m) => (
@@ -327,13 +369,24 @@ export function PrompterAside({
           </label>
         ))}
       </div>
+      <div className="pm-spoken">
+        <Toggle isSelected={spoken.on} onChange={spoken.setOn}>
+          {words.t('prompter.spokenSteps')}
+        </Toggle>
+        {spoken.voice === 'none' && <p className="pm-note">{words.t('prompter.noVoice')}</p>}
+      </div>
       <div className="pm-body" ref={body}>
         <ol className="pm-talk" aria-label={words.t('prompter.conversation')}>
           {state.entries.length === 0 && (
             <li className="pm-greeting">{words.t('prompter.greeting')}</li>
           )}
           {state.entries.map((entry, i) => (
-            <Entry key={i} entry={entry} step={entry.kind === 'change' ? entry.step : undefined} />
+            <Entry
+              key={i}
+              entry={entry}
+              step={entry.kind === 'change' ? entry.step : undefined}
+              speaking={spoken.speaking === i}
+            />
           ))}
         </ol>
         {busy && (
@@ -535,7 +588,20 @@ export function PrompterAside({
         )}
         <div className="pm-actions">
           {busy && (
-            <Button variant="stop" icon="stop_circle" onPress={() => panel.stop()}>
+            <Button
+              variant="stop"
+              icon="stop_circle"
+              onPress={() => {
+                spoken.stop();
+                panel.stop();
+              }}
+            >
+              {messages.t('prompter.stop')}
+            </Button>
+          )}
+          {/* Stop, while a step is read after the build (spec 06 section 3.1). */}
+          {!busy && spoken.speaking !== null && (
+            <Button variant="stop" icon="stop_circle" onPress={() => spoken.stop()}>
               {messages.t('prompter.stop')}
             </Button>
           )}

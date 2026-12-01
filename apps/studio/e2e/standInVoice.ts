@@ -1,0 +1,61 @@
+import type { Page } from '@playwright/test';
+
+// A stand-in for the browser's speech synthesis, for Spoken steps' tests (spec 06 section 3).
+
+/**
+ * The browser's speech synthesis stood in for by an on-device English voice (`voices`: none, for a
+ * device without one) that keeps what it's asked to say and finishes only when told, so a test
+ * can see a step being read. CI's runners have no voices of their own.
+ */
+export async function standInVoice(page: Page, voices = 1) {
+  await page.addInitScript((count: number) => {
+    const w = window as unknown as Record<string, unknown>;
+    const said: string[] = [];
+    let live: { onend: (() => void) | null } | null = null;
+    w.__said = said;
+    w.__cancelled = 0;
+    w.__finish = () => {
+      const u = live;
+      live = null;
+      u?.onend?.();
+    };
+    const synth = {
+      getVoices: () =>
+        count > 0
+          ? [
+              {
+                name: 'Test voice',
+                lang: 'en-GB',
+                localService: true,
+                default: true,
+                voiceURI: 'test',
+              },
+            ]
+          : [],
+      speak: (u: { text: string; onend: (() => void) | null }) => {
+        said.push(u.text);
+        live = u;
+      },
+      cancel: () => {
+        live = null;
+        w.__cancelled = (w.__cancelled as number) + 1;
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+    w.SpeechSynthesisUtterance = class {
+      text: string;
+      voice: unknown = null;
+      lang = '';
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(text: string) {
+        this.text = text;
+      }
+    };
+  }, voices);
+}
+
+export const said = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __said: string[] }).__said);
