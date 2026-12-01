@@ -92,9 +92,14 @@ export function valuePlacesIn(program: Program, method: NodeId): ValuePlace[] {
 
 /**
  * The values in a method that `question` fits, so an editor can mark each while it's dragged
- * (the owner's choice of 30 Nov; spec 14, 3c.4). Empty if it fits none: then the editor says
+ * (the owner's choice of 30 Nov; spec 14, 3c.1). Empty if it fits none: then the editor says
  * `drop.questionNowhere` when it's dropped, and `drop.questionHere` when it's dropped
  * anywhere else.
+ *
+ * `question` must carry ids the program could hold, as a drop gives it (`idMinter(program)`):
+ * `canDrop` checks the program it would make, so a palette's own short ids ("pal11") make every
+ * value refuse it. Tiles' `newCall` mints them so; Blocks re-ids its palette block first
+ * (`questionFits`).
  */
 export function questionPlaces(
   program: Program,
