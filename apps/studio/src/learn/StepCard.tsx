@@ -8,6 +8,7 @@
 import { Button, Icon } from '@storystage/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useReadAloud } from '../speech/useReadAloud.ts';
+import { cardReading } from './reading.ts';
 import { words } from '../strings.ts';
 import { FILMS, filmNamed } from './films.ts';
 import { Spotlight } from './Spotlight.tsx';
@@ -93,7 +94,7 @@ export function StepCard({ guide }: { guide: Guide }) {
           <Button
             variant="secondary"
             icon={reader.reading ? 'stop' : 'play_arrow'}
-            onPress={() => reader.toggle(text)}
+            onPress={() => reader.toggle(cardReading(film, open.step, finished, guide.said))}
           >
             {words.t(reader.reading ? 'learn.stopReading' : 'learn.readAloud')}
           </Button>
