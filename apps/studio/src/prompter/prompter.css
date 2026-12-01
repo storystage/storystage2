@@ -114,6 +114,24 @@
   opacity: 0.7;
 }
 
+/* Spoken steps (spec 06 section 3): the switch under the modes, and the caption being read. */
+.pm-spoken {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 14px 0;
+}
+/* Drawn out to the side, so the words don't move as the mark comes and goes. */
+.pm-talk > [data-speaking] {
+  margin-inline: -10px;
+  padding-inline: 10px;
+  border-left: 4px solid var(--ss-amber);
+  border-radius: 0 8px 8px 0;
+  background: var(--ss-amber-tint);
+  padding-left: 6px;
+}
+
 .pm-body {
   display: flex;
   flex: 1;

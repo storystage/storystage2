@@ -4,6 +4,7 @@ import { exampleProduction } from '@storystage/production';
 import type { PlanStep, PrompterEvent } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
 import { DEV_STUDIO } from './devStudio.ts';
+import { cancelled, said, standInVoice } from './standInVoice.ts';
 
 // The Prompter panel in a browser (07-ux section 2.4; spec 04 sections 4.5 and 6; WP13c), on the
 // studio's development server, where a test can give the Prompter scripted replies
@@ -407,4 +408,74 @@ test('the browser version has no panel, and says so', async ({ page }) => {
       'The Prompter isn’t part of the browser version. Rehearse, Blocks and Tiles all work here.',
     ),
   ).toBeVisible();
+});
+
+test('Spoken steps reads each step as it lands, marked, and Stop or Esc stops it (spec 06, 3)', async ({
+  page,
+}) => {
+  // The owner's choice of 1 Dec: the device's own voice. Off until the learner turns it on.
+  await standInVoice(page);
+  await openStage(page, undefined, [...REPLIES, say('A move takes an object somewhere.')]);
+  const prompter = panel(page);
+  const spoken = prompter.getByRole('switch', { name: 'Spoken steps' });
+  await expect(spoken).not.toBeChecked();
+  // The toggle as drawn, as a learner presses it: its track covers the switch's own input.
+  await prompter.locator('.ss-toggle', { hasText: 'Spoken steps' }).click();
+  await expect(spoken).toBeChecked();
+
+  await prompter.getByRole('radio', { name: 'Show me how' }).check();
+  const field = prompter.getByRole('textbox', { name: 'Ask the Prompter' });
+  await field.fill('Make the penguin walk to the fox.');
+  await field.press('Enter');
+  await expect(prompter.getByRole('grid', { name: 'Plan before change' })).toBeVisible();
+  await prompter.getByRole('button', { name: 'Build these steps' }).click();
+  const caption = prompter.locator('li', { hasText: 'Step 1: The penguin waddles forward.' });
+  await expect(caption).toBeVisible();
+  // Build these steps is a new request: what was left of the plan's reply is dropped.
+  await expect.poll(() => said(page)).toContain('The penguin waddles forward.');
+  await expect(caption).toHaveAttribute('data-speaking', '');
+
+  // Stop: it stops at once, and the build stays.
+  await prompter.getByRole('button', { name: 'Stop' }).click();
+  await expect.poll(() => cancelled(page)).toBeGreaterThan(0);
+  const afterStop = await cancelled(page);
+  await expect(caption).not.toHaveAttribute('data-speaking');
+  await expect(prompter.getByRole('button', { name: 'Stop' })).toHaveCount(0);
+  await expect(prompter.getByRole('button', { name: 'Undo this request' })).toBeVisible();
+
+  // Esc in the panel, as the next reply is read.
+  await field.fill('What does a move do?');
+  await field.press('Enter');
+  await expect(prompter.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await field.press('Escape');
+  await expect.poll(() => cancelled(page)).toBeGreaterThan(afterStop);
+  await expect(prompter.getByRole('button', { name: 'Stop' })).toHaveCount(0);
+  await expect(prompter.locator('[data-speaking]')).toHaveCount(0);
+
+  // Kept for the learner on this device.
+  await page.reload();
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(panel(page).getByRole('switch', { name: 'Spoken steps' })).toBeChecked();
+  const { violations } = await new AxeBuilder({ page })
+    .include('.pm')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+});
+
+test('Spoken steps on a device with no voice says so, and the captions show', async ({ page }) => {
+  await standInVoice(page, 0);
+  await openStage(page);
+  const prompter = panel(page);
+  await prompter.locator('.ss-toggle', { hasText: 'Spoken steps' }).click();
+  await expect(
+    prompter.getByText('This device has no voice StoryStage can use. Captions still show.'),
+  ).toBeVisible();
+  await prompter.getByRole('radio', { name: 'Show me how' }).check();
+  const field = prompter.getByRole('textbox', { name: 'Ask the Prompter' });
+  await field.fill('Make the penguin walk to the fox.');
+  await field.press('Enter');
+  await prompter.getByRole('button', { name: 'Build these steps' }).click();
+  await expect(prompter.getByText('Step 1: The penguin waddles forward.')).toBeVisible();
+  expect(await said(page)).toEqual([]);
 });

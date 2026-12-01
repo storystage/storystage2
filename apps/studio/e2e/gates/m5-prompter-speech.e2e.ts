@@ -3,6 +3,7 @@ import { exampleProduction } from '@storystage/production';
 import type { PlanStep, PrompterEvent } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
 import { DEV_STUDIO } from '../devStudio.ts';
+import { cancelled, said, standInVoice } from '../standInVoice.ts';
 
 // The M5 gate, "Prompter and speech" (workplan section 5; WP18.2): the Prompter works in the
 // desktop app with the owner's key, and voice in and out work on the device. The manual script
@@ -189,6 +190,25 @@ test('M5: the Prompter plans, builds and undoes in one step, at each level', asy
 // a take needs a microphone, which CI's runners don't have, so it's the owner's (section 3).
 test.fixme('M5: Talk to type puts spoken words into the Logline as one undo step', () => {});
 
-// Spoken steps (spec 06, section 3): the Prompter's steps read aloud on the device's own voices,
-// with captions, Stop and Esc. S5 (WP13c), on S7's NarrationQueue.
-test.fixme('M5: Spoken steps reads the Prompter’s steps aloud, with captions', () => {});
+// Spoken steps (spec 06, section 3; the owner's choice of 1 Dec): the Prompter's steps read aloud
+// in the device's own voice as they land, with the conversation as captions, and Stop. The voice
+// is stood in for (../standInVoice.ts): CI's runners have none, and hearing it is the owner's
+// (the script's section 4). S5 (WP13c), on S7's NarrationQueue; ../prompter.e2e.ts has Esc too.
+test('M5: Spoken steps reads the Prompter’s steps aloud, with captions', async ({ page }) => {
+  await standInVoice(page);
+  const prompter = await atLevel(page, 'full', [...plans, ...builds]);
+  // The toggle as drawn, as a learner presses it: its track covers the switch's own input, so
+  // Playwright can't click or check that.
+  await prompter.locator('.ss-toggle', { hasText: 'Spoken steps' }).click();
+  await expect(prompter.getByRole('switch', { name: 'Spoken steps' })).toBeChecked();
+  await ask(prompter, 'Build it', 'Make the penguin walk to the fox.');
+  await prompter.getByRole('button', { name: 'Build these steps' }).click();
+  const caption = prompter.locator('li', { hasText: 'Step 1: The penguin waddles forward.' });
+  await expect(caption).toBeVisible();
+  await expect.poll(() => said(page)).toContain('The penguin waddles forward.');
+  await expect(caption).toHaveAttribute('data-speaking', '');
+  await prompter.getByRole('button', { name: 'Stop' }).click();
+  // The voice itself was stopped, not only the mark.
+  await expect.poll(() => cancelled(page)).toBeGreaterThan(0);
+  await expect(prompter.locator('[data-speaking]')).toHaveCount(0);
+});

@@ -799,6 +799,7 @@ export function App({
                   active={!overlayOpen}
                   prompter={prompter}
                   {...(setup.openSetUp ? { onSetUp: setup.openSetUp } : {})}
+                  learner={folder?.pupil.id ?? null}
                   {...(tasks.open ? { taskCard: <TaskCard tasks={tasks} /> } : {})}
                   heldEditor={tasks.heldNote}
                   sounds={filmSounds}

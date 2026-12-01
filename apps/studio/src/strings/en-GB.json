@@ -808,6 +808,8 @@
   "production.check.scriptWordsFor": "Use the script’s words: {words}",
   "production.check.ask": "Ask the Prompter",
   "production.check.askFor": "Ask the Prompter: {words}",
+  "prompter.spokenSteps": "Spoken steps",
+  "prompter.noVoice": "This device has no voice StoryStage can use. Captions still show.",
   "prompter.stepsBuilt": "{n} of {total} built",
   "prompter.allBuilt": "All the steps are built.",
   "production.check.askText": "Why does the check flag this on frame {frame}?",

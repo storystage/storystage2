@@ -134,6 +134,8 @@ export interface ProductionStageProps {
   prompter?: PrompterPanel<StudioSource> | null;
   /** Opens the Prompter's set-up wizard, for the panel's Set up… (WP13.6). */
   onSetUp?: () => void;
+  /** The open folder's pupil, whose Spoken steps setting the Prompter uses; null for the device. */
+  learner?: string | null;
   /** A study task's card, in the Prompter's place on the right (spec 14 section 6.4). */
   taskCard?: ReactNode;
   /** A study task holds the class's editor, with these words beside the switch (6.5). */
@@ -387,6 +389,7 @@ export function ProductionStage({
   allowImportedWithoutStoryboard = false,
   prompter,
   onSetUp,
+  learner = null,
   taskCard,
   heldEditor = null,
   sounds,
@@ -964,6 +967,7 @@ export function ProductionStage({
           <PrompterAside
             panel={prompter}
             {...(onSetUp ? { onSetUp } : {})}
+            learner={learner}
             frame={current ? { id: current.id, number: frameNumber } : null}
             open={prompterOpen}
             onOpenChange={setPrompterOpen}
