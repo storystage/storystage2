@@ -1,0 +1,55 @@
+---
+title: Teacher pack
+description: For teaching StoryStage to ages 6 to 11: the order to teach the use cases in, what each stage adds, and printable sheets.
+order: 22
+---
+
+# Teacher pack
+
+For teachers of ages 6 to 11 (KS1 and KS2, or First and Second level, or progression steps 1 to 3). The pack helps you run the use cases: the [teacher guide](teacher-guide/index.md) explains StoryStage itself, and [The curriculum](teacher-guide/08-curriculum.md) lists the use cases, which are the lessons.
+
+**[Open: the pack is a draft, to be reviewed with teachers alongside the use cases before the pilot (16.6). The order and the ages are suggestions, to be tested in the pilot.]**
+
+## The progression map
+
+The map puts the use cases in an order a school can follow from Year 1 to Year 6, so each one builds on what the class already knows.
+
+| Stage | Ages | England | Scotland | Wales | Northern Ireland |
+|---|---|---|---|---|---|
+| **A** | 6–7 | Years 1–2 (KS1) | P2–P3 (First) | Steps 1–2 | P2–P3 |
+| **B** | 7–9 | Years 3–4 (lower KS2) | P4–P5 (First to Second) | Steps 2–3 | P4–P5 |
+| **C** | 9–11 | Years 5–6 (upper KS2) | P6–P7 (Second) | Step 3 | P6–P7 |
+
+| Stage | First | Then | With a topic |
+|---|---|---|---|
+| **A** (6–7) | 1 A traditional tale in scenes | — | 6 Step into the past (history) |
+| **B** (7–9) | 2 Make it match the storyboard | 3 Myths and legends (from age 8) | 6 Step into the past, if not done at A; 8 Credit where it's due (from age 8) |
+| **C** (9–11) | 4 Dialogue that moves the action on | 3 Myths and legends, if not done at B | 5 Day and night (science, Year 5); 8 Credit where it's due, if not done at B |
+
+- **Start with use case 1.** It starts the habit every later lesson relies on: plan in the Storyboard, then build, then check.
+- **Use case 2 is the computing core.** It needs no other subject, so it fits any computing slot in Years 3–4.
+- **Mixed-age classes:** use the use case for the younger end, and give older pupils its stretch.
+- **Before the first lesson,** learners can follow the guided film **Plan your first frame** in **Learn** (about 15 minutes). Learn's films teach the controls, so lessons can spend their time on the story and the code.
+
+The full map also shows what learners can do by the end of each stage, in story, film, coding, sound and credits, with the curriculum references; and what the curricula ask for by age 11 that no use case teaches yet (variables, events and procedures). **[Link: the full progression map; in the repository, `docs/curriculum/teacher-pack/progression-map.md`.]**
+
+## Printable sheets
+
+Each is a PDF to print on A4, for work away from the screen.
+
+| Sheet | What it is | Good for |
+|---|---|---|
+| **The storyboard sheet** **[Link: storyboard-sheet.pdf]** | Six frames on A4 landscape, each with a box for its shot and its length | Any use case: plan the frames on paper before the Storyboard. Most useful at stage A, and in use case 2 |
+| **The story plan** **[Link: story-plan-sheet.pdf]** | The title; a logline (who, wants, but); a synopsis and the characters; then a traditional tale's five parts | Use case 1 (the tale's five parts); from stage B, the logline and synopsis (use cases 2 and 3) |
+| **The block cards** **[Link: block-cards.pdf]** | 33 cards to cut out, worded as the Blocks editor shows them. Print on card if you can | Stages A and B (use cases 1 and 2): put a scene's code in order on the table before building it |
+
+## Still to come
+
+**[Open: after the use cases are reviewed with teachers (16.6).]**
+
+- **Class films:** a ready-made film to open in StoryStage for each use case that needs one, such as use case 2's storyboard with no code, and the same film with a bug to find.
+- **Lesson slides** for each use case.
+
+## Copying and adapting
+
+The pack is under the Creative Commons Attribution 4.0 licence (CC BY 4.0). You may copy, print and adapt it for your school, crediting "From StoryStage (storystage.org), CC BY 4.0".

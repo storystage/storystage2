@@ -13,7 +13,7 @@ For teachers, club leaders and teaching assistants using StoryStage with learner
 ## Start here
 
 1. **Try it yourself first.** Open the browser version, or the app, start a **New film**, and follow the first guided film in **Learn** (about 15 minutes).
-2. **Choose a use case.** Eight ready-made lesson sequences, for ages 6 to 13, are in [The curriculum](08-curriculum.md).
+2. **Choose a use case.** Eight ready-made lesson sequences, for ages 6 to 13, are in [The curriculum](08-curriculum.md). For ages 6 to 11, the [teacher pack](../teacher-pack.md) puts them in order from Year 1 to Year 6, with printable sheets.
 3. **Set up the class.** Add your pupils, so each has their own folder, and agree with your IT manager which code editor pupils see first and how much of the Prompter they get. [Class set-up](06-class-set-up.md)
 4. **Teach storyboard first.** Every film starts on paper, or rather on the Storyboard, and the code waits until it's planned. [Storyboard first](02-storyboard-first.md)
 5. **Screen the films together.** The Screening room is where learners check their work and give each other feedback. [The Screening room](04-screening-room.md)
