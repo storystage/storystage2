@@ -409,6 +409,28 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Help and guides: each guide in a line, then its link. */
+.st-guides {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.st-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.st-guide-text {
+  margin: 0;
+}
+.st-guide .st-credit-link {
+  font-weight: 700;
+}
+
 .st-credit-link {
   color: var(--ss-text);
   text-decoration: underline;

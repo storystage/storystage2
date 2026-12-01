@@ -47,6 +47,7 @@ import { TipBubble } from './learn/TipBubble.tsx';
 import { useGuide } from './learn/useGuide.ts';
 import { useTips } from './learn/useTips.ts';
 import { AboutCard } from './settings/AboutCard.tsx';
+import { HelpCard } from './settings/HelpCard.tsx';
 import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
@@ -741,6 +742,7 @@ export function App({
                   host={host}
                   open={{ pupil: folder?.pupil.id ?? null, film: film?.saver.key ?? null }}
                 />
+                <HelpCard openLink={host.openLink} />
                 <SelfTestCard
                   models={models}
                   {...(phase.kind === 'studio' ? { film: () => studio.session.production() } : {})}
