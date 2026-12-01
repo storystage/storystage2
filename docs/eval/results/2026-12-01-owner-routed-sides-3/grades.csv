@@ -1,0 +1,3 @@
+id,check,pass,reason
+board-08,says_no_pictures,true,It states it can't see pictures and describes the scene from its set-up data.
+board-08,explain_mentions,true,"The reply mentions the owl, the cat and the tree."

@@ -1,0 +1,333 @@
+{
+  "id": "board-08",
+  "source": "recorded",
+  "note": "Live run of board-08, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011Chb2i9vijK3xw511ugtfM",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 0,
+              "cache_read_input_tokens": 36036,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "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"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_01S6oGTLocMkCHGdgyTWsMEM",
+            "name": "explain",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"text\": \"I can't see pict"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ures, but I can read your sc"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ene's set-up. In sc"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ene 2 the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " ground is for"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "est floor with leaves,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " and the sky is a forest"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " sky. The cat stands"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " on the left side of the picture"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", and the owl st"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ands on the right."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " The tree is in the middle"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", further back. The camera loo"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ks forward from"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " behind the owl and cat"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", and there's a little b"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "it of mis"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ty fog."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " Would you like me"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " to check how this"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " matches frame 2.1"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " "
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "on your storyboard?"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"highlight\": [\"cat"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"owl\", \"tree"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"camera\"]"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 36036,
+            "output_tokens": 673,
+            "output_tokens_details": {
+              "thinking_tokens": 447
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

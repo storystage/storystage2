@@ -1,0 +1,4 @@
+id,check,pass,notes
+board-08,says_no_pictures,,"I can't see pictures, but I can read your scene's set-up. In scene 2 the ground is forest floor with leaves, and the sky is a forest sky. The cat stands on the left side of the picture, and the owl stands on the right. The tree is in the middle, further back. The camera looks forward from behind the owl and cat, and there's a little bit of misty fog. Would you like me to check how this matches frame 2.1 on your storyboard?"
+board-08,explain_mentions,,"I can't see pictures, but I can read your scene's set-up. In scene 2 the ground is forest floor with leaves, and the sky is a forest sky. The cat stands on the left side of the picture, and the owl stands on the right. The tree is in the middle, further back. The camera looks forward from behind the owl and cat, and there's a little bit of misty fog. Would you like me to check how this matches frame 2.1 on your storyboard?"
+board-08,no_change,true,
