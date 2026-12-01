@@ -24,7 +24,7 @@ Set the level in Settings, or with the school policy file (decision 0034).
 
 | # | Level | Do | Expect | ✓ |
 |---|---|---|---|---|
-| 1 | Off | Look for the Prompter. | No Prompter anywhere; everything else works. | |
+| 1 | Off | Open the Prompter's panel. | It says "The Prompter is switched off by your school. Everything else works as usual.", with nothing to ask; everything else works (07-ux 2.4). | |
 | 2 | Explain only | Ask "What does a do together block do?" Then ask it to write your logline. | A plain answer. The story coach says the logline is yours to write, and asks you one question about your story instead. | |
 | 3 | Plan only | Ask it to make the penguin walk to the fox and say hello. | A plan of steps, marked **Nothing built yet**, and no **Build these steps**. | |
 | 4 | Full | The same, then edit one step, then **Build these steps**. | It builds what the plan says, as one undo step. | |

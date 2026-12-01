@@ -1,4 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { exampleProduction } from '@storystage/production';
+import type { PlanStep, PrompterEvent } from '@storystage/prompter';
+import { testReply, type TestBlock } from '@storystage/prompter/testing';
+import { DEV_STUDIO } from '../devStudio.ts';
 
 // The M5 gate, "Prompter and speech" (workplan section 5; WP18.2): the Prompter works in the
 // desktop app with the owner's key, and voice in and out work on the device. The manual script
@@ -7,7 +11,7 @@ import { expect, test } from '@playwright/test';
 //
 // In the desktop app the studio starts on the native layer (#391), and the app's own steps are
 // checked in the app itself: ../desktop/m5-desktop.app.ts, in desktop.yml. The Prompter's native
-// transport isn't built yet, so the Prompter steps wait; each names what it waits on. The native layer's own path is checked by the leak scan
+// transport is checked there too; the steps that still wait each name what they wait on. The native layer's own path is checked by the leak scan
 // (apps/desktop/leak-scan, desktop.yml) against a fake server, with a key made at run time.
 
 test('M5: speak lines are British by default, with American as the switch in Settings', async ({
@@ -31,11 +35,154 @@ test('M5: speak lines are British by default, with American as the switch in Set
 // the system dialog itself, which no test can type into, is the owner's (the script's section 2).
 test.fixme('M5: set-up adds a key through the system dialog, and the Prompter is ready', () => {});
 
-// The Prompter panel (07-ux 2.4; spec 04 sections 4 to 7) at each level (decision 0034), the story
-// coach declining to write the story, and a plan built and undone in one step. In the app, at the
-// default level, ../desktop/m5-desktop.app.ts builds and undoes a plan through the native layer;
-// each level and the story coach wait on S7 with S5 (WP13c).
-test.fixme('M5: the Prompter plans, builds and undoes in one step, at each level', () => {});
+// The Prompter panel (07-ux 2.4; spec 04 sections 4 to 7) at each of the teacher's levels
+// (decision 0034; `@storystage/prompter`'s levels.ts), with a plan built and undone in one step.
+// It runs on the studio's development server, the only build that takes scripted replies
+// (src/prompter/devPrompter.ts), so no key and no model are involved. Whether the story coach
+// declines to write the story is the model's behaviour, which the evaluation set grades
+// (tools/eval); here the coach is offered at every level but Off, and its answer changes nothing.
+// In the app, ../desktop/m5-desktop.app.ts builds and undoes a plan through the native layer.
+const example = exampleProduction();
+const main = example.program.types
+  .flatMap((t) => t.methods)
+  .find((m) => m.id === example.scenes[0]!.method)!;
+const walks: PlanStep = {
+  words: 'The penguin waddles forward.',
+  kind: 'do',
+  actor: 'penguin',
+  action: 'move',
+  target: '',
+  details: [
+    { name: 'direction', value: 'forward' },
+    { name: 'amount', value: '1' },
+  ],
+  line: '',
+  sketch: '',
+  together: false,
+  repeat: 1,
+  holds: 0,
+  why: 'So she can reach the fox.',
+};
+const toolUse = (id: string, name: string, input: unknown): TestBlock => ({
+  type: 'tool_use',
+  id,
+  name,
+  input,
+});
+const say = (text: string) => testReply([{ type: 'text', text }]);
+const plans = [
+  testReply([toolUse('t1', 'propose_plan', { steps: [walks] })]),
+  say('Here is a plan. Change it if you like, then build it.'),
+];
+const builds = [
+  testReply([
+    toolUse('t2', 'insert_statement', {
+      method: main.name,
+      position: 'end',
+      target: 'penguin',
+      procedure: 'move',
+      arguments: walks.details,
+      narration: 'The penguin waddles forward.',
+      plan_step: 1,
+    }),
+  ]),
+  say('Built. The penguin now waddles forward.'),
+];
+const COACH = 'What does the penguin want most, and what stands in her way?';
+
+const ALL = ['Explain', 'Story coach', 'Script check', 'Show me how', 'Build it'];
+const READ_ONLY = ['Explain', 'Story coach', 'Script check'];
+
+type Panel = ReturnType<Page['getByRole']>;
+
+async function atLevel(page: Page, level: string, replies: PrompterEvent[][]): Promise<Panel> {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  // Init scripts run in the order they were added, so the last one sets this level's replies.
+  await page.addInitScript(
+    ({ level, replies }: { level: string; replies: string }) => {
+      (window as { __storystagePrompter?: unknown }).__storystagePrompter = {
+        level,
+        replies: JSON.parse(replies),
+      };
+    },
+    { level, replies: JSON.stringify(replies) },
+  );
+  await page.goto(`${DEV_STUDIO}/?example`);
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
+  return page.getByRole('complementary', { name: 'The Prompter' });
+}
+
+async function ask(prompter: Panel, mode: string, question: string) {
+  await prompter.getByRole('radio', { name: mode }).check();
+  const field = prompter.getByRole('textbox', { name: 'Ask the Prompter' });
+  await field.fill(question);
+  await field.press('Enter');
+}
+
+test('M5: the Prompter plans, builds and undoes in one step, at each level', async ({ page }) => {
+  const blocks = page.locator('.pr-workspace .blocklyBlock:not(.blocklyFlyout *)');
+  const undo = page
+    .getByRole('toolbar', { name: 'Undo and redo' })
+    .getByRole('button', { name: /^Undo/ });
+  const modes = (prompter: Panel) =>
+    prompter.getByRole('radiogroup', { name: 'What the Prompter does' }).getByRole('radio');
+  const plan = (prompter: Panel) => prompter.getByRole('grid', { name: 'Plan before change' });
+  const step1 = { name: 'Step 1: The penguin waddles forward.' };
+
+  await test.step('Full: every mode, and Build it builds the plan as one undo step', async () => {
+    const prompter = await atLevel(page, 'full', [...plans, ...builds]);
+    await expect(modes(prompter)).toHaveCount(ALL.length);
+    for (const m of ALL) await expect(prompter.getByRole('radio', { name: m })).toBeVisible();
+    const before = await blocks.count();
+    const undoBefore = await undo.getAttribute('aria-label');
+    await ask(prompter, 'Build it', 'Make the penguin walk to the fox.');
+    await expect(plan(prompter).getByRole('row', step1)).toBeVisible();
+    await expect(prompter.getByText('Nothing built yet')).toBeVisible();
+    expect(await blocks.count()).toBe(before);
+    await prompter.getByRole('button', { name: 'Build these steps' }).click();
+    await expect(prompter.getByText('Built. The penguin now waddles forward.')).toBeVisible();
+    await expect.poll(() => blocks.count()).toBeGreaterThan(before);
+    // One press of the studio's own Undo takes the whole request away.
+    await undo.click();
+    await expect.poll(() => blocks.count()).toBe(before);
+    expect(await undo.getAttribute('aria-label')).toBe(undoBefore);
+  });
+
+  await test.step('Plan only: the plan is shown, and the learner builds it', async () => {
+    const prompter = await atLevel(page, 'planOnly', plans);
+    await expect(modes(prompter)).toHaveCount(ALL.length);
+    const before = await blocks.count();
+    await ask(prompter, 'Show me how', 'Make the penguin walk to the fox.');
+    await expect(plan(prompter).getByRole('row', step1)).toBeVisible();
+    await expect(
+      prompter.getByText('Build these steps yourself in the Code editor.'),
+    ).toBeVisible();
+    await expect(prompter.getByRole('button', { name: 'Build these steps' })).toHaveCount(0);
+    expect(await blocks.count()).toBe(before);
+  });
+
+  await test.step('Explain only: nothing that changes the film; the coach answers', async () => {
+    const prompter = await atLevel(page, 'explainOnly', [say(COACH)]);
+    await expect(modes(prompter)).toHaveCount(READ_ONLY.length);
+    for (const m of READ_ONLY) await expect(prompter.getByRole('radio', { name: m })).toBeVisible();
+    const before = await blocks.count();
+    await ask(prompter, 'Story coach', 'Write my story for me.');
+    await expect(prompter.getByText(COACH)).toBeVisible();
+    expect(await blocks.count()).toBe(before);
+  });
+
+  await test.step('Off: the school has switched it off, and the panel says so', async () => {
+    const prompter = await atLevel(page, 'off', []);
+    await expect(
+      prompter.getByText(
+        'The Prompter is switched off by your school. Everything else works as usual.',
+      ),
+    ).toBeVisible();
+    await expect(modes(prompter)).toHaveCount(0);
+    await expect(prompter.getByRole('textbox', { name: 'Ask the Prompter' })).toHaveCount(0);
+  });
+});
 
 // Talk to type (spec 06, section 1): the mic beside a field, tap to start and stop, the words in
 // the field as one undo step. The app has the mic and whisper.js (../desktop/m5-desktop.app.ts);
