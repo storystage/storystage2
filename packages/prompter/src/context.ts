@@ -13,6 +13,7 @@ import {
 import type { Frame, PlacedSketch, Production, SceneId, ScriptLine } from '@storystage/production';
 import type { SceneObjectSetup, SceneSetup, Transform } from '@storystage/story-api';
 import type { Json, JsonObject } from './transport.ts';
+import { pictureSide } from './picture.ts';
 
 /** Section 2.1. Tokens are estimated at three characters each, which overcounts on purpose. */
 export const PROGRAM_TOKEN_BUDGET = 20_000;
@@ -109,12 +110,13 @@ function placement(t: Transform): JsonObject {
   };
 }
 
-function object(o: SceneObjectSetup): JsonObject {
+function object(o: SceneObjectSetup, camera: SceneSetup['camera']): JsonObject {
   return {
     id: o.id,
     model: o.model as Json,
     class: o.class,
     ...placement(o.transform),
+    side: pictureSide(camera, o.transform.position),
     ...(o.opacity !== undefined && o.opacity !== 1 ? { opacity: round(o.opacity) } : {}),
     ...(o.paint !== undefined ? { paint: o.paint } : {}),
     ...(o.vehicle ? { vehicle: o.vehicle } : {}),
@@ -125,7 +127,7 @@ function setupData(setup: SceneSetup): JsonObject {
   const { camera } = setup;
   return {
     backdrop: setup.backdrop as JsonObject,
-    objects: setup.objects.map(object),
+    objects: setup.objects.map((o) => object(o, camera)),
     camera: {
       ...placement(camera.transform),
       ...(camera.fieldOfViewDegrees !== undefined

@@ -56,8 +56,21 @@ describe('<production_data> (section 2.6)', () => {
     expect(data.setup).toMatchObject({
       backdrop: { ground: 'example/Ground/ice', sky: 'example/Sky/morning', fog: 0 },
       objects: [
-        { id: 'penguin', model: 'example/Flyer/penguin', class: 'Flyer', position: [-1, 0, 0] },
-        { id: 'fox', model: { standIn: 'fox' }, class: 'Quadruped', position: [1.5, 0, 0.5] },
+        // Each object's side of the camera's picture: -x is its right, +x its left.
+        {
+          id: 'penguin',
+          model: 'example/Flyer/penguin',
+          class: 'Flyer',
+          position: [-1, 0, 0],
+          side: 'right',
+        },
+        {
+          id: 'fox',
+          model: { standIn: 'fox' },
+          class: 'Quadruped',
+          position: [1.5, 0, 0.5],
+          side: 'left',
+        },
       ],
       camera: { position: [0, 1.6, -5] },
     });
