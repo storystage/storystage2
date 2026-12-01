@@ -51,7 +51,9 @@ export function useReadAloud(shown: boolean) {
   if (!speech || (!own && !voice)) return null;
   return {
     reading,
-    toggle(text: string) {
+    /** Reads `text`, or several texts one after another (the step card's intro, words and hint). */
+    toggle(text: string | readonly string[]) {
+      const texts = typeof text === 'string' ? [text] : text;
       if (stopping.current) {
         stopping.current();
         setReading(false);
@@ -80,7 +82,7 @@ export function useReadAloud(shown: boolean) {
           out: own.out(() => speech.webAudioOut()),
           browser,
         });
-        mine.prepare(speech.speakable(text));
+        mine.prepare(texts.flatMap((t) => speech.speakable(t)));
         own.busy();
         speaker = mine;
       } else speaker = browser!;
@@ -89,14 +91,22 @@ export function useReadAloud(shown: boolean) {
         own?.idle();
       };
       setReading(true);
-      const stop = speech.readAloud(speaker, text, () => {
-        end();
-        setReading(false);
-      });
+      // Each text in turn; Stop stops the one being read.
+      let stop = () => {};
+      const next = (i: number): void => {
+        if (i >= texts.length) {
+          end();
+          setReading(false);
+          return;
+        }
+        stop = speech.readAloud(speaker, texts[i]!, () => next(i + 1));
+      };
+      // Set before the first, which may end at once (nothing to say).
       stopping.current = () => {
         stop();
         end();
       };
+      next(0);
     },
   };
 }

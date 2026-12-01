@@ -33,7 +33,7 @@ Each film also has an `intro`, and a `done` line for when its last step is check
 
 ## Read aloud's recordings
 
-Read aloud plays each step's words, each film's `done` line and each tip from a recording in StoryStage's own voice (`apps/studio/src/learn/voice/`), made by `pnpm learn:voice`, since the voice takes too long to make as a learner waits. **After changing any words here,** ask S5 to run it (it needs Kokoro's files, `pnpm speech:fetch`, and about 15 minutes for every piece in both accents). `pnpm learn:voice --check` lists the words not recorded yet. Until they're recorded, changed words are made as the learner presses, more slowly, or read in the browser's voice.
+Read aloud plays each film's `intro`, each step's `say` and `notYet`, each film's `done` line and each tip from a recording in StoryStage's own voice (`apps/studio/src/learn/voice/`), made by `pnpm learn:voice`, since the voice takes too long to make as a learner waits. **After changing any words here,** ask S5 to run it (it needs Kokoro's files, `pnpm speech:fetch`, and about 15 minutes for every piece in both accents). `pnpm learn:voice --check` lists the words not recorded yet. Until they're recorded, changed words are made as the learner presses, more slowly, or read in the browser's voice.
 
 ## Tips
 

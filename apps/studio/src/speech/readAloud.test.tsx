@@ -15,7 +15,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function Reader({ text = 'Press Rehearse.', shown = true }: { text?: string; shown?: boolean }) {
+function Reader({
+  text = 'Press Rehearse.',
+  shown = true,
+}: {
+  text?: string | readonly string[];
+  shown?: boolean;
+}) {
   const reader = useReadAloud(shown);
   if (!reader) return <p>No voice</p>;
   return (
@@ -152,6 +158,17 @@ describe('Read aloud', () => {
     expect(getVoices).not.toHaveBeenCalled();
     rerender(shown(true));
     expect(await screen.findByRole('button', { name: 'Read aloud' })).toBeTruthy();
+  });
+
+  it('reads several texts one after another, as the step card’s intro, words and hint', async () => {
+    const spoken = browserVoice();
+    render(<Reader text={['Every film starts with a plan.', 'Press Rehearse.']} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Read aloud' }));
+    await waitFor(() =>
+      expect(spoken).toEqual(['Every film starts with a plan. @ 1', 'Press Rehearse. @ 1']),
+    );
+    await waitFor(() => screen.getByRole('button', { name: 'Read aloud' }));
   });
 
   it('has no button with neither voice', async () => {

@@ -52,7 +52,7 @@ const { values: args } = parseArgs({
   },
 });
 
-/** Every text Learn reads aloud: the steps' words, each film's last words, and the tips. */
+/** Every text Learn reads aloud: each film's intro, its steps' words and hints, its last words, and the tips. */
 function learnTexts(): string[] {
   const texts: string[] = [];
   for (const file of readdirSync(LEARN)
@@ -61,15 +61,21 @@ function learnTexts(): string[] {
     const json: unknown = JSON.parse(readFileSync(join(LEARN, file), 'utf8'));
     if (Array.isArray(json)) for (const tip of json as { say: string }[]) texts.push(tip.say);
     else {
-      const film = json as { steps: { say: string }[]; done?: string };
-      for (const step of film.steps) texts.push(step.say);
+      const film = json as {
+        intro: string;
+        steps: { say: string; notYet: string }[];
+        done?: string;
+      };
+      // What the step card shows and Read aloud reads (`learn/reading.ts`).
+      texts.push(film.intro);
+      for (const step of film.steps) texts.push(step.say, step.notYet);
       if (film.done) texts.push(film.done);
     }
   }
   const strings = JSON.parse(
     readFileSync(join(STUDIO, 'src/strings/en-GB.json'), 'utf8'),
   ) as Record<string, string>;
-  texts.push(strings['learn.finished']!);
+  texts.push(strings['learn.finished']!, strings['learn.notShown']!);
   return texts;
 }
 
