@@ -51,6 +51,6 @@ Each is a lesson sequence with ages for every nation, curriculum references, a l
 | 7 | The same scene, staged two ways | 11–13 | 4 |
 | 8 | Credit where it's due | 8–13 | 2 |
 
-For ages 6 to 11, the [teacher pack](../teacher-pack.md) gives an order to teach them in, from Year 1 to Year 6, and printable sheets: a storyboard sheet, a story plan and block cards.
+For ages 6 to 11, the [teacher pack](../teacher-pack/index.md) gives an order to teach them in, from Year 1 to Year 6, and printable sheets: a storyboard sheet, a story plan and block cards.
 
 **[Open: the use cases and templates are drafts, to be reviewed with teachers before the pilot (16.6).]**

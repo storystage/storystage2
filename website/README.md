@@ -16,14 +16,14 @@ Session D keeps this folder. It holds the draft pages for **storystage.org**, an
 | [feedback.md](feedback.md) | Feedback and problems: what to send to feedback@storystage.org, and what never to send | — |
 | [credits.md](credits.md) | Who made what StoryStage is built from | The Alice credit wording (CMU's reply, WP17.1); the commissioned cast (WP3.6); the sound shelf's list; the full lists, generated at release |
 | [teacher-guide/](teacher-guide/index.md) | The teacher guide (19.2, merged in #81) | Its own open items |
-| [teacher-pack.md](teacher-pack.md) | The KS1–KS2 teacher pack (16.9), from `docs/curriculum/teacher-pack/`: the progression map's stages and order, and the printable sheets as PDFs (uploaded to the media library); later class films and slides | The pack's review with teachers (16.6); the full progression map's own page |
+| [teacher-pack/](teacher-pack/index.md) | The KS1–KS2 teacher pack (16.9), from `docs/curriculum/teacher-pack/`: the progression map's stages and order, and the printable sheets as PDFs (uploaded to the media library); later class films and slides. Its child page [progression-map.md](teacher-pack/progression-map.md) is the full progression map | The pack's review with teachers (16.6) |
 
 ### Fixed addresses
 
 The studio's **Settings › Help and guides** (decision 0077, 12.6) links to two pages, so their addresses must not change once the apps ship:
 
 - **The teacher guide:** `https://storystage.org/teacher-guide/`. Its pages are WordPress child pages under it, such as `/teacher-guide/class-set-up/`.
-- **The teacher pack:** `https://storystage.org/teacher-pack/`, a page of its own, linked from the guide's start page and its curriculum page.
+- **The teacher pack:** `https://storystage.org/teacher-pack/`, a page of its own, linked from the guide's start page and its curriculum page. The full map is its child page, `/teacher-pack/progression-map/`.
 
 Both pages must be up before the pilot (M7). Until then the links in a release-candidate build lead nowhere, so those builds stay with the project team.
 

@@ -6,7 +6,7 @@ order: 22
 
 # Teacher pack
 
-For teachers of ages 6 to 11 (KS1 and KS2, or First and Second level, or progression steps 1 to 3). The pack helps you run the use cases: the [teacher guide](teacher-guide/index.md) explains StoryStage itself, and [The curriculum](teacher-guide/08-curriculum.md) lists the use cases, which are the lessons.
+For teachers of ages 6 to 11 (KS1 and KS2, or First and Second level, or progression steps 1 to 3). The pack helps you run the use cases: the [teacher guide](../teacher-guide/index.md) explains StoryStage itself, and [The curriculum](../teacher-guide/08-curriculum.md) lists the use cases, which are the lessons.
 
 **[Open: the pack is a draft, to be reviewed with teachers alongside the use cases before the pilot (16.6). The order and the ages are suggestions, to be tested in the pilot.]**
 
@@ -31,7 +31,7 @@ The map puts the use cases in an order a school can follow from Year 1 to Year 6
 - **Mixed-age classes:** use the use case for the younger end, and give older pupils its stretch.
 - **Before the first lesson,** learners can follow the guided film **Plan your first frame** in **Learn** (about 15 minutes). Learn's films teach the controls, so lessons can spend their time on the story and the code.
 
-The full map also shows what learners can do by the end of each stage, in story, film, coding, sound and credits, with the curriculum references; and what the curricula ask for by age 11 that no use case teaches yet (variables, events and procedures). **[Link: the full progression map; in the repository, `docs/curriculum/teacher-pack/progression-map.md`.]**
+The full map also shows what learners can do by the end of each stage, in story, film, coding, sound and credits, with the curriculum references; and what the curricula ask for by age 11 that no use case teaches yet (variables, events and procedures). See [the full progression map](progression-map.md).
 
 ## Printable sheets
 
