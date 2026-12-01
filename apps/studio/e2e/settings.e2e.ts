@@ -179,3 +179,28 @@ test('About StoryStage gives the version and every shipped credit, with its link
   await expect(credits).toBeHidden();
   await expect(about.getByRole('button', { name: 'Credits…' })).toBeFocused();
 });
+
+test('Help and guides links to the teacher guide and the teacher pack, in a new tab', async ({
+  page,
+  context,
+}) => {
+  // Decision 0077, workplan 12.6. The pages are stood in for: nothing goes to storystage.org.
+  await context.route('https://storystage.org/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>A guide</title>' }),
+  );
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/?example');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const help = page.getByRole('region', { name: 'Help and guides' });
+  await expect(help.getByText(/open in your browser/)).toBeVisible();
+  const guide = help.getByRole('link', { name: 'Open the teacher guide' });
+  const pack = help.getByRole('link', { name: 'Open the teacher pack' });
+  await expect(guide).toHaveAttribute('href', 'https://storystage.org/teacher-guide/');
+  await expect(pack).toHaveAttribute('href', 'https://storystage.org/teacher-pack/');
+  // In the browser version the guide opens in a new tab, and the studio stays where it is.
+  const [tab] = await Promise.all([context.waitForEvent('page'), guide.click()]);
+  await expect(tab).toHaveURL('https://storystage.org/teacher-guide/');
+  await tab.close();
+  await expect(help).toBeVisible();
+  expect(await seriousIssues(page)).toEqual([]);
+});

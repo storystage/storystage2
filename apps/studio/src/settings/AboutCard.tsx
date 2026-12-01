@@ -7,15 +7,15 @@
  * The lists are the shipped Backstage's (`ModelSourceHandle.credits`), so a class's own models
  * aren't here: a film credits those it uses itself (spec 08 section 7).
  *
- * In the apps a link opens in the system's browser through the host's `openLink` (spec 07
- * section 9.6a), as a new tab may not open there; in the browser version it's a plain link.
+ * Its links open through `LinkOut`: in the apps, in the system's browser.
  */
 import type { Section, ShelfSoundKind } from '@storystage/backstage';
 import type { OpenLink } from '@storystage/host';
 import { Button, Dialog } from '@storystage/ui';
-import { useState, type MouseEvent } from 'react';
+import { useState } from 'react';
 import type { ShippedCredits } from '../stage/useModelSource.ts';
 import { words } from '../strings.ts';
+import { LinkOut } from './LinkOut.tsx';
 
 export interface AboutCardProps {
   /** The installed version (`HostInterface.version`); `null` in the browser version. */
@@ -45,42 +45,6 @@ const KIND_WORDS: Readonly<Record<ShelfSoundKind, Key>> = {
   Effect: 'about.effects',
 };
 
-/**
- * A link out of StoryStage, to a licence's deed or an item's own page. It stays a link, showing
- * where it goes, and in the apps `openLink` opens it.
- */
-function Out({
-  href,
-  label,
-  openLink,
-  children,
-}: {
-  href: string;
-  label?: string;
-  openLink: OpenLink | null;
-  children: string;
-}) {
-  return (
-    <a
-      className="st-credit-link"
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      {...(label ? { 'aria-label': label } : {})}
-      {...(openLink
-        ? {
-            onClick: (e: MouseEvent) => {
-              e.preventDefault();
-              void openLink(href);
-            },
-          }
-        : {})}
-    >
-      {children}
-    </a>
-  );
-}
-
 function Credits({
   id,
   title,
@@ -102,18 +66,18 @@ function Credits({
           <li key={l.id} className="st-credit">
             <span className="st-credit-text">{l.text}</span>
             {l.licence && (
-              <Out href={l.licence.url} openLink={openLink}>
+              <LinkOut href={l.licence.url} openLink={openLink}>
                 {l.licence.name}
-              </Out>
+              </LinkOut>
             )}
             {l.source && (
-              <Out
+              <LinkOut
                 href={l.source}
                 label={words.t('about.page', { credit: l.text })}
                 openLink={openLink}
               >
                 {words.t('about.pageShort')}
-              </Out>
+              </LinkOut>
             )}
           </li>
         ))}
