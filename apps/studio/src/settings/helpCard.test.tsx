@@ -26,7 +26,7 @@ describe('HelpCard', () => {
     expect(pack.getAttribute('href')).toBe(HELP_LINKS.teacherPack);
     expect(guide.getAttribute('target')).toBe('_blank');
     expect(guide.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(within(card).getByText(/open in your browser/)).toBeTruthy();
+    expect(within(card).getByText(/open in your web browser/)).toBeTruthy();
   });
 
   it('points learners to Learn’s guided films and Show tips', () => {

@@ -192,7 +192,7 @@ test('Help and guides links to the teacher guide and the teacher pack, in a new 
   await page.goto('/?example');
   await page.getByRole('button', { name: 'Settings' }).click();
   const help = page.getByRole('region', { name: 'Help and guides' });
-  await expect(help.getByText(/open in your browser/)).toBeVisible();
+  await expect(help.getByText(/open in your web browser/)).toBeVisible();
   const guide = help.getByRole('link', { name: 'Open the teacher guide' });
   const pack = help.getByRole('link', { name: 'Open the teacher pack' });
   await expect(guide).toHaveAttribute('href', 'https://storystage.org/teacher-guide/');
