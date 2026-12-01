@@ -163,14 +163,22 @@ export function useSpokenSteps(
   // Only what lands from now on is read: turning it on doesn't read the conversation back.
   const seen = useRef(entries.length);
   useEffect(() => {
+    /**
+     * A new request, or a new conversation: what's left isn't read. The queue cancels with no
+     * event (its `stopped` means the learner pressed Stop), so the mark goes here (S7's review).
+     */
+    const newRequest = () => {
+      queue?.newRequest();
+      setSpeaking(null);
+    };
     // A new conversation drops what's left.
-    if (entries.length < seen.current) queue?.newRequest();
+    if (entries.length < seen.current) newRequest();
     let said = Math.min(seen.current, entries.length);
     for (const entry of entries.slice(said)) {
       // A reply is read once it's whole.
       if (entry.kind === 'reply' && !entry.done) break;
       // A new request drops what's left of the last one.
-      if (entry.kind === 'asked') queue?.newRequest();
+      if (entry.kind === 'asked') newRequest();
       const item = itemOf(entry, said);
       if (item) queue?.say(item);
       said++;

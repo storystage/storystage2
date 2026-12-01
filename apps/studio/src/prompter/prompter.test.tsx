@@ -1095,6 +1095,36 @@ describe('the Prompter panel: Spoken steps (spec 06 section 3; the owner’s cho
     expect(within(aside()).queryByRole('button', { name: 'Stop' })).toBeNull();
   });
 
+  it('drops the mark when a new request cuts the reading short, though nothing new is read', async () => {
+    // S7's review of #893: newRequest() cancels with no event, so the mark went with it by hand.
+    const { voice, said } = fakeVoice();
+    setUp([say('A count repeats the blocks inside it.'), [{ type: 'error', code: 'overloaded' }]], {
+      voice,
+      learner: 'pupil-ava',
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('switch', { name: 'Spoken steps' }));
+    await ask('What does count do?');
+    await waitFor(() => expect(said).toEqual(['A count repeats the blocks inside it.']));
+    expect(aside().querySelector('[data-speaking]')).not.toBeNull();
+    await ask('And a loop?');
+    await screen.findByText('Claude is having trouble right now. Try again in a minute.');
+    expect(aside().querySelector('[data-speaking]')).toBeNull();
+    expect(within(aside()).queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  it('drops the mark at New conversation', async () => {
+    const { voice, said } = fakeVoice();
+    setUp([say('A count repeats the blocks inside it.')], { voice, learner: 'pupil-ava' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('switch', { name: 'Spoken steps' }));
+    await ask('What does count do?');
+    await waitFor(() => expect(said).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'New conversation' }));
+    expect(aside().querySelector('[data-speaking]')).toBeNull();
+    expect(within(aside()).queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
   it('says so with no voice on the device, and the captions still show', async () => {
     const { voice } = fakeVoice(false);
     await buildOneStep(voice);
