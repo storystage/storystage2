@@ -596,6 +596,46 @@ describe('buildSources', () => {
       1,
     );
   });
+
+  it('takes out an item its list no longer names, with its files, as when it is renamed', async () => {
+    const list = join(dir, 'sources/test.json');
+    const before = await readFile(list, 'utf8');
+    const [knight, crate] = ['kaykit/Biped/knight', 'kaykit/Prop/crate'];
+    await writeFile(
+      list,
+      before
+        .replace(`"${knight}"`, '"kaykit/Biped/hero"')
+        .replace(`"${crate}"`, '"kaykit/Prop/box"'),
+    );
+    try {
+      const report = await buildSources(dir, { fetcher, today: '2026-10-27' });
+      expect(report.takenOut).toEqual([knight, crate]);
+      const after = JSON.parse(await readFile(join(dir, 'backstage.json'), 'utf8'));
+      const ids = after.items.map((i: { id: string }) => i.id);
+      expect(ids).toEqual(expect.arrayContaining(['kaykit/Biped/hero', 'kaykit/Prop/box']));
+      expect(ids).not.toContain(knight);
+      expect(ids).not.toContain(crate);
+      // An item from no list, or from a list not read, is still left alone.
+      expect(ids).toEqual(expect.arrayContaining(['other/Prop/thing', 'other/Prop/widget']));
+      for (const f of [`models/${knight}.glb`, `thumbnails/${knight}.webp`, `sketches/${knight}`])
+        expect(existsSync(join(dir, f))).toBe(false);
+      expect(existsSync(join(dir, 'models/kaykit/Biped/hero.glb'))).toBe(true);
+      // The crate's sketches go, but its model and thumbnail stay: the item added by hand above
+      // uses them.
+      expect(existsSync(join(dir, `sketches/${crate}`))).toBe(false);
+      expect(existsSync(join(dir, `models/${crate}.glb`))).toBe(true);
+      const provenance = JSON.parse(await readFile(join(dir, 'provenance.json'), 'utf8'));
+      expect(provenance).not.toHaveProperty([knight]);
+      expect(provenance).not.toHaveProperty([crate]);
+      expect(await readFile(join(dir, 'sources-report.md'), 'utf8')).toContain(
+        `**Taken out:** \`${knight}\`, \`${crate}\`.`,
+      );
+      // Built again, nothing more is taken out.
+      expect((await buildSources(dir, { fetcher, today: '2026-10-28' })).takenOut).toEqual([]);
+    } finally {
+      await writeFile(list, before);
+    }
+  });
 });
 
 describe('renameBones', () => {

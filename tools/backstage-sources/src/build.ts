@@ -13,9 +13,11 @@
  * `@storystage/backstage/optimize`), its textures shrunk to WebP with sharp. VRM files are kept
  * byte for byte, so they are measured but not reduced; the report flags any over budget.
  *
- * Items in `backstage.json` that no source list names are left alone.
+ * An item a source list read in this build no longer names (renamed, or taken off its list) is
+ * taken out, with its files and provenance, and the report lists it. Items from a list not read
+ * (`only`), or from no list, are left alone.
  */
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -112,6 +114,8 @@ export interface BuildReport {
   readonly catalogueTokens: number;
   /** The estimated size of every full line (`prompter-catalogue.txt`), for the report. */
   readonly fullCatalogueTokens: number;
+  /** Items the last build shipped that their source list no longer names, taken out. */
+  readonly takenOut: readonly string[];
 }
 
 export async function buildSources(
@@ -134,10 +138,12 @@ export async function buildSources(
   const today = options.today ?? new Date().toISOString().slice(0, 10);
   const lists = (await readdir(join(dir, 'sources'))).filter((f) => f.endsWith('.json')).sort();
   const items: { item: SourceItem; source: string; exclude: Exclude }[] = [];
+  const read = new Set<string>();
   for (const file of lists) {
     const checked = validateSources(JSON.parse(await readFile(join(dir, 'sources', file), 'utf8')));
     if (!checked.ok) throw new Error(`sources/${file} is not valid:\n${checked.errors.join('\n')}`);
     if (options.only && checked.list.source !== options.only) continue;
+    read.add(checked.list.source);
     for (const item of checked.list.items)
       items.push({ item, source: checked.list.source, exclude: excludesFor(checked.list, item) });
   }
@@ -300,7 +306,11 @@ export async function buildSources(
     };
   }
 
-  const kept = old.items.filter((i) => !built.has(i.id));
+  // An item its list no longer names would otherwise ship beside what replaced it: Poly Haven's
+  // rat, moved to Cast as polyhaven/Quadruped/rat, was in the 30 Nov build twice.
+  const unbuilt = old.items.filter((i) => !built.has(i.id));
+  const takenOut = unbuilt.filter((i) => read.has(provenance[i.id]?.source ?? ''));
+  const kept = unbuilt.filter((i) => !takenOut.includes(i));
   const manifest: BackstageManifest = {
     manifestVersion: MANIFEST_VERSION,
     items: [...kept, ...built.values()].sort((a, b) => a.id.localeCompare(b.id, 'en')),
@@ -320,6 +330,14 @@ export async function buildSources(
     throw new Error(
       `The Prompter's catalogue index would be about ${tokens} tokens, over its budget of ${CATALOGUE_INDEX_TOKEN_BUDGET} (spec 04, section 2.7). Shorten display names, or raise it with the owner.`,
     );
+  // Its files, unless an item left uses them (as one added by hand may).
+  const used = new Set(manifest.items.flatMap((i) => [i.files.model, i.files.thumbnail]));
+  for (const i of takenOut) {
+    for (const f of [i.files.model, i.files.thumbnail])
+      if (!used.has(f)) await rm(join(dir, f), { force: true });
+    await rm(join(dir, 'sketches', i.id), { recursive: true, force: true });
+    delete provenance[i.id];
+  }
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   await writeFile(join(dir, 'prompter-catalogue.txt'), catalogue);
   await writeFile(join(dir, 'prompter-catalogue.json'), catalogueJson(manifest));
@@ -331,10 +349,18 @@ export async function buildSources(
   const sketches = await makeSketches(dir);
   await writeFile(
     join(dir, 'sources-report.md'),
-    report(sketches.manifest.items, ordered, built, tokens, fullTokens),
+    report(
+      sketches.manifest.items,
+      ordered,
+      built,
+      tokens,
+      fullTokens,
+      takenOut.map((i) => i.id),
+    ),
   );
   return {
     items: built.size,
+    takenOut: takenOut.map((i) => i.id),
     sketches,
     provenance: ordered,
     catalogueTokens: tokens,
@@ -573,6 +599,7 @@ function report(
   built: ReadonlyMap<string, BackstageItem>,
   tokens: number,
   fullTokens: number,
+  takenOut: readonly string[],
 ): string {
   const rows = items
     .filter((i) => built.has(i.id))
@@ -591,6 +618,8 @@ function report(
     '',
     "Triangles and textures show fetched → shipped where the build reduced them to the section's budget (`ITEM_BUDGETS`, provisional until the reference devices have run). VRM files are kept byte for byte, so they aren't reduced. VRM 0.x avatars face -Z and must be turned by the stage's loader.",
     ...backdropRows(built, provenance),
+    '',
+    `**Taken out:** ${takenOut.length ? takenOut.map((id) => `\`${id}\``).join(', ') : 'none'}. An item its source list no longer names (renamed, or taken off the list) is taken out with its files.`,
     '',
     `**Prompter catalogue:** the index in its system prompt is about ${tokens.toLocaleString('en-GB')} of ${CATALOGUE_INDEX_TOKEN_BUDGET.toLocaleString('en-GB')} tokens; every full line, which requests carry a few at a time, about ${fullTokens.toLocaleString('en-GB')}. \`prompter-catalogue.txt\` holds every full line exactly as Claude reads it; check its descriptions with the sketches.`,
     '',
