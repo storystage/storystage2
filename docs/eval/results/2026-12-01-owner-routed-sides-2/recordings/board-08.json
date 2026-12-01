@@ -1,0 +1,384 @@
+{
+  "id": "board-08",
+  "source": "recorded",
+  "note": "Live run of board-08, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-haiku-5-5",
+            "id": "msg_011Chb2hffrQNFv3XvDWBbhj",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 0,
+              "cache_read_input_tokens": 36036,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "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"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "I can"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "'t see pictures, but"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " I can read the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " details of your scene. Sc"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ene 2 has"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " a forest floor with"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " f"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "allen leaves, a for"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "est sky, and some"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " fog that"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " soft"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ens the far"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " dist"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ance."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " Your camera is at the front"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": ", looking into"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the sc"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ene. The owl is on the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " right of the picture and"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the cat is on the left."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " The tree stands in the midd"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "le, further back"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " than both"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " of"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " them. N"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "othing is being mo"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ved yet."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " If"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " you want,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " I can tell you how"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " to place"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " or"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " tur"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "n one"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " of them."
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "end_turn",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 36036,
+            "output_tokens": 545,
+            "output_tokens_details": {
+              "thinking_tokens": 403
+            }
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}
