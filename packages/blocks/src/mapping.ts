@@ -537,7 +537,8 @@ function statementNode(b: BlockState): Statement {
   throw new BlocksMismatch(`a ${b.type} block where a statement goes`);
 }
 
-function expressionOf(b: BlockState): Expression {
+/** Reads one value block back, such as a question dragged from the palette and not yet dropped. */
+export function expressionOf(b: BlockState): Expression {
   const x = b.extraState ?? {};
   if (b.type === FROM_SCRIPT) return { ...own(b), kind: 'text', value: String(x.line ?? '') };
   if (b.type === SOUND) return { ...own(b), kind: 'text', value: String(field(b, 'VALUE')) };
