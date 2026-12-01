@@ -335,6 +335,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
    * until worked out), so a miss can say why (the owner's choice of 30 Nov; spec 14, 3i.4).
    */
   let question: { id: string; fits: number | null } | null = null;
+  /** Whether a drag is under way: marks worked out after it ended aren't drawn (S6's review). */
+  let dragging = false;
   /** Why a question went back, shown over the code until `NOTE_MS` pass or something is moved. */
   let note: HTMLElement | null = null;
   let noteTimer: ReturnType<typeof setTimeout> | null = null;
@@ -350,7 +352,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (!block?.outputConnection || indexProgram(host.program()).has(id as NodeId)) return;
     question = { id, fits: null };
     setTimeout(() => {
-      if (question?.id !== id) return;
+      if (question?.id !== id || !dragging) return;
       const places = fitsFor(block);
       question = { id, fits: places.length };
       for (const at of places) {
@@ -867,6 +869,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (loading || asking) return;
     if (e instanceof Blockly.Events.BlockDrag && e.isStart && e.blockId) {
       moving = e.blockId as NodeId;
+      dragging = true;
       drawHint();
       showNote(null);
       markFits(e.blockId);
@@ -874,6 +877,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     // A drag's end is settled as soon as Blockly is done with it, not at the next look 50 ms on,
     // so a quick learner's next drag is less likely to begin before the drop is a step.
     if (e instanceof Blockly.Events.BlockDrag && !e.isStart) {
+      dragging = false;
       unmarkFits();
       if (settling !== null) clearTimeout(settling);
       settling = setTimeout(settle, 0);
