@@ -582,8 +582,9 @@ export class TileEditor implements CodeEditor {
     if (item.kind === 'value') return copyNode(item.value, mint);
     const target = this.targetExpression(program, mint);
     if (!target) return null;
-    // A script line's speak line (spec 06, 4.1), said by the chosen object.
-    if (item.kind === 'line') return lineCall(program, target, item.line, mint);
+    // A script line's speak line (spec 06, 4.1): said by its speaker's object, else the chosen one.
+    if (item.kind === 'line')
+      return lineCall(program, target, item.line, mint, this.ownerType(program) ?? undefined);
     return newCall(program, target, item.callee, item.tab === 'questions', mint);
   }
 

@@ -3,9 +3,10 @@
  * the learner's own procedures and functions first. Both editors draw their palette from this.
  */
 import { copyNode, nodeId } from '@storystage/ast';
-import type { Callee, Expression, NodeId, Program, Statement } from '@storystage/ast';
-import { entriesOf } from '../catalog/catalog.ts';
+import type { Callee, Expression, FieldDecl, NodeId, Program, Statement } from '@storystage/ast';
+import { entriesOf, findEntry } from '../catalog/catalog.ts';
 import { newCall } from './build.ts';
+import { indexOf, typesOf } from './cache.ts';
 import { joinChoice, mathsGroup, operatorKey, testGroups } from './operators.ts';
 import { isSceneScriptIn } from './scene-script.ts';
 import { describer, fill, word, type WordsOptions } from './words.ts';
@@ -202,7 +203,41 @@ export interface PaletteOptions extends WordsOptions {
   readonly lines?: readonly PaletteLine[];
 }
 
-/** The `speakLine` call for a script line: its words, and the line's id as its `line` detail. */
+/**
+ * A name as a speaker and an object are matched: its letters and digits, in lower case, without
+ * accents, as `objectName` drops them ("Zoë" is `zoe`; S5's review of #929).
+ */
+const spoken = (name: string) =>
+  name
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
+
+/**
+ * The object of the type `scene` that a script line's speaker names (the owner's choice of 2 Dec
+ * 2026): an object that can speak a line, whose name is the speaker's, ignoring case, spaces,
+ * marks and accents, so "PIP" is `pip`, "MR FOX" is `mrFox` and "ZOË" is `zoe` (`objectName` makes "Mr Fox" `mrFox`).
+ * `undefined` if no object or more than one is named so: then the palette's object says it.
+ */
+export function speakerOf(program: Program, scene: NodeId, speaker: string): FieldDecl | undefined {
+  const type = indexOf(program).get(scene)?.node;
+  const name = spoken(speaker);
+  if (type?.kind !== 'type' || name === '') return undefined;
+  const types = typesOf(program);
+  const named = type.fields.filter((f) => {
+    if (f.initial !== null || spoken(f.name) !== name) return false;
+    const cls = types.classOf(f.type);
+    return cls !== null && findEntry(cls, 'speakLine') !== undefined;
+  });
+  return named.length === 1 ? named[0] : undefined;
+}
+
+/**
+ * The `speakLine` call for a script line: its words, and the line's id as its `line` detail.
+ * Said by the speaker's object where the type `self` has one (`speakerOf`; the owner's choice
+ * of 2 Dec 2026), else by `target`, the palette's object, which the learner can change.
+ */
 export function lineCall(
   program: Program,
   target: Expression,
@@ -210,9 +245,13 @@ export function lineCall(
   mint: () => NodeId,
   self?: NodeId,
 ): Statement & { kind: 'call' } {
+  const speaker = self === undefined ? undefined : speakerOf(program, self, line.speaker);
+  const said: Expression = speaker
+    ? { id: mint(), kind: 'fieldRef', target: { id: mint(), kind: 'this' }, field: speaker.id }
+    : target;
   const call = newCall(
     program,
-    target,
+    said,
     { kind: 'story', name: 'speakLine' },
     false,
     mint,
