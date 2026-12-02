@@ -25,6 +25,8 @@ export interface Item {
   /** Actual dates, YYYY-MM-DD. */
   started?: string;
   finished?: string;
+  /** A date it must be done by, YYYY-MM-DD, such as a launch: the forecast says whether it is. */
+  due?: string;
 }
 
 export interface Session {
@@ -76,6 +78,7 @@ const ITEM_FIELDS = [
   'after',
   'started',
   'finished',
+  'due',
 ];
 const SESSION_FIELDS = ['brief', 'area', 'first_release', 'later'];
 const TOP_FIELDS = [
@@ -165,6 +168,10 @@ export function readPlan(text: string): { plan?: Plan; errors: string[] } {
       if (r[k] === undefined) continue;
       if (typeof r[k] === 'string' && DATE.test(r[k])) item[k] = r[k];
       else errors.push(`${where}: ${k} should be a date, YYYY-MM-DD.`);
+    }
+    if (r.due !== undefined) {
+      if (typeof r.due === 'string' && DATE.test(r.due)) item.due = r.due;
+      else errors.push(`${where}: due should be a date, YYYY-MM-DD.`);
     }
     if (item.finished && !item.started) errors.push(`${where}: finished but never started.`);
     if (item.started && item.finished && item.finished < item.started)
@@ -300,6 +307,8 @@ export interface Forecast {
   end: number;
   /** The chain of unfinished items that sets the pilot's end, first to last. */
   critical: string[];
+  /** Each item with a due date: when it's forecast to be done, and the chain that sets that. */
+  due: { id: string; due: number; done: number; chain: string[] }[];
 }
 
 /** Weeks from week 0 to a date, to the nearest half week. `through` counts the whole day. */
@@ -341,18 +350,30 @@ export function forecast(plan: Plan): Forecast {
   };
   for (const it of plan.items) visit(it.id);
 
-  // Walk back from the pilot through the unfinished item that finishes last among those each
+  // Walk back from an item through the unfinished item that finishes last among those each
   // item waits for (the longest one, if several finish together).
-  const critical: string[] = [];
-  for (let id: string | undefined = PILOT; id;) {
-    critical.unshift(id);
-    const here: { es: number; state: string } = items.get(id)!;
-    if (here.state !== 'not started' || here.es <= asOf) break;
-    id = by
-      .get(id)!
-      .after.filter((d) => items.get(d)!.state !== 'finished' && items.get(d)!.ef === here.es)
-      .sort((a, b) => by.get(b)!.weeks - by.get(a)!.weeks)[0];
-  }
+  const chainTo = (end: string) => {
+    const chain: string[] = [];
+    for (let id: string | undefined = end; id;) {
+      chain.unshift(id);
+      const here: { es: number; state: string } = items.get(id)!;
+      if (here.state !== 'not started' || here.es <= asOf) break;
+      id = by
+        .get(id)!
+        .after.filter((d) => items.get(d)!.state !== 'finished' && items.get(d)!.ef === here.es)
+        .sort((a, b) => by.get(b)!.weeks - by.get(a)!.weeks)[0];
+    }
+    return chain;
+  };
+  const critical = chainTo(PILOT);
+  const due = plan.items
+    .filter((it) => it.due)
+    .map((it) => ({
+      id: it.id,
+      due: weeksTo(plan, it.due!, true),
+      done: items.get(it.id)!.ef,
+      chain: chainTo(it.id),
+    }));
   return {
     plan,
     asOf,
@@ -361,6 +382,7 @@ export function forecast(plan: Plan): Forecast {
     pilotEnd: items.get(PILOT)!.ef,
     end: Math.max(...[...items.values()].map((x) => x.ef)),
     critical,
+    due,
   };
 }
 

@@ -38,7 +38,8 @@ bases:
   learner values: S6's estimate (2 Dec 2026) for the owner's choice of 2 Dec (7.18), a random whole number, maths and tests in both editors' value menus and a scene variable, from how long 7.14 took in both editors.
   MapMap spike: S1's estimate (2 Dec 2026) for the owner's request of 2 Dec (23.10), from spikes 23.1 and 23.2, which took two weeks together with Pixera's API to learn; MapMap is one free program, with a project file to read.
   MapMap export: S1's estimate (2 Dec 2026) for decision 0078 (23.11), a box and a wall, one virtual projector and the bake, from spikes 23.1 and 23.10, with the project writer and one video per projector with its sound.
-  website build: D's estimate (2 Dec 2026) for decision 0079 (19.9–19.11), about 1.5 weeks drafting and building the pages and policy pages in Elementor, and a week for the owner's reviews and publishing.
+  website build: D's estimate (2 Dec 2026) for decision 0079 (19.9–19.11), most of the site already built and live by 2 Dec, so about four days for the policy pages and the privacy notice and DPIA updates, then the owner's reviews one page at a time as each lands (2 weeks, revised from 2.5).
+  story starters: S1's estimate (2 Dec 2026) for decision 0080 (16.10), six short productions from Backstage with storyboards, real blocks, films and starter files, from how long the examples and use cases took.
   Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
 
 items:
@@ -220,7 +221,7 @@ items:
     label: 'Website build, policy pages and mailing list (19.9–19.11)'
     lane: Curriculum and legal
     who: C+U
-    weeks: 2.5
+    weeks: 2
     basis: website build
     after: [WP19a]
     started: 2026-12-02
@@ -241,6 +242,13 @@ items:
     basis: Learn and teacher pack
     after: [WP16b]
     started: 2026-11-29
+  - id: WP16d
+    label: 'Story starters: six productions, films and starter files (16.10)'
+    lane: Curriculum and legal
+    who: C+U
+    weeks: 2
+    basis: story starters
+    after: [WP16b, WP11b]
   - id: WP3d
     label: Storybook cast commissioned and delivered (3.6)
     lane: Backstage
@@ -593,6 +601,14 @@ items:
     weeks: 0
     basis: first plan
     after: [WP18b, WP11c, WP3i, WP10c, WP7p, WP7v, WP7d, WP7s, WP11m, WP15c, WP12c]
+  - id: LAUNCH
+    label: 'Public launch, 18 Dec 2026 (0080)'
+    lane: Foundations
+    who: —
+    weeks: 0
+    basis: first plan
+    after: [RC, WP15b, WP19b, WP16d]
+    due: 2026-12-18
   - id: WP19
     label: Pilot in schools (19.3, 19.4)
     lane: Curriculum and legal
@@ -688,7 +704,7 @@ sessions:
   S1:
     brief: S1-platform-quality.md
     area: Platform and quality
-    first_release: [WP0, WP1, WP18a, WP11a, WP23a, WP14b, WP18b, WP23e]
+    first_release: [WP0, WP1, WP18a, WP11a, WP23a, WP14b, WP18b, WP23e, WP16d]
     later: [WP23f, WP21, WP22b, WP22c]
   S2:
     brief: S2-language-runtime-screening.md

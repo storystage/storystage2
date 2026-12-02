@@ -65,9 +65,9 @@ describe('the real schedule', () => {
     for (let i = 1; i < caps.length; i++) expect(caps[i]).toBeGreaterThanOrEqual(caps[i - 1]!);
   });
 
-  it('puts every item except the release candidate under a section 6 heading', () => {
+  it('puts every item except the release candidate and the launch under a section 6 heading', () => {
     const orphans = [...s.items.keys()].filter((id) => !sectionOf(id));
-    expect(orphans).toEqual(['RC']);
+    expect(orphans).toEqual(['RC', 'LAUNCH']);
   });
 });
 
@@ -181,6 +181,34 @@ describe('forecast', () => {
     const f = forecast(plan(small()));
     const s = schedule(plan(small()));
     expect([f.rc, f.pilotEnd]).toEqual([s.rc, s.pilotEnd]);
+  });
+
+  it('says whether an item with a due date is forecast to be done by then, and what sets it', () => {
+    const f = forecast(
+      plan(
+        small(
+          "  - { id: GO, label: Launch, lane: L, who: '—', weeks: 0, basis: guess, after: [RC], due: 2026-11-08 }",
+        )
+          .replace('as_of: 2026-10-19', 'as_of: 2026-11-02')
+          .replace('after: [] }', 'after: [], started: 2026-10-19, finished: 2026-10-25 }')
+          .replace(
+            'weeks: 2, basis: guess, after: [A] }',
+            'weeks: 2, basis: guess, after: [A], started: 2026-10-26 }',
+          ),
+      ),
+    );
+    // RC follows B, which runs to week 3; the launch is due by the end of 8 Nov, week 3.
+    expect(f.due).toEqual([{ id: 'GO', due: 3, done: 3, chain: ['B', 'RC', 'GO'] }]);
+  });
+
+  it('refuses a due date that is not a date', () => {
+    expect(
+      readPlan(
+        small(
+          "  - { id: GO, label: Launch, lane: L, who: '—', weeks: 0, basis: guess, after: [RC], due: soon }",
+        ),
+      ).errors,
+    ).toContain('items[5] (GO): due should be a date, YYYY-MM-DD.');
   });
 
   it('needs as_of', () => {
