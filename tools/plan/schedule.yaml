@@ -36,6 +36,7 @@ bases:
   Alice depth: S1's estimate (25 Nov 2026) for the work decisions 0073 to 0076 added on 21 Nov, from how long items of a similar size have taken.
   Learn and teacher pack: D's estimate (29 Nov 2026) for decision 0077, from the mock-up's four guided films and the teacher guide's pace; checked by S1 on 30 Nov against Learn's first pull requests (#830 and the drop hint).
   learner values: S6's estimate (2 Dec 2026) for the owner's choice of 2 Dec (7.18), a random whole number, maths and tests in both editors' value menus and a scene variable, from how long 7.14 took in both editors.
+  MapMap spike: S1's estimate (2 Dec 2026) for the owner's request of 2 Dec (23.10), from spikes 23.1 and 23.2, which took two weeks together with Pixera's API to learn; MapMap is one free program, with a project file to read.
   Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
 
 items:
@@ -654,6 +655,13 @@ items:
     weeks: 3
     basis: first plan
     after: [WP23b, WP11a, WP11b]
+  - id: WP23e
+    label: 'MapMap spike: as well as, or instead of, Pixera (23.10)'
+    lane: Projection
+    who: C+U
+    weeks: 1
+    basis: MapMap spike
+    after: [WP23a]
 
 # The session roster (handover/README.md): each session works its items one at a time, in this
 # order; `later` items start after the release candidate.
@@ -661,7 +669,7 @@ sessions:
   S1:
     brief: S1-platform-quality.md
     area: Platform and quality
-    first_release: [WP0, WP1, WP18a, WP11a, WP23a, WP14b, WP18b]
+    first_release: [WP0, WP1, WP18a, WP11a, WP23a, WP14b, WP18b, WP23e]
     later: [WP21, WP22b, WP22c]
   S2:
     brief: S2-language-runtime-screening.md
