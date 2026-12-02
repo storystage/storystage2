@@ -389,7 +389,10 @@
  */
 .pr-workspace [class*='ss_enum_'] > .blocklyDropdownField > .blocklyDropdownText,
 .pr-workspace .ss_sound > .blocklyDropdownField > .blocklyDropdownText,
-.pr-workspace :is(.ss_arithmetic, .ss_compare, .ss_logic) > .blocklyDropdownField > .blocklyDropdownText {
+.pr-workspace
+  :is(.ss_arithmetic, .ss_compare, .ss_logic)
+  > .blocklyDropdownField
+  > .blocklyDropdownText {
   fill: var(--on-block) !important;
 }
 .pr-workspace [class*='ss_enum_'] > .blocklyDropdownField > image,
