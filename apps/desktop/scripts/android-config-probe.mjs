@@ -1,13 +1,16 @@
 // EXPERIMENT, to be removed: with the activity handling fontScale and density itself, does the
 // studio's page stay (same timeOrigin, still answered by the native layer), and does it see the
-// new font size and display density?
+// new font size and display density? And what does a fresh start with those settings show, to
+// compare?
 //
 //   node apps/desktop/scripts/android-config-probe.mjs <port>
 import { execFileSync } from 'node:child_process';
 
-const [port] = process.argv.slice(2);
+let [port] = process.argv.slice(2);
+const APP = 'org.storystage.storystage2';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const adb = (...args) => execFileSync('adb', ['shell', ...args], { encoding: 'utf8' }).trim();
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' }).trim();
+const shell = (...args) => adb('shell', ...args);
 
 let nextId = 1;
 function evaluate(socketUrl, expression, seconds = 20) {
@@ -49,6 +52,7 @@ const PROBE = `(async () => {
   const box = span.getBoundingClientRect();
   const computed = getComputedStyle(span).fontSize;
   span.remove();
+  const h1 = document.querySelector('h1, h2, button');
   let native;
   try {
     native = (await Promise.race([
@@ -62,8 +66,12 @@ const PROBE = `(async () => {
     timeOrigin: performance.timeOrigin,
     dpr: devicePixelRatio,
     inner: innerWidth + 'x' + innerHeight,
+    client: document.documentElement.clientWidth + 'x' + document.documentElement.clientHeight,
+    screen: screen.width + 'x' + screen.height,
+    visual: visualViewport ? Math.round(visualViewport.width) + 'x' + Math.round(visualViewport.height) + '@' + visualViewport.scale : null,
     textHeight: Math.round(box.height * 100) / 100,
     computed,
+    uiText: h1 ? h1.tagName + ' ' + getComputedStyle(h1).fontSize + ' ' + Math.round(h1.getBoundingClientRect().height) : null,
     native,
   });
 })()`;
@@ -78,17 +86,44 @@ async function pages() {
 }
 
 async function report(when) {
-  console.log(`PROBE ${when}: ${(await pages()).join(' | ')}`);
+  console.log(`PROBE ${when}: ${(await pages().catch((e) => [`error: ${e}`])).join(' | ')}`);
+}
+
+// Starts the app afresh and forwards its webview's DevTools to a new port.
+async function relaunch() {
+  shell('am', 'force-stop', APP);
+  await sleep(2000);
+  shell('monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1');
+  for (let i = 0; i < 60; i++) {
+    await sleep(2000);
+    const pid = shell('pidof', APP).split(/\s+/)[0];
+    if (!pid) continue;
+    const socket = shell('cat', '/proc/net/unix').match(
+      new RegExp(`webview_devtools_remote_${pid}`),
+    );
+    if (!socket) continue;
+    port = String(Number(port) + 1);
+    adb('forward', `tcp:${port}`, `localabstract:${socket[0]}`);
+    await sleep(15000);
+    return;
+  }
+  throw new Error('no devtools socket after relaunch');
 }
 
 await report('before');
-adb('settings', 'put', 'system', 'font_scale', '1.3');
+shell('settings', 'put', 'system', 'font_scale', '1.3');
 await sleep(8000);
-await report('after font_scale 1.3');
-adb('wm', 'density', '300');
-await sleep(8000);
-await report('after density 300');
-adb('wm', 'density', 'reset');
-adb('settings', 'put', 'system', 'font_scale', '1.0');
-await sleep(8000);
-await report('after both reset');
+await report('after font_scale 1.3 (live)');
+await relaunch();
+await report('fresh start at font_scale 1.3');
+shell('settings', 'put', 'system', 'font_scale', '1.0');
+await relaunch();
+await report('fresh start at font_scale 1.0');
+shell('wm', 'density', '300');
+await sleep(15000);
+await report('after density 300 (live, 15 s)');
+await relaunch();
+await report('fresh start at density 300');
+shell('wm', 'density', 'reset');
+await sleep(15000);
+await report('after density reset (live, 15 s)');
