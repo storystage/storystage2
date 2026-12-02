@@ -196,12 +196,13 @@ function Setting({
       ['true', word('words.true')],
       ['false', word('words.false')],
     ]);
-  } else if (type !== 'Number' && type !== 'WholeNumber') {
+  } else if (!type || type === 'Text') {
     // Words, with Talk to type's mic where it's offered (spec 06 section 1: plan steps are among
-    // the fields a learner can dictate into). One step editor is open at a time, so the setting's
-    // name is enough to name the take's field.
+    // the fields a learner can dictate into). Only words: a colour code, a clip's or a sound's
+    // name is a reference, typed as before (S7's review). One step editor is open at a time, so
+    // the setting's name is enough to name the take's field.
     return (
-      <div className="pm-field" data-text={(!objects && (!type || type === 'Text')) || undefined}>
+      <div className="pm-field" data-text>
         <SpokenField
           field={`prompter.step.${shown.name}`}
           label={shown.words}
@@ -212,12 +213,13 @@ function Setting({
       </div>
     );
   } else {
+    const number = type === 'Number' || type === 'WholeNumber';
     control = (
       <input
         id={id}
         className="pm-input"
-        type="number"
-        step={type === 'WholeNumber' ? 1 : 'any'}
+        type={number ? 'number' : 'text'}
+        {...(number ? { step: type === 'WholeNumber' ? 1 : 'any' } : {})}
         value={value}
         maxLength={300}
         onChange={(e) => onChange(e.target.value)}

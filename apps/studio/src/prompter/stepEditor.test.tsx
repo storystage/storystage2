@@ -87,7 +87,11 @@ const SAY: StepBlock = {
   name: 'say',
   words: 'say',
   own: false,
-  inputs: [{ name: 'text', words: 'words', type: 'Text', objects: null, filledBy: 'line' }],
+  inputs: [
+    { name: 'text', words: 'words', type: 'Text', objects: null, filledBy: 'line' },
+    // A colour code, a clip's or a sound's name is a reference, not words to say.
+    { name: 'paint', words: 'paint', type: 'Paint', objects: null, filledBy: null },
+  ],
   details: ['duration'],
 };
 
@@ -141,6 +145,7 @@ describe('StepEditor and Talk to type', () => {
               action: 'say',
               details: [
                 { name: 'text', value: 'Hello' },
+                { name: 'paint', value: '#ff8800' },
                 { name: 'duration', value: '2' },
               ],
             }}
@@ -166,6 +171,9 @@ describe('StepEditor and Talk to type', () => {
     await waitFor(() => expect(field.value).toBe('Hello on the ice'));
     // A number isn't dictated into: its field has no mic.
     expect(within(dialog).queryByRole('button', { name: /Say it: .*seconds/i })).toBeNull();
+    // Nor has a reference such as a colour code (S7's review).
+    expect(within(dialog).getByRole('textbox', { name: 'paint' })).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Say it: paint' })).toBeNull();
     expect(within(dialog).getAllByRole('button', { name: /^Say it:/ })).toHaveLength(1);
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith(
