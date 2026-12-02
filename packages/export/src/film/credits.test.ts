@@ -113,6 +113,30 @@ describe('filmCredits', () => {
     expect(blocks.at(-1)!.lines.map((l) => l.text)).toEqual(['Made with StoryStage 2']);
   });
 
+  it('credits the voices after the recordings and before the notices, when they speak lines (spec 06 section 4.6)', () => {
+    const p = using(['sc/Flyer/owl']);
+    const recorded: Production = {
+      ...p,
+      manifest: { ...p.manifest, audio: [{ file: 'a.webm', scene: null, label: 'Rain' }] },
+    };
+    const blocks = filmCredits(recorded, find, { voiced: true, notices: () => 'CMU' });
+    expect(blocks.map((b) => b.heading)).toEqual(['Cast', 'Sound', 'Voices', 'Notices', null]);
+    expect(blocks[2]!.lines).toEqual([
+      {
+        text: 'Kokoro-82M by hexgrad',
+        licence: { name: 'Apache License 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' },
+      },
+    ]);
+    expect(filmCredits(recorded, find, { voiced: false }).map((b) => b.heading)).not.toContain(
+      'Voices',
+    );
+    expect(
+      filmCredits(recorded, find, { voiced: true, headings: { voices: 'Voix' } }).map(
+        (b) => b.heading,
+      ),
+    ).toContain('Voix');
+  });
+
   it('leaves out story and code when there are no names, and sound when nothing was recorded', () => {
     const blocks = filmCredits(using(['sc/Flyer/owl']), find);
     expect(blocks.map((b) => b.heading)).toEqual(['Cast', null]);

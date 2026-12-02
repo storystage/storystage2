@@ -335,6 +335,23 @@ describe('exportFilm: the speak lines’ sound (spec 08 section 4)', () => {
     expect(film.vtt).toContain('Wait for me!');
   });
 
+  it('credits the voices when they speak the film’s lines, and not without them (spec 06 section 4.6)', async () => {
+    await settle();
+    const voicesIn = async (voices?: FilmVoices) => {
+      const { options, parts } = setup({ production: speaking(), ...(voices ? { voices } : {}) });
+      await exportFilm(options);
+      const credits = parts.find((p) => p.kind === 'credits');
+      return (credits?.kind === 'credits' ? credits.blocks : []).find(
+        (b) => b.heading === 'Voices',
+      );
+    };
+    expect((await voicesIn(fakeVoices().voices))?.lines.map((l) => l.text)).toEqual([
+      'Kokoro-82M by hexgrad',
+    ]);
+    // Without the studio's voices the lines are silent, so there's nothing to credit.
+    expect(await voicesIn()).toBeUndefined();
+  });
+
   it('saves the film silent, and says so, on a device that can’t encode AAC', async () => {
     await settle();
     const { voices } = fakeVoices();

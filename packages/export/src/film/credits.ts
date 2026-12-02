@@ -1,7 +1,8 @@
 /**
  * WP11.4: the end credits (spec 08, section 7). They roll after the last scene, in this order:
  * the learners' names (story and code), the models by section, the music and Sound effects the
- * film plays, the recordings, the notices a licence requires, and "Made with StoryStage 2". Only
+ * film plays, the recordings, the voices that speak its lines, the notices a licence requires, and
+ * "Made with StoryStage 2". Only
  * the headings change with the interface's language.
  */
 import {
@@ -38,7 +39,8 @@ export interface CreditBlock {
   readonly lines: readonly FilmCreditLine[];
 }
 
-export type CreditHeading = 'story' | Section | 'music' | 'effects' | 'sound' | 'notices';
+export type CreditHeading =
+  'story' | Section | 'music' | 'effects' | 'sound' | 'voices' | 'notices';
 
 export const CREDIT_HEADINGS: Readonly<Record<CreditHeading, string>> = {
   story: 'Story and code',
@@ -49,10 +51,20 @@ export const CREDIT_HEADINGS: Readonly<Record<CreditHeading, string>> = {
   music: 'Music',
   effects: 'Sound effects',
   sound: 'Sound',
+  voices: 'Voices',
   notices: 'Notices',
 };
 
 export const MADE_WITH = 'Made with StoryStage 2';
+
+/**
+ * The voices that speak a film's lines (spec 06 section 4.6, decision 0068): StoryStage's bundled
+ * engine, Kokoro-82M, under the Apache License 2.0, as `NOTICE` credits it.
+ */
+export const VOICES_CREDIT: FilmCreditLine = {
+  text: 'Kokoro-82M by hexgrad',
+  licence: { name: 'Apache License 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' },
+};
 
 /** What a film needs of a shelf sound (`Backstage.sounds`): its length, and its credit. */
 export type FilmShelfSound = Pick<ShelfSound, 'id' | 'length' | 'licence' | 'credit'>;
@@ -72,6 +84,11 @@ export interface CreditOptions {
    * credited by its own line, and played for its `length`.
    */
   readonly shelf?: readonly FilmShelfSound[];
+  /**
+   * Whether StoryStage's voices speak the film's lines (a film with speak lines, exported with the
+   * studio's voices): then they're credited under Voices (spec 06 section 4.6).
+   */
+  readonly voiced?: boolean;
 }
 
 /** Each model the production uses, once, in the order they first appear. Stand-ins aren't models. */
@@ -212,6 +229,7 @@ export function filmCredits(
   const sound = production.manifest.audio.map((a) => a.label.trim()).filter((l) => l !== '');
   if (sound.length > 0)
     blocks.push({ heading: heading('sound'), lines: sound.map((text) => ({ text })) });
+  if (options.voiced) blocks.push({ heading: heading('voices'), lines: [VOICES_CREDIT] });
   const notices = new Set<string>();
   for (const item of items.values()) {
     const notice = options.notices?.(item);
