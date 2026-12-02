@@ -210,6 +210,8 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
     credits: filmCredits(production, options.find, {
       ...options,
       played: playedSounds(production, timeline.sounds ?? [], timeline.scenes),
+      // The voices are credited when they speak the film's lines (spec 06 section 4.6).
+      voiced: options.voices !== undefined && voicedLines(timeline.lines).length > 0,
     }),
     captions,
     captionsOnPicture: options.captionsOnPicture ?? true,

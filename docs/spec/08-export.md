@@ -189,8 +189,9 @@ The credits roll after the last scene, upwards at a steady pace, about 3 seconds
 2. **Cast, Props, Set and Backdrops:** each model the production uses, its credit line from Backstage, grouped by S4's `creditsBySection`. A packed model (decision 0049) is marked "Imported". Shipped models from one source are grouped, as "Cat, Owl and Robot from the StoryStage Cast": the lines whose words after "by" or "from" are the same. A CC BY model's line gives its licence's name and deed, and a VRM model's (Seed-san) the VRM Public License 1.0's name and address. A CC0 line gives none.
 3. **Music** and **Sound effects:** each sound the export mixes (`playedSounds`, from the measuring run), once: under Music if a played scene's cue plays it, and otherwise under Sound effects. Each is its imported clip's own credit line, marked "Imported", A to Z; a CC BY sound's line gives its licence's name and deed, as a model's does. A heading with none is left out. A shelf sound the film plays is credited by its own Backstage line (`Backstage.sounds`, `exportFilm`'s `shelf`; spec 17 section 2b, rule 7), A to Z with the imported ones, not marked "Imported"; its CC BY line links its deed in the same way.
 4. **Sound:** each recording's label, if there are any.
-5. **Notices** a licence requires, such as Carnegie Mellon University's acknowledgement for models made from Alice's, each once. Each model's record will say which notice it needs (spec 17, section 3a, rule 5); until it does, the caller passes `notices`.
-6. **Made with StoryStage 2.**
+5. **Voices:** when the film's speak lines are voiced by StoryStage's bundled engine (a film with speak lines, exported with the studio's voices), "Kokoro-82M by hexgrad" with the Apache License 2.0's name and address, as `NOTICE` credits it (spec 06 section 4.6; the owner's choice of 2 Dec 2026, closing 14.3). Left out otherwise.
+6. **Notices** a licence requires, such as Carnegie Mellon University's acknowledgement for models made from Alice's, each once. Each model's record will say which notice it needs (spec 17, section 3a, rule 5); until it does, the caller passes `notices`.
+7. **Made with StoryStage 2.**
 
 The credits are the same whatever language the interface is in, apart from the headings.
 
