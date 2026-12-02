@@ -175,6 +175,8 @@ jobs:
           [ -n "$socket" ] || { echo "The app's webview never opened its DevTools socket."; exit 1; }
           adb forward tcp:9222 "localabstract:$socket"
           status=0
+          # EXPERIMENT (to be reverted): recreate the activity while the check runs.
+          ( sleep 2; adb shell settings put system font_scale 1.15 ) &
           node apps/desktop/scripts/android-assets-check.mjs 9222 . || status=1
           # The stand-ins are gone and nothing was copied: cache/_assets is empty, or not there.
           left=$(adb shell run-as "$app" ls -A cache/_assets 2>/dev/null | tr -d '\r')
