@@ -172,6 +172,18 @@ describe('from the script (spec 06, 4.1; the owner’s choice of 2 Dec 2026)', (
     expect(last(host)).toBe('Make cat speak line Hold on, Pip.');
   });
 
+  it('puts a line in for the object its speaker names, from any object’s palette', async () => {
+    const { host, user } = setup(IDS.say);
+    act(() => editor!.setScriptLines([{ id: 'l3', speaker: 'CHAIR', words: 'Sit.' }]));
+    await chooseObject(user, 'cat');
+    await user.click(block('CHAIR: Sit.'));
+    expect(body(host)[1]).toMatchObject({
+      callee: { name: 'speakLine' },
+      target: { kind: 'fieldRef', field: IDS.chair },
+    });
+    expect(last(host)).toBe('Make chair speak line Sit.');
+  });
+
   it('shows none until the studio gives the lines', async () => {
     const { user } = setup();
     await chooseObject(user, 'cat');

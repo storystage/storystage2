@@ -174,10 +174,10 @@ The same dependencies, scheduled with a cap on parallel Claude Code sessions. Ow
 |---|---|---|
 | Unlimited (14 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
 | **9 (recommended)** | **week 18.5** | **week 24.5** |
-| 8 | week 21 | week 27 |
+| 8 | week 21 | week 28.5 |
 | 6 | week 25.5 | week 31.5 |
-| 5 | week 30.5 | week 36.5 |
-| 4 | week 36.5 | week 42.5 |
+| 5 | week 30.5 | week 38.5 |
+| 4 | week 36.5 | week 45 |
 
 <!-- /schedule:lanes -->
 
@@ -191,7 +191,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 43 of 74 items finished and 20 more started:
+**As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 43 of 75 items finished and 21 more started:
 
 - **Release candidate:** week 8 (14 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Pilot ends:** week 15 (1 Feb 2027). The plan says week 24.5 (9 Apr 2027).
@@ -251,7 +251,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP4a | Story API spec, types, crosswalk fields (4.1, 4.2, 4.7) | Language | WP0, WP3a | 2 | wk 1.5 (29 Oct 2026) | 3 | 1 (1–7 Nov) |
 | WP13a | Prompter spec, fake Claude, system prompt, eval set (13.1, 13.7, 13.8) | Prompter and speech | WP0 | 3 | wk 1.5 (29 Oct 2026) | 4.5 | 1.3 (31 Oct–8 Nov) |
 | WP1 | Spikes 1.2–1.9, go/no-go per spike (1.10) | Spikes | WP0, WP1.1 | 3 | wk 1.5 (29 Oct 2026) | **0 (critical)** | started 21 Oct; ends about 4 Dec |
-| WP19a | Website and teacher guide drafts (19.1, 19.2) | Curriculum and legal | WP12a | 3 | wk 2 (2 Nov 2026) | 13.5 | 2.1 (25 Oct–8 Nov) |
+| WP19a | Website and teacher guide drafts (19.1, 19.2) | Curriculum and legal | WP12a | 3 | wk 2 (2 Nov 2026) | 11 | 2.1 (25 Oct–8 Nov) |
 | WP12b | Design system and components (12.2–12.5) | Interface | WP0, WP12a | 3 | wk 2 (2 Nov 2026) | 3 | 2.1 (25 Oct–8 Nov) |
 | WP9a | .a3p reader (9.1) | Productions | WP0, WP0s | 1 | wk 3 (9 Nov 2026) | 10.5 | 0.1 (8 Nov) |
 | WP15b | Signing, stores, browser hosting (15.4–15.6) | Apps | WP15a | 3 | wk 3.5 (12 Nov 2026) | 10 | started 15 Nov; ends about 7 Dec |
@@ -264,6 +264,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP5a | Stage core: scene, models, camera, picking, offscreen (5.1–5.5) | Stage | WP0, WP1 | 3 | wk 4.5 (20 Nov 2026) | **0 (critical)** | 1 (1–7 Nov) |
 | WP3d | Storybook cast commissioned and delivered (3.6) | Backstage | WP16a, WP17a | 10 | wk 5 (23 Nov 2026) | 9.5 | forecast: 30 Nov to 8 Feb |
 | WP16b | Curriculum templates and use cases (16.6) | Curriculum and legal | WP16a | 3 | wk 5 (23 Nov 2026) | 7.5 | 2.1 (25 Oct–8 Nov) |
+| WP19b | Website build, policy pages and mailing list (19.9–19.11) | Curriculum and legal | WP19a | 2.5 | wk 5 (23 Nov 2026) | 11 | started 2 Dec; ends about 21 Dec |
 | WP7c | Alice-style tile editor, full (option C) | Tile editor | WP2, WP4a, WP12b | 7 | wk 5 (23 Nov 2026) | 3 | started 8 Nov; ends about 28 Dec |
 | WP3c | Manifest, budgets, lazy loading (3.4, 3.9) | Backstage | WP1, WP3b | 2 | wk 5.5 (26 Nov 2026) | 5 | 0.3 (7–8 Nov) |
 | WP24a | Teacher journey, Prompter access model, relay spike (24.1–24.3) | Apps | WP1g, WP15a, WP8f | 2 | wk 6 (30 Nov 2026) | 5.5 | started 8 Nov; ends about 4 Dec |
@@ -302,7 +303,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP21 | AR design mode | AR | WP1, WP5a, WP8, WP15a, RC | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 14 Dec to 25 Jan |
 | WP22a | AR baker and AR pack export: GLB, USDZ, page, QR (22.1–22.4) | AR | WP6, WP8, WP11a, RC | 4 | wk 18.5 (26 Feb 2027) | 2 | forecast: 14 Dec to 11 Jan |
 | WP20 | Pathway: Unreal, Unity, Godot export; guide; MetaHuman trial | Beyond | WP4a, WP8, RC | 6 | wk 18.5 (26 Feb 2027) | 5 | forecast: 14 Dec to 25 Jan |
-| WP19 | Pilot in schools (19.3, 19.4) | Curriculum and legal | RC, WP16b, WP17b, WP19a, WP16c | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 21 Dec to 1 Feb |
+| WP19 | Pilot in schools (19.3, 19.4) | Curriculum and legal | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 21 Dec to 1 Feb |
 | WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 5 | forecast: 14 Dec to 4 Jan |
 | WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 8 | forecast: 14 Dec to 4 Jan |
 | WP23c | Classroom projection: full-screen warped output (23.5) | Projection | WP23b, WP15a | 1.5 | wk 21.5 (18 Mar 2027) | 6.5 | forecast: 4 Jan to 15 Jan |
@@ -336,6 +337,7 @@ gantt
     WP17a CMU/EA letters, rights checks, contract :WP17a, 2026-10-19, 21d
     WP19a Website and teacher guide drafts :WP19a, 2026-11-02, 21d
     WP16b Curriculum templates and use cases :WP16b, 2026-11-23, 21d
+    WP19b Website build, policy pages and mailing list :WP19b, 2026-11-23, 18d
     WP16c KS1–KS2 teacher pack :WP16c, 2026-12-14, 21d
     WP17b DPIA and privacy notice :WP17b, 2027-01-11, 21d
     WP19 Pilot in schools :crit, WP19, 2027-02-26, 42d
@@ -922,7 +924,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [ ] 17.3 **Data protection impact assessment (DPIA)** and a review against the ICO Children's code's 15 standards. Covers the Prompter's data flow to Anthropic under the user's account, scene pictures, speech (on device), shared devices and the Prompter route (WP24.2, 24.3), the AR camera (WP21.5), AR packs and mixed-reality films (WP22.8, 22.9), the editor study (WP7.13, 19.5–19.6), Drive/OneDrive and app-store privacy labels. (C drafts; U approves)
 - [ ] 17.4 Privacy notice and the set-up wizard's consent text, updated from StoryStage 1. (C drafts; U approves)
 - [ ] 17.5 Anthropic's terms for products used by under-18s (carried over from StoryStage 1 WP15.3), reflected in the wizard. (C researches; U decides)
-- [ ] 17.6 Trade mark clearance for StoryStage (carried over from StoryStage 1 WP15.2). (U)
+- [ ] 17.6 Trade mark clearance for StoryStage (carried over from StoryStage 1 WP15.2), and for the strapline "Picture it. Code it. Screen it." before the website launches (0079). (U)
 - [ ] 17.7 **EA and the Sims 2 models:** in the same email to CMU (17.1), ask whether EA's permission for the Sims 2 assets can extend to StoryStage 2. The Alice 3.0 Art Gallery Licence allows redistribution only "without modification" and "solely with programs written with Alice 3.0", for non-commercial use. StoryStage 2 is non-commercial but has no Alice code and would convert the models, so it needs EA's written permission. Plan without the Sims models unless that permission arrives. (C drafts; U sends)
 - [ ] 17.8 **Storybook characters:** before commissioning (WP3.6), check each candidate for remaining rights:
     - copyright in later illustrations or adaptations (for example, Winnie-the-Pooh: Milne's text enters the UK public domain on 1 Jan 2027, but Shepard's illustrations are protected until 1 Jan 2047, and Disney holds UK trade marks);
@@ -951,15 +953,52 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** StoryStage 2 in real classrooms.
 **Depends on:** the release candidate, WP16.6, WP16.9 and WP17.3–17.4 for the pilot (19.3, 19.4). The website and teacher guide (19.1, 19.2) start once the mock-ups are approved.
 <!-- schedule:wp19 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP19a after WP12a; WP19 after RC, WP16b, WP17b, WP19a, WP16c.
+**Schedule items** (`tools/plan/schedule.yaml`): WP19a after WP12a; WP19b after WP19a; WP19 after RC, WP16b, WP17b, WP19a, WP16c, WP19b.
 <!-- /schedule:wp19 -->
-- [ ] 19.1 Website pages on `storystage.org` (the WordPress site, decision 0046): download links per device, the browser version, a set-up guide for keys and the school lock, privacy, credits. (C drafts; U publishes)
+- [ ] 19.1 Website pages on `storystage.org` (the WordPress site, decision 0046), following the owner's site plan (0079). Drafts in `website/`. (C drafts; U publishes)
+    - **Home.**
+    - **How it works:** the three stages, the Prompter, devices, and the three ways to premiere, each labelled with the release that brings it.
+    - **For schools:** teachers, school leaders, IT and data protection (with the DPIA), the curriculum, and Join the pilot.
+    - **For families.**
+    - **Screening room** (19.12).
+    - **Resources:** lesson plans, tutorials, the FAQ, a fair "StoryStage and other tools" page (dated and sourced), and the teacher guide and teacher pack, which stay top-level pages at their fixed addresses.
+    - **About.**
+    - **Download:** the visitor's own device first, then every platform, the browser version and managed install. Until the files are out, it shows the release date and a sign-up (19.11).
+    - **Elsewhere:** the set-up guide for keys and the school lock, credits, and the footer's policy pages (19.10).
 - [ ] 19.2 Teacher guide: the three tabs, the storyboard rule, the Prompter modes, the curriculum use cases. (C)
 - [ ] 19.3 Recruit 2–3 schools across at least two UK nations, plus at least one after-school club. Ask each whether it would fund a Prompter key, and which Prompter route (24.3) suits it. (U)
 - [ ] 19.4 Feedback form, issue templates, and triage into the next release. (C)
 - [ ] 19.5 **Editor study design**, pre-registered before the pilot starts and co-designed with the pilot teachers: the research questions; the study tasks (WP7.13); measures that don't favour either editor by design: **task success** (the program reaches a checkable end state, checked automatically by the runtime), time to success, help requests, undo rate, switches, preference and teacher views (an "error" means an observably wrong end state, not an invalid edit, since Tiles prevents invalid edits by construction); a default editor set per class and alternated between classes; and the **decision rule**, including the cost of maintaining two editors (for example: keep both only if each clearly suits a different group; otherwise keep the one with higher task success and faster time to success, then preference; an editor that fails the accessibility checks can't be the only one). Ideally reviewed by a university partner. (C drafts; U approves with the teachers)
 - [ ] 19.6 **Consent and ethics:** information sheets for learners, parents and teachers; parental consent for under-16s; how to withdraw; data retention. Covered in the DPIA (WP17.3). Consider an academic partner for ethical review. (C drafts; U approves)
 - [ ] 19.7 Run the study in the pilot schools, collect the exported logs and the questionnaire answers, and interview the teachers. (U, with C preparing materials)
+- [ ] 19.9 **Build the site in Elementor** (0079), before the pilot (M7), when the teacher guide and the teacher pack must be up at their fixed addresses. (C drafts through WPVibe once the site is connected; U approves and publishes)
+    - **The build:**
+        - Hello Elementor with Flexbox containers.
+        - The global kit from the brand pack: colours, buttons, and Poppins and Inter served from the site itself.
+        - The header: logo, six links, the Download button and a skip link.
+        - The footer: four columns, GitHub, the news sign-up link, and the legal line once the provider is decided.
+        - The homepage's sections, each saved as a template.
+        - The hero's animated logo, which stops when the visitor asks for reduced motion.
+    - **Before launch:**
+        - the pre-publish check in `website/README.md` (nothing loaded from third parties, no cookies for visitors);
+        - WCAG 2.2 AA;
+        - a check at 360 px wide, and on an iPad and a Chromebook;
+        - the largest paint under 2.5 s on 4G;
+        - every claim matching the release.
+    - **Elementor Pro** only if the free header and footer fall short. (U)
+- [ ] 19.10 **Policy pages, reviewed before launch** (0079). Children will visit the site, so the ICO's Children's code applies: sign-ups are for adults, and nothing tracks visitors. (C drafts; U approves, with advice where needed)
+    - The privacy notice (17.4) and the DPIA (17.3), brought up to date for the mailing-list service, the cookieless analytics and the Screening room playlist.
+    - A short cookie statement.
+    - An accessibility statement.
+    - A safeguarding page.
+    - Terms of use.
+    - IT requirements.
+- [ ] 19.11 **Mailing list** (0079): one list, or a group each, for pilot interest, news and the release date. The site links to the service's own sign-up page and never embeds its form. (U chooses the service; C writes the sign-up words and the privacy text)
+    - The owner chooses the service, checking its processor terms, where it keeps data, and double opt-in.
+- [ ] 19.12 **The Screening room playlist** (0079). (C drafts; U curates)
+    - A page for teachers and families: how to publish a film on a school's or a parent's YouTube channel, with the permission of parents or guardians and teachers (YouTube's age rules apply); what to leave out of the film, its title and its description (full names and other personal details); how to send the link; and how to ask for a film to come off the playlist.
+    - The project's checklist for adding a film.
+    - The playlist, linked from the site, never embedded.
 - [ ] 19.8 **Analysis and decision:** a short report against the decision rule, and a decision record in `docs/decisions/`. Plan the removal or the long-term support of the other editor in release 1.1. (C analyses; U decides)
 
 **Done when (M12):** the pilot schools have used StoryStage 2 with a class, their feedback is triaged, and the editor decision is recorded.

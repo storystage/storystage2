@@ -80,7 +80,7 @@ Open `design/StoryStage Direction A - Index.dc.html` in a browser. It links to e
 
 - **Page background:** `#13100E` (the Screening room uses `#0E0C0B`).
 - **Header** (64px, background `#13100E`, padding `0 12px 0 14px`, items aligned to the bottom edge):
-  - **Logo mark:** a 36px rounded square (radius 10, fill `#2B2520`, 1px inset `#3B332C`). Inside: an amber spotlight beam (`#F4B740` at 35% opacity, polygon 14%/10% → 34%/10% → 92%/80% → 44%/80%), a chalk "lamp" dot (7px, `#F5EFE6`, top-left) and an amber pool ellipse (18 × 6px, bottom). Do not draw it as a literal clapperboard.
+  - **Logo mark:** a 36px rounded square (radius 10, fill `#2B2520`, 1px inset `#3B332C`). Inside: an amber spotlight beam (`#F4B740` at 35% opacity, polygon 14.84%/22.24% → 30.71%/11.41% → 90.53%/75.29% → 41.98%/79.09%: each side a straight line just touching the lamp and the pool, their outer common tangents; beam update, December 2026), a chalk "lamp" dot (7px, `#F5EFE6`, top-left) and an amber pool ellipse (18 × 6px, bottom). Do not draw it as a literal clapperboard. If the light is ever animated, recompute the beam each frame as the two outer common tangents of the lamp and the pool, as the brand pack's animation does.
   - **Wordmark:** "Story" in `#F5EFE6` followed by "Stage" in `#F4B740`. Bricolage Grotesque 800, 22px, letter-spacing −0.02em.
   - **Production title:** "The Owl and the Key" in 16px bold, with a sub-line (for example "Scene 2 · Frame 2.3") in 14px `#C2B6A7`, after a 1 × 28px divider in `#3B332C`.
   - **Mode tabs**, centred, gap 6px. Each tab is 50px tall, padding `0 16px`, radius `12px 12px 0 0`, with a 24px icon and a gap of 8. Label: Bricolage Grotesque 800, 16px, letter-spacing 0.07em, **UPPERCASE**.
