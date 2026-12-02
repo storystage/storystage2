@@ -187,6 +187,21 @@ jobs:
       - name: The client against a stand-in Pixera, and the test package's media
         run: pnpm exec vitest run
 
+  spike-23-10:
+    name: spike 23.10 (MapMap projects' geometry)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: spikes/23.10-mapmap
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      # Baking needs Edge on the GPU and MapMap needs a desktop, so those run by hand
+      # (docs/spikes/REPORT.md, 23.10).
+      - name: Where each face lands in the projector's picture
+        run: pnpm exec vitest run
+
   spike-1-8:
     name: spike 1.8 (MP4 export, browsers)
     runs-on: ubuntu-latest

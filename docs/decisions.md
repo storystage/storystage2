@@ -9,7 +9,7 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Product | StoryStage 2: a rewrite on web technology, keeping the ideas, the Prompter design and (subject to licence) Alice's own models | 17 Oct 2026 |
 | Start | Immediately | 17 Oct 2026 |
 | Delivery | Tauri 2 apps on Windows, macOS, iPad (iOS) and Chromebook (Android, where allowed), all with the Prompter. A browser version on any device, with the Prompter switched off. Linux is not in the first release (decided 18 Oct 2026) | 17 Oct 2026; Linux dropped 18 Oct 2026 |
-| Not before the release candidate | WP20 (pathway), WP21 (AR design mode), WP22 (AR for audiences) and WP23 (projection mapping) start only after the release candidate. Their spikes (1.9, 23.1, 23.2) may run earlier | 18 Oct 2026 |
+| Not before the release candidate | WP20 (pathway), WP21 (AR design mode), WP22 (AR for audiences) and WP23 (projection mapping) start only after the release candidate. Their spikes (1.9, 23.1, 23.2, 23.10) may run earlier, and Export for MapMap (23.11) comes in the first release's first update after the release candidate (0078) | 18 Oct 2026 |
 | API key | The user's or school's own key, in the OS secure store (Credential Manager, Keychain, Android Keystore). Claude requests are sent from the app's native layer, so web code never sees the key. Never stored in a settings file. No StoryStage server | 17 Oct 2026 |
 | UI | React + TypeScript | 17 Oct 2026 |
 | 3D | Babylon.js (Apache-2.0), WebGL2, with WebGPU where available | 17 Oct 2026 |
@@ -88,6 +88,7 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Parameters and a character's own moves | Parameters on a learner's procedures and functions, and procedures and functions on a character's class that every scene can use, in this version; class properties and `.a3c` export in the next; Alice's `isLetter`, `isDigit` and shape radii stay out ([0074](decisions/0074-parameters-and-character-moves.md)) | 21 Nov 2026 |
 | Copy and paste of blocks | In both code editors, now, so they match before the editor study ([0075](decisions/0075-copy-and-paste-blocks.md)) | 21 Nov 2026 |
 | Sound | This version: a Backstage shelf of openly licensed effects and music; your own sound files, trimmed once on import; Speech, Music and Sound FX tracks, each with its own volume, with music lowered under speech in the export; speech and effects placed by their blocks, music on a scene's Sound view timeline (start, trim, fade, loop, volume), carrying on over a cut until another clip starts, crossfading at the cut ([0076](decisions/0076-sound-library-imports-and-tracks.md)) | 21 Nov 2026 |
+| Export for MapMap | Every version exports a MapMap project and one video per projector, with each face already mapped from the virtual projector, as well as Export to Pixera. In the first release's first update after the release candidate, with a first projection stage (a box, a wall, one virtual projector, the bake); built by S1 against MapMap's documented format and tested on Windows. Classroom projection (23.5) stays as planned ([0078](decisions/0078-export-for-mapmap.md)) | 2 Dec 2026 |
 
 ## Still to decide (owner)
 

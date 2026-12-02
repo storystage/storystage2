@@ -1,0 +1,19 @@
+{
+  "name": "@storystage/spike-23-10-mapmap",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike 23.10 (throwaway): MapMap as well as, or instead of, Pixera: bake the box from spike 23.1, encode it in the formats 23.6 might export, and write MapMap projects that map each face from the projector's view.",
+  "type": "module",
+  "scripts": {
+    "bake": "node src/bake-frames.ts",
+    "encode": "node src/encode.ts",
+    "projects": "node src/projects.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^26.6.5",
+    "vitest": "^5.0.5"
+  }
+}

@@ -29,14 +29,14 @@ Everything Claude Code needs to build StoryStage 2, split so that parallel sessi
 
 Eight code sessions plus one documents session. Each owns its own packages, so sessions rarely touch the same files.
 <!-- schedule:roster-summary -->
-With this split the schedule is later than the workplan: **release candidate week 24 (5 Apr 2027), pilot ends week 30 (17 May 2027)**, later strands done by week 35 (21 Jun 2027).
+With this split the schedule is later than the workplan: **release candidate week 24 (5 Apr 2027), pilot ends week 30 (17 May 2027)**, later strands done by week 38 (12 Jul 2027).
 <!-- /schedule:roster-summary -->
 
 <!-- schedule:roster -->
 
 | Session | Area | Starts | Items before the release candidate | After it | Critical-path items |
 |---|---|---|---|---|---|
-| [S1](S1-platform-quality.md) | Platform and quality | wk 0 | WP0 → WP1 → WP18a → WP11a → WP23a → WP14b → WP18b → WP23e | WP21, WP22b, WP22c | WP0, WP1, WP18b |
+| [S1](S1-platform-quality.md) | Platform and quality | wk 0 | WP0 → WP1 → WP18a → WP11a → WP23a → WP14b → WP18b → WP23e | WP23f, WP21, WP22b, WP22c | WP0, WP1, WP18b |
 | [S2](S2-language-runtime-screening.md) | Language, runtime and Screening room | wk 1.5 | WP2 → WP8f → WP6 → WP11b → WP11c → WP11m | WP20 | WP11c |
 | [S3](S3-stage-story-api.md) | Stage and Story API procedures | wk 4.5 | WP5a → WP4b → WP5b → WP4c → WP5d | WP23b, WP23d | WP5a, WP4b |
 | [S4](S4-backstage-productions.md) | Backstage and Productions | wk 0 | WP3a → WP10s → WP3b → WP3c → WP8 → WP3i → WP11s | WP22a | — |

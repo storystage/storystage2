@@ -14,6 +14,7 @@ One row per spike, filled in as each one finishes; go/no-go is recorded per spik
 | **14.3 Voices** (decision 0068: the bundled speech engine) | **passed in CI** (Chromium, software); devices pending (#6) | Kokoro-82M with a GPL-free phonemiser: whisper's word error rate 0–5% across eight British voices; 1.9× slower than real time on 4 cores; 86 MB model. Piper and KittenTTS fail the licence check | **go for Kokoro**, with lines prepared in advance | **go**, with an American accent switch (British by default), 10 Nov 2026 ([record](../decisions/spike-14.3-voices.md)) |
 | **23.1 Projection bake** (WP23, may run before the release candidate) | **passed in CI** (Chromium, SwiftShader) | Box and building front: from the sweet spot, 99% of projector-lit pixels match the show (mean error 1.5–2.4 of 255); off to one side, 73–78%, as expected; hidden faces left unbaked; about 15 ms a frame | **go**, with the findings below | **go**, 8 Nov 2026 ([record](../decisions/spike-23.1-projection-bake.md)) |
 | **23.2 Pixera build script** (WP23, may run before the release candidate) | **run by hand** in Pixera Creator 26.1 on the owner's PC; the client's tests pass in CI | Media, timeline, layers to screens, clips at the media's length, Play, Pause and Stop cues at the right frames, saved as `.avp`; it plays, and the Pause cue stops at exactly 2 s. VP9 in WebM imports unattended; a PNG sequence needs someone to answer Pixera's frame-rate dialog; screens, projectors, the timeline's frame rate and calibration are manual | **go**, with VP9 at a constant frame rate for Pixera and the findings below | **go**, 21 Nov 2026, as a guided step in the Windows app (0072) ([record](../decisions/spike-23.2-pixera-build.md)) |
+| **23.10 MapMap** (WP23, the owner's request of 2 Dec 2026) | **run by hand** on the owner's PC; geometry unit-tested in CI | beta.1 on Windows draws nothing; its dev build opens StoryStage's project with the box's faces already mapped from the virtual projector, and plays H.264, VP9 and HAP; two players stay 1–3 frames apart | **go, as an addition to Pixera, once MapMap 1.0 is out**: an Export for MapMap (a project and one video per projector) in every version | **go** (2 Dec 2026): in the first update after the release candidate, built by S1 (0078) |
 | **24.3 Classroom relay** (option B; decided at M1) | **probe built, passing in CI over loopback**; the school-network test needs the owner | Loopback only so far, on Linux, Windows and macOS: a right code finishes and a wrong one is turned away; 226–406 Mbit/s, round trips under 0.1 ms (`docs/spikes/24.3-classroom-relay.md`) | **A** for the pilot; run the probe at the 1.11 visits; **C** ruled out | |
 | 1.9 AR | not started; **iPad-first** (decision 0042), needs the reference iPad (#6) | | | |
 
@@ -283,6 +284,50 @@ The first transcription after loading took longer (13.4 s for the quantised mode
 **Still by hand in Pixera (the operator guide, 23.7):** import each surface's model and make it a screen, named as in the package, before running the script, so the layers find their screens (the API can't create or import screens); create and place projectors (the API only sets existing ones); set the timeline's frame rate if wanted; answer the image-sequence dialog for PNG sequences; map projectors to outputs and calibrate.
 
 **Not covered:** real surfaces and projectors (23.5); HAP (the desktop app's FFmpeg sidecar, 23.6); Pixera's Watch Folder route for sequences; a multi-machine Pixera system (the API port was the local one).
+
+## 23.10 Projection mapping: MapMap as well as, or instead of, Pixera
+
+**Task:** a close look at MapMap 1.0.0-beta.1 (23 Nov 2026, GPL-3.0-or-later) as a destination for learners' projection exports: installing it in schools, which of 23.6's media it plays and keeps in step, whether StoryStage can write its project, how it sits beside 23.5, whether learners can use it, and the licence (the owner's request of 2 Dec 2026). Code: `spikes/23.10-mapmap/`.
+
+**How it works.** `bake-frames.ts` asks spike 23.1's page for five seconds of the box (`?surface=box&frames=150`) and writes each frame of its texture layout as a PNG, with the layout. `encode.ts` makes the media 23.6 might export, all 1024², a constant 30 fps and 150 frames: H.264 in MP4, VP9 in WebM, HAP in QuickTime, and H.264 with the frame number burnt in. `projects.ts` writes a MapMap project for each: **one source, the whole texture layout as one video, and a layer for each face that turns towards the projector**, a 2×2 mesh from the face's rectangle in the video to its corners in the projector's 1920×1080 picture, as 23.1's virtual projector sees them (`geometry.ts`, unit-tested). Every face plays from the same video, so no face can drift from another. `osc.ts` sends MapMap an OSC message on this computer. MapMap's source and issues were read at the tag through GitHub's API.
+
+**Results (2 Dec 2026; the owner's Windows PC, NVIDIA; MapMap 1.0.0-beta.1's Windows zip, and its dev branch as built by its own CI that morning, d0428cd2):**
+
+| | Result |
+|---|---|
+| Installing on Windows | A 35 MB zip with MapMap.exe and its Qt and FFmpeg DLLs: unzip and run, **no installer and no administrator**. The program isn't code-signed, so a zip downloaded in a browser meets SmartScreen's warning (inferred: this one came through GitHub's CLI, with no mark of the web) |
+| macOS, iPad, Chromebook | A universal dmg for macOS 13 or later, not tried (no Mac to hand); whether it's notarised is unknown. No iPad or Chromebook version |
+| **beta.1 on Windows** | **Draws no picture at all**: the box's video, a PNG still and the owner's own import by hand all stay black, with hardware or software OpenGL, and nothing in its log. No issue reports it; MapMap's Windows build has had little use |
+| **dev on Windows** | **Draws correctly.** Its drawing was rewritten with shaders after beta.1 ("Remove the legacy drawing calls", #621). Everything below is the dev build |
+| The project StoryStage wrote | **Opens with both faces in place**, the top and the front, the right way up, mapped from the one video where the virtual projector sees them, with nothing placed by hand. The right side faces away from this projector and isn't mapped, as 23.1 found (its finding 4). The dev build reads beta.1's format |
+| H.264 MP4, VP9 WebM, HAP | **All three show and play** through Qt Multimedia's FFmpeg back end (HAP decoded in software: "No HW decoder found"). A PNG still shows; image sequences aren't a source type |
+| Playing | The project opened paused; OSC `/mapmap/play` (or the Play button) started it. It loops |
+| Two players | Two sources of the same video, started together, stayed **one to three frames apart** (0.03–0.1 s) over several loops. Hence one video per projector, holding every face |
+
+**What MapMap is** (from its source and issues; see also spike 23.2's table for Pixera):
+
+| Area | MapMap 1.0.0-beta.1 |
+|---|---|
+| Mapping | Flat sources warped onto triangles, 2D meshes (a 2×2 mesh is a quad), and ellipses, on **one output window** (one projector, or one wide desktop). No surface model, no projectors, no calibration from a model, no edge blending |
+| Timing | No timeline or cues (open requests #170, #273, #543). Each video has its own player and loops by itself |
+| Sound | Each video plays its own sound; there's no separate sound source. So the soundtrack goes inside the show's video |
+| Project file | JSON (`.mmp`), undocumented in beta.1: every property a string except ids, a source's x and y, and vertices; media paths absolute; layers[0] on top. **Dev's beta.2 documents it** (`docs/project-format.md`), writes plain numbers, reads paths relative to the project file, and adds the output resolution; it reads beta.1's files. So the format changes before 1.0, but towards what an export needs |
+| Control | OSC over UDP 12345, from this computer only unless the operator allows the network: play, pause, rewind, layer and vertex moves, but not adding sources or layers, or opening and saving. An MCP server (off by default; HTTP on loopback with a token printed at launch; not in the Windows build) can do those. A missing file opens a modal "please locate" box |
+| Learners | Undo and an undo history, a full keyboard shortcut list, a welcome window, seven languages (English, French, German, Spanish, Portuguese, Chinese). No accessibility names on its controls; the manual is dated |
+| Health | Unmaintained from October 2022 to January 2026; then 286 commits in 2026, 198 of them in November, by its two original authors with Art Plus Code's support. 205 open issues, 3 open PRs. Its old mapmap.info domain now points elsewhere (#633): link to GitHub |
+| Licence | GPL-3.0-or-later. StoryStage ships none of its code and links none: it would only write a project file and media, as MapMap's own converters do. No statement covers the file format either way (not legal advice; D checks) |
+
+**Findings for WP23 (23.5, 23.6, 23.7, 23.9):**
+1. **StoryStage can export a show that opens in MapMap ready mapped.** StoryStage already knows each face's place in the texture (23.3) and where the virtual projector sees it (23.4), which are exactly a MapMap layer's two meshes. Pixera's API can't import a surface or place a projector (23.2), so this is the one route where the operator starts from a mapped show and only nudges corners to fit the real box.
+2. **It needs no API and no Windows-only step:** a project file and one video per projector, so every version could write it, the browser's included. The operator needs MapMap on Windows, macOS or Linux; not on an iPad or a Chromebook.
+3. **One video per projector, holding every face and the soundtrack.** MapMap has no timeline and separate players drift by a frame or more, so 23.6's export for MapMap should be one video per projector (the texture layouts of every surface that projector lights, packed together) with the sound inside it. H.264 in MP4 is the safe choice; VP9 and HAP also play.
+4. **Wait for MapMap 1.0, and write its documented format.** beta.1 draws nothing on Windows; the dev build does. Beta.2's format, with relative paths and the output size, is what an export should write; build it against 1.0 and test it on the reference Windows PC and a Mac first.
+5. **MapMap overlaps 23.5 (classroom projection).** It does per-face warping onto a box from a free program on the same desktop. 23.5 could stay as planned (corner-pin and mesh warp in the app, nothing else to install), become a whole-output corner-pin only, with per-face mapping in MapMap, or become "Open in MapMap". That's the owner's choice.
+6. **Fixed in spike 23.1:** its bake didn't move the ball and ring between frames (a render target drawn on its own doesn't update world matrices), so every frame was frame 0. Harmless to 23.1's check, which used one frame, but 23.6's export must update them; `place()` now does.
+
+**Still by hand:** the box on a real projector and a second display (MapMap's `-F` fullscreen output), with the corners nudged to fit; macOS; sound in the video.
+
+**Not covered:** multi-projector shows (one MapMap per projector, or one wide output); edge blending; MapMap 1.0 itself (not out yet); whether 11 to 18 year olds manage its interface, which needs a class.
 
 ## 14.3 Voices: the bundled speech engine
 

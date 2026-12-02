@@ -174,6 +174,24 @@ async function pixels(t: RenderTargetTexture): Promise<Uint8Array> {
   return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
 }
 
+/**
+ * A frame for spike 23.10 (MapMap): a PNG of the texture layout, top row first, with what the
+ * audience can't see left black rather than grey.
+ */
+function framePng(data: Uint8Array, size: number): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    const from = (size - 1 - y) * size * 4;
+    img.data.set(data.subarray(from, from + size * 4), y * size * 4);
+  }
+  for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
+  ctx.putImageData(img, 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
 /** An image of RGBA pixels (bottom row first, as WebGL reads them), for the page and the report. */
 function image(data: Uint8Array, size: number, label: string): string {
   const canvas = document.createElement('canvas');
@@ -305,6 +323,10 @@ async function run(engine: Engine, setup: Setup) {
     const t = frame / FPS;
     ball.position = setup.ball(t);
     ring.rotation = new Vector3(Math.PI / 2, 0, t * Math.PI);
+    // A render target drawn on its own doesn't update world matrices as scene.render() does,
+    // so without this every frame showed frame 0 (found by spike 23.10, 2 Dec 2026).
+    ball.computeWorldMatrix(true);
+    ring.computeWorldMatrix(true);
   };
   place(0);
   await draw(show);
@@ -376,6 +398,16 @@ async function run(engine: Engine, setup: Setup) {
     previewOff: image(previewOffPixels, PICTURE, `${label}: projected, from off to one side`),
   };
 
+  // Spike 23.10: `?frames=N` bakes N frames of the show, from the start, for MapMap.
+  const frameCount = Number(new URLSearchParams(location.search).get('frames') ?? 0);
+  const frames: string[] = [];
+  for (let f = 0; f < frameCount; f++) {
+    place(f);
+    show.render();
+    baked.render();
+    frames.push(framePng(await pixels(baked), ATLAS));
+  }
+
   const sorted = [...times].sort((a, b) => a - b);
   const result = {
     surface: setup.name,
@@ -389,6 +421,7 @@ async function run(engine: Engine, setup: Setup) {
     sweetSpot: compare(showPixels, previewPixels),
     offAxis: compare(showOffPixels, previewOffPixels),
     images,
+    ...(frameCount ? { frames, rects, quads: setup.quads, fps: FPS } : {}),
   };
   scene.dispose();
   return result;
@@ -407,7 +440,10 @@ async function main() {
     renderer: engine.getGlInfo().renderer,
     surfaces: results,
   };
-  const forPage = { ...result, surfaces: results.map(({ images: _, ...r }) => r) };
+  const forPage = {
+    ...result,
+    surfaces: results.map(({ images: _, ...r }) => ({ ...r, frames: undefined })),
+  };
   out.textContent = JSON.stringify(forPage, null, 2);
   (window as unknown as { spikeResult: unknown }).spikeResult = result;
   engine.dispose();
