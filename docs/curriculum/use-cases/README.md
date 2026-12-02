@@ -3,7 +3,7 @@
 Nine lesson sequences built on the curriculum mapping ([../mapping.md](../mapping.md), section 6) and the curriculum arc templates ([../arc-templates.md](../arc-templates.md)). Between them they cover all four UK nations and ages 6 to 13.
 
 - **Workplan:** 16.6, "6–10 classroom use cases with lesson outlines (C drafts; U reviews with teachers)". They feed the teacher guide (19.2) and the pilot (WP19).
-- **Status:** draft, for the owner to review with teachers. The timings are estimates, to be tested in the pilot. Brought up to date on 29 Nov 2026 with sound (decision 0076) and the bundled voices (0068): each use case now says where voices, music and sound effects help. Use case 9 was added on 2 Dec 2026 to fill the progression map's gaps (variables, and events as input); its lessons 2 and 3 wait on blocks being built.
+- **Status:** draft, for the owner to review with teachers. The timings are estimates, to be tested in the pilot. Brought up to date on 29 Nov 2026 with sound (decision 0076) and the bundled voices (0068): each use case now says where voices, music and sound effects help. Use case 9 was added on 2 Dec 2026 to fill the progression map's gaps (variables, and events as input), with the maths and tests, scene variables and random whole number built for it (7.18).
 - **Licence:** CC BY 4.0 (decision 0041). Teachers may copy and adapt them.
 
 ## The nine

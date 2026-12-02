@@ -2,7 +2,13 @@
 
 A computing sequence in which the viewer takes part. A gatekeeper thinks of a number, the viewer guesses it with the number keys, and the gatekeeper answers each guess. Learners use events for input, **if** to choose a reply, tests and maths on numbers, and a variable that remembers.
 
-**Waiting on the build.** Three things this use case needs are being built (the owner's decision, 2 Dec 2026): the maths and tests at the end of a value's menu (**maths**, **compare**, and **and, or, not**, with **joined to** for words, which puts words and numbers together), a scene variable, and **random whole number**. Lesson 1 works today but for **joined to**; lessons 2 and 3 need all three. The words in "quotes" below are the program's own. In the Tiles editor the maths and tests are in (the Blocks editor follows); the others are on their way. **[Open: the scene variable's words are as agreed with S5; check them once it is built.]**
+**Where to find the new blocks.** Three things this use case uses were built for it (the owner's choice of 2 Dec 2026, workplan 7.18):
+
+- **The maths and tests:** on every object's **Questions** tab, in both editors, grouped as **maths**, **compare**, **and, or, not** and **words** (**joined to**, which puts words and numbers together). In the Tiles editor they are also at the end of a value's menu. Each asks for its first value, then its second.
+- **A scene variable:** the code's **New** menu, **Scene variable…**. Once a scene has one, the **Scene variables** menu beside **New** changes what it starts as, renames it or removes it.
+- **random whole number:** on the scene's **Questions** tab, under **chance**.
+
+The words in "quotes" below are the program's own.
 
 | | |
 |---|---|
@@ -38,7 +44,7 @@ A computing sequence in which the viewer takes part. A gatekeeper thinks of a nu
 ## Lesson 2: choose a reply
 
 1. For now, the secret number is 7. Ask: "What should the gatekeeper say if you press 7? If you press 3? 9?" Write the three answers as a plain-words plan.
-2. In the key's listener, build **if** "number = 7" (from the condition's menu, **compare**; it asks for the first value, then the second): the gatekeeper says "Right!". In **else**, put another **if**, "number < 7": "Higher!", and its **else**: "Lower!".
+2. In the key's listener, build **if** "number = 7" (from **compare**; it asks for the first value, then the second): the gatekeeper says "Right!". In **else**, put another **if**, "number < 7": "Higher!", and its **else**: "Lower!".
 3. **Test every path.** Before rehearsing, each pair writes a test table: a key to press, the reply they expect, the reply they got. At least one guess for each reply, and the edges (1, 6, 7, 8, 9). Then rehearse and fill it in.
 4. Add a **play** block in each branch: a chime for right, a short buzz for wrong. Where does it go: before the reply, after it, or in place of it? Predict, rehearse and listen.
 

@@ -28,7 +28,7 @@ The map puts the use cases in an order a school can follow from Year 1 to Year 6
 
 - **Start with use case 1.** It starts the habit every later lesson relies on: plan in the Storyboard, then build, then check.
 - **Use case 2 is the computing core.** It needs no other subject, so it fits any computing slot in Years 3–4.
-- **Use case 9 is the computing core at stage C,** building on use case 2: the viewer takes part, an **if** chooses the reply, and a variable remembers. Its lessons 2 and 3 wait on blocks being built.
+- **Use case 9 is the computing core at stage C,** building on use case 2: the viewer takes part, an **if** chooses the reply, and a variable remembers.
 - **Mixed-age classes:** use the use case for the younger end, and give older pupils its stretch.
 - **Before the first lesson,** learners can follow the guided film **Plan your first frame** in **Learn** (about 15 minutes). Learn's films teach the controls, so lessons can spend their time on the story and the code.
 
