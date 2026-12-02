@@ -44,6 +44,7 @@ import {
   sceneType,
   type ModelName,
 } from './characters.ts';
+import { paletteLines } from './scriptLines.ts';
 import { InputsMenu } from './InputsMenu.tsx';
 import { NewMethod } from './NewMethod.tsx';
 import { NEW_VARIABLE, SceneVariables, type VariableDialog } from './SceneVariables.tsx';
@@ -205,6 +206,10 @@ export function CodeEditor({
     [filmWords, hasShelf, setPicking],
   );
   const [player] = useState(devicePlayer);
+  // The scene's dialogue lines, for the palette's "from the script" (spec 06, 4.1): the same array
+  // until the script changes.
+  const script = p.script;
+  const lines = useMemo(() => paletteLines(script, scene), [script, scene]);
   const methods = codeTabs(p, scene);
   // Opened to show a block: its method first. Each reveal opens the editor afresh (a new key).
   const [chosen, setChosen] = useState<Key | null>(() =>
@@ -403,6 +408,7 @@ export function CodeEditor({
                 host={host}
                 target={target}
                 tab={tab}
+                lines={lines}
                 focus={reveal && m.id === chosen ? reveal : null}
                 handoff={handoff}
                 sounds={sounds}
@@ -415,6 +421,7 @@ export function CodeEditor({
                 host={host}
                 target={target}
                 tab={tab}
+                lines={lines}
                 focus={reveal && m.id === chosen ? reveal : null}
                 handoff={handoff}
                 sounds={sounds}

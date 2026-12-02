@@ -107,6 +107,31 @@ test('a block from the palette asks for its words, then is one undo step', async
   await expect(page.locator('.pr-workspace')).not.toContainText('Hello from the palette');
 });
 
+test('a script line from the palette goes in whole, as one undo step (spec 06, 4.1)', async ({
+  page,
+}) => {
+  await openCode(page);
+  // The penguin's palette has scene 1's line "from the script", after "say, think".
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
+  const flyout = page.locator('.blocklyFlyout');
+  await expect(flyout).toContainText('from the script');
+  const line = flyout.locator('[data-callee="line:l2"]');
+  await expect(line).toBeVisible();
+  const last = (await block(page, main.body.at(-1)!.id).boundingBox())!;
+  await drag(page, line, { x: last.x + 8, y: last.y + last.height + 6 });
+  // Nothing to ask: its words and its line come with it.
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(undoButton(page)).toHaveText(/^Undo: .*speak line Oh no, the ice is moving!/);
+  await expect(
+    page.locator('.pr-workspace .blocklyBlock:not(.blocklyFlyout .blocklyBlock)', {
+      hasText: 'Oh no, the ice is moving!',
+    }),
+  ).not.toHaveCount(0);
+  await undoButton(page).click();
+  await expect(undoButton(page)).not.toHaveText(/speak line/);
+});
+
 test('a block dropped outside the method goes back, and the learner hears why', async ({
   page,
 }) => {

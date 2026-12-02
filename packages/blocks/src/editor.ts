@@ -31,6 +31,7 @@ import {
   newLocal,
   type MenuChange,
   type NameInScope,
+  type PaletteLine,
   type PaletteTab,
   type VARIABLE_TYPES,
 } from '@storystage/story-api/editing';
@@ -218,6 +219,12 @@ export type VariableType = (typeof VARIABLE_TYPES)[number];
 export interface BlocksEditor extends CodeEditor {
   setPalette(target: Expression, tab: PaletteTab): void;
   /**
+   * The open scene's dialogue lines, in script order, from the studio: the palette offers each as
+   * a ready-made speak line under "from the script" (spec 06, 4.1). Give the same array until the
+   * script changes.
+   */
+  setScriptLines(lines: readonly PaletteLine[]): void;
+  /**
    * Scrolls the palette so the block drawn by `el` is in view, for Learn's Show me where: the
    * palette is Blockly's flyout, which the page can't scroll. False if `el` isn't in the palette.
    */
@@ -322,6 +329,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   const highlights = new Map<HighlightKind, readonly HighlightMark[]>();
   let target: Expression = THE_SCENE;
   let tab: PaletteTab = 'actions';
+  let lines: readonly PaletteLine[] = [];
   /** While the cascade asks about a dropped block, the workspace waits. */
   let asking = false;
   /** The block last picked up, by pointer or Blockly's move (M), until its drag is settled. */
@@ -495,7 +503,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   function updatePalette() {
     if (!ws || !host) return;
     const self = typeOf(host.program(), owner);
-    if (self) ws.updateToolbox(toolboxFor(host.program(), target, self, tab) as never);
+    if (self) ws.updateToolbox(toolboxFor(host.program(), target, self, tab, lines) as never);
     quietPalette(ws);
   }
 
@@ -936,7 +944,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
         theme: storyTheme(),
         // Screen 02's dotted workspace; the stylesheet gives the dots their colour.
         grid: { spacing: 20, length: 1, colour: '#3D342C', snap: false },
-        toolbox: self ? (toolboxFor(host.program(), target, self, tab) as never) : undefined,
+        toolbox: self ? (toolboxFor(host.program(), target, self, tab, lines) as never) : undefined,
         trashcan: false,
         sounds: false,
         move: { scrollbars: true, drag: true, wheel: true },
@@ -987,6 +995,12 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     setPalette(next: Expression, nextTab: PaletteTab) {
       target = next;
       tab = nextTab;
+      updatePalette();
+    },
+
+    setScriptLines(next: readonly PaletteLine[]) {
+      if (next === lines) return;
+      lines = next;
       updatePalette();
     },
 

@@ -27,6 +27,7 @@ vi.mock('@storystage/blocks', () => ({
       unmount: () => blocks.leaving ?? view,
       openMethod: () => {},
       setPalette: () => {},
+      setScriptLines: () => {},
       highlight: () => {},
       focus: (node?: NodeId) => blocks.focused.push(node),
       selection: () => view.selection,
