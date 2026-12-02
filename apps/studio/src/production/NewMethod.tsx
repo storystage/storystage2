@@ -49,6 +49,8 @@ export interface NewMethodProps {
   character?: Character | null;
   /** The editor showing, which the edits come from. */
   source?: EditorId;
+  /** Opens the dialog for a new scene variable (7.18), offered when given. */
+  onNewSceneVariable?: () => void;
 }
 
 type Making = 'procedure' | 'function' | 'move' | 'question';
@@ -74,6 +76,7 @@ export function NewMethod({
   onAdded,
   character = null,
   source = 'blocks',
+  onNewSceneVariable,
 }: NewMethodProps) {
   const themeStyle = useThemeStyle();
   const [making, setMaking] = useState<Making | null>(null);
@@ -203,6 +206,7 @@ export function NewMethod({
             onAction={(key) => {
               const k = String(key);
               if ((MAKING as readonly string[]).includes(k)) start(k as Making);
+              else if (k === 'sceneVariable') onNewSceneVariable?.();
               else listen(k.slice('event:'.length));
             }}
           >
@@ -213,6 +217,11 @@ export function NewMethod({
               <MenuItem id="function" className="sb-menu-item">
                 {words.t('production.newFunction')}
               </MenuItem>
+              {onNewSceneVariable && (
+                <MenuItem id="sceneVariable" className="sb-menu-item">
+                  {words.t('production.newSceneVariable')}
+                </MenuItem>
+              )}
             </MenuSection>
             {character ? (
               <MenuSection>
