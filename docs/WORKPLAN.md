@@ -46,7 +46,7 @@ A production can also be shown **in AR as a play**: on a table or life-size, wit
 | Product | StoryStage 2: a rewrite on web technology, keeping the ideas, the Prompter design and (subject to licence) Alice's own models | 17 Oct 2026 |
 | Start | Immediately | 17 Oct 2026 |
 | Delivery | Tauri 2 apps on Windows, macOS, iPad (iOS) and Chromebook (Android, where allowed), all with the Prompter. A browser version on any device, with the Prompter switched off. Linux is not in the first release (decided 18 Oct 2026) | 17 Oct 2026; Linux dropped 18 Oct 2026 |
-| Not before the release candidate | WP20 (pathway), WP21 (AR design mode), WP22 (AR for audiences) and WP23 (projection mapping) start only after the release candidate. Their spikes (1.9, 23.1, 23.2, 23.10) may run earlier | 18 Oct 2026 |
+| Not before the release candidate | WP20 (pathway), WP21 (AR design mode), WP22 (AR for audiences) and WP23 (projection mapping) start only after the release candidate. Their spikes (1.9, 23.1, 23.2, 23.10) may run earlier, and Export for MapMap (23.11) comes in the first release's first update after the release candidate (0078) | 18 Oct 2026 |
 | API key | The user's or school's own key, in the OS secure store (Credential Manager, Keychain, Android Keystore). Claude requests are sent from the app's native layer, so web code never sees the key. Never stored in a settings file. No StoryStage server | 17 Oct 2026 |
 | UI | React + TypeScript | 17 Oct 2026 |
 | 3D | Babylon.js (Apache-2.0), WebGL2, with WebGPU where available | 17 Oct 2026 |
@@ -191,7 +191,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 42 of 73 items finished and 21 more started:
+**As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 43 of 74 items finished and 20 more started:
 
 - **Release candidate:** week 8 (14 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Pilot ends:** week 15 (1 Feb 2027). The plan says week 24.5 (9 Apr 2027).
@@ -277,7 +277,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP8 | Scenes, running order, save and open (8.2–8.5) | Productions | WP8f, WP5a, WP6, WP0s | 3 | wk 8.5 (18 Dec 2026) | 2 | 0.1 (8 Nov) |
 | WP23a | Projection spike: surface bake renderer, Pixera build script (23.1, 23.2) | Projection | WP5a, WP6 | 2 | wk 8.5 (18 Dec 2026) | 13 | 2 (8–21 Nov) |
 | WP7 | Production stage and Code editor, Blockly option B | Interface | WP5a, WP6, WP12b, WP4b | 4 | wk 10.5 (1 Jan 2027) | **0 (critical)** | 1.4 (8–17 Nov) |
-| WP23e | MapMap spike: as well as, or instead of, Pixera (23.10) | Projection | WP23a | 1 | wk 10.5 (1 Jan 2027) | 18 | started 2 Dec; ends about 10 Dec |
+| WP23e | MapMap spike: as well as, or instead of, Pixera (23.10) | Projection | WP23a | 1 | wk 10.5 (1 Jan 2027) | 15 | 0.1 (2 Dec) |
 | WP14b | Speak line and narration (14.3) | Prompter and speech | WP14a, WP4b | 3 | wk 10.5 (1 Jan 2027) | 3 | started 8 Nov; ends about 4 Dec |
 | WP4c | Character actions, animation, faces (4.5, 4.6) | Stage | WP4b, WP5b, WP3c | 4 | wk 10.5 (1 Jan 2027) | 2 | 1 (8–14 Nov) |
 | WP11s | Sound: the Backstage shelf and importing sound files (11.7) | Backstage | WP3c, WP8 | 2 | wk 11.5 (7 Jan 2027) | 3 | 1.4 (21–30 Nov) |
@@ -304,6 +304,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP20 | Pathway: Unreal, Unity, Godot export; guide; MetaHuman trial | Beyond | WP4a, WP8, RC | 6 | wk 18.5 (26 Feb 2027) | 5 | forecast: 14 Dec to 25 Jan |
 | WP19 | Pilot in schools (19.3, 19.4) | Curriculum and legal | RC, WP16b, WP17b, WP19a, WP16c | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 21 Dec to 1 Feb |
 | WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 5 | forecast: 14 Dec to 4 Jan |
+| WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 8 | forecast: 14 Dec to 4 Jan |
 | WP23c | Classroom projection: full-screen warped output (23.5) | Projection | WP23b, WP15a | 1.5 | wk 21.5 (18 Mar 2027) | 6.5 | forecast: 4 Jan to 15 Jan |
 | WP23d | Export for projection and Export to Pixera, flash check, guide (23.6–23.9) | Projection | WP23b, WP11a, WP11b | 3 | wk 21.5 (18 Mar 2027) | 5 | forecast: 4 Jan to 25 Jan |
 | WP22b | AR player, AR staging, Export for AR (22.5–22.7) | AR | WP22a, WP21, WP11b, WP10a | 3 | wk 24.5 (9 Apr 2027) | **0 (critical)** | forecast: 25 Jan to 15 Feb |
@@ -402,6 +403,7 @@ gantt
     WP23a Projection spike - surface bake renderer, Pixera build script :WP23a, 2026-12-18, 14d
     WP23e MapMap spike - as well as, or instead of, Pixera :WP23e, 2027-01-01, 7d
     WP23b Projection stage - surfaces, virtual projectors, preview :WP23b, 2027-02-26, 21d
+    WP23f Export for MapMap, with a first projection stage :WP23f, 2027-02-26, 21d
     WP23c Classroom projection - full-screen warped output :WP23c, 2027-03-18, 10d
     WP23d Export for projection and Export to Pixera, flash check, guide :WP23d, 2027-03-18, 21d
     section AR
@@ -1057,9 +1059,9 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 
 ### WP23: Projection mapping and Export to Pixera
 **Objective:** a projection mapping pathway: learners stage their production on a real object (a model, a wall, a building front), preview it with virtual projectors, project it in the classroom, and export it for professional software, with Pixera as the flagship destination.
-**Depends on:** WP5a and WP6.5 for the spikes (23.1, 23.2), and spike 23.1 for the MapMap spike (23.10), which may run before the release candidate; the release candidate, WP8 and WP12 for the Projection stage (23.3, 23.4); WP15.1 for classroom output (23.5); WP11.3 and WP11.1 for the exports (23.6–23.9).
+**Depends on:** WP5a and WP6.5 for the spikes (23.1, 23.2), and spike 23.1 for the MapMap spike (23.10), which may run before the release candidate; spikes 23.1 and 23.10, WP5a and WP11.3 for Export for MapMap (23.11), in the first update after the release candidate (0078); the release candidate, WP8 and WP12 for the Projection stage (23.3, 23.4); WP15.1 for classroom output (23.5); WP11.3 and WP11.1 for the exports (23.6–23.9).
 <!-- schedule:wp23 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP23a after WP5a, WP6; WP23b after WP23a, WP8, WP12b, RC; WP23c after WP23b, WP15a; WP23d after WP23b, WP11a, WP11b; WP23e after WP23a.
+**Schedule items** (`tools/plan/schedule.yaml`): WP23a after WP5a, WP6; WP23b after WP23a, WP8, WP12b, RC; WP23c after WP23b, WP15a; WP23d after WP23b, WP11a, WP11b; WP23e after WP23a; WP23f after WP23e, WP5a, WP11a, RC.
 <!-- /schedule:wp23 -->
 
 **What Pixera needs** (from its documentation, October 2026):
@@ -1107,6 +1109,14 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
     - **Licence:** StoryStage ships none of MapMap's code and links none, and writes only a project file and media; D checks that position, and the licence audit records it.
 
     The report goes in `docs/decisions/spike-23.10-mapmap.md`, with a box from 23.1's renderer mapped and played from MapMap on a second display, each finding against Pixera's, and a recommendation for the owner's decision record: Export for MapMap in 23.6, 23.7 and 23.9, MapMap instead of Pixera for some versions, or MapMap only in the pathway guide. (C; U provides the PC, a second display or projector, and a Mac if one is to hand)
+- [ ] 23.11 **Export for MapMap** (0078; S1, in the first release's first update after the release candidate; S3 reviews the stage parts), with the first projection stage it needs:
+    - surfaces: a box and a wall, in metres, with the texture layout of 23.1 (the rest of 23.3 waits);
+    - one virtual projector: position, aim, throw ratio and a 16:9 resolution, and which faces it lights (the rest of 23.4 waits);
+    - the bake from 23.1, frame by frame as the film plays, into one video per projector holding every face it lights, with the soundtrack, at the film's frame rate (H.264 in MP4);
+    - a MapMap project beside it: a layer for each face, mapped from its place in the video to where the virtual projector sees it, named as the face, with paths relative to the project, in MapMap's documented format (1.0's, or beta.2's until 1.0 is out);
+    - a one-page guide: open the project in MapMap, put the output on the projector, press Play, and nudge each face's corners to fit.
+
+    Every version writes it. Tested with MapMap on the reference Windows PC. (C)
 
 **Done when:** a three-scene production is projected onto a model box in a classroom from the desktop app; Export to Pixera from the Windows app, with the guide, builds a working timeline in Pixera Creator; and the flashing check catches a test clip that flashes at 5 Hz.
 

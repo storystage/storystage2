@@ -1,6 +1,6 @@
 # Spike 23.10: MapMap as well as, or instead of, Pixera
 
-- **Status:** proposed by S1 on 2 Dec 2026; the owner's decision is pending.
+- **Status:** decided: **go** (owner, 2 Dec 2026). Proposed by S1 on 2 Dec 2026.
 - **Evidence:** `docs/spikes/REPORT.md`, section 23.10; code in `spikes/23.10-mapmap/`.
 
 ## Proposal
@@ -20,4 +20,6 @@ For S3's exports (23.6, 23.7, 23.9), from the findings:
 
 ## Owner decision
 
-Pending.
+Go, as an addition to Pixera, with two changes: Export for MapMap ships in the first release's first update after the release candidate, built against MapMap's documented format (1.0's, or beta.2's until 1.0 is out) and tested on Windows; and 23.5 stays as planned. S1 builds it ([0078](0078-export-for-mapmap.md)).
+
+Recorded by S1 from the owner's answers in the S1 session, 2 Dec 2026.
