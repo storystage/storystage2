@@ -27,6 +27,42 @@ The studio's **Settings › Help and guides** (decision 0077, 12.6) links to two
 
 Both pages must be up before the pilot (M7). Until then the links in a release-candidate build lead nowhere, so those builds stay with the project team.
 
+## The site's structure (decision 0079)
+
+The owner's site plan of 2 Dec 2026 sets the menu:
+
+- **How it works**
+- **For schools**
+- **For families**
+- **Screening room:** a link to the curated YouTube playlist
+- **Resources:** lesson plans, tutorials, the FAQ, the teacher guide and the teacher pack
+- **About**
+- a filled **Download** button
+
+The footer links to the policy pages.
+
+The drafts here map onto it like this:
+
+- `index.md` is Home.
+- `download.md` is Download.
+- `set-up.md` sits under For schools and For families.
+- `teacher-guide/` and `teacher-pack/` sit under Resources in the menu, but stay top-level pages (see Fixed addresses).
+- `privacy.md` and `credits.md` go in the footer.
+- `feedback.md` becomes Contact.
+
+**Still to draft:**
+
+- How it works
+- For schools (leaders, IT and data protection)
+- For families
+- Screening room
+- Resources
+- About
+- "StoryStage and other tools"
+- the cookie statement, accessibility statement, safeguarding page, terms of use and IT requirements (19.10)
+
+**Releases:** label each feature with its release. Films are in the first release. Export for MapMap comes in the first update after the release candidate (0078). AR and the rest of projection mapping come in release 1.1.
+
 ## Where it goes (decision 0046)
 
 - **The website, `storystage.org`,** is the existing WordPress site on Bluehost, built with Elementor. Each reviewed page here becomes a WordPress page, updated through WPVibe. The `title` and `description` in each page's header block become the page title and its meta description, and `order` its place in the menu.
@@ -38,8 +74,8 @@ Both pages must be up before the pilot (M7). Until then the links in a release-c
 
 The site makes the same promises as the app, so it has to keep them:
 
-- **No analytics, no tracking, no adverts, no cookies for visitors.** Then it needs no cookie banner. (WordPress sets cookies only for people logged in to edit the site.)
-- **Nothing loaded from third parties:** fonts and images are served from the site itself (the app's fonts are bundled, decision 0031), and there are no embedded videos or social media widgets. Links to other sites are plain links.
+- **No tracking, no adverts, no cookies for visitors.** The only count of visitors is cookieless analytics hosted on the site itself: no identifier carried across visits, no IP addresses kept, and nothing sent elsewhere (decision 0079). With no non-essential cookies, the site needs no cookie banner. (WordPress sets cookies only for people logged in to edit the site.)
+- **Nothing loaded from third parties:** fonts and images are served from the site itself (the app's fonts are bundled, decision 0031), and there are no embedded videos or social media widgets. Links to other sites are plain links: so are the mailing list's sign-up page and the Screening room's YouTube playlist (0079).
 - **Accessible:** WCAG 2.2 AA, like the app (CLAUDE.md rule 7), with text alternatives for every picture, and a page that works with the keyboard alone.
 - **Plain words:** UK English, short sentences, product terms used exactly (Storyboard, Production stage, Screening room, Backstage, Cast, Props, Set, Backdrops, the Prompter, Rehearse, frame, shot, Talk to type, Speech, Music, Sound FX), and button names as the app shows them. The site is for adults, so it may say "AI" and, once, that Anthropic calls the Claude key an "API key"; the app never does.
 - **No promises ahead of the decisions.** Anything still open is marked like this: **[Open: what is waiting, and the workplan item]**. Remove the mark when the decision lands.
@@ -49,7 +85,7 @@ The site makes the same promises as the app, so it has to keep them:
 
 WordPress, Elementor and Bluehost's own plugins can quietly break the rules above. Check, and fix where needed:
 
-1. **Plugins:** no statistics or analytics plugins (for example Jetpack Stats, Site Kit, MonsterInsights), no marketing or chat widgets, nothing that adds a cookie banner. Bluehost installs some plugins by default; review them.
+1. **Plugins:** no statistics or analytics plugins that set cookies or send data elsewhere (for example Jetpack Stats, Site Kit, MonsterInsights), only the cookieless analytics chosen under 0079; no marketing or chat widgets, nothing that adds a cookie banner. Bluehost installs some plugins by default; review them.
 2. **Elementor:** switch off Google Fonts loading (Elementor › Settings › Advanced) and Font Awesome from a CDN, and host the fonts on the site.
 3. **Theme:** no Google Fonts or other external loads in the theme.
 4. **Comments, emojis and embeds:** comments off; WordPress's emoji and oEmbed scripts off if they load from elsewhere.
@@ -61,3 +97,5 @@ The site isn't connected to WPVibe yet; connecting it is a one-click authorisati
 
 - The contact address for the site (privacy questions, problem reports, schools): **feedback@storystage.org** (decision 0063; live since 28 Nov 2026).
 - Connecting `storystage.org` to WPVibe, and setting up the `app.storystage.org` subdomain on Bluehost, when the first pages and builds are ready.
+- The mailing-list service (19.11) and the cookieless analytics (0079).
+- The footer's legal line: who provides StoryStage, and a registered office if it's a company. It waits for the decision on who releases StoryStage.

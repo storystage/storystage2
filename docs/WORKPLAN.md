@@ -922,7 +922,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [ ] 17.3 **Data protection impact assessment (DPIA)** and a review against the ICO Children's code's 15 standards. Covers the Prompter's data flow to Anthropic under the user's account, scene pictures, speech (on device), shared devices and the Prompter route (WP24.2, 24.3), the AR camera (WP21.5), AR packs and mixed-reality films (WP22.8, 22.9), the editor study (WP7.13, 19.5–19.6), Drive/OneDrive and app-store privacy labels. (C drafts; U approves)
 - [ ] 17.4 Privacy notice and the set-up wizard's consent text, updated from StoryStage 1. (C drafts; U approves)
 - [ ] 17.5 Anthropic's terms for products used by under-18s (carried over from StoryStage 1 WP15.3), reflected in the wizard. (C researches; U decides)
-- [ ] 17.6 Trade mark clearance for StoryStage (carried over from StoryStage 1 WP15.2). (U)
+- [ ] 17.6 Trade mark clearance for StoryStage (carried over from StoryStage 1 WP15.2), and for the strapline "Picture it. Code it. Screen it." before the website launches (0079). (U)
 - [ ] 17.7 **EA and the Sims 2 models:** in the same email to CMU (17.1), ask whether EA's permission for the Sims 2 assets can extend to StoryStage 2. The Alice 3.0 Art Gallery Licence allows redistribution only "without modification" and "solely with programs written with Alice 3.0", for non-commercial use. StoryStage 2 is non-commercial but has no Alice code and would convert the models, so it needs EA's written permission. Plan without the Sims models unless that permission arrives. (C drafts; U sends)
 - [ ] 17.8 **Storybook characters:** before commissioning (WP3.6), check each candidate for remaining rights:
     - copyright in later illustrations or adaptations (for example, Winnie-the-Pooh: Milne's text enters the UK public domain on 1 Jan 2027, but Shepard's illustrations are protected until 1 Jan 2047, and Disney holds UK trade marks);
@@ -953,13 +953,50 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 <!-- schedule:wp19 -->
 **Schedule items** (`tools/plan/schedule.yaml`): WP19a after WP12a; WP19 after RC, WP16b, WP17b, WP19a, WP16c.
 <!-- /schedule:wp19 -->
-- [ ] 19.1 Website pages on `storystage.org` (the WordPress site, decision 0046): download links per device, the browser version, a set-up guide for keys and the school lock, privacy, credits. (C drafts; U publishes)
+- [ ] 19.1 Website pages on `storystage.org` (the WordPress site, decision 0046), following the owner's site plan (0079). Drafts in `website/`. (C drafts; U publishes)
+    - **Home.**
+    - **How it works:** the three stages, the Prompter, devices, and the three ways to premiere, each labelled with the release that brings it.
+    - **For schools:** teachers, school leaders, IT and data protection (with the DPIA), the curriculum, and Join the pilot.
+    - **For families.**
+    - **Screening room** (19.12).
+    - **Resources:** lesson plans, tutorials, the FAQ, a fair "StoryStage and other tools" page (dated and sourced), and the teacher guide and teacher pack, which stay top-level pages at their fixed addresses.
+    - **About.**
+    - **Download:** the visitor's own device first, then every platform, the browser version and managed install. Until the files are out, it shows the release date and a sign-up (19.11).
+    - **Elsewhere:** the set-up guide for keys and the school lock, credits, and the footer's policy pages (19.10).
 - [ ] 19.2 Teacher guide: the three tabs, the storyboard rule, the Prompter modes, the curriculum use cases. (C)
 - [ ] 19.3 Recruit 2–3 schools across at least two UK nations, plus at least one after-school club. Ask each whether it would fund a Prompter key, and which Prompter route (24.3) suits it. (U)
 - [ ] 19.4 Feedback form, issue templates, and triage into the next release. (C)
 - [ ] 19.5 **Editor study design**, pre-registered before the pilot starts and co-designed with the pilot teachers: the research questions; the study tasks (WP7.13); measures that don't favour either editor by design: **task success** (the program reaches a checkable end state, checked automatically by the runtime), time to success, help requests, undo rate, switches, preference and teacher views (an "error" means an observably wrong end state, not an invalid edit, since Tiles prevents invalid edits by construction); a default editor set per class and alternated between classes; and the **decision rule**, including the cost of maintaining two editors (for example: keep both only if each clearly suits a different group; otherwise keep the one with higher task success and faster time to success, then preference; an editor that fails the accessibility checks can't be the only one). Ideally reviewed by a university partner. (C drafts; U approves with the teachers)
 - [ ] 19.6 **Consent and ethics:** information sheets for learners, parents and teachers; parental consent for under-16s; how to withdraw; data retention. Covered in the DPIA (WP17.3). Consider an academic partner for ethical review. (C drafts; U approves)
 - [ ] 19.7 Run the study in the pilot schools, collect the exported logs and the questionnaire answers, and interview the teachers. (U, with C preparing materials)
+- [ ] 19.9 **Build the site in Elementor** (0079), before the pilot (M7), when the teacher guide and the teacher pack must be up at their fixed addresses. (C drafts through WPVibe once the site is connected; U approves and publishes)
+    - **The build:**
+        - Hello Elementor with Flexbox containers.
+        - The global kit from the brand pack: colours, buttons, and Poppins and Inter served from the site itself.
+        - The header: logo, six links, the Download button and a skip link.
+        - The footer: four columns, GitHub, the news sign-up link, and the legal line once the provider is decided.
+        - The homepage's sections, each saved as a template.
+        - The hero's animated logo, which stops when the visitor asks for reduced motion.
+    - **Before launch:**
+        - the pre-publish check in `website/README.md` (nothing loaded from third parties, no cookies for visitors);
+        - WCAG 2.2 AA;
+        - a check at 360 px wide, and on an iPad and a Chromebook;
+        - the largest paint under 2.5 s on 4G;
+        - every claim matching the release.
+    - **Elementor Pro** only if the free header and footer fall short. (U)
+- [ ] 19.10 **Policy pages, reviewed before launch** (0079). Children will visit the site, so the ICO's Children's code applies: sign-ups are for adults, and nothing tracks visitors. (C drafts; U approves, with advice where needed)
+    - The privacy notice (17.4) and the DPIA (17.3), brought up to date for the mailing-list service, the cookieless analytics and the Screening room playlist.
+    - A short cookie statement.
+    - An accessibility statement.
+    - A safeguarding page.
+    - Terms of use.
+    - IT requirements.
+- [ ] 19.11 **Mailing list** (0079): one list, or a group each, for pilot interest, news and the release date. The site links to the service's own sign-up page and never embeds its form. (U chooses the service; C writes the sign-up words and the privacy text)
+    - The owner chooses the service, checking its processor terms, where it keeps data, and double opt-in.
+- [ ] 19.12 **The Screening room playlist** (0079). (C drafts; U curates)
+    - A page for teachers and families: how to publish a film on a school's or a parent's YouTube channel, with the permission of parents or guardians and teachers (YouTube's age rules apply); what to leave out of the film, its title and its description (full names and other personal details); how to send the link; and how to ask for a film to come off the playlist.
+    - The project's checklist for adding a film.
+    - The playlist, linked from the site, never embedded.
 - [ ] 19.8 **Analysis and decision:** a short report against the decision rule, and a decision record in `docs/decisions/`. Plan the removal or the long-term support of the other editor in release 1.1. (C analyses; U decides)
 
 **Done when (M12):** the pilot schools have used StoryStage 2 with a class, their feedback is triaged, and the editor decision is recorded.
