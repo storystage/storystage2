@@ -35,6 +35,7 @@ bases:
   bundled voices: Decision 0068 (8 Nov 2026) adds a bundled speech engine, chosen by a spike, to WP14b's one-week speak line block.
   Alice depth: S1's estimate (25 Nov 2026) for the work decisions 0073 to 0076 added on 21 Nov, from how long items of a similar size have taken.
   Learn and teacher pack: D's estimate (29 Nov 2026) for decision 0077, from the mock-up's four guided films and the teacher guide's pace; checked by S1 on 30 Nov against Learn's first pull requests (#830 and the drop hint).
+  learner values: S6's estimate (2 Dec 2026) for the owner's choice of 2 Dec (7.18), a random whole number, maths and tests in both editors' value menus and a scene variable, from how long 7.14 took in both editors.
   Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
 
 items:
@@ -465,6 +466,14 @@ items:
     after: [WP11s, WP7, WP7c]
     started: 2026-11-21
     finished: 2026-11-29
+  - id: WP7m
+    label: Values a learner can work out (7.18)
+    lane: Interface
+    who: C
+    weeks: 1.5
+    basis: learner values
+    after: [WP7, WP7c]
+    started: 2026-12-02
   - id: WP11b
     label: 'Screening room: rough cut, compare, titles, credits, captions'
     lane: Screening room

@@ -786,6 +786,33 @@ describe('PrompterRunner: what characters say (spec 04, section 6.5)', () => {
     ).toMatchObject({ ok: true });
   });
 
+  it("keeps a speak line's script line, so the check can tell when the line changes (spec 06 section 4.1)", () => {
+    const { runner, run, session } = setUp();
+    const speak = step({
+      words: 'The fox says its line.',
+      actor: 'fox',
+      action: 'speakLine',
+      line: 'l3',
+    });
+    runner.begin('code frame f2', agreed([speak], 'f2'));
+    expect(
+      run(
+        'insert_statement',
+        say("Don't be scared. I'm lost too.", { procedure: 'speakLine', line: 'l3' }),
+      ),
+    ).toMatchObject({ ok: true });
+    const built = methodBody(session.program()).at(-1)!;
+    expect(built).toMatchObject({
+      callee: { name: 'speakLine' },
+      details: { line: { kind: 'text', value: 'l3' } },
+    });
+    // say has no line detail: its words are checked against the line, and nothing more is kept.
+    runner.end();
+    runner.begin('code frame f2', agreed([line], 'f2'));
+    run('insert_statement', say("Don't be scared. I'm lost too.", { line: 'l3' }));
+    expect(methodBody(session.program()).at(-1)).not.toHaveProperty('details.line');
+  });
+
   it('refuses other words, or none of the script, in a frame', () => {
     const { runner, run } = setUp();
     const said = [{ name: 'text', value: 'Hello, friend.' }];

@@ -127,6 +127,7 @@ The owner chooses the templates to ship in WP16b (WP16's done-when).
 6. **Recreate a historical setting** (ages 6–9; theme 13): Scotland `SOC 1-04a`, with museum scans.
 7. **The same scene, staged two ways** (ages 11–13; themes 7, 9): Shakespeare at KS3, and Northern Ireland's adapting texts to different media.
 8. **Credits and copyright** (ages 8–13; theme 11): Wales's digital rights element, with imported models and their licences.
+9. **A scene that answers back** (ages 9–11; theme 4): added on 2 Dec 2026 from the progression map's gaps (`teacher-pack/progression-map.md`, section 4). Events as input, **if**, and a scene variable, for `EN-CO-KS2-2` in full.
 
 ## 7. The age range (decision 0030)
 

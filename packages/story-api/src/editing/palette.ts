@@ -106,6 +106,7 @@ export const CATEGORIES: readonly Category[] = [
     key: 'askTheAudience',
     blocks: ['getBooleanFromUser', 'getStringFromUser', 'getDoubleFromUser', 'getIntegerFromUser'],
   },
+  { tab: 'questions', key: 'chance', blocks: ['getRandomWholeNumber'] },
   {
     tab: 'questions',
     key: 'skyAndLight',

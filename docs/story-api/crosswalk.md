@@ -55,6 +55,7 @@ The Unreal names are from general knowledge of Unreal Engine 5, not checked line
 | `Scene.goToScene` | — | — | Open Level, or level streaming |
 | `Scene.fadeToBlack` | — | — | Fade track in Sequencer |
 | `Scene.crossfade` | — | — | Shot blend in Sequencer |
+| `Scene.getRandomWholeNumber` | — | — | Random Integer in Range |
 | `Ground.getPaint` | `SGround.getPaint` | — | Dynamic material instance parameter |
 | `Ground.setPaint` | `SGround.setPaint` | — | Dynamic material instance parameter |
 | `Ground.getOpacity` | `SGround.getOpacity` | — | Dynamic material instance parameter |

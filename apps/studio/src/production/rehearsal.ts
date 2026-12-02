@@ -5,6 +5,7 @@
  * highlights from its state. Rehearse never changes the set-up: Stop loads it again.
  */
 import type { NodeId } from '@storystage/ast';
+import type * as Export from '@storystage/export';
 import {
   LiveClock,
   Playback,
@@ -59,6 +60,12 @@ export interface RehearsalState {
 export interface Said {
   readonly text: string;
   readonly thought: boolean;
+  /**
+   * Who says it, in capitals, as the film's captions name them (spec 06 section 4.4): a speak
+   * line's own script character, else a dialogue line's in this scene with the same words, else
+   * the object's name.
+   */
+  readonly who: string;
 }
 
 export const IDLE: RehearsalState = {
@@ -144,6 +151,13 @@ export class Rehearsal {
    * the run would stay at `starting` (S2's finding, 18 Nov).
    */
   private setupLoad: Promise<void> | null = null;
+  /**
+   * The export's caption naming, loaded as the first run starts: `@storystage/export` also holds
+   * the film encoder, which the scene view mustn't load as it opens (S7's review of #909).
+   */
+  private captionsFor: typeof Export.captionsFor | null = null;
+  /** Each line's speaker, once named: speech is read every frame, the script only once a line. */
+  private readonly named = new Map<string, string>();
 
   constructor(options: RehearsalOptions) {
     this.options = options;
@@ -335,7 +349,15 @@ export class Rehearsal {
     const reading = this.sounds
       ?.prepare([scene])
       .catch((e: unknown) => console.error('The scene’s sounds could not be read.', e));
-    await Promise.all([playback.start(), reading]);
+    const naming = this.captionsFor
+      ? null
+      : import('@storystage/export').then(
+          (m) => void (this.captionsFor = m.captionsFor),
+          (e: unknown) => console.error('Rehearse’s captions can’t name who speaks.', e),
+        );
+    // The script may have changed since the last run.
+    this.named.clear();
+    await Promise.all([playback.start(), reading, naming]);
     return run === this.run ? run : null;
   }
 
@@ -351,10 +373,37 @@ export class Rehearsal {
     const speech: Said[] = [];
     for (const o of objects) {
       const said = stage.speech(o.id);
-      if (said?.text) speech.push({ text: said.text, thought: said.bubble === 'think' });
+      if (!said?.text) continue;
+      const bubble = said.bubble === 'caption' ? 'caption' : 'say';
+      const key = JSON.stringify([o.id, bubble, said.line ?? '', said.text]);
+      // The export's own naming, so Rehearse, the rough cut and the film say the same name.
+      const [caption] = this.named.has(key)
+        ? []
+        : (this.captionsFor?.(
+            [
+              {
+                scene,
+                object: o.id,
+                text: said.text,
+                // A thought isn't captioned in the film, but Rehearse shows it, so it's named as said.
+                kind: bubble,
+                ...(said.line === undefined ? {} : { line: said.line }),
+                start: 0,
+                duration: 0,
+              },
+            ],
+            production.script,
+          ) ?? []);
+      const who =
+        this.named.get(key) ??
+        caption?.text.slice(0, caption.text.indexOf(':')) ??
+        o.id.toUpperCase();
+      if (caption) this.named.set(key, who);
+      speech.push({ text: said.text, thought: said.bubble === 'think', who });
     }
     const before = this.current.speech;
-    const same = (a: Said, b: Said | undefined) => a.text === b?.text && a.thought === b.thought;
+    const same = (a: Said, b: Said | undefined) =>
+      a.text === b?.text && a.thought === b.thought && a.who === b.who;
     if (speech.length !== before.length || speech.some((s, i) => !same(s, before[i])))
       this.set({ speech });
   }

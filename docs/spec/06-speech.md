@@ -157,7 +157,7 @@ The words come back from `stop`, and the studio inserts them (section 1.7).
 ### 2.1 Which voices
 
 - Speech uses the browser's **speech synthesis** (`speechSynthesis`), and only voices with **`localService: true`**, which run on the device. Online voices are never used, so no text leaves the device to be spoken.
-- **Preferred order:** an `en-GB` voice, then any other English voice, then none. Among equals, the system's default voice first, then by name. Settings lists the on-device English voices, so the learner can choose.
+- **Preferred order:** an `en-GB` voice, then any other English voice, then none. Among equals, the system's default voice first, then by name. Settings lists the on-device English voices, so the learner can choose. The choice is kept on the device, for everyone who uses it, as the voices are the device's.
 - Voices can arrive late (`voiceschanged`), so the choice is made again when they change.
 - **No voice at all** is a normal state: captions still show, and **Spoken steps** says "This device has no voice StoryStage can use. Captions still show."
 
@@ -242,7 +242,7 @@ Rehearse and export must take exactly the same time (6.5), but how long a voice 
 
 ### 4.4 Captions
 
-- While the line is spoken, its words show as a **caption**: a film subtitle at the bottom of the frame, with the speaker's name ("OWL: Here is the key."). It is not a bubble on the character.
+- While the line is spoken, its words show as a **caption**: a film subtitle at the bottom of the frame, with the speaker's name ("OWL: Here is the key."). It is not a bubble on the character. Rehearse names the speaker as the export and the rough cut do (S5, 2 Dec 2026; 07-ux section 7.4).
 - Captions show whether or not a voice exists, the sound is on, or the device can speak (rule 7, section 2.3).
 - They are part of the scene's state, like bubbles. So the automatic check (11.6) sees "Line 2.3 was spoken", scrubbing the timeline shows them, and the export's captions file (11.4: WebVTT and SRT) is written from them.
 

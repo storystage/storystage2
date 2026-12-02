@@ -172,12 +172,12 @@ The same dependencies, scheduled with a cap on parallel Claude Code sessions. Ow
 
 | Parallel lanes | Release candidate | Pilot ends |
 |---|---|---|
-| Unlimited (13 at the peak, in weeks 1.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
+| Unlimited (14 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
 | **9 (recommended)** | **week 18.5** | **week 24.5** |
 | 8 | week 21 | week 27 |
-| 6 | week 25 | week 31 |
-| 5 | week 28.5 | week 36 |
-| 4 | week 34.5 | week 43 |
+| 6 | week 25.5 | week 31.5 |
+| 5 | week 30.5 | week 36.5 |
+| 4 | week 36.5 | week 42.5 |
 
 <!-- /schedule:lanes -->
 
@@ -191,7 +191,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 42 of 71 items finished and 19 more started:
+**As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 42 of 72 items finished and 20 more started:
 
 - **Release candidate:** week 8 (14 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Pilot ends:** week 15 (1 Feb 2027). The plan says week 24.5 (9 Apr 2027).
@@ -287,6 +287,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP10b | Frames to code links, storyboard rule | Interface | WP10a, WP7, WP8 | 2 | wk 14.5 (29 Jan 2027) | **0 (critical)** | 0.9 (14–19 Nov) |
 | WP10c | Backstage from the Storyboard, set the stage from the storyboard (10.9, 10.10) | Interface | WP10a, WP3i, WP8, WP5b | 1.5 | wk 14.5 (29 Jan 2027) | 2.5 | 0.1 (15 Nov) |
 | WP12c | Learn: guided films and first-time tips (12.6) | Interface | WP7, WP10a, WP11b | 2 | wk 14.5 (29 Jan 2027) | 2 | started 29 Nov; ends about 14 Dec |
+| WP7m | Values a learner can work out (7.18) | Interface | WP7, WP7c | 1.5 | wk 14.5 (29 Jan 2027) | 8.5 | started 2 Dec; ends about 14 Dec |
 | WP7p | Parameters and a character's own moves (7.14) | Interface | WP7, WP7c, WP6 | 1 | wk 14.5 (29 Jan 2027) | 3 | 0.3 (21–22 Nov) |
 | WP7s | Sound in the studio: the Sound view, the trim dialog, choosing a sound (7.17) | Interface | WP11s, WP7, WP7c | 2 | wk 14.5 (29 Jan 2027) | 2 | 1.3 (21–29 Nov) |
 | WP7v | Copy and paste of blocks (7.15) | Interface | WP7, WP7c | 0.5 | wk 14.5 (29 Jan 2027) | 3.5 | 0.3 (21–22 Nov) |
@@ -350,6 +351,7 @@ gantt
     WP10b Frames to code links, storyboard rule :crit, WP10b, 2027-01-29, 14d
     WP10c Backstage from the Storyboard, set the stage from the storyboard :WP10c, 2027-01-29, 10d
     WP12c Learn - guided films and first-time tips :WP12c, 2027-01-29, 14d
+    WP7m Values a learner can work out :WP7m, 2027-01-29, 10d
     WP7p Parameters and a character's own moves :WP7p, 2027-01-29, 7d
     WP7s Sound in the studio - the Sound view, the trim dialog, choosing a sound :WP7s, 2027-01-29, 14d
     WP7v Copy and paste of blocks :WP7v, 2027-01-29, 4d
@@ -647,7 +649,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** the second tab: set the scene and code it.
 **Depends on:** WP2, WP5, WP6; WP12.1 for the visual design.
 <!-- schedule:wp7 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP7c after WP2, WP4a, WP12b; WP7t after WP7, WP7c; WP7 after WP5a, WP6, WP12b, WP4b; WP7p after WP7, WP7c, WP6; WP7v after WP7, WP7c; WP7d after WP5d, WP7; WP7s after WP11s, WP7, WP7c.
+**Schedule items** (`tools/plan/schedule.yaml`): WP7c after WP2, WP4a, WP12b; WP7t after WP7, WP7c; WP7 after WP5a, WP6, WP12b, WP4b; WP7p after WP7, WP7c, WP6; WP7v after WP7, WP7c; WP7d after WP5d, WP7; WP7s after WP11s, WP7, WP7c; WP7m after WP7, WP7c.
 <!-- /schedule:wp7 -->
 - [x] 7.1 Scene view: the **Backstage** panel with Cast, Props, Set and Backdrops tabs (searchable across all four by class, theme and name; drag onto the stage), add, move, rotate and resize handles, x/y/z entry, joint posing, camera and markers. (C)
 - [x] 7.2 Code editor, **option B**: Blockly with typed StoryStage blocks generated from the Story API metadata. One method per tab, procedures and functions, events, the read-only text view beside it, and block highlighting during Rehearse. **New adds a procedure, a function or a listener to the scene (16 Nov); parameters, and adding to a class of the learner's own, are still to come.** (C)
@@ -667,6 +669,10 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [x] 7.15 **Copy and paste of blocks (0075)** in both code editors, before the editor study (19.5). S5. **In Blocks (#611, 21 Nov) and in Tiles.** (C)
 - [x] 7.16 **The Pose panel's drag (0073):** the hand and foot handles of 5.9 in the scene view's Pose panel; one drag is one undo step. S5. **Built (26 Nov, this PR): Pose on the stage, a drag as one step, Esc, a tap choosing the joint, and Hands and feet by keys.** (C)
 - [x] 7.17 **Sound in the studio (0076):** Done 29 Nov, with the shelf looked at with its 211 sounds (#828).
+- [ ] 7.18 **Values a learner can work out (the owner's choice of 2 Dec 2026, on S6's cards, from D's use case 9 "A scene that answers back"):** before the pilot, in both code editors. Without them, the curriculum mapping's Strong ratings for working with variables (EN-CO-KS2-2; Scotland TCH 2-14a, 2-15a) would fall to Partial.
+    - **Maths and tests, as Alice offers them:** a number value's menu has + − × ÷ and remainder, and a true-or-false value's menu has = ≠ < ≤ > ≥, and, or and not, each then asking for its sides as a dropped block asks for its values. The program, the runtime and the text view already have them (spec 01). S6: the shared menus (`cascadeFor`, `emptySlots`) and Tiles; S5: Blocks.
+    - **A scene variable:** "Add a scene variable…" (a name, what it holds, its starting value), kept between runs of a listener; any method or listener reads it and sets it. The program and the runtime already have fields with a starting value (`FieldDecl.initial`). S6: the shared edits and menus; S5: the button and dialog in the studio.
+    - **A random whole number:** "random whole number from {a} to {b}", both ends included, from the run's seed (Story API 0.13.0, S6).
     - **the Sound view:** a scene's music on a timeline: where it starts, its trim, fades, loop and volume, on the Music track; a clip can carry on over a scene cut until another starts (S5). **Built (25 Nov): the volumes (#686), the timeline with Add music… and the cue controls (#688), and dragging on it (#692); the timing from Rehearse (#713, #714, #727); and Rehearse playing the music and sounds (28 Nov, on S3's #728), with the music quieter under speech (28 Nov, on S2's #731 and S3's #740); the playhead following Rehearse (29 Nov).**
     - **the trim dialog on import:** a waveform with start and end handles, set once (S5). **Built (23 Nov), with Sounds in this film to reach it; where the sound came from, asked in it and changed from Sounds in this film (29 Nov, on S4's #751);**
     - **`playAudio`'s choice of sound:** in Blocks (S5), and in Tiles (S6). **Built in both (24 Nov): the studio gives both editors and the shared cascade the film's imported sounds by name; in Blocks a sound is a chip with ▾.**
