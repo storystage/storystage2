@@ -104,6 +104,25 @@ export interface ValueMenuProps extends Anchored {
   readonly onRemoveDetail?: () => void;
   /** For one of a list's items: offers taking it out (the owner, 24 Nov 2026). */
   readonly onRemoveItem?: () => void;
+  /**
+   * Offers the maths and tests ("??? + ???", "??? = ???", "not ???", "??? joined to ???"; 7.18),
+   * for an editor that then asks for their sides (`emptySlots`), as Tiles does. Off, they're left
+   * out, so an editor that can't yet ask never puts in an empty one.
+   */
+  readonly offerMaths?: boolean;
+}
+
+/** The kinds the maths and tests put in. */
+const OPERATORS: ReadonlySet<string> = new Set(['arithmetic', 'compare', 'logic', 'not', 'join']);
+
+/** `choices` without the maths and tests, and without a group they leave empty. */
+function withoutOperators(choices: readonly Choice[]): Choice[] {
+  return choices.flatMap((c) => {
+    if (c.value && OPERATORS.has(c.value.kind)) return [];
+    if (!c.choices || c.value) return [c];
+    const inner = withoutOperators(c.choices);
+    return inner.length > 0 ? [{ ...c, choices: inner }] : [];
+  });
 }
 
 /** The menu of values that fit a slot. */
@@ -111,10 +130,13 @@ export function ValueMenu(props: ValueMenuProps) {
   const { program, place, options, anchor } = props;
   const anchorRef = useRef(anchor);
   const picks = Boolean(props.onPick);
-  const choices = useMemo(
-    () => cascadeFor(program, place, idMinter(program), options).filter((c) => picks || !c.pick),
-    [program, place, options, picks],
-  );
+  const maths = Boolean(props.offerMaths);
+  const choices = useMemo(() => {
+    const all = cascadeFor(program, place, idMinter(program), options).filter(
+      (c) => picks || !c.pick,
+    );
+    return maths ? all : withoutOperators(all);
+  }, [program, place, options, picks, maths]);
 
   // The value there now; for an empty slot, the one the cascade suggests (Alice's default).
   const now = choices.findIndex((c) => c.value && c.words === props.current);
@@ -146,21 +168,15 @@ export function ValueMenu(props: ValueMenuProps) {
         </MenuItem>
       );
       if (!c.choices) return [item];
+      // An object's joints are "penguin's joints"; any other group goes by its own name ("maths").
+      const named = c.value ? t('partsOf', { name: c.words }) : c.words;
       const sub = (
         <SubmenuTrigger key={`${key}-sub`}>
-          <MenuItem
-            id={`${key}-sub`}
-            textValue={t('partsOf', { name: c.words })}
-            className="tl-menu-item"
-          >
-            {t('partsOf', { name: c.words })}
+          <MenuItem id={`${key}-sub`} textValue={named} className="tl-menu-item">
+            {named}
           </MenuItem>
-          <Popover
-            className="tl-popover"
-            style={tileVariables()}
-            aria-label={t('partsOf', { name: c.words })}
-          >
-            <Menu aria-label={t('partsOf', { name: c.words })} onAction={(k) => pick(String(k))}>
+          <Popover className="tl-popover" style={tileVariables()} aria-label={named}>
+            <Menu aria-label={named} onAction={(k) => pick(String(k))}>
               {items(c.choices, `${key}.`)}
             </Menu>
           </Popover>

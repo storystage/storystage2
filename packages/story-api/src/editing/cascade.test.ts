@@ -129,6 +129,7 @@ describe('cascadeFor', () => {
       '5',
       '10',
       'Other whole number…',
+      'maths',
     ]);
   });
 
@@ -272,5 +273,100 @@ describe('the turning arrows in the cascade', () => {
       mint,
     );
     expect(move.some((c) => c.arrow)).toBe(false);
+  });
+});
+
+describe('maths and tests, as Alice offers them (the owner’s choice of 2 Dec 2026; 7.18)', () => {
+  const group = (choices: readonly Choice[], name: string) =>
+    choices.find((c) => c.words === name)?.choices ?? [];
+  const amount = { kind: 'value', node: ID.move, slot: 'args', param: 'amount' } as const;
+
+  it('offers a number’s maths, each with two empty sides to ask for', () => {
+    const maths = group(cascadeFor(scene(), amount, mint), 'maths');
+    expect(words(maths)).toEqual([
+      '??? + ???',
+      '??? − ???',
+      '??? × ???',
+      '??? ÷ ???',
+      'remainder of ??? ÷ ???',
+    ]);
+    const plus = maths[0]!.value!;
+    expect(plus).toMatchObject({ kind: 'arithmetic', op: 'add' });
+    expect(emptySlots(plus)).toEqual([
+      { kind: 'value', node: plus.id, slot: 'left' },
+      { kind: 'value', node: plus.id, slot: 'right' },
+    ]);
+    // Put in, it fits the move's amount, and its sides want numbers.
+    const result = canDrop(scene(), amount, plus);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(wantedAt(result.program, { kind: 'value', node: plus.id, slot: 'left' })).toEqual({
+      kind: 'story',
+      name: 'Number',
+    });
+  });
+
+  it('keeps a whole number whole: no ÷, and whole numbers on each side', () => {
+    const count = newControl('count', mint);
+    const { program, place } = withBlock(count, 'times');
+    const maths = group(cascadeFor(program, place, mint), 'maths');
+    expect(words(maths)).toEqual(['??? + ???', '??? − ???', '??? × ???', 'remainder of ??? ÷ ???']);
+    const result = canDrop(program, place, maths[0]!.value!);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const left = { kind: 'value', node: maths[0]!.value!.id, slot: 'left' } as const;
+    expect(wantedAt(result.program, left)).toEqual({ kind: 'story', name: 'WholeNumber' });
+    expect(words(cascadeFor(result.program, left, mint))).not.toContain('0.5');
+  });
+
+  it('offers compare, and and, or, not, for a condition', () => {
+    const branch = newControl('if', mint);
+    const { program, place } = withBlock(branch, 'condition');
+    const choices = cascadeFor(program, place, mint);
+    expect(words(group(choices, 'compare'))).toEqual([
+      '??? = ???',
+      '??? ≠ ???',
+      '??? < ???',
+      '??? ≤ ???',
+      '??? > ???',
+      '??? ≥ ???',
+    ]);
+    const logic = group(choices, 'and, or, not');
+    expect(words(logic)).toEqual(['??? and ???', '??? or ???', 'not ???']);
+    expect(emptySlots(logic[2]!.value!)).toEqual([
+      { kind: 'value', node: logic[2]!.value!.id, slot: 'value' },
+    ]);
+  });
+
+  it('lets = take any value until one side is chosen, then the other side’s kind', () => {
+    const branch = newControl('if', mint);
+    const { program, place } = withBlock(branch, 'condition');
+    const equal = group(cascadeFor(program, place, mint), 'compare')[0]!.value!;
+    const result = canDrop(program, place, equal);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const left = { kind: 'value', node: equal.id, slot: 'left' } as const;
+    const any = words(cascadeFor(result.program, left, mint));
+    expect(any).toEqual(expect.arrayContaining(['1', 'Other words…', 'true', 'false']));
+    // With 7 on the left, the right wants a number.
+    const seven = canDrop(program, place, { ...equal, left: num(7) } as typeof equal);
+    expect(seven.ok).toBe(true);
+    if (!seven.ok) return;
+    const right = { kind: 'value', node: equal.id, slot: 'right' } as const;
+    expect(words(cascadeFor(seven.program, right, mint))).not.toContain('Other words…');
+  });
+
+  it('offers "joined to" for words, which takes any value: a number in a variable too', () => {
+    const say = newCall(scene(), field(ID.cat), { kind: 'story', name: 'say' }, false, mint);
+    const { program, place } = withBlock(say as Statement, 'args', 'text');
+    const join = cascadeFor(program, place, mint).find((c) => c.words === '??? joined to ???');
+    expect(join?.value).toMatchObject({ kind: 'join' });
+    const result = canDrop(program, place, join!.value!);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const right = { kind: 'value', node: join!.value!.id, slot: 'right' } as const;
+    expect(words(cascadeFor(result.program, right, mint))).toEqual(
+      expect.arrayContaining(['Other words…', 'true', 'false']),
+    );
   });
 });
