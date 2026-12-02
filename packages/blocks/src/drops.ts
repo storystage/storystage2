@@ -111,6 +111,31 @@ function slotWords(place: ValuePlace, node: Statement | Expression): string {
   return BLOCK_WORDS[`slot.${place.slot}`] ?? place.slot;
 }
 
+/** The node `id` in `root`, the root itself included. */
+function within(root: Statement | Expression, id: NodeId): Statement | Expression | undefined {
+  let found: Statement | Expression | undefined;
+  walk(root, (n) => {
+    if (!found && n.id === id) found = n as Statement | Expression;
+  });
+  return found;
+}
+
+/** `root` with the node of `by`'s id in it (or itself) replaced by `by`. */
+function replaced<T>(root: T, id: NodeId, by: Statement | Expression): T {
+  if (root === null || typeof root !== 'object') return root;
+  if (!Array.isArray(root) && (root as { id?: unknown }).id === id) return by as T;
+  if (Array.isArray(root)) {
+    const out = root.map((x: unknown) => replaced(x, id, by));
+    return out.some((x, i) => x !== root[i]) ? (out as T) : root;
+  }
+  let out: Record<string, unknown> | null = null;
+  for (const [key, value] of Object.entries(root)) {
+    const next = replaced(value, id, by);
+    if (next !== value) (out ??= { ...(root as Record<string, unknown>) })[key] = next;
+  }
+  return (out ?? root) as T;
+}
+
 /** The node with one of its empty values filled. */
 function filled(node: Statement | Expression, slot: ValuePlace, value: Expression) {
   const holder = node as unknown as Record<string, unknown>;
@@ -144,13 +169,25 @@ export async function dropFromPalette(
   let drop = canDrop(program, fresh.place, node, words);
   if (!drop.ok) return { kind: 'refused', reason: drop.reason };
   if (ask) {
-    for (const place of emptySlots(node)) {
-      const value = await ask({ program: drop.program, place, label: slotWords(place, node) });
+    // The block's values in order. An answer that has empty values of its own, such as "??? + ???"
+    // (7.18), goes in first and has them asked for in its place, before the block's next, as in
+    // Tiles: "first value", then that side's "first value" and "second value", and so on.
+    const open: NodeId[] = [node.id];
+    while (open.length > 0) {
+      const holder = within(node, open.at(-1)!);
+      const place = holder ? emptySlots(holder)[0] : undefined;
+      if (!holder || !place) {
+        open.pop();
+        continue;
+      }
+      const value = await ask({ program: drop.program, place, label: slotWords(place, holder) });
       if (value === null) return { kind: 'cancelled' };
       // The answer takes the program's own ids too, whoever made it.
-      node = filled(node, place, withNewIds(value, mint));
+      const answer = withNewIds(value, mint);
+      node = replaced(node, holder.id, filled(holder, place, answer));
       drop = canDrop(program, fresh.place, node, words);
       if (!drop.ok) return { kind: 'refused', reason: drop.reason };
+      if (emptySlots(answer).length > 0) open.push(answer.id);
     }
   }
   return { kind: 'edits', edits: drop.edits, label: drop.label };

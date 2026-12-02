@@ -35,6 +35,8 @@
   "slot.items": "list",
   "slot.value": "value",
   "slot.target": "what changes",
+  "slot.left": "first value",
+  "slot.right": "second value",
   "palette.control": "control",
   "palette.variableName": "name",
   "editor.switchedOff": "switched off",
