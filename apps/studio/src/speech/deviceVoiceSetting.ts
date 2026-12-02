@@ -8,6 +8,11 @@ import { useSyncExternalStore } from 'react';
 
 const KEY = 'storystage.deviceVoice';
 
+/*
+ * Nothing listens for the `storage` event, so another window sees a new choice only when it next
+ * reads it. The apps have one window, and the browser version's second tab has no Spoken steps
+ * running in the device's voice to follow it (S7's note on #902).
+ */
 export const deviceVoiceSetting = (() => {
   const listeners = new Set<() => void>();
   const read = (): string | null => {

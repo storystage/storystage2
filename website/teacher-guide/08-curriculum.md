@@ -36,7 +36,7 @@ When learners plan a film, they choose a story shape. Each part has a question o
 
 A tip: the traditional tale's "three tries" is a natural place to teach a **count** loop.
 
-## Eight use cases
+## Nine use cases
 
 Each is a lesson sequence with ages for every nation, curriculum references, a lesson-by-lesson plan, support and stretch, and what to look for. All work with the Prompter off. **[Link: the published use cases; in the repository, `docs/curriculum/use-cases/`.]**
 
@@ -50,6 +50,7 @@ Each is a lesson sequence with ages for every nation, curriculum references, a l
 | 6 | Step into the past | 6–9 | 3 |
 | 7 | The same scene, staged two ways | 11–13 | 4 |
 | 8 | Credit where it's due | 8–13 | 2 |
+| 9 | A scene that answers back (computing) | 9–11 | 3 |
 
 For ages 6 to 11, the [teacher pack](../teacher-pack/index.md) gives an order to teach them in, from Year 1 to Year 6, and printable sheets: a storyboard sheet, a story plan and block cards.
 

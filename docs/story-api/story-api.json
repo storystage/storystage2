@@ -1,7 +1,7 @@
 {
-  "$schema": "https://storystage.org/spec/story-api/0.12/story-api.schema.json",
-  "$id": "https://storystage.org/spec/story-api/0.12/story-api.json",
-  "version": "0.12.1",
+  "$schema": "https://storystage.org/spec/story-api/0.13/story-api.schema.json",
+  "$id": "https://storystage.org/spec/story-api/0.13/story-api.json",
+  "version": "0.13.0",
   "status": "draft",
   "language": "en-GB",
   "space": {
@@ -2145,6 +2145,31 @@
       "fromAlice": [],
       "crosswalk": {
         "unreal": "Shot blend in Sequencer"
+      }
+    },
+    {
+      "class": "Scene",
+      "name": "getRandomWholeNumber",
+      "kind": "function",
+      "params": [
+        {
+          "name": "a",
+          "type": "WholeNumber",
+          "words": "first"
+        },
+        {
+          "name": "b",
+          "type": "WholeNumber",
+          "words": "second"
+        }
+      ],
+      "returns": "WholeNumber",
+      "details": [],
+      "words": "random whole number from {a} to {b}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Random Integer in Range"
       }
     },
     {

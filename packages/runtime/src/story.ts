@@ -55,6 +55,20 @@ export const RUNTIME_LIBRARY: StoryLibrary = {
     yield { kind: 'sleep', duration: micros(seconds) };
     return null;
   },
+  /**
+   * A whole number from `a` to `b`, both included and either way round, from the run's seed
+   * (the owner's choice of 2 Dec 2026): "random whole number from 1 to 2" gives 1 or 2. Python's
+   * `random.randint(a, b)`, which the text view's names follow.
+   */
+  // eslint-disable-next-line require-yield
+  *getRandomWholeNumber(call, context) {
+    const { a, b } = call.args;
+    if (!Number.isInteger(a) || !Number.isInteger(b))
+      throw new RuntimeFault('bad_value', call.node, 'a and b must be whole numbers.');
+    const low = Math.min(a as number, b as number);
+    const high = Math.max(a as number, b as number);
+    return low + Math.floor(context.random() * (high - low + 1));
+  },
 };
 
 type JointChain = (StageQuery & { readonly kind: 'jointChain' })['chain'];

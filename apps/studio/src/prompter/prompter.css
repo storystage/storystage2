@@ -324,8 +324,23 @@
   margin: -4px 0 0;
   color: var(--ss-text-2);
 }
+/*
+  A step's words, with Talk to type's mic (`SpokenField`): the same two columns, its label in the
+  first and the field and mic in the second, with what it says under them.
+*/
+.pm-field > .ss-field {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 4px 10px;
+  align-items: center;
+}
+.pm-field > .ss-field > :not(.ss-field-label) {
+  grid-column: 2;
+}
 /* The Story API's own words ("direction", "how long") start a label with a capital. */
-.pm-field > label::first-letter {
+.pm-field > label::first-letter,
+.pm-field .ss-field-label::first-letter {
   text-transform: uppercase;
 }
 .pm-select,
