@@ -1,12 +1,12 @@
 # Classroom use cases (WP16.6, part 2)
 
-Eight lesson sequences built on the curriculum mapping ([../mapping.md](../mapping.md), section 6) and the curriculum arc templates ([../arc-templates.md](../arc-templates.md)). Between them they cover all four UK nations and ages 6 to 13.
+Nine lesson sequences built on the curriculum mapping ([../mapping.md](../mapping.md), section 6) and the curriculum arc templates ([../arc-templates.md](../arc-templates.md)). Between them they cover all four UK nations and ages 6 to 13.
 
 - **Workplan:** 16.6, "6–10 classroom use cases with lesson outlines (C drafts; U reviews with teachers)". They feed the teacher guide (19.2) and the pilot (WP19).
-- **Status:** draft, for the owner to review with teachers. The timings are estimates, to be tested in the pilot. Brought up to date on 29 Nov 2026 with sound (decision 0076) and the bundled voices (0068): each use case now says where voices, music and sound effects help.
+- **Status:** draft, for the owner to review with teachers. The timings are estimates, to be tested in the pilot. Brought up to date on 29 Nov 2026 with sound (decision 0076) and the bundled voices (0068): each use case now says where voices, music and sound effects help. Use case 9 was added on 2 Dec 2026 to fill the progression map's gaps (variables, and events as input); its lessons 2 and 3 wait on blocks being built.
 - **Licence:** CC BY 4.0 (decision 0041). Teachers may copy and adapt them.
 
-## The eight
+## The nine
 
 | No. | Use case | Ages | Template | Main curriculum fit | Lessons |
 |---|---|---|---|---|---|
@@ -18,6 +18,7 @@ Eight lesson sequences built on the curriculum mapping ([../mapping.md](../mappi
 | 6 | [Step into the past](06-historical-setting.md) | 6–9 | 3-part | Recreating a historical setting | 3 |
 | 7 | [The same scene, staged two ways](07-two-stagings.md) | 11–13 | `scene` | Shakespeare; staging and interpretation; media | 4 |
 | 8 | [Credit where it's due](08-credits-and-copyright.md) | 8–13 | any | Digital rights, licensing and ownership | 2 |
+| 9 | [A scene that answers back](09-scene-answers-back.md) | 9–11 | 3-part | Events as input, selection, variables, testing | 3 |
 
 ## Where each one fits
 
@@ -31,6 +32,7 @@ Eight lesson sequences built on the curriculum mapping ([../mapping.md](../mappi
 | 6 | KS1–KS2: history | First level: `SOC 1-03a`, `SOC 1-04a` | Steps 2–3: humanities | KS1–2: the world around us |
 | 7 | KS3: English (Shakespeare) | Third level: `EXA 3-14a`, `ENG 3-31a` | Step 4: literature; expressive arts | KS3: English with Media Education; drama |
 | 8 | Computing KS2–KS3 (respectful use) | `TCH 2-02a`, `3-02a` | DCF: digital rights, licensing and ownership | Using ICT (e-safety) |
+| 9 | Years 5–6: computing KS2 | Second level: `TCH 2-14a`, `TCH 2-15a` | Step 3: computation; DCF problem-solving | KS2: Using ICT (Explore, Evaluate) |
 
 Each use case gives the full list of ids, which link back to the nation pages.
 
@@ -46,8 +48,9 @@ Each use case gives the full list of ids, which link back to the nation pages.
 | 6 | The sounds of the place, chosen from evidence, and honesty about music that isn't from the period |
 | 7 | Two pieces of music under the same words: how sound changes the meaning |
 | 8 | Sounds have makers and licences too; the credits name them |
+| 9 | Sounds as feedback: a chime for a right guess, a buzz for a wrong one |
 
-## Common to all eight
+## Common to all nine
 
 - **Devices and groups:** one device per pair or three works best: one learner "drives" and the others direct, swapping each lesson. StoryStage runs in the apps or the browser version.
 - **Storyboard first:** a scene's code editor opens only once the scene has a heading and a frame (decision 0012). That is the point, not an obstacle: every lesson plans before it builds.
