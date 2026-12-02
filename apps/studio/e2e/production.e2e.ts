@@ -466,6 +466,34 @@ test('“add detail ▾” at the end of a row adds a detail, by pointer and by 
   await expect(undoButton(page)).toHaveText(/^Undo: Add how long to /);
 });
 
+test('a detail can be maths: "??? + ???" asks for both sides, as one step (7.18)', async ({
+  page,
+}) => {
+  await openCode(page);
+  const id = main.body[0]!.id;
+  await block(page, id).getByRole('button', { name: 'add detail' }).click();
+  await page
+    .getByRole('menu', { name: 'add detail' })
+    .getByRole('menuitem', { name: 'how long' })
+    .click();
+  // The value menu offers the maths, as Tiles' does; each side is asked for in turn.
+  await page
+    .getByRole('menu', { name: 'how long' })
+    .getByRole('menuitem', { name: 'maths' })
+    .click();
+  await page
+    .getByRole('menu', { name: 'maths' })
+    .getByRole('menuitem', { name: '??? + ???' })
+    .click();
+  await page.getByRole('menu', { name: 'first value' }).getByText('2', { exact: true }).click();
+  await page.getByRole('menu', { name: 'second value' }).getByText('1', { exact: true }).click();
+  await expect(block(page, id)).toContainText('how long');
+  await expect(block(page, id)).toContainText('+');
+  await expect(undoButton(page)).toHaveText(/^Undo: Add how long to /);
+  await undoButton(page).click();
+  await expect(block(page, id)).not.toContainText('how long');
+});
+
 test('the Blocks editor by keyboard alone: add, answer, move and delete, each said (7.5)', async ({
   page,
 }) => {
