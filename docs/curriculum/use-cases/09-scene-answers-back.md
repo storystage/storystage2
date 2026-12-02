@@ -2,7 +2,7 @@
 
 A computing sequence in which the viewer takes part. A gatekeeper thinks of a number, the viewer guesses it with the number keys, and the gatekeeper answers each guess. Learners use events for input, **if** to choose a reply, tests and maths on numbers, and a variable that remembers.
 
-**Waiting on the build.** Three things this use case needs are being built (the owner's decision, 2 Dec 2026): the maths and tests in the value menus (with **joined to**, which puts words and numbers together), a scene variable, and **random whole number**. Lesson 1 works today but for **joined to**; lessons 2 and 3 need all three. The words in "quotes" below are the program's own. **[Open: the value menus' submenu names, and the words on the button that adds a scene variable (shown here as **Add a scene variable…**), are placeholders until each part is in. Going to another scene from inside a key's listener is still to be tried.]**
+**Waiting on the build.** Three things this use case needs are being built (the owner's decision, 2 Dec 2026): the maths and tests at the end of a value's menu (**maths**, **compare**, and **and, or, not**, with **joined to** for words, which puts words and numbers together), a scene variable, and **random whole number**. Lesson 1 works today but for **joined to**; lessons 2 and 3 need all three. The words in "quotes" below are the program's own. In the Tiles editor the maths and tests are in (the Blocks editor follows); the others are on their way. **[Open: the scene variable's dialog words, until it is built.]**
 
 | | |
 |---|---|
@@ -38,14 +38,14 @@ A computing sequence in which the viewer takes part. A gatekeeper thinks of a nu
 ## Lesson 2: choose a reply
 
 1. For now, the secret number is 7. Ask: "What should the gatekeeper say if you press 7? If you press 3? 9?" Write the three answers as a plain-words plan.
-2. In the key's listener, build **if** "number = 7": the gatekeeper says "Right!". In **else**, put another **if**, "number < 7": "Higher!", and its **else**: "Lower!".
+2. In the key's listener, build **if** "number = 7" (from the condition's menu, **compare**; it asks for the first value, then the second): the gatekeeper says "Right!". In **else**, put another **if**, "number < 7": "Higher!", and its **else**: "Lower!".
 3. **Test every path.** Before rehearsing, each pair writes a test table: a key to press, the reply they expect, the reply they got. At least one guess for each reply, and the edges (1, 6, 7, 8, 9). Then rehearse and fill it in.
 4. Add a **play** block in each branch: a chime for right, a short buzz for wrong. Where does it go: before the reply, after it, or in place of it? Predict, rehearse and listen.
 
 ## Lesson 3: remember
 
 1. **Count the guesses.** Give pairs the version with the local count: inside the listener, "guesses starts as 0", then "set guesses to guesses + 1", then the gatekeeper says **guesses**. Predict, then rehearse three guesses. It always says 1. Why? (A local variable starts again each time the listener runs.)
-2. Fix it with a **scene variable**: **Add a scene variable…** called guesses, holding a whole number, starting at 0. A scene variable keeps its value between key presses, and any listener can read and change it. Take out the local, keep "set guesses to guesses + 1", and rehearse again.
+2. Fix it with a **scene variable**: **Add a scene variable…** called guesses, holding a whole number, starting at 0. A scene variable keeps its value between key presses, and any listener can read and change it. Take out the local, keep "set guesses to guesses + 1" (the + is under **maths**), and rehearse again.
 3. **A new secret each time.** Add a scene variable called secret. In **When the scene starts**, "set secret to random whole number from 1 to 9". The question is on the scene's **Questions** tab, under **chance**, and starts with the scene's name, as every scene question does. (A scene variable starts with a fixed value, so the random number is set in code.) Change each 7 in the listener to **secret**. Why must secret be a scene variable, not a local in the listener? (A new one each guess would change the answer every time.)
 4. When the guess is right, the gatekeeper says "Right! You took " **joined to** guesses **joined to** " guesses.", then **go to** the end scene.
 5. **Playtest.** Pairs swap and play each other's game twice. The tester notes anything that seemed wrong or unclear (a reply that didn't fit, a rule the viewer couldn't work out). Owners fix one thing, then say what they changed.
