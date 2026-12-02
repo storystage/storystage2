@@ -204,6 +204,8 @@
   "tab.questions": "Questions",
   "category.yours": "your own",
   "category.sayThink": "say, think",
+  "category.fromScript": "from the script",
+  "palette.line": "{speaker}: {words}",
   "category.position": "position",
   "category.orientation": "orientation",
   "category.positionAndOrientation": "position and orientation",

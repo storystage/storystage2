@@ -3,6 +3,7 @@ import { ENTRIES } from '../catalog/entries.ts';
 import strings from '../strings/en-GB.json' with { type: 'json' };
 import { emptySlots } from './cascade.ts';
 import { CATEGORIES, palette, paletteKey } from './palette.ts';
+import { describer } from './words.ts';
 import { field, ID, scene, self } from './testing.ts';
 
 const program = scene();
@@ -28,6 +29,7 @@ describe('categories', () => {
     const all = strings as Record<string, string>;
     for (const c of CATEGORIES) expect(all[`category.${c.key}`], c.key).toBeTruthy();
     expect(all['category.yours']).toBeTruthy();
+    expect(all['category.fromScript']).toBeTruthy();
   });
 });
 
@@ -115,5 +117,62 @@ describe('palette', () => {
 
   it('doesn’t put maths and tests on the Actions tab', () => {
     expect(keys(palette(program, field(ID.cat), ID.scene, 'actions'))).not.toContain('maths');
+  });
+});
+
+describe('from the script (spec 06, 4.1; the owner’s choice of 2 Dec 2026)', () => {
+  const lines = [
+    { id: 'l1', speaker: 'PIP', words: 'Oh no, the ice is moving!' },
+    { id: 'l2', speaker: 'GULL', words: 'Hold on, Pip.' },
+  ];
+
+  it('offers each of the scene’s lines, in order, after say and think', () => {
+    const groups = palette(program, field(ID.cat), ID.scene, 'actions', { lines });
+    expect(keys(groups).slice(0, 3)).toEqual(['sayThink', 'fromScript', 'position']);
+    expect(groups[1]!.words).toBe('from the script');
+    expect(words(groups, 'fromScript')).toEqual([
+      'PIP: Oh no, the ice is moving!',
+      'GULL: Hold on, Pip.',
+    ]);
+    expect(groups[1]!.items.map(paletteKey)).toEqual(['line:l1', 'line:l2']);
+  });
+
+  it('makes a whole speak line: the line’s words, and its id as the line detail', () => {
+    const groups = palette(program, field(ID.cat), ID.scene, 'actions', { lines });
+    const item = groups.find((g) => g.key === 'fromScript')!.items[1]!;
+    expect(item.kind).toBe('line');
+    if (item.kind !== 'line') return;
+    expect(item.line).toEqual(lines[1]);
+    expect(item.call).toMatchObject({
+      kind: 'call',
+      target: { kind: 'fieldRef', field: ID.cat },
+      callee: { kind: 'story', name: 'speakLine' },
+      args: { text: { kind: 'text', value: 'Hold on, Pip.' } },
+      details: { line: { kind: 'text', value: 'l2' } },
+    });
+    expect(emptySlots(item.call)).toEqual([]);
+    expect(describer(program).inside(item.call, ID.scene)).toBe('cat speak line Hold on, Pip.');
+  });
+
+  it('whichever object’s palette it’s in says it; the scene itself has none', () => {
+    const groups = palette(program, field(ID.chair), ID.scene, 'actions', { lines });
+    const item = groups.find((g) => g.key === 'fromScript')?.items[0];
+    expect(item?.kind === 'line' && item.call.target).toMatchObject({ field: ID.chair });
+    expect(keys(palette(program, self(), ID.scene, 'actions', { lines }))).not.toContain(
+      'fromScript',
+    );
+  });
+
+  it('isn’t there without lines, on the Questions tab, or for what can’t speak a line', () => {
+    expect(keys(palette(program, field(ID.cat), ID.scene, 'actions'))).not.toContain('fromScript');
+    expect(keys(palette(program, field(ID.cat), ID.scene, 'actions', { lines: [] }))).not.toContain(
+      'fromScript',
+    );
+    expect(keys(palette(program, field(ID.cat), ID.scene, 'questions', { lines }))).not.toContain(
+      'fromScript',
+    );
+    expect(keys(palette(program, field(ID.camera), ID.scene, 'actions', { lines }))).not.toContain(
+      'fromScript',
+    );
   });
 });
