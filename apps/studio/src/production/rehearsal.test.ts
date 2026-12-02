@@ -103,7 +103,32 @@ describe('Rehearsal', () => {
     rehearsal.subscribe(() => heard.push(...rehearsal.state.speech));
     await rehearsal.start();
     await frames(30);
-    expect(heard).toContainEqual({ text: 'Hmm, the ice…', thought: true });
+    expect(heard).toContainEqual({ text: 'Hmm, the ice…', thought: true, who: 'PENGUIN' });
+  });
+
+  it('names who says each line, as the film’s captions do (spec 06 section 4.4)', async () => {
+    const line = (text: string, lineId: string): Statement => ({
+      ...(say(words(text), 'speakLine') as Statement & { kind: 'call' }),
+      details: { line: { id: id(), kind: 'text', value: lineId } },
+    });
+    const { rehearsal, frames } = rehearse(
+      withSceneOne([
+        // The object's own name, when no script line has these words.
+        say(words('Hello')),
+        // A dialogue line in this scene with the same words: its character.
+        say(words('oh no, the ice is moving')),
+        // A speak line names its own script line's character, from any scene.
+        line("Don't be scared. I'm lost too.", 'l3'),
+      ]),
+    );
+    const heard: { text: string; who: string }[] = [];
+    rehearsal.subscribe(() => heard.push(...rehearsal.state.speech));
+    await rehearsal.start();
+    await frames(30);
+    const who = new Map(heard.map((h) => [h.text, h.who]));
+    expect(who.get('Hello')).toBe('PENGUIN');
+    expect(who.get('oh no, the ice is moving')).toBe('PIP');
+    expect(who.get("Don't be scared. I'm lost too.")).toBe('FOX');
   });
 
   it('stops at once, puts the set-up back and lets the worker go', async () => {
