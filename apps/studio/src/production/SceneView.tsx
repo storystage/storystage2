@@ -481,10 +481,16 @@ export default function SceneView(props: SceneViewProps) {
           <div className="pr-captions">
             {state.speech.map((s, i) => (
               <p key={i} className="pr-caption" data-thought={s.thought || undefined}>
-                {s.thought && (
-                  <span className="ss-visually-hidden">
-                    {words.t('production.rehearse.thinks')}
-                  </span>
+                {/* Named as the film's captions are: "PIP: Oh no…" (spec 06 section 4.4). */}
+                {s.thought ? (
+                  <>
+                    <span aria-hidden="true">{s.who}: </span>
+                    <span className="ss-visually-hidden">
+                      {words.t('production.rehearse.thinks', { who: s.who })}
+                    </span>
+                  </>
+                ) : (
+                  `${s.who}: `
                 )}
                 {s.text}
               </p>

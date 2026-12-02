@@ -5,6 +5,7 @@
  * highlights from its state. Rehearse never changes the set-up: Stop loads it again.
  */
 import type { NodeId } from '@storystage/ast';
+import { captionsFor } from '@storystage/export';
 import {
   LiveClock,
   Playback,
@@ -59,6 +60,12 @@ export interface RehearsalState {
 export interface Said {
   readonly text: string;
   readonly thought: boolean;
+  /**
+   * Who says it, in capitals, as the film's captions name them (spec 06 section 4.4): a speak
+   * line's own script character, else a dialogue line's in this scene with the same words, else
+   * the object's name.
+   */
+  readonly who: string;
 }
 
 export const IDLE: RehearsalState = {
@@ -351,10 +358,29 @@ export class Rehearsal {
     const speech: Said[] = [];
     for (const o of objects) {
       const said = stage.speech(o.id);
-      if (said?.text) speech.push({ text: said.text, thought: said.bubble === 'think' });
+      if (!said?.text) continue;
+      // The export's own naming, so Rehearse, the rough cut and the film say the same name.
+      const [caption] = captionsFor(
+        [
+          {
+            scene,
+            object: o.id,
+            text: said.text,
+            // A thought isn't captioned in the film, but Rehearse shows it, so it's named as said.
+            kind: said.bubble === 'caption' ? 'caption' : 'say',
+            ...(said.line === undefined ? {} : { line: said.line }),
+            start: 0,
+            duration: 0,
+          },
+        ],
+        production.script,
+      );
+      const who = caption?.text.slice(0, caption.text.indexOf(':')) ?? o.id.toUpperCase();
+      speech.push({ text: said.text, thought: said.bubble === 'think', who });
     }
     const before = this.current.speech;
-    const same = (a: Said, b: Said | undefined) => a.text === b?.text && a.thought === b.thought;
+    const same = (a: Said, b: Said | undefined) =>
+      a.text === b?.text && a.thought === b.thought && a.who === b.who;
     if (speech.length !== before.length || speech.some((s, i) => !same(s, before[i])))
       this.set({ speech });
   }
