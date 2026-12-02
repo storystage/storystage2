@@ -2,6 +2,13 @@
 
 Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
+## 0.13.0
+
+2 December 2026. A block added, so a minor version.
+
+- `getRandomWholeNumber(a, b)` on `Scene`, "random whole number from {a} to {b}": a whole number from one to the other, both included, either way round, as Python's `random.randint(a, b)` (and named as it is, since `from` is a Python keyword). It's drawn from the run's seed, so a rehearsal or a check that runs the scene again gets the same numbers (spec 18). An `a` or `b` that isn't whole is a `bad_value` fault. Asked for by the owner on 2 December, for a scene that answers one of two ways.
+- Alice's random numbers are `RandomUtilities`' and on no object; here the block is the scene's, so it's on the scene's Questions, under "chance".
+
 ## 0.12.1
 
 29 November 2026. A block's words changed, so a patch version.

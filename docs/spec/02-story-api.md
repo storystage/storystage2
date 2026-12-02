@@ -349,6 +349,7 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | `Scene` | `goToScene` | `scene: SceneId` | — | 4.4 | go to {scene} | `runtime` |
 | `Scene` | `fadeToBlack` | — | `duration` | 4.4 | fade to black | `runtime` |
 | `Scene` | `crossfade` | `scene: SceneId` | `duration` | 4.4 | crossfade to {scene} | `runtime` |
+| `Scene` | `getRandomWholeNumber` | `a: WholeNumber`, `b: WholeNumber` | — | 4.10 | random whole number from {a} to {b} | `runtime` |
 | `Camera` | `frameShot` | `shot: ShotType`, `targets: Thing[]` | `duration`, `animationStyle` | 4.10 | frame a {shot} of {targets} | `command:shot` |
 | `Model` | `speakLine` | `text: Text` | `duration`, `line` | 4.4 | speak line {text} | `command:say` |
 | `JointedModel` | `playAnimation` | `clip: AnimationClip` | — | 4.6 | play animation {clip} | `command:clip` |
@@ -484,6 +485,7 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Scene.goToScene` | — | Open Level, or level streaming |
 | `Scene.fadeToBlack` | — | Fade track in Sequencer |
 | `Scene.crossfade` | — | Shot blend in Sequencer |
+| `Scene.getRandomWholeNumber` | — | Random Integer in Range |
 | `Ground.getPaint` | — | Dynamic material instance parameter |
 | `Ground.setPaint` | — | Dynamic material instance parameter |
 | `Ground.getOpacity` | — | Dynamic material instance parameter |

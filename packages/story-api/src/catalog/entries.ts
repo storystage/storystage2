@@ -301,6 +301,15 @@ export const ENTRIES: readonly ApiEntry[] = [
     runs: 'runtime',
     unreal: 'Shot blend in Sequencer',
   }),
+  // The owner's choice of 2 Dec 2026: a whole number from one to the other, both included, drawn
+  // from the run's seed so a rehearsal repeats (WP6.5). Alice's is RandomUtilities', on no object.
+  func(
+    'Scene',
+    'getRandomWholeNumber',
+    [param('a', 'WholeNumber'), param('b', 'WholeNumber')],
+    'WholeNumber',
+    { task: '4.10', runs: 'runtime', unreal: 'Random Integer in Range' },
+  ),
 
   // Ground
   ...paintAndOpacity('Ground'),
