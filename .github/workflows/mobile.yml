@@ -82,6 +82,8 @@ jobs:
         run: NDK_HOME="$ANDROID_NDK_LATEST_HOME" pnpm tauri android init --ci
       - name: Keep the studio open when the font size changes (owner, 2 Dec)
         run: node apps/desktop/scripts/android-font-scale.mjs
+      - name: StoryStage's icons, not Tauri's (#934)
+        run: node apps/desktop/scripts/mobile-icons.mjs android
       - name: Put the Backstage in an install-time asset pack (15.8)
         run: node apps/desktop/scripts/android-asset-pack.mjs
       - name: Build a debug app bundle
@@ -111,6 +113,21 @@ jobs:
           aapt2=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt2
           "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -q android.content.APP_RESTRICTIONS
           "$aapt2" dump xmltree --file res/xml/app_restrictions.xml "$apk" | grep -q prompter.enabled
+      - name: The app's icons are StoryStage's (#934)
+        run: |
+          apk="$RUNNER_TEMP/bundle/storystage2-universal-debug.apk"
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt2
+          icons=apps/desktop/src-tauri/icons/android
+          "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -q 'roundIcon'
+          "$aapt2" dump badging "$apk" | grep '^application:'
+          # The adaptive icon, and the template's PNGs replaced by ours, byte for byte.
+          unzip -Z1 "$apk" | grep -qE '^res/mipmap-anydpi-v26/ic_launcher\.xml$'
+          for name in ic_launcher ic_launcher_round ic_launcher_foreground; do
+            found=$(unzip -Z1 "$apk" | grep -E "^res/mipmap-xxxhdpi[^/]*/$name\.png$")
+            [ "$(printf '%s\n' "$found" | grep -c .)" = 1 ] || { echo "FAIL  $name.png: found '$found'"; exit 1; }
+            unzip -p "$apk" "$found" | cmp - "$icons/mipmap-xxxhdpi/$name.png" || { echo "FAIL  $found isn't ours"; exit 1; }
+            echo "PASS  $found is $icons/mipmap-xxxhdpi/$name.png"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: storystage2-android
@@ -241,6 +258,8 @@ jobs:
         run: NDK_HOME="$ANDROID_NDK_LATEST_HOME" pnpm tauri android init --ci
       - name: Keep the studio open when the font size changes (owner, 2 Dec)
         run: node apps/desktop/scripts/android-font-scale.mjs
+      - name: StoryStage's icons, not Tauri's (#934)
+        run: node apps/desktop/scripts/mobile-icons.mjs android
       - name: Put the Backstage in an install-time asset pack (15.8)
         run: node apps/desktop/scripts/android-asset-pack.mjs
       - name: Build the release app bundle, unsigned
@@ -321,6 +340,8 @@ jobs:
       - name: Generate the Xcode project
         working-directory: apps/desktop
         run: pnpm tauri ios init --ci
+      - name: StoryStage's icons, not Tauri's (#934)
+        run: node apps/desktop/scripts/mobile-icons.mjs ios
       - name: Build for iPad
         working-directory: apps/desktop
         run: pnpm tauri ios build --ci
