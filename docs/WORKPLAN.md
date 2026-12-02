@@ -172,11 +172,11 @@ The same dependencies, scheduled with a cap on parallel Claude Code sessions. Ow
 
 | Parallel lanes | Release candidate | Pilot ends |
 |---|---|---|
-| Unlimited (14 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
+| Unlimited (15 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
 | **9 (recommended)** | **week 18.5** | **week 24.5** |
 | 8 | week 21 | week 28.5 |
-| 6 | week 25.5 | week 31.5 |
-| 5 | week 30.5 | week 38.5 |
+| 6 | week 25.5 | week 32.5 |
+| 5 | week 30.5 | week 39 |
 | 4 | week 36.5 | week 45 |
 
 <!-- /schedule:lanes -->
@@ -191,9 +191,10 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 43 of 75 items finished and 21 more started:
+**As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 43 of 76 items finished and 21 more started:
 
 - **Release candidate:** week 8 (14 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
+- **Public launch, 18 Dec 2026 (0080):** forecast week 9 (21 Dec 2026), due 18 Dec 2026: **0.5 weeks late**. What sets it: WP19b → LAUNCH.
 - **Pilot ends:** week 15 (1 Feb 2027). The plan says week 24.5 (9 Apr 2027).
 - **Later strands done:** week 19 (1 Mar 2027). The plan says week 29.5 (13 May 2027).
 - **What now sets the pilot's end:** WP16c → WP19.
@@ -286,6 +287,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP11b | Screening room: rough cut, compare, titles, credits, captions | Screening room | WP8, WP11a, WP12b | 3 | wk 11.5 (7 Jan 2027) | 2 | 0.4 (8–10 Nov) |
 | WP24b | Class set-up: pupil folders, class caps, log export (24.4–24.7) | Apps | WP24a, WP8, WP15k, WP13b | 3 | wk 12 (11 Jan 2027) | 1.5 | started 8 Nov; ends about 4 Dec |
 | WP17b | DPIA and privacy notice (17.3, 17.4) | Curriculum and legal | WP13b, WP14a | 3 | wk 12 (11 Jan 2027) | 3.5 | started 8 Nov; ends about 4 Dec |
+| WP16d | Story starters: six productions, films and starter files (16.10) | Curriculum and legal | WP16b, WP11b | 2 | wk 14.5 (29 Jan 2027) | 8 | forecast: 30 Nov to 14 Dec |
 | WP10b | Frames to code links, storyboard rule | Interface | WP10a, WP7, WP8 | 2 | wk 14.5 (29 Jan 2027) | **0 (critical)** | 0.9 (14–19 Nov) |
 | WP10c | Backstage from the Storyboard, set the stage from the storyboard (10.9, 10.10) | Interface | WP10a, WP3i, WP8, WP5b | 1.5 | wk 14.5 (29 Jan 2027) | 2.5 | 0.1 (15 Nov) |
 | WP12c | Learn: guided films and first-time tips (12.6) | Interface | WP7, WP10a, WP11b | 2 | wk 14.5 (29 Jan 2027) | 2 | started 29 Nov; ends about 14 Dec |
@@ -340,12 +342,14 @@ gantt
     WP19b Website build, policy pages and mailing list :WP19b, 2026-11-23, 18d
     WP16c KS1–KS2 teacher pack :WP16c, 2026-12-14, 21d
     WP17b DPIA and privacy notice :WP17b, 2027-01-11, 21d
+    WP16d Story starters - six productions, films and starter files :WP16d, 2027-01-29, 14d
     WP19 Pilot in schools :crit, WP19, 2027-02-26, 42d
     section Foundations
     WP0 Repo, CI, specs, interface contracts :crit, WP0, 2026-10-19, 10d
     WP0s Threat model and security spec :WP0s, 2026-10-29, 10d
     WP18a Test harness, fake stage, self-test skeleton :WP18a, 2026-10-29, 14d
     WP18b Milestone gate tests and device runs :crit, WP18b, 2027-02-12, 14d
+    Public launch, 18 Dec 2026 :milestone, LAUNCH, 2027-02-26, 0d
     Release candidate :milestone, crit, RC, 2027-02-26, 0d
     section Interface
     WP12a Interface mock-ups :WP12a, 2026-10-19, 14d
@@ -899,7 +903,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** find every touch point with the curricula of all four UK nations, and turn them into arc templates and classroom use cases.
 **Depends on:** nothing; runs from the start.
 <!-- schedule:wp16 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP16a needs nothing first; WP16b after WP16a; WP16c after WP16b.
+**Schedule items** (`tools/plan/schedule.yaml`): WP16a needs nothing first; WP16b after WP16a; WP16c after WP16b; WP16d after WP16b, WP11b.
 <!-- /schedule:wp16 -->
 - [x] 16.1 **England:** the national curriculum programmes of study for computing (KS1–KS3), English (writing narrative, drafting, spoken language and drama, KS1–KS3), art and design, and other subjects where storytelling or modelling fits (for example history and science explanations). (C)
 - [x] 16.2 **Scotland:** Curriculum for Excellence experiences and outcomes and benchmarks, for technologies (computing science), literacy and English, and expressive arts (drama). (C)

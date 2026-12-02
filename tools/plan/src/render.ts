@@ -136,6 +136,17 @@ export function forecastSummary(s: Schedule): string {
     `**As of ${asOf}** (\`as_of\` in \`tools/plan/schedule.yaml\`), with ${count('finished')} of ${states.length} items finished and ${count('started')} more started:`,
     '',
     `- **Release candidate:** week ${weekDate(s.plan, f.rc)}. The plan above says week ${weekDate(s.plan, s.rc)}.`,
+    ...f.due.map((d) => {
+      const it = s.items.get(d.id)!;
+      const late = d.done - d.due;
+      const verdict =
+        late > 0
+          ? `**${late} week${late === 1 ? '' : 's'} late**`
+          : late < 0
+            ? `${-late} weeks to spare`
+            : 'on the day';
+      return `- **${it.label}:** forecast week ${weekDate(s.plan, d.done)}, due ${long(parseDate(it.due!))}: ${verdict}. What sets it: ${d.chain.join(' → ')}.`;
+    }),
     `- **Pilot ends:** week ${weekDate(s.plan, f.pilotEnd)}. The plan says week ${weekDate(s.plan, s.pilotEnd)}.`,
     `- **Later strands done:** week ${weekDate(s.plan, f.end)}. The plan says week ${weekDate(s.plan, s.end)}.`,
     `- **What now sets the pilot's end:** ${f.critical.join(' → ')}.`,
