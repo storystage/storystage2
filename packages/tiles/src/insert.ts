@@ -4,8 +4,9 @@
  * host, as one step. So Escape at any point changes nothing. Until then the block lives in a
  * preview program, never the host's.
  */
-import { applyAll, EditRefused, idMinter, isStatement } from '@storystage/ast';
+import { applyAll, EditRefused, idMinter, isStatement, mapChildren, walk } from '@storystage/ast';
 import type {
+  AstNode,
   Expression,
   ListenerDecl,
   NodeId,
@@ -42,12 +43,22 @@ export interface Pending {
   readonly words: WordsOptions;
 }
 
-/** The node with one of its empty values filled. */
-function filled(node: Statement | Expression, slot: ValuePlace, value: Expression) {
+/** The node with one of its empty values filled: its own, or one inside it ("??? + ???"'s). */
+function filled<T extends AstNode>(node: T, slot: ValuePlace, value: Expression): T {
+  if (node.id !== slot.node) return mapChildren(node, (child) => filled(child, slot, value));
   const holder = node as unknown as Record<string, unknown>;
-  if (slot.param === undefined) return { ...node, [slot.slot]: value } as typeof node;
+  if (slot.param === undefined) return { ...node, [slot.slot]: value };
   const values = holder[slot.slot] as Record<string, Expression>;
-  return { ...node, [slot.slot]: { ...values, [slot.param]: value } } as typeof node;
+  return { ...node, [slot.slot]: { ...values, [slot.param]: value } };
+}
+
+/** The node with `id` in `node`, itself included: where a value being asked for is. */
+export function nodeIn(node: AstNode, id: NodeId): AstNode | undefined {
+  let found: AstNode | undefined;
+  walk(node, (n) => {
+    if (!found && n.id === id) found = n;
+  });
+  return found;
 }
 
 /** Starts putting `node` at `at`: a change if nothing needs asking, else what to ask first. */
@@ -73,7 +84,13 @@ export function answerSlot(pending: Pending, value: Expression): Pending | Chang
   const result = canDrop(pending.base, pending.at, node, pending.words);
   if (!result.ok) return { ok: false, reason: result.reason };
   const step = pending.step + 1;
-  if (step < pending.slots.length) return { ...pending, node, step, preview: result.program };
+  // A value with empty values of its own ("??? + ???") asks for those next (7.18).
+  const slots = [
+    ...pending.slots.slice(0, step),
+    ...emptySlots(value),
+    ...pending.slots.slice(step),
+  ];
+  if (step < slots.length) return { ...pending, node, slots, step, preview: result.program };
   const focus = pending.at.kind === 'value' ? pending.at.node : node.id;
   return { ok: true, edits: result.edits, label: result.label, focus };
 }

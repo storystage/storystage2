@@ -23,6 +23,7 @@ import {
   canDrop,
   changeFor,
   describer,
+  emptySlots,
   namesAt,
   newAssign,
   newCall,
@@ -67,6 +68,7 @@ import {
   beginInsert,
   insertionPlace,
   isPending,
+  nodeIn,
   targets,
   type Pending,
 } from './insert.ts';
@@ -634,7 +636,10 @@ export class TileEditor implements CodeEditor {
     const pending = this.pending;
     if (!pending || this.menu || this.picking || !this.element) return;
     const slot = pending.slots[pending.step]!;
-    const holder = pending.node as unknown as Record<string, unknown>;
+    const holder = (nodeIn(pending.node, slot.node) ?? pending.node) as unknown as Record<
+      string,
+      unknown
+    >;
     const values = holder[slot.slot] as Record<string, { id: string }> | { id: string } | undefined;
     const value = (
       slot.param === undefined ? values : (values as Record<string, { id: string }>)?.[slot.param]
@@ -818,6 +823,9 @@ export class TileEditor implements CodeEditor {
 
   private chose(value: Expression, at: ValuePlace): void {
     this.menu = null;
+    // "??? + ???" and the other maths and tests ask for their sides first, as a block put in
+    // does (7.18); anything else goes straight in.
+    if (emptySlots(value).length > 0) return this.begin(value, at);
     this.apply(setValue(this.host!.program(), at, value, this.options));
   }
 
@@ -947,6 +955,7 @@ export class TileEditor implements CodeEditor {
         label={menu.label}
         anchor={menu.anchor}
         options={this.options}
+        offerMaths
         {...(menu.current === undefined ? {} : { current: menu.current })}
         onClose={closed}
         onChoose={chosen}

@@ -3,7 +3,16 @@
  * only values that fit. After a drop, `emptySlots` says what to ask, in order; Escape at any
  * point cancels the whole drop, which is the editor's business.
  */
-import type { AstNode, Expression, NodeId, Program, TypeRef } from '@storystage/ast';
+import {
+  ARITHMETIC_OPS,
+  COMPARE_OPS,
+  LOGIC_OPS,
+  type AstNode,
+  type Expression,
+  type NodeId,
+  type Program,
+  type TypeRef,
+} from '@storystage/ast';
 import {
   entriesOf,
   findEntry,
@@ -13,12 +22,12 @@ import {
   isKindOf,
 } from '../catalog/catalog.ts';
 import { DETAILS } from '../catalog/details.ts';
-import { BOOLEAN, NUMBER, storyType, WHOLE } from '../catalog/program-types.ts';
+import { BOOLEAN, NUMBER, storyType, TEXT, WHOLE } from '../catalog/program-types.ts';
 import { indexOf, typesOf } from './cache.ts';
 import { ENUMS } from '../catalog/types.ts';
 import type { NumberRange, ParamDef } from '../catalog/types.ts';
 import type { ValuePlace } from './drop.ts';
-import { arrowOf, describer, word, type ReferenceType, type WordsOptions } from './words.ts';
+import { arrowOf, describer, fill, word, type ReferenceType, type WordsOptions } from './words.ts';
 
 export type Ask = 'number' | 'wholeNumber' | 'text';
 
@@ -75,6 +84,11 @@ interface Context {
   readonly node: AstNode;
   readonly self: TypeRef;
   readonly param?: ParamDef;
+  /**
+   * A side of = or ≠ before the other is chosen, or of "joined to": any value goes, so the menu
+   * offers words, true and false and every variable here as well as numbers.
+   */
+  readonly anything?: true;
 }
 
 /** The type a value slot wants, or null if it can't be known. */
@@ -145,10 +159,28 @@ function contextOf(
       return at(node.type);
     case 'assign':
       return at(place.slot === 'value' ? types.typeOf(node.target, self) : null);
-    case 'arithmetic':
-      return at(NUMBER);
-    case 'compare':
-      return at(node.op === 'equal' || node.op === 'notEqual' ? null : NUMBER);
+    case 'arithmetic': {
+      // Inside a whole number its sides are whole numbers, so it stays one (`÷` isn't offered).
+      const up = index.get(node.id);
+      const outer = up?.parent
+        ? wantedAt(program, {
+            kind: 'value',
+            node: up.parent,
+            slot: up.slot,
+            ...(up.key === null ? {} : { param: String(up.key) }),
+          })
+        : null;
+      const whole = outer?.kind === 'story' && outer.name === 'WholeNumber';
+      return at(whole ? WHOLE : NUMBER);
+    }
+    case 'compare': {
+      if (node.op !== 'equal' && node.op !== 'notEqual') return at(NUMBER);
+      // = and ≠ compare two of a kind: the other side's, once it's chosen.
+      const other = types.typeOf(place.slot === 'left' ? node.right : node.left, self);
+      return other ? at(other) : { ...at(NUMBER), anything: true as const };
+    }
+    case 'join':
+      return { ...at(TEXT), anything: true as const };
     case 'logic':
     case 'not':
       return at(BOOLEAN);
@@ -241,7 +273,7 @@ export function cascadeFor(
 ): readonly Choice[] {
   const context = contextOf(program, place);
   if (!context?.wanted) return [];
-  const { wanted, self, node } = context;
+  const { wanted, self, node, anything } = context;
   const describe = describer(program, options);
   const { types } = describe;
   const selfId = self.kind === 'user' ? self.type : null;
@@ -252,6 +284,38 @@ export function cascadeFor(
     kind: 'fieldRef',
     target: thisValue(),
     field,
+  });
+
+  // Maths and tests, as Alice's menus offer them (the owner's choice of 2 Dec 2026; 7.18): each
+  // goes in with empty sides, which the editor then asks for (`emptySlots`).
+  const blank = (): Expression => ({ id: mint(), kind: 'none' });
+  const sides = { left: '???', right: '???' };
+  const operator = (kind: 'arithmetic' | 'compare' | 'logic', op: string): Choice => ({
+    words: fill(word(`words.${op}`), sides),
+    value: { id: mint(), kind, op, left: blank(), right: blank() } as Expression,
+  });
+  const maths = (whole: boolean): Choice => ({
+    words: word('cascade.maths'),
+    choices: ARITHMETIC_OPS.filter((op) => !whole || op !== 'divide').map((op) =>
+      operator('arithmetic', op),
+    ),
+  });
+  const tests = (): Choice[] => [
+    { words: word('cascade.compare'), choices: COMPARE_OPS.map((op) => operator('compare', op)) },
+    {
+      words: word('cascade.logic'),
+      choices: [
+        ...LOGIC_OPS.map((op) => operator('logic', op)),
+        {
+          words: fill(word('words.not'), { value: '???' }),
+          value: { id: mint(), kind: 'not', value: blank() },
+        },
+      ],
+    },
+  ];
+  const joined = (): Choice => ({
+    words: fill(word('words.join'), sides),
+    value: { id: mint(), kind: 'join', left: blank(), right: blank() },
   });
 
   const variablesFor = (type: TypeRef) =>
@@ -310,9 +374,11 @@ export function cascadeFor(
           ask: whole ? 'wholeNumber' : 'number',
         },
         ...variables,
+        maths(whole),
       ];
     }
-    if (name === 'Text') return [{ words: word('cascade.otherWords'), ask: 'text' }, ...variables];
+    if (name === 'Text')
+      return [{ words: word('cascade.otherWords'), ask: 'text' }, ...variables, joined()];
     if (name === 'Boolean') {
       const objects: Choice[] = [];
       for (const field of scene?.fields ?? []) {
@@ -344,6 +410,7 @@ export function cascadeFor(
         { words: word('words.false'), value: { id: mint(), kind: 'boolean', value: false } },
         ...objects,
         ...variables,
+        ...tests(),
       ];
     }
     if (name === 'Paint' || name === 'Audio' || name === 'SceneId' || name === 'AnimationClip') {
@@ -430,16 +497,29 @@ export function cascadeFor(
 
   // In a listener's keys or objects, those it has already aren't offered again ("W or W").
   const taken = takenIn(program, node, place);
-  return valuesFor(wanted, keysOf(program, node)).filter(
+  const fitting = valuesFor(wanted, keysOf(program, node)).filter(
     (c) => !c.value || !taken.some((x) => sameValue(x, c.value!)),
   );
+  if (!anything) return fitting;
+  // Any value goes: words, true and false, and every variable here, as well as what fits.
+  const offered = new Set(fitting.map((c) => c.words));
+  const more: Choice[] = [
+    { words: word('cascade.otherWords'), ask: 'text' },
+    { words: word('words.true'), value: { id: mint(), kind: 'boolean', value: true } },
+    { words: word('words.false'), value: { id: mint(), kind: 'boolean', value: false } },
+    ...scopeAt(program, place.node).map((v): Choice => ({
+      words: v.name,
+      value: { id: mint(), kind: 'variableRef', variable: v.id },
+    })),
+  ];
+  return [...fitting, ...more.filter((c) => !offered.has(c.words))];
 }
 
 /** The value slots of a new block still waiting for a value, in the order to ask them. */
 export function emptySlots(node: AstNode): readonly ValuePlace[] {
   if (node.kind !== 'call' && node.kind !== 'functionCall') {
     const holder = node as unknown as Record<string, Expression | undefined>;
-    return ['times', 'condition', 'items', 'value']
+    return ['times', 'condition', 'items', 'value', 'left', 'right']
       .filter((slot) => holder[slot]?.kind === 'none')
       .map((slot) => ({ kind: 'value', node: node.id, slot }));
   }

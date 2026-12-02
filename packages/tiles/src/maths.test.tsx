@@ -1,0 +1,109 @@
+import { applyEdits, type NodeId } from '@storystage/ast';
+import { TestHost } from '@storystage/editor-contract/testing';
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import { TileEditor } from './editor.tsx';
+import { fixture, IDS } from './fixture.ts';
+
+// Maths and tests in a value's menu, as Alice offers them (the owner's choice of 2 Dec 2026;
+// workplan 7.18): chosen, each asks for its sides in turn, and goes in as one step.
+
+let editor: TileEditor | null = null;
+
+function setup(focus: NodeId | null = null) {
+  const host = new TestHost(fixture(), { apply: (p, edits) => applyEdits(p, edits) });
+  const element = document.createElement('div');
+  document.body.append(element);
+  editor = new TileEditor();
+  act(() => editor!.mount(element, host, { method: IDS.main, selection: [], focus }));
+  return { host, user: userEvent.setup(), element };
+}
+
+afterEach(() => {
+  if (editor) act(() => void editor!.unmount());
+  editor = null;
+  document.body.innerHTML = '';
+});
+
+const body = (host: TestHost) => host.program().types[0]!.methods[0]!.body;
+const last = (host: TestHost) => host.announcements.at(-1);
+/** A menu choice, `menuitemradio` where the menu marks one, else `menuitem`. */
+async function choice(name: string) {
+  await screen.findByRole('menu');
+  return screen.queryByRole('menuitem', { name }) ?? screen.getByRole('menuitemradio', { name });
+}
+/** Opens a group in the menu ("maths") and chooses one of its items. */
+async function inGroup(user: ReturnType<typeof userEvent.setup>, group: string, name: string) {
+  await user.click(await choice(group));
+  await user.click(await screen.findByRole('menuitem', { name }));
+}
+
+describe('maths and tests in a value’s menu (7.18)', () => {
+  it('asks for both sides of "??? + ???" in a new count, then puts it in as one step', async () => {
+    const { host, user } = setup(IDS.note);
+    await user.click(screen.getByRole('button', { name: 'count' }));
+    await screen.findByRole('menu', { name: 'how many times' });
+    await inGroup(user, 'maths', '??? + ???');
+    await screen.findByRole('menu', { name: 'first value' });
+    await user.click(await choice('2'));
+    await screen.findByRole('menu', { name: 'second value' });
+    // Whole numbers only, inside a whole number.
+    expect(screen.queryByRole('menuitem', { name: '0.5' })).toBeNull();
+    await user.click(await choice('3'));
+    expect(host.changes).toHaveLength(1);
+    expect(last(host)).toBe('Add count up to 2 + 3');
+    expect(body(host).at(-1)).toMatchObject({
+      kind: 'count',
+      times: { kind: 'arithmetic', op: 'add', left: { value: 2 }, right: { value: 3 } },
+    });
+  });
+
+  it('offers no ÷ for a whole number', async () => {
+    const { user } = setup(IDS.note);
+    await user.click(screen.getByRole('button', { name: 'count' }));
+    await screen.findByRole('menu', { name: 'how many times' });
+    await user.click(await choice('maths'));
+    await screen.findByRole('menuitem', { name: '??? × ???' });
+    expect(screen.queryByRole('menuitem', { name: '??? ÷ ???' })).toBeNull();
+  });
+
+  it('puts a test in an if’s condition, asking for each side', async () => {
+    const { host, user } = setup(IDS.note);
+    await user.click(screen.getByRole('button', { name: 'if' }));
+    await screen.findByRole('menu', { name: 'condition' });
+    await inGroup(user, 'compare', '??? < ???');
+    await screen.findByRole('menu', { name: 'first value' });
+    await user.click(await choice('1'));
+    await user.click(await choice('5'));
+    expect(last(host)).toBe('Add if 1 < 5');
+    expect(body(host).at(-1)).toMatchObject({
+      kind: 'if',
+      condition: { kind: 'compare', op: 'less' },
+    });
+  });
+
+  it('asks for a test inside a test: "not ???" then "??? = ???"', async () => {
+    const { host, user } = setup(IDS.note);
+    await user.click(screen.getByRole('button', { name: 'while' }));
+    await screen.findByRole('menu', { name: 'condition' });
+    await inGroup(user, 'and, or, not', 'not ???');
+    await screen.findByRole('menu', { name: 'value' });
+    await inGroup(user, 'compare', '??? = ???');
+    await screen.findByRole('menu', { name: 'first value' });
+    await user.click(await choice('2'));
+    await user.click(await choice('2'));
+    expect(last(host)).toBe('Add while not (2 = 2)');
+    expect(host.changes).toHaveLength(1);
+  });
+
+  it('Escape part way puts nothing in', async () => {
+    const { host, user } = setup(IDS.note);
+    await user.click(screen.getByRole('button', { name: 'count' }));
+    await screen.findByRole('menu', { name: 'how many times' });
+    await inGroup(user, 'maths', '??? × ???');
+    await screen.findByRole('menu', { name: 'first value' });
+    await user.keyboard('{Escape}');
+    expect(host.changes).toHaveLength(0);
+  });
+});
