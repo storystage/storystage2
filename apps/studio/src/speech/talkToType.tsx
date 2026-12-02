@@ -17,6 +17,8 @@ import {
   type ReactNode,
 } from 'react';
 import { words } from '../strings.ts';
+import { SpeechModelChoice } from './SpeechModelChoice.tsx';
+import { speechModelSetting } from './speechModelSetting.ts';
 import { Takes } from './takes.ts';
 
 const KEY = 'storystage.talkToType';
@@ -65,9 +67,12 @@ export const WHISPER_SCRIPT = `${import.meta.env.BASE_URL}speech/whisper.js`;
 /** Makes the studio's one `Dictation`: S7's browser one, loaded on demand. Tests give a fake. */
 export type DictationMaker = (host: HostInterface) => Promise<Dictation | null>;
 
+/** What the studio's dictation is made with: whisper's script, and the learner's model, read each time the worker loads one (spec 06 section 1.3). */
+export const DICTATION_OPTIONS = { whisperScript: WHISPER_SCRIPT, model: speechModelSetting.get };
+
 const browserDictation: DictationMaker = async (host) => {
   const { createBrowserDictation } = await import('@storystage/speech');
-  return createBrowserDictation(host.speech, { whisperScript: WHISPER_SCRIPT });
+  return createBrowserDictation(host.speech, DICTATION_OPTIONS);
 };
 
 const TakesContext = createContext<Takes | null>(null);
@@ -140,6 +145,7 @@ export function TalkToTypeCard({ host }: { host: HostInterface }) {
           {words.t('settings.talkToType.switch')}
         </Toggle>
         <p className="st-note">{words.t('settings.talkToType.help')}</p>
+        {on && host.speech && <SpeechModelChoice models={host.speech} />}
       </section>
     </div>
   );
