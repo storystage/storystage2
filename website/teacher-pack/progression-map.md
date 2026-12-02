@@ -30,7 +30,7 @@ Scotland's levels and Wales's progression steps are broad, so a class may work a
 
 - **Use case 1 comes first.** It starts the habit every later lesson relies on: plan in the Storyboard, then build, then check.
 - **Use case 2 is the computing core.** It needs no other subject, so it fits any computing slot in Years 3–4.
-- **Use case 9 is the computing core at stage C,** building on use case 2: the viewer takes part, an **if** chooses the reply, and a variable remembers. Its lessons 2 and 3 wait on blocks being built.
+- **Use case 9 is the computing core at stage C,** building on use case 2: the viewer takes part, an **if** chooses the reply, and a variable remembers.
 - **Use cases 3, 5 and 6 sit inside a topic** in English, science or history. Teach the subject first, then make the film.
 - **Use case 8 fits any time from age 8,** best straight after a film with music or imported models.
 - **Mixed-age classes:** use the use case for the younger end, and give older pupils its stretch.
@@ -86,7 +86,7 @@ What the curricula ask for by the end of KS2 (or Second level, or step 3) that n
 - **Procedures.** Characters can have their own actions, and a scene's code is its own procedure. At 9 to 11, a learner could make a character action and use it twice.
 - **A first look at text code.** Use case 2 shows the text view; the bridge to Python is written for ages 11 and over.
 
-Use case 9, **A scene that answers back**, teaches two things the curricula ask for that the others don't: **variables** (England's KS2 computing asks pupils to "work with variables", and Wales's step 3 expects conditions and decisions) and **events and input** (England's KS2 also asks for various forms of input). Clicking a character or pressing a key makes something happen, an **if** chooses the reply, and a variable counts the guesses. **[Open: its lessons 2 and 3 need blocks that are still being built.]**
+Use case 9, **A scene that answers back**, teaches two things the curricula ask for that the others don't: **variables** (England's KS2 computing asks pupils to "work with variables", and Wales's step 3 expects conditions and decisions) and **events and input** (England's KS2 also asks for various forms of input). Clicking a character or pressing a key makes something happen, an **if** chooses the reply, and a variable counts the guesses.
 
 ## 5. Notes for planning
 
