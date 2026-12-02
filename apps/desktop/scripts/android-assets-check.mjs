@@ -113,13 +113,14 @@ function evaluate(socketUrl, expression, seconds = 120) {
   });
 }
 
-const page = await findPage();
-let ready = '';
-for (let i = 0; i < 60 && ready !== 'complete'; i++) {
-  ready = await evaluate(page.webSocketDebuggerUrl, 'document.readyState').catch(() => '');
-  if (ready !== 'complete') await sleep(1000);
+async function loaded(page) {
+  let ready = '';
+  for (let i = 0; i < 60 && ready !== 'complete'; i++) {
+    ready = await evaluate(page.webSocketDebuggerUrl, 'document.readyState').catch(() => '');
+    if (ready !== 'complete') await sleep(1000);
+  }
+  if (ready !== 'complete') throw new Error("The studio's page never finished loading.");
 }
-if (ready !== 'complete') throw new Error("The studio's page never finished loading.");
 
 // Each read notes itself in `window.__assetsCheck` as it starts, with the page's timeOrigin, so a
 // page that never answers can be asked where it stopped, and whether it has since reloaded (S1,
@@ -155,24 +156,64 @@ const expression = `(async () => {
   }
   return JSON.stringify(out);
 })()`;
-let answer;
-try {
-  answer = await evaluate(page.webSocketDebuggerUrl, expression);
-} catch (e) {
-  // What the webview shows now, and where each page got to: a new timeOrigin means it reloaded.
+// What the webview shows now, and where each page got to: a new timeOrigin means it reloaded.
+// Gives each page that answered, with its timeOrigin.
+async function describePages(checked) {
+  const pages = [];
   try {
     const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
     for (const t of targets) {
-      console.log(`Target: ${t.type} ${t.url}${t.id === page.id ? ' (the one checked)' : ''}`);
+      console.log(`Target: ${t.type} ${t.url}${t.id === checked.id ? ' (the one checked)' : ''}`);
       if (t.type === 'page' && t.webSocketDebuggerUrl) {
         const where = `JSON.stringify({ page: ${PAGE}, check: window.__assetsCheck ?? null })`;
-        console.log(`  ${await evaluate(t.webSocketDebuggerUrl, where, 10).catch(String)}`);
+        const info = await evaluate(t.webSocketDebuggerUrl, where, 10).catch(String);
+        console.log(`  ${info}`);
+        const timeOrigin = (() => {
+          try {
+            return JSON.parse(info).page.timeOrigin;
+          } catch {
+            return undefined;
+          }
+        })();
+        if (typeof timeOrigin === 'number') pages.push({ target: t, timeOrigin });
       }
     }
   } catch (more) {
     console.log(`The webview's targets couldn't be listed: ${more}`);
   }
-  throw e;
+  return pages;
+}
+
+// On the emulator, Google Play services can update themselves just after boot, which changes the
+// system's resource overlays, and Android then recreates the app's activity. Tauri gives the new
+// activity a new webview, which loads the studio again, and the native layer answers there: a call
+// the old page made is answered to the new page, which doesn't know it ("Couldn't find callback
+// id" in logcat), and the old page waits for ever (S6, 2 Dec; 5 of 24 runs on main). If the check
+// gets no answer and a newer studio page has appeared, it runs once more on that page. Without a
+// newer page, no answer is still a failure.
+let page = await findPage();
+let answer;
+for (let attempt = 1; answer === undefined; attempt++) {
+  try {
+    await loaded(page);
+    answer = await evaluate(page.webSocketDebuggerUrl, expression);
+  } catch (e) {
+    const pages = await describePages(page);
+    const before = pages.find((p) => p.target.id === page.id)?.timeOrigin ?? 0;
+    const newer = pages
+      .filter(
+        (p) =>
+          p.target.id !== page.id &&
+          p.timeOrigin > before &&
+          /^https?:\/\/tauri\.localhost\//.test(p.target.url),
+      )
+      .sort((a, b) => b.timeOrigin - a.timeOrigin)[0];
+    if (attempt > 1 || !newer) throw e;
+    console.log(
+      `Android recreated the studio's activity: a newer page (timeOrigin ${newer.timeOrigin}) has the native layer, so the old page's call went unanswered. Checking again on the new page.`,
+    );
+    page = newer.target;
+  }
 }
 const results = JSON.parse(answer);
 
