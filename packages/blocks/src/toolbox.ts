@@ -18,6 +18,7 @@ import {
   newControl,
   newLocal,
   palette,
+  type PaletteLine,
   type PaletteTab,
   paletteKey,
 } from '@storystage/story-api/editing';
@@ -29,7 +30,8 @@ const WORDS = blockWords as Readonly<Record<string, string>>;
 export interface ToolboxDefinition {
   readonly kind: 'flyoutToolbox';
   readonly contents: readonly (
-    { readonly kind: 'label'; readonly text: string } | ({ readonly kind: 'block' } & BlockState)
+    | { readonly kind: 'label'; readonly text: string; readonly 'web-class'?: string }
+    | ({ readonly kind: 'block' } & BlockState)
   )[];
 }
 
@@ -103,18 +105,25 @@ function withShadows(state: BlockState): BlockState {
   return { ...state, inputs };
 }
 
-/** The palette for `target`, seen from a method of the type `self`, on `tab`. */
+/**
+ * The palette for `target`, seen from a method of the type `self`, on `tab`, with the scene's
+ * dialogue `lines` in script order offered as ready-made speak lines (spec 06, 4.1).
+ */
 export function toolboxFor(
   program: Program,
   target: Expression,
   self: NodeId,
   tab: PaletteTab,
+  lines: readonly PaletteLine[] = [],
 ): ToolboxDefinition {
   const mint = flyoutIds();
   const contents: ToolboxDefinition['contents'][number][] = [];
-  for (const group of palette(program, target, self, tab)) {
+  for (const group of palette(program, target, self, tab, { lines })) {
     contents.push({ kind: 'label', text: group.words });
     for (const item of group.items) {
+      // A script line under its speaker's name, as the script writes it ("PIP"; spec 06, 4.1).
+      if (item.kind === 'line')
+        contents.push({ kind: 'label', text: item.line.speaker, 'web-class': 'ss-speaker' });
       // A call is built for the object; a value ("??? + ???", 7.18) comes whole, empty sides and all.
       // A script line's speak line (spec 06, 4.1) comes whole too, its words and line set.
       const node =
