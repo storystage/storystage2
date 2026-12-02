@@ -15,6 +15,7 @@ import {
 import { DETAILS } from '../catalog/details.ts';
 import { BOOLEAN, NUMBER, storyType, TEXT, WHOLE } from '../catalog/program-types.ts';
 import { indexOf, typesOf } from './cache.ts';
+import { isSceneVariable } from './scene-variables.ts';
 import { ENUMS } from '../catalog/types.ts';
 import type { NumberRange, ParamDef } from '../catalog/types.ts';
 import type { ValuePlace } from './drop.ts';
@@ -191,13 +192,22 @@ function contextOf(
   }
 }
 
-/** The variables a value at `node` can see: earlier locals, loop items and parameters. */
-export function scopeAt(
-  program: Program,
-  node: NodeId,
-): readonly { id: NodeId; name: string; type: TypeRef; assignable: boolean }[] {
+/** One variable a value can see. `field`: a scene variable, read as `this`'s field (7.18). */
+export interface InScope {
+  readonly id: NodeId;
+  readonly name: string;
+  readonly type: TypeRef;
+  readonly assignable: boolean;
+  readonly field?: true;
+}
+
+/**
+ * The variables a value at `node` can see: earlier locals, loop items and parameters, innermost
+ * first, then the scene variables of the type its method is in.
+ */
+export function scopeAt(program: Program, node: NodeId): readonly InScope[] {
   const index = indexOf(program);
-  const found: { id: NodeId; name: string; type: TypeRef; assignable: boolean }[] = [];
+  const found: InScope[] = [];
   for (let at = index.get(node); at?.parent;) {
     const up = index.get(at.parent);
     if (!up) break;
@@ -220,9 +230,19 @@ export function scopeAt(
     if (up.node.kind === 'method' || up.node.kind === 'listener')
       for (const p of up.node.params)
         found.push({ id: p.id, name: p.name, type: p.type, assignable: true });
+    if (up.node.kind === 'type')
+      for (const f of up.node.fields.filter(isSceneVariable))
+        found.push({ id: f.id, name: f.name, type: f.type, assignable: true, field: true });
     at = up;
   }
   return found;
+}
+
+/** A variable's value where it's read: a local's or an input's, or a scene variable, `this`'s. */
+export function variableValue(v: InScope, mint: () => NodeId): Expression {
+  return v.field
+    ? { id: mint(), kind: 'fieldRef', target: { id: mint(), kind: 'this' }, field: v.id }
+    : { id: mint(), kind: 'variableRef', variable: v.id };
 }
 
 /**
@@ -288,10 +308,7 @@ export function cascadeFor(
   const variablesFor = (type: TypeRef) =>
     scopeAt(program, place.node)
       .filter((v) => types.typeFits(v.type, type))
-      .map((v): Choice => ({
-        words: v.name,
-        value: { id: mint(), kind: 'variableRef', variable: v.id },
-      }));
+      .map((v): Choice => ({ words: v.name, value: variableValue(v, mint) }));
 
   const suggestedNumber = () => {
     const turning =
@@ -476,7 +493,7 @@ export function cascadeFor(
     { words: word('words.false'), value: { id: mint(), kind: 'boolean', value: false } },
     ...scopeAt(program, place.node).map((v): Choice => ({
       words: v.name,
-      value: { id: mint(), kind: 'variableRef', variable: v.id },
+      value: variableValue(v, mint),
     })),
   ];
   return [...fitting, ...more.filter((c) => !offered.has(c.words))];

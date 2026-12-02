@@ -13,6 +13,7 @@ export * from './methods.ts';
 export * from './names.ts';
 export * from './operators.ts';
 export * from './palette.ts';
+export * from './scene-variables.ts';
 export * from './sounds.ts';
 export * from './parameters.ts';
 export * from './words.ts';

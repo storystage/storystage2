@@ -130,6 +130,16 @@ Both editors offer one menu for a statement (`editing/menu.ts`, moved there from
 
 Each is one step with the shared label, the same as the key for it (section 3d). Blocks opens it as Blockly's block menu (3i.7); Tiles on a row (3c.7). Both open it by right-click, by a long press on a touch screen, and from the keyboard.
 
+### 2.7 Scene variables
+
+The owner's choice of 2 Dec 2026, on S6's cards, from D's use case 9 "A scene that answers back" (workplan 7.18): a value the scene keeps while it runs, so a count set in "when the dragon is clicked" lasts from one click to the next. A local made inside the listener ("guesses starts as 0") is made again at every run, so it always says 1.
+
+1. **In the code it's a field of the scene's type with a starting value** (`FieldDecl.initial`), as Alice's scene properties are and as Alice files bring them in. The scene's objects are fields too, with no starting value: their set-up says where they start. `isSceneVariable` tells them apart. The runtime starts each from its value when the scene starts and keeps it until the scene ends.
+2. **What it holds:** a number, a whole number, words, or true or false (`SCENE_VARIABLE_TYPES`, the inputs' first four). Its starting value is a fixed value of that kind (0, 0, empty words, false unless the learner gives one); a random start is set in code instead ("set secret to random whole number from 1 to 9" in When the scene starts).
+3. **Its name** follows an input's rules, and mustn't be the name of anything else in the scene, an object, a method, another variable, or a name inside its code, in any case (`sceneVariableNameProblem`).
+4. **In scope in every method and listener of the scene,** after the method's own locals, loop items and inputs (`scopeAt`, `namesAt` with `field: true`). A value's menu offers it as other variables are offered; read, it's the scene's field (`variableValue`: `fieldRef` on `this`), shown by its name. "set" offers it among the variables it may change, and sets it as the scene's field (`newAssign(id, mint, true)`).
+5. **Made, renamed, restarted and removed** by the studio's "Add a scene variable…" (S5, beside the methods, as the inputs menu is), each one undo step: `addSceneVariable`, `renameSceneVariable` (what reads it follows by id), `restartSceneVariable` (what it starts as) and `removeSceneVariable`, which is refused while the code uses it, with the values that do (`usedBy`), as an input in use is.
+
 ## 3. Option C, the tile editor
 
 `packages/tiles` (S6). It rebuilds the behaviour of Alice 3's tile editor in React (workplan WP7c), over section 2. The look is screens 04, 04b and 04c, with the handoff's colours (darker blue and green than Alice's, for 4.5:1 contrast) and our own artwork. The word "Alice" never appears in it.

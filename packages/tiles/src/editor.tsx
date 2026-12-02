@@ -902,7 +902,11 @@ export class TileEditor implements CodeEditor {
           anchor={menu.anchor}
           names={menu.names}
           onClose={nothing}
-          onChoose={(variable) => this.answered(newAssign(variable, idMinter(program)), menu.at)}
+          onChoose={(variable) => {
+            // A scene variable is set as the scene's field (7.18), any other as the method's.
+            const field = menu.names.some((v) => v.id === variable && v.field);
+            this.answered(newAssign(variable, idMinter(program), field), menu.at);
+          }}
         />
       );
     if (menu.kind === 'row')

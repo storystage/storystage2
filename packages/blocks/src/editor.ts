@@ -633,7 +633,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     }
     const variable = await options.chooseVariable?.({ names: settable, anchor });
     if (!variable) return null;
-    return { ...fresh, node: newAssign(variable, mint) };
+    // A scene variable is set as the scene's field (7.18; spec 14, 2.7), any other as the method's.
+    const field = settable.some((v) => v.id === variable && v.field);
+    return { ...fresh, node: newAssign(variable, mint, field) };
   }
 
   async function dropped(dropping: Fresh) {

@@ -14,6 +14,8 @@ export interface NameInScope {
   readonly type: TypeRef;
   /** Whether "set … to" may change it: not a loop's item or a constant. */
   readonly assignable: boolean;
+  /** A scene variable (7.18): read and set as `this`'s field, not a variable of the method's. */
+  readonly field?: true;
 }
 
 /** An id no program has, for a statement that's put in only to look around it. */

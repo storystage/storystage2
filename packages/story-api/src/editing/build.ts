@@ -98,13 +98,16 @@ export function newLocal(name: string, type: TypeRef, mint: () => NodeId): State
 
 /**
  * The control bar's **assign** tile, once the learner has chosen which variable it sets: the
- * cascade then asks for its new value, of that variable's type.
+ * cascade then asks for its new value, of that variable's type. `field`: a scene variable
+ * (`NameInScope.field`; 7.18), set as `this`'s field.
  */
-export function newAssign(variable: NodeId, mint: () => NodeId): Statement {
+export function newAssign(variable: NodeId, mint: () => NodeId, field = false): Statement {
   return {
     id: mint(),
     kind: 'assign',
-    target: { id: mint(), kind: 'variableRef', variable },
+    target: field
+      ? { id: mint(), kind: 'fieldRef', target: { id: mint(), kind: 'this' }, field: variable }
+      : { id: mint(), kind: 'variableRef', variable },
     value: none(mint),
   };
 }
