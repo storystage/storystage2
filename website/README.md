@@ -17,6 +17,7 @@ Session D keeps this folder. It holds the draft pages for **storystage.org**, an
 | [accessibility.md](accessibility.md) | The accessibility statement, for the site and StoryStage (19.10) | The check before launch (19.9) and its date |
 | [safeguarding.md](safeguarding.md) | How StoryStage keeps children safe, and how to raise a concern (19.10) | The named safeguarding contact; DBS checks for pilot visits (19.3) |
 | [terms.md](terms.md) | Terms of use (19.10) | A solicitor's review; the effective date |
+| [it-requirements.md](it-requirements.md) | IT requirements, for school IT staff: devices, the addresses StoryStage contacts, where work is kept, installing, the lock and updates (19.10) | The iPad's minimum version, installed sizes and the Windows installer (15.4–15.6); Poly Pizza's addresses (0058); a lock example for each platform (15.3) |
 | [feedback.md](feedback.md) | Feedback and problems: what to send to feedback@storystage.org, and what never to send | — |
 | [credits.md](credits.md) | Who made what StoryStage is built from | The Alice credit wording (CMU's reply, WP17.1); the commissioned cast (WP3.6); the sound shelf's list; the full lists, generated at release |
 | [teacher-guide/](teacher-guide/index.md) | The teacher guide (19.2, merged in #81) | Its own open items |
