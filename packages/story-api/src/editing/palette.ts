@@ -3,12 +3,12 @@
  * the learner's own procedures and functions first. Both editors draw their palette from this.
  */
 import { copyNode, nodeId } from '@storystage/ast';
-import type { Callee, Expression, NodeId, Program } from '@storystage/ast';
+import type { Callee, Expression, NodeId, Program, Statement } from '@storystage/ast';
 import { entriesOf } from '../catalog/catalog.ts';
 import { newCall } from './build.ts';
 import { joinChoice, mathsGroup, operatorKey, testGroups } from './operators.ts';
 import { isSceneScriptIn } from './scene-script.ts';
-import { describer, word, type WordsOptions } from './words.ts';
+import { describer, fill, word, type WordsOptions } from './words.ts';
 
 export const PALETTE_TABS = ['actions', 'questions'] as const;
 export type PaletteTab = (typeof PALETTE_TABS)[number];
@@ -141,11 +141,43 @@ export interface ValueItem {
   readonly value: Expression;
 }
 
-export type PaletteItem = CallItem | ValueItem;
+/** A dialogue line of the scene's script, as the studio gives it to the palette. */
+export interface PaletteLine {
+  /** The line's id in the production (`LineId`, spec 03). */
+  readonly id: string;
+  /** The character's name as the script has it: "PIP". */
+  readonly speaker: string;
+  /** What the character says. */
+  readonly words: string;
+}
 
-/** What an editor names an item by in its palette: `story:move`, `user:<id>`, `value:add`. */
+/**
+ * A speak line made from a script line (spec 06, 4.1; the owner's choice of 2 Dec 2026): its
+ * words copied from the line and the line's id in its `line` detail. Whichever object's palette
+ * it's in says it.
+ */
+export interface LineItem {
+  readonly kind: 'line';
+  readonly tab: 'actions';
+  readonly line: PaletteLine;
+  /** "PIP: Oh no, the ice is moving!" */
+  readonly words: string;
+  /**
+   * The whole block for the palette's object, to copy with the program's own ids, as a value
+   * item's is; or an editor builds it for its own object with `lineCall`, as Tiles does.
+   */
+  readonly call: Statement & { kind: 'call' };
+}
+
+export type PaletteItem = CallItem | ValueItem | LineItem;
+
+/**
+ * What an editor names an item by in its palette: `story:move`, `user:<id>`, `value:add`,
+ * `line:<id>`.
+ */
 export function paletteKey(item: PaletteItem): string {
   if (item.kind === 'value') return operatorKey(item.value);
+  if (item.kind === 'line') return `line:${item.line.id}`;
   return item.callee.kind === 'story' ? `story:${item.callee.name}` : `user:${item.callee.method}`;
 }
 
@@ -162,6 +194,39 @@ const scratch = () => {
   return () => nodeId(`zz${(n++).toString(36).padStart(4, '0')}`);
 };
 
+export interface PaletteOptions extends WordsOptions {
+  /**
+   * The scene's dialogue lines in script order, from the studio: each is offered as a ready-made
+   * speak line under "from the script", after "say, think" (spec 06, 4.1).
+   */
+  readonly lines?: readonly PaletteLine[];
+}
+
+/** The `speakLine` call for a script line: its words, and the line's id as its `line` detail. */
+export function lineCall(
+  program: Program,
+  target: Expression,
+  line: PaletteLine,
+  mint: () => NodeId,
+  self?: NodeId,
+): Statement & { kind: 'call' } {
+  const call = newCall(
+    program,
+    target,
+    { kind: 'story', name: 'speakLine' },
+    false,
+    mint,
+    undefined,
+    self,
+  );
+  if (call.kind !== 'call') throw new Error('speakLine is a procedure');
+  return {
+    ...call,
+    args: { ...call.args, text: { id: mint(), kind: 'text', value: line.words } },
+    details: { line: { id: mint(), kind: 'text', value: line.id } },
+  };
+}
+
 /**
  * The palette for `target` (a scene object, a joint, or `this`), as seen from a method of the
  * type `self`, on one tab.
@@ -171,7 +236,7 @@ export function palette(
   target: Expression,
   self: NodeId,
   tab: PaletteTab,
-  options: WordsOptions = {},
+  options: PaletteOptions = {},
 ): readonly PaletteGroup[] {
   const describe = describer(program, options);
   const { types } = describe;
@@ -206,6 +271,17 @@ export function palette(
         .map((name) => item({ kind: 'story', name }, tab === 'questions'));
       if (items.length > 0)
         groups.push({ key: category.key, words: word(`category.${category.key}`), items });
+      // The scene's script lines, as speak lines, after "say, think" (spec 06, 4.1).
+      if (category.key === 'sayThink' && offered.has('speakLine') && options.lines?.length) {
+        const lines = options.lines.map((line): LineItem => ({
+          kind: 'line',
+          tab: 'actions',
+          line,
+          words: fill(word('palette.line'), { speaker: line.speaker, words: line.words }),
+          call: lineCall(program, copyNode(target, mint), line, mint, self),
+        }));
+        groups.push({ key: 'fromScript', words: word('category.fromScript'), items: lines });
+      }
     }
   }
   if (tab === 'questions') {

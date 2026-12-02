@@ -33,6 +33,7 @@ import {
   emptySlots,
   namesAt,
   newAssign,
+  lineCall,
   newCall,
   newControl,
   newLocal,
@@ -44,6 +45,7 @@ import {
   type PaletteItem,
   type PaletteTab,
   type Place,
+  type PaletteLine,
   type ReferenceType,
   methodTitleIn,
   type StatementPlace,
@@ -212,6 +214,8 @@ export class TileEditor implements CodeEditor {
   /** The palette's object (a field's id, or `this`) and tab. */
   private target = 'this';
   private tab: PaletteTab = 'actions';
+  /** The scene's dialogue lines, offered as speak lines under "from the script" (spec 06, 4.1). */
+  private lines: readonly PaletteLine[] = [];
   /** A new block being filled before it goes in. */
   private pending: Pending | null = null;
   /** The value pill last in focus, where a question from the palette goes. */
@@ -251,6 +255,16 @@ export class TileEditor implements CodeEditor {
   setPalette(target: Expression, tab: PaletteTab): void {
     this.target = target.kind === 'fieldRef' ? target.field : 'this';
     this.tab = tab;
+    this.render();
+  }
+
+  /**
+   * The open scene's dialogue lines, in script order, from the studio (spec 06, 4.1): the palette
+   * offers each as a ready-made speak line. Give the same array until the script changes.
+   */
+  setScriptLines(lines: readonly PaletteLine[]): void {
+    if (lines === this.lines) return;
+    this.lines = lines;
     this.render();
   }
 
@@ -567,7 +581,10 @@ export class TileEditor implements CodeEditor {
     const mint = idMinter(program);
     if (item.kind === 'value') return copyNode(item.value, mint);
     const target = this.targetExpression(program, mint);
-    return target ? newCall(program, target, item.callee, item.tab === 'questions', mint) : null;
+    if (!target) return null;
+    // A script line's speak line (spec 06, 4.1), said by the chosen object.
+    if (item.kind === 'line') return lineCall(program, target, item.line, mint);
+    return newCall(program, target, item.callee, item.tab === 'questions', mint);
   }
 
   private insertFromPalette(item: PaletteItem): void {
@@ -1075,6 +1092,7 @@ export class TileEditor implements CodeEditor {
               targets={targets(program, type)}
               target={this.target}
               tab={this.tab}
+              lines={this.lines}
               controls={!this.options.studio}
               {...panel}
             />

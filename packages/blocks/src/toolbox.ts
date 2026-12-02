@@ -116,18 +116,21 @@ export function toolboxFor(
     contents.push({ kind: 'label', text: group.words });
     for (const item of group.items) {
       // A call is built for the object; a value ("??? + ???", 7.18) comes whole, empty sides and all.
+      // A script line's speak line (spec 06, 4.1) comes whole too, its words and line set.
       const node =
         item.kind === 'value'
           ? withNewIds(item.value, mint)
-          : newCall(
-              program,
-              withNewIds(target, mint),
-              item.callee,
-              tab === 'questions',
-              mint,
-              undefined,
-              self,
-            );
+          : item.kind === 'line'
+            ? withNewIds(item.call, mint)
+            : newCall(
+                program,
+                withNewIds(target, mint),
+                item.callee,
+                tab === 'questions',
+                mint,
+                undefined,
+                self,
+              );
       contents.push({
         kind: 'block',
         ...withShadows(blockStateOf(program, node)),

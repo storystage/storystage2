@@ -140,6 +140,45 @@ describe('putting in a block (spec 14, 2.3)', () => {
   });
 });
 
+describe('from the script (spec 06, 4.1; the owner’s choice of 2 Dec 2026)', () => {
+  const lines = [
+    { id: 'l1', speaker: 'PIP', words: 'Oh no, the ice is moving!' },
+    { id: 'l2', speaker: 'GULL', words: 'Hold on, Pip.' },
+  ];
+
+  it('offers the scene’s lines after say and think, and puts one in whole, as one step', async () => {
+    const { host, user } = setup(IDS.say);
+    act(() => editor!.setScriptLines(lines));
+    await chooseObject(user, 'cat');
+    expect(screen.getByText('from the script')).toBeTruthy();
+    const keys = [...document.querySelectorAll('.tl-palette [data-callee]')].map((e) =>
+      e.getAttribute('data-callee'),
+    );
+    expect(keys.slice(0, 5)).toEqual([
+      'story:say',
+      'story:think',
+      'story:speakLine',
+      'line:l1',
+      'line:l2',
+    ]);
+    await user.click(block('GULL: Hold on, Pip.'));
+    expect(host.changes).toHaveLength(1);
+    expect(body(host)[1]).toMatchObject({
+      kind: 'call',
+      callee: { name: 'speakLine' },
+      args: { text: { kind: 'text', value: 'Hold on, Pip.' } },
+      details: { line: { kind: 'text', value: 'l2' } },
+    });
+    expect(last(host)).toBe('Make cat speak line Hold on, Pip.');
+  });
+
+  it('shows none until the studio gives the lines', async () => {
+    const { user } = setup();
+    await chooseObject(user, 'cat');
+    expect(screen.queryByText('from the script')).toBeNull();
+  });
+});
+
 describe('the control bar (spec 14, 3a)', () => {
   it('puts in a container with nothing to ask', async () => {
     const { host, user } = setup(IDS.note);
