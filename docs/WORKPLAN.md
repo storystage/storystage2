@@ -174,9 +174,9 @@ The same dependencies, scheduled with a cap on parallel Claude Code sessions. Ow
 |---|---|---|
 | Unlimited (15 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
 | **9 (recommended)** | **week 18.5** | **week 24.5** |
-| 8 | week 21 | week 28.5 |
-| 6 | week 25.5 | week 32.5 |
-| 5 | week 30.5 | week 39 |
+| 8 | week 21 | week 28 |
+| 6 | week 25.5 | week 32 |
+| 5 | week 30.5 | week 38.5 |
 | 4 | week 36.5 | week 45 |
 
 <!-- /schedule:lanes -->
@@ -194,7 +194,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 **As of 30 Nov 2026** (`as_of` in `tools/plan/schedule.yaml`), with 43 of 76 items finished and 21 more started:
 
 - **Release candidate:** week 8 (14 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
-- **Public launch, 18 Dec 2026 (0080):** forecast week 9 (21 Dec 2026), due 18 Dec 2026: **0.5 weeks late**. What sets it: WP19b → LAUNCH.
+- **Public launch, 18 Dec 2026 (0080):** forecast week 8.5 (18 Dec 2026), due 18 Dec 2026: on the day. What sets it: WP19b → LAUNCH.
 - **Pilot ends:** week 15 (1 Feb 2027). The plan says week 24.5 (9 Apr 2027).
 - **Later strands done:** week 19 (1 Mar 2027). The plan says week 29.5 (13 May 2027).
 - **What now sets the pilot's end:** WP16c → WP19.
@@ -252,7 +252,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP4a | Story API spec, types, crosswalk fields (4.1, 4.2, 4.7) | Language | WP0, WP3a | 2 | wk 1.5 (29 Oct 2026) | 3 | 1 (1–7 Nov) |
 | WP13a | Prompter spec, fake Claude, system prompt, eval set (13.1, 13.7, 13.8) | Prompter and speech | WP0 | 3 | wk 1.5 (29 Oct 2026) | 4.5 | 1.3 (31 Oct–8 Nov) |
 | WP1 | Spikes 1.2–1.9, go/no-go per spike (1.10) | Spikes | WP0, WP1.1 | 3 | wk 1.5 (29 Oct 2026) | **0 (critical)** | started 21 Oct; ends about 4 Dec |
-| WP19a | Website and teacher guide drafts (19.1, 19.2) | Curriculum and legal | WP12a | 3 | wk 2 (2 Nov 2026) | 11 | 2.1 (25 Oct–8 Nov) |
+| WP19a | Website and teacher guide drafts (19.1, 19.2) | Curriculum and legal | WP12a | 3 | wk 2 (2 Nov 2026) | 11.5 | 2.1 (25 Oct–8 Nov) |
 | WP12b | Design system and components (12.2–12.5) | Interface | WP0, WP12a | 3 | wk 2 (2 Nov 2026) | 3 | 2.1 (25 Oct–8 Nov) |
 | WP9a | .a3p reader (9.1) | Productions | WP0, WP0s | 1 | wk 3 (9 Nov 2026) | 10.5 | 0.1 (8 Nov) |
 | WP15b | Signing, stores, browser hosting (15.4–15.6) | Apps | WP15a | 3 | wk 3.5 (12 Nov 2026) | 10 | started 15 Nov; ends about 7 Dec |
@@ -265,7 +265,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP5a | Stage core: scene, models, camera, picking, offscreen (5.1–5.5) | Stage | WP0, WP1 | 3 | wk 4.5 (20 Nov 2026) | **0 (critical)** | 1 (1–7 Nov) |
 | WP3d | Storybook cast commissioned and delivered (3.6) | Backstage | WP16a, WP17a | 10 | wk 5 (23 Nov 2026) | 9.5 | forecast: 30 Nov to 8 Feb |
 | WP16b | Curriculum templates and use cases (16.6) | Curriculum and legal | WP16a | 3 | wk 5 (23 Nov 2026) | 7.5 | 2.1 (25 Oct–8 Nov) |
-| WP19b | Website build, policy pages and mailing list (19.9–19.11) | Curriculum and legal | WP19a | 2.5 | wk 5 (23 Nov 2026) | 11 | started 2 Dec; ends about 21 Dec |
+| WP19b | Website build, policy pages and mailing list (19.9–19.11) | Curriculum and legal | WP19a | 2 | wk 5 (23 Nov 2026) | 11.5 | started 2 Dec; ends about 18 Dec |
 | WP7c | Alice-style tile editor, full (option C) | Tile editor | WP2, WP4a, WP12b | 7 | wk 5 (23 Nov 2026) | 3 | started 8 Nov; ends about 28 Dec |
 | WP3c | Manifest, budgets, lazy loading (3.4, 3.9) | Backstage | WP1, WP3b | 2 | wk 5.5 (26 Nov 2026) | 5 | 0.3 (7–8 Nov) |
 | WP24a | Teacher journey, Prompter access model, relay spike (24.1–24.3) | Apps | WP1g, WP15a, WP8f | 2 | wk 6 (30 Nov 2026) | 5.5 | started 8 Nov; ends about 4 Dec |
@@ -339,7 +339,7 @@ gantt
     WP17a CMU/EA letters, rights checks, contract :WP17a, 2026-10-19, 21d
     WP19a Website and teacher guide drafts :WP19a, 2026-11-02, 21d
     WP16b Curriculum templates and use cases :WP16b, 2026-11-23, 21d
-    WP19b Website build, policy pages and mailing list :WP19b, 2026-11-23, 18d
+    WP19b Website build, policy pages and mailing list :WP19b, 2026-11-23, 14d
     WP16c KS1–KS2 teacher pack :WP16c, 2026-12-14, 21d
     WP17b DPIA and privacy notice :WP17b, 2027-01-11, 21d
     WP16d Story starters - six productions, films and starter files :WP16d, 2027-01-29, 14d
