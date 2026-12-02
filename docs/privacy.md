@@ -20,7 +20,7 @@
 
 ### Who we are
 
-StoryStage is a free app for making 3D animated films, for learners aged 6 to 13. It is provided by **[owner's name], trading as StoryStage** ("we"). Contact: **feedback@storystage.org**.
+StoryStage is a free app for making 3D animated films, for learners aged 6 to 13. It is provided by **Sensonido Ltd** ("we"): StoryStage is a not-for-profit initiative of Sensonido Ltd. Company registered in England number: 03929456. Registered office: 73 Redesdale Gardens, Isleworth, TW7 5JE. Contact: **feedback@storystage.org**.
 
 ### The short version
 

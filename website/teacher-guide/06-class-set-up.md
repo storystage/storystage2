@@ -54,7 +54,7 @@ How much of the Prompter pupils get (off, Explain only, Plan only or Full), the 
 | **Daily Prompter limit** | A low limit, switching to Explain only when it's reached |
 | **Model imports** | Teachers only (the default) |
 
-The lock is set with a policy file on Windows and Mac, and through device management on iPads and Chromebooks. The settings and their names are on [Getting started](../set-up.md#the-school-lock). **[Open: whether a teacher can also choose these in Class set-up (WP24).]**
+The lock is set with a policy file on Windows, and through device management on iPads and Chromebooks. The settings and their names are on [Getting started](../set-up.md#the-school-lock). **[Open: whether a teacher can also choose these in Class set-up (WP24).]**
 
 ## The study (pilot schools only)
 

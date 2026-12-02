@@ -70,6 +70,7 @@ import {
   WAYS,
   type Way,
 } from './parity/ways.ts';
+import { paletteLines } from '../src/production/scriptLines.ts';
 
 // Parity through the interfaces (`14-editors.md` section 5; WP7.12): each task done four ways,
 // Blocks and Tiles each by pointer and by keyboard, through what each editor offers a learner.
@@ -78,6 +79,8 @@ import {
 
 const demo = demoProduction().program;
 const MAIN = demoProduction().scenes[0]!.method;
+// Scene 1's dialogue lines, which the studio gives both palettes (spec 06, 4.1).
+const LINES = paletteLines(demoProduction().script, demoProduction().scenes[0]!.id);
 const SAY = 'scene1b';
 const PENGUIN = 'scene1p';
 const FOX = 'scene1f';
@@ -659,9 +662,9 @@ function targetOf(name: (typeof OBJECTS)[number]): Expression {
 }
 
 const shared = (name: (typeof OBJECTS)[number], tab: (typeof TABS)[number]) =>
-  palette(demo, targetOf(name), scene1.id, tab === 'Actions' ? 'actions' : 'questions').flatMap(
-    (g) => g.items.map(paletteKey),
-  );
+  palette(demo, targetOf(name), scene1.id, tab === 'Actions' ? 'actions' : 'questions', {
+    lines: LINES,
+  }).flatMap((g) => g.items.map(paletteKey));
 
 /** Each editor's palette as drawn: its blocks' entries, and on Actions its control blocks. */
 async function drawnPalette(page: Page, editor: 'Blocks' | 'Tiles') {

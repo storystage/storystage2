@@ -5,7 +5,7 @@
  */
 import type { Expression, NodeId } from '@storystage/ast';
 import type { EditorHost, HighlightMark } from '@storystage/editor-contract';
-import type { PaletteTab } from '@storystage/story-api/editing';
+import type { PaletteLine, PaletteTab } from '@storystage/story-api/editing';
 import { TileEditor } from '@storystage/tiles';
 import { useEffect, useRef, useState } from 'react';
 import { dropHints, useDropHint } from '../learn/signals.ts';
@@ -20,6 +20,8 @@ export interface TilesPanelProps {
   /** The object the palette offers blocks for, and its tab: the bar's. */
   target: Expression;
   tab: PaletteTab;
+  /** The scene's dialogue lines, offered under "from the script" (spec 06, 4.1). */
+  lines?: readonly PaletteLine[];
   /** A statement to put keyboard focus on as the editor opens: the one Screening's Fix chose. */
   focus?: NodeId | null;
   highlights?: Highlights;
@@ -32,6 +34,7 @@ export interface TilesPanelProps {
 }
 
 const NO_MARKS: readonly HighlightMark[] = [];
+const NO_LINES: readonly PaletteLine[] = [];
 const NO_HIGHLIGHTS: Highlights = { rehearse: NO_MARKS, error: NO_MARKS };
 
 export default function TilesPanel({
@@ -39,6 +42,7 @@ export default function TilesPanel({
   host,
   target,
   tab,
+  lines = NO_LINES,
   focus = null,
   highlights = NO_HIGHLIGHTS,
   editorRef,
@@ -83,6 +87,9 @@ export default function TilesPanel({
   useEffect(() => {
     editor.current?.setPalette(target, tab);
   }, [target, tab, ready]);
+  useEffect(() => {
+    editor.current?.setScriptLines(lines);
+  }, [lines, ready]);
   useEffect(() => {
     editor.current?.highlight(highlights.rehearse, 'rehearse');
   }, [highlights.rehearse, ready]);

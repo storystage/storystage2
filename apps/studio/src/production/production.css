@@ -321,6 +321,11 @@
 .pr-workspace .injectionDiv .blocklyFlyout .blocklyFlyoutLabelText {
   fill: var(--ss-text-2);
 }
+/* A script line's speaker, above its block under "from the script" (spec 06, 4.1). */
+.pr-workspace .injectionDiv .blocklyFlyout .ss-speaker .blocklyFlyoutLabelText {
+  fill: var(--ss-text);
+  font-weight: 600;
+}
 .pr-workspace .blocklyGridPattern line {
   stroke: var(--ss-code-dots);
 }

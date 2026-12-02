@@ -12,7 +12,7 @@ Session D keeps this folder. It holds the draft pages for **storystage.org**, an
 | [index.md](index.md) | Home: what StoryStage is, who it's for, and where to go next | — |
 | [download.md](download.md) | The apps for each device, and the browser version | Signed builds, store listings and install sizes (WP15.4–15.6, M6) |
 | [set-up.md](set-up.md) | Getting started: a learner on their own, an adult adding the Prompter, a school or club | How the Prompter reaches a whole class (WP24.3, M1); a lock example for each platform (WP15.3); Anthropic on parents holding the key (WP17.5) |
-| [privacy.md](privacy.md) | Publishes Parts 1 and 2 of the privacy notice, `docs/privacy.md` | Who provides StoryStage (the owner); the date it goes up |
+| [privacy.md](privacy.md) | Publishes Parts 1 and 2 of the privacy notice, `docs/privacy.md` | The date it goes up |
 | [feedback.md](feedback.md) | Feedback and problems: what to send to feedback@storystage.org, and what never to send | — |
 | [credits.md](credits.md) | Who made what StoryStage is built from | The Alice credit wording (CMU's reply, WP17.1); the commissioned cast (WP3.6); the sound shelf's list; the full lists, generated at release |
 | [teacher-guide/](teacher-guide/index.md) | The teacher guide (19.2, merged in #81) | Its own open items |
@@ -69,6 +69,7 @@ The drafts here map onto it like this:
 - **The browser version, `app.storystage.org`,** is a separate subdomain with its own clean folder on the same Bluehost account: the static build of `apps/studio` (15.6), and nothing else. No WordPress there. Builds are uploaded through Bluehost's file manager.
 - **Pictures** are the approved mock-up screenshots in `docs/design/direction-a/screenshots/`, uploaded to the WordPress media library with their alt text. The app now runs, so **take real screenshots before publishing** wherever the screen is built: some screens have changed since the mock-ups (Class set-up, and the key, which is added in a system dialog).
 - **Licence:** the text is CC BY 4.0 (decision 0045). Each page's footer says so: "Text: CC BY 4.0. From StoryStage (storystage.org)".
+- **The legal line** in every page's footer (decision 0080): "StoryStage is a not-for-profit initiative of Sensonido Ltd. Company registered in England number: 03929456. Registered office: 73 Redesdale Gardens, Isleworth, TW7 5JE."
 
 ## Rules for the website itself
 
@@ -98,4 +99,3 @@ The site isn't connected to WPVibe yet; connecting it is a one-click authorisati
 - The contact address for the site (privacy questions, problem reports, schools): **feedback@storystage.org** (decision 0063; live since 28 Nov 2026).
 - Connecting `storystage.org` to WPVibe, and setting up the `app.storystage.org` subdomain on Bluehost, when the first pages and builds are ready.
 - The mailing-list service (19.11) and the cookieless analytics (0079).
-- The footer's legal line: who provides StoryStage, and a registered office if it's a company. It waits for the decision on who releases StoryStage.

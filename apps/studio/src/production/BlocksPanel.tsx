@@ -12,7 +12,7 @@ import {
   type VariableType,
 } from '@storystage/blocks';
 import type { EditorHost, HighlightMark } from '@storystage/editor-contract';
-import type { Ask as AskKind, PaletteTab } from '@storystage/story-api/editing';
+import type { Ask as AskKind, PaletteLine, PaletteTab } from '@storystage/story-api/editing';
 import type { NameInScope } from '@storystage/story-api/editing';
 import {
   AskValue,
@@ -34,6 +34,8 @@ export interface BlocksPanelProps {
   /** The object the palette offers blocks for, and its tab. */
   target: Expression;
   tab: PaletteTab;
+  /** The scene's dialogue lines, offered under "from the script" (spec 06, 4.1). */
+  lines?: readonly PaletteLine[];
   /** A block to put keyboard focus on as the editor opens: the one Screening's Fix pointed at. */
   focus?: NodeId | null;
   /** Rehearse's marks: the blocks running, and the error a run stopped at with its words. */
@@ -57,6 +59,7 @@ export interface Highlights {
 }
 
 const NO_MARKS: readonly HighlightMark[] = [];
+const NO_LINES: readonly PaletteLine[] = [];
 const NO_HIGHLIGHTS: Highlights = { rehearse: NO_MARKS, error: NO_MARKS };
 
 /** A question the editor is waiting on, and how to answer it. */
@@ -95,6 +98,7 @@ export default function BlocksPanel({
   host,
   target,
   tab,
+  lines = NO_LINES,
   focus = null,
   highlights = NO_HIGHLIGHTS,
   editorRef,
@@ -209,6 +213,9 @@ export default function BlocksPanel({
   useEffect(() => {
     editor.current?.setPalette(target, tab);
   }, [target, tab, mounts]);
+  useEffect(() => {
+    editor.current?.setScriptLines(lines);
+  }, [lines, mounts]);
 
   useEffect(() => {
     editor.current?.highlight(highlights.rehearse, 'rehearse');

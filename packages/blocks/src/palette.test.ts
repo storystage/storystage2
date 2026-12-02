@@ -215,6 +215,84 @@ describe('a block dropped from the palette (3i.6)', () => {
   });
 });
 
+describe('the scene’s lines, from the script (spec 06, 4.1; the owner’s choices of 2 Dec 2026)', () => {
+  const lines = [
+    { id: 'l1', speaker: 'CAT', words: 'Where is the key?' },
+    { id: 'l2', speaker: 'OWL', words: 'Under the stone.' },
+  ];
+  const labels = (contents: ReturnType<typeof toolboxFor>['contents']) =>
+    contents.flatMap((c) => (c.kind === 'label' ? [c.text] : []));
+  /** The speak line a script line's block makes, read back as the flyout has it. */
+  const spoken = (contents: ReturnType<typeof toolboxFor>['contents'], line: string) => {
+    const block = contents.find((c) => c.kind === 'block' && c.data === `line:${line}`);
+    if (!block || block.kind !== 'block') throw new Error(`no line:${line}`);
+    const state = { ...block } as Record<string, unknown>;
+    delete state.kind;
+    return JSON.stringify(state);
+  };
+
+  it('come after "say, think", in script order, each a speak line with its words and line', () => {
+    const { contents } = toolboxFor(program, cat(), scene.id, 'actions', lines);
+    const names = labels(contents);
+    // Each under its speaker's name as the script writes it, as Tiles shows "CAT: Where is…".
+    expect(names.slice(0, 4)).toEqual(['say, think', 'from the script', 'CAT', 'OWL']);
+    const keys = contents.flatMap((c) => (c.kind === 'block' ? [c.data] : []));
+    expect(keys.filter((k) => k?.startsWith('line:'))).toEqual(['line:l1', 'line:l2']);
+    const at = contents.findIndex((c) => c.kind === 'block' && c.data === 'line:l1');
+    expect(contents[at - 1]).toEqual({ kind: 'label', text: 'CAT', 'web-class': 'ss-speaker' });
+    const first = spoken(contents, 'l1');
+    expect(first).toContain('"type":"ss_fromscript"');
+    expect(first).toContain('"line":"l1"');
+    expect(first).toContain('Where is the key?');
+  });
+
+  it('offer nothing from the script with no lines, or on the questions tab', () => {
+    expect(labels(toolboxFor(program, cat(), scene.id, 'actions').contents)).not.toContain(
+      'from the script',
+    );
+    expect(labels(toolboxFor(program, cat(), scene.id, 'questions', lines).contents)).not.toContain(
+      'from the script',
+    );
+  });
+
+  it('are said by the line’s character where the scene has an object of that name', () => {
+    // A scene with an owl as well as the cat: from the cat's palette, OWL's line is the owl's,
+    // and "Big Owl" matches as the script writes it. NARRATOR has no object, so the palette's
+    // object (the cat) says it, and the learner can change it as for any block.
+    const owlId = 'owl001' as NodeId;
+    const owl = { ...catField, id: owlId, name: 'bigOwl' };
+    const withOwl = {
+      ...program,
+      types: program.types.map((t, i) => (i === 0 ? { ...t, fields: [...t.fields, owl] } : t)),
+    };
+    const said = [
+      { id: 'l1', speaker: 'CAT', words: 'Where is the key?' },
+      { id: 'l2', speaker: 'BIG OWL', words: 'Under the stone.' },
+      { id: 'l3', speaker: 'NARRATOR', words: 'And so it was.' },
+    ];
+    const { contents } = toolboxFor(withOwl, cat(), scene.id, 'actions', said);
+    expect(spoken(contents, 'l1')).toContain(catField.id);
+    expect(spoken(contents, 'l2')).toContain(owlId);
+    expect(spoken(contents, 'l2')).not.toContain(catField.id);
+    expect(spoken(contents, 'l3')).toContain(catField.id);
+  });
+
+  it('give every block its own id, and Blockly draws each one', () => {
+    const blocks = toolboxFor(program, cat(), scene.id, 'actions', lines).contents.filter(
+      (c) => c.kind === 'block',
+    );
+    const ids = blocks.map((b) => JSON.stringify(b).match(/"id":"[^"]+"/g)).flat();
+    expect(new Set(ids).size).toBe(ids.length);
+    const ws = new Blockly.Workspace();
+    for (const block of blocks) {
+      const state = { ...block } as Record<string, unknown>;
+      delete state.kind;
+      expect(() => Blockly.serialization.blocks.append(state as never, ws)).not.toThrow();
+    }
+    ws.dispose();
+  });
+});
+
 describe('maths and tests on the questions tab (the owner’s choice of 2 Dec 2026; 7.18)', () => {
   const ops = () => toolboxFor(program, cat(), scene.id, 'questions').contents;
 

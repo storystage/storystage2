@@ -1,6 +1,6 @@
 ---
 title: Get StoryStage
-description: StoryStage apps for Windows, Mac, iPad and Chromebook, and a browser version for any device.
+description: StoryStage apps for Windows, iPad and Chromebook, and a browser version for any device, including a Mac.
 order: 2
 ---
 
@@ -8,15 +8,14 @@ order: 2
 
 StoryStage is free on every device. The apps include the optional Prompter and talk to type; the browser version doesn't.
 
-**[Open: download links and store listings arrive with the signed builds (WP15.4–15.6, M6). The apps are offered in the UK and US app stores (decision 0043).]**
+**[Open: download links and store listings arrive with the signed builds, for the public launch on 18 December 2026 (WP15.4–15.6, decision 0080). The apps are offered in the UK and US app stores (decision 0043).]**
 
 | Device | How to get it | The Prompter | Talk to type |
 |---|---|---|---|
 | **Windows** 10 or 11 | Download the installer **[link]** | Yes | Yes |
-| **Mac** (macOS **[version]** or later) | Download the app **[link]** | Yes | Yes |
 | **iPad** (iPadOS **[version]** or later) | The App Store **[link]** | Yes | Yes |
 | **Chromebook** that can run Android apps | Google Play **[link]**; schools can use managed Google Play | Yes | Yes |
-| **Any other device**, or a Chromebook where Android apps are blocked | The browser version at **app.storystage.org** in an up-to-date Chrome, Edge, Safari or Firefox | No | No |
+| **Any other device**, including a Mac, or a Chromebook where Android apps are blocked | The browser version at **app.storystage.org** in an up-to-date Chrome, Edge, Safari or Firefox | No | No |
 
 ## What you need
 
@@ -37,7 +36,8 @@ Work in the browser version is kept in the browser until it's saved to a file. O
 
 - **Install through device management:** your usual tools (for example Microsoft Intune, Jamf or the Google Admin console) can push the apps to class devices and set the school lock. [The school lock](set-up.md#the-school-lock)
 - **Chromebooks:** if your school blocks Android apps, use the browser version; it needs nothing installed.
-- **Updates:** the Windows and Mac apps check once a day. The school lock can choose the **stable** or **pilot** channel, hold a version through a term, or turn the check off. The iPad and Chromebook apps update through the App Store and Google Play.
+- **A Mac app** comes if schools ask for one. Until then, use the browser version on a Mac.
+- **Updates:** the Windows app checks once a day. The school lock can choose the **stable** or **pilot** channel, hold a version through a term, or turn the check off. The iPad and Chromebook apps update through the App Store and Google Play.
 
 ## Older versions
 

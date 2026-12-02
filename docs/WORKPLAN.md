@@ -137,7 +137,8 @@ docs/
 | **M3 Productions** | WP8, WP9, WP11 (rough cut) | Several scenes in one `.storystage` file play in order with cuts and fades |
 | **M4 Storyboard** | WP10, WP12 | A production is planned in the Storyboard, frames link to code, the cast is placed from frames |
 | **M5 Prompter and speech** | WP13, WP14 | The Prompter works in the desktop app with the owner's key; voice in and out work on the device |
-| **M6 Distribution** | WP11 (export), WP15, WP18 | Signed apps for Windows, macOS, iPad and Android; the browser version is live; MP4 export works |
+| **M6 Distribution** | WP11 (export), WP15, WP18 | Signed apps for Windows, iPad and Android (a Mac app only if schools ask, 0080); the browser version is live; MP4 export works |
+| **Public launch, 18 Dec 2026** (0080) | WP11 (export), WP15.4–15.6, WP16.10, WP19.1, WP19.9–19.11 | The apps for Windows, iPad and Android, and the browser version, are public. storystage.org has its pages, the teacher guide and the teacher pack at their fixed addresses, the story starters and its policy pages |
 | **M7 Pilot ready** | WP16, WP17, WP19.1–19.6, WP24 | Curriculum mapping published; DPIA done; pilot schools recruited; a class can be set up (WP24) |
 | **M8 Pathway** | WP20 | A production opens in Unreal and Unity; pathway guide published |
 | **M9 AR design mode** | WP21 | A scene placed and rehearsed on a real table on Android and iPad |
@@ -891,9 +892,9 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - a malformed policy means the Prompter is off.
 
     Built: the policy crate (#87) with every key above, the desktop file, and managed configuration on iPad and Android (#98 to #103). The owner's real push through managed Google Play and iPad device management is a device check (spec 05). (C)
-- [ ] 15.4 Code signing: Windows (certificate), macOS (notarisation). (C sets up CI; U buys certificate)
-- [ ] 15.5 Apple developer account and App Store listing; Google Play listing with managed Play for schools. (U; C prepares listings and privacy labels)
-- [ ] 15.6 **Browser version:** the same `apps/studio` build, hosted as static files at `app.storystage.org` (decision 0046), with the Prompter, key and speech-input features hidden. No server code. Built: the `browser` workflow's zip and its `.htaccess` (#427); waits for the owner to upload it. (C; U hosts)
+- [ ] 15.4 Code signing: Windows (certificate), by the public launch on 18 Dec 2026. macOS notarisation only if schools ask for a Mac app; until then a Mac uses the browser version (0080). (C sets up CI; U buys certificate)
+- [ ] 15.5 Apple developer account and App Store listing (iPad only, 0080); Google Play listing with managed Play for schools. Live by the public launch on 18 Dec 2026, allowing for store review. (U; C prepares listings and privacy labels)
+- [ ] 15.6 **Browser version:** the same `apps/studio` build, hosted as static files at `app.storystage.org` (decision 0046), with the Prompter, key and speech-input features hidden. No server code. Built: the `browser` workflow's zip and its `.htaccess` (#427); waits for the owner to upload it. Live for the public launch on 18 Dec 2026 (0080). (C; U hosts)
 - [ ] 15.7 **Updates and rollback:** a pilot channel and a stable channel, chosen by policy (`update.channel`), with version pinning (`update.pin`) so a school can hold a version through a term; staged rollout; desktop auto-update only within the chosen channel; version shown in About. A rollback drill: push a broken build to the pilot channel and roll it back. Built: channels, pins, staged rollout, rollback and the `Release` and `Channel` workflows (#88, #98 to #103); the drill waits for the owner's updater key (0047). (C)
 - [x] 15.8 **The Android app as a Play app bundle, with the Backstage in an install-time asset pack** (decision 0062, update of 23 Nov 2026): Play allows 500 MB for an app bundle's base module and 100 MB for a plain APK, and the Backstage alone is 346 MB compressed. An install-time pack is installed with the app, so it still works offline from the first launch. The app finds the Backstage in the pack. CI builds the bundle, and checks each part against Play's limits. S8. (C) **Done 28 Nov (#693, #723): the Backstage is read in place from the pack on an emulator, and the release bundle is 117.4 MB to download for the base module, 231.0 MB for the pack, 348.4 MB together.**
 
@@ -913,6 +914,16 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [ ] 16.6 Curriculum arc templates and 6–10 classroom use cases with lesson outlines. (C drafts; U reviews with teachers)
 - [ ] 16.7 **The teacher's job:** five interviews (computing, English, drama or media teachers, and a club leader) on what a teacher would hire StoryStage to do, in their words and circumstances; written into the doc's purpose section before the mock-ups (12.1) are approved. (U interviews; C prepares questions and writes up)
 - [ ] 16.9 **The KS1–KS2 teacher pack** (decision 0077, before the pilot): a progression map for ages 6–11 across the four nations (which use case when, and what each adds in story, film and coding); printable sheets (storyboard frames, block cards for away from the screen, a logline sheet); then, after the use cases' review with teachers (16.6), a ready-made class film for each use case that needs one and lesson slides for each. Published with the teacher guide (19.2). (C drafts; U reviews with teachers)
+- [ ] 16.10 **Story starters** (0080), for the public launch on 18 Dec 2026, shown on the website's Resources page. Who builds them is S1's to assign. (C builds; U approves)
+    - **The six:** The Owl and the Key (ages 6–8), Who Took the Apple? (6–9), Granny's Visitor (7–10), The Longship Comes Home (8–11), Splashdown (9–13) and Under the Waves (7–11).
+    - **Each has:**
+        - a short production made from Backstage's models;
+        - its storyboard;
+        - its code, in blocks the editors have;
+        - an exported film, with its credits;
+        - a starter file that opens in StoryStage;
+        - a blocks picture, and storyboard frames for the website.
+    - **The website's descriptions** are checked against what each starter actually uses.
 - [x] 16.8 **The pathway's first rung:** map the text view to KS3 text programming and GCSE computer science (commonly Python), so the pathway guide (20.4) starts there, before Unreal and Unity. (C)
 
 **Done when:** the mapping is published as a doc, cited to the official curriculum documents, and the owner has chosen the curriculum templates to ship.
@@ -975,12 +986,12 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [ ] 19.5 **Editor study design**, pre-registered before the pilot starts and co-designed with the pilot teachers: the research questions; the study tasks (WP7.13); measures that don't favour either editor by design: **task success** (the program reaches a checkable end state, checked automatically by the runtime), time to success, help requests, undo rate, switches, preference and teacher views (an "error" means an observably wrong end state, not an invalid edit, since Tiles prevents invalid edits by construction); a default editor set per class and alternated between classes; and the **decision rule**, including the cost of maintaining two editors (for example: keep both only if each clearly suits a different group; otherwise keep the one with higher task success and faster time to success, then preference; an editor that fails the accessibility checks can't be the only one). Ideally reviewed by a university partner. (C drafts; U approves with the teachers)
 - [ ] 19.6 **Consent and ethics:** information sheets for learners, parents and teachers; parental consent for under-16s; how to withdraw; data retention. Covered in the DPIA (WP17.3). Consider an academic partner for ethical review. (C drafts; U approves)
 - [ ] 19.7 Run the study in the pilot schools, collect the exported logs and the questionnaire answers, and interview the teachers. (U, with C preparing materials)
-- [ ] 19.9 **Build the site in Elementor** (0079), before the pilot (M7), when the teacher guide and the teacher pack must be up at their fixed addresses. (C drafts through WPVibe once the site is connected; U approves and publishes)
+- [ ] 19.9 **Build the site in Elementor** (0079), by the public launch on 18 Dec 2026 (0080), with the teacher guide and the teacher pack up at their fixed addresses. (C drafts through WPVibe once the site is connected; U approves and publishes)
     - **The build:**
         - Hello Elementor with Flexbox containers.
         - The global kit from the brand pack: colours, buttons, and Poppins and Inter served from the site itself.
         - The header: logo, six links, the Download button and a skip link.
-        - The footer: four columns, GitHub, the news sign-up link, and the legal line once the provider is decided.
+        - The footer: four columns, GitHub, the news sign-up link, and the legal line (0080).
         - The homepage's sections, each saved as a template.
         - The hero's animated logo, which stops when the visitor asks for reduced motion.
     - **Before launch:**
@@ -997,6 +1008,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - A safeguarding page.
     - Terms of use.
     - IT requirements.
+    - Sensonido Ltd's registration with the ICO (the data protection fee), covering StoryStage's processing (0080). (U)
 - [ ] 19.11 **Mailing list** (0079): one list, or a group each, for pilot interest, news and the release date. The site links to the service's own sign-up page and never embeds its form. (U chooses the service; C writes the sign-up words and the privacy text)
     - The owner chooses the service, checking its processor terms, where it keeps data, and double opt-in.
 - [ ] 19.12 **The Screening room playlist** (0079). (C drafts; U curates)

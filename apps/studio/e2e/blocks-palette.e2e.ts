@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Expression, NodeId } from '@storystage/ast';
 import { exampleProduction } from '@storystage/production';
 import { CONTROL_KINDS, palette, paletteKey, type PaletteTab } from '@storystage/story-api/editing';
+import { paletteLines } from '../src/production/scriptLines.ts';
 
 // The Blocks editor's palette in a browser (docs/spec/14-editors.md sections 2.1, 3i.2 and 5.6):
 // each block Blockly draws in the flyout names its entry (`data-callee`), in the shared palette's
@@ -14,10 +15,12 @@ const scene = example.program.types.find((t) =>
 )!;
 const penguin = scene.fields.find((f) => f.name === 'penguin')!;
 const self: Expression = { id: 'palself' as NodeId, kind: 'this' };
+// Scene 1's dialogue lines, which the studio gives the palette for "from the script" (spec 06, 4.1).
+const lines = paletteLines(example.script, example.scenes[0]!.id);
 const TAB_WORDS: Record<PaletteTab, RegExp> = { actions: /^Actions/, questions: /^Questions/ };
 
 function expected(target: Expression, tab: PaletteTab) {
-  const entries = palette(example.program, target, scene.id, tab).flatMap((g) =>
+  const entries = palette(example.program, target, scene.id, tab, { lines }).flatMap((g) =>
     g.items.map((i) => paletteKey(i)),
   );
   // Then the control group, in Tiles' control bar's order: variable and set before the note.
