@@ -128,13 +128,15 @@ function startValue(
 ): { value: Expression } | { problem: string } {
   const id = mint();
   const t = typed.trim();
+  // A number too long to keep exactly is refused in the same words: past a safe whole number, or
+  // so long it reads as Infinity, which the program can't hold (S6's review of #916).
   switch (type) {
     case 'WholeNumber':
-      return /^-?\d+$/.test(t)
+      return /^-?\d+$/.test(t) && Number.isSafeInteger(Number(t))
         ? { value: { id, kind: 'wholeNumber', value: Number(t) } }
         : { problem: words.t('production.sceneVariable.wholeOnly') };
     case 'Number':
-      return /^-?(\d+(\.\d*)?|\.\d+)$/.test(t)
+      return /^-?(\d+(\.\d*)?|\.\d+)$/.test(t) && Number.isFinite(Number(t))
         ? { value: { id, kind: 'number', value: Number(t) } }
         : { problem: words.t('production.sceneVariable.numberOnly') };
     case 'Text':
