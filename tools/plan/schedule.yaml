@@ -38,6 +38,7 @@ bases:
   learner values: S6's estimate (2 Dec 2026) for the owner's choice of 2 Dec (7.18), a random whole number, maths and tests in both editors' value menus and a scene variable, from how long 7.14 took in both editors.
   MapMap spike: S1's estimate (2 Dec 2026) for the owner's request of 2 Dec (23.10), from spikes 23.1 and 23.2, which took two weeks together with Pixera's API to learn; MapMap is one free program, with a project file to read.
   MapMap export: S1's estimate (2 Dec 2026) for decision 0078 (23.11), a box and a wall, one virtual projector and the bake, from spikes 23.1 and 23.10, with the project writer and one video per projector with its sound.
+  website build: D's estimate (2 Dec 2026) for decision 0079 (19.9–19.11), about 1.5 weeks drafting and building the pages and policy pages in Elementor, and a week for the owner's reviews and publishing.
   Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
 
 items:
@@ -215,6 +216,14 @@ items:
     after: [WP12a]
     started: 2026-10-25
     finished: 2026-11-08
+  - id: WP19b
+    label: 'Website build, policy pages and mailing list (19.9–19.11)'
+    lane: Curriculum and legal
+    who: C+U
+    weeks: 2.5
+    basis: website build
+    after: [WP19a]
+    started: 2026-12-02
   - id: WP16b
     label: Curriculum templates and use cases (16.6)
     lane: Curriculum and legal
@@ -590,7 +599,7 @@ items:
     who: U
     weeks: 6
     basis: first plan
-    after: [RC, WP16b, WP17b, WP19a, WP16c]
+    after: [RC, WP16b, WP17b, WP19a, WP16c, WP19b]
   - id: WP20
     label: 'Pathway: Unreal, Unity, Godot export; guide; MetaHuman trial'
     lane: Beyond
@@ -719,5 +728,5 @@ sessions:
   D:
     brief: D-documents.md
     area: 'Documents: curriculum, legal, privacy, website'
-    first_release: [WP17a, WP16a, WP16b, WP19a, WP17b, WP16c]
+    first_release: [WP17a, WP16a, WP16b, WP19a, WP17b, WP16c, WP19b]
     later: []
