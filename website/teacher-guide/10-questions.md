@@ -16,7 +16,7 @@ No. There are no accounts, and StoryStage has no server.
 The apps do, apart from the Prompter and the update check. Every model, sound and voice is part of the app, and talk to type's speech model is built in. The browser version needs the internet to open.
 
 **Which devices?**
-Windows, Mac, iPad and Chromebook apps, and a browser version for anything else, including Chromebooks where Android apps are blocked. [Get StoryStage](../download.md)
+Windows, iPad and Chromebook apps, and a browser version for anything else, including a Mac, or a Chromebook where Android apps are blocked. [Get StoryStage](../download.md)
 
 **What ages is it for?**
 Six to 13. The youngest learners need an adult nearby for reading and for their first lessons; guided films, read-aloud tips and talk to type help.

@@ -73,7 +73,7 @@ StoryStage is built with open-source software, including:
 | Babylon.js | Draws the 3D scenes | Apache 2.0 |
 | Blockly | The Blocks code editor | Apache 2.0 |
 | React, React Aria | The interface, and its accessibility | MIT; Apache 2.0 |
-| Tauri | The Windows, Mac, iPad and Android apps | Apache 2.0 or MIT |
+| Tauri | The Windows, iPad and Android apps | Apache 2.0 or MIT |
 | Recast Navigation | How characters find their way around the set | MIT (Recast itself: zlib) |
 | Mediabunny | Writing MP4 films | MPL 2.0 |
 | KayKit Character Pack: Adventurers | Characters' walks and gestures | CC0 |

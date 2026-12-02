@@ -48,7 +48,7 @@ Keep the key private, as you would a password. Never put it in an email, a docum
 3. Read **Meet the Prompter** with the learner if you can, tick the box to agree, and choose **I agree, continue**.
 4. Press **Add key**. A small box from the device's own system opens: paste the key there and press **Add**. StoryStage checks it.
 
-The key never passes through StoryStage's own screens. It is kept in the device's secure store (Windows Credential Manager, the Mac and iPad Keychain, or the Android Keystore), never appears again, and is never saved in films, exports or study logs. To remove it, choose **Remove key** on **The Prompter** card in Settings; the Prompter switches off.
+The key never passes through StoryStage's own screens. It is kept in the device's secure store (Windows Credential Manager, the iPad Keychain, or the Android Keystore), never appears again, and is never saved in films, exports or study logs. To remove it, choose **Remove key** on **The Prompter** card in Settings; the Prompter switches off.
 
 ### What the Prompter sees
 
@@ -74,16 +74,13 @@ For now, how much of the Prompter pupils get, which code editor they see first a
 
 ### The school lock
 
-IT managers can fix the settings so they can't be changed on the device: with a policy file on Windows and Mac, and through device management on iPad and Chromebooks (managed app configuration). A lock set this way overrides everything on the device, for example to keep the Prompter off during an exam.
+IT managers can fix the settings so they can't be changed on the device: with a policy file on Windows, and through device management on iPad and Chromebooks (managed app configuration). A lock set this way overrides everything on the device, for example to keep the Prompter off during an exam.
 
 **Where it goes:**
 
 - **Windows:** `%PROGRAMDATA%\StoryStage\policy.properties`, created by an administrator.
-- **Mac:** `/Library/Application Support/StoryStage/policy.properties`.
 - **iPad:** managed app configuration, from your device management.
 - **Chromebook (and Android):** managed configuration, through managed Google Play.
-
-StoryStage 1 used the same file on Windows and Mac, so a school running both sets one file.
 
 | Setting | In plain words |
 |---|---|
