@@ -77,7 +77,10 @@ async function studioPages() {
     const socket = pageSocket(t.id);
     if (!socket) continue;
     const measured = await evaluate(socket, MEASURE).catch(() => null);
-    if (measured) pages.push({ socket, ...JSON.parse(measured) });
+    if (!measured) continue;
+    // Only these two numbers come from the page: the socket stays the one made here.
+    const { timeOrigin, size } = JSON.parse(measured);
+    pages.push({ socket, timeOrigin: Number(timeOrigin), size: Number(size) });
   }
   return pages;
 }
