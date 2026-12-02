@@ -1239,13 +1239,16 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     if (unseen) return fail('not_in_plan', unseen);
     const said = WORDED.has(procedure) ? this.#speech(input, args.text) : null;
     if (said) return said;
+    // Spec 06 section 4.1: a speak line built from a script line keeps the line's id, so the
+    // check can say when the line changes later. #speech has checked the id and the words.
+    const lineId = procedure === 'speakLine' ? text(input.line) : '';
     return {
       id: mint(),
       kind: 'call',
       target: target.expression,
       callee: { kind: 'story', name: procedure },
       args,
-      details,
+      details: lineId ? { ...details, line: { id: mint(), kind: 'text', value: lineId } } : details,
     };
   }
 

@@ -24,14 +24,15 @@ The map puts the use cases in an order a school can follow from Year 1 to Year 6
 |---|---|---|---|
 | **A** (6–7) | 1 A traditional tale in scenes | — | 6 Step into the past (history) |
 | **B** (7–9) | 2 Make it match the storyboard | 3 Myths and legends (from age 8) | 6 Step into the past, if not done at A; 8 Credit where it's due (from age 8) |
-| **C** (9–11) | 4 Dialogue that moves the action on | 3 Myths and legends, if not done at B | 5 Day and night (science, Year 5); 8 Credit where it's due, if not done at B |
+| **C** (9–11) | 4 Dialogue that moves the action on | 9 A scene that answers back (computing); 3 Myths and legends, if not done at B | 5 Day and night (science, Year 5); 8 Credit where it's due, if not done at B |
 
 - **Start with use case 1.** It starts the habit every later lesson relies on: plan in the Storyboard, then build, then check.
 - **Use case 2 is the computing core.** It needs no other subject, so it fits any computing slot in Years 3–4.
+- **Use case 9 is the computing core at stage C,** building on use case 2: the viewer takes part, an **if** chooses the reply, and a variable remembers. Its lessons 2 and 3 wait on blocks being built.
 - **Mixed-age classes:** use the use case for the younger end, and give older pupils its stretch.
 - **Before the first lesson,** learners can follow the guided film **Plan your first frame** in **Learn** (about 15 minutes). Learn's films teach the controls, so lessons can spend their time on the story and the code.
 
-The full map also shows what learners can do by the end of each stage, in story, film, coding, sound and credits, with the curriculum references; and what the curricula ask for by age 11 that no use case teaches yet (variables, events and procedures). See [the full progression map](progression-map.md).
+The full map also shows what learners can do by the end of each stage, in story, film, coding, sound and credits, with the curriculum references; and what the curricula ask for by age 11 that no use case teaches yet (procedures, and a first look at text code). See [the full progression map](progression-map.md).
 
 ## Printable sheets
 

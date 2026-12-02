@@ -647,6 +647,8 @@ A setting is given once. A step or a call that gives one twice is refused: befor
 
 Code holds three kinds of words in the film: text in `say`, `think` and the speak line block, on-screen text (`Text.setValue`; the owner's choice, 22 Nov 2026), and every text input of a learner's procedure (6.9). Each is a script line (`line`), or, outside a frame, the learner's own words. Those are every request the learner has made since the film opened, and the words and details of steps they added or changed in the agreed plan, but not the steps as the Prompter wrote them. A build's own request is only "Build these steps.", so a plan's words come from the request that made it. For a frame, the words must match the line exactly, or the call answers `not_in_script`. The Prompter never makes up a line of dialogue. The plan check holds a step's words to the same rule before the plan is shown (6.3), so a learner never agrees to a plan the build would refuse for its words.
 
+**A speak line keeps its script line.** A speak line block built from a script line also gets the line's id as its `line` detail (spec 06 section 4.1), which the learner doesn't edit. If the learner changes the line later, the automatic check says "Line 2.3 has changed since this block was made" and offers **Use the new words**. `say` and `think` have no such detail: their words are checked against the line when they're built, and only the words are kept.
+
 ### 6.6 Plan only
 
 In Plan only (the `prompter.planOnly` policy, or the level), the Prompter writes and revises plans, but **Build these steps** isn't offered and change tools answer `not_allowed_here`. The learner builds the blocks and ticks steps off as the frame strip checks them (11.6).
