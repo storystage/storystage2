@@ -194,7 +194,7 @@ The Prompter's steps are read aloud as they land, if **Spoken steps** is on. It 
 
 The Prompter panel (S5, WP13c) shows the captions; the speak line block (S1, 14.3) uses the same voices and sanitiser.
 
-**As built (1 Dec 2026), Spoken steps in the Prompter panel (S5; 07-ux section 2.4):** the owner chose the device's own voice for it, as this section says, not StoryStage's Kokoro voice, which reads Learn's words recorded ahead. The panel's conversation is the captions, with the entry being read marked; the switch is under the panel's modes, off until turned on, kept for each learner. Choosing the voice in Settings (2.1) isn't built: the first voice offered is used.
+**As built (1 Dec 2026), Spoken steps in the Prompter panel (S5; 07-ux section 2.4):** the owner chose the device's own voice for it, as this section says, not StoryStage's Kokoro voice, which reads Learn's words recorded ahead. The panel's conversation is the captions, with the entry being read marked; the switch is under the panel's modes, off until turned on, kept for each learner. The voice is the one chosen in Settings › Voices › This device's voice (2.1), kept on the device, which Read it to me (3.3) uses too.
 
 ### 3.3 Reading a text aloud when asked
 

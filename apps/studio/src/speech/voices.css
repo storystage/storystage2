@@ -43,3 +43,14 @@
   height: 10px;
   accent-color: var(--ss-amber);
 }
+.vo-device {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  max-width: 100%;
+}
+.vo-device-voice {
+  min-width: 14rem;
+  max-width: 100%;
+}

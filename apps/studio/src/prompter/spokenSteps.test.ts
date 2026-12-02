@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deviceVoiceSetting } from '../speech/deviceVoiceSetting.ts';
 import { deviceVoice, type StepsNarrator } from './spokenSteps.ts';
 
 // Spoken steps' voice (spec 06 section 2.1; the owner's choice of 1 Dec): the device's own
@@ -39,6 +40,7 @@ describe('deviceVoice', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    window.localStorage.clear();
   });
 
   it('gives the voice once, and not again when the wait for late voices is over', async () => {
@@ -85,5 +87,37 @@ describe('deviceVoice', () => {
     synth.changed();
     expect(given).toHaveLength(2);
     stop();
+  });
+
+  it('speaks in the voice chosen in Settings, and in the new one when it changes', async () => {
+    const synth = fakeSynth([voice('Daniel'), voice('Hazel')]);
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        voice: unknown = null;
+        text: string;
+        constructor(text: string) {
+          this.text = text;
+        }
+      },
+    );
+    const heard = (n: StepsNarrator) => {
+      n.speaker!.speak('Step 1.', () => {});
+      return (synth.speak.mock.calls.at(-1)![0] as { voice: { name: string } }).voice.name;
+    };
+    deviceVoiceSetting.set('Hazel');
+    const { given, stop } = await watching();
+    expect(given).toHaveLength(1);
+    expect(heard(given[0]!)).toBe('Hazel');
+    deviceVoiceSetting.set('Daniel');
+    expect(given).toHaveLength(2);
+    expect(heard(given[1]!)).toBe('Daniel');
+    // A voice no longer on the device is the first one offered: still Daniel, so nothing changes.
+    deviceVoiceSetting.set('Gone');
+    expect(given).toHaveLength(2);
+    stop();
+    // Once stopped, a new choice gives nothing.
+    deviceVoiceSetting.set('Hazel');
+    expect(given).toHaveLength(2);
   });
 });

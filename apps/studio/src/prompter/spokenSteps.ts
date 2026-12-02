@@ -12,6 +12,7 @@
 import type { PanelEntry } from '@storystage/prompter';
 import type * as Speech from '@storystage/speech';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { deviceVoiceSetting } from '../speech/deviceVoiceSetting.ts';
 
 /** The voice and the queue, loaded once Spoken steps is on. `speaker` is null with no voice. */
 export interface StepsNarrator {
@@ -28,7 +29,10 @@ export interface StepsVoice {
 /** How long to wait for the browser's voices before saying there are none (they can come late). */
 const VOICES_WAIT_MS = 1500;
 
-/** The device's on-device English voice (spec 06 section 2.1), en-GB first, at its usual pace. */
+/**
+ * The device's on-device English voice (spec 06 section 2.1): the one chosen in Settings › Voices,
+ * else en-GB first, at its usual pace.
+ */
 export const deviceVoice: StepsVoice = {
   watch(on) {
     const synth = globalThis.speechSynthesis;
@@ -43,7 +47,7 @@ export const deviceVoice: StepsVoice = {
       const voices = synth?.getVoices() ?? [];
       // The voices can arrive after a moment: none yet isn't none at all, until the wait is over.
       if (voices.length === 0 && synth && !waited) return;
-      const voice = speech.chooseVoice(voices);
+      const voice = speech.chooseVoice(voices, deviceVoiceSetting.get() ?? undefined);
       const now = voice?.voiceURI ?? '';
       if (now === given) return;
       given = now;
@@ -67,10 +71,13 @@ export const deviceVoice: StepsVoice = {
       pick();
     }, VOICES_WAIT_MS);
     synth?.addEventListener('voiceschanged', pick);
+    // Another voice chosen in Settings.
+    const unchosen = deviceVoiceSetting.subscribe(pick);
     return () => {
       live = false;
       clearTimeout(timer);
       synth?.removeEventListener('voiceschanged', pick);
+      unchosen();
     };
   },
 };

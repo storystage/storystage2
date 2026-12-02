@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { learnVoice } from '../learn/recordings.ts';
+import { deviceVoiceSetting } from './deviceVoiceSetting.ts';
 import { readingVoice, ReadingVoiceContext, type ReadingVoice } from './readingVoice.ts';
 import { useReadAloud } from './useReadAloud.ts';
 
@@ -12,6 +13,7 @@ import { useReadAloud } from './useReadAloud.ts';
 
 afterEach(() => {
   delete (globalThis as { speechSynthesis?: unknown }).speechSynthesis;
+  window.localStorage.clear();
   vi.useRealTimers();
 });
 
@@ -69,14 +71,25 @@ const page = (voice: ReadingVoice | null) =>
   );
 
 /** A browser with one on-device voice, saying each utterance at once: its words @ its rate. */
-function browserVoice() {
+function browserVoice(names: readonly string[] = ['Libby'], by: string[] = []) {
   const spoken: string[] = [];
   const synth = {
-    getVoices: () => [
-      { voiceURI: 'v', name: 'Libby', lang: 'en-GB', localService: true, default: true },
-    ],
-    speak: (u: { text: string; rate: number; onend: (() => void) | null }) => {
+    getVoices: () =>
+      names.map((name, i) => ({
+        voiceURI: name === 'Libby' ? 'v' : name,
+        name,
+        lang: 'en-GB',
+        localService: true,
+        default: i === 0,
+      })),
+    speak: (u: {
+      text: string;
+      rate: number;
+      voice: { name: string } | null;
+      onend: (() => void) | null;
+    }) => {
       spoken.push(`${u.text} @ ${u.rate}`);
+      by.push(u.voice?.name ?? '');
       queueMicrotask(() => u.onend?.());
     },
     cancel: vi.fn(),
@@ -127,6 +140,20 @@ describe('Read aloud', () => {
   it('offers Read aloud with no browser voice, where StoryStage’s are', async () => {
     page(fakeVoice(true).voice);
     expect(await screen.findByRole('button', { name: 'Read aloud' })).toBeTruthy();
+  });
+
+  it('reads in the device’s voice chosen in Settings (spec 06 section 2.1)', async () => {
+    const by: string[] = [];
+    browserVoice(['Libby', 'Hazel'], by);
+    deviceVoiceSetting.set('Hazel');
+    page(null);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Read aloud' }));
+    await waitFor(() => expect(by).toEqual(['Hazel']));
+    // Chosen again while open: the next reading is in the new one.
+    act(() => deviceVoiceSetting.set('v'));
+    await user.click(await screen.findByRole('button', { name: 'Read aloud' }));
+    await waitFor(() => expect(by).toEqual(['Hazel', 'Libby']));
   });
 
   it('reads in the browser’s voice, slowed as Learn’s is, until the voices are downloaded', async () => {

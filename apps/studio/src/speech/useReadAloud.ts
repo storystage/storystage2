@@ -9,6 +9,7 @@
 import type * as Speech from '@storystage/speech';
 import { useContext, useEffect, useRef, useState } from 'react';
 import type * as Bundled from './bundledSpeaker.ts';
+import { useDeviceVoiceSetting } from './deviceVoiceSetting.ts';
 import { LEARN_SPEED, learnVoice } from '../learn/recordings.ts';
 import { ReadingVoiceContext } from './readingVoice.ts';
 
@@ -27,6 +28,8 @@ export function useReadAloud(shown: boolean) {
   const [kept, setKept] = useState(false);
   const stopping = useRef<(() => void) | null>(null);
   const [reading, setReading] = useState(false);
+  // The device's voice chosen in Settings › Voices (spec 06 section 2.1).
+  const [chosen] = useDeviceVoiceSetting();
   useEffect(() => {
     const synth = globalThis.speechSynthesis;
     if (!shown || (!synth && !bundled)) return;
@@ -45,7 +48,7 @@ export function useReadAloud(shown: boolean) {
       stopping.current?.();
     };
   }, [bundled, shown]);
-  const voice = speech ? speech.chooseVoice(voices) : null;
+  const voice = speech ? speech.chooseVoice(voices, chosen ?? undefined) : null;
   // Learn's own voice: its recordings in the device's accent, or Kokoro on the device.
   const own = bundled && (kept || bundled.recordedIn(bundled.accent())) ? bundled : null;
   if (!speech || (!own && !voice)) return null;
