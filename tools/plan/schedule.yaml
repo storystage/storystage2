@@ -662,6 +662,7 @@ items:
     weeks: 1
     basis: MapMap spike
     after: [WP23a]
+    started: 2026-12-02
 
 # The session roster (handover/README.md): each session works its items one at a time, in this
 # order; `later` items start after the release candidate.
