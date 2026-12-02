@@ -1128,3 +1128,72 @@ describe('the events #132 added (WP6.2)', () => {
     });
   });
 });
+
+describe('a scene variable (the owner’s choice of 2 Dec 2026; workplan 7.18)', () => {
+  const GUESSES: FieldDecl = {
+    id: nodeId('guessf'),
+    kind: 'field',
+    name: 'guesses',
+    type: { kind: 'story', name: 'WholeNumber' },
+    initial: { id: nodeId('guess0'), kind: 'wholeNumber', value: 0 },
+  };
+  const guesses = (): Expression => ({
+    id: id(),
+    kind: 'fieldRef',
+    target: self(),
+    field: GUESSES.id,
+  });
+  /** "set guesses to guesses + 1". */
+  const counting = (): Statement => ({
+    id: id(),
+    kind: 'assign',
+    target: guesses(),
+    value: {
+      id: id(),
+      kind: 'arithmetic',
+      op: 'add',
+      left: guesses(),
+      right: { id: id(), kind: 'wholeNumber', value: 1 },
+    },
+  });
+  const withGuesses = (listeners: readonly ListenerDecl[]): Program => {
+    const p = program([], listeners);
+    return { ...p, types: [{ ...p.types[0]!, fields: [CAT, DOG, GUESSES] }] };
+  };
+
+  it('keeps its value from one run of a listener to the next, as a local doesn’t', async () => {
+    const l = listener('clickOnScreen', [counting(), say(of(CAT), guesses(), 0.1)]);
+    const w = await started(withGuesses([l]));
+    await w.send({ type: 'advance', until: 0 });
+    // A second apart: a listener still running lets a click go by.
+    for (let i = 0; i < 3; i++) {
+      await w.send(click(null, micros(i)));
+      await w.send({ type: 'advance', until: micros(i + 0.5) });
+    }
+    expect(said(w.heard).map((s) => s.slice(s.indexOf(':') + 1))).toEqual([
+      'cat 1',
+      'cat 2',
+      'cat 3',
+    ]);
+  });
+
+  it('a key listener can go to another scene (D’s use case 9)', async () => {
+    const goTo: Statement = {
+      id: id(),
+      kind: 'call',
+      target: self(),
+      callee: { kind: 'story', name: 'goToScene' },
+      args: { scene: text('s2') },
+      details: {},
+    };
+    const l = listener('keyPress', [counting(), say(of(CAT), guesses(), 0.1), goTo]);
+    const w = await started(withGuesses([l]));
+    await w.send({ type: 'advance', until: 0 });
+    await w.send(key('a'));
+    await w.send({ type: 'advance', until: micros(1) });
+    expect(said(w.heard)).toEqual(['0:cat 1']);
+    expect(of_(w.heard, 'sceneChange')).toEqual([
+      expect.objectContaining({ ending: { kind: 'goToScene', scene: 's2' } }),
+    ]);
+  });
+});

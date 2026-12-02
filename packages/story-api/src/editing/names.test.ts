@@ -30,16 +30,17 @@ function withLoop() {
 }
 
 describe('namesAt (spec 14, 2.3)', () => {
-  it('sees earlier locals, the loops around a place and the method’s parameters', () => {
+  it('sees earlier locals, the loops around a place, the method’s parameters, then the scene’s variables', () => {
     const { program, loop } = withLoop();
-    expect(namesAt(program, inMain(3)).map((v) => v.name)).toEqual(['count']);
+    expect(namesAt(program, inMain(3)).map((v) => v.name)).toEqual(['count', 'score']);
     const inside = namesAt(program, { kind: 'statement', parent: loop.id, slot: 'body', index: 0 });
-    expect(inside.map((v) => [v.name, v.assignable])).toEqual([
-      ['item', false],
-      ['count', true],
+    expect(inside.map((v) => [v.name, v.assignable, v.field ?? false])).toEqual([
+      ['item', false, false],
+      ['count', true, false],
+      ['score', true, true],
     ]);
-    // Not before the local, and nothing at a place that isn't one.
-    expect(namesAt(program, inMain(2))).toEqual([]);
+    // Not the local before it's made, and nothing at a place that isn't one.
+    expect(namesAt(program, inMain(2)).map((v) => v.name)).toEqual(['score']);
     expect(namesAt(program, { ...inMain(0), parent: nodeId('nowher') })).toEqual([]);
   });
 

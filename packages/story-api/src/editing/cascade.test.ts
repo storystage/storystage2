@@ -129,6 +129,7 @@ describe('cascadeFor', () => {
       '5',
       '10',
       'Other whole number…',
+      'score',
       'maths',
     ]);
   });
@@ -160,7 +161,7 @@ describe('cascadeFor', () => {
     ) as Statement;
     const program = scene([local('speed', 'speedv'), move, local('later', 'laterv')]);
     const place: ValuePlace = { kind: 'value', node: move.id, slot: 'args', param: 'amount' };
-    expect(scopeAt(program, move.id).map((v) => v.name)).toEqual(['speed']);
+    expect(scopeAt(program, move.id).map((v) => v.name)).toEqual(['speed', 'score']);
     expect(words(cascadeFor(program, place, mint))).toContain('speed');
     expect(words(cascadeFor(program, place, mint))).not.toContain('later');
   });
@@ -182,7 +183,7 @@ describe('cascadeFor', () => {
     ) as Statement;
     const program = scene([named, move]);
     const place: ValuePlace = { kind: 'value', node: move.id, slot: 'args', param: 'amount' };
-    expect(scopeAt(program, move.id).map((v) => v.name)).toEqual(['nickname']);
+    expect(scopeAt(program, move.id).map((v) => v.name)).toEqual(['nickname', 'score']);
     expect(words(cascadeFor(program, place, mint))).not.toContain('nickname');
   });
 
