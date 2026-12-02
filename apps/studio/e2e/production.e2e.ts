@@ -536,11 +536,18 @@ test('Rehearse plays the scene on the scene view, highlights the blocks running,
   await expect(rehearse).toBeEnabled();
   await rehearse.click();
   await expect(view.getByRole('button', { name: 'Stop' })).toBeVisible();
-  // A block running is marked in the Blocks editor (14-editors 3i.10). The stage can take a while
-  // to start the run under software drawing on a busy machine (only Stop shows meanwhile).
-  await expect(page.locator('.ss-highlight-rehearse').first()).toBeAttached({ timeout: 30_000 });
-  // The caption names who says it, as the film's do: Pip's script line (spec 06 section 4.4).
-  await expect(view.locator('.pr-caption').first()).toHaveText('PIP: Oh no, the ice is moving!');
+  // A block running is marked in the Blocks editor (14-editors 3i.10), and the caption names who
+  // says it, as the film's do: Pip's script line (spec 06 section 4.4). The stage can take a while
+  // to start the run under software drawing on a busy machine (only Stop shows meanwhile), and the
+  // say lasts about half a second, so it's looked for on every frame, not by a slowing poll.
+  const said = await page.waitForFunction(
+    () =>
+      document.querySelector('.ss-highlight-rehearse') &&
+      document.querySelector('.pr-caption')?.textContent,
+    null,
+    { polling: 'raf', timeout: 30_000 },
+  );
+  expect(await said.jsonValue()).toBe('PIP: Oh no, the ice is moving!');
   // The frame the run reached is Rehearsed on the strip (07-ux 2.3, 7.1).
   const strip = page.getByRole('listbox', { name: 'Frames' });
   await expect(strip.getByRole('option').first()).toContainText('Rehearsed', { timeout: 10_000 });
