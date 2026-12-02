@@ -2,9 +2,9 @@
 
 - **Status:** **draft for the owner's approval** (17.3 is "C drafts; U approves"). Not legal advice: section 8 lists the questions for a solicitor or data protection officer before the pilot.
 - **Written:** 8 November 2026, by session D, from the specs and decisions as they stand that day. Sections marked **To verify** describe things specified but not yet built; they are checked against the build before the pilot (WP19), and this document is updated then.
-- **Covers:** StoryStage 2 as the first release will ship it (the apps for Windows, macOS, iPad and Android, and the browser version), the website `storystage.org`, updates, and the features planned for after the release candidate that the workplan says the DPIA must cover (AR, 21.5 and 22.8–22.9). Workplan 17.3 lists them; section 2.4 maps each one.
+- **Covers:** StoryStage 2 as the first release will ship it (the apps for Windows, iPad and Android, with a Mac app only if schools ask (0080), and the browser version), the website `storystage.org`, updates, and the features planned for after the release candidate that the workplan says the DPIA must cover (AR, 21.5 and 22.8–22.9). Workplan 17.3 lists them; section 2.4 maps each one.
 - **Follows** the structure of the ICO's DPIA template: the need (1), the processing (2), consultation (3), necessity and proportionality (4), risks (5), measures (6), sign-off (7). Annex A reviews the ICO Children's code's 15 standards. Annex B covers the US, because the apps are offered in US stores (decision 0043).
-- **Ids:** F1–F18 are the data flows (section 2.1), R1–R17 the risks (section 5), Q1–Q12 the legal questions (section 8). Ids such as W8, L5, B2 or U6 are threats in the threat model (`docs/spec/15-security.md`). "The Anthropic note" is `docs/legal/anthropic-terms-under-18s.md` (#52), whose own requirements are also numbered R1–R10; they are always called "requirement Rn in the Anthropic note" here.
+- **Ids:** F1–F21 are the data flows (section 2.1), R1–R19 the risks (section 5), Q1–Q12 the legal questions (section 8). Ids such as W8, L5, B2 or U6 are threats in the threat model (`docs/spec/15-security.md`). "The Anthropic note" is `docs/legal/anthropic-terms-under-18s.md` (#52), whose own requirements are also numbered R1–R10; they are always called "requirement Rn in the Anthropic note" here.
 - **Feeds:** the privacy notice and the set-up wizard's consent text (17.4, `docs/privacy.md`), the app-store privacy labels (15.5), the teacher guide (19.2), and the pilot's consent and information sheets (19.6).
 
 ## 1. Why a DPIA is needed
@@ -43,6 +43,9 @@ StoryStage is designed to process almost everything **on the device**. There are
 | F16 | **Mixed-reality films** | Video from the camera, with the performance on top | An MP4 on the device | After the release candidate (22.8); off unless the teacher sets `ar.recording` | Later |
 | F18 | **The class list** | Pupils' first names, or a word and a picture, that open their folders | The device only, in the app's data. **Never** in a production, an export or a study log (threat PS3) | When a teacher sets up a class (screen 11) | Decided (0065); building (24.4) |
 | F17 | **AR packs** | 3D files of the production, with credits | Shared as the school chooses (a website, Drive or OneDrive links) | After the release candidate (22.9) | Later |
+| F19 | **The mailing list** | An adult's email address (and a name if they give it), which lists they joined (pilot interest, news, the release date), and when they agreed | **Leaves the device:** the mailing-list service the owner chooses (19.11), as processor. Signing up happens on the service's own page, linked from storystage.org, never embedded (0079) | When an adult signs up | Planned (19.11); the service not yet chosen |
+| F20 | **Site statistics** | Counts of page views, with the page, the referring site and the kind of device; no cookies, no identifier across visits, IP addresses not stored | On `storystage.org` itself, self-hosted; nothing sent to a third party (0079) | When anyone visits | Planned (19.9); the tool not yet chosen |
+| F21 | **The Screening room playlist** | A link to a film a school or family has published on YouTube, in an email to the feedback address; the film's public title, description and pictures | The feedback mailbox (as F9); the link added to a StoryStage playlist on YouTube, under Google's terms. The project never holds the film (0079) | When someone sends a link | Planned (19.12) |
 
 **Never collected or sent anywhere:** location; contacts; device identifiers; advertising identifiers; usage analytics; crash reports sent automatically; camera images or audio to the Prompter (rule 3); anything to a StoryStage server (there is none).
 
@@ -92,6 +95,8 @@ StoryStage is designed to process almost everything **on the device**. There are
 | **A parent** using StoryStage at home | Likely within the household exemption | Their own family's use |
 | **The StoryStage project:** Sensonido Ltd, a company registered in England (03929456), whose not-for-profit initiative StoryStage is (decision 0080) | Controller | The website (F13), update checks (F11), the feedback mailbox (F9), and the editor study's data once received (F8) |
 | **The StoryStage project** | Designer and provider | The design of everything else. It receives none of that data, but it decides what the app does with it, so it carries the duty to build privacy in: this DPIA |
+| **The mailing-list service** (to be chosen, 19.11) | Processor | F19 |
+| **Google (YouTube)** | Independent controller of the films published on its service, and of the playlist page | F21 |
 | **Bluehost (Newfold Digital), GitHub (Microsoft)** | Processors or independent controllers of their own logs, per their terms | GitHub: F5 (the optional model) and F11; Bluehost: F13, and forwarding the project's email (F9) |
 | **Microsoft (Microsoft 365)** | The project's processor, under Microsoft's Products and Services Data Protection Addendum | F9: the mailbox that holds feedback emails, and the code of conduct's reports |
 | **Apple, Google** | Independent controllers | F12 |
@@ -120,6 +125,9 @@ StoryStage is designed to process almost everything **on the device**. There are
 | The Prompter, in class or a club | The school or club | As above. **Not consent:** a pupil can't freely refuse a classroom tool, and children can't agree to Anthropic's terms. The adult who sets up the Prompter agrees as Anthropic's customer, which is a contract matter, not the pupil's lawful basis |
 | The editor study | The study team (the StoryStage project, with any university partner) | Public task (if a university leads) or legitimate interests, with the research safeguards of UK GDPR Article 89. **Research consent** (19.6) is still asked, as an ethical requirement, separate from the lawful basis |
 | Website and update logs | The StoryStage project | Legitimate interests: delivering and securing the site and the apps |
+| The mailing list | The StoryStage project | **Consent**, given by an adult on the service's sign-up page, with double opt-in; withdrawn by leaving the list at any time |
+| Site statistics | The StoryStage project | Legitimate interests: knowing which pages help. Nothing is stored on or read from the visitor's device, so PECR's cookie rule doesn't apply |
+| The Screening room playlist | The StoryStage project | Legitimate interests: showing films that their publishers asked to have shown, removed on request |
 | At home | The parent | Household use; outside UK GDPR for the parent |
 
 ### 4.2 Data minimisation
@@ -148,6 +156,9 @@ The Prompter can be wrong. It never decides anything about a learner: no marks, 
 | Diagnostic bundles | Until the teacher deletes the file. Feedback emails: until the issue is closed, plus 12 months (decision 0063) |
 | Data sent to Anthropic | Anthropic's retention under the key holder's terms. **To check** (Q7) |
 | Website and update-check logs | The host's own retention. **To check** with Bluehost and GitHub (Q8) |
+| The mailing list | Until the person leaves the list; the service deletes them under its terms. **Proposed:** a list unused for 2 years is deleted |
+| Site statistics | Aggregated counts only. **Proposed:** kept 25 months, then deleted |
+| Screening room links | The email, as feedback emails (decision 0063). A film stays on the playlist until its publisher or the project removes it |
 
 ### 4.5 People's rights
 
@@ -165,10 +176,11 @@ Because StoryStage holds nothing centrally, most rights are exercised **on the d
 - **GitHub** (US) for update checks: IP addresses only.
 - **Bluehost:** **to check** where it hosts `storystage.org` (Q8).
 - **Microsoft 365:** **to check** where the project's mailbox is stored (the tenant's data location, Q8).
+- **The mailing-list service:** **to check** when chosen (19.11): where it keeps data, and the transfer mechanism if outside the UK.
 
 ### 4.7 Processors and suppliers
 
-Each must be named in the privacy notice: Anthropic (F2), Bluehost (F13, and forwarding email), Microsoft 365 (the feedback mailbox, F9), GitHub (F11), Poly Pizza only if search is switched on (F14), and Google or Microsoft only as the school's own storage, when a teacher collects work there (F1).
+Each must be named in the privacy notice: the mailing-list service (F19) once chosen, YouTube (F21), Anthropic (F2), Bluehost (F13, and forwarding email), Microsoft 365 (the feedback mailbox, F9), GitHub (F11), Poly Pizza only if search is switched on (F14), and Google or Microsoft only as the school's own storage, when a teacher collects work there (F1).
 
 ## 5. Risks
 
@@ -193,6 +205,8 @@ Likelihood and severity before the measures in section 6: **remote**, **possible
 | R15 | The Prompter writes the child's story, or the child relies on it, against the child's best interests (standard 1) | Possible | Minimal | Low |
 | R16 | Pupils' work is lost between lessons, for example a device is reset or a pupil gets a different device (threat PS4) | Possible | Significant | Medium |
 | R17 | On a shared desktop login, a pupil reads another pupil's files on disk, outside the app (threat PS2) | Possible | Minimal to significant | Medium |
+| R18 | A child signs up to the mailing list, or the list is exposed by the service | Possible | Minimal | Low |
+| R19 | A film on the playlist identifies a child (a full name in the credits, title or description), or was published without the permission the school or family needs | Possible | Significant | Medium |
 
 ## 6. Measures
 
@@ -211,12 +225,14 @@ Likelihood and severity before the measures in section 6: **remote**, **possible
 | R9 | Anthropic's Commercial Terms: no training on customer content; the DPA; the key holder is the customer and can delete their workspace; the privacy notice names Anthropic and links its terms | Owner (Q7) | Low |
 | R10 | An adult must complete set-up; the "AI" badge always shown, and its colour used for nothing else; "a computer program, not a person" (10b); privacy information written for children (6.2); the teacher guide; Learn's guided films | S5, S8, D | Low |
 | R11 | The microphone is used only while the button is held, for at most 30 seconds, and its tracks stop on release, on blur and when the page is hidden, so the system's microphone light goes off; audio stays in memory, is never written, logged or sent, and is zeroed after transcription; the text goes into the field for the learner to check, and nothing is sent to the Prompter until they press Send; the system's own microphone permission is asked the first time; the default model is in the app (0057), and the larger one downloads only on request, from the update host (GitHub, 0061); a school can turn voice input off; no microphone on the key field (spec 06; decisions 0057, 0060) | S7, S8 | Low (**to verify**, WP14a) |
-| R12 | `website/README.md`'s pre-publish check (no statistics plugins, no Google Fonts or Font Awesome from a CDN, no visitor cookies, nothing from third parties); the browser version on its own origin with no third-party requests (B2); the update check holds nothing about the device (U6); `update.channel=off` | Owner, S8 | Low once the check is done |
+| R12 | `website/README.md`'s pre-publish check (no statistics plugins but the self-hosted, cookieless counter of 0079, no Google Fonts or Font Awesome from a CDN, no visitor cookies, nothing from third parties); the browser version on its own origin with no third-party requests (B2); the update check holds nothing about the device (U6); `update.channel=off` | Owner, S8 | Low once the check is done |
 | R13 | StoryStage never signs in to Google or Microsoft (8.5 is off the first release, 0065); files go there only through the system's file picker, under the school's own sharing settings; the teacher guide (24.7) says to collect into a staff-only folder (PS6) | S8, D | Low |
 | R14 | **Decided (0058):** search is for teachers only, never learners, so no child's search words leave the device; models about guns are screened out by whole-word and compound match; every import still shows its report before reaching a class (3.11); a school can switch search off. The owner chose "on for teachers by default" over the recommended "off by default". The screen is a keyword filter, not moderation | S4, S8 | Low |
 | R15 | No tool can write the logline, synopsis or script (spec 04 §3.4); the story coach only asks; plan before change; the teacher levels | S7 | Low |
 | R16 | Autosave and backups (8.4); Collect and Hand back; Settings shows when work was last collected (PS4) | S4, S8 | Low |
 | R17 | **Accepted** (0065, PS2), and said plainly to schools: folders stop slips and casual looking, not a determined pupil reading files on a shared desktop login. Per-pupil sign-in on the device removes it; the teacher guide recommends it where the school has it | Owner, D | Medium (accepted) |
+| R18 | Sign-ups say they are for adults; double opt-in; the service's page is linked, not embedded, so nothing loads on the site; the privacy notice names the service; a processor agreement with it (19.11) | Owner | Low |
+| R19 | The Screening room page asks for permission from parents or guardians and teachers, and for no full names or other personal details in the film, its title or description; the project checks each film against a checklist before adding it (19.12), and removes it on request; the site links to the playlist and never embeds it | Owner, D | Low |
 
 ### 6.2 Transparency (Children's code standard 4)
 

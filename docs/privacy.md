@@ -85,7 +85,7 @@ When the study is on, StoryStage records, on the device: which editor is used, w
 
 ### Updates
 
-The Windows and Mac apps check for updates at most once a day, by reading a file from **GitHub**, where updates are published. The check says nothing about the device or the learner. GitHub sees the device's IP address, as any website does. A school can turn the check off. The iPad and Android apps are updated by the App Store and Google Play.
+The Windows app checks for updates at most once a day, by reading a file from **GitHub**, where updates are published. The check says nothing about the device or the learner. GitHub sees the device's IP address, as any website does. A school can turn the check off. The iPad and Android apps are updated by the App Store and Google Play.
 
 ### Problem reports
 
@@ -99,7 +99,11 @@ The Windows and Mac apps check for updates at most once a day, by reading a file
 
 ### This website
 
-`storystage.org` and the browser version at `app.storystage.org` are hosted by **Bluehost** (Newfold Digital). Like any web host, Bluehost keeps server logs, including visitors' IP addresses. **[To complete from the DPIA's Q8: where, and for how long.]** This website sets no cookies for visitors, uses no analytics and loads nothing from other companies. ✔
+`storystage.org` and the browser version at `app.storystage.org` are hosted by **Bluehost** (Newfold Digital). Like any web host, Bluehost keeps server logs, including visitors' IP addresses. **[To complete from the DPIA's Q8: where, and for how long.]** This website sets no cookies for visitors and loads nothing from other companies.
+
+- **Counting visits.** We count how many people visit each page with a tool that runs on our own site. It sets no cookies, doesn't recognise you from one visit to the next, and doesn't keep your IP address. We see only totals: which pages, which sites sent visitors, and what kind of device. **[Open: the tool, chosen with the site build (19.9).]**
+- **Our mailing list.** If you sign up for news, the release date or the pilot, the list is kept by our mailing-list service, **[Open: the service (19.11)]**, which handles it for us. It keeps your email address, your name if you give it, and which lists you joined. Sign-ups are for adults. You can leave at any time from any email we send, and we delete the list's details when you do. We sign you up only after you confirm by email.
+- **The Screening room.** Films in our Screening room are published by schools and families on their own YouTube channels. If you email us a film's link, we keep your email as we keep feedback (see Problem reports), and may add the film to a StoryStage playlist on YouTube. YouTube is run by Google under its own terms and privacy policy. We don't hold the film. To have a film taken off the playlist, email us the link.
 
 ### Schools
 
@@ -107,7 +111,7 @@ Schools using StoryStage in class decide how pupils' data on their devices is us
 
 ### Legal basis
 
-We process personal data ourselves only for the website, update checks, problem reports and, for pilot schools taking part, the editor study. Our legal basis is **legitimate interests** in providing and securing StoryStage, and for the study **[public task or legitimate interests, from the DPIA's Q3]**, with research safeguards. Schools set their own legal basis for using StoryStage in class, usually their public task.
+We process personal data ourselves only for the website, its visit counts, the mailing list, the Screening room playlist, update checks, problem reports and, for pilot schools taking part, the editor study. For the mailing list our legal basis is your **consent**, which you can withdraw by leaving the list. Otherwise it is **legitimate interests** in providing, improving and securing StoryStage, and for the study **[public task or legitimate interests, from the DPIA's Q3]**, with research safeguards. Schools set their own legal basis for using StoryStage in class, usually their public task.
 
 ### Your rights
 
