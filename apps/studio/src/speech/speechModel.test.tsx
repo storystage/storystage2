@@ -109,7 +109,7 @@ describe('Talk to type’s more accurate model', () => {
     const card = open(models);
     await user.click(accurate(card));
     await user.click(await within(card).findByRole('button', { name: 'Download' }));
-    await user.click(within(card).getByRole('button', { name: 'Cancel' }));
+    await user.click(within(card).getByRole('button', { name: 'Cancel the download' }));
     expect(await within(card).findByRole('button', { name: 'Download' })).toBeTruthy();
     expect(within(card).queryByRole('progressbar')).toBeNull();
     expect(within(card).queryByRole('alert')).toBeNull();
@@ -138,10 +138,26 @@ describe('Talk to type’s more accurate model', () => {
     expect(accurate(card)).toHaveProperty('checked', true);
     expect(await within(card).findByText(/is on this device/)).toBeTruthy();
     expect(within(card).getByText(/78 MB/)).toBeTruthy();
-    await user.click(within(card).getByRole('button', { name: 'Remove' }));
+    await user.click(within(card).getByRole('button', { name: 'Remove the more accurate one' }));
     await waitFor(() => expect(models.remove).toHaveBeenCalledWith('tiny.en'));
     expect(speechModelSetting.get()).toBe('tiny.en-q5_1');
     expect(within(card).getByRole('radio', { name: /Built in/ })).toHaveProperty('checked', true);
+  });
+
+  it('says so when Remove fails, and keeps the choice (S7’s review)', async () => {
+    const user = userEvent.setup();
+    speechModelSetting.set('tiny.en');
+    const { models } = fakeModels(true);
+    vi.mocked(models.remove).mockRejectedValueOnce(new SpeechModelError('internal'));
+    const card = open(models);
+    await user.click(
+      await within(card).findByRole('button', { name: 'Remove the more accurate one' }),
+    );
+    expect(await within(card).findByRole('alert')).toHaveProperty(
+      'textContent',
+      'That didn’t work. Try again.',
+    );
+    expect(speechModelSetting.get()).toBe('tiny.en');
   });
 
   it('gives dictation the learner’s choice each time it loads a model', () => {

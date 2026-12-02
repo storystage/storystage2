@@ -91,6 +91,8 @@ export function SpeechModelChoice({ models }: { models: SpeechModels }) {
       .then(
         () => {
           set({ kind: 'idle' });
+          // On the device now, whether or not the list can be read again (S7's review).
+          if (live.current) setInfo((was) => (was ? { ...was, ready: true } : was));
           return look();
         },
         (e: unknown) => {
@@ -104,6 +106,7 @@ export function SpeechModelChoice({ models }: { models: SpeechModels }) {
   };
 
   const remove = () => {
+    set({ kind: 'idle' });
     models.remove(ACCURATE).then(
       () => {
         choose(BUILT_IN);
@@ -128,7 +131,11 @@ export function SpeechModelChoice({ models }: { models: SpeechModels }) {
           value={phase.percent}
           aria-label={words.t('settings.talkToType.model.progress')}
         />
-        <Button variant="secondary" onPress={() => stop.current?.abort()}>
+        <Button
+          variant="secondary"
+          aria-label={words.t('settings.talkToType.model.cancelName')}
+          onPress={() => stop.current?.abort()}
+        >
           {words.t('settings.talkToType.model.cancel')}
         </Button>
       </div>
@@ -136,8 +143,21 @@ export function SpeechModelChoice({ models }: { models: SpeechModels }) {
   } else if (chosen === ACCURATE && info?.ready) {
     more = (
       <div className="vo-download">
-        <p className="st-note">{words.t('settings.talkToType.model.ready', { size: size ?? 0 })}</p>
-        <Button variant="secondary" icon="delete" onPress={remove}>
+        <p className="st-note">
+          {words.t('settings.talkToType.model.ready', { size: size ?? 0 })}
+          {problem && (
+            <>
+              {' '}
+              <span role="alert">{problem}</span>
+            </>
+          )}
+        </p>
+        <Button
+          variant="secondary"
+          icon="delete"
+          aria-label={words.t('settings.talkToType.model.removeName')}
+          onPress={remove}
+        >
           {words.t('settings.talkToType.model.remove')}
         </Button>
       </div>
