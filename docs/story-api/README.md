@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.12.1, a draft for comment.** 99 blocks, 14 events, 20 details and 19 value types.
+**Version 0.13.0, a draft for comment.** 100 blocks, 14 events, 20 details and 19 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
@@ -233,6 +233,7 @@ A whole number fits where a number is wanted, a colour where paint is, and a cla
 | `Scene` | `goToScene` | procedure | `scene: SceneId` | — | — | go to {scene} |
 | `Scene` | `fadeToBlack` | procedure | — | — | `duration` | fade to black |
 | `Scene` | `crossfade` | procedure | `scene: SceneId` | — | `duration` | crossfade to {scene} |
+| `Scene` | `getRandomWholeNumber` | function | `a: WholeNumber`, `b: WholeNumber` | `WholeNumber` | — | random whole number from {a} to {b} |
 | `Camera` | `frameShot` | procedure | `shot: ShotType`, `targets: Thing[]` | — | `duration`, `animationStyle` | frame a {shot} of {targets} |
 | `Model` | `speakLine` | procedure | `text: Text` | — | `duration`, `line` | speak line {text} |
 | `JointedModel` | `playAnimation` | procedure | `clip: AnimationClip` | — | — | play animation {clip} |
