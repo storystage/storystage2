@@ -46,6 +46,7 @@ import {
 } from './characters.ts';
 import { InputsMenu } from './InputsMenu.tsx';
 import { NewMethod } from './NewMethod.tsx';
+import { NEW_VARIABLE, SceneVariables, type VariableDialog } from './SceneVariables.tsx';
 import { useTextViewSetting } from './textViewSetting.ts';
 import { EditorSwitch, editorName } from './EditorSwitch.tsx';
 import { editorShown, useEditorSetting } from './editorSetting.ts';
@@ -220,6 +221,8 @@ export function CodeEditor({
   }
   const [object, setObject] = useState<Key>(SCENE);
   const [tab, setTab] = useState<PaletteTab>('actions');
+  // The scene variable dialog (7.18), opened by New's Scene variable… or the variables' menu.
+  const [variableDialog, setVariableDialog] = useState<VariableDialog | null>(null);
   // Show as text, beside the code, in the wording chosen (07-ux 7.3), kept on this device.
   const [text, setText] = useTextViewSetting();
   const open = methods.find((m) => m.id === chosen)?.id ?? methods[0]?.id ?? null;
@@ -345,6 +348,19 @@ export function CodeEditor({
               />
             )}
             {own && (
+              <SceneVariables
+                host={host}
+                program={p.program}
+                type={own.id}
+                n={n}
+                dialog={variableDialog}
+                onDialog={setVariableDialog}
+                nameOf={(m) => tabName(p, scene, m)}
+                source={shown}
+                part="menu"
+              />
+            )}
+            {own && (
               <NewMethod
                 host={host}
                 type={own.id}
@@ -352,10 +368,25 @@ export function CodeEditor({
                 onAdded={setChosen}
                 character={character}
                 source={shown}
+                onNewSceneVariable={() => setVariableDialog(NEW_VARIABLE)}
               />
             )}
           </div>
         </Tabs>
+        {own && (
+          <SceneVariables
+            host={host}
+            program={p.program}
+            type={own.id}
+            n={n}
+            dialog={variableDialog}
+            onDialog={setVariableDialog}
+            nameOf={(m) => tabName(p, scene, m)}
+            source={shown}
+            {...(onReveal ? { onReveal } : {})}
+            part="dialog"
+          />
+        )}
         {/* Beside Tabs, not in it: React Aria draws what's in Tabs twice, once hidden. A new
             method's panel is a new one, as React Aria's was. */}
         <div

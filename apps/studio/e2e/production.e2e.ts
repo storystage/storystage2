@@ -526,6 +526,38 @@ test('axe finds no serious issues with the Code editor open', async ({ page }) =
   expect(serious).toEqual([]);
 });
 
+test('a scene variable is added from New and kept in its own menu (7.18)', async ({ page }) => {
+  await openCode(page);
+  await page.getByRole('button', { name: 'New in scene 1' }).click();
+  await page.getByRole('menuitem', { name: 'Scene variable…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New scene variable' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('guesses');
+  await dialog
+    .getByRole('radiogroup', { name: 'What it holds' })
+    .getByText('A whole number')
+    .click();
+  await expect(dialog.getByRole('textbox', { name: 'What it starts as' })).toHaveValue('0');
+  const axe = async (include: string) =>
+    (
+      await new AxeBuilder({ page })
+        .include(include)
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations.map((v) => `${v.id}: ${v.help}`);
+  expect(await axe('.ss-dialog')).toEqual([]);
+  await dialog.getByRole('button', { name: 'Add' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole('toolbar', { name: 'Undo and redo' }).getByRole('button', { name: /^Undo/ }),
+  ).toContainText('Add scene variable guesses');
+  await page.getByRole('button', { name: 'Scene variables in scene 1' }).click();
+  await expect(
+    page.getByRole('group', { name: 'guesses: whole number, starts as 0' }),
+  ).toBeVisible();
+  expect(await axe('.pr-new-popover')).toEqual([]);
+  await page.keyboard.press('Escape');
+});
+
 test('Rehearse plays the scene on the scene view, highlights the blocks running, and stops', async ({
   page,
 }) => {
