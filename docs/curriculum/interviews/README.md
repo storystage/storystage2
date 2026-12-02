@@ -26,7 +26,7 @@ The interviews either confirm it, sharpen it, or replace it. They also check:
 | Question | Current position | Where it's recorded |
 |---|---|---|
 | Is 6 to 13 the right age range? | Confirmed after the curriculum review | Decision 0039 (16.7 can reopen it) |
-| Do the four curriculum templates and the eight use cases fit real lessons? | Drafts, for review with teachers | 16.6; `docs/curriculum/arc-templates.md`, `use-cases/` |
+| Do the four curriculum templates and the nine use cases fit real lessons? | Drafts, for review with teachers | 16.6; `docs/curriculum/arc-templates.md`, `use-cases/` |
 | Does storyboard first help or get in the way? | Settled | Decision 0012 |
 | How much of the Prompter would a teacher let pupils use? | Four levels, teacher's choice | Decision 0034 |
 | What would a teacher need to assess the work? | Not yet designed | Feeds 24.1 (the teacher's journey: "mark") |

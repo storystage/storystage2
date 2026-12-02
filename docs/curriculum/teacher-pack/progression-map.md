@@ -4,7 +4,7 @@
 - **Status:** draft, 29 Nov 2026, for the owner to review with teachers alongside the use cases (16.6). The order and the ages are suggestions, to be tested in the pilot.
 - **Licence:** CC BY 4.0 (decision 0041). Schools may copy and adapt it.
 
-The eight use cases ([../use-cases/README.md](../use-cases/README.md)) each stand alone. This map puts the six for ages 6–11, and use case 8, in an order for a school to use from Year 1 to Year 6. It shows what each one adds in story, film, coding and sound, so each builds on what the class already knows. Where no use case covers something the curricula ask for by age 11, the map says so (section 4).
+The nine use cases ([../use-cases/README.md](../use-cases/README.md)) each stand alone. This map puts the seven for ages 6–11, and use case 8, in an order for a school to use from Year 1 to Year 6. It shows what each one adds in story, film, coding and sound, so each builds on what the class already knows. Where no use case covers something the curricula ask for by age 11, the map says so (section 4).
 
 ## 1. The stages
 
@@ -22,10 +22,11 @@ The year groups follow the mapping's age table ([../README.md](../README.md)). S
 |---|---|---|---|
 | **A** (6–7) | 1 A traditional tale in scenes | — | 6 Step into the past (history) |
 | **B** (7–9) | 2 Make it match the storyboard | 3 Myths and legends (from age 8) | 6 Step into the past, if not done at A; 8 Credit where it's due (from age 8) |
-| **C** (9–11) | 4 Dialogue that moves the action on | 3 Myths and legends, if not done at B | 5 Day and night (science, Year 5); 8 Credit where it's due, if not done at B |
+| **C** (9–11) | 4 Dialogue that moves the action on | 9 A scene that answers back (computing); 3 Myths and legends, if not done at B | 5 Day and night (science, Year 5); 8 Credit where it's due, if not done at B |
 
 - **Use case 1 comes first.** It starts the habit every later lesson relies on: plan in the Storyboard, then build, then check.
 - **Use case 2 is the computing core.** It needs no other subject, so it fits any computing slot in Years 3–4.
+- **Use case 9 is the computing core at stage C,** building on use case 2: the viewer takes part, an **if** chooses the reply, and a variable remembers. Its lessons 2 and 3 wait on blocks being built.
 - **Use cases 3, 5 and 6 sit inside a topic** in English, science or history. Teach the subject first, then make the film.
 - **Use case 8 fits any time from age 8,** best straight after a film with music or imported models.
 - **Mixed-age classes:** use the case for the younger end, and give older pupils its "stretch".
@@ -56,7 +57,7 @@ Each row is what a learner can do by the end of the stage, building on the stage
 |---|---|---|---|---|
 | **A** | give a character a short sequence of instructions, predict what it will do, and fix it when it doesn't; repeat with a loop | move, turn, speak line, count up to; Rehearse; the check | Use case 1 | `EN-CO-KS1-1` to `KS1-3`, `SC-TCH-1-14`, `SC-TCH-1-15`, `WA-ST-CO-2`, `NI-MA-KS1` |
 | **B** | turn a frame into a precise sequence; use a loop to shorten it; run two actions at once; find and fix where the program differs from the plan | do in order, do together, count up to; if and an event (stretch); the text view (a look) | Use case 2 | `EN-CO-KS2-1`, `EN-CO-KS2-3`, `SC-TCH-2-14`, `WA-ST-CO-3`, `NI-ICT-EXPLORE` |
-| **C** | time a scene with wait and do together; turn a joint for a gesture; model a process (a turning Earth) | wait, do together, joints, turn | Use cases 4, 5 | `EN-CO-KS2-1`, `SC-TCH-2-15`, `WA-ST-CO-3` |
+| **C** | time a scene with wait and do together; turn a joint for a gesture; model a process (a turning Earth); take input from the viewer, choose a reply with **if**, remember with a variable, and test every path | wait, do together, joints, turn; when … is clicked, when number key … is pressed, if and else, tests and maths, a scene variable, random whole number | Use cases 4, 5, 9 | `EN-CO-KS2-1`, `EN-CO-KS2-2`, `EN-CO-KS2-3`, `SC-TCH-2-14`, `SC-TCH-2-15`, `WA-ST-CO-3`, `NI-ICT-EVALUATE` |
 
 ### Sound and voices
 
@@ -64,7 +65,7 @@ Each row is what a learner can do by the end of the stage, building on the stage
 |---|---|---|
 | **A** | have a character speak a script line; add a sound effect at the right moment; choose music to open and close the tale | Use cases 1, 6 |
 | **B** | find a sound that plays at the wrong moment, as a bug; choose music for each part of a story, and say why | Use cases 2, 3 |
-| **C** | choose each character's voice; hear timing and pauses; keep narration clear over quiet music; name the makers of the music they used | Use cases 4, 5, 8 |
+| **C** | choose each character's voice; hear timing and pauses; keep narration clear over quiet music; use a sound as feedback in a game; name the makers of the music they used | Use cases 4, 5, 8, 9 |
 
 ### Reviewing and credits
 
@@ -72,18 +73,16 @@ Each row is what a learner can do by the end of the stage, building on the stage
 |---|---|---|
 | **A** | rehearse and say what went wrong; watch the film and say one thing they like and one to change | Use case 1 |
 | **B** | use the check against the storyboard after every coding lesson; know that every model and sound belongs to someone | Use cases 2, 8 |
-| **C** | give, receive and act on feedback; read a simple licence (CC0, CC BY, "not sure") and give credit properly | Use cases 4, 8 |
+| **C** | give, receive and act on feedback, from a viewer of a film or a tester of a game; read a simple licence (CC0, CC BY, "not sure") and give credit properly | Use cases 4, 8, 9 |
 
 ## 4. Gaps by age 11
 
 What the curricula ask for by the end of KS2 (or Second level, or step 3) that no use case for ages 6–11 teaches yet:
 
-- **Variables.** England KS2 asks pupils to "work with variables" (`EN-CO-KS2-2`), and Wales step 3 expects conditions and decisions. StoryStage has variables and **if**, but only use case 2's stretch uses **if**, and no use case uses a variable.
-- **Events and input.** The same England statement asks for "various forms of input". StoryStage has **when an object is clicked** and **when a key is pressed**, but only use case 2's stretch uses one: no use case for ages 6–11 builds a scene around reacting to the viewer.
 - **Procedures.** Characters can have their own actions, and a scene's code is its own procedure. Use case 2 could name this; at 9–11 a learner could make a character action and use it twice.
 - **A first look at text code.** Use case 2 shows the text view. The bridge to Python ([../pathway-first-rung.md](../pathway-first-rung.md)) is written for 11 and over.
 
-**Suggested:** a short use case for stage C, "A scene that answers back". Clicking a character or pressing a key makes something happen, an **if** chooses between two replies, and a variable counts how many times. It would meet `EN-CO-KS2-2` in full. D drafts it once the use cases have been reviewed with teachers, unless the owner says otherwise.
+**Filled by use case 9** ([../use-cases/09-scene-answers-back.md](../use-cases/09-scene-answers-back.md), added 2 Dec 2026): **variables** (England KS2's "work with variables", `EN-CO-KS2-2`; Wales step 3's conditions and decisions) and **events and input** (the same England statement's "various forms of input"). Clicking a character or pressing a key makes something happen, an **if** chooses the reply, and a scene variable counts the guesses. Its lessons 2 and 3 need the maths and tests, the scene variable and random whole number, which are being built (the owner's choice of 2 Dec 2026); until they are in, variables stay a gap.
 
 ## 5. Notes for planning
 
