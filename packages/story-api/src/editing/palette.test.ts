@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ENTRIES } from '../catalog/entries.ts';
 import strings from '../strings/en-GB.json' with { type: 'json' };
 import { emptySlots } from './cascade.ts';
-import { CATEGORIES, palette, paletteKey } from './palette.ts';
+import { nodeId } from '@storystage/ast';
+import { CATEGORIES, palette, paletteKey, speakerOf } from './palette.ts';
 import { describer } from './words.ts';
 import { field, ID, scene, self } from './testing.ts';
 
@@ -154,7 +155,38 @@ describe('from the script (spec 06, 4.1; the owner’s choice of 2 Dec 2026)', (
     expect(describer(program).inside(item.call, ID.scene)).toBe('cat speak line Hold on, Pip.');
   });
 
-  it('whichever object’s palette it’s in says it; the scene itself has none', () => {
+  it('is said by the object its speaker names, from any palette (the owner, 2 Dec 2026)', () => {
+    const named = [{ id: 'l3', speaker: 'CAT', words: 'Mine.' }];
+    const groups = palette(program, field(ID.chair), ID.scene, 'actions', { lines: named });
+    const item = groups.find((g) => g.key === 'fromScript')?.items[0];
+    expect(item?.kind === 'line' && item.call.target).toMatchObject({
+      kind: 'fieldRef',
+      target: { kind: 'this' },
+      field: ID.cat,
+    });
+  });
+
+  it('matches a speaker ignoring case, spaces and marks, and only an object that can speak', () => {
+    expect(speakerOf(program, ID.scene, 'Cat')?.id).toBe(ID.cat);
+    expect(speakerOf(program, ID.scene, ' c-a t ')?.id).toBe(ID.cat);
+    expect(speakerOf(program, ID.scene, 'camera')).toBeUndefined();
+    expect(speakerOf(program, ID.scene, 'score')).toBeUndefined();
+    expect(speakerOf(program, ID.scene, 'DOG')).toBeUndefined();
+    expect(speakerOf(program, ID.scene, '')).toBeUndefined();
+  });
+
+  it('isn’t matched when two objects fit the name: the palette’s object says it', () => {
+    const [scene, ...rest] = program.types;
+    const twin = {
+      ...scene!.fields.find((f) => f.id === ID.cat)!,
+      id: nodeId('cattwn'),
+      name: 'CAT',
+    };
+    const twins = { ...program, types: [{ ...scene!, fields: [...scene!.fields, twin] }, ...rest] };
+    expect(speakerOf(twins, ID.scene, 'cat')).toBeUndefined();
+  });
+
+  it('is said by the palette’s object when no object is named so; the scene itself has none', () => {
     const groups = palette(program, field(ID.chair), ID.scene, 'actions', { lines });
     const item = groups.find((g) => g.key === 'fromScript')?.items[0];
     expect(item?.kind === 'line' && item.call.target).toMatchObject({ field: ID.chair });
