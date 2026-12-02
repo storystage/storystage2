@@ -76,6 +76,8 @@ Both models reach the worker the same way: **through the native layer, never the
 
 This optional download is the only network traffic speech ever makes (WP14's done-when).
 
+**As built (2 Dec 2026), Settings › Talk to type (S5; the owner's choice of 2 Dec for 14.1):** with Talk to type on, **How it listens** offers "Built in, uses less memory" and "More accurate, uses more memory". Choosing More accurate says its size (from `list()`), that it's a download once, from StoryStage's releases on GitHub, and that the built-in one is used until it's here; **Download** starts it, with a progress bar and **Cancel**, and section 1.10's words on a failure, with **Try again**. Once it's on the device, its size and **Remove**, which takes it off and goes back to Built in. The choice is kept on the device (`storystage.speechModel`) and given to dictation as `model`, read each time the worker loads a model, so a new choice is heard from the next time Talk to type starts listening after the worker has rested; a chosen model that isn't on the device yet falls back to the built-in one (`Dictation`'s own rule). Leaving Settings stops a download. The browser version has no `host.speech`, so it shows none of this.
+
 ### 1.5 The mic button
 
 - **Tap to start, tap again to stop.** The microphone is on only between the two. A take also stops at 30 seconds, and on Esc, which cancels it. Holding a button down while talking is hard for some young children and for children with motor difficulties, and awkward for a whole synopsis, so the button toggles. StoryStage 1's Hold to talk is gone.
