@@ -142,7 +142,7 @@ export interface ValueItem {
 }
 
 /** A dialogue line of the scene's script, as the studio gives it to the palette. */
-export interface ScriptLine {
+export interface PaletteLine {
   /** The line's id in the production (`LineId`, spec 03). */
   readonly id: string;
   /** The character's name as the script has it: "PIP". */
@@ -159,7 +159,7 @@ export interface ScriptLine {
 export interface LineItem {
   readonly kind: 'line';
   readonly tab: 'actions';
-  readonly line: ScriptLine;
+  readonly line: PaletteLine;
   /** "PIP: Oh no, the ice is moving!" */
   readonly words: string;
   /**
@@ -199,14 +199,14 @@ export interface PaletteOptions extends WordsOptions {
    * The scene's dialogue lines in script order, from the studio: each is offered as a ready-made
    * speak line under "from the script", after "say, think" (spec 06, 4.1).
    */
-  readonly lines?: readonly ScriptLine[];
+  readonly lines?: readonly PaletteLine[];
 }
 
 /** The `speakLine` call for a script line: its words, and the line's id as its `line` detail. */
 export function lineCall(
   program: Program,
   target: Expression,
-  line: ScriptLine,
+  line: PaletteLine,
   mint: () => NodeId,
   self?: NodeId,
 ): Statement & { kind: 'call' } {

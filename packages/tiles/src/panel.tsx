@@ -9,7 +9,7 @@ import {
   paletteKey,
   type PaletteItem,
   type PaletteTab,
-  type ScriptLine,
+  type PaletteLine,
 } from '@storystage/story-api/editing';
 import { memo, useMemo, type PointerEvent } from 'react';
 import {
@@ -41,7 +41,7 @@ export interface PanelProps {
   readonly target: string;
   readonly tab: PaletteTab;
   /** The scene's dialogue lines, for "from the script" (spec 06, 4.1). */
-  readonly lines?: readonly ScriptLine[];
+  readonly lines?: readonly PaletteLine[];
   readonly onTarget: (key: string) => void;
   readonly onTab: (tab: PaletteTab) => void;
   readonly onInsert: (item: PaletteItem) => void;

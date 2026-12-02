@@ -45,7 +45,7 @@ import {
   type PaletteItem,
   type PaletteTab,
   type Place,
-  type ScriptLine,
+  type PaletteLine,
   type ReferenceType,
   methodTitleIn,
   type StatementPlace,
@@ -215,7 +215,7 @@ export class TileEditor implements CodeEditor {
   private target = 'this';
   private tab: PaletteTab = 'actions';
   /** The scene's dialogue lines, offered as speak lines under "from the script" (spec 06, 4.1). */
-  private lines: readonly ScriptLine[] = [];
+  private lines: readonly PaletteLine[] = [];
   /** A new block being filled before it goes in. */
   private pending: Pending | null = null;
   /** The value pill last in focus, where a question from the palette goes. */
@@ -262,7 +262,7 @@ export class TileEditor implements CodeEditor {
    * The open scene's dialogue lines, in script order, from the studio (spec 06, 4.1): the palette
    * offers each as a ready-made speak line. Give the same array until the script changes.
    */
-  setScriptLines(lines: readonly ScriptLine[]): void {
+  setScriptLines(lines: readonly PaletteLine[]): void {
     if (lines === this.lines) return;
     this.lines = lines;
     this.render();
