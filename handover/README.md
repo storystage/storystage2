@@ -44,7 +44,7 @@ With this split the schedule is later than the workplan: **release candidate wee
 | [S6](S6-story-api-spec-tiles-import.md) | Story API spec, Tile editor and Alice import | wk 1.5 | WP4a → WP4d → WP7c → WP9a → WP9b → WP7t | — | — |
 | [S7](S7-prompter-speech.md) | Prompter and speech | wk 1.5 | WP13a → WP14a → WP13b → WP13c | — | WP13c |
 | [S8](S8-apps-security-class-setup.md) | Apps, security and class set-up | wk 1.5 | WP15a → WP0s → WP15k → WP24a → WP15b → WP24b → WP15c | — | — |
-| [D](D-documents.md) | Documents: curriculum, legal, privacy, website | wk 0 | WP17a → WP16a → WP16b → WP19a → WP17b → WP16c | — | — |
+| [D](D-documents.md) | Documents: curriculum, legal, privacy, website | wk 0 | WP17a → WP16a → WP16b → WP19a → WP17b → WP16c → WP19b | — | — |
 
 <!-- /schedule:roster -->
 
