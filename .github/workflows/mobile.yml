@@ -79,7 +79,12 @@ jobs:
       - name: Generate the Android project
         working-directory: apps/desktop
         # The runner image ships the Android SDK and NDK.
-        run: NDK_HOME="$ANDROID_NDK_LATEST_HOME" pnpm tauri android init --ci
+        run: |
+          NDK_HOME="$ANDROID_NDK_LATEST_HOME" pnpm tauri android init --ci
+          # EXPERIMENT (to be removed): the activity handles font size and display size itself.
+          m=src-tauri/gen/android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:configChanges="\([^"]*\)"/android:configChanges="\1|fontScale|density"/' "$m"
+          grep -n configChanges "$m"
       - name: Put the Backstage in an install-time asset pack (15.8)
         run: node apps/desktop/scripts/android-asset-pack.mjs
       - name: Build a debug app bundle
@@ -176,6 +181,8 @@ jobs:
           adb forward tcp:9222 "localabstract:$socket"
           status=0
           node apps/desktop/scripts/android-assets-check.mjs 9222 . || status=1
+          # EXPERIMENT (to be removed): does the page stay through font size and density changes?
+          node apps/desktop/scripts/android-config-probe.mjs 9222 || true
           # The stand-ins are gone and nothing was copied: cache/_assets is empty, or not there.
           left=$(adb shell run-as "$app" ls -A cache/_assets 2>/dev/null | tr -d '\r')
           if [ -n "$left" ]; then
