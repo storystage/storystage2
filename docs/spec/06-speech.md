@@ -216,7 +216,7 @@ Status: proposed by S1, 8 Nov 2026. The voices come from a speech engine bundled
 ### 4.1 The line
 
 - The block's argument is the **words** (`text: Text`), so both editors show what is said, and a learner can type or dictate them like any other text.
-- When the block is made from a script line (dragged from the script pane, or built by the Prompter from a pinned line), it also carries the line's id, `line: LineId` (`03-production-format.md`), as a detail the learner doesn't edit. Its words are copied from the line when it's made.
+- When the block is made from a script line (dragged in from the code palette's **From the script**, which lists the scene's dialogue lines as ready-made speak line blocks, or built by the Prompter from a pinned line), it also carries the line's id, `line: LineId` (`03-production-format.md`), as a detail the learner doesn't edit. Its words are copied from the line when it's made. The script pane is on the Storyboard tab and the code on the Production stage, so the lines come to the code rather than being dragged across tabs (the owner's choice of 2 Dec 2026; S5 builds Blocks' side, S6 Tiles').
 - **If the script line changes later,** the block keeps its words. The automatic check (11.6) then reports "Line 2.3 has changed since this block was made", with **Use the new words** and **Keep these**. The script stays the learner's to write (rule 4), and code never changes behind their back.
 - A block without a line id is allowed: it's dialogue the script doesn't have. The check says so ("The owl says words that aren't in the script"), as advice, not an error.
 
