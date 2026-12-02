@@ -82,44 +82,64 @@ async function studioPages() {
   return pages;
 }
 
-let failed = 0;
-function result(ok, line) {
-  if (!ok) failed++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${line}`);
+// One pass: the font scale to 1.3 and back to 1 on the page `start`. Gives the lines it found.
+async function pass(start) {
+  const lines = [];
+  const result = (ok, line) => lines.push({ ok, line });
+  for (const scale of [1.3, 1]) {
+    setFontScale(scale);
+    const wanted = Math.round(16 * scale * 100) / 100;
+    let pages = [];
+    for (let i = 0; i < 15; i++) {
+      await sleep(1000);
+      pages = await studioPages();
+      if (pages.some((p) => p.timeOrigin === start.timeOrigin && p.size === wanted)) break;
+    }
+    const same = pages.find((p) => p.timeOrigin === start.timeOrigin);
+    const others = pages.filter((p) => p !== same).map((p) => p.timeOrigin);
+    result(
+      same && others.length === 0,
+      `font scale ${scale}: the studio stayed open${others.length ? ` (but newer pages appeared: ${others.join(', ')})` : same ? '' : ' (its page is gone)'}`,
+    );
+    if (!same) break;
+    result(
+      same.size === wanted,
+      `font scale ${scale}: 16 px text shows at ${same.size} px (wanted ${wanted})`,
+    );
+    const native = await evaluate(same.socket, NATIVE).catch(String);
+    result(
+      /speech models$/.test(native),
+      `font scale ${scale}: the native layer answers (${native})`,
+    );
+  }
+  setFontScale(1);
+  return lines;
 }
 
+const newest = async () => (await studioPages()).sort((a, b) => b.timeOrigin - a.timeOrigin)[0];
+
 // The studio's page now: the newest, if the assets check met a recreated activity (#915).
-const start = (await studioPages()).sort((a, b) => b.timeOrigin - a.timeOrigin)[0];
+let start = await newest();
 if (!start) throw new Error("The studio's page didn't answer.");
 console.log(
   `The studio's page (timeOrigin ${start.timeOrigin}) shows 16 px text at ${start.size} px.`,
 );
-
-for (const scale of [1.3, 1]) {
-  setFontScale(scale);
-  const wanted = Math.round(16 * scale * 100) / 100;
-  let pages = [];
-  for (let i = 0; i < 15; i++) {
-    await sleep(1000);
-    pages = await studioPages();
-    if (pages.some((p) => p.timeOrigin === start.timeOrigin && p.size === wanted)) break;
+let lines = await pass(start);
+// Play services can still be updating themselves, and their overlay change recreates the activity
+// whatever it handles (#915; seen here on 2 Dec, 0.8 s after the font change). If a pass fails and
+// a newer page has appeared, it runs once more on that page. A recreation the font change caused
+// would happen again, and fail again.
+if (lines.some((l) => !l.ok)) {
+  for (const l of lines) console.log(`(first pass) ${l.ok ? 'PASS' : 'FAIL'}  ${l.line}`);
+  await sleep(3000);
+  const later = await newest();
+  if (later && later.timeOrigin > start.timeOrigin) {
+    console.log(
+      `A newer studio page (timeOrigin ${later.timeOrigin}) appeared, as when Play services recreate the activity. Checking again on it.`,
+    );
+    start = later;
+    lines = await pass(start);
   }
-  const same = pages.find((p) => p.timeOrigin === start.timeOrigin);
-  const others = pages.filter((p) => p !== same).map((p) => p.timeOrigin);
-  result(
-    same && others.length === 0,
-    `font scale ${scale}: the studio stayed open${others.length ? ` (but newer pages appeared: ${others.join(', ')})` : same ? '' : ' (its page is gone)'}`,
-  );
-  if (!same) break;
-  result(
-    same.size === wanted,
-    `font scale ${scale}: 16 px text shows at ${same.size} px (wanted ${wanted})`,
-  );
-  const native = await evaluate(same.socket, NATIVE).catch(String);
-  result(
-    /speech models$/.test(native),
-    `font scale ${scale}: the native layer answers (${native})`,
-  );
 }
-setFontScale(1);
-process.exit(failed ? 1 : 0);
+for (const l of lines) console.log(`${l.ok ? 'PASS' : 'FAIL'}  ${l.line}`);
+process.exit(lines.some((l) => !l.ok) ? 1 : 0);
