@@ -175,6 +175,19 @@ describe('from the script (spec 06, 4.1; the owner’s choice of 2 Dec 2026)', (
     expect(speakerOf(program, ID.scene, '')).toBeUndefined();
   });
 
+  it('matches a speaker without accents, as objectName names an object (“Zoë” is zoe)', () => {
+    const [scene, ...rest] = program.types;
+    const cat = scene!.fields.find((f) => f.id === ID.cat)!;
+    const zoe = { ...cat, id: nodeId('zoefld'), name: 'zoe' };
+    const cafe = { ...cat, id: nodeId('cafefd'), name: 'cafe' };
+    const more = {
+      ...program,
+      types: [{ ...scene!, fields: [...scene!.fields, zoe, cafe] }, ...rest],
+    };
+    expect(speakerOf(more, ID.scene, 'ZOË')?.id).toBe(zoe.id);
+    expect(speakerOf(more, ID.scene, 'Café')?.id).toBe(cafe.id);
+  });
+
   it('isn’t matched when two objects fit the name: the palette’s object says it', () => {
     const [scene, ...rest] = program.types;
     const twin = {

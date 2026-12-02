@@ -203,13 +203,21 @@ export interface PaletteOptions extends WordsOptions {
   readonly lines?: readonly PaletteLine[];
 }
 
-/** A name as a speaker and an object are matched: its letters and digits, in lower case. */
-const spoken = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/**
+ * A name as a speaker and an object are matched: its letters and digits, in lower case, without
+ * accents, as `objectName` drops them ("Zoë" is `zoe`; S5's review of #929).
+ */
+const spoken = (name: string) =>
+  name
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
 
 /**
  * The object of the type `scene` that a script line's speaker names (the owner's choice of 2 Dec
- * 2026): an object that can speak a line, whose name is the speaker's, ignoring case, spaces and
- * marks, so "PIP" is `pip` and "MR FOX" is `mrFox` (`objectName` makes "Mr Fox" `mrFox`).
+ * 2026): an object that can speak a line, whose name is the speaker's, ignoring case, spaces,
+ * marks and accents, so "PIP" is `pip`, "MR FOX" is `mrFox` and "ZOË" is `zoe` (`objectName` makes "Mr Fox" `mrFox`).
  * `undefined` if no object or more than one is named so: then the palette's object says it.
  */
 export function speakerOf(program: Program, scene: NodeId, speaker: string): FieldDecl | undefined {
