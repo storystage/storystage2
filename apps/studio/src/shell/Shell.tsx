@@ -166,12 +166,19 @@ export function Shell({
   );
 }
 
-/** Direction A's logo: a spotlight beam, a lamp and a pool of light. Not a clapperboard. */
+/**
+ * Direction A's logo: a spotlight beam, a lamp and a pool of light. Not a clapperboard. The
+ * beam's sides are the outer common tangents of the lamp and the pool (the brand pack's beam
+ * update, December 2026): its 360 grid's points, divided by 10.
+ */
 function LogoMark() {
   return (
     <svg className="studio-logo" viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
       <rect className="studio-logo-tile" x="0.5" y="0.5" width="35" height="35" rx="9.5" />
-      <polygon className="studio-logo-beam" points="5,3.6 12.2,3.6 33.1,28.8 15.8,28.8" />
+      <polygon
+        className="studio-logo-beam"
+        points="5.342,8.008 11.055,4.108 32.591,27.106 15.112,28.472"
+      />
       <circle className="studio-logo-lamp" cx="8.5" cy="6.5" r="3.5" />
       <ellipse className="studio-logo-pool" cx="24" cy="28" rx="9" ry="3" />
     </svg>
