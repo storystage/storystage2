@@ -13,6 +13,10 @@ Session D keeps this folder. It holds the draft pages for **storystage.org**, an
 | [download.md](download.md) | The apps for each device, and the browser version | Signed builds, store listings and install sizes (WP15.4–15.6, M6) |
 | [set-up.md](set-up.md) | Getting started: a learner on their own, an adult adding the Prompter, a school or club | How the Prompter reaches a whole class (WP24.3, M1); a lock example for each platform (WP15.3); Anthropic on parents holding the key (WP17.5) |
 | [privacy.md](privacy.md) | Publishes Parts 1 and 2 of the privacy notice, `docs/privacy.md` | The date it goes up |
+| [cookies.md](cookies.md) | Cookies: none for visitors; what the browser version stores (19.10) | The analytics tool (19.9) |
+| [accessibility.md](accessibility.md) | The accessibility statement, for the site and StoryStage (19.10) | The check before launch (19.9) and its date |
+| [safeguarding.md](safeguarding.md) | How StoryStage keeps children safe, and how to raise a concern (19.10) | The named safeguarding contact; DBS checks for pilot visits (19.3) |
+| [terms.md](terms.md) | Terms of use (19.10) | A solicitor's review; the effective date |
 | [feedback.md](feedback.md) | Feedback and problems: what to send to feedback@storystage.org, and what never to send | — |
 | [credits.md](credits.md) | Who made what StoryStage is built from | The Alice credit wording (CMU's reply, WP17.1); the commissioned cast (WP3.6); the sound shelf's list; the full lists, generated at release |
 | [teacher-guide/](teacher-guide/index.md) | The teacher guide (19.2, merged in #81) | Its own open items |
