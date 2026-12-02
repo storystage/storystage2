@@ -10,11 +10,15 @@
 //   node apps/desktop/scripts/android-font-scale-check.mjs <port>
 import { execFileSync } from 'node:child_process';
 
-const [port] = process.argv.slice(2);
-if (!port) {
+// Only a port number: every address this asks is on 127.0.0.1 at that port.
+const port = Number.parseInt(process.argv[2] ?? '', 10);
+if (!(port >= 1 && port <= 65535)) {
   console.error('usage: android-font-scale-check.mjs <port>');
   process.exit(2);
 }
+const DEVTOOLS = `http://127.0.0.1:${port}`;
+// A page's socket, from its id alone, rather than an address the target list gives.
+const pageSocket = (id) => `ws://127.0.0.1:${port}/devtools/page/${encodeURIComponent(id)}`;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const setFontScale = (scale) =>
@@ -69,13 +73,14 @@ const NATIVE = `Promise.race([
 ])`;
 
 async function studioPages() {
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+  const targets = await (await fetch(`${DEVTOOLS}/json`)).json();
   const pages = [];
   for (const t of targets) {
-    if (t.type !== 'page' || !t.webSocketDebuggerUrl) continue;
+    if (t.type !== 'page' || typeof t.id !== 'string') continue;
     if (!/^https?:\/\/tauri\.localhost\//.test(t.url)) continue;
-    const measured = await evaluate(t.webSocketDebuggerUrl, MEASURE).catch(() => null);
-    if (measured) pages.push({ target: t, ...JSON.parse(measured) });
+    const socket = pageSocket(t.id);
+    const measured = await evaluate(socket, MEASURE).catch(() => null);
+    if (measured) pages.push({ socket, ...JSON.parse(measured) });
   }
   return pages;
 }
@@ -113,7 +118,7 @@ for (const scale of [1.3, 1]) {
     same.size === wanted,
     `font scale ${scale}: 16 px text shows at ${same.size} px (wanted ${wanted})`,
   );
-  const native = await evaluate(same.target.webSocketDebuggerUrl, NATIVE).catch(String);
+  const native = await evaluate(same.socket, NATIVE).catch(String);
   result(
     /speech models$/.test(native),
     `font scale ${scale}: the native layer answers (${native})`,
