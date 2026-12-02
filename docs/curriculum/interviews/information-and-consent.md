@@ -22,7 +22,7 @@
 
 **Please don't** tell us pupils' names or anything that would identify a pupil.
 
-**Who is responsible?** **[Owner's name], trading as StoryStage**, contact **[email address]**. You can ask to see, correct or delete what we hold about you. If you're unhappy with how we handle it, you can complain to the Information Commissioner's Office (ico.org.uk).
+**Who is responsible?** **Sensonido Ltd**, which runs StoryStage as a not-for-profit initiative, contact **feedback@storystage.org**. You can ask to see, correct or delete what we hold about you. If you're unhappy with how we handle it, you can complain to the Information Commissioner's Office (ico.org.uk).
 
 ---
 

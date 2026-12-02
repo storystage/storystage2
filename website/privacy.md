@@ -12,6 +12,6 @@ The notice isn't copied into this file, so the website and the notice can't drif
 
 **Before it goes up:**
 
-- **Who provides StoryStage:** the notice's "[owner's name]" is filled in once the owner decides.
+- **Who provides StoryStage:** Sensonido Ltd, as the notice now says (decision 0080).
 - **The date:** the notice's "Effective [date]" is the day this page is published.
 - **Its other open items** (Anthropic's retention, Bluehost's logs, the legal basis for the study, the US review) are completed from the DPIA, or left marked as the notice has them.
