@@ -153,6 +153,31 @@ describe('Scene variables', () => {
     ).toBeTruthy();
   });
 
+  it('says why a start too long to be a number won’t do (S6’s review)', async () => {
+    const user = await open();
+    await user.click(screen.getByRole('button', { name: 'New in scene 1' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Scene variable…' }));
+    const dialog = screen.getByRole('dialog', { name: 'New scene variable' });
+    const name = within(dialog).getByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'big');
+    const holds = within(dialog).getByRole('radiogroup', { name: 'What it holds' });
+    const starts = () => within(dialog).getByRole('textbox', { name: 'What it starts as' });
+    // Past a safe whole number, and past any number at all ("1" 400 times reads as Infinity).
+    for (const [kind, typed, why] of [
+      ['A whole number', '9007199254740993', 'Use a whole number, such as 0 or 3.'],
+      ['A number', '1'.repeat(400), 'Use a number, such as 0 or 2.5.'],
+    ] as const) {
+      await user.click(within(holds).getByRole('radio', { name: kind }));
+      await user.clear(starts());
+      await user.click(starts());
+      await user.paste(typed);
+      await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+      expect(within(dialog).getByText(why)).toBeTruthy();
+    }
+    expect(undo().textContent).not.toMatch(/Add scene variable/);
+  });
+
   it('won’t remove one the code still uses, and says where', async () => {
     const user = await open(withGreeting());
     await user.click(screen.getByRole('button', { name: 'Scene variables in scene 1' }));
