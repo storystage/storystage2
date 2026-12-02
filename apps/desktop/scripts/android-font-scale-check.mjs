@@ -1,24 +1,20 @@
 // The Android job's check that a change to the system's font size keeps the studio open and
 // resizes its text (android-font-scale.mjs; owner's decision, 2 Dec 2026). With the app running on
-// an emulator and its webview's DevTools forwarded to `port`, it sets Android's font scale to 1.3
+// an emulator and its webview's DevTools forwarded to port 9222, it sets Android's font scale to 1.3
 // and back to 1, and checks each time that:
 //
 // - the studio's page is the same one (its timeOrigin): the activity wasn't recreated;
 // - the native layer still answers it;
 // - 16 px text shows at 16 × the scale, as after a fresh start at that scale (probe #922).
 //
-//   node apps/desktop/scripts/android-font-scale-check.mjs <port>
+//   node apps/desktop/scripts/android-font-scale-check.mjs
 import { execFileSync } from 'node:child_process';
 
-// Only a port number: every address this asks is on 127.0.0.1 at that port.
-const port = Number.parseInt(process.argv[2] ?? '', 10);
-if (!(port >= 1 && port <= 65535)) {
-  console.error('usage: android-font-scale-check.mjs <port>');
-  process.exit(2);
-}
-const DEVTOOLS = `http://127.0.0.1:${port}`;
-// A page's socket, from its id alone, rather than an address the target list gives.
-const pageSocket = (id) => `ws://127.0.0.1:${port}/devtools/page/${encodeURIComponent(id)}`;
+// Every address this asks is on 127.0.0.1 at the port the workflow forwards, and a page's socket
+// is made from its id alone, never an address the target list gives.
+const DEVTOOLS = 'http://127.0.0.1:9222';
+const PAGE_SOCKET = 'ws://127.0.0.1:9222/devtools/page/';
+const pageSocket = (id) => (/^[A-Za-z0-9-]{1,64}$/.test(id) ? PAGE_SOCKET + id : null);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const setFontScale = (scale) =>
@@ -79,6 +75,7 @@ async function studioPages() {
     if (t.type !== 'page' || typeof t.id !== 'string') continue;
     if (!/^https?:\/\/tauri\.localhost\//.test(t.url)) continue;
     const socket = pageSocket(t.id);
+    if (!socket) continue;
     const measured = await evaluate(socket, MEASURE).catch(() => null);
     if (measured) pages.push({ socket, ...JSON.parse(measured) });
   }

@@ -186,7 +186,7 @@ jobs:
             echo "PASS  cache/_assets is empty"
           fi
           # A font size change keeps the studio open and resizes its text.
-          node apps/desktop/scripts/android-font-scale-check.mjs 9222 || status=1
+          node apps/desktop/scripts/android-font-scale-check.mjs || status=1
           exit $status
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
