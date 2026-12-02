@@ -28,6 +28,7 @@ import {
 import { arrowOf, splitWords, word } from '@storystage/story-api/editing';
 import { Button, Checkbox, Dialog, heldWords } from '@storystage/ui';
 import { useId, useState } from 'react';
+import { SpokenField } from '../speech/SpokenField.tsx';
 import { words } from '../strings.ts';
 
 /** What a step is edited against beyond what the panel gives: the scene's script lines. */
@@ -195,23 +196,36 @@ function Setting({
       ['true', word('words.true')],
       ['false', word('words.false')],
     ]);
+  } else if (type !== 'Number' && type !== 'WholeNumber') {
+    // Words, with Talk to type's mic where it's offered (spec 06 section 1: plan steps are among
+    // the fields a learner can dictate into). One step editor is open at a time, so the setting's
+    // name is enough to name the take's field.
+    return (
+      <div className="pm-field" data-text={(!objects && (!type || type === 'Text')) || undefined}>
+        <SpokenField
+          field={`prompter.step.${shown.name}`}
+          label={shown.words}
+          value={value}
+          maxLength={300}
+          onChange={onChange}
+        />
+      </div>
+    );
   } else {
-    const number = type === 'Number' || type === 'WholeNumber';
     control = (
       <input
         id={id}
         className="pm-input"
-        type={number ? 'number' : 'text'}
-        {...(number ? { step: type === 'WholeNumber' ? 1 : 'any' } : {})}
+        type="number"
+        step={type === 'WholeNumber' ? 1 : 'any'}
         value={value}
         maxLength={300}
         onChange={(e) => onChange(e.target.value)}
       />
     );
   }
-  const textual = !objects && (!type || type === 'Text');
   return (
-    <div className="pm-field" data-text={textual || undefined}>
+    <div className="pm-field">
       <label htmlFor={id}>{shown.words}</label>
       {control}
     </div>
