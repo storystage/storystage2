@@ -144,10 +144,13 @@ function startValue(
   }
 }
 
-/** "guesses: whole number, starts as 0", as D words it (words in quotes). */
+/** "guesses: whole number, starts as 0", as D words it (words in quotes, or "starts with no words"). */
 export function sceneVariableWords(variable: FieldDecl): string {
   const type = typeName(variable.type);
   const start = variable.initial;
+  // No words is said so, not shown as empty quotes (D's review of #916).
+  if (start?.kind === 'text' && start.value === '')
+    return words.t('production.sceneVariable.listedEmpty', { name: variable.name });
   const value =
     start?.kind === 'text'
       ? `“${start.value}”`

@@ -156,7 +156,8 @@ describe('Scene variables', () => {
   it('won’t remove one the code still uses, and says where', async () => {
     const user = await open(withGreeting());
     await user.click(screen.getByRole('button', { name: 'Scene variables in scene 1' }));
-    const greeting = screen.getByRole('group', { name: /^greeting: text, starts as/ });
+    const greeting = // No words to start with is said so, not shown as empty quotes (D's review).
+      screen.getByRole('group', { name: 'greeting: text, starts with no words' });
     await user.click(within(greeting).getByRole('menuitem', { name: 'Remove scene variable…' }));
     const dialog = await screen.findByRole('dialog');
     expect(

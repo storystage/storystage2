@@ -420,6 +420,7 @@
   "production.sceneVariable.wholeOnly": "Use a whole number, such as 0 or 3.",
   "production.sceneVariable.numberOnly": "Use a number, such as 0 or 2.5.",
   "production.sceneVariable.listed": "{name}: {type}, starts as {value}",
+  "production.sceneVariable.listedEmpty": "{name}: text, starts with no words",
   "production.sceneVariable.menu": "Scene variables",
   "production.sceneVariable.menuIn": "Scene variables in scene {n}",
   "production.sceneVariable.restart": "Change what it starts as…",
