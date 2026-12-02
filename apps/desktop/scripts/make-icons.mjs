@@ -10,7 +10,7 @@
 //
 // Tauri's icon command makes each set; this keeps the macOS and iPad sets from their own sources.
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -49,6 +49,14 @@ try {
   cpSync(join(temp, 'all'), icons, { recursive: true });
   cpSync(join(temp, 'macos/icon.icns'), join(icons, 'icon.icns'));
   cpSync(join(temp, 'ios/ios'), join(icons, 'ios'), { recursive: true });
+  // Saved as RGB, with no alpha channel: App Store Connect can refuse an app icon that has one,
+  // even when every pixel is opaque (ITMS-90717; S8's review of #934). Needs FFmpeg.
+  for (const file of readdirSync(join(icons, 'ios')).filter((f) => f.endsWith('.png'))) {
+    const png = join(icons, 'ios', file);
+    const rgb = join(temp, `rgb-${file}`);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-pix_fmt', 'rgb24', rgb]);
+    cpSync(rgb, png);
+  }
 
   // Android's adaptive background is the tile's colour, not a picture of it.
   const android = join(icons, 'android');
