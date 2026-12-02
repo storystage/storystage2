@@ -3,16 +3,7 @@
  * only values that fit. After a drop, `emptySlots` says what to ask, in order; Escape at any
  * point cancels the whole drop, which is the editor's business.
  */
-import {
-  ARITHMETIC_OPS,
-  COMPARE_OPS,
-  LOGIC_OPS,
-  type AstNode,
-  type Expression,
-  type NodeId,
-  type Program,
-  type TypeRef,
-} from '@storystage/ast';
+import type { AstNode, Expression, NodeId, Program, TypeRef } from '@storystage/ast';
 import {
   entriesOf,
   findEntry,
@@ -27,7 +18,8 @@ import { indexOf, typesOf } from './cache.ts';
 import { ENUMS } from '../catalog/types.ts';
 import type { NumberRange, ParamDef } from '../catalog/types.ts';
 import type { ValuePlace } from './drop.ts';
-import { arrowOf, describer, fill, word, type ReferenceType, type WordsOptions } from './words.ts';
+import { joinChoice, mathsGroup, testGroups, type OperatorGroup } from './operators.ts';
+import { arrowOf, describer, word, type ReferenceType, type WordsOptions } from './words.ts';
 
 export type Ask = 'number' | 'wholeNumber' | 'text';
 
@@ -288,35 +280,10 @@ export function cascadeFor(
 
   // Maths and tests, as Alice's menus offer them (the owner's choice of 2 Dec 2026; 7.18): each
   // goes in with empty sides, which the editor then asks for (`emptySlots`).
-  const blank = (): Expression => ({ id: mint(), kind: 'none' });
-  const sides = { left: '???', right: '???' };
-  const operator = (kind: 'arithmetic' | 'compare' | 'logic', op: string): Choice => ({
-    words: fill(word(`words.${op}`), sides),
-    value: { id: mint(), kind, op, left: blank(), right: blank() } as Expression,
-  });
-  const maths = (whole: boolean): Choice => ({
-    words: word('cascade.maths'),
-    choices: ARITHMETIC_OPS.filter((op) => !whole || op !== 'divide').map((op) =>
-      operator('arithmetic', op),
-    ),
-  });
-  const tests = (): Choice[] => [
-    { words: word('cascade.compare'), choices: COMPARE_OPS.map((op) => operator('compare', op)) },
-    {
-      words: word('cascade.logic'),
-      choices: [
-        ...LOGIC_OPS.map((op) => operator('logic', op)),
-        {
-          words: fill(word('words.not'), { value: '???' }),
-          value: { id: mint(), kind: 'not', value: blank() },
-        },
-      ],
-    },
-  ];
-  const joined = (): Choice => ({
-    words: fill(word('words.join'), sides),
-    value: { id: mint(), kind: 'join', left: blank(), right: blank() },
-  });
+  const group = (g: OperatorGroup): Choice => ({ words: g.words, choices: g.choices });
+  const maths = (whole: boolean): Choice => group(mathsGroup(mint, whole));
+  const tests = (): Choice[] => testGroups(mint).map(group);
+  const joined = (): Choice => joinChoice(mint);
 
   const variablesFor = (type: TypeRef) =>
     scopeAt(program, place.node)

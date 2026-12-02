@@ -11,6 +11,7 @@ export * from './lists.ts';
 export * from './menu.ts';
 export * from './methods.ts';
 export * from './names.ts';
+export * from './operators.ts';
 export * from './palette.ts';
 export * from './sounds.ts';
 export * from './parameters.ts';

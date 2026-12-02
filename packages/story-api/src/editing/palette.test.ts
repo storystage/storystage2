@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ENTRIES } from '../catalog/entries.ts';
 import strings from '../strings/en-GB.json' with { type: 'json' };
-import { CATEGORIES, palette } from './palette.ts';
+import { emptySlots } from './cascade.ts';
+import { CATEGORIES, palette, paletteKey } from './palette.ts';
 import { field, ID, scene, self } from './testing.ts';
 
 const program = scene();
@@ -74,6 +75,45 @@ describe('palette', () => {
 
   it('returns a callee each editor can build from', () => {
     const [first] = palette(program, field(ID.cat), ID.scene, 'actions');
-    expect(first?.items[0]?.callee).toEqual({ kind: 'story', name: 'say' });
+    expect(first?.items[0]).toMatchObject({ kind: 'call', callee: { kind: 'story', name: 'say' } });
+    expect(paletteKey(first!.items[0]!)).toBe('story:say');
+  });
+
+  it('ends the Questions tab with maths and tests, for any object (7.18)', () => {
+    for (const target of [field(ID.cat), field(ID.chair), self()]) {
+      const groups = palette(program, target, ID.scene, 'questions');
+      expect(keys(groups).slice(-4)).toEqual(['maths', 'compare', 'logic', 'joining']);
+    }
+    const groups = palette(program, field(ID.cat), ID.scene, 'questions');
+    expect(groups.slice(-4).map((g) => g.words)).toEqual([
+      'maths',
+      'compare',
+      'and, or, not',
+      'words',
+    ]);
+    expect(words(groups, 'maths')).toEqual([
+      '??? + ???',
+      '??? − ???',
+      '??? × ???',
+      '??? ÷ ???',
+      'remainder of ??? ÷ ???',
+    ]);
+    expect(words(groups, 'logic')).toEqual(['??? and ???', '??? or ???', 'not ???']);
+    expect(words(groups, 'joining')).toEqual(['??? joined to ???']);
+    // Each is the whole value, sides empty, with a key of its own.
+    const plus = groups.find((g) => g.key === 'maths')!.items[0]!;
+    expect(plus.kind).toBe('value');
+    if (plus.kind !== 'value') return;
+    expect(plus.value).toMatchObject({ kind: 'arithmetic', op: 'add' });
+    expect(emptySlots(plus.value)).toHaveLength(2);
+    expect(paletteKey(plus)).toBe('value:add');
+    const all = groups.slice(-4).flatMap((g) => g.items.map(paletteKey));
+    expect(all).toContain('value:not');
+    expect(all).toContain('value:join');
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('doesn’t put maths and tests on the Actions tab', () => {
+    expect(keys(palette(program, field(ID.cat), ID.scene, 'actions'))).not.toContain('maths');
   });
 });

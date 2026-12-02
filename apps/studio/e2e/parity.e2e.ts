@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   nodeId,
   validateProgram,
-  type Callee,
   type Expression,
   type MethodDecl,
   type Program,
@@ -10,7 +9,7 @@ import {
 } from '@storystage/ast';
 import { sampleProgram } from '@storystage/ast/testing';
 import { demoProduction } from '@storystage/production';
-import { isSceneScriptIn, palette, word } from '@storystage/story-api/editing';
+import { isSceneScriptIn, palette, paletteKey, word } from '@storystage/story-api/editing';
 import { checkProgram } from '@storystage/story-api/program-check';
 import {
   asText,
@@ -661,10 +660,8 @@ function targetOf(name: (typeof OBJECTS)[number]): Expression {
 
 const shared = (name: (typeof OBJECTS)[number], tab: (typeof TABS)[number]) =>
   palette(demo, targetOf(name), scene1.id, tab === 'Actions' ? 'actions' : 'questions').flatMap(
-    (g) => g.items.map((i) => calleeKey(i.callee)),
+    (g) => g.items.map(paletteKey),
   );
-const calleeKey = (callee: Callee) =>
-  callee.kind === 'story' ? `story:${callee.name}` : `user:${callee.method}`;
 
 /** Each editor's palette as drawn: its blocks' entries, and on Actions its control blocks. */
 async function drawnPalette(page: Page, editor: 'Blocks' | 'Tiles') {

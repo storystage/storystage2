@@ -6,6 +6,7 @@ import { copyNode, nodeId } from '@storystage/ast';
 import type { Callee, Expression, NodeId, Program } from '@storystage/ast';
 import { entriesOf } from '../catalog/catalog.ts';
 import { newCall } from './build.ts';
+import { joinChoice, mathsGroup, operatorKey, testGroups } from './operators.ts';
 import { isSceneScriptIn } from './scene-script.ts';
 import { describer, word, type WordsOptions } from './words.ts';
 
@@ -119,11 +120,32 @@ export const CATEGORIES: readonly Category[] = [
   { tab: 'questions', key: 'camera', blocks: ['getVerticalViewingAngle'] },
 ];
 
-export interface PaletteItem {
+/** A block that calls a procedure or a function: "cat move ??? ???". */
+export interface CallItem {
+  readonly kind: 'call';
   readonly callee: Callee;
   readonly tab: PaletteTab;
   /** The block's words, `???` for each value to choose: "cat move ??? ???". A default shows. */
   readonly words: string;
+}
+
+/**
+ * One of the maths and tests, "??? + ???" (the owner's choice of 2 Dec 2026; 7.18): the whole
+ * value, its sides empty, to copy with the program's own ids when it's put in.
+ */
+export interface ValueItem {
+  readonly kind: 'value';
+  readonly tab: 'questions';
+  readonly words: string;
+  readonly value: Expression;
+}
+
+export type PaletteItem = CallItem | ValueItem;
+
+/** What an editor names an item by in its palette: `story:move`, `user:<id>`, `value:add`. */
+export function paletteKey(item: PaletteItem): string {
+  if (item.kind === 'value') return operatorKey(item.value);
+  return item.callee.kind === 'story' ? `story:${item.callee.name}` : `user:${item.callee.method}`;
 }
 
 export interface PaletteGroup {
@@ -158,7 +180,7 @@ export function palette(
   const mint = scratch();
   const item = (callee: Callee, isFunction: boolean): PaletteItem => {
     const node = newCall(program, copyNode(target, mint), callee, isFunction, mint, types, self);
-    return { callee, tab, words: describe.inside(node, self) };
+    return { kind: 'call', callee, tab, words: describe.inside(node, self) };
   };
 
   const groups: PaletteGroup[] = [];
@@ -184,6 +206,18 @@ export function palette(
       if (items.length > 0)
         groups.push({ key: category.key, words: word(`category.${category.key}`), items });
     }
+  }
+  if (tab === 'questions') {
+    // Maths and tests, for any object: they ask nothing of it (7.18; spec 14, 2.1).
+    const values = (choices: readonly { words: string; value: Expression }[]): ValueItem[] =>
+      choices.map((c) => ({ kind: 'value', tab: 'questions', words: c.words, value: c.value }));
+    for (const g of [mathsGroup(mint), ...testGroups(mint)])
+      groups.push({ key: g.key, words: g.words, items: values(g.choices) });
+    groups.push({
+      key: 'joining',
+      words: word('category.words'),
+      items: values([joinChoice(mint)]),
+    });
   }
   return groups;
 }
