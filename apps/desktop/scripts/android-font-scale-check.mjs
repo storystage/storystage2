@@ -96,7 +96,8 @@ async function pass(start) {
       if (pages.some((p) => p.timeOrigin === start.timeOrigin && p.size === wanted)) break;
     }
     const same = pages.find((p) => p.timeOrigin === start.timeOrigin);
-    const others = pages.filter((p) => p !== same).map((p) => p.timeOrigin);
+    // DevTools can still list a page an earlier recreation left: only newer ones count.
+    const others = pages.filter((p) => p.timeOrigin > start.timeOrigin).map((p) => p.timeOrigin);
     result(
       same && others.length === 0,
       `font scale ${scale}: the studio stayed open${others.length ? ` (but newer pages appeared: ${others.join(', ')})` : same ? '' : ' (its page is gone)'}`,
