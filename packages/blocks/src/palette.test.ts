@@ -6,13 +6,20 @@ import {
   type Statement,
 } from '@storystage/ast';
 import { sampleProgram } from '@storystage/ast/testing';
-import { CONTROL_KINDS, newCall, newControl, palette } from '@storystage/story-api/editing';
+import {
+  CONTROL_KINDS,
+  newCall,
+  newControl,
+  palette,
+  paletteKey,
+} from '@storystage/story-api/editing';
 import * as Blockly from 'blockly/core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defineBlocks } from './definitions.ts';
 import { dropFromPalette, freshIn, holdsKnown, type Ask } from './drops.ts';
-import { storyStatementType } from './shapes.ts';
-import { CONTROL_GROUP, paletteEntry, toolboxFor } from './toolbox.ts';
+import { nodeType, storyStatementType } from './shapes.ts';
+import { expressionOf } from './mapping.ts';
+import { CONTROL_GROUP, paletteEntry, toolboxFor, withNewIds } from './toolbox.ts';
 
 beforeAll(() => defineBlocks());
 
@@ -47,7 +54,10 @@ describe('the palette as a toolbox (3i.2)', () => {
     const toolbox = toolboxFor(program, cat(), scene.id, 'questions');
     const types = toolbox.contents.flatMap((c) => (c.kind === 'block' ? [c.type] : []));
     expect(types.length).toBeGreaterThan(0);
-    expect(types.every((t) => t.startsWith('ss_storyfn_'))).toBe(true);
+    // Questions, then the maths and tests (7.18), which are values of their own.
+    const values = new Set(['arithmetic', 'compare', 'logic', 'not', 'join'].map(nodeType));
+    expect(types.every((t) => t.startsWith('ss_storyfn_') || values.has(t))).toBe(true);
+    expect(types.some((t) => values.has(t))).toBe(true);
   });
 
   it('names each block’s entry, in the shared palette’s order and then Tiles’ control bar’s', () => {
@@ -57,7 +67,7 @@ describe('the palette as a toolbox (3i.2)', () => {
         c.kind === 'block' ? [c.data] : [],
       );
       const expected = palette(program, target, scene.id, tab).flatMap((g) =>
-        g.items.map((i) => paletteEntry(i.callee)),
+        g.items.map((i) => paletteKey(i)),
       );
       if (tab === 'actions') expected.push(...CONTROL_GROUP.map((k) => paletteEntry(k)));
       expect(entries).toEqual(expected);
@@ -204,3 +214,75 @@ describe('a block dropped from the palette (3i.6)', () => {
     expect(outcome.kind === 'refused' && outcome.reason).toMatch(/\w/);
   });
 });
+
+describe('maths and tests on the questions tab (the owner’s choice of 2 Dec 2026; 7.18)', () => {
+  const ops = () => toolboxFor(program, cat(), scene.id, 'questions').contents;
+
+  it('ends the questions with maths, compare, and/or/not and words, each a value with empty sides', () => {
+    const labels = ops().flatMap((c) => (c.kind === 'label' ? [c.text] : []));
+    expect(labels.slice(-4)).toEqual(['maths', 'compare', 'and, or, not', 'words']);
+    const blocks = ops().flatMap((c) => (c.kind === 'block' ? [c] : []));
+    const of = (key: string) => blocks.find((b) => b.data === key);
+    expect(of('value:multiply')?.type).toBe(nodeType('arithmetic'));
+    expect(of('value:less')?.type).toBe(nodeType('compare'));
+    expect(of('value:and')?.type).toBe(nodeType('logic'));
+    expect(of('value:not')?.type).toBe(nodeType('not'));
+    expect(of('value:join')?.type).toBe(nodeType('join'));
+    // Its sides are empty, for the learner to fill.
+    expect(JSON.stringify(of('value:add'))).not.toContain('"kind":"number"');
+  });
+
+  it('asks for each side of "??? × ???" put in a number, and a side can be another', async () => {
+    const times = blocks(ops(), 'value:multiply');
+    const plus = blocks(ops(), 'value:add');
+    const move = main.body
+      .flatMap((s) => (s.kind === 'doTogether' ? s.body : [s]))
+      .find((s) => s.kind === 'call' && s.callee.kind === 'story' && s.callee.name === 'move')!;
+    const asked: string[] = [];
+    const answers: Expression[] = [
+      // The first side is "??? + ???", whose own sides are asked for in its place.
+      withIds(plus),
+      { id: mint(), kind: 'number', value: 2 },
+      { id: mint(), kind: 'number', value: 3 },
+      { id: mint(), kind: 'number', value: 4 },
+    ];
+    const ask: Ask = async ({ label }) => {
+      asked.push(label);
+      return answers.shift() ?? null;
+    };
+    const outcome = await dropFromPalette(
+      program,
+      {
+        place: { kind: 'value', node: move.id, slot: 'args', param: 'amount' },
+        node: withIds(times),
+      },
+      ask,
+    );
+    expect(asked).toEqual(['first value', 'first value', 'second value', 'second value']);
+    expect(outcome.kind).toBe('edits');
+    if (outcome.kind !== 'edits') return;
+    const after = applyEdits(program, outcome.edits);
+    const moved = after.types[0]!.methods.find((m) => m.id === main.id)!
+      .body.flatMap((s) => (s.kind === 'doTogether' ? s.body : [s]))
+      .find((s) => s.id === move.id);
+    const amount = moved?.kind === 'call' ? moved.args.amount : undefined;
+    // (2 + 3) × 4, every side filled.
+    expect(amount).toMatchObject({
+      kind: 'arithmetic',
+      op: 'multiply',
+      left: { kind: 'arithmetic', op: 'add', left: { value: 2 }, right: { value: 3 } },
+      right: { value: 4 },
+    });
+    expect(JSON.stringify(amount)).not.toContain('"kind":"none"');
+  });
+});
+
+/** The palette's value for an entry, as the flyout's block has it. */
+function blocks(contents: ReturnType<typeof toolboxFor>['contents'], key: string): Expression {
+  const block = contents.find((c) => c.kind === 'block' && c.data === key);
+  if (!block || block.kind !== 'block') throw new Error(`no ${key}`);
+  return expressionOf(block as never);
+}
+
+/** A copy with fresh ids, as a drop gives it. */
+const withIds = (value: Expression): Expression => withNewIds(value, mint);

@@ -19,6 +19,7 @@ import {
   newLocal,
   palette,
   type PaletteTab,
+  paletteKey,
 } from '@storystage/story-api/editing';
 import { blockStateOf, type BlockState } from './mapping.ts';
 import blockWords from './strings/en-GB.json' with { type: 'json' };
@@ -114,19 +115,23 @@ export function toolboxFor(
   for (const group of palette(program, target, self, tab)) {
     contents.push({ kind: 'label', text: group.words });
     for (const item of group.items) {
-      const node = newCall(
-        program,
-        withNewIds(target, mint),
-        item.callee,
-        tab === 'questions',
-        mint,
-        undefined,
-        self,
-      );
+      // A call is built for the object; a value ("??? + ???", 7.18) comes whole, empty sides and all.
+      const node =
+        item.kind === 'value'
+          ? withNewIds(item.value, mint)
+          : newCall(
+              program,
+              withNewIds(target, mint),
+              item.callee,
+              tab === 'questions',
+              mint,
+              undefined,
+              self,
+            );
       contents.push({
         kind: 'block',
         ...withShadows(blockStateOf(program, node)),
-        data: paletteEntry(item.callee),
+        data: paletteKey(item),
       });
     }
   }

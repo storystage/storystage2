@@ -385,13 +385,19 @@
  * A chip that is only a choice (a key, a direction, a sound): zelos draws it as a "full block
  * field", its words and ▾ white on the block's own colour, which is our white chip. So they take
  * the chip's words colour, as every other value's words do. (Blockly's own rule is !important.)
+ * So does the + or = between a maths or test's two sides (7.18), which was white on white.
  */
 .pr-workspace [class*='ss_enum_'] > .blocklyDropdownField > .blocklyDropdownText,
-.pr-workspace .ss_sound > .blocklyDropdownField > .blocklyDropdownText {
+.pr-workspace .ss_sound > .blocklyDropdownField > .blocklyDropdownText,
+.pr-workspace
+  :is(.ss_arithmetic, .ss_compare, .ss_logic)
+  > .blocklyDropdownField
+  > .blocklyDropdownText {
   fill: var(--on-block) !important;
 }
 .pr-workspace [class*='ss_enum_'] > .blocklyDropdownField > image,
-.pr-workspace .ss_sound > .blocklyDropdownField > image {
+.pr-workspace .ss_sound > .blocklyDropdownField > image,
+.pr-workspace :is(.ss_arithmetic, .ss_compare, .ss_logic) > .blocklyDropdownField > image {
   filter: brightness(0.3);
 }
 

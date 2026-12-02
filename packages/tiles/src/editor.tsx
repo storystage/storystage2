@@ -8,7 +8,14 @@
  * the palette or the control bar (3a) is filled in a preview first (`insert.ts`), so it reaches
  * the host as one step, or not at all.
  */
-import { idMinter, isStatement, type NodeId, type Program, type Statement } from '@storystage/ast';
+import {
+  copyNode,
+  idMinter,
+  isStatement,
+  type NodeId,
+  type Program,
+  type Statement,
+} from '@storystage/ast';
 import {
   EMPTY_VIEW,
   type CodeEditor,
@@ -555,13 +562,19 @@ export class TileEditor implements CodeEditor {
     this.render();
   }
 
+  /** A palette item as a new block: a call on the chosen object, or one of the maths and tests. */
+  private fromPalette(program: Program, item: PaletteItem): Statement | Expression | null {
+    const mint = idMinter(program);
+    if (item.kind === 'value') return copyNode(item.value, mint);
+    const target = this.targetExpression(program, mint);
+    return target ? newCall(program, target, item.callee, item.tab === 'questions', mint) : null;
+  }
+
   private insertFromPalette(item: PaletteItem): void {
     const program = this.host!.program();
-    const mint = idMinter(program);
-    const target = this.targetExpression(program, mint);
-    if (!target || this.method === null) return;
+    const node = this.fromPalette(program, item);
+    if (!node || this.method === null) return;
     const question = item.tab === 'questions';
-    const node = newCall(program, target, item.callee, question, mint);
     if (question) {
       if (!this.pill) return this.say(t('needsValue'));
       this.begin(node, this.pill.place);
@@ -1023,11 +1036,8 @@ export class TileEditor implements CodeEditor {
           ...drag,
           onStart: () => undefined,
           item: (item: PaletteItem) => {
-            const now = program();
-            const mint = idMinter(now);
-            const target = this.targetExpression(now, mint);
-            if (target)
-              this.startFresh(newCall(now, target, item.callee, item.tab === 'questions', mint));
+            const node = this.fromPalette(program(), item);
+            if (node) this.startFresh(node);
           },
         },
       },

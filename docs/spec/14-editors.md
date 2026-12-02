@@ -54,11 +54,13 @@ For the object the learner has chosen (a scene object, a joint, or the scene its
     | Questions | appearance | `getPaint`, `getBackPaint`, `getOpacity`, `getValue` |
     | Questions | where things are | `getDistanceTo`, `isFacing`, `isCollidingWith`, `getVehicle`, and `isAbove` and its family |
     | Questions | ask the audience | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser` |
+    | Questions | chance | `getRandomWholeNumber` (the scene's; Story API 0.13.0) |
     | Questions | sky and light | `getAtmosphereColor`, `getFromAboveLightColor`, `getFromBelowLightColor`, `getFogDensity` |
     | Questions | camera | `getVerticalViewingAngle` |
 
     The category is a field in the metadata, with its words in the strings file. A test checks every block has exactly one.
 3. **Each palette tile shows its words with `???` for each parameter,** as Alice's palette does: "cat move ??? ???".
+4. **The Questions tab ends with the maths and tests** for every object, as the value menus offer them (2.3 item 6; the owner's choice of 2 Dec 2026, 7.18): **maths** ("??? + ???" and the rest), **compare**, **and, or, not**, and **words** ("??? joined to ???"). They ask nothing of the object. Each is a `PaletteItem` of kind `value`, the whole value with its sides empty; the others are of kind `call`. Put in, one goes where a question goes (a value, 3c item 1) and asks for its sides. `paletteKey` names every item for the page (`story:move`, `user:<id>`, `value:add`), so the parity test can compare the two editors' palettes.
 
 ### 2.2 Slots and the drop rule
 

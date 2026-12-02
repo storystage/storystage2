@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Callee, Expression, NodeId } from '@storystage/ast';
+import type { Expression, NodeId } from '@storystage/ast';
 import { exampleProduction } from '@storystage/production';
-import { CONTROL_KINDS, palette, type PaletteTab } from '@storystage/story-api/editing';
+import { CONTROL_KINDS, palette, paletteKey, type PaletteTab } from '@storystage/story-api/editing';
 
 // The Blocks editor's palette in a browser (docs/spec/14-editors.md sections 2.1, 3i.2 and 5.6):
 // each block Blockly draws in the flyout names its entry (`data-callee`), in the shared palette's
@@ -16,13 +16,9 @@ const penguin = scene.fields.find((f) => f.name === 'penguin')!;
 const self: Expression = { id: 'palself' as NodeId, kind: 'this' };
 const TAB_WORDS: Record<PaletteTab, RegExp> = { actions: /^Actions/, questions: /^Questions/ };
 
-/** What `toolbox.ts` names each entry. */
-const entry = (callee: Callee) =>
-  callee.kind === 'story' ? `story:${callee.name}` : `user:${callee.method}`;
-
 function expected(target: Expression, tab: PaletteTab) {
   const entries = palette(example.program, target, scene.id, tab).flatMap((g) =>
-    g.items.map((i) => entry(i.callee)),
+    g.items.map((i) => paletteKey(i)),
   );
   // Then the control group, in Tiles' control bar's order: variable and set before the note.
   if (tab === 'actions')

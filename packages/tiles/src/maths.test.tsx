@@ -1,4 +1,4 @@
-import { applyEdits, type NodeId } from '@storystage/ast';
+import { applyEdits, indexProgram, type NodeId } from '@storystage/ast';
 import { TestHost } from '@storystage/editor-contract/testing';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -95,6 +95,30 @@ describe('maths and tests in a value’s menu (7.18)', () => {
     await user.click(await choice('2'));
     expect(last(host)).toBe('Add while not (2 = 2)');
     expect(host.changes).toHaveLength(1);
+  });
+
+  it('puts "??? × ???" from the Questions tab into the value in focus, asking for its sides', async () => {
+    const { host, user, element } = setup();
+    await user.click(screen.getByRole('tab', { name: 'Questions' }));
+    expect(screen.getByRole('option', { name: '??? × ???' }).dataset['callee']).toBe(
+      'value:multiply',
+    );
+    const amount = element.querySelector<HTMLElement>(`[data-place="${IDS.move}/args/amount"]`)!;
+    act(() => amount.focus());
+    await user.click(screen.getByRole('option', { name: '??? × ???' }));
+    await screen.findByRole('menu', { name: 'first value' });
+    await user.click(await choice('2'));
+    await user.click(await choice('5'));
+    expect(host.changes).toHaveLength(1);
+    const move = indexProgram(host.program()).get(IDS.move)!.node as unknown as {
+      args: Record<string, unknown>;
+    };
+    expect(move.args['amount']).toMatchObject({
+      kind: 'arithmetic',
+      op: 'multiply',
+      left: { value: 2 },
+      right: { value: 5 },
+    });
   });
 
   it('Escape part way puts nothing in', async () => {
