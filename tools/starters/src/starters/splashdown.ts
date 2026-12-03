@@ -1,12 +1,15 @@
 /**
- * Splashdown (ages 9 to 13). An astronaut's capsule leaves the Moon with three moon rocks and
- * comes home, splashing down in the sea. Blocks: say, turn to face, move toward, ride on, change
- * opacity, move, resize, count up to, do together, a scene variable with "while" and "set", and
- * follow, medium and wide shots. Learning: repetition (count up to), a countdown (a variable
- * changed in a loop), scale and distance.
+ * Splashdown (ages 9 to 13). An astronaut leaves the Moon in the lunar module with three moon
+ * rocks, meets the command module in space, climbs across and comes home in it, splashing down in
+ * the sea. Blocks: say, turn to face, move toward, ride on, change opacity, move, resize, count up
+ * to, do together, a scene variable with "while" and "set", and follow, medium, wide and
+ * two-shots. Learning: the Apollo missions (a lunar module to and from the Moon's surface, a
+ * command module there and back); repetition (count up to); a countdown (a variable changed in a
+ * loop); scale and distance.
  *
  * Apollo came home from the Moon, not past the planets, so the planets are seen far away, not
- * flown past. In space the capsule speaks for the astronaut inside it.
+ * flown past. The lunar module was left behind in space. A craft with the astronaut inside it
+ * speaks for the astronaut.
  *
  * Staging: as the Owl's (tools/starters/README.md). Three backdrops: the Moon, space (the Moon's
  * sky and light with no ground) and the sea. Things are their Backstage sizes but for the moon
@@ -28,6 +31,7 @@ import {
 
 const ASTRONAUT = backstageId('osa/Biped/astronaut');
 const CAPSULE = backstageId('smithsonian/Transport/apollo-11-command-module');
+const LANDER = backstageId('nasa/Transport/apollo-lunar-module');
 const planet = (name: string) => backstageId(`solar-system/Prop/${name}`);
 const rock = (n: number) => backstageId(`polyhaven/Prop/moon-rock-${n}`);
 
@@ -44,17 +48,18 @@ export const splashdown: StarterSpec = {
   ages: [9, 13],
   logline: 'An astronaut’s capsule comes home from the Moon and splashes down on Earth.',
   synopsis:
-    'An astronaut packs three moon rocks and climbs into the capsule. It lifts off and heads for home, with the planets far away and Earth growing bigger and bigger. After a countdown, the capsule splashes down in the sea, and a boat comes to meet it.',
+    'An astronaut packs three moon rocks and climbs into the lunar module. After a countdown it lifts off, and in space it meets the command module. The astronaut climbs across, and the command module heads for home, with the planets far away and Earth growing bigger and bigger. It splashes down in the sea, and a boat comes to meet it.',
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
-  pictureAt: 21,
+  pictureAt: 23,
   backdrop: { template: 'moon', ground: 'moon' },
   scenes: [
     {
       name: 'moon',
       heading: 'The Moon',
       arcPart: 'beginning',
+      variables: [{ name: 'seconds', type: 'Number', value: 5 }],
       objects: [
-        { name: 'capsule', model: CAPSULE, class: 'Transport', at: [-2, 0, 6], turn: 180 },
+        { name: 'lander', model: LANDER, class: 'Transport', at: [-2.5, 0, 7], turn: 180 },
         { name: 'astronaut', model: ASTRONAUT, class: 'Biped', at: [1.2, 0, 3], turn: 180 },
         { name: 'rock', model: rock(1), class: 'Prop', at: [1.7, 0, 2.7], scale: 2 },
         { name: 'rock2', model: rock(2), class: 'Prop', at: [2.1, 0, 3.1], scale: 2 },
@@ -65,16 +70,28 @@ export const splashdown: StarterSpec = {
         call('camera', 'frameShot', ['medium', 'astronaut'], {}, 'f1-1'),
         call('astronaut', 'say', ['Three moon rocks, packed and safe.'], {}, 'f1-1'),
         call('astronaut', 'say', ['Time to go home!'], {}, 'f1-1'),
-        call('astronaut', 'turnToFace', ['capsule'], {}, 'f1-2'),
-        call('camera', 'frameShot', ['wide', 'capsule, astronaut'], {}, 'f1-2'),
+        call('astronaut', 'turnToFace', ['lander'], {}, 'f1-2'),
+        call('camera', 'frameShot', ['wide', 'lander, astronaut'], {}, 'f1-2'),
         together(
-          call('astronaut', 'moveToward', ['capsule', 2.5], { duration: 2 }),
-          call('rock', 'moveToward', ['capsule', 3], { duration: 2 }),
-          call('rock2', 'moveToward', ['capsule', 3], { duration: 2 }),
-          call('rock3', 'moveToward', ['capsule', 3], { duration: 2 }),
+          call('astronaut', 'moveToward', ['lander', 3], { duration: 2 }),
+          call('rock', 'moveToward', ['lander', 3.5], { duration: 2 }),
+          call('rock2', 'moveToward', ['lander', 3.5], { duration: 2 }),
+          call('rock3', 'moveToward', ['lander', 3.5], { duration: 2 }),
         ),
-        call('astronaut', 'setOpacity', [0], { duration: 0.5 }, 'f1-2'),
-        call('capsule', 'move', ['up', 2.5], { duration: 3 }, 'f1-3'),
+        call('astronaut', 'setVehicle', ['lander'], {}, 'f1-2'),
+        together(
+          call('astronaut', 'setOpacity', [0], { duration: 0.5 }),
+          call('rock', 'setOpacity', [0], { duration: 0.5 }),
+          call('rock2', 'setOpacity', [0], { duration: 0.5 }),
+          call('rock3', 'setOpacity', [0], { duration: 0.5 }),
+        ),
+        call('lander', 'say', ['Lift-off in…'], {}, 'f1-3'),
+        whileTrue(
+          greater('$seconds', 0),
+          call('lander', 'say', [join('', '$seconds')]),
+          set('seconds', minus('$seconds', 1)),
+        ),
+        call('lander', 'move', ['up', 2.5], { duration: 3 }, 'f1-3'),
       ],
       frames: [
         {
@@ -86,24 +103,31 @@ export const splashdown: StarterSpec = {
         },
         {
           name: 'f1-2',
-          caption: 'The astronaut climbed into the capsule.',
+          caption: 'The astronaut climbed into the lunar module.',
           shot: 'wide',
-          seconds: 3,
-          sketches: [{ object: 'capsule', x: 0.65, y: 0.55, scale: 1.4 }],
+          seconds: 4,
+          sketches: [{ object: 'lander', x: 0.65, y: 0.5, scale: 1.4 }],
         },
         {
           name: 'f1-3',
-          caption: 'The capsule lifted off.',
+          caption: 'Five seconds to lift-off!',
           shot: 'wide',
-          seconds: 3,
-          sketches: [{ object: 'capsule', x: 0.65, y: 0.4, scale: 1.4 }],
+          seconds: 9,
+          sketches: [{ object: 'lander', x: 0.65, y: 0.4, scale: 1.4 }],
         },
       ],
       script: [
         { text: 'On the Moon, an astronaut packs three moon rocks to take home.' },
         { character: 'Astronaut', text: 'Three moon rocks, packed and safe.', frame: 'f1-1' },
         { character: 'Astronaut', text: 'Time to go home!', frame: 'f1-1' },
-        { text: 'The astronaut climbs into the capsule, and it lifts off.' },
+        { text: 'The astronaut climbs into the lunar module with the rocks.' },
+        { character: 'Astronaut', text: 'Lift-off in…', frame: 'f1-3' },
+        ...['5', '4', '3', '2', '1'].map((n) => ({
+          character: 'Astronaut',
+          text: n,
+          frame: 'f1-3',
+        })),
+        { text: 'The lunar module lifts off from the Moon.' },
       ],
     },
     {
@@ -111,9 +135,10 @@ export const splashdown: StarterSpec = {
       heading: 'Space',
       arcPart: 'middle',
       backdrop: { template: 'moon' },
-      variables: [{ name: 'seconds', type: 'Number', value: 5 }],
       objects: [
-        { name: 'capsule', model: CAPSULE, class: 'Transport', at: [0, 0, 0] },
+        { name: 'lander', model: LANDER, class: 'Transport', at: [-6, 0, 8], turn: 180 },
+        { name: 'capsule', model: CAPSULE, class: 'Transport', at: [6, 1.5, 8], turn: 180 },
+        { name: 'astronaut', model: ASTRONAUT, class: 'Biped', at: [-1, 1.5, 7], turn: 90 },
         ...planets,
         {
           name: 'earth',
@@ -126,9 +151,20 @@ export const splashdown: StarterSpec = {
         { name: 'moon', model: planet('moon'), class: 'Prop', at: [-6, -3, -30] },
       ],
       start: [
-        call('camera', 'frameShot', ['follow', 'capsule'], {}, 'f2-1'),
-        call('capsule', 'say', ['Mars, Jupiter, Saturn: all so far away!'], {}, 'f2-1'),
-        call('capsule', 'turn', ['left', 0.02], { duration: 1 }, 'f2-2'),
+        call('astronaut', 'setOpacity', [0], { duration: 0 }, 'f2-1'),
+        call('camera', 'frameShot', ['twoShot', 'lander, capsule'], {}, 'f2-1'),
+        together(
+          call('lander', 'moveToward', ['capsule', 3], { duration: 3 }),
+          call('capsule', 'moveToward', ['lander', 3], { duration: 3 }),
+        ),
+        call('lander', 'say', ['The command module! Time to climb across.'], {}, 'f2-1'),
+        call('astronaut', 'setOpacity', [1], { duration: 0.5 }, 'f2-2'),
+        call('astronaut', 'moveToward', ['capsule', 1.5], { duration: 1.5 }, 'f2-2'),
+        call('astronaut', 'setVehicle', ['capsule'], {}, 'f2-2'),
+        call('astronaut', 'setOpacity', [0], { duration: 0.5 }, 'f2-2'),
+        call('capsule', 'turnToFace', ['earth'], { duration: 1 }, 'f2-3'),
+        call('camera', 'frameShot', ['follow', 'capsule'], {}, 'f2-3'),
+        call('capsule', 'say', ['Mars, Jupiter, Saturn: all so far away!'], {}, 'f2-3'),
         count(
           3,
           together(
@@ -136,50 +172,51 @@ export const splashdown: StarterSpec = {
             call('capsule', 'move', ['forward', 8], { duration: 1.5 }),
           ),
         ),
-        call('camera', 'frameShot', ['medium', 'capsule'], {}, 'f2-3'),
-        call('capsule', 'say', ['Splashdown in…'], {}, 'f2-3'),
-        whileTrue(
-          greater('$seconds', 0),
-          call('capsule', 'say', [join('', '$seconds')]),
-          set('seconds', minus('$seconds', 1)),
-        ),
       ],
       frames: [
         {
           name: 'f2-1',
-          caption: 'Far away, the planets shone.',
-          shot: 'follow',
-          seconds: 3,
-          sketches: [{ object: 'capsule', x: 0.5, y: 0.65, scale: 1.4, facing: 'back' }],
+          caption: 'In space, the lunar module met the command module.',
+          shot: 'twoShot',
+          seconds: 5,
+          sketches: [
+            { object: 'capsule', x: 0.3, y: 0.5, scale: 1.2 },
+            { object: 'lander', x: 0.65, y: 0.5, scale: 1.4 },
+          ],
         },
         {
           name: 'f2-2',
+          caption: 'The astronaut climbed across.',
+          shot: 'twoShot',
+          seconds: 3,
+          sketches: [
+            { object: 'capsule', x: 0.3, y: 0.5, scale: 1.2 },
+            { object: 'lander', x: 0.65, y: 0.5, scale: 1.4 },
+          ],
+        },
+        {
+          name: 'f2-3',
           caption: 'Earth grew bigger and bigger.',
           shot: 'follow',
-          seconds: 6,
+          seconds: 8,
           sketches: [
             { object: 'earth', x: 0.55, y: 0.35, scale: 1.6 },
             { object: 'capsule', x: 0.5, y: 0.7, scale: 1.4, facing: 'back' },
           ],
         },
-        {
-          name: 'f2-3',
-          caption: 'Five seconds to splashdown!',
-          shot: 'medium',
-          seconds: 6,
-          sketches: [{ object: 'capsule', x: 0.5, y: 0.5, scale: 1.8, facing: 'front' }],
-        },
       ],
       script: [
-        { text: 'The capsule heads home across space.' },
-        { character: 'Astronaut', text: 'Mars, Jupiter, Saturn: all so far away!', frame: 'f2-1' },
-        { text: 'Earth grows bigger and bigger.', frame: 'f2-2' },
-        { character: 'Astronaut', text: 'Splashdown in…', frame: 'f2-3' },
-        ...['5', '4', '3', '2', '1'].map((n) => ({
+        { text: 'In space, the lunar module meets the command module.' },
+        {
           character: 'Astronaut',
-          text: n,
-          frame: 'f2-3',
-        })),
+          text: 'The command module! Time to climb across.',
+          frame: 'f2-1',
+        },
+        {
+          text: 'The astronaut climbs across with the rocks. The lunar module stays behind, and the command module heads for home.',
+        },
+        { character: 'Astronaut', text: 'Mars, Jupiter, Saturn: all so far away!', frame: 'f2-3' },
+        { text: 'Earth grows bigger and bigger.', frame: 'f2-3' },
       ],
     },
     {
