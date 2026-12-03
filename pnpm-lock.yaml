@@ -1017,6 +1017,28 @@ importers:
 
   tools/repo: {}
 
+  tools/starters:
+    dependencies:
+      '@storystage/ast':
+        specifier: workspace:*
+        version: link:../../packages/ast
+      '@storystage/production':
+        specifier: workspace:*
+        version: link:../../packages/production
+      '@storystage/prompter':
+        specifier: workspace:*
+        version: link:../../packages/prompter
+      '@storystage/staging':
+        specifier: workspace:*
+        version: link:../../packages/staging
+      '@storystage/story-api':
+        specifier: workspace:*
+        version: link:../../packages/story-api
+    devDependencies:
+      '@playwright/test':
+        specifier: ^1.64.1
+        version: 1.64.1
+
 packages:
 
   '@asamuzakjp/css-color@7.1.7':
