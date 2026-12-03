@@ -162,6 +162,62 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
       close(stage.transform(cat).position.x, 1);
     });
 
+    it('follows a smooth path out the way the object faces, to the same place', async () => {
+      const stage = await loaded();
+      // The cat faces +Z; the dog is 2 m along +X. Half way (eased to 0.5), the cubic Hermite
+      // path is D/2 + T0/8 − T1/8 with D = T1 = (2, 0, 0) and T0 = (0, 0, 2).
+      stage.schedule([
+        cmd(0, 1, { object: cat, kind: 'moveTo', target: dog, pathStyle: 'smooth' }),
+      ]);
+      stage.seek(micros(0.5));
+      close(stage.transform(cat).position.x, -0.25);
+      close(stage.transform(cat).position.z, 0.25);
+      stage.seek(micros(1));
+      close(stage.transform(cat).position.x, 1);
+      close(stage.transform(cat).position.z, 0);
+      // It moves, but doesn't turn: "move to" never does.
+      close(heading(stage.transform(cat).rotation), 0);
+    });
+
+    it('goes straight on a smooth path when the object already faces where it goes', async () => {
+      const stage = await loaded();
+      stage.schedule([
+        cmd(0, 0, {
+          object: cat,
+          kind: 'rotate',
+          axis: { x: 0, y: 1, z: 0 },
+          turns: 0.25,
+          space: 'scene',
+        }),
+        cmd(0, 1, { object: cat, kind: 'moveTo', target: dog, pathStyle: 'smooth' }),
+      ]);
+      for (const t of [0.25, 0.5, 0.75]) {
+        stage.seek(micros(t));
+        close(stage.transform(cat).position.z, 0);
+      }
+    });
+
+    it('arrives along the way it ends up facing, on a smooth "move to and line up with"', async () => {
+      const stage = await loaded();
+      stage.schedule([
+        cmd(0, 0, {
+          object: dog,
+          kind: 'rotate',
+          axis: { x: 0, y: 1, z: 0 },
+          turns: 0.5,
+          space: 'scene',
+        }),
+        cmd(0, 1, { object: cat, kind: 'moveAndOrientTo', target: dog, pathStyle: 'smooth' }),
+      ]);
+      // T0 = (0, 0, 2) as the cat faces; T1 = (0, 0, −2) as the dog faces: a loop out to +Z.
+      stage.seek(micros(0.5));
+      close(stage.transform(cat).position.x, 0);
+      close(stage.transform(cat).position.z, 0.5);
+      stage.seek(micros(1));
+      close(stage.transform(cat).position.x, 1);
+      close(stage.transform(cat).position.z, 0);
+    });
+
     it('shows a speech bubble only while it lasts', async () => {
       const stage = await loaded();
       stage.schedule([cmd(1, 2, { object: cat, kind: 'say', text: 'Hello', bubble: 'say' })]);
@@ -281,7 +337,7 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
       ).rejects.toMatchObject({ code: 'bad_argument' });
     });
 
-    // Still to come: smooth paths, wings and the size of a joint.
+    // Still to come: wings and the size of a joint.
     it('refuses what it cannot do yet, and adds none of the batch', async () => {
       const stage = await loaded();
       const before = stage.stateHash();
@@ -291,10 +347,7 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
         by: { x: 1, y: 0, z: 0 },
         space: 'scene',
       });
-      for (const later of [
-        cmd(0, 1, { object: cat, kind: 'moveTo', target: dog, pathStyle: 'smooth' }),
-        cmd(0, 1, { object: cat, kind: 'pose', pose: 'wingsFolded' }),
-      ])
+      for (const later of [cmd(0, 1, { object: cat, kind: 'pose', pose: 'wingsFolded' })])
         expect(() => stage.schedule([move, later])).toThrow(/can't do .* yet/);
       stage.seek(micros(1));
       expect(stage.stateHash()).toBe(before);

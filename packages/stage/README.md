@@ -148,7 +148,8 @@ Measured on the owner's PC, 9 Nov 2026 (Edge, 640 × 360), in milliseconds a fra
 - **The scene and the camera.** The sky, light and fog are `SCENE`'s, and only it takes `atmosphere`, `light` and `fog`; only the camera takes `lens`. `SCENE` isn't in `objects()`.
 - **Good view.** `moveAndOrientTo` with `goodView` puts the camera in front of its target, a little above, at two and a half times its largest size, looking at its middle.
 - **Fading.** `fade` on `SCENE` darkens the whole picture, sky included, to black and back. Loading a scene clears it. Which scene comes next, and how, is the production's playback (WP8.3); the stage draws it ("Scene after scene", below).
-- **Not yet:** smooth paths, folding and spreading wings, and the size of a joint. The stage refuses them with `bad_argument`.
+- **Smooth paths.** `moveTo`, `moveAndOrientTo` and `place` with `pathStyle: 'smooth'` follow a cubic Hermite curve, as Alice's `PathStyle.SMOOTH` does: it leaves the way the object faces and arrives the way it ends up facing (for `moveAndOrientTo`) or the way it travels. An object that already faces where it goes moves straight. The curve is an object's own; a move alongside it (in a do together) adds as usual.
+- **Not yet:** folding and spreading wings, and the size of a joint. The stage refuses them with `bad_argument`.
 - **Touching.** Alice's rule, in `hull.ts`: each object has a footprint and a height from its box in the scene. Proximity is the same test with a margin, so it measures the gap between two things, not between their centres.
 - **Backdrops.** `backdrops.ts` holds Alice's 20 starting templates, with her numbers. Her fog value is cubed to give the density. Each ground is a flat colour unless Backstage has a texture for it (below).
 - **Ground textures and picture skies** (spec 17 section 2, agreed with S4, 10 Nov 2026). Both are ordinary Backstage items under the backdrop's own id, found through the stage's `ModelSource`.
