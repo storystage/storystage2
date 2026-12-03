@@ -165,6 +165,20 @@ function frameOf(clip: Clip, track: Track, pose: ClipPose): number {
 }
 
 /** How one object appears in a scene. The timeline says what it's like; this makes it so. */
+/** A clip's frame for a flyer's wings: the span across them, and their joints' turns from rest. */
+export interface WingFrame {
+  readonly span: number;
+  readonly turns: ReadonlyMap<JointName, Quat>;
+}
+
+/** A clip's frames that matter for a flyer's wings, and the span across them at rest. */
+export interface WingFrames {
+  readonly rest: number;
+  readonly widest: WingFrame;
+  readonly narrowest: WingFrame;
+  readonly furthest: WingFrame;
+}
+
 export class ObjectView {
   readonly box: Box;
   readonly meshes: readonly AbstractMesh[];
@@ -331,6 +345,67 @@ export class ObjectView {
       node.scaling.copyFrom(rest.scaling);
     }
     return ranges.map((r) => r.most - r.least);
+  }
+
+  /**
+   * A clip's frames that matter for a flyer's wings (`wingsOf`), sampled `samples` times: its
+   * widest and its narrowest, measured across the model between the two wings' `ends`, and the
+   * frame where the ends are furthest from rest, each with its wing joints' turns from rest.
+   * Null if the clip doesn't move the wings. Leaves the model at rest.
+   */
+  wingFrames(
+    name: string,
+    wings: readonly JointName[],
+    ends: readonly { readonly node: TransformNode; readonly reach?: Vector3 }[],
+    samples = 24,
+  ): WingFrames | null {
+    const clip = this.clipsByName.get(name);
+    const bones = this.bones.filter((b) => wings.includes(b.joint));
+    if (!clip || ends.length !== 2 || bones.length === 0) return null;
+    if (!clip.tracks.some((t) => bones.some((b) => b.node === t.node))) return null;
+    const back = new Matrix();
+    // Where each wing's end is, in the model's own axes.
+    const reached = () => {
+      refresh(this.root);
+      this.root.getWorldMatrix().invertToRef(back);
+      return ends.map(({ node, reach }) => {
+        refresh(node);
+        const at = reach
+          ? Vector3.TransformCoordinates(reach, node.getWorldMatrix())
+          : node.getAbsolutePosition();
+        return Vector3.TransformCoordinates(at, back);
+      });
+    };
+    // Across the model: a wing's tip held high or low doesn't make it wider.
+    const across = ([a, b]: Vector3[]) => Math.hypot(a!.x - b!.x, a!.z - b!.z);
+    const start = reached();
+    const rest = across(start);
+    const turns = () =>
+      new Map(
+        bones.map(({ joint, node, rest: still }) => {
+          const q = node.rotationQuaternion ?? Quaternion.FromEulerVector(node.rotation);
+          return [joint, mul(conjugate(still), quat(q))] as const;
+        }),
+      );
+    let widest: WingFrame | null = null;
+    let narrowest: WingFrame | null = null;
+    let furthest: (WingFrame & { moved: number }) | null = null;
+    for (let i = 0; i <= samples; i++) {
+      const frame = clip.from + ((clip.to - clip.from) * i) / samples;
+      for (const track of clip.tracks) setTo(track.node, track.property, track.evaluate(frame));
+      const at = reached();
+      const span = across(at);
+      const moved = Vector3.Distance(at[0]!, start[0]!) + Vector3.Distance(at[1]!, start[1]!);
+      if (!widest || span > widest.span) widest = { span, turns: turns() };
+      if (!narrowest || span < narrowest.span) narrowest = { span, turns: turns() };
+      if (!furthest || moved > furthest.moved) furthest = { span, moved, turns: turns() };
+    }
+    for (const [node, still] of this.rests) {
+      node.position.copyFrom(still.position);
+      (node.rotationQuaternion ??= Quaternion.Identity()).copyFrom(still.rotation);
+      node.scaling.copyFrom(still.scaling);
+    }
+    return { rest, widest: widest!, narrowest: narrowest!, furthest: furthest! };
   }
 
   show(state: ObjectState, where: Transform, motion: Motion = NO_MOTION): void {

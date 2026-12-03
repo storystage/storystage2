@@ -32,13 +32,16 @@ import {
   type BackstageId,
   type JointName,
   type ObjectId,
+  type Quat,
   type StoryClass,
+  type Vec3,
 } from '@storystage/story-api';
+import { axisTurns, conjugate, IDENTITY_Q, mul } from '../math.ts';
 import { gaitClipNames, strideSpeed, type Gaits } from '../gaits.ts';
 import { Body } from '../humanoid/body.ts';
 import { armHang } from './arm-room.ts';
 import type { Box } from '../hull.ts';
-import type { Shape } from '../timeline.ts';
+import type { Shape, Wings } from '../timeline.ts';
 import { plainMaterial } from './materials.ts';
 import {
   binaryFacesOf,
@@ -48,7 +51,7 @@ import {
   type FaceShift,
   type FaceTexture,
 } from './faces.ts';
-import { ObjectView } from './view.ts';
+import { ObjectView, type WingFrames } from './view.ts';
 
 registerBuiltInLoaders();
 
@@ -233,6 +236,8 @@ export class ModelLibrary {
     // A humanoid walks with the shared clips (WP4.6); anything else with its own, if it has them.
     const human = Body.of(jointPlaces);
     const gaits = human ? undefined : gaitsOf(view, cls, clips, joints);
+    // Spread and folded wings, from its own clips (the owner's choice, 3 Dec).
+    const wings = cls === 'Flyer' ? wingsOf(view, clips, joints, meshes) : undefined;
     // How low its arms can hang beside its body (owner's choice, 24 Nov).
     const hang = human ? armHang(meshes, joints, jointPlaces) : undefined;
     return {
@@ -243,6 +248,7 @@ export class ModelLibrary {
         jointPlaces,
         clips,
         ...(gaits ? { gaits } : {}),
+        ...(wings ? { wings } : {}),
         ...(file.gait === 'hop' ? { hop: true } : {}),
         ...(hang !== undefined ? { armHang: hang } : {}),
       },
@@ -298,6 +304,214 @@ function gaitsOf(
     gaits[gait] = { clip, speed };
   }
   return Object.keys(gaits).length > 0 ? gaits : undefined;
+}
+
+/**
+ * A flyer's wings spread and folded (`Shape.wings`), from its own clips where they show it, and
+ * turned in code where they don't (`SPREAD`, `FOLD`). Spread is its `fly` at its widest, if that
+ * opens the wings; if its wings are open at rest and `fly` closes them (a butterfly's), the wings
+ * at rest; otherwise `fly` where the wings are furthest from rest, the top of a beat (an owl's).
+ * Folded is its `idle` at its narrowest, if that closes the wings; never a `fly`'s, which is a
+ * moment of a beat, not wings at rest (a butterfly's would be half closed). Each wing is
+ * followed by a point it carries at its end: out at the side of the model's box, carried by the
+ * last joint the wing has (a tip, wrist, elbow or shoulder). None if it has no wing joints.
+ */
+export function wingsOf(
+  view: ObjectView,
+  clips: ReadonlyMap<string, number>,
+  joints: ReadonlyMap<JointName, TransformNode>,
+  meshes: readonly AbstractMesh[],
+): Wings | undefined {
+  const wings = [...joints.keys()].filter((j) => /^(left|right)Wing/.test(j));
+  const end = (side: 'left' | 'right') => {
+    const node = ['Tip', 'Wrist', 'Elbow', 'Shoulder']
+      .map((part) => joints.get(`${side}Wing${part}` as JointName))
+      .find((n) => n);
+    if (!node) return null;
+    // At rest, the root at the origin: the point out at the box's side, level with the joint.
+    node.computeWorldMatrix(true);
+    const at = node.getAbsolutePosition();
+    const out = at.x >= 0 ? view.box.max.x : view.box.min.x;
+    const reach = Vector3.TransformCoordinates(
+      new Vector3(out, at.y, at.z),
+      node.getWorldMatrix().clone().invert(),
+    );
+    return { node, reach };
+  };
+  const ends = [end('left'), end('right')];
+  if (!ends[0] || !ends[1]) return undefined;
+  const sampled = (name: string) =>
+    clips.has(name) ? view.wingFrames(name, wings, ends as NonNullable<(typeof ends)[0]>[]) : null;
+  const fly = sampled('fly');
+  const idle = sampled('idle') ?? sampled('iddle');
+  const closes = (s: WingFrames | null) =>
+    s && s.narrowest.span < s.rest * CLIP.closes ? s.narrowest.turns : null;
+  // Without a clip to take them from (most of Backstage's flyers have no `fly` or `idle`), each
+  // wing turns at its shoulder, from wherever its middle is at rest: the middle of the mesh its
+  // bones move. Spread swings it out to its side and raises it (`SPREAD`); folded lowers a wing
+  // held out and down at its side to lie along the body (`FOLD`).
+  const coded = (want: 'spread' | 'folded') => {
+    const turns = new Map<JointName, Quat>();
+    for (const side of ['left', 'right'] as const) {
+      const joint = `${side}WingShoulder` as JointName;
+      const node = joints.get(joint);
+      if (!node) continue;
+      node.computeWorldMatrix(true);
+      const shoulder = node.getAbsolutePosition().clone();
+      const middle = meshMiddle(node, meshes);
+      if (!middle) continue;
+      // Folding goes by the wing's own joints where it has more than a shoulder: the mesh a
+      // penguin's shoulder moves takes in some of its body, so its middle hangs lower than the
+      // flipper does.
+      const along =
+        want === 'folded'
+          ? ['Tip', 'Wrist', 'Elbow']
+              .map((part) => joints.get(`${side}Wing${part}` as JointName))
+              .find((n) => n)
+          : undefined;
+      along?.computeWorldMatrix(true);
+      const point = (along?.getAbsolutePosition() ?? middle).clone();
+      const carried = Vector3.TransformCoordinates(point, node.getWorldMatrix().clone().invert());
+      const { x, y, z, w } = node.absoluteRotationQuaternion;
+      const rest = { x, y, z, w };
+      const r = node.rotationQuaternion ?? Quaternion.FromEulerVector(node.rotation);
+      const still = { x: r.x, y: r.y, z: r.z, w: r.w };
+      // A turn in the model's axes, as one in the joint's own: R⁻¹ q R, R its turn at rest.
+      const own = (q: Quat) => mul(conjugate(rest), mul(q, rest));
+      // Where the wing's point goes, from the shoulder, with the joint turned as the stage turns
+      // it. The model's file can mirror an axis, which turns some turns the other way, so each
+      // turn below is tried both ways and the one that does what's wanted is kept.
+      const at = (q: Quat): Vec3 => {
+        const t = mul(still, own(q));
+        node.rotationQuaternion = new Quaternion(t.x, t.y, t.z, t.w);
+        node.computeWorldMatrix(true);
+        const p = Vector3.TransformCoordinates(carried, node.getWorldMatrix());
+        node.rotationQuaternion = new Quaternion(still.x, still.y, still.z, still.w);
+        node.computeWorldMatrix(true);
+        return { x: p.x - shoulder.x, y: p.y - shoulder.y, z: p.z - shoulder.z };
+      };
+      const best = (qs: Quat[], score: (m: Vec3) => number) =>
+        qs.reduce((a, b) => (score(at(b)) > score(at(a)) ? b : a));
+      const out = shoulder.x >= 0 ? 1 : -1;
+      let q = IDENTITY_Q;
+      let m = at(q);
+      const flat = Math.hypot(m.x, m.z);
+      if (flat < 1e-4) continue;
+      if (want === 'spread' && Math.abs(m.x) < Math.abs(m.z)) {
+        // A wing lying back along the body (a ladybird's wing cases) swings out about the model's
+        // up axis first, to its side, where it can be seen from the front. One already out at
+        // the side (a toy dragon's, held open like a fan) would only turn edge-on.
+        const off = Math.acos(Math.min(Math.max((m.x * out) / flat, -1), 1)) / (2 * Math.PI);
+        const swing = Math.min(off, SPREAD.swing);
+        if (swing > 1e-3) {
+          const ways = [1, -1].map((s) => axisTurns({ x: 0, y: s, z: 0 }, swing));
+          q = best(ways, (p) => p.x * out);
+          m = at(q);
+        }
+      } else if (want === 'folded' && Math.abs(m.x) < Math.abs(m.z)) {
+        continue; // A wing lying back along the body is folded already.
+      }
+      // Raised or lowered about the model's front-to-back axis, so the wing keeps the way it
+      // faces: from how high it is now, seen from the front, to `SPREAD.rise` above level, or
+      // `FOLD.rise` below it. At most a quarter turn. A wing already held up and out (a toy
+      // dragon's, open like a fan) is spread as it is: raising it further hides it.
+      const now = Math.atan2(m.y, Math.abs(m.x)) / (2 * Math.PI);
+      // Only a wing held out and down folds down: one held level or up (a butterfly's, a
+      // dragon's) is folded as it is.
+      if (want === 'folded' && now > FOLD.from) continue;
+      const by =
+        want === 'spread'
+          ? Math.min(Math.max(SPREAD.rise - now, 0), 0.25)
+          : Math.min(Math.max(now - FOLD.rise, 0), 0.25);
+      if (by > 1e-3) {
+        const ways = [1, -1].map((s) => mul(axisTurns({ x: 0, y: 0, z: 1 }, s * by), q));
+        q = best(ways, (p) => (want === 'spread' ? p.y : -p.y));
+      }
+      if (q === IDENTITY_Q) continue;
+      turns.set(joint, own(q));
+    }
+    return turns.size > 0 ? turns : null;
+  };
+  const atRest = new Map(wings.map((j) => [j, IDENTITY_Q] as const));
+  const flown = !fly
+    ? null
+    : fly.widest.span > fly.rest * CLIP.opens
+      ? fly.widest.turns
+      : fly.narrowest.span < fly.rest * CLIP.closes
+        ? atRest
+        : fly.furthest.turns;
+  const spread = flown ?? coded('spread');
+  const folded = closes(idle) ?? coded('folded') ?? atRest;
+  return spread ? { spread, folded } : undefined;
+}
+
+/**
+ * A spread wing, on a flyer without a `fly` clip: one lying back along the body is swung out
+ * towards its side by up to an eighth of a turn (45°); then each is raised until its middle, seen
+ * from the front, is a twelfth of a turn (30°) above level.
+ */
+export const SPREAD = { swing: 1 / 8, rise: 1 / 12 } as const;
+
+/**
+ * When a clip shows a flyer's wings spread or folded: it opens them if its widest is more than
+ * this much wider than at rest, and closes them if its narrowest is less than this much of it.
+ */
+export const CLIP = { opens: 1.05, closes: 2 / 3 } as const;
+
+/**
+ * A folded wing, on a flyer whose clips don't fold it: one held out at its side more than a
+ * twenty-fourth of a turn (15°) below level is lowered until its end (or its middle, if it has only
+ * a shoulder), seen from the front, is a fifth of a turn (72°) below level.
+ */
+export const FOLD = { from: -1 / 24, rise: -1 / 5 } as const;
+
+/**
+ * The middle, at rest, of the mesh that `node` and the nodes under it move: the vertices whose
+ * heaviest bone is one of them, and any mesh under `node` itself, in the scene (the model at the
+ * origin, unturned). Null if none: Styloo's chicken has wing joints that move none of its mesh.
+ */
+function meshMiddle(node: TransformNode, meshes: readonly AbstractMesh[]): Vector3 | null {
+  const under = new Set<TransformNode>(
+    [node, ...node.getDescendants(false)].map((n) => n as TransformNode),
+  );
+  const sum = Vector3.Zero();
+  let count = 0;
+  for (const mesh of meshes) {
+    const bones = mesh.skeleton?.bones;
+    const positions = mesh.getVerticesData('position');
+    const indices = mesh.getVerticesData('matricesIndices');
+    const weights = mesh.getVerticesData('matricesWeights');
+    if (!positions) continue;
+    mesh.computeWorldMatrix(true);
+    if (!bones || !indices || !weights) {
+      // A mesh the joint carries whole, like a ladybird's wing case.
+      if (!mesh.isDescendantOf(node)) continue;
+      const world = mesh.getWorldMatrix();
+      for (let v = 0; v < positions.length / 3; v++) {
+        const p = new Vector3(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!);
+        sum.addInPlace(Vector3.TransformCoordinates(p, world));
+        count++;
+      }
+      continue;
+    }
+    const mine = new Set(
+      bones.flatMap((b, i) => {
+        const t = b.getTransformNode();
+        return t && under.has(t) ? [i] : [];
+      }),
+    );
+    if (mine.size === 0) continue;
+    const world = mesh.getWorldMatrix();
+    for (let v = 0; v < positions.length / 3; v++) {
+      let best = 0;
+      for (let k = 1; k < 4; k++) if (weights[v * 4 + k]! > weights[v * 4 + best]!) best = k;
+      if (!mine.has(indices[v * 4 + best]!)) continue;
+      const p = new Vector3(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!);
+      sum.addInPlace(Vector3.TransformCoordinates(p, world));
+      count++;
+    }
+  }
+  return count > 0 ? sum.scale(1 / count) : null;
 }
 
 /** What the stage reads from a model's glTF itself: a VRM's nodes, and whether it's VRM 0.x. */

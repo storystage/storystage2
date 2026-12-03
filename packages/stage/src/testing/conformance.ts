@@ -337,20 +337,20 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
       ).rejects.toMatchObject({ code: 'bad_argument' });
     });
 
-    // Still to come: wings and the size of a joint.
-    it('refuses what it cannot do yet, and adds none of the batch', async () => {
+    it('spreads and folds wings that a model has none of as nothing, for the time', async () => {
       const stage = await loaded();
       const before = stage.stateHash();
-      const move = cmd(0, 1, {
-        object: cat,
-        kind: 'translate',
-        by: { x: 1, y: 0, z: 0 },
-        space: 'scene',
-      });
-      for (const later of [cmd(0, 1, { object: cat, kind: 'pose', pose: 'wingsFolded' })])
-        expect(() => stage.schedule([move, later])).toThrow(/can't do .* yet/);
-      stage.seek(micros(1));
+      stage.schedule([
+        cmd(0, 1, { object: cat, kind: 'pose', pose: 'wingsSpread' }),
+        cmd(1, 1, { object: cat, kind: 'pose', pose: 'wingsFolded' }),
+      ]);
+      stage.seek(micros(2));
       expect(stage.stateHash()).toBe(before);
+    });
+
+    // Still to come: the size of a joint.
+    it('refuses the size of a joint, for now', async () => {
+      const stage = await loaded();
       const joint = { object: cat, joint: head };
       expect(() => stage.answer({ kind: 'size', object: joint, at: 0 })).toThrow(/yet/);
     });

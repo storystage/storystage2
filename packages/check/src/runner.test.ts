@@ -593,8 +593,9 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
         target: { id: nodeId('wings1s'), kind: 'this' },
         field: nodeId('scene1p'),
       },
-      callee: { kind: 'story', name: 'spreadWings' },
-      args: {},
+      // Only a billboard has a back to paint: the stage refuses it for a penguin.
+      callee: { kind: 'story', name: 'setBackPaint' },
+      args: { paint: { id: nodeId('wings1c'), kind: 'text', value: 'red' } },
       details: {},
     };
     const progress: [number, number][] = [];
