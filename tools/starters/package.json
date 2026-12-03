@@ -1,0 +1,22 @@
+{
+  "name": "@storystage/starters",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The story starters (16.10, decisions 0080 and 0081): six productions built from Backstage with the production's own steps and real blocks, saved as the starter files New film offers.",
+  "type": "module",
+  "scripts": {
+    "build": "node src/cli.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "films": "node src/films.ts"
+  },
+  "dependencies": {
+    "@storystage/ast": "workspace:*",
+    "@storystage/production": "workspace:*",
+    "@storystage/prompter": "workspace:*",
+    "@storystage/staging": "workspace:*",
+    "@storystage/story-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1"
+  }
+}

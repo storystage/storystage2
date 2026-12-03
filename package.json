@@ -26,7 +26,9 @@
     "learn:voice": "node apps/studio/scripts/learn-voice.ts",
     "speech:fetch": "pnpm --filter @storystage/speech exec node scripts/fetch-kokoro-assets.mjs ../../.speech-cache ../../.speech",
     "prompter:pins": "node packages/prompter/scripts/pins-cli.ts",
-    "eval": "node tools/fake-claude/src/eval/cli.ts"
+    "eval": "node tools/fake-claude/src/eval/cli.ts",
+    "starters:build": "node tools/starters/src/cli.ts",
+    "starters:films": "node tools/starters/src/films.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
