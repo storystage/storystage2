@@ -26,5 +26,12 @@
     "ages": [9, 13],
     "logline": "An astronaut’s capsule comes home from the Moon and splashes down on Earth.",
     "picture": "splashdown.webp"
+  },
+  {
+    "id": "under-the-waves",
+    "title": "Under the Waves",
+    "ages": [7, 11],
+    "logline": "A narwhal guides a lost shark home through a kelp forest.",
+    "picture": "under-the-waves.webp"
   }
 ]

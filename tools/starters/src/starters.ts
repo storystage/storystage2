@@ -3,6 +3,7 @@ import type { StarterSpec } from './build.ts';
 import { grannysVisitor } from './starters/grannys-visitor.ts';
 import { owlAndTheKey } from './starters/owl-and-the-key.ts';
 import { splashdown } from './starters/splashdown.ts';
+import { underTheWaves } from './starters/under-the-waves.ts';
 import { whoTookTheApple } from './starters/who-took-the-apple.ts';
 
 export const STARTERS: readonly StarterSpec[] = [
@@ -10,4 +11,5 @@ export const STARTERS: readonly StarterSpec[] = [
   grannysVisitor,
   whoTookTheApple,
   splashdown,
+  underTheWaves,
 ];
