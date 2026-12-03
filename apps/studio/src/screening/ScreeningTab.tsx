@@ -353,7 +353,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
   // on. Each run makes its own hidden stage and lets it go at the end. Leaving the tab stops it.
   const save = props.saveFilm ?? ((film: FilmExport) => saveFilm(host, film));
   // The export the App keeps: one started here earlier, or a new one.
-  const [job] = useState(() => exports.get() ?? exports.put(new ExportJob({ save })));
+  const [job] = useState(() => exports.get() ?? new ExportJob({ save }));
+  // Kept in the App's slot after rendering: keeping it tells the App, which mustn't change while
+  // this tab renders (S5, 3 Dec).
+  useEffect(() => {
+    if (exports.get() !== job) exports.put(job);
+  }, [exports, job]);
   /** The export as the learner asked for it: this film, these choices. */
   const exportRun =
     (chosen: ExportChoices): ExportRun =>
