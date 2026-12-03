@@ -24,6 +24,7 @@ import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY } from '@storystage/story-api';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useSyncExternalStore } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ExportJob } from '@storystage/screening';
@@ -94,6 +95,8 @@ function harness(
     sounds?: ScreeningTabProps['sounds'];
     soundOut?: StudioSoundOut;
     decodeSound?: ScreeningTabProps['decodeSound'];
+    /** Whether the tab starts open; the App is there either way. */
+    shown?: boolean;
   } = {},
 ) {
   const made: { hidden: boolean; stage: FakeStage }[] = [];
@@ -122,6 +125,11 @@ function harness(
   function Tab({ active = true, shown = true }: { active?: boolean; shown?: boolean }) {
     const studio = useStudio(over.production ?? exampleProduction());
     latest = studio;
+    // As the App does: it shows the export's progress wherever the learner is.
+    useSyncExternalStore(
+      (listener) => slot.subscribe(listener),
+      () => slot.get()?.state ?? null,
+    );
     const models = useModelSource(
       host,
       studio.production,
@@ -149,7 +157,7 @@ function harness(
       />
     );
   }
-  const view = render(<Tab />);
+  const view = render(<Tab shown={over.shown ?? true} />);
   return {
     view,
     slot,
@@ -167,6 +175,21 @@ function harness(
 }
 
 describe('ScreeningTab', () => {
+  it('keeps its export in the App’s slot after rendering, not while it renders (S5)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      // The App is there first, watching the slot; then the learner opens the tab.
+      const { slot, setShown } = harness({ shown: false });
+      setShown(true);
+      expect(await screen.findByRole('button', { name: 'Play' })).toBeTruthy();
+      expect(slot.get()).not.toBeNull();
+      const said = errors.mock.calls.map((c) => c.map(String).join(' '));
+      expect(said.filter((s) => s.includes('Cannot update a component'))).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it('says it is getting the film ready, then shows the rough cut', async () => {
     harness();
     expect(screen.getByRole('status').textContent).toBe('Getting the film ready…');
