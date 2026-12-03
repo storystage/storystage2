@@ -27,6 +27,19 @@ describe.each(STARTERS.map((s) => [s.id, s] as const))('%s', (_, spec) => {
     for (const frame of film.frames) expect(frame.links.length, frame.id).toBeGreaterThan(0);
   });
 
+  it('writes its words with curly apostrophes, as the studio and the website do', () => {
+    const words = JSON.stringify([
+      film.manifest.title,
+      film.storyboard.logline,
+      film.storyboard.synopsis,
+      film.script,
+      film.frames.map((f) => f.caption),
+      film.program,
+    ]);
+    // JSON escapes nothing here: a straight apostrophe in any text value would show as '.
+    expect(words).not.toContain("'");
+  });
+
   it('pins each line to a frame of its own scene', () => {
     for (const line of film.script.filter((l) => l.pinnedFrame))
       expect(film.frames.find((f) => f.id === line.pinnedFrame)?.scene).toBe(line.scene);
