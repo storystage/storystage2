@@ -244,7 +244,7 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 1. **Each block lists its own** in sections 2 and 3, as Alice does. A test checks them against her detail lists, so `say` has no `animationStyle` and `moveToward` no `pathStyle`, for example.
 2. **Defaults are Alice's,** read from her source. `upAsSeenBy` and `asSeenBy` have no value, because the default depends on the block.
 3. **`setFromAboveLightColor` and `setFromBelowLightColor` have no details.** Alice's `Duration` still lists the older `SetAmbientLightColor`, so these two always take the default one second. They stay that way so imported worlds behave the same.
-4. **A smooth path curves out the way the object faces.** With `pathStyle` set to `smooth`, a move follows a curve that leaves the way the object faces and arrives the way it ends up facing (`moveAndOrientTo`) or the way it travels, as in Alice. An object already facing where it goes moves straight. One facing straight away from it swings back about a sixth of the way before it turns, which can surprise a learner.
+4. **A smooth path curves out the way the object faces.** With `pathStyle` set to `smooth`, a move follows a curve that leaves the way the object faces and arrives the way it ends up facing (`moveAndOrientTo`) or the way it travels, as in Alice. An object already facing where it goes moves straight. One facing straight away from it first backs away about a fifteenth of the way before it turns, which can surprise a learner.
 
 ## 5. Joints
 
