@@ -1,6 +1,7 @@
 import {
   NODE_ID_PATTERN,
   applyEdits,
+  idMinter,
   type Expression,
   type NodeId,
   type Statement,
@@ -16,7 +17,7 @@ import {
 import * as Blockly from 'blockly/core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defineBlocks } from './definitions.ts';
-import { dropFromPalette, freshIn, holdsKnown, type Ask } from './drops.ts';
+import { askSides, dropFromPalette, freshIn, holdsKnown, type Ask } from './drops.ts';
 import { nodeType, storyStatementType } from './shapes.ts';
 import { expressionOf } from './mapping.ts';
 import { CONTROL_GROUP, paletteEntry, toolboxFor, withNewIds } from './toolbox.ts';
@@ -352,6 +353,50 @@ describe('maths and tests on the questions tab (the owner’s choice of 2 Dec 20
       right: { value: 4 },
     });
     expect(JSON.stringify(amount)).not.toContain('"kind":"none"');
+  });
+
+  it('asks for the sides of a maths answer in its place, as a drop does (add detail, add item)', async () => {
+    const say = main.body
+      .flatMap((s) => (s.kind === 'doTogether' ? s.body : [s]))
+      .find((s) => s.kind === 'call' && s.callee.kind === 'story' && s.callee.name === 'say')!;
+    // "??? + ???" for a say's "how long": where it goes, with the sides so far.
+    const seen: string[] = [];
+    const preview = (value: Expression) => {
+      seen.push(JSON.stringify(value));
+      return applyEdits(program, [
+        {
+          kind: 'setArgument',
+          label: 'x',
+          node: say.id,
+          slot: 'details',
+          param: 'duration',
+          value,
+        },
+      ]);
+    };
+    // Ids the program could hold, as the editor's are.
+    const fresh = idMinter(program);
+    const asked: string[] = [];
+    const answers: Expression[] = [
+      { id: fresh(), kind: 'number', value: 1 },
+      { id: fresh(), kind: 'number', value: 2 },
+    ];
+    const ask: Ask = async ({ label, program: shown, place }) => {
+      asked.push(label);
+      // The program it's asked in has the answer where it goes.
+      expect(JSON.stringify(shown)).toContain(place.node);
+      return answers.shift() ?? null;
+    };
+    const plus = withNewIds(blocks(ops(), 'value:add'), fresh);
+    const whole = await askSides(plus, preview, ask, fresh);
+    expect(asked).toEqual(['first value', 'second value']);
+    expect(whole).toMatchObject({ kind: 'arithmetic', left: { value: 1 }, right: { value: 2 } });
+    expect(seen).toHaveLength(2);
+    // A value with no empty sides is given back as it is, asking nothing.
+    const two: Expression = { id: fresh(), kind: 'number', value: 2 };
+    expect(await askSides(two, preview, ask, fresh)).toBe(two);
+    // Escape at a side gives nothing.
+    expect(await askSides(plus, preview, async () => null, fresh)).toBeNull();
   });
 });
 

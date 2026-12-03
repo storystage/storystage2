@@ -145,6 +145,40 @@ function filled(node: Statement | Expression, slot: ValuePlace, value: Expressio
 }
 
 /**
+ * An answer from a value menu, with its own empty values asked for in its place: "??? + ???"
+ * (7.18) asks "first value", then "second value", and a side that is itself "??? × ???" has its
+ * sides asked before the next, as a drop's are. `preview` gives the program with the answer so far
+ * where it goes, for the menus to offer what fits there; `null` if it can't go, which ends it.
+ * Answers take ids from `mint`. A value with no empty values comes back as it is; Escape at any
+ * side gives `null`.
+ */
+export async function askSides(
+  answer: Expression,
+  preview: (value: Expression) => Program | null,
+  ask: Ask,
+  mint: () => NodeId,
+): Promise<Expression | null> {
+  let value = answer;
+  const open: NodeId[] = [value.id];
+  while (open.length > 0) {
+    const holder = within(value, open.at(-1)!);
+    const place = holder ? emptySlots(holder)[0] : undefined;
+    if (!holder || !place) {
+      open.pop();
+      continue;
+    }
+    const program = preview(value);
+    if (!program) return null;
+    const side = await ask({ program, place, label: slotWords(place, holder) });
+    if (side === null) return null;
+    const given = withNewIds(side, mint);
+    value = replaced(value, holder.id, filled(holder, place, given)) as Expression;
+    if (emptySlots(given).length > 0) open.push(given.id);
+  }
+  return value;
+}
+
+/**
  * Places a block from the palette, then asks for its values one by one. As in Tiles, each answer
  * goes into the block itself and the drop is checked again, so the step is one insert, named for
  * the finished block ("Make cat say Hello").
