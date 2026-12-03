@@ -61,6 +61,21 @@ test('the teacher sets up the class from the name page', async ({ page }) => {
 });
 
 test('a film goes to the bin and back, from Settings in the studio', async ({ page }) => {
+  // New film offers the story starters (WP16e): one is served here, so the dialog shows whether
+  // or not the build carries them, and A blank film is chosen, as a learner would.
+  await page.route('**/starters/starters.json', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'owl-and-the-key',
+          title: 'The Owl and the Key',
+          ages: [6, 8],
+          logline: 'An owl finds a key.',
+          picture: 'owl-and-the-key.webp',
+        },
+      ],
+    }),
+  );
   await startWithClass(page, ['Sam']);
   await page.getByRole('row', { name: 'Sam' }).click();
   await page.getByRole('textbox', { name: 'Title' }).fill('Kite');
@@ -69,6 +84,11 @@ test('a film goes to the bin and back, from Settings in the studio', async ({ pa
   // A second film, so the first can go to the bin: the open one can't.
   await page.getByRole('button', { name: 'Film: Kite · Sam' }).click();
   await page.getByRole('menuitem', { name: 'New film' }).click();
+  await page
+    .getByRole('dialog', { name: 'New film' })
+    .getByRole('row', { name: /A blank film/ })
+    .click();
+  await expect(page.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeVisible();
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('row', { name: 'Open Sam’s folder' }).click();
   await page.getByRole('button', { name: 'Move to the bin: Kite' }).click();
