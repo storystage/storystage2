@@ -90,12 +90,12 @@ export const underTheWaves: StarterSpec = {
       arcPart: 'middle',
       objects: [
         ...rocks,
-        { name: 'narwhal', model: NARWHAL, class: 'Swimmer', at: [-0.7, 1.3, 1] },
+        { name: 'narwhal', model: NARWHAL, class: 'Swimmer', at: [-0.7, 1.3, 2.5] },
         { name: 'shark', model: SHARK, class: 'Swimmer', at: [0.7, 1, 0.5] },
         { name: 'whale', model: WHALE, class: 'Swimmer', at: [0, 1.6, 15], turn: 180 },
       ],
       start: [
-        call('camera', 'frameShot', ['follow', 'narwhal'], {}, 'f2-1'),
+        call('camera', 'frameShot', ['follow', 'shark'], {}, 'f2-1'),
         count(
           3,
           together(
@@ -114,8 +114,8 @@ export const underTheWaves: StarterSpec = {
           shot: 'follow',
           seconds: 5,
           sketches: [
-            { object: 'shark', x: 0.35, y: 0.65, scale: 1.2, facing: 'back' },
-            { object: 'narwhal', x: 0.6, y: 0.6, scale: 1.4, facing: 'back' },
+            { object: 'shark', x: 0.45, y: 0.65, scale: 1.4, facing: 'back' },
+            { object: 'narwhal', x: 0.62, y: 0.5, scale: 1.1, facing: 'back' },
           ],
         },
         {
