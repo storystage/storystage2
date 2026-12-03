@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newCall, newControl } from './build.ts';
 import type { Expression } from '@storystage/ast';
 import { canDrop, placeAfter, placeBefore, questionPlaces, valuePlacesIn } from './drop.ts';
-import { call, field, ID, mint, num, scene, text } from './testing.ts';
+import { call, choice, field, ID, mint, num, scene, text } from './testing.ts';
 import { word } from './words.ts';
 
 const program = scene();
@@ -190,5 +190,26 @@ describe('what’s wrong elsewhere', () => {
   it('never stops a drop that is fine in itself', () => {
     const broken = scene([], [call(field(ID.chair), 'walkTo', { target: field(ID.cat) })]);
     expect(canDrop(broken, end, call(field(ID.cat), 'say', { text: text('Hi') })).ok).toBe(true);
+  });
+
+  it('never stops a value that fits, in a statement that was wrong already', () => {
+    // The problems an edit could make are looked for only in the statement it changes, and the
+    // problems it had already only there too (3h): "far" was wrong before the direction changed.
+    const far = mint();
+    const broken = scene([
+      call(
+        field(ID.cat),
+        'move',
+        { direction: choice('MoveDirection', 'forward'), amount: text('far') },
+        far,
+      ),
+    ]);
+    const direction = { kind: 'value', node: far, slot: 'args', param: 'direction' } as const;
+    expect(canDrop(broken, direction, choice('MoveDirection', 'backward')).ok).toBe(true);
+  });
+
+  it('never stops a value that fits, with a problem elsewhere', () => {
+    const broken = scene([], [call(field(ID.chair), 'walkTo', { target: field(ID.cat) })]);
+    expect(canDrop(broken, amount, num(3)).ok).toBe(true);
   });
 });

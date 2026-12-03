@@ -189,6 +189,15 @@ describe('from the script (spec 06, 4.1; the owner’s choice of 2 Dec 2026)', (
     await chooseObject(user, 'cat');
     expect(screen.queryByText('from the script')).toBeNull();
   });
+
+  it('shows the lines as the studio gives them, with the palette open', async () => {
+    const { user } = setup();
+    await chooseObject(user, 'cat');
+    act(() => editor!.setScriptLines(lines));
+    expect(screen.getByText('from the script')).toBeTruthy();
+    act(() => editor!.setScriptLines([]));
+    expect(screen.queryByText('from the script')).toBeNull();
+  });
 });
 
 describe('the control bar (spec 14, 3a)', () => {

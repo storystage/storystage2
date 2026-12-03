@@ -235,14 +235,17 @@ export function canDrop(
     if (e instanceof EditRefused) return refuse(e.reason);
     throw e;
   }
-  const before = hasOptions(options)
-    ? new Set(checkProgram(program, options).map(key))
-    : problemsIn(program);
   // Only where the edit can make a problem: a full check of a method of 500 statements on every
   // edit, and on every place a move passes, was much of an edit's time with the CPU slowed (3h).
-  const made = checkProgram(after, options, touched(program, place, candidate)).find(
-    (p) => !before.has(key(p)),
-  );
+  // The problems it had already are looked for in the same nodes: the check after can only find
+  // problems there, so a whole check of each new program, once an edit had made it, was wasted.
+  const only = touched(program, place, candidate);
+  const before = only
+    ? new Set(checkProgram(program, options, only).map(key))
+    : hasOptions(options)
+      ? new Set(checkProgram(program, options).map(key))
+      : problemsIn(program);
+  const made = checkProgram(after, options, only).find((p) => !before.has(key(p)));
   if (made) return refuse(made.reason ?? word('drop.blocksOnly'));
   return { ok: true, edits: [edit], label: edit.label, program: after };
 }
