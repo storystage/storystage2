@@ -137,7 +137,7 @@ The right column, as on screen 03.
     - S1's `exportMp4` encodes it.
 - **Waiting for the scene.** Each new scene waits for its stage to be ready before its first frame (spike 1.4, rule 5).
 - **Measuring first.** The export measures the film on the same hidden stage, with the export's own `viewerWait` of 5 seconds, so its timeline is the film it makes: the length, and the lines the captions come from. A film that stops with an error, or that the player gives up on, isn't exported: the dialog gives the error in plain words.
-- **In code:** `exportFilm` in `packages/export`. The title card fades in from black and out into the film over half a second each way. The credits roll at about 3 seconds a screenful of 12 rows, with a screen more to clear.
+- **In code:** `exportFilm` in `packages/export`. The title card fades in from black and out into the film over half a second each way. The credits roll at about 3 seconds a screenful of 12 rows, with a screen more to clear. A credit line longer than 60 characters wraps between words onto more rows, so it stays within the picture at any resolution, and a row still too wide is squeezed to fit (S1, 3 Dec: Sketchfab credits ran off both edges).
 - **Sound: speak lines** (spec 06 sections 4.5 to 4.7). Each speak line the measuring run spoke (a line of `kind: 'caption'`) is voiced at its caption's start, on the film's clock after the title card, with the sound the studio's line cache made for it (`LineCache` in `@storystage/speech`, S1). The export is the same as Rehearse:
     - **Which sound:** the export asks the studio for each line's sound by its scene, speaker (`object`), words, script line and the block's own time in seconds (`seconds`, before any cut at the scene's end), so it finds the sound Rehearse plays. Choosing the character's voice is the studio's, not the export's. `exportFilm` takes `voices: { sampleRate, prepare(lines, signal), sound(line) }`: `prepare` is given every line the film speaks, and `sound` gives a line's samples, already fitted to its time, or `undefined`.
     - **One at a time:** a line is cut where the next speak line starts, as Rehearse's `LinePlayer` does, and where the scene ends, fading out over 10 ms so the cut doesn't click.
@@ -177,7 +177,7 @@ It's written as "OWL: Here is the key." in capitals, as a script writes names.
 
 - A caption lasts as long as its bubble or line, and at least 1 second.
 - Two at once are stacked, earliest first, and at most two show at a time: when more overlap, the two that started last.
-- On the picture they sit centred near the bottom, in Atkinson Hyperlegible on a dark panel, sized to the picture's height (decision 0031).
+- On the picture they sit centred near the bottom, in Atkinson Hyperlegible on a dark panel, sized to the picture's height (decision 0031). A caption wider than 86% of the picture wraps between words onto more lines, each on its panel.
 - **WebVTT** (`.vtt`) and **SRT** (`.srt`) files hold the same captions. Times are `00:00:01.000` in WebVTT and `00:00:01,000` in SRT. The text is escaped, so a learner's `<`, `>` and `&` stay text.
 - Times count from the start of the film, title card included.
 

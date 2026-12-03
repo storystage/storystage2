@@ -13,6 +13,13 @@ import type { TitleCard } from './titles.ts';
 export const CREDIT_SCREEN_SECONDS = 3;
 /** Rows of the credits on one screen, at any resolution. */
 export const CREDIT_ROWS_PER_SCREEN = 12;
+/**
+ * The most characters in a credit row: a longer line wraps between words onto more rows. At the
+ * roll's size, 4% of the picture's height, about 70 letters fill 90% of a 16:9 picture's width,
+ * at any resolution; 60 leaves room for wide ones, and drawing squeezes any row that's still too
+ * wide (S1, 3 Dec: Sketchfab credits ran off both edges).
+ */
+export const CREDIT_LINE_CHARS = 60;
 /** The title card fades in from black and out into the film over this long. */
 export const TITLE_FADE = micros(0.5);
 
@@ -44,6 +51,24 @@ type Row =
   | { readonly kind: 'heading' | 'line' | 'licence'; readonly text: string }
   | { readonly kind: 'gap' };
 
+/**
+ * `text` in lines, broken between words, each as long as `fits` allows; a word too long for a
+ * line alone is a line of its own.
+ */
+function wrapWords(text: string, fits: (line: string) => boolean): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(' ').filter((w) => w !== '')) {
+    const longer = line === '' ? word : `${line} ${word}`;
+    if (line !== '' && !fits(longer)) {
+      lines.push(line);
+      line = word;
+    } else line = longer;
+  }
+  if (line !== '') lines.push(line);
+  return lines;
+}
+
 /** The credits as rows, top to bottom. */
 function rows(blocks: readonly CreditBlock[]): Row[] {
   const out: Row[] = [];
@@ -51,7 +76,9 @@ function rows(blocks: readonly CreditBlock[]): Row[] {
     if (i > 0) out.push({ kind: 'gap' });
     if (block.heading !== null) out.push({ kind: 'heading', text: block.heading });
     for (const line of block.lines) {
-      out.push({ kind: 'line', text: line.imported ? `${line.text} · Imported` : line.text });
+      const text = line.imported ? `${line.text} · Imported` : line.text;
+      for (const part of wrapWords(text, (t) => t.length <= CREDIT_LINE_CHARS))
+        out.push({ kind: 'line', text: part });
       if (line.licence)
         out.push({
           kind: 'licence',
@@ -118,7 +145,7 @@ export interface Canvas2D {
   textBaseline: CanvasTextBaseline;
   globalAlpha: number;
   fillRect(x: number, y: number, w: number, h: number): void;
-  fillText(text: string, x: number, y: number): void;
+  fillText(text: string, x: number, y: number, maxWidth?: number): void;
   measureText(text: string): { readonly width: number };
 }
 
@@ -163,13 +190,18 @@ export function drawPart(
       const lineHeight = Math.round(px * 1.6);
       ctx.font = `${px}px ${CAPTION_FONT}`;
       const bottom = height * 0.92;
-      part.captions.forEach((text, i) => {
-        const y = bottom - (part.captions.length - 1 - i) * (lineHeight + 4) - lineHeight / 2;
+      // A caption wider than the picture wraps between words (S1, 3 Dec).
+      const most = width * 0.86;
+      const lines = part.captions.flatMap((text) =>
+        wrapWords(text, (t) => ctx.measureText(t).width <= most),
+      );
+      lines.forEach((text, i) => {
+        const y = bottom - (lines.length - 1 - i) * (lineHeight + 4) - lineHeight / 2;
         const w = Math.min(width * 0.9, ctx.measureText(text).width + px);
         ctx.fillStyle = PANEL;
         ctx.fillRect(width / 2 - w / 2, y - lineHeight / 2, w, lineHeight);
         ctx.fillStyle = WHITE;
-        ctx.fillText(text, width / 2, y);
+        ctx.fillText(text, width / 2, y, most);
       });
       return;
     }
@@ -188,7 +220,8 @@ export function drawPart(
         );
         ctx.font = `${r.kind === 'heading' ? '700 ' : ''}${px}px ${CAPTION_FONT}`;
         ctx.fillStyle = WHITE;
-        ctx.fillText(r.text, width / 2, y);
+        // A row still too wide is squeezed to fit, never cut off.
+        ctx.fillText(r.text, width / 2, y, width * 0.9);
       });
       return;
     }
