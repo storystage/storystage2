@@ -45,7 +45,7 @@ import {
   type SilentSound,
   type Spoken,
 } from './compare.ts';
-import { project } from './geometry.ts';
+import { figureOnPicture } from './geometry.ts';
 import { frameSpans, type FrameSpan } from './spans.ts';
 import { basisFor } from './status.ts';
 
@@ -360,14 +360,13 @@ function judge(production: Production, scene: SceneId, done: SceneRun): Map<Fram
         const at = end.characters.get(o.id);
         if (!at) return [];
         const height = done.heights.get(o.id) ?? 1;
-        const middle = (t: Transform) => ({
-          x: t.position.x,
-          y: t.position.y + height / 2,
-          z: t.position.z,
-        });
         const seenDuring = during.some((s) => {
           const c = s.characters.get(o.id);
-          return !!c && c.showing && project(s.camera, s.lens, middle(c.transform)).onScreen;
+          return (
+            !!c &&
+            c.showing &&
+            figureOnPicture(s.camera, s.lens, c.transform.position, height).onScreen
+          );
         });
         return [
           {

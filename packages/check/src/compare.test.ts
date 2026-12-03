@@ -182,6 +182,16 @@ describe('compareFrame', () => {
     expect(flags(slight)).toEqual([]);
   });
 
+  it('counts a close-up’s character on screen by its head, though its middle is below (S1)', () => {
+    const run = matching({
+      frame: frame({ shot: 'closeUp', sketches: [sketch('k1', OWL, 0.5)] }),
+      // A metre tall and a metre away, with the camera at head height: head and shoulders.
+      characters: [seen('owl', OWL, at(0, 1))],
+    });
+    expect(flags(run)).toEqual([]);
+    expect(compareFrame(run).map((i) => i.words)).toContain('Owl is on screen');
+  });
+
   it('flags a close-up that does not fill the picture with its character', () => {
     const run = matching({
       frame: frame({ shot: 'closeUp', sketches: [sketch('k1', OWL, 0.5)] }),

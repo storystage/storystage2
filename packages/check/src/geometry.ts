@@ -59,6 +59,32 @@ export function project(camera: Transform, lens: number, point: Vec3): OnPicture
   return { x, y, depth: c.z, onScreen };
 }
 
+/**
+ * Where a character standing at `position` (its feet), `height` metres tall, is on the picture:
+ * its middle if that's in the picture; or else the first part of it that is, its head first (as a
+ * close-up shows only head and shoulders), then down its height; or else its middle, off the
+ * picture. So a character counts as on screen if any part of it up its height is (S1, 3 Dec).
+ */
+export function figureOnPicture(
+  camera: Transform,
+  lens: number,
+  position: Vec3,
+  height: number,
+): OnPicture {
+  const at = (part: number) =>
+    project(camera, lens, { x: position.x, y: position.y + height * part, z: position.z });
+  const middle = at(0.5);
+  if (middle.onScreen) return middle;
+  for (const part of FIGURE_PARTS) {
+    const p = at(part);
+    if (p.onScreen) return p;
+  }
+  return middle;
+}
+
+/** Parts of a character's height tried after its middle: its head, its top, then downwards. */
+const FIGURE_PARTS = [0.9, 1, 0.75, 0.25, 0.1, 0];
+
 export type View = 'front' | 'threeQuarter' | 'side' | 'back';
 
 export interface Facing {
