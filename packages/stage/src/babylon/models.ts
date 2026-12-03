@@ -34,8 +34,9 @@ import {
   type ObjectId,
   type Quat,
   type StoryClass,
+  type Vec3,
 } from '@storystage/story-api';
-import { axisTurns, conjugate, IDENTITY_Q, mul } from '../math.ts';
+import { axisTurns, conjugate, IDENTITY_Q, mul, rotate } from '../math.ts';
 import { gaitClipNames, strideSpeed, type Gaits } from '../gaits.ts';
 import { Body } from '../humanoid/body.ts';
 import { armHang } from './arm-room.ts';
@@ -50,7 +51,7 @@ import {
   type FaceShift,
   type FaceTexture,
 } from './faces.ts';
-import { ObjectView } from './view.ts';
+import { ObjectView, type WingFrames } from './view.ts';
 
 registerBuiltInLoaders();
 
@@ -306,11 +307,13 @@ function gaitsOf(
 }
 
 /**
- * A flyer's wings spread and folded (`Shape.wings`), from its own clips: spread is its `fly` at
- * its widest; folded is its `idle` at its narrowest, or else its `fly` at its narrowest. The span
- * is measured between a point each wing carries at its end: out at the side of the model's box,
- * carried by the last joint the wing has (a tip, wrist, elbow or shoulder). None if it has no
- * wing joints or no clip that moves them.
+ * A flyer's wings spread and folded (`Shape.wings`), from its own clips where they show it, and
+ * turned in code where they don't (`SPREAD`, `FOLD`). Spread is its `fly` at its widest, if that
+ * opens the wings; if its wings are open at rest and `fly` closes them (a butterfly's), the wings
+ * at rest; otherwise `fly` where the wings are furthest from rest, the top of a beat (an owl's).
+ * Folded is its `idle`, or else its `fly`, at its narrowest, if that closes the wings. Each wing is
+ * followed by a point it carries at its end: out at the side of the model's box, carried by the
+ * last joint the wing has (a tip, wrist, elbow or shoulder). None if it has no wing joints.
  */
 export function wingsOf(
   view: ObjectView,
@@ -336,17 +339,17 @@ export function wingsOf(
   };
   const ends = [end('left'), end('right')];
   if (!ends[0] || !ends[1]) return undefined;
-  const pick = (names: readonly string[], want: 'widest' | 'narrowest') => {
-    for (const name of names.filter((n) => clips.has(n))) {
-      const pose = view.wingPose(name, wings, ends as NonNullable<(typeof ends)[0]>[], want);
-      if (pose) return pose;
-    }
-    return null;
-  };
-  // Without a clip to take them from (most of Backstage's flyers have no `fly`), each wing turns
-  // at its shoulder to point out to its side and a little up (`SPREAD`), from wherever its
-  // middle is at rest: the middle of the mesh its bones move. Folded is the wings at rest.
-  const coded = () => {
+  const sampled = (name: string) =>
+    clips.has(name) ? view.wingFrames(name, wings, ends as NonNullable<(typeof ends)[0]>[]) : null;
+  const fly = sampled('fly');
+  const idle = sampled('idle') ?? sampled('iddle');
+  const closes = (s: WingFrames | null) =>
+    s && s.narrowest.span < s.rest * CLIP.closes ? s.narrowest.turns : null;
+  // Without a clip to take them from (most of Backstage's flyers have no `fly` or `idle`), each
+  // wing turns at its shoulder, from wherever its middle is at rest: the middle of the mesh its
+  // bones move. Spread swings it out to its side and raises it (`SPREAD`); folded lowers a wing
+  // held out at its side to lie down along the body (`FOLD`).
+  const coded = (want: 'spread' | 'folded') => {
     const turns = new Map<JointName, Quat>();
     for (const side of ['left', 'right'] as const) {
       const node = joints.get(`${side}WingShoulder` as JointName);
@@ -355,15 +358,45 @@ export function wingsOf(
       const shoulder = node.getAbsolutePosition();
       const middle = meshMiddle(node, meshes);
       if (!middle) continue;
-      // Raised about the model's front-to-back axis, so the wing keeps the way it faces: from
-      // how high its middle is now, seen from the front, to `SPREAD.rise` above level.
-      const sideways = middle.x - shoulder.x;
+      // Folding goes by the wing's own joints where it has more than a shoulder: the mesh a
+      // penguin's shoulder moves takes in some of its body, so its middle hangs lower than the
+      // flipper does.
+      const along =
+        want === 'folded'
+          ? ['Tip', 'Wrist', 'Elbow']
+              .map((part) => joints.get(`${side}Wing${part}` as JointName))
+              .find((n) => n)
+          : undefined;
+      along?.computeWorldMatrix(true);
+      const to = along?.getAbsolutePosition() ?? middle;
       const out = shoulder.x >= 0 ? 1 : -1;
-      if (Math.abs(sideways) < 1e-4) continue;
-      const now = Math.atan2(middle.y - shoulder.y, Math.abs(sideways)) / (2 * Math.PI);
-      const lift = Math.min(Math.max(SPREAD.rise - now, 0), 0.25);
-      if (lift < 1e-3) continue;
-      const q = axisTurns({ x: 0, y: 0, z: 1 }, out * lift);
+      let m: Vec3 = { x: to.x - shoulder.x, y: to.y - shoulder.y, z: to.z - shoulder.z };
+      let q = IDENTITY_Q;
+      const flat = Math.hypot(m.x, m.z);
+      if (flat < 1e-4) continue;
+      if (want === 'spread') {
+        // Swung about the model's up axis, so a wing folded back (a toy dragon's, a ladybird's
+        // wing cases) comes out to its side, where it can be seen from the front.
+        const off = Math.acos(Math.min(Math.max((m.x * out) / flat, -1), 1)) / (2 * Math.PI);
+        const swing = Math.min(off, SPREAD.swing);
+        if (swing > 1e-3 && Math.abs(m.z) > 1e-6) {
+          q = axisTurns({ x: 0, y: Math.sign(m.z * out), z: 0 }, swing);
+          m = rotate(q, m);
+        }
+      } else if (Math.abs(m.x) < Math.abs(m.z)) {
+        continue; // A wing lying back along the body is folded already.
+      }
+      // Raised or lowered about the model's front-to-back axis, so the wing keeps the way it
+      // faces: from how high it is now, seen from the front, to `SPREAD.rise` above level (and
+      // by at least `SPREAD.least`), or `FOLD.rise` below it. At most a quarter turn.
+      const now = Math.atan2(m.y, Math.abs(m.x)) / (2 * Math.PI);
+      if (want === 'folded' && now > 0) continue; // A wing held up (a dragon's) is folded up.
+      const by =
+        want === 'spread'
+          ? Math.min(Math.max(SPREAD.rise - now, SPREAD.least), 0.25)
+          : -Math.min(Math.max(now - FOLD.rise, 0), 0.25);
+      if (Math.abs(by) > 1e-3) q = mul(axisTurns({ x: 0, y: 0, z: 1 }, out * by), q);
+      if (q === IDENTITY_Q) continue;
       const { x, y, z, w } = node.absoluteRotationQuaternion;
       const rest = { x, y, z, w };
       // A turn in the model's axes, as one in the joint's own: R⁻¹ q R, R its turn at rest.
@@ -372,16 +405,38 @@ export function wingsOf(
     return turns.size > 0 ? turns : null;
   };
   const atRest = new Map(wings.map((j) => [j, IDENTITY_Q] as const));
-  const spread = pick(['fly'], 'widest') ?? coded();
-  const folded = pick(['idle', 'iddle', 'fly'], 'narrowest') ?? atRest;
+  const flown = !fly
+    ? null
+    : fly.widest.span > fly.rest * CLIP.opens
+      ? fly.widest.turns
+      : fly.narrowest.span < fly.rest * CLIP.closes
+        ? atRest
+        : fly.furthest.turns;
+  const spread = flown ?? coded('spread');
+  const folded = closes(idle) ?? closes(fly) ?? coded('folded') ?? atRest;
   return spread ? { spread, folded } : undefined;
 }
 
 /**
- * How high a spread wing's middle is, seen from the front, on a flyer without a `fly` clip: a
- * twelfth of a turn (30°) above level. A wing is raised at most a quarter turn to get there.
+ * A spread wing, on a flyer without a `fly` clip: swung out towards its side by up to an eighth
+ * of a turn (45°), then raised until its middle, seen from the front, is a twelfth of a turn
+ * (30°) above level, and by at least a twelfth of a turn, so a wing held up a little at rest (a
+ * toy dragon's) still opens.
  */
-export const SPREAD = { rise: 1 / 12 } as const;
+export const SPREAD = { swing: 1 / 8, rise: 1 / 12, least: 1 / 12 } as const;
+
+/**
+ * When a clip shows a flyer's wings spread or folded: it opens them if its widest is more than
+ * this much wider than at rest, and closes them if its narrowest is less than this much of it.
+ */
+export const CLIP = { opens: 1.05, closes: 2 / 3 } as const;
+
+/**
+ * A folded wing, on a flyer whose clips don't fold it: one held out at its side, below level, is
+ * lowered until its end (or its middle, if it has only a shoulder), seen from the front, is a
+ * fifth of a turn (72°) below level.
+ */
+export const FOLD = { rise: -1 / 5 } as const;
 
 /**
  * The middle, at rest, of the mesh that `node` and the nodes under it move: the vertices whose
