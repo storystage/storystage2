@@ -13,6 +13,7 @@ import {
   mixOf,
   openFromFolder,
   openFromPicker,
+  openProduction,
   saveCopy,
   type OpenedProduction,
   type Production,
@@ -26,6 +27,8 @@ import { AliceReport } from './lesson/AliceReport.tsx';
 import { aliceModelSource, startAliceWorker } from './lesson/aliceWorker.ts';
 import { FilmMenu, type FilmAction } from './lesson/FilmMenu.tsx';
 import { FilmList, FolderProblem, NamePage, OpenProblem } from './lesson/LessonPages.tsx';
+import { NewFilm } from './lesson/NewFilm.tsx';
+import { loadStarters, starterBytes, type Starter } from './lesson/starters.ts';
 import { classPacking } from './lesson/packing.ts';
 import { useSaving, type OpenFilm } from './lesson/useSaving.ts';
 import { useStorageKept } from './lesson/useStorageKept.ts';
@@ -200,6 +203,21 @@ export function App({
   const [hasClass, setHasClass] = useState(false);
   const [film, setFilm] = useState<OpenFilm | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // The story starters bundled with the app, and New film's dialog while it's open (WP16e).
+  const [starters, setStarters] = useState<readonly Starter[]>([]);
+  const [choosing, setChoosing] = useState<{
+    readonly opening: Starter | null;
+    readonly problem: string | null;
+  } | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void loadStarters().then((list) => {
+      if (!gone) setStarters(list);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
   const [place, setPlace] = useState<Place>(NOWHERE);
   const [mode, setMode] = useState<Mode>('storyboard');
   // Learn or Settings over the panels: the Screening room pauses under them.
@@ -421,6 +439,26 @@ export function App({
     begin(result.production, saver, result.files, readOnly, message);
   };
 
+  /** New film: the starters to choose from, or a blank film straight away when there are none. */
+  const askNewFilm = (into: PupilFolder) => {
+    if (starters.length === 0) return newFilm(into);
+    setChoosing({ opening: null, problem: null });
+  };
+
+  /** A starter, opened as a copy in the folder and saved at once, so it's in My films. */
+  const openStarter = async (into: PupilFolder, starter: Starter) => {
+    setChoosing({ opening: starter, problem: null });
+    const bytes = await starterBytes(starter);
+    const result = bytes ? openProduction(bytes) : null;
+    if (!result || result.status === 'broken')
+      return setChoosing({
+        opening: null,
+        problem: words.t('starters.cantOpen', { title: starter.title }),
+      });
+    setChoosing(null);
+    await opened(into, result, null, true);
+  };
+
   const showFilms = async (into: PupilFolder) => {
     setFolder(into);
     const films = await into.list();
@@ -500,7 +538,7 @@ export function App({
     }
     // A film whose save failed stays open: its words show with Try again, and nothing is lost.
     if (!(await saving.save('auto'))) return;
-    if (action === 'new') return newFilm(folder);
+    if (action === 'new') return askNewFilm(folder);
     if (action === 'myFilms') return showFilms(folder);
     return backToNames();
   };
@@ -524,6 +562,25 @@ export function App({
     );
     setAlice({ title: result.production.manifest.title, report: result.report });
   };
+
+  const newFilmDialog =
+    choosing && folder ? (
+      <NewFilm
+        starters={starters}
+        opening={choosing.opening}
+        problem={choosing.problem}
+        onBlank={() => {
+          setChoosing(null);
+          newFilm(folder);
+        }}
+        onStarter={(starter) =>
+          void openStarter(folder, starter).catch((error: unknown) =>
+            setChoosing({ opening: null, problem: folderProblem(error) }),
+          )
+        }
+        onClose={() => setChoosing(null)}
+      />
+    ) : null;
 
   if (phase.kind !== 'studio') {
     return (
@@ -560,7 +617,7 @@ export function App({
             <FilmList
               pupilName={folder.pupil.name || null}
               films={phase.films}
-              onNew={() => newFilm(folder)}
+              onNew={() => askNewFilm(folder)}
               onOpen={(key) =>
                 void openFromFolder(folder, key).then((r) =>
                   opened(folder, unavailableAsBroken(r), key),
@@ -594,6 +651,7 @@ export function App({
             />
           )}
         </div>
+        {newFilmDialog}
         {setup.wizard}
       </ThemeRoot>
     );
@@ -854,6 +912,7 @@ export function App({
           </ReadingVoiceContext>
         </TalkToType>
       </SketchSourceProvider>
+      {newFilmDialog}
       {setup.wizard}
     </ThemeRoot>
   );

@@ -151,6 +151,80 @@
     0 0 0 4px var(--ss-focus-on-amber);
 }
 
+/* New film: a blank film, then the story starters as cards (WP16e, decision 0081). */
+.ls-starters {
+  display: grid;
+  gap: 12px;
+}
+.ls-starters-note {
+  margin: 0;
+  color: var(--ss-muted);
+}
+.ls-starter-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  max-height: min(64vh, 620px);
+  overflow-y: auto;
+  padding: 6px;
+  outline: none;
+}
+.ls-starter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 12px;
+  color: var(--ss-text);
+  background: var(--ss-panel-4);
+  box-shadow: inset 0 0 0 1px var(--ss-line-1);
+  cursor: pointer;
+  outline: none;
+}
+.ls-starter[data-hovered] {
+  background: var(--ss-band);
+}
+.ls-starter[data-focus-visible] {
+  box-shadow:
+    inset 0 0 0 1px var(--ss-line-1),
+    0 0 0 2px var(--ss-surface),
+    0 0 0 5px var(--ss-focus);
+}
+.ls-starter-list[aria-busy] .ls-starter {
+  cursor: progress;
+}
+.ls-starter-picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--ss-panel-3);
+}
+.ls-starter-blank {
+  display: grid;
+  place-items: center;
+  color: var(--ss-on-amber);
+  background: var(--ss-amber);
+}
+.ls-starter-title {
+  font-size: calc(19px * var(--ss-text-size, 1));
+  font-weight: 700;
+}
+.ls-starter-ages {
+  font-size: calc(14px * var(--ss-text-size, 1));
+  font-weight: 700;
+  color: var(--ss-muted);
+}
+.ls-starter-logline {
+  font-size: calc(15px * var(--ss-text-size, 1));
+}
+.ls-starters-status {
+  min-height: 1.5em;
+  margin: 0;
+}
+
 /* The Film menu: the production's title as a button in the header. */
 .ls-film-button {
   display: inline-flex;
