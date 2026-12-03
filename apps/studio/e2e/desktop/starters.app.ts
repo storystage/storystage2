@@ -129,7 +129,9 @@ test('In the desktop app, New film lists a story starter with its picture, and i
   await expect(dialog).toBeVisible();
 
   // Listed, with its picture drawn from the app's own `starters/`.
-  const row = dialog.getByRole('row', { name: new RegExp(title) });
+  // The row's name starts with the title, then its ages and logline. A title is plain text, not a
+  // pattern ("Who Took the Apple?"), so it's matched as a substring.
+  const row = dialog.getByRole('row', { name: title, exact: false });
   await expect(row).toBeVisible();
   const picture = row.locator('img');
   await expect(picture).toHaveAttribute('src', new RegExp(`/starters/${OWL}\\.webp$`));
