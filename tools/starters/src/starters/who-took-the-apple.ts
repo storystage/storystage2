@@ -124,7 +124,7 @@ export const whoTookTheApple: StarterSpec = {
           caption: 'The cook was surprised.',
           shot: 'closeUp',
           seconds: 3,
-          sketches: [{ object: 'cook', x: 0.5, y: 0.5, scale: 1.8, facing: 'front' }],
+          sketches: [{ object: 'cook', x: 0.5, y: 0.5, scale: 2.5, facing: 'front' }],
         },
       ],
       script: [
@@ -255,7 +255,7 @@ export const whoTookTheApple: StarterSpec = {
           caption: 'The cook was cross.',
           shot: 'closeUp',
           seconds: 3,
-          sketches: [{ object: 'cook', x: 0.5, y: 0.5, scale: 1.8, facing: 'front' }],
+          sketches: [{ object: 'cook', x: 0.5, y: 0.5, scale: 2.5, facing: 'front' }],
         },
         {
           name: 'f3-3',
