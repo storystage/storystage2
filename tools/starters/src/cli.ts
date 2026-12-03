@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { saveProduction } from '@storystage/production';
-import { buildStarter } from './build.ts';
+import { buildStarter, typeset } from './build.ts';
 import { STARTERS } from './starters.ts';
 
 const out = fileURLToPath(new URL('../../../apps/studio/public/starters', import.meta.url));
@@ -18,9 +18,9 @@ const list = STARTERS.map((spec) => {
   console.log(`${spec.id}.storystage: ${(bytes.length / 1024).toFixed(1)} KB`);
   return {
     id: spec.id,
-    title: spec.title,
+    title: typeset(spec.title),
     ages: spec.ages,
-    logline: spec.logline,
+    logline: typeset(spec.logline),
     picture: `${spec.id}.webp`,
   };
 });

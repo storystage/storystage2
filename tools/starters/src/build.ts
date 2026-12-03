@@ -77,6 +77,8 @@ export interface ObjectSpec {
   /** Degrees about the vertical, turning to the left as seen from above. */
   readonly turn?: number;
   readonly scale?: number;
+  /** 0 (invisible) to 1, as the object's panel sets it: 0 for a place to move to that isn't seen. */
+  readonly opacity?: number;
 }
 
 export interface SketchSpec {
@@ -115,6 +117,8 @@ export interface SceneSpec {
   readonly name: string;
   readonly heading: string;
   readonly arcPart?: string | null;
+  /** This scene's own backdrop, where it isn't the starter's (as `StarterSpec.backdrop`). */
+  readonly backdrop?: StarterSpec['backdrop'];
   readonly objects: readonly ObjectSpec[];
   readonly variables?: readonly {
     name: string;
@@ -142,6 +146,12 @@ export interface StarterSpec {
   readonly backdrop: { readonly template: string; readonly ground: string; readonly fog?: number };
   readonly scenes: readonly SceneSpec[];
 }
+
+/**
+ * A starter's words as the studio and the website write them: an apostrophe is the curly one
+ * (Granny’s), so a starter can be written with the plain one.
+ */
+export const typeset = (words: string): string => words.replace(/'/g, '\u2019');
 
 /** A fixed sequence, so node ids are the same on every build (mulberry32). */
 export function seeded(seed = 16_10): () => number {
@@ -182,7 +192,12 @@ export function valueOf(c: Context, value: Value, type: TypeName, where: string)
   if (text.startsWith('$')) return ref(c, sceneField(c, text.slice(1)));
   const scene = type === 'SceneId' ? c.scenes.get(text) : undefined;
   if (type === 'SceneId' && !scene) throw new Error(`${where}: no scene called ${text}.`);
-  const converted = toValue(scene ?? text, type, objectsOf(c), c.mint);
+  const converted = toValue(
+    scene ?? (type === 'Text' ? typeset(text) : text),
+    type,
+    objectsOf(c),
+    c.mint,
+  );
   if (!converted.ok) throw new Error(`${where}: ${converted.message}`);
   return converted.expression;
 }
@@ -351,7 +366,7 @@ function emptyFilm(spec: StarterSpec, random: () => number): Production {
       format: 'storystage',
       formatVersion: FORMAT_VERSION,
       createdWith: { app: 'StoryStage', version: '0.0.0' },
-      title: spec.title,
+      title: typeset(spec.title),
       origin: 'storystage',
       runningOrder: [],
       audio: [],
@@ -360,7 +375,12 @@ function emptyFilm(spec: StarterSpec, random: () => number): Production {
     program: { ...newProgram(random), types: [] },
     scenes: [],
     // Scenes need a logline and synopsis first (10.1).
-    storyboard: { logline: spec.logline, synopsis: spec.synopsis, arc: spec.arc, cards: [] },
+    storyboard: {
+      logline: typeset(spec.logline),
+      synopsis: typeset(spec.synopsis),
+      arc: spec.arc,
+      cards: [],
+    },
     script: [],
     frames: [],
   };
@@ -382,20 +402,21 @@ const typeOf = (p: Production, scene: SceneId): TypeDecl => {
 export function buildStarter(spec: StarterSpec): Production {
   const random = seeded();
   let p = emptyFilm(spec, random);
-  const backdrop: SceneSetup['backdrop'] = {
-    ground: backstageId(`storystage/Ground/${spec.backdrop.ground}`),
-    sky: backstageId(`storystage/Sky/${spec.backdrop.template}`),
-    lighting: backstageId(`storystage/Lighting/${spec.backdrop.template}`),
-    fog: spec.backdrop.fog ?? 0,
-  };
+  const backdropOf = (b: StarterSpec['backdrop']): SceneSetup['backdrop'] => ({
+    ground: backstageId(`storystage/Ground/${b.ground}`),
+    sky: backstageId(`storystage/Sky/${b.template}`),
+    lighting: backstageId(`storystage/Lighting/${b.template}`),
+    fog: b.fog ?? 0,
+  });
 
   const ids = new Map<string, SceneId>();
   for (const scene of spec.scenes) {
-    const added = addScene(p, { heading: scene.heading, label: 'Add scene' }, random);
+    const added = addScene(p, { heading: typeset(scene.heading), label: 'Add scene' }, random);
     if (!added.ok) throw new Error(`Can't add scene ${scene.name}.`);
     p = added.step.production;
     const id = p.scenes.at(-1)!.id;
     ids.set(scene.name, id);
+    const backdrop = backdropOf(scene.backdrop ?? spec.backdrop);
     p = {
       ...p,
       scenes: p.scenes.map((s) => (s.id === id ? { ...s, setup: { ...s.setup, backdrop } } : s)),
@@ -423,6 +444,25 @@ export function buildStarter(spec: StarterSpec): Production {
       const field = typeOf(p, id).fields.at(-1)!;
       if (field.name !== o.name)
         throw new Error(`${o.name} in ${scene.name} became ${field.name}.`);
+      if (o.opacity !== undefined) {
+        const opacity = o.opacity;
+        p = {
+          ...p,
+          scenes: p.scenes.map((s) =>
+            s.id !== id
+              ? s
+              : {
+                  ...s,
+                  setup: {
+                    ...s.setup,
+                    objects: s.setup.objects.map((x, i, all) =>
+                      i === all.length - 1 ? { ...x, opacity } : x,
+                    ),
+                  },
+                },
+          ),
+        };
+      }
     }
   }
 
@@ -536,7 +576,7 @@ export function buildStarter(spec: StarterSpec): Production {
         id: frameId(f.name),
         scene: ids.get(scene.name)!,
         order,
-        caption: f.caption,
+        caption: typeset(f.caption),
         shot: f.shot,
         lengthSeconds: f.seconds,
         sketches: f.sketches.map((k, layer) => {
@@ -563,8 +603,8 @@ export function buildStarter(spec: StarterSpec): Production {
       id: lineId(`l${s + 1}-${i + 1}`),
       scene: ids.get(scene.name)!,
       kind: l.character ? ('dialogue' as const) : ('action' as const),
-      character: l.character ?? null,
-      text: l.text,
+      character: l.character ? typeset(l.character) : null,
+      text: typeset(l.text),
       pinnedFrame: l.frame ? frameId(l.frame) : null,
     })),
   );
