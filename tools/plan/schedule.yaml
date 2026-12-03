@@ -39,7 +39,8 @@ bases:
   MapMap spike: S1's estimate (2 Dec 2026) for the owner's request of 2 Dec (23.10), from spikes 23.1 and 23.2, which took two weeks together with Pixera's API to learn; MapMap is one free program, with a project file to read.
   MapMap export: S1's estimate (2 Dec 2026) for decision 0078 (23.11), a box and a wall, one virtual projector and the bake, from spikes 23.1 and 23.10, with the project writer and one video per projector with its sound.
   website build: D's estimate (2 Dec 2026) for decision 0079 (19.9–19.11), most of the site already built and live by 2 Dec, so about four days for the policy pages and the privacy notice and DPIA updates, then the owner's reviews one page at a time as each lands (2 weeks, revised from 2.5).
-  story starters: S1's estimate (2 Dec 2026) for decision 0080 (16.10), six short productions from Backstage with storyboards, real blocks, films and starter files, from how long the examples and use cases took.
+  story starters: S1's estimate (2 Dec 2026) for decisions 0080 and 0081 (16.10), split between S1 and S3 on 3 Dec, six short productions from Backstage with storyboards, real blocks, films and starter files, from how long the examples and use cases took.
+  starter list: S1's estimate (2 Dec 2026) for decision 0081, until S5 gives its own, a list of six bundled files in New film, opened as Open a copy… opens a file.
   Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
 
 items:
@@ -243,12 +244,27 @@ items:
     after: [WP16b]
     started: 2026-11-29
   - id: WP16d
-    label: 'Story starters: six productions, films and starter files (16.10)'
+    label: "Story starters by S1: the builder, The Owl and the Key, Granny's Visitor, The Longship Comes Home (16.10)"
     lane: Curriculum and legal
     who: C+U
-    weeks: 2
+    weeks: 1.5
     basis: story starters
     after: [WP16b, WP11b]
+    started: 2026-12-02
+  - id: WP16f
+    label: 'Story starters by S3: Who Took the Apple?, Splashdown, Under the Waves (16.10)'
+    lane: Curriculum and legal
+    who: C+U
+    weeks: 1
+    basis: story starters
+    after: [WP16b, WP11b, WP5b]
+  - id: WP16e
+    label: 'Story starters in New film, bundled with the app (0081)'
+    lane: Curriculum and legal
+    who: C+U
+    weeks: 1
+    basis: starter list
+    after: []
   - id: WP3d
     label: Storybook cast commissioned and delivered (3.6)
     lane: Backstage
@@ -600,14 +616,15 @@ items:
     who: —
     weeks: 0
     basis: first plan
-    after: [WP18b, WP11c, WP3i, WP10c, WP7p, WP7v, WP7d, WP7s, WP11m, WP15c, WP12c]
+    after:
+      [WP18b, WP11c, WP3i, WP10c, WP7p, WP7v, WP7d, WP7s, WP11m, WP15c, WP12c, WP16d, WP16e, WP16f]
   - id: LAUNCH
     label: 'Public launch, 18 Dec 2026 (0080)'
     lane: Foundations
     who: —
     weeks: 0
     basis: first plan
-    after: [RC, WP15b, WP19b, WP16d]
+    after: [RC, WP15b, WP19b, WP16d, WP16f]
     due: 2026-12-18
   - id: WP19
     label: Pilot in schools (19.3, 19.4)
@@ -714,7 +731,7 @@ sessions:
   S3:
     brief: S3-stage-story-api.md
     area: Stage and Story API procedures
-    first_release: [WP5a, WP4b, WP5b, WP4c, WP5d]
+    first_release: [WP5a, WP4b, WP5b, WP4c, WP5d, WP16f]
     later: [WP23b, WP23d]
   S4:
     brief: S4-backstage-productions.md
@@ -724,7 +741,7 @@ sessions:
   S5:
     brief: S5-studio-interface.md
     area: Studio interface
-    first_release: [WP12a, WP12b, WP10a, WP7, WP10b, WP10c, WP7p, WP7v, WP7s, WP7d, WP12c]
+    first_release: [WP12a, WP12b, WP10a, WP7, WP10b, WP10c, WP7p, WP7v, WP7s, WP7d, WP12c, WP16e]
     later: [WP23c]
   S6:
     brief: S6-story-api-spec-tiles-import.md
