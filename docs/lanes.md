@@ -832,6 +832,29 @@ Each session keeps its own section current. Newest entries first. One line each.
     - **#937, the policy pages (19.10):** `website/cookies.md`, `accessibility.md`, `safeguarding.md` and `terms.md`. The privacy notice and the DPIA now cover the mailing list (consent, F19), visit counts (F20) and the Screening room playlist (F21), with risks R18–R19.
     - **#938 (S1):** WP19b, the website, takes 2 weeks, so the launch is forecast on 18 Dec with no slack. D records WP19b `finished` the day the site is done.
     - **Still open for the launch (owner):** the mailing-list service (19.11) and the analytics tool (19.9); a named safeguarding contact, DBS checks for pilot visits and the 2-working-day reply; the ICO fee for Sensonido; a solicitor's review of the terms. **The Cowork session:** the fixes in `website-live-review.md`, and the seven missing pages built from the drafts.
+  - 3 Dec: **#947 and #952 merged by the owner.**
+    - **#947, IT requirements (19.10):** `website/it-requirements.md`, for school IT staff:
+      - the devices and what each needs;
+      - every address StoryStage contacts, and when;
+      - where work is kept;
+      - device management, the school lock and updates;
+      - the Prompter's key;
+      - data protection, with a link to the DPIA.
+      The teacher guide's "Who makes StoryStage?" now answers: Sensonido Ltd.
+    - **#952, decision 0082:**
+      - visit counting by Koko Analytics, with its cookie off;
+      - the mailing list on Mailchimp, with double opt-in and open and click tracking off. The list is kept in the US, so the owner checks its transfer terms before the first sign-up;
+      - Andrew Dakers is the safeguarding contact, at feedback@storystage.org, replying within 2 working days. The DBS section is out until checks are in place;
+      - the owner reviews the terms, without a solicitor for now.
+    - **Also on 3 Dec:**
+      - **The website session's handovers** (kept outside the repo): the drafts for the missing pages, and the story starters' wording (0081). S1 confirms each starter's code line once it's built; Granny's Visitor is final (#958). Splashdown's description and logline is now "An astronaut’s capsule comes home from the Moon and splashes down on Earth."
+      - **The owner's card on the stage:** spread and fold wings, and a smooth-curve "move to", are built before the launch (S3, about 9 Dec).
+      - **D's words review of #953** (New film's starters, S5): approved, with one change to its note.
+    - **Still open for the launch (owner):**
+      - set up Mailchimp (double opt-in on, tracking off, its data processing terms accepted);
+      - Koko Analytics' cookie off;
+      - Sensonido's ICO fee;
+      - approve the terms.
 - Open, waiting for the owner:
   - 28 Nov: **the feedback address is live** (owner): feedback@ and andrew@storystage.org forward through Bluehost to the project's Microsoft 365 mailbox, and replies will go out as feedback@. #750 puts the address on the website, names both processors in `docs/feedback.md`, and drafts **the safeguarding steps** (§7) for the owner's review (open: a deputy lead, training, how long to keep the safeguarding log). The DPIA (#139) and privacy notice (#140) now name Microsoft 365 and give the address. **Owner:** set up sending as feedback@. 29 Nov: #750 and the DPIA (#139) merged; the owner approved the safeguarding steps (a safeguarding adviser to check them before the pilot); the study sheets give feedback@. Still open: who the privacy notice (#140) and the study sheets name as provider (the owner asked for the liability and insurance question to be researched first: themselves or a company).
   - **To send:** #52 Anthropic's terms for under-18s, with a question for Anthropic.
