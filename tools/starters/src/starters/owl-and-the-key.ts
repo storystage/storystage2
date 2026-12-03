@@ -1,7 +1,7 @@
 /**
  * The Owl and the Key (ages 6 to 8). An owl finds a key in a tree and must decide whether to give
- * it to the cat. Blocks: move to, move toward, say, think, turn to face, ride on, close-ups and a
- * medium shot of the owl and the cat, fade to black. Learning: a choice that drives a plot;
+ * it to the cat. Blocks: move to, move toward, spread and fold wings, say, think, turn to face,
+ * ride on, medium shots, one of the owl and the cat together, fade to black. Learning: a choice that drives a plot;
  * sequence.
  *
  * Staging: a shot puts the camera in front of the way its first subject faces, and an unturned
@@ -92,7 +92,9 @@ export const owlAndTheKey: StarterSpec = {
       ],
       start: [
         call('camera', 'frameShot', ['wide', 'tree, owl'], {}, 'f1-1'),
+        call('owl', 'spreadWings', [], { duration: 0.75 }, 'f1-1'),
         call('owl', 'moveTo', ['key'], { duration: 2.5 }, 'f1-1'),
+        call('owl', 'foldWings', [], { duration: 0.75 }, 'f1-1'),
         call('key', 'setVehicle', ['owl']),
         call('camera', 'frameShot', ['medium', 'owl'], {}, 'f1-2'),
         call('owl', 'say', ['A key! Whose key is this?'], {}, 'f1-2'),
@@ -189,8 +191,10 @@ export const owlAndTheKey: StarterSpec = {
       ],
       start: [
         call('key', 'setVehicle', ['owl']),
+        call('owl', 'spreadWings', [], { duration: 0.5 }, 'f3-1'),
         call('owl', 'moveToward', ['cat', 1.5], { duration: 2 }, 'f3-1'),
         call('owl', 'move', ['down', 0.45], { duration: 0.5 }),
+        call('owl', 'foldWings', [], { duration: 0.5 }),
         call('owl', 'turnToFace', ['cat']),
         call('cat', 'turnToFace', ['owl']),
         call('camera', 'frameShot', ['medium', 'owl, cat'], {}, 'f3-1'),
@@ -204,7 +208,7 @@ export const owlAndTheKey: StarterSpec = {
           name: 'f3-1',
           caption: 'The owl flies down to the cat.',
           shot: 'medium',
-          seconds: 4,
+          seconds: 5,
           sketches: [
             { object: 'cat', x: 0.3, y: 0.7, facing: 'side', flipped: true },
             { object: 'owl', x: 0.65, y: 0.5, facing: 'side' },

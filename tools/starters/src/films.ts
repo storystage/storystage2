@@ -96,9 +96,13 @@ async function film(id: string) {
   await page.getByRole('tab', { name: /Screening room/ }).click();
   await page.getByRole('button', { name: 'Export film' }).click();
   const dialog = page.getByRole('dialog', { name: 'Export film' });
+  // Wait for the check's answer, not for "Checking…" to go: it may not have shown yet.
   await dialog
-    .getByText('Checking the film against its storyboard…')
-    .waitFor({ state: 'detached' });
+    .getByText(
+      /Every frame matches its storyboard|The automatic check found|The check couldn’t finish/,
+    )
+    .first()
+    .waitFor();
   await page.screenshot({ path: join(out, 'check.png') });
   step('exporting');
   await dialog.getByRole('textbox', { name: 'Under the title' }).fill('A StoryStage story starter');
