@@ -334,6 +334,9 @@ export class Playback {
     } catch (e) {
       if (!(e instanceof StageError)) throw e;
       // The stage takes a list whole or not at all, so one at a time finds the one it refused.
+      // That does schedule the ones before it: harmless, since play ends at once and the next run
+      // loads afresh. A refused command's place in the StageError, or a stage call that only
+      // checks, would avoid it (S1's note on #955; a follow-up with S3).
       let refused: StageCommand | undefined;
       for (const c of commands) {
         try {

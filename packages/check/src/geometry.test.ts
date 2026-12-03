@@ -1,6 +1,6 @@
 import { IDENTITY, type Quat, type Transform } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { facing, heightOnPicture, project } from './geometry.ts';
+import { facing, figureOnPicture, heightOnPicture, project } from './geometry.ts';
 
 /** Alice's default lens: 0.5 radians, in turns. */
 const LENS = 0.5 / (2 * Math.PI);
@@ -84,5 +84,28 @@ describe('heightOnPicture', () => {
     expect(near).toBeGreaterThan(far * 9);
     // 1.8 m at 2 m, with a 0.5 radian lens: 1.8 / (2 × 2 × tan 0.25) ≈ 1.76, more than the picture.
     expect(near).toBeCloseTo(1.8 / (2 * 2 * Math.tan(0.25)), 5);
+  });
+});
+
+describe('figureOnPicture (S1, 3 Dec)', () => {
+  const camera: Transform = { ...IDENTITY, position: { x: 0, y: 1, z: 0 } };
+  const lens = 0.5 / (2 * Math.PI);
+
+  it('is its middle when its middle is in the picture', () => {
+    const middle = project(camera, lens, { x: 0, y: 0.5, z: 6 });
+    expect(figureOnPicture(camera, lens, { x: 0, y: 0, z: 6 }, 1)).toEqual(middle);
+  });
+
+  it('is its head in a close-up that leaves its middle below the picture', () => {
+    // A metre tall, a metre from a camera at a metre's height: only the head is in the picture.
+    expect(project(camera, lens, { x: 0, y: 0.5, z: 1 }).onScreen).toBe(false);
+    const on = figureOnPicture(camera, lens, { x: 0, y: 0, z: 1 }, 1);
+    expect(on.onScreen).toBe(true);
+    expect(on.y).toBeGreaterThan(0.5);
+  });
+
+  it('is off the picture when no part of it is in it', () => {
+    expect(figureOnPicture(camera, lens, { x: -20, y: 0, z: 6 }, 1).onScreen).toBe(false);
+    expect(figureOnPicture(camera, lens, { x: 0, y: 0, z: -3 }, 1).onScreen).toBe(false);
   });
 });

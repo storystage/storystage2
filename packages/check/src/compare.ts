@@ -14,7 +14,7 @@ import type {
   ScriptLine,
 } from '@storystage/production';
 import type { BackstageId, Micros, StandIn, Transform } from '@storystage/story-api';
-import { facing, heightOnPicture, project, type OnPicture, type View } from './geometry.ts';
+import { facing, figureOnPicture, heightOnPicture, type OnPicture, type View } from './geometry.ts';
 import type { FrameSpan } from './spans.ts';
 import { plural, t } from './strings.ts';
 
@@ -192,12 +192,10 @@ export function compareFrame(run: FrameRun): CheckItem[] {
   const add = (item: CheckItem) => items.push(item);
   const { frame, camera, lens } = run;
 
-  const middle = (c: Seen) => ({
-    x: c.transform.position.x,
-    y: c.transform.position.y + c.height / 2,
-    z: c.transform.position.z,
-  });
-  const pictured = new Map(run.characters.map((c) => [c, project(camera, lens, middle(c))]));
+  // Where each is on the picture: its middle, or the part of it that's in the picture.
+  const pictured = new Map(
+    run.characters.map((c) => [c, figureOnPicture(camera, lens, c.transform.position, c.height)]),
+  );
   const onScreen = (c: Seen) => c.showing && pictured.get(c)!.onScreen;
   const { pairs, unsketched } = match(frame, run.characters, run.cast, pictured);
 
