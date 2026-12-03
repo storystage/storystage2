@@ -6,7 +6,7 @@ order: 10
 
 # Terms of use
 
-**[Open: a draft for the owner, to be reviewed by a solicitor before launch (19.10). Not legal advice.]**
+**[Open: a draft, for the owner to review and approve before launch (0082, 19.10).]**
 
 These terms cover the StoryStage apps, the browser version at app.storystage.org, and this website. By using them you agree to these terms. If a child uses StoryStage, the adult responsible for them (a parent, carer or teacher) agrees on their behalf.
 
