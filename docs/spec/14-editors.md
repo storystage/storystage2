@@ -239,9 +239,25 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
      - **The AST checks only what an edit adds or takes away** (S2's #529): one index for each program, the depth from the place a part goes, the rules only when the edit could break one, and the same edit on the same program giving the same program, so what `canDrop` worked out carries over to the session.
 
      **With #529 and these together** (18 Nov, slowed fourfold, three runs): a value 136–152 ms, a move 136 ms, a drop 96 ms, a new block 232–312 ms; at full speed all within 72 ms. **What's left** isn't the program's size: it's React drawing the editor again after each change (about 69 ms of a value's slowed time), and React Aria building each question's menu as a new block asks it (about 70 ms of a new block's), which costs the same in a method of any length. A method of 500 statements is far longer than a lesson's, which are tens of statements, and whether the Chromebook is four times slower than the PC is for the device run (7.10) to show.
+   - **A second stand-in run (3 Dec):** the same test, drawing with the GPU, slowed fourfold, three runs each, the slowest time to the frame. Something on the owner's PC now keeps the browser's accessibility support on (it seems to be the desktop tools that read the screen; it stays on even with Edge told to turn it off), so each time includes keeping the accessibility tree up to date, as a screen reader would. The 18 Nov times were probably taken without it, so the two runs can't be compared row by row.
+
+     | Input | Slowed 4×, accessibility on (3 Dec) |
+     |---|---|
+     | Arrow keys | 184–200 ms |
+     | Changing a value from its menu | 304–344 ms |
+     | Moving a statement by keyboard | 88–152 ms |
+     | Dropping a dragged statement | 88–128 ms |
+     | A new block from the palette | 552–664 ms |
+
+     **Changed with it, too small to show in these times:** `canDrop` looks for the problems a program had already only where the edit is, since the check after an edit only looks there; a whole check of each new program, which every edit made, was about 17 ms of a value's slowed time. And the palette is drawn again when the script's lines change while it's open (2.1 item 5), which it wasn't.
+
+     **Where the time goes** (slowed):
+     - **A menu hides the method.** React Aria makes everything outside an open popover `inert`. That makes the browser restyle every one of the method's 5,000 elements as each menu opens and again as it closes: about 110 ms each time with accessibility on, 25–70 ms with it off, whatever the change (off-screen rows aren't spared it, item 6). With accessibility on, the accessibility tree is then brought up to date, about 510 ms after a value's change is drawn, before the next key is handled. **Tried, and not kept:** hiding the method with `aria-hidden` in place of `inert` (marking it `data-react-aria-top-layer`, which React Aria leaves out). The restyle went, and a value's frame fell to 208–240 ms, but the accessibility tree took far longer over `aria-hidden` than over `inert`: 2.1–2.7 s across a new block's questions, against 0.8–0.9 s, so a screen reader's user would have waited longer. Not hiding the method at all was the quickest either way (2.7 s busy across a new block, against main's 2.8–2.9 s, with the restyle gone too), but it would let a screen reader leave an open menu for the code behind it, which is the owner's to choose, after the screen-reader pass (7.8).
+     - **The palette's blocks are drawn again** as focus leaves the palette for a new block's first question: React Aria's list draws every item when its focus changes, about 100 ms of a new block's time. Drawing only the palette's visible blocks would avoid it, but would change what's on the page for Learn's "Show me where" and the tests.
+     - These cost the same in a method of tens of statements, a lesson's size, only less: the restyle and the accessibility tree grow with the method's length.
 4. **Whole-program work is done once for each program:** the shared model keeps its index, types, describer and the problems a program already has with the program (`editing/cache.ts`), since a long method asks for them on every row.
 5. **A keyboard move checks a place only when a step reaches it,** not every place when the statement is picked up. **A drag checks a place once,** when the pointer has stayed on it for 60 ms, so sweeping across rows checks nothing. A drop checks at once.
-6. **Top-level rows off screen** aren't styled or laid out (`content-visibility: auto`). They stay in the accessibility tree.
+6. **Top-level rows off screen** aren't laid out or drawn, and while the browser's accessibility support is off they aren't styled either (`content-visibility: auto`). They stay in the accessibility tree, so with it on (a screen reader running) the browser styles them as it does the rest (3 Dec).
 
 ### 3i. Option B, Blocks
 
