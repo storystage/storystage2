@@ -67,7 +67,10 @@ function owlFilm() {
       items: { id: string; files: { model: string } }[];
     }
   ).items;
-  const files = [...new Set(scene.setup.objects.map((o) => o.model))].map((id) => {
+  // A stand-in (`{ standIn }`, as the key is until its model arrives) is drawn by the studio,
+  // not read from the Backstage.
+  const ids = scene.setup.objects.flatMap((o) => (typeof o.model === 'string' ? [o.model] : []));
+  const files = [...new Set(ids)].map((id) => {
     const item = items.find((i) => i.id === id);
     if (!item) throw new Error(`The shipped Backstage has no ${id}, which ${OWL} uses.`);
     return item.files.model;
