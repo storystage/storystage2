@@ -171,11 +171,32 @@ export interface Placed {
 
 type SkyPart = 'atmosphere' | 'fromAbove' | 'fromBelow';
 
+/**
+ * A smooth path's tangents (Alice's `PathStyle.SMOOTH`): the move follows a cubic Hermite curve
+ * that leaves along `start` and arrives along `end`, each as long as the move, in the frame of
+ * what carries the object. Without one, a move goes in a straight line.
+ */
+interface Bend {
+  readonly start: Vec3;
+  readonly end: Vec3;
+}
+
+/** Where a move is at `p` (0 to 1) along its path: a straight line, or a smooth curve. */
+function along(delta: Vec3, bend: Bend | undefined, p: number): Vec3 {
+  if (!bend) return scale(delta, p);
+  const p2 = p * p;
+  const p3 = p2 * p;
+  return add(
+    scale(delta, 3 * p2 - 2 * p3),
+    add(scale(bend.start, p3 - 2 * p2 + p), scale(bend.end, p3 - p2)),
+  );
+}
+
 /** A command reduced to scene terms, worked out once at its start time. */
 type Resolved =
-  | { kind: 'translate'; delta: Vec3 }
+  | { kind: 'translate'; delta: Vec3; bend?: Bend }
   | { kind: 'rotate'; axis: Vec3; turns: number }
-  | { kind: 'shift'; delta: Vec3; axis: Vec3; turns: number }
+  | { kind: 'shift'; delta: Vec3; axis: Vec3; turns: number; bend?: Bend }
   | { kind: 'resize'; factor: Vec3 }
   | { kind: 'joints'; turns: readonly { joint: JointName; axis: Vec3; turns: number }[] }
   | { kind: 'opacity'; from: number; to: number }
@@ -751,7 +772,27 @@ export class Timeline {
         : space === 'self'
           ? here.rotation
           : at(space.asSeenBy).rotation;
-    const moveBy = (delta: Vec3): Resolved => ({ kind: 'translate', delta: carried(delta) });
+    /**
+     * A smooth path leaves the way the object faces and arrives along `arrive` (the way it will
+     * face, for a move that lines it up; otherwise the way it travels), as Alice's does.
+     */
+    const bendOf = (delta: Vec3, arrive?: Quat): { bend?: Bend } => {
+      const pathStyle = 'pathStyle' in c ? c.pathStyle : undefined;
+      const far = length(delta);
+      if (pathStyle !== 'smooth' || far < 1e-9) return {};
+      const facing = (q: Quat) => scale(rotate(q, FORWARD), far);
+      return {
+        bend: {
+          start: carried(facing(here.rotation)),
+          end: carried(arrive ? facing(arrive) : delta),
+        },
+      };
+    };
+    const moveBy = (delta: Vec3): Resolved => ({
+      kind: 'translate',
+      delta: carried(delta),
+      ...bendOf(delta),
+    });
     /** A turn from where it faces now to `to`, as an additive rotation. */
     const turnTo = (to: Quat | null) => {
       const { axis, turns } = toAxisTurns(mul(to ?? here.rotation, conjugate(here.rotation)));
@@ -772,10 +813,12 @@ export class Timeline {
         }
         case 'moveAndOrientTo': {
           const goal = c.goodView ? this.goodView(before, c.target) : at(c.target);
+          const delta = sub(goal.position, here.position);
           return {
             kind: 'shift',
-            delta: carried(sub(goal.position, here.position)),
+            delta: carried(delta),
             ...turnTo(goal.rotation),
+            ...bendOf(delta, goal.rotation),
           };
         }
         case 'place':
@@ -1064,8 +1107,9 @@ export class Timeline {
     const finite = (...n: number[]) => {
       if (!n.every(Number.isFinite)) throw bad('Every number must be finite.');
     };
-    const smooth = (pathStyle: string | undefined) => {
-      if (pathStyle === 'smooth') throw notYet('a smooth path');
+    const path = (pathStyle: string | undefined) => {
+      if (pathStyle !== undefined && pathStyle !== 'beeLine' && pathStyle !== 'smooth')
+        throw bad(`There's no path called ${pathStyle}.`);
     };
     const colour = (paint: string) => {
       if (!paintColour(paint)) throw badPaint(paint);
@@ -1115,7 +1159,7 @@ export class Timeline {
         inSpace(c.space);
         break;
       case 'moveTo':
-        smooth(c.pathStyle);
+        path(c.pathStyle);
         if (isPoint(c.target)) finite(c.target.x, c.target.y, c.target.z);
         else this.checkTarget(c.target);
         break;
@@ -1124,11 +1168,11 @@ export class Timeline {
         this.checkTarget(c.target);
         break;
       case 'moveAndOrientTo':
-        smooth(c.pathStyle);
+        path(c.pathStyle);
         this.checkTarget(c.target);
         break;
       case 'place':
-        smooth(c.pathStyle);
+        path(c.pathStyle);
         finite(c.gap);
         this.checkTarget(c.target);
         break;
@@ -1415,13 +1459,13 @@ function apply(
       applyAction(s, r.action, p, t, c, state);
       return;
     case 'translate':
-      s.position = add(s.position, scale(r.delta, p));
+      s.position = add(s.position, along(r.delta, r.bend, p));
       return;
     case 'rotate':
       s.rotation = mul(axisTurns(r.axis, r.turns * p), s.rotation);
       return;
     case 'shift':
-      s.position = add(s.position, scale(r.delta, p));
+      s.position = add(s.position, along(r.delta, r.bend, p));
       s.rotation = mul(axisTurns(r.axis, r.turns * p), s.rotation);
       return;
     case 'resize':

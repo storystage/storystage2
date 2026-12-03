@@ -233,7 +233,6 @@ export const join =
 const NOT_ON_STAGE: Readonly<Record<string, string>> = {
   spreadWings: 'spreading wings',
   foldWings: 'folding wings',
-  smooth: 'a smooth path',
 };
 
 const linked = (c: Context, frame: string | undefined, s: Statement): Statement => {
@@ -261,8 +260,7 @@ export const call =
     const entry = cls ? findEntry(cls, procedure) : undefined;
     if (!cls || !entry || entry.kind !== 'procedure')
       throw new Error(`${where} isn't a block for a ${cls ?? 'thing without a class'}.`);
-    const refused =
-      NOT_ON_STAGE[procedure] ?? (details.pathStyle === 'smooth' ? NOT_ON_STAGE.smooth : undefined);
+    const refused = NOT_ON_STAGE[procedure];
     if (refused)
       throw new Error(
         `${where}: the stage can't play ${refused} yet (packages/stage, timeline.ts).`,
