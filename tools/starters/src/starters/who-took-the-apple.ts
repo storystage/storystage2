@@ -94,7 +94,7 @@ export const whoTookTheApple: StarterSpec = {
         call('camera', 'frameShot', ['closeUp', 'apple'], {}, 'f1-2'),
         call('apple', 'setOpacity', [0], { duration: 1 }, 'f1-2'),
         call('cook', 'turnToFace', ['camera'], {}, 'f1-2'),
-        call('camera', 'frameShot', ['medium', 'cook'], {}, 'f1-3'),
+        call('camera', 'frameShot', ['closeUp', 'cook'], {}, 'f1-3'),
         call('cook', 'showExpression', ['surprised'], {}, 'f1-3'),
         call('cook', 'say', ['My apple has gone!'], {}, 'f1-3'),
         call('cook', 'delay', [1], {}, 'f1-3'),
@@ -122,7 +122,7 @@ export const whoTookTheApple: StarterSpec = {
         {
           name: 'f1-3',
           caption: 'The cook was surprised.',
-          shot: 'medium',
+          shot: 'closeUp',
           seconds: 3,
           sketches: [{ object: 'cook', x: 0.5, y: 0.5, scale: 1.8, facing: 'front' }],
         },
@@ -211,7 +211,7 @@ export const whoTookTheApple: StarterSpec = {
       start: [
         call('camera', 'frameShot', ['twoShot', 'rat, apple'], {}, 'f3-1'),
         call('autumn', 'say', ['Woof! The apple is right by the rat!'], {}, 'f3-1'),
-        call('camera', 'frameShot', ['medium', 'cook'], {}, 'f3-2'),
+        call('camera', 'frameShot', ['closeUp', 'cook'], {}, 'f3-2'),
         call('cook', 'showExpression', ['angry'], {}, 'f3-2'),
         call('cook', 'say', ['You took my apple!'], {}, 'f3-2'),
         call('cook', 'showExpression', ['happy'], {}, 'f3-3'),
@@ -253,7 +253,7 @@ export const whoTookTheApple: StarterSpec = {
         {
           name: 'f3-2',
           caption: 'The cook was cross.',
-          shot: 'medium',
+          shot: 'closeUp',
           seconds: 3,
           sketches: [{ object: 'cook', x: 0.5, y: 0.5, scale: 1.8, facing: 'front' }],
         },
