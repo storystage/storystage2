@@ -50,7 +50,7 @@ export const splashdown: StarterSpec = {
   synopsis:
     'An astronaut packs three moon rocks and climbs into the lunar module. After a countdown it lifts off, and in space it meets the command module. The astronaut climbs across, and the command module heads for home, with the planets far away and Earth growing bigger and bigger. It splashes down in the sea, and a boat comes to meet it.',
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
-  pictureAt: 23,
+  pictureAt: 26,
   backdrop: { template: 'moon', ground: 'moon' },
   scenes: [
     {
@@ -85,13 +85,15 @@ export const splashdown: StarterSpec = {
           call('rock2', 'setOpacity', [0], { duration: 0.5 }),
           call('rock3', 'setOpacity', [0], { duration: 0.5 }),
         ),
+        call('camera', 'frameShot', ['medium', 'lander'], {}, 'f1-3'),
         call('lander', 'say', ['Lift-off in…'], {}, 'f1-3'),
         whileTrue(
           greater('$seconds', 0),
           call('lander', 'say', [join('', '$seconds')]),
           set('seconds', minus('$seconds', 1)),
         ),
-        call('lander', 'move', ['up', 2.5], { duration: 3 }, 'f1-3'),
+        call('camera', 'frameShot', ['wide', 'lander'], {}, 'f1-4'),
+        call('lander', 'move', ['up', 6], { duration: 4 }, 'f1-4'),
       ],
       frames: [
         {
@@ -111,9 +113,16 @@ export const splashdown: StarterSpec = {
         {
           name: 'f1-3',
           caption: 'Five seconds to lift-off!',
+          shot: 'medium',
+          seconds: 7,
+          sketches: [{ object: 'lander', x: 0.5, y: 0.5, scale: 1.8, facing: 'front' }],
+        },
+        {
+          name: 'f1-4',
+          caption: 'Lift-off!',
           shot: 'wide',
-          seconds: 9,
-          sketches: [{ object: 'lander', x: 0.65, y: 0.4, scale: 1.4 }],
+          seconds: 4,
+          sketches: [{ object: 'lander', x: 0.5, y: 0.3, scale: 1.2, facing: 'front' }],
         },
       ],
       script: [
@@ -127,7 +136,10 @@ export const splashdown: StarterSpec = {
           text: n,
           frame: 'f1-3',
         })),
-        { text: 'The lunar module lifts off from the Moon.' },
+        {
+          text: 'The top half of the lunar module lifts off. Its legs and lower half stay behind on the Moon, where they still are today.',
+          frame: 'f1-4',
+        },
       ],
     },
     {
