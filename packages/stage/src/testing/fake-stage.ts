@@ -71,6 +71,13 @@ export interface FakeStageOptions {
   ) => readonly JointName[];
   /** The view's size in pixels, for `pick`, `tap` and `inShot`. Default 640 by 360. */
   readonly view?: { readonly width: number; readonly height: number };
+  /**
+   * For testing what plays a scene when the stage refuses a block: `schedule` refuses a command
+   * this says yes to, as either stage refuses one it can't do yet (a `bad_argument`
+   * `StageError`), and adds none of its batch. Every command the contract has plays on both
+   * stages now, so a test can't find a real one to refuse.
+   */
+  readonly refuses?: (command: StageCommand) => boolean;
 }
 
 const ACTORS: readonly StoryClass[] = ['Biped', 'Quadruped', 'Flyer', 'Swimmer', 'Slitherer'];
@@ -168,6 +175,8 @@ export class FakeStage implements EditableStage {
 
   schedule(commands: readonly StageCommand[]): void {
     this.record('schedule', [commands]);
+    const refused = this.options.refuses && commands.find(this.options.refuses);
+    if (refused) throw new StageError('bad_argument', `The stage can't do ${refused.kind} yet.`);
     this.timeline.schedule(commands);
   }
 
