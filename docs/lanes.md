@@ -125,7 +125,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S3 Stage and Story API procedures
 - In review:
-  - None.
+  - 3 Dec (#974; S1's suggestion, for S2): **a refusal for tests**: `FakeStage`'s `refuses` option makes it refuse the commands a test picks, as a stage refuses one it can't do yet, now that every command plays on both stages. S2 then moves the playback and check tests to it.
 - Merged:
   - 1 Nov (#114, #115, #117, #118, #119): **WP5a, the stage core (5.1 to 5.5)**: the Babylon.js stage in `@storystage/stage/babylon`, on one pure timeline it shares with `FakeStage`; Alice's 20 starting templates, her lighting and fog; glTF models, joints, opacity, paint, stand-ins; the camera, markers, picking, keys and collisions; live play and a fixed time step; reference scenes in `tests/scenes/`. The stage README says how to use it.
   - 8 Nov (#132, #134, #136): **WP4b, the Story API on the stage (4.3)**: the stage contract for WP4.3 (spec 02 section 9), the stage doing all of it, and `STORY_LIBRARY`, a block for every catalog entry the stage runs. WP4's done-when is a test: every block on every class, against the stage.
