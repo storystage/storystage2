@@ -30,7 +30,7 @@
 
 - **The schedule:**
   - WP16d is S1's three starters, 1.5 weeks from 2 Dec;
-  - WP16f is S3's three, 1 week after WP5b;
+  - WP16f is S3's three, 1 week from about 4 Dec, when S3's building for WP5b is done (its device check waits on the reference iPad);
   - WP16e is S5's list in New film;
   - all three come before the release candidate.
 - **The website** (D):

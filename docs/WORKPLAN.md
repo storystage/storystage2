@@ -239,7 +239,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 |---|---|---|---|---|---|---|---|
 | WP3a | Licence audit and joint map (3.1, 3.3) | Backstage | — | 1.5 | wk 0 (19 Oct 2026) | 3 | 1.9 (25 Oct–6 Nov) |
 | WP16a | Curriculum mapping, four nations (16.1–16.5) | Curriculum and legal | — | 5 | wk 0 (19 Oct 2026) | 7.5 | 2.1 (25 Oct–8 Nov) |
-| WP16e | Story starters in New film, bundled with the app (0081) | Curriculum and legal | — | 1 | wk 0 (19 Oct 2026) | 17.5 | forecast: 30 Nov to 7 Dec |
+| WP16e | Story starters in New film, bundled with the app (0081) | Curriculum and legal | — | 0.5 | wk 0 (19 Oct 2026) | 18 | forecast: 30 Nov to 4 Dec |
 | WP17a | CMU/EA letters, rights checks, contract (17.1, 17.5–17.9) | Curriculum and legal | — | 3 | wk 0 (19 Oct 2026) | 11.5 | 2.1 (25 Oct–8 Nov) |
 | WP0 | Repo, CI, specs, interface contracts (0.1–0.8) | Foundations | — | 1.5 | wk 0 (19 Oct 2026) | **0 (critical)** | 0.3 (20–21 Oct) |
 | WP12a | Interface mock-ups (12.1) | Interface | — | 2 | wk 0 (19 Oct 2026) | 3 | started 23 Oct; ends about 4 Dec |
@@ -290,7 +290,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP24b | Class set-up: pupil folders, class caps, log export (24.4–24.7) | Apps | WP24a, WP8, WP15k, WP13b | 3 | wk 12 (11 Jan 2027) | 1.5 | started 8 Nov; ends about 4 Dec |
 | WP17b | DPIA and privacy notice (17.3, 17.4) | Curriculum and legal | WP13b, WP14a | 3 | wk 12 (11 Jan 2027) | 3.5 | started 8 Nov; ends about 4 Dec |
 | WP16d | Story starters by S1: the builder, The Owl and the Key, Granny's Visitor, The Longship Comes Home (16.10) | Curriculum and legal | WP16b, WP11b | 1.5 | wk 14.5 (29 Jan 2027) | 2.5 | started 2 Dec; ends about 14 Dec |
-| WP16f | Story starters by S3: Who Took the Apple?, Splashdown, Under the Waves (16.10) | Curriculum and legal | WP16b, WP11b, WP5b | 1 | wk 14.5 (29 Jan 2027) | 3 | forecast: 4 Dec to 10 Dec |
+| WP16f | Story starters by S3: Who Took the Apple?, Splashdown, Under the Waves (16.10) | Curriculum and legal | WP16b, WP11b | 1 | wk 14.5 (29 Jan 2027) | 3 | forecast: 30 Nov to 7 Dec |
 | WP10b | Frames to code links, storyboard rule | Interface | WP10a, WP7, WP8 | 2 | wk 14.5 (29 Jan 2027) | **0 (critical)** | 0.9 (14–19 Nov) |
 | WP10c | Backstage from the Storyboard, set the stage from the storyboard (10.9, 10.10) | Interface | WP10a, WP3i, WP8, WP5b | 1.5 | wk 14.5 (29 Jan 2027) | 2.5 | 0.1 (15 Nov) |
 | WP12c | Learn: guided films and first-time tips (12.6) | Interface | WP7, WP10a, WP11b | 2 | wk 14.5 (29 Jan 2027) | 2 | started 29 Nov; ends about 14 Dec |
@@ -339,7 +339,7 @@ gantt
     WP3i Import into Backstage, in-app sketches, licence capture :WP3i, 2027-01-07, 21d
     section Curriculum and legal
     WP16a Curriculum mapping, four nations :WP16a, 2026-10-19, 35d
-    WP16e Story starters in New film, bundled with the app :WP16e, 2026-10-19, 7d
+    WP16e Story starters in New film, bundled with the app :WP16e, 2026-10-19, 4d
     WP17a CMU/EA letters, rights checks, contract :WP17a, 2026-10-19, 21d
     WP19a Website and teacher guide drafts :WP19a, 2026-11-02, 21d
     WP16b Curriculum templates and use cases :WP16b, 2026-11-23, 21d
@@ -908,7 +908,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** find every touch point with the curricula of all four UK nations, and turn them into arc templates and classroom use cases.
 **Depends on:** nothing; runs from the start.
 <!-- schedule:wp16 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP16a needs nothing first; WP16b after WP16a; WP16c after WP16b; WP16d after WP16b, WP11b; WP16f after WP16b, WP11b, WP5b; WP16e needs nothing first.
+**Schedule items** (`tools/plan/schedule.yaml`): WP16a needs nothing first; WP16b after WP16a; WP16c after WP16b; WP16d after WP16b, WP11b; WP16f after WP16b, WP11b; WP16e needs nothing first.
 <!-- /schedule:wp16 -->
 - [x] 16.1 **England:** the national curriculum programmes of study for computing (KS1–KS3), English (writing narrative, drafting, spoken language and drama, KS1–KS3), art and design, and other subjects where storytelling or modelling fits (for example history and science explanations). (C)
 - [x] 16.2 **Scotland:** Curriculum for Excellence experiences and outcomes and benchmarks, for technologies (computing science), literacy and English, and expressive arts (drama). (C)

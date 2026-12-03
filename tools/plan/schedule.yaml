@@ -40,7 +40,7 @@ bases:
   MapMap export: S1's estimate (2 Dec 2026) for decision 0078 (23.11), a box and a wall, one virtual projector and the bake, from spikes 23.1 and 23.10, with the project writer and one video per projector with its sound.
   website build: D's estimate (2 Dec 2026) for decision 0079 (19.9–19.11), most of the site already built and live by 2 Dec, so about four days for the policy pages and the privacy notice and DPIA updates, then the owner's reviews one page at a time as each lands (2 weeks, revised from 2.5).
   story starters: S1's estimate (2 Dec 2026) for decisions 0080 and 0081 (16.10), split between S1 and S3 on 3 Dec, six short productions from Backstage with storyboards, real blocks, films and starter files, from how long the examples and use cases took.
-  starter list: S1's estimate (2 Dec 2026) for decision 0081, until S5 gives its own, a list of six bundled files in New film, opened as Open a copy… opens a file.
+  starter list: S5's estimate (3 Dec 2026) for decision 0081, a New film dialog offering a blank film and the six bundled starters, opened as Open a copy… opens a file, and half a day to check all six once they land.
   Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
 
 items:
@@ -257,12 +257,12 @@ items:
     who: C+U
     weeks: 1
     basis: story starters
-    after: [WP16b, WP11b, WP5b]
+    after: [WP16b, WP11b]
   - id: WP16e
     label: 'Story starters in New film, bundled with the app (0081)'
     lane: Curriculum and legal
     who: C+U
-    weeks: 1
+    weeks: 0.5
     basis: starter list
     after: []
   - id: WP3d
