@@ -74,7 +74,8 @@ export interface FakeStageOptions {
   /**
    * For testing what plays a scene when the stage refuses a block: `schedule` refuses a command
    * this says yes to, as either stage refuses one it can't do yet (a `bad_argument`
-   * `StageError`), and adds none of its batch. Every command the contract has plays on both
+   * `StageError`), and adds none of its batch. The call is still recorded in `calls`, as it is
+   * for any `schedule` the timeline refuses. Every command the contract has plays on both
    * stages now, so a test can't find a real one to refuse.
    */
   readonly refuses?: (command: StageCommand) => boolean;
