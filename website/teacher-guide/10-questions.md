@@ -49,4 +49,4 @@ Yes, if it's their own or openly licensed. StoryStage asks where each imported s
 Not yet. English comes first, and Welsh is the first language to follow, in the release after the pilot.
 
 **Who makes StoryStage?**
-**[Open: who runs StoryStage after the pilot (the owner's decision).]**
+StoryStage is a not-for-profit initiative of Sensonido Ltd, a company registered in England. It's free, and its code is open source under the Apache License 2.0.
