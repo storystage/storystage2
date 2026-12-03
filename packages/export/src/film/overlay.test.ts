@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Caption } from './captions.ts';
 import type { CreditBlock } from './credits.ts';
 import {
+  CREDIT_LINE_CHARS,
   CREDIT_SCREEN_SECONDS,
   creditsLength,
   drawPart,
@@ -88,7 +89,14 @@ describe('creditsLength', () => {
 
 /** A 2D context that records the words drawn and where. */
 function recorder() {
-  const text: { text: string; x: number; y: number; alpha: number; font: string }[] = [];
+  const text: {
+    text: string;
+    x: number;
+    y: number;
+    alpha: number;
+    font: string;
+    maxWidth?: number | undefined;
+  }[] = [];
   const rects: { x: number; y: number; w: number; h: number; fill: string }[] = [];
   const ctx: Canvas2D = {
     fillStyle: '',
@@ -99,8 +107,8 @@ function recorder() {
     fillRect(x, y, w, h) {
       rects.push({ x, y, w, h, fill: String(this.fillStyle) });
     },
-    fillText(t, x, y) {
-      text.push({ text: t, x, y, alpha: this.globalAlpha, font: this.font });
+    fillText(t, x, y, maxWidth) {
+      text.push({ text: t, x, y, alpha: this.globalAlpha, font: this.font, maxWidth });
     },
     measureText: (t) => ({ width: t.length * 10 }),
   };
@@ -170,5 +178,47 @@ describe('drawPart', () => {
     const words = text.map((t) => t.text);
     expect(words).toContain('creativecommons.org/licenses/by/4.0');
     expect(words).toContain('Gran (CC0) · Imported');
+  });
+});
+
+describe('long lines wrap to the picture (S1, 3 Dec)', () => {
+  const size = { width: 1280, height: 720 };
+  // Backstage's own credits for two Sketchfab models, as Granny's Visitor has them.
+  const RED =
+    'Capuchinho Vermelho (Little Red Riding Hood) by Rafasilart, CC BY 4.0, via Sketchfab; rigged and reduced for StoryStage, changed for StoryStage';
+  const GRANNY =
+    'Old Village Granny by Imagine, CC BY 4.0, via Sketchfab; rigged and reduced for StoryStage, changed for StoryStage';
+  const cast: CreditBlock[] = [{ heading: 'Cast', lines: [{ text: RED }, { text: GRANNY }] }];
+
+  it('gives each credit its own rows, wrapped between words, each within the picture', () => {
+    const { ctx, text } = recorder();
+    drawPart(ctx, { kind: 'credits', blocks: cast, progress: 0.25 }, size);
+    const lines = text.filter((t) => t.text !== 'Cast');
+    expect(lines.every((t) => t.text.length <= CREDIT_LINE_CHARS)).toBe(true);
+    expect(lines.every((t) => t.maxWidth !== undefined && t.maxWidth <= 1280 * 0.9)).toBe(true);
+    // Read in order, the rows are the two credits, word for word, neither joined to the other.
+    const words = lines.map((t) => t.text).join(' ');
+    expect(words).toBe(`${RED} ${GRANNY}`);
+    const starts = lines.findIndex((t) => t.text.startsWith('Old Village Granny'));
+    expect(starts).toBeGreaterThan(0);
+    expect(lines[starts - 1]!.text.endsWith('changed for StoryStage')).toBe(true);
+  });
+
+  it('takes longer to roll, since the wrapped rows are more', () => {
+    const short: CreditBlock[] = [
+      { heading: 'Cast', lines: [{ text: 'Red' }, { text: 'Granny' }] },
+    ];
+    expect(creditsLength(cast)).toBeGreaterThan(creditsLength(short));
+  });
+
+  it('wraps a long caption over lines on its panel, within the picture', () => {
+    const { ctx, text, rects } = recorder();
+    const long = `GRANNY: ${'Come in, come in, my dear, and sit by the fire. '.repeat(3).trim()}`;
+    drawPart(ctx, { kind: 'film', at: 0, captions: [long] }, size);
+    expect(text.length).toBeGreaterThan(1);
+    // The recorder's letters are 10 px wide.
+    expect(text.every((t) => t.text.length * 10 <= 1280 * 0.86)).toBe(true);
+    expect(text.map((t) => t.text).join(' ')).toBe(long);
+    expect(rects.every((r) => r.w <= 1280 * 0.9)).toBe(true);
   });
 });
