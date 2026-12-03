@@ -51,4 +51,6 @@ A starter is a `StarterSpec` in `src/starters/<id>.ts`, added to `STARTERS` in `
 - **Sizes:**
   - Backstage's animals are life-size. A toy-like pair at `scale: 2` reads well beside a tree scaled to about 3.5 m.
   - Check `defaultSize` in `.backstage/backstage.json`.
+- **Shots in the room:** the `room` backdrop is ten metres square, with the scene's camera at its front wall. A wide shot puts the camera outside the walls, so stage the story at the back of the room and use medium shots, close-ups, two-shots and follow shots there.
+- **Things that vanish:** a frame where something fades away (change opacity to 0) gets an empty sketch list. The check flags an object that has gone as having left the picture, so don't sketch it.
 - **Models still to come:** S4's models that aren't pinned yet are stand-ins (`{ standIn: 'key', size: … }`). Swap them for the ids S4 sends.

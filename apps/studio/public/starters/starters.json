@@ -12,5 +12,12 @@
     "ages": [7, 10],
     "logline": "Red Riding Hood retold, with an ending the class writes.",
     "picture": "grannys-visitor.webp"
+  },
+  {
+    "id": "who-took-the-apple",
+    "title": "Who Took the Apple?",
+    "ages": [6, 9],
+    "logline": "An apple vanishes from the kitchen and Autumn the dog investigates three suspects.",
+    "picture": "who-took-the-apple.webp"
   }
 ]
