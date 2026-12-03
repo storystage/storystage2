@@ -19,5 +19,12 @@
     "ages": [6, 9],
     "logline": "An apple vanishes from the kitchen and Autumn the dog investigates three suspects.",
     "picture": "who-took-the-apple.webp"
+  },
+  {
+    "id": "splashdown",
+    "title": "Splashdown",
+    "ages": [9, 13],
+    "logline": "An astronaut’s capsule comes home from the Moon and splashes down on Earth.",
+    "picture": "splashdown.webp"
   }
 ]

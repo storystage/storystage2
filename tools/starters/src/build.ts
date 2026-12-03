@@ -112,13 +112,21 @@ export interface ListenerSpec {
   readonly body: readonly Code[];
 }
 
+/** The stage's built-in backdrop template and its ground (`packages/stage`, backdrops.ts). */
+export interface BackdropSpec {
+  readonly template: string;
+  /** None for space: the template's sky and light with nothing underfoot. */
+  readonly ground?: string;
+  readonly fog?: number;
+}
+
 export interface SceneSpec {
   /** A short name for the starter's own references (`goToScene`, frames), not saved. */
   readonly name: string;
   readonly heading: string;
   readonly arcPart?: string | null;
   /** This scene's own backdrop, where it isn't the starter's (as `StarterSpec.backdrop`). */
-  readonly backdrop?: StarterSpec['backdrop'];
+  readonly backdrop?: BackdropSpec;
   readonly objects: readonly ObjectSpec[];
   readonly variables?: readonly {
     name: string;
@@ -142,8 +150,8 @@ export interface StarterSpec {
   readonly arc: Production['storyboard']['arc'];
   /** Seconds into the exported film for New film's picture: a moment that shows the story. */
   readonly pictureAt: number;
-  /** The stage's built-in backdrop template and its ground (`packages/stage`, backdrops.ts). */
-  readonly backdrop: { readonly template: string; readonly ground: string; readonly fog?: number };
+  /** Every scene's backdrop, unless a scene has its own. */
+  readonly backdrop: BackdropSpec;
   readonly scenes: readonly SceneSpec[];
 }
 
@@ -399,8 +407,8 @@ const typeOf = (p: Production, scene: SceneId): TypeDecl => {
 export function buildStarter(spec: StarterSpec): Production {
   const random = seeded();
   let p = emptyFilm(spec, random);
-  const backdropOf = (b: StarterSpec['backdrop']): SceneSetup['backdrop'] => ({
-    ground: backstageId(`storystage/Ground/${b.ground}`),
+  const backdropOf = (b: BackdropSpec): SceneSetup['backdrop'] => ({
+    ...(b.ground ? { ground: backstageId(`storystage/Ground/${b.ground}`) } : {}),
     sky: backstageId(`storystage/Sky/${b.template}`),
     lighting: backstageId(`storystage/Lighting/${b.template}`),
     fog: b.fog ?? 0,
