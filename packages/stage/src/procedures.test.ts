@@ -9,7 +9,6 @@ import {
   IDENTITY,
   SCENE,
   STORY_LIBRARY,
-  StageError,
   entriesOf,
   jointName,
   micros,
@@ -261,6 +260,9 @@ const MODEL_CASES: Readonly<Record<string, Case>> = {
     },
   },
   straightenOutJoints: { check: (s) => close(Math.abs(where(s).rotation.w), 1) },
+  // The fake's flyer has no wings, so these do nothing to it (wings.test.ts has a flyer with them).
+  spreadWings: { check: (s) => close(Math.abs(where(s).rotation.w), 1) },
+  foldWings: { check: (s) => close(Math.abs(where(s).rotation.w), 1) },
   isCollidingWith: { args: { other: obj(other) }, check: (_s, v) => expect(v).toBe(false) },
   getDistanceTo: { args: { other: obj(other) }, check: (_s, v) => close(v as number, 2) },
   getVehicle: { check: (_s, v) => expect(v).toEqual(obj(SCENE)) },
@@ -292,9 +294,6 @@ const MODEL_CASES: Readonly<Record<string, Case>> = {
   setValue: { args: { text: 'THE END' }, check: (s) => expect(look(s).text).toBe('THE END') },
   getValue: { check: (_s, v) => expect(v).toBe('') },
 };
-
-/** Blocks the stage doesn't do yet (its README): each is refused, as a fault at the block. */
-const NOT_YET = new Set(['foldWings', 'spreadWings']);
 
 const SCENE_CASES: Readonly<Record<string, Case>> = {
   // The scene plays sounds too, as Alice's does; one the film hasn't got is missing, at once.
@@ -372,10 +371,6 @@ describe('every Story API block, against the stage', () => {
           const stage = new FakeStage();
           await stage.load(setup(cls));
           ran.add(name);
-          if (NOT_YET.has(name)) {
-            expect(() => drive(stage, name, it_, {})).toThrow(StageError);
-            return;
-          }
           if (name === 'playAnimation' && cls !== 'Biped') {
             expect(() => drive(stage, name, it_, { clip: 'idle' })).toThrow(/no clip/);
             return;

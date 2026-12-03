@@ -37,7 +37,7 @@ A starter is a `StarterSpec` in `src/starters/<id>.ts`, added to `STARTERS` in `
   - The other blocks are `together`, `inOrder`, `count` ("count up to"), `whileTrue`, `when` (if/else), `set` and `note`.
   - The values are `minus`, `plus`, `greater`, `equal` and `join`.
 - **Events:** a scene's `listeners`, such as `{ event: 'clickOnObject', details: { setOfVisuals: 'cat' }, body: [...] }`. An exported film can't click, so a film's story runs from "When the scene starts". Listeners are extras a learner tries in the file.
-- **Refused blocks:** a block that isn't in the Story API for that object's class is refused. So is one the stage can't play yet: spread wings and fold wings (`NOT_ON_STAGE` in `build.ts`). The stage would stop the film, and the automatic check with it.
+- **Refused blocks:** a block that isn't in the Story API for that object's class is refused. So would one the stage can't play yet (`NOT_ON_STAGE` in `build.ts`), which would stop the film and the automatic check with it; there are none now.
 - **Loglines:** the website's description of the starter, without the ages, under about 140 characters. New film's card shows it.
 
 ## Staging

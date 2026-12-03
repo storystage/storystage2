@@ -74,6 +74,15 @@ import { codedGait, type CodedGait } from './coded-gait.ts';
 import type { Gaits } from './gaits.ts';
 import { paintColour } from './paint.ts';
 
+/**
+ * A flyer's wings spread and folded: each wing joint's turn from rest, as a set-up's own turn
+ * would be. "spread wings" and "fold wings" turn the wing joints to one or the other.
+ */
+export interface Wings {
+  readonly spread: ReadonlyMap<JointName, Quat>;
+  readonly folded: ReadonlyMap<JointName, Quat>;
+}
+
 /** What the stage knows of an object's model, for sizes and joints as targets. */
 export interface Shape {
   /** Its joints, from its Backstage entry. */
@@ -86,6 +95,8 @@ export interface Shape {
   readonly clips?: ReadonlyMap<string, number>;
   /** Its own clips for walking, running and standing, if it isn't a humanoid (`gaits.ts`). */
   readonly gaits?: Gaits;
+  /** A flyer's wings spread and folded, from its clips or raised in code (`wingsOf`). */
+  readonly wings?: Wings;
   /** It hops when it walks (its Backstage entry's `gait: 'hop'`), as S4's frog does. */
   readonly hop?: boolean;
   /**
@@ -845,12 +856,29 @@ export class Timeline {
           };
         case 'joint':
           return { kind: 'joints', turns: [{ joint: c.joint, axis: c.axis, turns: c.turns }] };
-        case 'pose':
-          // Straightening undoes each joint's turn so far; `validate` refuses wings for now.
+        case 'pose': {
+          // Straightening undoes each joint's turn so far.
+          if (c.pose === 'straight')
+            return {
+              kind: 'joints',
+              turns: [...self.joints].map(([joint, q]) => ({
+                joint,
+                ...toAxisTurns(conjugate(q)),
+              })),
+            };
+          // Spreading or folding turns each wing joint from where it is to the wings' pose. A
+          // flyer without wing joints, or whose wing joints move none of its mesh, keeps
+          // still for the block's time.
+          const wings = this.shapes.get(c.object)?.wings;
+          const pose = c.pose === 'wingsSpread' ? wings?.spread : wings?.folded;
           return {
             kind: 'joints',
-            turns: [...self.joints].map(([joint, q]) => ({ joint, ...toAxisTurns(conjugate(q)) })),
+            turns: [...(pose ?? [])].map(([joint, to]) => ({
+              joint,
+              ...toAxisTurns(mul(conjugate(self.joints.get(joint) ?? IDENTITY_Q), to)),
+            })),
           };
+        }
         case 'opacity':
           return { kind: 'opacity', from: self.opacity, to: c.to };
         case 'paint':
@@ -1197,7 +1225,8 @@ export class Timeline {
           throw new StageError('unknown_joint', `${c.object} has no joint called ${c.joint}.`);
         break;
       case 'pose':
-        if (c.pose !== 'straight') throw notYet('folding and spreading wings');
+        if (!['straight', 'wingsSpread', 'wingsFolded'].includes(c.pose))
+          throw bad(`There's no pose called ${c.pose}.`);
         break;
       case 'opacity':
         if (!(c.to >= 0 && c.to <= 1)) throw bad('Opacity goes from 0 to 1.');

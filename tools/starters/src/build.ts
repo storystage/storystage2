@@ -228,12 +228,9 @@ export const join =
 /**
  * Blocks the editors offer that the stage refuses so far (`notYet` in packages/stage, timeline.ts):
  * a starter using one would stop its film, and the automatic check with it. Take one out of here
- * when the stage plays it.
+ * when the stage plays it. None now: the stage plays every block.
  */
-const NOT_ON_STAGE: Readonly<Record<string, string>> = {
-  spreadWings: 'spreading wings',
-  foldWings: 'folding wings',
-};
+const NOT_ON_STAGE: Readonly<Record<string, string>> = {};
 
 const linked = (c: Context, frame: string | undefined, s: Statement): Statement => {
   if (frame) c.links.set(frame, [...(c.links.get(frame) ?? []), s.id]);

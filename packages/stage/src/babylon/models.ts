@@ -32,13 +32,15 @@ import {
   type BackstageId,
   type JointName,
   type ObjectId,
+  type Quat,
   type StoryClass,
 } from '@storystage/story-api';
+import { axisTurns, conjugate, IDENTITY_Q, mul } from '../math.ts';
 import { gaitClipNames, strideSpeed, type Gaits } from '../gaits.ts';
 import { Body } from '../humanoid/body.ts';
 import { armHang } from './arm-room.ts';
 import type { Box } from '../hull.ts';
-import type { Shape } from '../timeline.ts';
+import type { Shape, Wings } from '../timeline.ts';
 import { plainMaterial } from './materials.ts';
 import {
   binaryFacesOf,
@@ -233,6 +235,8 @@ export class ModelLibrary {
     // A humanoid walks with the shared clips (WP4.6); anything else with its own, if it has them.
     const human = Body.of(jointPlaces);
     const gaits = human ? undefined : gaitsOf(view, cls, clips, joints);
+    // Spread and folded wings, from its own clips (the owner's choice, 3 Dec).
+    const wings = cls === 'Flyer' ? wingsOf(view, clips, joints, meshes) : undefined;
     // How low its arms can hang beside its body (owner's choice, 24 Nov).
     const hang = human ? armHang(meshes, joints, jointPlaces) : undefined;
     return {
@@ -243,6 +247,7 @@ export class ModelLibrary {
         jointPlaces,
         clips,
         ...(gaits ? { gaits } : {}),
+        ...(wings ? { wings } : {}),
         ...(file.gait === 'hop' ? { hop: true } : {}),
         ...(hang !== undefined ? { armHang: hang } : {}),
       },
@@ -298,6 +303,133 @@ function gaitsOf(
     gaits[gait] = { clip, speed };
   }
   return Object.keys(gaits).length > 0 ? gaits : undefined;
+}
+
+/**
+ * A flyer's wings spread and folded (`Shape.wings`), from its own clips: spread is its `fly` at
+ * its widest; folded is its `idle` at its narrowest, or else its `fly` at its narrowest. The span
+ * is measured between a point each wing carries at its end: out at the side of the model's box,
+ * carried by the last joint the wing has (a tip, wrist, elbow or shoulder). None if it has no
+ * wing joints or no clip that moves them.
+ */
+export function wingsOf(
+  view: ObjectView,
+  clips: ReadonlyMap<string, number>,
+  joints: ReadonlyMap<JointName, TransformNode>,
+  meshes: readonly AbstractMesh[],
+): Wings | undefined {
+  const wings = [...joints.keys()].filter((j) => /^(left|right)Wing/.test(j));
+  const end = (side: 'left' | 'right') => {
+    const node = ['Tip', 'Wrist', 'Elbow', 'Shoulder']
+      .map((part) => joints.get(`${side}Wing${part}` as JointName))
+      .find((n) => n);
+    if (!node) return null;
+    // At rest, the root at the origin: the point out at the box's side, level with the joint.
+    node.computeWorldMatrix(true);
+    const at = node.getAbsolutePosition();
+    const out = at.x >= 0 ? view.box.max.x : view.box.min.x;
+    const reach = Vector3.TransformCoordinates(
+      new Vector3(out, at.y, at.z),
+      node.getWorldMatrix().clone().invert(),
+    );
+    return { node, reach };
+  };
+  const ends = [end('left'), end('right')];
+  if (!ends[0] || !ends[1]) return undefined;
+  const pick = (names: readonly string[], want: 'widest' | 'narrowest') => {
+    for (const name of names.filter((n) => clips.has(n))) {
+      const pose = view.wingPose(name, wings, ends as NonNullable<(typeof ends)[0]>[], want);
+      if (pose) return pose;
+    }
+    return null;
+  };
+  // Without a clip to take them from (most of Backstage's flyers have no `fly`), each wing turns
+  // at its shoulder to point out to its side and a little up (`SPREAD`), from wherever its
+  // middle is at rest: the middle of the mesh its bones move. Folded is the wings at rest.
+  const coded = () => {
+    const turns = new Map<JointName, Quat>();
+    for (const side of ['left', 'right'] as const) {
+      const node = joints.get(`${side}WingShoulder` as JointName);
+      if (!node) continue;
+      node.computeWorldMatrix(true);
+      const shoulder = node.getAbsolutePosition();
+      const middle = meshMiddle(node, meshes);
+      if (!middle) continue;
+      // Raised about the model's front-to-back axis, so the wing keeps the way it faces: from
+      // how high its middle is now, seen from the front, to `SPREAD.rise` above level.
+      const sideways = middle.x - shoulder.x;
+      const out = shoulder.x >= 0 ? 1 : -1;
+      if (Math.abs(sideways) < 1e-4) continue;
+      const now = Math.atan2(middle.y - shoulder.y, Math.abs(sideways)) / (2 * Math.PI);
+      const lift = Math.min(Math.max(SPREAD.rise - now, 0), 0.25);
+      if (lift < 1e-3) continue;
+      const q = axisTurns({ x: 0, y: 0, z: 1 }, out * lift);
+      const { x, y, z, w } = node.absoluteRotationQuaternion;
+      const rest = { x, y, z, w };
+      // A turn in the model's axes, as one in the joint's own: R⁻¹ q R, R its turn at rest.
+      turns.set(`${side}WingShoulder` as JointName, mul(conjugate(rest), mul(q, rest)));
+    }
+    return turns.size > 0 ? turns : null;
+  };
+  const atRest = new Map(wings.map((j) => [j, IDENTITY_Q] as const));
+  const spread = pick(['fly'], 'widest') ?? coded();
+  const folded = pick(['idle', 'iddle', 'fly'], 'narrowest') ?? atRest;
+  return spread ? { spread, folded } : undefined;
+}
+
+/**
+ * How high a spread wing's middle is, seen from the front, on a flyer without a `fly` clip: a
+ * twelfth of a turn (30°) above level. A wing is raised at most a quarter turn to get there.
+ */
+export const SPREAD = { rise: 1 / 12 } as const;
+
+/**
+ * The middle, at rest, of the mesh that `node` and the nodes under it move: the vertices whose
+ * heaviest bone is one of them, and any mesh under `node` itself, in the scene (the model at the
+ * origin, unturned). Null if none: Styloo's chicken has wing joints that move none of its mesh.
+ */
+function meshMiddle(node: TransformNode, meshes: readonly AbstractMesh[]): Vector3 | null {
+  const under = new Set<TransformNode>(
+    [node, ...node.getDescendants(false)].map((n) => n as TransformNode),
+  );
+  const sum = Vector3.Zero();
+  let count = 0;
+  for (const mesh of meshes) {
+    const bones = mesh.skeleton?.bones;
+    const positions = mesh.getVerticesData('position');
+    const indices = mesh.getVerticesData('matricesIndices');
+    const weights = mesh.getVerticesData('matricesWeights');
+    if (!positions) continue;
+    mesh.computeWorldMatrix(true);
+    if (!bones || !indices || !weights) {
+      // A mesh the joint carries whole, like a ladybird's wing case.
+      if (!mesh.isDescendantOf(node)) continue;
+      const world = mesh.getWorldMatrix();
+      for (let v = 0; v < positions.length / 3; v++) {
+        const p = new Vector3(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!);
+        sum.addInPlace(Vector3.TransformCoordinates(p, world));
+        count++;
+      }
+      continue;
+    }
+    const mine = new Set(
+      bones.flatMap((b, i) => {
+        const t = b.getTransformNode();
+        return t && under.has(t) ? [i] : [];
+      }),
+    );
+    if (mine.size === 0) continue;
+    const world = mesh.getWorldMatrix();
+    for (let v = 0; v < positions.length / 3; v++) {
+      let best = 0;
+      for (let k = 1; k < 4; k++) if (weights[v * 4 + k]! > weights[v * 4 + best]!) best = k;
+      if (!mine.has(indices[v * 4 + best]!)) continue;
+      const p = new Vector3(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!);
+      sum.addInPlace(Vector3.TransformCoordinates(p, world));
+      count++;
+    }
+  }
+  return count > 0 ? sum.scale(1 / count) : null;
 }
 
 /** What the stage reads from a model's glTF itself: a VRM's nodes, and whether it's VRM 0.x. */

@@ -821,19 +821,20 @@ describe('measure', () => {
 });
 
 describe('a block the stage refuses (S1, 3 Dec)', () => {
-  // The stage can't spread wings yet (`notYet` in its timeline): it refuses the command.
-  const spread = (): Statement => ({
+  // Only a billboard has a back to paint: the stage refuses the command for a penguin. (It used
+  // to be spread wings, until the stage played them.)
+  const refused = (): Statement => ({
     id: id(),
     kind: 'call',
     target: the(PENGUIN),
-    callee: { kind: 'story', name: 'spreadWings' },
-    args: {},
+    callee: { kind: 'story', name: 'setBackPaint' },
+    args: { paint: text('red') },
     details: {},
   });
 
   it('stops play with an error in plain words, and ends, instead of waiting for ever', async () => {
-    const wings = spread();
-    const { events, stage } = await play(withSceneOne([say('hello'), wings, say('never')]), {
+    const block = refused();
+    const { events, stage } = await play(withSceneOne([say('hello'), block, say('never')]), {
       mode: 'rehearse',
     });
     expect(events.find((e) => e.kind === 'error')).toMatchObject({
@@ -850,7 +851,7 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
   it('lets measuring finish, ending in the error, so Export film says why', async () => {
     await settle();
     const timeline = await measure({
-      production: withSceneOne([say('hello'), spread()]),
+      production: withSceneOne([say('hello'), refused()]),
       stage: new FakeStage(),
       port: runtime(),
       seed: 1,
@@ -860,9 +861,9 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
 
   it('names the block it refused when the run is traced, as the check and measuring run it', async () => {
     await settle();
-    const wings = spread();
+    const block = refused();
     const playback = new Playback({
-      production: withSceneOne([say('hello'), wings]),
+      production: withSceneOne([say('hello'), block]),
       stage: new FakeStage(),
       port: runtime(),
       mode: 'rehearse',
@@ -876,7 +877,7 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
       await playback.frame(micros(frame / 30));
     expect(playback.ended()).toBe(true);
     expect(events.find((e) => e.kind === 'error')).toMatchObject({
-      error: { code: 'stage', node: wings.id },
+      error: { code: 'stage', node: block.id },
     });
   });
 });

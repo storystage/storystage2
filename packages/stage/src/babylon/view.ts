@@ -333,6 +333,60 @@ export class ObjectView {
     return ranges.map((r) => r.most - r.least);
   }
 
+  /**
+   * The wings' pose at the frame of a clip where they're widest or narrowest apart: each wing
+   * joint's turn from rest (what the set-up's own turn would be), for "spread wings" and "fold
+   * wings". `ends` are a point each wing carries at its end (a node, or a point `reach` in a
+   * node's own axes), which the span is measured between, across the model. Null if the clip
+   * doesn't move the wings. Call it while the model is at rest, before it's shown; it's left at
+   * rest.
+   */
+  wingPose(
+    name: string,
+    wings: readonly JointName[],
+    ends: readonly { readonly node: TransformNode; readonly reach?: Vector3 }[],
+    want: 'widest' | 'narrowest',
+    samples = 24,
+  ): Map<JointName, Quat> | null {
+    const clip = this.clipsByName.get(name);
+    const bones = this.bones.filter((b) => wings.includes(b.joint));
+    if (!clip || ends.length !== 2 || bones.length === 0) return null;
+    if (!clip.tracks.some((t) => bones.some((b) => b.node === t.node))) return null;
+    const back = new Matrix();
+    let best: { span: number; turns: Map<JointName, Quat> } | null = null;
+    for (let i = 0; i <= samples; i++) {
+      const frame = clip.from + ((clip.to - clip.from) * i) / samples;
+      for (const track of clip.tracks) setTo(track.node, track.property, track.evaluate(frame));
+      refresh(this.root);
+      this.root.getWorldMatrix().invertToRef(back);
+      const [a, b] = ends.map(({ node, reach }) => {
+        refresh(node);
+        const at = reach
+          ? Vector3.TransformCoordinates(reach, node.getWorldMatrix())
+          : node.getAbsolutePosition();
+        return Vector3.TransformCoordinates(at, back);
+      });
+      // Across the model: a wing's tip held high or low doesn't make it wider.
+      const span = Math.hypot(a!.x - b!.x, a!.z - b!.z);
+      if (best && (want === 'widest' ? span <= best.span : span >= best.span)) continue;
+      best = {
+        span,
+        turns: new Map(
+          bones.map(({ joint, node, rest }) => {
+            const q = node.rotationQuaternion ?? Quaternion.FromEulerVector(node.rotation);
+            return [joint, mul(conjugate(rest), quat(q))] as const;
+          }),
+        ),
+      };
+    }
+    for (const [node, rest] of this.rests) {
+      node.position.copyFrom(rest.position);
+      (node.rotationQuaternion ??= Quaternion.Identity()).copyFrom(rest.rotation);
+      node.scaling.copyFrom(rest.scaling);
+    }
+    return best?.turns ?? null;
+  }
+
   show(state: ObjectState, where: Transform, motion: Motion = NO_MOTION): void {
     const { position, rotation, scale } = where;
     this.root.position.set(position.x, position.y, position.z);
