@@ -118,7 +118,7 @@ export interface SceneSpec {
   readonly objects: readonly ObjectSpec[];
   readonly variables?: readonly {
     name: string;
-    type: 'Number' | 'WholeNumber' | 'Text';
+    type: 'Number' | 'WholeNumber' | 'Text' | 'Boolean';
     value: Value;
   }[];
   /** "When the scene starts". */
@@ -329,6 +329,12 @@ export const set =
       value: valueOf(c, value, type, `set ${variable}`),
     };
   };
+/** A scene variable's value, as a condition or a value: `when(variable('sorry'), …)`. */
+export const variable =
+  (name: string): Expr =>
+  (c) =>
+    ref(c, sceneField(c, name));
+
 export const note =
   (text: string): Code =>
   (c) => ({ id: c.mint(), kind: 'comment', text });
