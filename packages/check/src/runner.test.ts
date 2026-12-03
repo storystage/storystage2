@@ -580,3 +580,43 @@ describe('traceScene, the run without the comparison (spec 14, 6.4)', () => {
     expect(run.length).toBeLessThan(micros(30));
   });
 });
+
+describe('a block the stage refuses (S1, 3 Dec)', () => {
+  it('finishes the check, and notes the error on the frame it stopped in', async () => {
+    await settle();
+    const wings: Statement = {
+      id: nodeId('wings1b'),
+      kind: 'call',
+      target: {
+        id: nodeId('wings1r'),
+        kind: 'fieldRef',
+        target: { id: nodeId('wings1s'), kind: 'this' },
+        field: nodeId('scene1p'),
+      },
+      callee: { kind: 'story', name: 'spreadWings' },
+      args: {},
+      details: {},
+    };
+    const progress: [number, number][] = [];
+    const results = await checkScene({
+      production: film({ body: [wings] }),
+      stage: new FakeStage(),
+      startWorker: workers().start,
+      scene: S1,
+      onProgress: (done, total) => progress.push([done, total]),
+    });
+    const items = [...results.values()].flatMap((r) => r.items);
+    expect(items).toContainEqual(
+      expect.objectContaining({
+        words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+      }),
+    );
+    // On one frame, at the block, so Look at goes to it.
+    expect(items.filter((i) => i.kind === 'problem')).toEqual([
+      expect.objectContaining({ outcome: 'flag', node: nodeId('wings1b') }),
+    ]);
+    // The count never passes the frames there are.
+    expect(progress.every(([done, total]) => done <= total)).toBe(true);
+    expect(progress.at(-1)).toEqual([results.size, results.size]);
+  });
+});

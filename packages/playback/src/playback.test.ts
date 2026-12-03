@@ -819,3 +819,64 @@ describe('measure', () => {
     expect(FILM_CAP).toBe(micros(600));
   });
 });
+
+describe('a block the stage refuses (S1, 3 Dec)', () => {
+  // The stage can't spread wings yet (`notYet` in its timeline): it refuses the command.
+  const spread = (): Statement => ({
+    id: id(),
+    kind: 'call',
+    target: the(PENGUIN),
+    callee: { kind: 'story', name: 'spreadWings' },
+    args: {},
+    details: {},
+  });
+
+  it('stops play with an error in plain words, and ends, instead of waiting for ever', async () => {
+    const wings = spread();
+    const { events, stage } = await play(withSceneOne([say('hello'), wings, say('never')]), {
+      mode: 'rehearse',
+    });
+    expect(events.find((e) => e.kind === 'error')).toMatchObject({
+      kind: 'error',
+      scene: 's1',
+      error: { code: 'stage', stageCode: 'bad_argument' },
+      words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+    });
+    expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+    // What came before it played; nothing after it did.
+    expect(said(stage)).toEqual(['hello']);
+  });
+
+  it('lets measuring finish, ending in the error, so Export film says why', async () => {
+    await settle();
+    const timeline = await measure({
+      production: withSceneOne([say('hello'), spread()]),
+      stage: new FakeStage(),
+      port: runtime(),
+      seed: 1,
+    });
+    expect(timeline.end).toMatchObject({ kind: 'error', error: { code: 'stage' } });
+  });
+
+  it('names the block it refused when the run is traced, as the check and measuring run it', async () => {
+    await settle();
+    const wings = spread();
+    const playback = new Playback({
+      production: withSceneOne([say('hello'), wings]),
+      stage: new FakeStage(),
+      port: runtime(),
+      mode: 'rehearse',
+      seed: 1,
+      trace: true,
+    });
+    const events: PlaybackEvent[] = [];
+    playback.on((e) => events.push(e));
+    await playback.start();
+    for (let frame = 1; frame <= 20 * 30 && !playback.ended(); frame++)
+      await playback.frame(micros(frame / 30));
+    expect(playback.ended()).toBe(true);
+    expect(events.find((e) => e.kind === 'error')).toMatchObject({
+      error: { code: 'stage', node: wings.id },
+    });
+  });
+});

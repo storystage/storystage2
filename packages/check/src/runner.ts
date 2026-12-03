@@ -308,6 +308,25 @@ export function numberedLines(production: Production): ReadonlyMap<LineId, Numbe
   return lines;
 }
 
+/**
+ * The frame a run's error stopped it in: the one it happened within, or else the last that had
+ * any time before it; the first frame when none had (the scene stopped at once). `null` with no
+ * error.
+ */
+function stoppedIn(
+  frames: readonly Frame[],
+  spans: ReadonlyMap<FrameId, FrameSpan>,
+  at: Micros | undefined,
+): FrameId | null {
+  if (at === undefined || frames.length === 0) return null;
+  const span = (f: Frame) => spans.get(f.id)!;
+  const within = frames.find((f) => span(f).start <= at && at < span(f).end);
+  const before = [...frames]
+    .reverse()
+    .find((f) => span(f).end > span(f).start && span(f).end <= at);
+  return (within ?? before ?? frames[0]!).id;
+}
+
 /** Compares every frame of one scene with what its run did. */
 function judge(production: Production, scene: SceneId, done: SceneRun): Map<FrameId, CheckResult> {
   const sceneNumber = production.manifest.runningOrder.findIndex((r) => r.scene === scene) + 1;
@@ -326,6 +345,7 @@ function judge(production: Production, scene: SceneId, done: SceneRun): Map<Fram
   const spoken = withBlocks(production, done);
   const lines = numberedLines(production);
   const results = new Map<FrameId, CheckResult>();
+  const stopped = stoppedIn(frames, spans, done.error?.at);
 
   for (const frame of frames) {
     const span: FrameSpan = spans.get(frame.id)!;
@@ -377,6 +397,7 @@ function judge(production: Production, scene: SceneId, done: SceneRun): Map<Fram
           .filter((f) => f.id !== frame.id)
           .map((f) => ({ frameNumber: numberOf(f), span: spans.get(f.id)! })),
         error: done.error,
+        ...(stopped ? { stoppedHere: stopped === frame.id } : {}),
         missing: done.missing,
         silent: done.silent,
         cast: card?.cast ?? [],

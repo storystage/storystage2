@@ -143,6 +143,8 @@ export class Playback {
   private film: Micros = 0;
   /** After a `load`, everything from the worker is the old scene's until `loaded`. */
   private awaitingLoaded = false;
+  /** With `trace`: the blocks the scene has started, on its own clock, to name a refused one. */
+  private started: { readonly node: NodeId; readonly at: Micros }[] = [];
   private waiting: Waiting | null = null;
   /**
    * Whether the scene's code is still running in the worker. A stop, a scene change or an
@@ -279,7 +281,7 @@ export class Playback {
     if (scene === null) return;
     switch (message.type) {
       case 'commands':
-        this.options.stage.schedule(message.commands);
+        if (!this.schedule(message.commands)) break;
         this.reportMissingSounds(scene, message.commands);
         this.player.runtime(message);
         if (message.commands.length > 0)
@@ -293,6 +295,7 @@ export class Playback {
         this.options.stage.watch(message.watches);
         break;
       case 'ran':
+        for (const b of message.blocks) this.started.push(b);
         this.emit({
           kind: 'ran',
           scene,
@@ -316,6 +319,55 @@ export class Playback {
         break;
       default:
     }
+  }
+
+  /**
+   * Gives the stage `commands`. A command the stage refuses (a block it can't do yet, such as
+   * spreading wings) stops play in plain words, as a runtime error does (6.3), so a run that
+   * measures or checks the film ends instead of waiting for ever (S1, 3 Dec). `false` if refused.
+   */
+  private schedule(commands: readonly StageCommand[]): boolean {
+    const { stage } = this.options;
+    try {
+      stage.schedule(commands);
+      return true;
+    } catch (e) {
+      if (!(e instanceof StageError)) throw e;
+      // The stage takes a list whole or not at all, so one at a time finds the one it refused.
+      let refused: StageCommand | undefined;
+      for (const c of commands) {
+        try {
+          stage.schedule([c]);
+        } catch (one) {
+          if (!(one instanceof StageError)) throw one;
+          refused = c;
+          break;
+        }
+      }
+      const at = refused?.start ?? 0;
+      this.fail({
+        type: 'error',
+        error: {
+          code: 'stage',
+          node: this.blockOf(refused),
+          at,
+          stageCode: e.code,
+          detail: e.message,
+        },
+      });
+      return false;
+    }
+  }
+
+  /**
+   * The block a command came from: its own `node` if it carries one, or else the one block a
+   * traced run says started at its time. `null` when that isn't certain.
+   */
+  private blockOf(command: StageCommand | undefined): NodeId | null {
+    if (!command) return null;
+    if ('node' in command && command.node) return command.node;
+    const there = this.started.filter((b) => b.at === command.start);
+    return there.length === 1 ? there[0]!.node : null;
   }
 
   private answer(message: FromRuntime & { type: 'ask' }): void {
@@ -353,7 +405,7 @@ export class Playback {
           this.options.stage.preload(action.setup).catch(() => undefined);
           break;
         case 'stageCommands':
-          this.options.stage.schedule(action.commands);
+          this.schedule(action.commands);
           break;
         case 'crossfade':
           this.emit({
@@ -402,9 +454,13 @@ export class Playback {
       });
       return;
     }
-    stage.schedule(action.commands);
     this.scene = action.scene;
     this.sceneStart = this.film;
+    this.started = [];
+    if (!this.schedule(action.commands)) {
+      this.awaitingLoaded = false;
+      return;
+    }
     port.post({
       type: 'load',
       protocol: RUNTIME_PROTOCOL,
