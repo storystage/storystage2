@@ -13,10 +13,11 @@ Session D keeps this folder. It holds the draft pages for **storystage.org**, an
 | [download.md](download.md) | The apps for each device, and the browser version | Signed builds, store listings and install sizes (WP15.4–15.6, M6) |
 | [set-up.md](set-up.md) | Getting started: a learner on their own, an adult adding the Prompter, a school or club | How the Prompter reaches a whole class (WP24.3, M1); a lock example for each platform (WP15.3); Anthropic on parents holding the key (WP17.5) |
 | [privacy.md](privacy.md) | Publishes Parts 1 and 2 of the privacy notice, `docs/privacy.md` | The date it goes up |
-| [cookies.md](cookies.md) | Cookies: none for visitors; what the browser version stores (19.10) | The analytics tool (19.9) |
+| [cookies.md](cookies.md) | Cookies: none for visitors; what the browser version stores (19.10) | — |
 | [accessibility.md](accessibility.md) | The accessibility statement, for the site and StoryStage (19.10) | The check before launch (19.9) and its date |
-| [safeguarding.md](safeguarding.md) | How StoryStage keeps children safe, and how to raise a concern (19.10) | The named safeguarding contact; DBS checks for pilot visits (19.3) |
-| [terms.md](terms.md) | Terms of use (19.10) | A solicitor's review; the effective date |
+| [safeguarding.md](safeguarding.md) | How StoryStage keeps children safe, and how to raise a concern (19.10) | — (a DBS section returns if checks are in place, 0082) |
+| [terms.md](terms.md) | Terms of use (19.10) | The owner's approval (0082); the effective date |
+| [it-requirements.md](it-requirements.md) | IT requirements, for school IT staff: devices, the addresses StoryStage contacts, where work is kept, installing, the lock and updates (19.10) | The iPad's minimum version, installed sizes and the Windows installer (15.4–15.6); Poly Pizza's addresses (0058); a lock example for each platform (15.3) |
 | [feedback.md](feedback.md) | Feedback and problems: what to send to feedback@storystage.org, and what never to send | — |
 | [credits.md](credits.md) | Who made what StoryStage is built from | The Alice credit wording (CMU's reply, WP17.1); the commissioned cast (WP3.6); the sound shelf's list; the full lists, generated at release |
 | [teacher-guide/](teacher-guide/index.md) | The teacher guide (19.2, merged in #81) | Its own open items |
@@ -79,7 +80,7 @@ The drafts here map onto it like this:
 
 The site makes the same promises as the app, so it has to keep them:
 
-- **No tracking, no adverts, no cookies for visitors.** The only count of visitors is cookieless analytics hosted on the site itself: no identifier carried across visits, no IP addresses kept, and nothing sent elsewhere (decision 0079). With no non-essential cookies, the site needs no cookie banner. (WordPress sets cookies only for people logged in to edit the site.)
+- **No tracking, no adverts, no cookies for visitors.** The only count of visitors is Koko Analytics on the site itself, with its cookie off (0082): no identifier carried across visits, no IP addresses kept, and nothing sent elsewhere (decision 0079). With no non-essential cookies, the site needs no cookie banner. (WordPress sets cookies only for people logged in to edit the site.)
 - **Nothing loaded from third parties:** fonts and images are served from the site itself (the app's fonts are bundled, decision 0031), and there are no embedded videos or social media widgets. Links to other sites are plain links: so are the mailing list's sign-up page and the Screening room's YouTube playlist (0079).
 - **Accessible:** WCAG 2.2 AA, like the app (CLAUDE.md rule 7), with text alternatives for every picture, and a page that works with the keyboard alone.
 - **Plain words:** UK English, short sentences, product terms used exactly (Storyboard, Production stage, Screening room, Backstage, Cast, Props, Set, Backdrops, the Prompter, Rehearse, frame, shot, Talk to type, Speech, Music, Sound FX), and button names as the app shows them. The site is for adults, so it may say "AI" and, once, that Anthropic calls the Claude key an "API key"; the app never does.
@@ -90,7 +91,7 @@ The site makes the same promises as the app, so it has to keep them:
 
 WordPress, Elementor and Bluehost's own plugins can quietly break the rules above. Check, and fix where needed:
 
-1. **Plugins:** no statistics or analytics plugins that set cookies or send data elsewhere (for example Jetpack Stats, Site Kit, MonsterInsights), only the cookieless analytics chosen under 0079; no marketing or chat widgets, nothing that adds a cookie banner. Bluehost installs some plugins by default; review them.
+1. **Plugins:** no statistics or analytics plugins that set cookies or send data elsewhere (for example Jetpack Stats, Site Kit, MonsterInsights), only Koko Analytics, with its cookie switched off (0082); no marketing or chat widgets, nothing that adds a cookie banner. Bluehost installs some plugins by default; review them.
 2. **Elementor:** switch off Google Fonts loading (Elementor › Settings › Advanced) and Font Awesome from a CDN, and host the fonts on the site.
 3. **Theme:** no Google Fonts or other external loads in the theme.
 4. **Comments, emojis and embeds:** comments off; WordPress's emoji and oEmbed scripts off if they load from elsewhere.
@@ -102,4 +103,3 @@ The site isn't connected to WPVibe yet; connecting it is a one-click authorisati
 
 - The contact address for the site (privacy questions, problem reports, schools): **feedback@storystage.org** (decision 0063; live since 28 Nov 2026).
 - Connecting `storystage.org` to WPVibe, and setting up the `app.storystage.org` subdomain on Bluehost, when the first pages and builds are ready.
-- The mailing-list service (19.11) and the cookieless analytics (0079).

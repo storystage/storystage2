@@ -684,13 +684,14 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [x] 7.15 **Copy and paste of blocks (0075)** in both code editors, before the editor study (19.5). S5. **In Blocks (#611, 21 Nov) and in Tiles.** (C)
 - [x] 7.16 **The Pose panel's drag (0073):** the hand and foot handles of 5.9 in the scene view's Pose panel; one drag is one undo step. S5. **Built (26 Nov, this PR): Pose on the stage, a drag as one step, Esc, a tap choosing the joint, and Hands and feet by keys.** (C)
 - [x] 7.17 **Sound in the studio (0076):** Done 29 Nov, with the shelf looked at with its 211 sounds (#828).
-- [ ] 7.18 **Values a learner can work out (the owner's choice of 2 Dec 2026, on S6's cards, from D's use case 9 "A scene that answers back"):** before the pilot, in both code editors. Without them, the curriculum mapping's Strong ratings for working with variables (EN-CO-KS2-2; Scotland TCH 2-14a, 2-15a) would fall to Partial.
-    - **Maths and tests, as Alice offers them:** a number value's menu has + − × ÷ and remainder, and a true-or-false value's menu has = ≠ < ≤ > ≥, and, or and not, each then asking for its sides as a dropped block asks for its values. The program, the runtime and the text view already have them (spec 01). S6: the shared menus (`cascadeFor`, `emptySlots`) and Tiles; S5: Blocks.
-    - **A scene variable:** "Add a scene variable…" (a name, what it holds, its starting value), kept between runs of a listener; any method or listener reads it and sets it. The program and the runtime already have fields with a starting value (`FieldDecl.initial`). S6: the shared edits and menus; S5: the button and dialog in the studio. **Built (2 Dec): the shared edits (S6, #912), and in the studio New's Scene variable… with its dialog and a Scene variables menu beside New for Change what it starts as, Rename and Remove (S5), in D's words.**
-    - **A random whole number:** "random whole number from {a} to {b}", both ends included, from the run's seed (Story API 0.13.0, S6).
     - **the Sound view:** a scene's music on a timeline: where it starts, its trim, fades, loop and volume, on the Music track; a clip can carry on over a scene cut until another starts (S5). **Built (25 Nov): the volumes (#686), the timeline with Add music… and the cue controls (#688), and dragging on it (#692); the timing from Rehearse (#713, #714, #727); and Rehearse playing the music and sounds (28 Nov, on S3's #728), with the music quieter under speech (28 Nov, on S2's #731 and S3's #740); the playhead following Rehearse (29 Nov).**
     - **the trim dialog on import:** a waveform with start and end handles, set once (S5). **Built (23 Nov), with Sounds in this film to reach it; where the sound came from, asked in it and changed from Sounds in this film (29 Nov, on S4's #751);**
     - **`playAudio`'s choice of sound:** in Blocks (S5), and in Tiles (S6). **Built in both (24 Nov): the studio gives both editors and the shared cascade the film's imported sounds by name; in Blocks a sound is a chip with ▾.**
+- [x] 7.18 **Values a learner can work out (the owner's choice of 2 Dec 2026, on S6's cards, from D's use case 9 "A scene that answers back"):** before the pilot, in both code editors. Without them, the curriculum mapping's Strong ratings for working with variables (EN-CO-KS2-2; Scotland TCH 2-14a, 2-15a) would fall to Partial.
+    - **Maths and tests, as Alice offers them:** a number value's menu has + − × ÷ and remainder, and a true-or-false value's menu has = ≠ < ≤ > ≥, and, or and not, each then asking for its sides as a dropped block asks for its values. The program, the runtime and the text view already have them (spec 01). S6: the shared menus (`cascadeFor`, `emptySlots`) and Tiles; S5: Blocks.
+    - **A scene variable:** "Add a scene variable…" (a name, what it holds, its starting value), kept between runs of a listener; any method or listener reads it and sets it. The program and the runtime already have fields with a starting value (`FieldDecl.initial`). S6: the shared edits and menus; S5: the button and dialog in the studio. **Built (2 Dec): the shared edits (S6, #912), and in the studio New's Scene variable… with its dialog and a Scene variables menu beside New for Change what it starts as, Rename and Remove (S5), in D's words.**
+    - **A random whole number:** "random whole number from {a} to {b}", both ends included, from the run's seed (Story API 0.13.0, S6).
+    - **Done 2 Dec, in both code editors:** maths and tests in a value's menu (#910, #913, with S5's Blocks side), scene variables (#912, and S5's Scene variable… dialog and menu in #916), and the random whole number (#908). Use case 9 no longer waits on them (#918).
 
     (C)
 
@@ -996,6 +997,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
         - The global kit from the brand pack: colours, buttons, and Poppins and Inter served from the site itself.
         - The header: logo, six links, the Download button and a skip link.
         - The footer: four columns, GitHub, the news sign-up link, and the legal line (0080).
+        - **Visit counting:** Koko Analytics, with its cookie switched off (0082).
         - The homepage's sections, each saved as a template.
         - The hero's animated logo, which stops when the visitor asks for reduced motion.
     - **Before launch:**
@@ -1005,7 +1007,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
         - the largest paint under 2.5 s on 4G;
         - every claim matching the release.
     - **Elementor Pro** only if the free header and footer fall short. (U)
-- [ ] 19.10 **Policy pages, reviewed before launch** (0079). Children will visit the site, so the ICO's Children's code applies: sign-ups are for adults, and nothing tracks visitors. (C drafts; U approves, with advice where needed)
+- [ ] 19.10 **Policy pages, reviewed before launch** (0079). Children will visit the site, so the ICO's Children's code applies: sign-ups are for adults, and nothing tracks visitors. (C drafts; U approves. The owner reviews the terms without a solicitor for now, 0082)
     - The privacy notice (17.4) and the DPIA (17.3), brought up to date for the mailing-list service, the cookieless analytics and the Screening room playlist.
     - A short cookie statement.
     - An accessibility statement.
@@ -1014,7 +1016,10 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - IT requirements.
     - Sensonido Ltd's registration with the ICO (the data protection fee), covering StoryStage's processing (0080). (U)
 - [ ] 19.11 **Mailing list** (0079): one list, or a group each, for pilot interest, news and the release date. The site links to the service's own sign-up page and never embeds its form. (U chooses the service; C writes the sign-up words and the privacy text)
-    - The owner chooses the service, checking its processor terms, where it keeps data, and double opt-in.
+    - **Mailchimp** (0082). Before the first sign-up, the owner:
+        - accepts its data processing terms, and checks the safeguard for UK data (the list is kept in the US);
+        - turns on double opt-in;
+        - turns off open and click tracking.
 - [ ] 19.12 **The Screening room playlist** (0079). (C drafts; U curates)
     - A page for teachers and families: how to publish a film on a school's or a parent's YouTube channel, with the permission of parents or guardians and teachers (YouTube's age rules apply); what to leave out of the film, its title and its description (full names and other personal details); how to send the link; and how to ask for a film to come off the playlist.
     - The project's checklist for adding a film.

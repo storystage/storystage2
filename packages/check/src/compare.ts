@@ -94,6 +94,12 @@ export interface FrameRun {
     readonly node: NodeId | null;
     readonly words: string;
   } | null;
+  /**
+   * The runner's word on where the error goes: the frame the run stopped in has it, even at the
+   * frame's very end, as when a block the stage refuses stops the scene before any frame has had
+   * time. Without it, a frame has the error if it happened within the frame.
+   */
+  readonly stoppedHere?: boolean;
   readonly missing: readonly Missing[];
   /**
    * The scene's sounds that played silent, because the film hasn't got them. Optional, so a
@@ -450,7 +456,10 @@ export function compareFrame(run: FrameRun): CheckItem[] {
   );
 
   // Problems while it runs.
-  if (run.error && run.error.at >= run.span.start && run.error.at < run.span.end)
+  if (
+    run.error &&
+    (run.stoppedHere ?? (run.error.at >= run.span.start && run.error.at < run.span.end))
+  )
     add({
       id: 'problem',
       kind: 'problem',

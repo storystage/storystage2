@@ -177,6 +177,7 @@ function samePanel(a: PanelProps, b: PanelProps): boolean {
     a.type === b.type &&
     a.target === b.target &&
     a.tab === b.tab &&
+    a.lines === b.lines &&
     a.controls === b.controls &&
     a.onTarget === b.onTarget &&
     a.onTab === b.onTab &&

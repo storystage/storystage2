@@ -9,7 +9,9 @@
 import * as Blockly from 'blockly/core';
 import * as BlocklyEnglish from 'blockly/msg/en';
 import {
+  applyEdits,
   copyNode,
+  EditRefused,
   idMinter,
   indexProgram,
   isStatement,
@@ -48,7 +50,14 @@ import {
 } from '@storystage/editor-contract';
 import { changeFor, detailPlace, menuFor, type MenuAction } from './blockMenu.ts';
 import { defineBlocks } from './definitions.ts';
-import { dropFromPalette, freshIn, holdsKnown, type AskRequest, type Fresh } from './drops.ts';
+import {
+  askSides,
+  dropFromPalette,
+  freshIn,
+  holdsKnown,
+  type AskRequest,
+  type Fresh,
+} from './drops.ts';
 import { ADD_DETAIL_INPUT, AddDetailField } from './addDetail.ts';
 import { dragsAlone } from './drag.ts';
 import { editsFor } from './gestures.ts';
@@ -720,18 +729,63 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     const asks = addItemAsk(host.program(), list);
     if (!asks) return;
     asking = true;
-    let answer: Expression | null;
+    let value: Expression | null = null;
     try {
-      answer = await options.ask({ program: host.program(), ...asks, anchor });
+      const answer = await options.ask({ program: host.program(), ...asks, anchor });
+      const at = host && indexProgram(host.program()).get(list)?.node;
+      if (answer && at?.kind === 'arrayOf')
+        value = await whole(
+          answer,
+          (v, program) => itemChange(program, list, at.items.length, v, options),
+          anchor,
+        );
     } finally {
       asking = false;
     }
-    if (!answer || !host) return;
+    if (!value || !host) return;
     const program = host.program();
     const at = indexProgram(program).get(list)?.node;
     if (at?.kind !== 'arrayOf') return;
-    const value = withNewIds(answer, idMinter(program));
     applyChange(itemChange(program, list, at.items.length, value, options), list);
+  }
+
+  /**
+   * An answer from a value menu made whole: the program's own ids, and for one of the maths and
+   * tests ("??? + ???", 7.18) its sides asked for in turn at `anchor`, as a drop's are, each in
+   * a program showing it where `change` puts it. `null` for Escape at a side, or when it can't
+   * go there, which is said.
+   */
+  async function whole(
+    answer: Expression,
+    change: (value: Expression, program: Program) => MenuChange,
+    anchor: Element | null,
+  ): Promise<Expression | null> {
+    const ask = options.ask;
+    if (!host || !ask) return null;
+    const program = host.program();
+    const mint = idMinter(program);
+    let refused: string | null = null;
+    const value = await askSides(
+      withNewIds(answer, mint),
+      (v) => {
+        const made = change(v, program);
+        if (!made.ok) {
+          refused = made.reason;
+          return null;
+        }
+        try {
+          return applyEdits(program, made.edits);
+        } catch (e) {
+          if (!(e instanceof EditRefused)) throw e;
+          refused = e.reason;
+          return null;
+        }
+      },
+      (request) => ask({ ...request, anchor }),
+      mint,
+    );
+    if (refused !== null) host?.announce(refused);
+    return value;
   }
 
   /** A shared change, applied as one step and said aloud, then the method drawn again. */
@@ -800,11 +854,17 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
           label: STORY[`detail.${action.detail}`] ?? action.detail,
           anchor,
         });
+        if (answer)
+          answer = await whole(
+            answer,
+            (v, program) => changeFor(program, node, action, v, options),
+            anchor,
+          );
       } finally {
         asking = false;
       }
       if (!answer || !host) return;
-      value = withNewIds(answer, idMinter(host.program()));
+      value = answer;
     }
     // The editor's words, so a label names a sound by its name (S6's #788).
     const change = changeFor(host.program(), node, action, value, options);
