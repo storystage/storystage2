@@ -95,7 +95,7 @@ export const whoTookTheApple: StarterSpec = {
         call('apple', 'setOpacity', [0], { duration: 1 }, 'f1-2'),
         call('cook', 'turnToFace', ['camera'], {}, 'f1-2'),
         call('camera', 'frameShot', ['medium', 'cook'], {}, 'f1-3'),
-        call('cook', 'showExpression', ['sad'], {}, 'f1-3'),
+        call('cook', 'showExpression', ['surprised'], {}, 'f1-3'),
         call('cook', 'say', ['My apple has gone!'], {}, 'f1-3'),
         call('cook', 'delay', [1], {}, 'f1-3'),
       ],
@@ -121,7 +121,7 @@ export const whoTookTheApple: StarterSpec = {
         },
         {
           name: 'f1-3',
-          caption: 'The cook was sad.',
+          caption: 'The cook was surprised.',
           shot: 'medium',
           seconds: 3,
           sketches: [{ object: 'cook', x: 0.5, y: 0.5, scale: 1.8, facing: 'front' }],
