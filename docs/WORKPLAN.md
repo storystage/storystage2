@@ -997,6 +997,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
         - The global kit from the brand pack: colours, buttons, and Poppins and Inter served from the site itself.
         - The header: logo, six links, the Download button and a skip link.
         - The footer: four columns, GitHub, the news sign-up link, and the legal line (0080).
+        - **Visit counting:** Koko Analytics, with its cookie switched off (0082).
         - The homepage's sections, each saved as a template.
         - The hero's animated logo, which stops when the visitor asks for reduced motion.
     - **Before launch:**
@@ -1006,7 +1007,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
         - the largest paint under 2.5 s on 4G;
         - every claim matching the release.
     - **Elementor Pro** only if the free header and footer fall short. (U)
-- [ ] 19.10 **Policy pages, reviewed before launch** (0079). Children will visit the site, so the ICO's Children's code applies: sign-ups are for adults, and nothing tracks visitors. (C drafts; U approves, with advice where needed)
+- [ ] 19.10 **Policy pages, reviewed before launch** (0079). Children will visit the site, so the ICO's Children's code applies: sign-ups are for adults, and nothing tracks visitors. (C drafts; U approves. The owner reviews the terms without a solicitor for now, 0082)
     - The privacy notice (17.4) and the DPIA (17.3), brought up to date for the mailing-list service, the cookieless analytics and the Screening room playlist.
     - A short cookie statement.
     - An accessibility statement.
@@ -1015,7 +1016,10 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - IT requirements.
     - Sensonido Ltd's registration with the ICO (the data protection fee), covering StoryStage's processing (0080). (U)
 - [ ] 19.11 **Mailing list** (0079): one list, or a group each, for pilot interest, news and the release date. The site links to the service's own sign-up page and never embeds its form. (U chooses the service; C writes the sign-up words and the privacy text)
-    - The owner chooses the service, checking its processor terms, where it keeps data, and double opt-in.
+    - **Mailchimp** (0082). Before the first sign-up, the owner:
+        - accepts its data processing terms, and checks the safeguard for UK data (the list is kept in the US);
+        - turns on double opt-in;
+        - turns off open and click tracking.
 - [ ] 19.12 **The Screening room playlist** (0079). (C drafts; U curates)
     - A page for teachers and families: how to publish a film on a school's or a parent's YouTube channel, with the permission of parents or guardians and teachers (YouTube's age rules apply); what to leave out of the film, its title and its description (full names and other personal details); how to send the link; and how to ask for a film to come off the playlist.
     - The project's checklist for adding a film.

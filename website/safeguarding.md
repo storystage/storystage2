@@ -39,17 +39,13 @@ The Screening room on this website is a StoryStage playlist on YouTube. Films ge
 - **The site collects nothing from children.** Sign-ups to our mailing list are for adults, and are made on our mailing-list service's own page.
 - **No cookies, tracking or adverts for visitors.** See [Privacy](privacy.md) and [Cookies](cookies.md).
 
-## People who work with schools
-
-**[Open: anyone from the StoryStage project who visits a school or works with pupils during the pilot holds a current enhanced DBS check (or PVG in Scotland, AccessNI in Northern Ireland), and follows the school's own safeguarding procedures. To confirm before the pilot (19.3).]**
-
 ## Raise a concern with us
 
 If something in StoryStage worries you, email **[feedback@storystage.org](mailto:feedback@storystage.org)**. That includes something the Prompter said, a model, a sound, or a film on our playlist. Tell us what happened and where, but please **don't send pupils' names, photos or films that identify them**.
 - **We reply to safeguarding concerns as a priority, within 2 working days.**
 - **A concern about a specific child:** please also follow your own safeguarding procedure. We can't act for your school.
 
-**Our safeguarding contact:** **[Open: the named person responsible for safeguarding at Sensonido Ltd, for StoryStage.]**
+**Our safeguarding contact:** Andrew Dakers, at [feedback@storystage.org](mailto:feedback@storystage.org).
 
 StoryStage is a not-for-profit initiative of Sensonido Ltd.
 

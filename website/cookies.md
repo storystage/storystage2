@@ -11,7 +11,7 @@ order: 7
 ## This website
 
 - **No cookies for visitors.** We don't use advertising, tracking or social media cookies.
-- **Counting visits without cookies.** We count how many people visit each page with a tool that runs on our own site. It stores nothing on your device and doesn't recognise you from one visit to the next. See [Privacy](privacy.md). **[Open: the tool, chosen with the site build (19.9).]**
+- **Counting visits without cookies.** We count how many people visit each page with Koko Analytics, which runs on our own site, with its cookie switched off. It stores nothing on your device and doesn't recognise you from one visit to the next. See [Privacy](privacy.md).
 - **Nothing from other companies.** Fonts and pictures come from this site. We don't embed videos or social media. Links to other sites, such as our mailing-list service's sign-up page and the Screening room's playlist on YouTube, are plain links. Those sites set their own cookies under their own policies once you go there.
 - **People who edit the site.** WordPress sets cookies only for us, when we log in to edit pages.
 

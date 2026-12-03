@@ -43,8 +43,8 @@ StoryStage is designed to process almost everything **on the device**. There are
 | F16 | **Mixed-reality films** | Video from the camera, with the performance on top | An MP4 on the device | After the release candidate (22.8); off unless the teacher sets `ar.recording` | Later |
 | F18 | **The class list** | Pupils' first names, or a word and a picture, that open their folders | The device only, in the app's data. **Never** in a production, an export or a study log (threat PS3) | When a teacher sets up a class (screen 11) | Decided (0065); building (24.4) |
 | F17 | **AR packs** | 3D files of the production, with credits | Shared as the school chooses (a website, Drive or OneDrive links) | After the release candidate (22.9) | Later |
-| F19 | **The mailing list** | An adult's email address (and a name if they give it), which lists they joined (pilot interest, news, the release date), and when they agreed | **Leaves the device:** the mailing-list service the owner chooses (19.11), as processor. Signing up happens on the service's own page, linked from storystage.org, never embedded (0079) | When an adult signs up | Planned (19.11); the service not yet chosen |
-| F20 | **Site statistics** | Counts of page views, with the page, the referring site and the kind of device; no cookies, no identifier across visits, IP addresses not stored | On `storystage.org` itself, self-hosted; nothing sent to a third party (0079) | When anyone visits | Planned (19.9); the tool not yet chosen |
+| F19 | **The mailing list** | An adult's email address (and a name if they give it), which lists they joined (pilot interest, news, the release date), and when they agreed | **Leaves the device:** Mailchimp (Intuit, United States), as processor (0082). Signing up happens on Mailchimp's own page, linked from storystage.org, never embedded (0079). Double opt-in on; open and click tracking off | When an adult signs up | Planned (19.11); Mailchimp chosen (0082) |
+| F20 | **Site statistics** | Counts of page views, with the page, the referring site and the kind of device; no cookies, no identifier across visits, IP addresses not stored | On `storystage.org` itself: Koko Analytics, a WordPress plugin keeping its counts in the site's database, with its cookie off; nothing sent to a third party (0079, 0082) | When anyone visits | Planned (19.9); Koko Analytics chosen (0082) |
 | F21 | **The Screening room playlist** | A link to a film a school or family has published on YouTube, in an email to the feedback address; the film's public title, description and pictures | The feedback mailbox (as F9); the link added to a StoryStage playlist on YouTube, under Google's terms. The project never holds the film (0079) | When someone sends a link | Planned (19.12) |
 
 **Never collected or sent anywhere:** location; contacts; device identifiers; advertising identifiers; usage analytics; crash reports sent automatically; camera images or audio to the Prompter (rule 3); anything to a StoryStage server (there is none).
@@ -95,7 +95,7 @@ StoryStage is designed to process almost everything **on the device**. There are
 | **A parent** using StoryStage at home | Likely within the household exemption | Their own family's use |
 | **The StoryStage project:** Sensonido Ltd, a company registered in England (03929456), whose not-for-profit initiative StoryStage is (decision 0080) | Controller | The website (F13), update checks (F11), the feedback mailbox (F9), and the editor study's data once received (F8) |
 | **The StoryStage project** | Designer and provider | The design of everything else. It receives none of that data, but it decides what the app does with it, so it carries the duty to build privacy in: this DPIA |
-| **The mailing-list service** (to be chosen, 19.11) | Processor | F19 |
+| **Mailchimp (Intuit Inc.)**, the mailing-list service (0082) | Processor | F19 |
 | **Google (YouTube)** | Independent controller of the films published on its service, and of the playlist page | F21 |
 | **Bluehost (Newfold Digital), GitHub (Microsoft)** | Processors or independent controllers of their own logs, per their terms | GitHub: F5 (the optional model) and F11; Bluehost: F13, and forwarding the project's email (F9) |
 | **Microsoft (Microsoft 365)** | The project's processor, under Microsoft's Products and Services Data Protection Addendum | F9: the mailbox that holds feedback emails, and the code of conduct's reports |
@@ -176,11 +176,11 @@ Because StoryStage holds nothing centrally, most rights are exercised **on the d
 - **GitHub** (US) for update checks: IP addresses only.
 - **Bluehost:** **to check** where it hosts `storystage.org` (Q8).
 - **Microsoft 365:** **to check** where the project's mailbox is stored (the tenant's data location, Q8).
-- **The mailing-list service:** **to check** when chosen (19.11): where it keeps data, and the transfer mechanism if outside the UK.
+- **Mailchimp (F19):** keeps the list in the United States. **To check** before the first sign-up (0082): Mailchimp's data processing terms, and the safeguard they rely on for UK data (the UK Extension to the EU–US Data Privacy Framework, or the UK's transfer addendum). The owner accepts the terms.
 
 ### 4.7 Processors and suppliers
 
-Each must be named in the privacy notice: the mailing-list service (F19) once chosen, YouTube (F21), Anthropic (F2), Bluehost (F13, and forwarding email), Microsoft 365 (the feedback mailbox, F9), GitHub (F11), Poly Pizza only if search is switched on (F14), and Google or Microsoft only as the school's own storage, when a teacher collects work there (F1).
+Each must be named in the privacy notice: Mailchimp (F19), YouTube (F21), Anthropic (F2), Bluehost (F13, and forwarding email), Microsoft 365 (the feedback mailbox, F9), GitHub (F11), Poly Pizza only if search is switched on (F14), and Google or Microsoft only as the school's own storage, when a teacher collects work there (F1).
 
 ## 5. Risks
 
@@ -231,7 +231,7 @@ Likelihood and severity before the measures in section 6: **remote**, **possible
 | R15 | No tool can write the logline, synopsis or script (spec 04 §3.4); the story coach only asks; plan before change; the teacher levels | S7 | Low |
 | R16 | Autosave and backups (8.4); Collect and Hand back; Settings shows when work was last collected (PS4) | S4, S8 | Low |
 | R17 | **Accepted** (0065, PS2), and said plainly to schools: folders stop slips and casual looking, not a determined pupil reading files on a shared desktop login. Per-pupil sign-in on the device removes it; the teacher guide recommends it where the school has it | Owner, D | Medium (accepted) |
-| R18 | Sign-ups say they are for adults; double opt-in; the service's page is linked, not embedded, so nothing loads on the site; the privacy notice names the service; a processor agreement with it (19.11) | Owner | Low |
+| R18 | Sign-ups say they are for adults; double opt-in; open and click tracking off (0082); Mailchimp's page is linked, not embedded, so nothing loads on the site; the privacy notice names the service; a processor agreement with it (19.11) | Owner | Low |
 | R19 | The Screening room page asks for permission from parents or guardians and teachers, and for no full names or other personal details in the film, its title or description; the project checks each film against a checklist before adding it (19.12), and removes it on request; the site links to the playlist and never embeds it | Owner, D | Low |
 
 ### 6.2 Transparency (Children's code standard 4)
