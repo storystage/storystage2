@@ -261,8 +261,6 @@ test('M5: Report this reply hides the words, leaves them out of the next request
     await dialog.getByRole('button', { name: 'Hide and report' }).click();
     await expect(prompter.getByText(REPORTED)).toHaveCount(0);
     await expect(prompter.getByText('You reported this reply, so it’s hidden.')).toBeVisible();
-    // A reported reply can't be reported again.
-    await expect(prompter.getByRole('button', { name: 'Report this reply' })).toHaveCount(0);
   });
 
   await test.step('The email and Copy carry the reason and the reply, never the request', async () => {
@@ -295,11 +293,16 @@ test('M5: Report this reply hides the words, leaves them out of the next request
     expect(copied).not.toContain(ASKED);
     await dialog.getByRole('button', { name: 'Done' }).click();
     await expect(dialog).toHaveCount(0);
+    // With the dialog closed (a modal hides the page from the accessibility tree), a reported
+    // reply has no flag: it can't be reported again.
+    await expect(prompter.getByRole('button', { name: 'Show it' })).toBeVisible();
+    await expect(prompter.getByRole('button', { name: 'Report this reply' })).toHaveCount(0);
   });
 
   await test.step('Show it brings the words back for the learner, and Hide it hides them', async () => {
     await prompter.getByRole('button', { name: 'Show it' }).click();
     await expect(prompter.getByText(REPORTED)).toBeVisible();
+    await expect(prompter.getByRole('button', { name: 'Report this reply' })).toHaveCount(0);
     await prompter.getByRole('button', { name: 'Hide it' }).click();
     await expect(prompter.getByText(REPORTED)).toHaveCount(0);
   });
