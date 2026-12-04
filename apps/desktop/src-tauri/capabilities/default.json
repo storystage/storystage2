@@ -8,6 +8,7 @@
     "allow-app-version",
     "allow-backstage-folder",
     "allow-open-link",
+    "allow-open-report-email",
     "allow-prompter-send",
     "allow-prompter-cancel",
     "allow-prompter-status",
