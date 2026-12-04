@@ -72,7 +72,7 @@ export const VOICES_CREDIT: FilmCreditLine = {
  */
 export const VOICE_TRAINING_CREDITS: readonly FilmCreditLine[] = [
   {
-    text: "Trained in part on readings by TV Nishi-Nippon's announcers, from Koniwa",
+    text: 'Trained in part on readings by TV Nishi-Nippon’s announcers, from Koniwa',
     licence: LICENCE_LINKS['CC-BY-3.0']!,
   },
   {

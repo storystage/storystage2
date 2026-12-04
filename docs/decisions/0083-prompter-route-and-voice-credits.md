@@ -15,7 +15,7 @@
 2. **The voices' training recordings are credited in every voiced film, as well as in `NOTICE` and the About screen.**
    - **Why:** Kokoro-82M was trained in part on two sets of recordings under CC BY licences (its model card).
    - **The lines:** under **Voices** in the film's credits, after "Kokoro-82M by hexgrad", each with its licence's address:
-     - "Trained in part on readings by TV Nishi-Nippon's announcers, from Koniwa", under CC BY 3.0 (Koniwa's `tnc` series);
+     - "Trained in part on readings by TV Nishi-Nippon’s announcers, from Koniwa", under CC BY 3.0 (Koniwa's `tnc` series);
      - "Trained in part on the SIWIS French Speech Synthesis Database by Junichi Yamagishi, Pierre-Edouard Honnet, Philip Garner and Alexandros Lazaridis", under CC BY 4.0 (University of Edinburgh, https://doi.org/10.7488/ds/1705).
 
 ## Consequences

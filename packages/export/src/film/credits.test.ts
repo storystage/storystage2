@@ -128,7 +128,7 @@ describe('filmCredits', () => {
       },
       // Its CC BY training recordings (the owner's choice of 4 Dec 2026).
       {
-        text: "Trained in part on readings by TV Nishi-Nippon's announcers, from Koniwa",
+        text: 'Trained in part on readings by TV Nishi-Nippon’s announcers, from Koniwa',
         licence: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
       },
       {
