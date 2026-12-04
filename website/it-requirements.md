@@ -81,7 +81,7 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
   - **iPad:** managed app configuration;
   - **Chromebook and Android:** managed configuration through managed Google Play.
 - **If the lock can't be read,** the Prompter stays off. Every setting is listed in [Getting started](set-up.md#the-school-lock). **[Open: a ready-made example for each platform, with the release (15.3).]**
-- **The Windows installer:** **[Open: the installer's type, whether it needs an administrator, and its code signing, with the signed build (15.4).]**
+- **The Windows installer:** an MSI, for deploying through device management such as Intune, and a setup .exe for a single computer. Both, and every program file they install, are signed by **Sensonido Limited** with a timestamp, so you can check the publisher before allowing it. **[Open: whether each installer needs an administrator, with the signed build (15.4).]**
 
 ## Updates
 
