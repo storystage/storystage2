@@ -53,7 +53,7 @@ The ages are a guide. A younger class can watch any of them, and an older class 
   - Add another sea creature who gives directions.
   - Why does the narwhal head north at the end? (It's an Arctic animal, and kelp grows in cool water near coasts.)
 - **The Longship Comes Home** (repetition, paths; the Vikings):
-  - Find the **count up to** loop that rows the ship. Change how many times it repeats, and predict where the ship ends up.
+  - Find the **count up to** loop. What does it repeat? Change how many times, and predict what will be different.
   - The longship sails home along a **smooth curve**. Change it to a straight line, and say which looks more like a real voyage, and why.
   - Find what happens at the same time in **do together**, and add one more thing to it.
   - What news of a new land might the crew bring home? Find out where the Vikings sailed, and write a scene for the news.
