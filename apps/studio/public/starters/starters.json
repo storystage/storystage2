@@ -33,5 +33,12 @@
     "ages": [7, 11],
     "logline": "A narwhal guides a lost shark home through a kelp forest.",
     "picture": "under-the-waves.webp"
+  },
+  {
+    "id": "longship",
+    "title": "The Longship Comes Home",
+    "ages": [8, 11],
+    "logline": "A Viking crew rows home with news of a new land.",
+    "picture": "longship.webp"
   }
 ]

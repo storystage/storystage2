@@ -1,6 +1,7 @@
 /** Every story starter, in the order New film offers them (16.10). */
 import type { StarterSpec } from './build.ts';
 import { grannysVisitor } from './starters/grannys-visitor.ts';
+import { longship } from './starters/longship.ts';
 import { owlAndTheKey } from './starters/owl-and-the-key.ts';
 import { splashdown } from './starters/splashdown.ts';
 import { underTheWaves } from './starters/under-the-waves.ts';
@@ -12,4 +13,5 @@ export const STARTERS: readonly StarterSpec[] = [
   whoTookTheApple,
   splashdown,
   underTheWaves,
+  longship,
 ];
