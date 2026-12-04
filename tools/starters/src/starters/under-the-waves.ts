@@ -14,10 +14,8 @@ import { call, count, together, type ObjectSpec, type StarterSpec } from '../bui
 const NARWHAL = backstageId('sketchfab/Swimmer/narwhal');
 const SHARK = backstageId('sketchfab/Swimmer/shark');
 const WHALE = backstageId('sketchfab/Swimmer/humpback-whale');
-// S4's kelp and starfish (poly-google/Prop/kelp, sketchfab/Swimmer/happy-starfish) are on their
-// way to Backstage (0081); until they're pinned, stand-ins of their size.
-const KELP = { standIn: 'kelp', size: { x: 0.8, y: 2.5, z: 0.8 } };
-const STARFISH = { standIn: 'starfish', size: { x: 0.35, y: 0.4, z: 0.12 } };
+const KELP = backstageId('poly-google/Prop/kelp');
+const STARFISH = backstageId('sketchfab/Swimmer/happy-starfish');
 const rock = (letter: string) => backstageId(`kaykit-forest/Prop/rock-3-${letter}`);
 
 /** Rocks on the sea floor, behind and beside where the swimmers are. */

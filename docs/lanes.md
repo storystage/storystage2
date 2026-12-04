@@ -128,7 +128,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S3 Stage and Story API procedures
 - In review:
-  - Nothing.
+  - 4 Dec (this PR; after S4's #986, decision 0081, 16.10): **Under the Waves' kelp and starfish are Backstage's own**: the stand-ins give way to `poly-google/Prop/kelp` and `sketchfab/Swimmer/happy-starfish`, and Splashdown's New film picture shows the command module level, as #986's build stands it. Under the Waves, Splashdown and Who Took the Apple? were exported again on the new Backstage: "Every frame matches its storyboard" for each.
 - Merged:
   - 1 Nov (#114, #115, #117, #118, #119): **WP5a, the stage core (5.1 to 5.5)**: the Babylon.js stage in `@storystage/stage/babylon`, on one pure timeline it shares with `FakeStage`; Alice's 20 starting templates, her lighting and fog; glTF models, joints, opacity, paint, stand-ins; the camera, markers, picking, keys and collisions; live play and a fixed time step; reference scenes in `tests/scenes/`. The stage README says how to use it.
   - 8 Nov (#132, #134, #136): **WP4b, the Story API on the stage (4.3)**: the stage contract for WP4.3 (spec 02 section 9), the stage doing all of it, and `STORY_LIBRARY`, a block for every catalog entry the stage runs. WP4's done-when is a test: every block on every class, against the stage.
@@ -214,7 +214,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 - Blocked on:
   - The reference iPad (#6): whether Safari's `decodeAudioData` trims a shelf MP3's encoder delay and padding by its LAME tag, as Chrome and Edge do. If not, a shelf loop gains about 50 ms of near-silence at each repeat there, and S4's build would write an `iTunSMPB` comment too (S3's review of #779).
   - Owner: a run of `stage/device.html` (about five minutes, checklist row 3a) on the Chromebook, which is here, and later on the reference iPad (#6, not yet chosen). Its results give WP5's 30 fps check, 5.6's budget and 5.8's cost (5.6 and 5.8 stay unticked until then), the cost of view and occlusion events (decision 0051), and of a crossfade's two scenes. Spike 1.2's go is S1's.
-- Next: **WP16f**'s three starters are on main (#965, #966, #967). When S4's Backstage build with the kelp, the starfish and an upright command module is pinned, S3 swaps Under the Waves' stand-ins and checks Splashdown's capsule, then re-exports both. S3 checks S4's third shelf build (the owner's trims and the Goldberg aria's fade-in) when it's up. Then **WP23b** (the projection stage) waits for the release candidate and WP12b (S5). Spike 23.2 has its go (owner, 21 Nov), so WP23a is finished.
+- Next: **WP16f**'s three starters are on main (#965, #966, #967). S4's models are pinned (#986): Under the Waves has its kelp and starfish (this PR), and Splashdown's capsule stands level. S3 checks S4's third shelf build (the owner's trims and the Goldberg aria's fade-in) when it's up. Then **WP23b** (the projection stage) waits for the release candidate and WP12b (S5). Spike 23.2 has its go (owner, 21 Nov), so WP23a is finished.
 
 ## S4 Backstage and Productions
 - In review:
