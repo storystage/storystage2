@@ -21,7 +21,8 @@ pub const LICENCE_PAGES: [&str; 6] = [
 
 /// The voices' licences not already in `LICENCE_PAGES`: Kokoro's Apache 2.0, as `VOICES_CREDIT`
 /// in `packages/export/src/film/credits.ts` gives it (decision 0083). A test reads that file: every
-/// link written there must be here or in `LICENCE_PAGES`, and each of these must be written there.
+/// link written there in quotes, in any field (a licence's `url`, a credit's `source`), must be here
+/// or in `LICENCE_PAGES`, and each of these must be written there.
 pub const VOICE_PAGES: [&str; 1] = ["https://www.apache.org/licenses/LICENSE-2.0"];
 
 /// Settings, Help and guides' two pages: the teacher guide and the teacher pack, as
@@ -173,12 +174,18 @@ mod tests {
     fn the_voice_pages_match_the_film_credits() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../packages/export/src/film/credits.ts");
         let source = std::fs::read_to_string(path).expect("packages/export/src/film/credits.ts");
-        // Every link written in the file; the others come from `LICENCE_LINKS`.
-        let written: BTreeSet<&str> = source
-            .split("url: '")
-            .skip(1)
-            .map(|rest| &rest[..rest.find('\'').expect("a closing quote")])
-            .collect();
+        // Every link written in the file in quotes, whatever its field; the others come from
+        // `LICENCE_LINKS`. An `http` link is caught too, and fails: the app opens none.
+        let mut written: BTreeSet<&str> = BTreeSet::new();
+        for quote in ['\'', '"', '`'] {
+            for scheme in ["https://", "http://"] {
+                let opening = format!("{quote}{scheme}");
+                for (at, _) in source.match_indices(&opening) {
+                    let rest = &source[at + 1..];
+                    written.insert(&rest[..rest.find(quote).expect("a closing quote")]);
+                }
+            }
+        }
         assert!(!written.is_empty(), "VOICES_CREDIT's licence link");
         for url in &written {
             assert!(LICENCE_PAGES.contains(url) || VOICE_PAGES.contains(url), "{url} isn't one the app opens");
