@@ -168,7 +168,13 @@ export async function openModelPack(
       continue;
     }
     seen.add(item.id);
-    models.push({ item: built.item, files: built.files, report: built.report });
+    // The model is built again from its file, so what only the record knows comes with it: which
+    // Alice model it is (spec 19 4.2), so an Alice world finds it.
+    models.push({
+      item: item.alice ? { ...built.item, alice: item.alice } : built.item,
+      files: built.files,
+      report: built.report,
+    });
   }
   return { ok: true, models, leftOut };
 }
