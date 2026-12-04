@@ -84,6 +84,8 @@ jobs:
         run: node apps/desktop/scripts/android-font-scale.mjs
       - name: StoryStage's icons, not Tauri's (#934)
         run: node apps/desktop/scripts/mobile-icons.mjs android
+      - name: The microphone for talk to type, and tablets and Chromebooks, not phones (#993)
+        run: node apps/desktop/scripts/android-manifest.mjs
       - name: Put the Backstage in an install-time asset pack (15.8)
         run: node apps/desktop/scripts/android-asset-pack.mjs
       - name: Build a debug app bundle
@@ -128,6 +130,29 @@ jobs:
             unzip -p "$apk" "$found" | cmp - "$icons/mipmap-xxxhdpi/$name.png" || { echo "FAIL  $found isn't ours"; exit 1; }
             echo "PASS  $found is $icons/mipmap-xxxhdpi/$name.png"
           done
+      - name: Play's target API level, the microphone and the screens (#993)
+        run: |
+          apk="$RUNNER_TEMP/bundle/storystage2-universal-debug.apk"
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt2
+          badging=$("$aapt2" dump badging "$apk")
+          printf '%s\n' "$badging" | grep -E "^(sdkVersion|targetSdkVersion|compileSdkVersion|supports-screens|uses-permission|uses-feature)" || true
+          # Google Play: new apps and updates target Android 16 (API 36) or later from 31 Aug 2026.
+          target=$(printf '%s\n' "$badging" | sed -n "s/^targetSdkVersion:'\([0-9]*\)'.*/\1/p")
+          [ -n "$target" ] && [ "$target" -ge 36 ] || { echo "FAIL  targetSdkVersion '$target' is below 36"; exit 1; }
+          echo "PASS  targetSdkVersion $target"
+          manifest=$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")
+          for name in android.permission.RECORD_AUDIO android.permission.MODIFY_AUDIO_SETTINGS; do
+            printf '%s\n' "$manifest" | grep -q "\"$name\"" || { echo "FAIL  no $name"; exit 1; }
+            echo "PASS  $name"
+          done
+          # Phones (small and normal screens) left out, tablets and Chromebooks kept.
+          printf '%s\n' "$badging" | grep -qx "supports-screens: 'large' 'xlarge'" || { echo "FAIL  supports-screens"; exit 1; }
+          echo "PASS  supports-screens: large and xlarge only"
+          # A device without a microphone can still install it.
+          # aapt2's badging doesn't say which features are optional, so read the manifest's tree:
+          # the attribute after the microphone's name is `required`, and it's false.
+          printf '%s\n' "$manifest" | grep -A1 '"android.hardware.microphone"' | grep -qE ':required\(0x[0-9a-f]+\)=false' || { echo "FAIL  the microphone is required"; exit 1; }
+          echo "PASS  the microphone isn't required to install"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: storystage2-android
@@ -260,6 +285,8 @@ jobs:
         run: node apps/desktop/scripts/android-font-scale.mjs
       - name: StoryStage's icons, not Tauri's (#934)
         run: node apps/desktop/scripts/mobile-icons.mjs android
+      - name: The microphone for talk to type, and tablets and Chromebooks, not phones (#993)
+        run: node apps/desktop/scripts/android-manifest.mjs
       - name: Put the Backstage in an install-time asset pack (15.8)
         run: node apps/desktop/scripts/android-asset-pack.mjs
       - name: Build the release app bundle, unsigned
@@ -307,6 +334,17 @@ jobs:
         run: |
           mkdir -p ../../studio/dist
           cargo check --target aarch64-apple-ios --locked
+      - name: Xcode 26 and the iPadOS 26 SDK, and the iPad's microphone text (#993)
+        run: |
+          # App Store uploads need Xcode 26 and the iPadOS 26 SDK from 28 Apr 2026; the iPad build
+          # runs on this same runner image.
+          xcode=$(xcodebuild -version | awk 'NR == 1 { print $2 }')
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "Xcode $xcode, iPadOS SDK $sdk"
+          [ "${xcode%%.*}" -ge 26 ] && [ "${sdk%%.*}" -ge 26 ] || { echo "FAIL  Apple needs Xcode 26 and the iPadOS 26 SDK"; exit 1; }
+          plist=apps/desktop/src-tauri/Info.ios.plist
+          plutil -lint "$plist"
+          plutil -extract NSMicrophoneUsageDescription raw "$plist"
 
   ios:
     name: ios
@@ -345,3 +383,9 @@ jobs:
       - name: Build for iPad
         working-directory: apps/desktop
         run: pnpm tauri ios build --ci
+      - name: The iPad app asks for the microphone in StoryStage's words (#993)
+        run: |
+          # tauri ios build merges Info.ios.plist into the project's Info.plist.
+          found=$(find apps/desktop/src-tauri/gen/apple -maxdepth 2 -path '*_iOS/Info.plist')
+          [ "$(printf '%s\n' "$found" | grep -c .)" = 1 ] || { echo "FAIL  Info.plist: found '$found'"; exit 1; }
+          plutil -extract NSMicrophoneUsageDescription raw "$found"

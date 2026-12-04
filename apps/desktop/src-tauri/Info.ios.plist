@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Merged into the iPad app's Info.plist by `tauri ios build` (D's store review, #993).
+  NSMicrophoneUsageDescription: iPadOS shows it when the studio first asks for the microphone, for
+  talk to type (spec 06). Without it, iPadOS closes the app at that moment. D checks the words;
+  they match the privacy notice (docs/privacy.md, "Your voice stays here").
+-->
+<plist version="1.0">
+<dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>StoryStage uses the microphone only for Talk to type. Your voice is turned into words on this iPad, then the recording is deleted.</string>
+</dict>
+</plist>
