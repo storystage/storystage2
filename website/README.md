@@ -18,6 +18,9 @@ Session D keeps this folder. It holds the draft pages for **storystage.org**, an
 | [safeguarding.md](safeguarding.md) | How StoryStage keeps children safe, and how to raise a concern (19.10) | — (a DBS section returns if checks are in place, 0082) |
 | [terms.md](terms.md) | Terms of use (19.10) | The owner's approval (0082); the effective date |
 | [it-requirements.md](it-requirements.md) | IT requirements, for school IT staff: devices, the addresses StoryStage contacts, where work is kept, installing, the lock and updates (19.10) | The iPad's minimum version, installed sizes and the Windows installer (15.4–15.6); Poly Pizza's addresses (0058); a lock example for each platform (15.3) |
+| [screening-room.md](screening-room.md) | Screening room (19.12): the playlist's link, how a school or family shares a film on YouTube safely, the project's checklist for adding one, and taking one off | The playlist's link, once the owner makes it |
+| [other-tools.md](other-tools.md) | "StoryStage and other tools", under Resources: a fair comparison, dated and sourced, checked 4 Dec 2026 | A fresh check of every fact before each update of the page |
+| [mailing-list.md](mailing-list.md) | **Not a page:** the words for Mailchimp's sign-up page and emails, the site's link text, and the settings to check (19.11, 0082) | The owner's Mailchimp set-up |
 | [feedback.md](feedback.md) | Feedback and problems: what to send to feedback@storystage.org, and what never to send | — |
 | [credits.md](credits.md) | Who made what StoryStage is built from | The Alice credit wording (CMU's reply, WP17.1); the commissioned cast (WP3.6); the sound shelf's list; the full lists, generated at release |
 | [teacher-guide/](teacher-guide/index.md) | The teacher guide (19.2, merged in #81) | Its own open items |
@@ -60,11 +63,10 @@ The drafts here map onto it like this:
 - How it works
 - For schools (leaders, IT and data protection)
 - For families
-- Screening room
 - Resources
 - About
-- "StoryStage and other tools"
-- the cookie statement, accessibility statement, safeguarding page, terms of use and IT requirements (19.10)
+
+These are on the live site already, built by the website session from the site plan, so they may need no draft here. The Screening room page, "StoryStage and other tools" and the policy pages (19.10) are drafted.
 
 **Releases:** label each feature with its release. Films are in the first release. Export for MapMap comes in the first update after the release candidate (0078). AR and the rest of projection mapping come in release 1.1.
 
