@@ -9,7 +9,8 @@ pub const REPORT_ADDRESS: &str = "feedback@storystage.org";
 /// The longest subject, in characters before encoding.
 pub const SUBJECT_LIMIT: usize = 200;
 
-/// The longest body, in characters before encoding. `packages/prompter` cuts the reply at 1,500.
+/// The longest body, in characters before encoding. `packages/prompter` cuts the reply so the
+/// whole address stays within 2,000 characters once encoded (`REPORT_MAILTO_MAX`).
 pub const BODY_LIMIT: usize = 2000;
 
 /// Why a report can't be written.
