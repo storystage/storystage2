@@ -20,7 +20,7 @@ week0: 2026-10-19
 
 # The date the actual dates below were last brought up to date. The forecast in workplan 5a
 # starts from it (WP1.12).
-as_of: 2026-11-30
+as_of: 2026-12-04
 
 # Lanes for strands that start only after the release candidate; their slack is measured to the
 # end of the whole plan rather than the end of the pilot.
@@ -182,6 +182,7 @@ items:
     basis: Learn and teacher pack
     after: [WP7, WP10a, WP11b]
     started: 2026-11-29
+    finished: 2026-12-01
   - id: WP13a
     label: Prompter spec, fake Claude, system prompt, eval set (13.1, 13.7, 13.8)
     lane: Prompter and speech
@@ -251,6 +252,7 @@ items:
     basis: story starters
     after: [WP16b, WP11b]
     started: 2026-12-02
+    finished: 2026-12-04
   - id: WP16f
     label: 'Story starters by S3: Who Took the Apple?, Splashdown, Under the Waves (16.10)'
     lane: Curriculum and legal
@@ -258,6 +260,8 @@ items:
     weeks: 1
     basis: story starters
     after: [WP16b, WP11b]
+    started: 2026-12-03
+    finished: 2026-12-04
   - id: WP16e
     label: 'Story starters in New film, bundled with the app (0081)'
     lane: Curriculum and legal
@@ -265,6 +269,7 @@ items:
     weeks: 0.5
     basis: starter list
     after: []
+    started: 2026-12-03
   - id: WP3d
     label: Storybook cast commissioned and delivered (3.6)
     lane: Backstage
@@ -350,6 +355,7 @@ items:
     basis: first plan
     after: [WP1]
     started: 2026-11-08
+    finished: 2026-12-02
   - id: WP15k
     label: Key store, transport and policy enforcement point (15.2)
     lane: Apps
@@ -509,6 +515,7 @@ items:
     basis: learner values
     after: [WP7, WP7c]
     started: 2026-12-02
+    finished: 2026-12-03
   - id: WP11b
     label: 'Screening room: rough cut, compare, titles, credits, captions'
     lane: Screening room
@@ -586,6 +593,7 @@ items:
     basis: bundled voices
     after: [WP14a, WP4b]
     started: 2026-11-08
+    finished: 2026-12-02
   - id: WP24a
     label: Teacher journey, Prompter access model, relay spike (24.1–24.3)
     lane: Apps
