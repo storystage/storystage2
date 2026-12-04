@@ -31,6 +31,11 @@ export interface FilmCreditLine {
   readonly licence?: { readonly name: string; readonly url: string };
   /** A model or sound the class imported, carried in the production's file (decision 0049). */
   readonly imported?: true;
+  /**
+   * Where the credited work came from, for the About screen's **Where it came from** link (the
+   * owner's choice of 4 Dec 2026, decision 0083). A film's roll doesn't show it.
+   */
+  readonly source?: string;
 }
 
 export interface CreditBlock {
@@ -74,12 +79,14 @@ export const VOICE_TRAINING_CREDITS: readonly FilmCreditLine[] = [
   {
     text: 'Trained in part on readings by TV Nishi-Nippon’s announcers, from Koniwa',
     licence: LICENCE_LINKS['CC-BY-3.0']!,
+    source: 'https://github.com/koniwa/koniwa',
   },
   {
     text:
       'Trained in part on the SIWIS French Speech Synthesis Database by Junichi Yamagishi, ' +
       'Pierre-Edouard Honnet, Philip Garner and Alexandros Lazaridis',
     licence: LICENCE_LINKS['CC-BY-4.0']!,
+    source: 'https://doi.org/10.7488/ds/1705',
   },
 ];
 
