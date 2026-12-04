@@ -499,19 +499,27 @@ function meshMiddle(node: TransformNode, meshes: readonly AbstractMesh[]): Vecto
       }
       continue;
     }
+    // A vertex names its bones by their place in the file's skin, which isn't always their place
+    // in `bones`: Babylon makes a bone's parent first, so a skin listing a child before its parent
+    // (GobKit's duck and bat) has them in another order.
     const mine = new Set(
-      bones.flatMap((b, i) => {
+      bones.flatMap((b) => {
         const t = b.getTransformNode();
-        return t && under.has(t) ? [i] : [];
+        return t && under.has(t) ? [b.getIndex()] : [];
       }),
     );
     if (mine.size === 0) continue;
     const world = mesh.getWorldMatrix();
+    // Where its bones hold each vertex at rest, not where the file wrote it before skinning. The
+    // skeleton is read again from its nodes first, which are at rest here: a clip sampled for the
+    // wings puts them back.
+    mesh.skeleton?.prepare(true);
+    const posed = mesh.getPositionData(true, false) ?? positions;
     for (let v = 0; v < positions.length / 3; v++) {
       let best = 0;
       for (let k = 1; k < 4; k++) if (weights[v * 4 + k]! > weights[v * 4 + best]!) best = k;
       if (!mine.has(indices[v * 4 + best]!)) continue;
-      const p = new Vector3(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!);
+      const p = new Vector3(posed[v * 3]!, posed[v * 3 + 1]!, posed[v * 3 + 2]!);
       sum.addInPlace(Vector3.TransformCoordinates(p, world));
       count++;
     }
