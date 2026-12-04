@@ -50,7 +50,7 @@ export const splashdown: StarterSpec = {
   synopsis:
     'An astronaut packs three moon rocks and climbs into the lunar module. After a countdown it lifts off, and in space it meets the command module. The astronaut climbs across, and the command module heads for home, with the planets far away and Earth growing bigger and bigger. It splashes down in the sea, and a boat comes to meet it.',
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
-  pictureAt: 26,
+  pictureAt: 29.5,
   backdrop: { template: 'moon', ground: 'moon' },
   scenes: [
     {
@@ -100,7 +100,7 @@ export const splashdown: StarterSpec = {
           name: 'f1-1',
           caption: 'The astronaut packed the moon rocks.',
           shot: 'medium',
-          seconds: 3,
+          seconds: 6,
           sketches: [{ object: 'astronaut', x: 0.5, y: 0.5, scale: 1.8, facing: 'front' }],
         },
         {

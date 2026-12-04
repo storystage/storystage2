@@ -78,7 +78,7 @@ export const grannysVisitor: StarterSpec = {
   synopsis:
     "Red Riding Hood meets a wolf on her way to Granny's cottage. The wolf runs ahead and pretends to be her, but Granny isn't fooled. What happens next is up to you: the wolf says sorry and stays for tea, or Granny chases him away.",
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
-  pictureAt: 35,
+  pictureAt: 46,
   backdrop: { template: 'northwestForest', ground: 'forestFloor', fog: 0.15 },
   scenes: [
     {
@@ -115,7 +115,7 @@ export const grannysVisitor: StarterSpec = {
           name: 'f1-2',
           caption: 'A wolf stops her.',
           shot: 'twoShot',
-          seconds: 5,
+          seconds: 12,
           sketches: [
             { object: 'red', x: 0.3, y: 0.6, facing: 'side', flipped: true },
             { object: 'wolf', x: 0.7, y: 0.7, facing: 'side' },
@@ -125,7 +125,7 @@ export const grannysVisitor: StarterSpec = {
           name: 'f1-3',
           caption: 'The wolf runs ahead.',
           shot: 'medium',
-          seconds: 3,
+          seconds: 6,
           sketches: [{ object: 'red', x: 0.3, y: 0.6, facing: 'side', flipped: true }],
         },
       ],
@@ -168,7 +168,7 @@ export const grannysVisitor: StarterSpec = {
           name: 'f2-1',
           caption: 'The wolf pretends to be Red Riding Hood.',
           shot: 'twoShot',
-          seconds: 6,
+          seconds: 15,
           sketches: [
             { object: 'granny', x: 0.3, y: 0.55, facing: 'side', flipped: true },
             { object: 'wolf', x: 0.7, y: 0.7, facing: 'side' },
@@ -238,7 +238,7 @@ export const grannysVisitor: StarterSpec = {
           name: 'f3-1',
           caption: 'The wolf says sorry.',
           shot: 'twoShot',
-          seconds: 4,
+          seconds: 8,
           sketches: [
             { object: 'granny', x: 0.3, y: 0.55, facing: 'side', flipped: true },
             { object: 'wolf', x: 0.7, y: 0.7, facing: 'side' },
@@ -248,7 +248,7 @@ export const grannysVisitor: StarterSpec = {
           name: 'f3-2',
           caption: 'Granny invites him in for tea.',
           shot: 'wide',
-          seconds: 5,
+          seconds: 9,
           sketches: [
             { object: 'red', x: 0.25, y: 0.6, facing: 'side', flipped: true },
             { object: 'granny', x: 0.5, y: 0.55, facing: 'side', flipped: true },
