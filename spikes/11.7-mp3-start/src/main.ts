@@ -51,7 +51,8 @@ async function check(): Promise<string> {
     onset: own.onset,
   });
   // For information only: as Rehearse decodes on a 48 kHz device. Edge gives 4364 and 618.
-  const device = await decode(bytes, DEVICE_RATE);
+  // A failure here mustn't lose the verdict above: the JSON carries the numbers or the error (S3).
+  const device = await decode(bytes, DEVICE_RATE).catch((e: unknown) => ({ error: String(e) }));
   const details = {
     onTime: v.onTime,
     lateSamples: v.lateSamples,
