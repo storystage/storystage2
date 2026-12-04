@@ -64,12 +64,24 @@ describe('captionsFor', () => {
     expect(performance.now() - started).toBeLessThan(1000);
   });
 
-  it('leaves out thoughts, and empty words', () => {
+  it('leaves out empty words', () => {
+    const captions = captionsFor([line({ text: '   ' }), line({ text: 'Hi.' })], []);
+    expect(captions.map((c) => c.text)).toEqual(['OWL: Hi.']);
+  });
+
+  it('captions a think as a thought: marked, its words in italics where shown (the owner, D)', () => {
     const captions = captionsFor(
-      [line({ text: 'Hmm…', kind: 'think' }), line({ text: '   ' }), line({ text: 'Hi.' })],
+      [line({ text: 'Cats scare me.', kind: 'think' }), line({ text: 'Hi.', start: micros(3) })],
       [],
     );
-    expect(captions.map((c) => c.text)).toEqual(['OWL: Hi.']);
+    expect(captions).toEqual([
+      // The words start after "OWL (thinks): ", which stays upright.
+      { start: 0, end: micros(2), text: 'OWL (thinks): Cats scare me.', thoughtFrom: 14 },
+      { start: micros(3), end: micros(5), text: 'OWL: Hi.' },
+    ]);
+    // The marker's words can be another language's.
+    const [pense] = captionsFor([line({ text: 'Hmm…', kind: 'think' })], [], { thinks: 'pense' });
+    expect(pense).toMatchObject({ text: 'OWL (pense): Hmm…', thoughtFrom: 13 });
   });
 
   it('captions speak lines, with their script words', () => {
@@ -183,6 +195,12 @@ describe('caption files', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  it("writes a thought's words in italics in both files", () => {
+    const thought = captionsFor([line({ text: 'Is 3 < 4?', kind: 'think' })], []);
+    expect(webVtt(thought)).toContain('\nOWL (thinks): <i>Is 3 &lt; 4?</i>\n');
+    expect(srt(thought)).toContain('\nOWL (thinks): <i>Is 3 &lt; 4?</i>\n');
   });
 
   it('keeps a line break in the words from ending the cue', () => {

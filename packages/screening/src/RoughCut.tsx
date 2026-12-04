@@ -1,4 +1,5 @@
 import type { NodeId } from '@storystage/ast';
+import type { CaptionText } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
 import {
   moveScene,
@@ -57,7 +58,7 @@ export interface RoughCutProps {
   /** The stage's picture, which the host makes. */
   readonly player: ReactNode;
   /** The captions showing now (`captionsAt`), earliest first. Always on here. */
-  readonly captions: readonly string[];
+  readonly captions: readonly CaptionText[];
   readonly error: RoughCutError | null;
   /** Opens the block in the Code editor, with the place if it changes. */
   onOpenProductionStage(node: NodeId, place: Place | null): void;
@@ -127,7 +128,15 @@ export function RoughCut(props: RoughCutProps) {
           <div className="sr-captions" aria-live="off">
             {props.captions.map((c, i) => (
               <p key={i} className="sr-caption">
-                {c}
+                {c.thoughtFrom === undefined ? (
+                  c.text
+                ) : (
+                  // A thought's own words in italics; its name and "(thinks):" upright (D).
+                  <>
+                    {c.text.slice(0, c.thoughtFrom)}
+                    <i>{c.text.slice(c.thoughtFrom)}</i>
+                  </>
+                )}
               </p>
             ))}
           </div>

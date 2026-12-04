@@ -26,7 +26,7 @@ import {
   type CreditOptions,
   type FilmCreditable,
 } from './credits.ts';
-import { drawPart, filmPlan, partAt, type FramePart } from './overlay.ts';
+import { drawPart, filmPlan, loadOverlayFonts, partAt, type FramePart } from './overlay.ts';
 import { mixFilm, playedSounds, soundsToPrepare, type FilmSounds } from './mix.ts';
 import { TRACK_RATE, voicedLines, type FilmVoices } from './soundtrack.ts';
 import { bylineFor, titleCard } from './titles.ts';
@@ -262,6 +262,7 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
     sound = { voiced: track.voiced, silent: track.silent, unencoded, unplayed: track.unplayed };
   }
 
+  await loadOverlayFonts();
   const compositor = (options.compositor ?? canvasCompositor)(size);
   const playing = options.startWorker();
   const playback = new Playback({
