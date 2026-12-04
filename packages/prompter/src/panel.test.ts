@@ -808,3 +808,68 @@ describe("the panel's repeat edits keep the plan buildable (section 6.8)", () =>
     expect(t.panel.state.plan!.heldBy).toEqual([null, 0, null]);
   });
 });
+
+describe('PrompterPanel: Report this reply (spec 04, section 4.6)', () => {
+  it('hides a reported reply, starts a new conversation, and never sends its words again', async () => {
+    const { panel, transport } = setUp([say('Something a child shouldn’t read.'), say('Hello.')]);
+    await panel.refresh();
+    panel.setMode('storyCoach');
+    await panel.ask('Help me with my story.');
+    expect(panel.canReport(0)).toBe(false); // what the learner asked isn't the Prompter's
+    expect(panel.canReport(1)).toBe(true);
+    expect(panel.report(1, 'notForChildren')).toBe(true);
+    expect(panel.state.entries).toEqual([
+      { kind: 'asked', text: 'Help me with my story.' },
+      {
+        kind: 'reply',
+        text: 'Something a child shouldn’t read.',
+        done: true,
+        reported: 'notForChildren',
+      },
+      { kind: 'fresh' },
+    ]);
+    expect(panel.canReport(1)).toBe(false); // once is enough
+    // Nothing was sent by reporting it.
+    expect(transport.sent).toHaveLength(1);
+    await panel.ask('Hello?');
+    const sent = JSON.stringify(transport.sent[1]!.body.messages);
+    expect(sent).not.toContain('a child shouldn’t read');
+    expect(sent).toContain('<production_data>');
+  });
+
+  it('gives the email with the reason, the reply, the mode and its model, and nothing asked', async () => {
+    const { panel } = setUp([say('A reply to report.')]);
+    await panel.refresh();
+    panel.setMode('storyCoach');
+    await panel.ask('My secret story about Sam.');
+    panel.setMode('explain'); // the mode the request was asked in counts, not the mode now
+    const app = { version: '2.0.0', date: new Date('2026-12-04T10:00:00Z') };
+    expect(panel.reportEmail(1, app)).toBeNull(); // not reported yet
+    panel.report(1, 'upsetting');
+    const email = panel.reportEmail(1, app)!;
+    expect(email.to).toBe('feedback@storystage.org');
+    expect(email.body).toContain('Why: It upset me or scared me');
+    expect(email.body).toContain('A reply to report.');
+    expect(email.body).toContain('Prompter: Story coach, on claude-opus-5-5');
+    expect(email.body).toContain('StoryStage version: 2.0.0');
+    expect(email.body).not.toContain('Sam');
+  });
+
+  it('drops a plan on show when its reply is reported, and waits while a request runs', async () => {
+    const t = await planned();
+    expect(t.panel.state.phase).toBe('planned');
+    const reply = t.panel.state.entries.findIndex((e) => e.kind === 'reply');
+    expect(t.panel.report(reply, 'wrong')).toBe(true);
+    expect(t.panel.state.phase).toBe('ready');
+    expect(t.panel.state.plan).toBeNull();
+
+    const busy = setUp([say('First.'), say('Second.')]);
+    await busy.panel.refresh();
+    await busy.panel.ask('One');
+    const running = busy.panel.ask('Two');
+    expect(busy.panel.canReport(1)).toBe(false);
+    expect(busy.panel.report(1, 'other')).toBe(false);
+    await running;
+    expect(busy.panel.report(1, 'other')).toBe(true);
+  });
+});
