@@ -436,6 +436,36 @@ describe("a flyer's wings", () => {
     expect(q).toBeDefined();
     expect((2 * Math.acos(Math.min(Math.abs(q!.w), 1))) / (2 * Math.PI)).toBeCloseTo(1 / 12, 3);
   });
+
+  it("find a wing's mesh by its bone's place in the skin, child before parent (GobKit's duck)", async () => {
+    // The skin lists the left shoulder before the body it hangs from, so Babylon makes the body
+    // its first bone. Every vertex is the left shoulder's: the first in the skin.
+    const flyer = backstageId('test/Flyer/duck');
+    const left = jointName('leftWingShoulder');
+    const right = jointName('rightWingShoulder');
+    const file = tinySkeletonUrl(
+      [
+        { name: 'spineBase' },
+        {
+          name: 'leftWingShoulder',
+          parent: 'spineBase',
+          at: [0.25, 0.5, 0],
+          turn: [0, 0, -Math.SQRT1_2, Math.SQRT1_2],
+        },
+        { name: 'rightWingShoulder', parent: 'spineBase', at: [-0.25, 0.5, 0] },
+      ],
+      { joints: ['leftWingShoulder', 'spineBase', 'rightWingShoulder'] },
+    );
+    const library = new ModelLibrary(new Scene(headlessEngine()), {
+      find: (id) => (id === flyer ? { url: file, joints: [left, right] } : null),
+    });
+    const { wings } = (await library.place(ann, flyer, 'Flyer')).shape;
+    // The left wing spreads; the right, which holds no vertex, has nothing to turn.
+    const q = wings?.spread.get(left);
+    expect(q).toBeDefined();
+    expect((2 * Math.acos(Math.min(Math.abs(q!.w), 1))) / (2 * Math.PI)).toBeCloseTo(1 / 12, 3);
+    expect(wings?.spread.has(right)).toBe(false);
+  });
 });
 
 describe('opacity and paint', () => {
