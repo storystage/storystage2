@@ -53,14 +53,16 @@ const KIND_WORDS: Readonly<Record<ShelfSoundKind, Key>> = {
 
 /**
  * The voices, as every voiced film credits them (decision 0083; spec 08 section 7 item 5): the
- * engine, then the CC BY recordings it was trained on in part. They come with StoryStage itself,
- * so they're listed even before the models have loaded. Read from `@storystage/export/credits`,
- * not the package itself, which would bring the film export into the studio's first download.
+ * engine, then the CC BY recordings it was trained on in part, each with **Where it came from**
+ * (the owner's choice of 4 Dec 2026). They come with StoryStage itself, so they're listed even
+ * before the models have loaded. Read from `@storystage/export/credits`, not the package itself,
+ * which would bring the film export into the studio's first download.
  */
 const VOICE_LINES: readonly Line[] = VOICES_CREDITS.map((l, n) => ({
   id: `voices-${n}`,
   text: l.text,
   ...(l.licence && { licence: l.licence }),
+  ...(l.source && { source: l.source }),
 }));
 
 function Credits({
