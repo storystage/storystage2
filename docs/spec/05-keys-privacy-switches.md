@@ -332,13 +332,6 @@ Update files are signed with an updater key (Tauri's minisign format), separate 
 
 The manifest itself isn't signed, only the builds it points to. Someone who took over the host could offer an older signed build but not a tampered one. The threat model (WP0.9) records this.
 
-**Windows code signing** (WP15.4, decision 0085). The release workflow signs the Windows app with Azure Artifact Signing, in Sensonido Limited's name. Tauri runs the sign command on every file it makes: the app's .exe, the NSIS installer's plugins and uninstaller, the installer, and the MSI. Each signature is SHA-256 with Microsoft's timestamp, because Artifact Signing's certificates last three days. The update signature is made after the code signature, over the signed installer.
-
-- **No stored secret.** The workflow signs in to Azure with GitHub's short-lived token, through a federated credential that trusts only the `release` environment. That identity holds only the Artifact Signing Certificate Profile Signer role, on the one certificate profile.
-- **Pinned tools.** SignTool and Artifact Signing's client come from NuGet, pinned by size and SHA-256 in `apps/desktop/src-tauri/signing-tools.json`.
-- **Checked after the build.** The NSIS installer is installed and the MSI unpacked on the runner. Every .exe and .dll in them must be validly signed by "Sensonido Limited", with a timestamp. Pull requests run the same sign command and check with a throwaway certificate, so a file left unsigned fails before a release.
-- **Unsigned only by choice.** Without the Azure settings, the release stops. It builds Windows unsigned only if "unsigned" is ticked, which 0085 allows on 18 Dec only while Microsoft's check of the company isn't done.
-
 ### 4.6 The version in About
 
 The host interface gives the studio the installed version and the channel in force, and About shows them. On a pinned device it also says the version is held by the school.

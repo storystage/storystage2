@@ -3,12 +3,6 @@
 # The `release` environment holds the updater key: secrets TAURI_SIGNING_PRIVATE_KEY and
 # TAURI_SIGNING_PRIVATE_KEY_PASSWORD, and variable STORYSTAGE_UPDATER_PUBKEY. By hand only, and
 # with no build cache, so nothing from a pull request can reach a signed build.
-# Windows builds are signed with Azure Artifact Signing in Sensonido Limited's name (WP15.4,
-# decision 0085). The environment's variables AZURE_CLIENT_ID, AZURE_TENANT_ID and
-# AZURE_SUBSCRIPTION_ID name an app registration whose federated credential trusts this
-# repository's release environment, so GitHub's short-lived token signs in and no secret is stored;
-# ARTIFACT_SIGNING_ENDPOINT, ARTIFACT_SIGNING_ACCOUNT and ARTIFACT_SIGNING_PROFILE name the
-# certificate profile. Without them the release stops, unless "unsigned" is ticked.
 name: Release
 
 on:
@@ -18,10 +12,6 @@ on:
         description: The percentage of pilot devices offered this build
         required: true
         default: '100'
-      unsigned:
-        description: "Ship Windows unsigned (0085: only while Microsoft's check of Sensonido Limited isn't done)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -33,10 +23,6 @@ jobs:
   build:
     name: build (${{ matrix.name }})
     environment: release
-    permissions:
-      contents: read
-      # For azure/login's sign-in to Artifact Signing (0085).
-      id-token: write
     strategy:
       matrix:
         include:
@@ -71,26 +57,6 @@ jobs:
         run: pnpm -w run speech:fetch
       - name: Fetch whisper.js for Talk to type and check it against its pin (spec 06, 1.11)
         run: node apps/desktop/scripts/fetch-whisper.mjs
-      - name: Sign in to Azure for Artifact Signing, with no stored secret (0085)
-        if: matrix.name == 'windows' && !inputs.unsigned
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Fetch the signing tools and write Tauri's sign command (0085)
-        if: matrix.name == 'windows' && !inputs.unsigned
-        shell: bash
-        env:
-          ARTIFACT_SIGNING_ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
-          ARTIFACT_SIGNING_ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
-          ARTIFACT_SIGNING_PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
-        run: |
-          config=$(node apps/desktop/scripts/windows-signing.mjs azure "$RUNNER_TEMP/signing")
-          echo "SIGNING_CONFIG=$config" >> "$GITHUB_ENV"
-      - name: Say this Windows build is unsigned
-        if: matrix.name == 'windows' && inputs.unsigned
-        run: echo "::warning::This Windows build is unsigned, as ticked (0085). Windows will warn on every install."
       - name: Build and sign the update
         shell: bash
         env:
@@ -99,16 +65,8 @@ jobs:
           STORYSTAGE_UPDATER_PUBKEY: ${{ vars.STORYSTAGE_UPDATER_PUBKEY }}
         run: |
           test -n "$STORYSTAGE_UPDATER_PUBKEY"
-          signing=()
-          if [ -n "$SIGNING_CONFIG" ]; then signing=(--config "$SIGNING_CONFIG"); fi
           pnpm --filter @storystage/desktop tauri build ${{ matrix.args }} \
-            --config '{"bundle":{"createUpdaterArtifacts":true}}' "${signing[@]}" -- --locked
-      - name: Every file in the installers is signed by Sensonido Limited, with a timestamp (0085)
-        if: matrix.name == 'windows' && !inputs.unsigned
-        shell: pwsh
-        run: >-
-          ./apps/desktop/scripts/check-windows-signatures.ps1
-          -Bundle apps/desktop/src-tauri/target/release/bundle -Publisher 'Sensonido Limited' -RequireTimestamp
+            --config '{"bundle":{"createUpdaterArtifacts":true}}' -- --locked
       - name: Gather the update files
         shell: bash
         run: |

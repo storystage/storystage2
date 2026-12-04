@@ -1,8 +1,7 @@
 # Tauri desktop builds for Windows and macOS (WP0.3). Each build is kept as a workflow artifact.
 # Runs on main, by hand, and on pull requests that touch the shell or this workflow.
 # Also weekly, for the Rust advisories check only: new advisories appear without any change here.
-# Not signed for release here: release.yml signs Windows builds (0085). The Windows build is signed
-# with a throwaway certificate to check the signing; macOS waits for the Apple account (15.5).
+# Unsigned until the code-signing certificate and Apple account exist (WP15.4, 15.5).
 name: Desktop
 
 on:
@@ -238,34 +237,8 @@ jobs:
         run: pnpm -w run speech:fetch
       - name: Fetch whisper.js for Talk to type and check it against its pin (spec 06, 1.11)
         run: node apps/desktop/scripts/fetch-whisper.mjs
-      # Windows: signed with a throwaway certificate through the release's own sign command, then
-      # every file is checked, so a file Tauri leaves unsigned fails here, not after the launch
-      # (0085). The artifacts are signed by "StoryStage CI test", which no other machine trusts.
-      - name: A throwaway signing certificate, trusted on this runner only (0085)
-        if: matrix.name == 'windows'
-        shell: pwsh
-        run: |
-          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=StoryStage CI test' `
-            -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
-          $cer = Join-Path $env:RUNNER_TEMP 'ci-test.cer'
-          Export-Certificate -Cert $cert -FilePath $cer | Out-Null
-          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
-          $config = node apps/desktop/scripts/windows-signing.mjs test (Join-Path $env:RUNNER_TEMP 'signing') $cert.Thumbprint
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          "SIGNING_CONFIG=$config" >> $env:GITHUB_ENV
       - name: Build the app
-        shell: bash
-        run: |
-          signing=()
-          if [ -n "$SIGNING_CONFIG" ]; then signing=(--config "$SIGNING_CONFIG"); fi
-          pnpm --filter @storystage/desktop tauri build ${{ matrix.args }} "${signing[@]}" -- --locked
-      - name: Every file in the installers is signed (0085)
-        if: matrix.name == 'windows'
-        shell: pwsh
-        run: >-
-          ./apps/desktop/scripts/check-windows-signatures.ps1
-          -Bundle apps/desktop/src-tauri/target/release/bundle -Publisher 'StoryStage CI test'
+        run: pnpm --filter @storystage/desktop tauri build ${{ matrix.args }} -- --locked
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: storystage2-${{ matrix.name }}
