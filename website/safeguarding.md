@@ -32,7 +32,7 @@ The Screening room on this website is a StoryStage playlist on YouTube. Films ge
 - **We remove a film from the playlist on request.**
 - **YouTube's age rules apply:** children under 13 can't have their own channel.
 
-[How to share a film](https://storystage.org/screening-room/) has the details.
+[How to share a film](screening-room.md) has the details.
 
 ## This website
 

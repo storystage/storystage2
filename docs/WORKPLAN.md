@@ -1020,10 +1020,12 @@ Borderline items get one home section by how they're usually used (a vehicle is 
         - accepts its data processing terms, and checks the safeguard for UK data (the list is kept in the US);
         - turns on double opt-in;
         - turns off open and click tracking.
+    - **The words and the settings checklist** (4 Dec 2026): `website/mailing-list.md`.
 - [ ] 19.12 **The Screening room playlist** (0079). (C drafts; U curates)
     - A page for teachers and families: how to publish a film on a school's or a parent's YouTube channel, with the permission of parents or guardians and teachers (YouTube's age rules apply); what to leave out of the film, its title and its description (full names and other personal details); how to send the link; and how to ask for a film to come off the playlist.
     - The project's checklist for adding a film.
     - The playlist, linked from the site, never embedded.
+    - **Drafted** (4 Dec 2026): `website/screening-room.md`, with the checklist. The owner makes the playlist and adds its link.
 - [ ] 19.8 **Analysis and decision:** a short report against the decision rule, and a decision record in `docs/decisions/`. Plan the removal or the long-term support of the other editor in release 1.1. (C analyses; U decides)
 
 **Done when (M12):** the pilot schools have used StoryStage 2 with a class, their feedback is triaged, and the editor decision is recorded.
