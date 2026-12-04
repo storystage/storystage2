@@ -146,6 +146,37 @@ describe('models', () => {
     expect(seconds / 1e6).toBeCloseTo(2 / (0.25 / 0.65), 2);
   });
 
+  it("time a bird's waddle by its legs, and a four-legged animal's short stride by its feet (the owner's choice, 4 Dec)", async () => {
+    // A knee 0.5 m up that swings a hundred-and-twentieth of a turn: the ground below it sweeps
+    // 0.5 sin 3° = 2.6 cm, well under a quarter of the legs' length.
+    const seconds = async (cls: 'Flyer' | 'Quadruped', knee: string) => {
+      const animal = backstageId(`test/${cls}/waddler`);
+      const file = tinySkeletonUrl(
+        [{ name: 'spineBase' }, { name: knee, parent: 'spineBase', at: [0, 0.5, 0] }],
+        { clips: [{ name: 'walk', bone: knee, axis: [1, 0, 0], turns: 1 / 120 }] },
+      );
+      const stage = new BabylonStage(headlessEngine(), {
+        models: {
+          find: (id) =>
+            id === animal ? { url: file, joints: [jointName('spineBase'), jointName(knee)] } : null,
+        },
+      });
+      const spot = objectId('spot');
+      await stage.load({
+        ...SETUP,
+        objects: [{ ...place(ann, 0, animal), class: cls }],
+        markers: [{ id: spot, transform: { ...IDENTITY, position: { x: 2, y: 0, z: 0 } } }],
+      });
+      const walk = { object: ann, kind: 'walk', to: spot, gait: 'walk' } as const;
+      return (stage.answer({ kind: 'naturalDuration', action: walk, at: 0 }).value as number) / 1e6;
+    };
+    const sweep = 0.5 * Math.sin((2 * Math.PI) / 120);
+    // The animal keeps pace with its feet, its clip raised no more than three times (20 Nov).
+    expect(await seconds('Quadruped', 'frontLeftKnee')).toBeCloseTo(2 / ((3 * sweep) / 0.65), 1);
+    // The bird walks at the pace for its legs, at least 0.25 m a second: its clip at its own.
+    expect(await seconds('Flyer', 'leftKnee')).toBeLessThanOrEqual(2 / 0.25 + 1e-6);
+  });
+
   it('say which posed joints the model has not got, after its model, and never for a stand-in (spec 03, 2.2)', async () => {
     const wing = jointName('leftWing');
     const turn = { x: 0, y: 0, z: 0, w: 1 };

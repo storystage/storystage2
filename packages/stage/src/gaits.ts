@@ -20,8 +20,9 @@ export interface Gait {
   /**
    * How fast the clip carries the model, in metres a second at scale 1, from how far its feet
    * sweep; null if that can't be told (no feet: a flyer's or a swimmer's, or a model without
-   * mapped joints). With a speed, the clip keeps pace with the ground covered, so the feet don't
-   * slide; without, it plays at its own pace and the model moves at a plain walk or run.
+   * mapped joints) or the clip is a waddle (`WADDLE`). With a speed, the clip keeps pace with the
+   * ground covered, so the feet don't slide; without, it plays at its own pace and the model
+   * moves at a pace for its legs' length.
    */
   readonly speed: number | null;
 }
@@ -46,17 +47,29 @@ export function gaitClipNames(gait: GaitName, cls: StoryClass): readonly string[
 export const ON_THE_GROUND: Record<'walk' | 'run', number> = { walk: 0.65, run: 0.4 };
 
 /**
+ * A bird's walk whose feet sweep less than this share of its legs' length is a waddle (the
+ * owner's choice, 4 Dec, for birds only): it mostly rocks from foot to foot where it stands, as
+ * GobKit's birds and the penguins do, so the ground it would carry the bird over is a few
+ * centimetres a second, and a chick crept a metre in 25 seconds. It's timed as a model whose
+ * stride can't be measured is.
+ */
+export const WADDLE = 0.25;
+
+/**
  * The speed a clip carries a model at, from how far its feet sweep front to back over one cycle
  * of `length` seconds: a foot on the ground moves back as far as the body goes forward while it's
- * down. `sweeps` are each foot's front-to-back range, in metres at scale 1.
+ * down. `sweeps` are each foot's front-to-back range, in metres at scale 1; `legLength` is a
+ * bird's legs' (0 for any other model), and a sweep shorter than `WADDLE` of it gives null.
  */
 export function strideSpeed(
   sweeps: readonly number[],
   length: number,
   gait: 'walk' | 'run',
+  legLength = 0,
 ): number | null {
   const real = sweeps.filter((s) => Number.isFinite(s) && s > 1e-3);
   if (real.length === 0 || !(length > 0)) return null;
   const sweep = real.reduce((a, b) => a + b, 0) / real.length;
+  if (sweep < WADDLE * legLength) return null;
   return sweep / (ON_THE_GROUND[gait] * length);
 }
