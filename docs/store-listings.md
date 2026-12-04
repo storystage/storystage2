@@ -9,7 +9,7 @@
 
 These are the slow steps. Apple and Google both review a new app before it appears, and Google's review of an app aimed at children can take 7 days or more.
 
-- [ ] **Developer accounts in Sensonido Ltd's name** (neither exists yet, 4 Dec; 0084). An organisation account on either store needs a **D-U-N-S number** for the company. Look Sensonido Ltd up first, since many UK companies already have one; if not, request one through Apple's D-U-N-S page. Getting one can take up to 30 days. On Google Play, the payments profile's legal name and address must match the D-U-N-S record exactly, and the website must be verified in Google Search Console.
+- [ ] **Developer accounts in Sensonido Limited's name** (neither exists yet, 4 Dec; 0084). An organisation account on either store needs the company's **D-U-N-S number**, which Sensonido Limited already has (the owner, 4 Dec). Enter the name exactly as the D-U-N-S record and Companies House have it: **Sensonido Limited**, not "Ltd". On Google Play, the payments profile's legal name and address must match the D-U-N-S record exactly, and the website must be verified in Google Search Console.
 - [x] **Store regions: the UK only at launch** (0084, changing 0043 for the launch). In App Store Connect › Pricing and Availability, and the Play Console's countries, choose the United Kingdom only.
 - [ ] **A Claude key for the reviewers.** Both stores reject an app whose features can't be tested. Make a key on the pilot Claude account with a low spending limit, and type it **only** into App Store Connect's App Review notes and the Play Console's App access section. Never put it in the repo, an email or a chat. Delete it once both apps are approved.
 - [ ] **Release by hand.** Set Apple's release to "Manually release this version", and Google's to managed publishing, so both apps go live together on 18 Dec.
@@ -19,12 +19,12 @@ These are the slow steps. Apple and Google both review a new app before it appea
 
 The stores' rules ask for these, and the app doesn't have them yet:
 
-1. **A link to the privacy notice inside the app.** Apple (guideline 5.1.1) and Google (User Data policy) both require one. Put it in Settings, beside Help and guides and the About screen. It goes to `https://storystage.org/privacy-policy/` and opens in the device's browser, as the help links do. **Owner: S5, with S8 for the apps.**
+1. **A link to the privacy notice inside the app.** Apple (guideline 5.1.1) and Google (User Data policy) both require one. **In hand (S5, #994):** "Privacy notice" in Settings › About StoryStage, beside Credits…, opening `https://storystage.org/privacy-policy/` in the device's browser. That address is now fixed (#997).
 2. **A way to report a Prompter reply.** Apple's guideline 1.2 now covers apps that "generate" content with AI, and Google's AI-Generated Content policy asks for in-app reporting of offensive output without leaving the app. Each covers the Prompter only arguably, as it's an optional helper. Either way, a **Report this reply** on each Prompter reply is cheap and closes the question. It shouldn't send anything by itself, since StoryStage has no server. It could open the device's email to feedback@storystage.org with the reply's text and the app version, as Problem report does. **Owner: S7, with S5.**
 3. **The build targets.**
    - **Apple:** apps must be built with Xcode 26 and the iPadOS 26 SDK (since 28 Apr 2026).
-   - **Google:** new apps must target API level 36, Android 16 (since 31 Aug 2026). The plugins compile against 36, so check that the app's `targetSdk` is 36. **Owner: S8.**
-4. **The microphone's purpose string on iPad,** for talk to type and recording sounds, in plain words, for example: "StoryStage uses the microphone when you record a sound, or speak to type. What you say stays on this iPad." **Owner: S8.**
+   - **Google:** new apps must target API level 36, Android 16 (since 31 Aug 2026). **Done (S8, #995):** the app targets 37, and a check fails if it drops below 36. CI's iOS runner is checked for Xcode 26 and the iPadOS 26 SDK.
+4. **The microphone's purpose string on iPad,** in plain words (S8, #995): "StoryStage uses the microphone only for Talk to type. Your voice is turned into words on this iPad, then the recording is deleted." Recording sounds isn't built, so only Talk to type uses the microphone. Android declares the microphone too (#995).
 
 **Already right:**
 - **Links open outside the app.** The help guides and credits use the device's own browser (`LinkOut`, spec 07 section 9.6a), never a browser inside the app. That matters: on Apple, a browser inside the app counts as "unrestricted web access", which makes the rating 16+.
@@ -47,7 +47,7 @@ Apple says an app outside the Kids category **must not suggest in its name, subt
 | **Support URL** | | The site's Contact page (from `website/feedback.md`), which gives feedback@storystage.org. Use its live address |
 | **Marketing URL** | | https://storystage.org |
 | **Privacy policy URL** | | https://storystage.org/privacy-policy/ |
-| **Copyright** | | 2026 Sensonido Ltd |
+| **Copyright** | | 2026 Sensonido Limited |
 
 **[Open: the name.]** The trade mark search (17.6) is still open, and a US application for STORY STAGE exists (decision 0043). If the owner launches in the US, the attorney's advice on the name comes first. The subtitle doesn't use the strapline, "Picture it. Code it. Screen it.", which is also waiting for clearance, and is 31 characters, one too many.
 
@@ -77,7 +77,7 @@ Apple says an app outside the Kids category **must not suggest in its name, subt
 > THE PROMPTER (OPTIONAL)
 > The Prompter is an AI helper that explains, coaches and, when asked, builds, using Claude from Anthropic. It is off until an adult switches it on with their own Claude account, which is charged separately by Anthropic. It always shows a plan before it changes anything, and it never writes the story: that's the learner's.
 >
-> StoryStage is a not-for-profit initiative of Sensonido Ltd. Its code is open source under the Apache License 2.0.
+> StoryStage is a not-for-profit initiative of Sensonido Limited. Its code is open source under the Apache License 2.0.
 >
 > Privacy: https://storystage.org/privacy-policy/
 > Help and guides: https://storystage.org/teacher-guide/
@@ -111,8 +111,8 @@ From the DPIA's section 6.3, checked against Apple's definitions:
   - **Linked to the user's identity:** No. StoryStage holds no identifier; the key belongs to the adult's own Anthropic account.
   - **Used for tracking:** No.
 - **Nothing else:**
-  - **Speech:** talk to type runs on the device.
-  - **Sounds and films:** recorded sounds and exported films stay on the device.
+  - **Speech:** Talk to type runs on the device, and the recording is deleted.
+  - **Films:** exported films stay on the device.
   - **Pictures:** none are sent.
   - **Other data:** there are no analytics, crash reports or identifiers.
 
@@ -160,7 +160,7 @@ From the DPIA's section 6.3, checked against Apple's definitions:
 
 > It's made for learners aged 6 to 13, in schools, clubs and at home, with a free teacher guide for their teachers.
 
-On Android it runs on **Chromebooks that can run Android apps** and Android tablets. The description should say so.
+On Android it runs on **10-inch tablets or larger, and Chromebooks** that can run Android apps. The description should say so. Phones aren't offered: the app needs a window 1024 pixels wide, and S8's manifest switches small and normal screens off (#995). In the Play Console, keep Android TV unticked.
 
 ### Target audience and content (Play Console › Policy › App content)
 
@@ -189,7 +189,7 @@ On Android it runs on **Chromebooks that can run Android apps** and Android tabl
   - **Encrypted in transit:** Yes.
   - **Users can ask for it to be deleted:** through the key holder's Anthropic account.
 - **Not collected:**
-  - **Audio:** talk to type and recorded sounds stay on the device.
+  - **Audio:** the app asks for the microphone (RECORD_AUDIO) for Talk to type only. The audio is turned into words on the device and deleted; it isn't collected or shared.
   - **Files and documents:** films and productions stay on the device.
   - **Other data:** no identifiers, location, analytics or crash reports.
 - **Committed to follow the Play Families Policy:** Yes.
@@ -211,7 +211,7 @@ On Android it runs on **Chromebooks that can run Android apps** and Android tabl
 - **Screenshots:**
   - **Tablet:** 4 to 8 pictures, each side 1,080 to 7,680 pixels, 16:9. The same six as the iPad set, taken on an Android tablet or a Chromebook.
   - **Chromebook:** optional, but worth adding.
-  - **Phone:** Google needs at least 2 screenshots in all. StoryStage needs a screen 1024 pixels wide, so **S8: check whether the Play listing excludes phones.** If it does, check that the Console accepts tablet screenshots only.
+  - **Phone:** none. The app isn't offered on phones (#995), so check that the Console accepts tablet and Chromebook screenshots only.
 
 ## 5. Both stores: answers that must agree
 
