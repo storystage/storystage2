@@ -95,6 +95,7 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Visit counting, mailing list, safeguarding contact, terms | Koko Analytics with its cookie off counts visits. The mailing list is on Mailchimp, with double opt-in and open and click tracking off; the owner checks its transfer terms before the first sign-up. Andrew Dakers is the safeguarding contact, at feedback@storystage.org, replying within 2 working days; the DBS section waits for checks. The owner reviews the terms, without a solicitor for now ([0082](decisions/0082-site-analytics-mailing-list-safeguarding-terms.md)) | 3 Dec 2026 |
 | The Prompter's route for the launch; the voices' training credits | Option A, an adult's own key, for the launch and the pilot; B, the classroom relay, is decided after the school visits (1.11), and C stays ruled out. Kokoro's CC BY training recordings (Koniwa's TV Nishi-Nippon readings, CC BY 3.0; the SIWIS database, CC BY 4.0) are credited under Voices in every voiced film, in `NOTICE` and in About ([0083](decisions/0083-prompter-route-and-voice-credits.md)) | 4 Dec 2026 |
 | The app stores: category, regions, accounts | Education on both stores, not Apple's Kids category; Google's Families policy still applies. The UK stores only at launch: the US waits for the stores' age tools (Texas, Utah, Louisiana), the DPIA's US review and the trade mark (changes 0043). The developer accounts are opened in Sensonido Limited's name; the company already has a D-U-N-S number. What launches on 18 Dec if the stores aren't ready is decided about 11 Dec ([0084](decisions/0084-store-category-regions-accounts.md)) | 4 Dec 2026 |
+| Signing the Windows app; the Microsoft Store | The Windows app is signed with Azure Artifact Signing in Sensonido Limited's name (about US$9.99 a month; the organisation check takes 1–30 business days), wired into CI by S8; unsigned on 18 Dec only if the check isn't done. The Microsoft Store follows in January 2027 as a Microsoft-signed MSIX with Store updates and no pilot channel or pinning; the direct download stays for schools that want them ([0085](decisions/0085-windows-signing-microsoft-store.md)) | 4 Dec 2026 |
 
 ## Still to decide (owner)
 
@@ -112,7 +113,7 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Record review hours for two weeks; confirm how many parallel sessions you can review | End of week 2 | WP1.12 |
 | Approve the editor study design, co-designed with pilot teachers; look for a university partner | M2–M7 | WP19.5, 19.6 |
 | Arrange a human security review of the key handling | Before the pilot | WP15.2 |
-| Buy code-signing certificates; open Apple and Google developer accounts (the accounts started 4 Dec, in Sensonido Limited's name: 0084) | M6 | WP15.4, 15.5 |
+| Open the Apple and Google developer accounts (started 4 Dec, in Sensonido Limited's name: 0084). Windows signing is settled: Azure Artifact Signing (0085) | M6 | WP15.4, 15.5 |
 | What launches on 18 Dec if the iPad and Android apps aren't in the stores yet: the browser version and the Windows app, or a later date for every device (0084) | About 11 Dec 2026 | WP15.5, 0080 |
 | Choose the pilot window around the Easter holidays | M7 | WP19 |
 | Who runs StoryStage after the pilot (maintainer, funding, support) | Before the pilot | Design doc section 10 |
