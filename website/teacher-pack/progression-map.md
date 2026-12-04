@@ -95,4 +95,5 @@ Use case 9, **A scene that answers back**, teaches two things the curricula ask 
 - **Learn's guided films** teach the controls, so lessons can spend their time on the story and the code. The first, **Plan your first frame**, is a good start before use case 1.
 - **Groups:** two or three learners to a device, swapping who drives each lesson, as the use cases suggest.
 - **Assessment:** each use case ends with "What to look for". Section 3's rows are the same points, gathered by stage.
+- **Story starters:** six finished films come with StoryStage, from The Owl and the Key (ages 6–8, stage A) to Splashdown (9–13, stage C). Watching one and changing it is a quick way into a stage before its use case. See [Story starters](../teacher-guide/12-story-starters.md).
 - **Printable sheets** for each stage are in the [teacher pack](index.md).
