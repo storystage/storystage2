@@ -44,12 +44,12 @@ jobs:
             os: windows-latest
             args: ''
             rust-targets: ''
-            bundles: apps/desktop/src-tauri/target/release/bundle/nsis
+            bundles: apps/desktop/src-tauri/target/release/bundle
           - name: macos
             os: macos-latest
             args: --target universal-apple-darwin
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-            bundles: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos
+            bundles: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -109,14 +109,17 @@ jobs:
         run: >-
           ./apps/desktop/scripts/check-windows-signatures.ps1
           -Bundle apps/desktop/src-tauri/target/release/bundle -Publisher 'Sensonido Limited' -RequireTimestamp
+      # Windows: the setup .exe for one computer and the MSI for device management (0085), each
+      # with its update signature. macOS: the update archive.
       - name: Gather the update files
         shell: bash
         run: |
           mkdir out
           cd "${{ matrix.bundles }}"
-          # GitHub changes spaces in the names of release files.
-          for file in *-setup.exe *-setup.exe.sig *.app.tar.gz *.app.tar.gz.sig; do
-            if [ -f "$file" ]; then cp "$file" "$GITHUB_WORKSPACE/out/${file// /-}"; fi
+          for path in nsis/*-setup.exe nsis/*-setup.exe.sig msi/*.msi msi/*.msi.sig \
+            macos/*.app.tar.gz macos/*.app.tar.gz.sig; do
+            # GitHub changes spaces in the names of release files.
+            if [ -f "$path" ]; then file=$(basename "$path"); cp "$path" "$GITHUB_WORKSPACE/out/${file// /-}"; fi
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
