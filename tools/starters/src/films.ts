@@ -5,7 +5,9 @@
  * It drives a running studio (`STARTERS_URL`, default http://localhost:4173, `vite preview`) with
  * the Backstage fetched (`pnpm backstage:fetch`), or the films show stand-ins. For each starter:
  * Film ▸ Open a copy… with the starter file, Screening room ▸ Export film, and the files the
- * export saves; then each storyboard frame and the first scene's code, as pictures.
+ * export saves. Then the website's pictures, in `pictures/`: each storyboard frame as Print
+ * storyboard lays it out, the whole storyboard as a PDF, and the first scene's code in Blocks.
+ * `--pictures` takes only the pictures, without the export.
  *
  * Everything goes to `tools/starters/out/<id>/`, which isn't committed: the films go to the
  * website, and only New film's picture, `<id>.webp`, is copied beside the starter file.
@@ -14,12 +16,13 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Page } from '@playwright/test';
+import { chromium, type Browser, type Page } from '@playwright/test';
 import { STARTERS } from './starters.ts';
 
 const BASE = process.env.STARTERS_URL ?? 'http://localhost:4173';
 const OUT = fileURLToPath(new URL('../out', import.meta.url));
 const PUBLIC = fileURLToPath(new URL('../../../apps/studio/public/starters', import.meta.url));
+const PICTURES_ONLY = process.argv.includes('--pictures');
 
 /**
  * The system's pickers, stood in for in the page: Open hands over the starter, and each file the
@@ -37,6 +40,8 @@ async function standIns(
   return page.addInitScript(
     ({ name, bytes }) => {
       const w = window as unknown as Record<string, unknown>;
+      // Print storyboard's layout stays, with no print dialog to wait on.
+      w.print = () => {};
       w.showOpenFilePicker = async () => [
         { getFile: async () => new File([new Uint8Array(bytes)], name) },
       ];
@@ -66,6 +71,106 @@ async function standIns(
   );
 }
 
+/** Opens a copy of the starter in a page of its own. */
+async function openCopy(page: Page, id: string, bytes: Uint8Array, out: string, saved: string[]) {
+  await standIns(page, `${id}.storystage`, bytes, (file, data) => {
+    saved.push(file);
+    writeFileSync(join(out, file.replace(/^.*(\.\w+)$/, `${id}$1`)), data);
+  });
+  await page.goto(BASE);
+  await page.getByRole('button', { name: /^Film: / }).click();
+  await page.getByRole('menuitem', { name: 'Open a copy…' }).click();
+}
+
+/**
+ * The website's pictures (16.10), at twice the pixels, each with its words for alt text: every
+ * storyboard frame's sketch as Print storyboard draws it (`frames.txt`: its shot, length, caption
+ * and pinned lines), the whole storyboard as the PDF it prints, and the first scene's code in
+ * Blocks, whole (`blocks.txt`: the same code as the text view shows it).
+ */
+async function pictures(browser: Browser, id: string, bytes: Uint8Array, out: string) {
+  const dir = join(out, 'pictures');
+  mkdirSync(dir, { recursive: true });
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1600 },
+    deviceScaleFactor: 2,
+  });
+  await openCopy(page, id, bytes, out, []);
+  await page.getByRole('tab', { name: /Storyboard/ }).click();
+  await page.getByRole('button', { name: 'Print storyboard' }).click();
+  await page.emulateMedia({ media: 'print' });
+  const frames = page.locator('.sb-print-frame');
+  await frames.first().waitFor();
+  const words: string[] = [];
+  for (const frame of await frames.all()) {
+    // Each part's own words: innerText would give the shot in the capitals the page draws it in.
+    const parts = await frame
+      .locator('.sb-print-frame-head > *')
+      .evaluateAll((els) => els.map((e) => e.textContent!.trim()));
+    const head = parts.join(', ');
+    const number = /\d+\.\d+/.exec(head)![0];
+    await frame.locator('.sb-print-paper').screenshot({ path: join(dir, `frame-${number}.png`) });
+    const said = await frame.locator('.sb-print-caption, .sb-print-line').allInnerTexts();
+    words.push([head, ...said].join('\n'));
+  }
+  writeFileSync(join(dir, 'frames.txt'), `${words.join('\n\n')}\n`);
+  await page.pdf({
+    path: join(dir, 'storyboard.pdf'),
+    preferCSSPageSize: true,
+    printBackground: true,
+  });
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await page.locator('.pr-workspace[data-ready]').waitFor();
+  // The editor shows a window onto the code, so its blocks are drawn again, whole, from Blockly's
+  // own drawing of them, in the same page so the editor's styles still apply.
+  const size = await page.evaluate((pad) => {
+    const main = document.querySelector<SVGSVGElement>(
+      '.pr-workspace .injectionDiv > svg.blocklySvg',
+    )!;
+    const canvas = main.querySelector<SVGGElement>('.blocklyBlockCanvas')!;
+    const box = canvas.getBBox();
+    const svg = main.cloneNode(true) as SVGSVGElement;
+    // Without the grid: its pattern is the workspace's own, and the clone draws it black.
+    svg.querySelector('.blocklyMainBackground')?.remove();
+    const [width, height] = [box.width + 2 * pad, box.height + 2 * pad];
+    svg.setAttribute('width', String(width));
+    svg.setAttribute('height', String(height));
+    for (const layer of svg.querySelectorAll('.blocklyBlockCanvas, .blocklyBubbleCanvas'))
+      layer.setAttribute('transform', `translate(${pad - box.x}, ${pad - box.y})`);
+    const host = main.parentElement!.cloneNode(false) as HTMLElement;
+    host.id = 'starter-blocks';
+    // The colour the editor shows behind the blocks: the first one drawn under the workspace.
+    let colour = 'transparent';
+    for (
+      let e: Element | null = main.parentElement;
+      e && colour === 'transparent';
+      e = e.parentElement
+    ) {
+      const c = getComputedStyle(e).backgroundColor;
+      if (c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') colour = c;
+    }
+    host.style.cssText = `position: fixed; left: 0; top: 0; z-index: 99999; width: ${width}px; height: ${height}px; background: ${colour}`;
+    host.append(svg);
+    document.querySelector('.pr-workspace')!.append(host);
+    return { width: Math.ceil(width), height: Math.ceil(height) };
+  }, 16);
+  await page.setViewportSize({
+    width: Math.max(1440, size.width),
+    height: Math.max(1600, size.height),
+  });
+  await page.locator('#starter-blocks').screenshot({ path: join(dir, 'blocks.png') });
+  await page.locator('#starter-blocks').evaluate((host) => host.remove());
+  // The same code as text, for the picture's text alternative.
+  await page.locator('.ss-toggle', { hasText: 'Show as text' }).click();
+  const code = await page.locator('.pr-text').innerText();
+  const lines = code.trimEnd().split('\n');
+  writeFileSync(join(dir, 'blocks.txt'), `${lines.map((l) => l.trimEnd()).join('\n')}\n`);
+  await page.close();
+}
+
 async function film(id: string) {
   const out = join(OUT, id);
   mkdirSync(out, { recursive: true });
@@ -81,14 +186,14 @@ async function film(id: string) {
   const step = (what: string) =>
     console.log(`${id} ${((Date.now() - started) / 1000).toFixed(0)}s: ${what}`);
   const saved: string[] = [];
-  await standIns(page, `${id}.storystage`, bytes, (file, data) => {
-    saved.push(file);
-    writeFileSync(join(out, file.replace(/^.*(\.\w+)$/, `${id}$1`)), data);
-  });
-  await page.goto(BASE);
+  step('pictures');
+  await pictures(browser, id, bytes, out);
+  if (PICTURES_ONLY) {
+    await browser.close();
+    return;
+  }
   step('opening a copy');
-  await page.getByRole('button', { name: /^Film: / }).click();
-  await page.getByRole('menuitem', { name: 'Open a copy…' }).click();
+  await openCopy(page, id, bytes, out, saved);
   await page.getByRole('tab', { name: /Storyboard/ }).click();
   await page.screenshot({ path: join(out, 'storyboard.png') });
 
@@ -151,6 +256,6 @@ async function film(id: string) {
   console.log(`${id}: ${saved.join(', ')}`);
 }
 
-const only = process.argv.slice(2);
+const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 for (const spec of STARTERS.filter((s) => only.length === 0 || only.includes(s.id)))
   await film(spec.id);
