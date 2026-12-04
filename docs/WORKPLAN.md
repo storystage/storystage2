@@ -929,6 +929,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
         - a starter file that opens in StoryStage;
         - a blocks picture, and storyboard frames for the website.
     - **The website's descriptions** are checked against what each starter actually uses.
+    - **S4's models are in the pinned Backstage** (4 Dec, backstage-assets#47): an old brass key, a Viking tortoise brooch, kelp, and three starfish (the red starfish, the bat star and a cartoon happy starfish). In the same build both Viking longships and the log boat face forward, and the Apollo 11 command module stands level.
 - [x] 16.8 **The pathway's first rung:** map the text view to KS3 text programming and GCSE computer science (commonly Python), so the pathway guide (20.4) starts there, before Unreal and Unity. (C)
 
 **Done when:** the mapping is published as a doc, cited to the official curriculum documents, and the owner has chosen the curriculum templates to ship.
