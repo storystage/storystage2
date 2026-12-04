@@ -6,7 +6,7 @@ WP17's done-when needs "CMU's and EA's answers (or no answer)" filed here.
 
 | Date | From | To | About | Summary | Next | Record |
 |---|---|---|---|---|---|---|
-| — | Owner | Anthropic, support or sales form | Parents, teachers and club leaders as key holders; the child-safety system prompt (17.5) | Owner approved sending it, 25 Oct 2026. Draft: [anthropic-terms-under-18s.md](anthropic-terms-under-18s.md), section 4. **Not sent yet.** | Owner sends from the pilot Claude account | — |
+| — | Owner | Anthropic, support or sales form | Parents, teachers and club leaders as key holders; the child-safety system prompt (17.5) | Owner approved sending it, 25 Oct 2026. The owner holds the draft (not kept here; owner, 4 Dec 2026); what it asks is in [anthropic-terms-under-18s.md](anthropic-terms-under-18s.md), section 4. **Not sent yet.** | Owner sends from the pilot Claude account | — |
 | 27 Oct 2026 | CMU, Alice Project director | Owner | Reply to the letter below | Warm and positive: CMU had "long wanted to make a web version of Alice 3". **On attribution and use, the director will speak to the University's legal counsel**, then arrange a call. No permission yet | Wait for counsel and the call. If nothing by about **8 Dec 2026** (six weeks), a short, friendly follow-up. Prepare the questions the sent email left out (below) for the call. Nothing from the gallery ships meanwhile | — |
 | 25 Oct 2026 | Owner | CMU, Alice Project director | Alice's own models, the tile editor, credit (17.1) | **Sent the email** (its draft is no longer kept in the repo, owner, 4 Dec 2026), with the 340-model list and a deck on StoryStage 2, and offered a Teams call. It asked: which of the 340 models are CMU's; may we convert, simplify and ship them, and let learners use them in films and simple AR scenes shared outside school; any objection to the tile editor, and may we say "Alice-style" or "inspired by Alice"; how to credit CMU. **Not in the sent email:** the Sims 2 art and EA (17.7) and StoryStage 1's name and Sims 2 assets (its WP15.1), both since dropped by the owner (15 Nov 2026); starter-world textures and the sound gallery, the pathway exports (Unreal, Unity, Godot), and the open-licence offer | Await the reply | — |
 
@@ -23,7 +23,7 @@ WP17's done-when needs "CMU's and EA's answers (or no answer)" filed here.
 | Is StoryStage 1's name, description and use of the Sims 2 assets acceptable? | CMU | **Dropped by the owner (15 Nov 2026):** not asked. StoryStage 1 is "available today but not promoted" (owner, 25 Oct), so its position stays unconfirmed | StoryStage 1 carries on as now (its NOTICE follows both licences); the owner decides whether to switch to the build without Sims |
 | May a parent, teacher or club leader hold the key, each as Anthropic's customer? | Anthropic | Not asked yet | The wizard allows it, with the adult gate (17.5, R1) |
 | Will Anthropic share its child-safety system prompt? | Anthropic | Not asked yet | S7 writes its own child-safety rules (17.5, R3) |
-| May Quaternius models be included in Backstage? | Quaternius | Not asked yet (draft: [letters/quaternius.md](letters/quaternius.md)) | Quaternius stays out of Backstage (licence audit) |
+| May Quaternius models be included in Backstage? | Quaternius | Not asked yet (the owner holds the draft) | Quaternius stays out of Backstage (licence audit) |
 
 ## For the call with CMU
 

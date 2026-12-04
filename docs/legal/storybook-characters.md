@@ -137,7 +137,7 @@ Backstage also has what many tales need without a named character:
 - **If CMU agrees** (17.1), Alice 3's characters fill the dragon, Grendel, Puck, the witches and the Wonderland characters.
 - **The dragon is covered either way:** two CC BY dragons are in Backstage (the owner's picks, 29 Nov). Grendel is the one creature left waiting for CMU. If more are ever needed, the cheapest routes come first:
   1. a CC0 or CC BY dragon found at a Backstage refresh;
-  2. Quaternius's CC0 monsters, if its letter (`docs/legal/letters/quaternius.md`) is sent and answered;
+  2. Quaternius's CC0 monsters, if the owner's request to Quaternius is sent and answered;
   3. a college course taking the brief (the brief, section 5, item 3).
 
   Only the third needs 17.9's contract.
