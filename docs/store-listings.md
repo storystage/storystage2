@@ -3,14 +3,14 @@
 - **Status:** draft, 4 Dec 2026, by session D, for the owner to paste into App Store Connect and the Play Console. Not submitted.
 - **Category:** **Education** on both stores (the owner's choice, 4 Dec 2026). The app is **not** in Apple's Kids category, and doesn't opt into Google's Teacher Approved.
 - **Rules checked:** each store's own pages, on 4 Dec 2026. The sources are at the end. Stores change their forms often, so check each answer against the form as you fill it in.
-- **Feeds from:** the DPIA's section 6.3 (the privacy labels), the privacy notice (`docs/privacy.md`), decision 0080 (iPad only on Apple, launching 18 Dec) and decision 0043 (the UK and US stores).
+- **Feeds from:** the DPIA's section 6.3 (the privacy labels), the privacy notice (`docs/privacy.md`), decision 0080 (iPad only on Apple, launching 18 Dec) and decision 0084 (Education; **the UK stores only at launch**; the accounts).
 
 ## 1. Before submitting: the owner
 
 These are the slow steps. Apple and Google both review a new app before it appears, and Google's review of an app aimed at children can take 7 days or more.
 
-- [ ] **Developer accounts in Sensonido Ltd's name.** An organisation account on either store needs a **D-U-N-S number** for the company. Getting one can take up to 30 days. On Google Play, the payments profile's legal name and address must match the D-U-N-S record exactly, and the website must be verified in Google Search Console. **If either account doesn't exist yet, start today.**
-- [ ] **Store regions.** Decision 0043 says the UK and US stores. Since then, some US states require age checks and parental consent through the app stores (section 6). Choose before submitting: the UK only at launch, or the UK and US with Apple's and Google's age tools added first.
+- [ ] **Developer accounts in Sensonido Ltd's name** (neither exists yet, 4 Dec; 0084). An organisation account on either store needs a **D-U-N-S number** for the company. Look Sensonido Ltd up first, since many UK companies already have one; if not, request one through Apple's D-U-N-S page. Getting one can take up to 30 days. On Google Play, the payments profile's legal name and address must match the D-U-N-S record exactly, and the website must be verified in Google Search Console.
+- [x] **Store regions: the UK only at launch** (0084, changing 0043 for the launch). In App Store Connect › Pricing and Availability, and the Play Console's countries, choose the United Kingdom only.
 - [ ] **A Claude key for the reviewers.** Both stores reject an app whose features can't be tested. Make a key on the pilot Claude account with a low spending limit, and type it **only** into App Store Connect's App Review notes and the Play Console's App access section. Never put it in the repo, an email or a chat. Delete it once both apps are approved.
 - [ ] **Release by hand.** Set Apple's release to "Manually release this version", and Google's to managed publishing, so both apps go live together on 18 Dec.
 - [ ] **The app changes in section 2** are built and in the submitted build.
@@ -235,12 +235,11 @@ From 2026, some US states require app stores to check ages, and to get a parent'
 
 Apple gives apps the Declared Age Range and Significant Change APIs for this, and doesn't exempt free apps. The UK has no such store rule. The ICO's Children's code applies to StoryStage whatever the stores say, and the DPIA covers it.
 
-**The recommendation:** launch in the **UK stores only** on 18 Dec. Add the US once:
+**Decided (0084): the UK stores only at launch.** The US is added once:
 - the age tools are built (S8);
 - the US review the DPIA asks for (decision 0043) is done;
 - the trade mark question is answered.
 
-This reverses part of decision 0043, so it's the owner's choice.
 
 ## Sources (checked 4 Dec 2026)
 
