@@ -9,6 +9,6 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>StoryStage uses the microphone only while you speak to type. Your voice is turned into words on this iPad, then the recording is deleted.</string>
+	<string>StoryStage uses the microphone only for Talk to type. Your voice is turned into words on this iPad, then the recording is deleted.</string>
 </dict>
 </plist>
