@@ -204,34 +204,36 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
           options.byline ?? bylineFor(production.manifest.credits?.names ?? []),
         );
   const captions = captionsFor(timeline.lines, production.script, { offset: title?.duration ?? 0 });
+  const size = RESOLUTIONS[options.resolution ?? '720p'];
+  const report = (step: ExportStep, fraction: number) => options.onProgress?.({ step, fraction });
+
+  // The speak lines' voices are made first, so the credits name them only if they speak a line.
+  const { voices, sounds } = options;
+  const speaking = voicedLines(timeline.lines);
+  if (voices && speaking.length > 0) {
+    report('voices', 0);
+    await voices.prepare(speaking, signal);
+    if (signal?.aborted) throw new ExportError('cancelled');
+  }
   const plan = filmPlan({
     title,
     filmLength: timeline.length,
     credits: filmCredits(production, options.find, {
       ...options,
       played: playedSounds(production, timeline.sounds ?? [], timeline.scenes),
-      // The voices are credited when they speak the film's lines (spec 06 section 4.6).
-      voiced: options.voices !== undefined && voicedLines(timeline.lines).length > 0,
+      // The voices are credited when they speak a line of the film (spec 06 section 4.6): not
+      // when none has a sound, as in the browser version before they're downloaded.
+      voiced: !!voices && speaking.some((l) => voices.sound(l) !== undefined),
     }),
     captions,
     captionsOnPicture: options.captionsOnPicture ?? true,
   });
 
-  const size = RESOLUTIONS[options.resolution ?? '720p'];
-  const report = (step: ExportStep, fraction: number) => options.onProgress?.({ step, fraction });
-
-  // The sound: speak lines' voices and the sound files prepared first, then one track (section 4).
-  const speaking = voicedLines(timeline.lines);
+  // The sound: the sound files prepared (the voices are, above), then one track (section 4).
   const files = soundsToPrepare(production, timeline.sounds ?? [], timeline.scenes);
   let audio: { channels: Float32Array[]; sampleRate: number } | null = null;
   let sound: FilmExport['sound'] = null;
   if (speaking.length > 0 || files.length > 0) {
-    const { voices, sounds } = options;
-    if (voices && speaking.length > 0) {
-      report('voices', 0);
-      await voices.prepare(speaking, signal);
-      if (signal?.aborted) throw new ExportError('cancelled');
-    }
     if (sounds && files.length > 0) {
       await sounds.prepare(files, signal);
       if (signal?.aborted) throw new ExportError('cancelled');
