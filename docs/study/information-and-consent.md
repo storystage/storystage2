@@ -33,7 +33,7 @@
 
 **Ethics.** The study has been reviewed by **[the university partner's ethics committee / an independent reviewer]**.
 
-**Contact:** **Sensonido Ltd, which runs StoryStage as a not-for-profit initiative, feedback@storystage.org.**
+**Contact:** **Sensonido Limited, which runs StoryStage as a not-for-profit initiative, feedback@storystage.org.**
 
 I agree that **[school or club]** takes part in the StoryStage editor study.
 
@@ -94,7 +94,7 @@ Your child's class is using **StoryStage**, a free app for making short 3D anima
 
 **Who sees it?** The StoryStage project team **[and the university partner, if any]**. It is never sold or shared with anyone else, and never sent to an AI service.
 
-**Questions or concerns?** Contact **Sensonido Ltd (StoryStage), feedback@storystage.org**, or your child's teacher. If you're unhappy with how information is handled, you can complain to the Information Commissioner's Office (ico.org.uk).
+**Questions or concerns?** Contact **Sensonido Limited (StoryStage), feedback@storystage.org**, or your child's teacher. If you're unhappy with how information is handled, you can complain to the Information Commissioner's Office (ico.org.uk).
 
 ### Consent form
 

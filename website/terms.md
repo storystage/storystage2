@@ -12,7 +12,7 @@ These terms cover the StoryStage apps, the browser version at app.storystage.org
 
 ## Who we are
 
-StoryStage is a not-for-profit initiative of Sensonido Ltd. Company registered in England number: 03929456. Registered office: 73 Redesdale Gardens, Isleworth, TW7 5JE. Contact: **[feedback@storystage.org](mailto:feedback@storystage.org)**.
+StoryStage is a not-for-profit initiative of Sensonido Limited. Company registered in England number: 03929456. Registered office: 73 Redesdale Gardens, Isleworth, TW7 5JE. Contact: **[feedback@storystage.org](mailto:feedback@storystage.org)**.
 
 ## Using StoryStage
 

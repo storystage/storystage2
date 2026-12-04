@@ -47,6 +47,6 @@ If something in StoryStage worries you, email **[feedback@storystage.org](mailto
 
 **Our safeguarding contact:** Andrew Dakers, at [feedback@storystage.org](mailto:feedback@storystage.org).
 
-StoryStage is a not-for-profit initiative of Sensonido Ltd.
+StoryStage is a not-for-profit initiative of Sensonido Limited.
 
 _Text: CC BY 4.0. From StoryStage (storystage.org)._

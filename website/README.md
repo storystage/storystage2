@@ -28,12 +28,13 @@ Session D keeps this folder. It holds the draft pages for **storystage.org**, an
 
 ### Fixed addresses
 
-The studio's **Settings › Help and guides** (decision 0077, 12.6) links to two pages, so their addresses must not change once the apps ship:
+The studio links to three pages, so their addresses must not change once the apps ship. **Settings › Help and guides** (decision 0077, 12.6) links to the teacher guide and the teacher pack, and **Settings › About StoryStage** to the privacy notice, which both app stores require inside the app (#994, `docs/store-listings.md`):
 
 - **The teacher guide:** `https://storystage.org/teacher-guide/`. Its pages are WordPress child pages under it, such as `/teacher-guide/class-set-up/`.
 - **The teacher pack:** `https://storystage.org/teacher-pack/`, a page of its own, linked from the guide's start page and its curriculum page. The full map is its child page, `/teacher-pack/progression-map/`.
+- **The privacy notice:** `https://storystage.org/privacy-policy/`, exactly, with the trailing slash. `privacy.md`'s title is "Privacy", which WordPress would turn into `/privacy/`, so its header sets `slug: privacy-policy`. The footer, the mailing-list pages and both store listings use the same address.
 
-Both pages must be up before the pilot (M7). Until then the links in a release-candidate build lead nowhere, so those builds stay with the project team.
+The teacher guide and pack must be up before the pilot (M7), and the privacy notice before the apps are submitted to the stores. Until then the links in a release-candidate build lead nowhere, so those builds stay with the project team.
 
 ## The site's structure (decision 0079)
 
@@ -72,11 +73,11 @@ These are on the live site already, built by the website session from the site p
 
 ## Where it goes (decision 0046)
 
-- **The website, `storystage.org`,** is the existing WordPress site on Bluehost, built with Elementor. Each reviewed page here becomes a WordPress page, updated through WPVibe. The `title` and `description` in each page's header block become the page title and its meta description, and `order` its place in the menu.
+- **The website, `storystage.org`,** is the existing WordPress site on Bluehost, built with Elementor. Each reviewed page here becomes a WordPress page, updated through WPVibe. The `title` and `description` in each page's header block become the page title and its meta description, and `order` its place in the menu. A `slug`, where there is one, is the page's address and must be used exactly.
 - **The browser version, `app.storystage.org`,** is a separate subdomain with its own clean folder on the same Bluehost account: the static build of `apps/studio` (15.6), and nothing else. No WordPress there. Builds are uploaded through Bluehost's file manager.
 - **Pictures** are the approved mock-up screenshots in `docs/design/direction-a/screenshots/`, uploaded to the WordPress media library with their alt text. The app now runs, so **take real screenshots before publishing** wherever the screen is built: some screens have changed since the mock-ups (Class set-up, and the key, which is added in a system dialog).
 - **Licence:** the text is CC BY 4.0 (decision 0045). Each page's footer says so: "Text: CC BY 4.0. From StoryStage (storystage.org)".
-- **The legal line** in every page's footer (decision 0080): "StoryStage is a not-for-profit initiative of Sensonido Ltd. Company registered in England number: 03929456. Registered office: 73 Redesdale Gardens, Isleworth, TW7 5JE."
+- **The legal line** in every page's footer (decision 0080): "StoryStage is a not-for-profit initiative of Sensonido Limited. Company registered in England number: 03929456. Registered office: 73 Redesdale Gardens, Isleworth, TW7 5JE."
 
 ## Rules for the website itself
 
