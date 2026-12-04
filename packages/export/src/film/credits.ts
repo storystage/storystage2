@@ -66,6 +66,26 @@ export const VOICES_CREDIT: FilmCreditLine = {
   licence: { name: 'Apache License 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' },
 };
 
+/**
+ * The CC BY recordings Kokoro was trained on in part (its model card), credited as their licences
+ * ask (the owner's choice of 4 Dec 2026; `NOTICE`): Koniwa's `tnc` readings and the SIWIS database.
+ */
+export const VOICE_TRAINING_CREDITS: readonly FilmCreditLine[] = [
+  {
+    text: "Trained in part on readings by TV Nishi-Nippon's announcers, from Koniwa",
+    licence: LICENCE_LINKS['CC-BY-3.0']!,
+  },
+  {
+    text:
+      'Trained in part on the SIWIS French Speech Synthesis Database by Junichi Yamagishi, ' +
+      'Pierre-Edouard Honnet, Philip Garner and Alexandros Lazaridis',
+    licence: LICENCE_LINKS['CC-BY-4.0']!,
+  },
+];
+
+/** Every line under Voices: the engine, then what it was trained on. */
+export const VOICES_CREDITS: readonly FilmCreditLine[] = [VOICES_CREDIT, ...VOICE_TRAINING_CREDITS];
+
 /** What a film needs of a shelf sound (`Backstage.sounds`): its length, and its credit. */
 export type FilmShelfSound = Pick<ShelfSound, 'id' | 'length' | 'licence' | 'credit'>;
 
@@ -229,7 +249,7 @@ export function filmCredits(
   const sound = production.manifest.audio.map((a) => a.label.trim()).filter((l) => l !== '');
   if (sound.length > 0)
     blocks.push({ heading: heading('sound'), lines: sound.map((text) => ({ text })) });
-  if (options.voiced) blocks.push({ heading: heading('voices'), lines: [VOICES_CREDIT] });
+  if (options.voiced) blocks.push({ heading: heading('voices'), lines: [...VOICES_CREDITS] });
   const notices = new Set<string>();
   for (const item of items.values()) {
     const notice = options.notices?.(item);

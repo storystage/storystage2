@@ -126,6 +126,17 @@ describe('filmCredits', () => {
         text: 'Kokoro-82M by hexgrad',
         licence: { name: 'Apache License 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' },
       },
+      // Its CC BY training recordings (the owner's choice of 4 Dec 2026).
+      {
+        text: "Trained in part on readings by TV Nishi-Nippon's announcers, from Koniwa",
+        licence: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
+      },
+      {
+        text:
+          'Trained in part on the SIWIS French Speech Synthesis Database by Junichi Yamagishi, ' +
+          'Pierre-Edouard Honnet, Philip Garner and Alexandros Lazaridis',
+        licence: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+      },
     ]);
     expect(filmCredits(recorded, find, { voiced: false }).map((b) => b.heading)).not.toContain(
       'Voices',

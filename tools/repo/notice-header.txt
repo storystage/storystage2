@@ -23,7 +23,14 @@ HeadTTS (English phonemiser)  1.3.0  MIT  Copyright (c) 2025 Mika Suominen
 Files fetched pinned by SHA-256 (packages/speech/scripts/fetch-kokoro-assets.mjs) and bundled
 with the apps:
 Kokoro-82M (8-bit ONNX, and its voices)  1.0  Apache-2.0  hexgrad; ONNX by onnx-community
-  Trained in part on Koniwa (CC BY 3.0) and SIWIS (CC BY 4.0), credited as their licences ask.
+  Trained in part on these CC BY recordings, credited as their licences ask, here, in the
+  credits of every film whose lines it voices, and in the app's About screen:
+  Koniwa's "tnc" series: readings by TV Nishi-Nippon's announcers, collected by Koniwa
+    (https://github.com/koniwa/koniwa)  CC BY 3.0  https://creativecommons.org/licenses/by/3.0/
+  The SIWIS French Speech Synthesis Database (2017), by Junichi Yamagishi, Pierre-Edouard
+    Honnet, Philip Garner and Alexandros Lazaridis, University of Edinburgh, The Centre for
+    Speech Technology Research (https://doi.org/10.7488/ds/1705)  CC BY 4.0
+    https://creativecommons.org/licenses/by/4.0/
 CMU Pronouncing Dictionary 0.7b (as HeadTTS's en-us.txt)  BSD-2-Clause  Carnegie Mellon University
 en-GB-x-rp.dict (RP pronunciations)  BSD-2-Clause  Copyright (C) 2017 Reece H. Dunn
 
