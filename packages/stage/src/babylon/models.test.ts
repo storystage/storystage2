@@ -415,6 +415,29 @@ describe('a model that fails unexpectedly', () => {
   });
 });
 
+describe("a flyer's wings", () => {
+  it('turn from where its bones hold the wing, not where the file wrote it (GobKit)', async () => {
+    // The tiny model's mesh, 1 m wide and 2 m up, written about the origin and held by the left
+    // shoulder, which is turned a quarter: its bones lay the wing level out at the side. Read as
+    // written, its middle sat up and in by the body, already raised, and the wing didn't spread.
+    const flyer = backstageId('test/Flyer/bird');
+    const left = jointName('leftWingShoulder');
+    const right = jointName('rightWingShoulder');
+    const file = tinySkeletonUrl([
+      { name: 'leftWingShoulder', at: [0.25, 0.5, 0], turn: [0, 0, -Math.SQRT1_2, Math.SQRT1_2] },
+      { name: 'rightWingShoulder', at: [-0.25, 0.5, 0] },
+    ]);
+    const library = new ModelLibrary(new Scene(headlessEngine()), {
+      find: (id) => (id === flyer ? { url: file, joints: [left, right] } : null),
+    });
+    const { wings } = (await library.place(ann, flyer, 'Flyer')).shape;
+    // Spread raises it from level to a twelfth of a turn above (`SPREAD.rise`).
+    const q = wings?.spread.get(left);
+    expect(q).toBeDefined();
+    expect((2 * Math.acos(Math.min(Math.abs(q!.w), 1))) / (2 * Math.PI)).toBeCloseTo(1 / 12, 3);
+  });
+});
+
 describe('opacity and paint', () => {
   it('fade every part of an object, and hide it at nothing', async () => {
     const { stage, root, body } = await loaded();

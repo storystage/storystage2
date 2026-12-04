@@ -502,11 +502,13 @@ function meshMiddle(node: TransformNode, meshes: readonly AbstractMesh[]): Vecto
     );
     if (mine.size === 0) continue;
     const world = mesh.getWorldMatrix();
+    // Where its bones hold each vertex at rest, not where the file wrote it before skinning.
+    const posed = mesh.getPositionData(true, false) ?? positions;
     for (let v = 0; v < positions.length / 3; v++) {
       let best = 0;
       for (let k = 1; k < 4; k++) if (weights[v * 4 + k]! > weights[v * 4 + best]!) best = k;
       if (!mine.has(indices[v * 4 + best]!)) continue;
-      const p = new Vector3(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!);
+      const p = new Vector3(posed[v * 3]!, posed[v * 3 + 1]!, posed[v * 3 + 2]!);
       sum.addInPlace(Vector3.TransformCoordinates(p, world));
       count++;
     }
