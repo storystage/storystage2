@@ -14,8 +14,8 @@ export interface SpokenLine {
   /** A speak line's words are its script line's words. */
   readonly text: string;
   /**
-   * A `think` is a thought, not speech, so it isn't captioned. A speak line comes as the stage's
-   * `caption` (spec 06, section 4.7).
+   * A `think` is a thought, captioned as one (`Caption.thoughtFrom`). A speak line comes as the
+   * stage's `caption` (spec 06, section 4.7).
    */
   readonly kind: 'say' | 'think' | 'caption';
   /** The script line a speak line speaks (its `LineId`), if it came from one. */
@@ -26,11 +26,22 @@ export interface SpokenLine {
   readonly length?: Micros;
 }
 
-export interface Caption {
+/** A caption's words as shown: on the picture, in the rough cut, or in a file. */
+export interface CaptionText {
+  /** "OWL: Here is the key.", or a thought's "OWL (thinks): Should I give it back?" */
+  readonly text: string;
+  /**
+   * A `think`: where its words start in `text`. They're in italics, on the picture, in the rough
+   * cut and in the .vtt and .srt, so it isn't taken for speech; the name and "(thinks):" before
+   * them stay upright, as a say's name is (the owner's choice of 4 Dec 2026, D's wording; spec 08
+   * section 6).
+   */
+  readonly thoughtFrom?: number;
+}
+
+export interface Caption extends CaptionText {
   readonly start: Micros;
   readonly end: Micros;
-  /** "OWL: Here is the key." */
-  readonly text: string;
 }
 
 /** A caption shows for at least this long. */
@@ -59,6 +70,11 @@ function sameWords(text: string): string {
 export interface CaptionOptions {
   /** Added to every time: the title card's length, as times count from the film's start. */
   readonly offset?: Micros;
+  /**
+   * The word after a thinker's name, in the interface's language: "OWL (thinks): …". Default
+   * `thinks`; Welsh "yn meddwl" (release 1.1, for the translator to confirm).
+   */
+  readonly thinks?: string;
 }
 
 /**
@@ -80,7 +96,7 @@ export function captionsFor(
   }
   return lines
     .map((line, order) => ({ line, order }))
-    .filter(({ line }) => line.kind !== 'think' && oneLine(line.text) !== '')
+    .filter(({ line }) => oneLine(line.text) !== '')
     .sort((a, b) => a.line.start - b.line.start || a.order - b.order)
     .map(({ line }) => {
       // A speak line's own script line names its speaker first.
@@ -90,11 +106,13 @@ export function captionsFor(
         characters.get(`${line.scene}\n${sameWords(line.text)}`) ??
         oneLine(line.object);
       const start = line.start + offset;
-      return {
-        start,
-        end: start + Math.max(line.duration, CAPTION_MIN),
-        text: `${who.toUpperCase()}: ${oneLine(line.text)}`,
-      };
+      const end = start + Math.max(line.duration, CAPTION_MIN);
+      const words = oneLine(line.text);
+      if (line.kind === 'think') {
+        const marked = `${who.toUpperCase()} (${oneLine(options.thinks ?? 'thinks')}): `;
+        return { start, end, text: `${marked}${words}`, thoughtFrom: marked.length };
+      }
+      return { start, end, text: `${who.toUpperCase()}: ${words}` };
     });
 }
 
@@ -120,10 +138,16 @@ function clock(t: Micros, mark: '.' | ','): string {
   return `${two(h)}:${two(m)}:${two(s)}${mark}${String(ms % 1000).padStart(3, '0')}`;
 }
 
+/** A cue's words; a thought's own words in italics, which WebVTT and SRT both mark with `<i>`. */
+const cueText = (c: Caption) => {
+  const text = oneLine(c.text);
+  if (c.thoughtFrom === undefined) return escape(text);
+  return `${escape(text.slice(0, c.thoughtFrom))}<i>${escape(text.slice(c.thoughtFrom))}</i>`;
+};
+
 const cues = (captions: readonly Caption[], mark: '.' | ',') =>
   captions.map(
-    (c, i) =>
-      `${i + 1}\n${clock(c.start, mark)} --> ${clock(c.end, mark)}\n${escape(oneLine(c.text))}\n`,
+    (c, i) => `${i + 1}\n${clock(c.start, mark)} --> ${clock(c.end, mark)}\n${cueText(c)}\n`,
   );
 
 /** The captions as a WebVTT file (`.vtt`). */

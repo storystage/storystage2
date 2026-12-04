@@ -1,5 +1,5 @@
 import { micros } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Caption } from './captions.ts';
 import type { CreditBlock } from './credits.ts';
 import {
@@ -8,6 +8,7 @@ import {
   creditsLength,
   drawPart,
   filmPlan,
+  loadOverlayFonts,
   partAt,
   type Canvas2D,
 } from './overlay.ts';
@@ -32,7 +33,7 @@ describe('filmPlan and partAt', () => {
     expect(partAt(plan, micros(5.5))).toEqual({
       kind: 'film',
       at: micros(1.5),
-      captions: ['PIP: Hello.'],
+      captions: [{ text: 'PIP: Hello.' }],
     });
     expect(partAt(plan, micros(14)).kind).toBe('credits');
   });
@@ -128,12 +129,41 @@ describe('drawPart', () => {
 
   it('draws captions centred near the bottom on a dark panel, earliest above', () => {
     const { ctx, text, rects } = recorder();
-    drawPart(ctx, { kind: 'film', at: 0, captions: ['PIP: Hello.', 'FOX: Hi.'] }, size);
+    drawPart(
+      ctx,
+      { kind: 'film', at: 0, captions: [{ text: 'PIP: Hello.' }, { text: 'FOX: Hi.' }] },
+      size,
+    );
     expect(text.map((t) => t.text)).toEqual(['PIP: Hello.', 'FOX: Hi.']);
     expect(text[0]!.y).toBeLessThan(text[1]!.y);
     expect(text.every((t) => t.x === 640 && t.y > 720 * 0.7)).toBe(true);
     expect(text[0]!.font).toContain('Atkinson Hyperlegible');
     expect(rects).toHaveLength(2);
+  });
+
+  it("draws a thought's words in italics, its name and marker upright, centred (the owner, D)", () => {
+    const { ctx, text } = recorder();
+    const captions = [{ text: 'PIP: Hi.' }, { text: 'OWL (thinks): Hmm.', thoughtFrom: 14 }];
+    drawPart(ctx, { kind: 'film', at: 0, captions }, size);
+    expect(text.map((t) => t.text)).toEqual(['PIP: Hi.', 'OWL (thinks): ', 'Hmm.']);
+    expect(text.map((t) => t.font.startsWith('italic '))).toEqual([false, false, true]);
+    // 18 letters of 10 px, centred on 640: the marker from 550, the words after its 140 px.
+    expect([text[1]!.x, text[2]!.x]).toEqual([550, 690]);
+    expect(text[1]!.y).toBe(text[2]!.y);
+  });
+
+  it("wraps a long thought, keeping its words in italics on every line they're on", () => {
+    const { ctx, text } = recorder();
+    const words = 'Cats scare me. '.repeat(8).trim();
+    drawPart(
+      ctx,
+      { kind: 'film', at: 0, captions: [{ text: `OWL (thinks): ${words}`, thoughtFrom: 14 }] },
+      size,
+    );
+    const italic = text.filter((t) => t.font.startsWith('italic '));
+    expect(text[0]!.text).toBe('OWL (thinks): ');
+    expect(italic.map((t) => t.text).join(' ')).toBe(words);
+    expect(new Set(italic.map((t) => t.y)).size).toBeGreaterThan(1);
   });
 
   it('draws nothing over a film frame with no captions', () => {
@@ -214,11 +244,42 @@ describe('long lines wrap to the picture (S1, 3 Dec)', () => {
   it('wraps a long caption over lines on its panel, within the picture', () => {
     const { ctx, text, rects } = recorder();
     const long = `GRANNY: ${'Come in, come in, my dear, and sit by the fire. '.repeat(3).trim()}`;
-    drawPart(ctx, { kind: 'film', at: 0, captions: [long] }, size);
+    drawPart(ctx, { kind: 'film', at: 0, captions: [{ text: long }] }, size);
     expect(text.length).toBeGreaterThan(1);
     // The recorder's letters are 10 px wide.
     expect(text.every((t) => t.text.length * 10 <= 1280 * 0.86)).toBe(true);
     expect(text.map((t) => t.text).join(' ')).toBe(long);
     expect(rects.every((r) => r.w <= 1280 * 0.9)).toBe(true);
+  });
+});
+
+describe('loadOverlayFonts', () => {
+  it('loads the captions’ upright and italic faces and the title’s, before the first frame', async () => {
+    const load = vi.fn(() => Promise.resolve([]));
+    vi.stubGlobal('document', { fonts: { load } });
+    try {
+      await loadOverlayFonts();
+      const fonts = load.mock.calls.map((c) => String((c as unknown[])[0]));
+      expect(fonts).toContainEqual(expect.stringMatching(/^italic .*Atkinson Hyperlegible/));
+      expect(fonts).toContainEqual(expect.stringMatching(/^\d+px .*Atkinson Hyperlegible/));
+      expect(fonts).toContainEqual(expect.stringMatching(/Bricolage Grotesque/));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('goes on without them where there are no web fonts, or one fails', async () => {
+    vi.stubGlobal('document', undefined);
+    try {
+      await expect(loadOverlayFonts()).resolves.toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    vi.stubGlobal('document', { fonts: { load: () => Promise.reject(new Error('offline')) } });
+    try {
+      await expect(loadOverlayFonts()).resolves.toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

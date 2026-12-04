@@ -145,7 +145,7 @@ describe('exportFilm', () => {
     const film = await exportFilm(options);
     const withWords = parts.filter((p) => p.kind === 'film' && p.captions.length > 0);
     expect(withWords.length).toBeGreaterThan(0);
-    expect(withWords[0]).toMatchObject({ captions: ['PIP: Oh no, the ice is moving!'] });
+    expect(withWords[0]).toMatchObject({ captions: [{ text: 'PIP: Oh no, the ice is moving!' }] });
     expect(film.vtt).toContain('00:00:04.000 --> ');
     expect(film.vtt).toContain('PIP: Oh no, the ice is moving!');
     expect(film.srt).toContain('00:00:04,000 --> ');

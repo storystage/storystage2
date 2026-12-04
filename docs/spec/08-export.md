@@ -164,14 +164,16 @@ The right column, as on screen 03.
 
 ## 6. Captions (11.4)
 
-**Where they come from:** every `say` and speak line in the measuring run, with its start and length. A `think` is a thought, not speech, so it isn't captioned. A speak line's words are its script line's words.
+**Where they come from:** every `say`, `think` and speak line in the measuring run, with its start and length. A speak line's words are its script line's words.
+
+**A think** is captioned as a thought: the name, then "(thinks)", then the words in italics, on the picture, in the rough cut and in both caption files (the owner's choice, 4 Dec 2026; D's wording). Only the words are in italics, as italic text is harder for some young and dyslexic readers, and the name then reads as a say's does: "OWL (thinks): _Cats scare me. Should I give it back?_", in the files `OWL (thinks): <i>Cats scare me. Should I give it back?</i>`. The film draws no bubbles, so without a caption a think would vanish from the film (D's finding on The Owl and the Key). "thinks" is interface wording, translated with the interface's language (`captionsFor`'s `thinks`; Welsh "yn meddwl" in release 1.1, for the translator to confirm); the learner's own words never are.
 
 **Who says it:**
 
 - the character's name from the script, if a dialogue line in that scene has the same words (ignoring case, spacing and the marks at the end);
 - otherwise the object's name, with its first letter in capitals.
 
-It's written as "OWL: Here is the key." in capitals, as a script writes names.
+It's written as "OWL: Here is the key." in capitals, as a script writes names, and a thought as "OWL (thinks): …".
 
 **Rules.**
 
