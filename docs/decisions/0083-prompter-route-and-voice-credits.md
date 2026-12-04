@@ -29,4 +29,10 @@
   - `NOTICE` names each recording's source, creators and licence.
   - S5 adds the same lines to Settings › About StoryStage › Credits…, from `VOICES_CREDITS`.
 - **Spec 08 section 7** item 5 lists the three lines.
+- **Where it came from (the owner's card, later on 4 Dec):** in About, each training recording also gets a **Where it came from** link, as every model and shelf sound has: Koniwa's https://github.com/koniwa/koniwa and SIWIS's https://doi.org/10.7488/ds/1705. CC BY 4.0 asks for a link to the material where reasonably practicable. The steps:
+  - S7 gives each voice line a `source`;
+  - S8 adds the two addresses to the links the apps may open (`credit_links.rs`);
+  - S5 shows them.
+
+  A film's roll stays as it is.
 - **Still open:** spike finding 6's other question is for D. Kokoro was also trained in part on audio made by closed commercial speech services, and whether those services' terms allow that is not yet checked.

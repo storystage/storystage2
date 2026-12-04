@@ -28,7 +28,8 @@
     "prompter:pins": "node packages/prompter/scripts/pins-cli.ts",
     "eval": "node tools/fake-claude/src/eval/cli.ts",
     "starters:build": "node tools/starters/src/cli.ts",
-    "starters:films": "node tools/starters/src/films.ts"
+    "starters:films": "node tools/starters/src/films.ts",
+    "starters:pack": "node tools/starters/src/pack.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

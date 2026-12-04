@@ -7,7 +7,8 @@
   "scripts": {
     "build": "node src/cli.ts",
     "typecheck": "tsc --noEmit -p .",
-    "films": "node src/films.ts"
+    "films": "node src/films.ts",
+    "pack": "node src/pack.ts"
   },
   "dependencies": {
     "@storystage/ast": "workspace:*",

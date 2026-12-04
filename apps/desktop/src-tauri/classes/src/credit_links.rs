@@ -20,11 +20,17 @@ pub const LICENCE_PAGES: [&str; 6] = [
     "https://vrm.dev/licenses/1.0/",
 ];
 
-/// The voices' licences not already in `LICENCE_PAGES`: Kokoro's Apache 2.0, as `VOICES_CREDIT`
+/// The voices' links not already in `LICENCE_PAGES`: Kokoro's Apache 2.0, as `VOICES_CREDIT`
 /// in `packages/export/src/film/credits.ts` gives it (decision 0083). A test reads that file: every
 /// link written there in quotes, in any field (a licence's `url`, a credit's `source`), must be here
 /// or in `LICENCE_PAGES`, and each of these must be written there.
-pub const VOICE_PAGES: [&str; 1] = ["https://www.apache.org/licenses/LICENSE-2.0"];
+pub const VOICE_PAGES: [&str; 3] = [
+    "https://www.apache.org/licenses/LICENSE-2.0",
+    // Where the voices' CC BY training recordings came from, About's links (the owner's card of
+    // 4 Dec 2026, decision 0083): Koniwa's repository and the SIWIS database's DOI.
+    "https://github.com/koniwa/koniwa",
+    "https://doi.org/10.7488/ds/1705",
+];
 
 /// Settings' pages on storystage.org: Help and guides' teacher guide and teacher pack, and About's
 /// privacy notice, as `apps/studio/src/settings/help-links.json` gives them. A test reads that file
@@ -102,6 +108,8 @@ mod tests {
             "https://creativecommons.org/licenses/by/4.0/",
             "https://vrm.dev/licenses/1.0/",
             "https://www.apache.org/licenses/LICENSE-2.0",
+            "https://github.com/koniwa/koniwa",
+            "https://doi.org/10.7488/ds/1705",
             "https://storystage.org/teacher-guide/",
             "https://storystage.org/teacher-pack/",
             "https://storystage.org/privacy-policy/",

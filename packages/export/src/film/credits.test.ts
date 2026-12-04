@@ -130,12 +130,15 @@ describe('filmCredits', () => {
       {
         text: 'Trained in part on readings by TV Nishi-Nippon’s announcers, from Koniwa',
         licence: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
+        source: 'https://github.com/koniwa/koniwa',
       },
       {
         text:
           'Trained in part on the SIWIS French Speech Synthesis Database by Junichi Yamagishi, ' +
           'Pierre-Edouard Honnet, Philip Garner and Alexandros Lazaridis',
         licence: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+        // Shown as About's "Where it came from", not on a film's roll.
+        source: 'https://doi.org/10.7488/ds/1705',
       },
     ]);
     expect(filmCredits(recorded, find, { voiced: false }).map((b) => b.heading)).not.toContain(
