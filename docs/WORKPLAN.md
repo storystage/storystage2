@@ -1015,7 +1015,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - A safeguarding page.
     - Terms of use.
     - IT requirements.
-    - Sensonido Ltd's registration with the ICO (the data protection fee), covering StoryStage's processing (0080). (U)
+    - Sensonido Limited's registration with the ICO (the data protection fee), covering StoryStage's processing (0080). (U)
 - [ ] 19.11 **Mailing list** (0079): one list, or a group each, for pilot interest, news and the release date. The site links to the service's own sign-up page and never embeds its form. (U chooses the service; C writes the sign-up words and the privacy text)
     - **Mailchimp** (0082). Before the first sign-up, the owner:
         - accepts its data processing terms, and checks the safeguard for UK data (the list is kept in the US);

@@ -37,7 +37,7 @@
 
 **Button:** Sign up
 
-**At the foot of the page:** "StoryStage is a not-for-profit initiative of Sensonido Ltd." (Mailchimp adds the address from the audience's settings.)
+**At the foot of the page:** "StoryStage is a not-for-profit initiative of Sensonido Limited." (Mailchimp adds the address from the audience's settings.)
 
 ## 3. After pressing Sign up (Signup "thank you" page)
 
@@ -106,7 +106,7 @@ If First name is empty, Mailchimp's merge tag default should be "there", so the 
 
 > You're getting this because you signed up for StoryStage news at storystage.org.
 > Change what you get · Leave the list
-> StoryStage is a not-for-profit initiative of Sensonido Ltd. Company registered in England number: 03929456. Registered office: 73 Redesdale Gardens, Isleworth, TW7 5JE.
+> StoryStage is a not-for-profit initiative of Sensonido Limited. Company registered in England number: 03929456. Registered office: 73 Redesdale Gardens, Isleworth, TW7 5JE.
 
 ## 9. The links on storystage.org
 

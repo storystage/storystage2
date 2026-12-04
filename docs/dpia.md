@@ -93,7 +93,7 @@ StoryStage is designed to process almost everything **on the device**. There are
 | **The adult who holds the Claude key** (a teacher, club leader or, if Anthropic confirms, a parent) | Anthropic's customer; for a school's key, acting for the school | The Prompter requests sent under their key (F2) |
 | **Anthropic** | Processor for the key holder's organisation, under Anthropic's Commercial Terms and data processing addendum | F2 |
 | **A parent** using StoryStage at home | Likely within the household exemption | Their own family's use |
-| **The StoryStage project:** Sensonido Ltd, a company registered in England (03929456), whose not-for-profit initiative StoryStage is (decision 0080) | Controller | The website (F13), update checks (F11), the feedback mailbox (F9), and the editor study's data once received (F8) |
+| **The StoryStage project:** Sensonido Limited, a company registered in England (03929456), whose not-for-profit initiative StoryStage is (decision 0080) | Controller | The website (F13), update checks (F11), the feedback mailbox (F9), and the editor study's data once received (F8) |
 | **The StoryStage project** | Designer and provider | The design of everything else. It receives none of that data, but it decides what the app does with it, so it carries the duty to build privacy in: this DPIA |
 | **Mailchimp (Intuit Inc.)**, the mailing-list service (0082) | Processor | F19 |
 | **Google (YouTube)** | Independent controller of the films published on its service, and of the playlist page | F21 |

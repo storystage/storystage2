@@ -6,6 +6,8 @@
 
 ## Decision
 
+**Corrected 4 Dec 2026 (owner):** the company's registered name is **Sensonido Limited**, not "Sensonido Ltd". Every legal line, provider and controller name uses "Sensonido Limited", which is also how the D-U-N-S record and the app-store accounts (0084) must read.
+
 1. **StoryStage launches to the public on 18 December 2026.**
    - The apps (Windows, iPad, and Android for Chromebooks) and the browser version at `app.storystage.org` are public from that day. The website says so.
    - Everything the public needs must be ready by then:
@@ -22,9 +24,9 @@
 3. **On Apple devices StoryStage is released for iPad only.**
    - A Mac app comes only if schools ask for one. Until then, a Mac uses the browser version.
    - The Mac build stays in the code, but it isn't signed, notarised or offered.
-4. **StoryStage is a not-for-profit initiative of Sensonido Ltd.** The legal line, used wherever a provider, controller or legal line is needed (the website's footer, the privacy notice, the DPIA, the consent sheets), reads:
+4. **StoryStage is a not-for-profit initiative of Sensonido Limited.** The legal line, used wherever a provider, controller or legal line is needed (the website's footer, the privacy notice, the DPIA, the consent sheets), reads:
 
-   > StoryStage is a not-for-profit initiative of Sensonido Ltd. Company registered in England number: 03929456. Registered office: 73 Redesdale Gardens, Isleworth, TW7 5JE.
+   > StoryStage is a not-for-profit initiative of Sensonido Limited. Company registered in England number: 03929456. Registered office: 73 Redesdale Gardens, Isleworth, TW7 5JE.
 
 ## What follows
 
@@ -36,8 +38,8 @@
   - 19.9 is due by the launch, not the pilot.
   - **S1 re-forecasts**, since the launch brings 15.4–15.6, 19.9–19.11 and 16.10 forward. WP19b was forecast to end about 21 Dec.
 - **Decision 0079's footer line** no longer waits: it is point 4's line.
-- **The privacy notice, the DPIA and the consent sheets** name Sensonido Ltd as the provider and controller where they named the owner as a placeholder.
-- **Sensonido Ltd's registration with the ICO** (the data protection fee) should cover StoryStage's processing: the website, the mailing list, the feedback mailbox and the study's data. The owner checks it (19.10).
+- **The privacy notice, the DPIA and the consent sheets** name Sensonido Limited as the provider and controller where they named the owner as a placeholder.
+- **Sensonido Limited's registration with the ICO** (the data protection fee) should cover StoryStage's processing: the website, the mailing list, the feedback mailbox and the study's data. The owner checks it (19.10).
 - **The website drafts** (`website/`) drop the Mac app. A Mac uses the browser version.
 - **Risks to watch:**
   - App Store review for a first iPad app can take several days.

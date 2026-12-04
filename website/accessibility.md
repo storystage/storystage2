@@ -51,6 +51,6 @@ We treat accessibility barriers as serious and aim to reply within 7 days. If yo
 
 **[Open: the date of this statement, and how it was checked: automated tests on every build of StoryStage (axe-core, in the project's end-to-end tests), plus a manual check of the website with a keyboard, a screen reader and zoom before launch (19.9).]**
 
-StoryStage is provided by Sensonido Ltd, which isn't a public sector body, so the Public Sector Bodies Accessibility Regulations don't apply to us. We publish this statement because we want StoryStage to work for everyone.
+StoryStage is provided by Sensonido Limited, which isn't a public sector body, so the Public Sector Bodies Accessibility Regulations don't apply to us. We publish this statement because we want StoryStage to work for everyone.
 
 _Text: CC BY 4.0. From StoryStage (storystage.org)._
