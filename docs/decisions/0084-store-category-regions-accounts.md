@@ -18,8 +18,8 @@
      - S8 has built those tools;
      - the DPIA's US review (0043) is done;
      - the trade mark question about a US filing for STORY STAGE (17.6) is answered.
-3. **The developer accounts don't exist yet.** The owner opens them in Sensonido Ltd's name, on both stores, starting now:
-   - **First, Sensonido Ltd's D-U-N-S number.** Look it up first, since many UK companies already have one. If it has none, request one through Apple's D-U-N-S page. That can take up to 30 days.
+3. **The developer accounts don't exist yet.** The owner opens them in Sensonido Limited's name, on both stores, starting now:
+   - **Sensonido Limited already has a D-U-N-S number** (the owner, 4 Dec), so there's no wait for one. The accounts use the company's registered name, **Sensonido Limited**, exactly as the D-U-N-S record has it.
    - **On Google Play,** the payments profile's legal name and address must match the D-U-N-S record exactly, and storystage.org must be verified in Google Search Console.
 4. **What launches on 18 Dec if the stores aren't ready: decided about 11 Dec.** By then it will be clear whether both accounts are open and the apps are in review.
    - **The choices:** launch on 18 Dec with the browser version and the Windows app, with the iPad and Chromebook apps "coming soon"; or move the launch for every device to a later date.
