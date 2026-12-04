@@ -93,6 +93,7 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Public launch, starters, iPad, provider | StoryStage launches to the public on 18 Dec 2026: the apps for Windows, iPad and Android, and the browser version. Six story starters are built (16.10). On Apple devices it's released for iPad only, with a Mac app only if schools ask. StoryStage is a not-for-profit initiative of Sensonido Ltd (company 03929456), named wherever a provider or controller is needed ([0080](decisions/0080-public-launch-starters-ipad-provider.md)) | 2 Dec 2026 |
 | Story starters: models, in the app, who builds | S4 adds a key, kelp, a starfish and a museum-scan tortoise brooch to Backstage by about 9 Dec, and Granny's cottage is Backstage's small house. The six starters are bundled with the app and offered in New film (S5), as well as on the website. S1 and S3 build three each, so the release candidate stays about 14 Dec ([0081](decisions/0081-story-starters-models-in-app.md)) | 3 Dec 2026 |
 | Visit counting, mailing list, safeguarding contact, terms | Koko Analytics with its cookie off counts visits. The mailing list is on Mailchimp, with double opt-in and open and click tracking off; the owner checks its transfer terms before the first sign-up. Andrew Dakers is the safeguarding contact, at feedback@storystage.org, replying within 2 working days; the DBS section waits for checks. The owner reviews the terms, without a solicitor for now ([0082](decisions/0082-site-analytics-mailing-list-safeguarding-terms.md)) | 3 Dec 2026 |
+| The Prompter's route for the launch; the voices' training credits | Option A, an adult's own key, for the launch and the pilot; B, the classroom relay, is decided after the school visits (1.11), and C stays ruled out. Kokoro's CC BY training recordings (Koniwa's TV Nishi-Nippon readings, CC BY 3.0; the SIWIS database, CC BY 4.0) are credited under Voices in every voiced film, in `NOTICE` and in About ([0083](decisions/0083-prompter-route-and-voice-credits.md)) | 4 Dec 2026 |
 
 ## Still to decide (owner)
 
@@ -102,7 +103,7 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Choose the reference Chromebook and iPad | Week 1.5, before the spikes (slack 0.5 weeks) | WP1.1 |
 | Watch two or three TR1 lessons; talk to two school IT managers | M1 | WP1.11 |
 | Interview five teachers on the job they'd hire StoryStage for | M1 | WP16.7 |
-| How the Prompter reaches a group: A clubs and home (pilot default), B classroom relay, C keys by device management | M1 | WP24.3 |
+| Whether to build B, the classroom relay, after the relay probe runs on a school's Wi-Fi (A is settled for the launch and pilot: 0083) | After WP1.11 | WP24.3 |
 | Where a pupil's work lives between lessons on shared devices | M1, before saving (8.4) is built | WP24.2 |
 | Send the CMU and EA letters | Day one | WP17.1, 17.7 |
 | Whether Quaternius's current licence allows shipping in Backstage | With the licence audit | WP3.1 |

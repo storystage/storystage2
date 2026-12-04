@@ -345,9 +345,10 @@ describe('exportFilm: the speak lines’ sound (spec 08 section 4)', () => {
         (b) => b.heading === 'Voices',
       );
     };
-    expect((await voicesIn(fakeVoices().voices))?.lines.map((l) => l.text)).toEqual([
-      'Kokoro-82M by hexgrad',
-    ]);
+    const lines = (await voicesIn(fakeVoices().voices))?.lines.map((l) => l.text);
+    expect(lines?.[0]).toBe('Kokoro-82M by hexgrad');
+    // Then the CC BY recordings it was trained on (the owner's choice of 4 Dec 2026).
+    expect(lines?.slice(1).map((t) => /Koniwa|SIWIS/.exec(t)?.[0])).toEqual(['Koniwa', 'SIWIS']);
     // Without the studio's voices the lines are silent, so there's nothing to credit.
     expect(await voicesIn()).toBeUndefined();
   });
