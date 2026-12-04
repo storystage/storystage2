@@ -21,7 +21,7 @@ order: 12
 | **Who Took the Apple?** | 6–9 | A, or B | An apple vanishes from the kitchen and Autumn the dog investigates three suspects. | when … is clicked, say, look (a face), change opacity, frame a close-up |
 | **Granny’s Visitor** | 7–10 | B | Red Riding Hood retold, with an ending the class writes. | walk to, wait, if … else: a choice of two endings |
 | **Under the Waves** | 7–11 | B | A narwhal guides a lost shark home through a kelp forest. | move toward, count up to, do together, say, frame a follow shot |
-| **The Longship Comes Home** | 8–11 | B, or C | **[Open: its description and code, once it's built on the new models, about 11 Dec (16.10)]** | |
+| **The Longship Comes Home** | 8–11 | B, or C | A Viking crew rows home with news of a new land. | count up to, move, move to along a smooth curve, do together, frame a follow shot |
 | **Splashdown** | 9–13 | C, and KS3 | An astronaut’s capsule comes home from the Moon and splashes down on Earth. | a scene variable with while and set, count up to, do together, ride on, frame a two-shot |
 
 The ages are a guide. A younger class can watch any of them, and an older class can take any of them apart.
@@ -52,7 +52,11 @@ The ages are a guide. A younger class can watch any of them, and an older class 
   - Change the number in **count up to**, and predict what the shark and the narwhal will do.
   - Add another sea creature who gives directions.
   - Why does the narwhal head north at the end? (It's an Arctic animal, and kelp grows in cool water near coasts.)
-- **The Longship Comes Home** (history): **[Open: ideas, once it's built (16.10)]**
+- **The Longship Comes Home** (repetition, paths; the Vikings):
+  - Find the **count up to** loop. What does it repeat? Change how many times, and predict what will be different.
+  - The longship sails home along a **smooth curve**. Change it to a straight line, and say which looks more like a real voyage, and why.
+  - Find what happens at the same time in **do together**, and add one more thing to it.
+  - What news of a new land might the crew bring home? Find out where the Vikings sailed, and write a scene for the news.
 - **Splashdown** (a variable in a loop, scale and distance; the Apollo missions):
   - Find the countdown. It's a scene variable, changed in a **while** loop. Change where it starts, or how much it changes each time.
   - Why does the Earth grow bigger and bigger? Change how fast the capsule comes home.
