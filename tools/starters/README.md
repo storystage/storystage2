@@ -21,7 +21,8 @@ The six story starters (workplan 16.10, decisions 0080 and 0081), built from Bac
     - the check's result;
     - `sheet.png`, a contact sheet with a frame a second. Look at it before anything goes out;
     - `pictures/`, for the website: each storyboard frame as Print storyboard draws it (`frame-<n>.png`) with its words in `frames.txt`, the storyboard as `storyboard.pdf`, and the first scene's code in Blocks (`blocks.png`) with the same code as text in `blocks.txt`.
-  - `--pictures` takes only the pictures, without the export.
+  - `--pictures` takes only the pictures, without the export; `--check` takes the pictures and the check's answer, without the export (a minute a starter).
+  - The film has its captions on the picture, as a learner's has: the films are silent and a say isn't drawn, so they're the only words on screen. New film's picture is taken at the starter's `pictureAt`, and the run refuses if a caption shows then.
 - `pnpm starters:pack <folder> [id…]` lays out the website's pack from `out/` (ffmpeg and ffprobe on the path): a folder per starter with the film and its captions, the frames, the code and a poster as WebP, and the starter file, and `README.md` with each film's length and size.
 - `pnpm --filter @storystage/starters exec vitest run` runs the tests. Each starter:
   - saves to the same bytes every time;
@@ -42,6 +43,8 @@ A starter is a `StarterSpec` in `src/starters/<id>.ts`, added to `STARTERS` in `
 - **Events:** a scene's `listeners`, such as `{ event: 'clickOnObject', details: { setOfVisuals: 'cat' }, body: [...] }`. An exported film can't click, so a film's story runs from "When the scene starts". Listeners are extras a learner tries in the file.
 - **Refused blocks:** a block that isn't in the Story API for that object's class is refused. So would one the stage can't play yet (`NOT_ON_STAGE` in `build.ts`), which would stop the film and the automatic check with it; there are none now.
 - **Backdrops:** the starter's `backdrop` is every scene's, unless a scene has its own. A backdrop with no `ground` is space: the template's sky and light with nothing underfoot (Splashdown's middle scene).
+- **Words on screen:** a say or think of written words lasts its `readingTime`, 2 s and half a second for each word over four, unless its details give a `duration` (D, 4 Dec). An exported film shows a say as a caption; a think isn't captioned yet (S2).
+- **Frame lengths:** a frame's `seconds` is what it lasts in the film. The check flags one more than half as long again (and a second) as planned, with the length it measured.
 - **Loglines:** the website's description of the starter, without the ages, under about 140 characters. New film's card shows it.
 
 ## Staging

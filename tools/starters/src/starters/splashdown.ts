@@ -100,7 +100,7 @@ export const splashdown: StarterSpec = {
           name: 'f1-1',
           caption: 'The astronaut packed the moon rocks.',
           shot: 'medium',
-          seconds: 3,
+          seconds: 6,
           sketches: [{ object: 'astronaut', x: 0.5, y: 0.5, scale: 1.8, facing: 'front' }],
         },
         {

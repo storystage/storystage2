@@ -67,7 +67,7 @@ export const underTheWaves: StarterSpec = {
           name: 'f1-2',
           caption: 'A narwhal swam by.',
           shot: 'twoShot',
-          seconds: 6,
+          seconds: 13,
           sketches: [
             { object: 'shark', x: 0.3, y: 0.55, scale: 1.4, facing: 'side', flipped: true },
             { object: 'narwhal', x: 0.65, y: 0.5, scale: 1.6, facing: 'side' },

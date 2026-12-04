@@ -7,7 +7,8 @@
  * Film ▸ Open a copy… with the starter file, Screening room ▸ Export film, and the files the
  * export saves. Then the website's pictures, in `pictures/`: each storyboard frame as Print
  * storyboard lays it out, the whole storyboard as a PDF, and the first scene's code in Blocks.
- * `--pictures` takes only the pictures, without the export.
+ * `--pictures` takes only the pictures, without the export; `--check` takes the pictures and the
+ * check's answer (`check.png`), without the export.
  *
  * Everything goes to `tools/starters/out/<id>/`, which isn't committed: the films go to the
  * website, and only New film's picture, `<id>.webp`, is copied beside the starter file.
@@ -23,6 +24,10 @@ const BASE = process.env.STARTERS_URL ?? 'http://localhost:4173';
 const OUT = fileURLToPath(new URL('../out', import.meta.url));
 const PUBLIC = fileURLToPath(new URL('../../../apps/studio/public/starters', import.meta.url));
 const PICTURES_ONLY = process.argv.includes('--pictures');
+const CHECK_ONLY = process.argv.includes('--check');
+/** A WebVTT cue's times, `00:00:05.000 --> 00:00:09.000`. */
+const CUE = /(\d+:\d+:\d+\.\d+) --> (\d+:\d+:\d+\.\d+)/g;
+const seconds = (time: string) => time.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
 
 /**
  * The system's pickers, stood in for in the page: Open hands over the starter, and each file the
@@ -209,20 +214,39 @@ async function film(id: string) {
     .first()
     .waitFor();
   await page.screenshot({ path: join(out, 'check.png') });
+  if (CHECK_ONLY) {
+    // The check's answer: the dialog's words up to its first switch (Title card).
+    const [answer] = (await dialog.innerText()).split(/\n\s*Title card/);
+    console.log(`${id}: ${answer!.split('\n').slice(1).join(' ').trim()}`);
+    await browser.close();
+    return;
+  }
   step('exporting');
   await dialog.getByRole('textbox', { name: 'Under the title' }).fill('A StoryStage story starter');
-  // Captions go beside the film (.vtt, .srt), not on the picture: the website's player shows them,
-  // and New film's picture is taken from the film.
+  // Captions on the picture, the studio's default, as a learner's film has them: the films are
+  // silent and a say isn't drawn, so the captions are the only words on screen (D, 4 Dec). They're
+  // saved beside the film (.vtt, .srt) as well.
   const captions = dialog.getByRole('switch', { name: 'Captions on the picture' });
-  if (await captions.isChecked()) await dialog.getByText('Captions on the picture').click();
-  if (await captions.isChecked()) throw new Error('Captions on the picture stayed on.');
+  if (!(await captions.isChecked())) await dialog.getByText('Captions on the picture').click();
+  if (!(await captions.isChecked())) throw new Error('Captions on the picture stayed off.');
   await dialog.getByRole('button', { name: 'Export film' }).click();
   await dialog.getByText(/is saved, with its captions beside it\./).waitFor();
   step('saved');
   await browser.close();
 
-  // A contact sheet, a frame a second, to look at before the film goes anywhere.
+  // A contact sheet, a frame a second, the whole film, to look at before it goes anywhere.
   const mp4 = join(out, `${id}.mp4`);
+  const length = Number(
+    execFileSync('ffprobe', [
+      '-v',
+      'error',
+      '-show_entries',
+      'format=duration',
+      '-of',
+      'default=noprint_wrappers=1:nokey=1',
+      mp4,
+    ]).toString(),
+  );
   execFileSync('ffmpeg', [
     '-v',
     'error',
@@ -230,13 +254,25 @@ async function film(id: string) {
     '-i',
     mp4,
     '-vf',
-    'fps=1,scale=320:-1,tile=6x6',
+    `fps=1,scale=320:-1,tile=8x${Math.ceil(length / 8)}`,
     '-frames:v',
     '1',
     join(out, 'sheet.png'),
   ]);
-  // New film's picture: 16:9 at 480×270 (S5's card), from the moment the starter chose.
-  const at = String(STARTERS.find((s) => s.id === id)!.pictureAt);
+  // New film's picture: 16:9 at 480×270 (S5's card), from the moment the starter chose, which
+  // must fall between captions: the website's poster is taken there too.
+  const pictureAt = STARTERS.find((s) => s.id === id)!.pictureAt;
+  const cues = [...readFileSync(join(out, `${id}.vtt`), 'utf8').matchAll(CUE)].map((m) => [
+    seconds(m[1]!),
+    seconds(m[2]!),
+  ]);
+  const over = cues.find(([from, to]) => pictureAt >= from! && pictureAt <= to!);
+  if (over)
+    throw new Error(
+      `${id}: a caption shows from ${over[0]} to ${over[1]} s, over its picture at ${pictureAt} s. ` +
+        `Choose a pictureAt between captions: ${cues.map(([f, t]) => `${f}–${t}`).join(', ')}.`,
+    );
+  const at = String(pictureAt);
   execFileSync('ffmpeg', [
     '-v',
     'error',
@@ -257,5 +293,11 @@ async function film(id: string) {
 }
 
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+// One starter's failure doesn't stop the others: each film takes minutes.
+const failed: string[] = [];
 for (const spec of STARTERS.filter((s) => only.length === 0 || only.includes(s.id)))
-  await film(spec.id);
+  await film(spec.id).catch((e: unknown) => {
+    console.error(e instanceof Error ? e.message : e);
+    failed.push(spec.id);
+  });
+if (failed.length) throw new Error(`Not finished: ${failed.join(', ')}.`);

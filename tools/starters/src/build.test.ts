@@ -2,7 +2,7 @@ import { validateRules } from '@storystage/ast';
 import { openProduction, saveProduction } from '@storystage/production';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
-import { buildStarter, turned } from './build.ts';
+import { buildStarter, readingTime, turned } from './build.ts';
 import { STARTERS } from './starters.ts';
 
 describe.each(STARTERS.map((s) => [s.id, s] as const))('%s', (_, spec) => {
@@ -70,5 +70,35 @@ describe('turned', () => {
     expect(where(turned(0, 90), [0, 1, 0])).toEqual([0, 0, 1]);
     expect(where(turned(180, 90), [0, 1, 0])).toEqual([0, 0, -1]);
     expect(where(turned(90, 90), [0, 1, 0])).toEqual([1, 0, 0]);
+  });
+});
+
+describe('readingTime', () => {
+  it('gives a line 2 s, and half a second for each word over four', () => {
+    expect(readingTime('Hooray for Granny!')).toBe(2);
+    expect(readingTime('A key! Whose key is this?')).toBe(3);
+    expect(readingTime('I’ve lost my key! I can’t get home.')).toBe(4);
+  });
+
+  it('is how long each written say and think lasts in the starters', () => {
+    type Node = { kind?: string; callee?: { name?: string }; args?: Node; details?: Node };
+    const calls = (n: unknown, out: Node[] = []): Node[] => {
+      if (n && typeof n === 'object') {
+        const node = n as Node;
+        if (node.kind === 'call' && ['say', 'think'].includes(node.callee?.name ?? ''))
+          out.push(node);
+        for (const v of Object.values(n)) calls(v, out);
+      }
+      return out;
+    };
+    const written = STARTERS.flatMap((spec) => calls(buildStarter(spec).program)).filter(
+      (c) => (c.args as Record<string, { kind: string }>).text!.kind === 'text',
+    );
+    expect(written.length).toBeGreaterThan(40);
+    for (const c of written) {
+      const { text } = c.args as Record<string, { value: string }>;
+      const { duration } = c.details as Record<string, { value: number } | undefined>;
+      expect(duration?.value, text!.value).toBe(readingTime(text!.value));
+    }
   });
 });
