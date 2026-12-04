@@ -77,11 +77,11 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
   - turn teachers' model search off;
   - choose the update channel.
 - **Where the lock goes:**
-  - **Windows:** a policy file, `%PROGRAMDATA%\StoryStage\policy.properties`;
+  - **Windows:** a policy file, `%PROGRAMDATA%\StoryStage\policy.properties`. Placing it needs an administrator, whichever installer you use;
   - **iPad:** managed app configuration;
   - **Chromebook and Android:** managed configuration through managed Google Play.
 - **If the lock can't be read,** the Prompter stays off. Every setting is listed in [Getting started](set-up.md#the-school-lock). **[Open: a ready-made example for each platform, with the release (15.3).]**
-- **The Windows installer:** an MSI, for deploying through device management such as Intune, and a setup .exe for a single computer. Both, and every program file they install, are signed by **Sensonido Limited** with a timestamp, so you can check the publisher before allowing it. **[Open: whether each installer needs an administrator, with the signed build (15.4).]**
+- **The Windows installer:** a setup .exe. It installs for one user, into that user's own AppData folder, and doesn't need an administrator. It, and every program file it installs, is signed by **Sensonido Limited** with a timestamp, so you can check the publisher before allowing it. **[Open: whether an MSI is published too, for deploying through device management such as Intune. It would install into Program Files for every user and need an administrator (15.4).]**
 
 ## Updates
 
