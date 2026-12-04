@@ -245,6 +245,8 @@ Likelihood and severity before the measures in section 6: **remote**, **possible
 
 ### 6.3 App-store privacy labels (15.5)
 
+The full store answers, checked against both stores' rules on 4 Dec 2026, are in [store-listings.md](store-listings.md).
+
 **Proposed, for the owner and S8, to confirm with each store's current rules:**
 
 - **Apple (App Privacy):** declare **"User Content: Other User Content"**, used for **App Functionality**, **not linked** to the user's identity, **not used for tracking**. The Prompter sends the learner's text to Anthropic, a third party that keeps it for a time, so it counts as collected even though StoryStage never sees it. Nothing else is collected. Being open here is safer than "Data Not Collected".

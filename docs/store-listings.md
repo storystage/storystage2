@@ -1,0 +1,263 @@
+# App store listings: App Store (iPad) and Google Play (15.5)
+
+- **Status:** draft, 4 Dec 2026, by session D, for the owner to paste into App Store Connect and the Play Console. Not submitted.
+- **Category:** **Education** on both stores (the owner's choice, 4 Dec 2026). The app is **not** in Apple's Kids category, and doesn't opt into Google's Teacher Approved.
+- **Rules checked:** each store's own pages, on 4 Dec 2026. The sources are at the end. Stores change their forms often, so check each answer against the form as you fill it in.
+- **Feeds from:** the DPIA's section 6.3 (the privacy labels), the privacy notice (`docs/privacy.md`), decision 0080 (iPad only on Apple, launching 18 Dec) and decision 0043 (the UK and US stores).
+
+## 1. Before submitting: the owner
+
+These are the slow steps. Apple and Google both review a new app before it appears, and Google's review of an app aimed at children can take 7 days or more.
+
+- [ ] **Developer accounts in Sensonido Ltd's name.** An organisation account on either store needs a **D-U-N-S number** for the company. Getting one can take up to 30 days. On Google Play, the payments profile's legal name and address must match the D-U-N-S record exactly, and the website must be verified in Google Search Console. **If either account doesn't exist yet, start today.**
+- [ ] **Store regions.** Decision 0043 says the UK and US stores. Since then, some US states require age checks and parental consent through the app stores (section 6). Choose before submitting: the UK only at launch, or the UK and US with Apple's and Google's age tools added first.
+- [ ] **A Claude key for the reviewers.** Both stores reject an app whose features can't be tested. Make a key on the pilot Claude account with a low spending limit, and type it **only** into App Store Connect's App Review notes and the Play Console's App access section. Never put it in the repo, an email or a chat. Delete it once both apps are approved.
+- [ ] **Release by hand.** Set Apple's release to "Manually release this version", and Google's to managed publishing, so both apps go live together on 18 Dec.
+- [ ] **The app changes in section 2** are built and in the submitted build.
+
+## 2. Changes the app needs first (for S1 to route)
+
+The stores' rules ask for these, and the app doesn't have them yet:
+
+1. **A link to the privacy notice inside the app.** Apple (guideline 5.1.1) and Google (User Data policy) both require one. Put it in Settings, beside Help and guides and the About screen. It goes to `https://storystage.org/privacy-policy/` and opens in the device's browser, as the help links do. **Owner: S5, with S8 for the apps.**
+2. **A way to report a Prompter reply.** Apple's guideline 1.2 now covers apps that "generate" content with AI, and Google's AI-Generated Content policy asks for in-app reporting of offensive output without leaving the app. Each covers the Prompter only arguably, as it's an optional helper. Either way, a **Report this reply** on each Prompter reply is cheap and closes the question. It shouldn't send anything by itself, since StoryStage has no server. It could open the device's email to feedback@storystage.org with the reply's text and the app version, as Problem report does. **Owner: S7, with S5.**
+3. **The build targets.**
+   - **Apple:** apps must be built with Xcode 26 and the iPadOS 26 SDK (since 28 Apr 2026).
+   - **Google:** new apps must target API level 36, Android 16 (since 31 Aug 2026). The plugins compile against 36, so check that the app's `targetSdk` is 36. **Owner: S8.**
+4. **The microphone's purpose string on iPad,** for talk to type and recording sounds, in plain words, for example: "StoryStage uses the microphone when you record a sound, or speak to type. What you say stays on this iPad." **Owner: S8.**
+
+**Already right:**
+- **Links open outside the app.** The help guides and credits use the device's own browser (`LinkOut`, spec 07 section 9.6a), never a browser inside the app. That matters: on Apple, a browser inside the app counts as "unrestricted web access", which makes the rating 16+.
+- **The Prompter's switch-on text names Anthropic** and says what's sent.
+- **No pictures are sent:** the Prompter sends only text (DPIA, "Scene pictures").
+
+## 3. App Store (iPad)
+
+Apple says an app outside the Kids category **must not suggest in its name, subtitle, icon, screenshots or description that its main audience is children** (guidelines 5.1.4 and 2.3.8). So this listing talks about learners, classrooms, clubs and families, and gives no ages.
+
+### The text
+
+| Field | Limit | Text |
+|---|---|---|
+| **Name** | 30 | StoryStage |
+| **Subtitle** | 30 | Storyboard, code and screen |
+| **Category** | | Education. Secondary: Photo & Video |
+| **Promotional text** | 170 | Plan a film on the storyboard, bring each scene to life with code in 3D, and screen it. Free, with no accounts and no adverts. Six story starters to begin with. |
+| **Keywords** | 100 bytes | storyboard,animation,coding,blocks,film,movie,3D,computing,classroom,teacher,lesson,scene,camera |
+| **Support URL** | | The site's Contact page (from `website/feedback.md`), which gives feedback@storystage.org. Use its live address |
+| **Marketing URL** | | https://storystage.org |
+| **Privacy policy URL** | | https://storystage.org/privacy-policy/ |
+| **Copyright** | | 2026 Sensonido Ltd |
+
+**[Open: the name.]** The trade mark search (17.6) is still open, and a US application for STORY STAGE exists (decision 0043). If the owner launches in the US, the attorney's advice on the name comes first. The subtitle doesn't use the strapline, "Picture it. Code it. Screen it.", which is also waiting for clearance, and is 31 characters, one too many.
+
+**Description** (up to 4,000 characters, plain text):
+
+> StoryStage is a free app for making 3D films the way film-makers do: plan it on a storyboard, bring each scene to life with code, then screen it.
+>
+> PLAN IT
+> Start on the Storyboard. Write a logline, choose a story shape, and sketch each frame with the characters, the shot and the script. The code waits until the scene is planned.
+>
+> CODE IT
+> In the Production stage, put characters, props and sets on the stage from Backstage's library, then make them walk, fly, talk and change, with blocks. Choose between two code editors, Blocks and Tiles, and see the same program as text, in a style like Python. Rehearse plays each frame and lights up every block as it runs.
+>
+> SCREEN IT
+> In the Screening room, watch the rough cut, and run the automatic check: it compares each frame with the storyboard, and says in plain words where they differ. When it's ready, export the film as an MP4, with captions, voices, music, sound effects and end credits.
+>
+> SIX STORY STARTERS
+> Open a finished film, see how it was made, then change it: The Owl and the Key, Who Took the Apple?, Granny’s Visitor, The Longship Comes Home, Splashdown and Under the Waves.
+>
+> MADE FOR CLASSROOMS
+> • No accounts, no adverts, no in-app purchases, and no tracking.
+> • Work stays on the device, or in the school's own storage. There is no StoryStage server.
+> • Schools can lock settings through their device management.
+> • A free teacher guide and teacher pack, mapped to the curricula of England, Scotland, Wales and Northern Ireland.
+> • Captions, talk to type, read aloud and full keyboard use.
+>
+> THE PROMPTER (OPTIONAL)
+> The Prompter is an AI helper that explains, coaches and, when asked, builds, using Claude from Anthropic. It is off until an adult switches it on with their own Claude account, which is charged separately by Anthropic. It always shows a plan before it changes anything, and it never writes the story: that's the learner's.
+>
+> StoryStage is a not-for-profit initiative of Sensonido Ltd. Its code is open source under the Apache License 2.0.
+>
+> Privacy: https://storystage.org/privacy-policy/
+> Help and guides: https://storystage.org/teacher-guide/
+
+**Check before pasting:**
+- **The feature list matches the submitted build.** For example: read aloud, voices and music, and the six starters, five now with the Longship due about 11 Dec.
+- **The Longship:** if it isn't in the build, take it out of the starters' list.
+
+### Age rating (App Store Connect › App Information › Age Ratings)
+
+Apple's ratings are now 4+, 9+, 13+, 16+ and 18+. Answer:
+
+| Section | Answer |
+|---|---|
+| **Features:** in-app controls | **Parental Controls: Yes.** An adult switches the Prompter on, and schools can lock it off through device management. **Age Assurance: No** (unless section 6 adds it) |
+| **Capabilities:** Unrestricted Web Access | **No.** Links open in Safari, outside the app |
+| **Capabilities:** User-Generated Content | **No.** Films stay on the device; nothing is shared through the app |
+| **Capabilities:** Messaging and Chat; Social Media; Advertising | **No** |
+| **Mature themes, medical or wellness, sexuality or nudity, violence, gambling, contests** | **None** |
+| **Shared Location; Dating and Relationships** (new questions, Nov 2026) | **No** |
+| **"Made for Kids"** | **Don't tick it.** It puts the app in the Kids category, and Apple won't undo it once it's approved |
+
+The expected rating is **4+**.
+
+### App Privacy (the privacy "nutrition label")
+
+From the DPIA's section 6.3, checked against Apple's definitions:
+
+- **Data collected:** **User Content › Other User Content.** That's what a learner types to the Prompter, sent with the film's code, storyboard and script as text. Anthropic keeps it for a time under its own terms, so Apple counts it as collected, even though StoryStage never sees it.
+  - **Used for:** App Functionality.
+  - **Linked to the user's identity:** No. StoryStage holds no identifier; the key belongs to the adult's own Anthropic account.
+  - **Used for tracking:** No.
+- **Nothing else:**
+  - **Speech:** talk to type runs on the device.
+  - **Sounds and films:** recorded sounds and exported films stay on the device.
+  - **Pictures:** none are sent.
+  - **Other data:** there are no analytics, crash reports or identifiers.
+
+### App Review notes (up to 4,000 bytes)
+
+> StoryStage is a free education app for schools, clubs and families: learners plan a film on a storyboard, code it in 3D with blocks, and export it as a film. There are no accounts, no purchases and no server of ours.
+>
+> To try it: choose New film, then The Owl and the Key. Open the Screening room to watch it, and Production stage › Code to see its code.
+>
+> The optional AI helper, the Prompter, uses the Claude API from Anthropic with a key that the school or parent adds; it is billed by Anthropic, not by us, and nothing is sold in the app. It is off until an adult switches it on. To test it: in the Production stage, open the Prompter panel, choose Set up…, and paste this key when asked: [the owner types the review key here, in App Store Connect only]. Then ask "How do I make the owl say hello?".
+>
+> What a learner types to the Prompter goes to Anthropic, as the set-up screen says and our privacy notice explains: https://storystage.org/privacy-policy/. Speech-to-text runs on the device.
+>
+> Contact: feedback@storystage.org
+
+**Check before pasting:** the set-up steps' button names, against the submitted build.
+
+### Screenshots
+
+- **Required:** the 13-inch iPad size only, **2064 × 2752** or **2048 × 2732**, portrait or landscape, 1 to 10 pictures. StoryStage needs a screen held sideways, so use landscape (2752 × 2064).
+- **Suggested set of six, from the real app on the reference iPad (#6):**
+  1. The Storyboard, with The Owl and the Key's frames.
+  2. The Production stage, with the owl on stage and its blocks.
+  3. Tiles, with the same code.
+  4. Rehearse, a block lit as it runs.
+  5. The Screening room, with the automatic check's "Every frame matches its storyboard".
+  6. New film, with the six starters.
+- **No faces or names of real children,** and no text that calls the app "for kids".
+
+## 4. Google Play
+
+### The text
+
+| Field | Limit | Text |
+|---|---|---|
+| **App name** | 30 | StoryStage: film and code |
+| **Short description** | 80 | Plan a 3D film on a storyboard, code each scene with blocks, then screen it. |
+| **Category** | | Education |
+| **Tags** | | Choose from Google's list in the Console: education, animation, coding, creativity |
+| **Email** | | feedback@storystage.org |
+| **Website** | | https://storystage.org |
+| **Privacy policy** | | https://storystage.org/privacy-policy/ |
+
+**Full description** (up to 4,000 characters): the App Store's description above, with one more line after the first paragraph, since Google allows a listing that states its audience when the target audience says so:
+
+> It's made for learners aged 6 to 13, in schools, clubs and at home, with a free teacher guide for their teachers.
+
+On Android it runs on **Chromebooks that can run Android apps** and Android tablets. The description should say so.
+
+### Target audience and content (Play Console › Policy › App content)
+
+- **Age groups:** **6–8, 9–12, 13–15 and 18 and over.** The 18-and-over group covers teachers and parents. That makes StoryStage a **mixed-audience app** under the Families policy.
+  - **The Families policy applies anyway,** because children are a target audience. No opting in is needed.
+  - **It requires:**
+    - no advertising ID or hardware identifiers sent;
+    - no location;
+    - no ads SDKs (StoryStage has none);
+    - content suitable for children;
+    - honest answers in this form, Data safety and the content rating.
+- **A neutral age screen** is needed only if the app has ads, or uses an API not approved for children's services. The Prompter uses Anthropic's API:
+  - Anthropic allows its API in products used by under-18s when the organisation adds safeguards: an adult's set-up, filtering, telling users it's an AI, and a way to report.
+  - The Prompter only works after an adult switches it on with their own account.
+
+  Say both in **App access**, and link Anthropic's guidelines. **[Open: Google's reviewers may still ask for an age screen before the Prompter's set-up. If they do, the set-up's adult gate (17.5) is the place for it.]**
+- **Appeal to children:** Yes.
+- **Teacher Approved:** not now.
+
+### Data safety
+
+- **Data collected and shared:** **App activity › Other user-generated content.** That's what a learner types to the Prompter, with the film's code, storyboard and script as text.
+  - **Optional:** Yes. The Prompter is off unless an adult switches it on.
+  - **Shared with a third party:** Yes, with Anthropic. Anthropic works under the adult's own account, not as StoryStage's processor, so declare it as shared. That's the safer reading.
+  - **Purpose:** App functionality.
+  - **Encrypted in transit:** Yes.
+  - **Users can ask for it to be deleted:** through the key holder's Anthropic account.
+- **Not collected:**
+  - **Audio:** talk to type and recorded sounds stay on the device.
+  - **Files and documents:** films and productions stay on the device.
+  - **Other data:** no identifiers, location, analytics or crash reports.
+- **Committed to follow the Play Families Policy:** Yes.
+- **The speech model download** (optional, 78 MB from StoryStage's releases on GitHub) is a download, not data collection. It is model data, not code, which Google's Device and Network Abuse policy allows.
+
+### Content rating (IARC questionnaire)
+
+- **Category:** Education, or "Reference, news or educational".
+- **Violence, fear, sexuality, language, controlled substances, gambling:** none. The Backstage has no weapons, and the starters are gentle.
+- **Users interact or share content:** No. There's no chat, and nothing is shared through the app.
+- **Shares location:** No. **Digital purchases:** No.
+- **Online or generated content:** if the form asks about AI-generated text, answer **Yes**. The Prompter's replies are generated by Claude, filtered by its child-safety instructions. That may raise the rating in some countries, but a true answer matters more.
+- **Expected rating:** PEGI 3 in the UK, ESRB Everyone in the US, perhaps higher where the AI answer counts.
+
+### Graphics
+
+- **The icon:** 512 × 512 PNG, at most 1 MB. It's in `apps/desktop/src-tauri/icons/`.
+- **A feature graphic:** 1024 × 500, JPEG or 24-bit PNG, with no transparency. It's required. Make it from the brand pack's logo on a frame of The Owl and the Key.
+- **Screenshots:**
+  - **Tablet:** 4 to 8 pictures, each side 1,080 to 7,680 pixels, 16:9. The same six as the iPad set, taken on an Android tablet or a Chromebook.
+  - **Chromebook:** optional, but worth adding.
+  - **Phone:** Google needs at least 2 screenshots in all. StoryStage needs a screen 1024 pixels wide, so **S8: check whether the Play listing excludes phones.** If it does, check that the Console accepts tablet screenshots only.
+
+## 5. Both stores: answers that must agree
+
+The privacy notice, Apple's label, Google's Data safety form and the app's own words must say the same thing:
+- **What's sent:** what the learner types, with the film's code, storyboard and script, as text.
+- **Who to:** Anthropic.
+- **When:** only once an adult has switched the Prompter on.
+- **Nothing else leaves the device:**
+  - **Updates:** iPad and Android apps are updated by the stores.
+  - **The speech model:** an optional download only.
+  - **Problem reports:** the user sends them by email.
+
+If any one of these changes, change all four.
+
+## 6. If the US stores are included (decision 0043)
+
+From 2026, some US states require app stores to check ages, and to get a parent's consent for under-18s:
+- **Texas:** for new accounts from 4 Jun 2026, including consent again after a "significant change" to an app.
+- **Utah:** for new accounts from 6 May 2026.
+- **Louisiana:** for new accounts from 1 Jul 2026.
+
+Apple gives apps the Declared Age Range and Significant Change APIs for this, and doesn't exempt free apps. The UK has no such store rule. The ICO's Children's code applies to StoryStage whatever the stores say, and the DPIA covers it.
+
+**The recommendation:** launch in the **UK stores only** on 18 Dec. Add the US once:
+- the age tools are built (S8);
+- the US review the DPIA asks for (decision 0043) is done;
+- the trade mark question is answered.
+
+This reverses part of decision 0043, so it's the owner's choice.
+
+## Sources (checked 4 Dec 2026)
+
+- **Apple:**
+  - App Store Connect help: [app information](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information), [age ratings](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions), [screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)
+  - [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) (1.2, 1.3, 2.3.8, 3.1.1, 5.1.1, 5.1.2, 5.1.4)
+  - [App privacy details](https://developer.apple.com/app-store/app-privacy-details/)
+  - [Age assurance](https://developer.apple.com/support/age-assurance/)
+  - [Upcoming requirements](https://developer.apple.com/news/upcoming-requirements/)
+- **Google Play Console help:**
+  - [Families policy](https://support.google.com/googleplay/android-developer/answer/9893335)
+  - [Target audience and content](https://support.google.com/googleplay/android-developer/answer/9867159)
+  - [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469)
+  - [AI-generated content](https://support.google.com/googleplay/android-developer/answer/13985936)
+  - [Content ratings](https://support.google.com/googleplay/android-developer/answer/9898843)
+  - [Preview assets](https://support.google.com/googleplay/android-developer/answer/9866151)
+  - [Target API level](https://support.google.com/googleplay/android-developer/answer/11926878)
+  - [Device and Network Abuse](https://support.google.com/googleplay/android-developer/answer/9888379)
+- **Android:** [developer verification](https://developer.android.com/developer-verification/guides/google-play-console)
+- **Anthropic:** [guidelines for organisations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors)
