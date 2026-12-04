@@ -584,7 +584,7 @@ describe('traceScene, the run without the comparison (spec 14, 6.4)', () => {
 describe('a block the stage refuses (S1, 3 Dec)', () => {
   it('finishes the check, and notes the error on the frame it stopped in', async () => {
     await settle();
-    const wings: Statement = {
+    const paint: Statement = {
       id: nodeId('wings1b'),
       kind: 'call',
       target: {
@@ -593,15 +593,15 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
         target: { id: nodeId('wings1s'), kind: 'this' },
         field: nodeId('scene1p'),
       },
-      // Only a billboard has a back to paint: the stage refuses it for a penguin.
-      callee: { kind: 'story', name: 'setBackPaint' },
+      // Painting the penguin, which this stage refuses as a stage that can't do it yet would.
+      callee: { kind: 'story', name: 'setPaint' },
       args: { paint: { id: nodeId('wings1c'), kind: 'text', value: 'red' } },
       details: {},
     };
     const progress: [number, number][] = [];
     const results = await checkScene({
-      production: film({ body: [wings] }),
-      stage: new FakeStage(),
+      production: film({ body: [paint] }),
+      stage: new FakeStage({ refuses: (c) => c.kind === 'paint' }),
       startWorker: workers().start,
       scene: S1,
       onProgress: (done, total) => progress.push([done, total]),
