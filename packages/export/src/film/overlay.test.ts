@@ -268,6 +268,18 @@ describe('loadOverlayFonts', () => {
     }
   });
 
+  it('loads them in a worker too, from its own fonts', async () => {
+    const load = vi.fn(() => Promise.resolve([]));
+    vi.stubGlobal('document', undefined);
+    vi.stubGlobal('fonts', { load });
+    try {
+      await loadOverlayFonts();
+      expect(load).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('goes on without them where there are no web fonts, or one fails', async () => {
     vi.stubGlobal('document', undefined);
     try {
