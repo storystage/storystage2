@@ -874,6 +874,18 @@ Each session keeps its own section current. Newest entries first. One line each.
       - Koko Analytics' cookie off;
       - Sensonido's ICO fee;
       - approve the terms.
+  - 4 Dec: **#981 merged by the owner: three launch drafts for the website.**
+    - **The Screening room page** (19.12; `website/screening-room.md`, at `/screening-room/`):
+      - how a school or family shares a film on YouTube safely;
+      - the project's 8 checks before adding a film (DPIA R19);
+      - taking a film off, within 2 working days.
+      The owner makes the playlist and gives the website session its link.
+    - **"StoryStage and other tools"** (`website/other-tools.md`): from the owner's comparison deck, with every competitor fact rechecked on the products' own sites on 4 Dec. CoSpaces Edu is now Delightex Edu, and Code.org is now CodeAI. Check the facts again before each update.
+    - **The mailing-list words** (19.11; `website/mailing-list.md`, not a page): Mailchimp's sign-up page and emails, the site's link text, and the owner's settings checklist for 0082. That checklist includes deleting unsubscribed contacts each month, as the privacy notice promises.
+    - **Also on 4 Dec:**
+      - The stage plays spread and fold wings (S3, #964) and the smooth curve (#957).
+      - The Owl's website line is final: "move to, spread wings, say, turn to face, frame a medium shot of the owl and the cat".
+      - Still held: the Longship (S1, on S4's pin) and S3's three starters, until their final lines come after the re-exports (about 12 Dec).
 - Open, waiting for the owner:
   - 28 Nov: **the feedback address is live** (owner): feedback@ and andrew@storystage.org forward through Bluehost to the project's Microsoft 365 mailbox, and replies will go out as feedback@. #750 puts the address on the website, names both processors in `docs/feedback.md`, and drafts **the safeguarding steps** (§7) for the owner's review (open: a deputy lead, training, how long to keep the safeguarding log). The DPIA (#139) and privacy notice (#140) now name Microsoft 365 and give the address. **Owner:** set up sending as feedback@. 29 Nov: #750 and the DPIA (#139) merged; the owner approved the safeguarding steps (a safeguarding adviser to check them before the pilot); the study sheets give feedback@. Still open: who the privacy notice (#140) and the study sheets name as provider (the owner asked for the liability and insurance question to be researched first: themselves or a company).
   - **To send:** #52 Anthropic's terms for under-18s, with a question for Anthropic.
