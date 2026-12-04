@@ -1,5 +1,6 @@
 import { MANIFEST_VERSION } from '@storystage/backstage';
 import { browserHost, type HostInterface } from '@storystage/host';
+import { memoryClassFolders } from '@storystage/host/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { aliceModelSource } from './aliceWorker.ts';
 
@@ -45,6 +46,45 @@ describe('aliceModelSource', () => {
       height: 1.2,
     });
     await models();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  // A pack of Alice's models opened in Settings (the owner, 4 Dec 2026): read at each import.
+  it('adds the class’s own Alice models, read at each import, a shipped one kept first', async () => {
+    const classes = memoryClassFolders();
+    const own = (id: string, key: string, variant: string) => ({
+      ...item(id, 0.5),
+      licence: 'not-sure',
+      source: undefined,
+      origin: 'imported',
+      alice: { key, variant },
+    });
+    const fetch = serving([item('Biped/Person/AliceLiddell', 1.2)]);
+    const models = aliceModelSource({ ...host('/backstage-with-class'), classes }, { fetch });
+    expect([...(await models()).keys()]).toEqual(['Biped/AliceLiddell']);
+    // The teacher opens a pack: the next world finds its models, by key and variant.
+    await classes
+      .backstage()
+      .add(
+        'class',
+        'class/Prop/zuma-rock',
+        own('class/Prop/zuma-rock', 'Prop/ZumaRock', 'DEFAULT'),
+        [],
+      );
+    await classes
+      .backstage()
+      .add(
+        'class',
+        'class/Biped/alice-liddell',
+        own('class/Biped/alice-liddell', 'Biped/AliceLiddell', 'DEFAULT'),
+        [],
+      );
+    const map = await models();
+    expect(map.get('Prop/ZumaRock/DEFAULT')).toEqual({ id: 'class/Prop/zuma-rock', height: 0.5 });
+    expect(map.get('Prop/ZumaRock')?.id).toBe('class/Prop/zuma-rock');
+    // Both have Alice Liddell: the shipped one is kept, in every variant the import asks for.
+    expect(map.get('Biped/AliceLiddell')?.id).toBe('Biped/Person/AliceLiddell');
+    expect(map.has('Biped/AliceLiddell/DEFAULT')).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 

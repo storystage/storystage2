@@ -19,21 +19,46 @@ export function aliceKeyOf(id: string): string | null {
 }
 
 /**
- * Every Backstage item that is an Alice gallery model, by the key the import asks for, with its
+ * A Backstage item as `aliceModelsFrom` reads it: its id, its height, and which Alice gallery
+ * model and variant it is, where it says (`alice`; the owner, 4 Dec 2026).
+ */
+export type AliceItem = Pick<BackstageItem, 'id' | 'defaultSize' | 'alice'>;
+
+/**
+ * Every Backstage item that is an Alice gallery model, by the keys the import asks for, with its
  * id and its height at scale 1 (`defaultSize.height`). Pass it as `importAliceInWorker`'s
- * `models`. Should two items share a key, the first by id is kept, so the answer doesn't depend
- * on the order the items came in.
+ * `models`.
+ *
+ * An item that says which Alice model it is (`alice`) is found by its key and variant
+ * (`Quadruped/Bear/BROWN`), and by its key alone (`Quadruped/Bear`) as its `DEFAULT`
+ * variant, else its first by id, for a variant Backstage hasn't got. The import asks for both, in
+ * that order. An item without one whose id is an Alice gallery path is found by its key alone
+ * (`aliceKeyOf`), where no item named that key. Should two items share a key, the first by id is
+ * kept, so the answer doesn't depend on the order the items came in.
  */
 export function aliceModelsFrom(backstage: {
-  readonly items: readonly Pick<BackstageItem, 'id' | 'defaultSize'>[];
+  readonly items: readonly AliceItem[];
 }): ReadonlyMap<string, AliceModel> {
   const models = new Map<string, AliceModel>();
   const items = [...backstage.items].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  for (const item of items) {
-    const key = aliceKeyOf(item.id);
-    if (key === null || models.has(key)) continue;
+  const model = (item: AliceItem): AliceModel => {
     const height = item.defaultSize.height;
-    models.set(key, { id: item.id, height: Number.isFinite(height) && height > 0 ? height : null });
+    return { id: item.id, height: Number.isFinite(height) && height > 0 ? height : null };
+  };
+  const named = items.filter((i) => i.alice);
+  for (const item of named) {
+    const at = `${item.alice!.key}/${item.alice!.variant}`;
+    if (!models.has(at)) models.set(at, model(item));
+  }
+  for (const item of [
+    ...named.filter((i) => i.alice!.variant === 'DEFAULT'),
+    ...named.filter((i) => i.alice!.variant !== 'DEFAULT'),
+  ])
+    if (!models.has(item.alice!.key)) models.set(item.alice!.key, model(item));
+  for (const item of items) {
+    if (item.alice) continue;
+    const key = aliceKeyOf(item.id);
+    if (key !== null && !models.has(key)) models.set(key, model(item));
   }
   return models;
 }

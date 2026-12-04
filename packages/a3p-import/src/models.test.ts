@@ -52,6 +52,63 @@ describe('aliceModelsFrom', () => {
     expect(result.report.counts.model).toBe(0);
   });
 
+  it('finds an item that names its Alice model by key and variant, and by key as its default', () => {
+    const named = (id: string, key: string, variant: string, height = 1) => ({
+      ...item(id, height),
+      alice: { key, variant },
+    });
+    const models = aliceModelsFrom({
+      items: [
+        named('class/Quadruped/bear-polar', 'Quadruped/Bear', 'POLAR', 2),
+        named('class/Quadruped/bear-brown', 'Quadruped/Bear', 'BROWN', 2.2),
+        named('class/Prop/terrain-flat-moon', 'Prop/Terrain', 'FLAT_MOON'),
+        named('class/Prop/zuma-rock', 'Prop/ZumaRock', 'DEFAULT'),
+        // An id that's a gallery path, for a key an item named already: that item wins.
+        item('Prop/Rocks/ZumaRock'),
+        item('Quadruped/Cat/AbyssinianCat', 0.25),
+      ],
+    });
+    expect(models.get('Quadruped/Bear/BROWN')?.id).toBe('class/Quadruped/bear-brown');
+    expect(models.get('Quadruped/Bear/POLAR')).toEqual({
+      id: 'class/Quadruped/bear-polar',
+      height: 2,
+    });
+    // No DEFAULT bear: the key alone is the first by id.
+    expect(models.get('Quadruped/Bear')?.id).toBe('class/Quadruped/bear-brown');
+    expect(models.get('Prop/Terrain')?.id).toBe('class/Prop/terrain-flat-moon');
+    expect(models.get('Prop/ZumaRock')?.id).toBe('class/Prop/zuma-rock');
+    expect(models.get('Quadruped/AbyssinianCat')?.id).toBe('Quadruped/Cat/AbyssinianCat');
+  });
+
+  it('prefers the DEFAULT variant for the key alone, whatever its id', () => {
+    const models = aliceModelsFrom({
+      items: [
+        { ...item('class/Biped/a-variant'), alice: { key: 'Biped/Fairy', variant: 'WINGS' } },
+        { ...item('class/Biped/z-default'), alice: { key: 'Biped/Fairy', variant: 'DEFAULT' } },
+      ],
+    });
+    expect(models.get('Biped/Fairy')?.id).toBe('class/Biped/z-default');
+  });
+
+  it('gives the import the variant the world asks for', () => {
+    const models = aliceModelsFrom({
+      items: [
+        {
+          ...item('class/Quadruped/cat-other', 0.3),
+          alice: { key: 'Quadruped/AbyssinianCat', variant: 'OTHER' },
+        },
+        {
+          ...item('class/Quadruped/cat', 0.3),
+          alice: { key: 'Quadruped/AbyssinianCat', variant: 'DEFAULT' },
+        },
+      ],
+    });
+    const result = importAliceWorld(smallAliceWorld(), { models });
+    if (!result.ok) throw new Error(result.problem.message);
+    expect(result.production.scenes[0]!.setup.objects[0]!.model).toBe('class/Quadruped/cat');
+    expect(result.report.counts.model).toBe(0);
+  });
+
   it('loads nothing: the page can import it without the importer', () => {
     const source = readFileSync(new URL('./models.ts', import.meta.url), 'utf8');
     const imports = [...source.matchAll(/^import\s+(type\s+)?[^;]*?from\s+'([^']+)'/gms)];

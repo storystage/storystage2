@@ -116,6 +116,36 @@ describe('validateManifest', () => {
     expect(validateManifest(manifest(cat))).toMatchObject({ ok: true });
   });
 
+  // 2.5.0, also (owner, 4 Dec 2026; agreed with S4): which of Alice's models and variants it is.
+  it('takes an Alice model and variant, as Alice writes them, one item to each', () => {
+    const bear = (id: string, variant: string) => ({
+      ...cat,
+      id,
+      alice: { key: 'Quadruped/Bear', variant },
+    });
+    expect(
+      validateManifest(
+        manifest(bear('a/Quadruped/bear-brown', 'BROWN'), bear('a/Quadruped/bear', 'DEFAULT')),
+      ),
+    ).toMatchObject({ ok: true });
+    for (const alice of [
+      'Quadruped/Bear',
+      { key: 'quadruped/Bear', variant: 'BROWN' },
+      { key: 'Quadruped/Bear/Brown', variant: 'BROWN' },
+      { key: 'Quadruped/Bear', variant: 'brown' },
+      { key: 'Quadruped/Bear' },
+    ]) {
+      const r = validateManifest(manifest({ ...cat, alice }));
+      expect(r.ok, JSON.stringify(alice)).toBe(false);
+      if (!r.ok) expect(r.errors.join('\n')).toMatch(/alice must be/);
+    }
+    const twice = validateManifest(
+      manifest(bear('a/Quadruped/bear-brown', 'BROWN'), bear('b/Quadruped/bear-brown', 'BROWN')),
+    );
+    expect(twice.ok).toBe(false);
+    if (!twice.ok) expect(twice.errors.join('\n')).toMatch(/same Alice model and variant/);
+  });
+
   // 2.4.0 (owner, 20 Nov 2026; agreed with S3): the frog hops, in the stage's code.
   it('takes a gait only for a shipped animal in the cast whose class has joints, not a Biped', () => {
     const frog = { ...cat, id: 'sketchfab/Quadruped/frog', joints: 'prop-only', gait: 'hop' };
