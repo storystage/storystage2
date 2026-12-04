@@ -43,8 +43,13 @@ export const REPORT_TO = 'feedback@storystage.org';
 
 export const REPORT_SUBJECT = 'Report: a reply from the Prompter';
 
-/** The reply's characters in the email's body; Copy carries the whole of it. */
-export const REPORT_REPLY_MAX = 1500;
+/**
+ * The longest `mailto:` address a report makes, in characters once encoded. Some mail apps on
+ * Windows cut an address at about 2,000, which would lose the end of the email, its safeguarding
+ * line included, so the reply in the body is cut to keep the whole address within it (the owner's
+ * choice of 4 Dec 2026). Copy carries the whole reply.
+ */
+export const REPORT_MAILTO_MAX = 2000;
 
 const SHORTENED = '… (shortened: the whole reply is in Copy)';
 
@@ -62,7 +67,7 @@ export interface ReportInput {
 export interface ReportEmail {
   readonly to: string;
   readonly subject: string;
-  /** For the email: the reply cut at `REPORT_REPLY_MAX` characters. */
+  /** For the email: the reply cut so the `mailto:` address stays within `REPORT_MAILTO_MAX`. */
   readonly body: string;
   /** For Copy: the address and subject first, then the body with the whole reply. */
   readonly copy: string;
@@ -75,14 +80,12 @@ export interface ReportEmail {
  * tell the school's safeguarding lead if a child was upset (D, from `docs/feedback.md` section 7).
  */
 export function reportEmail(input: ReportInput): ReportEmail {
-  const text = input.text.trim();
-  // Cut by character, not UTF-16 unit, so an emoji is never split: a lone surrogate would make
-  // the `mailto:` address fail to encode, and the native call refuse it.
-  const chars = Array.from(text);
-  const short =
-    chars.length > REPORT_REPLY_MAX
-      ? `${chars.slice(0, REPORT_REPLY_MAX).join('').trimEnd()}${SHORTENED}`
-      : text;
+  // Line breaks as \n, and no control characters but line breaks and tabs, which the apps'
+  // `openReportEmail` would refuse.
+  const text = input.text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[^\P{Cc}\n\t]/gu, '')
+    .trim();
   const message = (reply: string) =>
     [
       'I’m reporting this reply from StoryStage’s Prompter.',
@@ -101,7 +104,50 @@ export function reportEmail(input: ReportInput): ReportEmail {
   return {
     to: REPORT_TO,
     subject: REPORT_SUBJECT,
-    body: message(short),
+    body: message(fitted(text, (reply) => reportMailtoLength(REPORT_SUBJECT, message(reply)))),
     copy: `To: ${REPORT_TO}\nSubject: ${REPORT_SUBJECT}\n\n${message(text)}`,
   };
+}
+
+/**
+ * The reply as the email gives it: whole if the address fits in `REPORT_MAILTO_MAX`, otherwise as
+ * much as fits, then `SHORTENED`. It's cut by character, not UTF-16 unit, so an emoji is never
+ * split: a lone surrogate would make the address fail to encode, and the native call refuse it.
+ */
+function fitted(text: string, length: (reply: string) => number): string {
+  if (length(text) <= REPORT_MAILTO_MAX) return text;
+  let room = REPORT_MAILTO_MAX - length(SHORTENED);
+  let kept = '';
+  for (const char of text) {
+    room -= encodedLength(char);
+    if (room < 0) break;
+    kept += char;
+  }
+  return `${kept.trimEnd()}${SHORTENED}`;
+}
+
+/**
+ * How long the apps' `mailto:` address for a report is, in characters, as the native layer writes
+ * it (`apps/desktop/src-tauri/classes/src/report_email.rs`): the fixed address, then the subject
+ * and the body with line breaks as CRLF and all but RFC 3986's unreserved characters
+ * percent-encoded as UTF-8.
+ */
+export function reportMailtoLength(subject: string, body: string): number {
+  return (
+    `mailto:${REPORT_TO}?subject=&body=`.length +
+    encodedLength(subject) +
+    encodedLength(body.replace(/\r\n?/g, '\n'))
+  );
+}
+
+/** A text's length percent-encoded, with each line break written as CRLF (`%0D%0A`). */
+function encodedLength(text: string): number {
+  let length = 0;
+  for (const char of text) {
+    const code = char.codePointAt(0)!;
+    if (char === '\n') length += 6;
+    else if (/[A-Za-z0-9\-._~]/.test(char)) length += 1;
+    else length += 3 * (code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4);
+  }
+  return length;
 }
