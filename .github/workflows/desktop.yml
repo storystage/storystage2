@@ -122,6 +122,8 @@ jobs:
         working-directory: apps/desktop/src-tauri
         run: cargo build -p storystage-transport --features test-endpoint --bin test-key --locked
       - name: Run the app with a random test key, and look inside it
+        # About 4 minutes. scan.mjs limits each wait; this stops anything else that hangs.
+        timeout-minutes: 15
         run: |
           mkdir out
           helper=src-tauri/target/debug/test-key.exe
