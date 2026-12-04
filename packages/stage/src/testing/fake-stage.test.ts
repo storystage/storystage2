@@ -214,6 +214,25 @@ describe('FakeStage', () => {
     expect(Math.abs(r.y)).toBeCloseTo(Math.SQRT1_2, 5);
   });
 
+  it('refuses what a test tells it to, as a block it cannot do yet, and adds none of the batch', async () => {
+    const stage = new FakeStage({ refuses: (c) => c.kind === 'opacity' });
+    await stage.load(SETUP);
+    const batch = [
+      cmd(0, 1, { object: cat, kind: 'turnToFace', target: dog }),
+      cmd(0, 1, { object: cat, kind: 'opacity', to: 0 }),
+    ];
+    expect(() => stage.schedule(batch)).toThrow(
+      expect.objectContaining({ code: 'bad_argument', message: "The stage can't do opacity yet." }),
+    );
+    // None of the batch was added: the cat hasn't turned.
+    stage.seek(micros(1));
+    expect(Math.abs(stage.transform(cat).rotation.y)).toBeCloseTo(0, 5);
+    // What it isn't told to refuse plays as ever.
+    stage.schedule([batch[0]!]);
+    stage.seek(micros(1));
+    expect(Math.abs(stage.transform(cat).rotation.y)).toBeCloseTo(Math.SQRT1_2, 5);
+  });
+
   it('refuses bad numbers', async () => {
     const stage = new FakeStage();
     await stage.load(SETUP);
