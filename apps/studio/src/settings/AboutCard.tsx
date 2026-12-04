@@ -3,6 +3,7 @@
  * 2b rule 7): the installed version (spec 05 section 4.6), and **Credits…**, every shipped model's
  * credit under Cast, Props, Set and Backdrops, then every shelf sound's under Music and Sound
  * effects, each with its licence and its own page as links, as CC BY asks where they're shared.
+ * Last, the voices (decision 0083).
  *
  * The lists are the shipped Backstage's (`ModelSourceHandle.credits`), so a class's own models
  * aren't here: a film credits those it uses itself (spec 08 section 7).
@@ -10,6 +11,7 @@
  * Its links open through `LinkOut`: in the apps, in the system's browser.
  */
 import type { Section, ShelfSoundKind } from '@storystage/backstage';
+import { VOICES_CREDITS } from '@storystage/export/credits';
 import type { OpenLink } from '@storystage/host';
 import { Button, Dialog } from '@storystage/ui';
 import { useState } from 'react';
@@ -44,6 +46,18 @@ const KIND_WORDS: Readonly<Record<ShelfSoundKind, Key>> = {
   Music: 'about.music',
   Effect: 'about.effects',
 };
+
+/**
+ * The voices, as every voiced film credits them (decision 0083; spec 08 section 7 item 5): the
+ * engine, then the CC BY recordings it was trained on in part. They come with StoryStage itself,
+ * so they're listed even before the models have loaded. Read from `@storystage/export/credits`,
+ * not the package itself, which would bring the film export into the studio's first download.
+ */
+const VOICE_LINES: readonly Line[] = VOICES_CREDITS.map((l, n) => ({
+  id: `voices-${n}`,
+  text: l.text,
+  ...(l.licence && { licence: l.licence }),
+}));
 
 function Credits({
   id,
@@ -139,6 +153,12 @@ export function AboutCard({ version, credits, openLink }: AboutCardProps) {
               ))}
             </>
           )}
+          <Credits
+            id="st-credits-voices"
+            title={words.t('about.voices')}
+            lines={VOICE_LINES}
+            openLink={openLink}
+          />
         </div>
       </Dialog>
     </div>

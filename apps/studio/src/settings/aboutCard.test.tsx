@@ -84,13 +84,13 @@ describe('AboutCard', () => {
     expect(within(open(CREDITS, null)).getByText('The browser version')).toBeTruthy();
   });
 
-  it('lists the models’ credits by section, then the shelf’s music and sound effects', async () => {
+  it('lists the models’ credits by section, the shelf’s music and sound effects, then the voices', async () => {
     const user = userEvent.setup();
     await user.click(within(open()).getByRole('button', { name: 'Credits…' }));
     const headings = within(dialog())
       .getAllByRole('heading', { level: 3 })
       .map((h) => h.textContent);
-    expect(headings).toEqual(['Cast', 'Props', 'Music', 'Sound effects']);
+    expect(headings).toEqual(['Cast', 'Props', 'Music', 'Sound effects', 'Voices']);
     const cast = within(dialog()).getByRole('list', { name: 'Cast' });
     expect(
       within(cast)
@@ -144,6 +144,29 @@ describe('AboutCard', () => {
     expect(page.getAttribute('target')).toBe('_blank');
   });
 
+  it('credits the voices and what they were trained on, each with its licence (0083)', async () => {
+    const user = userEvent.setup();
+    await user.click(within(open()).getByRole('button', { name: 'Credits…' }));
+    const voices = within(dialog()).getByRole('list', { name: 'Voices' });
+    const lines = within(voices).getAllByRole('listitem');
+    expect(lines.map((li) => li.querySelector('.st-credit-text')?.textContent)).toEqual([
+      'Kokoro-82M by hexgrad',
+      'Trained in part on readings by TV Nishi-Nippon’s announcers, from Koniwa',
+      'Trained in part on the SIWIS French Speech Synthesis Database by Junichi Yamagishi, ' +
+        'Pierre-Edouard Honnet, Philip Garner and Alexandros Lazaridis',
+    ]);
+    expect(
+      lines.map((li) => {
+        const link = within(li).getByRole('link');
+        return [link.textContent, link.getAttribute('href')];
+      }),
+    ).toEqual([
+      ['Apache License 2.0', 'https://www.apache.org/licenses/LICENSE-2.0'],
+      ['CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'],
+      ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'],
+    ]);
+  });
+
   it('says the credits come once the models have loaded, and closes', async () => {
     const user = userEvent.setup();
     await user.click(
@@ -152,6 +175,8 @@ describe('AboutCard', () => {
     expect(
       within(dialog()).getByText('The credits show once StoryStage’s models have loaded.'),
     ).toBeTruthy();
+    // The voices come with StoryStage itself, so they're credited before the models load.
+    expect(within(dialog()).getByRole('list', { name: 'Voices' })).toBeTruthy();
     await user.click(within(dialog()).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
