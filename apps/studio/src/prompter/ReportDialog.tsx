@@ -14,7 +14,7 @@ import {
   type ReportReason,
 } from '@storystage/prompter';
 import { Button, Dialog, RadioCards } from '@storystage/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { StudioSource } from '../studio.ts';
 import { words } from '../strings.ts';
 
@@ -70,9 +70,13 @@ export function ReportDialog({
     onReported();
     setEmail(panel.reportEmail(index, { version, date: new Date() }));
   };
+  // Copy it, for focus when the email wouldn't open (D's check of #1022).
+  const copyButton = useRef<HTMLDivElement>(null);
   const send = async () => {
     if (!email || !openReportEmail) return;
-    setNote((await openReportEmail(email.subject, email.body)) ? null : 'emailFailed');
+    if (await openReportEmail(email.subject, email.body)) return setNote(null);
+    setNote('emailFailed');
+    copyButton.current?.querySelector('button')?.focus();
   };
   const copy = async () => {
     if (!email) return;
@@ -123,16 +127,21 @@ export function ReportDialog({
                 {words.t('prompter.report.email')}
               </Button>
             )}
-            <Button variant="secondary" icon="content_copy" onPress={() => void copy()}>
-              {words.t('prompter.report.copy')}
-            </Button>
+            <div ref={copyButton} className="pm-report-copy">
+              <Button variant="secondary" icon="content_copy" onPress={() => void copy()}>
+                {words.t('prompter.report.copy')}
+              </Button>
+            </div>
           </div>
-          <p className="pm-note">{words.t('prompter.report.noEmail')}</p>
-          <p className="pm-report-said" role="status">
-            {note === 'copied' && words.t('prompter.report.copied')}
-            {note === 'emailFailed' && words.t('prompter.report.emailFailed')}
-            {note === 'copyFailed' && words.t('prompter.report.copyFailed')}
-          </p>
+          {/* The status is always there, empty until something's said, so it's heard when it is. */}
+          <div className="pm-report-notes">
+            <p className="pm-note">{words.t('prompter.report.noEmail')}</p>
+            <p className="pm-report-said" role="status">
+              {note === 'copied' && words.t('prompter.report.copied')}
+              {note === 'emailFailed' && words.t('prompter.report.emailFailed')}
+              {note === 'copyFailed' && words.t('prompter.report.copyFailed')}
+            </p>
+          </div>
           {note === 'copyFailed' && (
             <textarea
               className="pm-report-text"

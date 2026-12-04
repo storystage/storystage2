@@ -240,8 +240,11 @@
 .pm-report-actions {
   justify-content: flex-end;
 }
-.pm-report-said:empty {
-  display: none;
+.pm-report-copy {
+  display: contents;
+}
+.pm-report-said:not(:empty) {
+  margin-top: 10px;
 }
 .pm-report-text {
   width: 100%;

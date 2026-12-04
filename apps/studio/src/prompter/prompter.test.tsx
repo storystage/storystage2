@@ -1339,11 +1339,12 @@ describe('the Prompter panel: Report this reply (spec 04 section 4.6; the owner�
     await user.click(within(dialog).getByRole('radio', { name: 'It’s wrong or makes no sense' }));
     await user.click(within(dialog).getByRole('button', { name: 'Hide and report' }));
     await user.click(within(dialog).getByRole('button', { name: 'Email it to StoryStage' }));
-    expect(
-      await within(dialog).findByText(
-        'This device couldn’t open an email. Copy the report instead.',
-      ),
-    ).toBeTruthy();
+    const failed = await within(dialog).findByText(
+      'This device couldn’t open an email. Copy the report instead.',
+    );
+    // Heard, and Copy it is where focus goes (D's check of #1022).
+    expect(failed.closest('[role="status"]')).toBeTruthy();
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Copy it' }));
   });
 
   it('stops reading a reply aloud when it’s reported', async () => {
