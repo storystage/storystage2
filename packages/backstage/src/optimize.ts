@@ -3,7 +3,8 @@
  * section 4). The same code runs in the build tools and, in a Web Worker, for imports (3.11).
  *
  * With glTF Transform (MIT) and meshoptimizer (MIT): drop what nothing uses, join duplicate
- * corners, then simplify meshes only as far as the budget needs, gently first. Simplifying keeps
+ * corners, then simplify meshes only as far as the budget needs, gently first, having joined a
+ * model's pieces that share a material where nothing hangs on its nodes. Simplifying keeps
  * a subset of the original corners, so a character's joints and weights carry over unchanged.
  *
  * Textures are shrunk to the budget and made WebP (owner, 7 Nov 2026) by an encoder the caller
@@ -13,7 +14,7 @@
  */
 import type { Document } from '@gltf-transform/core';
 import { EXTTextureWebP, type PBRSpecularGlossiness } from '@gltf-transform/extensions';
-import { dedup, prune, simplify, weld } from '@gltf-transform/functions';
+import { dedup, flatten, join, prune, simplify, weld } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import type { Budget } from './budget.ts';
 
@@ -143,6 +144,19 @@ function plainMaterials(doc: Document): void {
   extension.dispose();
 }
 
+/**
+ * Whether a model's pieces may be joined before simplifying: it has pieces that share a material,
+ * so a surface may be split across them (a scan cut into tiles), and nothing hangs on its nodes:
+ * no skin, no clip, no morph target, and no node kept for a joint (`keepLeaves`).
+ */
+function joinable(doc: Document, keepLeaves: boolean): boolean {
+  const root = doc.getRoot();
+  if (keepLeaves || root.listSkins().length > 0 || root.listAnimations().length > 0) return false;
+  const prims = root.listMeshes().flatMap((m) => m.listPrimitives());
+  if (prims.some((p) => p.listTargets().length > 0)) return false;
+  return new Set(prims.map((p) => p.getMaterial())).size < prims.length;
+}
+
 /** How far meshoptimizer may move the surface, as a share of the model's size: gentle first. */
 const ERRORS = [0.005, 0.01, 0.02, 0.05, 0.1];
 
@@ -216,6 +230,12 @@ export async function reduceModel(
 
   let simplified = false;
   if (countTriangles(doc) > budget.triangles) {
+    // A surface split into pieces that share a material (museum scans, the bat star, 3 Dec 2026)
+    // is joined into one mesh first. Simplified piece by piece, each piece's border moves on its
+    // own and cracks open between them: white specks in a render. Joined, the simplifier keeps the
+    // border closed. Only where nothing hangs on the model's nodes, which joining flattens.
+    if (joinable(doc, options.keepLeaves ?? false))
+      await doc.transform(flatten(), join({ keepNamed: false }), weld());
     await MeshoptSimplifier.ready;
     for (const error of ERRORS) {
       const ratio = budget.triangles / countTriangles(doc);

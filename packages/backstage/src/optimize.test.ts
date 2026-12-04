@@ -176,6 +176,102 @@ function scan(rings: number, segments: number) {
   return doc;
 }
 
+/**
+ * A sphere of radius 1 cut at its equator into two pieces, each on its own node, sharing one
+ * material, as a scan comes in tiles: where they meet, the corners are in the same places but
+ * each piece has its own part of the picture, so they aren't the same corners.
+ */
+function halves(rings: number, segments: number) {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const material = doc.createMaterial('scan');
+  const scene = doc.createScene();
+  doc.getRoot().setDefaultScene(scene);
+  for (const [name, from, to, u0] of [
+    ['top', 0, rings / 2, 0],
+    ['bottom', rings / 2, rings, 0.5],
+  ] as const) {
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    for (let r = from; r <= to; r++) {
+      const phi = (Math.PI * r) / rings;
+      for (let s = 0; s <= segments; s++) {
+        const theta = (2 * Math.PI * s) / segments;
+        positions.push(
+          Math.sin(phi) * Math.cos(theta),
+          Math.cos(phi),
+          Math.sin(phi) * Math.sin(theta),
+        );
+        uvs.push(u0 + (0.5 * s) / segments, (r - from) / (to - from));
+      }
+    }
+    const indices: number[] = [];
+    const at = (r: number, s: number) => r * (segments + 1) + s;
+    for (let r = 0; r < to - from; r++)
+      for (let s = 0; s < segments; s++)
+        indices.push(
+          at(r, s),
+          at(r + 1, s),
+          at(r, s + 1),
+          at(r, s + 1),
+          at(r + 1, s),
+          at(r + 1, s + 1),
+        );
+    const accessor = (type: 'VEC2' | 'VEC3' | 'SCALAR', array: Float32Array | Uint32Array) =>
+      doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+    const prim = doc
+      .createPrimitive()
+      .setMaterial(material)
+      .setAttribute('POSITION', accessor('VEC3', new Float32Array(positions)))
+      .setAttribute('TEXCOORD_0', accessor('VEC2', new Float32Array(uvs)))
+      .setIndices(accessor('SCALAR', new Uint32Array(indices)));
+    scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
+  }
+  return doc;
+}
+
+/**
+ * How many edges along `halves`' cut (its equator) only one triangle has, the corners matched by
+ * place across both pieces, in the scene: 0 where the pieces meet closed, more where a crack has
+ * opened between them. (The sphere's own seam in its picture, and its poles, aren't counted.)
+ */
+function openAtCut(doc: Document): number {
+  const key = (p: number[]) => p.map((v) => Math.round(v * 1e4)).join(',');
+  const onCut = (k: string) => Math.abs(Number(k.split(',')[1])) < 10;
+  const edges = new Map<string, number>();
+  for (const node of doc.getRoot().listNodes()) {
+    const mesh = node.getMesh();
+    if (!mesh) continue;
+    const world = node.getWorldMatrix();
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute('POSITION')!;
+      const place = (i: number) => {
+        const [x, y, z] = pos.getElement(i, []) as [number, number, number];
+        return key(
+          [0, 1, 2].map(
+            (k) => world[k]! * x + world[4 + k]! * y + world[8 + k]! * z + world[12 + k]!,
+          ),
+        );
+      };
+      const idx = prim.getIndices()!.getArray()!;
+      for (let t = 0; t < idx.length; t += 3) {
+        const c = [place(idx[t]!), place(idx[t + 1]!), place(idx[t + 2]!)];
+        if (new Set(c).size < 3) continue; // a sliver at a pole
+        for (const [a, b] of [
+          [c[0]!, c[1]!],
+          [c[1]!, c[2]!],
+          [c[2]!, c[0]!],
+        ]) {
+          if (!onCut(a) || !onCut(b)) continue;
+          const e = a < b ? `${a}|${b}` : `${b}|${a}`;
+          edges.set(e, (edges.get(e) ?? 0) + 1);
+        }
+      }
+    }
+  }
+  return [...edges.values()].filter((n) => n === 1).length;
+}
+
 describe('reduceModel', () => {
   it("brings a scan to its budget too, though its picture's seams stall the gentle steps", async () => {
     const doc = scan(60, 100); // 12,000 triangles, each quad its own island of the picture
@@ -336,6 +432,38 @@ describe('reduceModel', () => {
         .listExtensionsUsed()
         .map((e) => e.extensionName),
     ).not.toContain('KHR_materials_pbrSpecularGlossiness');
+  });
+
+  it('joins a scan cut into pieces before simplifying, so no crack opens between them', async () => {
+    const doc = halves(100, 200); // 40,000 triangles in two pieces with one picture
+    expect(openAtCut(doc)).toBe(0);
+    const report = await reduceModel(doc, { triangles: 8_000, textureMaxPx: 1024 });
+    expect(report.fits).toBe(true);
+    // Simplified piece by piece, 164 edges along the cut came apart.
+    expect(openAtCut(doc)).toBe(0);
+    expect(
+      doc
+        .getRoot()
+        .listMeshes()
+        .flatMap((m) => m.listPrimitives()),
+    ).toHaveLength(1);
+  });
+
+  it('keeps the pieces apart where its nodes are kept for its joints', async () => {
+    const doc = halves(100, 200);
+    await reduceModel(doc, { triangles: 8_000, textureMaxPx: 1024 }, { keepLeaves: true });
+    expect(
+      doc
+        .getRoot()
+        .listMeshes()
+        .flatMap((m) => m.listPrimitives()),
+    ).toHaveLength(2);
+    expect(
+      doc
+        .getRoot()
+        .listNodes()
+        .map((n) => n.getName()),
+    ).toEqual(['top', 'bottom']);
   });
 
   it('drops what nothing uses', async () => {
