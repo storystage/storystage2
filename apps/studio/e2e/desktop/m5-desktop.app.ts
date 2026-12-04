@@ -387,3 +387,67 @@ test('M5: in the desktop app, the Prompter plans, builds and undoes through the 
   expect(claude!.requests.map((r) => r.hadKey)).toEqual([true, true, true, true]);
   expect(asked.filter((u) => u.includes(`:${CLAUDE_PORT}`) || /anthropic/.test(u))).toEqual([]);
 });
+
+// Report this reply in the app (spec 04 section 4.6; the owner's choice of 4 Dec 2026): the reply
+// is hidden at once, the next request to Claude leaves its words out, and the app offers the
+// device's email. Pressing Email would open the runner's mail app, so the test doesn't: it checks
+// the native command is there and refuses an empty message, without opening anything. The address
+// is fixed in the native layer, never passed from the page, and its tests pin it
+// (apps/desktop/src-tauri/classes/src/report_email.rs). The browser gate,
+// ../gates/m5-prompter-speech.e2e.ts, goes on to the email's and Copy's words.
+test('M5: in the desktop app, Report this reply hides the words, leaves them out of the next request, and offers the email', async () => {
+  const REPORTED = 'A reply a learner reports: it should not be here.';
+  const page = await appPage();
+  const origin = new URL(page.url()).origin;
+  claude!.use({
+    id: 'm5-app-report',
+    source: 'synthetic',
+    note: 'Report this reply in the app: a reply to report, then the next request.',
+    turns: [say(REPORTED), say('Hello again.')].map((reply) => ({
+      events: reply.flatMap((e): JsonObject[] => (e.type === 'event' ? [e.event] : [])),
+    })),
+  });
+  testKey('set', join(mkdtempSync(join(tmpdir(), 'storystage-m5-')), 'key.hash'));
+  await page.goto(`${origin}/?example`);
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible({ timeout: 60_000 });
+  const prompter = page.getByRole('complementary', { name: 'The Prompter' });
+  const field = prompter.getByRole('textbox', { name: 'Ask the Prompter' });
+  const before = claude!.requests.length;
+
+  await prompter.getByRole('radio', { name: 'Story coach' }).check();
+  await field.fill('Help me make my penguin story exciting.');
+  await field.press('Enter');
+  const reply = prompter.locator('li', { hasText: REPORTED });
+  await expect(reply).toBeVisible({ timeout: 30_000 });
+  await reply.getByRole('button', { name: 'Report this reply' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Report this reply' });
+  await dialog.getByText('It’s not right for children').click();
+  await dialog.getByRole('button', { name: 'Hide and report' }).click();
+  await expect(prompter.getByText(REPORTED)).toHaveCount(0);
+  await expect(prompter.getByText('You reported this reply, so it’s hidden.')).toBeVisible();
+  // The app's host has the native email, so the dialog offers it, then Copy.
+  await expect(dialog.getByRole('button', { name: 'Email it to StoryStage' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Copy it' })).toBeVisible();
+  const refused = await page.evaluate(async () => {
+    const tauri = (
+      window as { __TAURI_INTERNALS__?: { invoke(cmd: string, args: object): Promise<unknown> } }
+    ).__TAURI_INTERNALS__!;
+    return tauri.invoke('open_report_email', { subject: '', body: '' }).then(
+      () => 'opened',
+      (e: unknown) => String(e),
+    );
+  });
+  expect(refused).toBe('empty');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+
+  // The next request, through the native layer, starts afresh without the reported words.
+  await field.fill('What should happen next?');
+  await field.press('Enter');
+  await expect(prompter.getByText('Hello again.')).toBeVisible({ timeout: 30_000 });
+  const sent = claude!.requests.slice(before).map((r) => JSON.stringify(r.body.messages));
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toContain('Help me make my penguin story exciting.');
+  expect(sent[1]).toContain('What should happen next?');
+  expect(sent[1]).not.toContain(REPORTED);
+});

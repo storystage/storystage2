@@ -7,6 +7,7 @@
  *     window.__storystagePrompter = { replies: [], key: 'absent' }; // the set-up wizard
  *     window.__storystageStudy = true;
  *     window.__storystageReportEmails = []; // Report this reply's email, kept here, not opened
+ *     window.__storystagePrompterRequests = []; // each request sent, kept for a test
  *
  * Each Prompter request takes the next reply, built with `@storystage/prompter/testing`'s
  * `testReply`. Study mode on is a policy from a trusted source with `study.enabled`, as a school's
@@ -39,6 +40,8 @@ declare global {
     __storystageStudy?: boolean;
     /** Each report's email "opened" (spec 04 section 4.6): the apps' `openReportEmail` stand-in. */
     __storystageReportEmails?: { subject: string; body: string }[];
+    /** Each Prompter request sent, kept here for a test to read (spec 04 section 4.6). */
+    __storystagePrompterRequests?: unknown[];
   }
 }
 
@@ -50,9 +53,11 @@ export const devAsked = (): boolean =>
 /** The browser version's host with the scripted Prompter in it. */
 export function devPrompterHost(script: DevPrompter, host = browserHost): HostInterface {
   let next = 0;
-  const transport = scriptedTransport(
-    () => script.replies[next++] ?? [{ type: 'error', code: 'internal' }],
-  );
+  const transport = scriptedTransport((request) => {
+    const kept = globalThis.window?.__storystagePrompterRequests;
+    if (Array.isArray(kept)) kept.push(JSON.parse(JSON.stringify(request)));
+    return script.replies[next++] ?? [{ type: 'error', code: 'internal' }];
+  });
   let stored = script.key;
   const keys: PrompterKey = {
     add: async () => {
