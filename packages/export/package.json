@@ -5,7 +5,8 @@
   "description": "Frame-by-frame render to MP4, captions, title and credits; AR pack.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./credits": "./src/film/credits.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
