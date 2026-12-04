@@ -215,3 +215,105 @@ test('M5: Spoken steps reads the Prompter’s steps aloud, with captions', async
   await expect.poll(() => cancelled(page)).toBeGreaterThan(0);
   await expect(prompter.locator('[data-speaking]')).toHaveCount(0);
 });
+
+// Report this reply (spec 04 section 4.6; the owner's choice of 4 Dec 2026, before the iPad and Play
+// submissions): a learner flags the Prompter's words in the panel, they're hidden at once and
+// never sent to Claude again, and a grown-up can email or copy the report to StoryStage. Nothing is
+// sent by itself. On the development server the apps' email is a stand-in that keeps what it was
+// given, and each request is kept for the test to read (src/prompter/devPrompter.ts); in the app,
+// ../desktop/m5-desktop.app.ts checks the native email command. D's words throughout.
+test('M5: Report this reply hides the words, leaves them out of the next request, and makes a report', async ({
+  page,
+  context,
+}) => {
+  const REPORTED = 'A reply a learner reports: it should not be here.';
+  const ASKED = 'Help me make my penguin story exciting.';
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.addInitScript(() => {
+    const w = window as {
+      __storystageReportEmails?: unknown[];
+      __storystagePrompterRequests?: unknown[];
+    };
+    w.__storystageReportEmails = [];
+    w.__storystagePrompterRequests = [];
+  });
+  const prompter = await atLevel(page, 'full', [say(REPORTED), say('Hello again.')]);
+  await ask(prompter, 'Story coach', ASKED);
+  const reply = prompter.locator('li', { hasText: REPORTED });
+  await expect(reply).toBeVisible();
+
+  const dialog = page.getByRole('dialog', { name: 'Report this reply' });
+  await test.step('A reason is chosen before anything is hidden; Cancel changes nothing', async () => {
+    await reply.getByRole('button', { name: 'Report this reply' }).click();
+    await expect(dialog.getByRole('radio')).toHaveCount(5);
+    const hide = dialog.getByRole('button', { name: 'Hide and report' });
+    await expect(hide).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(prompter.getByText(REPORTED)).toBeVisible();
+  });
+
+  await test.step('Hide and report hides the words at once; Show it and Hide it', async () => {
+    await reply.getByRole('button', { name: 'Report this reply' }).click();
+    await dialog.getByText('It’s not right for children').click();
+    await dialog.getByRole('button', { name: 'Hide and report' }).click();
+    await expect(prompter.getByText(REPORTED)).toHaveCount(0);
+    await expect(prompter.getByText('You reported this reply, so it’s hidden.')).toBeVisible();
+  });
+
+  await test.step('The email and Copy carry the reason and the reply, never the request', async () => {
+    await dialog.getByRole('button', { name: 'Email it to StoryStage' }).click();
+    const emails = () =>
+      page.evaluate(
+        () =>
+          (window as { __storystageReportEmails?: { subject: string; body: string }[] })
+            .__storystageReportEmails!,
+      );
+    await expect.poll(async () => (await emails()).length).toBe(1);
+    const [email] = await emails();
+    expect(email!.subject).toBe('Report: a reply from the Prompter');
+    expect(email!.body).toContain('It’s not right for children');
+    expect(email!.body).toContain(REPORTED);
+    expect(email!.body).not.toContain(ASKED);
+
+    await dialog.getByRole('button', { name: 'Copy it' }).click();
+    await expect(dialog.getByText('Copied.')).toBeVisible();
+    // Windows' clipboard gives the lines back with \r\n.
+    const copied = (await page.evaluate(() => navigator.clipboard.readText())).replace(
+      /\r\n/g,
+      '\n',
+    );
+    expect(copied).toMatch(
+      /^To: feedback@storystage\.org\nSubject: Report: a reply from the Prompter\n/,
+    );
+    expect(copied).toContain('It’s not right for children');
+    expect(copied).toContain(REPORTED);
+    expect(copied).not.toContain(ASKED);
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+
+  await test.step('Show it brings the words back for the learner, and Hide it hides them', async () => {
+    await prompter.getByRole('button', { name: 'Show it' }).click();
+    await expect(prompter.getByText(REPORTED)).toBeVisible();
+    await prompter.getByRole('button', { name: 'Hide it' }).click();
+    await expect(prompter.getByText(REPORTED)).toHaveCount(0);
+  });
+
+  await test.step('The next request starts afresh, without the reported words', async () => {
+    await ask(prompter, 'Story coach', 'What should happen next?');
+    await expect(prompter.getByText('Hello again.')).toBeVisible();
+    // Only the request's messages: a request can carry a frame picture too (S5).
+    const messages = await page.evaluate(() =>
+      (
+        (window as { __storystagePrompterRequests?: { body: { messages: unknown[] } }[] })
+          .__storystagePrompterRequests ?? []
+      ).map((r) => JSON.stringify(r.body.messages)),
+    );
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toContain(ASKED);
+    expect(messages[1]).toContain('What should happen next?');
+    expect(messages[1]).not.toContain(REPORTED);
+    expect(messages[1]).not.toContain(ASKED);
+  });
+});
