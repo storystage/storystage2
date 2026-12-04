@@ -21,7 +21,9 @@ pub const LICENCE_PAGES: [&str; 6] = [
 ];
 
 /// The voices' links not already in `LICENCE_PAGES`: Kokoro's Apache 2.0, as `VOICES_CREDIT`
-/// in `packages/export/src/film/credits.ts` gives it (decision 0083). A test reads that file: every
+/// in `packages/export/src/film/credits.ts` gives it, and the pages of the two sets of recordings
+/// it was trained on in part, Koniwa's repository and the SIWIS database's DOI, as
+/// `VOICE_TRAINING_CREDITS` give them in `source` (decision 0083). A test reads that file: every
 /// link written there in quotes, in any field (a licence's `url`, a credit's `source`), must be here
 /// or in `LICENCE_PAGES`, and each of these must be written there.
 pub const VOICE_PAGES: [&str; 3] = [
@@ -53,7 +55,7 @@ pub fn is_plain_https(url: &str) -> bool {
         && url.bytes().all(|b| (0x21..=0x7e).contains(&b) && !b"\"<>\\^`{|}".contains(&b))
 }
 
-/// Every link About and Help and guides show: each licence's deed, the voices' licences, Help and
+/// Every link About and Help and guides show: each licence's deed, the voices' links, Help and
 /// guides' two pages, and the `source.url` of each item and shelf sound in the shipped
 /// `backstage.json`. Only plain `https` links count. A manifest that can't be read gives the
 /// licences and the help pages alone.
