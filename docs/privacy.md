@@ -89,7 +89,11 @@ The Windows app checks for updates at most once a day, by reading a file from **
 
 ### Problem reports
 
-**Report a problem** (in Settings) makes a report on the device, to copy into an email or save as a file, with information that helps fix problems: versions, the settings in force, and a check of the app. The Claude key and personal details are removed. Nothing is sent automatically; a teacher can paste it into, or attach it to, an email to **feedback@storystage.org** ([how](https://storystage.org/feedback)). We copy what helps into our public list of issues on GitHub without anyone's name or school, and keep the email until the issue is closed, plus 12 months. Emails to us pass through **Bluehost**, which hosts our domain, and are kept in our **Microsoft 365** mailbox.
+**Report a problem** (in Settings) makes a report on the device, to copy into an email or save as a file, with information that helps fix problems: versions, the settings in force, and a check of the app. The Claude key and personal details are removed. Nothing is sent automatically; a teacher can paste it into, or attach it to, an email to **feedback@storystage.org** ([how](https://storystage.org/feedback)). We copy what helps into our public list of issues on GitHub without anyone's name or school, and keep the email until the issue is closed, plus 12 months.
+
+**Report this reply** (on each Prompter reply) hides the reply on the device at once. An adult can then email it to us from the device's own email, or copy it into one. The email holds the reason, the reply's words, the app's version, which Prompter mode and model gave it, and the date: nothing else, and nothing is sent automatically. We use it to make the Prompter safer, and keep it as we keep problem reports. If a child was upset, we'll ask the sender to tell their school's safeguarding lead.
+
+Emails to us pass through **Bluehost**, which hosts our domain, and are kept in our **Microsoft 365** mailbox.
 
 ### Optional features a school can switch on
 
@@ -140,6 +144,7 @@ We'll update this notice when StoryStage changes how it handles data, and say wh
 > - Your films stay on this computer or tablet, or wherever your teacher saves them. We don't get them.
 > - **The Prompter** is a computer helper, not a person. When you ask it something, your words go to a company called Anthropic so it can answer. It doesn't see pictures or hear you.
 > - Don't tell the Prompter your name, where you live, or your school.
+> - If the Prompter says something that upsets you, press **Report this reply**. It hides it.
 > - When you talk into the microphone, the computer turns it into words. It doesn't keep the recording.
 > - If something worries you, tell your teacher or a grown-up you trust.
 
@@ -153,6 +158,7 @@ We'll update this notice when StoryStage changes how it handles data, and say wh
 > - **Your voice stays here.** The microphone turns your voice into words on this device, then the recording is deleted.
 > - **Sharing films:** if you share a film, everything in it goes too, including the credits. Use your first name, and check with your teacher first.
 > - **The study:** if your class is in the study about the code editors, StoryStage notes which editor you use and how long tasks take, with a code instead of your name. Your teacher will tell you, and you can say no.
+> - **Report this reply** hides anything the Prompter says that is unkind, upsetting or wrong. A grown-up can then send it to us, so we can make the Prompter better.
 > - If anything worries you, tell your teacher or a trusted adult.
 
 ---
