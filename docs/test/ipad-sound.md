@@ -20,7 +20,7 @@ The launch on 18 Dec is iPad only (decision 0080), so the iPad's run comes befor
 | 5 | **Export film**, 720p. | A progress bar that makes the voices first, then "… is saved, with its captions beside it." | How long it took. If the dialog says the device can't put sound into a film, or that a sound couldn't be played, copy its words. | |
 | 6 | Open the MP4 in **Photos** or **Files**. | You hear the voices and Vltava, the music lower under each line. The credits roll includes **Sound** (Vltava's credit) and **Voices** (Kokoro-82M, then Koniwa and SIWIS), every line within the picture. | | |
 | 7 | Watch for the whole run. | No reload or crash in steps 2 to 5. On a PC, Vltava took about 280 MB of memory to decode. | Any reload, crash or "a problem repeatedly occurred". | |
-| 8 | **Safari's MP3 start delay** (spec 08 section 4). | Edge and Chrome start a shelf MP3 exactly on time. Whether Safari does is too small to hear (about 25 ms), so this needs a check page. | Waits on the check page; skip it until S2 adds it. | |
+| 8 | **Safari's MP3 start delay** (spec 08 section 4). In Safari, open **https://storystage.github.io/storystage2/** › **11.7 Does an MP3 start on time?**, and tap **Check the MP3 start**. | "On time: the click starts at sample 568, as in Chrome and Edge." A delay that's kept is too small to hear (13 ms for this click), so the page measures it. | Copy both lines it shows. | |
 
 ## What happens next
 

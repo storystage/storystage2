@@ -395,3 +395,18 @@ jobs:
             spikes/24.3-relay/target/release/relay-probe
             spikes/24.3-relay/target/release/relay-probe.exe
           retention-days: 90
+
+  spike-11-7:
+    name: spike 11.7 (does an MP3 start on time)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: spikes/11.7-mp3-start
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Tests (the gapless length, the click's start, the verdict)
+        run: pnpm exec vitest run
+      - name: Build
+        run: pnpm exec vite build --base ./

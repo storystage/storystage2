@@ -1,0 +1,18 @@
+{
+  "name": "@storystage/spike-11-7-mp3-start",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike 11.7 (throwaway): whether a browser starts a shelf MP3 on time, trimming the encoder's delay by its LAME tag. For the iPad's run sheet (docs/test/ipad-sound.md, step 8).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@storystage/backstage-sources": "workspace:*",
+    "vite": "^8.3.4",
+    "vitest": "^5.0.5"
+  }
+}
