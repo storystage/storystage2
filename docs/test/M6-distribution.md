@@ -80,7 +80,7 @@ What CI can't see: a system dialog, another app opening, or a real tablet. Use t
 | 6 | Windows, iPad, Android | About › **Voices** › each **Where it came from** link (once S5 shows them). | The browser opens Koniwa's GitHub page, then the SIWIS database's DOI page. | |
 | 7 | Windows, iPad, Android | Ask the Prompter something, then **Report this reply** › **Email it to StoryStage**. | The email app opens a new message to **feedback@storystage.org**, with the report in it. Nothing is sent until you send it. | |
 | 8 | Windows | Do step 7 with a long reply (ask for a long explanation). | The whole report is in the message. If it's cut short or the email app refuses it, write down where it stopped: S7 then shortens the report (#1015). | |
-| 9 | Windows | On a computer with no email app set up, do step 7. | Windows offers to choose an app, or the dialog points to **Copy**. Copy puts the whole report on the clipboard. | |
+| 9 | Windows | On a computer with no email app set up, do step 7. | Either outcome passes. Windows offers to choose an app (that counts as opened), or the dialog says "This device couldn’t open an email. Copy the report instead." with **Copy it** focused. Write down which. Copy puts the whole report on the clipboard. | |
 
 ## Record
 
