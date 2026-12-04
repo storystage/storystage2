@@ -69,7 +69,7 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Dictation in every field | Learners can dictate (on the device) into every field they type in, as Direction A draws, whether or not the Prompter is on; dictation gets its own policy key (S8) and spec 06 widens (S7) (0060) | 8 Nov 2026 |
 | Welsh first | English (UK) only in the first release and the pilot (0036); Welsh is the first language added, in release 1.1; Scottish Gaelic and Irish later if schools ask (0040) | 25 Oct 2026 |
 | Curriculum material licence | `docs/curriculum/` is published under CC BY 4.0; the code stays Apache-2.0 (0041) | 25 Oct 2026 |
-| App store regions | The apps go into the UK and US app stores; the DPIA adds a US section (COPPA), the store builds follow Apple's Kids category and Google Play's Families rules, and the trade mark brief adds the US (0043) | 25 Oct 2026 |
+| App store regions | The apps go into the UK and US app stores; the DPIA adds a US section (COPPA), the store builds follow Apple's Kids category and Google Play's Families rules, and the trade mark brief adds the US (0043). **For the launch, the UK only: 0084** | 25 Oct 2026 |
 | Mock-ups approved | The Direction A mock-ups, the three window sizes, screen 02c and the light theme are approved (12.1); 11b and the Tiles artwork stay open as the handoff says (0044) | 25 Oct 2026 |
 | Website and guide licence | The website and teacher guide text (`website/`) are published under CC BY 4.0, like the curriculum material; the StoryStage name and logo are not covered (0045) | 25 Oct 2026 |
 | Website and browser version | The website is **storystage.org**, on the existing Bluehost WordPress site (Elementor), updated through WPVibe; the browser version is static files at **app.storystage.org**, a separate origin. storystage.org.uk is not used (0046) | 25 Oct 2026 |
@@ -94,6 +94,7 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Story starters: models, in the app, who builds | S4 adds a key, kelp, a starfish and a museum-scan tortoise brooch to Backstage by about 9 Dec, and Granny's cottage is Backstage's small house. The six starters are bundled with the app and offered in New film (S5), as well as on the website. S1 and S3 build three each, so the release candidate stays about 14 Dec ([0081](decisions/0081-story-starters-models-in-app.md)) | 3 Dec 2026 |
 | Visit counting, mailing list, safeguarding contact, terms | Koko Analytics with its cookie off counts visits. The mailing list is on Mailchimp, with double opt-in and open and click tracking off; the owner checks its transfer terms before the first sign-up. Andrew Dakers is the safeguarding contact, at feedback@storystage.org, replying within 2 working days; the DBS section waits for checks. The owner reviews the terms, without a solicitor for now ([0082](decisions/0082-site-analytics-mailing-list-safeguarding-terms.md)) | 3 Dec 2026 |
 | The Prompter's route for the launch; the voices' training credits | Option A, an adult's own key, for the launch and the pilot; B, the classroom relay, is decided after the school visits (1.11), and C stays ruled out. Kokoro's CC BY training recordings (Koniwa's TV Nishi-Nippon readings, CC BY 3.0; the SIWIS database, CC BY 4.0) are credited under Voices in every voiced film, in `NOTICE` and in About ([0083](decisions/0083-prompter-route-and-voice-credits.md)) | 4 Dec 2026 |
+| The app stores: category, regions, accounts | Education on both stores, not Apple's Kids category; Google's Families policy still applies. The UK stores only at launch: the US waits for the stores' age tools (Texas, Utah, Louisiana), the DPIA's US review and the trade mark (changes 0043). The developer accounts are opened in Sensonido Ltd's name, starting with its D-U-N-S number. What launches on 18 Dec if the stores aren't ready is decided about 11 Dec ([0084](decisions/0084-store-category-regions-accounts.md)) | 4 Dec 2026 |
 
 ## Still to decide (owner)
 
@@ -111,7 +112,8 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Record review hours for two weeks; confirm how many parallel sessions you can review | End of week 2 | WP1.12 |
 | Approve the editor study design, co-designed with pilot teachers; look for a university partner | M2–M7 | WP19.5, 19.6 |
 | Arrange a human security review of the key handling | Before the pilot | WP15.2 |
-| Buy code-signing certificates; open Apple and Google developer accounts | M6 | WP15.4, 15.5 |
+| Buy code-signing certificates; open Apple and Google developer accounts (the accounts started 4 Dec, in Sensonido Ltd's name: 0084) | M6 | WP15.4, 15.5 |
+| What launches on 18 Dec if the iPad and Android apps aren't in the stores yet: the browser version and the Windows app, or a later date for every device (0084) | About 11 Dec 2026 | WP15.5, 0080 |
 | Choose the pilot window around the Easter holidays | M7 | WP19 |
 | Who runs StoryStage after the pilot (maintainer, funding, support) | Before the pilot | Design doc section 10 |
 | Find a venue partner with real projectors to try Export to Pixera's operator guide (screens, projectors, calibration). Build in Pixera is tested on the owner's PC (RTX 2060, Pixera Creator 26.1; spike 23.2, 21 Nov) | M11 | WP23 |
