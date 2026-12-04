@@ -16,7 +16,12 @@ import { browserPicker } from './browser-picker.ts';
 import { browserStore } from './browser-store.ts';
 import { storedClassFolders } from './class-folders.ts';
 import type { ClassFolders, FilePicker } from './files.ts';
-import { tauriOpenLink, type OpenLink } from './links.ts';
+import {
+  tauriOpenLink,
+  tauriOpenReportEmail,
+  type OpenLink,
+  type OpenReportEmail,
+} from './links.ts';
 import { readPickerKind, tauriPicker } from './tauri-picker.ts';
 import { tauriStore } from './tauri-store.ts';
 import { countingFor, tauriUsage, type PrompterUsage } from './usage.ts';
@@ -75,6 +80,11 @@ export interface HostInterface {
    * `null` in the browser version, where a plain link opens a new tab.
    */
   readonly openLink: OpenLink | null;
+  /**
+   * Opens the device's email with a Prompter report to StoryStage (spec 04 section 4.6), where
+   * "Email it to StoryStage" is offered. `null` in the browser version, which has no Prompter.
+   */
+  readonly openReportEmail: OpenReportEmail | null;
 }
 
 const browserFiles = browserStore();
@@ -116,6 +126,7 @@ export const browserHost: HostInterface = {
   storagePersistent: () => browserFiles.persistent(),
   backstageFolder: browserBackstageFolder(),
   openLink: null,
+  openReportEmail: null,
 };
 
 /** The Tauri command that returns the installed version. It takes no arguments. */
@@ -167,5 +178,6 @@ export async function tauriHost(
     storagePersistent: async () => true,
     backstageFolder,
     openLink: tauriOpenLink(invoke),
+    openReportEmail: tauriOpenReportEmail(invoke),
   };
 }

@@ -39,6 +39,26 @@ describe('the Tauri host', () => {
     expect(asked).toEqual([{ url: 'https://kenney.nl/assets' }]);
   });
 
+  it("opens a Prompter report in the device's email through the native layer", async () => {
+    const asked: unknown[] = [];
+    const invoke = async (command: string, args?: unknown): Promise<unknown> => {
+      if (command === 'open_report_email') return void asked.push(args);
+      return answering('1.4.2')(command);
+    };
+    const host = await tauriHost(invoke, native);
+    expect(await host.openReportEmail?.('Report', 'It said\nthis')).toBe(true);
+    expect(asked).toEqual([{ subject: 'Report', body: 'It said\nthis' }]);
+  });
+
+  it('says false when the native layer refuses the report or has no email app', async () => {
+    const invoke = async (command: string): Promise<unknown> => {
+      if (command === 'open_report_email') throw new Error('too_long');
+      return answering('1.4.2')(command);
+    };
+    const host = await tauriHost(invoke, native);
+    expect(await host.openReportEmail?.('Report', 'x')).toBe(false);
+  });
+
   it('keeps files for sure, as the native store is never cleared by a browser', async () => {
     const host = await tauriHost(answering('1.4.2'), native);
     expect(await host.storagePersistent()).toBe(true);
@@ -136,6 +156,10 @@ describe('the browser host', () => {
 
   it('leaves links to the browser, as a plain link opens a new tab', () => {
     expect(browserHost.openLink).toBeNull();
+  });
+
+  it('has no report email, as it has no Prompter', () => {
+    expect(browserHost.openReportEmail).toBeNull();
   });
 });
 

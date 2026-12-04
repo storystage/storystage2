@@ -26,3 +26,28 @@ export function tauriOpenLink(invoke: Invoke): OpenLink {
     }
   };
 }
+
+/** The Tauri command that opens the device's email for a Prompter report (spec 04 section 4.6). */
+export const OPEN_REPORT_EMAIL_COMMAND = 'open_report_email';
+
+/**
+ * Opens the device's email with a new message to StoryStage's fixed address, for the learner to
+ * send: "Report this reply" › "Email it to StoryStage" (spec 04 section 4.6). The native layer
+ * chooses the address and encodes the subject and body; it refuses an empty one, a subject over
+ * 200 characters, a body over 2,000 (counted as `Array.from` counts) and control characters other
+ * than line breaks and tabs in the body. `true` once the system was asked to open it; `false` when
+ * the text was refused or the system couldn't open it, such as with no email app. It never throws.
+ */
+export type OpenReportEmail = (subject: string, body: string) => Promise<boolean>;
+
+/** The Tauri apps' `openReportEmail`, through the native layer's `open_report_email`. */
+export function tauriOpenReportEmail(invoke: Invoke): OpenReportEmail {
+  return async (subject, body) => {
+    try {
+      await invoke(OPEN_REPORT_EMAIL_COMMAND, { subject, body });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+}

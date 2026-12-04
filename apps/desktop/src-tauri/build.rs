@@ -36,6 +36,7 @@ fn main() {
         "app_version",
         "backstage_folder",
         "open_link",
+        "open_report_email",
         "prompter_send",
         "prompter_cancel",
         "prompter_status",
