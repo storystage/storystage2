@@ -179,7 +179,9 @@ const BLACK = '#000000';
  * can't load, the frames are drawn with what there is.
  */
 export async function loadOverlayFonts(): Promise<void> {
-  const fonts = (globalThis as { document?: { fonts?: FontFaceSet } }).document?.fonts;
+  // A page's faces are its document's; a worker's are its own (S1's review).
+  const scope = globalThis as { document?: { fonts?: FontFaceSet }; fonts?: FontFaceSet };
+  const fonts = scope.document?.fonts ?? scope.fonts;
   if (!fonts) return;
   await Promise.allSettled([
     fonts.load(`32px ${CAPTION_FONT}`),

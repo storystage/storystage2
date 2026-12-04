@@ -140,9 +140,11 @@ function clock(t: Micros, mark: '.' | ','): string {
 
 /** A cue's words; a thought's own words in italics, which WebVTT and SRT both mark with `<i>`. */
 const cueText = (c: Caption) => {
-  const text = oneLine(c.text);
-  if (c.thoughtFrom === undefined) return escape(text);
-  return `${escape(text.slice(0, c.thoughtFrom))}<i>${escape(text.slice(c.thoughtFrom))}</i>`;
+  if (c.thoughtFrom === undefined) return escape(oneLine(c.text));
+  // Split where the caption says, before any tidying could move its words (S1's review): a
+  // thought's text is already one line.
+  const [marker, words] = [c.text.slice(0, c.thoughtFrom), c.text.slice(c.thoughtFrom)];
+  return `${escape(marker.replace(/\s/g, ' '))}<i>${escape(oneLine(words))}</i>`;
 };
 
 const cues = (captions: readonly Caption[], mark: '.' | ',') =>
