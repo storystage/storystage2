@@ -149,7 +149,9 @@ jobs:
           printf '%s\n' "$badging" | grep -qx "supports-screens: 'large' 'xlarge'" || { echo "FAIL  supports-screens"; exit 1; }
           echo "PASS  supports-screens: large and xlarge only"
           # A device without a microphone can still install it.
-          printf '%s\n' "$badging" | grep -q "^uses-feature-not-required: name='android.hardware.microphone'" || { echo "FAIL  the microphone is required"; exit 1; }
+          # aapt2's badging doesn't say which features are optional, so read the manifest's tree:
+          # the attribute after the microphone's name is `required`, and it's false.
+          printf '%s\n' "$manifest" | grep -A1 '"android.hardware.microphone"' | grep -qE ':required\(0x[0-9a-f]+\)=false' || { echo "FAIL  the microphone is required"; exit 1; }
           echo "PASS  the microphone isn't required to install"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
