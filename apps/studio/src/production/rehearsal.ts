@@ -385,7 +385,8 @@ export class Rehearsal {
                 scene,
                 object: o.id,
                 text: said.text,
-                // A thought isn't captioned in the film, but Rehearse shows it, so it's named as said.
+                // Named as said, for the name alone: the film's caption marks a thought "(thinks)",
+                // but Rehearse shows it in its own bubble.
                 kind: bubble,
                 ...(said.line === undefined ? {} : { line: said.line }),
                 start: 0,

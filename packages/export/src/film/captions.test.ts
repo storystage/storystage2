@@ -203,6 +203,17 @@ describe('caption files', () => {
     expect(srt(thought)).toContain('\nOWL (thinks): <i>Is 3 &lt; 4?</i>\n');
   });
 
+  it("starts a thought's italics exactly at its words, whatever its name's spacing (S1)", () => {
+    const named = captionsFor(
+      [line({ text: 'Hmm.', kind: 'think' })],
+      [dialogue(S1, 'Mr  \n Fox', 'Hmm.')],
+    );
+    expect(webVtt(named)).toContain('\nMR FOX (thinks): <i>Hmm.</i>\n');
+    // A caption made elsewhere keeps its own split, even with a space at its start.
+    const own = [{ start: 0, end: micros(1), text: ' (thinks): Hmm.', thoughtFrom: 11 }];
+    expect(srt(own)).toContain('\n (thinks): <i>Hmm.</i>\n');
+  });
+
   it('keeps a line break in the words from ending the cue', () => {
     const [caption] = captionsFor([line({ text: 'Oh.\n\n\nNo.' })], []);
     expect(webVtt([caption!])).toContain('OWL: Oh. No.\n');
