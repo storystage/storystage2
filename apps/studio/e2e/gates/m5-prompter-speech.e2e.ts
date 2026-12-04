@@ -122,6 +122,9 @@ async function ask(prompter: Panel, mode: string, question: string) {
 }
 
 test('M5: the Prompter plans, builds and undoes in one step, at each level', async ({ page }) => {
+  // Four levels, each a fresh load of the studio with the example's stage: on a busy runner with
+  // software drawing that passes the default 30 s (run 47213811202), as M2-M4 and M6's gates do.
+  test.setTimeout(90_000);
   const blocks = page.locator('.pr-workspace .blocklyBlock:not(.blocklyFlyout *)');
   const undo = page
     .getByRole('toolbar', { name: 'Undo and redo' })
