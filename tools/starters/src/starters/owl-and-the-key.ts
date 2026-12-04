@@ -1,8 +1,8 @@
 /**
  * The Owl and the Key (ages 6 to 8). An owl finds a key in a tree and must decide whether to give
- * it to the cat. Blocks: move to, move toward, spread and fold wings, say, think, turn to face,
- * ride on, medium shots, one of the owl and the cat together, fade to black. Learning: a choice that drives a plot;
- * sequence.
+ * it to the cat. Blocks: move to, move toward, spread and fold wings, place, say, think, turn to
+ * face, ride on, medium shots, one of the owl and the cat together, fade to black. Learning: a
+ * choice that drives a plot; sequence.
  *
  * Staging: a shot puts the camera in front of the way its first subject faces, and an unturned
  * object faces away from the scene's camera, so everything here starts turned half round, towards
@@ -15,8 +15,9 @@ import { call, type ObjectSpec, type StarterSpec } from '../build.ts';
 
 const OWL = backstageId('vuena/Flyer/owl');
 const CAT = backstageId('vuena/Quadruped/cat');
-// S4 adds a key to Backstage by about 9 Dec (0081); until then, a key-sized stand-in.
-const KEY = { standIn: 'key', size: { x: 0.16, y: 0.06, z: 0.05 } };
+// The key lies flat and is 15 cm long: stood up, bow at the top (tilt), and three times its size,
+// it reads beside the owl and the cat, which are twice theirs.
+const KEY = backstageId('sketchfab-history/Prop/brass-key');
 
 /** The owl's tree, three and a half metres tall, and the forest behind it. */
 const forest: readonly ObjectSpec[] = [
@@ -78,7 +79,7 @@ export const owlAndTheKey: StarterSpec = {
   synopsis:
     'An owl finds a shiny key in her tree. A cat comes by, looking for the key she has lost. The owl is a little scared of cats, but she flies down and gives the key back, and the cat says thank you.',
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
-  pictureAt: 26,
+  pictureAt: 28,
   backdrop: { template: 'northwestForest', ground: 'forestFloor', fog: 0.15 },
   scenes: [
     {
@@ -88,15 +89,25 @@ export const owlAndTheKey: StarterSpec = {
       objects: [
         ...forest,
         { name: 'owl', model: OWL, class: 'Flyer', at: [-2, 0, 2], turn: 180, scale: 2 },
-        { name: 'key', model: KEY, class: 'Prop', at: [BRANCH[0], BRANCH[1], BRANCH[2] - 0.3] },
+        {
+          name: 'key',
+          model: KEY,
+          class: 'Prop',
+          at: [BRANCH[0], BRANCH[1] + 0.2, BRANCH[2] - 0.3],
+          turn: 180,
+          tilt: 90,
+          scale: 3,
+        },
       ],
       start: [
         call('camera', 'frameShot', ['wide', 'tree, owl'], {}, 'f1-1'),
         call('owl', 'spreadWings', [], { duration: 0.75 }, 'f1-1'),
         call('owl', 'moveTo', ['key'], { duration: 2.5 }, 'f1-1'),
         call('owl', 'foldWings', [], { duration: 0.75 }, 'f1-1'),
+        // Out from under her, where she landed on it, so it can be seen.
+        call('key', 'place', ['leftOf', 'owl'], { duration: 0.5 }, 'f1-1'),
         call('key', 'setVehicle', ['owl']),
-        call('camera', 'frameShot', ['medium', 'owl'], {}, 'f1-2'),
+        call('camera', 'frameShot', ['wide', 'owl, key'], {}, 'f1-2'),
         call('owl', 'say', ['A key! Whose key is this?'], {}, 'f1-2'),
       ],
       frames: [
@@ -113,9 +124,13 @@ export const owlAndTheKey: StarterSpec = {
         {
           name: 'f1-2',
           caption: 'She finds a key in the branches.',
-          shot: 'medium',
+          shot: 'wide',
           seconds: 3,
-          sketches: [{ object: 'owl', x: 0.5, y: 0.55, scale: 1.8 }],
+          sketches: [
+            { object: 'owl', x: 0.42, y: 0.5, scale: 1.3 },
+            // The key's sketch is drawn lying flat, long and thin: a third of standard size.
+            { object: 'key', x: 0.62, y: 0.6, scale: 0.35 },
+          ],
         },
       ],
       script: [
@@ -185,7 +200,11 @@ export const owlAndTheKey: StarterSpec = {
           name: 'key',
           model: KEY,
           class: 'Prop',
-          at: [BRANCH[0], BRANCH[1] + 0.3, BRANCH[2] - 0.35],
+          at: [BRANCH[0], BRANCH[1] + 0.3, BRANCH[2] - 0.45],
+          // Face on once she has turned to face the cat.
+          turn: 90,
+          tilt: 90,
+          scale: 3,
         },
         { name: 'cat', model: CAT, class: 'Quadruped', at: [1.8, 0, 2], turn: 180, scale: 2 },
       ],

@@ -76,6 +76,11 @@ export interface ObjectSpec {
   readonly at: readonly [number, number, number];
   /** Degrees about the vertical, turning to the left as seen from above. */
   readonly turn?: number;
+  /**
+   * Degrees about the object's own across axis, before its turn: 90 stands up a thing that lies
+   * flat, so its face, not its edge, is to a level camera.
+   */
+  readonly tilt?: number;
   readonly scale?: number;
   /** 0 (invisible) to 1, as the object's panel sets it: 0 for a place to move to that isn't seen. */
   readonly opacity?: number;
@@ -360,9 +365,15 @@ export const note =
 // ---- The film --------------------------------------------------------------------------------
 
 const ONE = { x: 1, y: 1, z: 1 };
-const turned = (degrees = 0) => {
-  const half = (degrees * Math.PI) / 360;
-  return { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) };
+/** The turn about the vertical after the tilt about the across axis, as one rotation. */
+export const turned = (degrees = 0, tilt = 0) => {
+  const [y, x] = [degrees, tilt].map((d) => (d * Math.PI) / 360);
+  return {
+    x: Math.cos(y!) * Math.sin(x!),
+    y: Math.sin(y!) * Math.cos(x!),
+    z: 0 - Math.sin(y!) * Math.sin(x!), // not -0, when either is 0
+    w: Math.cos(y!) * Math.cos(x!),
+  };
 };
 
 function emptyFilm(spec: StarterSpec, random: () => number): Production {
@@ -436,7 +447,7 @@ export function buildStarter(spec: StarterSpec): Production {
           name: o.name,
           transform: {
             position: { x: o.at[0], y: o.at[1], z: o.at[2] },
-            rotation: turned(o.turn),
+            rotation: turned(o.turn, o.tilt),
             scale: o.scale ? { x: o.scale, y: o.scale, z: o.scale } : ONE,
           },
         },

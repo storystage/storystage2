@@ -2,7 +2,7 @@ import { validateRules } from '@storystage/ast';
 import { openProduction, saveProduction } from '@storystage/production';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
-import { buildStarter } from './build.ts';
+import { buildStarter, turned } from './build.ts';
 import { STARTERS } from './starters.ts';
 
 describe.each(STARTERS.map((s) => [s.id, s] as const))('%s', (_, spec) => {
@@ -43,5 +43,32 @@ describe.each(STARTERS.map((s) => [s.id, s] as const))('%s', (_, spec) => {
   it('pins each line to a frame of its own scene', () => {
     for (const line of film.script.filter((l) => l.pinnedFrame))
       expect(film.frames.find((f) => f.id === line.pinnedFrame)?.scene).toBe(line.scene);
+  });
+});
+
+describe('turned', () => {
+  /** Where a rotation takes a direction, rounded to whole hundredths. */
+  const where = (q: ReturnType<typeof turned>, [x, y, z]: readonly [number, number, number]) => {
+    // v + 2w(q × v) + 2(q × (q × v)), with q's vector part.
+    const c1 = [q.y * z - q.z * y, q.z * x - q.x * z, q.x * y - q.y * x];
+    const c2 = [
+      q.y * c1[2]! - q.z * c1[1]!,
+      q.z * c1[0]! - q.x * c1[2]!,
+      q.x * c1[1]! - q.y * c1[0]!,
+    ];
+    return [x, y, z].map((n, i) => Math.round((n + 2 * q.w * c1[i]! + 2 * c2[i]!) * 100) / 100 + 0);
+  };
+
+  it('turns about the vertical, as before tilt was added', () => {
+    expect(turned()).toEqual({ x: 0, y: 0, z: 0, w: 1 });
+    expect(where(turned(180), [0, 0, 1])).toEqual([0, 0, -1]);
+    expect(where(turned(90), [0, 0, 1])).toEqual([1, 0, 0]);
+  });
+
+  it('stands up a flat thing, so its face is to a level camera, before its turn', () => {
+    // A flat thing's thin side is up; tilted, it faces along z, and its turn then takes it round.
+    expect(where(turned(0, 90), [0, 1, 0])).toEqual([0, 0, 1]);
+    expect(where(turned(180, 90), [0, 1, 0])).toEqual([0, 0, -1]);
+    expect(where(turned(90, 90), [0, 1, 0])).toEqual([1, 0, 0]);
   });
 });
