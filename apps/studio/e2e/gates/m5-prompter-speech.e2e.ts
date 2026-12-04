@@ -244,6 +244,8 @@ test('M5: Report this reply hides the words, leaves them out of the next request
 
   const dialog = page.getByRole('dialog', { name: 'Report this reply' });
   await test.step('A reason is chosen before anything is hidden; Cancel changes nothing', async () => {
+    // Only the Prompter's reply has the flag, not the learner's own question.
+    await expect(prompter.getByRole('button', { name: 'Report this reply' })).toHaveCount(1);
     await reply.getByRole('button', { name: 'Report this reply' }).click();
     await expect(dialog.getByRole('radio')).toHaveCount(5);
     const hide = dialog.getByRole('button', { name: 'Hide and report' });
@@ -259,6 +261,8 @@ test('M5: Report this reply hides the words, leaves them out of the next request
     await dialog.getByRole('button', { name: 'Hide and report' }).click();
     await expect(prompter.getByText(REPORTED)).toHaveCount(0);
     await expect(prompter.getByText('You reported this reply, so it’s hidden.')).toBeVisible();
+    // A reported reply can't be reported again.
+    await expect(prompter.getByRole('button', { name: 'Report this reply' })).toHaveCount(0);
   });
 
   await test.step('The email and Copy carry the reason and the reply, never the request', async () => {

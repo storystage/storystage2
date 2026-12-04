@@ -447,6 +447,7 @@ test('M5: in the desktop app, Report this reply hides the words, leaves them out
   await expect(prompter.getByText('Hello again.')).toBeVisible({ timeout: 30_000 });
   const sent = claude!.requests.slice(before).map((r) => JSON.stringify(r.body.messages));
   expect(sent).toHaveLength(2);
+  expect(sent[0]).toContain('Help me make my penguin story exciting.');
   expect(sent[1]).toContain('What should happen next?');
   expect(sent[1]).not.toContain(REPORTED);
 });
