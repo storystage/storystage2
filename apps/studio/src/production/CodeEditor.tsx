@@ -174,6 +174,13 @@ const isCamera = (f: { readonly type: TypeRef }) =>
   f.type.kind === 'story' && f.type.name === 'Camera';
 
 /**
+ * A scene's object or its camera: a field with no start in the code, as the production format
+ * has every set-up object's (spec 03). A scene variable always has one (7.18), and has no blocks
+ * of its own to offer in "Blocks for".
+ */
+const isObjectField = (f: { readonly initial: unknown }) => f.initial === null;
+
+/**
  * An object's figure in "Blocks for" (spec 14 3a.1): its model's Backstage picture, as the
  * Backstage rail shows it, else an icon: a film for the scene, a camera for the camera, and the
  * rail's model icon for a stand-in or a model with no picture. Only a picture: the name beside it
@@ -284,16 +291,13 @@ export function CodeEditor({
       ]
     : [
         { id: SCENE, name: words.t('production.theScene'), picture: null, icon: 'movie' },
-        // The scene's objects and its camera; a scene variable is a field too (7.18), but has no
-        // blocks of its own to offer.
-        ...(type?.fields ?? [])
-          .filter((f) => f.initial === null)
-          .map((f) => ({
-            id: f.id as string,
-            name: f.name,
-            picture: pictureOf(modelOf(p, scene, f.id)),
-            icon: isCamera(f) ? ('photo_camera' as const) : ('view_in_ar' as const),
-          })),
+        // The scene's objects and its camera, not its variables.
+        ...(type?.fields ?? []).filter(isObjectField).map((f) => ({
+          id: f.id as string,
+          name: f.name,
+          picture: pictureOf(modelOf(p, scene, f.id)),
+          icon: isCamera(f) ? ('photo_camera' as const) : ('view_in_ar' as const),
+        })),
       ];
   const picked = objects.some((o) => o.id === object) ? object : SCENE;
   // New's move and question are for the character chosen, or whose move is open.
