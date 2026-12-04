@@ -246,7 +246,7 @@ function openAtCut(doc: Document): number {
     for (const prim of mesh.listPrimitives()) {
       const pos = prim.getAttribute('POSITION')!;
       const place = (i: number) => {
-        const [x, y, z] = pos.getElement(i, []) as [number, number, number];
+        const [x, y, z] = pos.getElement(i, [0, 0, 0]) as [number, number, number];
         return key(
           [0, 1, 2].map(
             (k) => world[k]! * x + world[4 + k]! * y + world[8 + k]! * z + world[12 + k]!,
@@ -261,7 +261,7 @@ function openAtCut(doc: Document): number {
           [c[0]!, c[1]!],
           [c[1]!, c[2]!],
           [c[2]!, c[0]!],
-        ]) {
+        ] as const) {
           if (!onCut(a) || !onCut(b)) continue;
           const e = a < b ? `${a}|${b}` : `${b}|${a}`;
           edges.set(e, (edges.get(e) ?? 0) + 1);
@@ -447,6 +447,23 @@ describe('reduceModel', () => {
         .listMeshes()
         .flatMap((m) => m.listPrimitives()),
     ).toHaveLength(1);
+  });
+
+  it('keeps apart parts made to fit together, which share no border (Robonaut 2)', async () => {
+    // The two halves pulled apart, with one material: separate parts, whose borders don't meet.
+    // Joined, the simplifier would measure each against the whole model and could wear a thin
+    // part away.
+    const doc = halves(100, 200);
+    doc.getRoot().listNodes()[1]!.setTranslation([0, -3, 0]);
+    await reduceModel(doc, { triangles: 8_000, textureMaxPx: 1024 });
+    // Still two pieces, each on its own node (joined, they'd be one piece on one).
+    expect(
+      doc
+        .getRoot()
+        .listNodes()
+        .filter((n) => n.getMesh())
+        .map((n) => n.getName()),
+    ).toEqual(['top', 'bottom']);
   });
 
   it('keeps the pieces apart where its nodes are kept for its joints', async () => {
