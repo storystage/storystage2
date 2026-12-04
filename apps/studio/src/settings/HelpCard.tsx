@@ -4,8 +4,8 @@
  * (16.9), both on storystage.org, and where learners find help in the studio itself: Learn's
  * guided films and Show tips.
  *
- * The addresses are in `help-links.json`, kept in one place for the apps' native layer, which
- * opens only the links it knows (spec 07 section 9.6a).
+ * The addresses are in `help-links.json`, with About's privacy notice, kept in one place for the
+ * apps' native layer, which opens only the links it knows (spec 07 section 9.6a).
  */
 import type { OpenLink } from '@storystage/host';
 import { words } from '../strings.ts';

@@ -178,6 +178,11 @@ test('About StoryStage gives the version and every shipped credit, with its link
   await page.getByRole('button', { name: 'Settings' }).click();
   const about = page.getByRole('region', { name: 'About StoryStage' });
   await expect(about.getByText('The browser version')).toBeVisible();
+  // The stores ask for the privacy notice inside the app (#993): a link out, never a page in it.
+  await expect(about.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute(
+    'href',
+    'https://storystage.org/privacy-policy/',
+  );
   await about.getByRole('button', { name: 'Credits…' }).click();
   const credits = page.getByRole('dialog', { name: 'Credits' });
   await expect(credits.getByRole('heading', { name: 'Music' })).toBeVisible();

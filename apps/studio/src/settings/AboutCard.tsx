@@ -8,7 +8,10 @@
  * The lists are the shipped Backstage's (`ModelSourceHandle.credits`), so a class's own models
  * aren't here: a film credits those it uses itself (spec 08 section 7).
  *
- * Its links open through `LinkOut`: in the apps, in the system's browser.
+ * Beside **Credits…**, the privacy notice on storystage.org, as Apple's and Google's stores ask
+ * for inside the app (D's store review, #993).
+ *
+ * Its links open through `LinkOut`: in the apps, in the system's browser, never inside StoryStage.
  */
 import type { Section, ShelfSoundKind } from '@storystage/backstage';
 import { VOICES_CREDITS } from '@storystage/export/credits';
@@ -17,6 +20,7 @@ import { Button, Dialog } from '@storystage/ui';
 import { useState } from 'react';
 import type { ShippedCredits } from '../stage/useModelSource.ts';
 import { words } from '../strings.ts';
+import HELP_LINKS from './help-links.json';
 import { LinkOut } from './LinkOut.tsx';
 
 export interface AboutCardProps {
@@ -115,10 +119,13 @@ export function AboutCard({ version, credits, openLink }: AboutCardProps) {
           {version === null ? words.t('about.browser') : words.t('about.version', { version })}
         </p>
         <p className="st-note">{words.t('about.help')}</p>
-        <div>
+        <div className="st-about-actions">
           <Button variant="secondary" icon="groups" onPress={() => setOpen(true)}>
             {words.t('about.credits')}
           </Button>
+          <LinkOut href={HELP_LINKS.privacyNotice} openLink={openLink}>
+            {words.t('about.privacy')}
+          </LinkOut>
         </div>
       </section>
       <Dialog
