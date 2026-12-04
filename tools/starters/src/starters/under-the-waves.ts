@@ -33,7 +33,7 @@ export const underTheWaves: StarterSpec = {
   synopsis:
     'A little shark is lost, far from its kelp forest. A narwhal, a long way from its own icy home, offers to help. They swim past the rocks, and a whale tells them the way. The shark is home at last, and the narwhal heads north, back to the Arctic.',
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
-  pictureAt: 12.5,
+  pictureAt: 22.5,
   backdrop: { template: 'seaFloor', ground: 'oceanFloor', fog: 0.15 },
   scenes: [
     {
