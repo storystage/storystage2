@@ -37,6 +37,7 @@ import {
   type Vec3,
 } from '@storystage/story-api';
 import { axisTurns, conjugate, IDENTITY_Q, mul } from '../math.ts';
+import { LEG_SHARE } from '../coded-gait.ts';
 import { gaitClipNames, strideSpeed, type Gaits } from '../gaits.ts';
 import { Body } from '../humanoid/body.ts';
 import { armHang } from './arm-room.ts';
@@ -293,13 +294,17 @@ function gaitsOf(
             reach: Vector3.TransformCoordinates(ground, node.getWorldMatrix().clone().invert()),
           };
         });
+  // A bird whose walk is a waddle (`WADDLE`; birds only, the owner's choice, 4 Dec: a cat's short
+  // stride, like Stripe's, is a stride) is timed as a model whose stride can't be measured is
+  // (`actions.ts`), by its legs' length reckoned the same way.
+  const legs = cls === 'Flyer' ? (view.box.max.y - view.box.min.y) * LEG_SHARE : 0;
   const gaits: Gaits = {};
   for (const gait of ['walk', 'run', 'idle', 'move'] as const) {
     const clip = gaitClipNames(gait, cls).find((name) => clips.has(name));
     if (!clip) continue;
     const speed =
       gait === 'walk' || gait === 'run'
-        ? strideSpeed(view.sweeps(clip, feet), clips.get(clip)!, gait)
+        ? strideSpeed(view.sweeps(clip, feet), clips.get(clip)!, gait, legs)
         : null;
     gaits[gait] = { clip, speed };
   }

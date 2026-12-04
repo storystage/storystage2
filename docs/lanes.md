@@ -133,7 +133,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S3 Stage and Story API procedures
 - In review:
-  - Nothing.
+  - 4 Dec (this PR; the owner's choices of 4 Dec, on S4's GobKit flyers, backstage-assets#48): **a bird's waddle is timed by its legs**: a Flyer whose own walk sweeps its feet less than a quarter of its legs' length (`WADDLE`) walks at the pace for its legs, at least 0.25 m/s, as a model whose stride can't be measured does, its clip at its own pace. 1 m: GobKit's chick 25 s to 4 s, quail 16 to 3.2, owl 6.7 to 2.3; Google's penguin 9.3 to 1.7, the African penguin 4.0 to 1.8, Vuena's owl 8.2 to 2.3. Birds only: Stripe, Vuena's cat and fox and Styloo's cow keep the 20 Nov rule. Every other Backstage walker is unchanged (all 35 timed before and after).
 - Merged:
   - 1 Nov (#114, #115, #117, #118, #119): **WP5a, the stage core (5.1 to 5.5)**: the Babylon.js stage in `@storystage/stage/babylon`, on one pure timeline it shares with `FakeStage`; Alice's 20 starting templates, her lighting and fog; glTF models, joints, opacity, paint, stand-ins; the camera, markers, picking, keys and collisions; live play and a fixed time step; reference scenes in `tests/scenes/`. The stage README says how to use it.
   - 8 Nov (#132, #134, #136): **WP4b, the Story API on the stage (4.3)**: the stage contract for WP4.3 (spec 02 section 9), the stage doing all of it, and `STORY_LIBRARY`, a block for every catalog entry the stage runs. WP4's done-when is a test: every block on every class, against the stage.
