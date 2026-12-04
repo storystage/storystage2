@@ -540,6 +540,56 @@ The panel's states are spec 07, section 2.4. The studio draws them (S5). `packag
 - **Undo this request** (`undoRequest`) is offered in Planned and in Built, as spec 07 lists it. In Planned nothing is built yet, so it drops the plan and goes back to Ready. In Built it undoes the request's one step, and only while that is still the latest step in the history. Once the learner has changed something since, the Prompter's step is undone from the history, like any other.
 - **Stop** stops the request. Changes that already landed stay, as one step, and **Undo this request** is offered for them.
 
+### 4.6 Report this reply
+
+Each of the Prompter's words in the panel can be reported: a reply, once it is `done`, and an `explain` text. The stores ask for this, and StoryStage meets their rules with it. Apple's guideline 1.2 covers apps that generate content with AI. Google's AI-Generated Content policy asks that offensive output can be reported without leaving the app (`docs/store-listings.md` section 2, item 2). The owner chose this shape by card on 4 Dec 2026: the report is flagged in the app, then sent by email.
+
+**In the app.** **Report this reply** opens a small dialog.
+- **The reasons:** the learner picks one:
+  - `upsetting`: "It upset me";
+  - `wrong`: "It's wrong";
+  - `notForChildren`: "It's not right for children";
+  - `other`: "Something else".
+  - These are placeholders until D sends the wording.
+- **Report** confirms it. At once, with nothing sent:
+  - **The entry is hidden.** It's marked `reported` with its reason. The panel shows "You reported this reply." in its place, with **Show it** to see the words again. This is the flag that stays in the app.
+  - **The conversation ends.** The next request starts a new conversation, as at the limit in section 1.5, so the reported words are never sent back to Claude. Conversations are append-only, so nothing in one can be removed. The production, the storyboard and any agreed plan go in the new conversation's first turn, as usual.
+  - **A plan the reply showed is dropped,** as Undo this request does in Planned. Changes already built stay, and **Undo this request** is offered for them, as usual.
+- **Cancel** leaves everything as it was.
+- **Not while a request is running.** The conversation can't end part-way through a request, so Report is off in Working and Building (`canReport`) and comes back when the request ends.
+
+**Then, by email** (optional). After Report, the dialog offers **Email it to StoryStage**, **Copy** and **Done**.
+- **Email it to StoryStage** opens the device's email app with a new message to `feedback@storystage.org`. The learner sees it, and sends it or not. StoryStage sends nothing itself: there is no server.
+- **The message:**
+  - **The subject:** "StoryStage: a Prompter reply reported".
+  - **The body:**
+    - the reason's words;
+    - the Prompter's words as shown;
+    - the mode;
+    - the model (`claude-haiku-5-5` or `claude-opus-5-5`, section 1.3);
+    - the app's version;
+    - the date.
+  - **Left out:** the key, pictures, the learner's request, the production and any names. These are the standing rules (spec 05).
+- **A long reply:** a `mailto:` address has a practical length limit, so the body's reply text is cut at 1,500 characters, ending "… (shortened: the whole reply is in Copy)".
+- **Copy** puts the same text, with the whole reply, on the clipboard. It is for a device with no email account, as many school iPads have none. The dialog says: "No email on this device? Copy this, and send it to feedback@storystage.org from any device."
+- **The apps open only this one `mailto:`.**
+  - A new host call, `HostInterface.openReportEmail(subject, body)` (S8, spec 05 section 7b), builds the address in the native layer with the recipient fixed. It refuses an empty or over-long subject or body.
+  - The browser version has no panel (section 4.5), so it needs no `mailto:`.
+
+**Nothing is kept.**
+- A report lives only in the panel, like the conversation. It isn't saved with the production or in the study log (7.13).
+- Reports reach the owner only by email.
+
+**Where it is built:**
+- **S7:** `packages/prompter`:
+  - `PrompterPanel.report(entry, reason)` hides the entry and ends the conversation.
+  - `PanelEntry.reported` holds the reason.
+  - `reportEmail({ entry, reason, mode, model, version, date })` gives `{ to, subject, body, copy }`.
+  - Tests for each.
+- **S5:** the button on each reply and `explain` text, the dialog, Show it, Copy, and spec 07 section 2.4.
+- **S8:** `openReportEmail` in the apps.
+- **D:** the words.
+
 ## 5. Story coach
 
 The coach helps a learner think. The learner writes every word.

@@ -19,6 +19,7 @@ import { modesAt, type PrompterLevel } from './levels.ts';
 import { outcomeMessage, type OutcomeAction } from './outcomes.ts';
 import type { PlanProblem, PlanStep } from './plans.ts';
 import { releaseSystem, releaseTools } from './pins.ts';
+import { reportEmail, type ReportEmail, type ReportReason } from './report.ts';
 import { PrompterRunner, type Plan, type RunnerSetup } from './runner.ts';
 import {
   addRepeat as addRepeatStep,
@@ -52,9 +53,17 @@ export type PanelPhase =
 /** One thing in the conversation, as the panel shows it. */
 export type PanelEntry =
   | { readonly kind: 'asked'; readonly text: string }
-  /** The Prompter's reply. While it streams, `done` is false and `text` grows. */
-  | { readonly kind: 'reply'; readonly text: string; readonly done: boolean }
-  | { readonly kind: 'explain'; readonly text: string }
+  /**
+   * The Prompter's reply. While it streams, `done` is false and `text` grows. `reported` is set
+   * once the learner has reported it (section 4.6): the panel then shows it hidden.
+   */
+  | {
+      readonly kind: 'reply';
+      readonly text: string;
+      readonly done: boolean;
+      readonly reported?: ReportReason;
+    }
+  | { readonly kind: 'explain'; readonly text: string; readonly reported?: ReportReason }
   /**
    * A change that landed, with its plan step, for the narration queue. `nodes` are the blocks it
    * added, the step's comment among them, for the editor's `highlight`. Empty for a change to the
@@ -182,6 +191,8 @@ export class PrompterPanel<S extends string = string> {
   #before: ReadonlySet<NodeId> | null = null;
   /** What was last kept with the plan's frame in Plan only, and when its first step was ticked. */
   #kept: { readonly agreedAt: string; readonly key: string } | null = null;
+  /** The mode each request was asked in, by its `asked` entry, for a report's email (4.6). */
+  readonly #askedIn = new WeakMap<PanelEntry, PrompterMode>();
   readonly #unsubscribe: () => void;
 
   constructor(setup: PanelSetup<S>) {
@@ -410,6 +421,59 @@ export class PrompterPanel<S extends string = string> {
     this.#set({ entries: [], plan: null, phase: 'ready', message: null });
   }
 
+  // ---- Report this reply (section 4.6) ------------------------------------------------------
+
+  /**
+   * Whether the entry at `index` can be reported: the Prompter's words (a reply once it is done,
+   * or an explain text), not yet reported, while no request is running.
+   */
+  canReport(index: number): boolean {
+    const entry = this.#state.entries[index];
+    if (this.#busy || entry === undefined || entry.reported !== undefined) return false;
+    return entry.kind === 'explain' || (entry.kind === 'reply' && entry.done);
+  }
+
+  /**
+   * Reports the entry at `index`: it is marked with the reason, for the panel to hide, and the
+   * conversation ends, so the reported words are never sent to Claude again (conversations are
+   * append-only, section 1.5). The next request starts a new conversation, with the production and
+   * storyboard as its first turn. A plan on show is dropped; changes already built stay, with
+   * Undo this request. Nothing is sent. False if it can't be reported.
+   */
+  report(index: number, reason: ReportReason): boolean {
+    if (!this.canReport(index)) return false;
+    const entries = this.#state.entries;
+    const entry = entries[index] as Extract<PanelEntry, { kind: 'reply' | 'explain' }>;
+    this.#setup.prompter.reset();
+    this.#set({
+      entries: [
+        ...entries.slice(0, index),
+        { ...entry, reported: reason },
+        ...entries.slice(index + 1),
+        { kind: 'fresh' },
+      ],
+      ...(this.#state.phase === 'planned' ? { phase: 'ready' as const, plan: null } : {}),
+    });
+    return true;
+  }
+
+  /**
+   * The email for a reported entry (`reportEmail`): its words, its reason, and the mode its
+   * request was asked in. Null for an entry not reported.
+   */
+  reportEmail(
+    index: number,
+    app: { readonly version: string | null; readonly date: Date },
+  ): ReportEmail | null {
+    const entries = this.#state.entries;
+    const entry = entries[index];
+    if ((entry?.kind !== 'reply' && entry?.kind !== 'explain') || entry.reported === undefined)
+      return null;
+    const asked = entries.slice(0, index).findLast((e) => e.kind === 'asked');
+    const mode = (asked && this.#askedIn.get(asked)) ?? this.#state.mode;
+    return reportEmail({ text: entry.text, reason: entry.reported, mode, ...app });
+  }
+
   // ---- Editing the plan (section 6.1, step 5) -----------------------------------------------
 
   /** An edit to the learner's plan: the new steps, or none when it's refused (6.8's words). */
@@ -595,7 +659,9 @@ export class PrompterPanel<S extends string = string> {
     const building = extra.agreedPlan !== undefined;
     const shownBefore = this.#setup.runner.latestPlan();
     this.#stop = new AbortController();
-    this.#add({ kind: 'asked', text });
+    const asked: PanelEntry = { kind: 'asked', text };
+    this.#askedIn.set(asked, this.#state.mode);
+    this.#add(asked);
     this.#set({ phase: building ? 'building' : 'working', message: null });
 
     const production = this.#setup.production.production();
