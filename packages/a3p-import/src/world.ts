@@ -143,6 +143,16 @@ function enumName(e: AliceNode | null): string | null {
   return field?.java?.kind === 'field' ? field.java.name : null;
 }
 
+/**
+ * Gallery models older Alice named otherwise, by their old key: a world from Alice 3.2 names the
+ * pirate ship `prop.PirateShipPropResource`, which Alice 3.9's gallery, the one converted for
+ * Backstage, has as `Watercraft/PirateShip` (spec 19, 4.2; found by the 4 Dec 2026 sweep of the
+ * 34 starters). The variant keeps its name.
+ */
+export const ALICE_RENAMED: ReadonlyMap<string, string> = new Map([
+  ['Prop/PirateShipProp', 'Watercraft/PirateShip'],
+]);
+
 /** A gallery resource named in a list of arguments: `MangoTreeResource.DEFAULT`. */
 function resourceIn(
   args: readonly AliceNode[],
@@ -155,7 +165,8 @@ function resourceIn(
     );
     if (!match) continue;
     const folder = match[1]!.charAt(0).toUpperCase() + match[1]!.slice(1);
-    return { key: `${folder}/${match[2]}`, name: match[2]!, variant: field.java.name };
+    const key = `${folder}/${match[2]}`;
+    return { key: ALICE_RENAMED.get(key) ?? key, name: match[2]!, variant: field.java.name };
   }
   return null;
 }
