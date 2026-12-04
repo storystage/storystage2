@@ -351,6 +351,8 @@ describe('exportFilm: the speak lines’ sound (spec 08 section 4)', () => {
     expect(lines?.slice(1).map((t) => /Koniwa|SIWIS/.exec(t)?.[0])).toEqual(['Koniwa', 'SIWIS']);
     // Without the studio's voices the lines are silent, so there's nothing to credit.
     expect(await voicesIn()).toBeUndefined();
+    // Nor when the voices give no line a sound: the browser version before they're downloaded.
+    expect(await voicesIn(fakeVoices(['Wait for me!']).voices)).toBeUndefined();
   });
 
   it('saves the film silent, and says so, on a device that can’t encode AAC', async () => {
