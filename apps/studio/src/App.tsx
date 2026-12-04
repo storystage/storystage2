@@ -859,6 +859,7 @@ export function App({
                   prompter={prompter}
                   {...(setup.openSetUp ? { onSetUp: setup.openSetUp } : {})}
                   learner={folder?.pupil.id ?? null}
+                  report={{ version: host.version, openReportEmail: host.openReportEmail }}
                   {...(tasks.open ? { taskCard: <TaskCard tasks={tasks} /> } : {})}
                   heldEditor={tasks.heldNote}
                   sounds={filmSounds}
