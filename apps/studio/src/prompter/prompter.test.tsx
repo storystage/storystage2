@@ -1,4 +1,4 @@
-import { browserHost } from '@storystage/host';
+import { browserHost, type OpenReportEmail } from '@storystage/host';
 import {
   ProductionSession,
   exampleProduction,
@@ -14,6 +14,9 @@ import {
   type PrompterEvent,
   type PrompterLevel,
   type PrompterPanel,
+  REPORT_REASON_WORDS,
+  REPORT_REASONS,
+  REPORT_SUBJECT,
   type TransportStatus,
 } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
@@ -26,6 +29,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nodeId, type MethodDecl, type Statement, type TypeRef } from '@storystage/ast';
 import type { StudioSource } from '../studio.ts';
 import { PrompterAside, oneMove, repeatMove } from './PrompterAside.tsx';
+import { REASON_KEYS } from './ReportDialog.tsx';
+import { words } from '../strings.ts';
 import { readSpokenSteps, writeSpokenSteps, type StepsVoice } from './spokenSteps.ts';
 import type { StepWorld } from './StepEditor.tsx';
 import { keepFramePlan, levelNow, prompterInBuild } from './usePrompter.ts';
@@ -135,6 +140,9 @@ interface Options {
   /** The device's voice for Spoken steps (`deviceVoice` in the studio). */
   readonly voice?: StepsVoice;
   readonly learner?: string | null;
+  /** The host's `openReportEmail`, for Report this reply (spec 04 section 4.6). */
+  readonly openReportEmail?: OpenReportEmail | null;
+  readonly version?: string | null;
 }
 
 function setUp(replies: PrompterEvent[][], options: Options = {}) {
@@ -168,6 +176,10 @@ function setUp(replies: PrompterEvent[][], options: Options = {}) {
         {...(options.onSetUp ? { onSetUp: options.onSetUp } : {})}
         {...(options.voice ? { voice: options.voice } : {})}
         {...(options.learner !== undefined ? { learner: options.learner } : {})}
+        {...(options.openReportEmail !== undefined
+          ? { openReportEmail: options.openReportEmail }
+          : {})}
+        {...(options.version !== undefined ? { version: options.version } : {})}
       />
     </ThemeRoot>,
   );
@@ -1201,5 +1213,155 @@ describe('the Prompter in the studio', () => {
     // Steps a R b c, with R holding b: to the top, then to the end.
     expect(repeatMove(4, 1, 1, 0)).toBe(0);
     expect(repeatMove(4, 1, 1, 3)).toBe(2);
+  });
+});
+
+/** Asks, waits for the reply, and opens Report this reply on it. */
+async function reportOpened(reply: string) {
+  await ask('Tell me a story.');
+  const shown = await within(aside()).findByText(reply);
+  const user = userEvent.setup();
+  await user.click(within(shown.closest('li')!).getByRole('button', { name: 'Report this reply' }));
+  return { user, dialog: await screen.findByRole('dialog', { name: 'Report this reply' }) };
+}
+
+describe('the Prompter panel: Report this reply (spec 04 section 4.6; the owner’s choice of 4 Dec)', () => {
+  it('hides a reported reply, and the next request starts a new conversation without it', async () => {
+    const { panel, sent, onAnnounce } = setUp([
+      say('Something a child shouldn’t read.'),
+      say('Hi.'),
+    ]);
+    const { user, dialog } = await reportOpened('Something a child shouldn’t read.');
+    // Only the Prompter's words can be reported, not what the learner asked.
+    expect(
+      within(within(aside()).getByText('Tell me a story.').closest('li')!).queryByRole('button'),
+    ).toBeNull();
+    expect(
+      within(dialog).getByText('What’s wrong with it? We’ll hide it straight away.'),
+    ).toBeTruthy();
+    expect(
+      within(dialog)
+        .getAllByRole('radio')
+        .map((r) => r.closest('label')!.textContent),
+    ).toEqual([
+      'It upset me or scared me',
+      'It’s unkind or rude',
+      'It’s not right for children',
+      'It’s wrong or makes no sense',
+      'Something else',
+    ]);
+    const hide = within(dialog).getByRole('button', { name: 'Hide and report' });
+    expect(hide.hasAttribute('disabled') || hide.getAttribute('aria-disabled') === 'true').toBe(
+      true,
+    );
+    const help =
+      'If something upset you, tell your teacher or a grown-up you trust. You haven’t done anything wrong.';
+    await user.click(within(dialog).getByRole('radio', { name: 'It’s unkind or rude' }));
+    expect(within(dialog).queryByText(help)).toBeNull();
+    await user.click(within(dialog).getByRole('radio', { name: 'It upset me or scared me' }));
+    expect(within(dialog).getByText(help)).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Hide and report' }));
+
+    // Hidden at once, with nothing sent; the panel has ended the conversation.
+    expect(within(aside()).queryByText('Something a child shouldn’t read.')).toBeNull();
+    expect(within(aside()).getByText('You reported this reply, so it’s hidden.')).toBeTruthy();
+    expect(panel.state.entries[1]).toMatchObject({ kind: 'reply', reported: 'upsetting' });
+    expect(sent).toHaveLength(1);
+    expect(said(onAnnounce)).toContain('You reported this reply, so it’s hidden.');
+
+    // Then, for a grown-up: no email in the browser version, so Copy it and Done.
+    expect(
+      within(dialog).getByText(
+        'A grown-up can send it to StoryStage, so we can stop it happening again.',
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Email it to StoryStage' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // Show it shows the words again, and Hide it hides them.
+    await user.click(within(aside()).getByRole('button', { name: 'Show it' }));
+    expect(within(aside()).getByText('Something a child shouldn’t read.')).toBeTruthy();
+    await user.click(within(aside()).getByRole('button', { name: 'Hide it' }));
+    expect(within(aside()).queryByText('Something a child shouldn’t read.')).toBeNull();
+    // Reported once is enough.
+    expect(within(aside()).queryByRole('button', { name: 'Report this reply' })).toBeNull();
+
+    await ask('Hello?');
+    await within(aside()).findByText('Hi.');
+    expect(JSON.stringify(sent[1])).not.toContain('a child shouldn’t read');
+  });
+
+  it('leaves the reply as it was at Cancel', async () => {
+    const { panel } = setUp([say('A reply.')]);
+    const { user, dialog } = await reportOpened('A reply.');
+    await user.click(within(dialog).getByRole('radio', { name: 'Something else' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(aside()).getByText('A reply.')).toBeTruthy();
+    expect(panel.state.entries).toHaveLength(2);
+    expect(panel.canReport(1)).toBe(true);
+  });
+
+  it('emails the report through the device, and copies it with the address and subject', async () => {
+    const openReportEmail = vi.fn<OpenReportEmail>(() => Promise.resolve(true));
+    setUp([say('A rude reply.')], { openReportEmail, version: '2.0.0' });
+    const { user, dialog } = await reportOpened('A rude reply.');
+    await user.click(within(dialog).getByRole('radio', { name: 'It’s unkind or rude' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Hide and report' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Email it to StoryStage' }));
+    expect(openReportEmail).toHaveBeenCalledOnce();
+    const [subject, body] = openReportEmail.mock.calls[0]!;
+    expect(subject).toBe(REPORT_SUBJECT);
+    expect(body).toContain('Why: It’s unkind or rude');
+    expect(body).toContain('StoryStage version: 2.0.0');
+    expect(body).toContain('A rude reply.');
+
+    expect(
+      within(dialog).getByText(
+        'No email on this device? Copy the report, then paste it into an email to feedback@storystage.org.',
+      ),
+    ).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Copy it' }));
+    expect(await within(dialog).findByText('Copied.')).toBeTruthy();
+    const copied = await navigator.clipboard.readText();
+    expect(copied.split('\n').slice(0, 2)).toEqual([
+      'To: feedback@storystage.org',
+      `Subject: ${REPORT_SUBJECT}`,
+    ]);
+    expect(copied).toContain('A rude reply.');
+  });
+
+  it('says so when the device can’t open an email, pointing to Copy it', async () => {
+    const openReportEmail = vi.fn<OpenReportEmail>(() => Promise.resolve(false));
+    setUp([say('A reply.')], { openReportEmail, version: '2.0.0' });
+    const { user, dialog } = await reportOpened('A reply.');
+    await user.click(within(dialog).getByRole('radio', { name: 'It’s wrong or makes no sense' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Hide and report' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Email it to StoryStage' }));
+    expect(
+      await within(dialog).findByText(
+        'This device couldn’t open an email. Copy the report instead.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('stops reading a reply aloud when it’s reported', async () => {
+    const { voice, said: spoken, speaker } = fakeVoice();
+    setUp([say('A reply read aloud.')], { voice, learner: 'pupil-ava' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('switch', { name: 'Spoken steps' }));
+    const { dialog } = await reportOpened('A reply read aloud.');
+    await waitFor(() => expect(spoken).toEqual(['A reply read aloud.']));
+    await user.click(within(dialog).getByRole('radio', { name: 'Something else' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Hide and report' }));
+    expect(speaker.cancel).toHaveBeenCalled();
+    expect(aside().querySelector('[data-speaking]')).toBeNull();
+  });
+
+  it('says each reason as the email does, so the two can’t drift apart', () => {
+    expect(REPORT_REASONS.map((r) => words.t(REASON_KEYS[r]))).toEqual(
+      REPORT_REASONS.map((r) => REPORT_REASON_WORDS[r]),
+    );
   });
 });

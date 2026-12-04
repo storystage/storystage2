@@ -31,6 +31,7 @@ export const ICON_NAMES = [
   'close',
   'cloud_upload', // what is sent to Claude (10b)
   'construction', // the Prompter's Build these steps
+  'content_copy', // Report this reply's Copy it (spec 04 4.6)
   'content_cut', // the Sound view's trim dialog (07-ux 7.7)
   'deck',
   'delete',
@@ -69,6 +70,7 @@ export const ICON_NAMES = [
   'link', // a frame's links to its blocks (WP10.8)
   'link_off',
   'lock',
+  'mail', // Report this reply's Email it to StoryStage (spec 04 4.6)
   'mic',
   'movie',
   'music_note', // the Code | Sound switch and Import a sound… (07-ux 7.7)

@@ -70,6 +70,7 @@ import { sceneNumber as numberOfScene } from '../storyboard/edits.ts';
 import type { Place } from '../storyboard/place.ts';
 import type { PanelPhase, PrompterPanel } from '@storystage/prompter';
 import { PrompterAside } from '../prompter/PrompterAside.tsx';
+import type { OpenReportEmail } from '@storystage/host';
 import type { StepWorld } from '../prompter/StepEditor.tsx';
 import type { FilmSounds } from '../sound/filmSounds.ts';
 import type { SceneSounds, StudioSoundOut } from '../sound/rehearseSounds.ts';
@@ -136,6 +137,11 @@ export interface ProductionStageProps {
   onSetUp?: () => void;
   /** The open folder's pupil, whose Spoken steps setting the Prompter uses; null for the device. */
   learner?: string | null;
+  /**
+   * For the Prompter's Report this reply (spec 04 section 4.6): the installed version, for the
+   * email, and the host's way to open the device's email (`HostInterface`). Left out, Copy it alone.
+   */
+  report?: { readonly version: string | null; readonly openReportEmail: OpenReportEmail | null };
   /** A study task's card, in the Prompter's place on the right (spec 14 section 6.4). */
   taskCard?: ReactNode;
   /** A study task holds the class's editor, with these words beside the switch (6.5). */
@@ -390,6 +396,7 @@ export function ProductionStage({
   prompter,
   onSetUp,
   learner = null,
+  report,
   taskCard,
   heldEditor = null,
   sounds,
@@ -970,6 +977,7 @@ export function ProductionStage({
             panel={prompter}
             {...(onSetUp ? { onSetUp } : {})}
             learner={learner}
+            {...(report ?? {})}
             frame={current ? { id: current.id, number: frameNumber } : null}
             open={prompterOpen}
             onOpenChange={setPrompterOpen}

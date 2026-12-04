@@ -170,9 +170,83 @@
   font-weight: 700;
 }
 .pm-reply {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
   line-height: 1.4;
+}
+.pm-reply-text,
+.pm-reported-text {
+  flex: 1;
+  min-width: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.pm-explain-text {
+  flex: 1;
+  min-width: 0;
+}
+/* Report this reply (spec 04 section 4.6): quiet, beside the words, so it doesn't compete. */
+.pm-reply > .ss-button,
+.pm-explain > .ss-button {
+  flex: none;
+  margin: -8px -6px 0 0;
+  color: var(--ss-muted);
+}
+/* A reported entry: hidden behind a note, with Show it. */
+.pm-reported {
+  flex-direction: column;
+  gap: 6px;
+}
+.pm-reported-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  color: var(--ss-muted);
+}
+.pm-reported-note > span {
+  font-style: italic;
+}
+.pm-reported-note .ss-icon {
+  flex: none;
+  fill: var(--ss-muted);
+}
+.pm-reported-text {
+  padding-left: 12px;
+  border-left: 3px solid var(--ss-panel-4);
+}
+.pm-report {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pm-report p {
+  margin: 0;
+  line-height: 1.4;
+}
+.pm-report-help {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ss-panel-4);
+  font-weight: 700;
+}
+.pm-report-send,
+.pm-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pm-report-actions {
+  justify-content: flex-end;
+}
+.pm-report-said:empty {
+  display: none;
+}
+.pm-report-text {
+  width: 100%;
+  font: inherit;
+  font-size: calc(14px * var(--ss-text-size, 1));
 }
 .pm-explain,
 .pm-change {
@@ -181,7 +255,7 @@
   align-items: flex-start;
   line-height: 1.35;
 }
-.pm-explain .ss-icon {
+.pm-explain > .ss-icon {
   flex: none;
   fill: var(--ss-prompter-text);
 }
