@@ -1,7 +1,8 @@
 //! The links the app may open in the system's browser: the shipped credits' (spec 05 section
 //! 7b; spec 07 section 9.6a) and Help and guides' two pages. About lists each shipped model's and
-//! shelf sound's credit, with a link to its licence's deed and to its own page; Settings, Help and
-//! guides links to the teacher guide and the teacher pack (workplan 12.6). The native layer opens
+//! shelf sound's credit, with a link to its licence's deed and to its own page, and the voices'
+//! credits with their licences (decision 0083); Settings, Help and guides links to the teacher
+//! guide and the teacher pack (workplan 12.6). The native layer opens
 //! a link only if it is exactly one of those, so the webview can't use the app to open anything
 //! else.
 
@@ -17,6 +18,11 @@ pub const LICENCE_PAGES: [&str; 6] = [
     "https://creativecommons.org/licenses/by-nc/4.0/",
     "https://vrm.dev/licenses/1.0/",
 ];
+
+/// The voices' licences not already in `LICENCE_PAGES`: Kokoro's Apache 2.0, as `VOICES_CREDIT`
+/// in `packages/export/src/film/credits.ts` gives it (decision 0083). A test reads that file: every
+/// link written there must be here or in `LICENCE_PAGES`, and each of these must be written there.
+pub const VOICE_PAGES: [&str; 1] = ["https://www.apache.org/licenses/LICENSE-2.0"];
 
 /// Settings, Help and guides' two pages: the teacher guide and the teacher pack, as
 /// `apps/studio/src/settings/help-links.json` gives them. A test reads that file and keeps the two
@@ -35,12 +41,17 @@ pub fn is_plain_https(url: &str) -> bool {
         && url.bytes().all(|b| (0x21..=0x7e).contains(&b) && !b"\"<>\\^`{|}".contains(&b))
 }
 
-/// Every link About and Help and guides show: each licence's deed, Help and guides' two pages,
-/// and the `source.url` of each item and shelf sound in the shipped `backstage.json`. Only plain
-/// `https` links count. A manifest that can't be read gives the deeds and the help pages alone.
+/// Every link About and Help and guides show: each licence's deed, the voices' licences, Help and
+/// guides' two pages, and the `source.url` of each item and shelf sound in the shipped
+/// `backstage.json`. Only plain `https` links count. A manifest that can't be read gives the
+/// licences and the help pages alone.
 pub fn shipped_links(manifest: &[u8]) -> BTreeSet<String> {
-    let mut links: BTreeSet<String> =
-        LICENCE_PAGES.iter().chain(HELP_PAGES.iter()).map(|page| page.to_string()).collect();
+    let mut links: BTreeSet<String> = LICENCE_PAGES
+        .iter()
+        .chain(VOICE_PAGES.iter())
+        .chain(HELP_PAGES.iter())
+        .map(|page| page.to_string())
+        .collect();
     let Ok(manifest) = serde_json::from_slice::<serde_json::Value>(manifest) else { return links };
     for list in ["items", "sounds"] {
         let Some(entries) = manifest[list].as_array() else { continue };
@@ -84,6 +95,7 @@ mod tests {
             "https://freesound.org/s/12345/",
             "https://creativecommons.org/licenses/by/4.0/",
             "https://vrm.dev/licenses/1.0/",
+            "https://www.apache.org/licenses/LICENSE-2.0",
             "https://storystage.org/teacher-guide/",
             "https://storystage.org/teacher-pack/",
         ] {
@@ -105,6 +117,9 @@ mod tests {
             "https://storystage.org/",
             "https://storystage.org/teacher-guide",
             "https://storystage.org/teacher-guide/../../evil",
+            "https://www.apache.org/licenses/LICENSE-2.0/",
+            "http://www.apache.org/licenses/LICENSE-2.0",
+            "https://www.apache.org/",
             "http://storystage.org/teacher-pack/",
             "",
         ] {
@@ -115,7 +130,8 @@ mod tests {
     #[test]
     fn a_manifest_that_cant_be_read_leaves_the_licences_and_help_pages() {
         let links = shipped_links(b"not json");
-        assert_eq!(links.len(), LICENCE_PAGES.len() + HELP_PAGES.len());
+        assert_eq!(links.len(), LICENCE_PAGES.len() + VOICE_PAGES.len() + HELP_PAGES.len());
+        assert!(may_open("https://www.apache.org/licenses/LICENSE-2.0", &links));
         assert!(may_open("https://creativecommons.org/publicdomain/zero/1.0/", &links));
         assert!(may_open("https://storystage.org/teacher-pack/", &links));
     }
@@ -151,6 +167,26 @@ mod tests {
             .collect();
         let native: BTreeSet<&str> = LICENCE_PAGES.into_iter().collect();
         assert_eq!(studio, native);
+    }
+
+    #[test]
+    fn the_voice_pages_match_the_film_credits() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../packages/export/src/film/credits.ts");
+        let source = std::fs::read_to_string(path).expect("packages/export/src/film/credits.ts");
+        // Every link written in the file; the others come from `LICENCE_LINKS`.
+        let written: BTreeSet<&str> = source
+            .split("url: '")
+            .skip(1)
+            .map(|rest| &rest[..rest.find('\'').expect("a closing quote")])
+            .collect();
+        assert!(!written.is_empty(), "VOICES_CREDIT's licence link");
+        for url in &written {
+            assert!(LICENCE_PAGES.contains(url) || VOICE_PAGES.contains(url), "{url} isn't one the app opens");
+        }
+        for page in VOICE_PAGES {
+            assert!(written.contains(page), "{page} isn't in the film credits any more");
+            assert!(is_plain_https(page), "{page}");
+        }
     }
 
     #[test]
