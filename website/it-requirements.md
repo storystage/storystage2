@@ -81,12 +81,15 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
   - **iPad:** managed app configuration;
   - **Chromebook and Android:** managed configuration through managed Google Play.
 - **If the lock can't be read,** the Prompter stays off. Every setting is listed in [Getting started](set-up.md#the-school-lock). **[Open: a ready-made example for each platform, with the release (15.3).]**
-- **The Windows installer:** a setup .exe. It installs for one user, into that user's own AppData folder, and doesn't need an administrator. It, and every program file it installs, is signed by **Sensonido Limited** with a timestamp, so you can check the publisher before allowing it. **[Open: whether an MSI is published too, for deploying through device management such as Intune. It would install into Program Files for every user and need an administrator (15.4).]**
+- **The Windows installers:** each release has two. Both, and every program file they install, are signed by **Sensonido Limited** with a timestamp, so you can check the publisher before allowing them.
+  - **The MSI** (`StoryStage-2_<version>_x64_en-US.msi`), for deploying through device management such as Intune. It installs into Program Files for every user of the computer, and needs an administrator.
+  - **The setup .exe** (`StoryStage-2_<version>_x64-setup.exe`), for a single computer. It installs for one user, into that user's own AppData folder, and doesn't need an administrator.
 
 ## Updates
 
 - **iPad, Chromebook and Android:** updates come through the App Store and Google Play, as your device management allows.
-- **Windows:** the app checks once a day and updates itself. The school lock can:
+- **Windows, installed with the MSI:** the app doesn't update itself, and never asks a learner for an administrator's password. Push each new version with your device management, as you deployed it. To stop it checking for updates at all, set `update.channel` to `off` in the school lock.
+- **Windows, installed with the setup .exe:** the app checks once a day and updates itself. The school lock can:
   - choose the **stable** or **pilot** channel;
   - hold a version through a term (`update.pin`);
   - turn the check off (`update.channel`).
