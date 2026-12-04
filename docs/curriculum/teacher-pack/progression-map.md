@@ -89,5 +89,6 @@ What the curricula ask for by the end of KS2 (or Second level, or step 3) that n
 - **The Prompter isn't needed at any stage.** Where a school uses it, Explain only suits stages A and B. Plan only suits use case 2 if learners still write every block ([../../../website/teacher-guide/05-the-prompter.md](../../../website/teacher-guide/05-the-prompter.md)).
 - **Reading and writing at stage A:** most 6–7-year-olds need the teacher to lead the Storyboard. Captions are always on, Learn's tips can be read aloud (12.6), and talk to type lets learners say their lines where the school allows it.
 - **Learn's guided films** (12.6) teach the controls, so lessons can spend their time on the story and the code. Guided film 1, "Plan your first frame", is a good start before use case 1.
+- **Story starters** (16.10, decision 0081): six finished films come with StoryStage, from The Owl and the Key (ages 6–8, stage A) to Splashdown (9–13, stage C). Watching one and changing it is a quick way into a stage before its use case ([../../../website/teacher-guide/12-story-starters.md](../../../website/teacher-guide/12-story-starters.md)).
 - **Groups:** two or three learners to a device, swapping who drives each lesson, as the use cases suggest.
 - **Assessment:** each use case ends with "What to look for". Section 3's rows are the same points, gathered by stage.
