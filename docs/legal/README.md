@@ -7,7 +7,6 @@ Session D keeps this folder (WP17). It holds the drafts the owner sends or signs
 | File | Workplan | What it is | Who finishes it |
 |---|---|---|---|
 | [letters/cmu-models.csv](letters/cmu-models.csv), [letters/cmu-sims2-models-left-out.csv](letters/cmu-sims2-models-left-out.csv) | 17.1, 17.7 | The two model spreadsheets sent to CMU's Alice team with the owner's email of 25 Oct 2026: the 340 models asked about, and the 95 Sims 2 models left out. The email itself is the owner's and isn't kept here (owner, 4 Dec 2026) | Sent |
-| [letters/quaternius.md](letters/quaternius.md) | 3.1 | S4's request to Quaternius about including its models | Owner sends |
 | [licence-audit.md](licence-audit.md) | 3.1 | S4's licence audit: every Backstage source with its licence and verdict, and appendix A, the 435 Alice gallery models (340 Alice, 95 Sims 2) | S4 keeps it; owner signs off |
 | [correspondence.md](correspondence.md) | 17.1, 17.7 | The log of what was sent, when, and what came back (or that nothing did) | Owner files answers; D keeps it tidy |
 | [anthropic-terms-under-18s.md](anthropic-terms-under-18s.md) | 17.5 | What Anthropic's terms say about products used by under-18s, and what the set-up wizard and privacy notice must say because of it | Owner decides |
