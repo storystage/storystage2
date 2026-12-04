@@ -19,7 +19,10 @@ The six story starters (workplan 16.10, decisions 0080 and 0081), built from Bac
     - the MP4 and its captions;
     - `storyboard.png`;
     - the check's result;
-    - `sheet.png`, a contact sheet with a frame a second. Look at it before anything goes out.
+    - `sheet.png`, a contact sheet with a frame a second. Look at it before anything goes out;
+    - `pictures/`, for the website: each storyboard frame as Print storyboard draws it (`frame-<n>.png`) with its words in `frames.txt`, the storyboard as `storyboard.pdf`, and the first scene's code in Blocks (`blocks.png`) with the same code as text in `blocks.txt`.
+  - `--pictures` takes only the pictures, without the export.
+- `pnpm starters:pack <folder> [id…]` lays out the website's pack from `out/` (ffmpeg and ffprobe on the path): a folder per starter with the film and its captions, the frames, the code and a poster as WebP, and the starter file, and `README.md` with each film's length and size.
 - `pnpm --filter @storystage/starters exec vitest run` runs the tests. Each starter:
   - saves to the same bytes every time;
   - opens;

@@ -128,7 +128,8 @@ export const owlAndTheKey: StarterSpec = {
           seconds: 3,
           sketches: [
             { object: 'owl', x: 0.42, y: 0.5, scale: 1.3 },
-            { object: 'key', x: 0.62, y: 0.6 },
+            // The key's sketch is drawn lying flat, long and thin: a third of standard size.
+            { object: 'key', x: 0.62, y: 0.6, scale: 0.35 },
           ],
         },
       ],
