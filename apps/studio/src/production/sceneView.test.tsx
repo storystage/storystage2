@@ -1,4 +1,4 @@
-import { nodeId, type Expression, type NodeId, type Statement } from '@storystage/ast';
+import { applyAll, nodeId, type Expression, type NodeId, type Statement } from '@storystage/ast';
 import type { EditorHost, HighlightKind, HighlightMark } from '@storystage/editor-contract';
 import {
   exampleProduction,
@@ -11,6 +11,7 @@ import type { Stage } from '@storystage/stage';
 import type { ModelSource } from '@storystage/stage/babylon';
 import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY } from '@storystage/story-api';
+import { addSceneVariable } from '@storystage/story-api/editing';
 import { ThemeRoot } from '@storystage/ui';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -43,9 +44,13 @@ vi.mock('@storystage/blocks', () => ({
   }),
 }));
 
+/** Backstage's pictures, by model; none unless a test gives some. */
+let pictures: (id: string) => string | null = () => null;
+
 beforeEach(() => {
   marks.length = 0;
   selected = [];
+  pictures = () => null;
 });
 
 let counter = 0;
@@ -76,7 +81,7 @@ const models: ModelSourceHandle = {
   item: () => undefined,
   refused: [],
   catalogue: [],
-  thumbnail: () => null,
+  thumbnail: (id) => pictures(id),
   sketch: () => null,
   shelf: [],
   shelfBytes: async () => null,
@@ -139,6 +144,53 @@ describe('the scene view (07-ux 7.2)', () => {
         p.scenes[0]!.setup,
       ),
     );
+  });
+});
+
+describe('Blocks for (spec 14 3a.1)', () => {
+  it('shows each object’s picture beside its name, in the menu and on the button', async () => {
+    const user = userEvent.setup();
+    pictures = (id) => (id === 'example/Flyer/penguin' ? 'data:image/webp;base64,UklG' : null);
+    harness(exampleProduction());
+    const button = await screen.findByRole('button', { name: /Blocks for/ });
+    const figure = (e: Element) => e.querySelector('.pr-picker-figure');
+    // The scene's figure is a film, on the button while it's chosen.
+    expect(figure(button)?.querySelector('[data-icon="movie"]')).toBeTruthy();
+    await user.click(button);
+    const options = screen.getAllByRole('option').filter((o) => o.matches('.pr-picker-item'));
+    // The names are what's read, as before: a figure is only a picture.
+    expect(options.map((o) => o.textContent)).toEqual(['the scene', 'camera', 'penguin', 'fox']);
+    expect(options.every((o) => figure(o)?.getAttribute('aria-hidden') === 'true')).toBe(true);
+    const penguin = options.find((o) => o.textContent === 'penguin')!;
+    expect(figure(penguin)?.querySelector('img')?.getAttribute('src')).toBe(
+      'data:image/webp;base64,UklG',
+    );
+    expect(figure(penguin)?.querySelector('img')?.getAttribute('alt')).toBe('');
+    // A stand-in has no picture: the Backstage rail's model icon stands for it.
+    const fox = options.find((o) => o.textContent === 'fox')!;
+    expect(figure(fox)?.querySelector('img')).toBeNull();
+    expect(figure(fox)?.querySelector('[data-icon="view_in_ar"]')).toBeTruthy();
+    const camera = options.find((o) => o.textContent === 'camera')!;
+    expect(figure(camera)?.querySelector('[data-icon="photo_camera"]')).toBeTruthy();
+    await user.click(penguin);
+    expect(figure(button)?.querySelector('img')?.getAttribute('src')).toBe(
+      'data:image/webp;base64,UklG',
+    );
+    expect(button.textContent).toBe('penguin');
+  });
+
+  it('offers the scene’s objects, not its variables, which have no blocks of their own', async () => {
+    const user = userEvent.setup();
+    const p = exampleProduction();
+    const scene = p.program.types[0]!;
+    const added = addSceneVariable(p.program, scene.id, 'score', {
+      kind: 'story',
+      name: 'WholeNumber',
+    })!;
+    harness({ ...p, program: applyAll(p.program, added.edits).program });
+    await user.click(await screen.findByRole('button', { name: /Blocks for/ }));
+    const options = screen.getAllByRole('option').filter((o) => o.matches('.pr-picker-item'));
+    expect(options.map((o) => o.textContent)).toEqual(['the scene', 'camera', 'penguin', 'fox']);
   });
 });
 
