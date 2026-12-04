@@ -9,6 +9,8 @@ import {
   classMethods,
   classWords,
   modelFields,
+  modelOf,
+  modelOfClass,
   sceneType,
 } from './characters.ts';
 import { newCharacterMethod, newMethodWithInputs } from './newMethodEdits.ts';
@@ -136,5 +138,30 @@ describe('a character in the Code editor (0074)', () => {
     // The scene's own methods aren't a character's.
     const own = newMethodWithInputs(p.program, sceneType(p, s1)!.id, 'w', null, [], '')!;
     expect(classMethods(after(own.edits), s1)).toEqual([]);
+  });
+});
+
+describe('an object’s model, for its picture in Blocks for (spec 14 3a.1)', () => {
+  it('is the Backstage model the object is, and none for a stand-in', () => {
+    expect(modelOf(p, s2, fieldNamed(p, s2, 'penguin').id)).toBe(PENGUIN);
+    expect(modelOf(p, s2, fieldNamed(p, s2, 'fox').id)).toBeNull();
+  });
+
+  it('is a class’s model, from an object of it in any scene', () => {
+    const penguin = characterOf(p, s1, fieldNamed(p, s1, 'penguin').id, named)!;
+    const move = newCharacterMethod(
+      p.program,
+      penguin.model,
+      penguin.fields,
+      'waddle',
+      null,
+      [],
+      '',
+    )!;
+    const q = after(move.edits);
+    const cls = q.program.types.find((t) => t.id === move.type)!;
+    expect(modelOfClass(q, cls)).toBe(PENGUIN);
+    // A class no object is of has no model to show.
+    expect(modelOfClass(q, { ...cls, id: 'nobody' as typeof cls.id })).toBeNull();
   });
 });

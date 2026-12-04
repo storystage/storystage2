@@ -90,6 +90,31 @@ export function characterOfClass(p: Production, type: TypeDecl, modelName: Model
   return { model: { name: classWords(type), storyClass }, fields: [], type: type.id };
 }
 
+/**
+ * The Backstage model scene `scene`'s field `field` is, for its picture in the Code editor's
+ * picker (spec 14 3a.1); `null` for a stand-in, which has none, or a field with no set-up object.
+ */
+export function modelOf(p: Production, scene: SceneId, field: NodeId): BackstageId | null {
+  const decl = sceneType(p, scene)?.fields.find((f) => f.id === field);
+  const model = p.scenes
+    .find((s) => s.id === scene)
+    ?.setup.objects.find((o) => o.id === decl?.name)?.model;
+  return typeof model === 'string' ? model : null;
+}
+
+/** The Backstage model a learner's class `type` is for, from an object of it in any scene. */
+export function modelOfClass(p: Production, type: TypeDecl): BackstageId | null {
+  for (const s of p.scenes) {
+    const fields = sceneType(p, s.id)?.fields ?? [];
+    for (const o of s.setup.objects) {
+      const f = fields.find((x) => x.name === o.id);
+      if (f?.type.kind === 'user' && f.type.type === type.id)
+        return typeof o.model === 'string' ? o.model : null;
+    }
+  }
+  return null;
+}
+
 /** A learner's class's method, with the class it's in. */
 export interface ClassMethod {
   readonly method: MethodDecl;

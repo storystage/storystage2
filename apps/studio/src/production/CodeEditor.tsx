@@ -4,10 +4,11 @@ import {
   type ListenerDecl,
   type MethodDecl,
   type NodeId,
+  type TypeRef,
 } from '@storystage/ast';
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
 import type { Production, SceneId } from '@storystage/production';
-import { STORY_WORDS } from '@storystage/story-api';
+import { STORY_WORDS, type BackstageId } from '@storystage/story-api';
 import {
   PALETTE_TABS,
   describer,
@@ -17,7 +18,7 @@ import {
   type PaletteTab,
 } from '@storystage/story-api/editing';
 import { TEXT_STYLES, TextView, textViewWord } from '@storystage/text-view';
-import { Icon, Segmented, Toggle, useTabPanel, useThemeStyle } from '@storystage/ui';
+import { Icon, Segmented, Toggle, useTabPanel, useThemeStyle, type IconName } from '@storystage/ui';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Button as AriaButton,
@@ -41,6 +42,8 @@ import {
   characterOfClass,
   classMethods,
   classWords,
+  modelOf,
+  modelOfClass,
   sceneType,
   type ModelName,
 } from './characters.ts';
@@ -87,6 +90,11 @@ export interface CodeEditorProps {
   shelf?: ShelfSource | undefined;
   /** A model's Backstage record (`ModelSourceHandle.item`): a block on a joint lists its joints. */
   modelItem?: SoundFilm['item'];
+  /**
+   * A model's Backstage picture (`ModelSourceHandle.thumbnail`), as a URL, or `null`: "Blocks
+   * for" shows each object's beside its name (spec 14 3a.1).
+   */
+  modelPicture?: (model: BackstageId) => string | null;
 }
 
 const STORY = STORY_WORDS as Readonly<Record<string, string>>;
@@ -154,6 +162,31 @@ function paletteTarget(key: Key): Expression {
 }
 const SCENE = 'scene';
 
+/** A choice in "Blocks for": the scene, or one of its objects, with its figure. */
+interface PickerObject {
+  readonly id: string;
+  readonly name: string;
+  readonly picture: string | null;
+  readonly icon: IconName;
+}
+
+const isCamera = (f: { readonly type: TypeRef }) =>
+  f.type.kind === 'story' && f.type.name === 'Camera';
+
+/**
+ * An object's figure in "Blocks for" (spec 14 3a.1): its model's Backstage picture, as the
+ * Backstage rail shows it, else an icon: a film for the scene, a camera for the camera, and the
+ * rail's model icon for a stand-in or a model with no picture. Only a picture: the name beside it
+ * is what's read out.
+ */
+function Figure({ picture, icon }: { picture: string | null; icon: IconName }) {
+  return (
+    <span className="pr-picker-figure" aria-hidden="true">
+      {picture ? <img src={picture} alt="" decoding="async" /> : <Icon name={icon} size={24} />}
+    </span>
+  );
+}
+
 /**
  * The Code editor (`07-ux.md` section 7.3; WP7): the palette's object and tab, then one tab per
  * method, each showing the Blocks editor (`@storystage/blocks`, loaded on demand so the Storyboard
@@ -172,6 +205,7 @@ export function CodeEditor({
   onReveal,
   shelf,
   modelItem,
+  modelPicture = () => null,
 }: CodeEditorProps) {
   const themeStyle = useThemeStyle();
   // Blocks or Tiles (14-editors section 4): the learner's choice, the class default, or locked.
@@ -238,11 +272,28 @@ export function CodeEditor({
   const own = sceneType(p, scene);
   // In a character's move, its blocks are for "this penguin" only (decision 0074).
   const inClass = type !== undefined && type.id !== own?.id ? type : null;
-  const objects = inClass
-    ? [{ id: SCENE, name: words.t('production.thisCharacter', { model: classWords(inClass) }) }]
+  const pictureOf = (model: BackstageId | null) => (model ? modelPicture(model) : null);
+  const objects: readonly PickerObject[] = inClass
+    ? [
+        {
+          id: SCENE,
+          name: words.t('production.thisCharacter', { model: classWords(inClass) }),
+          picture: pictureOf(modelOfClass(p, inClass)),
+          icon: 'view_in_ar',
+        },
+      ]
     : [
-        { id: SCENE, name: words.t('production.theScene') },
-        ...(type?.fields ?? []).map((f) => ({ id: f.id as string, name: f.name })),
+        { id: SCENE, name: words.t('production.theScene'), picture: null, icon: 'movie' },
+        // The scene's objects and its camera; a scene variable is a field too (7.18), but has no
+        // blocks of its own to offer.
+        ...(type?.fields ?? [])
+          .filter((f) => f.initial === null)
+          .map((f) => ({
+            id: f.id as string,
+            name: f.name,
+            picture: pictureOf(modelOf(p, scene, f.id)),
+            icon: isCamera(f) ? ('photo_camera' as const) : ('view_in_ar' as const),
+          })),
       ];
   const picked = objects.some((o) => o.id === object) ? object : SCENE;
   // New's move and question are for the character chosen, or whose move is open.
@@ -293,14 +344,15 @@ export function CodeEditor({
         >
           <Label className="pr-picker-label">{words.t('production.blocksFor')}</Label>
           <AriaButton className="pr-picker-button">
-            <SelectValue />
+            <SelectValue className="pr-picker-value" />
             <Icon name="arrow_drop_down" />
           </AriaButton>
           <Popover className="ss-root sb-popover" style={themeStyle}>
             <ListBox className="sb-menu" items={objects}>
               {(o) => (
-                <ListBoxItem id={o.id} className="sb-menu-item">
-                  {o.name}
+                <ListBoxItem id={o.id} className="sb-menu-item pr-picker-item" textValue={o.name}>
+                  <Figure picture={o.picture} icon={o.icon} />
+                  <span>{o.name}</span>
                 </ListBoxItem>
               )}
             </ListBox>
