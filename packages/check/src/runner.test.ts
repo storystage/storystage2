@@ -585,17 +585,17 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
   it('finishes the check, and notes the error on the frame it stopped in', async () => {
     await settle();
     const paint: Statement = {
-      id: nodeId('wings1b'),
+      id: nodeId('paint1b'),
       kind: 'call',
       target: {
-        id: nodeId('wings1r'),
+        id: nodeId('paint1r'),
         kind: 'fieldRef',
-        target: { id: nodeId('wings1s'), kind: 'this' },
+        target: { id: nodeId('paint1s'), kind: 'this' },
         field: nodeId('scene1p'),
       },
       // Painting the penguin, which this stage refuses as a stage that can't do it yet would.
       callee: { kind: 'story', name: 'setPaint' },
-      args: { paint: { id: nodeId('wings1c'), kind: 'text', value: 'red' } },
+      args: { paint: { id: nodeId('paint1c'), kind: 'text', value: 'red' } },
       details: {},
     };
     const progress: [number, number][] = [];
@@ -614,7 +614,7 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
     );
     // On one frame, at the block, so Look at goes to it.
     expect(items.filter((i) => i.kind === 'problem')).toEqual([
-      expect.objectContaining({ outcome: 'flag', node: nodeId('wings1b') }),
+      expect.objectContaining({ outcome: 'flag', node: nodeId('paint1b') }),
     ]);
     // The count never passes the frames there are.
     expect(progress.every(([done, total]) => done <= total)).toBe(true);
