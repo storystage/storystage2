@@ -84,6 +84,22 @@ describe('AboutCard', () => {
     expect(within(open(CREDITS, null)).getByText('The browser version')).toBeTruthy();
   });
 
+  it('links to the privacy notice, opening outside StoryStage (store review, #993)', () => {
+    const privacy = within(open()).getByRole('link', { name: 'Privacy notice' });
+    expect(privacy.getAttribute('href')).toBe('https://storystage.org/privacy-policy/');
+    expect(privacy.getAttribute('target')).toBe('_blank');
+    expect(privacy.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('opens the privacy notice through the app when it can, never inside StoryStage', () => {
+    const openLink = vi.fn<OpenLink>(() => Promise.resolve(true));
+    const privacy = within(open(CREDITS, '1.2.3', openLink)).getByRole('link', {
+      name: 'Privacy notice',
+    });
+    expect(fireEvent.click(privacy)).toBe(false);
+    expect(openLink.mock.calls).toEqual([['https://storystage.org/privacy-policy/']]);
+  });
+
   it('lists the models’ credits by section, the shelf’s music and sound effects, then the voices', async () => {
     const user = userEvent.setup();
     await user.click(within(open()).getByRole('button', { name: 'Credits…' }));

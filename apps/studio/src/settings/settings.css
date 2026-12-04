@@ -409,6 +409,16 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* About: Credits… and, beside it, the privacy notice's link. */
+.st-about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+.st-about-actions .st-credit-link {
+  font-weight: 700;
+}
 /* Help and guides: each guide in a line, then its link. */
 .st-guides {
   display: flex;

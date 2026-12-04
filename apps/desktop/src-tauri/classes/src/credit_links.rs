@@ -1,8 +1,9 @@
 //! The links the app may open in the system's browser: the shipped credits' (spec 05 section
-//! 7b; spec 07 section 9.6a) and Help and guides' two pages. About lists each shipped model's and
+//! 7b; spec 07 section 9.6a), Help and guides' two pages and About's privacy notice. About lists each shipped model's and
 //! shelf sound's credit, with a link to its licence's deed and to its own page, and the voices'
 //! credits with their licences (decision 0083); Settings, Help and guides links to the teacher
-//! guide and the teacher pack (workplan 12.6). The native layer opens
+//! guide and the teacher pack (workplan 12.6), and About to the privacy notice (the stores ask
+//! for it inside the app; D's store review, #993). The native layer opens
 //! a link only if it is exactly one of those, so the webview can't use the app to open anything
 //! else.
 
@@ -24,10 +25,14 @@ pub const LICENCE_PAGES: [&str; 6] = [
 /// link written there must be here or in `LICENCE_PAGES`, and each of these must be written there.
 pub const VOICE_PAGES: [&str; 1] = ["https://www.apache.org/licenses/LICENSE-2.0"];
 
-/// Settings, Help and guides' two pages: the teacher guide and the teacher pack, as
-/// `apps/studio/src/settings/help-links.json` gives them. A test reads that file and keeps the two
-/// the same, so a change there opens nothing new until it is made here too.
-pub const HELP_PAGES: [&str; 2] = ["https://storystage.org/teacher-guide/", "https://storystage.org/teacher-pack/"];
+/// Settings' pages on storystage.org: Help and guides' teacher guide and teacher pack, and About's
+/// privacy notice, as `apps/studio/src/settings/help-links.json` gives them. A test reads that file
+/// and keeps the two the same, so a change there opens nothing new until it is made here too.
+pub const HELP_PAGES: [&str; 3] = [
+    "https://storystage.org/teacher-guide/",
+    "https://storystage.org/teacher-pack/",
+    "https://storystage.org/privacy-policy/",
+];
 
 /// The longest link opened. The manifest's are far shorter.
 const LONGEST: usize = 2048;
@@ -98,6 +103,7 @@ mod tests {
             "https://www.apache.org/licenses/LICENSE-2.0",
             "https://storystage.org/teacher-guide/",
             "https://storystage.org/teacher-pack/",
+            "https://storystage.org/privacy-policy/",
         ] {
             assert!(may_open(url, &links), "{url}");
         }
@@ -121,6 +127,7 @@ mod tests {
             "http://www.apache.org/licenses/LICENSE-2.0",
             "https://www.apache.org/",
             "http://storystage.org/teacher-pack/",
+            "https://storystage.org/privacy-policy",
             "",
         ] {
             assert!(!may_open(url, &links), "{url:?}");
