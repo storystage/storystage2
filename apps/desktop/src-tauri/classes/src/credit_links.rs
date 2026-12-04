@@ -1,10 +1,10 @@
 //! The links the app may open in the system's browser: the shipped credits' (spec 05 section
-//! 7b; spec 07 section 9.6a), Help and guides' two pages and About's privacy notice. About lists each shipped model's and
-//! shelf sound's credit, with a link to its licence's deed and to its own page, and the voices'
-//! credits with their licences (decision 0083); Settings, Help and guides links to the teacher
-//! guide and the teacher pack (workplan 12.6), and About to the privacy notice (the stores ask
-//! for it inside the app; D's store review, #993). The native layer opens
-//! a link only if it is exactly one of those, so the webview can't use the app to open anything
+//! 7b; spec 07 section 9.6a), Help and guides' two pages and About's privacy notice. About lists
+//! each shipped model's and shelf sound's credit, with a link to its licence's deed and to its own
+//! page, and the voices' credits with their licences (decision 0083); Settings, Help and guides
+//! links to the teacher guide and the teacher pack (workplan 12.6), and About to the privacy
+//! notice (the stores ask for it inside the app; D's store review, #993). The native layer opens a
+//! link only if it is exactly one of those, so the webview can't use the app to open anything
 //! else.
 
 use std::collections::BTreeSet;
