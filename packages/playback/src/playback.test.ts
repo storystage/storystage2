@@ -14,7 +14,7 @@ import {
   type Timers,
   type ToRuntime,
 } from '@storystage/runtime';
-import { FakeStage } from '@storystage/stage/testing';
+import { FakeStage, type FakeStageOptions } from '@storystage/stage/testing';
 import {
   STORY_LIBRARY,
   micros,
@@ -107,10 +107,11 @@ async function play(
     shelf?: PlaybackOptions['shelf'];
     port?: Port<ToRuntime, FromRuntime>;
     at?: (t: number, playback: Playback, stage: FakeStage) => void | Promise<void>;
+    refuses?: FakeStageOptions['refuses'];
   } = {},
 ) {
   await settle();
-  const stage = new FakeStage();
+  const stage = new FakeStage(options.refuses ? { refuses: options.refuses } : {});
   const playback = new Playback({
     production,
     stage,
@@ -821,21 +822,23 @@ describe('measure', () => {
 });
 
 describe('a block the stage refuses (S1, 3 Dec)', () => {
-  // Only a billboard has a back to paint: the stage refuses the command for a penguin. (It used
-  // to be spread wings, until the stage played them.)
+  // Painting the penguin, which these stages refuse as a stage that can't do it yet would.
   const refused = (): Statement => ({
     id: id(),
     kind: 'call',
     target: the(PENGUIN),
-    callee: { kind: 'story', name: 'setBackPaint' },
+    callee: { kind: 'story', name: 'setPaint' },
     args: { paint: text('red') },
     details: {},
   });
+  const refuses: FakeStageOptions['refuses'] = (c) => c.kind === 'paint';
+  const stage = () => new FakeStage({ refuses });
 
   it('stops play with an error in plain words, and ends, instead of waiting for ever', async () => {
     const block = refused();
     const { events, stage } = await play(withSceneOne([say('hello'), block, say('never')]), {
       mode: 'rehearse',
+      refuses,
     });
     expect(events.find((e) => e.kind === 'error')).toMatchObject({
       kind: 'error',
@@ -852,7 +855,7 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
     await settle();
     const timeline = await measure({
       production: withSceneOne([say('hello'), refused()]),
-      stage: new FakeStage(),
+      stage: stage(),
       port: runtime(),
       seed: 1,
     });
@@ -864,7 +867,7 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
     const block = refused();
     const playback = new Playback({
       production: withSceneOne([say('hello'), block]),
-      stage: new FakeStage(),
+      stage: stage(),
       port: runtime(),
       mode: 'rehearse',
       seed: 1,
