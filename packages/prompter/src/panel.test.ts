@@ -848,11 +848,10 @@ describe('PrompterPanel: Report this reply (spec 04, section 4.6)', () => {
     panel.report(1, 'upsetting');
     const email = panel.reportEmail(1, app)!;
     expect(email.to).toBe('feedback@storystage.org');
-    expect(email.body).toContain('Why: It upset me');
+    expect(email.body).toContain('Why: It upset me or scared me');
     expect(email.body).toContain('A reply to report.');
-    expect(email.body).toContain('Mode: storyCoach');
-    expect(email.body).toContain('Model: claude-opus-5-5');
-    expect(email.body).toContain('StoryStage: 2.0.0');
+    expect(email.body).toContain('Prompter: Story coach, on claude-opus-5-5');
+    expect(email.body).toContain('StoryStage version: 2.0.0');
     expect(email.body).not.toContain('Sam');
   });
 

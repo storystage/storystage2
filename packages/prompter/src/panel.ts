@@ -429,8 +429,8 @@ export class PrompterPanel<S extends string = string> {
    */
   canReport(index: number): boolean {
     const entry = this.#state.entries[index];
-    if (this.#busy || entry === undefined || entry.reported !== undefined) return false;
-    return entry.kind === 'explain' || (entry.kind === 'reply' && entry.done);
+    if (this.#busy || (entry?.kind !== 'reply' && entry?.kind !== 'explain')) return false;
+    return entry.reported === undefined && (entry.kind === 'explain' || entry.done);
   }
 
   /**
