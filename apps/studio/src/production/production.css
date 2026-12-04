@@ -577,10 +577,13 @@
 }
 /* Each object's figure, in the menu and on the button (spec 14 3a.1): a 32 px tile, as the
    Backstage rail's pictures are drawn, on its sketch paper. */
-.pr-picker-value,
-.pr-picker-item {
+.pr-picker-value {
   display: inline-flex;
   align-items: center;
+  gap: 10px;
+}
+/* A menu row is the menu's own (.sb-menu-item, a flex row), one under another; only spaced. */
+.pr-picker-item {
   gap: 10px;
 }
 .pr-picker-figure {
