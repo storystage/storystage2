@@ -1,8 +1,10 @@
 /**
  * The Prompter panel (07-ux section 2.4, Direction A screen 02; WP13c): S7's `PrompterPanel`
  * drawn beside the scene view and the code. Its state says what to show; every control calls the
- * panel. The browser version has no panel (`usePrompter` gives none).
+ * panel. The browser version has no panel (`usePrompter` gives none). Each of the Prompter's words
+ * can be reported (`ReportDialog`, spec 04 section 4.6).
  */
+import type { OpenReportEmail } from '@storystage/host';
 import { PLAN_LIMITS, type FrameId } from '@storystage/production';
 import {
   BUILD_REQUEST,
@@ -35,6 +37,7 @@ import { useFieldSpeech } from '../speech/talkToType.tsx';
 import type { StudioSource } from '../studio.ts';
 import { words } from '../strings.ts';
 import { StepEditor, newStep, type StepChoices, type StepWorld } from './StepEditor.tsx';
+import { ReportDialog } from './ReportDialog.tsx';
 import { deviceVoice, useSpokenSteps, type StepsVoice } from './spokenSteps.ts';
 
 const BUILDS: readonly PrompterMode[] = ['showMeHow', 'buildIt'];
@@ -60,6 +63,10 @@ export interface PrompterAsideProps {
   learner?: string | null;
   /** Spoken steps' voice: the device's own (spec 06 section 2.1), or a stand-in in tests. */
   voice?: StepsVoice;
+  /** The installed version, for a report's email (`HostInterface.version`). */
+  version?: string | null;
+  /** The host's way to open the device's email with a report; without it, Copy it alone. */
+  openReportEmail?: OpenReportEmail | null;
 }
 
 /**
@@ -147,17 +154,72 @@ export function repeatMove(length: number, from: number, holds: number, to: numb
   return before.length === 0 ? 0 : rest.indexOf(before.at(-1)!) + 1;
 }
 
+/** A reported reply or explanation: hidden, with Show it to see the words again (spec 04 4.6). */
+function Reported({
+  className,
+  text,
+  shown,
+  onShow,
+}: {
+  className: string;
+  text: string;
+  shown: boolean;
+  onShow: (shown: boolean) => void;
+}) {
+  return (
+    <li className={`${className} pm-reported`}>
+      <span className="pm-reported-note">
+        <Icon name="flag" size={20} />
+        <span>{words.t('prompter.report.hidden')}</span>
+        <Button variant="quiet" aria-expanded={shown} onPress={() => onShow(!shown)}>
+          {words.t(shown ? 'prompter.report.hideIt' : 'prompter.report.showIt')}
+        </Button>
+      </span>
+      {shown && <span className="pm-reported-text">{text}</span>}
+    </li>
+  );
+}
+
+/** Report this reply, on each of the Prompter's words the panel lets be reported (`canReport`). */
+function ReportButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Button
+      variant="quiet"
+      icon="flag"
+      aria-label={words.t('prompter.report.title')}
+      onPress={onPress}
+    />
+  );
+}
+
 function Entry({
   entry,
   step,
   speaking,
+  onReport,
+  shown,
+  onShow,
 }: {
   entry: PanelEntry;
   step: number | undefined;
   /** Being read aloud by Spoken steps: its caption is marked. */
   speaking: boolean;
+  /** Opens Report this reply on it, where it can be reported now. */
+  onReport: (() => void) | null;
+  /** A reported entry's words shown again. */
+  shown: boolean;
+  onShow: (shown: boolean) => void;
 }) {
   const read = speaking ? { 'data-speaking': '' } : {};
+  if ((entry.kind === 'reply' || entry.kind === 'explain') && entry.reported !== undefined)
+    return (
+      <Reported
+        className={entry.kind === 'reply' ? 'pm-reply' : 'pm-explain'}
+        text={entry.text}
+        shown={shown}
+        onShow={onShow}
+      />
+    );
   switch (entry.kind) {
     case 'asked':
       return (
@@ -169,14 +231,16 @@ function Entry({
     case 'reply':
       return (
         <li className="pm-reply" aria-busy={!entry.done || undefined} {...read}>
-          {entry.text}
+          <span className="pm-reply-text">{entry.text}</span>
+          {onReport && <ReportButton onPress={onReport} />}
         </li>
       );
     case 'explain':
       return (
         <li className="pm-explain" {...read}>
           <Icon name="lightbulb" size={20} />
-          <span>{entry.text}</span>
+          <span className="pm-explain-text">{entry.text}</span>
+          {onReport && <ReportButton onPress={onReport} />}
         </li>
       );
     case 'change':
@@ -207,6 +271,8 @@ export function PrompterAside({
   onOpenChange,
   learner = null,
   voice = deviceVoice,
+  version = null,
+  openReportEmail = null,
 }: PrompterAsideProps) {
   const state = usePanelState(panel);
   useAnnouncements(state, onAnnounce);
@@ -219,6 +285,10 @@ export function PrompterAside({
   // Whether the step being changed was just added: Cancel then takes it out again.
   const [adding, setAdding] = useState(false);
   const [request, setRequest] = useState('');
+  // Report this reply: the entry being reported, and the reported ones shown again by Show it.
+  const [reporting, setReporting] = useState<number | null>(null);
+  const [shown, setShown] = useState<ReadonlySet<number>>(new Set());
+  if (state.entries.length === 0 && shown.size > 0) setShown(new Set());
   const speech = useFieldSpeech('prompter.request');
   const titleId = useId();
   const body = useRef<HTMLDivElement>(null);
@@ -386,6 +456,16 @@ export function PrompterAside({
               entry={entry}
               step={entry.kind === 'change' ? entry.step : undefined}
               speaking={spoken.speaking === i}
+              onReport={panel.canReport(i) ? () => setReporting(i) : null}
+              shown={shown.has(i)}
+              onShow={(show) =>
+                setShown((now) => {
+                  const next = new Set(now);
+                  if (show) next.add(i);
+                  else next.delete(i);
+                  return next;
+                })
+              }
             />
           ))}
         </ol>
@@ -624,6 +704,18 @@ export function PrompterAside({
           )}
         </div>
       </div>
+      <ReportDialog
+        panel={panel}
+        index={reporting}
+        onClose={() => setReporting(null)}
+        onReported={() => {
+          // Its spoken words stop, with what was waiting: its conversation has ended (4.6).
+          spoken.stop();
+          onAnnounce(words.t('prompter.report.hidden'));
+        }}
+        version={version}
+        openReportEmail={openReportEmail}
+      />
     </aside>
   );
 }

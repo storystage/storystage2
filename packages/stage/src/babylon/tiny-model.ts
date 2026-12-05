@@ -90,11 +90,17 @@ export function tinySkeletonUrl(
   skeleton: readonly TinyBone[],
   {
     clips = [],
+    joints,
     extensions,
     emissive,
     cutOut = false,
   }: {
     clips?: readonly TinyClip[];
+    /**
+     * The skin's joints, by name, in its own order (the skeleton's, if not given). Every vertex is
+     * held by the first.
+     */
+    joints?: readonly string[];
     extensions?: object;
     emissive?: readonly [number, number, number];
     /** Whether the surface is a cut-out, glTF's `alphaMode: 'MASK'`. */
@@ -155,7 +161,12 @@ export function tinySkeletonUrl(
         ...(cutOut ? { alphaMode: 'MASK' } : {}),
       },
     ],
-    skins: [{ joints: bones.map((_, i) => i), inverseBindMatrices: 4 }],
+    skins: [
+      {
+        joints: (joints ?? bones).map((name) => bones.indexOf(name)),
+        inverseBindMatrices: 4,
+      },
+    ],
     buffers: [{ byteLength: length }],
     bufferViews: views,
     accessors: [

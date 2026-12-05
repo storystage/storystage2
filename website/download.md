@@ -8,11 +8,11 @@ order: 2
 
 StoryStage is free on every device. The apps include the optional Prompter and talk to type; the browser version doesn't.
 
-**[Open: download links and store listings arrive with the signed builds, for the public launch on 18 December 2026 (WP15.4–15.6, decision 0080). The apps are offered in the UK and US app stores (decision 0043).]**
+**[Open: download links and store listings arrive with the signed builds, for the public launch on 18 December 2026 (WP15.4–15.6, decision 0080). The apps are offered in the UK app stores at launch (decision 0084).]**
 
 | Device | How to get it | The Prompter | Talk to type |
 |---|---|---|---|
-| **Windows** 10 or 11 | Download the installer **[link]** | Yes | Yes |
+| **Windows** 10 or 11 | Download the installer **[link]**. For many school computers, IT staff use the MSI: see [IT requirements](it-requirements.md#installing-and-locking-it) | Yes | Yes |
 | **iPad** (iPadOS **[version]** or later) | The App Store **[link]** | Yes | Yes |
 | **Chromebook** that can run Android apps | Google Play **[link]**; schools can use managed Google Play | Yes | Yes |
 | **Any other device**, including a Mac, or a Chromebook where Android apps are blocked | The browser version at **app.storystage.org** in an up-to-date Chrome, Edge, Safari or Firefox | No | No |
@@ -37,7 +37,7 @@ Work in the browser version is kept in the browser until it's saved to a file. O
 - **Install through device management:** your usual tools (for example Microsoft Intune, Jamf or the Google Admin console) can push the apps to class devices and set the school lock. [The school lock](set-up.md#the-school-lock)
 - **Chromebooks:** if your school blocks Android apps, use the browser version; it needs nothing installed.
 - **A Mac app** comes if schools ask for one. Until then, use the browser version on a Mac.
-- **Updates:** the Windows app checks once a day. The school lock can choose the **stable** or **pilot** channel, hold a version through a term, or turn the check off. The iPad and Chromebook apps update through the App Store and Google Play.
+- **Updates:** the Windows app from the setup .exe checks once a day and updates itself; schools that install the MSI push new versions with their own tools. The school lock can choose the **stable** or **pilot** channel, hold a version through a term, or turn the check off. The iPad and Chromebook apps update through the App Store and Google Play.
 
 ## Older versions
 

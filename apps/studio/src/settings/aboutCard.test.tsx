@@ -160,7 +160,7 @@ describe('AboutCard', () => {
     expect(page.getAttribute('target')).toBe('_blank');
   });
 
-  it('credits the voices and what they were trained on, each with its licence (0083)', async () => {
+  it('credits the voices and what they were trained on, each with its licence and where the recordings came from (0083)', async () => {
     const user = userEvent.setup();
     await user.click(within(open()).getByRole('button', { name: 'Credits…' }));
     const voices = within(dialog()).getByRole('list', { name: 'Voices' });
@@ -172,15 +172,28 @@ describe('AboutCard', () => {
         'Pierre-Edouard Honnet, Philip Garner and Alexandros Lazaridis',
     ]);
     expect(
-      lines.map((li) => {
-        const link = within(li).getByRole('link');
-        return [link.textContent, link.getAttribute('href')];
-      }),
+      lines.map((li) =>
+        within(li)
+          .getAllByRole('link')
+          .map((link) => [link.textContent, link.getAttribute('href')]),
+      ),
     ).toEqual([
-      ['Apache License 2.0', 'https://www.apache.org/licenses/LICENSE-2.0'],
-      ['CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'],
-      ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'],
+      [['Apache License 2.0', 'https://www.apache.org/licenses/LICENSE-2.0']],
+      [
+        ['CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'],
+        ['Where it came from', 'https://github.com/koniwa/koniwa'],
+      ],
+      [
+        ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'],
+        ['Where it came from', 'https://doi.org/10.7488/ds/1705'],
+      ],
     ]);
+    // Each says, to a screen reader, whose page it is (the owner's choice of 4 Dec 2026).
+    expect(
+      within(voices).getByRole('link', {
+        name: 'Where it came from: Trained in part on readings by TV Nishi-Nippon’s announcers, from Koniwa',
+      }),
+    ).toBeTruthy();
   });
 
   it('says the credits come once the models have loaded, and closes', async () => {

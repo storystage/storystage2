@@ -540,6 +540,62 @@ The panel's states are spec 07, section 2.4. The studio draws them (S5). `packag
 - **Undo this request** (`undoRequest`) is offered in Planned and in Built, as spec 07 lists it. In Planned nothing is built yet, so it drops the plan and goes back to Ready. In Built it undoes the request's one step, and only while that is still the latest step in the history. Once the learner has changed something since, the Prompter's step is undone from the history, like any other.
 - **Stop** stops the request. Changes that already landed stay, as one step, and **Undo this request** is offered for them.
 
+### 4.6 Report this reply
+
+Each of the Prompter's words in the panel can be reported: a reply, once it is `done`, and an `explain` text. The stores ask for this, and StoryStage meets their rules with it. Apple's guideline 1.2 covers apps that generate content with AI. Google's AI-Generated Content policy asks that offensive output can be reported without leaving the app (`docs/store-listings.md` section 2, item 2). The owner chose this shape by card on 4 Dec 2026: the report is flagged in the app, then sent by email. The words are D's (4 Dec), for learners aged about 7 to 14, with two safeguarding lines from `docs/feedback.md` section 7.
+
+**In the app.** **Report this reply** opens a dialog.
+- **The title:** "Report this reply".
+- **Under it:** "What's wrong with it? We'll hide it straight away."
+- **The learner picks one reason** (`REPORT_REASONS`, `REPORT_REASON_WORDS`):
+  - `upsetting`: "It upset me or scared me";
+  - `unkind`: "It's unkind or rude";
+  - `notForChildren`: "It's not right for children";
+  - `wrong`: "It's wrong or makes no sense";
+  - `other`: "Something else".
+- **When "It upset me or scared me" is picked**, the dialog also says: "If something upset you, tell your teacher or a grown-up you trust. You haven't done anything wrong."
+- **Hide and report** confirms it. At once, with nothing sent:
+  - **The entry is hidden.** It's marked `reported` with its reason. The panel shows "You reported this reply, so it's hidden." in its place, with **Show it** to see the words again. This is the flag that stays in the app.
+  - **Its spoken words stop.** If the entry is being read aloud, or waits to be read, it stops and leaves the queue.
+  - **The conversation ends.** The next request starts a new conversation, as at the limit in section 1.5, so the reported words are never sent back to Claude. Conversations are append-only, so nothing in one can be removed. The production, the storyboard and any agreed plan go in the new conversation's first turn, as usual.
+  - **Any plan on show is dropped,** whichever reply is reported, since its conversation has ended. This is as Undo this request does in Planned. Changes already built stay, and **Undo this request** is offered for them, as usual.
+- **Cancel** leaves everything as it was.
+- **Not while a request is running.** The conversation can't end part-way through a request, so Report is off in Working and Building (`canReport`) and comes back when the request ends.
+
+**Then, by email** (optional). After Hide and report, the dialog says "A grown-up can send it to StoryStage, so we can stop it happening again." It offers **Email it to StoryStage**, **Copy it** and **Done**.
+- **The email is worded for a grown-up to send,** since under-13s shouldn't email StoryStage themselves. Nothing stops a child pressing it.
+- **Email it to StoryStage** opens the device's email app with a new message to `feedback@storystage.org`. The sender sees it, and sends it or not. StoryStage sends nothing itself: there is no server. It is offered only where the host has `openReportEmail`.
+- **The message (`reportEmail`):**
+  - **The subject:** "Report: a reply from the Prompter".
+  - **The body, in order:**
+    - "I'm reporting this reply from StoryStage's Prompter.";
+    - the reason's words;
+    - the app's version;
+    - the mode by its shown name and the model it runs on (section 1.3);
+    - the date;
+    - the Prompter's words as shown;
+    - "Please don't add a child's name or school. If a child was upset, please tell your school's safeguarding lead too."
+  - **Left out:** the key, pictures, the learner's request, the production and any names. These are the standing rules (spec 05).
+- **A long reply:** some mail apps on Windows cut a `mailto:` address at about 2,000 characters, which would lose the end of the email, its safeguarding line included. So the body's reply text is cut to keep the whole address, once encoded as the apps write it, within 2,000 characters (`REPORT_MAILTO_MAX`; the owner's choice of 4 Dec 2026). A reply of plain English is cut at about 1,000 characters, sooner if it has many letters beyond ASCII. The cut never splits a character such as an emoji, which would make the address fail to encode. It ends "… (shortened: the whole reply is in Copy)". Control characters other than line breaks and tabs are left out, as the apps would refuse them.
+- **Copy it** puts the same text, with the address and subject first and the whole reply, on the clipboard, then says "Copied.". It is for a device with no email account, as many school iPads have none. The dialog says: "No email on this device? Copy the report, then paste it into an email to feedback@storystage.org."
+- **The apps open only this one `mailto:`.**
+  - A new host call, `HostInterface.openReportEmail(subject, body)` (S8, spec 05 section 7b), builds the address in the native layer with the recipient fixed. It refuses an empty or over-long subject or body.
+  - The browser version has no panel (section 4.5), so it needs no `mailto:`.
+
+**Nothing is kept.**
+- A report lives only in the panel, like the conversation. It isn't saved with the production or in the study log (7.13).
+- Reports reach the owner only by email.
+
+**Where it is built:**
+- **S7:** `packages/prompter`:
+  - `PrompterPanel.canReport(index)` and `report(index, reason)` hide the entry and end the conversation.
+  - `PanelEntry.reported` holds the reason.
+  - `PrompterPanel.reportEmail(index, { version, date })` and `reportEmail(input)` give `{ to, subject, body, copy }`.
+  - Tests for each.
+- **S5:** the button on each reply and `explain` text, the dialog and its words, Show it, stopping its spoken words, Email and Copy, and spec 07 section 2.4.
+- **S8:** `openReportEmail` in the apps.
+- **D:** the words, and `docs/store-listings.md` item 2 once this is merged.
+
 ## 5. Story coach
 
 The coach helps a learner think. The learner writes every word.

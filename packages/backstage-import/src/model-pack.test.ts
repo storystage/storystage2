@@ -11,6 +11,8 @@ import {
   type PackModel,
 } from './model-pack-file.ts';
 import type { ClassModels } from './pack.ts';
+import { memoryClassFolders } from '@storystage/host/testing';
+import { openClassBackstage } from '@storystage/backstage';
 
 /** A PNG header of the given size. */
 function png(w: number, h: number): Uint8Array {
@@ -155,6 +157,31 @@ describe('the model pack (spec 17, section 5)', () => {
       { name: 'Crate', reason: "This class's Backstage already has it." },
       { name: 'Pip', reason: "This file is damaged, or it isn't a model." },
     ]);
+  });
+
+  // The owner, 4 Dec 2026: a pack of Alice's models says which each is, so Alice worlds find them.
+  it('keeps which Alice model each is, and leaves out one whose Alice model is damaged', async () => {
+    const [crateModel, pipModel] = await twoModels();
+    const alice = { key: 'Prop/WoodenCrate', variant: 'DEFAULT' };
+    const named = { ...crateModel!, item: { ...crateModel!.item, alice } };
+    const bad = {
+      ...pipModel!,
+      item: { ...pipModel!.item, alice: { key: 'Biped/Pip', variant: 'not-alices' } },
+    };
+    const opened = await openModelPack(writeModelPack([named, bad]), counting().tools);
+    if (!opened.ok) throw new Error(opened.problem.message);
+    expect(opened.models.map((m) => m.item.alice)).toEqual([alice]);
+    expect(opened.leftOut).toEqual([{ name: 'Pip', reason: 'Its record in the pack is damaged.' }]);
+    // Stored as Settings stores a pack's models (ModelPack.tsx), the class's Backstage has it.
+    const classes = memoryClassFolders();
+    for (const { item, files } of opened.models)
+      await classes.backstage().add('class', item.id, item, files);
+    const view = await openClassBackstage(classes.backstage());
+    expect(view.backstage.items.map((i) => i.alice)).toEqual([alice]);
+    view.dispose();
+    // And one without stays without.
+    const plain = await openModelPack(writeModelPack([crateModel!]), counting().tools);
+    expect(plain.ok && 'alice' in plain.models[0]!.item).toBe(false);
   });
 
   it('leaves out a record that isn’t a class’s imported model', async () => {

@@ -26,6 +26,7 @@
 | `vrm` | For a VRM file, its version: `"0"` or `"1"` |
 | `joints` | Its mapped joints in map order (section 2a), or `prop-only` |
 | `defaultSize.height` | Metres at scale 1 |
+| `alice` | Optional (2.5.0, added 4 Dec 2026 by the owner's choice, agreed with S4). Which of Alice's gallery models and variants it is: `{ "key": "Quadruped/Bear", "variant": "BROWN" }`, the key as the Alice import asks for it (the resource class's folder and name) and Alice's name for the variant. Written by the Alice converter, for a shipped model or a pack's; one item to a key and variant in a manifest. An Alice world's gallery models find their model by it (spec 19, 4.2). No shipped item has one until Alice's models may ship |
 | `gait` | Optional (2.4.0). How it moves when it walks, in place of the stage's own choice: `hop`, which the stage does in code, moving the whole model in arcs (the frog). Only for a shipped animal in the cast whose class has joints and isn't Biped |
 | `budget` | What it costs as shipped or imported, after any reduction (section 4): `triangles`, and `textureMaxPx`, the longer side of its largest texture (0 if none) |
 | `licence`, `credit`, `source`, `permission`, `publicDomain` | Section 3 |

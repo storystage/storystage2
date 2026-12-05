@@ -130,10 +130,12 @@ describe('RoughCut', () => {
     expect(screen.getByText('0:30+')).toBeTruthy();
   });
 
-  it('shows the captions under the picture', () => {
-    setup({ captions: ['PIP: Hello.', 'FOX: Hi.'] });
-    expect(screen.getByText('PIP: Hello.')).toBeTruthy();
-    expect(screen.getByText('FOX: Hi.')).toBeTruthy();
+  it("shows the captions under the picture, a thought's words in italics", () => {
+    setup({ captions: [{ text: 'PIP: Hello.' }, { text: 'FOX (thinks): Hi.', thoughtFrom: 14 }] });
+    expect(screen.getByText('PIP: Hello.').className).toBe('sr-caption');
+    const words = screen.getByText('Hi.');
+    expect(words.tagName).toBe('I');
+    expect(words.parentElement!.textContent).toBe('FOX (thinks): Hi.');
   });
 
   it('shows an error in plain words, and opens its block on the Production stage', async () => {

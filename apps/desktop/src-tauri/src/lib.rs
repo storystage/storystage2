@@ -103,6 +103,7 @@ pub fn run() {
             app_version,
             backstage::backstage_folder,
             links::open_link,
+            links::open_report_email,
             prompter::prompter_send,
             prompter::prompter_cancel,
             prompter::prompter_status,

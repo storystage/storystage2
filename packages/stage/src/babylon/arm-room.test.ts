@@ -1,3 +1,8 @@
+import { Bone } from '@babylonjs/core/Bones/bone.js';
+import { Skeleton } from '@babylonjs/core/Bones/skeleton.js';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
+import { Matrix } from '@babylonjs/core/Maths/math.vector.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
@@ -49,6 +54,38 @@ function body(wide: number) {
   return { meshes, joints, places };
 }
 
+/**
+ * The same body as one skinned mesh, its trunk held by the spine's bone and each arm by its upper
+ * arm's, with the skin listing them in another order than the skeleton's bones are in (as
+ * Babylon has them when a skin lists a child before its parent).
+ */
+function skinnedBody(wide: number) {
+  const { meshes, joints, places } = body(wide);
+  const counts = meshes.map((m) => m.getTotalVertices());
+  const scene = meshes[0]!.getScene();
+  const one = Mesh.MergeMeshes(meshes as Mesh[], true)!;
+  const skeleton = new Skeleton('skin', 'skin', scene);
+  // Each bone's place in the skin, which its vertices name it by.
+  const skin = { spine: 2, leftUpperArm: 0, rightUpperArm: 1 };
+  for (const [name, index] of Object.entries(skin)) {
+    const node = joints.get(jointName(name))!;
+    // Bound where it rests, so skinning leaves the mesh where it is.
+    const at = Matrix.Translation(node.position.x, node.position.y, node.position.z);
+    new Bone(name, skeleton, null, at, at, at, index).linkTransformNode(node);
+  }
+  const held = counts.flatMap((n, m) => Array<number>(n).fill([2, 0, 1][m]!));
+  one.setVerticesData(
+    VertexBuffer.MatricesIndicesKind,
+    held.flatMap((i) => [i, 0, 0, 0]),
+  );
+  one.setVerticesData(
+    VertexBuffer.MatricesWeightsKind,
+    held.flatMap(() => [1, 0, 0, 0]),
+  );
+  one.skeleton = skeleton;
+  return { meshes: [one], joints, places };
+}
+
 const degrees = (r: number | undefined) => ((r ?? NaN) * 180) / Math.PI;
 
 describe("how low a humanoid's arms can hang beside its body (owner's choice, 24 Nov)", () => {
@@ -68,6 +105,15 @@ describe("how low a humanoid's arms can hang beside its body (owner's choice, 24
   it('as KayKit holds them, beside a body wider than the arms reach', () => {
     const { meshes, joints, places } = body(1.6);
     expect(armHang(meshes, joints, places)).toBeCloseTo(ARMS_HELD, 9);
+  });
+
+  it("as the same body skinned, finding each vertex's bone by its place in the skin", () => {
+    const plain = body(0.6);
+    const skinned = skinnedBody(0.6);
+    expect(armHang(skinned.meshes, skinned.joints, skinned.places)).toBeCloseTo(
+      armHang(plain.meshes, plain.joints, plain.places)!,
+      6,
+    );
   });
 
   it("can't say for a model with no trunk", () => {

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spike 11.7: does an MP3 start on time?</title>
+    <style>
+      body {
+        font:
+          18px/1.5 system-ui,
+          sans-serif;
+        margin: 1.5rem;
+        max-width: 40rem;
+      }
+      button {
+        font: inherit;
+        padding: 0.6rem 1.2rem;
+      }
+      pre {
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Does an MP3 start on time?</h1>
+    <p>
+      For the iPad's run sheet, step 8. Tap the button: it downloads one short click from the shelf
+      (2.5 KB) and decodes it as Rehearse and Export film do. Then copy the line below into your
+      chat with S2.
+    </p>
+    <button id="run" type="button">Check the MP3 start</button>
+    <pre id="out" aria-live="polite"></pre>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

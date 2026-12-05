@@ -1,9 +1,9 @@
 //! About's credit links and Help and guides' two pages, opened in the system's browser (spec 05
 //! section 7b; spec 07 section 9.6a). Only a link that is exactly one of those opens
 //! (`storystage_classes::credit_links`); the credits' are read from the shipped `backstage.json`
-//! the first time one is asked for. The opener plugin is
-//! used from Rust only: no window is given its permissions, so the webview can't open anything
-//! itself.
+//! the first time one is asked for. The Prompter's report email opens a `mailto:` to StoryStage's
+//! fixed address (`storystage_classes::report_email`). The opener plugin is used from Rust only:
+//! no window is given its permissions, so the webview can't open anything itself.
 //!
 //! The main window is built here (`main_window`), not by Tauri from `tauri.conf.json`, so that
 //! links that don't go through the studio's click handler also come here:
@@ -18,6 +18,7 @@ use std::collections::BTreeSet;
 use std::sync::OnceLock;
 use storystage_classes::app_pages::may_navigate;
 use storystage_classes::credit_links::{may_open, shipped_links};
+use storystage_classes::report_email::{mailto, Refused};
 use tauri::{App, AppHandle, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
@@ -35,6 +36,20 @@ pub async fn open_link(app: AppHandle, url: String) -> Result<(), &'static str> 
         return Err("not_allowed");
     }
     app.opener().open_url(url, None::<&str>).map_err(|_| "internal")
+}
+
+/// The Prompter's "Report this reply" (spec 04 section 4.6): opens the device's email with a new
+/// message to StoryStage's fixed address, for the learner to send. `empty`, `too_long` or
+/// `not_allowed` if the subject or body is refused (`storystage_classes::report_email`), and
+/// `internal` if the system couldn't be asked to open it, such as with no email app.
+#[tauri::command]
+pub async fn open_report_email(app: AppHandle, subject: String, body: String) -> Result<(), &'static str> {
+    let address = mailto(&subject, &body).map_err(|refused| match refused {
+        Refused::Empty => "empty",
+        Refused::TooLong => "too_long",
+        Refused::NotAllowed => "not_allowed",
+    })?;
+    app.opener().open_url(address, None::<&str>).map_err(|_| "internal")
 }
 
 /// For a link the window won't follow: if it is a shipped credit's, the system's browser opens it.

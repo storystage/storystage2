@@ -13,7 +13,8 @@
 
 | # | Device | Do | Expect | ✓ |
 |---|---|---|---|---|
-| 1 | Windows | Install from the signed installer. | No "unknown publisher" warning: it names StoryStage's publisher. It opens to the studio. | |
+| 1 | Windows | As a standard user, install from the setup .exe (`StoryStage-2_<version>_x64-setup.exe`). | No administrator is asked for, and no "unknown publisher" warning: the publisher is **Sensonido Limited** (0085). It opens to the studio. | |
+| 1a | Windows | As an administrator, install the MSI (`StoryStage-2_<version>_x64_en-US.msi`), or push it with Intune. Then sign in as a standard user and open the app. | The publisher is **Sensonido Limited**. It installs into Program Files for every user and opens to the studio. As the standard user, no update prompt or password request ever appears (spec 05, section 4.1). | |
 | 2 | macOS | Open the downloaded app. | No warning that it can't be checked: it's notarised. It opens to the studio. | |
 | 3 | iPad | Install through TestFlight, then the App Store listing. | It opens to the studio. | |
 | 4 | Chromebook | Install the Android app from Google Play (managed Play for a school's devices). | It opens to the studio, in a window that can be resized. | |
@@ -64,6 +65,22 @@ The drill is spec 05, section 4.7: publish a good build to the pilot channel and
 | 1 | The drill, on the Windows PC. | The test install ends on the good build. | |
 | 2 | With `update.channel=stable` in the policy file, publish to pilot only. | The device doesn't take it. | |
 | 3 | With `update.pin` set to the current version, promote a newer one to stable. | The device stays on the pinned version. | |
+
+## 6. The apps' own pieces _(S8; WP15b, 15c, 16e)_
+
+What CI can't see: a system dialog, another app opening, or a real tablet. Use the reference devices: the Windows PC, the iPad and the Android tablet (a 10-inch or larger tablet, or the Chromebook).
+
+| # | Device | Do | Expect | ✓ |
+|---|---|---|---|---|
+| 1 | iPad, Android | Use **Talk to type** for the first time. | The system asks for the microphone. On the iPad it says: "StoryStage uses the microphone only for Talk to type. Your voice is turned into words on this iPad, then the recording is deleted." Allow it, and the words you say are typed. | |
+| 2 | iPad, Android | Turn the microphone off for StoryStage in the system's settings, and try Talk to type again. | Nothing crashes, and you can still type. Write down what Talk to type shows, word for word. Turn the microphone back on afterwards. | |
+| 3 | Android | With a film open, change the system's **font size** (Settings › Display), then come back. | The studio is still open, on the same film, and its text has changed size (spec 07; #928). | |
+| 4 | iPad | The Film menu › **New film** › a story starter. | It opens as your own film, with every model of its first scene showing (#960 checks this on Windows only). | |
+| 5 | Windows, iPad, Android | Settings › **About** › **Privacy notice**. | The system's browser opens **storystage.org/privacy-policy/**. The studio stays where it was. | |
+| 6 | Windows, iPad, Android | About › **Voices** › each **Where it came from** link (once S5 shows them). | The browser opens Koniwa's GitHub page, then the SIWIS database's DOI page. | |
+| 7 | Windows, iPad, Android | Ask the Prompter something, then **Report this reply** › **Email it to StoryStage**. | The email app opens a new message to **feedback@storystage.org**, with the report in it. Nothing is sent until you send it. | |
+| 8 | Windows | Do step 7 with a long reply: ask "Explain every block in this scene, one by one, in detail". | The message opens whole. The reply in it ends "… (shortened: the whole reply is in Copy)" (a reply under about 1,000 characters is whole, with no shortened line; ask again for a longer one), and the email ends with the safeguarding line ("…safeguarding lead too."), which proves nothing was cut: the report keeps its address within 2,000 characters for Windows' mail apps (#1037). If the email app refuses it, or that last line is missing, write down where it stopped. | |
+| 9 | Windows | On a computer with no email app set up, do step 7. | Either outcome passes. Windows offers to choose an app (that counts as opened), or the dialog says "This device couldn’t open an email. Copy the report instead." with **Copy it** focused. Write down which. Copy puts the whole report on the clipboard. | |
 
 ## Record
 

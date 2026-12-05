@@ -15,7 +15,7 @@ StoryStage 1's TR1 script is in `docs/carried-over/test/TR1-manual.md`. Its chec
 | M6 Distribution | Signed apps, browser version live, MP4 export | [M6-distribution.md](M6-distribution.md) | ready for export and the browser version; installing waits on signing and the store accounts (WP15.4, 15.5), the key and the school lock on the studio's native host |
 | M7 Pilot ready | Curriculum mapping, DPIA, class set-up | [M7-pilot-ready.md](M7-pilot-ready.md) | ready for the documents, the schools, class set-up, Collect and Hand back, and the study logs; the Prompter's route and caps wait on 24.3 and 24.5 |
 | M8–M11 | Pathway, AR design mode, AR for audiences, projection | one script each | after the release candidate |
-| (WP11, for the launch) | The iPad: the voices, the shelf’s longest music and the exported film’s sound, beside M6 section 3 | [ipad-sound.md](ipad-sound.md) | ready, but for Safari’s MP3 delay (a check page, S2); waits for the reference iPad (#6) |
+| (WP11, for the launch) | The iPad: the voices, the shelf’s longest music and the exported film’s sound, beside M6 section 3 | [ipad-sound.md](ipad-sound.md) | ready; waits for the reference iPad (#6) |
 | (WP7c, 7.8) | The code editors with a screen reader: Tiles, Blocks, the switch and a study task, with NVDA and VoiceOver on the iPad | [editors-screen-reader.md](editors-screen-reader.md) | ready; the iPad's section waits for the reference iPad (#6) |
 | M12 Pilot complete | Pilot run, feedback triaged, editor chosen | M12-pilot.md | owner |
 

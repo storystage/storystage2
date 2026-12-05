@@ -146,6 +146,37 @@ describe('models', () => {
     expect(seconds / 1e6).toBeCloseTo(2 / (0.25 / 0.65), 2);
   });
 
+  it("time a bird's waddle by its legs, and a four-legged animal's short stride by its feet (the owner's choice, 4 Dec)", async () => {
+    // A knee 0.5 m up that swings a hundred-and-twentieth of a turn: the ground below it sweeps
+    // 0.5 sin 3° = 2.6 cm, well under a quarter of the legs' length.
+    const seconds = async (cls: 'Flyer' | 'Quadruped', knee: string) => {
+      const animal = backstageId(`test/${cls}/waddler`);
+      const file = tinySkeletonUrl(
+        [{ name: 'spineBase' }, { name: knee, parent: 'spineBase', at: [0, 0.5, 0] }],
+        { clips: [{ name: 'walk', bone: knee, axis: [1, 0, 0], turns: 1 / 120 }] },
+      );
+      const stage = new BabylonStage(headlessEngine(), {
+        models: {
+          find: (id) =>
+            id === animal ? { url: file, joints: [jointName('spineBase'), jointName(knee)] } : null,
+        },
+      });
+      const spot = objectId('spot');
+      await stage.load({
+        ...SETUP,
+        objects: [{ ...place(ann, 0, animal), class: cls }],
+        markers: [{ id: spot, transform: { ...IDENTITY, position: { x: 2, y: 0, z: 0 } } }],
+      });
+      const walk = { object: ann, kind: 'walk', to: spot, gait: 'walk' } as const;
+      return (stage.answer({ kind: 'naturalDuration', action: walk, at: 0 }).value as number) / 1e6;
+    };
+    const sweep = 0.5 * Math.sin((2 * Math.PI) / 120);
+    // The animal keeps pace with its feet, its clip raised no more than three times (20 Nov).
+    expect(await seconds('Quadruped', 'frontLeftKnee')).toBeCloseTo(2 / ((3 * sweep) / 0.65), 1);
+    // The bird walks at the pace for its legs, at least 0.25 m a second: its clip at its own.
+    expect(await seconds('Flyer', 'leftKnee')).toBeLessThanOrEqual(2 / 0.25 + 1e-6);
+  });
+
   it('say which posed joints the model has not got, after its model, and never for a stand-in (spec 03, 2.2)', async () => {
     const wing = jointName('leftWing');
     const turn = { x: 0, y: 0, z: 0, w: 1 };
@@ -412,6 +443,88 @@ describe('a model that fails unexpectedly', () => {
     expect(inside.meshes.filter((m) => m.name === 'Body')).toHaveLength(1);
     expect(String(log.mock.calls[0]![0])).toContain(odd);
     log.mockRestore();
+  });
+});
+
+describe("a flyer's wings", () => {
+  it('turn from where its bones hold the wing, not where the file wrote it (GobKit)', async () => {
+    // The tiny model's mesh, 1 m wide and 2 m up, written about the origin and held by the left
+    // shoulder, which is turned a quarter: its bones lay the wing level out at the side. Read as
+    // written, its middle sat up and in by the body, already raised, and the wing didn't spread.
+    const flyer = backstageId('test/Flyer/bird');
+    const left = jointName('leftWingShoulder');
+    const right = jointName('rightWingShoulder');
+    const file = tinySkeletonUrl([
+      { name: 'leftWingShoulder', at: [0.25, 0.5, 0], turn: [0, 0, -Math.SQRT1_2, Math.SQRT1_2] },
+      { name: 'rightWingShoulder', at: [-0.25, 0.5, 0] },
+    ]);
+    const library = new ModelLibrary(new Scene(headlessEngine()), {
+      find: (id) => (id === flyer ? { url: file, joints: [left, right] } : null),
+    });
+    const { wings } = (await library.place(ann, flyer, 'Flyer')).shape;
+    // Spread raises it from level to a twelfth of a turn above (`SPREAD.rise`).
+    const q = wings?.spread.get(left);
+    expect(q).toBeDefined();
+    expect((2 * Math.acos(Math.min(Math.abs(q!.w), 1))) / (2 * Math.PI)).toBeCloseTo(1 / 12, 3);
+    // Held level, it folds as it rests (a butterfly's).
+    expect(wings?.folded.get(left)?.w).toBeCloseTo(1, 6);
+  });
+
+  it("fold wings raised higher than a spread down to the sides, and spread them as they rest (GobKit's seagull)", async () => {
+    // The left shoulder turned so the mesh it holds rises 50° above level, out at the side; no
+    // clips. Spread changes nothing, so the wings are spread as they rest; folded lowers the wing
+    // to 72° below level: 122°, a third of a turn and a little more.
+    const flyer = backstageId('test/Flyer/seagull');
+    const left = jointName('leftWingShoulder');
+    const right = jointName('rightWingShoulder');
+    const half = (-40 / 2) * (Math.PI / 180);
+    const file = tinySkeletonUrl([
+      {
+        name: 'leftWingShoulder',
+        at: [0.25, 0.5, 0],
+        turn: [0, 0, Math.sin(half), Math.cos(half)],
+      },
+      { name: 'rightWingShoulder', at: [-0.25, 0.5, 0] },
+    ]);
+    const library = new ModelLibrary(new Scene(headlessEngine()), {
+      find: (id) => (id === flyer ? { url: file, joints: [left, right] } : null),
+    });
+    const { wings } = (await library.place(ann, flyer, 'Flyer')).shape;
+    expect(wings).toBeDefined();
+    expect(wings!.spread.get(left)?.w).toBeCloseTo(1, 6);
+    const q = wings!.folded.get(left);
+    expect(q).toBeDefined();
+    expect((2 * Math.acos(Math.min(Math.abs(q!.w), 1))) / (2 * Math.PI)).toBeCloseTo(122 / 360, 2);
+  });
+
+  it("find a wing's mesh by its bone's place in the skin, child before parent (GobKit's duck)", async () => {
+    // The skin lists the left shoulder before the body it hangs from, so Babylon makes the body
+    // its first bone. Every vertex is the left shoulder's: the first in the skin.
+    const flyer = backstageId('test/Flyer/duck');
+    const left = jointName('leftWingShoulder');
+    const right = jointName('rightWingShoulder');
+    const file = tinySkeletonUrl(
+      [
+        { name: 'spineBase' },
+        {
+          name: 'leftWingShoulder',
+          parent: 'spineBase',
+          at: [0.25, 0.5, 0],
+          turn: [0, 0, -Math.SQRT1_2, Math.SQRT1_2],
+        },
+        { name: 'rightWingShoulder', parent: 'spineBase', at: [-0.25, 0.5, 0] },
+      ],
+      { joints: ['leftWingShoulder', 'spineBase', 'rightWingShoulder'] },
+    );
+    const library = new ModelLibrary(new Scene(headlessEngine()), {
+      find: (id) => (id === flyer ? { url: file, joints: [left, right] } : null),
+    });
+    const { wings } = (await library.place(ann, flyer, 'Flyer')).shape;
+    // The left wing spreads; the right, which holds no vertex, has nothing to turn.
+    const q = wings?.spread.get(left);
+    expect(q).toBeDefined();
+    expect((2 * Math.acos(Math.min(Math.abs(q!.w), 1))) / (2 * Math.PI)).toBeCloseTo(1 / 12, 3);
+    expect(wings?.spread.has(right)).toBe(false);
   });
 });
 

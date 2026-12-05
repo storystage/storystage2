@@ -165,6 +165,25 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     expect(w.setup.objects[0]).toMatchObject({ class: 'Prop', model: { standIn: 'Zuma rock' } });
   });
 
+  it('finds a model older Alice named otherwise by its name in Alice 3.9', () => {
+    const shipType = userType('PirateShip', javaType('SProp'));
+    const ship = field(
+      'pirateShip',
+      shipType,
+      create(shipType, resource('prop', 'PirateShipProp')),
+    );
+    const asked: string[] = [];
+    const w = importSetUp(world([ship], []), {
+      findModel: (key, variant) => {
+        asked.push(`${key}/${variant}`);
+        return key === 'Watercraft/PirateShip' ? backstageId('class/Transport/pirate-ship') : null;
+      },
+    });
+    expect(asked).toEqual(['Watercraft/PirateShip/DEFAULT']);
+    expect(w.setup.objects[0]).toMatchObject({ model: 'class/Transport/pirate-ship' });
+    expect(w.gaps.filter((g) => g.kind === 'model')).toEqual([]);
+  });
+
   it('says a Sims 2 model will never come', () => {
     const glider = field(
       'glider',

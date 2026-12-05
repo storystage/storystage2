@@ -336,7 +336,8 @@ export function App({
   const [codeView, setCodeView] = useState<CodeView>('code');
   // One packer for the host: a new one each render would make every save look new to useSaving.
   const pack = useMemo(() => packingSounds(classPacking(host), filmSounds), [host, filmSounds]);
-  // The shipped Backstage's Alice models, read when the first world is opened, then kept.
+  // Backstage's Alice models for an Alice world: the shipped ones, read when the first world is
+  // opened, then kept, and the class's own, read at each.
   const aliceModels = useMemo(() => aliceModelSource(host), [host]);
   // Nothing of a study task is saved: saving waits while one is open (spec 14 6.4).
   const saving = useSaving(studio.production, studio.inTask ? null : film, studio.readOnly, pack);
@@ -858,6 +859,7 @@ export function App({
                   prompter={prompter}
                   {...(setup.openSetUp ? { onSetUp: setup.openSetUp } : {})}
                   learner={folder?.pupil.id ?? null}
+                  report={{ version: host.version, openReportEmail: host.openReportEmail }}
                   {...(tasks.open ? { taskCard: <TaskCard tasks={tasks} /> } : {})}
                   heldEditor={tasks.heldNote}
                   sounds={filmSounds}

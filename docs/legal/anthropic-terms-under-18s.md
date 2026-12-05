@@ -40,7 +40,7 @@ Each requirement names the session that owns the work. Session D checks them aga
 
 ## 4. The owner's decisions (25 October 2026)
 
-1. **A parent at home may hold the key.** Route A (clubs and home) is the pilot default in 24.3, but the Commercial Terms say the API is "not for consumer use". The adult gate (R1) names the parent as Anthropic's customer, responsible under their own agreement, and the owner asks Anthropic to confirm (draft below). If Anthropic says no, the wizard drops "family" and home use waits.
+1. **A parent at home may hold the key.** Route A (clubs and home) is the pilot default in 24.3, but the Commercial Terms say the API is "not for consumer use". The adult gate (R1) names the parent as Anthropic's customer, responsible under their own agreement, and the owner asks Anthropic to confirm (below). If Anthropic says no, the wizard drops "family" and home use waits.
 2. **The apps are offered in the UK and US app stores.** (The recommendation was the UK only; the owner chose the UK and the US.) That brings in US children's law, so R10 below is added.
 3. **Ask Anthropic for its child-safety system prompt:** yes, in the same message as decision 1.
 
@@ -50,15 +50,6 @@ Each requirement names the session that owns the work. Session D checks them aga
 
 The trade mark brief (17.6) adds a US search for the same reason.
 
-### Draft question to Anthropic (for the owner to send)
+### The question to Anthropic
 
-Send through Anthropic's support or sales contact form from the Claude account you will use for the pilot.
-
-> **Subject:** Children's education product built on the API: key holders and the child-safety system prompt
->
-> Hello. I run StoryStage, a free, non-commercial app that helps children aged 6 to 13 in UK schools and clubs make 3D animated films; the apps will also be offered in the US. It has an optional Claude assistant, the Prompter. StoryStage has no server: each school, club or adult enters their own API key, which stays in the device's secure store, and requests go straight from the device to Anthropic. We follow your guidelines for organisations serving minors: AI disclosure, child-safety instructions, text-only requests, a teacher lock, and no grading.
->
-> 1. Is it within your terms for a teacher, a club leader or a parent to use their own Console account and key with StoryStage for children in their care, with each of them as your customer?
-> 2. Your guidelines mention a child-safety system prompt. Could you share it, so we can build it into the Prompter?
->
-> Thank you.
+The owner sends it through Anthropic's support or sales form, from the Claude account for the pilot. It asks decisions 1 and 3's questions: whether a teacher, club leader or parent may each hold the key as Anthropic's customer, and whether Anthropic will share its child-safety system prompt. Its draft is the owner's and isn't kept in this repository (owner, 4 Dec 2026). The reply is logged in [correspondence.md](correspondence.md).

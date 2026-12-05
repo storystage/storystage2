@@ -14,9 +14,21 @@ const pins = JSON.parse(
 );
 const bundled = pins.models.find((model) => model.bundled);
 
+// Every wait has a limit, so a page or DevTools that stops answering fails the scan in minutes,
+// saying what it was waiting for, instead of holding the job to its 45 minutes (as on 4 Dec, #1034).
+const within = (ms, what, promise) => {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`No answer in ${ms / 1000} s: ${what}.`)), ms);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+};
+
 async function findPage() {
   for (let tries = 0; tries < 240; tries++) {
-    const targets = await fetch(`http://127.0.0.1:${port}/json/list`)
+    const targets = await fetch(`http://127.0.0.1:${port}/json/list`, {
+      signal: AbortSignal.timeout(5_000),
+    })
       .then((reply) => reply.json())
       .catch(() => []);
     const page = targets.find((target) => target.type === 'page');
@@ -28,10 +40,14 @@ async function findPage() {
 
 const page = await findPage();
 const socket = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => {
-  socket.onopen = resolve;
-  socket.onerror = reject;
-});
+await within(
+  30_000,
+  'opening the DevTools connection',
+  new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = () => reject(new Error('The DevTools connection failed to open.'));
+  }),
+);
 
 let nextId = 0;
 const waiting = new Map();
@@ -46,12 +62,25 @@ socket.onmessage = ({ data }) => {
     resolve(message.result);
   }
 };
-const send = (method, params = {}) =>
-  new Promise((resolve) => {
-    const id = ++nextId;
-    waiting.set(id, resolve);
-    socket.send(JSON.stringify({ id, method, params }));
-  });
+// If the page goes away (the app quits or the webview restarts), nothing more will answer.
+let closed = null;
+socket.onclose = () => {
+  closed = new Error('The DevTools connection closed: the page went away.');
+  for (const [, settle] of waiting) settle(closed);
+  waiting.clear();
+};
+const send = (method, params = {}, ms = 30_000) => {
+  if (closed) return Promise.reject(closed);
+  const id = ++nextId;
+  return within(
+    ms,
+    method,
+    new Promise((resolve, reject) => {
+      waiting.set(id, (result) => (result instanceof Error ? reject(result) : resolve(result)));
+      socket.send(JSON.stringify({ id, method, params }));
+    }),
+  ).finally(() => waiting.delete(id));
+};
 const evaluate = async (expression) =>
   (await send('Runtime.evaluate', { expression, returnByValue: true })).result.value;
 
@@ -60,10 +89,13 @@ for (let tries = 0; tries < 240 && !report; tries++) {
   report = await evaluate('window.__report');
   if (!report) await sleep(500);
 }
-if (!report) throw new Error('The page never finished.');
+if (!report) {
+  const where = await evaluate('location.href + " (" + document.readyState + ")"').catch(String);
+  throw new Error(`The page never finished: ${where}.`);
+}
 
 const html = await evaluate('document.documentElement.outerHTML');
-await send('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
+await send('HeapProfiler.takeHeapSnapshot', { reportProgress: false }, 180_000);
 writeFileSync(join(outDir, 'report.json'), JSON.stringify(report));
 writeFileSync(join(outDir, 'page.html'), html);
 writeFileSync(join(outDir, 'heap.heapsnapshot'), snapshot);

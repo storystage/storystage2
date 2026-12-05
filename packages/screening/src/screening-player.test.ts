@@ -124,7 +124,7 @@ describe('ScreeningPlayer', () => {
     await player.prepare();
     await player.play();
     await after(200);
-    expect(player.state.captions).toEqual(['PIP: Oh no, the ice is moving!']);
+    expect(player.state.captions).toEqual([{ text: 'PIP: Oh no, the ice is moving!' }]);
   });
 
   it('holds still on Pause, and goes on from there', async () => {

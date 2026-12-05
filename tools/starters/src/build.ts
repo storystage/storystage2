@@ -266,8 +266,20 @@ const linked = (c: Context, frame: string | undefined, s: Statement): Statement 
 };
 
 /**
+ * How long a line of words stays up, in seconds, for a young reader (D, 4 Dec): 2 s, and half a
+ * second for each word over four, about 120 words a minute.
+ */
+export const readingTime = (text: string) =>
+  2 + 0.5 * Math.max(0, text.split(/\s+/).filter(Boolean).length - 4);
+
+/** Blocks whose words are read on the picture, given time to read them unless they say otherwise. */
+const READ = new Set(['say', 'think']);
+
+/**
  * A Story API block: `object.procedure(args…)` with its details (`duration`, `pathStyle`, …).
  * `object` is an object's name, `camera`, or `this` for the scene. `frame` links it to a frame.
+ * A say or think of written words lasts its `readingTime`, unless its details give a duration;
+ * words worked out as the film plays (a countdown) keep the block's own length.
  */
 export const call =
   (
@@ -295,6 +307,14 @@ export const call =
     const built: Record<string, Expression> = {};
     entry.params.forEach((p, i) => (built[p.name] = valueOf(c, args[i]!, p.type, where)));
     const shown: Record<string, Expression> = {};
+    const words = args[0];
+    if (
+      READ.has(procedure) &&
+      typeof words === 'string' &&
+      !words.startsWith('$') &&
+      !('duration' in details)
+    )
+      details = { ...details, duration: readingTime(words) };
     for (const [name, value] of Object.entries(details)) {
       const def = DETAILS[name];
       if (!def || !entry.details.includes(name)) throw new Error(`${where} has no detail ${name}.`);

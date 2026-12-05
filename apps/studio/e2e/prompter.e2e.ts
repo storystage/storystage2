@@ -514,3 +514,55 @@ test('Spoken steps on a device with no voice says so, and the captions show', as
   await expect(prompter.getByText('Step 1: The penguin waddles forward.')).toBeVisible();
   expect(await said(page)).toEqual([]);
 });
+
+test('a reply is reported: hidden at once, then emailed or copied by a grown-up (spec 04, 4.6)', async ({
+  page,
+  context,
+}) => {
+  // The owner's choice of 4 Dec: flagged in the app, then sent by email. Here the apps' email is
+  // a stand-in that keeps what it was given.
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.addInitScript(() => {
+    (window as { __storystageReportEmails?: unknown[] }).__storystageReportEmails = [];
+  });
+  await openStage(page, undefined, [say('A reply that shouldn’t be here.'), say('Hello again.')]);
+  const prompter = panel(page);
+  const field = prompter.getByRole('textbox', { name: 'Ask the Prompter' });
+  await field.fill('Tell me a story.');
+  await field.press('Enter');
+  const reply = prompter.locator('li', { hasText: 'A reply that shouldn’t be here.' });
+  await reply.getByRole('button', { name: 'Report this reply' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Report this reply' });
+  await dialog.getByText('It upset me or scared me').click();
+  await expect(dialog.getByText(/tell your teacher or a grown-up you trust/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Hide and report' }).click();
+  await expect(prompter.getByText('A reply that shouldn’t be here.')).toHaveCount(0);
+  await expect(prompter.getByText('You reported this reply, so it’s hidden.')).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Email it to StoryStage' }).click();
+  const emails = () =>
+    page.evaluate(
+      () => (window as { __storystageReportEmails?: { body: string }[] }).__storystageReportEmails!,
+    );
+  await expect.poll(async () => (await emails()).length).toBe(1);
+  expect((await emails())[0]!.body).toContain('Why: It upset me or scared me');
+  await dialog.getByRole('button', { name: 'Copy it' }).click();
+  await expect(dialog.getByText('Copied.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    'To: feedback@storystage.org',
+  );
+  const { violations } = await new AxeBuilder({ page })
+    .include('[role="dialog"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Done' }).click();
+
+  // Show it, and the next request starts a new conversation without the words.
+  await prompter.getByRole('button', { name: 'Show it' }).click();
+  await expect(prompter.getByText('A reply that shouldn’t be here.')).toBeVisible();
+  await field.fill('Hello?');
+  await field.press('Enter');
+  await expect(prompter.getByText('Hello again.')).toBeVisible();
+});

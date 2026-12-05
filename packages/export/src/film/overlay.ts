@@ -5,7 +5,7 @@
  * with a recorder.
  */
 import { micros, type Micros } from '@storystage/story-api';
-import { captionsAt, type Caption } from './captions.ts';
+import { captionsAt, type Caption, type CaptionText } from './captions.ts';
 import type { CreditBlock } from './credits.ts';
 import type { TitleCard } from './titles.ts';
 
@@ -39,7 +39,7 @@ export interface FilmPlan {
 export type FramePart =
   | { readonly kind: 'title'; readonly card: TitleCard; readonly opacity: number }
   /** The stage's picture at film time `at`, with these captions over it. */
-  | { readonly kind: 'film'; readonly at: Micros; readonly captions: readonly string[] }
+  | { readonly kind: 'film'; readonly at: Micros; readonly captions: readonly CaptionText[] }
   /** `progress` from 0, the first line below the picture, to 1, the last above it. */
   | {
       readonly kind: 'credits';
@@ -52,22 +52,41 @@ type Row =
   | { readonly kind: 'gap' };
 
 /**
- * `text` in lines, broken between words, each as long as `fits` allows; a word too long for a
- * line alone is a line of its own.
+ * `text` in lines, broken between words, each as long as `fits` allows, with where each starts
+ * in `text`; a word too long for a line alone is a line of its own.
  */
-function wrapWords(text: string, fits: (line: string) => boolean): string[] {
-  const lines: string[] = [];
+function wrapWords(
+  text: string,
+  fits: (line: string, start: number) => boolean,
+): { line: string; start: number }[] {
+  const lines: { line: string; start: number }[] = [];
   let line = '';
-  for (const word of text.split(' ').filter((w) => w !== '')) {
-    const longer = line === '' ? word : `${line} ${word}`;
-    if (line !== '' && !fits(longer)) {
-      lines.push(line);
+  let start = 0;
+  let at = 0;
+  for (const word of text.split(' ')) {
+    const here = at;
+    at += word.length + 1;
+    if (word === '') continue;
+    if (line === '') {
       line = word;
-    } else line = longer;
+      start = here;
+      continue;
+    }
+    const longer = `${line} ${word}`;
+    if (fits(longer, start)) line = longer;
+    else {
+      lines.push({ line, start });
+      line = word;
+      start = here;
+    }
   }
-  if (line !== '') lines.push(line);
+  if (line !== '') lines.push({ line, start });
   return lines;
 }
+
+/** A caption's words, and where a thought's own words start: what the picture shows of it. */
+const shown = (c: Caption): CaptionText =>
+  c.thoughtFrom === undefined ? { text: c.text } : { text: c.text, thoughtFrom: c.thoughtFrom };
 
 /** The credits as rows, top to bottom. */
 function rows(blocks: readonly CreditBlock[]): Row[] {
@@ -77,7 +96,7 @@ function rows(blocks: readonly CreditBlock[]): Row[] {
     if (block.heading !== null) out.push({ kind: 'heading', text: block.heading });
     for (const line of block.lines) {
       const text = line.imported ? `${line.text} · Imported` : line.text;
-      for (const part of wrapWords(text, (t) => t.length <= CREDIT_LINE_CHARS))
+      for (const { line: part } of wrapWords(text, (t) => t.length <= CREDIT_LINE_CHARS))
         out.push({ kind: 'line', text: part });
       if (line.licence)
         out.push({
@@ -130,7 +149,7 @@ export function partAt(plan: FilmPlan, t: Micros): FramePart {
   }
   if (t < plan.creditsStart) {
     const at = t - plan.filmStart;
-    const showing = plan.captionsOnPicture ? captionsAt(plan.captions, t).map((c) => c.text) : [];
+    const showing = plan.captionsOnPicture ? captionsAt(plan.captions, t).map(shown) : [];
     return { kind: 'film', at, captions: showing };
   }
   const progress = Math.min(1, (t - plan.creditsStart) / Math.max(1, plan.creditsLength));
@@ -153,6 +172,24 @@ const CAPTION_FONT = "'Atkinson Hyperlegible', sans-serif";
 const TITLE_FONT = "'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif";
 const WHITE = '#ffffff';
 const BLACK = '#000000';
+/**
+ * Loads the faces the overlay draws with, before the first frame. A canvas doesn't wait for a web
+ * font: one the studio's own text hasn't used yet, such as the captions' italic for a thought,
+ * would be drawn in a fallback face until it had loaded. Where there are no web fonts, or one
+ * can't load, the frames are drawn with what there is.
+ */
+export async function loadOverlayFonts(): Promise<void> {
+  // A page's faces are its document's; a worker's are its own (S1's review).
+  const scope = globalThis as { document?: { fonts?: FontFaceSet }; fonts?: FontFaceSet };
+  const fonts = scope.document?.fonts ?? scope.fonts;
+  if (!fonts) return;
+  await Promise.allSettled([
+    fonts.load(`32px ${CAPTION_FONT}`),
+    fonts.load(`italic 32px ${CAPTION_FONT}`),
+    fonts.load(`32px ${TITLE_FONT}`),
+  ]);
+}
+
 /** The dark panel behind a caption (decision 0031). */
 const PANEL = 'rgba(0, 0, 0, 0.75)';
 
@@ -188,20 +225,53 @@ export function drawPart(
       // Sized to the picture's height; stacked from the bottom, earliest above.
       const px = Math.round(height * 0.045);
       const lineHeight = Math.round(px * 1.6);
-      ctx.font = `${px}px ${CAPTION_FONT}`;
+      const upright = `${px}px ${CAPTION_FONT}`;
+      // A thought's own words are in italics (the owner's choice of 4 Dec 2026, D's wording).
+      const italic = `italic ${upright}`;
+      // A line of a caption, starting at `start` in its text, in runs of one font each.
+      const runs = (c: CaptionText, start: number, text: string) => {
+        const cut = Math.min(Math.max((c.thoughtFrom ?? Infinity) - start, 0), text.length);
+        return [
+          { text: text.slice(0, cut), font: upright },
+          { text: text.slice(cut), font: italic },
+        ].filter((r) => r.text !== '');
+      };
+      const widthOf = (r: { text: string; font: string }) => {
+        ctx.font = r.font;
+        return ctx.measureText(r.text).width;
+      };
+      const across = (rs: readonly { text: string; font: string }[]) =>
+        rs.reduce((sum, r) => sum + widthOf(r), 0);
       const bottom = height * 0.92;
       // A caption wider than the picture wraps between words (S1, 3 Dec).
       const most = width * 0.86;
-      const lines = part.captions.flatMap((text) =>
-        wrapWords(text, (t) => ctx.measureText(t).width <= most),
+      const lines = part.captions.flatMap((c) =>
+        wrapWords(c.text, (t, start) => across(runs(c, start, t)) <= most).map(({ line, start }) =>
+          runs(c, start, line),
+        ),
       );
-      lines.forEach((text, i) => {
+      lines.forEach((rs, i) => {
         const y = bottom - (lines.length - 1 - i) * (lineHeight + 4) - lineHeight / 2;
-        const w = Math.min(width * 0.9, ctx.measureText(text).width + px);
+        const total = across(rs);
+        const w = Math.min(width * 0.9, total + px);
         ctx.fillStyle = PANEL;
         ctx.fillRect(width / 2 - w / 2, y - lineHeight / 2, w, lineHeight);
         ctx.fillStyle = WHITE;
-        ctx.fillText(text, width / 2, y, most);
+        if (rs.length === 1) {
+          ctx.font = rs[0]!.font;
+          ctx.fillText(rs[0]!.text, width / 2, y, most);
+          return;
+        }
+        // Upright then italic, side by side, the two centred together and squeezed to fit.
+        const squeeze = Math.min(1, most / total);
+        let x = width / 2 - (total * squeeze) / 2;
+        ctx.textAlign = 'left';
+        for (const r of rs) {
+          const rw = widthOf(r) * squeeze;
+          ctx.fillText(r.text, x, y, rw);
+          x += rw;
+        }
+        ctx.textAlign = 'center';
       });
       return;
     }

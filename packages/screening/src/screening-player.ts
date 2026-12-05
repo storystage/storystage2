@@ -11,7 +11,7 @@
  * measured film played it. So the rough cut sounds as the exported film does, and fast-forward
  * plays nothing.
  */
-import { captionsAt, captionsFor, type Caption } from '@storystage/export';
+import { captionsAt, captionsFor, type Caption, type CaptionText } from '@storystage/export';
 import {
   LiveClock,
   Playback,
@@ -116,8 +116,8 @@ export interface ScreeningState {
   readonly time: Micros;
   readonly playing: boolean;
   readonly error: RoughCutError | null;
-  /** The captions showing now, earliest first. */
-  readonly captions: readonly string[];
+  /** The captions showing now, earliest first; a thought with where its own words start. */
+  readonly captions: readonly CaptionText[];
 }
 
 export class ScreeningPlayer {
@@ -336,8 +336,10 @@ export class ScreeningPlayer {
     speech?.from(t);
   }
 
-  private captionsAt(t: Micros): string[] {
-    return captionsAt(this.captionList, t).map((c) => c.text);
+  private captionsAt(t: Micros): CaptionText[] {
+    return captionsAt(this.captionList, t).map((c) =>
+      c.thoughtFrom === undefined ? { text: c.text } : { text: c.text, thoughtFrom: c.thoughtFrom },
+    );
   }
 
   private set(change: Partial<ScreeningState>): void {

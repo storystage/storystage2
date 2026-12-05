@@ -45,7 +45,11 @@ export function armHang(
     const bones = mesh.skeleton?.bones;
     const indices = bones ? mesh.getVerticesData(VertexBuffer.MatricesIndicesKind) : null;
     const weights = bones ? mesh.getVerticesData(VertexBuffer.MatricesWeightsKind) : null;
-    const boneJoints = bones?.map((b) => carrier(b.getTransformNode()));
+    // By each bone's place in the file's skin, which the vertices name it by: not always its place
+    // in `bones`, as Babylon makes a bone's parent first.
+    const boneJoints = bones
+      ? new Map(bones.map((b) => [b.getIndex(), carrier(b.getTransformNode())] as const))
+      : undefined;
     const own = carrier(mesh);
     for (let i = 0; i < at.length; i++) {
       let joint = own;
@@ -55,7 +59,7 @@ export function armHang(
         for (let k = 0; k < 4; k++)
           if (weights[i * 4 + k]! > most) {
             most = weights[i * 4 + k]!;
-            joint = boneJoints[indices[i * 4 + k]!];
+            joint = boneJoints.get(indices[i * 4 + k]!);
           }
       }
       if (!joint) continue;

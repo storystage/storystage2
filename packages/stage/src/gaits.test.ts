@@ -47,6 +47,16 @@ describe("an animal's own gaits", () => {
     expect(strideSpeed([0.3], 0, 'run')).toBeNull();
   });
 
+  it("can't be timed by a bird's waddle (the owner's choice, 4 Dec)", () => {
+    // GobKit's chick: its feet sweep 8 and 13 mm over a 1.21 s walk, on legs of 6 cm, so it
+    // would have crept 1 m in 25 s. Under a quarter of its legs' length, it's a waddle.
+    expect(strideSpeed([0.008, 0.013], 1.21, 'walk', 0.06)).toBeNull();
+    // A stride of a quarter of its legs' length or more is timed by its feet.
+    expect(strideSpeed([0.015, 0.015], 1.21, 'walk', 0.06)).toBeCloseTo(0.015 / (0.65 * 1.21), 9);
+    // Any other model has no leg length here: a cat's short stride is a stride (Stripe's).
+    expect(strideSpeed([0.023, 0.025], 1, 'walk')).toBeCloseTo(0.024 / 0.65, 9);
+  });
+
   it('stand with their idle, and walk with their walk keeping pace with the ground', () => {
     const t = timeline({
       walk: { clip: 'walk', speed: 0.5 },
