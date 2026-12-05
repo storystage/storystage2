@@ -8,8 +8,6 @@ order: 16
 
 Teachers set up the class on each device in **Settings › Class set-up**. Changes save as you make them.
 
-**[Screenshot to come: the page as built. The mock-up (screen 11) showed class settings that, for now, the school lock sets instead (below).]**
-
 | Part | What it's for |
 |---|---|
 | **Pupils and folders** | The class list, and each pupil's own folder of films |
@@ -17,6 +15,9 @@ Teachers set up the class on each device in **Settings › Class set-up**. Chang
 | **Collect and hand back** | Moving the class's work between devices, or keeping a copy |
 | **The Prompter's use today** | How many requests each pupil has made today, against the daily limit |
 | **Study** | Only in pilot schools taking part in the editor study |
+| **The bin** | Films moved to the bin, and the films of pupils removed. Only the teacher sees it |
+
+![Settings › Class set-up: pupils and folders, class models, collect and hand back, and the bin](../screenshots/class-set-up.png)
 
 ## Pupils and their folders
 

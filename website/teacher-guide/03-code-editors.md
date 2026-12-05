@@ -14,7 +14,7 @@ StoryStage has two code editors. They show **the same code** in two ways, and le
 | **Good for** | Learners who know block coding already | Seeing the structure of a program, and longer programs |
 | **Both** | Drag and drop, so no typing errors; full keyboard control; the same actions, loops and events | |
 
-![The Tiles editor, with "do together" making the owl speak while the key moves](../../docs/design/direction-a/screenshots/04-tiles-editor.png)
+![The Tiles editor with the owl's code for frame 1.1: frame a wide shot, spread wings, move to the key](../screenshots/tiles.png)
 
 The first time a learner switches, StoryStage explains that the program stays the same, "like one story in a picture book or a chapter book". The school sets the **default editor**, and can **lock** it so pupils can't switch ([Class set-up](06-class-set-up.md)).
 

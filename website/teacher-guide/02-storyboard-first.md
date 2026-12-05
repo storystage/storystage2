@@ -14,7 +14,7 @@ In StoryStage, **a scene's code stays closed until the scene has been storyboard
 
 Until then, the Production stage says, in plain words, what is still to do, with a button to **Go to the Storyboard**.
 
-![The Production stage before the storyboard is ready, with the Code editor closed and a note saying what is left to plan](../../docs/design/direction-a/screenshots/light/02c-code-editor-closed-light-1366x768.png)
+![The Production stage before the storyboard is ready: a note saying to add a scene in the Storyboard, and a Go to the Storyboard button](../screenshots/code-not-yet.png)
 
 ## Why
 

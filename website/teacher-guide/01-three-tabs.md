@@ -10,7 +10,7 @@ StoryStage has three tabs, always in the same order along the top. They follow h
 
 ## Storyboard: plan the film
 
-![The Storyboard, with scene cards, a sketched frame, shot controls and the script](../../docs/design/direction-a/screenshots/01-storyboard.png)
+![The Storyboard for The Owl and the Key: the title, logline and arc, scene cards with their frames, the sketches to draw with, and the script](../screenshots/storyboard.png)
 
 Learners:
 
@@ -24,7 +24,7 @@ Backstage sits on the left, so learners can find the characters, props and scene
 
 ## Production stage: build and code each frame
 
-![The Production stage: the scene view, the Blocks editor, and the Prompter's plan](../../docs/design/direction-a/screenshots/02-production-stage-blocks.png)
+![The Production stage: the owl in her forest on the stage, the camera controls, and the objects in the scene](../screenshots/production-stage.png)
 
 Learners:
 
@@ -39,7 +39,7 @@ Each frame shows its progress as a word and an icon: **Planned** (it has a story
 
 ## Screening room: watch, check, share
 
-![The Screening room: the player, the running order, and the comparison with the storyboard](../../docs/design/direction-a/screenshots/03-screening-room.png)
+![The Screening room: the player, the running order, and a frame's sketch beside its film still](../screenshots/screening-room.png)
 
 Learners watch the rough cut of the whole film, with its voices and music, compare each frame with its storyboard, run the **automatic check**, and **export** an MP4 film. [The Screening room](04-screening-room.md)
 

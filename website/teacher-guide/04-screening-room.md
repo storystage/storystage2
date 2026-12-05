@@ -24,7 +24,7 @@ The **automatic check** compares every frame with its storyboard and says, in pl
 - the shot (Wide, Medium or Close-up), and the length;
 - whether each scripted line has a block that says it.
 
-![The automatic check: a grid of frames, with two flagged to look at](../../docs/design/direction-a/screenshots/08-automatic-check.png)
+![The automatic check in the Screening room: frame 1.1's sketch beside its film still, and the result: every frame matches its storyboard](../screenshots/automatic-check.png)
 
 Each result is **Matches** or **Look at**. A "Look at" flag links to the block and to the sketch, and learners can fix it or **Keep it**: flags are advice, not rules. The check needs no Prompter and no internet, so it works in every version.
 
@@ -43,7 +43,7 @@ The Screening room has **notes**: pairs can watch each other's films and leave a
 - the **soundtrack**: voices, music and sound effects, at the film's three volumes, with music quieter under speech ([Sound and voices](11-sound-and-voices.md));
 - **credits**, filled in automatically: the learners' credits, and the makers of every model and sound that needs crediting.
 
-![Exporting a film, with the title card, credits and progress](../../docs/design/direction-a/screenshots/09-export.png)
+![Export film: the title card, the line under the title, captions on the picture, and 720p or 1080p](../screenshots/export-film.png)
 
 Export runs in the background, and learners can keep working.
 

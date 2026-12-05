@@ -36,7 +36,7 @@ If the class allows imports (**Teacher only** by default), a 3D file (glTF, GLB,
 | I made it | Your own work | No limits |
 | Not sure | We don't know | Kept in class; **public export is blocked** |
 
-![The import report: the model made lighter, its skeleton mapped, and its licence chosen](../../docs/design/direction-a/screenshots/07-backstage-import-report.png)
+![The import report for a model of a dog: what Backstage did, its skeleton mapped so it can walk, and the credit line made from its licence](../screenshots/import-report.png)
 
 Imported models stay in the class's Backstage on that device (**Class models**, in [Class set-up](06-class-set-up.md#class-models)), never in StoryStage's own catalogue. A learner's own import stays theirs until the teacher chooses **Make it the class's**.
 
