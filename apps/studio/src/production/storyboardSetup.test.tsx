@@ -51,6 +51,7 @@ const CATALOGUE = [
   item('kaykit/Biped/knight', 'cast', 'Biped', 'Knight'),
   item('kaykit/Flyer/owl', 'cast', 'Flyer', 'Owl'),
   item('kaykit/Ground/forest', 'backdrops', 'Ground', 'Forest floor'),
+  { ...item('example/Flyer/penguin', 'cast', 'Flyer', 'Penguin'), defaultSize: { height: 0.7 } },
 ];
 const models: ModelSourceHandle = {
   source: {} as ModelSource,
@@ -223,6 +224,34 @@ describe('Set up this scene from your storyboard? (WP10.10)', () => {
     expect(
       screen.getByText('Everything the storyboard shows is on the stage already.'),
     ).toBeTruthy();
+  });
+
+  it('doesn’t offer the camera on its own, but Set up from storyboard does', async () => {
+    // Everything frame 1.1 shows is on the stage, but the penguin, three times its size, fills
+    // too much of the wide shot: as a story starter's first scene can, its code moving the camera.
+    const user = userEvent.setup();
+    const big: Production = {
+      ...example,
+      scenes: example.scenes.map((s, i) =>
+        i === 0
+          ? {
+              ...s,
+              setup: {
+                ...s.setup,
+                objects: s.setup.objects.map((o) =>
+                  o.id === 'penguin'
+                    ? { ...o, transform: { ...o.transform, scale: { x: 3, y: 3, z: 3 } } }
+                    : o,
+                ),
+              },
+            }
+          : s,
+      ),
+    };
+    stage(big);
+    expect(offer()).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Set up from storyboard' }));
+    expect(within(offer()!).getByText('Further back, for the wide shot')).toBeTruthy();
   });
 
   it('offers nothing on a film that can’t be changed', async () => {
