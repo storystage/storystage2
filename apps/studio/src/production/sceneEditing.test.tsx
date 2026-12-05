@@ -347,6 +347,36 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     expect(setupOf(studio()).markers.map((m) => m.id)).toEqual(['marker1']);
   });
 
+  it('keeps a marker added far back where it is, past the boxes’ limits (S3’s #1068)', async () => {
+    const user = userEvent.setup();
+    const { fake, studio } = await stage();
+    // Zoom out can now stand 1 km back from a life-size pyramid, and a marker keeps that view.
+    await user.click(screen.getByRole('radio', { name: 'Look around' }));
+    const far: Transform = { ...fake().viewTransform(), position: { x: 900, y: 300, z: -700 } };
+    act(() => fake().moveView(far));
+    await user.click(screen.getByRole('button', { name: 'Add a marker here' }));
+    const at = () => setupOf(studio()).markers[0]!.transform.position;
+    expect(at()).toEqual({ x: 900, y: 300, z: -700 });
+    // Going through its boxes changes nothing: none is pulled back to its limit.
+    await user.click(screen.getByRole('textbox', { name: 'x (m)' }));
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(at()).toEqual({ x: 900, y: 300, z: -700 });
+    expect(studio().undoLabel).toBe('Add marker1');
+    // A step goes on from where it is, not from the limit, so it can be brought in by steps; nothing
+    // takes it further out, and a typed value still keeps within the limits.
+    await user.click(screen.getByRole('textbox', { name: 'x (m)' }));
+    await user.keyboard('{ArrowDown}');
+    expect(at().x).toBeCloseTo(899.9, 6);
+    await user.keyboard('{ArrowUp}');
+    expect(at().x).toBeCloseTo(899.9, 6);
+    await user.clear(screen.getByRole('textbox', { name: 'y (m)' }));
+    await user.type(screen.getByRole('textbox', { name: 'y (m)' }), '4000');
+    await user.tab();
+    expect(at().y).toBe(300);
+  });
+
   it('undoes and redoes the stage’s steps by its buttons and by Ctrl+Z, saying what (7.5)', async () => {
     const user = userEvent.setup();
     const { studio, onAnnounce } = await stage();

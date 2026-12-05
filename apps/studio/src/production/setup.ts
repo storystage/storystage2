@@ -44,9 +44,20 @@ export const FIELD_LIMITS: Record<SetupField, { min: number; max: number; step: 
   size: { min: 0.1, max: 10, step: 0.1 },
 };
 
-/** A transform with one field set, kept within its limits. */
-export function withField(t: Transform, field: SetupField, value: number): Transform {
+/**
+ * A field's limits for a transform: `FIELD_LIMITS`, widened to take in the value it has. A marker
+ * added where the view is can be further off than the boxes go (Zoom out stands back from a big
+ * thing, S3's #1068); it stays there, and a step goes on from it, but a typed value keeps within.
+ */
+export function limitsOf(t: Transform, field: SetupField): { min: number; max: number } {
   const { min, max } = FIELD_LIMITS[field];
+  const now = fieldOf(t, field);
+  return { min: Math.min(min, now), max: Math.max(max, now) };
+}
+
+/** A transform with one field set, kept within its limits (`limitsOf`). */
+export function withField(t: Transform, field: SetupField, value: number): Transform {
+  const { min, max } = limitsOf(t, field);
   const v = Math.min(max, Math.max(min, value));
   switch (field) {
     case 'x':

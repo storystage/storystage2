@@ -22,6 +22,7 @@ import { Button, NeutralNote } from '@storystage/ui';
 import {
   FIELD_LIMITS,
   fieldOf,
+  limitsOf,
   nudgeObject,
   removeMarker,
   withField,
@@ -254,8 +255,8 @@ export function ObjectsPanel({
               key={`${entry.key}-${field}`}
               className="pr-number"
               value={fieldOf(entry.transform, field)}
-              minValue={FIELD_LIMITS[field].min}
-              maxValue={FIELD_LIMITS[field].max}
+              minValue={limitsOf(entry.transform, field).min}
+              maxValue={limitsOf(entry.transform, field).max}
               step={FIELD_LIMITS[field].step}
               isDisabled={readOnly}
               formatOptions={{ maximumFractionDigits: 3 }}
