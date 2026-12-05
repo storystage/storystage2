@@ -208,7 +208,7 @@ picture: automatic-check.png
 > Answers (what the check might say in the trial, and the fix):
 > "Minotaur faces the camera; your sketch has it facing left": put Minotaur turn to face Theseus in the do together, near the start.
 > "Theseus walks off camera during this frame": make the move smaller, such as move toward Minotaur by 1 instead of 4.
-> "Theseus's words aren't the same as line 3 in the script": in the speak line block, choose the line from the script, so the words match.
+> "Theseus's words aren't the same as line 2.3 in the script": in the speak line block, choose the line from the script, so the words match.
 > "This frame lasts 11 seconds; you planned 5": fine if it looks right. Change the frame's seconds in the storyboard to match.
 > Watch for: groups who change the storyboard to match a mistake in the code. Either can be right, but they should say which one they meant.
 

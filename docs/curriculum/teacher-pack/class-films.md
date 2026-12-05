@@ -2,7 +2,7 @@
 
 The ready-made films for the teacher pack (16.9, decision 0077). D specifies each film here; S4 builds them with the starter builder (`tools/starters`), and D checks each one in the app. They are made **before** the use cases are reviewed with teachers (16.6), at the owner's request (5 Dec 2026), and change when the use cases change: edit this page first, then rebuild.
 
-- **What a class film is:** a `.storystage` file a teacher opens with **Open a film…** and shares with the class. Class films are **not** story starters: they don't appear in New film.
+- **What a class film is:** a `.storystage` file a teacher opens with **Open a copy…** (in the Film menu) and shares with the class. Class films are **not** story starters: they don't appear in New film.
 - **Where they go:** `docs/curriculum/teacher-pack/class-films/`, one `.storystage` file each, made by `pnpm starters:build`, which builds the story starters and the class films. The website's teacher-pack page links to each.
 - **Words:** every caption, line and reply below is final wording. Keep the curly apostrophes the builder adds (`typeset`).
 - **Staging:** as the starters (`tools/starters/README.md`): turn 180 to face the camera, the cast at a size a 6-year-old can read on a projector. A film has camera blocks only where its code below says so (the pigs' scene 1, the Gate); elsewhere it is seen from the scene's own camera, as a learner's film would be.
@@ -238,3 +238,15 @@ Open each file in the app (the Windows app, then the browser build), and for eac
 - the `-to-code` films have no blocks, and the films open with no warnings.
 
 Record each check in the teacher pack's README.
+
+### Checked, 5 Dec 2026 (D)
+
+In the browser build at 8bbd3bc, the nine files as merged in #1081, each opened with **Open a copy…**. The Windows app's check is still to do.
+
+- All nine open with no warnings, and their storyboards read as the tables above. The pigs' films use the Traditional tale arc.
+- **Check against the storyboard** is clean on every frame of the six finished films, and in `-bug-turn` it finds only "Frame 1.2: Fox faces left; your sketch has it facing right".
+- The `-to-code` films have no blocks in any scene. Fox and Rabbit's keeps the rabbit's `hop`, as specified. Checked as they are, they flag every frame (0 seconds, lines never said), which is right for a film with no code.
+- In `-bug-sound`, the thump plays before the hop, inside the count.
+- `the-gate`: keys 1 to 6 get "Higher!", 7 gets "Right! You took 7 guesses." and goes to the end scene (the secret is random; it was 7 on that run). `the-gate-local-count` says "1" before every reply, "Higher!" or "Lower!" around 7, and "Right!" on 7, with no **go to**.
+- `answer-back-demo`: clicking the gatekeeper gets "Who goes there?", and the traveller "Only me, a traveller!".
+- The pigs' scene 3 in `-to-code` is empty, and **Set up from storyboard** places the pig, the straw house and the wolf as in frame 3.1. It names them after their models (`pig`, `roundhouseSimple`, `wolf`), and objects can't be renamed, so Lesson 3's slides use `pig`. The other scenes' pigs are `mum`, `pip`, `pod` and `peg`.

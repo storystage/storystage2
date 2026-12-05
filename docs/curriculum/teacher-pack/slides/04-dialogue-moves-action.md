@@ -150,7 +150,7 @@ picture: storyboard.png
 > Then rehearse with eyes open: does the gesture land with the line? Then check each scene against the storyboard.
 > Answer: the pause is in the right place when it comes straight after "You took it." and before "I didn't.", and lasts long enough to feel uncomfortable: about 1 to 3 seconds. Much longer, and it sounds as if the film has stopped. To fix it, change the seconds in the wait block, or move the block.
 > Answer (eyes open): the gesture lands when Sam's head turns just before, or as, he says "I didn't." If it comes after the line, move the block up, or put both inside a do together.
-> Answers (what Check against the storyboard might say, and the fix): "This frame lasts 9 seconds; you planned 5": pauses add time, so if it looks right, change the frame's seconds in the storyboard. "Sam's words aren't the same as line 4 in the script": in the speak line block, choose the line from the script, so the words match.
+> Answers (what Check against the storyboard might say, and the fix): "This frame lasts 9 seconds; you planned 5": pauses add time, so if it looks right, change the frame's seconds in the storyboard. "Sam's words aren't the same as line 2.4 in the script": in the speak line block, choose the line from the script, so the words match.
 > Watch for: pairs who only rehearse with eyes open. Listening is how you judge timing.
 
 ## lesson | Lesson 4: feedback and the final cut

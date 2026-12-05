@@ -140,7 +140,7 @@ picture: automatic-check.png
 > Answers (what the check might say, and the fix):
 > "soldier faces away; your sketch has it facing the camera": turning to the oven turned his back to us. Move the oven to the side, so he is side-on when he faces it, or change the sketch to match.
 > "soldier walks off camera during this frame": the oven is out of the shot. Move the oven closer, or move the camera.
-> "soldier's words aren't the same as line 1 in the script": in the speak line block, choose the line from the script, so the words match.
+> "Soldier's words aren't the same as line 1.1 in the script": in the speak line block, choose the line from the script, so the words match.
 > "oven is on screen, but not in your sketch": add the oven's sketch to the frame, so the plan shows it too.
 
 ## lesson | Lesson 3: then and now

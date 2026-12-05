@@ -10,7 +10,7 @@ The storyboard is the plan. We write code to make each scene match it, test it, 
 
 > Timing: 2 minutes. Use case 2 is three lessons of 45 to 60 minutes, in pairs, one device each.
 > Before the first lesson: share the class film fox-and-rabbit-to-code.storystage with every pair. It has three scenes, two characters in each, a finished storyboard and script, and no code. Every pair codes the same storyboard, so the class can compare.
-> Your model answer for every lesson is the finished film, fox-and-rabbit.storystage. Open it with Open a film… on the board computer before you start. For Lesson 3, have the two bugged films ready too: fox-and-rabbit-bug-turn.storystage and fox-and-rabbit-bug-sound.storystage.
+> Your model answer for every lesson is the finished film, fox-and-rabbit.storystage. Open it with Open a copy… in the Film menu on the board computer before you start. For Lesson 3, have the two bugged films ready too: fox-and-rabbit-bug-turn.storystage and fox-and-rabbit-bug-sound.storystage.
 > Say: "Real film makers plan their film first. Today the plan is ready for you. Your job is to write the code that makes the film match the plan, test it, and fix what doesn't match."
 > The story: a hungry fox wants the rabbit's carrot, but the rabbit is too quick for him, and in the end they share it.
 
@@ -117,7 +117,7 @@ picture: automatic-check.png
 > "Fox faces left; your sketch has it facing right": the turn to face block is missing, or it turns the fox to something other than the rabbit. Make it "fox turn to face rabbit".
 > "Rabbit faces the camera; your sketch has it facing left": the rabbit's turn is missing from frame 1.3. Add "rabbit turn to face fox" before her speak line.
 > "Fox walks off camera during this frame": the fox moved too far, for example move forward with a big number. Use "fox move to bush" instead.
-> "Rabbit's words aren't the same as line 2 in the script": the words were typed by hand. In the speak line block, choose the line from the script.
+> "Rabbit's words aren't the same as line 1.2 in the script": the words were typed by hand. In the speak line block, choose the line from the script.
 > With all five blocks right, the check finds nothing to fix in scene 1.
 > Watch for: pairs who change the storyboard to match a mistake in the code. Here the storyboard is the plan, so the code changes.
 

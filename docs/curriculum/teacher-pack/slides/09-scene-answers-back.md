@@ -10,7 +10,7 @@ The viewer takes part: a gatekeeper thinks of a number, the viewer guesses with 
 
 > Timing: 2 minutes. Use case 9 is three lessons of 50 to 60 minutes, in pairs.
 > A scene that answers back waits for the viewer in Rehearse and in the Screening room; an exported film can't. Play the films in class.
-> Before the first lesson: open the three class films on the board computer with Open a film…. answer-back-demo.storystage is Lesson 1's demonstration. the-gate-local-count.storystage is Lesson 3's bug. the-gate.storystage is the finished game, and your model answer for every lesson.
+> Before the first lesson: open the three class films on the board computer with Open a copy… in the Film menu. answer-back-demo.storystage is Lesson 1's demonstration. the-gate-local-count.storystage is Lesson 3's bug. the-gate.storystage is the finished game, and your model answer for every lesson.
 > Say: "Most films just play. Today we make a film that waits for you. You press a key, and the film answers back."
 > Number keys are single digits, so the gatekeeper's number runs from 1 to 9. The gatekeeper can be any character: a troll at a bridge, a sphinx, a robot guard. The class film uses a robot guard.
 
