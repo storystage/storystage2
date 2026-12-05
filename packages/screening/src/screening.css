@@ -238,6 +238,11 @@
   min-width: 0;
   overflow-y: auto;
 }
+/* Export film's bar: the rough cut's own sides, so the button lines up with the player. */
+.sr-tab-bar {
+  display: flex;
+  padding: 14px 16px 0;
+}
 .sr-side {
   --ss-surface: var(--ss-panel-1);
   display: flex;
