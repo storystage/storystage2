@@ -515,7 +515,10 @@ export function ProductionStage({
   const newCast = offered
     ? plan.filter((x) => x.kind === 'object' && x.section === 'cast' && !offered.has(modelKey(x)))
     : [];
-  const offer = plan.length > 0 && (!offered || asking === scene) ? plan : newCast;
+  // Offered unasked only for something the stage doesn't have (07-ux section 4): the camera alone
+  // waits for Set up from storyboard, as a coded film's first shot often moves it (a story starter's).
+  const lacks = plan.some((x) => x.kind !== 'camera');
+  const offer = asking === scene || (!offered && lacks) ? plan : newCast;
   const again = offer === newCast;
   const answer = () => {
     if (!studio || scene === null) return;
