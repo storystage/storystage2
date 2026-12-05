@@ -75,6 +75,50 @@ test('below 1024 px the studio asks for more room (decision 0033)', async ({ pag
   expect(await seriousIssues(page)).toEqual([]);
 });
 
+// From 1024 × 768, the narrowest the studio opens (an older iPad, landscape), to an iPad's 1180 × 820,
+// each tab's toolbar keeps its buttons apart and their words inside them.
+for (const [width, height] of [
+  [1024, 768],
+  [1180, 820],
+] as const)
+  test(`at ${width} px the toolbars’ buttons neither overlap nor spill their words`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await expect(page.getByRole('tab', { name: 'Storyboard' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const problems = [...(await toolbarProblems(page))];
+    await page.getByRole('tab', { name: 'Production stage' }).click();
+    await expect(page.getByRole('toolbar').first()).toBeVisible();
+    problems.push(...(await toolbarProblems(page)));
+    expect(problems).toEqual([]);
+  });
+
+async function toolbarProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    for (const bar of document.querySelectorAll('[role=toolbar]')) {
+      const buttons = [...bar.querySelectorAll('button')].filter((b) => b.offsetParent !== null);
+      const boxes = buttons.map((b) => ({ b, r: b.getBoundingClientRect() }));
+      for (const { b, r } of boxes) {
+        const name = b.textContent?.trim() ?? '';
+        if (b.scrollWidth > b.clientWidth + 1) found.push(`"${name}" spills its words`);
+        for (const { b: c, r: q } of boxes)
+          if (
+            b !== c &&
+            r.left < q.left &&
+            r.right > q.left + 1 &&
+            r.top < q.bottom &&
+            q.top < r.bottom
+          )
+            found.push(`"${name}" overlaps "${c.textContent?.trim()}"`);
+      }
+    }
+    return found;
+  });
+}
+
 // 07-ux §1.3 and §4: every control is at least 44 × 44 px, more than the 24 px axe checks for.
 test('every control is at least 44 × 44 px', async ({ page }) => {
   await openComponents(page);
