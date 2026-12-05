@@ -30,7 +30,7 @@ The browser version is the same StoryStage, run from this website: the Storyboar
 
 Work in the browser version is kept in the browser until it's saved to a file. On a shared computer, save it before you go: StoryStage shows a reminder until you do.
 
-![The Production stage in the browser version, with a note that the Prompter isn't part of it](../docs/design/direction-a/screenshots/12b-production-stage-browser.png)
+![The Production stage in the browser version, with a note that the Prompter isn't part of it](screenshots/production-stage-browser.png)
 
 ## For schools
 
