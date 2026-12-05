@@ -83,6 +83,22 @@ describe('the arc (10.2)', () => {
     expect(fivePart.parts).toEqual(['setup', 'conflict', 'challenge', 'climax', 'resolution']);
   });
 
+  it('has the four class arcs the owner chose (25 Oct), by id, recount held', () => {
+    // docs/curriculum/arc-templates.md: part ids are kept, so a film opens in any language (0040).
+    expect(ARC_TEMPLATES.slice(3)).toEqual([
+      {
+        template: { curriculum: 'tale' },
+        parts: ['onceUponATime', 'problem', 'tries', 'itWorks', 'happyEnding'],
+      },
+      { template: { curriculum: 'myth' }, parts: ['call', 'journey', 'trial', 'return'] },
+      { template: { curriculum: 'scene' }, parts: ['entrance', 'clash', 'turningPoint', 'exit'] },
+      {
+        template: { curriculum: 'explain' },
+        parts: ['question', 'whatWeSee', 'whyItHappens', 'soWhat'],
+      },
+    ]);
+  });
+
   it('keeps a card’s part only if the new arc has a part of that name', () => {
     const p = exampleProduction();
     const withSetup = setCardArcPart(setArc(p, fivePart), sceneId('s1'), 'setup');

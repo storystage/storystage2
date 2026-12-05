@@ -43,8 +43,12 @@ test('M4: a film planned in the Storyboard by keyboard opens its Code editor', a
   await expect(addScene).toBeDisabled();
   await page.getByRole('textbox', { name: 'Logline' }).fill('A shy owl must find a lost key.');
   await page.getByRole('textbox', { name: 'Synopsis' }).fill('The owl finds the key, and home.');
-  await choose(page, 'Arc', '5-part');
-  await expect(page.getByRole('radio', { name: '5-part' })).toBeChecked();
+  // The Arc menu (the owner's choice of 5 Dec): any story's arcs, then the class arcs.
+  const arc = page.getByRole('button', { name: /Arc$/ });
+  await arc.click();
+  await page.getByRole('option', { name: '5-part' }).click();
+  await expect(arc).toContainText('5-part');
+  await expect(page.getByText('Setup · Conflict · Challenge · Climax · Resolution')).toBeVisible();
   await addScene.click();
 
   // A scene with no heading and no frame: the Code editor stays closed, and says why.
@@ -57,10 +61,10 @@ test('M4: a film planned in the Storyboard by keyboard opens its Code editor', a
 
   // The scene card: heading, its part of the arc, and how it ends.
   await page.getByRole('textbox', { name: 'Heading' }).fill('Forest, night');
-  await page.getByRole('radiogroup', { name: 'Part of the arc' }).locator('label').nth(1).click();
-  await expect(
-    page.getByRole('radiogroup', { name: 'Part of the arc' }).getByRole('radio').nth(1),
-  ).toBeChecked();
+  const part = page.getByRole('button', { name: /Part of the arc$/ });
+  await part.click();
+  await page.getByRole('option', { name: 'Setup' }).click();
+  await expect(part).toContainText('Setup');
   await choose(page, 'Ends with', 'Fade to black');
   await expect(page.getByRole('radio', { name: 'Fade to black' })).toBeChecked();
 

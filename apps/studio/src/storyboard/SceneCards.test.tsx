@@ -70,10 +70,13 @@ describe('a scene’s card (10.3)', () => {
   it('puts a scene in a part of the arc, or none', async () => {
     const user = userEvent.setup();
     render(<App start={exampleProduction()} />);
-    await user.click(screen.getByRole('radio', { name: 'Middle' }));
+    const part = () => screen.getByRole('button', { name: /Part of the arc$/ });
+    await user.click(part());
+    await user.click(screen.getByRole('option', { name: 'Middle' }));
     expect(sceneRows()[0]!.textContent).toContain('Middle');
     expect(undo().textContent).toBe('Undo: Put scene 1 in Middle');
-    await user.click(screen.getByRole('radio', { name: 'None' }));
+    await user.click(part());
+    await user.click(screen.getByRole('option', { name: 'None' }));
     expect(undo().textContent).toBe('Undo: Take scene 1 out of the arc');
   });
 
