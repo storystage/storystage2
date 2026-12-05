@@ -35,11 +35,11 @@ We make a short film that explains why we have day and night, with a model of th
 3. Why it happens: the Earth turns.
 4. What it means: where it's day, and where it's night.
 
-> These are the Explain how it works template's parts. If your StoryStage doesn't offer the template yet, choose Free and add four scene cards.
+> These are the Explain how it works arc's parts. It is in the Arc menu, under From class.
 
 ## steps | Storyboard it
 
-1. Choose the Explain how it works template.
+1. Choose Explain how it works from the Arc menu.
 2. Write a scene card for each part.
 3. Make the frames: where is the camera? Where are the Sun and the Earth?
 

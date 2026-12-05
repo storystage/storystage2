@@ -24,7 +24,7 @@ Twenty to forty lines with two or three characters and a clear turning point: fo
 ## Lesson 1: read the scene
 
 1. Read the scene aloud in role. Mark the entrance, the clash, the turning point and the exit.
-2. Choose the **A scene from a play** template and put the lines into the four parts.
+2. Choose **A scene from a play** from the **Arc** menu and put the lines into the four parts.
 3. Each pair in a shared scene picks a different interpretation (Lady Macbeth is in control; Lady Macbeth is desperate) and writes it as one sentence.
 
 ## Lesson 2: storyboard the interpretation

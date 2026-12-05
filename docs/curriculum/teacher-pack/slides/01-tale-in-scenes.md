@@ -39,14 +39,14 @@ We retell a tale we know as a short film, then make the characters move and spea
 4. It works! How is the problem solved?
 5. Happily ever after: what is different now?
 
-> These are the Traditional tale template's parts, with the question StoryStage asks for each.
-> If your StoryStage doesn't offer Traditional tale yet, choose 5-part: its parts are in the same order.
+> These are the Traditional tale arc's parts. StoryStage shows each part's question under it on the scene card.
+> Traditional tale is in the Arc menu, under From class.
 
 ## steps | Our class film
 
 1. Write the title.
 2. Write the logline: one sentence about the story.
-3. Choose the Traditional tale template.
+3. Choose Traditional tale from the Arc menu.
 
 picture: storyboard.png
 
@@ -57,13 +57,13 @@ picture: storyboard.png
 
 ## steps | Your turn
 
-1. Make your film: title, logline, template.
+1. Make your film: title, logline, arc.
 2. Add a scene card for each part.
 3. Give each scene a heading: the place and the time.
 
 "The wood, morning"
 
-> Pairs make their own production. Support: set up the scene cards in advance, or use three scenes (the 3-part template) instead of five.
+> Pairs make their own production. Support: set up the scene cards in advance, or use three scenes (the 3-part arc) instead of five.
 
 ## lesson | Lesson 2: frames and lines
 

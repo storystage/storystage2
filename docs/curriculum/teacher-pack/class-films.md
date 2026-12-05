@@ -26,7 +26,7 @@ The ready-made films for the teacher pack (16.9, decision 0077). D specifies eac
 - **speak line.** Use cases 1 and 2 teach the **speak line** block (`Model.speakLine`), so the check can match each spoken line to the script ("Pip says line 3.2 as written"). The finished films speak their script lines with it. **say** is only for words that aren't in the script: the wolf's "Huff!", the gatekeeper's replies.
 - **play.** A sound from the shelf (`Thing.playAudio`), by Backstage id.
 - **Music**, where marked: a cue in the scene's Sound view, faded out at the end. Leave it out if the builder can't add cues yet, and say so.
-- **A curriculum arc.** Use case 1's films use the Traditional tale template (`{ curriculum: 'tale' }`, part ids as in `docs/curriculum/arc-templates.md`). The app doesn't offer the curriculum templates yet (asked of S5 on 5 Dec 2026). Until it does, build use case 1's films on the 5-part template, with the parts in this table, and change them when the tale template lands.
+- **A curriculum arc.** Use case 1's films use the Traditional tale template (`{ curriculum: 'tale' }`, part ids as in `docs/curriculum/arc-templates.md`). The studio offers it in the Arc menu from #1072; the production format already allowed `{ curriculum: id }`, so the builder writes it as it is.
 
   | Tale part (`tale`) | Until then (`fivePart`) |
   |---|---|

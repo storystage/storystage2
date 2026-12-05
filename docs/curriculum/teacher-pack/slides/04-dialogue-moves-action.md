@@ -17,7 +17,7 @@ We write a story where every line shows a character or moves the story on, then 
 - pause: a silence that makes a moment matter
 - feedback: a note that helps someone improve their work
 
-> Use case 4, four lessons of 50 to 60 minutes, in pairs. The 5-part template.
+> Use case 4, four lessons of 50 to 60 minutes, in pairs. The 5-part arc.
 
 ## lesson | Lesson 1: two characters who want different things
 
@@ -36,7 +36,7 @@ We write a story where every line shows a character or moves the story on, then 
 
 picture: storyboard.png
 
-> The 5-part template: set-up, conflict, challenge, climax, resolution.
+> The 5-part arc: set-up, conflict, challenge, climax, resolution.
 
 ## lesson | Lesson 2: lines with a job
 
@@ -111,4 +111,4 @@ picture: screening-room.png
 - I can choose a voice, a pause and a gesture, and say why.
 - I can change my film because of feedback.
 
-> Support: the 3-part template and two characters, with sentence starters for lines.
+> Support: the 3-part arc and two characters, with sentence starters for lines.

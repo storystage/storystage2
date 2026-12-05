@@ -31,11 +31,11 @@ We stage one short scene from a play twice, with different choices, and compare 
 3. Turning point: where does it change?
 4. Exit: how does it end, and what has changed?
 
-> These are the A scene from a play template's parts. If your StoryStage doesn't offer the template yet, choose Free and add four scene cards. Read the scene aloud in role first and mark the four parts.
+> These are the A scene from a play arc's parts. It is in the Arc menu, under From class. Read the scene aloud in role first and mark the four parts.
 
 ## steps | Put the lines into the parts
 
-1. Choose the A scene from a play template.
+1. Choose A scene from a play from the Arc menu.
 2. Put the play's lines into the four parts.
 3. The words stay the playwright's.
 

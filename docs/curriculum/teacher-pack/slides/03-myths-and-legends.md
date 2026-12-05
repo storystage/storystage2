@@ -32,7 +32,7 @@ We retell, or invent, a myth or legend as a quest in four parts, with a hero who
 3. The trial: what is the hardest test?
 4. The return: what do they bring back? How have they changed?
 
-> These are the Myth, legend or quest template's parts and questions. If your StoryStage doesn't offer the template yet, choose Free and add four scene cards.
+> These are the Myth, legend or quest arc's parts and questions. It is in the Arc menu, under From class.
 
 ## ask | Read the myth. Where does each part begin?
 
@@ -41,7 +41,7 @@ We retell, or invent, a myth or legend as a quest in four parts, with a hero who
 ## steps | Plan your film
 
 1. Write the logline in one sentence.
-2. Choose the Myth, legend or quest template.
+2. Choose Myth, legend or quest from the Arc menu.
 3. Add a scene card for each part, with a heading.
 
 picture: storyboard.png
