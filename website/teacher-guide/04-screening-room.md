@@ -47,6 +47,10 @@ The Screening room has **notes**: pairs can watch each other's films and leave a
 
 Export runs in the background, and learners can keep working.
 
+In Chrome and Edge, once the film is made, StoryStage asks where to keep it: the film and its two caption files go in one folder. Videos is a good place. The browser won't save straight into Documents, Desktop or Downloads, so learners choose a folder inside one of those, or make a new one.
+
+![The film is made: Choose a folder… for the film and its two caption files](../screenshots/export-folder.png)
+
 - **Names in credits:** use first names or initials, as your school's policy allows. Sharing a film outside school follows your school's consent arrangements.
 - **Licences can block public export.** If a film uses an imported model or sound with a non-commercial licence, or one marked "not sure", StoryStage allows it in class but blocks export for public sharing, and says why. [Backstage and licences](07-backstage-and-licences.md)
 
