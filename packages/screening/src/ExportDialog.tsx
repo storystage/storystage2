@@ -208,7 +208,11 @@ export function ExportDialog(props: ExportDialogProps) {
         )}
         {job.kind === 'unsaved' && (
           <NeutralNote>
-            <span role="status">{words.t('export.unsaved', { name: job.name })}</span>
+            {job.words ? (
+              <span role="alert">{job.words}</span>
+            ) : (
+              <span role="status">{words.t('export.unsaved', { name: job.name })}</span>
+            )}
           </NeutralNote>
         )}
         {job.kind === 'refused' && (
@@ -233,9 +237,20 @@ export function ExportDialog(props: ExportDialogProps) {
               </Button>
             </>
           ) : job.kind === 'unsaved' ? (
-            <Button variant="primary" icon="download" onPress={props.onSaveAgain}>
-              {words.t('export.saveAgain')}
-            </Button>
+            <>
+              <Button variant="primary" icon="download" onPress={props.onSaveAgain}>
+                {words.t('export.saveAgain')}
+              </Button>
+              {/* A learner who changed the film can export it afresh without saving this one. */}
+              <Button
+                variant="secondary"
+                icon="movie"
+                isDisabled={!canStart}
+                onPress={() => props.onExport({ titleCard, byline, captionsOnPicture, resolution })}
+              >
+                {words.t('export.start')}
+              </Button>
+            </>
           ) : (
             <Button
               variant="primary"

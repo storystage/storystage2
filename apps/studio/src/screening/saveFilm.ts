@@ -4,7 +4,8 @@
  * system dialog, captions beside the film, or one zip on Android. The browser version, and iPad
  * for now, save them here instead: into a folder the learner picks, where the browser can
  * (Chrome, Edge), or else as one `.zip`, so a browser's "allow multiple downloads?" can never lose
- * the captions (S5's review).
+ * the captions (S5's review). Both need a click just before: Chrome refuses the folder picker
+ * otherwise, so the export waits for the learner's **Save it** (`ExportJob`'s `saveOnClick`).
  */
 import { FileError, type FilmFile, type HostInterface } from '@storystage/host';
 import type { FilmExport } from '@storystage/export';

@@ -132,6 +132,83 @@ describe('ExportJob', () => {
     expect(job.state).toMatchObject({ kind: 'done' });
   });
 
+  it('with saveOnClick, waits for Save it before saving the film', async () => {
+    const r = controlled();
+    const saved: FilmExport[] = [];
+    const job = new ExportJob({
+      run: r.run,
+      save: async (f) => void saved.push(f),
+      saveOnClick: true,
+    });
+    job.start();
+    r.finish();
+    await settle();
+    expect(saved).toEqual([]);
+    expect(job.state).toEqual({ kind: 'unsaved', name: 'The Lost Penguin' });
+    await job.saveAgain();
+    expect(saved).toEqual([FILM]);
+    expect(job.state).toMatchObject({ kind: 'done', name: 'The Lost Penguin' });
+  });
+
+  it('ignores a second Save it, and a new export, while the film is being saved', async () => {
+    const r = controlled();
+    let opened = 0;
+    let finishSave = () => {};
+    const job = new ExportJob({
+      run: r.run,
+      save: () => {
+        opened++;
+        return new Promise<void>((resolve) => (finishSave = resolve));
+      },
+      saveOnClick: true,
+    });
+    job.start();
+    r.finish();
+    await settle();
+    const first = job.saveAgain();
+    void job.saveAgain();
+    job.start();
+    expect(opened).toBe(1);
+    expect(job.state.kind).toBe('unsaved');
+    finishSave();
+    await first;
+    expect(job.state).toMatchObject({ kind: 'done' });
+    job.start();
+    expect(job.state.kind).toBe('running');
+  });
+
+  it('keeps the film when saving it fails, so Save it saves the same film without making it again', async () => {
+    const r = controlled();
+    let runs = 0;
+    const run: ExportRun = (signal, onProgress) => (runs++, r.run(signal, onProgress));
+    const saved: FilmExport[] = [];
+    let tries = 0;
+    const job = new ExportJob({
+      run,
+      save: async (f) => {
+        // Chrome's refusal of a folder picker opened long after the click.
+        if (++tries === 1)
+          throw new DOMException(
+            'Must be handling a user gesture to show a file picker.',
+            'SecurityError',
+          );
+        saved.push(f);
+      },
+    });
+    job.start();
+    r.finish();
+    await settle();
+    expect(job.state).toEqual({
+      kind: 'unsaved',
+      name: 'The Lost Penguin',
+      words: 'The film was made, but it could not be saved. Try saving it again.',
+    });
+    await job.saveAgain();
+    expect(runs).toBe(1);
+    expect(saved).toEqual([FILM]);
+    expect(job.state).toMatchObject({ kind: 'done' });
+  });
+
   it('tells its listeners, and starts again after it has finished', async () => {
     const r = controlled();
     const job = new ExportJob({ run: r.run, save: async () => undefined });

@@ -197,6 +197,23 @@ describe('ExportDialog', () => {
     expect(props.onSaveAgain).toHaveBeenCalledOnce();
   });
 
+  it('offers Export film beside Save it, for a learner who changed the film', async () => {
+    const props = setup({ job: { kind: 'unsaved', name: 'The Lost Penguin' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    expect(props.onExport).toHaveBeenCalledOnce();
+    expect(props.onSaveAgain).not.toHaveBeenCalled();
+  });
+
+  it('says why the film could not be saved, and offers to save it, not to make it again', async () => {
+    const words = 'The film was made, but it could not be saved. Try saving it again.';
+    const props = setup({ job: { kind: 'unsaved', name: 'The Lost Penguin', words } });
+    expect(screen.getByRole('alert').textContent).toBe(words);
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save it' }));
+    expect(props.onSaveAgain).toHaveBeenCalledOnce();
+    expect(props.onExport).not.toHaveBeenCalled();
+  });
+
   it('says what went wrong, and offers to try again', () => {
     setup({ job: { kind: 'failed', words: "This device can't make video files." } });
     expect(screen.getByRole('alert').textContent).toBe("This device can't make video files.");
