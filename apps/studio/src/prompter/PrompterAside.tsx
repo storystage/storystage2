@@ -38,6 +38,7 @@ import type { StudioSource } from '../studio.ts';
 import { words } from '../strings.ts';
 import { StepEditor, newStep, type StepChoices, type StepWorld } from './StepEditor.tsx';
 import { ReportDialog } from './ReportDialog.tsx';
+import { reportStart } from './reportNames.ts';
 import { deviceVoice, useSpokenSteps, type StepsVoice } from './spokenSteps.ts';
 
 const BUILDS: readonly PrompterMode[] = ['showMeHow', 'buildIt'];
@@ -154,24 +155,48 @@ export function repeatMove(length: number, from: number, holds: number, to: numb
   return before.length === 0 ? 0 : rest.indexOf(before.at(-1)!) + 1;
 }
 
-/** A reported reply or explanation: hidden, with Show it to see the words again (spec 04 4.6). */
+/** Where a reported entry comes among those of its kind, when there's more than one. */
+interface Place {
+  readonly n: number;
+  readonly count: number;
+}
+
+/**
+ * A reported reply or explanation: hidden, with Show it to see the words again (spec 04 4.6). Show
+ * it's name says which it is, never its words: "Show it: the reply you reported (2 of 3)" (D).
+ */
 function Reported({
-  className,
+  explanation,
   text,
   shown,
   onShow,
+  place,
 }: {
-  className: string;
+  explanation: boolean;
   text: string;
   shown: boolean;
   onShow: (shown: boolean) => void;
+  place: Place | undefined;
 }) {
+  const kind = explanation ? 'Explain' : 'Reply';
+  const name = words.t(shown ? `prompter.report.hide${kind}` : `prompter.report.show${kind}`);
   return (
-    <li className={`${className} pm-reported`}>
+    <li className={`${explanation ? 'pm-explain' : 'pm-reply'} pm-reported`}>
       <span className="pm-reported-note">
         <Icon name="flag" size={20} />
-        <span>{words.t('prompter.report.hidden')}</span>
-        <Button variant="quiet" aria-expanded={shown} onPress={() => onShow(!shown)}>
+        <span>
+          {words.t(explanation ? 'prompter.report.hiddenExplain' : 'prompter.report.hidden')}
+        </span>
+        <Button
+          variant="quiet"
+          aria-expanded={shown}
+          aria-label={
+            place && place.count > 1
+              ? words.t('prompter.report.ofCount', { name, n: place.n, count: place.count })
+              : name
+          }
+          onPress={() => onShow(!shown)}
+        >
           {words.t(shown ? 'prompter.report.hideIt' : 'prompter.report.showIt')}
         </Button>
       </span>
@@ -180,13 +205,27 @@ function Reported({
   );
 }
 
-/** Report this reply, on each of the Prompter's words the panel lets be reported (`canReport`). */
-function ReportButton({ onPress }: { onPress: () => void }) {
+/**
+ * Report this reply, on each of the Prompter's words the panel lets be reported (`canReport`),
+ * named by their first words so a screen reader tells the flags apart (D, 5 Dec 2026).
+ */
+function ReportButton({
+  explanation,
+  text,
+  onPress,
+}: {
+  explanation: boolean;
+  text: string;
+  onPress: () => void;
+}) {
   return (
     <Button
       variant="quiet"
       icon="flag"
-      aria-label={words.t('prompter.report.title')}
+      aria-label={words.t(
+        explanation ? 'prompter.report.flagExplain' : 'prompter.report.flagReply',
+        { start: reportStart(text) },
+      )}
       onPress={onPress}
     />
   );
@@ -199,6 +238,7 @@ function Entry({
   onReport,
   shown,
   onShow,
+  place,
 }: {
   entry: PanelEntry;
   step: number | undefined;
@@ -209,15 +249,18 @@ function Entry({
   /** A reported entry's words shown again. */
   shown: boolean;
   onShow: (shown: boolean) => void;
+  /** A reported entry's place among those of its kind. */
+  place: Place | undefined;
 }) {
   const read = speaking ? { 'data-speaking': '' } : {};
   if ((entry.kind === 'reply' || entry.kind === 'explain') && entry.reported !== undefined)
     return (
       <Reported
-        className={entry.kind === 'reply' ? 'pm-reply' : 'pm-explain'}
+        explanation={entry.kind === 'explain'}
         text={entry.text}
         shown={shown}
         onShow={onShow}
+        place={place}
       />
     );
   switch (entry.kind) {
@@ -232,7 +275,7 @@ function Entry({
       return (
         <li className="pm-reply" aria-busy={!entry.done || undefined} {...read}>
           <span className="pm-reply-text">{entry.text}</span>
-          {onReport && <ReportButton onPress={onReport} />}
+          {onReport && <ReportButton explanation={false} text={entry.text} onPress={onReport} />}
         </li>
       );
     case 'explain':
@@ -240,7 +283,7 @@ function Entry({
         <li className="pm-explain" {...read}>
           <Icon name="lightbulb" size={20} />
           <span className="pm-explain-text">{entry.text}</span>
-          {onReport && <ReportButton onPress={onReport} />}
+          {onReport && <ReportButton explanation text={entry.text} onPress={onReport} />}
         </li>
       );
     case 'change':
@@ -289,6 +332,16 @@ export function PrompterAside({
   const [reporting, setReporting] = useState<number | null>(null);
   const [shown, setShown] = useState<ReadonlySet<number>>(new Set());
   if (state.entries.length === 0 && shown.size > 0) setShown(new Set());
+  const reportingExplanation = reporting !== null && state.entries[reporting]?.kind === 'explain';
+  // Each reported entry's place among the reported ones of its kind, for Show it's name.
+  const places = new Map<number, Place>();
+  for (const kind of ['reply', 'explain'] as const) {
+    const these = [...state.entries.keys()].filter((i) => {
+      const e = state.entries[i]!;
+      return e.kind === kind && e.reported !== undefined;
+    });
+    these.forEach((i, k) => places.set(i, { n: k + 1, count: these.length }));
+  }
   const speech = useFieldSpeech('prompter.request');
   const titleId = useId();
   const body = useRef<HTMLDivElement>(null);
@@ -452,6 +505,7 @@ export function PrompterAside({
           )}
           {state.entries.map((entry, i) => (
             <Entry
+              place={places.get(i)}
               key={i}
               entry={entry}
               step={entry.kind === 'change' ? entry.step : undefined}
@@ -707,11 +761,16 @@ export function PrompterAside({
       <ReportDialog
         panel={panel}
         index={reporting}
+        explanation={reportingExplanation}
         onClose={() => setReporting(null)}
         onReported={() => {
           // Its spoken words stop, with what was waiting: its conversation has ended (4.6).
           spoken.stop();
-          onAnnounce(words.t('prompter.report.hidden'));
+          onAnnounce(
+            words.t(
+              reportingExplanation ? 'prompter.report.hiddenExplain' : 'prompter.report.hidden',
+            ),
+          );
         }}
         version={version}
         openReportEmail={openReportEmail}
