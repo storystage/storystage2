@@ -77,6 +77,7 @@ import {
   type Viewing,
 } from '../handles.ts';
 import {
+  furthestFor,
   orbitBy,
   orbitDrag,
   orbitFrom,
@@ -1118,7 +1119,8 @@ export class BabylonStage implements EditableStage {
 
   steppedCamera(step: ViewStep, around?: Vec3): { transform: Transform; around: Vec3 } {
     const camera = this.timeline.transform(CAMERA);
-    return stepCamera(camera, this.timeline.ground(), around ? [] : this.subjects(), step, around);
+    const subjects = around ? [] : this.subjects();
+    return stepCamera(camera, this.timeline.ground(), subjects, step, around, this.furthest());
   }
 
   /** What the scene view draws over the scene, for a test: none of it is in a frame. */
@@ -1359,11 +1361,25 @@ export class BabylonStage implements EditableStage {
   private orbit(change: (o: Orbit) => Orbit): void {
     const around = this.around;
     if (!around) return;
+    // How far it may go is the scene's as it is now: an object may have grown since it began.
+    const furthest = this.furthest();
     const orbit = change(
-      around.orbit ?? orbitFrom(around.view, this.timeline.ground(), this.subjects()),
+      around.orbit
+        ? { ...around.orbit, furthest }
+        : orbitFrom(around.view, this.timeline.ground(), this.subjects(), furthest),
     );
     this.around = { view: orbitView(orbit), orbit };
     this.showView();
+  }
+
+  /** How far Look around and the view buttons may take the camera: past 200 m for a big thing. */
+  private furthest(): number {
+    return furthestFor(
+      [...this.views].map(([id, view]) => ({
+        box: view.box,
+        scale: this.timeline.transform(id).scale,
+      })),
+    );
   }
 
   /** The middles of what the scene's camera sees: Look around turns round them. */
