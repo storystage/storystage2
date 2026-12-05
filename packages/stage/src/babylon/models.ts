@@ -354,7 +354,7 @@ export function wingsOf(
   // Without a clip to take them from (most of Backstage's flyers have no `fly` or `idle`), each
   // wing turns at its shoulder, from wherever its middle is at rest: the middle of the mesh its
   // bones move. Spread swings it out to its side and raises it (`SPREAD`); folded lowers a wing
-  // held out and down at its side to lie along the body (`FOLD`).
+  // held out and down at its side, or raised higher than a spread, to lie along the body (`FOLD`).
   const coded = (want: 'spread' | 'folded') => {
     const turns = new Map<JointName, Quat>();
     for (const side of ['left', 'right'] as const) {
@@ -421,13 +421,14 @@ export function wingsOf(
       // `FOLD.rise` below it. At most a quarter turn. A wing already held up and out (a toy
       // dragon's, open like a fan) is spread as it is: raising it further hides it.
       const now = Math.atan2(m.y, Math.abs(m.x)) / (2 * Math.PI);
-      // Only a wing held out and down folds down: one held level or up (a butterfly's, a
-      // dragon's) is folded as it is.
-      if (want === 'folded' && now > FOLD.from) continue;
+      // A wing held out and down folds down, and so does one raised higher than a spread (GobKit's
+      // seagull, bat and bee, the owner's choice of 4 Dec): one held about level (a butterfly's)
+      // is folded as it is.
+      if (want === 'folded' && now > FOLD.from && now <= SPREAD.rise) continue;
       const by =
         want === 'spread'
           ? Math.min(Math.max(SPREAD.rise - now, 0), 0.25)
-          : Math.min(Math.max(now - FOLD.rise, 0), 0.25);
+          : Math.min(Math.max(now - FOLD.rise, 0), FOLD.most);
       if (by > 1e-3) {
         const ways = [1, -1].map((s) => mul(axisTurns({ x: 0, y: 0, z: 1 }, s * by), q));
         q = best(ways, (p) => (want === 'spread' ? p.y : -p.y));
@@ -446,8 +447,9 @@ export function wingsOf(
         ? atRest
         : fly.furthest.turns;
   const spread = flown ?? coded('spread');
-  const folded = closes(idle) ?? coded('folded') ?? atRest;
-  return spread ? { spread, folded } : undefined;
+  const folded = closes(idle) ?? coded('folded');
+  // Wings already raised past a spread at rest (GobKit's seagull) are spread as they are.
+  return spread || folded ? { spread: spread ?? atRest, folded: folded ?? atRest } : undefined;
 }
 
 /**
@@ -465,10 +467,12 @@ export const CLIP = { opens: 1.05, closes: 2 / 3 } as const;
 
 /**
  * A folded wing, on a flyer whose clips don't fold it: one held out at its side more than a
- * twenty-fourth of a turn (15°) below level is lowered until its end (or its middle, if it has only
- * a shoulder), seen from the front, is a fifth of a turn (72°) below level.
+ * twenty-fourth of a turn (15°) below level, or raised higher than a spread (`SPREAD.rise`), is
+ * lowered until its end (or its middle, if it has only a shoulder), seen from the front, is a fifth
+ * of a turn (72°) below level, by at most three eighths of a turn (135°): GobKit's seagull's wings,
+ * raised 50°, fold down by 122° (the owner's choice, 4 Dec).
  */
-export const FOLD = { from: -1 / 24, rise: -1 / 5 } as const;
+export const FOLD = { from: -1 / 24, rise: -1 / 5, most: 3 / 8 } as const;
 
 /**
  * The middle, at rest, of the mesh that `node` and the nodes under it move: the vertices whose

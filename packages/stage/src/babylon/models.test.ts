@@ -466,6 +466,35 @@ describe("a flyer's wings", () => {
     const q = wings?.spread.get(left);
     expect(q).toBeDefined();
     expect((2 * Math.acos(Math.min(Math.abs(q!.w), 1))) / (2 * Math.PI)).toBeCloseTo(1 / 12, 3);
+    // Held level, it folds as it rests (a butterfly's).
+    expect(wings?.folded.get(left)?.w).toBeCloseTo(1, 6);
+  });
+
+  it("fold wings raised higher than a spread down to the sides, and spread them as they rest (GobKit's seagull)", async () => {
+    // The left shoulder turned so the mesh it holds rises 50° above level, out at the side; no
+    // clips. Spread changes nothing, so the wings are spread as they rest; folded lowers the wing
+    // to 72° below level: 122°, a third of a turn and a little more.
+    const flyer = backstageId('test/Flyer/seagull');
+    const left = jointName('leftWingShoulder');
+    const right = jointName('rightWingShoulder');
+    const half = (-40 / 2) * (Math.PI / 180);
+    const file = tinySkeletonUrl([
+      {
+        name: 'leftWingShoulder',
+        at: [0.25, 0.5, 0],
+        turn: [0, 0, Math.sin(half), Math.cos(half)],
+      },
+      { name: 'rightWingShoulder', at: [-0.25, 0.5, 0] },
+    ]);
+    const library = new ModelLibrary(new Scene(headlessEngine()), {
+      find: (id) => (id === flyer ? { url: file, joints: [left, right] } : null),
+    });
+    const { wings } = (await library.place(ann, flyer, 'Flyer')).shape;
+    expect(wings).toBeDefined();
+    expect(wings!.spread.get(left)?.w).toBeCloseTo(1, 6);
+    const q = wings!.folded.get(left);
+    expect(q).toBeDefined();
+    expect((2 * Math.acos(Math.min(Math.abs(q!.w), 1))) / (2 * Math.PI)).toBeCloseTo(122 / 360, 2);
   });
 
   it("find a wing's mesh by its bone's place in the skin, child before parent (GobKit's duck)", async () => {
