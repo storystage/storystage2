@@ -95,6 +95,30 @@ for (const [width, height] of [
     expect(problems).toEqual([]);
   });
 
+// At the narrowest the studio opens, the storyboard's title, logline and synopsis boxes stay inside
+// their card. (Safari sized a text box by its own default width, past the card, until 5 Dec.)
+test('at 1024 px the storyboard’s Logline and Synopsis boxes stay inside their card', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/');
+  await expect(page.getByRole('tab', { name: 'Storyboard' })).toBeVisible();
+  const spills = await page.evaluate(() => {
+    const card = document.querySelector('.sb-header')!.getBoundingClientRect();
+    return [
+      ...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+        '.sb-header input, .sb-header textarea',
+      ),
+    ]
+      .filter((el) => el.getBoundingClientRect().right > card.right + 0.5)
+      .map(
+        (el) =>
+          `${el.getAttribute('aria-label') ?? el.labels?.[0]?.textContent}: ${Math.round(el.getBoundingClientRect().right - card.right)} px past`,
+      );
+  });
+  expect(spills).toEqual([]);
+});
+
 async function toolbarProblems(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = [];

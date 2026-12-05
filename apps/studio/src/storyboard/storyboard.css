@@ -86,7 +86,8 @@
 /* Logline and synopsis: a 78 px label column, the text, then the mic (Direction A). */
 .sb-row .ss-field {
   display: grid;
-  grid-template-columns: calc(78px * var(--ss-text-size, 1)) 1fr;
+  /* minmax(0, …): Safari otherwise widens the column to the box's own default width, past the card. */
+  grid-template-columns: calc(78px * var(--ss-text-size, 1)) minmax(0, 1fr);
   column-gap: 12px;
   align-items: start;
 }
