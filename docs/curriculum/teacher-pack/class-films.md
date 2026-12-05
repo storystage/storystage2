@@ -35,7 +35,7 @@ The ready-made films for the teacher pack (16.9, decision 0077). D specifies eac
 
 **Title:** The Three Little Pigs. **Ages:** 6–8. **Logline:** Three little pigs each build a house, but a hungry wolf blows them down, until one house is made of bricks. **Synopsis:** Mum sends her three little pigs off to build their own houses. Pip builds with straw, Pod with sticks and Peg with bricks. A hungry wolf huffs and puffs and blows down the straw house, then the stick house. But he can't blow down the brick house, and the pigs live there happily together.
 
-**Cast:** Mum, Pip, Pod and Peg (`poly-google/Quadruped/pig`; Mum larger, the three little pigs smaller and each a little apart in size), the wolf (`sketchfab/Quadruped/wolf`). **Set:** the straw house (`sketchfab-history/Prop/roundhouse-simple`, a thatched roundhouse, scaled down), the stick house (`polypizza/Prop/barn`), the brick house (`polypizza/Prop/house`), trees (`polypizza/Prop/tree`, `polypizza/Prop/fir-tree`). **Ground:** grass, or the forest floor in the wood. **Sounds:** the wolf's huff (`kenney/Effect/a-force-field-1`, under a second: the shelf has no short whoosh), the house falling (`kenney/Effect/a-wooden-thud-1`), the wolf at the end (`freesound/Effect/wolf-howling`). **Music** (finished film only): the first scene `musopen/Music/grieg-peer-gynt-morning-mood`, the last `musopen/Music/haydn-string-quartet-the-lark-iv`: Grieg to 30 seconds and Haydn to 20, each fading out over 3 seconds. The pig has no joints, so the pigs slide and turn rather than walk. Scenes 4 and 5 are at night in their headings, but are seen in daylight on the grass: the templates have no night sky.
+**Cast:** Mum, Pip, Pod and Peg (`poly-google/Quadruped/pig`; Mum larger, the three little pigs smaller and each a little apart in size), the wolf (`sketchfab/Quadruped/wolf`). **Set:** the straw house (`sketchfab-history/Prop/roundhouse-simple`, a thatched roundhouse, scaled down), the stick house (`polypizza/Prop/barn`), the brick house (`polypizza/Prop/house`), trees (`polypizza/Prop/tree`, `polypizza/Prop/fir-tree`). **Ground:** grass, or the forest floor in the wood. **Sounds:** the wolf's huff (`kenney/Effect/a-force-field-1`, under a second: the shelf has no short whoosh), the house falling (`kenney/Effect/a-wooden-thud-1`), the wolf at the end (`freesound/Effect/wolf-howling`). **Music** (finished film only): the first scene `musopen/Music/grieg-peer-gynt-morning-mood`, the last `musopen/Music/haydn-string-quartet-the-lark-iv`: Grieg to 30 seconds and Haydn to 20, each fading out over 3 seconds. The pig has no joints, so the pigs slide and turn rather than walk. The skies match the headings: scene 3 has the sunset sky, with its warm, low light; scenes 4 and 5 have the night sky over grass, a dark blue sky and blue moonlight, with the houses, the pigs and the wolf still easy to see.
 
 ### Scene 1: The farm, morning (Once upon a time)
 
@@ -58,7 +58,7 @@ Code (finished): the camera's shot for each frame; Mum speaks her line (1.2); Pe
 
 Script: Wolf: "I'm hungry. I can smell little pigs!"
 
-Code (finished): the wolf walks forward out of the trees; turns to face the camera; speaks his line.
+Code (finished): the wolf walks forward out of the trees, in front of them so no tree hides him; turns to face the camera; speaks his line.
 
 ### Scene 3: The straw house, evening (Three tries)
 
