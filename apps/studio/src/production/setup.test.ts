@@ -7,6 +7,7 @@ import {
   rotationOf,
   turnOf,
   withField,
+  limitsOf,
   withObjectTransform,
   dragKind,
   facingCamera,
@@ -35,6 +36,15 @@ describe('a field', () => {
     expect(fieldOf(withField(IDENTITY, 'turn', 0.25), 'turn')).toBe(0.25);
     expect(withField(IDENTITY, 'size', 2).scale).toEqual({ x: 2, y: 2, z: 2 });
     expect(withField(IDENTITY, 'size', 0).scale.x).toBe(0.1);
+  });
+
+  it('takes in a value already past its limits, as a marker far back has (S3’s #1068)', () => {
+    const far = { ...IDENTITY, position: { x: 900, y: 300, z: -700 } };
+    expect(limitsOf(far, 'x')).toEqual({ min: -100, max: 900 });
+    expect(limitsOf(far, 'z')).toEqual({ min: -700, max: 100 });
+    expect(limitsOf(IDENTITY, 'y')).toEqual({ min: -10, max: 50 });
+    expect(withField(far, 'x', 899.9).position.x).toBe(899.9);
+    expect(withField(far, 'y', 4000).position.y).toBe(300);
   });
 });
 
