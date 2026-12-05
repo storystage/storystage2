@@ -497,7 +497,10 @@ export const speak =
     )(c);
   };
 
-/** As `SHELF_SOUND_ID` in `@storystage/backstage`: a sound's Backstage id on the shelf. */
+/**
+ * A sound's Backstage id on the shelf: a copy of `SHELF_SOUND_ID`, `packages/backstage/src/manifest.ts`
+ * line 101 (this package doesn't depend on `@storystage/backstage`).
+ */
 const SHELF_SOUND = /^[a-z0-9-]+\/(Music|Effect)\/[a-z0-9-]+$/;
 
 /** "play": a sound from the shelf, by its Backstage id, so the credits and licences find it. */

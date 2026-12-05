@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { validateRules } from '@storystage/ast';
 import { openProduction, saveProduction } from '@storystage/production';
 import { checkProgram } from '@storystage/story-api/program-check';
@@ -6,11 +8,23 @@ import { buildStarter, readingTime, turned } from './build.ts';
 import { LISTS } from './lists.ts';
 import { STARTERS } from './starters.ts';
 
-/** Every film the builder makes: the story starters and the class films. */
-const FILMS = LISTS.flatMap((l) => l.specs);
+/** Every film the builder makes, with its list: the story starters and the class films. */
+const FILMS = LISTS.flatMap((list) => list.specs.map((spec) => [spec.id, spec, list] as const));
 
-describe.each(FILMS.map((s) => [s.id, s] as const))('%s', (_, spec) => {
+describe('the lists', () => {
+  it('name each film once, so it is built into one folder and exported from it', () => {
+    const ids = FILMS.map(([id]) => id);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+  });
+});
+
+describe.each(FILMS)('%s', (_, spec, list) => {
   const film = buildStarter(spec);
+
+  it('is the file in its list’s folder: pnpm starters:build was run after its spec changed', () => {
+    const file = new Uint8Array(readFileSync(join(list.out, `${spec.id}.storystage`)));
+    expect(file).toEqual(saveProduction(film));
+  });
 
   it('saves to the same bytes every time', () => {
     expect(saveProduction(buildStarter(spec))).toEqual(saveProduction(film));

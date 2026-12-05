@@ -26,6 +26,24 @@ const BASE = process.env.STARTERS_URL ?? 'http://localhost:4173';
 const OUT = fileURLToPath(new URL('../out', import.meta.url));
 const PICTURES_ONLY = process.argv.includes('--pictures');
 const CHECK_ONLY = process.argv.includes('--check');
+/**
+ * The export dialog's note of silent speak lines, from the Screening room's own words (S1's
+ * review): each up to "silent", with its count as any number. If the words stop saying "silent",
+ * this stops, rather than let a silent film through.
+ */
+const SILENT_NOTES = (() => {
+  const file = new URL('../../../packages/screening/src/strings/en-GB.json', import.meta.url);
+  const words = JSON.parse(readFileSync(fileURLToPath(file), 'utf8')) as Record<string, string>;
+  return ['export.silent.one', 'export.silent.other'].map((key) => {
+    const at = words[key]?.indexOf('silent') ?? -1;
+    if (at < 0) throw new Error(`The Screening room's ${key} no longer says "silent".`);
+    const escaped = words[key]!.slice(0, at + 'silent'.length).replace(
+      /[.*+?^${}()|[\]\\]/g,
+      '\\$&',
+    );
+    return new RegExp(escaped.replace('\\{count\\}', '\\d+'));
+  });
+})();
 /** A WebVTT cue's times, `00:00:05.000 --> 00:00:09.000`. */
 const CUE = /(\d+:\d+:\d+\.\d+) --> (\d+:\d+:\d+\.\d+)/g;
 const seconds = (time: string) => time.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
@@ -274,7 +292,7 @@ async function film(id: string) {
     .filter(Boolean);
   for (const note of notes) console.log(`${id}: ${note}`);
   await browser.close();
-  const silent = notes.find((n) => /speak lines? (is|are) silent/.test(n));
+  const silent = notes.find((n) => SILENT_NOTES.some((words) => words.test(n)));
   if (silent) throw new Error(`${id}: ${silent}`);
 
   // A contact sheet, a frame a second, the whole film, to look at before it goes anywhere.
