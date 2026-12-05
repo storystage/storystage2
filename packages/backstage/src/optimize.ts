@@ -155,7 +155,9 @@ const ONE_SURFACE = 0.9;
 /**
  * Whether a model's pieces should be joined before simplifying: pieces sharing a material that
  * are one surface cut into tiles (`ONE_SURFACE`), and nothing hanging on its nodes: no skin, no
- * clip, no morph target, and no node kept for a joint (`keepLeaves`).
+ * clip, no morph target, and no node kept for a joint (`keepLeaves`). A model with joints but no
+ * skin gets them only from its item's `bones`, which sets `keepLeaves` (backstage-sources'
+ * `build.ts`); a new way to give such a model joints must set it too, or its nodes are flattened.
  */
 function joinable(doc: Document, keepLeaves: boolean): boolean {
   const root = doc.getRoot();
