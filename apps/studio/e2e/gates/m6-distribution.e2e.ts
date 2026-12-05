@@ -93,12 +93,12 @@ test('M6: the three-scene film exports to an MP4, with its captions saved beside
   });
   await dialog.getByRole('textbox', { name: 'Under the title' }).fill('A film by Gate Class');
   await dialog.getByRole('button', { name: 'Export film' }).click();
-  // In the browser the film waits for Save it: the folder picker opens only straight after a
-  // click.
-  await expect(dialog.getByText(/is made, but not saved yet\./)).toBeVisible({
+  // In the browser the film waits for a click: the folder picker opens only straight after one.
+  // Chromium can pick a folder, so the dialog says so (the owner's choice, 5 December).
+  await expect(dialog.getByText('is made. Now choose a folder for it')).toBeVisible({
     timeout: 200_000,
   });
-  await dialog.getByRole('button', { name: 'Save it' }).click();
+  await dialog.getByRole('button', { name: 'Choose a folder…' }).click();
   await expect(dialog.getByText(/is saved, with its captions beside it\./)).toBeVisible({
     timeout: 30_000,
   });

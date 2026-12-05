@@ -188,10 +188,11 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
       ) ?? null,
     save: (doc) => {
       const dialog = [...doc.querySelectorAll('[role="dialog"]')].find(shown);
-      // Export film starts it; once the film is made, Save it saves it.
+      // Export film starts it; once the film is made, Save it (or Choose a folder…) saves it.
       return dialog
         ? (named(dialog, BUTTON, screening['export.start']) ??
-            named(dialog, BUTTON, screening['export.saveAgain']))
+            named(dialog, BUTTON, screening['export.saveAgain']) ??
+            named(dialog, BUTTON, screening['export.chooseFolder']))
         : null;
     },
   },
