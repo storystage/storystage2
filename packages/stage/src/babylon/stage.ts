@@ -741,11 +741,14 @@ export class BabylonStage implements EditableStage {
   private visible(objects: ReadonlySet<ObjectId>): Set<ObjectId> {
     const out = new Set<ObjectId>();
     if (!this.camera || objects.size === 0) return out;
-    // Never nearer than it's drawn: Look around may have it see further.
-    this.camera.maxZ = Math.max(
-      this.camera.maxZ,
-      reachOf(this.timeline, this.views, this.camera.position),
-    );
+    // Never nearer than it's drawn: Look around may have it see further. When an object has gone
+    // further since the last frame, the ground and sky grow with it, so the sky can't hide what's
+    // called in view (S4's note on #1053).
+    const reach = reachOf(this.timeline, this.views, this.camera.position);
+    if (reach > this.camera.maxZ) {
+      this.camera.maxZ = reach;
+      this.showSky?.(this.timeline.sky(), reach);
+    }
     this.camera.computeWorldMatrix();
     const planes = Frustum.GetPlanes(
       this.camera.getViewMatrix(true).multiply(this.camera.getProjectionMatrix(true)),
