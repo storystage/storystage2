@@ -53,7 +53,7 @@
   "export.noSound": "This device can’t put sound into a film, so it’s silent. The captions are still there.",
   "export.unsaved": "{name} is made, but not saved yet.",
   "export.saveAgain": "Save it",
-  "export.unsavedFolder": "{name} is made. Now choose a folder for it: the film and its two caption files all go there. Videos is a good place. The browser won’t save straight into Documents, Desktop or Downloads, so choose a folder inside one of those, or make a new one.",
+  "export.unsavedFolder": "{name} is made. Now choose a folder for it: the film and its two caption files all go there. Videos is a good place. The browser won’t save straight into Documents, Desktop or Downloads, so choose a folder inside one of those, or make a new folder.",
   "export.chooseFolder": "Choose a folder…",
   "export.close": "Close",
   "export.again": "Try again",

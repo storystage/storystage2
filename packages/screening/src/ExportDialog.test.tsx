@@ -204,6 +204,7 @@ describe('ExportDialog', () => {
     expect(status).toContain('the film and its two caption files all go there');
     expect(status).toContain('Videos is a good place');
     expect(status).toContain('Documents, Desktop or Downloads, so choose a folder inside one');
+    expect(status).toContain('or make a new folder.');
     expect(screen.queryByRole('button', { name: 'Save it' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Choose a folder…' }));
     expect(props.onSaveAgain).toHaveBeenCalledOnce();
