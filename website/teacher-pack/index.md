@@ -44,12 +44,29 @@ Each is a PDF to print on A4, for work away from the screen.
 | **The story plan** **[Link: story-plan-sheet.pdf]** | The title; a logline (who, wants, but); a synopsis and the characters; then a traditional tale's five parts | Use case 1 (the tale's five parts); from stage B, the logline and synopsis (use cases 2 and 3) |
 | **The block cards** **[Link: block-cards.pdf]** | 33 cards to cut out, worded as the Blocks editor shows them. Print on card if you can | Stages A and B (use cases 1 and 2): put a scene's code in order on the table before building it |
 
+## Lesson slides
+
+A deck for each use case, to show on the board: the words to know, what the class is learning, the steps, the questions to ask, the blocks as the editor shows them, and an "I can" check at the end. What to say and do is in each slide's notes. Download the PowerPoint to change it for your class, or the PDF to show it as it is.
+
+**[Open: the slides are drafts, made before the use cases are reviewed with teachers, and will change with them.]**
+
+| Use case | Ages | Slides |
+|---|---|---|
+| 1 A traditional tale in scenes | 6–8 | **[Link: 01-tale-in-scenes.pptx]** · **[Link: 01-tale-in-scenes.pdf]** |
+| 2 Make it match the storyboard | 7–9 | **[Link: 02-match-the-storyboard.pptx]** · **[Link: 02-match-the-storyboard.pdf]** |
+| 3 Myths and legends | 8–11 | **[Link: 03-myths-and-legends.pptx]** · **[Link: 03-myths-and-legends.pdf]** |
+| 4 Dialogue that moves the action on | 9–11 | **[Link: 04-dialogue-moves-action.pptx]** · **[Link: 04-dialogue-moves-action.pdf]** |
+| 5 Day and night | 9–11 | **[Link: 05-day-and-night.pptx]** · **[Link: 05-day-and-night.pdf]** |
+| 6 Step into the past | 6–9 | **[Link: 06-historical-setting.pptx]** · **[Link: 06-historical-setting.pdf]** |
+| 7 The same scene, staged two ways | 11–13 | **[Link: 07-two-stagings.pptx]** · **[Link: 07-two-stagings.pdf]** |
+| 8 Credit where it's due | 8–13 | **[Link: 08-credits-and-copyright.pptx]** · **[Link: 08-credits-and-copyright.pdf]** |
+| 9 A scene that answers back | 9–11 | **[Link: 09-scene-answers-back.pptx]** · **[Link: 09-scene-answers-back.pdf]** |
+
 ## Still to come
 
-**[Open: after the use cases are reviewed with teachers (16.6).]**
+**[Open: the class films are being made, and will be checked in StoryStage before they're linked here.]**
 
-- **Class films:** a ready-made film to open in StoryStage for each use case that needs one, such as use case 2's storyboard with no code, and the same film with a bug to find.
-- **Lesson slides** for each use case.
+- **Class films:** a ready-made film to open in StoryStage for each use case that needs one: use case 1's Three Little Pigs to code on the board; use case 2's Fox and Rabbit storyboard with no code, and the same film with a bug to find; use case 9's guessing game, with a bug in its count.
 
 ## Copying and adapting
 

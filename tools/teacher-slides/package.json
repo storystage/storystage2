@@ -1,0 +1,14 @@
+{
+  "name": "@storystage/teacher-slides",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The teacher pack's lesson slides (16.9, decision 0077): each use case's slides written as Markdown in docs/curriculum/teacher-pack/slides, made into PowerPoint files, and into PDFs where PowerPoint is installed.",
+  "type": "module",
+  "scripts": {
+    "build": "node src/cli.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "pptxgenjs": "^4.0.1"
+  }
+}

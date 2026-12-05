@@ -44,7 +44,7 @@ Learners write an original five-part story whose dialogue reveals character and 
 
 ## Support and stretch
 
-- **Support:** use the 3-part template and two characters; give sentence starters for lines.
+- **Support:** use the 3-part arc and two characters; give sentence starters for lines.
 - **Stretch:** a scene where a character says one thing and their actions show another (subtext).
 
 ## What to look for

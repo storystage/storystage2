@@ -26,7 +26,7 @@ Learners make a short narrated explanation film with an animated model of the Ea
 ## Lesson 1: the question and the plan
 
 1. Ask the question: "Why do we have day and night?" Collect ideas, including the wrong ones.
-2. Choose the **Explain how it works** template. Write the scene cards: the question, what we see (the Sun "rises" and "sets"), why it happens (the Earth turns), what it means.
+2. Choose **Explain how it works** from the **Arc** menu. Write the scene cards: the question, what we see (the Sun "rises" and "sets"), why it happens (the Earth turns), what it means.
 3. Storyboard the frames: where the camera is, and where the Sun and Earth sit.
 
 ## Lesson 2: build the model

@@ -25,9 +25,9 @@ Learners retell a traditional tale as a short film of five to seven scenes, then
 
 ## Lesson 1: the story in parts (Storyboard)
 
-1. Retell the tale together. Stop at each part of the template and ask its question ("Who is the story about? Where do they live?").
-2. Model on the board: the title, then a one-sentence logline in the class's words ("A little pig wants a safe house, but a wolf keeps blowing them down"). Choose the **Traditional tale** template.
-3. Pairs make their own production: title, logline, template.
+1. Retell the tale together. Stop at each part of the arc and ask its question ("Who is the story about? Where do they live?").
+2. Model on the board: the title, then a one-sentence logline in the class's words ("A little pig wants a safe house, but a wolf keeps blowing them down"). Choose **Traditional tale** from the **Arc** menu (under From class).
+3. Pairs make their own production: title, logline, arc.
 4. Each pair adds a scene card for each part, with a heading (place and time: "The wood, morning").
 
 ## Lesson 2: frames and lines (Storyboard)
@@ -54,7 +54,7 @@ Learners retell a traditional tale as a short film of five to seven scenes, then
 
 ## Support and stretch
 
-- **Support:** the teacher sets up the scene cards in advance; learners add frames and lines only. Use three scenes (the 3-part template) instead of five.
+- **Support:** the teacher sets up the scene cards in advance; learners add frames and lines only. Use three scenes (the 3-part arc) instead of five.
 - **Stretch:** add a sixth scene that changes the ending; use **do together** so two characters move at once, or so a sound plays while a character moves.
 
 ## What to look for
