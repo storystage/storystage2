@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   DATA_TAGS,
@@ -99,6 +101,39 @@ describe('the instructions', () => {
     ])
       expect(INSTRUCTIONS).toContain(`${part} (${part.toLowerCase()})`);
     expect(text).toMatch(/never say what happens in any part of theirs/);
+  });
+
+  it("give the coach each class arc's parts with the questions the learner sees (D's data)", () => {
+    // docs/curriculum/arc-templates.md's data, which the studio's strings also come from.
+    const doc = readFileSync(
+      fileURLToPath(new URL('../../../docs/curriculum/arc-templates.md', import.meta.url)),
+      'utf8',
+    );
+    const data = JSON.parse(doc.slice(doc.lastIndexOf('```json') + 7, doc.lastIndexOf('```'))) as {
+      templates: {
+        id: string;
+        held?: boolean;
+        parts: { id: string; label: string; question: string }[];
+      }[];
+    };
+    const shipped = data.templates.filter((t) => !t.held);
+    expect(shipped.map((t) => t.id)).toEqual(['tale', 'myth', 'scene', 'explain']);
+    for (const t of shipped) {
+      expect(INSTRUCTIONS).toContain(`(${t.id}):`);
+      for (const part of t.parts)
+        expect(INSTRUCTIONS).toContain(
+          `${part.label} (${part.id}), "${part.question.replace(/’/g, "'")}"`,
+        );
+    }
+    // The held one isn't offered.
+    expect(INSTRUCTIONS).not.toContain('(recount)');
+    expect(INSTRUCTIONS).toContain('{"curriculum": id}');
+  });
+
+  it('leave the science of an Explain how it works film to the learner and their teacher (owner, 5 Dec)', () => {
+    const text = words(INSTRUCTIONS);
+    expect(text).toMatch(/the science is the learner's to find out and their teacher's to check/);
+    expect(text).toMatch(/don't state the science yourself, even when asked/);
   });
 
   it('say no pictures are sent (rule 3)', () => {

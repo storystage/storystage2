@@ -139,6 +139,21 @@ describe('the starts (docs/eval/productions)', () => {
     for (const marker of markers) expect(sent).toContain(marker);
   });
 
+  it("sends a class arc's start as the studio would: its curriculum id and its parts' ids", () => {
+    for (const [start, curriculum, part] of [
+      ['tale-story', 'tale', 'tries'],
+      ['explain-story', 'explain', 'question'],
+    ] as const) {
+      const opened = openStart(starts[start]!);
+      expect(checkReferences(opened.production)).toEqual([]);
+      const sent = JSON.stringify(
+        storyboardData(opened.production, { scene: opened.scene, open: null }),
+      );
+      expect(sent).toContain(`{"curriculum":"${curriculum}"}`);
+      expect(sent).toContain(`"${part}"`);
+    }
+  });
+
   it('opens a frame request in the scene of its frame', () => {
     const opened = openStart(starts['owl-and-key']!, 'Code frame f2-3.');
     expect(opened.scene).toBe(opened.production.frames.find((f) => f.id === 'f2-3')!.scene);

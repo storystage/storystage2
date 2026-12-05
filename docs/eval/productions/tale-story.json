@@ -1,0 +1,21 @@
+{
+  "title": "The Hen and the Bread",
+  "backdrop": "grass",
+  "objects": [],
+  "program": [],
+  "storyboard": {
+    "logline": "A hen wants help to make some bread.",
+    "synopsis": "The hen finds some wheat. Nobody wants to help her plant it.",
+    "arc": {
+      "template": { "curriculum": "tale" },
+      "parts": ["onceUponATime", "problem", "tries", "itWorks", "happyEnding"]
+    }
+  },
+  "scenes": [
+    { "id": "s1", "heading": "The farmyard, morning", "cast": [], "arcPart": "onceUponATime" },
+    { "id": "s2", "heading": "The wheat field", "cast": [], "arcPart": "problem" },
+    { "id": "s3", "heading": "The barn", "cast": [], "arcPart": "tries" }
+  ],
+  "script": [],
+  "frames": []
+}
