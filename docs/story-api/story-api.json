@@ -1,7 +1,7 @@
 {
   "$schema": "https://storystage.org/spec/story-api/0.13/story-api.schema.json",
   "$id": "https://storystage.org/spec/story-api/0.13/story-api.json",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "status": "draft",
   "language": "en-GB",
   "space": {
