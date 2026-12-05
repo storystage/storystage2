@@ -119,6 +119,34 @@ test('at 1024 px the storyboard’s Logline and Synopsis boxes stay inside their
   expect(spills).toEqual([]);
 });
 
+// The Arc and a scene's Part of the arc are menus (the owner's choice of 5 Dec), so the longest
+// arc's parts fit at the narrowest size; as buttons, 5-part's ran 249 px past the panel.
+test('at 1024 px the Arc and Part of the arc stay inside their panels, whichever arc', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/?example');
+  await expect(page.getByRole('tab', { name: 'Storyboard' })).toBeVisible();
+  const spills: string[] = [];
+  for (const arc of ['5-part', 'Traditional tale', 'Explain how it works']) {
+    await page.getByRole('button', { name: /Arc$/ }).click();
+    await page.getByRole('option', { name: arc }).click();
+    const part = page.getByRole('button', { name: /Part of the arc$/ });
+    await part.click();
+    await page.getByRole('option').last().click();
+    spills.push(
+      ...(await page.evaluate(
+        (arc) =>
+          [...document.querySelectorAll<HTMLElement>('.sb-arc, .sb-details-row')]
+            .filter((row) => row.scrollWidth > row.clientWidth + 1)
+            .map((row) => `${arc}: ${row.textContent?.slice(0, 30)}`),
+        arc,
+      )),
+    );
+  }
+  expect(spills).toEqual([]);
+});
+
 async function toolbarProblems(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = [];

@@ -5,8 +5,17 @@ import {
   type Transition,
   type SceneStep,
 } from '@storystage/production';
-import { Button, Dialog, NeutralNote, Segmented } from '@storystage/ui';
+import { Button, Dialog, Icon, NeutralNote, Segmented, useThemeStyle } from '@storystage/ui';
 import { useState } from 'react';
+import {
+  Button as AriaButton,
+  Label,
+  ListBox,
+  ListBoxItem,
+  Popover,
+  Select,
+  SelectValue,
+} from 'react-aria-components';
 import { SpokenField } from '../speech/SpokenField.tsx';
 import { words } from '../strings.ts';
 import {
@@ -17,7 +26,7 @@ import {
   setCardHeading,
   setTransition,
 } from './edits.ts';
-import { partName } from './ScriptHeader.tsx';
+import { partName, partQuestion } from './ScriptHeader.tsx';
 import { useSketches } from './sketchSource.tsx';
 
 export interface SceneDetailsProps {
@@ -50,6 +59,7 @@ export function SceneDetails({
   onDeleted,
 }: SceneDetailsProps) {
   const art = useSketches();
+  const themeStyle = useThemeStyle();
   const [confirming, setConfirming] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const card = p.storyboard.cards.find((c) => c.id === scene);
@@ -95,25 +105,48 @@ export function SceneDetails({
       </div>
       {parts.length > 0 && (
         <div className="sb-details-row">
-          <span className="sb-details-label" aria-hidden="true">
-            {words.t('storyboard.scene.arcPart')}
-          </span>
-          <Segmented
-            label={words.t('storyboard.scene.arcPart')}
-            options={[
-              { id: NO_PART, label: words.t('storyboard.scene.noPart') },
-              ...parts.map((part) => ({ id: part, label: partName(part) })),
-            ]}
-            value={card.arcPart ?? NO_PART}
-            onChange={(part) =>
+          {/* A menu, as the Arc is (the owner's choice of 5 Dec): a class arc's five long names, or
+              5-part's, don't fit as buttons on an iPad. */}
+          <Select
+            className="sb-details-picker"
+            selectedKey={card.arcPart ?? NO_PART}
+            onSelectionChange={(key) => {
+              if (key === null) return;
+              const part = String(key);
+              if (part === (card.arcPart ?? NO_PART)) return;
               onChange(
                 part === NO_PART
                   ? words.t('step.noArcPart', { n })
                   : words.t('step.arcPart', { n, part: partName(part) }),
                 setCardArcPart(p, scene, part === NO_PART ? null : part),
-              )
-            }
-          />
+              );
+            }}
+          >
+            <Label className="sb-details-label">{words.t('storyboard.scene.arcPart')}</Label>
+            <AriaButton className="sb-arc-button">
+              <SelectValue />
+              <Icon name="arrow_drop_down" />
+            </AriaButton>
+            <Popover className="ss-root sb-popover" style={themeStyle}>
+              <ListBox
+                className="sb-menu sb-arc-menu"
+                items={[
+                  { id: NO_PART, name: words.t('storyboard.scene.noPart') },
+                  ...parts.map((part) => ({ id: part, name: partName(part) })),
+                ]}
+              >
+                {(item) => (
+                  <ListBoxItem id={item.id} className="sb-menu-item" textValue={item.name}>
+                    {item.name}
+                  </ListBoxItem>
+                )}
+              </ListBox>
+            </Popover>
+          </Select>
+          {/* A class arc's part asks its question (WP16.6); the learner writes the answer. */}
+          {card.arcPart !== null && partQuestion(card.arcPart) && (
+            <p className="sb-details-question">{partQuestion(card.arcPart)}</p>
+          )}
         </div>
       )}
       <div className="sb-details-row">

@@ -1,5 +1,5 @@
-import { exampleProduction } from '@storystage/production';
-import { render, screen } from '@testing-library/react';
+import { exampleProduction, type Production } from '@storystage/production';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from '../App.tsx';
@@ -91,21 +91,88 @@ describe('undo (07-ux 6.8)', () => {
 });
 
 describe('the arc (10.2)', () => {
+  // One Arc menu (the owner's choice of 5 Dec): any story's arcs, then the class arcs (WP16.6).
+  const arc = () => screen.getByRole('button', { name: /Arc$/ });
+  const chooseArc = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.click(arc());
+    await user.click(screen.getByRole('option', { name }));
+  };
+
   it('starts as 3-part, and lists its parts', () => {
     render(<App start={newProduction()} />);
-    expect((screen.getByRole('radio', { name: '3-part' }) as HTMLInputElement).checked).toBe(true);
+    expect(arc().textContent).toContain('3-part');
     expect(screen.getByText('Beginning · Middle · End')).toBeTruthy();
   });
 
   it('changes as one step, named for the new arc', async () => {
     const user = userEvent.setup();
     render(<App start={newProduction()} />);
-    await user.click(screen.getByRole('radio', { name: '5-part' }));
+    await chooseArc(user, '5-part');
     expect(screen.getByText('Setup · Conflict · Challenge · Climax · Resolution')).toBeTruthy();
     expect(button(/^Undo/).textContent).toBe('Undo: Change arc to 5-part');
-    await user.click(screen.getByRole('radio', { name: 'Free' }));
+    await chooseArc(user, 'Free');
     expect(screen.getByText('No parts: put your scenes in any order you like.')).toBeTruthy();
     await user.click(button(/^Undo/));
-    expect((screen.getByRole('radio', { name: '5-part' }) as HTMLInputElement).checked).toBe(true);
+    expect(arc().textContent).toContain('5-part');
+  });
+
+  it('lists any story’s arcs, then the four from class (owner, 25 Oct)', async () => {
+    const user = userEvent.setup();
+    render(<App start={newProduction()} />);
+    await user.click(arc());
+    const group = (name: string) =>
+      within(screen.getByRole('group', { name }))
+        .getAllByRole('option')
+        .map((o) => o.textContent);
+    expect(group('Any story')).toEqual(['Free', '3-part', '5-part']);
+    expect(group('From class')).toEqual([
+      'Traditional tale',
+      'Myth, legend or quest',
+      'A scene from a play',
+      'Explain how it works',
+    ]);
+  });
+
+  it('names a class arc’s parts in words', async () => {
+    const user = userEvent.setup();
+    render(<App start={newProduction()} />);
+    await chooseArc(user, 'Traditional tale');
+    expect(
+      screen.getByText(
+        'Once upon a time · A problem · Three tries · It works! · Happily ever after',
+      ),
+    ).toBeTruthy();
+    expect(button(/^Undo/).textContent).toBe('Undo: Change arc to Traditional tale');
+    await chooseArc(user, 'Explain how it works');
+    expect(
+      screen.getByText('The question · What we see · Why it happens · What it means'),
+    ).toBeTruthy();
+  });
+
+  it('chooses a scene’s part from a menu, and asks a class arc’s question under it', async () => {
+    const user = userEvent.setup();
+    const p = exampleProduction();
+    const start: Production = {
+      ...p,
+      storyboard: {
+        ...p.storyboard,
+        arc: { template: { curriculum: 'myth' }, parts: ['call', 'journey', 'trial', 'return'] },
+        cards: p.storyboard.cards.map((c, i) => (i === 0 ? { ...c, arcPart: 'trial' } : c)),
+      },
+    };
+    render(<App start={start} />);
+    // A menu too, as the arc is: five long names don't fit as buttons on an iPad.
+    const part = () => screen.getByRole('button', { name: /Part of the arc$/ });
+    const choosePart = async (name: string) => {
+      await user.click(part());
+      await user.click(screen.getByRole('option', { name }));
+    };
+    expect(part().textContent).toContain('The trial');
+    expect(screen.getByText('What is the hardest test? What could they lose?')).toBeTruthy();
+    await choosePart('The call');
+    expect(screen.getByText('Who is the hero? What are they asked to do?')).toBeTruthy();
+    expect(button(/^Undo/).textContent).toBe('Undo: Put scene 1 in The call');
+    await choosePart('None');
+    expect(screen.queryByText(/Who is the hero/)).toBeNull();
   });
 });
