@@ -173,7 +173,7 @@ whatwg-url  17.3.0  MIT
 xml-name-validator  5.0.0  Apache-2.0
 xmlchars  2.2.0  MIT
 
-== Build and test tools, not shipped (217) ==
+== Build and test tools, not shipped (215) ==
 
 @axe-core/playwright  4.14.0  MPL-2.0
 @babel/code-frame  7.29.7  MIT
@@ -311,7 +311,6 @@ hermes-parser  0.25.1  MIT
 hookified  1.15.1, 2.2.0  MIT
 https  1.0.0  ISC
 ignore  5.3.2, 7.0.13  MIT
-image-size  1.2.1  MIT
 immediate  3.0.6  MIT
 imurmurhash  0.1.4  MIT
 inherits  2.0.4  ISC
@@ -357,7 +356,6 @@ pretty-format  27.5.1  MIT
 process-nextick-args  2.0.1  MIT
 pure-rand  8.4.2  MIT
 qified  0.10.1  MIT
-queue  6.0.2  MIT
 react-is  17.0.2  MIT
 readable-stream  2.3.8  MIT
 rolldown  1.2.14  MIT

@@ -13,6 +13,9 @@ onlyBuiltDependencies:
 # owner, 7 Nov 2026). glTF Transform needs it only to resize textures in Node; the tools pass their own.
 overrides:
   ndarray-pixels>sharp: '-'
+  # Dependabot alerts #10 and #11 (image-size 1.2.1, fixed in 2.0.3). pptxgenjs lists it but never
+  # loads it (it asks for `sizeof`), and tools/teacher-slides gives every picture's size: dropped.
+  pptxgenjs>image-size: '-'
   # Dependabot alerts #3, #6 and #8 (fixed in 11.0.1, 11.0.7, 11.0.8). ESLint and typescript-eslint
   # still ask for ^10; build tools only. Remove once they move to 11.0.8 or later.
   minimatch: ^11.0.8
