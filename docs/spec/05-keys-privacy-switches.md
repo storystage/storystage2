@@ -340,6 +340,13 @@ The manifest itself isn't signed, only the builds it points to. Someone who took
 - **Two Windows downloads** (the owner's choice of 4 Dec). Each release publishes the setup .exe, which installs for one user with no administrator, and the MSI, which installs for every user in Program Files and is what device management such as Intune expects. The manifest gives each its own entry (`windows-x86_64-nsis`, `windows-x86_64-msi`; Tauri's updater looks for its installer's entry first), so an MSI install is never offered the per-user .exe. A learner can't write to Program Files, so an MSI install stands down (4.1) and the school's tools push new versions.
 - **Unsigned only by choice.** Without the Azure settings, the release stops. It builds Windows unsigned only if "unsigned" is ticked, which 0085 allows on 18 Dec only while Microsoft's check of the company isn't done.
 
+**Store builds** (WP15.5). The `Store` workflow, run by hand in the same `release` environment and with no Rust build cache, makes the Android and iPad builds the stores take. The stores update these apps, so channels and pins don't apply (section 4).
+
+- **Android.** The release app bundle is signed with Play's upload key; Play App Signing keeps the key that signs what devices install. `android-signing.mjs` has the generated Gradle script read the keystore's path, alias and passwords from the environment, so no password is written to disk, and the keystore is decoded from a secret only for the build. `android-upload-check.sh` then needs every entry verified and the bundle's one signer to be the certificate whose SHA-256 the environment names. The bundle is kept as an artifact for Play, whose first upload is by hand. Pull requests sign with a throwaway key and run the same check.
+- **iPad.** Built with `--export-method app-store-connect`, signed with an Apple Distribution certificate and an App Store Connect profile, with Xcode 26 and the iPadOS 26 SDK, then uploaded with an App Store Connect API key that has the Developer role only. The key's file exists only during the upload.
+- **Build numbers.** Both stores need a new build number for every upload, and Tauri takes both from the version, so the version is raised before each store release.
+- **Missing settings stop the job.** Each platform's job checks its settings first and names any that are missing.
+
 ### 4.6 The version in About
 
 The host interface gives the studio the installed version and the channel in force, and About shows them. On a pinned device it also says the version is held by the school.
