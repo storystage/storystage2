@@ -117,7 +117,7 @@ Code (finished): Pip and Pod turn to face Peg and speak their lines; all three t
 
 **Cast:** the fox (`vuena/Quadruped/fox`), the rabbit (`sketchfab/Quadruped/rabbit`). **Props and set:** the carrot (`poly-google/Prop/carrot`), a bush (`poly-google/Prop/bush`), trees (`polypizza/Prop/tree`), the bridge (`polypizza/Prop/footbridge`). **Ground:** grass. **Sound:** the rabbit landing (`kenney/Effect/a-soft-thump-a-fall-a-landing-1`).
 
-Two characters in every scene, and each frame's facing is plain from its sketch: the check's report ("The fox is facing left; the storyboard shows it facing right") is the lesson.
+Two characters in every scene, and each frame's facing is plain from its sketch: the check's report ("Fox faces left; your sketch has it facing right") is the lesson.
 
 ### Scene 1: The meadow, morning (beginning)
 

@@ -27,8 +27,8 @@ A computing sequence in which the storyboard is the specification and StoryStage
 
 1. Look at the first frame together. Ask: "What has to happen, in order, to get from the start of the scene to this picture?"
 2. Pairs write the steps in plain words on paper (this is an algorithm).
-3. Build the steps as blocks: **move**, **turn**, **say**. Predict, rehearse, compare.
-4. Run **Check against the storyboard**. Read its plain-words report together ("The fox is facing left; the storyboard shows it facing right").
+3. Build the steps as blocks: **move**, **turn**, **speak line**. Predict, rehearse, compare.
+4. Run **Check against the storyboard**. Read its plain-words report together ("Fox faces left; your sketch has it facing right").
 
 ## Lesson 2: loops and together
 

@@ -31,13 +31,14 @@ describe('parseDeck', () => {
 
   it('reads slides, items, blocks, pictures and notes', () => {
     const deck = parseDeck(
-      `${head}\n# A test\n\nThe summary.\n\n## blocks | Three hops\n\n- loop | count up to 3\n  - yours | rabbit hop\n\nThe words.\npicture: blocks.png\n> A note.\n`,
+      `${head}\n# A test\n\nThe summary.\n> Before the lesson.\n\n## blocks | Three hops\n\n- loop | count up to 3\n  - yours | rabbit hop\n\nThe words.\npicture: blocks.png\n> A note.\n`,
     );
     expect(deck).toMatchObject({
       useCase: 2,
       title: 'A test',
       ages: '7–9',
       summary: 'The summary.',
+      notes: ['Before the lesson.'],
     });
     expect(deck.slides).toEqual([
       {
@@ -50,7 +51,7 @@ describe('parseDeck', () => {
         paragraphs: ['The words.'],
         picture: 'blocks.png',
         notes: ['A note.'],
-        line: 11,
+        line: 12,
       },
     ]);
   });
@@ -62,5 +63,12 @@ describe('parseDeck', () => {
       /not a block family/,
     );
     expect(() => parseDeck('## steps | No header\n')).toThrow(/no case/);
+    expect(() => parseDeck(`${head}\n## ask | Why?\n> Say: "Think."\n`)).toThrow(
+      /needs its answer/,
+    );
+    expect(() => parseDeck(`${head}\n## steps | S\n- a\n> Ask: "Why?"\n`)).toThrow(
+      /needs its answer/,
+    );
+    expect(() => parseDeck(`${head}\n## ask | Why?\n> Answer: because.\n`)).not.toThrow();
   });
 });
