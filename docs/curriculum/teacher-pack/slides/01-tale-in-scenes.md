@@ -9,7 +9,7 @@ ages: 6–8
 We retell a tale we know as a short film, then make the characters move and speak.
 
 > Timing: 2 minutes. Use case 1 is four lessons of 45 to 60 minutes, in pairs or threes with one device each.
-> Before the first lesson: choose a tale the class knows well with a clear "three tries" (The Three Little Pigs, Goldilocks, The Enormous Turnip or The Gingerbread Man). Open the class film three-little-pigs-to-code.storystage on the board computer with Open a film…, so you can model in it. The finished film, three-little-pigs.storystage, is your model answer for every lesson.
+> Before the first lesson: choose a tale the class knows well with a clear "three tries" (The Three Little Pigs, Goldilocks, The Enormous Turnip or The Gingerbread Man). Open the class film three-little-pigs-to-code.storystage on the board computer with Open a copy… in the Film menu, so you can model in it. The finished film, three-little-pigs.storystage, is your model answer for every lesson.
 > Say: "We are going to be film makers. We will take a story we all know, plan it in pictures, then tell the characters what to do, so they act it out on the screen."
 > These notes use The Three Little Pigs for every example and answer. Where another tale's answers differ, they are given too.
 
@@ -164,17 +164,19 @@ picture: production-stage.png
 > Say: "StoryStage reads our frames and puts the characters and the houses on the stage, where we drew them."
 > Ask: "Is everyone where we planned?"
 > Answer: yes. Pip is in front of the straw house facing the camera, and the wolf is at the right edge, as in frame 3.1.
+> Say: "StoryStage names each thing after its model, so in the blocks Pip is called pig, and the straw house roundhouseSimple. There is only one pig in this scene, so pig means Pip."
+> In the finished class film the pigs are called pip, pod and peg; a scene set up from the storyboard names them after the model.
 
 ## blocks | Three blocks for the pig
 
-- move | Pip move forward 1
-- move | Pip turn to face wolf
-- speech | Pip speak line "Not by the hair…"
+- move | pig move forward 1
+- move | pig turn to face wolf
+- speech | pig speak line "Not by the hair…"
 
 Each block is one instruction. They happen in order, from the top.
 
 > Timing: 10 minutes.
-> In the editor every block starts with "this": "this Pip move forward 1".
+> In the editor every block starts with "this": "this pig move forward 1".
 > Do: drag the three blocks in, one at a time, reading each aloud as you add it. Don't press Rehearse yet: the class predicts first, on the next slide.
 > Say: "Each block is one instruction. StoryStage does them in order, from the top, one after another."
 > Use speak line for words in the script; StoryStage checks them against it. Press Hear it in Settings › Voices to check the pig sounds right.
@@ -218,9 +220,9 @@ picture: automatic-check.png
 > The check compares the stage with each frame: who is there, where they stand and which way they face. It also checks that each spoken line matches the script.
 > Say: "Now StoryStage checks our film against our plan, frame by frame. A tick means it matches. Anything else tells us what to fix."
 > Answers (what the check might say, and the fix):
-> "Pip faces the camera; your sketch has it facing right": add a turn to face wolf block before Pip speaks, or check the block turns Pip to the wolf and not to something else.
-> "Pip walks off camera during this frame": make the move smaller (move forward 1 instead of 3), or add a frame for the pigs leaving.
-> "Pip's words aren't the same as line 2 in the script": in the speak line block, choose the line from the script, so the words match.
+> "Pig faces the camera; your sketch has it facing right": add a turn to face wolf block before the pig speaks, or check the block turns the pig to the wolf and not to something else.
+> "Pig walks off camera during this frame": make the move smaller (move forward 1 instead of 3), or add a frame for the pigs leaving.
+> "Pig's words aren't the same as line 3.2 in the script": in the speak line block, choose the line from the script, so the words match.
 > "This frame lasts 12 seconds; you planned 4": fine if it looks right; change the frame's seconds in the storyboard to match.
 > Watch for: pairs who change the storyboard to match a mistake in the code. Either can be right, but they should say which one they meant.
 
