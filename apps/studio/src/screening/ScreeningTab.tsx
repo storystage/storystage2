@@ -352,8 +352,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
   // Export film: one job for the tab's life, so Keep working can close the dialog while it goes
   // on. Each run makes its own hidden stage and lets it go at the end. Leaving the tab stops it.
   const save = props.saveFilm ?? ((film: FilmExport) => saveFilm(host, film));
+  // Without the host's own save (the browser version, iPad for now), the film is saved by the
+  // folder picker or a download, which a browser allows only straight after a click: the film
+  // waits for Save it.
+  const saveOnClick = !props.saveFilm && !host.picker.saveFilm;
   // The export the App keeps: one started here earlier, or a new one.
-  const [job] = useState(() => exports.get() ?? new ExportJob({ save }));
+  const [job] = useState(() => exports.get() ?? new ExportJob({ save, saveOnClick }));
   // Kept in the App's slot after rendering: keeping it tells the App, which mustn't change while
   // this tab renders (S5, 3 Dec).
   useEffect(() => {

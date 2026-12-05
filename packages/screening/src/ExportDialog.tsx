@@ -208,7 +208,11 @@ export function ExportDialog(props: ExportDialogProps) {
         )}
         {job.kind === 'unsaved' && (
           <NeutralNote>
-            <span role="status">{words.t('export.unsaved', { name: job.name })}</span>
+            {job.words ? (
+              <span role="alert">{job.words}</span>
+            ) : (
+              <span role="status">{words.t('export.unsaved', { name: job.name })}</span>
+            )}
           </NeutralNote>
         )}
         {job.kind === 'refused' && (

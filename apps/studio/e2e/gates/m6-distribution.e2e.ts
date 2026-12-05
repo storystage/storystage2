@@ -20,29 +20,41 @@ interface Saved {
 /**
  * The browser's folder picker, which a test can't drive, stood in for in the page: each file
  * written into the folder is kept on `window`. The studio's own code, from Export film to the
- * files' bytes, runs as it does for a learner.
+ * files' bytes, runs as it does for a learner. Like Chrome's, it opens only within 5 seconds of
+ * a click or key press, so a film saved long after Export film was pressed fails here as it does
+ * there. (`navigator.userActivation.isActive` can't tell: under Playwright a click never expires.)
  */
 function standInFolder(page: Page) {
   return page.addInitScript(() => {
     const saved: { file: string; bytes: number[] }[] = [];
     (window as unknown as { savedFilm: typeof saved }).savedFilm = saved;
-    (window as unknown as Record<string, unknown>).showDirectoryPicker = async () => ({
-      async getFileHandle(file: string) {
-        return {
-          async createWritable() {
-            const parts: Uint8Array[] = [];
-            return {
-              write: async (b: Uint8Array) => void parts.push(new Uint8Array(b)),
-              close: async () => {
-                const bytes: number[] = [];
-                for (const part of parts) for (const byte of part) bytes.push(byte);
-                saved.push({ file, bytes });
-              },
-            };
-          },
-        };
-      },
-    });
+    let pressed = -Infinity;
+    for (const kind of ['pointerdown', 'keydown'])
+      addEventListener(kind, (e) => void (e.isTrusted && (pressed = performance.now())), true);
+    (window as unknown as Record<string, unknown>).showDirectoryPicker = async () => {
+      if (performance.now() - pressed > 5_000)
+        throw new DOMException(
+          'Must be handling a user gesture to show a file picker.',
+          'SecurityError',
+        );
+      return {
+        async getFileHandle(file: string) {
+          return {
+            async createWritable() {
+              const parts: Uint8Array[] = [];
+              return {
+                write: async (b: Uint8Array) => void parts.push(new Uint8Array(b)),
+                close: async () => {
+                  const bytes: number[] = [];
+                  for (const part of parts) for (const byte of part) bytes.push(byte);
+                  saved.push({ file, bytes });
+                },
+              };
+            },
+          };
+        },
+      };
+    };
   });
 }
 
@@ -81,8 +93,14 @@ test('M6: the three-scene film exports to an MP4, with its captions saved beside
   });
   await dialog.getByRole('textbox', { name: 'Under the title' }).fill('A film by Gate Class');
   await dialog.getByRole('button', { name: 'Export film' }).click();
-  await expect(dialog.getByText(/is saved, with its captions beside it\./)).toBeVisible({
+  // In the browser the film waits for Save it: the folder picker opens only straight after a
+  // click.
+  await expect(dialog.getByText(/is made, but not saved yet\./)).toBeVisible({
     timeout: 200_000,
+  });
+  await dialog.getByRole('button', { name: 'Save it' }).click();
+  await expect(dialog.getByText(/is saved, with its captions beside it\./)).toBeVisible({
+    timeout: 30_000,
   });
 
   const saved = await page.evaluate(() => (window as unknown as { savedFilm: Saved[] }).savedFilm);
