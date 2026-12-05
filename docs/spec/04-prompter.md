@@ -544,8 +544,9 @@ The panel's states are spec 07, section 2.4. The studio draws them (S5). `packag
 
 Each of the Prompter's words in the panel can be reported: a reply, once it is `done`, and an `explain` text. The stores ask for this, and StoryStage meets their rules with it. Apple's guideline 1.2 covers apps that generate content with AI. Google's AI-Generated Content policy asks that offensive output can be reported without leaving the app (`docs/store-listings.md` section 2, item 2). The owner chose this shape by card on 4 Dec 2026: the report is flagged in the app, then sent by email. The words are D's (4 Dec), for learners aged about 7 to 14, with two safeguarding lines from `docs/feedback.md` section 7.
 
-**In the app.** **Report this reply** opens a dialog.
-- **The title:** "Report this reply".
+**In the app.** A flag beside the entry opens a dialog.
+- **The flag's name** (for a screen reader; S5's #1058, D's words): "Report this reply:" or "Report this explanation:" with the entry's first six words, cut at a word, whitespace collapsed and markdown and code marks left out, and "…" only where they were cut ("Report this reply: Try a do together block, then…"). With no words left, it is just "Report this reply" or "Report this explanation".
+- **The title:** "Report this reply", or "Report this explanation" for an `explain` text.
 - **Under it:** "What's wrong with it? We'll hide it straight away."
 - **The learner picks one reason** (`REPORT_REASONS`, `REPORT_REASON_WORDS`):
   - `upsetting`: "It upset me or scared me";
@@ -555,7 +556,7 @@ Each of the Prompter's words in the panel can be reported: a reply, once it is `
   - `other`: "Something else".
 - **When "It upset me or scared me" is picked**, the dialog also says: "If something upset you, tell your teacher or a grown-up you trust. You haven't done anything wrong."
 - **Hide and report** confirms it. At once, with nothing sent:
-  - **The entry is hidden.** It's marked `reported` with its reason. The panel shows "You reported this reply, so it's hidden." in its place, with **Show it** to see the words again. This is the flag that stays in the app.
+  - **The entry is hidden.** It's marked `reported` with its reason. The panel shows "You reported this reply, so it's hidden." (or "You reported this explanation, so it's hidden.") in its place, and the panel's live region says the same. **Show it** shows the words again, then **Hide it** hides them. These buttons are named by the kind of entry and never by its words: "Show it: the reply you reported", with "(2 of 3)" where more of that kind are reported. This is the flag that stays in the app.
   - **Its spoken words stop.** If the entry is being read aloud, or waits to be read, it stops and leaves the queue.
   - **The conversation ends.** The next request starts a new conversation, as at the limit in section 1.5, so the reported words are never sent back to Claude. Conversations are append-only, so nothing in one can be removed. The production, the storyboard and any agreed plan go in the new conversation's first turn, as usual.
   - **Any plan on show is dropped,** whichever reply is reported, since its conversation has ended. This is as Undo this request does in Planned. Changes already built stay, and **Undo this request** is offered for them, as usual.
