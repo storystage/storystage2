@@ -3,7 +3,8 @@
  * section 4). The same code runs in the build tools and, in a Web Worker, for imports (3.11).
  *
  * With glTF Transform (MIT) and meshoptimizer (MIT): drop what nothing uses, join duplicate
- * corners, then simplify meshes only as far as the budget needs, gently first. Simplifying keeps
+ * corners, then simplify meshes only as far as the budget needs, gently first, having joined a
+ * model's pieces that share a material where nothing hangs on its nodes. Simplifying keeps
  * a subset of the original corners, so a character's joints and weights carry over unchanged.
  *
  * Textures are shrunk to the budget and made WebP (owner, 7 Nov 2026) by an encoder the caller
@@ -11,9 +12,9 @@
  * the app. Safari's canvas can't make WebP, so an encoder may say it made PNG instead (spec 17,
  * section 5). Without one, textures are left as they are and the report says the model doesn't fit.
  */
-import type { Document } from '@gltf-transform/core';
+import { getBounds, type Document } from '@gltf-transform/core';
 import { EXTTextureWebP, type PBRSpecularGlossiness } from '@gltf-transform/extensions';
-import { dedup, prune, simplify, weld } from '@gltf-transform/functions';
+import { dedup, flatten, join, prune, simplify, weld } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import type { Budget } from './budget.ts';
 
@@ -143,6 +144,103 @@ function plainMaterials(doc: Document): void {
   extension.dispose();
 }
 
+/**
+ * How much of a model's pieces' borders a piece must share with another for the pieces to be one
+ * surface cut into tiles, as scans come: their tiles share 98 to 100% (the museum scans, MV
+ * Spartan), where parts made to fit together share less (Robonaut 2, 82%; the spacewalk suit, 56%)
+ * and joining them lets the simplifier, measuring against the whole model, wear a thin part away.
+ */
+const ONE_SURFACE = 0.9;
+
+/**
+ * Whether a model's pieces should be joined before simplifying: pieces sharing a material that
+ * are one surface cut into tiles (`ONE_SURFACE`), and nothing hanging on its nodes: no skin, no
+ * clip, no morph target, and no node kept for a joint (`keepLeaves`). A model with joints but no
+ * skin gets them only from its item's `bones`, which sets `keepLeaves` (backstage-sources'
+ * `build.ts`); a new way to give such a model joints must set it too, or its nodes are flattened.
+ */
+function joinable(doc: Document, keepLeaves: boolean): boolean {
+  const root = doc.getRoot();
+  if (keepLeaves || root.listSkins().length > 0 || root.listAnimations().length > 0) return false;
+  const prims = root.listMeshes().flatMap((m) => m.listPrimitives());
+  if (prims.some((p) => p.listTargets().length > 0)) return false;
+  if (new Set(prims.map((p) => p.getMaterial())).size === prims.length) return false;
+  return sharedBorder(doc) >= ONE_SURFACE;
+}
+
+/**
+ * The share of a model's pieces' border corners (on an edge only one triangle has, matched by
+ * place, so a seam in a piece's picture isn't a border) that lie on another piece's border, in
+ * the scene. 0 with no borders.
+ */
+function sharedBorder(doc: Document): number {
+  const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
+  if (!scene) return 0;
+  const { min, max } = getBounds(scene);
+  const step = Math.max(Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) * 1e-6, 1e-9);
+  // Each corner's place as a number, places within `step` alike.
+  const places = new Map<string, number>();
+  const placeOf = (x: number, y: number, z: number) => {
+    const key = `${Math.round(x / step)},${Math.round(y / step)},${Math.round(z / step)}`;
+    let id = places.get(key);
+    if (id === undefined) places.set(key, (id = places.size));
+    return id;
+  };
+  const borders: Uint32Array[] = [];
+  const v: number[] = [];
+  for (const node of doc.getRoot().listNodes()) {
+    const mesh = node.getMesh();
+    if (!mesh) continue;
+    const m = node.getWorldMatrix();
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute('POSITION');
+      if (prim.getMode() !== TRIANGLES || !pos) continue;
+      const at = new Uint32Array(pos.getCount());
+      for (let i = 0; i < at.length; i++) {
+        pos.getElement(i, v);
+        const [x, y, z] = v as [number, number, number];
+        at[i] = placeOf(
+          m[0] * x + m[4] * y + m[8] * z + m[12],
+          m[1] * x + m[5] * y + m[9] * z + m[13],
+          m[2] * x + m[6] * y + m[10] * z + m[14],
+        );
+      }
+      const index = prim.getIndices()?.getArray() ?? at.map((_, i) => i);
+      // Every edge as one number, sorted, so an edge only one triangle has stands alone.
+      const edges: number[] = [];
+      for (let t = 0; t + 2 < index.length; t += 3)
+        for (const [a, b] of [
+          [0, 1],
+          [1, 2],
+          [2, 0],
+        ] as const) {
+          const p = at[index[t + a]!]!;
+          const q = at[index[t + b]!]!;
+          if (p !== q) edges.push(Math.min(p, q) * 2 ** 26 + Math.max(p, q));
+        }
+      const sorted = Float64Array.from(edges).sort();
+      const corners = new Set<number>();
+      for (let i = 0; i < sorted.length; i++)
+        if (sorted[i] !== sorted[i - 1] && sorted[i] !== sorted[i + 1]) {
+          corners.add(Math.floor(sorted[i]! / 2 ** 26));
+          corners.add(sorted[i]! % 2 ** 26);
+        }
+      borders.push(Uint32Array.from(corners));
+    }
+  }
+  // How many pieces each border corner is on.
+  const pieces = new Map<number, number>();
+  for (const corners of borders) for (const c of corners) pieces.set(c, (pieces.get(c) ?? 0) + 1);
+  let total = 0;
+  let shared = 0;
+  for (const corners of borders)
+    for (const c of corners) {
+      total++;
+      if (pieces.get(c)! > 1) shared++;
+    }
+  return total > 0 ? shared / total : 0;
+}
+
 /** How far meshoptimizer may move the surface, as a share of the model's size: gentle first. */
 const ERRORS = [0.005, 0.01, 0.02, 0.05, 0.1];
 
@@ -216,6 +314,12 @@ export async function reduceModel(
 
   let simplified = false;
   if (countTriangles(doc) > budget.triangles) {
+    // A surface split into pieces that share a material (museum scans, the bat star, 3 Dec 2026)
+    // is joined into one mesh first. Simplified piece by piece, each piece's border moves on its
+    // own and cracks open between them: white specks in a render. Joined, the simplifier keeps the
+    // border closed. Only where nothing hangs on the model's nodes, which joining flattens.
+    if (joinable(doc, options.keepLeaves ?? false))
+      await doc.transform(flatten(), join({ keepNamed: false }), weld());
     await MeshoptSimplifier.ready;
     for (const error of ERRORS) {
       const ratio = budget.triangles / countTriangles(doc);
