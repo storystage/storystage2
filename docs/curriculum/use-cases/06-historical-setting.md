@@ -26,7 +26,7 @@ Learners recreate a historical setting and a day in someone's life there, using 
 ## Lesson 1: what do we know?
 
 1. Look at the sources. What do they tell us about where people lived, what they wore, what they used?
-2. Write the logline: "A Roman soldier's day at the fort." Make three scene cards: morning, midday, evening.
+2. Write the logline ("A Roman soldier's day at the fort.") and a short synopsis, choose **3-part** from the **Arc** menu, and make three scene cards: morning, midday, evening.
 3. For each scene, list the objects the evidence shows, and find them in Backstage. Then ask: what would you have **heard** there?
 
 ## Lesson 2: build the setting

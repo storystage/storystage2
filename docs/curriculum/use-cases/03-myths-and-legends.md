@@ -25,7 +25,7 @@ Pick one the class is studying, or let groups choose from a short list that reac
 ## Lesson 1: the shape of a quest
 
 1. Read or tell the myth. Map it onto the four parts on the board: the call, the journey, the trial, the return.
-2. Groups write a logline in one sentence: who wants what, and what stands in the way.
+2. Groups write a logline in one sentence: who wants what, and what stands in the way. Then a synopsis of a few sentences (StoryStage asks for both before scene cards).
 3. Choose **Myth, legend or quest** from the **Arc** menu; add a scene card for each part, with a heading.
 
 ## Lesson 2: settings and characters

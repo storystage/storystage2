@@ -32,6 +32,7 @@ export const FAMILIES = [
   'question',
   'yours',
   'loop',
+  'control',
   'event',
 ] as const;
 export type Family = (typeof FAMILIES)[number];
@@ -62,6 +63,8 @@ export interface Deck {
   readonly ages: string;
   /** The title slide's words under the title. */
   readonly summary: string;
+  /** The title slide's speaker notes: `>` lines before the first slide. */
+  readonly notes: readonly string[];
   readonly slides: readonly Slide[];
 }
 
@@ -92,6 +95,7 @@ export function parseDeck(markdown: string, file = 'slides'): Deck {
   if (!Number.isInteger(useCase)) fail(1, 'case is not a whole number');
 
   const summary: string[] = [];
+  const titleNotes: string[] = [];
   const slides: Slide[] = [];
   let current: {
     kind: Kind;
@@ -125,13 +129,13 @@ export function parseDeck(markdown: string, file = 'slides'): Deck {
     }
     if (raw.startsWith('##')) fail(n, 'a slide heading is "## kind | title"');
 
-    if (!current) {
-      summary.push(raw.trim());
-      continue;
-    }
     const note = /^> ?(.*)$/.exec(raw);
     if (note) {
-      current.notes.push((note[1] as string).trim());
+      (current ? current.notes : titleNotes).push((note[1] as string).trim());
+      continue;
+    }
+    if (!current) {
+      summary.push(raw.trim());
       continue;
     }
     const picture = /^picture: *(.+)$/.exec(raw);
@@ -166,12 +170,17 @@ export function parseDeck(markdown: string, file = 'slides'): Deck {
   for (const s of slides) {
     if (s.kind === 'picture' && !s.picture) fail(s.line, 'a picture slide needs a picture');
     if (s.kind === 'blocks' && !s.items.length) fail(s.line, 'a blocks slide needs blocks');
+    // Every question or challenge set for the class has its answer in the notes, for the teacher.
+    const asks = s.kind === 'ask' || s.notes.some((n) => /^(Ask|Stretch|Challenge)\b/.test(n));
+    if (asks && !s.notes.some((n) => /^Answers?\b/.test(n)))
+      fail(s.line, 'a question or challenge needs its answer in the notes ("> Answer: …")');
   }
   return {
     useCase,
     title: head.title as string,
     ages: head.ages as string,
     summary: summary.join(' '),
+    notes: titleNotes,
     slides,
   };
 }

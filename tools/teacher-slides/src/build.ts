@@ -38,6 +38,8 @@ const BLOCK: Record<Family, [string, string]> = {
   question: ['964AA5', 'FFFFFF'],
   yours: ['4A5A70', 'FFFFFF'],
   loop: ['2E852E', 'FFFFFF'],
+  /** do in order, do together, if and else: the code-method colour the editor gives control blocks. */
+  control: ['3A3027', 'F5EFE6'],
   /** A listener's heading, as "When the scene starts" is drawn: the band colour. */
   event: ['3A3129', 'F5EFE6'],
 };
@@ -379,6 +381,7 @@ function titleSlide(pres: Pres, deck: Deck) {
   });
   if (deck.summary)
     addParagraphs(s, [deck.summary], M, 3.9, 8.6, 2.2, C.cream, where, [22, 20, 18]);
+  if (deck.notes.length) s.addNotes(deck.notes.join('\n'));
 }
 
 function lessonSlide(pres: Pres, slide: Slide, where: string): PSlide {
@@ -477,7 +480,7 @@ function askSlide(pres: Pres, slide: Slide, where: string): PSlide {
   return s;
 }
 
-/** Blocks as the Blocks editor draws them: a coloured block each, a loop's blocks set inside it. */
+/** Blocks as the Blocks editor draws them: a coloured block each, a loop's or a do together's blocks set inside it. */
 function blocksSlide(pres: Pres, slide: Slide, where: string, picture?: string): PSlide {
   const s = pres.addSlide({ masterName: 'Light' });
   addTitle(s, slide.title, C.ink, where);
@@ -489,6 +492,11 @@ function blocksSlide(pres: Pres, slide: Slide, where: string, picture?: string):
     while (last + 1 < items.length && (items[last + 1] as Item).level > item.level) last++;
     return last;
   });
+  // A loop always has a mouth; do together, if and else have one when blocks sit inside them.
+  const mouth = (k: number) => {
+    const family = (items[k] as Item).family;
+    return family === 'loop' || (family === 'control' && (lastInside[k] as number) > k);
+  };
   const layout = (rowH: number, gap: number, foot: number) => {
     const top: number[] = [];
     const footY = new Map<number, number>();
@@ -498,7 +506,7 @@ function blocksSlide(pres: Pres, slide: Slide, where: string, picture?: string):
       y += rowH + gap;
       // Close every loop whose last block this is, innermost first (an empty loop closes at once).
       for (let k = i; k >= 0; k--)
-        if ((items[k] as Item).family === 'loop' && lastInside[k] === i) {
+        if (mouth(k) && lastInside[k] === i) {
           footY.set(k, y);
           y += foot + gap;
         }
@@ -528,7 +536,7 @@ function blocksSlide(pres: Pres, slide: Slide, where: string, picture?: string):
     const x = M + item.level * 0.6;
     const w = Math.min(areaW - item.level * 0.6, 0.6 + (item.text.length * size * BOLD) / 72);
     const by = top[i] as number;
-    if (item.family === 'loop') {
+    if (mouth(i)) {
       const fy = footY.get(i) as number;
       s.addShape('rect', {
         x,

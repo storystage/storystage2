@@ -27,7 +27,7 @@ Learners retell a traditional tale as a short film of five to seven scenes, then
 
 1. Retell the tale together. Stop at each part of the arc and ask its question ("Who is the story about? Where do they live?").
 2. Model on the board: the title, then a one-sentence logline in the class's words ("A little pig wants a safe house, but a wolf keeps blowing them down"). Choose **Traditional tale** from the **Arc** menu (under From class).
-3. Pairs make their own production: title, logline, arc.
+3. Pairs make their own production: title, logline, synopsis (a few sentences: StoryStage asks for it before scene cards), arc.
 4. Each pair adds a scene card for each part, with a heading (place and time: "The wood, morning").
 
 ## Lesson 2: frames and lines (Storyboard)
