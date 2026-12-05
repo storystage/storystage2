@@ -1,12 +1,30 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { validateRules } from '@storystage/ast';
 import { openProduction, saveProduction } from '@storystage/production';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import { buildStarter, readingTime, turned } from './build.ts';
+import { LISTS } from './lists.ts';
 import { STARTERS } from './starters.ts';
 
-describe.each(STARTERS.map((s) => [s.id, s] as const))('%s', (_, spec) => {
+/** Every film the builder makes, with its list: the story starters and the class films. */
+const FILMS = LISTS.flatMap((list) => list.specs.map((spec) => [spec.id, spec, list] as const));
+
+describe('the lists', () => {
+  it('name each film once, so it is built into one folder and exported from it', () => {
+    const ids = FILMS.map(([id]) => id);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+  });
+});
+
+describe.each(FILMS)('%s', (_, spec, list) => {
   const film = buildStarter(spec);
+
+  it('is the file in its list’s folder: pnpm starters:build was run after its spec changed', () => {
+    const file = new Uint8Array(readFileSync(join(list.out, `${spec.id}.storystage`)));
+    expect(file).toEqual(saveProduction(film));
+  });
 
   it('saves to the same bytes every time', () => {
     expect(saveProduction(buildStarter(spec))).toEqual(saveProduction(film));
@@ -22,9 +40,21 @@ describe.each(STARTERS.map((s) => [s.id, s] as const))('%s', (_, spec) => {
     expect(validateRules(film.program)).toEqual([]);
   });
 
-  it('has a scene for each of its scenes, with its frames linked to blocks', () => {
+  it('has a scene for each of its scenes, each frame linked to a block if it’s finished', () => {
     expect(film.scenes).toHaveLength(spec.scenes.length);
-    for (const frame of film.frames) expect(frame.links.length, frame.id).toBeGreaterThan(0);
+    for (const frame of film.frames)
+      if (spec.code === 'none') expect(frame.links, frame.id).toEqual([]);
+      else expect(frame.links.length, frame.id).toBeGreaterThan(0);
+  });
+
+  it.runIf(spec.code === 'none')('has no scene code, only its classes’ procedures', () => {
+    const methods = new Set(film.scenes.map((s) => s.method));
+    const scenes = film.program.types.filter((t) => t.methods.some((m) => methods.has(m.id)));
+    expect(scenes).toHaveLength(film.scenes.length);
+    for (const type of scenes) {
+      expect(type.listeners, type.name).toEqual([]);
+      for (const method of type.methods) expect(method.body, type.name).toEqual([]);
+    }
   });
 
   it('writes its words with curly apostrophes, as the studio and the website do', () => {

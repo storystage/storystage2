@@ -7,9 +7,13 @@ The six story starters (workplan 16.10, decisions 0080 and 0081), built from Bac
 | The Owl and the Key, Granny's Visitor, The Longship Comes Home | S1 (WP16d) |
 | Who Took the Apple?, Splashdown, Under the Waves | S3 (WP16f) |
 
+The same builder makes the teacher pack's **class films** (16.9, decision 0077; S4 builds them, D specifies and checks them in `docs/curriculum/teacher-pack/class-films.md`). A teacher opens one with Open a film… and shares it with the class; New film doesn't offer them. They are in `src/class-films.ts`, with the films in `src/class-films/`. `src/lists.ts` pairs each list with its folder, and says whether New film offers it.
+
 ## Commands
 
-- `pnpm starters:build` writes each starter to `apps/studio/public/starters/<id>.storystage`. It also writes `starters.json`, the list New film shows. Commit both, with each `<id>.webp`.
+- `pnpm starters:build` writes every list:
+  - each starter to `apps/studio/public/starters/<id>.storystage`, with `starters.json`, the list New film shows. Commit both, with each `<id>.webp`;
+  - each class film to `docs/curriculum/teacher-pack/class-films/<id>.storystage`, with no list and no picture.
 - `pnpm starters:films [id…]` exports each film through the studio, as a learner would. It drives a running studio at `STARTERS_URL` (default `http://localhost:4173`):
   - Build the studio, then serve it with `vite preview`. The dev server is too slow with real models.
   - Fetch the Backstage first (`pnpm backstage:fetch`), or the films show stand-ins.
@@ -39,7 +43,15 @@ A starter is a `StarterSpec` in `src/starters/<id>.ts`, added to `STARTERS` in `
   - The values come in the block's order, written as a learner would choose them: `'owl'`, `2`, `'closeUp'`, `'owl, cat'` for a list, or `'$name'` for a scene variable.
   - `frame` links the block to a storyboard frame.
   - The other blocks are `together`, `inOrder`, `count` ("count up to"), `whileTrue`, `when` (if/else), `set` and `note`.
-  - The values are `minus`, `plus`, `greater`, `equal` and `join`.
+  - `speak(object, n, frame)` is "speak line" for line `n` (from 1) of the scene's script. The line must be the object's character's. It carries the line's id, as the palette's "from the script" group does, so the check can match it to the script. It lasts as long as its voice, so it gets no reading time.
+  - `play(object, soundId, frame)` plays a sound from the shelf, by its Backstage id. A shelf sound plays whole, so pick a short one for a block inside a loop.
+  - `own(object, procedure, frame)` calls a procedure of the object's own class (below).
+  - `local(name, type, value)` declares a local variable, and `setLocal` and `localVar` set and read it. It lasts until the end of the block it's declared in, and the builder refuses it anywhere else.
+  - The values are `minus`, `plus`, `plusWhole` (for a count that stays a whole number), `greater`, `less`, `equal` and `join`. `random(a, b)` is "random whole number from a to b", made as the palette makes it. `given(name)` is a value the listener gives, such as the number key's `number`.
+- **Characters' own classes:** a film's `classes` makes each one as the studio does when a learner adds a procedure to a character (decision 0074, `classFor`). Each is named after the model and extends its Story API class, and every object of the model in every scene is of it. Its `procedures` are built from `this`'s blocks: the rabbit's `hop`.
+- **Films with no code:** `code: 'none'`, made by `toCode(spec, id, unstaged)`. It keeps the storyboard, script, stage and classes, and has no scene code, variables or music, so its frames link to no block. A scene named in `unstaged` (`staged: false`) keeps its objects off the stage, so the studio offers "Set up this scene from your storyboard?" when it opens. A film is finished otherwise, and every frame of a finished film links to a block.
+- **Music:** a scene's `music` is the cues on its Sound view timeline, written with `withSceneMusic` as the Sound view writes them.
+- **New film's picture:** `pictureAt` is needed only for a list New film offers.
 - **Events:** a scene's `listeners`, such as `{ event: 'clickOnObject', details: { setOfVisuals: 'cat' }, body: [...] }`. An exported film can't click, so a film's story runs from "When the scene starts". Listeners are extras a learner tries in the file.
 - **Refused blocks:** a block that isn't in the Story API for that object's class is refused. So would one the stage can't play yet (`NOT_ON_STAGE` in `build.ts`), which would stop the film and the automatic check with it; there are none now.
 - **Backdrops:** the starter's `backdrop` is every scene's, unless a scene has its own. A backdrop with no `ground` is space: the template's sky and light with nothing underfoot (Splashdown's middle scene).
@@ -53,6 +65,10 @@ A starter is a `StarterSpec` in `src/starters/<id>.ts`, added to `STARTERS` in `
 - **Turning:**
   - An unturned object faces away from the scene's camera, and a shot ("frame a … shot of") puts the camera in front of the way its first subject faces.
   - So turn the cast and the main set half round (`turn: 180`), towards the open side, and keep the scenery behind them, at larger z.
+  - A shot of two or more puts the camera square to the line from its first subject to its second, on the side those two face. Lead with two that stand level (the same z) and face the camera, or with two that face each other, which keep the camera on the side it's on. Two at different depths swing the camera round to the side.
+  - With no shot, the scene's own camera stands at z = -5, 1.6 m up, looking along +z. At 8 m from it the picture is about 7 m across. A film whose lessons code no shots can stay there, as the class films do.
+  - The check measures a facing from the line to the camera, not the camera's own direction. Side on is up to 120° from facing the camera, and beyond that is facing away. A turn towards something a little behind is "facing away" more often than it looks.
+  - The last frame of a scene runs to the scene's end. So a character who leaves the picture needs a frame of its own, or the check sees them walk off camera.
   - A character that walks should "turn to face" where it's going first. "Move to" and "move toward" don't turn.
 - **Names:** object names are lower case, as the studio names objects.
 - **Sizes:**
