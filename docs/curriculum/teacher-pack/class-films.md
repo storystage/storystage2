@@ -42,7 +42,7 @@ The ready-made films for the teacher pack (16.9, decision 0077). D specifies eac
 
 **Title:** The Three Little Pigs. **Ages:** 6–8. **Logline:** Three little pigs each build a house, but a hungry wolf blows them down, until one house is made of bricks. **Synopsis:** Mum sends her three little pigs off to build their own houses. Pip builds with straw, Pod with sticks and Peg with bricks. A hungry wolf huffs and puffs and blows down the straw house, then the stick house. But he can't blow down the brick house, and the pigs live there happily together.
 
-**Cast:** Mum, Pip, Pod and Peg (`poly-google/Quadruped/pig`; Mum larger, the three little pigs smaller and each a little apart in size), the wolf (`sketchfab/Quadruped/wolf`). **Set:** the straw house (`sketchfab-history/Prop/roundhouse-simple`, a thatched roundhouse, scaled down), the stick house (`polypizza/Prop/barn`), the brick house (`polypizza/Prop/house`), trees (`polypizza/Prop/tree`, `polypizza/Prop/fir-tree`). **Ground:** grass, or the forest floor in the wood. **Sounds:** the wolf's huff (`freesound/Effect/wind`, or a short whoosh), the house falling (`kenney/Effect/a-wooden-thud-1`), the wolf at the end (`freesound/Effect/wolf-howling`). **Music** (finished film only): the first scene `musopen/Music/grieg-peer-gynt-morning-mood`, the last `musopen/Music/haydn-string-quartet-the-lark-iv`, faded out at the end.
+**Cast:** Mum, Pip, Pod and Peg (`poly-google/Quadruped/pig`; Mum larger, the three little pigs smaller and each a little apart in size), the wolf (`sketchfab/Quadruped/wolf`). **Set:** the straw house (`sketchfab-history/Prop/roundhouse-simple`, a thatched roundhouse, scaled down), the stick house (`polypizza/Prop/barn`), the brick house (`polypizza/Prop/house`), trees (`polypizza/Prop/tree`, `polypizza/Prop/fir-tree`). **Ground:** grass, or the forest floor in the wood. **Sounds:** the wolf's huff (`kenney/Effect/a-force-field-1`, under a second: the shelf has no short whoosh), the house falling (`kenney/Effect/a-wooden-thud-1`), the wolf at the end (`freesound/Effect/wolf-howling`). **Music** (finished film only): the first scene `musopen/Music/grieg-peer-gynt-morning-mood`, the last `musopen/Music/haydn-string-quartet-the-lark-iv`, faded out at the end.
 
 ### Scene 1: The farm, morning (Once upon a time)
 
@@ -79,7 +79,7 @@ This is Lesson 3's modelling scene.
 
 Script: Wolf: "Little pig, little pig, let me come in!" Pip: "Not by the hair on my chinny chin chin!" Wolf: "Then I'll huff, and I'll puff, and I'll blow your house in!"
 
-Code (finished), as Lesson 3 models it: the wolf moves toward Pip; Wolf speaks line 1; **Pip moves forward, turns to face the wolf, and speaks its line**; Wolf speaks line 3; **count up to 3**: the wolf says "Huff!", **play** the whoosh, the wolf moves back a little and forward again; the straw house rolls over and the thud plays (do together); Pip runs off to the left.
+Code (finished), as Lesson 3 models it: the wolf moves toward Pip; Wolf speaks line 1; **Pip moves forward, turns to face the wolf, and speaks its line**; Wolf speaks line 3; **count up to 3**: the wolf says "Huff!", **play** the huff, the wolf moves back a little and forward again; the straw house rolls over and the thud plays (do together); Pip runs off to the left.
 
 ### Scene 4: The stick house, night (Three tries)
 
@@ -146,7 +146,7 @@ Code (finished): the fox moves to the bush (1.2); turns to face the rabbit; spea
 
 Script: Rabbit: "Catch me if you can!" Fox: "Wait for me!"
 
-Code (finished): the rabbit speaks her line; turns to face the bridge; **count up to 3**: a hop toward the bridge (her rig's jump if it has one, else up and down while moving forward), then **play** the landing thump, **after** the hop; then **do together**: the fox moves to the bridge, and the rabbit moves to the bridge (2.2); the fox speaks his line.
+Code (finished): the rabbit speaks her line; turns to face the bridge; **count up to 3**: `hop`, then **play** the landing thump, **after** the hop. `hop` is the rabbit's own procedure (a learner's block, in the `-to-code` film too, so learners can use it): up and forward, then down, with move blocks; then **do together**: the fox moves to the bridge, and the rabbit moves to the bridge (2.2); the fox speaks his line.
 
 ### Scene 3: The bridge, afternoon (end)
 
