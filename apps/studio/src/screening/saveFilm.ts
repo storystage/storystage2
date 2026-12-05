@@ -6,9 +6,10 @@
  * (Chrome, Edge), or else as one `.zip`, so a browser's "allow multiple downloads?" can never lose
  * the captions (S5's review). Both need a click just before: Chrome refuses the folder picker
  * otherwise, so the export waits for the learner's click (`ExportJob`'s `saveOnClick`). Where it's a
- * folder, the dialog says so, and its button is **Choose a folder…** (`saveFilmTo`): Chrome's
- * folder picker refuses Documents, Videos and the like themselves ("contains system files"), so the
- * words ask for a folder inside one, or a new one (the owner's choice, 5 December).
+ * folder, the dialog says so, and its button is **Choose a folder…** (`saveFilmTo`). The picker
+ * starts in Videos, which Chrome allows; it refuses Documents, Desktop, Downloads and the home
+ * folder themselves ("contains system files"), though not folders inside them, so the words say
+ * that too (the owner's choice, 5 December; S5's review).
  */
 import { FileError, type FilmFile, type HostInterface } from '@storystage/host';
 import type { FilmExport } from '@storystage/export';

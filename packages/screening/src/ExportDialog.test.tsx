@@ -201,8 +201,9 @@ describe('ExportDialog', () => {
     const props = setup({ job: { kind: 'unsaved', name: 'The Lost Penguin' }, saveTo: 'folder' });
     const status = screen.getByRole('status').textContent ?? '';
     expect(status).toContain('The Lost Penguin is made. Now choose a folder for it');
-    expect(status).toContain('the film and its two caption files all go in that folder');
-    expect(status).toContain('inside Videos or Documents, or make a new one there');
+    expect(status).toContain('the film and its two caption files all go there');
+    expect(status).toContain('Videos is a good place');
+    expect(status).toContain('Documents, Desktop or Downloads, so choose a folder inside one');
     expect(screen.queryByRole('button', { name: 'Save it' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Choose a folder…' }));
     expect(props.onSaveAgain).toHaveBeenCalledOnce();
