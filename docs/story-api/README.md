@@ -1,12 +1,12 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.13.0, a draft for comment.** 100 blocks, 14 events, 20 details and 19 value types.
+**Version 0.13.1, a draft for comment.** 100 blocks, 14 events, 20 details and 19 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
 
-This is a **draft for comment**. Until version 1.0, which comes with StoryStage 2's release candidate, anything here may change. Each change is listed in the [changelog](CHANGELOG.md).
+This is a **draft for comment**. Until version 1.0, which comes after StoryStage 2's pilot in schools, anything here may change. Each change is listed in the [changelog](CHANGELOG.md).
 
 | File | What it is | Licence |
 |---|---|---|
@@ -295,7 +295,13 @@ A program is JSON, described by [`program.schema.json`](program.schema.json). It
 
 **How a scene's code starts.** A scene is a class extending `Scene`. Its method `myFirstMethod`, the scene's script, runs when the scene starts, with no listener needed. This is Alice's rule: Alice's own code calls it from a scene activation listener, which an implementation makes itself. A `sceneStart` handler, if the scene has one, starts at the same moment and runs alongside the script. An editor may call the script "When the scene starts", as StoryStage's do, and a second `sceneStart` handler "also when the scene starts"; programs keep the name `myFirstMethod`, so a world imported from Alice and a program written by hand say the same.
 
-A program is valid for the Story API when every block exists on its target's class, every parameter is given, nothing extra is, and every value fits its type. An implementation should never refuse a program for a value whose type it can't know, such as an empty slot. The program format has its own version (`schemaVersion`), separate from this specification's.
+A program is valid for the Story API when every block exists on its target's class, every parameter is given, nothing extra is, and every value fits its type. The same holds for what a program makes of its own:
+
+- **its own procedures,** with their inputs (parameters): each is called on an object whose class has it, with every input given and fitting its type;
+- **a scene's own variables:** fields of the scene's class that have a start value, unlike its objects, whose start is the scene's set-up. A variable is set only to a value of its type;
+- **sums, comparisons and logic:** a condition is true or false, `count` takes a whole number, and a loop over a list takes a list of the right things. A sum of whole numbers is whole, except a division. Any two values can be compared for equal and not equal, and anything can be joined to text.
+
+An implementation should never refuse a program for a value whose type it can't know, such as an empty slot. The program format has its own version (`schemaVersion`), separate from this specification's.
 
 ## 9. Left out from Alice
 

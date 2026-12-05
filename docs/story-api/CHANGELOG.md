@@ -2,6 +2,13 @@
 
 Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
+## 0.13.1
+
+5 December 2026. Words only, so a patch version.
+
+- Section 8 says what else a valid program is checked for, as StoryStage's check already did: its own procedures and their inputs, a scene's own variables, and sums, comparisons and logic.
+- Version 1.0 now comes after StoryStage 2's pilot in schools, not with its release candidate (the owner's choice of 5 December): schools try the vocabulary first, and the points still open settle with that evidence. StoryStage 2's first release, on 18 December, implements this draft. Still open: the parameters of the added character, animation and face blocks; whether occlusion events join; and the joint map as part of the published files.
+
 ## 0.13.0
 
 2 December 2026. A block added, so a minor version.
