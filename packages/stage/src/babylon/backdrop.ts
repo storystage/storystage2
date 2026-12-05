@@ -19,6 +19,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import type { BackstageId } from '@storystage/story-api';
 import type { Missing } from '../contract.ts';
+import { FAR } from '../editing.ts';
 import {
   ROOM,
   TEXTURE_SHADE,
@@ -37,11 +38,15 @@ const FROM_ABOVE = 0.533;
 const FROM_BELOW = 1;
 const TILT = Math.PI / 4;
 
-/** The ground reaches past the far edge of the camera's view (256 m), so it has no visible end. */
+/**
+ * The ground reaches past the far edge of the camera's view (256 m), so it has no visible end. When
+ * the camera sees further (`reachFrom`), the ground grows with it.
+ */
 const GROUND_SIZE = 600;
 /**
  * A picture sky's radius on the stage: just inside the camera's far clip (256 m), so it's behind
  * everything there is to see. Its file's dome is 200 m across (spec 17 section 2), and is scaled.
+ * When the camera sees further, the dome grows with it: kept on the camera, it looks the same.
  */
 const DOME_RADIUS = 248;
 /** The most a ground texture is filtered at a slant, so distant ground doesn't shimmer. */
@@ -57,6 +62,9 @@ interface GroundTexture {
 interface Dome {
   readonly material: StandardMaterial;
   readonly own: Colour;
+  /** Its node, and the scale that makes it `DOME_RADIUS` across. */
+  readonly root: TransformNode;
+  readonly scale: number;
 }
 
 /** What a backdrop has from Backstage: a ground's texture, a picture sky. */
@@ -127,7 +135,7 @@ function addDome(container: AssetContainer, own: Colour, scene: Scene): Dome {
   }
   root.scaling.setAll(DOME_RADIUS / radius);
   root.infiniteDistance = true;
-  return { material, own };
+  return { material, own, root, scale: DOME_RADIUS / radius };
 }
 
 /**
@@ -206,7 +214,14 @@ function addLights(scene: Scene) {
   };
 }
 
-function addGround(ground: Ground, scene: Scene, textured: GroundTexture | null) {
+/** Makes an open ground `grow` times its size, its tiles kept as they are. */
+type GrowGround = (grow: number) => void;
+
+function addGround(
+  ground: Ground,
+  scene: Scene,
+  textured: GroundTexture | null,
+): GrowGround | null {
   const room = ground.room;
   const size = room ? ROOM.width : GROUND_SIZE;
   const floor = CreateGround('ground', { width: size, height: size }, scene);
@@ -224,7 +239,13 @@ function addGround(ground: Ground, scene: Scene, textured: GroundTexture | null)
   }
   floor.material = material;
   floor.isPickable = false;
-  if (!room) return;
+  if (!room)
+    return (grow) => {
+      floor.scaling.set(grow, 1, grow);
+      if (!textured) return;
+      textured.texture.uScale = (size * grow) / textured.tile;
+      textured.texture.vScale = (size * grow) / textured.tile;
+    };
   const { width, height, depth } = ROOM;
   const paint = plainMaterial('walls', room.walls, scene);
   const sides = [
@@ -245,10 +266,14 @@ function addGround(ground: Ground, scene: Scene, textured: GroundTexture | null)
   ceiling.rotation.x = Math.PI;
   ceiling.material = plainMaterial('ceiling', room.ceiling, scene);
   ceiling.isPickable = false;
+  return null;
 }
 
-/** The sky, light and fog as a program has them (`Sky`, fog 0 to 1), applied to the scene. */
-export type ShowSky = (sky: Sky) => void;
+/**
+ * The sky, light and fog as a program has them (`Sky`, fog 0 to 1), applied to the scene, with how
+ * far the camera sees (`reachFrom`): past 256 m, the open ground and a picture sky grow to match.
+ */
+export type ShowSky = (sky: Sky, reach?: number) => void;
 
 /** Builds the backdrop, and gives back how to change its sky, light and fog. */
 export function buildBackdrop(
@@ -257,9 +282,10 @@ export function buildBackdrop(
   parts: BackdropParts = NO_PARTS,
 ): ShowSky {
   const colourLights = addLights(scene);
-  if (backdrop.ground) addGround(backdrop.ground, scene, parts.ground);
+  const growGround = backdrop.ground ? addGround(backdrop.ground, scene, parts.ground) : null;
   const { dome } = parts;
-  const show: ShowSky = (sky) => {
+  let grown = 1;
+  const show: ShowSky = (sky, reach = FAR) => {
     const atmosphere = color3(sky.atmosphere);
     scene.clearColor = Color4.FromColor3(atmosphere, 1);
     scene.fogColor = atmosphere;
@@ -268,6 +294,11 @@ export function buildBackdrop(
     scene.fogMode = density > 0 ? Scene.FOGMODE_EXP : Scene.FOGMODE_NONE;
     colourLights({ above: sky.fromAbove, below: sky.fromBelow });
     if (dome) dome.material.emissiveColor = tint(sky.atmosphere, dome.own);
+    const grow = Math.max(reach / FAR, 1);
+    if (grow === grown) return;
+    grown = grow;
+    growGround?.(grow);
+    dome?.root.scaling.setAll(dome.scale * grow);
   };
   // Until there's a timeline to ask, the backdrop's own sky.
   show({

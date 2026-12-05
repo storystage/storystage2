@@ -217,6 +217,26 @@ describe('the backdrop', () => {
     expect(names('room')).toEqual(['ground', 'wall', 'wall', 'wall', 'wall', 'ceiling']);
   });
 
+  it('grows the open ground with how far the camera sees, its tiles as they were', () => {
+    const backdrop = resolveBackdrop(BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop);
+    const scene = new Scene(headlessEngine());
+    scene.useRightHandedSystem = true;
+    const show = buildBackdrop(scene, backdrop);
+    const sky = {
+      atmosphere: backdrop.sky.atmosphere,
+      fromAbove: backdrop.lighting.above,
+      fromBelow: backdrop.lighting.below,
+      fog: 0,
+    };
+    const ground = scene.getMeshByName('ground')!;
+    // A life-size pyramid's scene: the camera sees 1,024 m, four times Alice's 256.
+    show(sky, 1024);
+    expect([ground.scaling.x, ground.scaling.y, ground.scaling.z]).toEqual([4, 1, 4]);
+    // Within 256 m, as it always was.
+    show(sky, 100);
+    expect([ground.scaling.x, ground.scaling.z]).toEqual([1, 1]);
+  });
+
   it('builds every template', () => {
     for (const t of BACKDROP_TEMPLATES) expect(backdropScene(t.id).lights, t.id).toHaveLength(5);
   });

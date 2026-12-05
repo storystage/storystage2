@@ -111,6 +111,12 @@ export function describeEditableStageContract(
       expect(stage.inShot()).toEqual([]);
     });
 
+    it("sees as far as the scene reaches, past Alice's 256 m (a life-size pyramid)", async () => {
+      const stage = await loaded();
+      stage.setObject(dog, { transform: at(0, 0, 400) });
+      expect(stage.inShot()).toEqual([cat, dog]);
+    });
+
     it('moves a marker', async () => {
       const stage = await loaded(WITH_MARKER);
       stage.setMarker('door', at(4, 0, 4));

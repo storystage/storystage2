@@ -1,6 +1,15 @@
 import { IDENTITY } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { FAR, boxPoints, groundPoint, inViewOf, rayHitsBox, viewRay } from './editing.ts';
+import {
+  FAR,
+  REACH_MOST,
+  boxPoints,
+  groundPoint,
+  inViewOf,
+  rayHitsBox,
+  reachFrom,
+  viewRay,
+} from './editing.ts';
 import { axisTurns, v } from './math.ts';
 
 /** Alice's lens: 0.5 radians tall, in turns. */
@@ -45,11 +54,23 @@ describe('the scene view geometry', () => {
     expect(rayHitsBox({ ...ray, direction: v(0, 0, -1) }, UNIT, IDENTITY)).toBeNull();
   });
 
-  it("knows what's in view, and what's behind or too far", () => {
+  it("knows what's in view, and what's behind or to one side", () => {
     expect(inViewOf(camera, LENS, 16 / 9, v(0, 1, 0))).toBe(true);
     expect(inViewOf(camera, LENS, 16 / 9, v(0, 1, -10))).toBe(false);
-    expect(inViewOf(camera, LENS, 16 / 9, v(0, 2, 300))).toBe(false);
     expect(inViewOf(camera, LENS, 16 / 9, v(10, 1, 0))).toBe(false);
+    // However far: the camera sees as far as the scene reaches.
+    expect(inViewOf(camera, LENS, 16 / 9, v(0, 2, 300))).toBe(true);
+    // But not past the most it ever sees.
+    expect(inViewOf(camera, LENS, 16 / 9, v(0, 2, REACH_MOST + 10))).toBe(false);
+  });
+
+  it("sees as far as Alice's 256 m, or past the scene's furthest point", () => {
+    expect(reachFrom(v(0, 0, 0), [])).toBe(FAR);
+    expect(reachFrom(v(0, 0, 0), [v(0, 0, 100), v(3, 4, 0)])).toBe(FAR);
+    // The Great Pyramid's far corner, 500 m off: seen, with a tenth to spare.
+    expect(reachFrom(v(0, 0, -100), [v(300, 0, 300)])).toBeCloseTo(550, 9);
+    // Never past 4 km, so the depth buffer keeps its precision.
+    expect(reachFrom(v(0, 0, 0), [v(0, 0, 10_000)])).toBe(REACH_MOST);
   });
 
   it("gives a box's corners and middle where it's placed", () => {
