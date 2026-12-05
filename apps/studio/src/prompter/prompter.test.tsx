@@ -1336,6 +1336,13 @@ describe('the Prompter panel: Report this reply (spec 04 section 4.6; the ownerâ
     ]);
   });
 
+  it('names a flag plainly when its reply has no words to give (D, 5 Dec)', async () => {
+    setUp([say('***')]);
+    await ask('One.');
+    await within(aside()).findByText('***');
+    expect(within(aside()).getByRole('button', { name: 'Report this reply' })).toBeTruthy();
+  });
+
   it('calls an explanation an explanation (D, 5 Dec)', async () => {
     const { onAnnounce } = setUp([
       testReply([toolUse('t1', 'explain', { text: 'A method is a list of moves in order.' })]),

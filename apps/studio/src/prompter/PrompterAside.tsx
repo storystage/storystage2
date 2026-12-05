@@ -218,17 +218,12 @@ function ReportButton({
   text: string;
   onPress: () => void;
 }) {
-  return (
-    <Button
-      variant="quiet"
-      icon="flag"
-      aria-label={words.t(
-        explanation ? 'prompter.report.flagExplain' : 'prompter.report.flagReply',
-        { start: reportStart(text) },
-      )}
-      onPress={onPress}
-    />
-  );
+  const start = reportStart(text);
+  // Words that were all code or marks leave none to give: the flag's plain name then (D).
+  const name = start
+    ? words.t(explanation ? 'prompter.report.flagExplain' : 'prompter.report.flagReply', { start })
+    : words.t(explanation ? 'prompter.report.titleExplain' : 'prompter.report.title');
+  return <Button variant="quiet" icon="flag" aria-label={name} onPress={onPress} />;
 }
 
 function Entry({
