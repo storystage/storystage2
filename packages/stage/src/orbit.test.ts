@@ -5,6 +5,7 @@ import {
   KEY_NEARER,
   KEY_PAN,
   KEY_TURN,
+  furthestFor,
   orbitBy,
   orbitDrag,
   orbitFrom,
@@ -74,6 +75,36 @@ describe("Look around's camera", () => {
     expect(orbitBy(o, 0, 0, 2).radius).toBeCloseTo(o.radius / 2, 9);
     expect(orbitBy(o, 0, 0, 1000).radius).toBe(0.5);
     expect(orbitBy(o, 0, 0, 0.0001).radius).toBe(200);
+  });
+
+  it('goes far enough back to see the biggest thing whole, a life-size pyramid (owner, 5 Dec)', () => {
+    const one = { min: v(-0.5, 0, -0.5), max: v(0.5, 1, 0.5) };
+    const pyramid = { box: one, scale: v(452, 139, 334) };
+    const dog = { box: one, scale: v(1, 1, 1) };
+    // Everyday sizes keep 200 m; the pyramid gets a good view's 2.5 times its size.
+    expect(furthestFor([])).toBe(200);
+    expect(furthestFor([dog])).toBe(200);
+    expect(furthestFor([dog, pyramid])).toBeCloseTo(452 * 2.5, 9);
+    // Never past what the stage draws.
+    expect(furthestFor([{ box: one, scale: v(5000, 1, 1) }])).toBe(4096);
+    const o = orbitFrom(CAMERA, 0, [], furthestFor([pyramid]));
+    expect(orbitBy(o, 0, 0, 0.0001).radius).toBeCloseTo(1130, 9);
+    // About twenty presses of Zoom out from a few metres away.
+    let far = o;
+    for (let i = 0; i < 25; i++) far = orbitStep(far, 'zoomOut');
+    expect(far.radius).toBeCloseTo(1130, 9);
+  });
+
+  it("steps the scene's camera back past 200 m only when the scene has something that big", () => {
+    const back = (furthest?: number) => {
+      let view = CAMERA;
+      let around: ReturnType<typeof stepCamera>['around'] | undefined;
+      for (let i = 0; i < 40; i++)
+        ({ transform: view, around } = stepCamera(view, 0, [], 'zoomOut', around, furthest));
+      return length(sub(view.position, around!));
+    };
+    expect(back()).toBeCloseTo(200, 6);
+    expect(back(1130)).toBeCloseTo(1130, 6);
   });
 
   it('pans without turning, by a share of its distance (owner, 24 Nov)', () => {

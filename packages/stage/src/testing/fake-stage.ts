@@ -47,7 +47,7 @@ import { POSE_HANDLES, limbOf, poleFor } from '../posing.ts';
 import { MARKER_BOX, boxPoints, groundPoint, inViewOf, rayHitsBox, viewRay } from '../editing.ts';
 import type { Box } from '../hull.ts';
 import { conjugate, length, mul, sub, v } from '../math.ts';
-import { orbitFrom, orbitStep, orbitView, stepCamera } from '../orbit.ts';
+import { furthestFor, orbitFrom, orbitStep, orbitView, stepCamera } from '../orbit.ts';
 import { checkPictureSize } from '../picture.ts';
 import { Timeline, hashState, standInShape, type Touching } from '../timeline.ts';
 import { humanoidsFor } from '../humanoid/library.ts';
@@ -472,12 +472,24 @@ export class FakeStage implements EditableStage {
   viewStep(step: ViewStep): boolean {
     this.record('viewStep', [step]);
     if (!this.around) return false;
-    this.around = orbitView(orbitStep(orbitFrom(this.around, this.timeline.ground()), step));
+    const from = orbitFrom(this.around, this.timeline.ground(), [], this.furthest());
+    this.around = orbitView(orbitStep(from, step));
     return true;
   }
 
   steppedCamera(step: ViewStep, around?: Vec3): { transform: Transform; around: Vec3 } {
-    return stepCamera(this.timeline.transform(CAMERA), this.timeline.ground(), [], step, around);
+    const camera = this.timeline.transform(CAMERA);
+    return stepCamera(camera, this.timeline.ground(), [], step, around, this.furthest());
+  }
+
+  /** How far the view steps may take the camera, from the sizes it was given, as the real stage. */
+  private furthest(): number {
+    return furthestFor(
+      this.objects().flatMap((object) => {
+        const box = this.timeline.box(object);
+        return box ? [{ box, scale: this.timeline.transform(object).scale }] : [];
+      }),
+    );
   }
 
   inShot(): readonly ObjectId[] {

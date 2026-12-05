@@ -117,6 +117,27 @@ export function describeEditableStageContract(
       expect(stage.inShot()).toEqual([cat, dog]);
     });
 
+    it('steps the camera back past 200 m when something is that big, to see it whole', async () => {
+      const stage = await loaded();
+      const back = () => {
+        const start = stage.transform(CAMERA);
+        let around: ReturnType<EditableStage['steppedCamera']>['around'] | undefined;
+        let view = start.position;
+        for (let i = 0; i < 40; i++) {
+          const stepped = stage.steppedCamera('zoomOut', around);
+          around = stepped.around;
+          view = stepped.transform.position;
+          stage.setObject(CAMERA, { transform: stepped.transform });
+        }
+        stage.setObject(CAMERA, { transform: start });
+        return Math.hypot(view.x - around!.x, view.y - around!.y, view.z - around!.z);
+      };
+      expect(back()).toBeLessThanOrEqual(200 + 1e-6);
+      // A dog 400 times its size, as big as a life-size pyramid.
+      stage.setObject(dog, { transform: { ...at(1, 0, 0), scale: { x: 400, y: 400, z: 400 } } });
+      expect(back()).toBeGreaterThan(900);
+    });
+
     it('moves a marker', async () => {
       const stage = await loaded(WITH_MARKER);
       stage.setMarker('door', at(4, 0, 4));

@@ -7,7 +7,8 @@
  */
 import type { Quat, Transform, Vec3 } from '@storystage/story-api';
 import type { ViewStep } from './contract.ts';
-import { groundPoint } from './editing.ts';
+import { REACH_MOST, groundPoint } from './editing.ts';
+import type { Box } from './hull.ts';
 import { add, axisTurns, dot, mul, rotate, scale, sub, v } from './math.ts';
 
 export interface Orbit {
@@ -21,11 +22,15 @@ export interface Orbit {
   readonly pitch: number;
   /** The camera's size, kept as it was. */
   readonly size: Vec3;
+  /** The furthest it may go from the target, in metres (`furthestFor`); `FURTHEST` if not said. */
+  readonly furthest?: number;
 }
 
-/** Nearest and furthest from the target, in metres. */
+/** Nearest and furthest from the target, in metres, in a scene of everyday sizes. */
 const NEAREST = 0.5;
-const FURTHEST = 200;
+export const FURTHEST = 200;
+/** How many of its own sizes away the camera sees a thing whole: the timeline's good view. */
+const WHOLE = 2.5;
 /** Never quite straight up or down, where turning would be lost. */
 const STEEPEST = Math.PI / 2 - 0.05;
 /** How far ahead it looks when its line of sight meets no ground near enough. */
@@ -40,10 +45,30 @@ export const KEY_NEARER = 1.25;
 export const KEY_PAN = 1 / 6;
 
 /**
- * The orbit that starts where a camera is, looking where it looks. `subjects` are the middles of
- * what's in its shot.
+ * How far Look around and the view buttons may take the camera from the point it turns round:
+ * 200 m, or far enough back to see the biggest thing in the scene whole, as a good view does, so
+ * a life-size pyramid can be framed (owner, 5 Dec). Never past what the stage draws (`REACH_MOST`).
+ * `things` are each object's box at scale 1 and its scale.
  */
-export function orbitFrom(view: Transform, ground: number, subjects: readonly Vec3[] = []): Orbit {
+export function furthestFor(things: Iterable<{ box: Box; scale: Vec3 }>): number {
+  let biggest = 0;
+  for (const { box, scale: s } of things) {
+    const size = sub(box.max, box.min);
+    biggest = Math.max(biggest, size.x * s.x, size.y * s.y, size.z * s.z);
+  }
+  return Math.min(Math.max(FURTHEST, biggest * WHOLE), REACH_MOST);
+}
+
+/**
+ * The orbit that starts where a camera is, looking where it looks. `subjects` are the middles of
+ * what's in its shot; `furthest` is how far it may go from the point it turns round.
+ */
+export function orbitFrom(
+  view: Transform,
+  ground: number,
+  subjects: readonly Vec3[] = [],
+  furthest = FURTHEST,
+): Orbit {
   const forward = rotate(view.rotation, v(0, 0, 1));
   const heading = Math.atan2(forward.x, forward.z);
   const pitch = clamp(-Math.asin(clamp(forward.y, -1, 1)), -STEEPEST, STEEPEST);
@@ -61,6 +86,7 @@ export function orbitFrom(view: Transform, ground: number, subjects: readonly Ve
     heading,
     pitch,
     size: view.scale,
+    furthest,
   };
 }
 
@@ -137,7 +163,7 @@ export function orbitBy(o: Orbit, across: number, down: number, nearer = 1): Orb
     ...o,
     heading: o.heading + across,
     pitch: clamp(o.pitch + down, -STEEPEST, STEEPEST),
-    radius: clamp(o.radius / nearer, NEAREST, FURTHEST),
+    radius: clamp(o.radius / nearer, NEAREST, o.furthest ?? FURTHEST),
   };
 }
 
@@ -154,7 +180,8 @@ export function orbitDrag(o: Orbit, dx: number, dy: number, width: number, heigh
  * Where one step puts a camera at `view` (the scene's own, for Camera view's buttons), round the
  * point `orbitFrom` finds for it. Circling and tilting go round that point as Look around does,
  * so a roll is straightened; zooming and panning only move it, keeping its turn as it was, roll
- * and all, so a tilted (dutch) shot stays tilted (S5's review of #676).
+ * and all, so a tilted (dutch) shot stays tilted (S5's review of #676). It goes no further than
+ * `furthest` from that point.
  */
 export function stepCamera(
   view: Transform,
@@ -162,8 +189,10 @@ export function stepCamera(
   subjects: readonly Vec3[],
   step: ViewStep,
   around?: Vec3,
+  furthest = FURTHEST,
 ): { transform: Transform; around: Vec3 } {
-  const o = (around && orbitAround(view, around)) || orbitFrom(view, ground, subjects);
+  const o =
+    (around && orbitAround(view, around, furthest)) || orbitFrom(view, ground, subjects, furthest);
   const own = (x: number, y: number, z: number) => rotate(view.rotation, v(x, y, z));
   // Zooming and panning move it; the point moves with a pan, and stays for a zoom.
   const moved = (by: Vec3, pan: boolean) => ({
@@ -194,17 +223,18 @@ export function stepCamera(
  * the point is ahead of it (so the camera doesn't jump if the point is a little off the line),
  * or null if the point isn't ahead.
  */
-export function orbitAround(view: Transform, around: Vec3): Orbit | null {
+export function orbitAround(view: Transform, around: Vec3, furthest = FURTHEST): Orbit | null {
   const forward = rotate(view.rotation, v(0, 0, 1));
   const ahead = dot(sub(around, view.position), forward);
   if (!(ahead > 0)) return null;
-  const radius = clamp(ahead, NEAREST, FURTHEST);
+  const radius = clamp(ahead, NEAREST, furthest);
   return {
     target: add(view.position, scale(forward, radius)),
     radius,
     heading: Math.atan2(forward.x, forward.z),
     pitch: clamp(-Math.asin(clamp(forward.y, -1, 1)), -STEEPEST, STEEPEST),
     size: view.scale,
+    furthest,
   };
 }
 
