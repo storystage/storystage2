@@ -14,6 +14,8 @@ A learner picks an arc template after writing the title, logline and synopsis (W
 
 **Teacher notes** and curriculum links appear in the teacher guide (WP19.2), never on the learner's screen.
 
+**Changing the words.** Each label and question is in three places: the JSON at the end of this page, the studio's `en-GB.json` (`storyboard.arc.*`, S5's #1072), and the Prompter's system prompt, which a test holds to this page's JSON (S7's #1078). Change this page first, then tell S5 and S7.
+
 **The words on screen** follow the plain-words rules (CLAUDE.md rule 9): short, in the learner's view, readable by a 7-year-old with help. Every label and question goes into the translation files (decision 0036), with Welsh first in release 1.1 (0040).
 
 ## The choice (owner, 25 October 2026)
@@ -87,6 +89,7 @@ For short explanation films in science, geography or technology: day and night, 
 | `soWhat` | What it means | What should we remember? | The conclusion, in one or two sentences of narration. |
 
 - **Suggested length:** 4 to 6 scenes, narrated by an on-device voice, with captions (recording a learner's own voice comes in release 1.2, WP14.4).
+- **The Prompter doesn't give the science either** (the owner's card, 5 Dec 2026). In an Explain how it works film the story coach asks what the learner found out and how they know, and suggests their teacher or the class's books for the facts. It writes none of the narration.
 - **StoryStage animates; it doesn't simulate.** The model shows what the learner codes, so a wrong explanation looks just as smooth as a right one. Checking the science is part of the lesson.
 - **Curriculum:** `EN-SC-Y5-1`, `EN-SC-KS3-1`, `EN-SC-KS3-2`, `EN-SC-LKS2-1`, `EN-SC-UKS2-1`, `SC-SCN-1-06`, `SC-SCN-2-06`, `SC-LIT-x-28`, `WA-ST-FE-3`, `NI-WAU-KS2-1`; with computing `EN-CO-KS2-1`, `SC-TCH-3-13`.
 
