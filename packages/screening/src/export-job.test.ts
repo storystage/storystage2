@@ -150,6 +150,33 @@ describe('ExportJob', () => {
     expect(job.state).toMatchObject({ kind: 'done', name: 'The Lost Penguin' });
   });
 
+  it('ignores a second Save it, and a new export, while the film is being saved', async () => {
+    const r = controlled();
+    let opened = 0;
+    let finishSave = () => {};
+    const job = new ExportJob({
+      run: r.run,
+      save: () => {
+        opened++;
+        return new Promise<void>((resolve) => (finishSave = resolve));
+      },
+      saveOnClick: true,
+    });
+    job.start();
+    r.finish();
+    await settle();
+    const first = job.saveAgain();
+    void job.saveAgain();
+    job.start();
+    expect(opened).toBe(1);
+    expect(job.state.kind).toBe('unsaved');
+    finishSave();
+    await first;
+    expect(job.state).toMatchObject({ kind: 'done' });
+    job.start();
+    expect(job.state.kind).toBe('running');
+  });
+
   it('keeps the film when saving it fails, so Save it saves the same film without making it again', async () => {
     const r = controlled();
     let runs = 0;

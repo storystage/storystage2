@@ -237,9 +237,20 @@ export function ExportDialog(props: ExportDialogProps) {
               </Button>
             </>
           ) : job.kind === 'unsaved' ? (
-            <Button variant="primary" icon="download" onPress={props.onSaveAgain}>
-              {words.t('export.saveAgain')}
-            </Button>
+            <>
+              <Button variant="primary" icon="download" onPress={props.onSaveAgain}>
+                {words.t('export.saveAgain')}
+              </Button>
+              {/* A learner who changed the film can export it afresh without saving this one. */}
+              <Button
+                variant="secondary"
+                icon="movie"
+                isDisabled={!canStart}
+                onPress={() => props.onExport({ titleCard, byline, captionsOnPicture, resolution })}
+              >
+                {words.t('export.start')}
+              </Button>
+            </>
           ) : (
             <Button
               variant="primary"

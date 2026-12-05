@@ -197,6 +197,13 @@ describe('ExportDialog', () => {
     expect(props.onSaveAgain).toHaveBeenCalledOnce();
   });
 
+  it('offers Export film beside Save it, for a learner who changed the film', async () => {
+    const props = setup({ job: { kind: 'unsaved', name: 'The Lost Penguin' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    expect(props.onExport).toHaveBeenCalledOnce();
+    expect(props.onSaveAgain).not.toHaveBeenCalled();
+  });
+
   it('says why the film could not be saved, and offers to save it, not to make it again', async () => {
     const words = 'The film was made, but it could not be saved. Try saving it again.';
     const props = setup({ job: { kind: 'unsaved', name: 'The Lost Penguin', words } });

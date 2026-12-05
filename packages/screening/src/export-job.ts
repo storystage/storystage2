@@ -76,6 +76,8 @@ export class ExportJob {
   private readonly listeners = new Set<() => void>();
   private stopping: AbortController | null = null;
   private made: FilmExport | null = null;
+  /** A save is in progress: another Save it, or a new export, waits for it (S5's review). */
+  private saving = false;
   private started = 0;
   state: ExportJobState = { kind: 'idle' };
 
@@ -93,11 +95,11 @@ export class ExportJob {
   }
 
   /**
-   * Starts an export, unless one is running. `run` is the export as the learner asked for it
-   * now: the film and the choices at the moment they pressed Export film.
+   * Starts an export, unless one is running or a film is being saved. `run` is the export as the
+   * learner asked for it now: the film and the choices at the moment they pressed Export film.
    */
   start(run: ExportRun | undefined = this.options.run): void {
-    if (this.running || !run) return;
+    if (this.running || this.saving || !run) return;
     const stopping = new AbortController();
     this.stopping = stopping;
     this.made = null;
@@ -132,14 +134,18 @@ export class ExportJob {
     this.set({ kind: 'idle' });
   }
 
-  /** **Save it**: the film that's made, saved (again, after backing out or a failed save). */
+  /**
+   * **Save it**: the film that's made, saved (again, after backing out or a failed save). A press
+   * while it's saving does nothing, so it never opens a second picker or download.
+   */
   async saveAgain(): Promise<void> {
     if (this.state.kind === 'unsaved') await this.saveMade();
   }
 
   private async saveMade(): Promise<void> {
     const film = this.made;
-    if (!film) return;
+    if (!film || this.saving) return;
+    this.saving = true;
     try {
       await this.options.save(film);
       this.stopping = null;
@@ -149,6 +155,8 @@ export class ExportJob {
       // The film is kept either way, so Save it tries the same film again.
       if (backedOut(e)) this.set({ kind: 'unsaved', name: film.name });
       else this.set({ kind: 'unsaved', name: film.name, words: SAVE_WORDS });
+    } finally {
+      this.saving = false;
     }
   }
 
