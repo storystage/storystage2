@@ -78,6 +78,7 @@ picture: production-stage.png
 2. So we check it ourselves.
 
 > Say this to the class before Lesson 3.
+> The Prompter's story coach won't give the science either. It asks what they found out and how they know, and sends them to you or the class's books.
 
 ## lesson | Lesson 3: test the explanation
 

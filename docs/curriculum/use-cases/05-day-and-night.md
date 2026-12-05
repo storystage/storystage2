@@ -8,7 +8,7 @@ Learners make a short narrated explanation film with an animated model of the Ea
 | **Template** | Explain how it works (`explain`): the question, what we see, why it happens, what it means |
 | **Time** | Three lessons of 50–60 minutes, after the science has been taught |
 | **Groups** | Pairs |
-| **Prompter** | Off or Explain only. Explain mode can explain a block; checking the science stays with the teacher |
+| **Prompter** | Off or Explain only. Explain mode can explain a block; checking the science stays with the teacher. If the story coach is on, it doesn't give the science either: it asks what learners found out and how they know, and points them to you or the class's books |
 | **Curriculum** | `EN-SC-Y5-1`, `EN-SC-UKS2-1`, `EN-SC-KS3-1`, `EN-SC-KS3-2`, `EN-CO-KS2-1`; `SC-SCN-1-06`, `SC-SCN-2-06`, `SC-LIT-x-28`, `SC-TCH-2-14`; `WA-ST-FE-3`, `WA-DCF-PSM`; `NI-WAU-KS2-1`, `NI-ICT-EXPRESS` |
 
 ## Learners will
