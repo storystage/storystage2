@@ -204,7 +204,9 @@ export function Storyboard({
               {words.t('storyboard.export')}
             </Button>
           )}
-          <HistoryButtons history={history} />
+          <span className="sb-history">
+            <HistoryButtons history={history} />
+          </span>
         </div>
         {exported && <p className="sb-toolbar-said">{exported}</p>}
         <ScriptHeader production={p} onChange={commit} onLeave={studio.seal} />

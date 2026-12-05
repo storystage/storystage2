@@ -23,6 +23,22 @@
   gap: 4px;
   justify-content: flex-end;
 }
+/* Undo and Redo stay side by side, at their own size. */
+.sb-history {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+/* Below 1280 px (an iPad), the buttons don’t all fit on one line without squeezing their words: Print
+   and Export keep theirs, and Undo and Redo go under them. */
+@media (max-width: 1279px) {
+  .sb-toolbar {
+    flex-wrap: wrap;
+  }
+  .sb-toolbar > * {
+    flex: none;
+  }
+}
 /* What Export the script said, under the toolbar. */
 .sb-toolbar-said {
   margin: 0;
