@@ -238,8 +238,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  # The release app bundle, as Play would be sent it once signed (WP15b), checked against Play's
-  # limits (15.8). The debug bundle's native code is much larger, so its sizes would mislead.
+  # The release app bundle, as Play is sent it: signed with an upload key (here a throwaway one;
+  # store.yml uses Play's, WP15.5) and checked against Play's limits (15.8). The debug bundle's
+  # native code is much larger, so its sizes would mislead.
   android-release:
     name: android (release)
     runs-on: ubuntu-latest
@@ -289,10 +290,35 @@ jobs:
         run: node apps/desktop/scripts/android-manifest.mjs
       - name: Put the Backstage in an install-time asset pack (15.8)
         run: node apps/desktop/scripts/android-asset-pack.mjs
-      - name: Build the release app bundle, unsigned
+      - name: Sign the release bundle with an upload key from the environment (WP15.5)
+        run: node apps/desktop/scripts/android-signing.mjs
+      # store.yml signs with Play's real upload key; here a throwaway one proves the same signing
+      # and check, so a change that leaves the bundle unsigned fails before a store release.
+      - name: A throwaway upload key, for this run only
+        run: |
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/upload.jks" -storetype PKCS12 \
+            -storepass "$password" -keypass "$password" -alias upload -keyalg RSA -keysize 2048 \
+            -validity 1 -dname "CN=StoryStage CI test"
+          {
+            echo "STORYSTAGE_UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.jks"
+            echo "STORYSTAGE_UPLOAD_KEYSTORE_PASSWORD=$password"
+            echo "STORYSTAGE_UPLOAD_KEY_ALIAS=upload"
+            echo "STORYSTAGE_UPLOAD_KEY_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
+          fingerprint=$(keytool -list -v -keystore "$RUNNER_TEMP/upload.jks" -storepass "$password" -alias upload \
+            | grep -E '^\s*SHA256:' | sed -E 's/^\s*SHA256:\s*//')
+          echo "UPLOAD_CERT_SHA256=$fingerprint" >> "$GITHUB_ENV"
+      - name: Build the release app bundle, signed with the throwaway upload key
         timeout-minutes: 15
         working-directory: apps/desktop
         run: NDK_HOME="$ANDROID_NDK_LATEST_HOME" pnpm tauri android build --aab --target aarch64 --target x86_64 --ci --config "$GITHUB_WORKSPACE/apps/desktop/src-tauri/android-bundle.conf.json"
+      - name: The bundle is signed with the upload key (WP15.5)
+        run: >-
+          bash apps/desktop/scripts/android-upload-check.sh
+          apps/desktop/src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab
+          "$UPLOAD_CERT_SHA256"
       - name: Each part is within Play's limits (15.8; decision 0062)
         timeout-minutes: 5
         run: |
