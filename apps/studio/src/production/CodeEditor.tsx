@@ -175,8 +175,8 @@ const isCamera = (f: { readonly type: TypeRef }) =>
 
 /**
  * A scene's object or its camera: a field with no start in the code, as the production format
- * has every set-up object's (spec 03). A scene variable always has one (7.18), and has no blocks
- * of its own to offer in "Blocks for".
+ * keeps every set-up object's start in the scene's set-up, not the code (spec 03). A scene
+ * variable always has one (7.18), and has no blocks of its own to offer in "Blocks for".
  */
 const isObjectField = (f: { readonly initial: unknown }) => f.initial === null;
 
