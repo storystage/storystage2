@@ -3,9 +3,10 @@
 The ready-made films for the teacher pack (16.9, decision 0077). D specifies each film here; S4 builds them with the starter builder (`tools/starters`), and D checks each one in the app. They are made **before** the use cases are reviewed with teachers (16.6), at the owner's request (5 Dec 2026), and change when the use cases change: edit this page first, then rebuild.
 
 - **What a class film is:** a `.storystage` file a teacher opens with **Open a film…** and shares with the class. Class films are **not** story starters: they don't appear in New film.
-- **Where they go:** `docs/curriculum/teacher-pack/class-films/`, one `.storystage` file each, made by `pnpm class-films:build` (or the starter builder's own command, as S4 thinks best). The website's teacher-pack page links to each.
+- **Where they go:** `docs/curriculum/teacher-pack/class-films/`, one `.storystage` file each, made by `pnpm starters:build`, which builds the story starters and the class films. The website's teacher-pack page links to each.
 - **Words:** every caption, line and reply below is final wording. Keep the curly apostrophes the builder adds (`typeset`).
-- **Staging:** as the starters (`tools/starters/README.md`): turn 180 to face the camera, a camera shot for each frame, the cast at a size a 6-year-old can read on a projector.
+- **Staging:** as the starters (`tools/starters/README.md`): turn 180 to face the camera, the cast at a size a 6-year-old can read on a projector. A film has camera blocks only where its code below says so (the pigs' scene 1, the Gate); elsewhere it is seen from the scene's own camera, as a learner's film would be.
+- **Secs** are each frame's planned length, measured with the voices speaking: Check against the storyboard flags a frame that runs over 1.5 × its planned length + 1 second. A scene's last frame runs to the scene's end, and a game scene's last frame runs on while it waits for a key.
 - **Models:** Backstage ids from the 5 Dec build. Where a model doesn't suit (its rig, its size, a weapon in its hand), S4 picks another from the same section and says which. **No weapons** (decision of 21 Nov).
 
 | File | Use case | What it's for |
@@ -26,15 +27,7 @@ The ready-made films for the teacher pack (16.9, decision 0077). D specifies eac
 - **speak line.** Use cases 1 and 2 teach the **speak line** block (`Model.speakLine`), so the check can match each spoken line to the script ("Pip says line 3.2 as written"). The finished films speak their script lines with it. **say** is only for words that aren't in the script: the wolf's "Huff!", the gatekeeper's replies.
 - **play.** A sound from the shelf (`Thing.playAudio`), by Backstage id.
 - **Music**, where marked: a cue in the scene's Sound view, faded out at the end. Leave it out if the builder can't add cues yet, and say so.
-- **A curriculum arc.** Use case 1's films use the Traditional tale template (`{ curriculum: 'tale' }`, part ids as in `docs/curriculum/arc-templates.md`). The studio offers it in the Arc menu from #1072; the production format already allowed `{ curriculum: id }`, so the builder writes it as it is.
-
-  | Tale part (`tale`) | Until then (`fivePart`) |
-  |---|---|
-  | Once upon a time (`onceUponATime`) | setup |
-  | A problem (`problem`) | conflict |
-  | Three tries (`tries`) | challenge |
-  | It works! (`itWorks`) | climax |
-  | Happily ever after (`happyEnding`) | resolution |
+- **A curriculum arc.** Use case 1's films use the Traditional tale arc (`{ curriculum: 'tale' }`, with the parts `onceUponATime`, `problem`, `tries`, `itWorks` and `happyEnding`, as in `docs/curriculum/arc-templates.md`). The studio offers it in the Arc menu from #1072; the production format already allowed it, so the builder needed no change. Use cases 2 and 9 are 3-part.
 
 - **Listeners, an if inside a listener, a local variable inside a listener, scene variables, random whole number, joined to, go to scene:** use case 9's films. The builder has `when`, `set`, `variable`, `join`, `equal` and listeners; a local variable (`declare` in a listener's body), `less`, `random whole number` and the listener's own value (`number`) may be new.
 
@@ -42,18 +35,19 @@ The ready-made films for the teacher pack (16.9, decision 0077). D specifies eac
 
 **Title:** The Three Little Pigs. **Ages:** 6–8. **Logline:** Three little pigs each build a house, but a hungry wolf blows them down, until one house is made of bricks. **Synopsis:** Mum sends her three little pigs off to build their own houses. Pip builds with straw, Pod with sticks and Peg with bricks. A hungry wolf huffs and puffs and blows down the straw house, then the stick house. But he can't blow down the brick house, and the pigs live there happily together.
 
-**Cast:** Mum, Pip, Pod and Peg (`poly-google/Quadruped/pig`; Mum larger, the three little pigs smaller and each a little apart in size), the wolf (`sketchfab/Quadruped/wolf`). **Set:** the straw house (`sketchfab-history/Prop/roundhouse-simple`, a thatched roundhouse, scaled down), the stick house (`polypizza/Prop/barn`), the brick house (`polypizza/Prop/house`), trees (`polypizza/Prop/tree`, `polypizza/Prop/fir-tree`). **Ground:** grass, or the forest floor in the wood. **Sounds:** the wolf's huff (`kenney/Effect/a-force-field-1`, under a second: the shelf has no short whoosh), the house falling (`kenney/Effect/a-wooden-thud-1`), the wolf at the end (`freesound/Effect/wolf-howling`). **Music** (finished film only): the first scene `musopen/Music/grieg-peer-gynt-morning-mood`, the last `musopen/Music/haydn-string-quartet-the-lark-iv`, faded out at the end.
+**Cast:** Mum, Pip, Pod and Peg (`poly-google/Quadruped/pig`; Mum larger, the three little pigs smaller and each a little apart in size), the wolf (`sketchfab/Quadruped/wolf`). **Set:** the straw house (`sketchfab-history/Prop/roundhouse-simple`, a thatched roundhouse, scaled down), the stick house (`polypizza/Prop/barn`), the brick house (`polypizza/Prop/house`), trees (`polypizza/Prop/tree`, `polypizza/Prop/fir-tree`). **Ground:** grass, or the forest floor in the wood. **Sounds:** the wolf's huff (`kenney/Effect/a-force-field-1`, under a second: the shelf has no short whoosh), the house falling (`kenney/Effect/a-wooden-thud-1`), the wolf at the end (`freesound/Effect/wolf-howling`). **Music** (finished film only): the first scene `musopen/Music/grieg-peer-gynt-morning-mood`, the last `musopen/Music/haydn-string-quartet-the-lark-iv`: Grieg to 30 seconds and Haydn to 20, each fading out over 3 seconds. The pig has no joints, so the pigs slide and turn rather than walk. Scenes 4 and 5 are at night in their headings, but are seen in daylight on the grass: the templates have no night sky.
 
 ### Scene 1: The farm, morning (Once upon a time)
 
 | Frame | Caption | Shot | Secs | Who, and which way they face |
 |---|---|---|---|---|
-| 1.1 | Mum and her three little pigs. | wide | 4 | Mum on the left facing right; Pip, Pod and Peg in a row on the right, facing her |
-| 1.2 | It's time to build their own houses. | medium | 4 | Mum, facing the pigs |
+| 1.1 | Mum and her three little pigs. | wide | 4 | Mum on the left facing right; Pip, Pod and Peg in a row on the right, facing her, Peg half turned towards her (so her turn shows) |
+| 1.2 | It's time to build their own houses. | two-shot | 9 | Mum facing right; Pip facing her |
+| 1.3 | Off they go! | wide | 4 | Mum on the left facing right; the three little pigs going away to the right |
 
 Script: Mum: "You are big now. Go and build a house each." Peg: "We will, Mum!"
 
-Code (finished): the camera's shot for each frame; Mum speaks her line (1.2); Peg turns to face Mum and speaks hers; the three little pigs move away to the right, together.
+Code (finished): the camera's shot for each frame; Mum speaks her line (1.2); Peg turns to face Mum and speaks hers; the three little pigs move away to the right, together (1.3).
 
 ### Scene 2: The wood, afternoon (A problem)
 
@@ -73,8 +67,8 @@ This is Lesson 3's modelling scene.
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
 | 3.1 | Pip has built a house of straw. | wide | 4 | Pip in front of the straw house, facing the camera; the wolf at the right edge |
-| 3.2 | The wolf knocks. | medium | 5 | Pip facing right, towards the wolf; the wolf facing left |
-| 3.3 | He huffs and puffs three times. | wide | 6 | The wolf, the straw house |
+| 3.2 | The wolf knocks. | medium | 8 | Pip facing right, towards the wolf; the wolf facing left |
+| 3.3 | He huffs and puffs three times. | wide | 10 | The wolf, the straw house |
 | 3.4 | The straw house falls down! | wide | 4 | The straw house on its side; Pip running to the left |
 
 Script: Wolf: "Little pig, little pig, let me come in!" Pip: "Not by the hair on my chinny chin chin!" Wolf: "Then I'll huff, and I'll puff, and I'll blow your house in!"
@@ -85,7 +79,7 @@ Code (finished), as Lesson 3 models it: the wolf moves toward Pip; Wolf speaks l
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 4.1 | Pip runs to Pod's house of sticks. | wide | 4 | Pip and Pod in front of the stick house, facing right; the wolf arriving from the right |
+| 4.1 | Pip runs to Pod's house of sticks. | wide | 9 | Pip and Pod in front of the stick house, facing right; the wolf arriving from the right |
 | 4.2 | The wolf huffs and puffs again. | wide | 6 | The wolf, the stick house |
 | 4.3 | The stick house falls down too! | wide | 4 | The stick house on its side; Pip and Pod running to the left |
 
@@ -99,7 +93,7 @@ Code (finished): as scene 3, with the same **count up to 3** loop; the two pigs 
 |---|---|---|---|---|
 | 5.1 | All three pigs are safe in Peg's house of bricks. | wide | 4 | Pip, Pod and Peg in front of the brick house, facing right; the wolf on the right, facing left |
 | 5.2 | The wolf huffs and puffs, but the house stands. | wide | 6 | The wolf, the brick house |
-| 5.3 | The wolf gives up and runs away. | wide | 4 | The wolf at the right edge, facing right |
+| 5.3 | The wolf gives up and runs away. | wide | 8 | The wolf at the right edge, facing right |
 
 Script: Wolf: "I'll huff, and I'll puff, and I'll blow your house in!" Wolf: "I give up!" Peg: "Bricks are strong!"
 
@@ -130,7 +124,7 @@ Two characters in every scene, and each frame's facing is plain from its sketch:
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
 | 1.1 | A rabbit has found a fine carrot. | wide | 4 | The rabbit on the right beside the carrot, facing the camera; the fox at the left edge, facing right |
-| 1.2 | The fox comes to the bush and sees it. | medium | 4 | The fox by the bush, facing right, towards the rabbit |
+| 1.2 | The fox comes to the bush and sees it. | medium | 5 | The fox by the bush, facing right, towards the rabbit |
 | 1.3 | The rabbit turns round. | medium | 4 | The rabbit facing left, towards the fox |
 
 Script: Fox: "What a fine carrot, Rabbit." Rabbit: "It's mine, Fox!"
@@ -141,7 +135,7 @@ Code (finished): the fox moves to the bush (1.2); turns to face the rabbit; spea
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 2.1 | The rabbit hops away, three hops. | wide | 5 | The rabbit facing right, towards the bridge; the fox behind her, facing right |
+| 2.1 | The rabbit hops away, three hops. | wide | 6 | The rabbit facing right, towards the bridge; the fox behind her, facing right |
 | 2.2 | The fox and the rabbit get to the bridge at the same time. | wide | 4 | The fox and the rabbit side by side at the bridge, facing right |
 
 Script: Rabbit: "Catch me if you can!" Fox: "Wait for me!"
@@ -152,7 +146,7 @@ Code (finished): the rabbit speaks her line; turns to face the bridge; **count u
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 3.1 | The fox and the rabbit face each other. | medium | 4 | The fox on the left facing right; the rabbit on the right facing left |
+| 3.1 | The fox and the rabbit face each other. | medium | 6 | The fox on the left facing right; the rabbit on the right facing left |
 | 3.2 | They share the carrot. | wide | 4 | Both facing the camera, the carrot between them |
 
 Script: Fox: "You're too quick for me, Rabbit." Rabbit: "Then let's share the carrot."
@@ -163,7 +157,7 @@ Code (finished): the two turn to face each other (do together); each speaks a li
 
 Each is the finished film with **one** change. Nothing in the film says where the bug is.
 
-- **`-bug-turn`:** in scene 1, the fox turns to face the **bush** instead of the rabbit. He speaks his line facing away from her. The check finds it: frame 1.2 shows him facing right.
+- **`-bug-turn`:** in scene 1, the fox turns to face the **bush** instead of the rabbit. He speaks his line facing away from her. The bush is just behind where he stops, a little up the picture. The check finds it, and nothing else: "Frame 1.2: Fox faces left; your sketch has it facing right."
 - **`-bug-sound`:** in scene 2, the landing thump plays **before** the hop, inside the loop, so the rabbit thumps as she takes off. The check doesn't find it: learners must listen (use case 2, Lesson 3).
 
 Spare bug ideas, for the teacher's own versions (in the use case): the rabbit speaks "It's mine, Fox!" **before** she turns round; the rabbit hops four times, not three.
@@ -190,7 +184,7 @@ Code: the traveller walks to the gate; the gatekeeper turns to face her; each sp
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
 | 2.1 | The gatekeeper thinks of a number. Click the gatekeeper for the rules. | medium | 4 | The gatekeeper facing the camera |
-| 2.2 | Press a number key to guess. The gatekeeper says "Higher!", "Lower!" or "Right!". | medium | 4 | The gatekeeper facing the camera |
+| 2.2 | Press a number key to guess. The gatekeeper says "Higher!", "Lower!" or "Right!". | medium | 6 | The gatekeeper facing the camera |
 
 Script: (no lines: every reply depends on the viewer, so it is **say**, not **speak line**). An action line: "The viewer guesses with the number keys."
 
