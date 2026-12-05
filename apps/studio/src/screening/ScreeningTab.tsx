@@ -53,7 +53,7 @@ import { decodeForExport } from './decodeSound.ts';
 import type { ExportSlot } from './exportSlot.ts';
 import { screenSignals } from '../learn/signals.ts';
 import { words } from '../strings.ts';
-import { saveFilm } from './saveFilm.ts';
+import { saveFilm, saveFilmTo } from './saveFilm.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
@@ -457,6 +457,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
           onExport={(chosen) => job.start(exportRun(chosen))}
           onStop={() => job.stop()}
           onSaveAgain={() => void job.saveAgain()}
+          saveTo={!props.saveFilm && saveFilmTo(host) === 'folder' ? 'folder' : 'file'}
         />
         {problem && <NeutralNote>{problem}</NeutralNote>}
         {models.refused.length > 0 && (

@@ -2,7 +2,7 @@ import type { FilmExport } from '@storystage/export';
 import { FileError } from '@storystage/host';
 import { memoryFilePicker } from '@storystage/host/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { filmFiles, saveFilm, type FolderPage } from './saveFilm.ts';
+import { filmFiles, saveFilm, saveFilmTo, type FolderPage } from './saveFilm.ts';
 
 const film: FilmExport = {
   mp4: new Uint8Array([1, 2, 3]).buffer,
@@ -77,6 +77,21 @@ describe('saveFilm', () => {
     await saveFilm(browser(), film, page);
     expect([...written.keys()]).toEqual(['The Owl.mp4', 'The Owl.vtt', 'The Owl.srt']);
     expect(text(written.get('The Owl.vtt')!)).toBe('WEBVTT\n');
+  });
+
+  it('says how a film will be saved, for the dialog’s words', () => {
+    expect(saveFilmTo({ picker: memoryFilePicker() }, folderPage().page)).toBe('host');
+    expect(saveFilmTo(browser(), folderPage().page)).toBe('folder');
+    expect(saveFilmTo(browser(), {})).toBe('zip');
+  });
+
+  it('opens the folder picker in Videos, then where the last film went', async () => {
+    const { page } = folderPage();
+    const asked: unknown[] = [];
+    const pick = page.showDirectoryPicker;
+    page.showDirectoryPicker = (options) => (asked.push(options), pick(options));
+    await saveFilm(browser(), film, page);
+    expect(asked).toEqual([{ mode: 'readwrite', id: 'films', startIn: 'videos' }]);
   });
 
   it('in a browser, closing the folder picker is a cancel', async () => {

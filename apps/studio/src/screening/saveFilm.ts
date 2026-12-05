@@ -5,7 +5,10 @@
  * for now, save them here instead: into a folder the learner picks, where the browser can
  * (Chrome, Edge), or else as one `.zip`, so a browser's "allow multiple downloads?" can never lose
  * the captions (S5's review). Both need a click just before: Chrome refuses the folder picker
- * otherwise, so the export waits for the learner's **Save it** (`ExportJob`'s `saveOnClick`).
+ * otherwise, so the export waits for the learner's click (`ExportJob`'s `saveOnClick`). Where it's a
+ * folder, the dialog says so, and its button is **Choose a folder…** (`saveFilmTo`): Chrome's
+ * folder picker refuses Documents, Videos and the like themselves ("contains system files"), so the
+ * words ask for a folder inside one, or a new one (the owner's choice, 5 December).
  */
 import { FileError, type FilmFile, type HostInterface } from '@storystage/host';
 import type { FilmExport } from '@storystage/export';
@@ -13,7 +16,7 @@ import { writeArchive } from '@storystage/production';
 
 /** The parts of the browser's folder picker this uses. */
 export interface FolderPage {
-  showDirectoryPicker?(options: { mode: 'readwrite' }): Promise<{
+  showDirectoryPicker?(options: { mode: 'readwrite'; id?: string; startIn?: 'videos' }): Promise<{
     getFileHandle(
       name: string,
       options: { create: true },
@@ -41,7 +44,8 @@ const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortEr
 async function intoFolder(page: Required<FolderPage>, files: readonly FilmFile[]): Promise<void> {
   let folder;
   try {
-    folder = await page.showDirectoryPicker({ mode: 'readwrite' });
+    // Starts in Videos the first time, then wherever the last film went.
+    folder = await page.showDirectoryPicker({ mode: 'readwrite', id: 'films', startIn: 'videos' });
   } catch (e) {
     throw isAbort(e) ? new FileError('cancelled') : e;
   }
@@ -65,6 +69,15 @@ function asZip(name: string, files: readonly FilmFile[]): void {
   a.click();
   // Long enough for the browser to start the download.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** How a film will be saved here: by the host's dialog, into a picked folder, or as a `.zip`. */
+export function saveFilmTo(
+  host: Pick<HostInterface, 'picker'>,
+  page: FolderPage = window as FolderPage,
+): 'host' | 'folder' | 'zip' {
+  if (host.picker.saveFilm) return 'host';
+  return page.showDirectoryPicker ? 'folder' : 'zip';
 }
 
 export async function saveFilm(

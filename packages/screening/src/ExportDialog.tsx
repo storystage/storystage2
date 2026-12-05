@@ -38,6 +38,11 @@ export interface ExportDialogProps {
   onExport(choices: ExportChoices): void;
   onStop(): void;
   onSaveAgain(): void;
+  /**
+   * Where a made film is saved: `folder` in a browser that asks for a folder for the film and its
+   * captions (Chrome, Edge), so the words and button say so; else `file`, the default.
+   */
+  readonly saveTo?: 'folder' | 'file';
 }
 
 const STEPS = ['frames', 'credits', 'saving'] as const;
@@ -211,7 +216,11 @@ export function ExportDialog(props: ExportDialogProps) {
             {job.words ? (
               <span role="alert">{job.words}</span>
             ) : (
-              <span role="status">{words.t('export.unsaved', { name: job.name })}</span>
+              <span role="status">
+                {props.saveTo === 'folder'
+                  ? words.t('export.unsavedFolder', { name: job.name })
+                  : words.t('export.unsaved', { name: job.name })}
+              </span>
             )}
           </NeutralNote>
         )}
@@ -239,7 +248,9 @@ export function ExportDialog(props: ExportDialogProps) {
           ) : job.kind === 'unsaved' ? (
             <>
               <Button variant="primary" icon="download" onPress={props.onSaveAgain}>
-                {words.t('export.saveAgain')}
+                {props.saveTo === 'folder'
+                  ? words.t('export.chooseFolder')
+                  : words.t('export.saveAgain')}
               </Button>
               {/* A learner who changed the film can export it afresh without saving this one. */}
               <Button
