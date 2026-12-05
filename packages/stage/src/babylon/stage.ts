@@ -57,8 +57,10 @@ import { POSE_HANDLES, POSE_REACH, limbOf, onFacingPlane, poleFor } from '../pos
 import {
   FAR as VIEW_FAR,
   MARKER_BOX,
+  boxPoints,
   groundPoint,
   rayHitsBox,
+  reachFrom,
   toView,
   viewRay,
   type Ray,
@@ -739,6 +741,11 @@ export class BabylonStage implements EditableStage {
   private visible(objects: ReadonlySet<ObjectId>): Set<ObjectId> {
     const out = new Set<ObjectId>();
     if (!this.camera || objects.size === 0) return out;
+    // Never nearer than it's drawn: Look around may have it see further.
+    this.camera.maxZ = Math.max(
+      this.camera.maxZ,
+      reachOf(this.timeline, this.views, this.camera.position),
+    );
     this.camera.computeWorldMatrix();
     const planes = Frustum.GetPlanes(
       this.camera.getViewMatrix(true).multiply(this.camera.getProjectionMatrix(true)),
@@ -1244,7 +1251,11 @@ export class BabylonStage implements EditableStage {
       this.placeForPicking(this.scene, ray);
       const { origin: o, direction: d } = ray;
       const hit = this.scene.pickWithRay(
-        new PickRay(new Vector3(o.x, o.y, o.z), new Vector3(d.x, d.y, d.z), VIEW_FAR),
+        new PickRay(
+          new Vector3(o.x, o.y, o.z),
+          new Vector3(d.x, d.y, d.z),
+          this.scene.activeCamera?.maxZ ?? VIEW_FAR,
+        ),
         (m) => m.isEnabled() && m.isPickable && m.visibility > 0 && this.owners.has(m),
       );
       if (hit?.pickedMesh)
@@ -1385,6 +1396,15 @@ export class BabylonStage implements EditableStage {
       this.viewCamera.position.set(position.x, position.y, position.z);
       setRotation(this.viewCamera, mul(rotation, CAMERA_TURN));
       this.viewCamera.fov = this.timeline.lens() * 2 * Math.PI;
+      // Look around may stand further off than the scene's camera: both see as far, and so do
+      // the ground and sky, so a picture still taken through the scene's camera keeps its sky.
+      const reach = Math.max(
+        reachOf(this.timeline, this.views, position),
+        this.camera?.maxZ ?? VIEW_FAR,
+      );
+      this.viewCamera.maxZ = reach;
+      if (this.camera) this.camera.maxZ = reach;
+      this.showSky?.(this.timeline.sky(), reach);
       scene.activeCamera = this.viewCamera;
     } else if (this.camera) scene.activeCamera = this.camera;
     if (!this.isEditing) {
@@ -1553,14 +1573,25 @@ function showScene(s: Showing): void {
       blink: shown.blink,
     });
   }
-  s.showSky?.(s.timeline.sky());
   s.showFade?.(s.timeline.fade());
+  let reach: number | undefined;
   if (s.camera) {
     const { position, rotation } = s.timeline.transform(CAMERA);
     s.camera.position.set(position.x, position.y, position.z);
     setRotation(s.camera, mul(rotation, CAMERA_TURN));
     s.camera.fov = s.timeline.lens() * 2 * Math.PI;
+    reach = reachOf(s.timeline, s.views, position);
+    s.camera.maxZ = reach;
   }
+  s.showSky?.(s.timeline.sky(), reach);
+}
+
+/** How far a camera at `from` sees: Alice's 256 m, or past every object when the scene reaches further. */
+function reachOf(timeline: Timeline, views: ReadonlyMap<ObjectId, ObjectView>, from: Vec3): number {
+  return reachFrom(
+    from,
+    [...views].flatMap(([id, view]) => boxPoints(view.box, timeline.transform(id))),
+  );
 }
 
 /**

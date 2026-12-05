@@ -6,11 +6,28 @@
  */
 import type { Quat, Transform, Vec3 } from '@storystage/story-api';
 import type { Box } from './hull.ts';
-import { add, conjugate, rotate, scale, sub, v } from './math.ts';
+import { add, conjugate, length, rotate, scale, sub, v } from './math.ts';
 
-/** Where the camera can see from and to, in metres: the stage's clipping distances. */
+/**
+ * Where the camera can see from and to, in metres: Alice's clipping distances. The stage sees
+ * further when the scene reaches further (`reachFrom`).
+ */
 export const NEAR = 0.125;
 export const FAR = 256;
+
+/** How much further than the scene's furthest point the camera sees, so nothing at its edge is cut. */
+const REACH_SPARE = 1.1;
+
+/**
+ * How far a camera at `from` sees: Alice's `FAR`, or past the furthest of `points` when the scene
+ * reaches further, so a life-size Great Pyramid (452 m across) is drawn whole (the owner's choice
+ * of 5 Dec). A scene within `FAR` is drawn as it always was.
+ */
+export function reachFrom(from: Vec3, points: Iterable<Vec3>): number {
+  let reach = FAR;
+  for (const p of points) reach = Math.max(reach, length(sub(p, from)) * REACH_SPARE);
+  return reach;
+}
 
 export interface Ray {
   readonly origin: Vec3;
@@ -86,10 +103,13 @@ export function rayHitsBox(ray: Ray, box: Box, t: Transform): number | null {
   return Math.max(near, 0);
 }
 
-/** Whether a point is in the view of a camera at `pose`, `lens` turns tall, at `aspect`. */
+/**
+ * Whether a point is in the view of a camera at `pose`, `lens` turns tall, at `aspect`. However far
+ * away it is: the camera sees as far as the scene reaches (`reachFrom`).
+ */
 export function inViewOf(pose: Pose, lens: number, aspect: number, point: Vec3): boolean {
   const p = rotate(conjugate(pose.rotation), sub(point, pose.position));
-  if (p.z < NEAR || p.z > FAR) return false;
+  if (p.z < NEAR) return false;
   const up = Math.tan(lens * Math.PI);
   return Math.abs(p.y) <= p.z * up && Math.abs(p.x) <= p.z * up * aspect;
 }
