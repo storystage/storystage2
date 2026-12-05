@@ -37,7 +37,8 @@ import {
 } from '../build.ts';
 
 const GATEKEEPER = backstageId('osa/Biped/polybot');
-const TRAVELLER = backstageId('vrmc/Biped/seed-san');
+// Niamh, a girl of 11 (the owner's card of 5 Dec): Seed-san's robot arm, side on, read as a gun.
+const TRAVELLER = backstageId('makehuman/Biped/p06');
 const CASTLE = backstageId('polypizza/Prop/castle');
 const FENCE = backstageId('polypizza/Prop/wooden-fence');
 const RIGHT_ANSWER = 'kenney/Effect/a-right-answer';
