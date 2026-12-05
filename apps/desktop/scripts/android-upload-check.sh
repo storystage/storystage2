@@ -12,16 +12,18 @@ aab=$1
 want=$(printf '%s' "$2" | tr -d ': ' | tr '[:lower:]' '[:upper:]')
 [[ $want =~ ^[0-9A-F]{64}$ ]] || { echo "FAIL  not a SHA-256 fingerprint: '$2'"; exit 1; }
 
+# Here-strings, not pipes: grep -q stops reading at the match, and under pipefail the writer's
+# broken pipe would fail the check.
 verified=$(jarsigner -verify "$aab" 2>&1) || true
-if ! printf '%s\n' "$verified" | grep -q '^jar verified\.'; then
+if ! grep -q '^jar verified\.' <<<"$verified"; then
   echo "FAIL  $aab isn't signed, or an entry doesn't match its signature:"
-  printf '%s\n' "$verified" | head -20
+  sed -n '1,20p' <<<"$verified"
   exit 1
 fi
 echo "PASS  every entry in the bundle is signed"
 
-signers=$(keytool -printcert -jarfile "$aab" | grep -E '^\s*SHA256:' | sed -E 's/^\s*SHA256:\s*//' | tr -d ': ')
-count=$(printf '%s\n' "$signers" | grep -c . || true)
+signers=$(keytool -printcert -jarfile "$aab" | grep -E '^\s*SHA256:' | sed -E 's/^\s*SHA256:\s*//' | tr -d ': ') || true
+count=$(grep -c . <<<"$signers" || true)
 [ "$count" = 1 ] || { echo "FAIL  $count signers, wanted the upload key alone"; exit 1; }
 [ "$signers" = "$want" ] || { echo "FAIL  signed by $signers, not the upload key $want"; exit 1; }
 echo "PASS  signed by the upload key ($want)"
