@@ -3,9 +3,13 @@ import { openProduction, saveProduction } from '@storystage/production';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import { buildStarter, readingTime, turned } from './build.ts';
+import { LISTS } from './lists.ts';
 import { STARTERS } from './starters.ts';
 
-describe.each(STARTERS.map((s) => [s.id, s] as const))('%s', (_, spec) => {
+/** Every film the builder makes: the story starters and the class films. */
+const FILMS = LISTS.flatMap((l) => l.specs);
+
+describe.each(FILMS.map((s) => [s.id, s] as const))('%s', (_, spec) => {
   const film = buildStarter(spec);
 
   it('saves to the same bytes every time', () => {
@@ -22,9 +26,21 @@ describe.each(STARTERS.map((s) => [s.id, s] as const))('%s', (_, spec) => {
     expect(validateRules(film.program)).toEqual([]);
   });
 
-  it('has a scene for each of its scenes, with its frames linked to blocks', () => {
+  it('has a scene for each of its scenes, each frame linked to a block if it’s finished', () => {
     expect(film.scenes).toHaveLength(spec.scenes.length);
-    for (const frame of film.frames) expect(frame.links.length, frame.id).toBeGreaterThan(0);
+    for (const frame of film.frames)
+      if (spec.code === 'none') expect(frame.links, frame.id).toEqual([]);
+      else expect(frame.links.length, frame.id).toBeGreaterThan(0);
+  });
+
+  it.runIf(spec.code === 'none')('has no scene code, only its classes’ procedures', () => {
+    const methods = new Set(film.scenes.map((s) => s.method));
+    const scenes = film.program.types.filter((t) => t.methods.some((m) => methods.has(m.id)));
+    expect(scenes).toHaveLength(film.scenes.length);
+    for (const type of scenes) {
+      expect(type.listeners, type.name).toEqual([]);
+      for (const method of type.methods) expect(method.body, type.name).toEqual([]);
+    }
   });
 
   it('writes its words with curly apostrophes, as the studio and the website do', () => {

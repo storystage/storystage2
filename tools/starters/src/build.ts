@@ -14,6 +14,7 @@ import {
   type Expression,
   type FieldDecl,
   type ListenerDecl,
+  type MethodDecl,
   type NodeId,
   type Program,
   type Statement,
@@ -28,7 +29,9 @@ import {
   checkReferences,
   frameId,
   lineId,
+  withSceneMusic,
   type Frame,
+  type MusicCue,
   type Production,
   type SceneId,
   type ScriptLine,
@@ -46,12 +49,19 @@ import {
   type StoryClass,
   type TypeName,
 } from '@storystage/story-api';
-import { describer } from '@storystage/story-api/editing';
+import { classFor, describer, newCall } from '@storystage/story-api/editing';
 
 type Item = BackstageId | StandIn;
 type Facing = Frame['sketches'][number]['facing'];
 
-/** What a block's code is built in: the scene's type, and what names refer to. */
+/** A name a block can use in its body: a listener's value, or a local variable declared before it. */
+interface Named {
+  readonly id: NodeId;
+  readonly kind: 'given' | 'local';
+  readonly type: TypeName;
+}
+
+/** What a block's code is built in: the scene's type (or a class's), and what names refer to. */
 export interface Context {
   readonly program: Program;
   readonly type: TypeDecl;
@@ -60,6 +70,13 @@ export interface Context {
   readonly scenes: ReadonlyMap<string, SceneId>;
   /** Each block that shows a storyboard frame, by the frame's name. */
   readonly links: Map<string, NodeId[]>;
+  /** The scene the code is in, for its script's lines (`speak`); none in a class's procedure. */
+  readonly scene?: { readonly spec: SceneSpec; readonly index: number };
+  /**
+   * The names in scope here: the listener's values, and the locals declared so far in this body
+   * and the bodies around it. Each body has its own copy, so a local ends with its block.
+   */
+  readonly scope: Map<string, Named>;
 }
 
 export type Code = (c: Context) => Statement;
@@ -133,6 +150,14 @@ export interface SceneSpec {
   /** This scene's own backdrop, where it isn't the starter's (as `StarterSpec.backdrop`). */
   readonly backdrop?: BackdropSpec;
   readonly objects: readonly ObjectSpec[];
+  /**
+   * False for a scene whose objects are the storyboard's but not on its stage yet: the studio
+   * then offers "Set up this scene from your storyboard?" when it opens (WP10.10). It can't have
+   * code, which would name objects the scene hasn't got.
+   */
+  readonly staged?: false;
+  /** Music on the scene's Sound view timeline, as the Sound view writes it (`withSceneMusic`). */
+  readonly music?: readonly MusicCue[];
   readonly variables?: readonly {
     name: string;
     type: 'Number' | 'WholeNumber' | 'Text' | 'Boolean';
@@ -145,6 +170,25 @@ export interface SceneSpec {
   readonly script: readonly LineSpec[];
 }
 
+/** A procedure of a character's own class: "rabbit hop". Its blocks are the character's (`this`). */
+export interface ProcedureSpec {
+  readonly name: string;
+  readonly body: readonly Code[];
+}
+
+/**
+ * A character's own class, as the studio makes one when a learner adds a procedure to it
+ * (decision 0074, `classFor`): named after the model, extending its Story API class, with every
+ * object of the model, in every scene, of it.
+ */
+export interface ClassSpec {
+  readonly model: Item;
+  /** The model's name as learners see it, which names the class: "Rabbit". */
+  readonly name: string;
+  readonly storyClass: StoryClass;
+  readonly procedures: readonly ProcedureSpec[];
+}
+
 export interface StarterSpec {
   /** The file's name and New film's id, such as `owl-and-the-key`. */
   readonly id: string;
@@ -153,11 +197,55 @@ export interface StarterSpec {
   readonly logline: string;
   readonly synopsis: string;
   readonly arc: Production['storyboard']['arc'];
-  /** Seconds into the exported film for New film's picture: a moment that shows the story. */
-  readonly pictureAt: number;
+  /**
+   * Seconds into the exported film for New film's picture: a moment that shows the story. Only a
+   * list New film offers needs one.
+   */
+  readonly pictureAt?: number;
   /** Every scene's backdrop, unless a scene has its own. */
   readonly backdrop: BackdropSpec;
+  /** The characters' own classes and procedures. */
+  readonly classes?: readonly ClassSpec[];
+  /**
+   * `none` for a film the class is to code (a class film's `-to-code`): storyboard, script and
+   * stage, and no scene code, so its frames link to no block. A film is finished otherwise, and
+   * every frame of a finished film links to a block.
+   */
+  readonly code?: 'finished' | 'none';
   readonly scenes: readonly SceneSpec[];
+}
+
+/**
+ * `spec` as the film the class is to code: the same storyboard, script, stage and classes, with
+ * no scene code, variables or music, saved as `id`. The scenes named in `unstaged` keep their
+ * objects off the stage, so the studio offers to set them up from the storyboard.
+ */
+export function toCode(
+  spec: StarterSpec,
+  id: string,
+  unstaged: readonly string[] = [],
+): StarterSpec {
+  const known = new Set(spec.scenes.map((s) => s.name));
+  for (const name of unstaged) if (!known.has(name)) throw new Error(`${id}: no scene ${name}.`);
+  // Without New film's picture, which only an offered list has, or the scenes' music.
+  const film: StarterSpec = {
+    ...spec,
+    id,
+    code: 'none',
+    scenes: spec.scenes.map((scene) => {
+      const bare: SceneSpec = {
+        ...scene,
+        ...(unstaged.includes(scene.name) ? { staged: false as const } : {}),
+        variables: [],
+        start: [],
+        listeners: [],
+      };
+      delete (bare as { music?: unknown }).music;
+      return bare;
+    }),
+  };
+  delete (film as { pictureAt?: number }).pictureAt;
+  return film;
 }
 
 /**
@@ -229,8 +317,58 @@ const pair =
 
 export const minus = pair('arithmetic', 'subtract', 'Number');
 export const plus = pair('arithmetic', 'add', 'Number');
+/** "+" for whole numbers: a count, such as `guesses + 1`, stays a whole number. */
+export const plusWhole = pair('arithmetic', 'add', 'WholeNumber');
 export const greater = pair('compare', 'greater', 'Number');
+export const less = pair('compare', 'less', 'Number');
 export const equal = pair('compare', 'equal', 'Number');
+
+/**
+ * "random whole number from `a` to `b`" (the owner's choice of 2 Dec 2026), the scene's function,
+ * made as the editors' palette makes it (`newCall`).
+ */
+export const random =
+  (a: Value, b: Value): Expr =>
+  (c) => {
+    const made = newCall(
+      c.program,
+      { id: c.mint(), kind: 'this' },
+      { kind: 'story', name: 'getRandomWholeNumber' },
+      true,
+      c.mint,
+      undefined,
+      c.type.id,
+    );
+    if (made.kind !== 'functionCall') throw new Error('getRandomWholeNumber is a function.');
+    return {
+      ...made,
+      args: {
+        a: valueOf(c, a, 'WholeNumber', 'random from'),
+        b: valueOf(c, b, 'WholeNumber', 'random to'),
+      },
+    };
+  };
+
+const named = (c: Context, name: string, kind: Named['kind']): Named => {
+  const found = c.scope.get(name);
+  if (!found || found.kind !== kind)
+    throw new Error(
+      kind === 'given'
+        ? `${c.type.name}: the listener here gives no ${name}.`
+        : `${c.type.name}: no local ${name} here (a local ends with the block it's declared in).`,
+    );
+  return found;
+};
+
+/** A value the listener gives its body, such as the number key's `number`. */
+export const given =
+  (name: string): Expr =>
+  (c) => ({ id: c.mint(), kind: 'variableRef', variable: named(c, name, 'given').id });
+
+/** A local variable's value, declared before it in this body or one around it. */
+export const localVar =
+  (name: string): Expr =>
+  (c) => ({ id: c.mint(), kind: 'variableRef', variable: named(c, name, 'local').id });
 /** "join": words and a value as one piece of text. */
 export const join =
   (left: Value, right: Value): Expr =>
@@ -330,7 +468,99 @@ export const call =
     });
   };
 
-const body = (c: Context, code: readonly Code[]) => code.map((k) => k(c));
+/** A body of blocks, with its own scope: a local declared in it ends with it. */
+const body = (c: Context, code: readonly Code[]) => {
+  const inner: Context = { ...c, scope: new Map(c.scope) };
+  return code.map((k) => k(inner));
+};
+
+/**
+ * "speak line": line `n` (from 1) of this scene's script, said by its character's object, with
+ * the line's id as its `line` detail, as the palette's "from the script" group makes it (spec 06,
+ * 4.1). It lasts as long as its voice, so it gets no reading time.
+ */
+export const speak =
+  (object: string, n: number, frame?: string): Code =>
+  (c) => {
+    if (!c.scene) throw new Error(`${c.type.name}: a speak line needs a scene's script.`);
+    const line = c.scene.spec.script[n - 1];
+    const where = `${c.scene.spec.name}: ${object} speaks line ${n}`;
+    if (!line?.character) throw new Error(`${where}, which isn't a character's line.`);
+    if (line.character.toLowerCase() !== object)
+      throw new Error(`${where}, which is ${line.character}'s.`);
+    return call(
+      object,
+      'speakLine',
+      [line.text],
+      { line: lineId(`l${c.scene.index + 1}-${n}`) },
+      frame,
+    )(c);
+  };
+
+/** As `SHELF_SOUND_ID` in `@storystage/backstage`: a sound's Backstage id on the shelf. */
+const SHELF_SOUND = /^[a-z0-9-]+\/(Music|Effect)\/[a-z0-9-]+$/;
+
+/** "play": a sound from the shelf, by its Backstage id, so the credits and licences find it. */
+export const play =
+  (object: string, sound: string, frame?: string): Code =>
+  (c) => {
+    if (!SHELF_SOUND.test(sound)) throw new Error(`${object} plays ${sound}, not a shelf sound.`);
+    return call(object, 'playAudio', [sound], {}, frame)(c);
+  };
+
+/**
+ * A procedure of the object's own class (`ClassSpec`): "rabbit hop". It takes no values here.
+ */
+export const own =
+  (object: string, procedure: string, frame?: string): Code =>
+  (c) => {
+    const field = sceneField(c, object);
+    const cls =
+      field.type.kind === 'user'
+        ? c.program.types.find((t) => t.id === (field.type as { type: NodeId }).type)
+        : undefined;
+    const method = cls?.methods.find((m) => m.name === procedure);
+    if (!method || method.returns !== null || method.params.length)
+      throw new Error(`${c.type.name}: ${object} has no procedure ${procedure} of its own.`);
+    return linked(c, frame, {
+      id: c.mint(),
+      kind: 'call',
+      target: ref(c, field),
+      callee: { kind: 'user', method: method.id },
+      args: {},
+      details: {},
+    });
+  };
+
+/** "local … ←": a variable in this body from here on, ended with its block. */
+export const local =
+  (name: string, type: 'Number' | 'WholeNumber' | 'Text' | 'Boolean', value: Value): Code =>
+  (c) => {
+    if (c.scope.has(name)) throw new Error(`${c.type.name}: ${name} is declared already.`);
+    const id = c.mint();
+    const statement: Statement = {
+      id,
+      kind: 'local',
+      name,
+      type: { kind: 'story', name: type },
+      value: valueOf(c, value, type, `local ${name}`),
+    };
+    c.scope.set(name, { id, kind: 'local', type });
+    return statement;
+  };
+
+/** "set … to" for a local variable. */
+export const setLocal =
+  (name: string, value: Value): Code =>
+  (c) => {
+    const found = named(c, name, 'local');
+    return {
+      id: c.mint(),
+      kind: 'assign',
+      target: { id: c.mint(), kind: 'variableRef', variable: found.id },
+      value: valueOf(c, value, found.type, `set ${name}`),
+    };
+  };
 
 export const together =
   (...code: Code[]): Code =>
@@ -436,6 +666,14 @@ const typeOf = (p: Production, scene: SceneId): TypeDecl => {
 
 /** The starter as a production, ready to save. */
 export function buildStarter(spec: StarterSpec): Production {
+  for (const scene of spec.scenes) {
+    const coded =
+      scene.start.length + (scene.listeners?.length ?? 0) + (scene.variables?.length ?? 0) > 0;
+    if (coded && spec.code === 'none')
+      throw new Error(`${spec.id} has no code, but scene ${scene.name} has some.`);
+    if (coded && scene.staged === false)
+      throw new Error(`${spec.id}: scene ${scene.name} isn't staged, so it can't have code.`);
+  }
   const random = seeded();
   let p = emptyFilm(spec, random);
   const backdropOf = (b: BackdropSpec): SceneSetup['backdrop'] => ({
@@ -457,7 +695,7 @@ export function buildStarter(spec: StarterSpec): Production {
       ...p,
       scenes: p.scenes.map((s) => (s.id === id ? { ...s, setup: { ...s.setup, backdrop } } : s)),
     };
-    for (const o of scene.objects) {
+    for (const o of scene.staged === false ? [] : scene.objects) {
       const made = addObject(
         p,
         id,
@@ -517,15 +755,72 @@ export function buildStarter(spec: StarterSpec): Production {
     },
   };
 
-  // Each scene's variables, code and listeners.
+  // The characters' own classes, each with every object of its model in every scene, and their
+  // procedures, before the scenes' code that calls them.
   const links = new Map<string, NodeId[]>();
-  for (const scene of spec.scenes) {
+  for (const k of spec.classes ?? []) {
+    const fields = spec.scenes.flatMap((scene) => {
+      const fieldsHere = typeOf(p, ids.get(scene.name)!).fields;
+      return scene.objects
+        .filter(
+          (o) => scene.staged !== false && JSON.stringify(o.model) === JSON.stringify(k.model),
+        )
+        .map((o) => fieldsHere.find((f) => f.name === o.name)!.id);
+    });
+    if (!fields.length) throw new Error(`${spec.id}: no object is a ${k.name}.`);
+    const made = classFor(
+      p.program,
+      { name: k.name, storyClass: k.storyClass },
+      fields,
+      'Starter',
+      idMinter(p.program, random),
+    );
+    if (!made) throw new Error(`${spec.id}: can't make the class for ${k.name}.`);
+    p = edit(p, [...made.edits], k.name);
+    for (const procedure of k.procedures) {
+      const cls = p.program.types.find((t) => t.id === made.type)!;
+      const mint = idMinter(p.program, random);
+      const c: Context = {
+        program: p.program,
+        type: cls,
+        mint,
+        scenes: ids,
+        links,
+        scope: new Map(),
+      };
+      const node: MethodDecl = {
+        id: mint(),
+        kind: 'method',
+        name: procedure.name,
+        returns: null,
+        params: [],
+        body: body(c, procedure.body),
+      };
+      p = edit(
+        p,
+        [{ kind: 'declare', label: 'Starter', parent: cls.id, index: cls.methods.length, node }],
+        `${k.name}.${procedure.name}`,
+      );
+    }
+  }
+
+  // Each scene's variables, code and listeners.
+  for (const [index, scene] of spec.scenes.entries()) {
     const id = ids.get(scene.name)!;
     const at = () => typeOf(p, id);
+    const context = (program: Program, mint: () => NodeId): Context => ({
+      program,
+      type: at(),
+      mint,
+      scenes: ids,
+      links,
+      scene: { spec: scene, index },
+      scope: new Map(),
+    });
     for (const v of scene.variables ?? []) {
       const mint = idMinter(p.program, random);
       const type: TypeRef = { kind: 'story', name: v.type };
-      const c: Context = { program: p.program, type: at(), mint, scenes: ids, links };
+      const c = context(p.program, mint);
       const node: FieldDecl = {
         id: mint(),
         kind: 'field',
@@ -541,7 +836,7 @@ export function buildStarter(spec: StarterSpec): Production {
     }
     if (scene.start.length) {
       const mint = idMinter(p.program, random);
-      const c: Context = { program: p.program, type: at(), mint, scenes: ids, links };
+      const c = context(p.program, mint);
       const method = p.scenes.find((s) => s.id === id)!.method;
       p = edit(
         p,
@@ -560,7 +855,7 @@ export function buildStarter(spec: StarterSpec): Production {
       const event = findEvent(l.event);
       if (!event) throw new Error(`${scene.name}: no event ${l.event}.`);
       const mint = idMinter(p.program, random);
-      const c: Context = { program: p.program, type: at(), mint, scenes: ids, links };
+      const c = context(p.program, mint);
       const details: Record<string, Expression> = {};
       for (const [name, value] of Object.entries(l.details ?? {})) {
         const def = DETAILS[name];
@@ -568,24 +863,34 @@ export function buildStarter(spec: StarterSpec): Production {
           throw new Error(`${l.event} has no detail ${name}.`);
         details[name] = valueOf(c, value, def.type, `${l.event} ${name}`);
       }
-      const node: ListenerDecl = {
+      const id = mint();
+      const args = Object.fromEntries(
+        event.args.map((a) => [a.name, { id: mint(), kind: 'none' } as Expression]),
+      );
+      const params: ListenerDecl['params'] = event.gives.map((g) => ({
         id: mint(),
+        kind: 'parameter',
+        name: g.name,
+        type: g.type.endsWith('[]')
+          ? { kind: 'array', of: { kind: 'story', name: g.type.slice(0, -2) } }
+          : { kind: 'story', name: g.type },
+        default: null,
+      }));
+      // The values the event gives (the number key's `number`), for its body's blocks.
+      const scope = new Map(
+        params.map((g, i) => [
+          g.name,
+          { id: g.id, kind: 'given', type: event.gives[i]!.type as TypeName } as Named,
+        ]),
+      );
+      const node: ListenerDecl = {
+        id,
         kind: 'listener',
         event: l.event,
-        args: Object.fromEntries(
-          event.args.map((a) => [a.name, { id: mint(), kind: 'none' } as Expression]),
-        ),
+        args,
         details,
-        params: event.gives.map((g) => ({
-          id: mint(),
-          kind: 'parameter',
-          name: g.name,
-          type: g.type.endsWith('[]')
-            ? { kind: 'array', of: { kind: 'story', name: g.type.slice(0, -2) } }
-            : { kind: 'story', name: g.type },
-          default: null,
-        })),
-        body: body(c, l.body),
+        params,
+        body: body({ ...c, scope }, l.body),
       };
       p = edit(
         p,
@@ -645,6 +950,8 @@ export function buildStarter(spec: StarterSpec): Production {
     })),
   );
   p = { ...p, frames, script };
+  for (const scene of spec.scenes)
+    if (scene.music?.length) p = withSceneMusic(p, ids.get(scene.name)!, scene.music);
 
   const problems = checkReferences(p);
   if (problems.length) throw new Error(`${spec.id}: ${JSON.stringify(problems)}`);

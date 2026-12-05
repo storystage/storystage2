@@ -26,10 +26,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { typeset } from './build.ts';
-import { STARTERS } from './starters.ts';
+import { STARTER_LIST } from './lists.ts';
 
 const OUT = fileURLToPath(new URL('../out', import.meta.url));
-const PUBLIC = fileURLToPath(new URL('../../../apps/studio/public/starters', import.meta.url));
+// The website's pack is the story starters' (16.10); the class films go to the teacher pack.
+const { specs: STARTERS, out: PUBLIC } = STARTER_LIST;
 
 const [to, ...ids] = process.argv.slice(2);
 if (!to) throw new Error('Say where the pack goes: pnpm starters:pack <folder> [id…]');

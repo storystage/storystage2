@@ -2,7 +2,7 @@
   "name": "@storystage/starters",
   "version": "0.0.0",
   "private": true,
-  "description": "The story starters (16.10, decisions 0080 and 0081): six productions built from Backstage with the production's own steps and real blocks, saved as the starter files New film offers.",
+  "description": "The story starters (16.10, decisions 0080 and 0081) and the teacher pack's class films (16.9, decision 0077): productions built from Backstage with the production's own steps and real blocks, saved as the starter files New film offers and the films teachers open.",
   "type": "module",
   "scripts": {
     "build": "node src/cli.ts",

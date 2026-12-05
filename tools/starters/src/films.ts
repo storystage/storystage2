@@ -1,6 +1,7 @@
 /**
- * `pnpm starters:films [id…]`: exports each starter's film through the studio, as a learner
- * would, and takes the pictures the website and New film need (16.10, 0081).
+ * `pnpm starters:films [id…]`: exports each film's film through the studio, as a learner would,
+ * and takes the pictures the website and New film need (16.10, 0081): the story starters', and
+ * the teacher pack's class films' (16.9), each read from its list's folder (`lists.ts`).
  *
  * It drives a running studio (`STARTERS_URL`, default http://localhost:4173, `vite preview`) with
  * the Backstage fetched (`pnpm backstage:fetch`), or the films show stand-ins. For each starter:
@@ -11,18 +12,18 @@
  * check's answer (`check.png`), without the export.
  *
  * Everything goes to `tools/starters/out/<id>/`, which isn't committed: the films go to the
- * website, and only New film's picture, `<id>.webp`, is copied beside the starter file.
+ * website, and only New film's picture, `<id>.webp`, is copied beside a starter's file (a list New
+ * film doesn't offer gets none).
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from '@playwright/test';
-import { STARTERS } from './starters.ts';
+import { LISTS, findFilm } from './lists.ts';
 
 const BASE = process.env.STARTERS_URL ?? 'http://localhost:4173';
 const OUT = fileURLToPath(new URL('../out', import.meta.url));
-const PUBLIC = fileURLToPath(new URL('../../../apps/studio/public/starters', import.meta.url));
 const PICTURES_ONLY = process.argv.includes('--pictures');
 const CHECK_ONLY = process.argv.includes('--check');
 /** A WebVTT cue's times, `00:00:05.000 --> 00:00:09.000`. */
@@ -177,9 +178,10 @@ async function pictures(browser: Browser, id: string, bytes: Uint8Array, out: st
 }
 
 async function film(id: string) {
+  const { spec, list } = findFilm(id);
   const out = join(OUT, id);
   mkdirSync(out, { recursive: true });
-  const bytes = new Uint8Array(readFileSync(join(PUBLIC, `${id}.storystage`)));
+  const bytes = new Uint8Array(readFileSync(join(list.out, `${id}.storystage`)));
   const browser = await chromium.launch({
     channel: process.env.STARTERS_CHANNEL ?? 'msedge',
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -202,6 +204,35 @@ async function film(id: string) {
   await page.getByRole('tab', { name: /Storyboard/ }).click();
   await page.screenshot({ path: join(out, 'storyboard.png') });
 
+  if (!CHECK_ONLY) {
+    // The browser version asks once before it downloads the voices (spec 06 section 4.6), under
+    // the scene view: agree, as a learner would, or every speak line is silent in the film. They
+    // come from the studio's own files, so this fetches nothing from anywhere else.
+    await page.getByRole('tab', { name: /Production stage/ }).click();
+    const download = page.getByRole('button', { name: 'Download the voices' });
+    if (
+      await download.waitFor({ timeout: 20_000 }).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      step('downloading the voices');
+      await download.click();
+      // Done when neither the offer nor its progress shows: the progress may not have shown yet.
+      // Between the two, a look could see neither and go on early: then the export finds its
+      // lines silent, and the check of its notes below stops the run.
+      const failed = page.getByRole('button', { name: 'Try again' });
+      const busy = download.or(page.getByText(/Downloading the voices/)).or(failed);
+      for (const until = Date.now() + 600_000; await busy.count();) {
+        if (await failed.count())
+          throw new Error(`${id}: the voices didn't download (the studio offers Try again).`);
+        if (Date.now() > until)
+          throw new Error(`${id}: the voices were still downloading after 10 minutes.`);
+        await page.waitForTimeout(500);
+      }
+    }
+  }
+
   step('checking the film');
   await page.getByRole('tab', { name: /Screening room/ }).click();
   await page.getByRole('button', { name: 'Export film' }).click();
@@ -222,7 +253,7 @@ async function film(id: string) {
     return;
   }
   step('exporting');
-  await dialog.getByRole('textbox', { name: 'Under the title' }).fill('A StoryStage story starter');
+  await dialog.getByRole('textbox', { name: 'Under the title' }).fill(list.underTitle);
   // Captions on the picture, the studio's default, as a learner's film has them: the films are
   // silent and a say isn't drawn, so the captions are the only words on screen (D, 4 Dec). They're
   // saved beside the film (.vtt, .srt) as well.
@@ -230,9 +261,21 @@ async function film(id: string) {
   if (!(await captions.isChecked())) await dialog.getByText('Captions on the picture').click();
   if (!(await captions.isChecked())) throw new Error('Captions on the picture stayed off.');
   await dialog.getByRole('button', { name: 'Export film' }).click();
+  // The made film waits for the learner's click, as Chrome's folder picker needs (#1059, #1064).
+  // Here the picker is `standIns`'s: each file written to it goes to `out`, with no download.
+  // A long voiced film takes more than the 20 minutes a step gets (the pigs, two minutes long).
+  await dialog.getByRole('button', { name: 'Choose a folder…' }).click({ timeout: 3_600_000 });
   await dialog.getByText(/is saved, with its captions beside it\./).waitFor();
   step('saved');
+  // What the export says about the film. A speak line it couldn't voice stops the run: a class
+  // film with a silent line is broken, and a note in a long run's output is easily missed.
+  const notes = (await dialog.getByRole('note').allInnerTexts())
+    .map((n) => n.trim().replace(/\s+/g, ' '))
+    .filter(Boolean);
+  for (const note of notes) console.log(`${id}: ${note}`);
   await browser.close();
+  const silent = notes.find((n) => /speak lines? (is|are) silent/.test(n));
+  if (silent) throw new Error(`${id}: ${silent}`);
 
   // A contact sheet, a frame a second, the whole film, to look at before it goes anywhere.
   const mp4 = join(out, `${id}.mp4`);
@@ -259,9 +302,13 @@ async function film(id: string) {
     '1',
     join(out, 'sheet.png'),
   ]);
+  console.log(`${id}: ${saved.join(', ')}`);
+  if (!list.offered) return;
   // New film's picture: 16:9 at 480×270 (S5's card), from the moment the starter chose, which
   // must fall between captions: the website's poster is taken there too.
-  const pictureAt = STARTERS.find((s) => s.id === id)!.pictureAt;
+  const { pictureAt } = spec;
+  if (pictureAt === undefined)
+    throw new Error(`${id}: New film offers it, so it needs a pictureAt.`);
   const cues = [...readFileSync(join(out, `${id}.vtt`), 'utf8').matchAll(CUE)].map((m) => [
     seconds(m[1]!),
     seconds(m[2]!),
@@ -287,15 +334,16 @@ async function film(id: string) {
     '1',
     '-quality',
     '82',
-    join(PUBLIC, `${id}.webp`),
+    join(list.out, `${id}.webp`),
   ]);
-  console.log(`${id}: ${saved.join(', ')}`);
 }
 
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 // One starter's failure doesn't stop the others: each film takes minutes.
 const failed: string[] = [];
-for (const spec of STARTERS.filter((s) => only.length === 0 || only.includes(s.id)))
+for (const spec of LISTS.flatMap((l) => l.specs).filter(
+  (s) => only.length === 0 || only.includes(s.id),
+))
   await film(spec.id).catch((e: unknown) => {
     console.error(e instanceof Error ? e.message : e);
     failed.push(spec.id);
