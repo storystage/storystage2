@@ -1,0 +1,19 @@
+{
+  "title": "Day and Night",
+  "backdrop": "grass",
+  "objects": [],
+  "program": [],
+  "storyboard": {
+    "logline": "Why do we have day and night?",
+    "synopsis": "",
+    "arc": {
+      "template": { "curriculum": "explain" },
+      "parts": ["question", "whatWeSee", "whyItHappens", "soWhat"]
+    }
+  },
+  "scenes": [
+    { "id": "s1", "heading": "Our street at sunset", "cast": [], "arcPart": "question" }
+  ],
+  "script": [],
+  "frames": []
+}
