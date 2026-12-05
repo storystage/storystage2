@@ -48,19 +48,19 @@ Each is a PDF to print on A4, for work away from the screen.
 
 A deck for each use case, to show on the board: the words to know, what the class is learning, the steps, the questions to ask, the blocks as the editor shows them, and an "I can" check at the end. What to say and do is in each slide's notes. Download the PowerPoint to change it for your class, or the PDF to show it as it is.
 
-**[Open: the slides are drafts, made before the use cases are reviewed with teachers, and will change with them.]**
+_The slides are new, made before the use cases are reviewed with teachers. They will change with the use cases._
 
 | Use case | Ages | Slides |
 |---|---|---|
-| 1 A traditional tale in scenes | 6–8 | **[Link: 01-tale-in-scenes.pptx]** · **[Link: 01-tale-in-scenes.pdf]** |
-| 2 Make it match the storyboard | 7–9 | **[Link: 02-match-the-storyboard.pptx]** · **[Link: 02-match-the-storyboard.pdf]** |
-| 3 Myths and legends | 8–11 | **[Link: 03-myths-and-legends.pptx]** · **[Link: 03-myths-and-legends.pdf]** |
-| 4 Dialogue that moves the action on | 9–11 | **[Link: 04-dialogue-moves-action.pptx]** · **[Link: 04-dialogue-moves-action.pdf]** |
-| 5 Day and night | 9–11 | **[Link: 05-day-and-night.pptx]** · **[Link: 05-day-and-night.pdf]** |
-| 6 Step into the past | 6–9 | **[Link: 06-historical-setting.pptx]** · **[Link: 06-historical-setting.pdf]** |
-| 7 The same scene, staged two ways | 11–13 | **[Link: 07-two-stagings.pptx]** · **[Link: 07-two-stagings.pdf]** |
-| 8 Credit where it's due | 8–13 | **[Link: 08-credits-and-copyright.pptx]** · **[Link: 08-credits-and-copyright.pdf]** |
-| 9 A scene that answers back | 9–11 | **[Link: 09-scene-answers-back.pptx]** · **[Link: 09-scene-answers-back.pdf]** |
+| 1 A traditional tale in scenes | 6–8 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-01-tale-in-scenes.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-01-tale-in-scenes.pdf) |
+| 2 Make it match the storyboard | 7–9 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-02-match-the-storyboard.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-02-match-the-storyboard.pdf) |
+| 3 Myths and legends | 8–11 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-03-myths-and-legends.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-03-myths-and-legends.pdf) |
+| 4 Dialogue that moves the action on | 9–11 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-04-dialogue-moves-action.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-04-dialogue-moves-action.pdf) |
+| 5 Day and night | 9–11 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-05-day-and-night.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-05-day-and-night.pdf) |
+| 6 Step into the past | 6–9 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-06-historical-setting.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-06-historical-setting.pdf) |
+| 7 The same scene, staged two ways | 11–13 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-07-two-stagings.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-07-two-stagings.pdf) |
+| 8 Credit where it's due | 8–13 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-08-credits-and-copyright.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-08-credits-and-copyright.pdf) |
+| 9 A scene that answers back | 9–11 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-09-scene-answers-back.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-09-scene-answers-back.pdf) |
 
 ## Still to come
 
