@@ -192,7 +192,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 4 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 49 of 78 items finished and 18 more started:
+**As of 5 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 50 of 78 items finished and 17 more started:
 
 - **Release candidate:** week 7.5 (10 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch, 18 Dec 2026 (0080):** forecast week 8.5 (18 Dec 2026), due 18 Dec 2026: on the day. What sets it: WP19b → LAUNCH.
@@ -239,7 +239,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 |---|---|---|---|---|---|---|---|
 | WP3a | Licence audit and joint map (3.1, 3.3) | Backstage | — | 1.5 | wk 0 (19 Oct 2026) | 3 | 1.9 (25 Oct–6 Nov) |
 | WP16a | Curriculum mapping, four nations (16.1–16.5) | Curriculum and legal | — | 5 | wk 0 (19 Oct 2026) | 7.5 | 2.1 (25 Oct–8 Nov) |
-| WP16e | Story starters in New film, bundled with the app (0081) | Curriculum and legal | — | 0.5 | wk 0 (19 Oct 2026) | 18 | started 3 Dec; ends about 7 Dec |
+| WP16e | Story starters in New film, bundled with the app (0081) | Curriculum and legal | — | 0.5 | wk 0 (19 Oct 2026) | 18 | 0.4 (3–5 Dec) |
 | WP17a | CMU/EA letters, rights checks, contract (17.1, 17.5–17.9) | Curriculum and legal | — | 3 | wk 0 (19 Oct 2026) | 11.5 | 2.1 (25 Oct–8 Nov) |
 | WP0 | Repo, CI, specs, interface contracts (0.1–0.8) | Foundations | — | 1.5 | wk 0 (19 Oct 2026) | **0 (critical)** | 0.3 (20–21 Oct) |
 | WP12a | Interface mock-ups (12.1) | Interface | — | 2 | wk 0 (19 Oct 2026) | 3 | started 23 Oct; ends about 7 Dec |
@@ -920,7 +920,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [ ] 16.6 Curriculum arc templates and 6–10 classroom use cases with lesson outlines. (C drafts; U reviews with teachers)
 - [ ] 16.7 **The teacher's job:** five interviews (computing, English, drama or media teachers, and a club leader) on what a teacher would hire StoryStage to do, in their words and circumstances; written into the doc's purpose section before the mock-ups (12.1) are approved. (U interviews; C prepares questions and writes up)
 - [ ] 16.9 **The KS1–KS2 teacher pack** (decision 0077, before the pilot): a progression map for ages 6–11 across the four nations (which use case when, and what each adds in story, film and coding); printable sheets (storyboard frames, block cards for away from the screen, a logline sheet); then, after the use cases' review with teachers (16.6), a ready-made class film for each use case that needs one and lesson slides for each. Published with the teacher guide (19.2). (C drafts; U reviews with teachers)
-- [ ] 16.10 **Story starters** (0080), for the public launch on 18 Dec 2026, shown on the website's Resources page and offered in New film, bundled with the app (0081). S1 builds the builder and three (WP16d), S3 the other three (WP16f), S5 the list in New film (WP16e); S4 adds a key, kelp, a starfish and a tortoise brooch to Backstage, and checks the Backstage parts. (C builds; U approves)
+- [x] 16.10 **Story starters** (0080), for the public launch on 18 Dec 2026, shown on the website's Resources page and offered in New film, bundled with the app (0081). S1 builds the builder and three (WP16d), S3 the other three (WP16f), S5 the list in New film (WP16e); S4 adds a key, kelp, a starfish and a tortoise brooch to Backstage, and checks the Backstage parts. (C builds; U approves) **Done 5 Dec 2026, approved by the owner:** all six built and bundled (S1 #956, #958, #1005; S3 #965 to #967, #987; S4’s models), with captions on the picture (#1026); offered in New film (S5 #953) and checked there, all six, with the real Backstage (S5, 5 Dec; #1046); one opened in the Windows app (S8 #960); the website pack with D (#1009). Opening one on the iPad is in the device tests (`docs/test/M6-distribution.md` section 6, row 4).
     - **The six:** The Owl and the Key (ages 6–8), Who Took the Apple? (6–9), Granny's Visitor (7–10), The Longship Comes Home (8–11), Splashdown (9–13) and Under the Waves (7–11).
     - **Each has:**
         - a short production made from Backstage's models;
