@@ -30,6 +30,7 @@ import { nodeId, type MethodDecl, type Statement, type TypeRef } from '@storysta
 import type { StudioSource } from '../studio.ts';
 import { PrompterAside, oneMove, repeatMove } from './PrompterAside.tsx';
 import { REASON_KEYS } from './ReportDialog.tsx';
+import { reportStart } from './reportNames.ts';
 import { words } from '../strings.ts';
 import { readSpokenSteps, writeSpokenSteps, type StepsVoice } from './spokenSteps.ts';
 import type { StepWorld } from './StepEditor.tsx';
@@ -1221,7 +1222,9 @@ async function reportOpened(reply: string) {
   await ask('Tell me a story.');
   const shown = await within(aside()).findByText(reply);
   const user = userEvent.setup();
-  await user.click(within(shown.closest('li')!).getByRole('button', { name: 'Report this reply' }));
+  await user.click(
+    within(shown.closest('li')!).getByRole('button', { name: `Report this reply: ${reply}` }),
+  );
   return { user, dialog: await screen.findByRole('dialog', { name: 'Report this reply' }) };
 }
 
@@ -1280,16 +1283,90 @@ describe('the Prompter panel: Report this reply (spec 04 section 4.6; the owner�
     expect(screen.queryByRole('dialog')).toBeNull();
 
     // Show it shows the words again, and Hide it hides them.
-    await user.click(within(aside()).getByRole('button', { name: 'Show it' }));
+    // Their names say what they show, never the reported words (D, 5 Dec).
+    await user.click(
+      within(aside()).getByRole('button', { name: 'Show it: the reply you reported' }),
+    );
     expect(within(aside()).getByText('Something a child shouldn’t read.')).toBeTruthy();
-    await user.click(within(aside()).getByRole('button', { name: 'Hide it' }));
+    await user.click(
+      within(aside()).getByRole('button', { name: 'Hide it: the reply you reported' }),
+    );
     expect(within(aside()).queryByText('Something a child shouldn’t read.')).toBeNull();
     // Reported once is enough.
-    expect(within(aside()).queryByRole('button', { name: 'Report this reply' })).toBeNull();
+    expect(within(aside()).queryByRole('button', { name: /^Report this reply/ })).toBeNull();
 
     await ask('Hello?');
     await within(aside()).findByText('Hi.');
     expect(JSON.stringify(sent[1])).not.toContain('a child shouldn’t read');
+  });
+
+  it('names each flag by its first six words, and each reported one by its place (D, 5 Dec)', async () => {
+    setUp([
+      say('Try a **do together** block, then add the `walk` move.'),
+      say('Well done!'),
+      say('Something else.'),
+    ]);
+    const user = userEvent.setup();
+    await ask('One.');
+    await within(aside()).findByText(/^Try a/);
+    await ask('Two.');
+    await within(aside()).findByText('Well done!');
+    // A flag's name starts with its visible words, then the reply's first six, cut at a word.
+    const flag = (name: string) => within(aside()).getByRole('button', { name });
+    expect(flag('Report this reply: Try a do together block, then…')).toBeTruthy();
+    expect(flag('Report this reply: Well done!')).toBeTruthy();
+    // Two reported replies: Show it says which of them it is, and none says their words.
+    for (const name of [
+      'Report this reply: Try a do together block, then…',
+      'Report this reply: Well done!',
+    ]) {
+      await user.click(flag(name));
+      const dialog = await screen.findByRole('dialog', { name: 'Report this reply' });
+      await user.click(within(dialog).getByRole('radio', { name: 'Something else' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Hide and report' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    }
+    expect(
+      within(aside())
+        .getAllByRole('button', { name: /^Show it/ })
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual([
+      'Show it: the reply you reported (1 of 2)',
+      'Show it: the reply you reported (2 of 2)',
+    ]);
+  });
+
+  it('names a flag plainly when its reply has no words to give (D, 5 Dec)', async () => {
+    setUp([say('***')]);
+    await ask('One.');
+    await within(aside()).findByText('***');
+    expect(within(aside()).getByRole('button', { name: 'Report this reply' })).toBeTruthy();
+  });
+
+  it('calls an explanation an explanation (D, 5 Dec)', async () => {
+    const { onAnnounce } = setUp([
+      testReply([toolUse('t1', 'explain', { text: 'A method is a list of moves in order.' })]),
+      say('Done.'),
+    ]);
+    const user = userEvent.setup();
+    await ask('What is a method?');
+    await within(aside()).findByText('A method is a list of moves in order.');
+    await user.click(
+      within(aside()).getByRole('button', {
+        name: 'Report this explanation: A method is a list of…',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Report this explanation' });
+    await user.click(within(dialog).getByRole('radio', { name: 'Something else' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Hide and report' }));
+    expect(
+      within(aside()).getByText('You reported this explanation, so it’s hidden.'),
+    ).toBeTruthy();
+    expect(said(onAnnounce)).toContain('You reported this explanation, so it’s hidden.');
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(
+      within(aside()).getByRole('button', { name: 'Show it: the explanation you reported' }),
+    ).toBeTruthy();
   });
 
   it('leaves the reply as it was at Cancel', async () => {
@@ -1363,6 +1440,25 @@ describe('the Prompter panel: Report this reply (spec 04 section 4.6; the owner�
   it('says each reason as the email does, so the two can’t drift apart', () => {
     expect(REPORT_REASONS.map((r) => words.t(REASON_KEYS[r]))).toEqual(
       REPORT_REASONS.map((r) => REPORT_REASON_WORDS[r]),
+    );
+  });
+});
+
+describe('reportStart: a reply’s first words, for its flag’s name (D, 5 Dec)', () => {
+  it('gives six words, cut at a word, with an ellipsis only if cut', () => {
+    expect(reportStart('One two three four five six seven')).toBe('One two three four five six…');
+    expect(reportStart('One two three four five six')).toBe('One two three four five six');
+    expect(reportStart('Well done!')).toBe('Well done!');
+  });
+  it('collapses whitespace and leaves out markdown and code marks', () => {
+    expect(reportStart('  Use the\n\n**walk**   move,   then `say` hello there')).toBe(
+      'Use the walk move, then say…',
+    );
+    expect(reportStart('# A [link](https://example.org) here')).toBe('A link here');
+  });
+  it('drops a comma or colon left before the ellipsis', () => {
+    expect(reportStart('First, second, third, fourth, fifth, sixth, seventh')).toBe(
+      'First, second, third, fourth, fifth, sixth…',
     );
   });
 });

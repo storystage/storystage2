@@ -33,6 +33,8 @@ export interface ReportDialogProps {
   panel: PrompterPanel<StudioSource>;
   /** The entry being reported, by its place in the conversation; null while the dialog is shut. */
   index: number | null;
+  /** It's an explanation, not a reply: the title says so (D, 5 Dec 2026). */
+  explanation?: boolean;
   onClose: () => void;
   /** Called once the entry is reported: to stop its spoken words and say so. */
   onReported: () => void;
@@ -47,6 +49,7 @@ type Note = 'copied' | 'copyFailed' | 'emailFailed' | null;
 export function ReportDialog({
   panel,
   index,
+  explanation = false,
   onClose,
   onReported,
   version,
@@ -94,7 +97,7 @@ export function ReportDialog({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={words.t('prompter.report.title')}
+      title={words.t(explanation ? 'prompter.report.titleExplain' : 'prompter.report.title')}
       icon="flag"
       width={520}
     >
