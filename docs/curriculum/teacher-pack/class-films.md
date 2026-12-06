@@ -166,7 +166,7 @@ Spare bug ideas, for the teacher's own versions (in the use case): the rabbit sp
 
 **Title:** The Gate. **Ages:** 9–11. **Template:** 3-part. **Logline:** A traveller must guess the gatekeeper's number to get into the castle. **Synopsis:** A traveller comes to a castle gate. The robot gatekeeper will only open it for someone who guesses its number from 1 to 9. The viewer guesses with the number keys, and the gatekeeper answers each guess, until the gate opens.
 
-**Cast:** the gatekeeper (`osa/Biped/polybot`, a robot guard), the traveller (`vrmc/Biped/seed-san`). **Set:** the castle (`polypizza/Prop/castle`), the gate (`polypizza/Prop/wooden-fence`, across the path; it opens by turning a quarter turn about its end). **Sounds:** right (`kenney/Effect/a-right-answer`), wrong (`kenney/Effect/a-wrong-answer`).
+**Cast:** the gatekeeper (`osa/Biped/polybot`, a robot guard), the traveller (`makehuman/Biped/p06`, Niamh, a girl of 11; owner, 5 Dec: Seed-san's robot arm read like a gun side on). **Set:** the castle (`polypizza/Prop/castle`), the gate (`polypizza/Prop/wooden-fence`, across the path; it opens by turning a quarter turn about its end). **Sounds:** right (`kenney/Effect/a-right-answer`), wrong (`kenney/Effect/a-wrong-answer`).
 
 ### Scene 1: The castle gate, morning (beginning)
 
@@ -249,4 +249,5 @@ In the browser build at 8bbd3bc, the nine files as merged in #1081, each opened 
 - In `-bug-sound`, the thump plays before the hop, inside the count.
 - `the-gate`: keys 1 to 6 get "Higher!", 7 gets "Right! You took 7 guesses." and goes to the end scene (the secret is random; it was 7 on that run). `the-gate-local-count` says "1" before every reply, "Higher!" or "Lower!" around 7, and "Right!" on 7, with no **go to**.
 - `answer-back-demo`: clicking the gatekeeper gets "Who goes there?", and the traveller "Only me, a traveller!".
+- The three Gate films were rebuilt with Niamh as the traveller (#1085) and checked again on 6 Dec, with the same results.
 - The pigs' scene 3 in `-to-code` is empty, and **Set up from storyboard** places the pig, the straw house and the wolf as in frame 3.1. It names them after their models (`pig`, `roundhouseSimple`, `wolf`), and objects can't be renamed, so Lesson 3's slides use `pig`. The other scenes' pigs are `mum`, `pip`, `pod` and `peg`.
