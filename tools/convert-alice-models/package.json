@@ -7,7 +7,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "list-gallery": "node src/list-gallery-cli.ts",
-    "finish": "node src/finish-cli.ts"
+    "finish": "node src/finish-cli.ts",
+    "test-packs": "node src/test-packs-cli.ts"
   },
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",

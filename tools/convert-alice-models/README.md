@@ -32,6 +32,20 @@ node tools/convert-alice-models/src/finish-cli.ts <folder>
 
 **Converted models are subject to CMU's permission before distribution** (the owner, 22 Nov 2026; WP17.1). They may be converted and used for testing, privately. Don't publish them, commit them to a public repository, attach them to a release or share a link to them until CMU agrees in writing.
 
+## The private test packs
+
+```
+node tools/convert-alice-models/src/test-packs-cli.ts <converted folder> <output folder> [pack]
+```
+
+- **What it does:** it puts the converted models in model packs, for a teacher to open in Settings (**Open models…**) and test with. With no pack named, it lists the packs.
+- **The packs:** bipeds, quadrupeds, birds, sea and slithering, vehicles, then props and set in packs of 120. Weapons go in a pack held back, under the no-weapons rule.
+- **Each item:**
+  - It has licence "not sure" and the CMU note in its description.
+  - It says which Alice model and variant it is, in `alice` (`{ "key": "Biped/Alice", "variant": "WONDERLAND" }`; the owner's choice of 4 Dec 2026, spec 19 section 4.2), so an Alice world opened with the packs finds its models.
+- **Checks:** it opens each pack again as the studio does and checks every item kept its `alice`. It writes each pack's import report and a sheet of its thumbnails to look at.
+- **Output folder:** it refuses one inside this repository. The plan, without the models, is `src/test-packs.ts`.
+
 ## The gallery list (licence audit, appendix A)
 
 ```
