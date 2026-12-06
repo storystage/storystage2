@@ -39,12 +39,12 @@ node tools/convert-alice-models/src/test-packs-cli.ts <converted folder> <output
 ```
 
 - **What it does:** it puts the converted models in model packs, for a teacher to open in Settings (**Open models…**) and test with. With no pack named, it lists the packs.
-- **The packs:** bipeds, quadrupeds, birds, sea and slithering, vehicles, then props and set in packs of 120. Weapons go in a pack held back, under the no-weapons rule.
+- **The packs:** bipeds, quadrupeds, birds, sea and slithering, vehicles, then props and set in packs of 120. Weapons go in a pack held back, under the no-weapons rule, to leave unopened. The owner chose on 6 Dec 2026 to keep writing that pack, so an Alice world with a bow or spear can be tested if they decide to open it.
 - **Each item:**
   - It has licence "not sure" and the CMU note in its description.
   - It says which Alice model and variant it is, in `alice` (`{ "key": "Biped/Alice", "variant": "WONDERLAND" }`; the owner's choice of 4 Dec 2026, spec 19 section 4.2), so an Alice world opened with the packs finds its models.
-- **Checks:** it opens each pack again as the studio does and checks every item kept its `alice`. It writes each pack's import report and a sheet of its thumbnails to look at.
-- **Output folder:** it refuses one inside this repository. The plan, without the models, is `src/test-packs.ts`.
+- **Checks:** it opens each pack again as the studio does. The run fails if any item lost its `alice`, its "not sure" licence or the CMU note: "not sure" is what stops a film using one being exported for distribution. It writes each pack's import report and a sheet of its thumbnails to look at.
+- **Output folder:** it refuses one inside any repository, meaning any folder with a `.git` at or above it, a worktree's included. The plan, without the models, is `src/test-packs.ts`.
 
 ## The gallery list (licence audit, appendix A)
 
