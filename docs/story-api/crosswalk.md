@@ -6,6 +6,8 @@ Each block and event beside Alice 3's own, the Behavior Markup Language (BML) 1.
 
 The Unreal names are from general knowledge of Unreal Engine 5, not checked line by line against its documentation. Corrections are welcome (section 11 of the reference).
 
+The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic said on 20 November 2026 that Unreal Engine 6 won't include either, and that its gameplay code is Verse, which Fortnite's editor (UEFN) uses now. Verse's names for the same ideas (`sync` for "do together", `Sleep`, events awaited like a step, a character's `NavigateTo`) are in the StoryStage repository's `docs/spec/10-crosswalk.md`, sections 3a and 3b. This annex gains a Verse column once Unreal Engine 6's Verse API is published and can be checked.
+
 <!-- reference:crosswalk -->
 | Block or event | From Alice | BML 1.0 | Unreal Engine concept |
 | --- | --- | --- | --- |
