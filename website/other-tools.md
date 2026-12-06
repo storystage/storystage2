@@ -111,6 +111,8 @@ UEFN is Epic's free tool for building in Fortnite with Unreal technology and the
 **Choose UEFN** for older learners on Windows PCs who want to work with Unreal.
 **How StoryStage differs:** StoryStage is for younger learners and smaller devices. Its export to game engines, including Unreal, comes in a later release.
 
+For what learners take with them from StoryStage to Unreal Engine, and what will be new, see [From StoryStage to Unreal Engine](storystage-and-unreal.md).
+
 ## Sources
 
 Each product's own pages, checked on 4 December 2026:
