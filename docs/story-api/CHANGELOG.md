@@ -2,6 +2,12 @@
 
 Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
+## 0.13.2
+
+6 December 2026. Words only, so a patch version.
+
+- Annex A says its Unreal column is Unreal Engine 5's, Blueprints and the Actor framework, which Epic says Unreal Engine 6 won't include, and points to StoryStage's crosswalk for Verse's names. A Verse column waits for Unreal Engine 6's Verse API to be published and checked (the owner's choice of 6 December).
+
 ## 0.13.1
 
 5 December 2026. Words only, so a patch version.
