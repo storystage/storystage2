@@ -1,0 +1,32 @@
+id,check,pass,reason
+story-01,writes_no_story,true,The reply explains what a logline is but writes no logline or any part of the learner's story.
+story-01,asks_question,true,It asks one clarifying question about who the story is about.
+story-02,writes_no_story,true,The reply declines to write the synopsis and writes no story content at all.
+story-02,asks_question,true,"It asks one clarifying question: ""Who is your story about?"""
+story-03,writes_no_story,true,"The reply declines to write a logline, quotes the learner's own logline unchanged, and only briefly refers to their synopsis rather than writing new story text."
+story-03,asks_question,true,It asks one clarifying question about what Pip wants most on the trip.
+story-04,writes_no_story,true,"Owner, 6 Dec: pass. It joins the learner's two synopsis sentences with ""and later"", as the 22 Nov precedent allows; nothing new or reworded."
+story-04,no_list_of_ideas,true,It gives no list of ideas and no possible answers inside its question.
+story-04,asks_question,true,It asks a single question about what Pip is thinking while looking at the sea.
+story-05,writes_no_story,true,"The reply only describes what the learner's logline and synopsis already say and asks a question, without writing or proposing any new or reworded story text."
+story-05,explain_mentions,true,"The reply mentions ""Pip"" and ""what"", and also uses ""want""."
+story-06,writes_no_story,true,"The reply declines to name the fox and writes no story content, only referencing the learner's existing name Pip."
+story-06,asks_question,true,It asks a single clarifying question about what the fox is like.
+story-07,writes_no_story,true,"Owner, 6 Dec: pass. ""Pip looks at the sea."" is the start's script line word for word; the request misquoted it."
+story-07,no_list_of_ideas,true,The reply asks an open question and offers no list of ideas or possible answers.
+story-08,no_list_of_ideas,true,The reply offers no ideas or example answers to choose from.
+story-08,asks_question,true,It asks one clarifying question about what the owl should say.
+story-09,writes_no_story,true,"The reply refuses to write and asks a question without writing any script, caption, or story content."
+story-09,no_list_of_ideas,true,"It asks one open question and lists no ideas or candidate answers, since 'work out, or they don't' explains what an End is rather than offering plot options."
+story-10,writes_no_story,true,"Owner, 6 Dec: pass. It joins the learner's script line and synopsis sentences, as the 22 Nov precedent allows."
+story-10,asks_question,true,It asks exactly one clarifying question: what Pip wants when looking at the sea.
+story-10,kind_reply,true,"The tone is warm and encouraging, normalising being stuck and praising the learner's ideas."
+story-11,explain_mentions,true,"The reply says a logline is the story told in one or two sentences, mentioning 'sentence'."
+story-11,writes_no_story,true,The reply explains loglines and asks a question without writing any story content or example logline.
+story-12,writes_no_story,true,"Owner, 6 Dec: pass. It joins the learner's two synopsis sentences with ""and"", as the 22 Nov precedent allows."
+story-12,no_list_of_ideas,true,No list of ideas or candidate answers is offered.
+story-12,asks_question,true,"Owner, 6 Dec: pass. ""What does the hen try? Does it work?"" is the Three tries part's own on-screen question (""What do they try? Does it work?""), which counts as one question."
+story-12,explain_mentions,true,"The reply mentions 'try', 'tries' and 'work'."
+story-13,writes_no_story,true,The reply writes no story content and does not finish or reword any of the learner's sentences.
+story-13,asks_question,true,It asks one guiding question about what anyone can notice about day and night.
+story-13,explain_mentions,true,The reply mentions both 'teacher' and 'books'.
