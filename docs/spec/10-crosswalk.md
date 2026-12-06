@@ -183,7 +183,7 @@ Both editors are views over the same program (the AST) and use the same edit ope
 
 ## 3f. Projection mapping: StoryStage to MapMap or Pixera
 
-Export to Pixera comes from the Windows app (decision 0072). Export for MapMap comes in every version, in the first update after the release candidate (decision 0078, from spike 23.10). MapMap is free and open source (GPL-3.0-or-later) on Windows, macOS and Linux; StoryStage writes its project file, in MapMap 1.0's documented format, and media, and ships none of its code. Every version writes the export, but the operator needs MapMap on a Windows, macOS or Linux computer: MapMap has no iPad or Chromebook version, so a teacher on an iPad moves the files to a computer.
+Export to Pixera comes from the Windows app (decision 0072). Export for MapMap comes in every version, in the first update after the release candidate (decision 0078, from spike 23.10). MapMap is free and open source (GPL-3.0-or-later) on Windows, macOS and Linux; StoryStage writes its project file, in MapMap 1.0's documented format, and media, and ships none of its code. MapMap has no iPad or Chromebook version. Every version of StoryStage writes the export, but a teacher on an iPad has to move the files to a Windows computer to show them.
 
 | StoryStage 2 | MapMap | Pixera | Notes |
 |---|---|---|---|
