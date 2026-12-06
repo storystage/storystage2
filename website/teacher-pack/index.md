@@ -62,11 +62,25 @@ _The slides are new, made before the use cases are reviewed with teachers. They 
 | 8 Credit where it's due | 8–13 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-08-credits-and-copyright.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-08-credits-and-copyright.pdf) |
 | 9 A scene that answers back | 9–11 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-09-scene-answers-back.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-09-scene-answers-back.pdf) |
 
-## Still to come
+## Class films
 
-**[Open: the class films are being made, and will be checked in StoryStage before they're linked here.]**
+Ready-made films to open in StoryStage, for the use cases that need one. Download a film, then in StoryStage choose **Open a copy…** from the Film menu and pick the file. Class films don't appear in New film.
 
-- **Class films:** a ready-made film to open in StoryStage for each use case that needs one: use case 1's Three Little Pigs to code on the board; use case 2's Fox and Rabbit storyboard with no code, and the same film with a bug to find; use case 9's guessing game, with a bug in its count.
+The finished films are the answers, so share only the films to code with the class.
+
+_The films are new, made before the use cases are reviewed with teachers. They will change with the use cases._
+
+| Use case | Film | What it's for |
+|---|---|---|
+| 1 A traditional tale in scenes | [Three Little Pigs, to code](https://storystage.org/wp-content/uploads/2026/12/three-little-pigs-to-code.storystage) | The class production for the board: storyboard, script and stage, with no code. Model Lesson 3 in it |
+| 1 A traditional tale in scenes | [Three Little Pigs, finished](https://storystage.org/wp-content/uploads/2026/12/three-little-pigs.storystage) | Your model answer, and the film to screen in Lesson 4 |
+| 2 Make it match the storyboard | [Fox and Rabbit, to code](https://storystage.org/wp-content/uploads/2026/12/fox-and-rabbit-to-code.storystage) | The storyboard every pair codes: three scenes, with no code |
+| 2 Make it match the storyboard | [Fox and Rabbit, finished](https://storystage.org/wp-content/uploads/2026/12/fox-and-rabbit.storystage) | The same film coded: your answer |
+| 2 Make it match the storyboard | [Fox and Rabbit, turn bug](https://storystage.org/wp-content/uploads/2026/12/fox-and-rabbit-bug-turn.storystage) | Lesson 3's bug hunt: a bug the check finds |
+| 2 Make it match the storyboard | [Fox and Rabbit, sound bug](https://storystage.org/wp-content/uploads/2026/12/fox-and-rabbit-bug-sound.storystage) | Lesson 3's bug hunt: a bug learners must hear |
+| 9 A scene that answers back | [Answer-back demo](https://storystage.org/wp-content/uploads/2026/12/answer-back-demo.storystage) | Lesson 1's demonstration: click a character and it replies |
+| 9 A scene that answers back | [The Gate, count bug](https://storystage.org/wp-content/uploads/2026/12/the-gate-local-count.storystage) | Lesson 3's bug: the count starts again each time, so it always says 1 |
+| 9 A scene that answers back | [The Gate, finished](https://storystage.org/wp-content/uploads/2026/12/the-gate.storystage) | The finished game: your answer |
 
 ## Copying and adapting
 
