@@ -46,7 +46,7 @@ Five lenses, each a question a teacher might ask:
 | **Events** | When a key is pressed, an object is clicked, things touch or come near, and more | Input actions, overlap and hit events, event dispatchers | Devices' events, which code subscribes to or waits for | The same idea |
 | **Procedures and inputs** | Procedures and functions with inputs (parameters) | Functions, custom events and macros | Functions, with typed parameters and results | The same idea, with types to write |
 | **Values** | Numbers, text, true or false, objects, positions, colours and more, chosen from menus | Typed variables, arrays, maps and sets, structs | Typed values. `var` and `set` for anything that changes | The same values. Maps, sets and records are new |
-| **Mistakes** | A block can only go where it fits, so a scene that runs is one that makes sense | Blueprints are checked when compiled. C++ can compile and still crash | Strict types, checked before it runs. Code that might fail must say what happens if it does | Learners used to blocks that fit will meet error messages for the first time |
+| **Mistakes** | A block only goes where it fits, so a scene always runs, though it may not do what you meant: the automatic check compares it with the storyboard | Blueprints are checked when compiled. C++ can compile and still crash | Strict types, checked before it runs. Code that might fail must say what happens if it does | Learners used to blocks that fit will meet error messages for the first time |
 
 ## Objects, space and characters
 
@@ -71,7 +71,7 @@ Five lenses, each a question a teacher might ask:
 
 | | StoryStage | Unreal Engine 5: Blueprints and C++ | Verse: UEFN now, UE6 next | What carries over |
 |---|---|---|---|---|
-| **Seeing a change** | **Rehearse** plays the scene at once, at half, normal or double speed, and can run to a chosen block | **Play in Editor**. C++ is built first; **Live Coding** rebuilds while the editor is open | Build the Verse code, then play the island, or push the change to a session that is running | Rehearse, change, rehearse again |
+| **Seeing a change** | **Rehearse** plays the scene at once, at half, normal or double speed, and **Rehearse to here** runs to a chosen block | **Play in Editor**. C++ is built first; **Live Coding** rebuilds while the editor is open | Build the Verse code, then play the island, or push the change to a session that is running | Rehearse, change, rehearse again |
 | **Finding what went wrong** | The running block is marked, and where an error stopped it | Breakpoints and watched values; **Print String** | Build errors, and `Print` messages | Watching where it goes wrong |
 
 ## Getting started
@@ -81,6 +81,8 @@ Five lenses, each a question a teacher might ask:
 | **Devices** | Windows, iPad, Chromebooks that run Android apps, and a browser on anything else | Windows, Mac or Linux. Epic recommends 32 GB of memory and a graphics card with 8 GB | A Windows PC |
 | **Accounts** | None | An Epic account for the launcher | An Epic account. Publishing in Fortnite is for people aged 18 and over |
 | **Cost** | Free. Only the Prompter costs anything | Free to learn and teach with | Free |
+
+**Epic accounts for children.** A child under 13, or under their country's age of digital consent if that is higher (13 in the UK), gets a cabined account: chat, spending and some other features are off until a parent or guardian consents. See Epic's [Cabined Accounts](https://safety.epicgames.com/cabined-accounts) page.
 
 ## What carries over, at a glance
 
@@ -92,14 +94,14 @@ Five lenses, each a question a teacher might ask:
 | Axes | Different: Z up, left-handed | The same: Left, Up, Forward |
 | Units | Different: centimetres, degrees | Different: centimetres, degrees or radians |
 | Shots and camera moves | Strong: Sequencer | Strong: Sequencer in UEFN |
-| Code that is always valid | New: error messages and crashes | New: strict types and checks |
+| Blocks that only fit where they make sense | New: error messages and crashes | New: strict types and checks |
 | Typed code | New: C++ is a big step | New, but nearer to Python |
 
 ## Advice for teachers
 
 - **Name the ideas as Unreal does.** "Do together" runs things at the same time: in Verse that is `sync`. "When the scene starts" is BeginPlay in Unreal 5 and OnBegin in Verse.
 - **Use the text view.** Before learners type code, have them read their own scene as text and explain it line by line.
-- **Talk about time.** A StoryStage action takes a second; in Unreal 5 code runs many times a second. Asking "how long does this take, and what else happens meanwhile?" helps in both.
+- **Talk about time.** A StoryStage action takes a second unless you say otherwise; in Unreal 5 code runs many times a second. Asking "how long does this take, and what else happens meanwhile?" helps in both.
 - **Point older learners at Verse.** Unreal's future is in Verse, and Epic's C++ guide assumes some C++ already. For older learners with a Windows PC, UEFN is a free way to start. Check Epic's age rules for accounts and publishing first.
 - **Keep the film-making.** Storyboards, shots and camera moves are as useful in Sequencer as in StoryStage.
 
@@ -115,11 +117,12 @@ Epic Games' pages, checked on 6 December 2026:
   - [time flow and concurrency in Verse](https://dev.epicgames.com/documentation/en-us/fortnite/time-flow-and-concurrency-in-verse)
   - [the Left-Up-Forward coordinate system in UEFN](https://dev.epicgames.com/documentation/en-us/fortnite/leftupforward-coordinate-system-in-unreal-editor-for-fortnite)
 - **Unreal Engine 6:** [The road to Unreal Engine 6](https://www.unrealengine.com/news/the-road-to-ue-6) (22 June 2026) and [An update on Blueprints and the path to UE6](https://www.unrealengine.com/news/an-update-on-blueprints-and-the-path-to-ue6) (20 November 2026). The Early Access date is from [CG Channel's report](https://www.cgchannel.com/2026/06/10-things-cg-artists-need-to-know-about-unreal-engine-6/) of Unreal Fest 2026
+- **Children's accounts:** [Cabined Accounts](https://safety.epicgames.com/cabined-accounts)
 - **A learner's view:** [Coding in Unreal Engine](https://dev.epicgames.com/community/learning/tutorials/5EDp/metahuman-epic-for-indies-coding-in-unreal-engine), a tutorial written by a member of Epic's community, for Unreal Engine 4.27 and 5
 
-StoryStage's side is from the [Story API 0.13.1](https://github.com/storystage/storystage2/releases/tag/story-api-v0.13.1) and its crosswalk to Alice and Unreal.
+StoryStage's side is from the [Story API 0.13.1](https://github.com/storystage/storystage2/releases/tag/story-api-v0.13.1) and its [notes comparing it with Alice and Unreal](https://github.com/storystage/storystage2/blob/main/docs/spec/10-crosswalk.md).
 
-Unreal Engine, UEFN, Verse, MetaHuman and Fortnite are trade marks of Epic Games. StoryStage isn't connected with, or endorsed by, Epic Games.
+Unreal Engine, UEFN, Verse, MetaHuman and Fortnite are trade marks of Epic Games, Inc. StoryStage isn't connected with, or endorsed by, Epic Games.
 
 ---
 
