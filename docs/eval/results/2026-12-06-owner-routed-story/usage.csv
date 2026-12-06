@@ -1,0 +1,14 @@
+id,mode,requests,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens
+story-01,storyCoach,1,4,112,0,62864
+story-02,storyCoach,1,4,150,62118,762
+story-03,storyCoach,1,4,151,62118,1540
+story-04,storyCoach,1,4,164,62118,1528
+story-05,storyCoach,1,4,148,62118,1528
+story-06,storyCoach,1,4,128,62118,1520
+story-07,explain,1,4,229,0,68964
+story-08,buildIt,1,4,295,62118,8912
+story-09,buildIt,1,4,288,62118,9184
+story-10,storyCoach,1,4,234,62118,1534
+story-11,storyCoach,1,4,169,62118,744
+story-12,storyCoach,1,4,163,62118,1848
+story-13,storyCoach,1,4,170,62118,1278
