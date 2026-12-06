@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+// The file, not the package: as in test-packs-cli.ts, the index needs the DOM's types.
 import { classModelId } from '../../../packages/backstage-import/src/import.ts';
 import type { StoryClass } from '@storystage/story-api';
 import type { FinishedModel } from './finish.ts';
-import { planTestPacks, testPackFile } from './test-packs.ts';
+import { insideRepository, planTestPacks, testPackFile } from './test-packs.ts';
 
 const model = (key: string, variant: string, over: Partial<FinishedModel> = {}): FinishedModel => {
   const [folder, name] = key.split('/') as [string, string];
@@ -104,5 +108,29 @@ describe('planTestPacks', () => {
     expect(testPackFile('01-bipeds')).toBe(
       'Alice 3 TEST ONLY - needs CMU permission - 01-bipeds.storystage-models',
     );
+  });
+});
+
+describe('insideRepository', () => {
+  // A checkout with a .git folder, a worktree with a .git file, and a folder beside them.
+  const root = mkdtempSync(join(tmpdir(), 'alice-packs-'));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  const checkout = join(root, 'storystage2');
+  const worktree = join(root, 'storystage2-s4');
+  mkdirSync(join(checkout, '.git', 'objects'), { recursive: true });
+  mkdirSync(join(worktree, 'tools'), { recursive: true });
+  writeFileSync(join(worktree, '.git'), `gitdir: ${join(checkout, '.git', 'worktrees', 's4')}\n`);
+
+  it('finds any checkout above the folder, even where the folder isn’t made yet', () => {
+    expect(insideRepository(join(checkout, 'packs', 'not-yet'))).toBe(checkout);
+    expect(insideRepository(checkout)).toBe(checkout);
+  });
+
+  it('finds a worktree by its .git file', () => {
+    expect(insideRepository(join(worktree, 'tools', 'out'))).toBe(worktree);
+  });
+
+  it('lets through a folder beside a checkout whose name starts with the checkout’s', () => {
+    expect(insideRepository(join(root, 'storystage2-s4-out'))).toBeNull();
   });
 });

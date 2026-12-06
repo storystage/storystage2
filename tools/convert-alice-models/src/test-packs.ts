@@ -8,8 +8,22 @@
  * are for testing, privately: never in a public repository, a release, the shipped Backstage or a
  * shared link until CMU agrees in writing. This file holds only the plan, no model.
  */
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import type { AliceRef } from '@storystage/backstage';
 import type { FinishedModel } from './finish.ts';
+
+/**
+ * The repository `path` is in, or null: the nearest folder at or above it with a `.git`, a folder
+ * in a checkout or a file in a worktree. Any repository, not only this one, as a pack written into
+ * any checkout is one `git add` from a public repository (S1's review). `path` needn't exist yet.
+ */
+export function insideRepository(path: string): string | null {
+  for (let dir = resolve(path); ; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) return dir;
+    if (dirname(dir) === dir) return null;
+  }
+}
 
 /** Every pack item's description. */
 export const TEST_PACK_NOTE =
@@ -19,7 +33,11 @@ export const TEST_PACK_NOTE =
 export const testPackFile = (slug: string) =>
   `Alice 3 TEST ONLY - needs CMU permission - ${slug}.storystage-models`;
 
-/** No weapons in the Backstage (the owner, 21 Nov 2026): packed apart, to leave unopened. */
+/**
+ * No weapons in the Backstage (the owner, 21 Nov 2026): packed apart, to leave unopened. The owner
+ * allowed an exception on 6 Dec 2026 for the private Alice test packs only: that pack is still
+ * written, held back, so older Alice worlds with one keep working.
+ */
 const WEAPONS = new Set(['Arrow', 'Arrows', 'Bow', 'Quiver', 'Spear', 'Mjolnir']);
 /** Alice doesn't say which props are scenery: these words do (not reviewed, WP3.10). */
 const SET =
