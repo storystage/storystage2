@@ -46,7 +46,7 @@ Five lenses, each a question a teacher might ask:
 | **Events** | When a key is pressed, an object is clicked, things touch or come near, and more | Input actions, overlap and hit events, event dispatchers | Devices' events, which code subscribes to or waits for | The same idea |
 | **Procedures and inputs** | Procedures and functions with inputs (parameters) | Functions, custom events and macros | Functions, with typed parameters and results | The same idea, with types to write |
 | **Values** | Numbers, text, true or false, objects, positions, colours and more, chosen from menus | Typed variables, arrays, maps and sets, structs | Typed values. `var` and `set` for anything that changes | The same values. Maps, sets and records are new |
-| **Mistakes** | A block only goes where it fits, so a scene always runs, though it may not do what you meant: the automatic check compares it with the storyboard | Blueprints are checked when compiled. C++ can compile and still crash | Strict types, checked before it runs. Code that might fail must say what happens if it does | Learners used to blocks that fit will meet error messages for the first time |
+| **Mistakes** | A block only goes where it fits. A few mistakes, such as dividing by zero or going off the end of a list, stop the film at that block with an explanation. A scene can also run and not do what you meant: the automatic check compares it with the storyboard | Blueprints are checked when compiled. C++ can compile and still crash | Strict types, checked before it runs. Code that might fail must say what happens if it does | Learners will meet many more error messages. In Verse they also write what happens when something fails |
 
 ## Objects, space and characters
 
