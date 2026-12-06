@@ -16,19 +16,22 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BackstageItem } from '@storystage/backstage';
 import type { StoryClass } from '@storystage/story-api';
+// The files, not the package: its index brings in the worker files, whose types need the DOM's
+// (Transferable), which this Node tool's tsconfig hasn't got.
 import { classModelId, importModel } from '../../../packages/backstage-import/src/import.ts';
 import {
   writeModelPack,
   type PackModel,
 } from '../../../packages/backstage-import/src/model-pack-file.ts';
 import { openModelPack } from '../../../packages/backstage-import/src/model-pack.ts';
+// sharp's encoders, as `tools/makehuman-export` reaches them: a tool, not a package's export.
 import {
   sharpDecoder,
   sharpEncoder,
   thumbnailWebp,
 } from '../../backstage-sources/src/sharp-encoder.ts';
 import type { FinishedModel } from './finish.ts';
-import { TEST_PACK_NOTE, planTestPacks, testPackFile } from './test-packs.ts';
+import { TEST_PACK_NOTE, insideRepository, planTestPacks, testPackFile } from './test-packs.ts';
 
 const [from, to, only] = process.argv.slice(2);
 if (!from || !to) {
@@ -36,9 +39,10 @@ if (!from || !to) {
   process.exit(2);
 }
 const repo = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
-if (resolve(to).toLowerCase().startsWith(repo.toLowerCase()))
+const inside = insideRepository(to);
+if (inside)
   throw new Error(
-    'The packs need CMU’s permission before distribution: write them outside the repository.',
+    `The packs need CMU’s permission before distribution: ${resolve(to)} is in the repository at ${inside}. Write them outside every repository.`,
   );
 
 const { models } = JSON.parse(await readFile(join(from, 'alice-models.json'), 'utf8')) as {
@@ -170,4 +174,12 @@ const result = {
   allNoted: back.every((m) => m.item.description === TEST_PACK_NOTE),
 };
 console.log(JSON.stringify(result));
-if (failed.length || lostAlice.length || back.length !== pack.entries.length) process.exit(1);
+// The CMU safeguards: "not sure" is what stops a film using one being exported for distribution.
+if (
+  failed.length ||
+  lostAlice.length ||
+  back.length !== pack.entries.length ||
+  !result.allNotSure ||
+  !result.allNoted
+)
+  process.exit(1);
