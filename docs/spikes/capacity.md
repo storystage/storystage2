@@ -2,6 +2,8 @@
 
 Planned against actual time for WP0 and the first spike lanes, recorded for two weeks from 20 Oct 2026, so that `tools/plan/schedule.yaml` (WP0.10) and workplan section 5a can be recalibrated at M1.
 
+**Closed 6 Dec 2026 (the owner):** the probe stopped after its first day. Since then `tools/plan/schedule.yaml` has recorded each item’s actual start and finish dates, and the forecast in workplan section 5a is worked out again from them at each update. That does what this probe was for. Owner review hours weren’t recorded.
+
 - **Session time** is elapsed time in one Claude Code session, from its first commit or pull request to the merge.
 - **Owner time** is the owner's review and decision time. Only the owner can record it: please add a line a day below, or comment on #17.
 
