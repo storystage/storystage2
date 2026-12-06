@@ -9,6 +9,7 @@ How Alice 3, Looking Glass and the open standards (VRM, H-Anim, BML, X3D) and Un
 - **Alice facts** come from the StoryStage 1 repository (Alice 3.9.1 source): `BipedResource`, `QuadrupedResource` and `FlyerResource`, and the `org.lgna.story` classes.
 - **Standards facts** come from the VRM 1.0 humanoid specification and the HAnim 2.0 architecture (ISO/IEC 19774), with BML 1.0 and X3D (ISO/IEC 19775) as cited in sources.
 - **Unreal Engine names** are given from general knowledge of the UE5 mannequin and Blueprint nodes, and are not checked line by line.
+- **Updated 6 Dec 2026 (S3):** a column for **Verse** in sections 3a and 3b, Unreal Engine 6 in sections 1, 5 and 6, and **MapMap** beside Pixera in section 3f. The Verse and Unreal 6 facts were checked against Epic's own pages that day (sources); MapMap's come from spike 23.10 and decision 0078. The teacher page `website/storystage-and-unreal.md` says the same for schools.
 
 ## 1. Who's who
 
@@ -21,6 +22,7 @@ How Alice 3, Looking Glass and the open standards (VRM, H-Anim, BML, X3D) and Un
 | **BML 1.0** | Behavior Markup Language: what a virtual character *does*. It covers speech, gaze, gesture, pointing, posture, locomotion and face, with timing sync points | Research-community standard (XML) |
 | **X3D** | Interactive 3D scenes with sensors, timers and events. Includes H-Anim | International standard, ISO/IEC 19775 |
 | **Unreal Engine 5** | Epic's game engine. Behaviour through Blueprints (visual scripting), animation montages, AI navigation and Sequencer (cinematics) | Proprietary, source-available; free under $1M revenue |
+| **Verse** | Epic's programming language, in Unreal Editor for Fortnite (UEFN) now. Unreal Engine 6 brings UE5 and UEFN together, with gameplay in Verse on a new framework, Scene Graph, and no Blueprints or Actor framework (Epic, 20 Nov 2026; Early Access expected at the end of 2027). Concurrency is part of the language (`sync`, `race`, `rush`, `branch`, `spawn`), and its space is Left-Up-Forward, right-handed | Proprietary; free to use in UEFN |
 
 **How they relate.** Alice and Looking Glass predate or ignore the standards: their joint names and verbs are their own. H-Anim and VRM name **body parts**; BML names **behaviours**; X3D supplies **events and timing**; Unreal supplies **engine machinery** rather than a vocabulary for storytellers. StoryStage 2 sits between them. It keeps Alice's learner-friendly words on the blocks, and maps each one to a standard name underneath.
 
@@ -92,37 +94,39 @@ Key:
 
 Blueprints are Unreal's visual scripting language: nodes joined by wires, used for all game logic. This table shows how Alice's concepts carry over, and what a learner would meet for the first time in Unreal.
 
-| Concept | Alice 3 / StoryStage 2 | Unreal Blueprints | Gap or note |
-|---|---|---|---|
-| Start | when the scene starts → `myFirstMethod` | Event BeginPlay | Same idea |
-| One after another | do in order | Execution wires (left to right); Sequence node | Same idea |
-| At the same time | **do together** | No direct node; separate timelines, montages or latent nodes overlap | **Alice is simpler and clearer** here |
-| Repeat | count, while, for each | For Loop, While Loop, For Each Loop | Same idea |
-| Do the same to every item at once | each in together | None (Blueprint loops run in turn) | Alice-only |
-| Choose | if / else | Branch, Switch | Add **switch** later |
-| Variables and lists | variables, arrays | variables with types; arrays, maps, sets | **Gap:** maps and sets |
-| Own data types | none | structs, enums, data tables | **Gap:** simple records ("a costume has a colour and a size") |
-| Procedures and functions | procedures, functions with parameters and returns | functions, macros, custom events | Same idea |
-| Classes | custom classes based on gallery classes (Backstage in StoryStage 2) | Blueprint classes based on Actor or Character | Same idea |
-| Events | click, key, timer, proximity, collision | OnClicked, input actions, Set Timer by Event, overlap, hit | Same idea |
-| Objects talking to each other | call another object's procedure | **event dispatchers**, interfaces, casting | **Gap:** a "broadcast a message / when I receive" pair (as Scratch has) |
-| Timing and easing | duration; animation style | Delay, **Timeline** with editable curves | **Gap:** a visual easing-curve editor (later) |
-| Finding bugs | Rehearse, fast-forward, disable a block | breakpoints, watch values, Print String | **Gap:** breakpoints and watching a value |
-| Text form of the code | Java on the side (Alice); Python-like view (StoryStage 2) | none (Blueprints are visual only); C++ alongside | The step to C++ is large; the text view is a bridge |
+| Concept | Alice 3 / StoryStage 2 | Unreal Blueprints | Verse (UEFN now, UE6 next) | Gap or note |
+|---|---|---|---|---|
+| Start | when the scene starts → `myFirstMethod` | Event BeginPlay | a device's `OnBegin`, a function that can take time (`<suspends>`) | Same idea |
+| One after another | do in order | Execution wires (left to right); Sequence node | Expressions in a block run in order; a call that takes time finishes before the next starts | Same idea. In Verse, as in StoryStage, a timed action holds up the next one |
+| At the same time | **do together** | No direct node; separate timelines, montages or latent nodes overlap | **`sync`** (all of them, then go on); `race` (the first to finish wins, the rest are cancelled); `rush`; `branch` and `spawn` (start it and go on) | **Alice is simpler and clearer** than Blueprints. Verse's `sync` is **do together** |
+| Repeat | count, while, for each | For Loop, While Loop, For Each Loop | `for` (over a range or an array, with filters); `loop` until `break` | Same idea |
+| Do the same to every item at once | each in together | None (Blueprint loops run in turn) | No single expression: `spawn` a task for each item | Alice-only as one block |
+| Choose | if / else | Branch, Switch | `if` / `else`; `case` | Add **switch** later (Verse's `case`) |
+| Variables and lists | variables, arrays | variables with types; arrays, maps, sets | `var` and `set` for what changes; arrays, maps, tuples, options | **Gap:** maps and sets |
+| Own data types | none | structs, enums, data tables | `struct`, `enum`, `class` | **Gap:** simple records ("a costume has a colour and a size") |
+| Procedures and functions | procedures, functions with parameters and returns | functions, macros, custom events | functions with typed parameters and results, and effects such as `<suspends>` (takes time) and `<decides>` (can fail) | Same idea. Effects are new |
+| Classes | custom classes based on gallery classes (Backstage in StoryStage 2) | Blueprint classes based on Actor or Character | classes and interfaces; in UE6, Scene Graph entities made of components | Same idea |
+| Events | click, key, timer, proximity, collision, coming into shot | OnClicked, input actions, Set Timer by Event, overlap, hit | devices' events, subscribed to, or awaited in a function that takes time | Same idea. Awaiting an event reads like a step in a script |
+| Objects talking to each other | call another object's procedure | **event dispatchers**, interfaces, casting | calling methods; interfaces; events one object signals and others await | **Gap:** a "broadcast a message / when I receive" pair (as Scratch has) |
+| Timing and easing | duration; animation style; path style (bee-line or smooth) | Delay, **Timeline** with editable curves | `Sleep(seconds)`; a prop's `MoveTo` over a time | **Gap:** a visual easing-curve editor (later) |
+| Code that might fail | Types are checked before it runs. Dividing by zero, going off the end of a list or a value outside a block's limits stops the film at that block with an explanation | Is Valid and Is Valid Index nodes, when the author thinks of it | **failure contexts**: `if (X := Items[2])` runs only if there is a third item, and the compiler makes the author handle failure | **New in Verse:** the code itself says what may fail, and what happens then. Learners will have met the failure in StoryStage, but not handling it: worth a teacher's note |
+| Space | Y up, +Z forward, +X left, right-handed (glTF); metres; whole turns | Z up, X forward, Y right, left-handed; centimetres; degrees | **Left, Up, Forward**, right-handed (`/Verse.org/SpatialMath`, since UEFN 36.00); Unreal's centimetres; degrees or radians | **Verse's axes are StoryStage's**; Blueprints' are not |
+| Finding bugs | Rehearse, fast-forward, disable a block | breakpoints, watch values, Print String | `Print`, the Verse log and debug drawing; build errors before it runs | **Gap:** breakpoints and watching a value |
+| Text form of the code | Java on the side (Alice); Python-like or Java-like view (StoryStage 2) | none (Blueprints are visual only); C++ alongside | Verse is text, edited in VS Code | The step to C++ is large; the text view is a bridge. The step to Verse is smaller: Epic says it should feel familiar to people who know Python or C# |
 
 ## 3b. Engine machinery: Unreal and Babylon.js
 
 Unreal's character tools have open equivalents in Babylon.js. StoryStage 2 can hide them behind simple blocks while teaching the same ideas a learner would meet later in Unreal.
 
-| Unreal Engine 5 | What it does | Babylon.js equivalent | StoryStage 2 block |
-|---|---|---|---|
-| **Animation Sequence / Montage** | Plays recorded clips. A montage strings clips together in named sections, on slots (for example upper body only), with notifies that fire events at chosen frames | AnimationGroups with weights and blending; frame events | `play animation`, `gesture` |
-| **Animation Blueprint, state machine, Blend Space** | Blends idle, walk and run by speed and direction | AnimationGroups blended by speed (StoryStage code) | walking and running animate automatically |
-| **Navigation mesh + AI MoveTo** | Works out a walkable area and a path round obstacles. Unreal's navigation is built on the open-source **Recast/Detour** library | Babylon's navigation plugin, built on the **same Recast/Detour library** | `walk to` (goes round the tree, not through it) |
-| **Behavior Tree / State Tree** | Decision-making for non-player characters | none built in | later: an advanced "character brain" topic |
-| **Control Rig** (with IK and look-at) | Rigging in the engine: posing, inverse kinematics (hand to target), look-at; animate with keys in Sequencer, or procedurally | BoneIKController, BoneLookController | `reach for`, `touch`, `look at` |
-| **Sequencer** | Film timeline: tracks for characters, cameras and audio, with camera cuts | none built in | the Screening room timeline |
-| **MetaHuman** | Highly detailed digital humans | — | stretch character source (section 5) |
+| Unreal Engine 5 | What it does | Verse (UEFN now, UE6 next) | Babylon.js equivalent | StoryStage 2 block |
+|---|---|---|---|---|
+| **Animation Sequence / Montage** | Plays recorded clips. A montage strings clips together in named sections, on slots (for example upper body only), with notifies that fire events at chosen frames | A character's `play_animation_controller` (UEFN) | AnimationGroups with weights and blending; frame events | `play animation`, `gesture` |
+| **Animation Blueprint, state machine, Blend Space** | Blends idle, walk and run by speed and direction | Fortnite's characters bring their own | AnimationGroups blended by speed (StoryStage code) | walking and running animate automatically |
+| **Navigation mesh + AI MoveTo** | Works out a walkable area and a path round obstacles. Unreal's navigation is built on the open-source **Recast/Detour** library | `NavigateTo` on a character's `navigatable` (UEFN 25.00 on), which reports whether it got there | Babylon's navigation plugin, built on the **same Recast/Detour library** | `walk to` (goes round the tree, not through it) |
+| **Behavior Tree / State Tree** | Decision-making for non-player characters | `npc_behavior`, a Verse class that an NPC's character definition runs | none built in | later: an advanced "character brain" topic |
+| **Control Rig** (with IK and look-at) | Rigging in the engine: posing, inverse kinematics (hand to target), look-at; animate with keys in Sequencer, or procedurally | None found in Verse's API (6 Dec 2026) | BoneIKController, BoneLookController | `reach for`, `touch`, `look at` |
+| **Sequencer** | Film timeline: tracks for characters, cameras and audio, with camera cuts | Sequencer in UEFN, played by a Cinematic Sequence device | none built in | the Screening room timeline |
+| **MetaHuman** | Highly detailed digital humans | Not checked | — | stretch character source (section 5) |
 
 ## 3c. Unity: what to learn and what to map
 
@@ -137,7 +141,7 @@ Unreal's character tools have open equivalents in Babylon.js. StoryStage 2 can h
 | **Prefabs** | Reusable object templates, edited in one place | Cast members reused across scenes with consistent costume and props |
 | **Visual Scripting** and **C#** | Node graphs similar to Blueprints; C# as the main language | C# is a gentler step from the text view than Unreal's C++ |
 | **glTFast** (Unity's glTF package, Apache-2.0) | Imports and exports glTF | Models move between StoryStage 2 and Unity |
-| **Web export** | Unity can still build for the browser | An export target Unreal no longer offers |
+| **Web export** | Unity can still build for the browser | Unreal dropped its HTML5 export after 4.24; Epic says the UE 5.9 preview brings the web back as a target platform (20 Nov 2026), untried here |
 | **AR Foundation** | One AR interface over ARKit (Apple) and ARCore (Android) | Shows the native route for an iPad AR mode (WP21) |
 
 Licence: Unity Personal is free under US$200,000 in annual revenue and funding. Unity cancelled its per-install Runtime Fee in September 2024.
@@ -177,18 +181,21 @@ What each code editor keeps of Alice 3's editor (checked against the StoryStage 
 
 Both editors are views over the same program (the AST) and use the same edit operations, so they can be switched at any time. A pilot study chooses between them (workplan WP7.11–7.13, WP19.5–19.8).
 
-## 3f. Projection mapping: StoryStage to Pixera
+## 3f. Projection mapping: StoryStage to MapMap or Pixera
 
-| StoryStage 2 | Pixera | Notes |
-|---|---|---|
-| Projection stage surface (template or built) | Screen object imported into Screens (OBJ, FBX or glTF) | Triangles, even vertices, one material per projectable surface, UVs 0–1, metres |
-| Virtual projector (position, aim, throw ratio, resolution) | Projector in Mapping mode, from its projector and lens database | Placed manually by the operator; positions are in StoryStage's show file |
-| Scene running order and transitions | Timeline, layers, clips and cues | Clips and cues built by the API script; the timeline itself is created by hand |
-| Surface bake (production in the surface's UV layout) | Media on a layer mapped to the screen | PNG sequence or VP9; HAP from the desktop app if the check passes |
-| Soundtrack | Audio clip (WAV) | |
-| Classroom warp (corner pin, mesh) | Warping, soft-edge blending and calibration (marker, VIOSO) | Pixera adds multi-projector blending and calibration |
+Export to Pixera comes from the Windows app (decision 0072). Export for MapMap comes in every version, in the first update after the release candidate (decision 0078, from spike 23.10). MapMap is free and open source (GPL-3.0-or-later) on Windows, macOS and Linux; StoryStage writes its project file, in MapMap 1.0's documented format, and media, and ships none of its code. Every version writes the export, but the operator needs MapMap on a Windows, macOS or Linux computer: MapMap has no iPad or Chromebook version, so a teacher on an iPad moves the files to a computer.
 
-The same split as in AR: StoryStage is where content is made and planned; the professional tool runs, blends and calibrates the show.
+| StoryStage 2 | MapMap | Pixera | Notes |
+|---|---|---|---|
+| Projection stage surface (template or built) | No surface model: flat sources warped onto triangles, 2D meshes (a 2×2 mesh is a quad) and ellipses. The export writes a layer for each face the projector sees: a box and a wall at first (23.11) | Screen object imported into Screens (OBJ, FBX or glTF) | For Pixera: triangles, even vertices, one material per projectable surface, UVs 0–1, metres |
+| Virtual projector (position, aim, throw ratio, resolution) | One output window: one projector, or one wide desktop; one projector at first. Each layer is mapped from where the virtual projector sees its face, so **the show opens already mapped** | Projector in Mapping mode, from its projector and lens database | Pixera's projector is placed by the operator; positions are in StoryStage's show file. Pixera's API can't import a surface or place a projector (spike 23.2) |
+| Scene running order and transitions | No timeline or cues: each video loops by itself | Timeline, layers, clips and cues | MapMap: every scene in order in the one video. Pixera: clips and cues built by the API script; the timeline itself is created by hand |
+| Surface bake (production in the surface's UV layout) | One video per projector, holding every face it lights; each layer shows its face's part | Media on a layer mapped to the screen | MapMap: H.264 in MP4 (VP9 and HAP play too); two players drift one to three frames apart, hence one video. Pixera: PNG sequence or VP9; HAP from the desktop app if the check passes |
+| Soundtrack | Inside the projector's video (planned: MapMap plays each video's own sound, and has no separate sound source; checked when 23.11 is tested) | Audio clip (WAV) | |
+| Classroom warp (corner pin, mesh) | The operator nudges each face's corners to fit the real surface; no edge blending or calibration | Warping, soft-edge blending and calibration (marker, VIOSO) | Classroom projection (23.5) stays inside the app. MapMap maps each face of a model; Pixera adds multi-projector blending and calibration |
+| Control | OSC, on this computer unless the operator lets it listen on the network: play, pause, rewind, move layers and points. It can't add sources or layers, or open and save a project | Its API, which the export's script uses | The MapMap export only writes files; it doesn't drive MapMap |
+
+The same split as in AR: StoryStage is where content is made and planned. MapMap plays it already mapped, for one projector; Pixera, the professional tool, runs, blends and calibrates bigger shows.
 
 ## 4. Gaps where Alice needs extending
 
@@ -218,6 +225,7 @@ In order of value to storytelling:
 
 ## 5. Unreal Engine
 
+- **Unreal Engine 6** (checked 6 Dec 2026): Epic said on 20 Nov 2026 that UE6, Early Access included, won't include Blueprints or the Actor gameplay framework. Gameplay moves to Verse on Scene Graph, and Epic expects AI tools to help convert UE5 projects. UE6 also brings UE5 and UEFN together, and makes glTF and USD first-class formats (Epic, 22 Jun 2026). Section 3a has Verse's column. What follows is UE5.
 - **Its "language" for actions:**
     - **Blueprints**, a general-purpose visual scripting system for the whole engine;
     - **Animation Blueprints** and **montages** for character motion;
@@ -235,10 +243,10 @@ In order of value to storytelling:
 
   Since June 2025, MetaHuman characters are under the Unreal EULA and may be used in other engines.
 - **Should StoryStage 2 use Unreal? No, as its engine.**
-    - **No web build:** Unreal's HTML5/WebGL export was dropped after UE 4.24, so it breaks the browser version and the one-codebase plan.
+    - **No web build to rely on:** Unreal's HTML5/WebGL export was dropped after UE 4.24, which broke the browser version and the one-codebase plan. Epic says the UE 5.9 preview brings the web back as a target platform (20 Nov 2026); it's untried here, and unlikely to suit 4 GB Chromebooks.
     - **Too heavy:** packaged apps are large and demanding, unsuitable for 4 GB Chromebooks.
     - **Streaming needs servers:** Unreal's pixel streaming would contradict "no StoryStage server".
-    - **Different language:** C++ and Blueprints, not TypeScript.
+    - **Different language:** C++ and Blueprints now, Verse in UE6; not TypeScript.
 - **Simplifying MetaHumans.**
     - MetaHumans come with several built-in levels of detail (LODs). A third-party guide quotes about 260,000 triangles at the most detailed level, falling to about 30,000 and then 5,000 at the lower levels.
     - The lower LODs, exported and cleaned up, are the realistic starting point.
@@ -265,7 +273,7 @@ That makes it a natural first step on a pathway:
 1. **StoryStage 2 blocks.**
 2. **The text view and the "under the hood" names.** For example, `walk to` shows that it uses a navigation mesh.
 3. **Export to Unreal** (glTF plus a scene description) or to another engine.
-4. **Unreal Blueprints, then C++.**
+4. **Unreal:** Blueprints and C++ in UE5; Verse in UEFN now and in UE6, which drops Blueprints (Epic, 20 Nov 2026). Verse's timed functions, `sync` and Left-Up-Forward axes are nearer StoryStage than Blueprints are.
 
 Two principles for the pathway:
 - Keep it **engine-neutral at the core**, with Unreal as the flagship destination. Unity (C#, also strong in education and AR) and Godot (MIT, open source) are other destinations, through the same glTF-plus-scene-description export.
@@ -315,7 +323,15 @@ Two principles for the pathway:
 - [Pixera: API commands](https://pixera.helpjuice.com/api-commands)
 - [Pixera: licences](https://pixera.helpjuice.com/pixera-licences-)
 - [Pixera: system requirements](https://pixera.helpjuice.com/project-management/pixera-system-requirements)
-- [MapMap (GPL-3.0)](https://github.com/mapmapteam/mapmap)
+- [MapMap (GPL-3.0)](https://github.com/mapmapteam/mapmap); spike 23.10 (`docs/spikes/REPORT.md`, `docs/decisions/spike-23.10-mapmap.md`) and decision 0078
+- [Epic: An update on Blueprints and the path to UE6 (20 Nov 2026)](https://www.unrealengine.com/news/an-update-on-blueprints-and-the-path-to-ue6)
+- [Epic: The road to Unreal Engine 6 (22 Jun 2026)](https://www.unrealengine.com/news/the-road-to-ue-6)
+- [Verse: time flow and concurrency](https://dev.epicgames.com/documentation/en-us/fortnite/time-flow-and-concurrency-in-verse)
+- [Verse: control flow](https://dev.epicgames.com/documentation/en-us/fortnite/control-flow-in-verse)
+- [Verse language reference](https://dev.epicgames.com/documentation/en-us/fortnite/verse-language-reference)
+- [UEFN: the Left-Up-Forward coordinate system](https://dev.epicgames.com/documentation/en-us/fortnite/leftupforward-coordinate-system-in-unreal-editor-for-fortnite)
+- [Verse API: navigatable](https://dev.epicgames.com/documentation/en-us/fortnite/verse-api/fortnitedotcom/ai/navigatable) and [GetPlayAnimationController](https://dev.epicgames.com/documentation/fortnite/verse-api/fortnitedotcom/animation/playanimation/getplayanimationcontroller)
+- [UEFN: custom NPC behavior](https://dev.epicgames.com/documentation/en-us/fortnite/create-custom-npc-behavior-in-unreal-editor-for-fortnite)
 - [Mediated Transfer: Alice 3 to Java (Dann et al., SIGCSE 2012)](https://www.alice.org/wp-content/uploads/2017/04/MediatedTransfer.pdf)
 - [Raspberry Pi Foundation: the new home for Blockly](https://www.raspberrypi.org/blog/new-home-for-blockly/)
 - [Unreal Engine: Animation Montage](https://dev.epicgames.com/documentation/unreal-engine/animation-montage-in-unreal-engine)
