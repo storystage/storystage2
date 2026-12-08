@@ -154,6 +154,24 @@ describe('Pupils and folders (07-ux 9.4)', () => {
     expect(within(bin()).getByText('The bin is empty.')).toBeTruthy();
   });
 
+  it('words the bin for the learner when there is no class list, and for the teacher in a class', async () => {
+    const alone = await classOf();
+    const { unmount } = render(<ClassSetup host={hostWith(alone.classes)} />);
+    await screen.findByRole('region', { name: 'The bin' });
+    expect(
+      await within(bin()).findByText(
+        'Films moved to the bin. Restore one to put it back in My films.',
+      ),
+    ).toBeTruthy();
+    expect(within(bin()).queryByText(/Only you see this/)).toBeNull();
+    unmount();
+
+    const { classes } = await classOf('Sam');
+    render(<ClassSetup host={hostWith(classes)} />);
+    await screen.findByRole('region', { name: 'The bin' });
+    expect(within(bin()).getByText(/Only you see this/)).toBeTruthy();
+  });
+
   it('moves a film to the bin and restores it, and empties the bin after asking', async () => {
     const { classes, pupils } = await classOf('Sam');
     await saveFilm(classes, pupils[0]!.id, 'Kite');

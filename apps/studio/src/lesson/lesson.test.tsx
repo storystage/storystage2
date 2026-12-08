@@ -287,7 +287,7 @@ describe('without a class list', () => {
     );
     expect(within(films).getByRole('row', { name: /The Lost Kite/ })).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe(
-      'Moon Garden is in the bin. You can get it back from the bin in Settings.',
+      'Moon Garden is in the bin. You can restore it from The bin in Settings.',
     );
     expect((await classes.bin()).map((b) => [b.pupil, b.name])).toEqual([
       ['device', 'Moon Garden'],

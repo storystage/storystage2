@@ -112,7 +112,7 @@ test('without a class list, a film goes to the bin from My films, and comes back
   await films.getByRole('button', { name: 'Move to the bin: Owl Night' }).click();
   await expect(films.getByRole('row', { name: /Owl Night/ })).toHaveCount(0);
   await expect(page.getByRole('status')).toHaveText(
-    'Owl Night is in the bin. You can get it back from the bin in Settings.',
+    'Owl Night is in the bin. You can restore it from The bin in Settings.',
   );
   expect(await seriousIssues(page)).toEqual([]);
   // Back from the bin, in Settings.
