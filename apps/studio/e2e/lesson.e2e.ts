@@ -88,6 +88,43 @@ test('without a class list, films are kept in the device’s own folder', async 
   await expect(page.getByRole('menuitem', { name: 'Switch pupil' })).toHaveCount(0);
 });
 
+// The owner's choice of 8 Dec (#1105): with no class list, My films moves a film to the bin, and
+// it comes back from Settings' bin. In a class only the teacher bins films (PS1).
+test('without a class list, a film goes to the bin from My films, and comes back', async ({
+  page,
+}) => {
+  await startWithClass(page, []);
+  await page.getByRole('textbox', { name: 'Title' }).fill('Owl Night');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByRole('status')).toHaveText('Saved', { timeout: 10_000 });
+  await page.getByRole('button', { name: 'Film: Owl Night' }).click();
+  await page.getByRole('menuitem', { name: 'New film' }).click();
+  await page
+    .getByRole('dialog', { name: 'New film' })
+    .getByRole('row', { name: /A blank film/ })
+    .click();
+  await page.getByRole('textbox', { name: 'Title' }).fill('Kite');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByRole('status')).toHaveText('Saved', { timeout: 10_000 });
+  await page.getByRole('button', { name: 'Film: Kite' }).click();
+  await page.getByRole('menuitem', { name: 'My films' }).click();
+  const films = page.getByRole('grid', { name: 'My films' });
+  await films.getByRole('button', { name: 'Move to the bin: Owl Night' }).click();
+  await expect(films.getByRole('row', { name: /Owl Night/ })).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText(
+    'Owl Night is in the bin. You can get it back from the bin in Settings.',
+  );
+  expect(await seriousIssues(page)).toEqual([]);
+  // Back from the bin, in Settings.
+  await films.getByRole('row', { name: /Kite/ }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const bin = page.getByRole('region', { name: 'The bin' });
+  await bin.getByRole('button', { name: 'Restore Owl Night' }).click();
+  await expect(bin.getByText('The bin is empty.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('row', { name: /Owl Night/ })).toBeVisible();
+});
+
 test('Open an Alice world… runs S6’s worker, which refuses a file that isn’t a world', async ({
   page,
 }) => {
