@@ -13,7 +13,7 @@ Unplug the mouse, or don't touch the trackpad, for this section.
 | 1 | Type a **Title**, a **Logline** and a **Synopsis**. Choose the **5-part** arc. | **Add a scene** is unavailable, saying "Write a logline and a synopsis first.", until both are written. Each is one undo step ("Write logline"). | |
 | 2 | **Add a scene** three times, giving each a **Heading**, a **Part of the arc**, and how it **Ends with**. | Each scene reads "N · heading" in **Scenes**. | |
 | 3 | Move scene 3 before scene 2 (**Move scene 3**, Enter, the arrow keys, Enter), then undo. | One undo step each way. | |
-| 4 | In scene 1, **Add a frame** twice. For each, choose a **Shot** (and **More shots**), set its **Length**, and write a **Caption**. | Frames read "1.1", "1.2". **Shorter** and **Longer** change the length. | |
+| 4 | In scene 1, **Add a frame** twice. For each, choose a **Shot** from the **Shot** menu, set its **Length**, and write a **Caption**. | Frames read "1.1", "1.2". **Shorter** and **Longer** change the length. | |
 | 5 | Put sketches on frame 1.1 from **Sketches**: a backdrop, a mark (a speech bubble), and a stand-in once the cast has one _(WP10c)_. Pick one up with Enter, move it with the arrow keys, make it bigger with =, **Flip** it, put it down with Enter. | Each sketch reads, for example, "Trees, on the left"; flipped, "…, facing the other way". Each change is one undo step. | |
 | 6 | In **Script**, write three lines, with **Who says it**, and pin one to frame 1.1. | The pinned line shows under the frame, for example "Owl: Here is the key." | |
 | 7 | **Print storyboard**. | A4 landscape, black on white: frames with their captions and pinned lines, three to a row. | |

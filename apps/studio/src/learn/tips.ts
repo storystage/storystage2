@@ -95,10 +95,21 @@ export function tipAt(target: EventTarget | null, from: readonly Tip[] = TIPS): 
   if (own) return { tip: own, anchor: used };
   for (let el = used.parentElement; el && el !== el.ownerDocument.body; el = el.parentElement) {
     const tip = find(groupName(el));
-    // A tall part of the screen (the Sketches column) points at what was used in it.
-    if (tip) return { tip, anchor: el.getBoundingClientRect().height > 240 ? used : el };
+    if (tip) return { tip, anchor: anchorFor(el, used) };
   }
   return null;
+}
+
+/**
+ * Where a tip found by a part of the screen is drawn. A choice in a menu's list (Shot's six) is
+ * beside the menu's own control, which the list is named by: the list closes as the choice is
+ * made. A tall part of the screen (the Sketches column) points at what was used in it.
+ */
+function anchorFor(el: Element, used: Element): Element {
+  const by = el.closest('[data-trigger]') ? el.getAttribute('aria-labelledby') : null;
+  const label = by ? el.ownerDocument.getElementById(by.split(' ')[0]!) : null;
+  if (label?.parentElement) return label.parentElement;
+  return el.getBoundingClientRect().height > 240 ? used : el;
 }
 
 /** The learner's tips: shown or not, read aloud or not, and those seen. */

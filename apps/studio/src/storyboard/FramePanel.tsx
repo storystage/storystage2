@@ -1,6 +1,6 @@
 import type { FrameId, Production, SceneId } from '@storystage/production';
 import type { ShotType } from '@storystage/story-api';
-import { Button, Dialog, Icon, Segmented, messages } from '@storystage/ui';
+import { Button, Dialog, Icon, messages, useThemeStyle } from '@storystage/ui';
 import { useState } from 'react';
 import {
   Button as AriaButton,
@@ -9,7 +9,12 @@ import {
   Group,
   Input,
   Label,
+  ListBox,
+  ListBoxItem,
   NumberField,
+  Popover,
+  Select,
+  SelectValue,
   useDragAndDrop,
   type Key,
   type Selection,
@@ -22,8 +27,7 @@ import type { SketchItem } from './SketchArt.tsx';
 import type { Look } from './sketchSource.tsx';
 import {
   FRAME_LENGTH,
-  MAIN_SHOTS,
-  MORE_SHOTS,
+  SHOTS,
   addFrame,
   deleteFrame,
   frameHasContent,
@@ -54,8 +58,9 @@ const shotName = (shot: ShotType) => messages.t(`shot.${shot}`);
 
 /**
  * The current scene's frames and the current frame (`07-ux.md` sections 6.4, 6.5; WP10.6): the
- * frames as numbered squares, reordered by drag or keyboard, Add a frame and Delete frame; then the
- * frame's shot, length and caption, and the frame with its sketches (`FrameCanvas`).
+ * frames as numbered squares, reordered by drag or keyboard, Add a frame and Delete frame, and the
+ * frame's shot (one menu of the six) and length, all in one row (the owner's ask of 9 Dec); then its
+ * caption, and the frame with its sketches (`FrameCanvas`).
  */
 export function FramePanel({
   production: p,
@@ -70,7 +75,7 @@ export function FramePanel({
   onAnnounce,
 }: FramePanelProps) {
   const [confirming, setConfirming] = useState(false);
-  const [moreShots, setMoreShots] = useState(false);
+  const themeStyle = useThemeStyle();
   const n = sceneNumber(p, scene);
   const frames = sceneFrames(p, scene);
   const numberOf = (id: FrameId) => `${n}.${frames.findIndex((f) => f.id === id) + 1}`;
@@ -102,9 +107,6 @@ export function FramePanel({
     setConfirming(false);
     onChange(words.t('step.deleteFrame', { number: numberOf(frame.id) }), deleteFrame(p, frame.id));
   };
-
-  const shotIsMore = frame !== null && (MORE_SHOTS as readonly ShotType[]).includes(frame.shot);
-  const showMore = moreShots || shotIsMore;
 
   return (
     <section className="sb-frames" aria-labelledby="sb-frames-title">
@@ -162,43 +164,39 @@ export function FramePanel({
             {words.t('storyboard.frames.delete')}
           </Button>
         )}
-      </div>
-
-      {frame && (
-        <>
-          <div className="sb-frame-tools">
-            <Segmented
-              label={words.t('storyboard.shot')}
-              options={MAIN_SHOTS.map((s) => ({ id: s, label: shotName(s) }))}
-              value={frame.shot}
-              onChange={(shot) =>
+        {frame && (
+          // Shot and Length go together: beside the frames when there's room, else under them.
+          <div className="sb-frame-settings">
+            <Select
+              className="sb-shot"
+              selectedKey={frame.shot}
+              onSelectionChange={(key) => {
+                const shot = key as ShotType;
+                if (key === null || shot === frame.shot) return;
                 onChange(
                   words.t('step.shot', { number: numberOf(frame.id), shot: shotName(shot) }),
                   setShot(p, frame.id, shot),
-                )
-              }
-            />
-            <Button
-              variant="quiet"
-              aria-expanded={showMore}
-              isDisabled={shotIsMore}
-              onPress={() => setMoreShots(!moreShots)}
+                );
+              }}
             >
-              {words.t(showMore ? 'storyboard.shot.fewer' : 'storyboard.shot.more')}
-            </Button>
-            {showMore && (
-              <Segmented
-                label={words.t('storyboard.shot.more')}
-                options={MORE_SHOTS.map((s) => ({ id: s, label: shotName(s) }))}
-                value={frame.shot}
-                onChange={(shot) =>
-                  onChange(
-                    words.t('step.shot', { number: numberOf(frame.id), shot: shotName(shot) }),
-                    setShot(p, frame.id, shot),
-                  )
-                }
-              />
-            )}
+              <Label className="sb-length-label">{words.t('storyboard.shot')}</Label>
+              <AriaButton className="sb-arc-button sb-shot-button">
+                <SelectValue />
+                <Icon name="arrow_drop_down" />
+              </AriaButton>
+              <Popover className="ss-root sb-popover" style={themeStyle}>
+                <ListBox
+                  className="sb-menu sb-arc-menu"
+                  items={SHOTS.map((s) => ({ id: s, name: shotName(s) }))}
+                >
+                  {(item) => (
+                    <ListBoxItem id={item.id} className="sb-menu-item" textValue={item.name}>
+                      {item.name}
+                    </ListBoxItem>
+                  )}
+                </ListBox>
+              </Popover>
+            </Select>
             <NumberField
               className="sb-length"
               value={frame.lengthSeconds}
@@ -240,6 +238,11 @@ export function FramePanel({
               </Group>
             </NumberField>
           </div>
+        )}
+      </div>
+
+      {frame && (
+        <>
           <div className="sb-row">
             <SpokenField
               field={`caption:${frame.id}`}

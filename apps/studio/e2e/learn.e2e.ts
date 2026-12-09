@@ -259,15 +259,21 @@ test('a first-time tip shows once, beside the control just used, with Got it', a
   await expect(show).toBeChecked();
   await page.getByRole('button', { name: /^Back to/ }).click();
 
-  // Shot's first use: its tip, beside it, and the choice made; focus stays on the choice.
+  // Shot's first use: a shot chosen in the Shot menu (one menu of the six since 9 Dec), then its
+  // tip, beside the menu, as the menu closes; focus goes back to the menu's button.
   await page.getByRole('tab', { name: /Storyboard/ }).click();
-  const shot = page.getByRole('radiogroup', { name: 'Shot' });
-  await shot.getByText('Wide', { exact: true }).click();
+  const shotButton = page.getByRole('button', { name: /Shot$/ });
+  const shot = page.locator('.sb-shot');
+  await shotButton.click();
+  await page
+    .getByRole('listbox', { name: 'Shot' })
+    .getByRole('option', { name: 'Close-up' })
+    .click();
   const tip = page.getByRole('region', { name: 'Tip · Shot' });
   await expect(tip).toBeVisible();
   await expect(tip).toContainText('Wide shows the whole place.');
-  await expect(shot.getByRole('radio', { name: 'Wide' })).toBeChecked();
-  await expect(shot.getByRole('radio', { name: 'Wide' })).toBeFocused();
+  await expect(shotButton).toContainText('Close-up');
+  await expect(shotButton).toBeFocused();
   const tipBox = (await tip.boundingBox())!;
   const shotBox = (await shot.boundingBox())!;
   expect(tipBox.y).toBeGreaterThanOrEqual(shotBox.y + shotBox.height);
@@ -285,7 +291,9 @@ test('a first-time tip shows once, beside the control just used, with Got it', a
   await expect(tip).toBeHidden();
 
   // Once only.
-  await shot.getByText('Medium', { exact: true }).click();
+  await shotButton.click();
+  await page.getByRole('listbox', { name: 'Shot' }).getByRole('option', { name: 'Medium' }).click();
+  await expect(shotButton).toContainText('Medium');
   await expect(tip).toBeHidden();
 
   // Rehearse's, though its button becomes Stop as the run starts; a press elsewhere closes it.

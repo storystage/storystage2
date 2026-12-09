@@ -70,8 +70,10 @@ test('M4: a film planned in the Storyboard by keyboard opens its Code editor', a
 
   // A frame: its shot, its caption, a backdrop sketch put on by keyboard, and a pinned line.
   await page.getByRole('button', { name: 'Add a frame' }).click();
-  await choose(page, 'Shot', 'Wide');
-  await expect(page.getByRole('radio', { name: 'Wide', exact: true })).toBeChecked();
+  const shot = page.getByRole('button', { name: /Shot$/ });
+  await shot.click();
+  await page.getByRole('listbox', { name: 'Shot' }).getByRole('option', { name: 'Wide' }).click();
+  await expect(shot).toContainText('Wide');
   await page.getByRole('textbox', { name: 'Caption' }).fill('The owl lands by the gate.');
   await page.getByRole('row', { name: 'Add Trees to frame 1.1' }).focus();
   await page.keyboard.press('Enter');

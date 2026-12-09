@@ -92,14 +92,18 @@ test('axe finds no serious issues with scenes, and with the delete dialog open',
   await expect.poll(() => titles(page)).toHaveLength(2);
 });
 
-test('axe finds no serious issues with a frame open, its shots and its length', async ({
+test('axe finds no serious issues with a frame open, its Shot menu and its length', async ({
   page,
 }) => {
   await planThreeScenes(page);
   await page.getByRole('button', { name: 'Add a frame' }).click();
-  await page.getByRole('button', { name: 'More shots' }).click();
   await expect(page.getByRole('figure')).toContainText('Frame 3.1');
   expect(await seriousIssues(page)).toEqual([]);
+  // The Shot menu, open: all six shots (the owner's ask of 9 Dec).
+  await page.getByRole('button', { name: /Shot$/ }).click();
+  await expect(page.getByRole('listbox', { name: 'Shot' }).getByRole('option')).toHaveCount(6);
+  expect(await seriousIssues(page)).toEqual([]);
+  await page.keyboard.press('Escape');
   // The length field takes the arrow keys.
   await page.getByRole('textbox', { name: 'Length' }).focus();
   await page.keyboard.press('ArrowUp');
@@ -112,12 +116,16 @@ test('choosing a shot low in the column scrolls only the column, not the whole s
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/?example');
   await page.getByRole('tab', { name: /Storyboard/ }).click();
-  const wide = page.getByRole('radiogroup', { name: 'Shot' }).getByText('Wide', { exact: true });
-  await wide.click();
-  await expect(page.getByRole('radio', { name: 'Wide' })).toBeChecked();
+  const shot = page.getByRole('button', { name: /Shot$/ });
+  await shot.click();
+  await page
+    .getByRole('listbox', { name: 'Shot' })
+    .getByRole('option', { name: 'Close-up' })
+    .click();
+  await expect(shot).toContainText('Close-up');
   // The studio's frame never moves: once it did, by 370 px, leaving black below it.
   expect(await page.locator('main.studio-frame').evaluate((main) => main.scrollTop)).toBe(0);
-  await expect(wide).toBeInViewport();
+  await expect(shot).toBeInViewport();
 });
 
 const sketchNames = (page: Page) =>

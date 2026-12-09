@@ -46,6 +46,17 @@ describe('first-time tips', () => {
     expect(found?.anchor).toBe(document.querySelector('[role="radiogroup"]'));
   });
 
+  it('finds a choice in a menu’s list, and draws the tip by the menu’s control, as the list closes', () => {
+    // React Aria's Select, as the Shot menu draws it (one menu of six since 9 Dec): the list is
+    // in a popover, named by the control's label.
+    page(`<div class="sb-shot"><label id="l">Shot</label><button>Wide</button></div>
+      <div data-trigger="Select"><div role="listbox" aria-labelledby="l">
+        <div role="option">Close-up</div></div></div>`);
+    const found = at('[role="option"]');
+    expect(found?.tip.control).toBe('Shot');
+    expect(found?.anchor).toBe(document.querySelector('.sb-shot'));
+  });
+
   it('finds Tiles by its own name, and a box by its label', () => {
     page(`<label>Tiles<input type="radio" /></label>
       <label for="t">Logline</label><textarea id="t"></textarea>`);
