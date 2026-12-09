@@ -147,6 +147,52 @@ test('at 1024 px the Arc and Part of the arc stay inside their panels, whichever
   expect(spills).toEqual([]);
 });
 
+// The film's card and a scene's card roll up from a button at their bottom right (the owner's ask
+// of 9 Dec). Rolled up at the narrowest size, nothing spills and the heading keeps its width; on a
+// wide screen, a scene's Ends with shares Part of the arc's row.
+test('the Storyboard’s cards roll up at 1024 px, and Ends with sits beside Part of the arc when wide', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/?example');
+  await expect(page.getByRole('tab', { name: 'Storyboard' })).toBeVisible();
+  await page.getByRole('button', { name: 'Roll up your film’s details' }).click();
+  await page.getByRole('button', { name: 'Roll up scene 1' }).click();
+  await expect(page.getByRole('button', { name: 'Unfold scene 1' })).toBeFocused();
+  const laidOut = await page.evaluate(() =>
+    ['.sb-header', '.sb-details'].map((sel) => {
+      const card = document.querySelector(sel)!.getBoundingClientRect();
+      const button = document.querySelector(`${sel} > .sb-fold`)!.getBoundingClientRect();
+      const spills = [...document.querySelectorAll(`${sel} *`)].filter(
+        (el) => el.getBoundingClientRect().right > card.right + 0.5,
+      ).length;
+      const field = document.querySelector(`${sel} input`)!.getBoundingClientRect().width;
+      return {
+        spills,
+        wideField: field > card.width / 2,
+        bottomRight: card.right - button.right < 24 && card.bottom - button.bottom < 24,
+      };
+    }),
+  );
+  expect(laidOut).toEqual([
+    { spills: 0, wideField: true, bottomRight: true },
+    { spills: 0, wideField: true, bottomRight: true },
+  ]);
+  const { violations } = await new AxeBuilder({ page })
+    .include('.sb-header')
+    .include('.sb-details')
+    .withTags(WCAG_22_AA)
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.getByRole('button', { name: 'Unfold scene 1' }).click();
+  const part = await page.getByRole('button', { name: /Part of the arc$/ }).boundingBox();
+  const ends = await page.getByRole('radiogroup', { name: 'Ends with' }).boundingBox();
+  expect(Math.abs(part!.y + part!.height / 2 - (ends!.y + ends!.height / 2))).toBeLessThan(4);
+  expect(ends!.x).toBeGreaterThan(part!.x + part!.width);
+});
+
 async function toolbarProblems(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = [];

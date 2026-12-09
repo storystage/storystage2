@@ -26,6 +26,7 @@ import {
   setCardHeading,
   setTransition,
 } from './edits.ts';
+import { FoldButton, useFold } from './folds.tsx';
 import { partName, partQuestion } from './ScriptHeader.tsx';
 import { useSketches } from './sketchSource.tsx';
 
@@ -48,7 +49,8 @@ const TRANSITIONS: readonly Transition['kind'][] = ['cut', 'fadeToBlack', 'cross
 /**
  * The chosen scene's card in full (`07-ux.md` section 6.4): its heading (place and time), part of
  * the arc, how it ends, its cast, and Delete scene, which asks first. The cast is filled from
- * Backstage (10.9).
+ * Backstage (10.9). Part of the arc and Ends with share a row, and rolled up the card shows only
+ * its heading (the owner's asks of 9 Dec), for every scene alike.
  */
 export function SceneDetails({
   production: p,
@@ -61,6 +63,7 @@ export function SceneDetails({
   const art = useSketches();
   const themeStyle = useThemeStyle();
   const [confirming, setConfirming] = useState(false);
+  const [rolled, roll] = useFold('scene');
   const [refusal, setRefusal] = useState<string | null>(null);
   const card = p.storyboard.cards.find((c) => c.id === scene);
   const entry = p.manifest.runningOrder.find((r) => r.scene === scene);
@@ -86,7 +89,7 @@ export function SceneDetails({
       <h2 id="sb-details-title" className="sb-details-title">
         {words.t('storyboard.scene.details', { n })}
       </h2>
-      <div className="sb-row">
+      <div className={rolled ? 'sb-row sb-fold-beside' : 'sb-row'}>
         <SpokenField
           field={`heading:${scene}`}
           label={words.t('storyboard.scene.heading')}
@@ -103,91 +106,100 @@ export function SceneDetails({
           onBlur={onLeave}
         />
       </div>
-      {parts.length > 0 && (
-        <div className="sb-details-row">
-          {/* A menu, as the Arc is (the owner's choice of 5 Dec): a class arc's five long names, or
-              5-part's, don't fit as buttons on an iPad. */}
-          <Select
-            className="sb-details-picker"
-            selectedKey={card.arcPart ?? NO_PART}
-            onSelectionChange={(key) => {
-              if (key === null) return;
-              const part = String(key);
-              if (part === (card.arcPart ?? NO_PART)) return;
-              onChange(
-                part === NO_PART
-                  ? words.t('step.noArcPart', { n })
-                  : words.t('step.arcPart', { n, part: partName(part) }),
-                setCardArcPart(p, scene, part === NO_PART ? null : part),
-              );
-            }}
-          >
-            <Label className="sb-details-label">{words.t('storyboard.scene.arcPart')}</Label>
-            <AriaButton className="sb-arc-button">
-              <SelectValue />
-              <Icon name="arrow_drop_down" />
-            </AriaButton>
-            <Popover className="ss-root sb-popover" style={themeStyle}>
-              <ListBox
-                className="sb-menu sb-arc-menu"
-                items={[
-                  { id: NO_PART, name: words.t('storyboard.scene.noPart') },
-                  ...parts.map((part) => ({ id: part, name: partName(part) })),
-                ]}
-              >
-                {(item) => (
-                  <ListBoxItem id={item.id} className="sb-menu-item" textValue={item.name}>
-                    {item.name}
-                  </ListBoxItem>
+      {!rolled && (
+        <>
+          <div className="sb-details-row sb-details-arc-row">
+            {/* A menu, as the Arc is (the owner's choice of 5 Dec): a class arc's five long names,
+                or 5-part's, don't fit as buttons on an iPad. */}
+            {parts.length > 0 && (
+              <div className="sb-details-part">
+                <Select
+                  className="sb-details-picker"
+                  selectedKey={card.arcPart ?? NO_PART}
+                  onSelectionChange={(key) => {
+                    if (key === null) return;
+                    const part = String(key);
+                    if (part === (card.arcPart ?? NO_PART)) return;
+                    onChange(
+                      part === NO_PART
+                        ? words.t('step.noArcPart', { n })
+                        : words.t('step.arcPart', { n, part: partName(part) }),
+                      setCardArcPart(p, scene, part === NO_PART ? null : part),
+                    );
+                  }}
+                >
+                  <Label className="sb-details-label">{words.t('storyboard.scene.arcPart')}</Label>
+                  <AriaButton className="sb-arc-button">
+                    <SelectValue />
+                    <Icon name="arrow_drop_down" />
+                  </AriaButton>
+                  <Popover className="ss-root sb-popover" style={themeStyle}>
+                    <ListBox
+                      className="sb-menu sb-arc-menu"
+                      items={[
+                        { id: NO_PART, name: words.t('storyboard.scene.noPart') },
+                        ...parts.map((part) => ({ id: part, name: partName(part) })),
+                      ]}
+                    >
+                      {(item) => (
+                        <ListBoxItem id={item.id} className="sb-menu-item" textValue={item.name}>
+                          {item.name}
+                        </ListBoxItem>
+                      )}
+                    </ListBox>
+                  </Popover>
+                </Select>
+                {/* A class arc's part asks its question (WP16.6), under it; the learner writes the
+                  answer. */}
+                {card.arcPart !== null && partQuestion(card.arcPart) && (
+                  <p className="sb-details-question">{partQuestion(card.arcPart)}</p>
                 )}
-              </ListBox>
-            </Popover>
-          </Select>
-          {/* A class arc's part asks its question (WP16.6); the learner writes the answer. */}
-          {card.arcPart !== null && partQuestion(card.arcPart) && (
-            <p className="sb-details-question">{partQuestion(card.arcPart)}</p>
+              </div>
+            )}
+            <span className="sb-details-ends">
+              <span className="sb-details-label" aria-hidden="true">
+                {words.t('storyboard.scene.transition')}
+              </span>
+              <Segmented
+                label={words.t('storyboard.scene.transition')}
+                options={TRANSITIONS.map((kind) => ({
+                  id: kind,
+                  label: words.t(`storyboard.transition.${kind}`),
+                }))}
+                value={entry.transition.kind}
+                onChange={(kind) =>
+                  onChange(
+                    words.t('step.transition', {
+                      n,
+                      transition: words.t(`storyboard.transition.${kind}`).toLowerCase(),
+                    }),
+                    setTransition(p, scene, kind),
+                  )
+                }
+              />
+            </span>
+            {last && (
+              <span className="sb-details-hint">{words.t('storyboard.scene.lastEnding')}</span>
+            )}
+          </div>
+          <div className="sb-details-row">
+            <span className="sb-details-label">{words.t('storyboard.scene.cast')}</span>
+            <span className="sb-details-cast">
+              {card.cast.length === 0
+                ? words.t('storyboard.scene.noCast')
+                : card.cast.map((m) => art.name(m)).join(', ')}
+            </span>
+          </div>
+          {(frameCount < 3 || frameCount > 9) && (
+            <p className="sb-details-hint">{words.t('storyboard.scene.framesHint')}</p>
           )}
-        </div>
+          <div className="sb-fold-beside">
+            <Button variant="quiet" icon="close" onPress={() => setConfirming(true)}>
+              {words.t('storyboard.scene.delete')}
+            </Button>
+          </div>
+        </>
       )}
-      <div className="sb-details-row">
-        <span className="sb-details-label" aria-hidden="true">
-          {words.t('storyboard.scene.transition')}
-        </span>
-        <Segmented
-          label={words.t('storyboard.scene.transition')}
-          options={TRANSITIONS.map((kind) => ({
-            id: kind,
-            label: words.t(`storyboard.transition.${kind}`),
-          }))}
-          value={entry.transition.kind}
-          onChange={(kind) =>
-            onChange(
-              words.t('step.transition', {
-                n,
-                transition: words.t(`storyboard.transition.${kind}`).toLowerCase(),
-              }),
-              setTransition(p, scene, kind),
-            )
-          }
-        />
-        {last && <span className="sb-details-hint">{words.t('storyboard.scene.lastEnding')}</span>}
-      </div>
-      <div className="sb-details-row">
-        <span className="sb-details-label">{words.t('storyboard.scene.cast')}</span>
-        <span className="sb-details-cast">
-          {card.cast.length === 0
-            ? words.t('storyboard.scene.noCast')
-            : card.cast.map((m) => art.name(m)).join(', ')}
-        </span>
-      </div>
-      {(frameCount < 3 || frameCount > 9) && (
-        <p className="sb-details-hint">{words.t('storyboard.scene.framesHint')}</p>
-      )}
-      <div>
-        <Button variant="quiet" icon="close" onPress={() => setConfirming(true)}>
-          {words.t('storyboard.scene.delete')}
-        </Button>
-      </div>
       <Dialog
         isOpen={confirming}
         onOpenChange={(open) => {
@@ -213,6 +225,12 @@ export function SceneDetails({
           </Button>
         </div>
       </Dialog>
+      <FoldButton
+        rolled={rolled}
+        onRoll={roll}
+        rollName={words.t('storyboard.scene.rollUp', { n })}
+        unfoldName={words.t('storyboard.scene.unfold', { n })}
+      />
     </section>
   );
 }
