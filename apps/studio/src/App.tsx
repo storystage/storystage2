@@ -632,6 +632,16 @@ export function App({
                       )
                   : undefined
               }
+              onBin={
+                hasClass
+                  ? undefined
+                  : async (key) => {
+                      await folder.remove(key);
+                      // The film just left, saved as it was, is closed too: nothing saves it back.
+                      if (film?.saver.key === key) setFilm(null);
+                      setPhase({ kind: 'films', films: await folder.list() });
+                    }
+              }
             />
           )}
           {phase.kind === 'problem' && folder && (

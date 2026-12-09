@@ -104,6 +104,7 @@ export function FilmList({
   onNew,
   onOpen,
   onSwitch,
+  onBin,
 }: {
   /** `null` for the device's own folder. */
   pupilName: string | null;
@@ -112,7 +113,22 @@ export function FilmList({
   onOpen: (key: string) => void;
   /** Back to the name page; absent without a class list. */
   onSwitch?: () => void;
+  /**
+   * Moves a film to the bin: only in the device's own folder, with no class list (the owner's
+   * choice of 8 Dec). In a class only the teacher bins films (PS1). It comes back from Settings.
+   */
+  onBin?: (key: string) => Promise<void>;
 }) {
+  const [said, setSaid] = useState('');
+  const bin = async (film: ProductionInfo) => {
+    if (!onBin) return;
+    try {
+      await onBin(film.key);
+      setSaid(words.t('lesson.binned', { name: film.name }));
+    } catch {
+      setSaid(words.t('lesson.binProblem', { name: film.name }));
+    }
+  };
   const newest = [...films].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   const items = [{ key: NEW, name: words.t('lesson.newFilm'), savedAt: '' }, ...newest];
   return (
@@ -141,9 +157,22 @@ export function FilmList({
                 {words.t('lesson.savedWhen', { when: sinceWords(f.savedAt) })}
               </span>
             )}
+            {onBin && f.id !== NEW && (
+              <Button
+                variant="quiet"
+                icon="delete"
+                aria-label={words.t('lesson.toBinNamed', { name: f.name })}
+                onPress={() => void bin(f as ProductionInfo)}
+              >
+                {words.t('lesson.toBin')}
+              </Button>
+            )}
           </GridListItem>
         )}
       </GridList>
+      <p role="status" className="ls-said">
+        {said}
+      </p>
       {onSwitch && (
         <Button variant="quiet" icon="arrow_back" onPress={onSwitch}>
           {words.t('film.switchPupil')}

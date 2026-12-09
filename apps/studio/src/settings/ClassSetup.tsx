@@ -399,7 +399,14 @@ function BinCard({
       <h3 id="st-bin-title" className="st-card-title">
         {words.t('settings.bin')}
       </h3>
-      <p className="st-note">{words.t('settings.bin.help')}</p>
+      <p className="st-note">
+        {/* No class list: the learner reaches the bin too (My films' Move to the bin, #1105). */}
+        {words.t(
+          pupils.length === 0 && removed.length === 0
+            ? 'settings.bin.helpDevice'
+            : 'settings.bin.help',
+        )}
+      </p>
       {bin.length === 0 && removed.length === 0 && models.length === 0 ? (
         <p className="st-note">{words.t('settings.bin.empty')}</p>
       ) : (

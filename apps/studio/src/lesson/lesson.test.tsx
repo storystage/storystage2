@@ -261,6 +261,64 @@ describe('without a class list', () => {
     expect(await screen.findByRole('textbox', { name: 'Title' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Who’s making films today?' })).toBeNull();
   });
+
+  // The owner's choice of 8 Dec: at home or in a club, a film can go to the bin from My films,
+  // and comes back from Settings' bin. In a class, only the teacher bins films, as before (PS1).
+  it('moves a film to the bin from My films, to come back from the bin', async () => {
+    const classes = memoryClassFolders();
+    const device = await classes.openDevice();
+    for (const title of ['The Lost Kite', 'Moon Garden']) {
+      const p = exampleProduction();
+      const saved = await new ProductionSaver(device, { key: null }).save(
+        { ...p, manifest: { ...p.manifest, title } },
+        NO_FILES,
+        'asked',
+      );
+      if (!saved.ok) throw new Error(saved.problem.message);
+    }
+    await classes.close();
+    render(<App host={hostWith(classes)} />);
+    const films = await screen.findByRole('grid', { name: 'My films' });
+    await userEvent.click(
+      within(films).getByRole('button', { name: 'Move to the bin: Moon Garden' }),
+    );
+    await waitFor(() =>
+      expect(within(films).queryByRole('row', { name: /Moon Garden/ })).toBeNull(),
+    );
+    expect(within(films).getByRole('row', { name: /The Lost Kite/ })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(
+      'Moon Garden is in the bin. You can restore it from The bin in Settings.',
+    );
+    expect((await classes.bin()).map((b) => [b.pupil, b.name])).toEqual([
+      ['device', 'Moon Garden'],
+    ]);
+  });
+
+  it('closes the film just left when it goes to the bin, so nothing saves it back', async () => {
+    const classes = memoryClassFolders();
+    render(<App host={hostWith(classes)} />);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'Kite');
+    await userEvent.click(screen.getByRole('button', { name: 'Film: Kite' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'My films' }));
+    const films = await screen.findByRole('grid', { name: 'My films' });
+    await userEvent.click(within(films).getByRole('button', { name: 'Move to the bin: Kite' }));
+    await waitFor(() => expect(within(films).queryByRole('row', { name: /Kite/ })).toBeNull());
+    // Ctrl+S saves the open film: there's none now.
+    await userEvent.keyboard('{Control>}s{/Control}');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(await (await classes.openDevice()).list()).toEqual([]);
+    expect((await classes.bin()).map((b) => b.name)).toEqual(['Kite']);
+  });
+
+  it('has no Move to the bin in a class, where only the teacher bins films', async () => {
+    const { classes, pupils } = await classOf('Sam');
+    await saveFilm(classes, pupils[0]!.id, 'The Lost Kite');
+    await classes.close();
+    render(<App host={hostWith(classes)} />);
+    await userEvent.click(await screen.findByRole('row', { name: 'Sam' }));
+    await screen.findByRole('grid', { name: 'My films' });
+    expect(screen.queryByRole('button', { name: /Move to the bin/ })).toBeNull();
+  });
 });
 
 describe('a folder that can’t be opened', () => {
