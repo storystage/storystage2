@@ -21,9 +21,11 @@ export { sceneFrames };
 /** A frame's planned length, in whole seconds (`07-ux.md` section 6.5). */
 export const FRAME_LENGTH = { min: 1, max: 30, start: 3 } as const;
 
-/** The shots in the segmented control (Direction A); the others are under More shots. */
-export const MAIN_SHOTS = ['wide', 'medium', 'closeUp'] as const satisfies readonly ShotType[];
-export const MORE_SHOTS = [
+/** The six shots, in the Shot menu's order: the three most used first (Direction A). */
+export const SHOTS = [
+  'wide',
+  'medium',
+  'closeUp',
   'overTheShoulder',
   'twoShot',
   'follow',

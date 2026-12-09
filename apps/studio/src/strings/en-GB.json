@@ -144,8 +144,6 @@
   "storyboard.frames.deleteTitle": "Delete frame {number}?",
   "storyboard.frames.deleteWhat": "Its sketches go with it, and lines pinned to it stay in the script, unpinned. You can undo this.",
   "storyboard.frames.keep": "Keep it",
-  "storyboard.shot.more": "More shots",
-  "storyboard.shot.fewer": "Fewer shots",
   "storyboard.caption": "Caption",
   "storyboard.captionPlaceholder": "What happens in this frame?",
   "storyboard.library": "Sketches",

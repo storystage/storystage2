@@ -145,7 +145,8 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
       const heading = named(doc, 'h2, h3, h4, header, legend', words.t('storyboard.library.cast'));
       return heading?.closest('section, [role="group"], fieldset') ?? heading;
     },
-    shot: (doc) => named(doc, '[role="radiogroup"]', words.t('storyboard.shot')),
+    // The Shot menu, its label and its button (one menu of the six since 9 Dec).
+    shot: (doc) => named(doc, 'label', words.t('storyboard.shot'))?.parentElement ?? null,
     caption: box('storyboard.caption'),
   },
   'make-them-speak': {

@@ -41,26 +41,39 @@ describe('frames (10.6)', () => {
     expect(canvasTitle()).toContain('Frame 2.1');
   });
 
-  it('sets the shot, with the other three under More shots', async () => {
+  // One Shot menu of all six, so the frames, Add a frame, Delete frame, the shot and Length share
+  // one row (the owner's ask of 9 Dec).
+  it('chooses the shot from one Shot menu of all six, in the row with the frames and Length', async () => {
     const user = userEvent.setup();
     render(<App start={exampleProduction()} />);
-    await user.click(screen.getByRole('radio', { name: 'Close-up' }));
+    const shot = () => screen.getByRole('button', { name: /Shot$/ });
+    expect(shot().textContent).toContain('Wide');
+    await user.click(shot());
+    const menu = screen.getByRole('listbox', { name: 'Shot' });
+    expect(
+      within(menu)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Wide', 'Medium', 'Close-up', 'Over the shoulder', 'Two shot', 'Follow']);
+    await user.click(screen.getByRole('option', { name: 'Close-up' }));
     expect(canvasTitle()).toContain('Close-up');
     expect(undo().textContent).toBe('Undo: Change frame 1.1 to Close-up');
-    expect(screen.queryByRole('radio', { name: 'Two shot' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'More shots' }));
-    await user.click(screen.getByRole('radio', { name: 'Two shot' }));
+    await user.click(shot());
+    await user.click(screen.getByRole('option', { name: 'Two shot' }));
     expect(canvasTitle()).toContain('Two shot');
+    expect(screen.queryByRole('button', { name: 'More shots' })).toBeNull();
+    const row = frameList().closest('.sb-frame-row');
+    expect(shot().closest('.sb-frame-row')).toBe(row);
+    expect(screen.getByRole('button', { name: 'Add a frame' }).closest('.sb-frame-row')).toBe(row);
+    expect(screen.getByRole('textbox', { name: 'Length' }).closest('.sb-frame-row')).toBe(row);
   });
 
-  it('shows More shots open when the frame’s shot is one of them', async () => {
+  it('shows the frame’s shot in the menu, whichever of the six it is', async () => {
     const user = userEvent.setup();
     render(<App start={exampleProduction()} />);
     const scenes = within(screen.getByRole('grid', { name: 'Scenes' })).getAllByRole('row');
     await user.click(scenes[1]!);
-    expect((screen.getByRole('radio', { name: 'Two shot' }) as HTMLInputElement).checked).toBe(
-      true,
-    );
+    expect(screen.getByRole('button', { name: /Shot$/ }).textContent).toContain('Two shot');
   });
 
   it('steps the length in whole seconds: buttons for touch, arrow keys in the field', async () => {

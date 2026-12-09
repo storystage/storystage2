@@ -69,9 +69,9 @@
     {
       "id": "shot",
       "say": "How close is the camera? Try Close-up, then choose the shot you like best.",
-      "check": "the frame's shot has been changed at least once since this step began (to Wide, Medium or Close-up)",
-      "where": "the Shot buttons: Wide, Medium, Close-up",
-      "notYet": "Press Close-up, Wide or Medium and see what changes."
+      "check": "the frame's shot has been changed at least once since this step began (to any shot)",
+      "where": "the Shot menu, beside the frames",
+      "notYet": "Open the Shot menu. Choose Close-up and see what changes."
     },
     {
       "id": "caption",
