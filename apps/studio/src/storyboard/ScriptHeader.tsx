@@ -14,6 +14,7 @@ import {
 import { useFieldSpeech } from '../speech/talkToType.tsx';
 import { hasWord, words } from '../strings.ts';
 import { ARC_TEMPLATES, arcKey, isBuiltIn, type ArcTemplateDef } from './arc.ts';
+import { FoldButton, useFold } from './folds.tsx';
 import { LIMITS, planLength, setArc, setLogline, setSynopsis, setTitle } from './edits.ts';
 
 export interface ScriptHeaderProps {
@@ -59,10 +60,12 @@ export function arcName(template: ArcTemplate): string {
 
 /**
  * The script header (Direction A screen 01; `07-ux.md` sections 6.2, 6.3): the title, logline and
- * synopsis, the plan's size, and the arc. The Prompter never writes these (rule 4).
+ * synopsis, the plan's size, and the arc. The Prompter never writes these (rule 4). Rolled up, it
+ * shows only the title and the plan's size (the owner's ask of 9 Dec).
  */
 export function ScriptHeader({ production: p, onChange, onLeave }: ScriptHeaderProps) {
   const { arc } = p.storyboard;
+  const [rolled, roll] = useFold('film');
   const themeStyle = useThemeStyle();
   // A class arc this copy doesn't have (a newer file's) is kept, and shown with the class arcs.
   const known = ARC_TEMPLATES.some((a) => arcKey(a.template) === arcKey(arc.template));
@@ -91,7 +94,7 @@ export function ScriptHeader({ production: p, onChange, onLeave }: ScriptHeaderP
       <h2 id="sb-header-title" className="ss-visually-hidden">
         {words.t('storyboard.header')}
       </h2>
-      <div className="sb-header-top">
+      <div className={rolled ? 'sb-header-top sb-fold-beside' : 'sb-header-top'}>
         <div className="sb-title">
           <TextField
             label={words.t('storyboard.title')}
@@ -106,73 +109,83 @@ export function ScriptHeader({ production: p, onChange, onLeave }: ScriptHeaderP
         </div>
         <span className="sb-pill">{summary(p)}</span>
       </div>
-      <div className="sb-row">
-        <TextField
-          label={words.t('storyboard.logline')}
-          placeholder={words.t('storyboard.loglinePlaceholder')}
-          value={p.storyboard.logline}
-          maxLength={LIMITS.logline}
-          onChange={(v) => onChange(words.t('step.logline'), setLogline(p, v), 'logline')}
-          {...(speech.logline ? { speech: speech.logline } : {})}
-          onBlur={onLeave}
-        />
-      </div>
-      <div className="sb-row">
-        <TextField
-          label={words.t('storyboard.synopsis')}
-          placeholder={words.t('storyboard.synopsisPlaceholder')}
-          multiline
-          value={p.storyboard.synopsis}
-          maxLength={LIMITS.synopsis}
-          onChange={(v) => onChange(words.t('step.synopsis'), setSynopsis(p, v), 'synopsis')}
-          {...(speech.synopsis ? { speech: speech.synopsis } : {})}
-          onBlur={onLeave}
-        />
-      </div>
-      <div className="sb-arc">
-        {/* One Arc menu: any story's arcs, then the class arcs (the owner's choice of 5 Dec). */}
-        <Select
-          className="sb-arc-picker"
-          selectedKey={arcKey(arc.template)}
-          onSelectionChange={(key) => {
-            const def = sections
-              .flatMap((x) => x.arcs)
-              .find((a) => arcKey(a.template) === String(key));
-            if (!def) return;
-            onChange(words.t('step.arc', { arc: arcName(def.template) }), setArc(p, def));
-          }}
-        >
-          <Label className="sb-arc-label">{words.t('storyboard.arc')}</Label>
-          <AriaButton className="sb-arc-button">
-            <SelectValue />
-            <Icon name="arrow_drop_down" />
-          </AriaButton>
-          <Popover className="ss-root sb-popover" style={themeStyle}>
-            <ListBox className="sb-menu sb-arc-menu" items={sections}>
-              {(section) => (
-                <ListBoxSection id={section.id}>
-                  <Header className="sb-menu-heading">{section.heading}</Header>
-                  {section.arcs.map((a) => (
-                    <ListBoxItem
-                      key={arcKey(a.template)}
-                      id={arcKey(a.template)}
-                      className="sb-menu-item"
-                      textValue={arcName(a.template)}
-                    >
-                      {arcName(a.template)}
-                    </ListBoxItem>
-                  ))}
-                </ListBoxSection>
-              )}
-            </ListBox>
-          </Popover>
-        </Select>
-        <span className="sb-arc-parts">
-          {arc.parts.length === 0
-            ? words.t('storyboard.arc.freeHint')
-            : arc.parts.map(partName).join(' · ')}
-        </span>
-      </div>
+      {!rolled && (
+        <>
+          <div className="sb-row">
+            <TextField
+              label={words.t('storyboard.logline')}
+              placeholder={words.t('storyboard.loglinePlaceholder')}
+              value={p.storyboard.logline}
+              maxLength={LIMITS.logline}
+              onChange={(v) => onChange(words.t('step.logline'), setLogline(p, v), 'logline')}
+              {...(speech.logline ? { speech: speech.logline } : {})}
+              onBlur={onLeave}
+            />
+          </div>
+          <div className="sb-row">
+            <TextField
+              label={words.t('storyboard.synopsis')}
+              placeholder={words.t('storyboard.synopsisPlaceholder')}
+              multiline
+              value={p.storyboard.synopsis}
+              maxLength={LIMITS.synopsis}
+              onChange={(v) => onChange(words.t('step.synopsis'), setSynopsis(p, v), 'synopsis')}
+              {...(speech.synopsis ? { speech: speech.synopsis } : {})}
+              onBlur={onLeave}
+            />
+          </div>
+          <div className="sb-arc sb-fold-beside">
+            {/* One Arc menu: any story's arcs, then the class arcs (the owner's choice of 5 Dec). */}
+            <Select
+              className="sb-arc-picker"
+              selectedKey={arcKey(arc.template)}
+              onSelectionChange={(key) => {
+                const def = sections
+                  .flatMap((x) => x.arcs)
+                  .find((a) => arcKey(a.template) === String(key));
+                if (!def) return;
+                onChange(words.t('step.arc', { arc: arcName(def.template) }), setArc(p, def));
+              }}
+            >
+              <Label className="sb-arc-label">{words.t('storyboard.arc')}</Label>
+              <AriaButton className="sb-arc-button">
+                <SelectValue />
+                <Icon name="arrow_drop_down" />
+              </AriaButton>
+              <Popover className="ss-root sb-popover" style={themeStyle}>
+                <ListBox className="sb-menu sb-arc-menu" items={sections}>
+                  {(section) => (
+                    <ListBoxSection id={section.id}>
+                      <Header className="sb-menu-heading">{section.heading}</Header>
+                      {section.arcs.map((a) => (
+                        <ListBoxItem
+                          key={arcKey(a.template)}
+                          id={arcKey(a.template)}
+                          className="sb-menu-item"
+                          textValue={arcName(a.template)}
+                        >
+                          {arcName(a.template)}
+                        </ListBoxItem>
+                      ))}
+                    </ListBoxSection>
+                  )}
+                </ListBox>
+              </Popover>
+            </Select>
+            <span className="sb-arc-parts">
+              {arc.parts.length === 0
+                ? words.t('storyboard.arc.freeHint')
+                : arc.parts.map(partName).join(' · ')}
+            </span>
+          </div>
+        </>
+      )}
+      <FoldButton
+        rolled={rolled}
+        onRoll={roll}
+        rollName={words.t('storyboard.rollUpFilm')}
+        unfoldName={words.t('storyboard.unfoldFilm')}
+      />
     </section>
   );
 }

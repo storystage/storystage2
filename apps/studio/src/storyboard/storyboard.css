@@ -50,9 +50,10 @@
 /* The script header card: title, plan size, logline, synopsis and arc. */
 .sb-header {
   --ss-surface: var(--ss-panel-3);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  /* The rows span both columns; the last one shares its line with Roll up (see .sb-fold). */
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
   padding: 10px 12px 12px 16px;
   border-radius: 14px;
   background: var(--ss-panel-3);
@@ -114,6 +115,13 @@
 }
 .sb-arc-parts {
   color: var(--ss-muted);
+}
+/* Beside Roll up: the menu takes only its width, and the parts follow it. */
+.sb-arc > .sb-arc-picker {
+  flex: 0 1 auto;
+}
+.sb-arc-picker > .sb-arc-label {
+  flex: none;
 }
 /* The Arc menu (the owner's choice of 5 Dec): any story's arcs, then the class arcs. */
 .sb-arc-picker,
@@ -266,9 +274,9 @@
 /* The chosen scene in full. */
 .sb-details {
   --ss-surface: var(--ss-panel-3);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 12px;
   padding: 10px 12px 12px 16px;
   border-radius: 14px;
   background: var(--ss-panel-3);
@@ -301,9 +309,34 @@
   font-size: calc(15px * var(--ss-text-size, 1));
   color: var(--ss-muted);
 }
-/* A class arc's question, on its own line under the part, lined up with it. */
+/* Ends with, in the row with Part of the arc (the owner's ask of 9 Dec); on its own, it keeps the
+   label column. */
+.sb-details-ends {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+.sb-details-part + .sb-details-ends .sb-details-label {
+  width: auto;
+}
+/* The part and its question together, so a wrapped row keeps the question under its part. */
+.sb-details-arc-row {
+  align-items: flex-start;
+}
+.sb-details-part {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.sb-details-picker > .sb-details-label {
+  flex: none;
+}
+/* A class arc's question, under the part, lined up with it. */
 .sb-details-question {
-  flex-basis: 100%;
   margin: 0 0 0 132px;
   color: var(--ss-text-2);
 }
@@ -1116,4 +1149,32 @@
 }
 .sb-cantfind-field .ss-input {
   flex: none;
+}
+
+/* Roll up / Unfold (the owner's ask of 9 Dec): each card's rows span its width, but the last one
+   shown shares its line with the button, at the card's bottom right. */
+.sb-header > *,
+.sb-details > * {
+  grid-column: 1 / -1;
+}
+.sb-header > .sb-fold-beside,
+.sb-details > .sb-fold-beside {
+  grid-column: 1;
+}
+.sb-header > .sb-fold,
+.sb-details > .sb-fold {
+  grid-column: 2;
+  align-self: end;
+}
+.sb-header,
+.sb-details {
+  container-type: inline-size;
+}
+/* In a narrow card (an iPad's), a row of fields keeps the card's width, and the button goes under
+   it, still at the bottom right. Delete scene has room beside it. */
+@container (max-width: 600px) {
+  .sb-header > .sb-fold-beside,
+  .sb-details > .sb-row.sb-fold-beside {
+    grid-column: 1 / -1;
+  }
 }
