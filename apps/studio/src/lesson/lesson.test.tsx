@@ -53,11 +53,12 @@ describe('the name page (07-ux 9.1)', () => {
     const { classes } = await classOf('Sam', 'Ana', 'Pip');
     render(<App host={hostWith(classes)} />);
     const names = await screen.findByRole('grid', { name: 'Names' });
-    expect(
-      within(names)
-        .getAllByRole('row')
-        .map((r) => r.textContent),
-    ).toEqual(['Ana', 'Pip', 'Sam']);
+    // The grid shows before its rows load (S8 saw it empty on CI, 9 Dec): wait for them.
+    expect((await within(names).findAllByRole('row')).map((r) => r.textContent)).toEqual([
+      'Ana',
+      'Pip',
+      'Sam',
+    ]);
     await userEvent.type(screen.getByRole('textbox', { name: 'Search names' }), 'p');
     expect(
       within(names)
@@ -87,7 +88,7 @@ describe('My films (07-ux 9.1)', () => {
     await userEvent.click(await screen.findByRole('row', { name: 'Sam' }));
     const films = await screen.findByRole('grid', { name: 'My films' });
     expect(screen.getByRole('heading', { name: 'Sam’s films' })).toBeTruthy();
-    const rows = within(films).getAllByRole('row');
+    const rows = await within(films).findAllByRole('row');
     expect(rows.map((r) => r.querySelector('.ls-film-name')?.textContent)).toEqual([
       'New film',
       'Moon Garden',
@@ -231,7 +232,7 @@ describe('the Film menu (07-ux 9.3)', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'My films' }));
     const films = await screen.findByRole('grid', { name: 'My films' });
     // Leaving the film saved it.
-    expect(within(films).getByRole('row', { name: /Kite/ })).toBeTruthy();
+    expect(await within(films).findByRole('row', { name: /Kite/ })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Switch pupil' }));
     expect(await screen.findByRole('heading', { name: 'Who’s making films today?' })).toBeTruthy();
   });
@@ -280,7 +281,7 @@ describe('without a class list', () => {
     render(<App host={hostWith(classes)} />);
     const films = await screen.findByRole('grid', { name: 'My films' });
     await userEvent.click(
-      within(films).getByRole('button', { name: 'Move to the bin: Moon Garden' }),
+      await within(films).findByRole('button', { name: 'Move to the bin: Moon Garden' }),
     );
     await waitFor(() =>
       expect(within(films).queryByRole('row', { name: /Moon Garden/ })).toBeNull(),
@@ -301,7 +302,9 @@ describe('without a class list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Film: Kite' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'My films' }));
     const films = await screen.findByRole('grid', { name: 'My films' });
-    await userEvent.click(within(films).getByRole('button', { name: 'Move to the bin: Kite' }));
+    await userEvent.click(
+      await within(films).findByRole('button', { name: 'Move to the bin: Kite' }),
+    );
     await waitFor(() => expect(within(films).queryByRole('row', { name: /Kite/ })).toBeNull());
     // Ctrl+S saves the open film: there's none now.
     await userEvent.keyboard('{Control>}s{/Control}');
@@ -316,7 +319,9 @@ describe('without a class list', () => {
     await classes.close();
     render(<App host={hostWith(classes)} />);
     await userEvent.click(await screen.findByRole('row', { name: 'Sam' }));
-    await screen.findByRole('grid', { name: 'My films' });
+    const films = await screen.findByRole('grid', { name: 'My films' });
+    // Once the film is listed, so the missing button isn't just a list still loading.
+    await within(films).findByRole('row', { name: /The Lost Kite/ });
     expect(screen.queryByRole('button', { name: /Move to the bin/ })).toBeNull();
   });
 });
