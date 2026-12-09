@@ -156,7 +156,7 @@ test('the Storyboard’s cards roll up at 1024 px, and Ends with sits beside Par
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/?example');
   await expect(page.getByRole('tab', { name: 'Storyboard' })).toBeVisible();
-  await page.getByRole('button', { name: 'Roll up the film’s details' }).click();
+  await page.getByRole('button', { name: 'Roll up your film’s details' }).click();
   await page.getByRole('button', { name: 'Roll up scene 1' }).click();
   await expect(page.getByRole('button', { name: 'Unfold scene 1' })).toBeFocused();
   const laidOut = await page.evaluate(() =>

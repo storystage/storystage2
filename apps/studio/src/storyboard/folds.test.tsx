@@ -21,7 +21,7 @@ describe('rolling up the Storyboard’s cards', () => {
   it('rolls the film’s card up to its title, and unfolds it, keeping focus on the button', async () => {
     const user = userEvent.setup();
     render(<App start={exampleProduction()} />);
-    const roll = within(filmCard()).getByRole('button', { name: 'Roll up the film’s details' });
+    const roll = within(filmCard()).getByRole('button', { name: 'Roll up your film’s details' });
     expect(roll.getAttribute('aria-expanded')).toBe('true');
     expect(roll.textContent).toBe('Roll up');
     await user.click(roll);
@@ -31,14 +31,14 @@ describe('rolling up the Storyboard’s cards', () => {
     // The title and the plan's size stay.
     expect(within(filmCard()).getByRole('textbox', { name: 'Title' })).toBeTruthy();
     expect(within(filmCard()).getByText(/^3 scenes · /)).toBeTruthy();
-    const unfold = within(filmCard()).getByRole('button', { name: 'Unfold the film’s details' });
+    const unfold = within(filmCard()).getByRole('button', { name: 'Unfold your film’s details' });
     expect(unfold.getAttribute('aria-expanded')).toBe('false');
     expect(unfold.textContent).toBe('Unfold');
     expect(document.activeElement).toBe(unfold);
     await user.click(unfold);
     expect(within(filmCard()).getByRole('textbox', { name: 'Logline' })).toBeTruthy();
     expect(document.activeElement).toBe(
-      within(filmCard()).getByRole('button', { name: 'Roll up the film’s details' }),
+      within(filmCard()).getByRole('button', { name: 'Roll up your film’s details' }),
     );
   });
 
