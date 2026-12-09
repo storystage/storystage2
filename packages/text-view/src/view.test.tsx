@@ -57,29 +57,44 @@ describe('TextView', () => {
     expect(lines[11]!.querySelector('.tv-message')).toBeNull();
   });
 
-  it('keeps the running line in view as it moves', () => {
-    const seen: string[] = [];
-    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
-      seen.push((this as HTMLElement).dataset.line ?? '');
+  it('keeps the running line in view as it moves, scrolling only its own box', () => {
+    // scrollIntoView would scroll every box around the view too, the page among them, pulling a
+    // learner watching Rehearse down to the code (the owner's report, 9 Dec): never called.
+    const intoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+    // jsdom has no layout: the view's box shows y 0 to 100, and each row is 20 tall.
+    let scrolled = 0;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const line = this.dataset.line;
+      const top = line === undefined ? 0 : Number(line) * 20 - scrolled;
+      const height = line === undefined ? 100 : 20;
+      return { top, bottom: top + height, left: 0, right: 100, width: 100, height } as DOMRect;
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
+    vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(() => scrolled);
+    vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation((v: number) => {
+      scrolled = v;
     });
     const program = sampleProgram();
-    const { rerender } = render(
+    const marked = (node: typeof ids.say) => (
       <TextView
         program={program}
         style="java"
         method={ids.main}
-        highlight={{ rehearse: [{ node: ids.say }] }}
-      />,
+        highlight={{ rehearse: [{ node }] }}
+      />
     );
-    rerender(
-      <TextView
-        program={program}
-        style="java"
-        method={ids.main}
-        highlight={{ rehearse: [{ node: ids.callHop }] }}
-      />,
-    );
-    expect(seen).toEqual(['5', '25']);
+    const { rerender } = render(marked(ids.say));
+    // Line 5 (y 100 to 120) is just below the box: scrolled up by one row.
+    expect(scrolled).toBe(20);
+    rerender(marked(ids.callHop));
+    // Line 25 (y 500 to 520) is far below: brought to the box's bottom edge.
+    expect(scrolled).toBe(420);
+    rerender(marked(ids.say));
+    // Back up to line 5: to the box's top edge.
+    expect(scrolled).toBe(100);
+    expect(intoView).not.toHaveBeenCalled();
   });
 
   it('notes the Python-like words Python hasn’t got, keeping the line’s text', () => {

@@ -644,6 +644,39 @@ test('Rehearse plays the scene on the scene view, highlights the blocks running,
   ).toEqual([]);
 });
 
+test('with Show as text, Rehearse keeps the scene view in sight: only the text scrolls', async ({
+  page,
+}) => {
+  // The owner's report (9 Dec): the page jumped down to the code as Rehearse played, as the text
+  // view brought each running line into view. An iPad-sized window, where the code is below.
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto('/?example');
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
+  // Frame 1.1 links the penguin's line: unlinked, nothing is marked until Rehearse runs it.
+  const linked = example.frames[0]!.links![0]!;
+  await page.locator('.pr-workspace').scrollIntoViewIfNeeded();
+  await block(page, linked).click({ position: { x: 8, y: 8 } });
+  await page.getByRole('button', { name: 'Unlink from frame 1.1' }).click();
+  await page.getByText('Show as text', { exact: true }).click();
+  const text = page.locator('.tv');
+  await expect(text).toBeVisible();
+  await expect(text.locator('.tv-hl-link')).toHaveCount(0);
+  // The learner scrolls back up to watch.
+  const main = page.locator('.pr-main');
+  await main.evaluate((m) => (m.scrollTop = 0));
+  const view = page.getByRole('region', { name: 'Scene view' });
+  await view.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  // The running line is marked in the text, which happens only for a moment: looked for on every frame.
+  await page.waitForFunction(() => document.querySelector('.tv .tv-hl-rehearse'), null, {
+    polling: 'raf',
+    timeout: 30_000,
+  });
+  await expect(view.getByRole('button', { name: 'Restart' })).toBeVisible();
+  expect(await main.evaluate((m) => m.scrollTop)).toBe(0);
+  await expect(view.locator('canvas')).toBeInViewport({ ratio: 1 });
+});
+
 test('Rehearse pauses, plays on at half speed and starts again (07-ux 7.4)', async ({ page }) => {
   await openCode(page);
   const view = page.getByRole('region', { name: 'Scene view' });

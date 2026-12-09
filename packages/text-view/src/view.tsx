@@ -54,12 +54,21 @@ export function TextView(props: TextViewProps) {
     return { byLine, first };
   }, [text, highlight]);
 
-  // Keeps the first mark in sight (the running line during Rehearse), when it moves.
+  // Keeps the first mark in sight (the running line during Rehearse), when it moves, by scrolling
+  // the view's own box only, to its nearer edge. scrollIntoView would scroll every box around it
+  // too, the page among them, pulling a learner watching Rehearse down to the code (9 Dec).
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (marks.first === null) return;
-    const row = root.current?.querySelector(`[data-line="${marks.first}"]`);
-    row?.scrollIntoView?.({ block: 'nearest' });
+    const box = root.current;
+    if (marks.first === null || !box) return;
+    const row = box.querySelector(`[data-line="${marks.first}"]`);
+    if (!row) return;
+    const top = box.getBoundingClientRect().top + box.clientTop;
+    const bottom = top + box.clientHeight;
+    const line = row.getBoundingClientRect();
+    if (line.top < top) box.scrollTop -= top - line.top;
+    // A line taller than the box shows from its top.
+    else if (line.bottom > bottom) box.scrollTop += Math.min(line.bottom - bottom, line.top - top);
   }, [marks.first]);
 
   const label =
