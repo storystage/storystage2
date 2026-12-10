@@ -2,7 +2,7 @@ import { bylineFor, estimateBytes, type Resolution } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
 import type { Production } from '@storystage/production';
 import { Button, Dialog, NeutralNote, Segmented, TextField, Toggle } from '@storystage/ui';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { FilmFlag } from './CheckPanel.tsx';
 import type { ExportJobState } from './export-job.ts';
 import { words } from './strings.ts';
@@ -43,6 +43,12 @@ export interface ExportDialogProps {
    * captions (Chrome, Edge), so the words and button say so; else `file`, the default.
    */
   readonly saveTo?: 'folder' | 'file';
+  /**
+   * The browser version's offer to download the voices (the studio's `VoicesDownload`), shown
+   * before Export: without them a film's speak lines are silent. It shows nothing once they're
+   * here, and the apps, which bundle them, give none.
+   */
+  readonly voices?: ReactNode;
 }
 
 const STEPS = ['frames', 'credits', 'saving'] as const;
@@ -170,6 +176,7 @@ export function ExportDialog(props: ExportDialogProps) {
             {words.t('export.size', { size: size(estimateBytes(seconds, resolution)) })}
           </p>
         )}
+        {!running && props.voices}
 
         {job.kind === 'running' && (
           <div className="sr-export-progress">

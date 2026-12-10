@@ -1,7 +1,8 @@
 /**
  * The browser version's one download of the voices (spec 06 section 4.6): asked first, in plain
  * words with its size, then a progress bar. Shown under the scene view when a film's speak lines
- * need it, and in Settings › Voices. The apps bundle the voices, so they never show it.
+ * need it, in the Screening room and Export film (so a film isn't exported silent without a word),
+ * and in Settings › Voices. The apps bundle the voices, so they never show it.
  */
 import { Button, NeutralNote } from '@storystage/ui';
 import { useSyncExternalStore } from 'react';

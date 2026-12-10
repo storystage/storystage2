@@ -216,6 +216,8 @@ export class Voices {
   #allowed: boolean;
   #checking = false;
   #downloading: AbortController | null = null;
+  /** The last download, its lines' sounds made after: an export waits for one going on. */
+  #downloaded: Promise<void> | null = null;
   #state: VoicesState = { status: 'idle', silent: 0 };
   readonly #listeners = new Set<() => void>();
 
@@ -301,8 +303,16 @@ ull where they're bundled. */
     this.#out?.stop();
   }
 
-  /** The learner agreed: the browser version downloads Kokoro's files, once, with progress. */
-  async download(): Promise<void> {
+  /**
+   * The learner agreed: the browser version downloads Kokoro's files, once, with progress. While
+   * a download goes on, calling it again gives the same one.
+   */
+  download(): Promise<void> {
+    if (this.#files && !this.#downloading) this.#downloaded = this.#download();
+    return this.#downloaded ?? Promise.resolve();
+  }
+
+  async #download(): Promise<void> {
     const files = this.#files;
     if (!files || this.#downloading) return;
     const stop = new AbortController();
@@ -354,6 +364,9 @@ ull where they're bundled. */
     return {
       sampleRate: this.#engineFor()?.sampleRate ?? 24_000,
       prepare: async (lines: readonly VoicedLineLike[]) => {
+        // Export film pressed while the voices download (the browser version): the film waits
+        // for them, so its speak lines aren't silent.
+        if (this.#downloading) await this.#downloaded;
         await this.#prepare(lines);
       },
       sound: (l: VoicedLineLike) => {
