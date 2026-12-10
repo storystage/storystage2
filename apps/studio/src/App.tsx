@@ -61,6 +61,7 @@ import { Shell } from './shell/Shell.tsx';
 import { TalkToType, TalkToTypeCard, type DictationMaker } from './speech/talkToType.tsx';
 import { useModelSource } from './stage/useModelSource.ts';
 import { useVoices } from './speech/useVoices.ts';
+import { VoicesDownload } from './speech/VoicesDownload.tsx';
 import { accentSetting } from './speech/accentSetting.ts';
 import { KOKORO_PLACES, KOKORO_RATE } from './speech/kokoroPlaces.ts';
 import { readingVoice, ReadingVoiceContext } from './speech/readingVoice.ts';
@@ -888,6 +889,8 @@ export function App({
                     studio={studio}
                     // The export's voices: the same sounds as Rehearse (spec 08 section 4, S2's #367).
                     {...(voices ? { voices: voices.forFilm() } : {})}
+                    // The browser version's voices download, offered here too (spec 06 section 4.6).
+                    voicesOffer={voices ? <VoicesDownload voices={voices} /> : null}
                     // Its Sound FX and music: the film's imported sounds (S2, decision 0076).
                     sounds={filmSounds}
                     // The rough cut's music and sounds play through the studio's one output.

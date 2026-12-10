@@ -43,7 +43,7 @@ import {
 import '@storystage/screening/styles.css';
 import { LiveSounds } from '@storystage/sound';
 import { Button, NeutralNote } from '@storystage/ui';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { FrameId, Production, SceneId } from '@storystage/production';
 import { frameDrawer } from '../storyboard/FramePicture.tsx';
 import { useCheckRun } from '../check/useCheckRun.ts';
@@ -91,6 +91,12 @@ export interface ScreeningTabProps {
    * the export, with their captions, and the dialog says so.
    */
   readonly voices?: FilmVoices;
+  /**
+   * The browser version's offer to download the voices (`VoicesDownload`), as the Production stage
+   * shows it: in the Screening room and in Export film, so a film isn't exported with its speak
+   * lines silent without the learner being told why.
+   */
+  readonly voicesOffer?: ReactNode;
   /**
    * The film's imported sound files (the App's `FilmSounds`), for the export's Sound FX and music
    * (decision 0076). Without them, both are silent in the export, and the dialog counts them.
@@ -458,7 +464,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
           onStop={() => job.stop()}
           onSaveAgain={() => void job.saveAgain()}
           saveTo={!props.saveFilm && saveFilmTo(host) === 'folder' ? 'folder' : 'file'}
+          voices={props.voicesOffer}
         />
+        {props.voicesOffer}
         {problem && <NeutralNote>{problem}</NeutralNote>}
         {models.refused.length > 0 && (
           <NeutralNote>

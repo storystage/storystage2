@@ -1,7 +1,7 @@
 import type { Timeline } from '@storystage/playback';
 import { exampleProduction, sceneId, type Production } from '@storystage/production';
 import { micros } from '@storystage/story-api';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ExportDialog, type ExportChoices, type ExportDialogProps } from './ExportDialog.tsx';
@@ -112,6 +112,18 @@ describe('ExportDialog', () => {
       'The Lost Penguin is saved, with its captions beside it.',
     );
     expect(screen.getByText(/stops there/)).toBeTruthy();
+  });
+
+  it('offers the browser version’s voices download before Export, not while exporting', () => {
+    const offer = <p>Speak lines need their voices on this device.</p>;
+    setup({ voices: offer });
+    expect(screen.getByText('Speak lines need their voices on this device.')).toBeTruthy();
+    cleanup();
+    setup({
+      voices: offer,
+      job: { kind: 'running', step: 'frames', fraction: 0.2, secondsLeft: 60 },
+    });
+    expect(screen.queryByText('Speak lines need their voices on this device.')).toBeNull();
   });
 
   it('says how many speak lines are silent, with their captions', () => {

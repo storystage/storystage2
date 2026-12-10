@@ -264,6 +264,43 @@ describe('the browser version’s voices (spec 06 section 4.6)', () => {
     expect(voices.state.status).toBe('ready');
   });
 
+  it('makes an export pressed during the download wait for the voices, not go silent', async () => {
+    const f = fakes();
+    let finish = () => {};
+    const kokoro = {
+      toDownload: vi.fn(async () => 1000),
+      download: vi.fn(
+        (onProgress: (done: number, total: number) => void) =>
+          new Promise<void>((resolve) => {
+            onProgress(500, 1000);
+            finish = resolve;
+          }),
+      ),
+    };
+    const voices = new Voices({
+      engine: () => f.engine,
+      out: () => f.out,
+      settle: 0,
+      files: kokoro,
+    });
+    voices.update(withLines(one));
+    await settle();
+    const downloading = voices.download();
+    // Pressing Download again doesn't start a second one.
+    expect(voices.download()).toBe(downloading);
+    expect(voices.state.status).toBe('downloading');
+    const film = voices.forFilm();
+    const line = { scene: s1.id, object: 'penguin', text: 'Oh no, the ice is moving!', seconds: 2 };
+    let prepared = false;
+    const preparing = film.prepare([line]).then(() => (prepared = true));
+    await settle();
+    expect(prepared).toBe(false);
+    finish();
+    await preparing;
+    expect(film.sound(line)).toBeInstanceOf(Float32Array);
+    expect(kokoro.download).toHaveBeenCalledTimes(1);
+  });
+
   it('says so when the download fails, and asks again', async () => {
     const f = fakes();
     const voices = new Voices({
