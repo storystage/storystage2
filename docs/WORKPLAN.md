@@ -192,7 +192,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 5 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 50 of 78 items finished and 17 more started:
+**As of 5 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 50 of 79 items finished and 17 more started:
 
 - **Release candidate:** week 7.5 (10 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch, 18 Dec 2026 (0080):** forecast week 8.5 (18 Dec 2026), due 18 Dec 2026: on the day. What sets it: WP19b → LAUNCH.
@@ -281,7 +281,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP8 | Scenes, running order, save and open (8.2–8.5) | Productions | WP8f, WP5a, WP6, WP0s | 3 | wk 8.5 (18 Dec 2026) | 2 | 0.1 (8 Nov) |
 | WP23a | Projection spike: surface bake renderer, Pixera build script (23.1, 23.2) | Projection | WP5a, WP6 | 2 | wk 8.5 (18 Dec 2026) | 13 | 2 (8–21 Nov) |
 | WP7 | Production stage and Code editor, Blockly option B | Interface | WP5a, WP6, WP12b, WP4b | 4 | wk 10.5 (1 Jan 2027) | **0 (critical)** | 1.4 (8–17 Nov) |
-| WP23e | MapMap spike: as well as, or instead of, Pixera (23.10) | Projection | WP23a | 1 | wk 10.5 (1 Jan 2027) | 15 | 0.1 (2 Dec) |
+| WP23e | MapMap spike: as well as, or instead of, Pixera (23.10) | Projection | WP23a | 1 | wk 10.5 (1 Jan 2027) | 13.5 | 0.1 (2 Dec) |
 | WP14b | Speak line and narration (14.3) | Prompter and speech | WP14a, WP4b | 3 | wk 10.5 (1 Jan 2027) | 3 | 3.6 (8 Nov–2 Dec) |
 | WP4c | Character actions, animation, faces (4.5, 4.6) | Stage | WP4b, WP5b, WP3c | 4 | wk 10.5 (1 Jan 2027) | 2 | 1 (8–14 Nov) |
 | WP11s | Sound: the Backstage shelf and importing sound files (11.7) | Backstage | WP3c, WP8 | 2 | wk 11.5 (7 Jan 2027) | 3 | 1.4 (21–30 Nov) |
@@ -310,9 +310,10 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP20 | Pathway: Unreal, Unity, Godot export; guide; MetaHuman trial | Beyond | WP4a, WP8, RC | 6 | wk 18.5 (26 Feb 2027) | 5 | forecast: 10 Dec to 21 Jan |
 | WP19 | Pilot in schools (19.3, 19.4) | Curriculum and legal | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 21 Dec to 1 Feb |
 | WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 5 | forecast: 10 Dec to 1 Jan |
-| WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 8 | forecast: 10 Dec to 1 Jan |
+| WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 6.5 | forecast: 10 Dec to 1 Jan |
 | WP23c | Classroom projection: full-screen warped output (23.5) | Projection | WP23b, WP15a | 1.5 | wk 21.5 (18 Mar 2027) | 6.5 | forecast: 1 Jan to 11 Jan |
 | WP23d | Export for projection and Export to Pixera, flash check, guide (23.6–23.9) | Projection | WP23b, WP11a, WP11b | 3 | wk 21.5 (18 Mar 2027) | 5 | forecast: 1 Jan to 21 Jan |
+| WP23g | Deep Space room: wall and floor video export (23.12) | Projection | WP23f | 1.5 | wk 21.5 (18 Mar 2027) | 6.5 | forecast: 1 Jan to 11 Jan |
 | WP22b | AR player, AR staging, Export for AR (22.5–22.7) | AR | WP22a, WP21, WP11b, WP10a | 3 | wk 24.5 (9 Apr 2027) | **0 (critical)** | forecast: 21 Jan to 12 Feb |
 | WP22c | Mixed-reality film and safeguards (22.8, 22.9) | AR | WP22b | 2 | wk 27.5 (29 Apr 2027) | **0 (critical)** | forecast: 12 Feb to 26 Feb |
 
@@ -417,6 +418,7 @@ gantt
     WP23f Export for MapMap, with a first projection stage :WP23f, 2027-02-26, 21d
     WP23c Classroom projection - full-screen warped output :WP23c, 2027-03-18, 10d
     WP23d Export for projection and Export to Pixera, flash check, guide :WP23d, 2027-03-18, 21d
+    WP23g Deep Space room - wall and floor video export :WP23g, 2027-03-18, 10d
     section AR
     WP21 AR design mode :crit, WP21, 2027-02-26, 42d
     WP22a AR baker and AR pack export - GLB, USDZ, page, QR :WP22a, 2027-02-26, 28d
@@ -1127,9 +1129,9 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 
 ### WP23: Projection mapping and Export to Pixera
 **Objective:** a projection mapping pathway: learners stage their production on a real object (a model, a wall, a building front), preview it with virtual projectors, project it in the classroom, and export it for professional software, with Pixera as the flagship destination.
-**Depends on:** WP5a and WP6.5 for the spikes (23.1, 23.2), and spike 23.1 for the MapMap spike (23.10), which may run before the release candidate; spikes 23.1 and 23.10, WP5a and WP11.3 for Export for MapMap (23.11), in the first update after the release candidate (0078); the release candidate, WP8 and WP12 for the Projection stage (23.3, 23.4); WP15.1 for classroom output (23.5); WP11.3 and WP11.1 for the exports (23.6–23.9).
+**Depends on:** WP5a and WP6.5 for the spikes (23.1, 23.2), and spike 23.1 for the MapMap spike (23.10), which may run before the release candidate; spikes 23.1 and 23.10, WP5a and WP11.3 for Export for MapMap (23.11), in the first update after the release candidate (0078); 23.11 for the Deep Space room (23.12, 0086); the release candidate, WP8 and WP12 for the Projection stage (23.3, 23.4); WP15.1 for classroom output (23.5); WP11.3 and WP11.1 for the exports (23.6–23.9).
 <!-- schedule:wp23 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP23a after WP5a, WP6; WP23b after WP23a, WP8, WP12b, RC; WP23c after WP23b, WP15a; WP23d after WP23b, WP11a, WP11b; WP23e after WP23a; WP23f after WP23e, WP5a, WP11a, RC.
+**Schedule items** (`tools/plan/schedule.yaml`): WP23a after WP5a, WP6; WP23b after WP23a, WP8, WP12b, RC; WP23c after WP23b, WP15a; WP23d after WP23b, WP11a, WP11b; WP23e after WP23a; WP23f after WP23e, WP5a, WP11a, RC; WP23g after WP23f.
 <!-- /schedule:wp23 -->
 
 **What Pixera needs** (from its documentation, October 2026):
@@ -1185,6 +1187,13 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
     - a one-page guide: open the project in MapMap, put the output on the projector, press Play, and nudge each face's corners to fit.
 
     Every version writes it. Tested with MapMap on the reference Windows PC. (C)
+- [ ] 23.12 **Deep Space room** (0086; S1, after 23.11; S3 reviews the stage parts): a surface template for Ars Electronica’s Deep Space, a projected wall and floor, with a video export first:
+    - **the room:** a wall and a floor, each 15.00 × 8.45 m, meeting at the foot of the wall, and the audience’s eye 1.80 m above the floor, centred, 0.925 m in from the floor’s near edge (7.525 m from the wall). These are the figures in the nDisplay set-up of Ars Electronica Futurelab’s UE-DeepSpace-Starter (v3.2.5, MIT); they’re checked against the venue’s own before it ships. The floor shows where the floor tracking reaches (15 × 8.3 m);
+    - **staging guides,** in plain words: characters life-size, and the action on the floor near the wall. A camera move becomes a move of the whole room, along the floor and turning, never tilting or rolling; cuts come between scenes;
+    - **the export:** 23.11’s bake, from the audience’s eye onto each surface, as one video for the wall and one for the floor, exactly the same length, with the soundtrack, in the format Ars Electronica confirms for Deep Space’s player (until then H.264 in MP4 at the film’s frame rate, as 23.11), and a one-page guide for the venue. There’s no virtual projector: Deep Space has its own projectors and calibration;
+    - **before a film goes to a venue:** a public showing is distribution beyond the school, so WP20’s licence rule applies (non-commercial and “not sure” items block it, with a plain-words reason), credits are on screen, the flashing check (23.8) passes, and the school has consent to show the pupils’ work.
+
+    Mono first. Stereo (two eye views 6.4 cm apart, as the starter’s cameras) and the Unreal route (20.2’s plugin into the starter’s Deep Space level, then floor tracking) come later. (C; U asks Ars Electronica for the video format and a test slot)
 
 **Done when:** a three-scene production is projected onto a model box in a classroom from the desktop app; Export to Pixera from the Windows app, with the guide, builds a working timeline in Pixera Creator; and the flashing check catches a test clip that flashes at 5 Hz.
 

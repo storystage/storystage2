@@ -37,6 +37,7 @@ bases:
   Learn and teacher pack: D's estimate (29 Nov 2026) for decision 0077, from the mock-up's four guided films and the teacher guide's pace; checked by S1 on 30 Nov against Learn's first pull requests (#830 and the drop hint).
   learner values: S6's estimate (2 Dec 2026) for the owner's choice of 2 Dec (7.18), a random whole number, maths and tests in both editors' value menus and a scene variable, from how long 7.14 took in both editors.
   MapMap spike: S1's estimate (2 Dec 2026) for the owner's request of 2 Dec (23.10), from spikes 23.1 and 23.2, which took two weeks together with Pixera's API to learn; MapMap is one free program, with a project file to read.
+  Deep Space room: S1's estimate (12 Dec 2026) for decision 0086 (23.12), two surfaces and an eye point on 23.11's stage, one video per surface instead of one per projector, and a venue guide; Deep Space's own video format, when Ars Electronica gives it, may add to it.
   MapMap export: S1's estimate (2 Dec 2026) for decision 0078 (23.11), a box and a wall, one virtual projector and the bake, from spikes 23.1 and 23.10, with the project writer and one video per projector with its sound.
   website build: D's estimate (2 Dec 2026) for decision 0079 (19.9–19.11), most of the site already built and live by 2 Dec, so about four days for the policy pages and the privacy notice and DPIA updates, then the owner's reviews one page at a time as each lands (2 weeks, revised from 2.5).
   story starters: S1's estimate (2 Dec 2026) for decisions 0080 and 0081 (16.10), split between S1 and S3 on 3 Dec, six short productions from Backstage with storyboards, real blocks, films and starter files, from how long the examples and use cases took.
@@ -723,6 +724,13 @@ items:
     weeks: 3
     basis: MapMap export
     after: [WP23e, WP5a, WP11a, RC]
+  - id: WP23g
+    label: 'Deep Space room: wall and floor video export (23.12)'
+    lane: Projection
+    who: C
+    weeks: 1.5
+    basis: Deep Space room
+    after: [WP23f]
 
 # The session roster (handover/README.md): each session works its items one at a time, in this
 # order; `later` items start after the release candidate.
@@ -731,7 +739,7 @@ sessions:
     brief: S1-platform-quality.md
     area: Platform and quality
     first_release: [WP0, WP1, WP18a, WP11a, WP23a, WP14b, WP18b, WP23e, WP16d]
-    later: [WP23f, WP21, WP22b, WP22c]
+    later: [WP23f, WP23g, WP21, WP22b, WP22c]
   S2:
     brief: S2-language-runtime-screening.md
     area: Language, runtime and Screening room
