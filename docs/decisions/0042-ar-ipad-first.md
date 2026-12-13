@@ -1,6 +1,6 @@
 # 0042 AR is iPad-first
 
-- **Status:** settled
+- **Status:** settled; amended by [0092](0092-ar-native-plugins.md) (13 Dec 2026): Android AR in the apps is a native ARCore plugin, not WebXR, and a reference Android phone is bought for trails (WP25)
 - **Decided:** 25 Oct 2026, by the owner
 - **Source:** the owner's answer in the S1 session, on the Android tablet spike 1.9 asked for (M1 device-run checklist, #69)
 

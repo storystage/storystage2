@@ -305,7 +305,7 @@ One production can reach an audience four ways, and each teaches something diffe
 | Strand | What learners get | Work package |
 | --- | --- | --- |
 | **Cinema** | MP4 export with a title card, credits and captions | WP11 (first release) |
-| **AR design mode** | Place the set on a real table, walk round it and rehearse; Android through WebXR, iPad through a native ARKit plugin | WP21 |
+| **AR design mode** | Place the set on a real table, walk round it and rehearse; native ARKit (iPad) and ARCore (Android) plugins in the apps, WebXR in Chrome for the browser version (0092) | WP21 |
 | **AR for audiences** | Watch a production as a tabletop or life-size play in the StoryStage apps; an AR pack (GLB for Android, USDZ for iPad, a web page and QR codes) that opens without StoryStage; a mixed-reality film | WP22 |
 | **Projection mapping** | Stage a production on a real object, preview it with virtual projectors, project it in class, and export it for Pixera (or the free MapMap) | WP23 |
 | **Pathway to industry tools** | "Under the hood" names in the text view; export to Unreal, Unity and Godot; a pathway guide to UK games, screen and live-event careers | WP20 |

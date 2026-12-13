@@ -196,12 +196,12 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 5 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 50 of 85 items finished and 17 more started:
+**As of 5 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 50 of 87 items finished and 17 more started:
 
 - **Release candidate:** week 7.5 (10 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch, 18 Dec 2026 (0080):** forecast week 8.5 (18 Dec 2026), due 18 Dec 2026: on the day. What sets it: WP19b → LAUNCH.
 - **Pilot ends:** week 15 (1 Feb 2027). The plan says week 24.5 (9 Apr 2027).
-- **Later strands done:** week 23.5 (1 Apr 2027). The plan says week 34.5 (18 Jun 2027).
+- **Later strands done:** week 27.5 (29 Apr 2027). The plan says week 37.5 (8 Jul 2027).
 - **What now sets the pilot's end:** WP16c → WP19.
 
 Finished items keep their actual dates; started ones run for their estimate from their start, but end no sooner than half a week after the as-of date; the rest start when what they wait for has finished. The estimates themselves are still the first plan's, apart from items added since (their basis in `tools/plan/schedule.yaml` says whose): they're recalibrated at M1 (WP1.12), and dates the sessions haven't recorded aren't counted.
@@ -283,9 +283,9 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP5b | Stage extras: WebGPU, quality, scene picture, character machinery (5.6–5.8) | Stage | WP5a | 2 | wk 7.5 (10 Dec 2026) | 3 | started 8 Nov; ends about 7 Dec |
 | WP16c | KS1–KS2 teacher pack (16.9) | Curriculum and legal | WP16b | 3 | wk 8 (14 Dec 2026) | 7.5 | started 29 Nov; ends about 21 Dec |
 | WP8 | Scenes, running order, save and open (8.2–8.5) | Productions | WP8f, WP5a, WP6, WP0s | 3 | wk 8.5 (18 Dec 2026) | 2 | 0.1 (8 Nov) |
-| WP23a | Projection spike: surface bake renderer, Pixera build script (23.1, 23.2) | Projection | WP5a, WP6 | 2 | wk 8.5 (18 Dec 2026) | 18 | 2 (8–21 Nov) |
+| WP23a | Projection spike: surface bake renderer, Pixera build script (23.1, 23.2) | Projection | WP5a, WP6 | 2 | wk 8.5 (18 Dec 2026) | 21 | 2 (8–21 Nov) |
 | WP7 | Production stage and Code editor, Blockly option B | Interface | WP5a, WP6, WP12b, WP4b | 4 | wk 10.5 (1 Jan 2027) | **0 (critical)** | 1.4 (8–17 Nov) |
-| WP23e | MapMap spike: as well as, or instead of, Pixera (23.10) | Projection | WP23a | 1 | wk 10.5 (1 Jan 2027) | 18.5 | 0.1 (2 Dec) |
+| WP23e | MapMap spike: as well as, or instead of, Pixera (23.10) | Projection | WP23a | 1 | wk 10.5 (1 Jan 2027) | 21.5 | 0.1 (2 Dec) |
 | WP14b | Speak line and narration (14.3) | Prompter and speech | WP14a, WP4b | 3 | wk 10.5 (1 Jan 2027) | 3 | 3.6 (8 Nov–2 Dec) |
 | WP4c | Character actions, animation, faces (4.5, 4.6) | Stage | WP4b, WP5b, WP3c | 4 | wk 10.5 (1 Jan 2027) | 2 | 1 (8–14 Nov) |
 | WP11s | Sound: the Backstage shelf and importing sound files (11.7) | Backstage | WP3c, WP8 | 2 | wk 11.5 (7 Jan 2027) | 3 | 1.4 (21–30 Nov) |
@@ -309,23 +309,25 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP7d | The Pose panel's drag (7.16) | Interface | WP5d, WP7 | 0.5 | wk 15.5 (4 Feb 2027) | 2.5 | 0.1 (26 Nov) |
 | WP18b | Milestone gate tests and device runs (18.2, 18.3) | Foundations | WP7, WP7t, WP8, WP9b, WP10b, WP11b, WP13c, WP14b, WP4c, WP5b, WP15k, WP15b, WP24b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | started 12 Nov; ends about 7 Dec |
 | WP11c | Automatic check against the storyboard (11.6) | Screening room | WP10b, WP11b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | 1.9 (10–22 Nov) |
-| WP21 | AR design mode | AR and trails | WP1, WP5a, WP8, WP15a, RC | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 10 Dec to 21 Jan |
-| WP22a | AR baker and AR pack export: GLB, USDZ, page, QR (22.1–22.4) | AR and trails | WP6, WP8, WP11a, RC | 4 | wk 18.5 (26 Feb 2027) | 2 | forecast: 10 Dec to 7 Jan |
-| WP25s | AR trails spike: markers, GPS zones, App Clip (25.1, 25.3) | AR and trails | RC | 2 | wk 18.5 (26 Feb 2027) | 4 | forecast: 10 Dec to 24 Dec |
-| WP20 | Pathway: Unreal, Unity, Godot export; guide; MetaHuman trial | Beyond | WP4a, WP8, RC | 6 | wk 18.5 (26 Feb 2027) | 10 | forecast: 10 Dec to 21 Jan |
+| WP21s | AR spike 1.9: the AR contract, ARKit and ARCore prototypes, markers, recording | AR and trails | WP1, WP5a, LAUNCH | 3 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 18 Dec to 7 Jan |
+| WP22a | AR baker and AR pack export: GLB, USDZ, page, QR (22.1–22.4) | AR and trails | WP6, WP8, WP11a, RC | 4 | wk 18.5 (26 Feb 2027) | 5 | forecast: 10 Dec to 7 Jan |
+| WP25s | AR trails spike: markers, GPS zones, App Clip (25.1, 25.3) | AR and trails | RC | 2 | wk 18.5 (26 Feb 2027) | 7 | forecast: 10 Dec to 24 Dec |
+| WP20 | Pathway: Unreal, Unity, Godot export; guide; MetaHuman trial | Beyond | WP4a, WP8, RC | 6 | wk 18.5 (26 Feb 2027) | 13 | forecast: 10 Dec to 21 Jan |
 | WP19 | Pilot in schools (19.3, 19.4) | Curriculum and legal | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 21 Dec to 1 Feb |
-| WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 10 | forecast: 10 Dec to 1 Jan |
-| WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 11.5 | forecast: 10 Dec to 1 Jan |
-| WP25d | Hosting guide (option A), public-trail rules, DPIA (25.10, 25.11) | AR and trails | WP25s | 2 | wk 20.5 (12 Mar 2027) | 9 | forecast: 24 Dec to 7 Jan |
-| WP23c | Classroom projection: full-screen warped output (23.5) | Projection | WP23b, WP15a | 1.5 | wk 21.5 (18 Mar 2027) | 11.5 | forecast: 1 Jan to 11 Jan |
-| WP23d | Export for projection and Export to Pixera, flash check, guide (23.6–23.9) | Projection | WP23b, WP11a, WP11b | 3 | wk 21.5 (18 Mar 2027) | 10 | forecast: 1 Jan to 21 Jan |
-| WP23g | Deep Space room: wall and floor video export (23.12) | Projection | WP23f | 1.5 | wk 21.5 (18 Mar 2027) | 11.5 | forecast: 1 Jan to 11 Jan |
-| WP25b | Trail editor and trail pack (25.4) | AR and trails | WP25s, WP22a | 3 | wk 22.5 (26 Mar 2027) | 2 | forecast: 7 Jan to 29 Jan |
-| WP22b | AR player, AR staging, Export for AR (22.5–22.7) | AR and trails | WP22a, WP21, WP11b, WP10a | 3 | wk 24.5 (9 Apr 2027) | **0 (critical)** | forecast: 21 Jan to 12 Feb |
-| WP22c | Mixed-reality film and safeguards (22.8, 22.9) | AR and trails | WP22b | 2 | wk 27.5 (29 Apr 2027) | 5 | forecast: 12 Feb to 26 Feb |
-| WP25a | StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player, with its screen layer (25.2, 25.8) | AR and trails | WP25s, WP22b, WP15b | 3 | wk 27.5 (29 Apr 2027) | 1 | forecast: 12 Feb to 4 Mar |
-| WP25c | Cards, labels, stops, quizzes, the non-AR route (25.5–25.7, 25.9) | AR and trails | WP22b, WP25b | 4 | wk 27.5 (29 Apr 2027) | **0 (critical)** | forecast: 12 Feb to 12 Mar |
-| WP25e | Trails directory on storystage.org (25.12–25.15) | AR and trails | M13, WP19b | 3 | wk 31.5 (27 May 2027) | **0 (critical)** | forecast: 12 Mar to 1 Apr |
+| WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 13 | forecast: 10 Dec to 1 Jan |
+| WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 14.5 | forecast: 10 Dec to 1 Jan |
+| WP25d | Hosting guide (option A), public-trail rules, DPIA (25.10, 25.11) | AR and trails | WP25s | 2 | wk 20.5 (12 Mar 2027) | 12 | forecast: 24 Dec to 7 Jan |
+| WP21 | AR design mode | AR and trails | WP21s, WP8, WP15a, RC | 6 | wk 21.5 (18 Mar 2027) | **0 (critical)** | forecast: 7 Jan to 18 Feb |
+| WP21a | Android ARCore plugin (21.2) | AR and trails | WP21s | 3 | wk 21.5 (18 Mar 2027) | 3 | forecast: 7 Jan to 29 Jan |
+| WP23c | Classroom projection: full-screen warped output (23.5) | Projection | WP23b, WP15a | 1.5 | wk 21.5 (18 Mar 2027) | 14.5 | forecast: 1 Jan to 11 Jan |
+| WP23d | Export for projection and Export to Pixera, flash check, guide (23.6–23.9) | Projection | WP23b, WP11a, WP11b | 3 | wk 21.5 (18 Mar 2027) | 13 | forecast: 1 Jan to 21 Jan |
+| WP23g | Deep Space room: wall and floor video export (23.12) | Projection | WP23f | 1.5 | wk 21.5 (18 Mar 2027) | 14.5 | forecast: 1 Jan to 11 Jan |
+| WP25b | Trail editor and trail pack (25.4) | AR and trails | WP25s, WP22a | 3 | wk 22.5 (26 Mar 2027) | 5 | forecast: 7 Jan to 29 Jan |
+| WP22b | AR player, AR staging, Export for AR (22.5–22.7) | AR and trails | WP22a, WP21, WP21a, WP11b, WP10a | 3 | wk 27.5 (29 Apr 2027) | **0 (critical)** | forecast: 18 Feb to 12 Mar |
+| WP22c | Mixed-reality film and safeguards (22.8, 22.9) | AR and trails | WP22b | 2 | wk 30.5 (21 May 2027) | 5 | forecast: 12 Mar to 26 Mar |
+| WP25a | StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player, with its screen layer (25.2, 25.8) | AR and trails | WP25s, WP22b, WP21a, WP15b | 3 | wk 30.5 (21 May 2027) | 1 | forecast: 12 Mar to 1 Apr |
+| WP25c | Cards, labels, stops, quizzes, the non-AR route (25.5–25.7, 25.9) | AR and trails | WP22b, WP25b | 4 | wk 30.5 (21 May 2027) | **0 (critical)** | forecast: 12 Mar to 9 Apr |
+| WP25e | Trails directory on storystage.org (25.12–25.15) | AR and trails | M13, WP19b | 3 | wk 34.5 (18 Jun 2027) | **0 (critical)** | forecast: 9 Apr to 29 Apr |
 
 <!-- /schedule:dependency-table -->
 
@@ -430,18 +432,20 @@ gantt
     WP23d Export for projection and Export to Pixera, flash check, guide :WP23d, 2027-03-18, 21d
     WP23g Deep Space room - wall and floor video export :WP23g, 2027-03-18, 10d
     section AR and trails
-    WP21 AR design mode :crit, WP21, 2027-02-26, 42d
+    WP21s AR spike 1.9 - the AR contract, ARKit and ARCore prototypes, markers, recording :crit, WP21s, 2027-02-26, 21d
     WP22a AR baker and AR pack export - GLB, USDZ, page, QR :WP22a, 2027-02-26, 28d
     WP25s AR trails spike - markers, GPS zones, App Clip :WP25s, 2027-02-26, 14d
     WP25d Hosting guide (option A), public-trail rules, DPIA :WP25d, 2027-03-12, 14d
+    WP21 AR design mode :crit, WP21, 2027-03-18, 42d
+    WP21a Android ARCore plugin :WP21a, 2027-03-18, 21d
     WP25b Trail editor and trail pack :WP25b, 2027-03-26, 21d
-    WP22b AR player, AR staging, Export for AR :crit, WP22b, 2027-04-09, 21d
-    WP22c Mixed-reality film and safeguards :WP22c, 2027-04-29, 14d
-    WP25a StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player, with its screen layer :WP25a, 2027-04-29, 21d
-    WP25c Cards, labels, stops, quizzes, the non-AR route :crit, WP25c, 2027-04-29, 28d
-    M13 Trails and the Player :milestone, crit, M13, 2027-05-27, 0d
-    WP25e Trails directory on storystage.org :crit, WP25e, 2027-05-27, 21d
-    M14 Trails directory :milestone, crit, M14, 2027-06-18, 0d
+    WP22b AR player, AR staging, Export for AR :crit, WP22b, 2027-04-29, 21d
+    WP22c Mixed-reality film and safeguards :WP22c, 2027-05-21, 14d
+    WP25a StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player, with its screen layer :WP25a, 2027-05-21, 21d
+    WP25c Cards, labels, stops, quizzes, the non-AR route :crit, WP25c, 2027-05-21, 28d
+    M13 Trails and the Player :milestone, crit, M13, 2027-06-18, 0d
+    WP25e Trails directory on storystage.org :crit, WP25e, 2027-06-18, 21d
+    M14 Trails directory :milestone, crit, M14, 2027-07-08, 0d
     section Beyond
     WP20 Pathway - Unreal, Unity, Godot export; guide; MetaHuman trial :WP20, 2027-02-26, 42d
 ```
@@ -497,7 +501,7 @@ Each WP lists its objective, dependencies, tasks (C or U), deliverables and the 
 - [x] 1.6 **Tauri key path:** on Windows, store a key in Credential Manager and send a streamed Messages API request from Rust to the fake Claude server. Stream the events to the web UI, and prove the key never appears in the webview: no JS API returns it, and it doesn't appear in devtools. (C)
 - [ ] 1.7 **Tauri Android on a Chromebook:** a Babylon.js scene and a Blockly workspace run in the Android build on the reference Chromebook. Record whether the school's device policy allows installing it. (C builds; U installs)
 - [x] 1.8 **MP4 export:** WebCodecs plus Mediabunny (MPL-2.0) encode a 10-second, 30 fps, 1280×720 clip from offscreen Babylon.js frames. Test in Chrome, Safari 26 and each Tauri webview. Record where it fails and the fallback (for example, an FFmpeg sidecar on desktop). (C)
-- [ ] 1.9 **AR:** prototype a native ARKit plugin for the Tauri iOS app on the reference iPad: place and anchor a glTF set on a real table. **iPad-first** (decision 0042): Babylon.js WebXR on an Android tablet only if the school IT managers (1.11) show schools have them. Record whether school device policies allow camera use. (C; U runs on devices)
+- [ ] 1.9 **AR:** prototype a native ARKit plugin for the Tauri iOS app on the reference iPad: place and anchor a glTF set on a real table. Record whether school device policies allow camera use. **Widened by 0092 (13 Dec 2026)** and run after the launch, before WP21, as schedule item WP21s: test spec 11 section 3's AR contract on both platforms (an ARKit prototype by S1, an ARCore prototype by S8 on the reference Android phone), check `'xr' in navigator` in the Tauri Android build, measure the drawing delay (3.2), check the printed-marker generator and how far away markers are found (3.4), and try recording (3.5). (C; U runs on devices)
 - [ ] 1.10 **Spike report** `docs/spikes/REPORT.md`: one table of pass/fail with measured numbers, and plan changes proposed. Record go/no-go **for each spike as it finishes**, so the work that depends on it starts without waiting for the others (for example WP6 on 1.4, WP5 on 1.2, WP14 on 1.3). (C; U decides)
 - [ ] 1.11 **Classroom ground truth:** watch two or three TR1 lessons (lesson length, how many lessons a production takes, how pupils find and save work) and talk to two school IT managers (which devices, whether they are shared between classes, whether Android apps are allowed on managed Chromebooks, whether Wi-Fi lets devices see each other). Feeds 24.2, 24.3 and 8.4. (U; C prepares the questions)
 - [x] 1.12 **Capacity probe:** in the first two weeks, record actual durations and owner review hours for WP0 and the first spike lanes; recalibrate `schedule.yaml` and section 5a at M1. (C; U records review time) **Done 6 Dec 2026, approved by the owner:** the probe’s first day is in `docs/spikes/capacity.md`. Since then the schedule has been kept from each item’s actual start and finish dates (`tools/plan/schedule.yaml`, as of 5 Dec), and the forecast in section 5a is worked out again from them at each update, which does what the two-week probe was for. Owner review hours weren’t recorded.
@@ -1072,7 +1076,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** let learners place their set on a real table or floor through a tablet camera, check camera angles by walking round it, and rehearse in the room.
 **Depends on:** WP1.9 (go), WP5a, WP8, WP15.1 and the release candidate; starts after the release candidate.
 <!-- schedule:wp21 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP21 after WP1, WP5a, WP8, WP15a, RC.
+**Schedule items** (`tools/plan/schedule.yaml`): WP21s after WP1, WP5a, LAUNCH; WP21 after WP21s, WP8, WP15a, RC; WP21a after WP21s.
 <!-- /schedule:wp21 -->
 - [ ] 21.1 Spec `docs/spec/11-ar.md`:
     - placement (find a surface, place, scale from toy-size to life-size, anchor);
@@ -1081,8 +1085,8 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - device support.
 
     (C)
-- [ ] 21.2 **Android:** WebXR `immersive-ar` in Chrome and in the Tauri Android app, using Babylon.js hit-test, plane detection and anchors. (C)
-- [ ] 21.3 **iPad:** Safari has no WebXR, so build a native ARKit plugin for the Tauri iOS app (following the pattern of Unity's AR Foundation). Fallback: a view-only "View in AR" through the USDZ export (WP22.3) opened in Apple's Quick Look. (C)
+- [ ] 21.2 **Android:** a native ARCore plugin for the Tauri Android app (S8, 0092), behind spec 11 section 3's contract: surfaces, hit-test, anchors and printed markers (Augmented Images), with the camera drawn behind the see-through web view. The browser version in Chrome keeps WebXR `immersive-ar` (Babylon.js hit-test, plane detection, anchors and raw camera access for QR markers). The Tauri Android app can't use WebXR: Android's WebView has none. (C)
+- [ ] 21.3 **iPad:** Safari has no WebXR, so build a native ARKit plugin for the Tauri iOS app (following the pattern of Unity's AR Foundation), behind the same contract as 21.2 (spec 11 section 3, 0092). Fallback: a view-only "View in AR" through the USDZ export (WP22.3) opened in Apple's Quick Look. (C)
 - [ ] 21.4 Chromebooks, Windows, macOS and the browser version: AR is hidden, with a short explanation of which devices support it. (C)
 - [ ] 21.5 **Safeguarding:**
     - camera images never leave the device and are never sent to the Prompter;
@@ -1090,7 +1094,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - a policy key `ar.enabled` lets a school turn AR off.
 
     Covered in the DPIA (WP17.3). (C; U approves)
-- [ ] 21.6 Performance on the reference iPad (and a reference Android tablet, if decision 0042 adds one): 30 fps with a three-character set. (C; U runs on devices)
+- [ ] 21.6 Performance on the reference iPad and the reference Android phone (0092), and a reference Android tablet if decision 0042 adds one: 30 fps with a three-character set. (C; U runs on devices)
 
 **Done when:** on the reference iPad (and an Android tablet, if decision 0042 adds one), a learner can place a scene on a table, walk round it and rehearse it, with the safeguards on and the DPIA updated.
 
@@ -1098,7 +1102,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** let audiences watch a finished production in AR, as a play on a table or life-size, inside StoryStage or with no StoryStage at all, and let learners share it as an AR pack or a mixed-reality film.
 **Depends on:** the release candidate; WP6.5, WP8 and WP11.3 for the baker and AR pack (22.1–22.4); WP21.2–21.3, WP10 and WP11.1 for the player's AR mode, AR staging and Export for AR (22.5–22.7). Shares WP21's spike, placement code and safeguards.
 <!-- schedule:wp22 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP22a after WP6, WP8, WP11a, RC; WP22b after WP22a, WP21, WP11b, WP10a; WP22c after WP22b.
+**Schedule items** (`tools/plan/schedule.yaml`): WP22a after WP6, WP8, WP11a, RC; WP22b after WP22a, WP21, WP21a, WP11b, WP10a; WP22c after WP22b.
 <!-- /schedule:wp22 -->
 
 **The audience experiences:**
@@ -1116,7 +1120,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 
 | Format | Opens on | Keeps | Limits |
 |---|---|---|---|
-| `.storystage` in StoryStage (play-only) | Android: the Android app, or the browser version in Chrome (WebXR); iPad: the iOS app (ARKit plugin, WP21.3). Other devices: on screen only | Everything: interactivity, branching, all scenes, voices, captions | Needs StoryStage, or Chrome on Android |
+| `.storystage` in StoryStage (play-only) | Android: the Android app (ARCore plugin, WP21.2), or the browser version in Chrome (WebXR); iPad: the iOS app (ARKit plugin, WP21.3). Other devices: on screen only | Everything: interactivity, branching, all scenes, voices, captions | Needs StoryStage, or Chrome on Android |
 | **StoryStage Player** (play-only app, WP25, 0088) | iPhone, iPad and Android phones and tablets | Everything, as in StoryStage, from the same player (22.5) | Release 2; the app is installed (on iPhone and iPad an App Clip may open it without installing, 25.3) |
 | **AR pack** (zip) | Android: one GLB per scene in Google's Scene Viewer; iPad and iPhone: one USDZ per scene in Apple's AR Quick Look; a model-viewer web page (Apache-2.0) linking them; a printable QR sheet | Cast, set, baked animation, sound, credits | Linear only, no taps; each scene a looping clip. Scene Viewer plays only the first animation, needs an HTTPS link, and recommends at most about 10 MB and 100,000 triangles; no morph targets |
 | **Mixed-reality film** (MP4) | Anything | A recorded performance | Not 3D; shows the real room and possibly people |
@@ -1241,9 +1245,9 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 
 ### WP25: Trails and the Player (release 2)
 **Objective:** productions pinned to places, watched by learners and the public, with the information and interaction a trail needs, and a simple, private way to publish them.
-**Depends on:** WP22 (player AR mode, AR pack, safeguards), WP21 (placement), WP15 (apps, stores, policy), WP17.3 (DPIA); the AR trails spike (section 6b). Scheduled in section 5a in the AR and trails lane; planned for release 2 (0087–0091). S1 leads (13 Dec 2026) and builds the Player with its screen layer (25.2, 25.8) and the directory (25.12–25.15); S8 runs the trails spike (25.1, 25.3) and the store listings; S5 builds the trail editor (25.4); S6 the cards, labels, stops, quizzes and the non-AR route (25.5–25.7, 25.9); D writes the hosting guide, the public-trail rules and the DPIA update (25.10, 25.11). **Run in parallel** (the owner's card, 13 Dec 2026): the spike starts after the release candidate, alongside WP21 and WP22, as a throwaway spike in `spikes/`; the blocks (WP25c) wait for the shared player (WP22b) and the trail editor, not the Player app; the rules and DPIA follow the spike; M13 waits for the Player, the blocks and the rules.
+**Depends on:** WP22 (player AR mode, AR pack, safeguards), WP21 (placement, and the ARCore plugin 21.2 for Android, 0092), WP15 (apps, stores, policy), WP17.3 (DPIA); the AR trails spike (section 6b). Scheduled in section 5a in the AR and trails lane; planned for release 2 (0087–0091). S1 leads (13 Dec 2026) and builds the Player with its screen layer (25.2, 25.8) and the directory (25.12–25.15); S8 runs the trails spike (25.1, 25.3) and the store listings; S5 builds the trail editor (25.4); S6 the cards, labels, stops, quizzes and the non-AR route (25.5–25.7, 25.9); D writes the hosting guide, the public-trail rules and the DPIA update (25.10, 25.11). **Run in parallel** (the owner's card, 13 Dec 2026): the spike starts after the release candidate, alongside WP21 and WP22, as a throwaway spike in `spikes/`; the blocks (WP25c) wait for the shared player (WP22b) and the trail editor, not the Player app; the rules and DPIA follow the spike; M13 waits for the Player, the blocks and the rules.
 <!-- schedule:wp25 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP25s after RC; WP25a after WP25s, WP22b, WP15b; WP25b after WP25s, WP22a; WP25c after WP22b, WP25b; WP25d after WP25s; WP25e after M13, WP19b.
+**Schedule items** (`tools/plan/schedule.yaml`): WP25s after RC; WP25a after WP25s, WP22b, WP21a, WP15b; WP25b after WP25s, WP22a; WP25c after WP22b, WP25b; WP25d after WP25s; WP25e after M13, WP19b.
 <!-- /schedule:wp25 -->
 - [ ] 25.1 Spec `docs/spec/20-trails.md`: stops, pinning (markers, GPS zones, visual positioning if approved), the trail pack format, cards, labels, quizzes, the screen layer, publishing and safeguards. (C)
 - [ ] 25.2 **StoryStage Player** (0088): a play-only app for iPhone, iPad and Android, built from the same code with all creation features, the Prompter and the key store left out. It packages WP22.5's AR player (one shared player, 13 Dec 2026) and adds what trails need: it downloads a trail pack, recognises markers, triggers GPS zones, plays scenes with taps, choices, captions and audio, and works offline. App Store and Google Play privacy labels aim for "no data collected". (C; U publishes to the stores)
