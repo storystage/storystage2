@@ -10,7 +10,7 @@
    - The plugin runs the camera and tracking behind a see-through web view, where the stage draws the scene from the poses the plugin sends.
    - Chrome's WebXR stays, for the browser version on Android only. There, printed markers are found from the QR code in the page.
    - One contract in `@storystage/ar` hides the route, and one printed marker (a QR code inside a textured border) serves every route. Spec 11 section 3 has the details.
-2. **A reference Android phone for WP25.** Trail visitors use their own phones, so Android AR in the Player is tested on a real device, not left as "works where supported" (0042). The owner buys one mid-range phone from Google's ARCore list before the trails spike. Android tablets in AR design mode stay as 0042 says until the schools' answers (1.11).
+2. **A reference Android phone for WP25.** Trail visitors use their own phones, so Android AR in the Player is tested on a real device, not left as "works where supported" (0042). The owner had already bought an Android phone (told S1 on 13 Dec 2026); spike 1.9 first checks it is on Google's ARCore list (Google Play Services for AR installs and runs). Android tablets in AR design mode stay as 0042 says until the schools' answers (1.11).
 3. **S8 builds the Android ARCore plugin**, as it already writes the apps' Kotlin plugins and runs the trails spike. S1 writes the contract and the iPad plugin, and reviews S8's plugin.
 4. **Spike 1.9 tests the contract** after the launch and before WP21, as schedule item WP21s. It is widened to:
    - both platforms;
