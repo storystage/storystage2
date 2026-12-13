@@ -42,10 +42,11 @@ const plan = (text: string) => {
 describe('the real schedule', () => {
   const s = schedule(plan(real));
 
-  it('gives the workplan dates: release candidate week 18.5, pilot ends week 24.5', () => {
+  it('gives the workplan dates: release candidate week 18.5, pilot ends week 24.5, trails done week 40.5', () => {
     expect(s.rc).toBe(18.5);
     expect(s.pilotEnd).toBe(24.5);
-    expect(s.end).toBe(29.5);
+    // The Trails lane (WP25, M14) ends the whole plan (13 Dec 2026).
+    expect(s.end).toBe(40.5);
   });
 
   it('has the critical path in workplan section 5a', () => {
@@ -65,9 +66,9 @@ describe('the real schedule', () => {
     for (let i = 1; i < caps.length; i++) expect(caps[i]).toBeGreaterThanOrEqual(caps[i - 1]!);
   });
 
-  it('puts every item except the release candidate and the launch under a section 6 heading', () => {
+  it('puts every item except the milestones (release candidate, launch, M13, M14) under a section 6 heading', () => {
     const orphans = [...s.items.keys()].filter((id) => !sectionOf(id));
-    expect(orphans).toEqual(['RC', 'LAUNCH']);
+    expect(orphans).toEqual(['RC', 'LAUNCH', 'M13', 'M14']);
   });
 });
 
