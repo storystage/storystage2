@@ -43,6 +43,7 @@ bases:
   story starters: S1's estimate (2 Dec 2026) for decisions 0080 and 0081 (16.10), split between S1 and S3 on 3 Dec, six short productions from Backstage with storyboards, real blocks, films and starter files, from how long the examples and use cases took.
   starter list: S5's estimate (3 Dec 2026) for decision 0081, a New film dialog offering a blank film and the six bundled starters, opened as Open a copy… opens a file, and half a day to check all six once they land.
   shared player: S1's estimate (13 Dec 2026) for the owner's choice of 13 Dec, on S1's card, that the StoryStage Player packages WP22.5's AR player rather than building its own, leaving the app itself, markers, GPS zones and downloading a trail pack, 3 weeks where the planning chat said 4.
+  native AR: S1's estimate (13 Dec 2026) for decision 0092, a native ARCore plugin on Android as well as the ARKit plugin on iPad, from the size of the apps' other native plugins; not yet checked against anything built.
   trails plan: The owner's planning chat in Claude, 13 Dec 2026 (decisions 0087 to 0091), estimates in weeks for one lane; not yet checked against anything built.
   Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
 
@@ -652,13 +653,27 @@ items:
     weeks: 6
     basis: first plan
     after: [WP4a, WP8, RC]
+  - id: WP21s
+    label: 'AR spike 1.9: the AR contract, ARKit and ARCore prototypes, markers, recording'
+    lane: AR and trails
+    who: C+U
+    weeks: 3
+    basis: native AR
+    after: [WP1, WP5a, LAUNCH]
   - id: WP21
     label: AR design mode
     lane: AR and trails
     who: C+U
     weeks: 6
     basis: first plan
-    after: [WP1, WP5a, WP8, WP15a, RC]
+    after: [WP21s, WP8, WP15a, RC]
+  - id: WP21a
+    label: Android ARCore plugin (21.2)
+    lane: AR and trails
+    who: C+U
+    weeks: 3
+    basis: native AR
+    after: [WP21s]
   - id: WP22a
     label: 'AR baker and AR pack export: GLB, USDZ, page, QR (22.1–22.4)'
     lane: AR and trails
@@ -672,7 +687,7 @@ items:
     who: C
     weeks: 3
     basis: first plan
-    after: [WP22a, WP21, WP11b, WP10a]
+    after: [WP22a, WP21, WP21a, WP11b, WP10a]
   - id: WP22c
     label: Mixed-reality film and safeguards (22.8, 22.9)
     lane: AR and trails
@@ -747,7 +762,7 @@ items:
     who: C+U
     weeks: 3
     basis: shared player
-    after: [WP25s, WP22b, WP15b]
+    after: [WP25s, WP22b, WP21a, WP15b]
   - id: WP25b
     label: Trail editor and trail pack (25.4)
     lane: AR and trails
@@ -798,7 +813,7 @@ sessions:
     brief: S1-platform-quality.md
     area: Platform and quality
     first_release: [WP0, WP1, WP18a, WP11a, WP23a, WP14b, WP18b, WP23e, WP16d]
-    later: [WP23f, WP23g, WP21, WP22b, WP25a, WP25e]
+    later: [WP23f, WP23g, WP21s, WP21, WP22b, WP25a, WP25e]
   S2:
     brief: S2-language-runtime-screening.md
     area: Language, runtime and Screening room
@@ -833,7 +848,7 @@ sessions:
     brief: S8-apps-security-class-setup.md
     area: Apps, security and class set-up
     first_release: [WP15a, WP0s, WP15k, WP24a, WP15b, WP24b, WP15c]
-    later: [WP25s, WP22c]
+    later: [WP21a, WP25s, WP22c]
   D:
     brief: D-documents.md
     area: 'Documents: curriculum, legal, privacy, website'

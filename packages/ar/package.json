@@ -2,7 +2,7 @@
   "name": "@storystage/ar",
   "version": "0.0.0",
   "private": true,
-  "description": "AR placement and playback: WebXR (Android), bridge to the native ARKit plugin (iPad), recording.",
+  "description": "AR placement and playback: one contract over the native ARKit (iPad, iPhone) and ARCore (Android) plugins and WebXR (Chrome on Android), printed markers, recording (spec 11, 0092).",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
