@@ -24,7 +24,7 @@ as_of: 2026-12-05
 
 # Lanes for strands that start only after the release candidate; their slack is measured to the
 # end of the whole plan rather than the end of the pilot.
-later_lanes: [Beyond, AR, Projection]
+later_lanes: [Beyond, AR, Projection, Trails]
 
 # Workplan 5a "How many lanes?": the caps to simulate, and the one recommended.
 lane_caps: [9, 8, 6, 5, 4]
@@ -42,6 +42,7 @@ bases:
   website build: D's estimate (2 Dec 2026) for decision 0079 (19.9–19.11), most of the site already built and live by 2 Dec, so about four days for the policy pages and the privacy notice and DPIA updates, then the owner's reviews one page at a time as each lands (2 weeks, revised from 2.5).
   story starters: S1's estimate (2 Dec 2026) for decisions 0080 and 0081 (16.10), split between S1 and S3 on 3 Dec, six short productions from Backstage with storyboards, real blocks, films and starter files, from how long the examples and use cases took.
   starter list: S5's estimate (3 Dec 2026) for decision 0081, a New film dialog offering a blank film and the six bundled starters, opened as Open a copy… opens a file, and half a day to check all six once they land.
+  trails plan: The owner's planning chat in Claude, 13 Dec 2026 (decisions 0087 to 0091), estimates in weeks for one lane; not yet checked against anything built.
   Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
 
 items:
@@ -731,6 +732,63 @@ items:
     weeks: 1.5
     basis: Deep Space room
     after: [WP23f]
+
+  - id: WP25s
+    label: 'AR trails spike: markers, GPS zones, App Clip (25.1, 25.3)'
+    lane: Trails
+    who: C+U
+    weeks: 2
+    basis: trails plan
+    after: [WP21, WP22a]
+  - id: WP25a
+    label: StoryStage Player for iPhone, iPad and Android (25.2)
+    lane: Trails
+    who: C+U
+    weeks: 4
+    basis: trails plan
+    after: [WP25s, WP22b, WP15b]
+  - id: WP25b
+    label: Trail editor and trail pack (25.4)
+    lane: Trails
+    who: C
+    weeks: 3
+    basis: trails plan
+    after: [WP25s, WP22a]
+  - id: WP25c
+    label: 'Cards, labels, stops, quizzes, screen layer (25.5–25.8)'
+    lane: Trails
+    who: C
+    weeks: 4
+    basis: trails plan
+    after: [WP25a, WP25b]
+  - id: WP25d
+    label: 'Accessibility, publishing option A, public-trail rules, DPIA (25.9–25.11)'
+    lane: Trails
+    who: C+U
+    weeks: 2
+    basis: trails plan
+    after: [WP25c]
+  - id: M13
+    label: 'M13 Trails and the Player (release 2)'
+    lane: Trails
+    who: —
+    weeks: 0
+    basis: trails plan
+    after: [WP25d]
+  - id: WP25e
+    label: 'Trails directory on storystage.org (25.12–25.15)'
+    lane: Trails
+    who: C+U
+    weeks: 3
+    basis: trails plan
+    after: [M13, WP19b]
+  - id: M14
+    label: 'M14 Trails directory (upgrade)'
+    lane: Trails
+    who: —
+    weeks: 0
+    basis: trails plan
+    after: [WP25e]
 
 # The session roster (handover/README.md): each session works its items one at a time, in this
 # order; `later` items start after the release candidate.

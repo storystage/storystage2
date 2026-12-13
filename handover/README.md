@@ -29,7 +29,7 @@ Everything Claude Code needs to build StoryStage 2, split so that parallel sessi
 
 Eight code sessions plus one documents session. Each owns its own packages, so sessions rarely touch the same files.
 <!-- schedule:roster-summary -->
-With this split the schedule is later than the workplan: **release candidate week 24 (5 Apr 2027), pilot ends week 30 (17 May 2027)**, later strands done by week 39.5 (22 Jul 2027).
+With this split the schedule is later than the workplan: **release candidate week 24 (5 Apr 2027), pilot ends week 30 (17 May 2027)**, later strands done by week 50.5 (8 Oct 2027).
 <!-- /schedule:roster-summary -->
 
 <!-- schedule:roster -->
