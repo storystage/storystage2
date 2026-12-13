@@ -11,6 +11,8 @@
 3. **An App Clip spike for iPhone and iPad (WP25.3):** a visitor opens the Player from a stop's QR or App Clip code without installing it. Codes scanned in the world have a small size limit (reported at about 15 MB), so the clip downloads each scene after it opens.
 4. **Android has no install-free route** (the change set notes that Google Play Instant closed in December 2025): Android visitors install the Player, or use the AR pack's no-app fallback (Scene Viewer), which isn't pinned to the spot and has no taps or branching.
 5. The StoryStage apps keep their own AR modes (WP21, WP22); the Player is how the public, who won't install a creation app, watch.
+6. **One player** (the owner's card, 13 Dec 2026): WP22.5 builds the AR player once, as a shared part, and the Player app packages it, adding the app itself, markers, GPS zones and downloading a trail pack. WP25a is estimated at 3 weeks rather than 4. WP22's formats table lists the Player.
+7. **S1 leads WP25** (the owner's card, 13 Dec 2026), as it already owns `packages/ar` and the AR player; S5 builds the trail editor, S6 the cards, labels, stops and quizzes, and S8 the store listings. The schedule shows WP21, WP22 and WP25 as one strand, "AR and trails".
 
 ## Options set aside (S1's reading of the change set)
 
