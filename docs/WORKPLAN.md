@@ -1062,6 +1062,8 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 <!-- schedule:wp20 -->
 **Schedule items** (`tools/plan/schedule.yaml`): WP20 after WP4a, WP8, RC.
 <!-- /schedule:wp20 -->
+**The website article:** [From StoryStage to Unreal Engine](https://storystage.org/resources/storystage-and-unreal-engine/), the teachers' page on storystage.org (19b; checked against Epic's documentation on 6 Dec 2026), explains what carries over from StoryStage to Unreal. It describes no export yet. WP20 builds on it, and updates it as WP20 completes (20.7) (the owner, 13 Dec 2026).
+
 **Not in scope:** Export to Roblox (decided 18 October 2026). Roblox Studio is in the benchmark (design doc, section 2), and two of its ideas are adapted in 13.9 and 11.6.
 - [ ] 20.1 "Under the hood" view: in the text view and teacher notes, each block can show the industry concept it stands for (for example, `walk to` uses a navigation mesh; `play animation` is like an Unreal montage). (C)
 - [ ] 20.2 **Export to Unreal:** export a production's models (glTF) and its scene-exchange file (`16-scene-exchange.md`, produced by the baker in 22.2) that an Unreal project can import into a level and a Sequencer sequence. Built as a small open-source Unreal plugin, tested with a free Unreal licence. (C)
@@ -1069,8 +1071,16 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [ ] 20.4 **Pathway guide:** steps from StoryStage blocks to the text view to Python (KS3 and GCSE, 16.8), then on to Unreal Blueprints and C++ (and Unity C#), matched to the curriculum mapping (WP16) and to UK qualifications and careers in games and screen. (C drafts; U reviews with teachers and industry contacts)
 - [ ] 20.5 **MetaHuman trial:** simplify one MetaHuman (lowest built-in level of detail, then meshoptimizer or glTF-Transform), with hair as cards and a reduced face. Measure it on the reference devices. Adopt only if it holds 30 fps and the licence terms suit a children's product. (C; U decides)
 - [ ] 20.6 **Export to Unity** through the same scene description, with models through glTF (Unity's glTFast package) and humanoids already in Unity's bone naming via VRM. (C)
+- [ ] 20.7 **Update the website article** [From StoryStage to Unreal Engine](https://storystage.org/resources/storystage-and-unreal-engine/) as WP20 completes:
+    - add Export to Unreal (20.2) and the Unreal plugin, with how to open a production in a level and Sequencer;
+    - add Godot and Unity (20.3, 20.6), which the article doesn't cover yet;
+    - link the pathway guide (20.4) and the "Under the hood" view (20.1);
+    - add the MetaHuman decision (20.5);
+    - check its Unreal facts again (UE6, Blueprints and Verse, and whether the ODYSSEY plugin supports UE6) and its date.
 
-**Done when:** a StoryStage production opens in Unreal and Unity with its models and timing, the pathway guide is published, and the MetaHuman trial has a recorded decision.
+    (C drafts with D; U publishes)
+
+**Done when:** a StoryStage production opens in Unreal and Unity with its models and timing, the pathway guide is published, the MetaHuman trial has a recorded decision, and the website article on Unreal is updated with all of these (20.7).
 
 ### WP21: AR design mode
 **Objective:** let learners place their set on a real table or floor through a tablet camera, check camera angles by walking round it, and rehearse in the room.
