@@ -740,9 +740,9 @@ items:
     who: C+U
     weeks: 2
     basis: trails plan
-    after: [WP21, WP22a]
+    after: [RC]
   - id: WP25a
-    label: StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player (25.2)
+    label: StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player, with its screen layer (25.2, 25.8)
     lane: AR and trails
     who: C+U
     weeks: 3
@@ -756,26 +756,26 @@ items:
     basis: trails plan
     after: [WP25s, WP22a]
   - id: WP25c
-    label: 'Cards, labels, stops, quizzes, screen layer (25.5–25.8)'
+    label: 'Cards, labels, stops, quizzes, the non-AR route (25.5–25.7, 25.9)'
     lane: AR and trails
     who: C
     weeks: 4
     basis: trails plan
-    after: [WP25a, WP25b]
+    after: [WP22b, WP25b]
   - id: WP25d
-    label: 'Accessibility, publishing option A, public-trail rules, DPIA (25.9–25.11)'
+    label: 'Hosting guide (option A), public-trail rules, DPIA (25.10, 25.11)'
     lane: AR and trails
     who: C+U
     weeks: 2
     basis: trails plan
-    after: [WP25c]
+    after: [WP25s]
   - id: M13
     label: 'M13 Trails and the Player (release 2)'
     lane: AR and trails
     who: —
     weeks: 0
     basis: trails plan
-    after: [WP25d]
+    after: [WP25a, WP25c, WP25d]
   - id: WP25e
     label: 'Trails directory on storystage.org (25.12–25.15)'
     lane: AR and trails
@@ -798,7 +798,7 @@ sessions:
     brief: S1-platform-quality.md
     area: Platform and quality
     first_release: [WP0, WP1, WP18a, WP11a, WP23a, WP14b, WP18b, WP23e, WP16d]
-    later: [WP23f, WP23g, WP21, WP22b, WP22c, WP25s, WP25a, WP25d, WP25e]
+    later: [WP23f, WP23g, WP21, WP22b, WP25a, WP25e]
   S2:
     brief: S2-language-runtime-screening.md
     area: Language, runtime and Screening room
@@ -833,9 +833,9 @@ sessions:
     brief: S8-apps-security-class-setup.md
     area: Apps, security and class set-up
     first_release: [WP15a, WP0s, WP15k, WP24a, WP15b, WP24b, WP15c]
-    later: []
+    later: [WP25s, WP22c]
   D:
     brief: D-documents.md
     area: 'Documents: curriculum, legal, privacy, website'
     first_release: [WP17a, WP16a, WP16b, WP19a, WP17b, WP16c, WP19b]
-    later: []
+    later: [WP25d]
