@@ -309,6 +309,8 @@ One production can reach an audience four ways, and each teaches something diffe
 | **AR for audiences** | Watch a production as a tabletop or life-size play in the StoryStage apps; an AR pack (GLB for Android, USDZ for iPad, a web page and QR codes) that opens without StoryStage; a mixed-reality film | WP22 |
 | **Projection mapping** | Stage a production on a real object, preview it with virtual projectors, project it in class, and export it for Pixera (or the free MapMap) | WP23 |
 | **Pathway to industry tools** | "Under the hood" names in the text view; export to Unreal, Unity and Godot; a pathway guide to UK games, screen and live-event careers | WP20 |
+| **AR trails and the Player** (release 2) | Productions pinned to places with printed markers, then GPS zones; built in a trail editor with cards, labels, quizzes and a non-AR route; watched offline in the StoryStage Player, a play-only app for iPhone, iPad and Android; the venue or school hosts the trail pack | WP25 (M13) |
+| **Trails directory** (upgrade after M13) | A curated list of approved public trails on storystage.org, with editorial review, a consent check and takedown within 5 working days; the packs stay on the venues' websites | WP25.12–25.15 (M14) |
 
 **Limits worth knowing:** Google's Scene Viewer plays only a model's first animation and works best under about 10 MB; Pixera runs only on Windows with an NVIDIA graphics card, and its project file format isn't published, so Export to Pixera is a guided step in the Windows app that builds the show through Pixera's API, with a one-page operator guide (0072).
 
@@ -316,7 +318,7 @@ One production can reach an audience four ways, and each teaches something diffe
 
 *[Diagram: StoryStage 2 roadmap · 4 releases. Not exported; see slide 10 of `docs/slides/StoryStage-architecture.pptx` and workplan section 6b.]*
 
-**AR trails** (release 2) pin productions to places: a history trail round the school grounds, or a museum or heritage-site trail. Visitors find a printed marker or reach a location and the scene plays there. They start in the apps (browsers can't yet track images), markers come before GPS, and location is checked on the device only, never stored or shared.
+**AR trails** (release 2, M13; decisions 0087–0091) pin productions to places: a history trail round the school grounds, or a museum or heritage-site trail. Visitors find a printed marker or reach a location and the scene plays there. Markers come first, then GPS zones; visual positioning (Google's or Apple's) only if the DPIA accepts it, because it sends what the camera sees away to be matched. Learners build trails in a trail editor with spatial cards, world-locked labels, arrival and tap events and quizzes (nothing stored); the public watches them offline in the **StoryStage Player**, a play-only app for iPhone, iPad and Android with no Prompter, key or editing (an App Clip is tried for iPhone and iPad). Every trail has a non-AR route. The venue or school hosts its trail pack on its own website: there is still no StoryStage server. Public trails sit only at public places or partner venues, never on school grounds, with parental consent for children's work. **The trails directory** on storystage.org follows as an upgrade (M14): approved partner trails listed, reviewed by Andrew Dakers, with takedown within 5 working days of a credible concern.
 
 **To consider for StoryStage 2.1 (release 1.1): a soundtrack.** Should learners be able to import, or create, music and sound effects for their scenes? Questions to settle first:
 
@@ -329,11 +331,11 @@ One production can reach an audience four ways, and each teaches something diffe
 
 On estimated durations, with about eight Claude Code sessions in parallel, the release candidate is ready on 26 Feb 2027 and the pilot ends on 9 Apr 2027. Week 0 is Monday 19 Oct 2026. The estimates are rough; `schedule.py` regenerates the dates as real durations are measured.
 
-- **26 work packages, 13 milestone gates (M0 to M12).** Milestones are gates, not phases: each work package starts as soon as its own dependencies are done, so several milestones are in progress at once.
+- **27 work packages, 15 milestone gates (M0 to M14).** WP25 (trails and the Player, 13 Dec 2026) adds M13 (release 2) and M14 (the trails directory, an upgrade after it). Milestones are gates, not phases: each work package starts as soon as its own dependencies are done, so several milestones are in progress at once.
 - **Contracts and a threat model first.** Shared interfaces and stub packages (WP0.8), including a fake stage and the editor contract, let the runtime, Story API, Storyboard, Prompter and both editors start without waiting for each other; the threat model (WP0.9) comes before any file import or key handling.
 - **Critical path:** repository and contracts, spikes, stage core, Story API blocks, Production stage, storyboard links and story coach, gate tests, release candidate, pilot. A slip anywhere on it moves the release; everything else has slack.
 - **Long lead times start on day one:** classroom observation, the CMU and EA letters, the storybook-cast commission, interface mock-ups, curriculum mapping, code signing and app-store accounts.
-- **Later strands wait:** AR, projection mapping and the pathway start after the release candidate and finish by about 13 May 2027, for release 1.1.
+- **Later strands wait:** AR, projection mapping and the pathway start after the release candidate and finish by about 13 May 2027, for release 1.1. Trails and the Player (WP25) follow the AR work, for release 2 (M13), with the trails directory as an upgrade after it (M14); workplan section 5a has their dates.
 - **Capacity is measured, not assumed:** the first two weeks record actual durations and your review hours, and the plan is recalibrated at M1. Parallel sessions run in the cloud, not on the 4 GB development PC.
 
 | Parallel sessions | Release candidate | Pilot ends |
@@ -345,7 +347,7 @@ On estimated durations, with about eight Claude Code sessions in parallel, the r
 
 More than eight sessions doesn't help: the dependencies set the pace. Your reviews and decisions are the real limit, so six may be the practical choice. A six-week pilot from late February runs into the Easter holidays; either allow for the break or start in the summer term.
 
-*[Diagram: Milestone gates by earliest date · 13 gates. Not exported; see `docs/slides/StoryStage2-gantt.pptx` and workplan section 5a.]*
+*[Diagram: Milestone gates by earliest date · 15 gates (M0 to M14) and the launch. Not exported; see `docs/slides/StoryStage2-gantt.pptx` and workplan section 5a.]*
 
 The gates cluster in February because so much runs in parallel; the full work-package schedule is on the one-slide Gantt chart (StoryStage2-gantt.pptx).
 

@@ -24,7 +24,7 @@ as_of: 2026-12-05
 
 # Lanes for strands that start only after the release candidate; their slack is measured to the
 # end of the whole plan rather than the end of the pilot.
-later_lanes: [Beyond, AR, Projection]
+later_lanes: [Beyond, AR and trails, Projection]
 
 # Workplan 5a "How many lanes?": the caps to simulate, and the one recommended.
 lane_caps: [9, 8, 6, 5, 4]
@@ -42,6 +42,8 @@ bases:
   website build: D's estimate (2 Dec 2026) for decision 0079 (19.9–19.11), most of the site already built and live by 2 Dec, so about four days for the policy pages and the privacy notice and DPIA updates, then the owner's reviews one page at a time as each lands (2 weeks, revised from 2.5).
   story starters: S1's estimate (2 Dec 2026) for decisions 0080 and 0081 (16.10), split between S1 and S3 on 3 Dec, six short productions from Backstage with storyboards, real blocks, films and starter files, from how long the examples and use cases took.
   starter list: S5's estimate (3 Dec 2026) for decision 0081, a New film dialog offering a blank film and the six bundled starters, opened as Open a copy… opens a file, and half a day to check all six once they land.
+  shared player: S1's estimate (13 Dec 2026) for the owner's choice of 13 Dec, on S1's card, that the StoryStage Player packages WP22.5's AR player rather than building its own, leaving the app itself, markers, GPS zones and downloading a trail pack, 3 weeks where the planning chat said 4.
+  trails plan: The owner's planning chat in Claude, 13 Dec 2026 (decisions 0087 to 0091), estimates in weeks for one lane; not yet checked against anything built.
   Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
 
 items:
@@ -652,28 +654,28 @@ items:
     after: [WP4a, WP8, RC]
   - id: WP21
     label: AR design mode
-    lane: AR
+    lane: AR and trails
     who: C+U
     weeks: 6
     basis: first plan
     after: [WP1, WP5a, WP8, WP15a, RC]
   - id: WP22a
     label: 'AR baker and AR pack export: GLB, USDZ, page, QR (22.1–22.4)'
-    lane: AR
+    lane: AR and trails
     who: C
     weeks: 4
     basis: first plan
     after: [WP6, WP8, WP11a, RC]
   - id: WP22b
     label: AR player, AR staging, Export for AR (22.5–22.7)
-    lane: AR
+    lane: AR and trails
     who: C
     weeks: 3
     basis: first plan
     after: [WP22a, WP21, WP11b, WP10a]
   - id: WP22c
     label: Mixed-reality film and safeguards (22.8, 22.9)
-    lane: AR
+    lane: AR and trails
     who: C+U
     weeks: 2
     basis: first plan
@@ -732,6 +734,63 @@ items:
     basis: Deep Space room
     after: [WP23f]
 
+  - id: WP25s
+    label: 'AR trails spike: markers, GPS zones, App Clip (25.1, 25.3)'
+    lane: AR and trails
+    who: C+U
+    weeks: 2
+    basis: trails plan
+    after: [WP21, WP22a]
+  - id: WP25a
+    label: StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player (25.2)
+    lane: AR and trails
+    who: C+U
+    weeks: 3
+    basis: shared player
+    after: [WP25s, WP22b, WP15b]
+  - id: WP25b
+    label: Trail editor and trail pack (25.4)
+    lane: AR and trails
+    who: C
+    weeks: 3
+    basis: trails plan
+    after: [WP25s, WP22a]
+  - id: WP25c
+    label: 'Cards, labels, stops, quizzes, screen layer (25.5–25.8)'
+    lane: AR and trails
+    who: C
+    weeks: 4
+    basis: trails plan
+    after: [WP25a, WP25b]
+  - id: WP25d
+    label: 'Accessibility, publishing option A, public-trail rules, DPIA (25.9–25.11)'
+    lane: AR and trails
+    who: C+U
+    weeks: 2
+    basis: trails plan
+    after: [WP25c]
+  - id: M13
+    label: 'M13 Trails and the Player (release 2)'
+    lane: AR and trails
+    who: —
+    weeks: 0
+    basis: trails plan
+    after: [WP25d]
+  - id: WP25e
+    label: 'Trails directory on storystage.org (25.12–25.15)'
+    lane: AR and trails
+    who: C+U
+    weeks: 3
+    basis: trails plan
+    after: [M13, WP19b]
+  - id: M14
+    label: 'M14 Trails directory (upgrade)'
+    lane: AR and trails
+    who: —
+    weeks: 0
+    basis: trails plan
+    after: [WP25e]
+
 # The session roster (handover/README.md): each session works its items one at a time, in this
 # order; `later` items start after the release candidate.
 sessions:
@@ -739,7 +798,7 @@ sessions:
     brief: S1-platform-quality.md
     area: Platform and quality
     first_release: [WP0, WP1, WP18a, WP11a, WP23a, WP14b, WP18b, WP23e, WP16d]
-    later: [WP23f, WP23g, WP21, WP22b, WP22c]
+    later: [WP23f, WP23g, WP21, WP22b, WP22c, WP25s, WP25a, WP25d, WP25e]
   S2:
     brief: S2-language-runtime-screening.md
     area: Language, runtime and Screening room
@@ -759,12 +818,12 @@ sessions:
     brief: S5-studio-interface.md
     area: Studio interface
     first_release: [WP12a, WP12b, WP10a, WP7, WP10b, WP10c, WP7p, WP7v, WP7s, WP7d, WP12c, WP16e]
-    later: [WP23c]
+    later: [WP23c, WP25b]
   S6:
     brief: S6-story-api-spec-tiles-import.md
     area: Story API spec, Tile editor and Alice import
     first_release: [WP4a, WP4d, WP7c, WP9a, WP9b, WP7t]
-    later: []
+    later: [WP25c]
   S7:
     brief: S7-prompter-speech.md
     area: Prompter and speech

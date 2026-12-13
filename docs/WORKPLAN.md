@@ -2,7 +2,7 @@
 
 From the agreed design ([StoryStage Next Generation: Storyboards and Multi-Scene Productions](https://claude.ai/code/artifact/86ce9310-7262-4435-88c6-0819651ca9c7), decisions of 17 Oct 2026) to a product ready to pilot.
 
-- **Status:** agreed 17 Oct 2026; work starts immediately. Updated 18 Oct 2026: AR for audiences and distribution (WP22), the roadmap (section 6b, including AR trails), and the parallel delivery sequence (section 5a). Updated 18 Oct 2026 after the Visionaries and Code Bench board reviews: Linux dropped from the first release; later strands held until the release candidate; threat model (WP0.9), classroom ground truth (WP1.11), the teacher's journey and class set-up (WP24); a native policy enforcement point (15.2); versioning, rollback and scene-exchange contracts; a sharper editor study; milestone M12. Earlier the same day: the model gallery renamed **Backstage**, with Cast, Props, Set and Backdrops sections (WP3); two code editors in the first release with a study to choose between them (WP7, WP7c, WP19), and projection mapping with Export to Pixera (WP23).
+- **Status:** agreed 17 Oct 2026; work starts immediately. Updated 18 Oct 2026: AR for audiences and distribution (WP22), the roadmap (section 6b, including AR trails), and the parallel delivery sequence (section 5a). Updated 18 Oct 2026 after the Visionaries and Code Bench board reviews: Linux dropped from the first release; later strands held until the release candidate; threat model (WP0.9), classroom ground truth (WP1.11), the teacher's journey and class set-up (WP24); a native policy enforcement point (15.2); versioning, rollback and scene-exchange contracts; a sharper editor study; milestone M12. Updated 13 Dec 2026 (0087–0091): AR trails, the StoryStage Player and a trails directory on storystage.org (WP25, M13, M14). Earlier on 18 Oct: the model gallery renamed **Backstage**, with Cast, Props, Set and Backdrops sections (WP3); two code editors in the first release with a study to choose between them (WP7, WP7c, WP19), and projection mapping with Export to Pixera (WP23).
 - **Owner key:** **C** is Claude (Claude Code development sessions). **U** is the project owner (Andrew Dakers). U tasks are kept to the ones only a person can do.
 - **How to use this file:** copy it into the new repository as `docs/WORKPLAN.md`. Work through the work packages (WPs) in the parallel sequence of section 5a. Each pull request names its WP and task number and ticks the boxes it completes.
 
@@ -145,6 +145,10 @@ docs/
 | **M10 AR for audiences** | WP22 | A production plays in AR in the StoryStage apps; its AR pack opens on an Android phone and an iPad without StoryStage |
 | **M11 Projection mapping** | WP23 | A production is projected onto a model in a classroom from the desktop app, and Export to Pixera from the Windows app builds a working Pixera timeline |
 | **M12 Pilot complete** | WP19.7–19.8 | The pilot has run, feedback is triaged, and the code editor is chosen |
+| **M13 Trails and the Player** | WP25.1–25.11 | A five-stop trail, hosted by a venue, plays offline in the StoryStage Player on iPhone, iPad and Android (release 2) |
+| **M14 Trails directory** (upgrade) | WP25.12–25.15 | storystage.org lists approved public trails from partner venues, with review, consent and takedown working (after M13) |
+
+M13 is release 2; M14 is an upgrade after M13, once partner venues are publishing trails. WP25, M13 and M14 appear in every schedule, Gantt chart, RAG report and product roadmap (13 Dec 2026).
 
 Milestones are **gates, not phases**. Work does not wait for the previous milestone: each WP starts as soon as its own dependencies are met (section 5a), so several milestones are in progress at once. WP16 (curriculum mapping) and WP17 (legal and privacy) run alongside everything from the start. M8 to M11 start after the release candidate (only their spikes run earlier) and ship in release 1.1.
 
@@ -192,12 +196,12 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 5 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 50 of 79 items finished and 17 more started:
+**As of 5 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 50 of 85 items finished and 17 more started:
 
 - **Release candidate:** week 7.5 (10 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch, 18 Dec 2026 (0080):** forecast week 8.5 (18 Dec 2026), due 18 Dec 2026: on the day. What sets it: WP19b → LAUNCH.
 - **Pilot ends:** week 15 (1 Feb 2027). The plan says week 24.5 (9 Apr 2027).
-- **Later strands done:** week 18.5 (26 Feb 2027). The plan says week 29.5 (13 May 2027).
+- **Later strands done:** week 28.5 (7 May 2027). The plan says week 39.5 (22 Jul 2027).
 - **What now sets the pilot's end:** WP16c → WP19.
 
 Finished items keep their actual dates; started ones run for their estimate from their start, but end no sooner than half a week after the as-of date; the rest start when what they wait for has finished. The estimates themselves are still the first plan's, apart from items added since (their basis in `tools/plan/schedule.yaml` says whose): they're recalibrated at M1 (WP1.12), and dates the sessions haven't recorded aren't counted.
@@ -279,9 +283,9 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP5b | Stage extras: WebGPU, quality, scene picture, character machinery (5.6–5.8) | Stage | WP5a | 2 | wk 7.5 (10 Dec 2026) | 3 | started 8 Nov; ends about 7 Dec |
 | WP16c | KS1–KS2 teacher pack (16.9) | Curriculum and legal | WP16b | 3 | wk 8 (14 Dec 2026) | 7.5 | started 29 Nov; ends about 21 Dec |
 | WP8 | Scenes, running order, save and open (8.2–8.5) | Productions | WP8f, WP5a, WP6, WP0s | 3 | wk 8.5 (18 Dec 2026) | 2 | 0.1 (8 Nov) |
-| WP23a | Projection spike: surface bake renderer, Pixera build script (23.1, 23.2) | Projection | WP5a, WP6 | 2 | wk 8.5 (18 Dec 2026) | 13 | 2 (8–21 Nov) |
+| WP23a | Projection spike: surface bake renderer, Pixera build script (23.1, 23.2) | Projection | WP5a, WP6 | 2 | wk 8.5 (18 Dec 2026) | 23 | 2 (8–21 Nov) |
 | WP7 | Production stage and Code editor, Blockly option B | Interface | WP5a, WP6, WP12b, WP4b | 4 | wk 10.5 (1 Jan 2027) | **0 (critical)** | 1.4 (8–17 Nov) |
-| WP23e | MapMap spike: as well as, or instead of, Pixera (23.10) | Projection | WP23a | 1 | wk 10.5 (1 Jan 2027) | 13.5 | 0.1 (2 Dec) |
+| WP23e | MapMap spike: as well as, or instead of, Pixera (23.10) | Projection | WP23a | 1 | wk 10.5 (1 Jan 2027) | 23.5 | 0.1 (2 Dec) |
 | WP14b | Speak line and narration (14.3) | Prompter and speech | WP14a, WP4b | 3 | wk 10.5 (1 Jan 2027) | 3 | 3.6 (8 Nov–2 Dec) |
 | WP4c | Character actions, animation, faces (4.5, 4.6) | Stage | WP4b, WP5b, WP3c | 4 | wk 10.5 (1 Jan 2027) | 2 | 1 (8–14 Nov) |
 | WP11s | Sound: the Backstage shelf and importing sound files (11.7) | Backstage | WP3c, WP8 | 2 | wk 11.5 (7 Jan 2027) | 3 | 1.4 (21–30 Nov) |
@@ -305,17 +309,23 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP7d | The Pose panel's drag (7.16) | Interface | WP5d, WP7 | 0.5 | wk 15.5 (4 Feb 2027) | 2.5 | 0.1 (26 Nov) |
 | WP18b | Milestone gate tests and device runs (18.2, 18.3) | Foundations | WP7, WP7t, WP8, WP9b, WP10b, WP11b, WP13c, WP14b, WP4c, WP5b, WP15k, WP15b, WP24b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | started 12 Nov; ends about 7 Dec |
 | WP11c | Automatic check against the storyboard (11.6) | Screening room | WP10b, WP11b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | 1.9 (10–22 Nov) |
-| WP21 | AR design mode | AR | WP1, WP5a, WP8, WP15a, RC | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 10 Dec to 21 Jan |
-| WP22a | AR baker and AR pack export: GLB, USDZ, page, QR (22.1–22.4) | AR | WP6, WP8, WP11a, RC | 4 | wk 18.5 (26 Feb 2027) | 2 | forecast: 10 Dec to 7 Jan |
-| WP20 | Pathway: Unreal, Unity, Godot export; guide; MetaHuman trial | Beyond | WP4a, WP8, RC | 6 | wk 18.5 (26 Feb 2027) | 5 | forecast: 10 Dec to 21 Jan |
+| WP21 | AR design mode | AR and trails | WP1, WP5a, WP8, WP15a, RC | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 10 Dec to 21 Jan |
+| WP22a | AR baker and AR pack export: GLB, USDZ, page, QR (22.1–22.4) | AR and trails | WP6, WP8, WP11a, RC | 4 | wk 18.5 (26 Feb 2027) | 2 | forecast: 10 Dec to 7 Jan |
+| WP20 | Pathway: Unreal, Unity, Godot export; guide; MetaHuman trial | Beyond | WP4a, WP8, RC | 6 | wk 18.5 (26 Feb 2027) | 15 | forecast: 10 Dec to 21 Jan |
 | WP19 | Pilot in schools (19.3, 19.4) | Curriculum and legal | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 21 Dec to 1 Feb |
-| WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 5 | forecast: 10 Dec to 1 Jan |
-| WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 6.5 | forecast: 10 Dec to 1 Jan |
-| WP23c | Classroom projection: full-screen warped output (23.5) | Projection | WP23b, WP15a | 1.5 | wk 21.5 (18 Mar 2027) | 6.5 | forecast: 1 Jan to 11 Jan |
-| WP23d | Export for projection and Export to Pixera, flash check, guide (23.6–23.9) | Projection | WP23b, WP11a, WP11b | 3 | wk 21.5 (18 Mar 2027) | 5 | forecast: 1 Jan to 21 Jan |
-| WP23g | Deep Space room: wall and floor video export (23.12) | Projection | WP23f | 1.5 | wk 21.5 (18 Mar 2027) | 6.5 | forecast: 1 Jan to 11 Jan |
-| WP22b | AR player, AR staging, Export for AR (22.5–22.7) | AR | WP22a, WP21, WP11b, WP10a | 3 | wk 24.5 (9 Apr 2027) | **0 (critical)** | forecast: 21 Jan to 12 Feb |
-| WP22c | Mixed-reality film and safeguards (22.8, 22.9) | AR | WP22b | 2 | wk 27.5 (29 Apr 2027) | **0 (critical)** | forecast: 12 Feb to 26 Feb |
+| WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 15 | forecast: 10 Dec to 1 Jan |
+| WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 16.5 | forecast: 10 Dec to 1 Jan |
+| WP23c | Classroom projection: full-screen warped output (23.5) | Projection | WP23b, WP15a | 1.5 | wk 21.5 (18 Mar 2027) | 16.5 | forecast: 1 Jan to 11 Jan |
+| WP23d | Export for projection and Export to Pixera, flash check, guide (23.6–23.9) | Projection | WP23b, WP11a, WP11b | 3 | wk 21.5 (18 Mar 2027) | 15 | forecast: 1 Jan to 21 Jan |
+| WP23g | Deep Space room: wall and floor video export (23.12) | Projection | WP23f | 1.5 | wk 21.5 (18 Mar 2027) | 16.5 | forecast: 1 Jan to 11 Jan |
+| WP22b | AR player, AR staging, Export for AR (22.5–22.7) | AR and trails | WP22a, WP21, WP11b, WP10a | 3 | wk 24.5 (9 Apr 2027) | **0 (critical)** | forecast: 21 Jan to 12 Feb |
+| WP25s | AR trails spike: markers, GPS zones, App Clip (25.1, 25.3) | AR and trails | WP21, WP22a | 2 | wk 24.5 (9 Apr 2027) | 1 | forecast: 21 Jan to 4 Feb |
+| WP25b | Trail editor and trail pack (25.4) | AR and trails | WP25s, WP22a | 3 | wk 26.5 (23 Apr 2027) | 1 | forecast: 4 Feb to 26 Feb |
+| WP22c | Mixed-reality film and safeguards (22.8, 22.9) | AR and trails | WP22b | 2 | wk 27.5 (29 Apr 2027) | 10 | forecast: 12 Feb to 26 Feb |
+| WP25a | StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player (25.2) | AR and trails | WP25s, WP22b, WP15b | 3 | wk 27.5 (29 Apr 2027) | **0 (critical)** | forecast: 12 Feb to 4 Mar |
+| WP25c | Cards, labels, stops, quizzes, screen layer (25.5–25.8) | AR and trails | WP25a, WP25b | 4 | wk 30.5 (21 May 2027) | **0 (critical)** | forecast: 4 Mar to 1 Apr |
+| WP25d | Accessibility, publishing option A, public-trail rules, DPIA (25.9–25.11) | AR and trails | WP25c | 2 | wk 34.5 (18 Jun 2027) | **0 (critical)** | forecast: 1 Apr to 15 Apr |
+| WP25e | Trails directory on storystage.org (25.12–25.15) | AR and trails | M13, WP19b | 3 | wk 36.5 (2 Jul 2027) | **0 (critical)** | forecast: 15 Apr to 7 May |
 
 <!-- /schedule:dependency-table -->
 
@@ -419,11 +429,19 @@ gantt
     WP23c Classroom projection - full-screen warped output :WP23c, 2027-03-18, 10d
     WP23d Export for projection and Export to Pixera, flash check, guide :WP23d, 2027-03-18, 21d
     WP23g Deep Space room - wall and floor video export :WP23g, 2027-03-18, 10d
-    section AR
+    section AR and trails
     WP21 AR design mode :crit, WP21, 2027-02-26, 42d
     WP22a AR baker and AR pack export - GLB, USDZ, page, QR :WP22a, 2027-02-26, 28d
     WP22b AR player, AR staging, Export for AR :crit, WP22b, 2027-04-09, 21d
-    WP22c Mixed-reality film and safeguards :crit, WP22c, 2027-04-29, 14d
+    WP25s AR trails spike - markers, GPS zones, App Clip :WP25s, 2027-04-09, 14d
+    WP25b Trail editor and trail pack :WP25b, 2027-04-23, 21d
+    WP22c Mixed-reality film and safeguards :WP22c, 2027-04-29, 14d
+    WP25a StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player :crit, WP25a, 2027-04-29, 21d
+    WP25c Cards, labels, stops, quizzes, screen layer :crit, WP25c, 2027-05-21, 28d
+    WP25d Accessibility, publishing option A, public-trail rules, DPIA :crit, WP25d, 2027-06-18, 14d
+    M13 Trails and the Player :milestone, crit, M13, 2027-07-02, 0d
+    WP25e Trails directory on storystage.org :crit, WP25e, 2027-07-02, 21d
+    M14 Trails directory :milestone, crit, M14, 2027-07-22, 0d
     section Beyond
     WP20 Pathway - Unreal, Unity, Godot export; guide; MetaHuman trial :WP20, 2027-02-26, 42d
 ```
@@ -1099,6 +1117,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 | Format | Opens on | Keeps | Limits |
 |---|---|---|---|
 | `.storystage` in StoryStage (play-only) | Android: the Android app, or the browser version in Chrome (WebXR); iPad: the iOS app (ARKit plugin, WP21.3). Other devices: on screen only | Everything: interactivity, branching, all scenes, voices, captions | Needs StoryStage, or Chrome on Android |
+| **StoryStage Player** (play-only app, WP25, 0088) | iPhone, iPad and Android phones and tablets | Everything, as in StoryStage, from the same player (22.5) | Release 2; the app is installed (on iPhone and iPad an App Clip may open it without installing, 25.3) |
 | **AR pack** (zip) | Android: one GLB per scene in Google's Scene Viewer; iPad and iPhone: one USDZ per scene in Apple's AR Quick Look; a model-viewer web page (Apache-2.0) linking them; a printable QR sheet | Cast, set, baked animation, sound, credits | Linear only, no taps; each scene a looping clip. Scene Viewer plays only the first animation, needs an HTTPS link, and recommends at most about 10 MB and 100,000 triangles; no morph targets |
 | **Mixed-reality film** (MP4) | Anything | A recorded performance | Not 3D; shows the real room and possibly people |
 | Headsets (Quest browser, Vision Pro) | Later (section 6b) | As for `.storystage`, through WebXR | Few schools have them |
@@ -1113,7 +1132,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
     - zipped, for the school to host or share. No StoryStage server.
 
     (C)
-- [ ] 22.5 **Player AR mode:** "Watch in AR" for a whole production in the StoryStage apps and the browser version on Android. Tabletop by default, life-size as an option, scene changes as set changes, taps and branching working, captions on. Reuses WP21's placement. (C)
+- [ ] 22.5 **Player AR mode:** "Watch in AR" for a whole production in the StoryStage apps and the browser version on Android. Tabletop by default, life-size as an option, scene changes as set changes, taps and branching working, captions on. Reuses WP21's placement. It is built as one shared player, which the StoryStage Player (25.2) packages too, rather than a second player for trails (13 Dec 2026). (C)
 - [ ] 22.6 **AR staging:** a per-scene AR setting in the Storyboard and the Production stage (stage size, audience front, tabletop or life-size), and a "theatre view" preview from audience positions next to the camera's shots. (C)
 - [ ] 22.7 **Export for distribution** in the Screening room offers MP4, AR pack and, when allowed, mixed-reality film, with a size check against the budgets before export. (C)
 - [ ] 22.8 **Mixed-reality film:** record the AR performance with the camera background to MP4 on the device. Off by default; a teacher setting (`ar.recording`) turns it on; a reminder about filming people appears before recording. Never sent to the Prompter. (C)
@@ -1220,6 +1239,41 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 
 **Done when:** in a test with 30 devices, a teacher sets up a class in under 15 minutes, every pupil reopens their own production next lesson and no one else's, the chosen Prompter route works within its caps, and the study logs export.
 
+### WP25: Trails and the Player (release 2)
+**Objective:** productions pinned to places, watched by learners and the public, with the information and interaction a trail needs, and a simple, private way to publish them.
+**Depends on:** WP22 (player AR mode, AR pack, safeguards), WP21 (placement), WP15 (apps, stores, policy), WP17.3 (DPIA); the AR trails spike (section 6b). Scheduled in section 5a in the AR and trails lane, after release 1.1's AR work; planned for release 2 (0087–0091). S1 leads (13 Dec 2026): the spike, the Player, publishing and the directory; S5 builds the trail editor (25.4) and S6 the cards, labels, stops and quizzes (25.5–25.8), with S8 for the store listings.
+<!-- schedule:wp25 -->
+**Schedule items** (`tools/plan/schedule.yaml`): WP25s after WP21, WP22a; WP25a after WP25s, WP22b, WP15b; WP25b after WP25s, WP22a; WP25c after WP25a, WP25b; WP25d after WP25c; WP25e after M13, WP19b.
+<!-- /schedule:wp25 -->
+- [ ] 25.1 Spec `docs/spec/20-trails.md`: stops, pinning (markers, GPS zones, visual positioning if approved), the trail pack format, cards, labels, quizzes, the screen layer, publishing and safeguards. (C)
+- [ ] 25.2 **StoryStage Player** (0088): a play-only app for iPhone, iPad and Android, built from the same code with all creation features, the Prompter and the key store left out. It packages WP22.5's AR player (one shared player, 13 Dec 2026) and adds what trails need: it downloads a trail pack, recognises markers, triggers GPS zones, plays scenes with taps, choices, captions and audio, and works offline. App Store and Google Play privacy labels aim for "no data collected". (C; U publishes to the stores)
+- [ ] 25.3 **App Clip spike (iPhone and iPad):** open the Player from a stop's QR or App Clip code without installing it. Physical codes have a small size limit (reported at about 15 MB), so the clip downloads each scene after it opens. Android has no equivalent (Google Play Instant closed in December 2025): Android visitors install the Player or use the AR pack fallback. (C)
+- [ ] 25.4 **Trail editor** (in StoryStage, desktop and tablet; 0090): a list of stops; for each stop, its scene, its pin (printed marker, generated with a QR code, or a GPS zone with a radius on a map) and its card or quiz; a printable marker sheet; a size check against the download budget (about 10 MB per scene); export as a trail pack. (C)
+- [ ] 25.5 **Spatial cards:** a card (title, text, image, read aloud) placed in the scene or at a stop, and a `show card` block. Text sizes follow the accessibility settings. (C)
+- [ ] 25.6 **World-locked labels:** a label attached to a model or point, facing the viewer and readable at any distance, with a `label` block. (C)
+- [ ] 25.7 **Stops, events and quizzes:** events "when the visitor arrives at this stop" and "when this is tapped"; an `ask question` block (multiple choice, branching on the answer). No answers or scores are stored or sent. (C)
+- [ ] 25.8 **The screen layer** (non-diegetic, Player only): an arrow to the next stop, trail progress, the stop list, captions and an accessibility menu. Diegetic signs in the world use existing props, text and billboards, and are taught rather than built. (C)
+- [ ] 25.9 **Accessibility:** cards read aloud, text size settings, and a non-AR route through every trail (each stop as a card and a video) for visitors who can't hold up a phone or move round the site. (C)
+- [ ] 25.10 **Publishing (option A, agreed 13 Dec 2026; 0089):** the venue or school hosts its trail pack on its own website, and each stop's QR code points there. No StoryStage server. The curated directory on storystage.org (option B) follows as an upgrade (M14, 25.12–25.15); hosting packs on storystage.org (option C) is not planned. (C drafts the hosting guide)
+- [ ] 25.11 **Rules for public trails** (0089):
+    - only at public places or partner venues, never on school grounds;
+    - children's work published only with parental consent, with first-name or anonymous credits;
+    - each venue signs a short agreement covering hosting, takedown and safeguarding;
+    - location is checked on the device only and never stored or shared; no live tracking;
+    - the DPIA is updated (WP17.3).
+
+    (C drafts; U approves)
+
+**Done when (M13):** a five-stop trail with two marker stops, two GPS stops and one quiz, built in the trail editor and hosted on a test website, plays offline in the Player on an iPhone, an iPad and an Android phone; opens from a QR code through the App Clip (if 25.3 passes); every stop has a non-AR route; and the DPIA covers public trails.
+
+**Upgrade: the trails directory on storystage.org (option B, agreed 13 Dec 2026; milestone M14, after M13; 0091):**
+- [ ] 25.12 **Directory pages** on storystage.org (the WordPress site): one page per approved trail with its venue, place, description, age guidance, accessibility notes, a link to the venue-hosted pack, and its QR codes; a listing by place and theme. The packs stay on the venues' websites. No accounts, uploads, comments, ratings or analytics. (C drafts; U publishes)
+- [ ] 25.13 **Editorial process:** a venue submits a trail by email or form with its signed agreement (25.11); the StoryStage team checks the content, the credits and the consent record (the venue or school keeps the consent forms; the directory records only that consent exists), plays it end to end, and publishes. The editorial owner is Andrew Dakers (agreed 13 Dec 2026). (C drafts; U owns)
+- [ ] 25.14 **Takedown and upkeep:** a "report a problem" contact on every trail page, removal within **5 working days** of a credible concern (agreed 13 Dec 2026), stated on the directory's pages, a yearly check that each listed pack still loads, and delisting when a venue's link breaks. (C drafts; U owns)
+- [ ] 25.15 **Finding trails in the Player:** a "Trails near you" list read from a static file the directory publishes (names, places and pack links only), filtered on the device by the visitor's location, which is never sent. (C)
+
+**Done when (M14):** three partner trails are listed on storystage.org, each found and played from the directory and from the Player's list; a test takedown completes within 5 working days; and the DPIA covers the directory.
+
 ---
 
 ## 6b. Roadmap beyond the first release
@@ -1235,18 +1289,31 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 | Classroom relay for the Prompter | If option A or C is chosen first (24.3) | WP24.3 | Release 1.1 |
 | Signed-in cloud saving | Google Drive and OneDrive save and open, signed in from StoryStage (8.5) | 0065; files in the school's own storage already reach both | If schools ask, and the DPIA can carry it |
 | Multi-projector projection | Several projectors with blending, run from StoryStage rather than Pixera | WP23 | Release 2, if schools ask for it |
-| **AR trails** | Productions pinned to places: a history trail round the school grounds, a museum or heritage-site trail, a literacy trail for an open evening. Visitors find a printed marker (poster, plaque or QR code) or reach a location, and the scene plays there in AR. A trail editor maps scenes to markers or places; trails download as offline packs | WP22 player and AR pack; museum scans (WP3.7); curriculum use cases (WP16) | Release 2 |
+| **AR trails** | Productions pinned to places: a history trail round the school grounds, a museum or heritage-site trail, a literacy trail for an open evening. Visitors find a printed marker (poster, plaque or QR code) or reach a location, and the scene plays there in AR. A trail editor maps scenes to markers or places; trails download as offline packs. Markers first, then GPS zones; visual positioning only if the DPIA accepts it. Watched in the StoryStage apps on phones and tablets | WP25 (Player, trail editor, cards, quizzes); WP22 player and AR pack; museum scans (WP3.7); curriculum use cases (WP16) | Release 2 |
 | Headset viewing | Watch productions in Quest's browser or on Vision Pro through WebXR | WP22.5 | Release 2 |
 | Making music | A simple loop maker, music from free tools such as Chrome Music Lab or BandLab, or AI-generated music; music shown in captions. To settle: commercial music (school licences may cover class use but not films shared beyond the school), AI music licences and safeguarding. The Backstage sound shelf, your own sound files and the three tracks are in this version (0076, 11.7) | 11.7 | Release 1.1 or later; plan with voice-over |
 | Voice-over and lip sync | Recorded voice per script line; Rhubarb Lip Sync | WP14.4 | Release 1.2 |
 | Concepts for older learners | Broadcast messages, records, maps, switch, breakpoints, easing curves | WP4.9 | Release 1.2 |
 | BML-style sync points | Actions timed to words | WP4, WP14 | Release 2 |
-| Public showcase | Sharing productions beyond the school | — | Not planned: it needs a server, moderation and heavier Children's code duties |
+| Public showcase | Sharing productions beyond the school | — | Not planned: it needs a server, moderation and heavier Children's code duties. Public trails at partner venues are the exception (WP25), hosted by the venue |
 
-**AR trails: what to settle first** (a spike before release 2):
-- **Markers first, location second.** Image markers work indoors and keep trails within the school or partner venue. Location triggers need GPS, which is less precise. Google's ARCore Geospatial API needs a Google Cloud key and network access; check its terms and suitability for children.
-- **Platform:** image tracking is native in ARKit and ARCore. WebXR image tracking is not generally available in browsers, so trails start in the StoryStage apps.
-- **Safeguarding:** location is checked on the device only and never stored or shared; trails sit on school grounds or at partner venues; the teacher does a risk assessment for outdoor trails; no live tracking of children.
+**AR trails: what to settle first** (a spike before release 2; agreed 13 Dec 2026: markers first, then GPS zones, and visual positioning only if the DPIA accepts it; 0087):
+
+| How a stop is pinned | Precision | Where it works | Fit with StoryStage's rules | Order |
+|---|---|---|---|---|
+| **Printed marker** (poster, plaque or QR code) | On the marker | Anywhere a marker can go, indoors or out; offline | Good: no location is used at all | 1. Build first |
+| **GPS zone** (the scene plays on arrival in a circle round a point) | Several metres outdoors; worse among tall buildings, poor indoors | Outdoors; needs a device with GPS | Good: the location is checked on the device and never stored or shared | 2. Add for outdoor routes |
+| **Visual positioning** (ARCore Geospatial API; Apple's location anchors) | Often under a metre, pinned to a building or street feature | Google: wherever Street View has coverage. Apple: only listed cities | Conflicts with two rules: what the camera sees is sent to Google (or Apple) to be matched, and it needs a cloud key and a network | 3. Only if the DPIA accepts it |
+
+- **How large a trail can be:** there is no technical limit, because each stop is pinned on its own; a trail can cover a school site, a park, a town centre, a borough or a longer route. The practical limits are: walking distance and supervision (trails stay on school grounds or at partner venues unless the teacher's risk assessment covers more); the download, since trails work offline and each scene is budgeted at about 10 MB (a 20-stop trail is about 200 MB); and, for visual positioning, coverage. Each stop still plays at table size or life size at its spot: pinning doesn't make a scene larger than its set.
+- **Where trails are watched:**
+    - **StoryStage apps on phones and tablets:** Android devices that support ARCore, and iPhones and iPads with ARKit. For visitors' own phones the apps must be in Google Play and the App Store, and the iOS app must run on iPhone as well as iPad.
+    - **GPS zones need GPS:** phones and cellular tablets. Wi-Fi-only iPads, common in schools, have no GPS, so school iPads run marker trails only.
+    - **No-app fallback:** each stop's printed QR code opens that scene from the AR pack in Scene Viewer (Android) or AR Quick Look (iPhone, iPad). The scene plays on a nearby surface but is not pinned to the spot, and has no taps or branching.
+    - **Not supported:** Chromebooks, laptops and the browser version (WebXR image tracking isn't generally available in browsers), and headsets (unsuitable for walking routes).
+    - **Offline:** the trail pack downloads before the visit (for example on school Wi-Fi), then plays without a signal.
+- **Platform:** image tracking is native in ARKit and ARCore, so trails start in the StoryStage apps and the StoryStage Player (WP25).
+- **Safeguarding:** location is checked on the device only and never stored or shared; no live tracking of children; the teacher does a risk assessment for outdoor trails; trail content and credits follow the AR pack rules (22.9).
 - **Partners:** museums and heritage sites (for example, those whose CC0 scans are in Backstage) could host trails, under a written agreement.
 
 ---
@@ -1274,6 +1341,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 | 15-security.md | Threat model (STRIDE) for every trust boundary, with a control and a test for each threat | WP0.9 |
 | 16-scene-exchange.md | Versioned JSON Schema for scenes, keyframed transforms, cameras, audio cues and timing (metres, glTF Y-up), produced by the baker and consumed by the Unreal, Unity and Godot exports and Export for projection | WP22.2, WP20, WP23 |
 | 12-ar-distribution.md | AR for audiences: experiences, the player's AR mode, the baker, AR pack (GLB, USDZ, page, QR), mixed-reality film, budgets, hosting, safeguards | WP22 |
+| 20-trails.md | Trails and the Player: stops, pinning, trail pack, cards, labels, quizzes, screen layer, publishing, public-trail rules | WP25 |
 
 ## 8. Where the owner is needed
 
