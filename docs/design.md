@@ -335,7 +335,7 @@ On estimated durations, with about eight Claude Code sessions in parallel, the r
 - **Contracts and a threat model first.** Shared interfaces and stub packages (WP0.8), including a fake stage and the editor contract, let the runtime, Story API, Storyboard, Prompter and both editors start without waiting for each other; the threat model (WP0.9) comes before any file import or key handling.
 - **Critical path:** repository and contracts, spikes, stage core, Story API blocks, Production stage, storyboard links and story coach, gate tests, release candidate, pilot. A slip anywhere on it moves the release; everything else has slack.
 - **Long lead times start on day one:** classroom observation, the CMU and EA letters, the storybook-cast commission, interface mock-ups, curriculum mapping, code signing and app-store accounts.
-- **Later strands wait:** AR, projection mapping and the pathway start after the release candidate and finish by about 13 May 2027, for release 1.1. Trails and the Player (WP25) follow the AR work, for release 2 (M13), with the trails directory as an upgrade after it (M14); workplan section 5a has their dates.
+- **Later strands wait:** AR, projection mapping and the pathway start after the release candidate and finish by about 13 May 2027, for release 1.1. Trails and the Player (WP25) run alongside the AR work and follow its shared player, for release 2 (M13), with the trails directory as an upgrade after it (M14); workplan section 5a has their dates.
 - **Capacity is measured, not assumed:** the first two weeks record actual durations and your review hours, and the plan is recalibrated at M1. Parallel sessions run in the cloud, not on the 4 GB development PC.
 
 | Parallel sessions | Release candidate | Pilot ends |

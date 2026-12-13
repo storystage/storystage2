@@ -42,11 +42,11 @@ const plan = (text: string) => {
 describe('the real schedule', () => {
   const s = schedule(plan(real));
 
-  it('gives the workplan dates: release candidate week 18.5, pilot ends week 24.5, trails done week 39.5', () => {
+  it('gives the workplan dates: release candidate week 18.5, pilot ends week 24.5, trails done week 34.5', () => {
     expect(s.rc).toBe(18.5);
     expect(s.pilotEnd).toBe(24.5);
     // WP25 (M14), in the AR and trails lane, ends the whole plan (13 Dec 2026).
-    expect(s.end).toBe(39.5);
+    expect(s.end).toBe(34.5);
   });
 
   it('has the critical path in workplan section 5a', () => {
