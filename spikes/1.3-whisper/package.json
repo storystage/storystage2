@@ -11,6 +11,6 @@
   },
   "devDependencies": {
     "coi-serviceworker": "^0.1.7",
-    "vite": "^8.3.4"
+    "vite": "^8.3.7"
   }
 }
