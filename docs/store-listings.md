@@ -9,7 +9,7 @@
 
 These are the slow steps. Apple and Google both review a new app before it appears, and Google's review of an app aimed at children can take 7 days or more.
 
-- [ ] **Developer accounts in Sensonido Limited's name** (neither exists yet, 4 Dec; 0084). An organisation account on either store needs the company's **D-U-N-S number**, which Sensonido Limited already has (the owner, 4 Dec). Enter the name exactly as the D-U-N-S record and Companies House have it: **Sensonido Limited**, not "Ltd". On Google Play, the payments profile's legal name and address must match the D-U-N-S record exactly, and the website must be verified in Google Search Console.
+- [ ] **Developer accounts in Sensonido Limited's name** (0084). **Google Play is open** (identity, website and phones verified, 16 Dec 2026). Apple's enrolment is still being processed, and the Microsoft Store account is in review. An organisation account on either store needs the company's **D-U-N-S number**, which Sensonido Limited already has (the owner, 4 Dec). Enter the name exactly as the D-U-N-S record and Companies House have it: **Sensonido Limited**, not "Ltd". On Google Play, the payments profile's legal name and address must match the D-U-N-S record exactly, and the website must be verified in Google Search Console.
 - [x] **Store regions: the UK only at launch** (0084, changing 0043 for the launch). In App Store Connect › Pricing and Availability, and the Play Console's countries, choose the United Kingdom only.
 - [ ] **A Claude key for the reviewers.** Both stores reject an app whose features can't be tested. Make a key on the pilot Claude account with a low spending limit, and type it **only** into App Store Connect's App Review notes and the Play Console's App access section. Never put it in the repo, an email or a chat. Delete it once both apps are approved.
 - [ ] **Release by hand.** Set Apple's release to "Manually release this version", and Google's to managed publishing, so both apps go live together on 18 Dec.
@@ -148,13 +148,17 @@ From the DPIA's section 6.3, checked against Apple's definitions:
 
 | Field | Limit | Text |
 |---|---|---|
-| **App name** | 30 | StoryStage: film and code |
-| **Short description** | 80 | Plan a 3D film on a storyboard, code each scene with blocks, then screen it. |
+| **App name** | 30 | StoryStage: 3D stories & code |
+| **Package name** | | org.storystage.storystage2. Set when the app was created, 16 Dec 2026; it can never change. It matches the Windows app's identifier |
+| **Default language** | | English (United Kingdom) |
+| **Short description** | 80 | A 3D storytelling and coding studio: plan a film, code each scene, screen it. |
 | **Category** | | Education |
 | **Tags** | | Choose from Google's list in the Console: education, animation, coding, creativity |
 | **Email** | | feedback@storystage.org |
 | **Website** | | https://storystage.org |
 | **Privacy policy** | | https://storystage.org/privacy-policy/ |
+
+The app name is the owner's choice of 16 Dec 2026, when the app was created in the Play Console (it replaces "StoryStage: film and code"). It is 29 characters. The short description opens with the owner's phrase "3D storytelling and coding studio" (the owner's choice, 17 Dec), and is 77 characters. The App Store's name stays **StoryStage**.
 
 **Full description** (up to 4,000 characters): the App Store's description above, with one more line after the first paragraph, since Google allows a listing that states its audience when the target audience says so:
 
