@@ -1004,7 +1004,7 @@
         },
         {
           "name": "longJump",
-          "words": "long jump"
+          "words": "do a long jump"
         },
         {
           "name": "dodgeForward",
@@ -1108,15 +1108,15 @@
         },
         {
           "name": "holdA",
-          "words": "hold (1)"
+          "words": "carry in front (1)"
         },
         {
           "name": "holdB",
-          "words": "hold (2)"
+          "words": "carry in front (2)"
         },
         {
           "name": "holdC",
-          "words": "hold (3)"
+          "words": "carry in front (3)"
         }
       ]
     }
