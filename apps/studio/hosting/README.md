@@ -18,7 +18,7 @@ The browser version is the studio's own build, as static files at `app.storystag
 3. Move everything else into a folder named after its version, outside the subdomain's folder, so it can go back if needed: for example `~/app.storystage.org-0.1.0-fe9c9d1`.
 4. Upload the zip into the subdomain's folder, and **Extract** it there. Check `.htaccess` is in the folder, beside `index.html`, `assets/`, `backstage/`, `speech/` and `starters/`. Then delete the zip.
    - The zip is about 620 MB (617 MB on 5 Dec 2026: 6,169 files, 922 MB unpacked), more than the File Manager's 500 MB upload limit. Upload it with FTP (Bluehost's **FTP accounts**), then extract it in the File Manager.
-   - While the site is behind the demo password, keep the live `.htaccess` instead of the build's (below).
+   - Keep the live `.htaccess` instead of the build's (below).
 5. Open `https://app.storystage.org` in Chrome or Edge and check:
    - the studio opens;
    - a speak line plays after its voices download;
@@ -29,23 +29,22 @@ The browser version is the studio's own build, as static files at `app.storystag
 
 **To go back:** delete the folder's contents (but not Bluehost's own, in step 2), and move the previous version's files back in.
 
-## The demo password (until the launch)
+## The live `.htaccess`
 
-Since 24 Nov 2026 the live site asks for a password ("StoryStage demo", cPanel's **Directory Privacy**), so only the people given it see the studio before the public launch. Its lines are in the live `.htaccess` only, not in this folder's `htaccess`: the build's file followed by these changes.
+From 24 Nov 2026 the live site asked for a password ("StoryStage demo", cPanel's **Directory Privacy**), so only the people given it saw the studio before the launch. **On 17 Dec 2026 it opened to everyone:** the password block was taken out of the live `.htaccess`, and Directory Privacy shows the folder as not private. A copy of the file with the password is kept in the account's home folder, outside the site.
 
-- At the top, before the build's lines, a block asks for the password, over HTTPS only and not under `/.well-known/`:
+The live file is the build's `htaccess` with two changes from the demo, which stay:
+
+- The HTTPS redirect applies to every host, not just `app.storystage.org`, and leaves out `/.well-known/`, which the certificate's renewal reads:
 
   ```apache
-  <If "(%{HTTPS} == 'on' || %{HTTP:X-Forwarded-Proto} == 'https') && %{REQUEST_URI} !~ m#^/\.well-known/#">
-    AuthType Basic
-    AuthName "StoryStage demo"
-    AuthUserFile "<the account's home folder>/.htpasswds/app.storystage.org/passwd"
-    Require valid-user
-  </If>
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule ^ https://app.storystage.org%{REQUEST_URI} [R=301,L]
   ```
 
-- The HTTPS redirect applies to every host, not just `app.storystage.org`, and leaves out `/.well-known/`.
-- At the end (added 5 Dec 2026), the dotfile rule comes again. The password block's `Require valid-user` replaces `<FilesMatch "^\.">`'s `Require all denied` for anyone signed in, so without this a signed-in visitor could read `/.htaccess`:
+- At the end, the dotfile rule comes again. It was needed while the password's `Require valid-user` replaced `<FilesMatch "^\.">`'s `Require all denied` for a signed-in visitor, and does no harm now:
 
   ```apache
   <If "%{REQUEST_URI} =~ m#/\.(?!well-known/)#">
@@ -53,4 +52,4 @@ Since 24 Nov 2026 the live site asks for a password ("StoryStage demo", cPanel's
   </If>
   ```
 
-So when putting up a build before the launch, keep the live `.htaccess`: move it aside in step 3 and back after step 4. **At the launch,** upload the build's `.htaccess` in its place, and turn the password off in Directory Privacy.
+So when putting up a build, keep the live `.htaccess`: move it aside in step 3 and back after step 4. (`assemble.sh`, in the delta upload, keeps it and checks it unchanged.)
