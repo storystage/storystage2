@@ -1,6 +1,6 @@
 # 0084 The app stores: Education category, the UK only at launch, and the accounts
 
-- **Status:** settled, except point 4, which the owner decides about 11 Dec 2026
+- **Status:** settled. Point 4 was settled on 17 Dec 2026
 - **Decided:** 4 Dec 2026, by the owner, by card in session D
 - **Source:** drafting the store listings (15.5, `docs/store-listings.md`, #993). Both stores' rules were checked on their own pages on 4 Dec 2026.
 - **Changes:** decision 0043 (the UK and US stores), for the launch
@@ -22,12 +22,15 @@
    - **Sensonido Limited already has a D-U-N-S number** (the owner, 4 Dec), so there's no wait for one. The accounts use the company's registered name, **Sensonido Limited**, exactly as the D-U-N-S record has it.
    - **On Google Play,** the payments profile's legal name and address must match the D-U-N-S record exactly, and storystage.org must be verified in Google Search Console.
    - **Where they stand, 16 Dec 2026:** the Google Play account is open (identity, website and both phones verified), and the app is created as **StoryStage: 3D stories & code** (`org.storystage.storystage2`, Education, free). Apple's enrolment is still being processed. The Microsoft Store account (0085) is in review.
-4. **What launches on 18 Dec if the stores aren't ready: decided about 11 Dec.** By then it will be clear whether both accounts are open and the apps are in review.
-   - **The choices:** launch on 18 Dec with the browser version and the Windows app, with the iPad and Chromebook apps "coming soon"; or move the launch for every device to a later date.
+4. **What launches on 18 Dec if the stores aren't ready: the browser version, now; the apps from Christmas 2026** (the owner, 17 Dec 2026, by card in session D):
+   - **The browser version, `app.storystage.org`, is public** from 17 Dec 2026, for anyone, with no password (S8 took the password off).
+   - **Films are never saved on a StoryStage server.** They stay in the browser on the learner's device until saved as a file.
+   - **The apps** (Windows, iPad, and Android for Chromebooks) **are "Available from Christmas 2026."** The website says so on Download, the home page, How it works and For families (edited live, 17 Dec).
+   - **The choices it settles:** the browser version and the Windows app on 18 Dec, with the iPad and Chromebook apps "coming soon"; or moving the launch for every device.
 
 ## Consequences
 
-- **Decision 0080's launch date stands for now.** 0080 has the iPad only on Apple, and the launch on 18 Dec. Point 4 may change it.
+- **Decision 0080's launch changes for the apps.** 0080 has the iPad only on Apple, and the launch on 18 Dec. After point 4, the browser version is public from 17 Dec, and the apps follow at Christmas 2026.
 - **The store listings** (`docs/store-listings.md`) use the Education category and the UK stores.
 - **The app needs four changes first.** S1 routes them:
   - a privacy-notice link in the app;
