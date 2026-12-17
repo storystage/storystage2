@@ -87,6 +87,8 @@ export interface Layer {
 export interface BodyState {
   rest: Rest;
   restSince: Micros;
+  /** When it last finished doing something with its body: its second idle waits on this. */
+  stillSince: Micros;
   /** On something: its hips are on a seat, not its feet on the ground. */
   seated: boolean;
   layers: Layer[];
@@ -102,6 +104,7 @@ export interface BodyState {
 export const freshBody = (): BodyState => ({
   rest: 'stand',
   restSince: 0,
+  stillSince: 0,
   seated: false,
   layers: [],
   reach: null,
@@ -155,6 +158,8 @@ export type Action =
       walkSpeed: number;
       runSpeed: number;
       gait: 'walk' | 'run';
+      /** A humanoid's walk and run from the shared library, by its way of going (`WAYS`). */
+      clips: { readonly walk: string; readonly run: string };
       body: boolean;
       /**
        * An animal's own clips, as it isn't a humanoid; null if it has none. A clip with a speed
@@ -205,7 +210,7 @@ export type Action =
       placeHeld: Pose;
       length: number;
     }
-  | { kind: 'clip'; clip: string; own: boolean; length: number }
+  | { kind: 'clip'; clip: string; own: boolean; repeat: boolean; length: number }
   | { kind: 'gesture'; clip: string; length: number }
   | {
       kind: 'expression';
@@ -329,7 +334,13 @@ function walkWay(world: World, state: unknown, from: Vec3, to: Vec3): Vec3[] {
   return way.map((p) => flat(p, from.y));
 }
 
-function speeds(world: World, object: ObjectId, body: Body | null, height: number) {
+function speeds(
+  world: World,
+  object: ObjectId,
+  body: Body | null,
+  height: number,
+  clips: { readonly walk: string; readonly run: string } = WAYS.usual,
+) {
   if (!body) {
     // An animal walks as fast as its own clip carries it, if that can be told.
     const walk = world.gait(object, 'walk');
@@ -370,8 +381,8 @@ function speeds(world: World, object: ObjectId, body: Body | null, height: numbe
       ? floored(walkSpeed, run.speed * height, run.speed * height)
       : floored(walkSpeed, walkSpeed * (PLAIN_RUN / PLAIN_WALK), walkSpeed);
   }
-  const walk = world.library?.get('walk')?.speed;
-  const run = world.library?.get('run')?.speed;
+  const walk = world.library?.get(clips.walk)?.speed;
+  const run = world.library?.get(clips.run)?.speed;
   if (!body || !walk || !run) return { walkSpeed: PLAIN_WALK, runSpeed: PLAIN_RUN };
   const h = body.hipsHeight * height;
   void object;
@@ -387,18 +398,21 @@ function walkAction(
   face: Vec3 | null,
   gait: 'walk' | 'run',
   enter: boolean,
+  way: Way = 'usual',
 ): Action {
+  const body = world.body(object);
+  // Only a person has the shared library's ways of going; anything else goes as it usually does.
+  const how = body ? WAYS[way] : WAYS.usual;
   const along = [0];
   const yaws: number[] = [];
   for (let i = 1; i < points.length; i++) {
     const d = sub(points[i]!, points[i - 1]!);
     along.push(along[i - 1]! + Math.hypot(d.x, d.z));
-    yaws.push(Math.atan2(d.x, d.z) / (2 * Math.PI));
+    yaws.push(Math.atan2(d.x, d.z) / (2 * Math.PI) + how.facing);
   }
   const total = along[along.length - 1]!;
   const end = points[points.length - 1]!;
   const endYaw = face ? Math.atan2(face.x - end.x, face.z - end.z) / (2 * Math.PI) : null;
-  const body = world.body(object);
   const height = world.scale(state as ReadonlyMap<ObjectId, { scale: Vec3 }>, object).y;
   const ownWalk = body ? null : world.gait(object, 'walk');
   const coded = body || ownWalk ? null : world.coded(object);
@@ -416,6 +430,7 @@ function walkAction(
     endYaw,
     enter,
     gait,
+    clips: { walk: how.walk, run: how.run },
     body: body !== null,
     own: ownWalk ? { walk: ownWalk, run: world.gait(object, 'run') } : null,
     hop: hopSize(world, object, body, height),
@@ -428,7 +443,7 @@ function walkAction(
         }
       : null,
     height,
-    ...speeds(world, object, body, height),
+    ...speeds(world, object, body, height, how),
   };
 }
 
@@ -456,6 +471,7 @@ export function resolveAction(
         face,
         c.gait,
         false,
+        wayOf(c),
       );
     }
     case 'enter': {
@@ -469,6 +485,7 @@ export function resolveAction(
         null,
         c.gait,
         true,
+        wayOf(c),
       );
     }
     case 'posture':
@@ -528,9 +545,11 @@ export function resolveAction(
     }
     case 'clip': {
       const own = world.ownClip(c.object, c.clip);
+      // Repeating, a loop goes round at its own pace for the command's time (S6's `repeat`).
+      const repeat = (c as { readonly repeat?: boolean }).repeat === true;
       return own !== null
-        ? { kind: 'clip', clip: c.clip, own: true, length: own }
-        : { kind: 'clip', clip: c.clip, own: false, length: lengthOf(world, c.clip) };
+        ? { kind: 'clip', clip: c.clip, own: true, repeat, length: own }
+        : { kind: 'clip', clip: c.clip, own: false, repeat, length: lengthOf(world, c.clip) };
     }
     case 'gesture':
       return { kind: 'gesture', clip: c.gesture, length: lengthOf(world, c.gesture) };
@@ -768,6 +787,9 @@ export function applyAction(
   const x = c.duration === 0 ? 1 : Math.min(1, (t - c.start) / c.duration);
   const going = t < c.start + c.duration;
   const body = (s.body ??= freshBody());
+  // A change of face or of where it looks leaves it standing still; anything else moves it.
+  if (a.kind !== 'expression' && a.kind !== 'lookAt')
+    body.stillSince = Math.max(body.stillSince, c.start + c.duration);
   switch (a.kind) {
     case 'walk': {
       const d = a.total * p;
@@ -800,7 +822,7 @@ export function applyAction(
           return;
         }
         body.layers.push({
-          clip: 'walk',
+          clip: a.clips.walk,
           time: d / a.walkSpeed,
           weight: moving * (1 - run),
           whole: true,
@@ -808,7 +830,7 @@ export function applyAction(
         });
         if (run > 0)
           body.layers.push({
-            clip: 'run',
+            clip: a.clips.run,
             time: d / a.runSpeed,
             weight: moving * run,
             whole: true,
@@ -917,7 +939,7 @@ export function applyAction(
       if (going)
         body.layers.push({
           clip: a.clip,
-          time: x * a.length,
+          time: a.kind === 'clip' && a.repeat ? elapsed : x * a.length,
           weight: faded(elapsed, duration),
           whole: a.kind === 'clip',
           own: a.kind === 'clip' && a.own,
@@ -960,6 +982,45 @@ const REST_CLIP: Record<Rest, string> = {
   sitFloor: 'sittingOnFloor',
   lie: 'lying',
 };
+
+/** How long a person stands still before its second idle (`idleB`) plays, and between them. */
+const IDLE_B_AFTER = 8;
+/** How long the second idle takes to come in and go out, in seconds. */
+const IDLE_B_FADE = 0.4;
+
+/**
+ * A way of going (Story API 0.14.0, the owner's cards of 17 Dec 2026), as S6's contract has
+ * it: absent means `usual`.
+ */
+export type Way =
+  | 'usual'
+  | 'briskly'
+  | 'slowly'
+  | 'sneaking'
+  | 'crawling'
+  | 'backwards'
+  | 'sidewaysLeft'
+  | 'sidewaysRight';
+
+/**
+ * Each way's walk and run from the shared library, and how far round from the way it goes it
+ * faces, in turns. The ways with no run of their own go the same however asked: sideways is
+ * KayKit's strafing run. Going to its own left, a person faces a quarter turn to the right of it
+ * (+X is its left as it faces +Z).
+ */
+export const WAYS: Record<Way, { walk: string; run: string; facing: number }> = {
+  usual: { walk: 'walk', run: 'run', facing: 0 },
+  briskly: { walk: 'walkB', run: 'runB', facing: 0 },
+  slowly: { walk: 'walkC', run: 'run', facing: 0 },
+  sneaking: { walk: 'sneak', run: 'sneak', facing: 0 },
+  crawling: { walk: 'crawl', run: 'crawl', facing: 0 },
+  backwards: { walk: 'walkBackwards', run: 'walkBackwards', facing: 0.5 },
+  sidewaysLeft: { walk: 'runSidewaysLeft', run: 'runSidewaysLeft', facing: -0.25 },
+  sidewaysRight: { walk: 'runSidewaysRight', run: 'runSidewaysRight', facing: 0.25 },
+};
+
+/** A command's way of going, if it has one (`way` on `walk` and `enter`). */
+const wayOf = (c: object): Way => (c as { readonly way?: Way }).way ?? 'usual';
 
 /**
  * An animal's own walk, and run, at a moment of a walk: a clip with a speed keeps pace with the
@@ -1053,6 +1114,17 @@ export function bodyPose(
   };
   const rest = library.get(REST_CLIP[b.rest])!;
   let pose = posed(rest, (t - b.restSince) / SECOND, true);
+  const second = b.rest === 'stand' ? library.get('idleB') : undefined;
+  if (second) {
+    // Standing still, a person shifts its weight now and then (the owner's card, 17 Dec 2026):
+    // its second idle once, after IDLE_B_AFTER seconds of standing and every time after that.
+    const still = (t - Math.max(b.restSince, b.stillSince)) / SECOND - IDLE_B_AFTER;
+    const at = still >= 0 ? still % (second.duration + IDLE_B_AFTER) : -1;
+    if (at >= 0 && at < second.duration) {
+      const weight = Math.min(1, at / IDLE_B_FADE, (second.duration - at) / IDLE_B_FADE);
+      pose = overlay(pose, posed(second, at, false), weight, true);
+    }
+  }
   for (const layer of b.layers) {
     if (layer.own || layer.coded) continue;
     const clip = library.get(layer.clip);

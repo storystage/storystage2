@@ -141,6 +141,110 @@ describe('walking', () => {
   });
 });
 
+describe('ways of going (Story API 0.14.0)', () => {
+  const natural = (t: Timeline, way?: string, gait: 'walk' | 'run' = 'walk') =>
+    t.answer(
+      {
+        kind: 'naturalDuration',
+        action: { object: ann, kind: 'walk', to: spot, gait, ...(way ? { way } : {}) } as never,
+        at: 0,
+      },
+      () => false,
+    ).value as number;
+
+  it('take as long as the way goes: brisk, slow, sneaking and crawling', () => {
+    const t = timeline();
+    const usual = natural(t);
+    expect(natural(t, 'usual')).toBe(usual);
+    expect(natural(t, 'briskly')).toBeLessThan(usual);
+    expect(natural(t, 'slowly')).toBeGreaterThan(usual);
+    expect(natural(t, 'sneaking')).toBeGreaterThan(usual);
+    expect(natural(t, 'crawling')).toBeGreaterThan(usual);
+    // Running briskly is faster than running; sneaking is the same walked or run.
+    expect(natural(t, 'briskly', 'run')).toBeLessThan(natural(t, undefined, 'run'));
+    expect(natural(t, 'sneaking', 'run')).toBe(natural(t, 'sneaking'));
+  });
+
+  /** Which way it goes, against its front and its left, a moment into the walk's last stretch. */
+  const going = (way: string) => {
+    const t = timeline();
+    const seconds = natural(t, way);
+    t.schedule([
+      cmd(0, seconds / 1e6, { object: ann, kind: 'walk', to: spot, gait: 'walk', way } as never),
+    ]);
+    const at = seconds * 0.8;
+    t.seek(at);
+    const a = where(t);
+    const { rotation } = t.transform(ann);
+    t.seek(at + micros(0.1));
+    const b = where(t);
+    const n = Math.hypot(b.x - a.x, b.z - a.z);
+    const step = v((b.x - a.x) / n, 0, (b.z - a.z) / n);
+    const front = rotate(rotation, v(0, 0, 1));
+    const left = rotate(rotation, v(1, 0, 0));
+    return {
+      front: front.x * step.x + front.z * step.z,
+      left: left.x * step.x + left.z * step.z,
+      end: where((t.seek(seconds), t)),
+    };
+  };
+
+  it('backwards and sideways keep facing their way, and still get there', () => {
+    expect(going('usual').front).toBeGreaterThan(0.9);
+    expect(going('backwards').front).toBeLessThan(-0.9);
+    expect(going('sidewaysLeft').left).toBeGreaterThan(0.9);
+    expect(going('sidewaysRight').left).toBeLessThan(-0.9);
+    for (const way of ['backwards', 'sidewaysLeft', 'crawling']) {
+      expect(going(way).end.x).toBeCloseTo(3, 1);
+      expect(going(way).end.z).toBeCloseTo(0, 1);
+    }
+  });
+});
+
+describe('a clip that repeats', () => {
+  it('goes round at its own pace for the time given, where one without repeat is stretched', () => {
+    const cycle = library.get('pushUps')!.duration;
+    const hipsAt = (repeat: boolean, s: number) => {
+      const t = timeline();
+      t.schedule([
+        cmd(0, 6 * cycle, {
+          object: ann,
+          kind: 'clip',
+          clip: 'pushUps',
+          ...(repeat ? { repeat } : {}),
+        } as never),
+      ]);
+      t.seek(micros(s));
+      return jointAt(t, 'head').y;
+    };
+    // A whole cycle apart, a repeating clip is where it was.
+    expect(hipsAt(true, 1.5 * cycle)).toBeCloseTo(hipsAt(true, 2.5 * cycle), 3);
+    expect(Math.abs(hipsAt(false, 1.5 * cycle) - hipsAt(false, 2.5 * cycle))).toBeGreaterThan(0.01);
+  });
+});
+
+describe('standing still', () => {
+  const head = (wave: boolean, s: number) => {
+    const t = timeline();
+    if (wave) t.schedule([cmd(0, 2, { object: ann, kind: 'gesture', gesture: 'wave' })]);
+    t.seek(micros(s));
+    return jointAt(t, 'head');
+  };
+
+  it('shifts its weight with the second idle after 8 s still, counted from its last move', () => {
+    expect(library.has('idleB')).toBe(true);
+    // Before 8 s, standing is standing however it got there.
+    const before = [head(false, 7.9), head(true, 7.9)];
+    for (const k of ['x', 'y', 'z'] as const) expect(before[0]![k]).toBeCloseTo(before[1]![k], 6);
+    // At 9 s one has stood still for 9 s and the other, which waved until 2 s, for 7 s.
+    const still = head(false, 9);
+    const waved = head(true, 9);
+    expect(Math.hypot(still.x - waved.x, still.y - waved.y, still.z - waved.z)).toBeGreaterThan(
+      0.005,
+    );
+  });
+});
+
 describe('a person', () => {
   it('stands at rest, with its arms down', () => {
     const t = timeline();
