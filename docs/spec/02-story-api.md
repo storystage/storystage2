@@ -204,6 +204,8 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 | `Expression` | neutral, happy, sad, angry, surprised, relaxed, blink | StoryStage |
 | `SceneEdge` | left, right, back, front | StoryStage |
 | `JointChain` | neck, tail | StoryStage |
+| `Way` | usual, briskly, slowly, sneaking, crawling, backwards, sidewaysLeft, sidewaysRight | StoryStage |
+| `BodyMove` | jump, longJump, dodgeForward, dodgeBackward, dodgeLeft, dodgeRight, pushUps, sitUps, chop, dig, hammer, pickaxe, saw, workA, workB, workC, fishingCast, fishingWait, fishingBite, fishingTug, fishingReel, fishingStruggle, fishingCatch, appearFromAir, appearFromGround, throw, useItem, holdA, holdB, holdC | StoryStage |
 <!-- /catalog:values -->
 
 - **Names** are Alice's constants in camel case, as `ANIMATION_STYLES` already are: `IN_FRONT_OF` is `inFrontOf`. **S2:** in the AST an `enum` node is `{type: 'MoveDirection', value: 'forward'}`. There's no type called `Direction`, because Alice has three, and they differ.
@@ -237,6 +239,8 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 | `heldKeyPolicy` | `HeldKeyPolicy` | `fireMultiple` | — | when the key is held |
 | `keys` | `Key[]` | every key the event is for | — | which keys |
 | `multipleEventPolicy` | `MultipleEventPolicy` | `ignore` | — | if it happens again while running |
+| `way` | `Way` | `usual` | — | how |
+| `keepGoingFor` | `Number` | once | positive | keep going for |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /catalog:details -->
@@ -354,8 +358,8 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | `Camera` | `frameShot` | `shot: ShotType`, `targets: Thing[]` | `duration`, `animationStyle` | 4.10 | frame a {shot} of {targets} | `command:shot` |
 | `Model` | `speakLine` | `text: Text` | `duration`, `line` | 4.4 | speak line {text} | `command:say` |
 | `JointedModel` | `playAnimation` | `clip: AnimationClip` | — | 4.6 | play animation {clip} | `command:clip` |
-| `Biped` | `walkTo` | `target: Thing` | — | 4.5 | walk to {target} | `command:walk` |
-| `Biped` | `runTo` | `target: Thing` | — | 4.5 | run to {target} | `command:walk` |
+| `Biped` | `walkTo` | `target: Thing` | `way` | 4.5 | walk to {target} | `command:walk` |
+| `Biped` | `runTo` | `target: Thing` | `way` | 4.5 | run to {target} | `command:walk` |
 | `Biped` | `sitOn` | `target: Thing` | — | 4.5 | sit on {target} | `command:posture` |
 | `Biped` | `standUp` | — | — | 4.5 | stand up | `command:posture` |
 | `Biped` | `lieDown` | — | — | 4.5 | lie down | `command:posture` |
@@ -364,8 +368,9 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | `Biped` | `reachFor` | `target: Thing` | — | 4.5 | reach for {target} | `command:reach` |
 | `Biped` | `pickUp` | `target: Thing` | — | 4.5 | pick up {target} | `command:pickUp` |
 | `Biped` | `putDown` | `target: Thing` | — | 4.5 | put down {target} | `command:putDown` |
-| `Biped` | `enterFrom` | `edge: SceneEdge` | — | 4.5 | enter from {edge} | `command:enter` |
-| `Biped` | `exitTo` | `edge: SceneEdge` | — | 4.5 | exit to {edge} | `command:walk` |
+| `Biped` | `enterFrom` | `edge: SceneEdge` | `way` | 4.5 | enter from {edge} | `command:enter` |
+| `Biped` | `exitTo` | `edge: SceneEdge` | `way` | 4.5 | exit to {edge} | `command:walk` |
+| `Biped` | `doMove` | `move: BodyMove` | `keepGoingFor` | 4.6 | {move} | `command:clip` |
 | `Biped` | `gesture` | `gesture: Gesture` | — | 4.6 | gesture {gesture} | `command:gesture` |
 | `Biped` | `showExpression` | `expression: Expression` | — | 4.6 | look {expression} | `command:expression` |
 | `Biped` | `lookAt` | `target: Thing` | — | 4.6 | look at {target} | `command:lookAt` |
@@ -537,6 +542,7 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Biped.putDown` | — | Detach From Actor |
 | `Biped.enterFrom` | — | Spawn Actor |
 | `Biped.exitTo` | — | Destroy Actor |
+| `Biped.doMove` | — | Play Montage |
 | `Biped.gesture` | `gesture` | Play Montage |
 | `Biped.showExpression` | `faceLexeme` | Morph targets or pose assets |
 | `Biped.lookAt` | `gaze` | Look At in Control Rig or an Animation Blueprint |

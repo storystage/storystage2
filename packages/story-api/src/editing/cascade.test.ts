@@ -371,3 +371,25 @@ describe('maths and tests, as Alice offers them (the owner’s choice of 2 Dec 2
     );
   });
 });
+
+describe('a character’s moves (17 Dec 2026)', () => {
+  it('come in a submenu for each group', () => {
+    const doMove = withBlock(call(field(ID.cat), 'doMove'), 'args', 'move');
+    const choices = cascadeFor(doMove.program, doMove.place, mint);
+    expect(words(choices)).toEqual([
+      'jumps',
+      'dodges',
+      'exercise',
+      'work and tools',
+      'fishing',
+      'other moves',
+    ]);
+    expect(words(choices[0]!.choices!)).toEqual(['jump', 'long jump']);
+    expect(words(choices[4]!.choices!)).toContain('reel in');
+    expect(choices[3]!.choices![0]!.value).toMatchObject({
+      kind: 'enum',
+      type: 'BodyMove',
+      value: 'chop',
+    });
+  });
+});

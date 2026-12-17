@@ -80,6 +80,7 @@ export const CATEGORIES: readonly Category[] = [
       'foldWings',
       'spreadWings',
       'playAnimation',
+      'doMove',
       'gesture',
       'showExpression',
       'lookAt',

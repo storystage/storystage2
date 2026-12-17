@@ -1,7 +1,7 @@
 {
-  "$schema": "https://storystage.org/spec/story-api/0.13/story-api.schema.json",
-  "$id": "https://storystage.org/spec/story-api/0.13/story-api.json",
-  "version": "0.13.2",
+  "$schema": "https://storystage.org/spec/story-api/0.14/story-api.schema.json",
+  "$id": "https://storystage.org/spec/story-api/0.14/story-api.json",
+  "version": "0.14.0",
   "status": "draft",
   "language": "en-GB",
   "space": {
@@ -955,6 +955,170 @@
           "words": "tail"
         }
       ]
+    },
+    {
+      "name": "Way",
+      "origin": "storystage",
+      "values": [
+        {
+          "name": "usual",
+          "words": "the usual way"
+        },
+        {
+          "name": "briskly",
+          "words": "briskly"
+        },
+        {
+          "name": "slowly",
+          "words": "slowly"
+        },
+        {
+          "name": "sneaking",
+          "words": "sneaking"
+        },
+        {
+          "name": "crawling",
+          "words": "crawling"
+        },
+        {
+          "name": "backwards",
+          "words": "backwards"
+        },
+        {
+          "name": "sidewaysLeft",
+          "words": "sideways to the left"
+        },
+        {
+          "name": "sidewaysRight",
+          "words": "sideways to the right"
+        }
+      ]
+    },
+    {
+      "name": "BodyMove",
+      "origin": "storystage",
+      "values": [
+        {
+          "name": "jump",
+          "words": "jump"
+        },
+        {
+          "name": "longJump",
+          "words": "long jump"
+        },
+        {
+          "name": "dodgeForward",
+          "words": "dodge forward"
+        },
+        {
+          "name": "dodgeBackward",
+          "words": "dodge back"
+        },
+        {
+          "name": "dodgeLeft",
+          "words": "dodge left"
+        },
+        {
+          "name": "dodgeRight",
+          "words": "dodge right"
+        },
+        {
+          "name": "pushUps",
+          "words": "do push-ups"
+        },
+        {
+          "name": "sitUps",
+          "words": "do sit-ups"
+        },
+        {
+          "name": "chop",
+          "words": "chop"
+        },
+        {
+          "name": "dig",
+          "words": "dig"
+        },
+        {
+          "name": "hammer",
+          "words": "hammer"
+        },
+        {
+          "name": "pickaxe",
+          "words": "swing a pickaxe"
+        },
+        {
+          "name": "saw",
+          "words": "saw"
+        },
+        {
+          "name": "workA",
+          "words": "work (1)"
+        },
+        {
+          "name": "workB",
+          "words": "work (2)"
+        },
+        {
+          "name": "workC",
+          "words": "work (3)"
+        },
+        {
+          "name": "fishingCast",
+          "words": "cast a fishing line"
+        },
+        {
+          "name": "fishingWait",
+          "words": "wait for a bite"
+        },
+        {
+          "name": "fishingBite",
+          "words": "feel a bite"
+        },
+        {
+          "name": "fishingTug",
+          "words": "tug the line"
+        },
+        {
+          "name": "fishingReel",
+          "words": "reel in"
+        },
+        {
+          "name": "fishingStruggle",
+          "words": "struggle with the line"
+        },
+        {
+          "name": "fishingCatch",
+          "words": "land a fish"
+        },
+        {
+          "name": "appearFromAir",
+          "words": "appear from the air"
+        },
+        {
+          "name": "appearFromGround",
+          "words": "come up from the ground"
+        },
+        {
+          "name": "throw",
+          "words": "throw"
+        },
+        {
+          "name": "useItem",
+          "words": "use something"
+        },
+        {
+          "name": "holdA",
+          "words": "hold (1)"
+        },
+        {
+          "name": "holdB",
+          "words": "hold (2)"
+        },
+        {
+          "name": "holdC",
+          "words": "hold (3)"
+        }
+      ]
     }
   ],
   "details": [
@@ -1070,6 +1234,20 @@
       "type": "MultipleEventPolicy",
       "default": "ignore",
       "words": "if it happens again while running"
+    },
+    {
+      "name": "way",
+      "type": "Way",
+      "default": "usual",
+      "words": "how"
+    },
+    {
+      "name": "keepGoingFor",
+      "type": "Number",
+      "default": null,
+      "defaultMeans": "once",
+      "range": "positive",
+      "words": "keep going for"
     },
     {
       "name": "setOfVisuals",
@@ -2985,7 +3163,9 @@
           "words": "target"
         }
       ],
-      "details": [],
+      "details": [
+        "way"
+      ],
       "words": "walk to {target}",
       "origin": "storystage",
       "fromAlice": [],
@@ -3005,7 +3185,9 @@
           "words": "target"
         }
       ],
-      "details": [],
+      "details": [
+        "way"
+      ],
       "words": "run to {target}",
       "origin": "storystage",
       "fromAlice": [],
@@ -3164,7 +3346,9 @@
           "words": "side"
         }
       ],
-      "details": [],
+      "details": [
+        "way"
+      ],
       "words": "enter from {edge}",
       "origin": "storystage",
       "fromAlice": [],
@@ -3183,12 +3367,35 @@
           "words": "side"
         }
       ],
-      "details": [],
+      "details": [
+        "way"
+      ],
       "words": "exit to {edge}",
       "origin": "storystage",
       "fromAlice": [],
       "crosswalk": {
         "unreal": "Destroy Actor"
+      }
+    },
+    {
+      "class": "Biped",
+      "name": "doMove",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "move",
+          "type": "BodyMove",
+          "words": "move"
+        }
+      ],
+      "details": [
+        "keepGoingFor"
+      ],
+      "words": "{move}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Play Montage"
       }
     },
     {

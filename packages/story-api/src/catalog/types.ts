@@ -145,6 +145,50 @@ export const ENUMS = {
   Expression: ['neutral', 'happy', 'sad', 'angry', 'surprised', 'relaxed', 'blink'],
   SceneEdge: ['left', 'right', 'back', 'front'],
   JointChain: ['neck', 'tail'],
+  // The owner's KayKit moves of 17 Dec 2026: how a character walks or runs (the `way` detail).
+  Way: [
+    'usual',
+    'briskly',
+    'slowly',
+    'sneaking',
+    'crawling',
+    'backwards',
+    'sidewaysLeft',
+    'sidewaysRight',
+  ],
+  // `doMove`'s moves, in the order of their menu's groups (`BODY_MOVES`).
+  BodyMove: [
+    'jump',
+    'longJump',
+    'dodgeForward',
+    'dodgeBackward',
+    'dodgeLeft',
+    'dodgeRight',
+    'pushUps',
+    'sitUps',
+    'chop',
+    'dig',
+    'hammer',
+    'pickaxe',
+    'saw',
+    'workA',
+    'workB',
+    'workC',
+    'fishingCast',
+    'fishingWait',
+    'fishingBite',
+    'fishingTug',
+    'fishingReel',
+    'fishingStruggle',
+    'fishingCatch',
+    'appearFromAir',
+    'appearFromGround',
+    'throw',
+    'useItem',
+    'holdA',
+    'holdB',
+    'holdC',
+  ],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 export type EnumName = keyof typeof ENUMS;
 
@@ -155,6 +199,8 @@ export const ADDED_ENUMS: readonly EnumName[] = [
   'Expression',
   'SceneEdge',
   'JointChain',
+  'Way',
+  'BodyMove',
 ];
 
 /**

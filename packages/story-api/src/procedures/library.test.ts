@@ -265,6 +265,121 @@ describe('procedures', () => {
     expect(STORY_LIBRARY['fadeToBlack']).toBeUndefined();
   });
 
+  it('walk, run, enter and leave a way, which the usual way leaves out (17 Dec 2026)', () => {
+    const natural = (q: StageQuery): StageQueryResult => {
+      expect(q.kind).toBe('naturalDuration');
+      return { kind: 'naturalDuration', value: micros(2) } as StageQueryResult;
+    };
+    const walked = run(
+      'walkTo',
+      { args: { target: obj('tree') }, details: { way: choice('Way', 'sneaking') } },
+      natural,
+    );
+    expect(walked.sent).toEqual([
+      {
+        object: 'cat',
+        kind: 'walk',
+        to: 'tree',
+        gait: 'walk',
+        way: 'sneaking',
+        duration: micros(2),
+        style: 'beginAndEndGently',
+      },
+    ]);
+    const entered = run(
+      'enterFrom',
+      { args: { edge: choice('SceneEdge', 'left') }, details: { way: choice('Way', 'crawling') } },
+      natural,
+    );
+    expect(entered.sent[0]).toMatchObject({ kind: 'enter', from: 'left', way: 'crawling' });
+    const usual = run(
+      'runTo',
+      { args: { target: obj('tree') }, details: { way: choice('Way', 'usual') } },
+      natural,
+    );
+    expect(usual.sent[0]).not.toHaveProperty('way');
+    expect(
+      run('exitTo', { args: { edge: choice('SceneEdge', 'right') } }, natural).sent[0],
+    ).not.toHaveProperty('way');
+  });
+
+  it('do a move once at its own pace, or keep it going, repeating, for that long', () => {
+    const asked: StageQuery[] = [];
+    const natural = (q: StageQuery): StageQueryResult => {
+      asked.push(q);
+      return { kind: 'naturalDuration', value: micros(4.4) } as StageQueryResult;
+    };
+    const move = (m: string, keepGoingFor?: number) =>
+      run(
+        'doMove',
+        {
+          args: { move: choice('BodyMove', m) },
+          details: keepGoingFor === undefined ? {} : { keepGoingFor },
+        },
+        natural,
+      ).sent;
+    expect(move('chop')).toEqual([
+      {
+        object: 'cat',
+        kind: 'clip',
+        clip: 'chop',
+        duration: micros(4.4),
+        style: 'beginAndEndGently',
+      },
+    ]);
+    expect(asked).toEqual([
+      {
+        kind: 'naturalDuration',
+        action: { object: 'cat', kind: 'clip', clip: 'chop' },
+        at: micros(3),
+      },
+    ]);
+    // Kept going: the loop half, repeating at its own pace, for the time given; no question asked.
+    asked.length = 0;
+    expect(move('chop', 10)).toEqual([
+      {
+        object: 'cat',
+        kind: 'clip',
+        clip: 'chopping',
+        repeat: true,
+        duration: micros(10),
+        style: 'beginAndEndGently',
+      },
+    ]);
+    expect(asked).toEqual([]);
+    // A loop on its own plays one time through, or repeats; a once on its own stretches.
+    expect(move('pushUps')[0]).toMatchObject({ clip: 'pushUps', duration: micros(4.4) });
+    expect(move('pushUps')[0]).not.toHaveProperty('repeat');
+    expect(move('fishingReel', 3)[0]).toMatchObject({ clip: 'fishingReel', repeat: true });
+    expect(move('longJump', 3)[0]).toMatchObject({ clip: 'jumpLong', duration: micros(3) });
+    expect(move('longJump', 3)[0]).not.toHaveProperty('repeat');
+  });
+
+  it('appear: turns fully visible at once, then plays the clip', () => {
+    const { sent } = run(
+      'doMove',
+      { args: { move: choice('BodyMove', 'appearFromGround') } },
+      () => ({ kind: 'naturalDuration', value: micros(1.5) }) as StageQueryResult,
+    );
+    expect(sent).toEqual([
+      { object: 'cat', kind: 'opacity', to: 1, duration: 0, style: 'beginAndEndGently' },
+      {
+        object: 'cat',
+        kind: 'clip',
+        clip: 'appearFromGround',
+        duration: micros(1.5),
+        style: 'beginAndEndGently',
+      },
+    ]);
+  });
+
+  it('refuse a move that isn’t one, or kept going for no time', () => {
+    expect(() => run('doMove', { args: { move: choice('BodyMove', 'fly') } })).toThrow(StoryFault);
+    expect(() =>
+      run('doMove', { args: { move: choice('BodyMove', 'chop') }, details: { keepGoingFor: 0 } }),
+    ).toThrow(StoryFault);
+  });
+
   it('refuse a value out of range or of the wrong kind', () => {
     const bad: [string, Partial<StoryCall>][] = [
       ['setOpacity', { args: { opacity: 2 } }],

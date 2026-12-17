@@ -204,12 +204,24 @@ export type StageCommand =
    * stops in front of it, facing it; onto a marker, it stops on it. Past an edge, it ends out of
    * the picture.
    */
-  | (Timed & { readonly kind: 'walk'; readonly to: Destination; readonly gait: Gait })
+  | (Timed & {
+      readonly kind: 'walk';
+      readonly to: Destination;
+      readonly gait: Gait;
+      /**
+       * How (the `way` detail): absent is `usual`. Backwards faces away from the way it goes, and
+       * sideways keeps the facing it starts with; sneaking, crawling, backwards and sideways have
+       * one pace, whatever the gait.
+       */
+      readonly way?: EnumOf<'Way'>;
+    })
   /** Starts out of the picture past an edge, and walks or runs in to where it is now. */
   | (Timed & {
       readonly kind: 'enter';
       readonly from: EnumOf<'SceneEdge'>;
       readonly gait: Gait;
+      /** How, as for `walk`. */
+      readonly way?: EnumOf<'Way'>;
     })
   /**
    * Sits (on `on`, which it moves onto, or on the ground), stands up, lies down, or falls over
@@ -230,9 +242,11 @@ export type StageCommand =
   | (Timed & { readonly kind: 'putDown'; readonly target: ObjectId })
   /**
    * Plays a clip once: one of the model's own, by its name, or else one from the stage's shared
-   * library, which plays on any humanoid.
+   * library, which plays on any humanoid. With `repeat`, a clip that loops plays at its own pace,
+   * again and again, for the duration, rather than once stretched over it (`doMove`'s
+   * `keepGoingFor`).
    */
-  | (Timed & { readonly kind: 'clip'; readonly clip: string })
+  | (Timed & { readonly kind: 'clip'; readonly clip: string; readonly repeat?: boolean })
   /** A gesture from the shared library: wave, nod, shrug, clap or point. */
   | (Timed & { readonly kind: 'gesture'; readonly gesture: EnumOf<'Gesture'> })
   /**

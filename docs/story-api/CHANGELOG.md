@@ -2,6 +2,16 @@
 
 Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
+## 0.14.0
+
+17 December 2026. A block, two details and two value types added, so a minor version. The owner's choices of 17 December, for the KayKit Character Animations 1.1 clips (CC0) they picked.
+
+- `way` on `walkTo`, `runTo`, `enterFrom` and `exitTo`, "how": a `Way`, which is `usual` (the default), `briskly`, `slowly`, `sneaking`, `crawling`, `backwards`, `sidewaysLeft` or `sidewaysRight`. Backwards faces away from where it goes, and sideways keeps the facing it starts with. Sneaking, crawling, backwards and sideways have one pace, so on `runTo` they're as on `walkTo`; `slowly` on `runTo` is the usual run.
+- `doMove(move)` on `Biped`, read as the move itself ("penguin chop"): a `BodyMove`, in six groups: jumps, dodges, exercise, work and tools, fishing, and other moves. 30 moves.
+- `keepGoingFor` on `doMove`, "keep going for", in seconds: a move that can keep going (chopping, reeling in, push-ups) repeats at its own pace for that long. Without it, a move plays once at its own pace. A move that can't keep going (a jump) plays once over the time given.
+- Appearing from the air or the ground turns the character fully visible at once, then plays the move, so a scene can start with it hidden.
+- The stage's `walk` and `enter` commands gain `way`, and `clip` gains `repeat`.
+
 ## 0.13.2
 
 6 December 2026. Words only, so a patch version.
