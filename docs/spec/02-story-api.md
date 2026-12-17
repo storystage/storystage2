@@ -249,6 +249,7 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 2. **Defaults are Alice's,** read from her source. `upAsSeenBy` and `asSeenBy` have no value, because the default depends on the block.
 3. **`setFromAboveLightColor` and `setFromBelowLightColor` have no details.** Alice's `Duration` still lists the older `SetAmbientLightColor`, so these two always take the default one second. They stay that way so imported worlds behave the same.
 4. **A smooth path curves out the way the object faces.** With `pathStyle` set to `smooth`, a move follows a curve that leaves the way the object faces and arrives the way it ends up facing (`moveAndOrientTo`) or the way it travels, as in Alice. An object already facing where it goes moves straight. One facing straight away from it first backs away about a fifteenth of the way before it turns, which can surprise a learner.
+5. **A move plays once unless it's kept going** (`doMove`'s `keepGoingFor`, the owner's KayKit moves of 17 Dec 2026). Without it, a move plays one time through at its own pace, so a carry ("carry in front (1)") lasts about a second and is then let go. To carry something, chop or reel in for longer, add "keep going for" with the number of seconds: a move that can keep going repeats at its own pace for that long. A move that can't keep going, such as a jump, plays once, over the time given.
 
 ## 5. Joints
 
