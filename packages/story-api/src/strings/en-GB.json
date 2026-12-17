@@ -506,7 +506,7 @@
   "value.BodyMove.fishingStruggle": "struggle with the line",
   "value.BodyMove.fishingCatch": "land a fish",
   "value.BodyMove.appearFromAir": "drop in from above",
-  "value.BodyMove.appearFromGround": "come up from the ground",
+  "value.BodyMove.appearFromGround": "spring up from the ground",
   "value.BodyMove.throw": "throw",
   "value.BodyMove.useItem": "use something",
   "value.BodyMove.holdA": "carry in front (1)",
