@@ -209,9 +209,9 @@ export type StageCommand =
       readonly to: Destination;
       readonly gait: Gait;
       /**
-       * How (the `way` detail): absent is `usual`. Backwards faces away from the way it goes, and
-       * sideways keeps the facing it starts with; sneaking, crawling, backwards and sideways have
-       * one pace, whatever the gait.
+       * How (the `way` detail): absent is `usual`. Backwards faces away from where it goes;
+       * sideways faces side-on to it, going to its own left or right, and turns as the path bends.
+       * Sneaking, crawling, backwards and sideways have one pace, whatever the gait.
        */
       readonly way?: EnumOf<'Way'>;
     })
