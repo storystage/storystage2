@@ -21,6 +21,7 @@
 3. **The developer accounts don't exist yet.** The owner opens them in Sensonido Limited's name, on both stores, starting now:
    - **Sensonido Limited already has a D-U-N-S number** (the owner, 4 Dec), so there's no wait for one. The accounts use the company's registered name, **Sensonido Limited**, exactly as the D-U-N-S record has it.
    - **On Google Play,** the payments profile's legal name and address must match the D-U-N-S record exactly, and storystage.org must be verified in Google Search Console.
+   - **Where they stand, 16 Dec 2026:** the Google Play account is open (identity, website and both phones verified), and the app is created as **StoryStage: 3D stories & code** (`org.storystage.storystage2`, Education, free). Apple's enrolment is still being processed. The Microsoft Store account (0085) is in review.
 4. **What launches on 18 Dec if the stores aren't ready: decided about 11 Dec.** By then it will be clear whether both accounts are open and the apps are in review.
    - **The choices:** launch on 18 Dec with the browser version and the Windows app, with the iPad and Chromebook apps "coming soon"; or move the launch for every device to a later date.
 
