@@ -12,6 +12,17 @@ import type { HumanClip } from './pose.ts';
 
 export type HumanLibrary = ReadonlyMap<string, HumanClip>;
 
+/** The clips that leave the ground, so a body playing one isn't held down on it. */
+const AIRBORNE = new Set([
+  'jump',
+  'jumpLong',
+  'jumpStart',
+  'jumpInAir',
+  'jumpLand',
+  'appearFromAir',
+  'appearFromGround',
+]);
+
 let loading: Promise<HumanLibrary> | null = null;
 
 export function loadHumanLibrary(): Promise<HumanLibrary> {
@@ -20,7 +31,12 @@ export function loadHumanLibrary(): Promise<HumanLibrary> {
       const clips = new Map<string, HumanClip>(
         [...KAYKIT_CLIPS, ...KAYKIT_MORE_CLIPS].map((p) => [
           p.name,
-          { ...unpack(p), armsHeld: true },
+          {
+            ...unpack(p),
+            armsHeld: true,
+            ...(AIRBORNE.has(p.name) ? { airborne: true } : {}),
+            ...(p.name.startsWith('appearFrom') ? { entrance: true } : {}),
+          },
         ]),
       );
       const coded = codedClips(clips.get('idle')!.keys[0]!.pose, clips.get('lying')!.keys[0]!.pose);

@@ -223,6 +223,29 @@ describe('a clip that repeats', () => {
   });
 });
 
+describe('leaving the ground', () => {
+  const feetAt = (clip: string, s: number) => {
+    const t = timeline();
+    const length = library.get(clip)!.duration;
+    t.schedule([cmd(0, length, { object: ann, kind: 'clip', clip })]);
+    t.seek(micros(s));
+    return Math.min(jointAt(t, 'leftFoot').y, jointAt(t, 'rightFoot').y);
+  };
+
+  it('a jump goes up off the ground and comes down again', () => {
+    const length = library.get('jump')!.duration;
+    const highest = Math.max(...[0.3, 0.4, 0.5, 0.6].map((f) => feetAt('jump', f * length)));
+    expect(highest).toBeGreaterThan(0.2);
+    expect(feetAt('jump', length * 0.98)).toBeLessThan(0.15);
+  });
+
+  it('appearing from the air starts high up at once, with no fade from standing', () => {
+    expect(feetAt('appearFromAir', 0.02)).toBeGreaterThan(1.5);
+    // And from the ground, below it.
+    expect(feetAt('appearFromGround', 0.02)).toBeLessThan(-0.1);
+  });
+});
+
 describe('standing still', () => {
   const head = (wave: boolean, s: number) => {
     const t = timeline();
