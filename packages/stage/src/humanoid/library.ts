@@ -1,7 +1,8 @@
 /**
- * The stage's shared humanoid clips (WP4.6): KayKit's, retargeted (`kaykit-clips.ts`), and the
- * gestures and the fall written in `gestures.ts`. They're loaded when a scene first has a
- * humanoid in it, so a page that never has one doesn't download them.
+ * The stage's shared humanoid clips (WP4.6): KayKit's, retargeted (`kaykit-clips.ts`, and the
+ * owner's 50 of 17 Dec 2026 in `kaykit-more-clips.ts`), and the gestures and the fall written in
+ * `gestures.ts`. They're loaded when a scene first has a humanoid in it, so a page that never has
+ * one doesn't download them.
  */
 import type { SceneSetup } from '@storystage/story-api';
 import { loadNavigation, type NavigationMaker } from '../navigation.ts';
@@ -14,14 +15,19 @@ export type HumanLibrary = ReadonlyMap<string, HumanClip>;
 let loading: Promise<HumanLibrary> | null = null;
 
 export function loadHumanLibrary(): Promise<HumanLibrary> {
-  loading ??= import('./kaykit-clips.ts').then(({ KAYKIT_CLIPS }) => {
-    const clips = new Map<string, HumanClip>(
-      KAYKIT_CLIPS.map((p) => [p.name, { ...unpack(p), armsHeld: true }]),
-    );
-    const coded = codedClips(clips.get('idle')!.keys[0]!.pose, clips.get('lying')!.keys[0]!.pose);
-    for (const c of coded) clips.set(c.name, c);
-    return clips;
-  });
+  loading ??= Promise.all([import('./kaykit-clips.ts'), import('./kaykit-more-clips.ts')]).then(
+    ([{ KAYKIT_CLIPS }, { KAYKIT_MORE_CLIPS }]) => {
+      const clips = new Map<string, HumanClip>(
+        [...KAYKIT_CLIPS, ...KAYKIT_MORE_CLIPS].map((p) => [
+          p.name,
+          { ...unpack(p), armsHeld: true },
+        ]),
+      );
+      const coded = codedClips(clips.get('idle')!.keys[0]!.pose, clips.get('lying')!.keys[0]!.pose);
+      for (const c of coded) clips.set(c.name, c);
+      return clips;
+    },
+  );
   return loading;
 }
 

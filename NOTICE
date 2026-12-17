@@ -41,6 +41,9 @@ Recast and Detour (navigation meshes and paths)  Zlib  Copyright (c) 2009 Mikko 
 Baked into packages/stage/src/humanoid/kaykit-clips.ts by scripts/make-clips.ts:
 KayKit Character Pack: Adventurers 1.0 (its 15 animations)  CC0-1.0  Kay Lousberg
   Not required by CC0; credited as KayKit asks.
+Baked into packages/stage/src/humanoid/kaykit-more-clips.ts by scripts/make-clips.ts:
+KayKit Character Animations 1.1 (50 of its animations)  CC0-1.0  Kay Lousberg
+  Not required by CC0; credited as KayKit asks.
 
 == Native layer (Rust, apps/desktop/src-tauri/Cargo.toml, direct dependencies) ==
 
