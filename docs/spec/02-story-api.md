@@ -204,6 +204,8 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 | `Expression` | neutral, happy, sad, angry, surprised, relaxed, blink | StoryStage |
 | `SceneEdge` | left, right, back, front | StoryStage |
 | `JointChain` | neck, tail | StoryStage |
+| `Way` | usual, briskly, slowly, sneaking, crawling, backwards, sidewaysLeft, sidewaysRight | StoryStage |
+| `BodyMove` | jump, longJump, dodgeForward, dodgeBackward, dodgeLeft, dodgeRight, pushUps, sitUps, chop, dig, hammer, pickaxe, saw, workA, workB, workC, fishingCast, fishingWait, fishingBite, fishingTug, fishingReel, fishingStruggle, fishingCatch, appearFromAir, appearFromGround, throw, useItem, holdA, holdB, holdC | StoryStage |
 <!-- /catalog:values -->
 
 - **Names** are Alice's constants in camel case, as `ANIMATION_STYLES` already are: `IN_FRONT_OF` is `inFrontOf`. **S2:** in the AST an `enum` node is `{type: 'MoveDirection', value: 'forward'}`. There's no type called `Direction`, because Alice has three, and they differ.
@@ -237,6 +239,8 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 | `heldKeyPolicy` | `HeldKeyPolicy` | `fireMultiple` | — | when the key is held |
 | `keys` | `Key[]` | every key the event is for | — | which keys |
 | `multipleEventPolicy` | `MultipleEventPolicy` | `ignore` | — | if it happens again while running |
+| `way` | `Way` | `usual` | — | how |
+| `keepGoingFor` | `Number` | once | positive | keep going for |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /catalog:details -->
@@ -245,6 +249,7 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 2. **Defaults are Alice's,** read from her source. `upAsSeenBy` and `asSeenBy` have no value, because the default depends on the block.
 3. **`setFromAboveLightColor` and `setFromBelowLightColor` have no details.** Alice's `Duration` still lists the older `SetAmbientLightColor`, so these two always take the default one second. They stay that way so imported worlds behave the same.
 4. **A smooth path curves out the way the object faces.** With `pathStyle` set to `smooth`, a move follows a curve that leaves the way the object faces and arrives the way it ends up facing (`moveAndOrientTo`) or the way it travels, as in Alice. An object already facing where it goes moves straight. One facing straight away from it first backs away about a fifteenth of the way before it turns, which can surprise a learner.
+5. **A move plays once unless it's kept going** (`doMove`'s `keepGoingFor`, the owner's KayKit moves of 17 Dec 2026). Without it, a move plays one time through at its own pace, so a carry ("carry in front (1)") lasts about a second and is then let go. To carry something, chop or reel in for longer, add "keep going for" with the number of seconds: a move that can keep going repeats at its own pace for that long. A move that can't keep going, such as a jump, plays once, over the time given.
 
 ## 5. Joints
 
@@ -354,8 +359,8 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | `Camera` | `frameShot` | `shot: ShotType`, `targets: Thing[]` | `duration`, `animationStyle` | 4.10 | frame a {shot} of {targets} | `command:shot` |
 | `Model` | `speakLine` | `text: Text` | `duration`, `line` | 4.4 | speak line {text} | `command:say` |
 | `JointedModel` | `playAnimation` | `clip: AnimationClip` | — | 4.6 | play animation {clip} | `command:clip` |
-| `Biped` | `walkTo` | `target: Thing` | — | 4.5 | walk to {target} | `command:walk` |
-| `Biped` | `runTo` | `target: Thing` | — | 4.5 | run to {target} | `command:walk` |
+| `Biped` | `walkTo` | `target: Thing` | `way` | 4.5 | walk to {target} | `command:walk` |
+| `Biped` | `runTo` | `target: Thing` | `way` | 4.5 | run to {target} | `command:walk` |
 | `Biped` | `sitOn` | `target: Thing` | — | 4.5 | sit on {target} | `command:posture` |
 | `Biped` | `standUp` | — | — | 4.5 | stand up | `command:posture` |
 | `Biped` | `lieDown` | — | — | 4.5 | lie down | `command:posture` |
@@ -364,8 +369,9 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | `Biped` | `reachFor` | `target: Thing` | — | 4.5 | reach for {target} | `command:reach` |
 | `Biped` | `pickUp` | `target: Thing` | — | 4.5 | pick up {target} | `command:pickUp` |
 | `Biped` | `putDown` | `target: Thing` | — | 4.5 | put down {target} | `command:putDown` |
-| `Biped` | `enterFrom` | `edge: SceneEdge` | — | 4.5 | enter from {edge} | `command:enter` |
-| `Biped` | `exitTo` | `edge: SceneEdge` | — | 4.5 | exit to {edge} | `command:walk` |
+| `Biped` | `enterFrom` | `edge: SceneEdge` | `way` | 4.5 | enter from {edge} | `command:enter` |
+| `Biped` | `exitTo` | `edge: SceneEdge` | `way` | 4.5 | exit to {edge} | `command:walk` |
+| `Biped` | `doMove` | `move: BodyMove` | `keepGoingFor` | 4.6 | {move} | `command:clip` |
 | `Biped` | `gesture` | `gesture: Gesture` | — | 4.6 | gesture {gesture} | `command:gesture` |
 | `Biped` | `showExpression` | `expression: Expression` | — | 4.6 | look {expression} | `command:expression` |
 | `Biped` | `lookAt` | `target: Thing` | — | 4.6 | look at {target} | `command:lookAt` |
@@ -537,6 +543,7 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Biped.putDown` | — | Detach From Actor |
 | `Biped.enterFrom` | — | Spawn Actor |
 | `Biped.exitTo` | — | Destroy Actor |
+| `Biped.doMove` | — | Play Montage |
 | `Biped.gesture` | `gesture` | Play Montage |
 | `Biped.showExpression` | `faceLexeme` | Morph targets or pose assets |
 | `Biped.lookAt` | `gaze` | Look At in Control Rig or an Animation Blueprint |

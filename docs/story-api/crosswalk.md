@@ -108,6 +108,7 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `Biped.putDown` | — | — | Detach From Actor |
 | `Biped.enterFrom` | — | — | Spawn Actor |
 | `Biped.exitTo` | — | — | Destroy Actor |
+| `Biped.doMove` | — | — | Play Montage |
 | `Biped.gesture` | — | `gesture` | Play Montage |
 | `Biped.showExpression` | — | `faceLexeme` | Morph targets or pose assets |
 | `Biped.lookAt` | — | `gaze` | Look At in Control Rig or an Animation Blueprint |

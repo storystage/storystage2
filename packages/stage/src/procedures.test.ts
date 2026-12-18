@@ -145,6 +145,11 @@ const MODEL_CASES: Readonly<Record<string, Case>> = {
     args: { edge: choice('SceneEdge', 'left') },
     check: (s) => expect(where(s).position.x).toBeGreaterThan(4),
   },
+  // The owner's KayKit moves (17 Dec 2026): a move plays in place.
+  doMove: {
+    args: { move: choice('BodyMove', 'chop') },
+    check: (s) => close(where(s).position.x, 0),
+  },
   gesture: {
     args: { gesture: choice('Gesture', 'wave') },
     check: (s) => close(where(s).position.x, 0),

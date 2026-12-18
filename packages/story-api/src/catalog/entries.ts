@@ -406,12 +406,14 @@ export const ENTRIES: readonly ApiEntry[] = [
   // Biped: character actions (4.5) and faces (4.6)
   proc('Biped', 'walkTo', [target], {
     task: '4.5',
+    details: ['way'],
     runs: 'command:walk',
     bml: 'locomotion',
     unreal: 'AI MoveTo with a navigation mesh',
   }),
   proc('Biped', 'runTo', [target], {
     task: '4.5',
+    details: ['way'],
     runs: 'command:walk',
     bml: 'locomotion',
     unreal: 'AI MoveTo with a navigation mesh',
@@ -463,13 +465,21 @@ export const ENTRIES: readonly ApiEntry[] = [
   }),
   proc('Biped', 'enterFrom', [param('edge', 'SceneEdge')], {
     task: '4.5',
+    details: ['way'],
     runs: 'command:enter',
     unreal: 'Spawn Actor',
   }),
   proc('Biped', 'exitTo', [param('edge', 'SceneEdge')], {
     task: '4.5',
+    details: ['way'],
     runs: 'command:walk',
     unreal: 'Destroy Actor',
+  }),
+  proc('Biped', 'doMove', [param('move', 'BodyMove')], {
+    task: '4.6',
+    details: ['keepGoingFor'],
+    runs: 'command:clip',
+    unreal: 'Play Montage',
   }),
   proc('Biped', 'gesture', [param('gesture', 'Gesture')], {
     task: '4.6',

@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.13.2, a draft for comment.** 100 blocks, 14 events, 20 details and 19 value types.
+**Version 0.14.0, a draft for comment.** 101 blocks, 14 events, 22 details and 21 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
@@ -107,6 +107,8 @@ Alice's shapes (box, sphere, cone and the others) are Props here. A joint can tu
 | `Expression` | `neutral`, `happy`, `sad`, `angry`, `surprised`, `relaxed`, `blink` | storystage |
 | `SceneEdge` | `left`, `right`, `back`, `front` | storystage |
 | `JointChain` | `neck`, `tail` | storystage |
+| `Way` | `usual`, `briskly`, `slowly`, `sneaking`, `crawling`, `backwards`, `sidewaysLeft`, `sidewaysRight` | storystage |
+| `BodyMove` | `jump`, `longJump`, `dodgeForward`, `dodgeBackward`, `dodgeLeft`, `dodgeRight`, `pushUps`, `sitUps`, `chop`, `dig`, `hammer`, `pickaxe`, `saw`, `workA`, `workB`, `workC`, `fishingCast`, `fishingWait`, `fishingBite`, `fishingTug`, `fishingReel`, `fishingStruggle`, `fishingCatch`, `appearFromAir`, `appearFromGround`, `throw`, `useItem`, `holdA`, `holdB`, `holdC` | storystage |
 <!-- /reference:types -->
 
 A whole number fits where a number is wanted, a colour where paint is, and a class where any of its parents is.
@@ -134,6 +136,8 @@ A whole number fits where a number is wanted, a colour where paint is, and a cla
 | `heldKeyPolicy` | `HeldKeyPolicy` | `fireMultiple` | — | when the key is held |
 | `keys` | `Key[]` | every key the event is for | — | which keys |
 | `multipleEventPolicy` | `MultipleEventPolicy` | `ignore` | — | if it happens again while running |
+| `way` | `Way` | `usual` | — | how |
+| `keepGoingFor` | `Number` | once | positive | keep going for |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /reference:details -->
@@ -237,8 +241,8 @@ A whole number fits where a number is wanted, a colour where paint is, and a cla
 | `Camera` | `frameShot` | procedure | `shot: ShotType`, `targets: Thing[]` | — | `duration`, `animationStyle` | frame a {shot} of {targets} |
 | `Model` | `speakLine` | procedure | `text: Text` | — | `duration`, `line` | speak line {text} |
 | `JointedModel` | `playAnimation` | procedure | `clip: AnimationClip` | — | — | play animation {clip} |
-| `Biped` | `walkTo` | procedure | `target: Thing` | — | — | walk to {target} |
-| `Biped` | `runTo` | procedure | `target: Thing` | — | — | run to {target} |
+| `Biped` | `walkTo` | procedure | `target: Thing` | — | `way` | walk to {target} |
+| `Biped` | `runTo` | procedure | `target: Thing` | — | `way` | run to {target} |
 | `Biped` | `sitOn` | procedure | `target: Thing` | — | — | sit on {target} |
 | `Biped` | `standUp` | procedure | — | — | — | stand up |
 | `Biped` | `lieDown` | procedure | — | — | — | lie down |
@@ -247,8 +251,9 @@ A whole number fits where a number is wanted, a colour where paint is, and a cla
 | `Biped` | `reachFor` | procedure | `target: Thing` | — | — | reach for {target} |
 | `Biped` | `pickUp` | procedure | `target: Thing` | — | — | pick up {target} |
 | `Biped` | `putDown` | procedure | `target: Thing` | — | — | put down {target} |
-| `Biped` | `enterFrom` | procedure | `edge: SceneEdge` | — | — | enter from {edge} |
-| `Biped` | `exitTo` | procedure | `edge: SceneEdge` | — | — | exit to {edge} |
+| `Biped` | `enterFrom` | procedure | `edge: SceneEdge` | — | `way` | enter from {edge} |
+| `Biped` | `exitTo` | procedure | `edge: SceneEdge` | — | `way` | exit to {edge} |
+| `Biped` | `doMove` | procedure | `move: BodyMove` | — | `keepGoingFor` | {move} |
 | `Biped` | `gesture` | procedure | `gesture: Gesture` | — | — | gesture {gesture} |
 | `Biped` | `showExpression` | procedure | `expression: Expression` | — | — | look {expression} |
 | `Biped` | `lookAt` | procedure | `target: Thing` | — | — | look at {target} |

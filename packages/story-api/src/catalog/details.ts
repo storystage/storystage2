@@ -29,6 +29,16 @@ export const DETAILS: Readonly<Record<string, DetailDef>> = {
     storystage: true,
   },
   multipleEventPolicy: { type: 'MultipleEventPolicy', default: 'ignore' },
+  // The owner's KayKit moves of 17 Dec 2026: how a character walks, runs, enters or leaves.
+  way: { type: 'Way', default: 'usual', storystage: true },
+  // A move that can keep going (chopping, reeling in) does, for this many seconds.
+  keepGoingFor: {
+    type: 'Number',
+    default: null,
+    defaultMeans: 'once',
+    range: 'positive',
+    storystage: true,
+  },
   setOfVisuals: { type: 'Thing[]', default: null, defaultMeans: 'every object' },
   // Spec 06, 4.1: the script line a speak line came from, as the production's `LineId`.
   line: {

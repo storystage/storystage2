@@ -13,6 +13,7 @@ import {
   isKindOf,
 } from '../catalog/catalog.ts';
 import { DETAILS } from '../catalog/details.ts';
+import { BODY_MOVE_GROUPS, BODY_MOVES } from '../catalog/moves.ts';
 import { BOOLEAN, NUMBER, storyType, TEXT, WHOLE } from '../catalog/program-types.ts';
 import { indexOf, typesOf } from './cache.ts';
 import { isSceneVariable } from './scene-variables.ts';
@@ -334,15 +335,24 @@ export function cascadeFor(
     if (name && isEnumName(name)) {
       const suggested = SUGGESTED_VALUES[name];
       const values = (name === 'Key' && keys) || ENUMS[name];
-      return [
-        ...values.map((v): Choice => ({
-          words: word(`value.${name}.${v}`),
-          ...withArrow(arrowOf(name, v)),
-          value: { id: mint(), kind: 'enum', type: name, value: v },
-          ...(v === suggested ? { suggested: true as const } : {}),
-        })),
-        ...variables,
-      ];
+      const choiceOf = (v: string): Choice => ({
+        words: word(`value.${name}.${v}`),
+        ...withArrow(arrowOf(name, v)),
+        value: { id: mint(), kind: 'enum', type: name, value: v },
+        ...(v === suggested ? { suggested: true as const } : {}),
+      });
+      // Thirty moves: a submenu for each group, as the owner chose (17 Dec 2026).
+      if (name === 'BodyMove')
+        return [
+          ...BODY_MOVE_GROUPS.map((g): Choice => ({
+            words: word(`menu.BodyMove.${g}`),
+            choices: values
+              .filter((v) => BODY_MOVES[v as keyof typeof BODY_MOVES].group === g)
+              .map(choiceOf),
+          })),
+          ...variables,
+        ];
+      return [...values.map(choiceOf), ...variables];
     }
     if (name === 'Number' || name === 'WholeNumber') {
       const whole = name === 'WholeNumber';

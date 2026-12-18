@@ -9,6 +9,7 @@
  */
 import { MOVE_AXES, ROLL_AXES, TURN_AXES } from '../catalog/axes.ts';
 import { DETAILS } from '../catalog/details.ts';
+import { BODY_MOVES, moveClip } from '../catalog/moves.ts';
 import type { ENUMS } from '../catalog/types.ts';
 import type {
   BubbleLook,
@@ -127,6 +128,12 @@ function timing(call: StoryCall) {
 function space(call: StoryCall) {
   const by = call.details.asSeenBy;
   return by === undefined ? ('self' as const) : { asSeenBy: object(by, 'asSeenBy') };
+}
+
+/** How a character walks or runs (`way`), left out of the command when it's the usual way. */
+function way(call: StoryCall) {
+  const how = enumDetail(call, 'way', 'Way');
+  return how === 'usual' ? {} : { way: how };
 }
 
 /** The path style details, left out of the command when it's the default straight line. */
@@ -716,12 +723,14 @@ export const STORY_LIBRARY: StoryLibrary = {
     kind: 'walk',
     to: thing(call.args.target, 'target'),
     gait: 'walk',
+    ...way(call),
   })),
   runTo: action((call) => ({
     object: self(call),
     kind: 'walk',
     to: thing(call.args.target, 'target'),
     gait: 'run',
+    ...way(call),
   })),
   sitOn: action((call) => ({
     object: self(call),
@@ -759,13 +768,42 @@ export const STORY_LIBRARY: StoryLibrary = {
     kind: 'enter',
     from: choice('SceneEdge', call.args.edge, 'edge'),
     gait: 'walk',
+    ...way(call),
   })),
   exitTo: action((call) => ({
     object: self(call),
     kind: 'walk',
     to: { edge: choice('SceneEdge', call.args.edge, 'edge') },
     gait: 'walk',
+    ...way(call),
   })),
+  // The owner's KayKit moves (17 Dec 2026): a move plays once at its own pace, or, kept going,
+  // repeats for that long. Appearing turns the character fully visible first.
+  doMove: function* (call, context) {
+    const move = choice('BodyMove', call.args.move, 'move');
+    if (!(move in BODY_MOVES)) throw new StoryFault('move must be a BodyMove.');
+    const kept = call.details.keepGoingFor;
+    const seconds = kept === undefined ? null : number(kept, 'keepGoingFor');
+    if (seconds !== null && !(seconds > 0))
+      throw new StoryFault('keepGoingFor must be more than 0.');
+    const object = self(call);
+    if (BODY_MOVES[move].appears)
+      yield* perform(context, {
+        object,
+        kind: 'opacity',
+        to: 1,
+        duration: 0,
+        style: 'beginAndEndGently',
+      });
+    const { clip, repeat } = moveClip(move, seconds !== null);
+    const untimed = { object, kind: 'clip' as const, clip, ...(repeat ? { repeat } : {}) };
+    const duration =
+      seconds !== null
+        ? micros(seconds)
+        : ((yield* ask({ kind: 'naturalDuration', action: untimed, at: context.now }))
+            .value as number);
+    return yield* perform(context, { ...untimed, duration, style: 'beginAndEndGently' });
+  },
   gesture: action((call) => ({
     object: self(call),
     kind: 'gesture',
