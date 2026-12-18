@@ -20,6 +20,8 @@ export type {
   Stage,
   ViewStep,
 } from './contract.ts';
+/** Each way of going's walk and run clips (Story API 0.14.0), for tools that show them. */
+export { WAYS, type Way } from './actions.ts';
 export {
   BACKDROP_TEMPLATES,
   GROUND_TYPES,
