@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { actual, blocks, fill, roundHalfEven, sectionOf } from './render.ts';
+import { actual, blocks, fill, forecastSummary, roundHalfEven, sectionOf } from './render.ts';
 import {
   criticalPath,
   forecast,
@@ -66,9 +66,9 @@ describe('the real schedule', () => {
     for (let i = 1; i < caps.length; i++) expect(caps[i]).toBeGreaterThanOrEqual(caps[i - 1]!);
   });
 
-  it('puts every item except the milestones (release candidate, launch, M13, M14) under a section 6 heading', () => {
+  it('puts every item except the milestones (release candidate, launch, apps, M13, M14) under a section 6 heading', () => {
     const orphans = [...s.items.keys()].filter((id) => !sectionOf(id));
-    expect(orphans).toEqual(['RC', 'LAUNCH', 'M13', 'M14']);
+    expect(orphans).toEqual(['RC', 'LAUNCH', 'APPS', 'M13', 'M14']);
   });
 });
 
@@ -200,6 +200,19 @@ describe('forecast', () => {
     );
     // RC follows B, which runs to week 3; the launch is due by the end of 8 Nov, week 3.
     expect(f.due).toEqual([{ id: 'GO', due: 3, done: 3, chain: ['B', 'RC', 'GO'] }]);
+  });
+
+  it('says when an item with a due date was done, once it has finished', () => {
+    const text = forecastSummary(
+      schedule(
+        plan(
+          small(
+            "  - { id: GO, label: Launch, lane: L, who: '—', weeks: 0, basis: guess, after: [RC], due: 2026-11-08, started: 2026-11-07, finished: 2026-11-07 }",
+          ).replace('as_of: 2026-10-19', 'as_of: 2026-11-09'),
+        ),
+      ),
+    );
+    expect(text).toContain('- **Launch:** done 7 Nov 2026, due 8 Nov 2026: on time.');
   });
 
   it('refuses a due date that is not a date', () => {
