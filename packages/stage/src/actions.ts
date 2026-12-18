@@ -210,7 +210,15 @@ export type Action =
       placeHeld: Pose;
       length: number;
     }
-  | { kind: 'clip'; clip: string; own: boolean; repeat: boolean; length: number }
+  | {
+      kind: 'clip';
+      clip: string;
+      own: boolean;
+      repeat: boolean;
+      /** It starts out of sight (appearing), so it comes in at once, not fading from the last pose. */
+      entrance: boolean;
+      length: number;
+    }
   | { kind: 'gesture'; clip: string; length: number }
   | {
       kind: 'expression';
@@ -547,9 +555,17 @@ export function resolveAction(
       const own = world.ownClip(c.object, c.clip);
       // Repeating, a loop goes round at its own pace for the command's time (S6's `repeat`).
       const repeat = (c as { readonly repeat?: boolean }).repeat === true;
-      return own !== null
-        ? { kind: 'clip', clip: c.clip, own: true, repeat, length: own }
-        : { kind: 'clip', clip: c.clip, own: false, repeat, length: lengthOf(world, c.clip) };
+      if (own !== null)
+        return { kind: 'clip', clip: c.clip, own: true, repeat, entrance: false, length: own };
+      const entrance = world.library?.get(c.clip)?.entrance === true;
+      return {
+        kind: 'clip',
+        clip: c.clip,
+        own: false,
+        repeat,
+        entrance,
+        length: lengthOf(world, c.clip),
+      };
     }
     case 'gesture':
       return { kind: 'gesture', clip: c.gesture, length: lengthOf(world, c.gesture) };
@@ -940,7 +956,10 @@ export function applyAction(
         body.layers.push({
           clip: a.clip,
           time: a.kind === 'clip' && a.repeat ? elapsed : x * a.length,
-          weight: faded(elapsed, duration),
+          weight:
+            a.kind === 'clip' && a.entrance
+              ? Math.min(1, (duration - elapsed) / FADE)
+              : faded(elapsed, duration),
           whole: a.kind === 'clip',
           own: a.kind === 'clip' && a.own,
         });
@@ -1130,7 +1149,11 @@ export function bodyPose(
     const clip = library.get(layer.clip);
     if (clip) pose = overlay(pose, posed(clip, layer.time, clip.loop), layer.weight, layer.whole);
   }
-  if (!b.seated) pose = shape.ground(pose);
+  // A jump leaves the ground: while one plays, its hips go as the clip has them.
+  const airborne = b.layers.some(
+    (l) => !l.own && !l.coded && l.weight > 0 && library.get(l.clip)?.airborne,
+  );
+  if (!b.seated && !airborne) pose = shape.ground(pose);
   const here = world.pose(state, object);
   const model = (p: Vec3) => toModel(here, s.scale, p);
   const scene = (p: Vec3) =>

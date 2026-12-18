@@ -39,6 +39,10 @@ export interface HumanClip {
   readonly speed?: number;
   /** KayKit's: the arms held out from the body, and let hang lower on a body with room. */
   readonly armsHeld?: boolean;
+  /** It leaves the ground (a jump): its hips rise and fall as the clip has them, not grounded. */
+  readonly airborne?: boolean;
+  /** It starts out of sight, in the air or under the ground (appearing), so it doesn't fade in. */
+  readonly entrance?: boolean;
 }
 
 const dotQ = (a: Quat, b: Quat) => a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
