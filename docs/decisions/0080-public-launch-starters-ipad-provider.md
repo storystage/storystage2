@@ -8,6 +8,8 @@
 
 **Corrected 4 Dec 2026 (owner):** the company's registered name is **Sensonido Limited**, not "Sensonido Ltd". Every legal line, provider and controller name uses "Sensonido Limited", which is also how the D-U-N-S record and the app-store accounts (0084) must read.
 
+**Changed 17 Dec 2026 (owner, decision 0084 point 4):** the browser version at `app.storystage.org` is public from 17 Dec, with no password, and films are never saved on a StoryStage server. The apps (Windows, iPad, and Android for Chromebooks) are "Available from Christmas 2026", not 18 Dec. Point 1 below keeps its first wording as the record of what was decided on 2 Dec.
+
 1. **StoryStage launches to the public on 18 December 2026.**
    - The apps (Windows, iPad, and Android for Chromebooks) and the browser version at `app.storystage.org` are public from that day. The website says so.
    - Everything the public needs must be ready by then:

@@ -8,14 +8,14 @@ order: 2
 
 StoryStage is free on every device. The apps include the optional Prompter and talk to type; the browser version doesn't.
 
-**[Open: download links and store listings arrive with the signed builds, for the public launch on 18 December 2026 (WP15.4–15.6, decision 0080). The apps are offered in the UK app stores at launch (decision 0084).]**
+**The browser version is open now** at [app.storystage.org](https://app.storystage.org/), for anyone, with nothing to install. **The apps are available from Christmas 2026**, in the UK app stores first (decision 0084). **[Open: download links and store listings arrive with the signed builds (WP15.4–15.6).]**
 
 | Device | How to get it | The Prompter | Talk to type |
 |---|---|---|---|
 | **Windows** 10 or 11 | Download the installer **[link]**. For many school computers, IT staff use the MSI: see [IT requirements](it-requirements.md#installing-and-locking-it) | Yes | Yes |
 | **iPad** (iPadOS **[version]** or later) | The App Store **[link]** | Yes | Yes |
 | **Chromebook** that can run Android apps | Google Play **[link]**; schools can use managed Google Play | Yes | Yes |
-| **Any other device**, including a Mac, or a Chromebook where Android apps are blocked | The browser version at **app.storystage.org** in an up-to-date Chrome, Edge, Safari or Firefox | No | No |
+| **Any other device**, including a Mac, or a Chromebook where Android apps are blocked | The browser version at **[app.storystage.org](https://app.storystage.org/)** in an up-to-date Chrome, Edge, Safari or Firefox | No | No |
 
 ## What you need
 
@@ -28,7 +28,7 @@ StoryStage is free on every device. The apps include the optional Prompter and t
 
 The browser version is the same StoryStage, run from this website: the Storyboard, the Production stage, the Screening room, Backstage with its models and sounds, the characters' voices, both code editors, the automatic check and MP4 export all work. It leaves out the Prompter, talk to type and teachers' model search, so it needs no Claude account, no set-up, and contacts no site but its own. It is the quickest way to try StoryStage, and it works where a school doesn't allow apps.
 
-Work in the browser version is kept in the browser until it's saved to a file. On a shared computer, save it before you go: StoryStage shows a reminder until you do.
+Work in the browser version is kept in the browser on that device until it's saved to a file. It's never saved on a StoryStage server. On a shared computer, save it before you go: StoryStage shows a reminder until you do.
 
 ![The Production stage in the browser version, with a note that the Prompter isn't part of it](screenshots/production-stage-browser.png)
 
