@@ -554,7 +554,7 @@ export function resolveAction(
     case 'clip': {
       const own = world.ownClip(c.object, c.clip);
       // Repeating, a loop goes round at its own pace for the command's time (S6's `repeat`).
-      const repeat = (c as { readonly repeat?: boolean }).repeat === true;
+      const repeat = c.repeat === true;
       if (own !== null)
         return { kind: 'clip', clip: c.clip, own: true, repeat, entrance: false, length: own };
       const entrance = world.library?.get(c.clip)?.entrance === true;
@@ -1007,19 +1007,8 @@ const IDLE_B_AFTER = 8;
 /** How long the second idle takes to come in and go out, in seconds. */
 const IDLE_B_FADE = 0.4;
 
-/**
- * A way of going (Story API 0.14.0, the owner's cards of 17 Dec 2026), as S6's contract has
- * it: absent means `usual`.
- */
-export type Way =
-  | 'usual'
-  | 'briskly'
-  | 'slowly'
-  | 'sneaking'
-  | 'crawling'
-  | 'backwards'
-  | 'sidewaysLeft'
-  | 'sidewaysRight';
+/** A way of going (Story API 0.14.0, the owner's cards of 17 Dec 2026): absent means `usual`. */
+export type Way = NonNullable<Extract<StageCommand, { kind: 'walk' }>['way']>;
 
 /**
  * Each way's walk and run from the shared library, and how far round from the way it goes it
@@ -1027,7 +1016,9 @@ export type Way =
  * KayKit's strafing run. Going to its own left, a person faces a quarter turn to the right of it
  * (+X is its left as it faces +Z).
  */
-export const WAYS: Record<Way, { walk: string; run: string; facing: number }> = {
+export const WAYS: Readonly<
+  Record<Way, { readonly walk: string; readonly run: string; readonly facing: number }>
+> = {
   usual: { walk: 'walk', run: 'run', facing: 0 },
   briskly: { walk: 'walkB', run: 'runB', facing: 0 },
   slowly: { walk: 'walkC', run: 'run', facing: 0 },
@@ -1039,7 +1030,7 @@ export const WAYS: Record<Way, { walk: string; run: string; facing: number }> = 
 };
 
 /** A command's way of going, if it has one (`way` on `walk` and `enter`). */
-const wayOf = (c: object): Way => (c as { readonly way?: Way }).way ?? 'usual';
+const wayOf = (c: { readonly way?: Way }): Way => c.way ?? 'usual';
 
 /**
  * An animal's own walk, and run, at a moment of a walk: a clip with a speed keeps pace with the
