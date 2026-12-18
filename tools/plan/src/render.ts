@@ -138,6 +138,10 @@ export function forecastSummary(s: Schedule): string {
     `- **Release candidate:** week ${weekDate(s.plan, f.rc)}. The plan above says week ${weekDate(s.plan, s.rc)}.`,
     ...f.due.map((d) => {
       const it = s.items.get(d.id)!;
+      if (it.finished) {
+        const verdict = it.finished <= it.due! ? 'on time' : '**late**';
+        return `- **${it.label}:** done ${long(parseDate(it.finished))}, due ${long(parseDate(it.due!))}: ${verdict}.`;
+      }
       const late = d.done - d.due;
       const verdict =
         late > 0

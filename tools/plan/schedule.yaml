@@ -20,7 +20,7 @@ week0: 2026-10-19
 
 # The date the actual dates below were last brought up to date. The forecast in workplan 5a
 # starts from it (WP1.12).
-as_of: 2026-12-05
+as_of: 2026-12-18
 
 # Lanes for strands that start only after the release candidate; their slack is measured to the
 # end of the whole plan rather than the end of the pilot.
@@ -370,8 +370,17 @@ items:
     after: [WP15a, WP1, WP0s]
     started: 2026-11-01
     finished: 2026-11-08
+  - id: WP15w
+    label: 'Browser version at app.storystage.org, open to everyone from 17 Dec (15.6; 0084 point 4)'
+    lane: Apps
+    who: C+U
+    weeks: 1
+    basis: first plan
+    after: [WP15a]
+    started: 2026-11-15
+    finished: 2026-12-17
   - id: WP15b
-    label: Signing, stores, browser hosting (15.4–15.6)
+    label: Signing and stores (15.4, 15.5)
     lane: Apps
     who: C+U
     weeks: 3
@@ -590,6 +599,7 @@ items:
     basis: first plan
     after: [WP13b, WP10a, WP7]
     started: 2026-11-17
+    finished: 2026-12-06
   - id: WP14b
     label: Speak line and narration (14.3)
     lane: Prompter and speech
@@ -621,7 +631,8 @@ items:
     who: C+U
     weeks: 2
     basis: first plan
-    after: [WP7, WP7t, WP8, WP9b, WP10b, WP11b, WP13c, WP14b, WP4c, WP5b, WP15k, WP15b, WP24b]
+    after:
+      [WP7, WP7t, WP8, WP9b, WP10b, WP11b, WP13c, WP14b, WP4c, WP5b, WP15k, WP15w, WP15b, WP24b]
     started: 2026-11-12
   - id: RC
     label: Release candidate (first release)
@@ -632,13 +643,23 @@ items:
     after:
       [WP18b, WP11c, WP3i, WP10c, WP7p, WP7v, WP7d, WP7s, WP11m, WP15c, WP12c, WP16d, WP16e, WP16f]
   - id: LAUNCH
-    label: 'Public launch, 18 Dec 2026 (0080)'
+    label: 'Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4)'
     lane: Foundations
     who: —
     weeks: 0
     basis: first plan
-    after: [RC, WP15b, WP19b, WP16d, WP16f]
+    after: [RC, WP15w, WP19b, WP16d, WP16f]
     due: 2026-12-18
+    started: 2026-12-17
+    finished: 2026-12-17
+  - id: APPS
+    label: 'The apps in the stores: Windows, iPad, Android, from Christmas 2026 (0084 point 4)'
+    lane: Foundations
+    who: —
+    weeks: 0
+    basis: first plan
+    after: [RC, WP15b]
+    due: 2026-12-25
   - id: WP19
     label: Pilot in schools (19.3, 19.4)
     lane: Curriculum and legal
@@ -847,7 +868,7 @@ sessions:
   S8:
     brief: S8-apps-security-class-setup.md
     area: Apps, security and class set-up
-    first_release: [WP15a, WP0s, WP15k, WP24a, WP15b, WP24b, WP15c]
+    first_release: [WP15a, WP0s, WP15k, WP24a, WP15w, WP15b, WP24b, WP15c]
     later: [WP21a, WP25s, WP22c]
   D:
     brief: D-documents.md
