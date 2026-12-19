@@ -54,9 +54,16 @@ export interface ShelfSource {
    * The part kept, in the source's seconds, where its notes say it needs a trim. Only for CC0 and
    * public-domain sounds: a CC BY piece ships whole, as its maker made it. `fadeIn` (seconds, at most
    * `SHELF_FADE_IN_MAX`) fades the kept part in, for a cut that lands in a recording's hiss, so the
-   * hiss doesn't start with a step (S3's review of #850).
+   * hiss doesn't start with a step (S3's review of #850). `fadeOut` (at most `SHELF_FADE_OUT_MAX`)
+   * fades its end out, for a cut that stops mid-sound, so it doesn't stop abruptly or jump when
+   * looped (S3's check of backstage-assets#54).
    */
-  readonly trim?: { readonly start: number; readonly end: number; readonly fadeIn?: number };
+  readonly trim?: {
+    readonly start: number;
+    readonly end: number;
+    readonly fadeIn?: number;
+    readonly fadeOut?: number;
+  };
   /** Evened out to a common loudness, for an effect recorded quietly or loudly. */
   readonly level?: 'even';
   /**
@@ -84,10 +91,16 @@ export const SHELF_SAMPLE_RATE = 44100;
 /** The longest fade-in a trim may ask for, in seconds: enough to soften a cut, never to hide music. */
 export const SHELF_FADE_IN_MAX = 1;
 
+/** The longest fade-out a trim may ask for, in seconds: enough to end a long bed softly. */
+export const SHELF_FADE_OUT_MAX = 1;
+
 /** The loudness `level: 'even'` brings an effect to: EBU R128, with headroom. */
 export const EVEN_LOUDNESS = 'loudnorm=I=-16:TP=-1.5:LRA=11';
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** To the millisecond, so a fade's start reads as the list's numbers do (no 0.30000000000000004). */
+const round3 = (n: number): number => Math.round(n * 1000) / 1000;
 const isObject = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
 const isText = (x: unknown): x is string => typeof x === 'string' && x.trim().length > 0;
@@ -171,6 +184,18 @@ export function validateShelfList(
         e(
           `trim.fadeIn must be seconds, over 0 and at most ${SHELF_FADE_IN_MAX}, inside the part kept.`,
         );
+      else if (
+        t.fadeOut !== undefined &&
+        !(
+          typeof t.fadeOut === 'number' &&
+          t.fadeOut > 0 &&
+          t.fadeOut <= SHELF_FADE_OUT_MAX &&
+          t.fadeOut + (t.fadeIn ?? 0) < t.end - t.start
+        )
+      )
+        e(
+          `trim.fadeOut must be seconds, over 0 and at most ${SHELF_FADE_OUT_MAX}, inside the part kept with any fade-in.`,
+        );
       if (s.licence === 'CC-BY-4.0' || s.licence === 'CC-BY-3.0')
         e('a CC BY sound ships whole: no trim.');
     }
@@ -189,10 +214,13 @@ export function soundUrl(f: SoundFetch): string {
         f.path.split('/').map(encodeURIComponent).join('/');
 }
 
-/** The audio filters a sound asks for: its fade-in first, on the part kept, then its loudness. */
+/** The audio filters a sound asks for: its fades first, on the part kept, then its loudness. */
 function filters(s: ShelfSource): string[] {
+  const t = s.trim;
   const f = [
-    ...(s.trim?.fadeIn ? [`afade=t=in:st=0:d=${s.trim.fadeIn}`] : []),
+    ...(t?.fadeIn ? [`afade=t=in:st=0:d=${t.fadeIn}`] : []),
+    // The part kept starts at 0 after `-ss`, so its end is at `end - start`.
+    ...(t?.fadeOut ? [`afade=t=out:st=${round3(t.end - t.start - t.fadeOut)}:d=${t.fadeOut}`] : []),
     ...(s.level === 'even' ? [EVEN_LOUDNESS] : []),
   ];
   return f.length ? ['-af', f.join(',')] : [];
