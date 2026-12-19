@@ -73,6 +73,9 @@ describe('validateShelfList', () => {
       [{ trim: { start: 1, end: 2, fadeIn: 0 } }, /trim.fadeIn must be/],
       [{ trim: { start: 1, end: 3, fadeIn: 1.5 } }, /trim.fadeIn must be/],
       [{ trim: { start: 1, end: 1.5, fadeIn: 0.5 } }, /trim.fadeIn must be/],
+      [{ trim: { start: 1, end: 2, fadeOut: 0 } }, /trim.fadeOut must be/],
+      [{ trim: { start: 1, end: 4, fadeOut: 1.5 } }, /trim.fadeOut must be/],
+      [{ trim: { start: 1, end: 2, fadeIn: 0.5, fadeOut: 0.5 } }, /trim.fadeOut must be/],
       [{ level: 'loud' }, /level must be "even"/],
     ] as const) {
       const r = validateShelfList(list({ ...door, ...over }));
@@ -117,6 +120,18 @@ describe('encoding and records', () => {
       'out.mp3',
     );
     expect(effect.join(' ')).toContain(`-af afade=t=in:st=0:d=0.1,${EVEN_LOUDNESS} -ar`);
+  });
+
+  it('fades a trimmed part out at its end, after any fade-in and before evening it', () => {
+    const t = { start: 4.6, end: 7.9, fadeIn: 0.02, fadeOut: 0.05 };
+    expect(validateShelfList(list({ ...door, trim: t })).ok).toBe(true);
+    const effect = encodeArgs({ ...door, trim: t }, 'in', 'out.mp3').join(' ');
+    expect(effect).toContain('-ss 4.6 -to 7.9 -i in');
+    expect(effect).toContain(
+      `-af afade=t=in:st=0:d=0.02,afade=t=out:st=3.25:d=0.05,${EVEN_LOUDNESS} -ar`,
+    );
+    const bed = encodeArgs({ ...tune, trim: { start: 0, end: 90, fadeOut: 1 } }, 'in', 'o.mp3');
+    expect(bed.join(' ')).toContain('-af afade=t=out:st=89:d=1 -ar');
   });
 
   it('fetches a committed original by its commit, and a URL as listed', () => {
