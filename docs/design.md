@@ -95,7 +95,7 @@ Every work package is checked against these ten rules; when two conflict, the ea
 
 One React and TypeScript app runs everywhere; a thin native layer in each Tauri app holds the Claude key and talks to the Anthropic API, so no web code ever sees the key.
 
-*[Diagram: StoryStage 2 architecture · 7 layers. Not exported; see slide 4 of `docs/slides/StoryStage-architecture.pptx`.]*
+*[Diagram: StoryStage 2 architecture · 8 layers, and a row for what was added since October (updated 19 Dec 2026). Not exported; see slide 4 of `docs/slides/StoryStage-architecture.pptx`.]*
 
 The program is stored as a typed tree (the AST) with stable ids, so both code editors, the runtime, the Prompter and the storyboard links all work on the same thing. Nothing runs on a StoryStage server. The slide version, with Alice's material marked, is slide 4 of StoryStage-architecture.pptx.
 
