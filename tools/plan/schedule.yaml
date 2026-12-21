@@ -46,6 +46,7 @@ bases:
   native AR: S1's estimate (13 Dec 2026) for decision 0092, a native ARCore plugin on Android as well as the ARKit plugin on iPad, from the size of the apps' other native plugins; not yet checked against anything built.
   trails plan: The owner's planning chat in Claude, 13 Dec 2026 (decisions 0087 to 0091), estimates in weeks for one lane; not yet checked against anything built.
   Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
+  textbook: S1's estimate (21 Dec 2026) for the owner's request of 21 Dec (16.11), covering D's brief from the two Alice 3 textbooks' contents pages, the owner's answers, an outline and one sample chapter, from how long the teacher guide and pack took; the full book is estimated once the outline is agreed.
 
 items:
   - id: WP0
@@ -275,6 +276,13 @@ items:
     after: []
     started: 2026-12-03
     finished: 2026-12-05
+  - id: WP16g
+    label: 'A StoryStage textbook: brief, outline and a sample chapter (16.11)'
+    lane: Curriculum and legal
+    who: C+U
+    weeks: 6
+    basis: textbook
+    after: [WP16c]
   - id: WP3d
     label: Storybook cast commissioned and delivered (3.6)
     lane: Backstage

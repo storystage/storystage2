@@ -177,12 +177,12 @@ The same dependencies, scheduled with a cap on parallel Claude Code sessions. Ow
 
 | Parallel lanes | Release candidate | Pilot ends |
 |---|---|---|
-| Unlimited (16 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
+| Unlimited (17 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
 | **9 (recommended)** | **week 18.5** | **week 24.5** |
-| 8 | week 21 | week 28.5 |
+| 8 | week 21 | week 29 |
 | 6 | week 27 | week 33 |
-| 5 | week 31.5 | week 38.5 |
-| 4 | week 37.5 | week 45 |
+| 5 | week 31.5 | week 39 |
+| 4 | week 38.5 | week 45.5 |
 
 <!-- /schedule:lanes -->
 
@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 18 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 52 of 88 items finished and 16 more started:
+**As of 18 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 52 of 89 items finished and 16 more started:
 
 - **Release candidate:** week 9 (21 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -290,6 +290,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP23e | MapMap spike: as well as, or instead of, Pixera (23.10) | Projection | WP23a | 1 | wk 10.5 (1 Jan 2027) | 21.5 | 0.1 (2 Dec) |
 | WP14b | Speak line and narration (14.3) | Prompter and speech | WP14a, WP4b | 3 | wk 10.5 (1 Jan 2027) | 3 | 3.6 (8 Nov–2 Dec) |
 | WP4c | Character actions, animation, faces (4.5, 4.6) | Stage | WP4b, WP5b, WP3c | 4 | wk 10.5 (1 Jan 2027) | 2 | 1 (8–14 Nov) |
+| WP16g | A StoryStage textbook: brief, outline and a sample chapter (16.11) | Curriculum and legal | WP16c | 6 | wk 11 (4 Jan 2027) | 7.5 | forecast: 21 Dec to 1 Feb |
 | WP11s | Sound: the Backstage shelf and importing sound files (11.7) | Backstage | WP3c, WP8 | 2 | wk 11.5 (7 Jan 2027) | 3 | 1.4 (21–30 Nov) |
 | WP3i | Import into Backstage, in-app sketches, licence capture (3.11, 3.12) | Backstage | WP3c, WP10s, WP8 | 3 | wk 11.5 (7 Jan 2027) | 2.5 | started 8 Nov; ends about 21 Dec |
 | WP11b | Screening room: rough cut, compare, titles, credits, captions | Screening room | WP8, WP11a, WP12b | 3 | wk 11.5 (7 Jan 2027) | 2 | 0.4 (8–10 Nov) |
@@ -360,6 +361,7 @@ gantt
     WP16b Curriculum templates and use cases :WP16b, 2026-11-23, 21d
     WP19b Website build, policy pages and mailing list :WP19b, 2026-11-23, 14d
     WP16c KS1–KS2 teacher pack :WP16c, 2026-12-14, 21d
+    WP16g A StoryStage textbook - brief, outline and a sample chapter :WP16g, 2027-01-04, 42d
     WP17b DPIA and privacy notice :WP17b, 2027-01-11, 21d
     WP16d Story starters by S1 - the builder, The Owl and the Key, Granny's Visitor, The Longship Comes Home :WP16d, 2027-01-29, 10d
     WP16f Story starters by S3 - Who Took the Apple?, Splashdown, Under the Waves :WP16f, 2027-01-29, 7d
@@ -938,7 +940,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** find every touch point with the curricula of all four UK nations, and turn them into arc templates and classroom use cases.
 **Depends on:** nothing; runs from the start.
 <!-- schedule:wp16 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP16a needs nothing first; WP16b after WP16a; WP16c after WP16b; WP16d after WP16b, WP11b; WP16f after WP16b, WP11b; WP16e needs nothing first.
+**Schedule items** (`tools/plan/schedule.yaml`): WP16a needs nothing first; WP16b after WP16a; WP16c after WP16b; WP16d after WP16b, WP11b; WP16f after WP16b, WP11b; WP16e needs nothing first; WP16g after WP16c.
 <!-- /schedule:wp16 -->
 - [x] 16.1 **England:** the national curriculum programmes of study for computing (KS1–KS3), English (writing narrative, drafting, spoken language and drama, KS1–KS3), art and design, and other subjects where storytelling or modelling fits (for example history and science explanations). (C)
 - [x] 16.2 **Scotland:** Curriculum for Excellence experiences and outcomes and benchmarks, for technologies (computing science), literacy and English, and expressive arts (drama). (C)
@@ -948,6 +950,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [ ] 16.6 Curriculum arc templates and 6–10 classroom use cases with lesson outlines. (C drafts; U reviews with teachers)
 - [ ] 16.7 **The teacher's job:** five interviews (computing, English, drama or media teachers, and a club leader) on what a teacher would hire StoryStage to do, in their words and circumstances; written into the doc's purpose section before the mock-ups (12.1) are approved. (U interviews; C prepares questions and writes up)
 - [ ] 16.9 **The KS1–KS2 teacher pack** (decision 0077, before the pilot): a progression map for ages 6–11 across the four nations (which use case when, and what each adds in story, film and coding); printable sheets (storyboard frames, block cards for away from the screen, a logline sheet); then, after the use cases' review with teachers (16.6), a ready-made class film for each use case that needs one and lesson slides for each. Published with the teacher guide (19.2). (C drafts; U reviews with teachers)
+- [ ] 16.11 **A StoryStage textbook** (the owner, 21 Dec 2026): a course book that teaches storytelling, film and programming through StoryStage. It takes as its models two textbooks written for Alice 3: Joel Adams, *Alice 3 in Action: Computing Through Animation*; and Wanda Dann, Don Slater, Laura Paoletti and Dave Culyba, *Alice 3 to Java: Learning Creative Programming through Storytelling and Gaming* (Pearson). The owner may submit it to Pearson for publication. First, D drafts a brief from the two books' contents pages: who it is for, its format, licence and timing, and its parts and chapters. The owner is asked only what those pages leave open. Then D writes an outline and a sample chapter. The contents pages are copyrighted: they are studied for structure, never copied into the repo. The draft stays out of the public repo until the owner decides how it is published. (C drafts; U decides and submits) Schedule item WP16g.
 - [x] 16.10 **Story starters** (0080), for the public launch on 18 Dec 2026, shown on the website's Resources page and offered in New film, bundled with the app (0081). S1 builds the builder and three (WP16d), S3 the other three (WP16f), S5 the list in New film (WP16e); S4 adds a key, kelp, a starfish and a tortoise brooch to Backstage, and checks the Backstage parts. (C builds; U approves) **Done 5 Dec 2026, approved by the owner:** all six built and bundled (S1 #956, #958, #1005; S3 #965 to #967, #987; S4’s models), with captions on the picture (#1026); offered in New film (S5 #953) and checked there, all six, with the real Backstage (S5, 5 Dec; #1046); one opened in the Windows app (S8 #960); the website pack with D (#1009). Opening one on the iPad is in the device tests (`docs/test/M6-distribution.md` section 6, row 4).
     - **The six:** The Owl and the Key (ages 6–8), Who Took the Apple? (6–9), Granny's Visitor (7–10), The Longship Comes Home (8–11), Splashdown (9–13) and Under the Waves (7–11).
     - **Each has:**
