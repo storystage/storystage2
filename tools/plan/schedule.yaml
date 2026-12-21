@@ -283,6 +283,7 @@ items:
     weeks: 6
     basis: textbook
     after: [WP16c]
+    started: 2026-12-21
   - id: WP3d
     label: Storybook cast commissioned and delivered (3.6)
     lane: Backstage

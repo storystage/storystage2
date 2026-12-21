@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 18 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 52 of 89 items finished and 16 more started:
+**As of 18 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 52 of 89 items finished and 17 more started:
 
 - **Release candidate:** week 9 (21 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -290,7 +290,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP23e | MapMap spike: as well as, or instead of, Pixera (23.10) | Projection | WP23a | 1 | wk 10.5 (1 Jan 2027) | 21.5 | 0.1 (2 Dec) |
 | WP14b | Speak line and narration (14.3) | Prompter and speech | WP14a, WP4b | 3 | wk 10.5 (1 Jan 2027) | 3 | 3.6 (8 Nov–2 Dec) |
 | WP4c | Character actions, animation, faces (4.5, 4.6) | Stage | WP4b, WP5b, WP3c | 4 | wk 10.5 (1 Jan 2027) | 2 | 1 (8–14 Nov) |
-| WP16g | A StoryStage textbook: brief, outline and a sample chapter (16.11) | Curriculum and legal | WP16c | 6 | wk 11 (4 Jan 2027) | 7.5 | forecast: 21 Dec to 1 Feb |
+| WP16g | A StoryStage textbook: brief, outline and a sample chapter (16.11) | Curriculum and legal | WP16c | 6 | wk 11 (4 Jan 2027) | 7.5 | started 21 Dec; ends about 1 Feb |
 | WP11s | Sound: the Backstage shelf and importing sound files (11.7) | Backstage | WP3c, WP8 | 2 | wk 11.5 (7 Jan 2027) | 3 | 1.4 (21–30 Nov) |
 | WP3i | Import into Backstage, in-app sketches, licence capture (3.11, 3.12) | Backstage | WP3c, WP10s, WP8 | 3 | wk 11.5 (7 Jan 2027) | 2.5 | started 8 Nov; ends about 21 Dec |
 | WP11b | Screening room: rough cut, compare, titles, credits, captions | Screening room | WP8, WP11a, WP12b | 3 | wk 11.5 (7 Jan 2027) | 2 | 0.4 (8–10 Nov) |
