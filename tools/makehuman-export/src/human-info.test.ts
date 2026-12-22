@@ -103,7 +103,7 @@ describe('sourceList', () => {
   it('makes a valid Backstage source list of generated models', () => {
     const list = sourceList(people);
     expect(validateSources(list).ok).toBe(true);
-    expect(list.items).toHaveLength(37);
+    expect(list.items).toHaveLength(39);
     expect(list.items[25]).toMatchObject({
       id: 'makehuman/Biped/p26',
       displayName: 'Margaret',

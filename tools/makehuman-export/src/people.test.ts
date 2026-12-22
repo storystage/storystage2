@@ -261,10 +261,10 @@ describe('people.json', () => {
   const file = fileURLToPath(new URL('../people.json', import.meta.url));
   const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
 
-  it('is valid, with 37 people', () => {
+  it('is valid, with 39 people', () => {
     const r = validatePeople(people);
     expect(r.ok ? [] : r.errors).toEqual([]);
-    expect(people).toHaveLength(37);
+    expect(people).toHaveLength(39);
   });
 
   it('spans children, teenagers, adults and older people', () => {
