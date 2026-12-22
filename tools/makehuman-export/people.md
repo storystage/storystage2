@@ -4,7 +4,7 @@
 - **Status:** list approved by the owner, 1 Nov 2026 (see "The owner's decisions"). All 37 are built and ship: the 30, and seven more with headwear and hearing aids (16 Nov). The owner still reviews their renders before they are merged (WP3 done-when).
 - **Source of truth:** `people.json` in this folder. The table below is generated from it by `node tools/makehuman-export/src/people-cli.ts`, which also checks every asset against MakeHuman's CC0 system pack.
 
-Thirty-seven people in Backstage's Cast, made with MakeHuman's CC0 assets: MPFB2 in Blender, run headless in the assets repository's CI (owner, 25 Oct 2026). Each one is rigged to the game-engine skeleton, so it walks, gestures and poses with the same blocks as every other character (joint map, spec 17 section 2a). Their credit line is "<Name>, made with MakeHuman (CC0)".
+Thirty-nine people in Backstage's Cast, made with MakeHuman's CC0 assets: MPFB2 in Blender, run headless in the assets repository's CI (owner, 25 Oct 2026). Each one is rigged to the game-engine skeleton, so it walks, gestures and poses with the same blocks as every other character (joint map, spec 17 section 2a). Their credit line is "<Name>, made with MakeHuman (CC0)".
 
 ## The owner's decisions (1 Nov 2026)
 
@@ -41,6 +41,7 @@ Thirty-seven people in Backstage's Cast, made with MakeHuman's CC0 assets: MPFB2
 ## How the list was chosen
 
 - **Ages:**
+    - twins aged 1, Ivy and Rose, with the same round, cherub face and a short blonde ponytail, one in a yellow T-shirt and one in pink, for films with a baby (owner, 22 Dec 2026);
     - 10 children aged 6 to 12, the learners' own ages;
     - 6 teenagers;
     - 9 adults from 26 to 55;
@@ -110,6 +111,8 @@ The CC0 system pack is small, so some people StoryStage should show can't be mad
 | 35 | Eli | 8 | average | Caucasian 100% | young_caucasian_male | short01 | brownlight | male_casualsuit03 (green, plain), khaki trousers, shoes01, kippah (navy, made) | a boy of 8 with short dark hair and a navy kippah, in a green shirt and khaki trousers |
 | 36 | Poppy | 7 | average | Caucasian 60%, African 40% | young_caucasian_female | ponytail01 | brown | male_casualsuit05 (coral), shoes05, hearing aids (purple, made) | a girl of 7 with a brown ponytail and purple hearing aids, in a coral jacket and jeans |
 | 37 | George | 80 | average | Caucasian 100% | old_caucasian_male | short02, tinted white | blue | male_elegantsuit01, brown suit, shoes03, hearing aids (beige, made) | an older man of 80 with short white hair and hearing aids, in a brown suit and striped tie |
+| 38 | Ivy | 1 | average | Caucasian 100% | young_caucasian_female | ponytail01, tinted fair | blue | male_worksuit01 (mustard), shoes01 | a girl of 1 with a short blonde ponytail, in blue dungarees and a yellow T-shirt |
+| 39 | Rose | 1 | average | Caucasian 100% | young_caucasian_female | ponytail01, tinted fair | blue | male_worksuit01 (rose), shoes01 | a girl of 1 with a short blonde ponytail, in blue dungarees and a pink T-shirt |
 
 <!-- /people -->
 

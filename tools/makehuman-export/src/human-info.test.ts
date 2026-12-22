@@ -65,6 +65,14 @@ describe('humanInfo', () => {
     expect(humanInfo(person)).toMatchObject({ storystage: { eyes: 'grey', hairTint: 'grey' } });
   });
 
+  it('gives MPFB2 the face targets, and the script how long the hair is', () => {
+    expect(humanInfo(person).targets).toEqual([]);
+    expect(humanInfo(person).storystage.hairLength).toBe(1);
+    const round = humanInfo({ ...person, face: { 'head-round': 0.5 }, hairLength: 0.4 });
+    expect(round.targets).toEqual([{ target: 'head-round', value: 0.5 }]);
+    expect(round.storystage.hairLength).toBe(0.4);
+  });
+
   it('gives the script the outfit to recolour and the colour as numbers', () => {
     expect(humanInfo({ ...person, clothesColour: 'teal' }).storystage).toMatchObject({
       outfit: 'female_casualsuit02',
@@ -103,7 +111,7 @@ describe('sourceList', () => {
   it('makes a valid Backstage source list of generated models', () => {
     const list = sourceList(people);
     expect(validateSources(list).ok).toBe(true);
-    expect(list.items).toHaveLength(37);
+    expect(list.items).toHaveLength(39);
     expect(list.items[25]).toMatchObject({
       id: 'makehuman/Biped/p26',
       displayName: 'Margaret',

@@ -118,9 +118,10 @@ describe('clothes', () => {
 });
 
 describe('hairTint', () => {
-  it('accepts grey or white on someone with hair, and nothing else', () => {
+  it('accepts grey, white or fair on someone with hair, and nothing else', () => {
     expect(validatePeople([person({ hairTint: 'grey' })]).ok).toBe(true);
     expect(validatePeople([person({ hairTint: 'white' })]).ok).toBe(true);
+    expect(validatePeople([person({ hairTint: 'fair' })]).ok).toBe(true);
     expect(validatePeople([person({ hairTint: 'green' as never })]).ok).toBe(false);
     expect(validatePeople([person({ hair: null, hairTint: 'grey' })]).ok).toBe(false);
   });
@@ -129,14 +130,47 @@ describe('hairTint', () => {
     expect(peopleTable([person({ hairTint: 'grey' })])).toContain('| short02, tinted grey |');
   });
 
-  it('is on every older person with hair in people.json, and only them', () => {
+  it('greys every older person with hair in people.json, and only them; the twins are fair', () => {
     const file = fileURLToPath(new URL('../people.json', import.meta.url));
     const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
-    const tinted = people.filter((p) => p.hairTint).map((p) => p.name);
+    expect(people.filter((p) => p.hairTint === 'fair').map((p) => p.name)).toEqual(['Ivy', 'Rose']);
+    const tinted = people.filter((p) => p.hairTint && p.hairTint !== 'fair').map((p) => p.name);
     expect(tinted).toEqual(
       people.filter((p) => p.ageYears >= 65 && p.hair !== null).map((p) => p.name),
     );
     expect(tinted).toEqual(['Margaret', 'Lin', 'Ravi', 'Eileen', 'George']);
+  });
+});
+
+describe('hairLength and face (the twins, 22 Dec 2026)', () => {
+  it('shortens hair from 0.2 to 1 of its length, on someone with hair', () => {
+    expect(validatePeople([person({ hairLength: 0.35 })]).ok).toBe(true);
+    expect(validatePeople([person({ hairLength: 1 })]).ok).toBe(true);
+    expect(validatePeople([person({ hairLength: 0.1 })]).ok).toBe(false);
+    expect(validatePeople([person({ hairLength: 1.5 })]).ok).toBe(false);
+    expect(validatePeople([person({ hair: null, hairLength: 0.5 })]).ok).toBe(false);
+  });
+
+  it('shapes a face with the listed targets only, each above 0 and up to 1', () => {
+    expect(
+      validatePeople([person({ face: { 'head-round': 0.5, 'l-cheek-volume-incr': 1 } })]).ok,
+    ).toBe(true);
+    expect(validatePeople([person({ face: { 'head-age-incr': 0.5 } })]).ok).toBe(false);
+    expect(validatePeople([person({ face: { 'head-round': 0 } })]).ok).toBe(false);
+    expect(validatePeople([person({ face: { 'head-round': 2 } })]).ok).toBe(false);
+    expect(validatePeople([person({ face: ['head-round'] as never })]).ok).toBe(false);
+  });
+
+  it('gives the twins, and only them, a short ponytail and the same round face', () => {
+    const file = fileURLToPath(new URL('../people.json', import.meta.url));
+    const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
+    const shaped = people.filter((p) => p.face || p.hairLength);
+    expect(shaped.map((p) => p.name)).toEqual(['Ivy', 'Rose']);
+    expect(shaped[0]!.face).toEqual(shaped[1]!.face);
+    expect(shaped.map((p) => [p.hair, p.hairLength])).toEqual([
+      ['ponytail01', 0.35],
+      ['ponytail01', 0.35],
+    ]);
   });
 });
 
@@ -261,10 +295,10 @@ describe('people.json', () => {
   const file = fileURLToPath(new URL('../people.json', import.meta.url));
   const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
 
-  it('is valid, with 37 people', () => {
+  it('is valid, with 39 people', () => {
     const r = validatePeople(people);
     expect(r.ok ? [] : r.errors).toEqual([]);
-    expect(people).toHaveLength(37);
+    expect(people).toHaveLength(39);
   });
 
   it('spans children, teenagers, adults and older people', () => {

@@ -59,7 +59,9 @@ export interface HumanInfo {
   readonly storystage: {
     readonly displayName: string;
     readonly eyes: string;
-    readonly hairTint: 'grey' | 'white' | null;
+    readonly hairTint: 'grey' | 'white' | 'fair' | null;
+    /** How long the hair hangs below the nape, as a share of the pack's; 1 leaves it. */
+    readonly hairLength: number;
     /** The outfit to recolour, and its colour: red, green and blue from 0 to 1. */
     readonly outfit: string;
     readonly clothesColour: readonly [number, number, number] | null;
@@ -107,7 +109,7 @@ export function humanInfo(p: Person): HumanInfo {
     teeth: 'teeth_base.mhclo',
     hair: p.hair === null ? '' : `${p.hair}.mhclo`,
     proxy: '',
-    targets: [],
+    targets: Object.entries(p.face ?? {}).map(([target, value]) => ({ target, value })),
     clothes: [
       ...p.clothes,
       p.shoes,
@@ -125,6 +127,7 @@ export function humanInfo(p: Person): HumanInfo {
       displayName: p.name,
       eyes: p.eyes,
       hairTint: p.hairTint ?? null,
+      hairLength: p.hairLength ?? 1,
       outfit: p.clothes[0]!,
       clothesColour: p.clothesColour ? CLOTHES_COLOURS[p.clothesColour] : null,
       trousersColour: p.trousersColour ? TROUSERS_COLOURS[p.trousersColour] : null,

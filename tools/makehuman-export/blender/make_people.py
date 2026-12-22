@@ -93,14 +93,18 @@ def repaint(obj, paint):
 
 
 def tinted_hair(colour):
-    """Grey or white; each strand keeps its light and shade."""
-    base, span = (0.32, 0.42) if colour == "grey" else (0.6, 0.36)
+    """Grey, white or fair; each strand keeps its light and shade."""
+    base, span = {"grey": (0.32, 0.42), "white": (0.6, 0.36), "fair": (0.5, 0.5)}[colour]
+    # Fair is a golden blonde: the strand's lightness times a straw colour (linear RGB); lighter and
+    # more golden for the twins' "princess" look (owner, 22 Dec 2026).
+    hue = np.array([1.0, 0.8, 0.45]) if colour == "fair" else np.ones(3)
 
     def paint(rgba, size):
         light = rgba[:, :3].dot([0.2126, 0.7152, 0.0722])
         opaque = rgba[:, 3] > 0.1
         top = np.percentile(light[opaque], 95) if opaque.any() else 1.0
-        rgba[:, :3] = (base + span * np.clip(light / max(top, 1e-3), 0, 1))[:, None]
+        level = base + span * np.clip(light / max(top, 1e-3), 0, 1)
+        rgba[:, :3] = level[:, None] * hue[None, :]
 
     return paint
 
@@ -329,6 +333,21 @@ def bone_at(rig, outfit, name):
 
 def bone_z(rig, outfit, name):
     return bone_at(rig, outfit, name).z
+
+
+def shorten_hair(hair, rig, share):
+    """Hair hanging below the nape is drawn up towards it, to `share` of its length: MakeHuman's
+    ponytail is an older girl's, down to the middle of a toddler's back (the twins, 22 Dec 2026).
+    The head's hair, above the nape, stays as it is, and the hair keeps its weights to the bones."""
+    nape = bone_z(rig, hair, "neck_01") + 0.25 * (bone_z(rig, hair, "head") - bone_z(rig, hair, "neck_01"))
+    moved = 0
+    for v in hair.data.vertices:
+        if v.co.z < nape:
+            v.co.z = nape - (nape - v.co.z) * share
+            moved += 1
+    if moved == 0:
+        raise RuntimeError("No hair below the nape to shorten")
+    hair.data.update()
 
 
 def straighten_hem(outfit, rig):
@@ -884,6 +903,14 @@ def make_person(info, models):
     ObjectService.select_object(basemesh)
     TargetService.bake_targets(basemesh)
     ExportService.bake_modifiers_remove_helpers(basemesh, bake_masks=True, remove_helpers=True)
+
+    if extra["hairLength"] < 1:
+        hair = ObjectService.find_object_of_type_amongst_nearest_relatives(basemesh, "Hair")
+        if hair is None:
+            raise RuntimeError("No hair to shorten")
+        if hair.data.shape_keys:
+            raise RuntimeError("The hair has shape keys; it can't be shortened")
+        shorten_hair(hair, rig, extra["hairLength"])
 
     if extra["hairTint"]:
         hair = ObjectService.find_object_of_type_amongst_nearest_relatives(basemesh, "Hair")

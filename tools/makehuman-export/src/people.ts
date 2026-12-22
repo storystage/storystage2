@@ -185,6 +185,27 @@ export const PIECE_COLOURS = {
 } as const;
 export type PieceColour = keyof typeof PIECE_COLOURS;
 
+/**
+ * The face targets a person may set (MPFB2 v2.0.18's names, matched exactly): the few a rounder,
+ * younger face needs, not all of MakeHuman's.
+ */
+export const FACE_TARGETS: readonly string[] = [
+  'head-round',
+  'head-fat-incr',
+  'l-cheek-volume-incr',
+  'r-cheek-volume-incr',
+  'l-eye-scale-incr',
+  'r-eye-scale-incr',
+  'nose-scale-horiz-decr',
+  'nose-scale-vert-decr',
+  'nose-volume-decr',
+  'mouth-scale-horiz-decr',
+  'mouth-upperlip-volume-incr',
+  'mouth-lowerlip-volume-incr',
+  'mouth-cupidsbow-incr',
+  'chin-bones-decr',
+];
+
 export interface Person {
   /** `p01` to `p30`; the Backstage id is `makehuman/Biped/<id>`. */
   readonly id: string;
@@ -216,10 +237,21 @@ export interface Person {
   /** null for no hair. */
   readonly hair: string | null;
   /**
-   * The pack's hair comes in fixed colours, none of them grey, so older people's hair is tinted
-   * in the pipeline (owner, 1 Nov 2026).
+   * The pack's hair comes in fixed colours, none of them grey or fair, so older people's hair is
+   * tinted in the pipeline (owner, 1 Nov 2026), and so is fair hair (the twins, 22 Dec 2026).
    */
-  readonly hairTint?: 'grey' | 'white';
+  readonly hairTint?: 'grey' | 'white' | 'fair';
+  /**
+   * How long the hair hangs below the nape, as a share of the pack's (0.2 to 1); left out, as the
+   * pack's. MakeHuman's ponytail is an older girl's, so a toddler's is shortened (the twins, 22 Dec
+   * 2026).
+   */
+  readonly hairLength?: number;
+  /**
+   * The face's own shape: MakeHuman targets (`FACE_TARGETS`) and how far each goes, 0 to 1. For
+   * the twins' rounder, cherub faces (owner, 22 Dec 2026).
+   */
+  readonly face?: Readonly<Record<string, number>>;
   readonly eyebrows: string;
   readonly clothes: readonly string[];
   /** The outfit's colour; left out, it keeps the pack's. */
@@ -292,8 +324,27 @@ export function validatePeople(people: readonly Person[]): Result {
       e(`eyes must be one of ${SYSTEM_ASSETS.eyes.join(', ')}.`);
     if (p.hair !== null && !has(SYSTEM_ASSETS.hair, p.hair))
       e(`hair must be null or one of ${SYSTEM_ASSETS.hair.join(', ')}.`);
-    if (p.hairTint !== undefined && (p.hair === null || !['grey', 'white'].includes(p.hairTint)))
-      e('hairTint must be grey or white, on someone with hair.');
+    if (
+      p.hairTint !== undefined &&
+      (p.hair === null || !['grey', 'white', 'fair'].includes(p.hairTint))
+    )
+      e('hairTint must be grey, white or fair, on someone with hair.');
+    if (
+      p.hairLength !== undefined &&
+      (p.hair === null ||
+        typeof p.hairLength !== 'number' ||
+        !(p.hairLength >= 0.2 && p.hairLength <= 1))
+    )
+      e('hairLength must be 0.2 to 1, on someone with hair.');
+    if (p.face !== undefined) {
+      const face = p.face as unknown;
+      if (typeof face !== 'object' || face === null || Array.isArray(face))
+        e('face must be MakeHuman targets and how far each goes.');
+      else
+        for (const [t, v] of Object.entries(face))
+          if (!FACE_TARGETS.includes(t)) e(`face: "${t}" is not one of FACE_TARGETS.`);
+          else if (!in01(v) || v === 0) e(`face: ${t} must be above 0, up to 1.`);
+    }
     if (!has(SYSTEM_ASSETS.eyebrows, p.eyebrows)) e('eyebrows must be eyebrow001 to eyebrow012.');
     if (!Array.isArray(p.clothes) || p.clothes.length === 0) e('needs clothes.');
     else

@@ -943,5 +943,83 @@
     "shoes": "shoes03",
     "hearingAids": "beige",
     "description": "an older man of 80 with short white hair and hearing aids, in a brown suit and striped tie"
+  },
+  {
+    "id": "p38",
+    "name": "Ivy",
+    "description": "a girl of 1 with a short blonde ponytail, in blue dungarees and a yellow T-shirt",
+    "ageYears": 1,
+    "gender": 0,
+    "build": {
+      "weight": 0.55,
+      "muscle": 0.5,
+      "height": 0.5,
+      "proportions": 0.5
+    },
+    "ancestry": {
+      "african": 0,
+      "asian": 0,
+      "caucasian": 1
+    },
+    "eyes": "blue",
+    "hair": "ponytail01",
+    "hairTint": "fair",
+    "hairLength": 0.35,
+    "face": {
+      "head-round": 0.35,
+      "l-cheek-volume-incr": 0.25,
+      "r-cheek-volume-incr": 0.25,
+      "l-eye-scale-incr": 0.4,
+      "r-eye-scale-incr": 0.4,
+      "nose-scale-horiz-decr": 0.2,
+      "nose-volume-decr": 0.3,
+      "mouth-scale-horiz-decr": 0.2,
+      "mouth-upperlip-volume-incr": 0.2,
+      "mouth-lowerlip-volume-incr": 0.2,
+      "mouth-cupidsbow-incr": 0.5
+    },
+    "eyebrows": "eyebrow001",
+    "clothes": ["male_worksuit01"],
+    "clothesColour": "mustard",
+    "shoes": "shoes01"
+  },
+  {
+    "id": "p39",
+    "name": "Rose",
+    "description": "a girl of 1 with a short blonde ponytail, in blue dungarees and a pink T-shirt",
+    "ageYears": 1,
+    "gender": 0,
+    "build": {
+      "weight": 0.55,
+      "muscle": 0.5,
+      "height": 0.5,
+      "proportions": 0.5
+    },
+    "ancestry": {
+      "african": 0,
+      "asian": 0,
+      "caucasian": 1
+    },
+    "eyes": "blue",
+    "hair": "ponytail01",
+    "hairTint": "fair",
+    "hairLength": 0.35,
+    "face": {
+      "head-round": 0.35,
+      "l-cheek-volume-incr": 0.25,
+      "r-cheek-volume-incr": 0.25,
+      "l-eye-scale-incr": 0.4,
+      "r-eye-scale-incr": 0.4,
+      "nose-scale-horiz-decr": 0.2,
+      "nose-volume-decr": 0.3,
+      "mouth-scale-horiz-decr": 0.2,
+      "mouth-upperlip-volume-incr": 0.2,
+      "mouth-lowerlip-volume-incr": 0.2,
+      "mouth-cupidsbow-incr": 0.5
+    },
+    "eyebrows": "eyebrow001",
+    "clothes": ["male_worksuit01"],
+    "clothesColour": "rose",
+    "shoes": "shoes01"
   }
 ]
