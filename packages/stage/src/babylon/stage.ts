@@ -641,6 +641,9 @@ export class BabylonStage implements EditableStage {
         placeForPicture(scene);
         poseSkins(scene);
         target.render();
+        // WebGPU only records the drawing here, and writes the bones at once: sent later, it
+        // would draw the bones put back below (S1 found it, 22 Dec 2026).
+        this.engine.flushFramebuffer();
       } finally {
         this.timeline.seek(now);
         this.show();

@@ -475,9 +475,10 @@ async function pictureCheck() {
  * A picture of a moment when a character's joints are turned, against the frames drawn then. A
  * picture drew joints as the last drawn frame left them, not as they are at its moment (found by
  * S1, 22 Dec 2026): `fresh` is a picture before any frame, `after` one drawn after the scene was
- * at the other moment. Each is the share of pixels unlike its frame.
+ * at the other moment. Each is the share of pixels unlike its frame. With `auto`, WebGPU where
+ * the browser has it: it sends the drawing later than WebGL2 does.
  */
-async function jointPictureCheck() {
+async function jointPictureCheck(renderer: 'auto' | 'webgl2') {
   const id = objectId('person');
   const person = backstageId('test/Biped/person');
   const canvas = document.createElement('canvas');
@@ -489,7 +490,7 @@ async function jointPictureCheck() {
       find: (b) => (b === person ? { url: tinyHumanUrl(), joints: [jointName('hips')] } : null),
     },
     offscreen: true,
-    renderer: 'webgl2',
+    renderer,
   });
   await stage.load({
     backdrop: BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop,
@@ -540,8 +541,10 @@ async function jointPictureCheck() {
   stage.seek(at);
   const turned = await stage.renderFrame();
   const stillPicture = await stage.picture(0, W, H);
+  const used = stage.renderer;
   stage.dispose();
   return {
+    renderer: used,
     // The two frames must differ, or the check checks nothing.
     frames: unlike(still.data, turned.data),
     fresh: unlike(fresh.data, turned.data),
