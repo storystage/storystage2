@@ -947,7 +947,7 @@
   {
     "id": "p38",
     "name": "Ivy",
-    "description": "a girl of 1 with a short fair bob, in blue dungarees and a yellow T-shirt",
+    "description": "a girl of 1 with a little fair ponytail, in blue dungarees and a yellow T-shirt",
     "ageYears": 1,
     "gender": 0,
     "build": {
@@ -962,7 +962,7 @@
       "caucasian": 1
     },
     "eyes": "blue",
-    "hair": "bob01",
+    "hair": "ponytail01",
     "hairTint": "fair",
     "eyebrows": "eyebrow001",
     "clothes": ["male_worksuit01"],
@@ -972,7 +972,7 @@
   {
     "id": "p39",
     "name": "Rose",
-    "description": "a girl of 1 with a short fair bob, in blue dungarees and a pink T-shirt",
+    "description": "a girl of 1 with a little fair ponytail, in blue dungarees and a pink T-shirt",
     "ageYears": 1,
     "gender": 0,
     "build": {
@@ -987,7 +987,7 @@
       "caucasian": 1
     },
     "eyes": "blue",
-    "hair": "bob01",
+    "hair": "ponytail01",
     "hairTint": "fair",
     "eyebrows": "eyebrow001",
     "clothes": ["male_worksuit01"],
