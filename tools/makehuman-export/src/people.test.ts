@@ -142,6 +142,38 @@ describe('hairTint', () => {
   });
 });
 
+describe('hairLength and face (the twins, 22 Dec 2026)', () => {
+  it('shortens hair from 0.2 to 1 of its length, on someone with hair', () => {
+    expect(validatePeople([person({ hairLength: 0.35 })]).ok).toBe(true);
+    expect(validatePeople([person({ hairLength: 1 })]).ok).toBe(true);
+    expect(validatePeople([person({ hairLength: 0.1 })]).ok).toBe(false);
+    expect(validatePeople([person({ hairLength: 1.5 })]).ok).toBe(false);
+    expect(validatePeople([person({ hair: null, hairLength: 0.5 })]).ok).toBe(false);
+  });
+
+  it('shapes a face with the listed targets only, each above 0 and up to 1', () => {
+    expect(
+      validatePeople([person({ face: { 'head-round': 0.5, 'l-cheek-volume-incr': 1 } })]).ok,
+    ).toBe(true);
+    expect(validatePeople([person({ face: { 'head-age-incr': 0.5 } })]).ok).toBe(false);
+    expect(validatePeople([person({ face: { 'head-round': 0 } })]).ok).toBe(false);
+    expect(validatePeople([person({ face: { 'head-round': 2 } })]).ok).toBe(false);
+    expect(validatePeople([person({ face: ['head-round'] as never })]).ok).toBe(false);
+  });
+
+  it('gives the twins, and only them, a short ponytail and the same round face', () => {
+    const file = fileURLToPath(new URL('../people.json', import.meta.url));
+    const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
+    const shaped = people.filter((p) => p.face || p.hairLength);
+    expect(shaped.map((p) => p.name)).toEqual(['Ivy', 'Rose']);
+    expect(shaped[0]!.face).toEqual(shaped[1]!.face);
+    expect(shaped.map((p) => [p.hair, p.hairLength])).toEqual([
+      ['ponytail01', 0.35],
+      ['ponytail01', 0.35],
+    ]);
+  });
+});
+
 describe('glasses', () => {
   it('accepts plain frames from the CC0 glasses pack, and nothing else', () => {
     expect(validatePeople([person({ glasses: 'kwnet_at_optical_glasses' })]).ok).toBe(true);
