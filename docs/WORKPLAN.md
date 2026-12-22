@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 18 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 52 of 89 items finished and 17 more started:
+**As of 18 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 52 of 94 items finished and 17 more started:
 
 - **Release candidate:** week 9 (21 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -319,14 +319,19 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP19 | Pilot in schools (19.3, 19.4) | Curriculum and legal | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 21 Dec to 1 Feb |
 | WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 13 | forecast: 21 Dec to 11 Jan |
 | WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 14.5 | forecast: 21 Dec to 11 Jan |
+| WP26a | Stage effects spec 21, and the glow on marked items (26.1, 26.2) | Stage effects | LAUNCH | 1.5 | wk 18.5 (26 Feb 2027) | 6.5 | forecast: 18 Dec to 28 Dec |
+| WP26b | Shadows, with a low version (26.3) | Stage effects | WP26a | 2 | wk 20 (8 Mar 2027) | 6.5 | forecast: 28 Dec to 11 Jan |
 | WP25d | Hosting guide (option A), public-trail rules, DPIA (25.10, 25.11) | AR and trails | WP25s | 2 | wk 20.5 (12 Mar 2027) | 12 | forecast: 4 Jan to 18 Jan |
 | WP21 | AR design mode | AR and trails | WP21s, WP8, WP15a, RC | 6 | wk 21.5 (18 Mar 2027) | **0 (critical)** | forecast: 11 Jan to 22 Feb |
 | WP21a | Android ARCore plugin (21.2) | AR and trails | WP21s | 3 | wk 21.5 (18 Mar 2027) | 3 | forecast: 11 Jan to 1 Feb |
 | WP23c | Classroom projection: full-screen warped output (23.5) | Projection | WP23b, WP15a | 1.5 | wk 21.5 (18 Mar 2027) | 14.5 | forecast: 11 Jan to 21 Jan |
 | WP23d | Export for projection and Export to Pixera, flash check, guide (23.6–23.9) | Projection | WP23b, WP11a, WP11b | 3 | wk 21.5 (18 Mar 2027) | 13 | forecast: 11 Jan to 1 Feb |
 | WP23g | Deep Space room: wall and floor video export (23.12) | Projection | WP23f | 1.5 | wk 21.5 (18 Mar 2027) | 14.5 | forecast: 11 Jan to 21 Jan |
+| WP26c | Particle effects: smoke, sparkles, snow, rain, embers, splash, bubbles (26.4) | Stage effects | WP26b | 4 | wk 22 (22 Mar 2027) | 6.5 | forecast: 11 Jan to 8 Feb |
 | WP25b | Trail editor and trail pack (25.4) | AR and trails | WP25s, WP22a | 3 | wk 22.5 (26 Mar 2027) | 5 | forecast: 18 Jan to 8 Feb |
+| WP26d | Lights you can place (26.5) | Stage effects | WP26c | 3 | wk 26 (19 Apr 2027) | 6.5 | forecast: 8 Feb to 1 Mar |
 | WP22b | AR player, AR staging, Export for AR (22.5–22.7) | AR and trails | WP22a, WP21, WP21a, WP11b, WP10a | 3 | wk 27.5 (29 Apr 2027) | **0 (critical)** | forecast: 22 Feb to 15 Mar |
+| WP26e | Camera looks: focus blur, colour looks, darkened corners, sun flare (26.6, 26.7) | Stage effects | WP26d | 2 | wk 29 (10 May 2027) | 6.5 | forecast: 1 Mar to 15 Mar |
 | WP22c | Mixed-reality film and safeguards (22.8, 22.9) | AR and trails | WP22b | 2 | wk 30.5 (21 May 2027) | 5 | forecast: 15 Mar to 29 Mar |
 | WP25a | StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player, with its screen layer (25.2, 25.8) | AR and trails | WP25s, WP22b, WP21a, WP15b | 3 | wk 30.5 (21 May 2027) | 1 | forecast: 15 Mar to 5 Apr |
 | WP25c | Cards, labels, stops, quizzes, the non-AR route (25.5–25.7, 25.9) | AR and trails | WP22b, WP25b | 4 | wk 30.5 (21 May 2027) | **0 (critical)** | forecast: 15 Mar to 12 Apr |
@@ -454,6 +459,12 @@ gantt
     M14 Trails directory :milestone, crit, M14, 2027-07-08, 0d
     section Beyond
     WP20 Pathway - Unreal, Unity, Godot export; guide; MetaHuman trial :WP20, 2027-02-26, 42d
+    section Stage effects
+    WP26a Stage effects spec 21, and the glow on marked items :WP26a, 2027-02-26, 10d
+    WP26b Shadows, with a low version :WP26b, 2027-03-08, 14d
+    WP26c Particle effects - smoke, sparkles, snow, rain, embers, splash, bubbles :WP26c, 2027-03-22, 28d
+    WP26d Lights you can place :WP26d, 2027-04-19, 21d
+    WP26e Camera looks - focus blur, colour looks, darkened corners, sun flare :WP26e, 2027-05-10, 14d
 ```
 
 <!-- /schedule:chart -->
@@ -1295,6 +1306,22 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 
 **Done when (M14):** three partner trails are listed on storystage.org, each found and played from the directory and from the Player's list; a test takedown completes within 5 working days; and the DPIA covers the directory.
 
+### WP26: Stage effects
+**Objective:** the stage's lights and pictures as rich as a film needs: a glow on items that light themselves, shadows, particle effects, lights you can place and camera looks, each the same in an exported film on every device (0093).
+**Depends on:** WP5 (the stage, its quality setting 5.6 and fixed-time-step export 5.5), WP4 (the story API's blocks), WP7 and WP7c (Blocks and Tiles), WP3 (Backstage items for the glow and the lights). Scheduled in section 5a in the Stage effects lane, after the launch, one effect after another (the owner, 22 Dec 2026). S3 builds the stage side; S6 the story API and Tiles; S5 Blocks; S4 the `glows` mark, the lights' Backstage items and the particle textures; D Learn's words; S7 the Prompter's catalogue.
+<!-- schedule:wp26 -->
+**Schedule items** (`tools/plan/schedule.yaml`): WP26a after LAUNCH; WP26b after WP26a; WP26c after WP26b; WP26d after WP26c; WP26e after WP26d.
+<!-- /schedule:wp26 -->
+- [ ] 26.1 Spec `docs/spec/21-stage-effects.md` (S4 with S3 and S6): what each effect does on the stage, its blocks and words, its `standard` and `low` versions and their cost on the reference Chromebook, and how export draws it. (C)
+- [ ] 26.2 **Glow** (storystage/storystage2#1154): `glows: true` on a Backstage item (S4: the Sun, the Dragonflame, the fireball, the glowing flame); one glow layer for the marked items only, made only while one is in the scene, drawn alike live, in `picture()` and in export (S3). (C)
+- [ ] 26.3 **Shadows:** every model casts a shadow from the backdrop's light onto the ground and other models; `low` draws a soft dark patch under each object; a scene setting may turn them off. No new blocks. (C)
+- [ ] 26.4 **Particle effects:** smoke, sparkles, snow, rain, embers, a splash and bubbles, as a puff, a stream on an object for a time, or weather across the scene; blocks in both editors; seeded and stepped on export's fixed time step; CC0 textures. (C)
+- [ ] 26.5 **Lights you can place:** point lights and spotlights as objects from Backstage, unseen in the film, which can ride on a lantern or torch; brightness, colour and reach over a time; at most four in a scene. (C)
+- [ ] 26.6 **Camera looks:** focus blur on an object, colour looks (black and white, sepia, night, warm, cool), darkened corners and a sun flare, over a time; blocks on the camera. (C)
+- [ ] 26.7 Learn tips and words for each effect (D), the Prompter's catalogue and an evaluation scene each (S7), and a test that exports a scene with every effect on two devices and compares the frames. (C)
+
+**Done when:** each effect works in Rehearse, the Screening room and export; the reference scenes with all the effects on stay at 30 fps or better at `low` on the reference Chromebook; and a film exported on the Chromebook matches one exported on the desktop.
+
 ---
 
 ## 6b. Roadmap beyond the first release
@@ -1363,6 +1390,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 | 16-scene-exchange.md | Versioned JSON Schema for scenes, keyframed transforms, cameras, audio cues and timing (metres, glTF Y-up), produced by the baker and consumed by the Unreal, Unity and Godot exports and Export for projection | WP22.2, WP20, WP23 |
 | 12-ar-distribution.md | AR for audiences: experiences, the player's AR mode, the baker, AR pack (GLB, USDZ, page, QR), mixed-reality film, budgets, hosting, safeguards | WP22 |
 | 20-trails.md | Trails and the Player: stops, pinning, trail pack, cards, labels, quizzes, screen layer, publishing, public-trail rules | WP25 |
+| 21-stage-effects.md | Glow, shadows, particle effects, lights you can place, camera looks: on the stage, blocks, `low` versions, export | WP26 |
 
 ## 8. Where the owner is needed
 

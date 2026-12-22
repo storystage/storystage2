@@ -24,7 +24,7 @@ as_of: 2026-12-18
 
 # Lanes for strands that start only after the release candidate; their slack is measured to the
 # end of the whole plan rather than the end of the pilot.
-later_lanes: [Beyond, AR and trails, Projection]
+later_lanes: [Beyond, AR and trails, Projection, Stage effects]
 
 # Workplan 5a "How many lanes?": the caps to simulate, and the one recommended.
 lane_caps: [9, 8, 6, 5, 4]
@@ -37,6 +37,7 @@ bases:
   Learn and teacher pack: D's estimate (29 Nov 2026) for decision 0077, from the mock-up's four guided films and the teacher guide's pace; checked by S1 on 30 Nov against Learn's first pull requests (#830 and the drop hint).
   learner values: S6's estimate (2 Dec 2026) for the owner's choice of 2 Dec (7.18), a random whole number, maths and tests in both editors' value menus and a scene variable, from how long 7.14 took in both editors.
   MapMap spike: S1's estimate (2 Dec 2026) for the owner's request of 2 Dec (23.10), from spikes 23.1 and 23.2, which took two weeks together with Pixera's API to learn; MapMap is one free program, with a project file to read.
+  stage effects: S4's estimate (22 Dec 2026) for decision 0093, from the glow trial (a day to a working layer) and the size of WP5's backdrops and fog; each effect has a stage side, a Chromebook timing, and (except glow and shadows) blocks in both editors, Learn words and a catalogue line; not yet checked with S3 or S6.
   Deep Space room: S1's estimate (12 Dec 2026) for decision 0086 (23.12), two surfaces and an eye point on 23.11's stage, one video per surface instead of one per projector, and a venue guide; Deep Space's own video format, when Ars Electronica gives it, may add to it.
   MapMap export: S1's estimate (2 Dec 2026) for decision 0078 (23.11), a box and a wall, one virtual projector and the bake, from spikes 23.1 and 23.10, with the project writer and one video per projector with its sound.
   website build: D's estimate (2 Dec 2026) for decision 0079 (19.9–19.11), most of the site already built and live by 2 Dec, so about four days for the policy pages and the privacy notice and DPIA updates, then the owner's reviews one page at a time as each lands (2 weeks, revised from 2.5).
@@ -835,6 +836,41 @@ items:
     weeks: 0
     basis: trails plan
     after: [WP25e]
+  - id: WP26a
+    label: 'Stage effects spec 21, and the glow on marked items (26.1, 26.2)'
+    lane: Stage effects
+    who: C+U
+    weeks: 1.5
+    basis: stage effects
+    after: [LAUNCH]
+  - id: WP26b
+    label: Shadows, with a low version (26.3)
+    lane: Stage effects
+    who: C
+    weeks: 2
+    basis: stage effects
+    after: [WP26a]
+  - id: WP26c
+    label: 'Particle effects: smoke, sparkles, snow, rain, embers, splash, bubbles (26.4)'
+    lane: Stage effects
+    who: C
+    weeks: 4
+    basis: stage effects
+    after: [WP26b]
+  - id: WP26d
+    label: Lights you can place (26.5)
+    lane: Stage effects
+    who: C
+    weeks: 3
+    basis: stage effects
+    after: [WP26c]
+  - id: WP26e
+    label: 'Camera looks: focus blur, colour looks, darkened corners, sun flare (26.6, 26.7)'
+    lane: Stage effects
+    who: C
+    weeks: 2
+    basis: stage effects
+    after: [WP26d]
 
 # The session roster (handover/README.md): each session works its items one at a time, in this
 # order; `later` items start after the release candidate.
@@ -853,12 +889,12 @@ sessions:
     brief: S3-stage-story-api.md
     area: Stage and Story API procedures
     first_release: [WP5a, WP4b, WP5b, WP4c, WP5d, WP16f]
-    later: [WP23b, WP23d]
+    later: [WP26b, WP26c, WP26d, WP26e, WP23b, WP23d]
   S4:
     brief: S4-backstage-productions.md
     area: Backstage and Productions
     first_release: [WP3a, WP10s, WP3b, WP3c, WP8, WP3i, WP11s]
-    later: [WP22a]
+    later: [WP26a, WP22a]
   S5:
     brief: S5-studio-interface.md
     area: Studio interface
