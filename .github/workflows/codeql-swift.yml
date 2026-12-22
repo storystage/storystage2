@@ -50,7 +50,7 @@ jobs:
           toolchain: stable
           targets: aarch64-apple-ios
       # No Rust cache: a cached build script wouldn't run again, and then no Swift is compiled.
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: swift
           build-mode: manual
