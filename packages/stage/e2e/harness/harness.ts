@@ -472,6 +472,88 @@ async function pictureCheck() {
 }
 
 /**
+ * A picture of a moment when a character's joints are turned, against the frames drawn then. A
+ * picture drew joints as the last drawn frame left them, not as they are at its moment (found by
+ * S1, 22 Dec 2026): `fresh` is a picture before any frame, `after` one drawn after the scene was
+ * at the other moment. Each is the share of pixels unlike its frame. With `auto`, WebGPU where
+ * the browser has it: it sends the drawing later than WebGL2 does.
+ */
+async function jointPictureCheck(renderer: 'auto' | 'webgl2') {
+  const id = objectId('person');
+  const person = backstageId('test/Biped/person');
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const stage = await createBabylonStage({
+    canvas,
+    models: {
+      find: (b) => (b === person ? { url: tinyHumanUrl(), joints: [jointName('hips')] } : null),
+    },
+    offscreen: true,
+    renderer,
+  });
+  await stage.load({
+    backdrop: BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop,
+    objects: [{ id, model: person, class: 'Biped', transform: IDENTITY }],
+    camera: { transform: IDENTITY },
+    markers: [],
+  });
+  const at = micros(1);
+  const shot = {
+    object: objectId('camera'),
+    start: 0,
+    duration: 0,
+    style: 'beginAndEndAbruptly',
+    kind: 'shot',
+    shot: 'wide',
+    targets: [id],
+  } as const;
+  const turn = (seq: number, joint: string, turns: number) =>
+    ({
+      seq,
+      object: id,
+      start: 0,
+      duration: at,
+      style: 'beginAndEndAbruptly',
+      kind: 'joint',
+      joint: jointName(joint),
+      axis: { x: 0, y: 0, z: 1 },
+      turns,
+    }) as const;
+  // The small humanoid's skin is all held by its hips, so turning them tilts the whole body.
+  stage.schedule([{ seq: 1, ...shot }, turn(2, 'hips', 0.08)]);
+  const unlike = (a: Uint8Array | Uint8ClampedArray, b: Uint8Array | Uint8ClampedArray) => {
+    let n = 0;
+    for (let p = 0; p < a.length; p += 4)
+      if (
+        Math.abs(a[p]! - b[p]!) +
+          Math.abs(a[p + 1]! - b[p + 1]!) +
+          Math.abs(a[p + 2]! - b[p + 2]!) >
+        24
+      )
+        n++;
+    return n / (a.length / 4);
+  };
+  const fresh = await stage.picture(at, W, H);
+  stage.seek(0);
+  const still = await stage.renderFrame();
+  const turnedPicture = await stage.picture(at, W, H);
+  stage.seek(at);
+  const turned = await stage.renderFrame();
+  const stillPicture = await stage.picture(0, W, H);
+  const used = stage.renderer;
+  stage.dispose();
+  return {
+    renderer: used,
+    // The two frames must differ, or the check checks nothing.
+    frames: unlike(still.data, turned.data),
+    fresh: unlike(fresh.data, turned.data),
+    turned: unlike(turnedPicture.data, turned.data),
+    still: unlike(stillPicture.data, still.data),
+  };
+}
+
+/**
  * A stage made as the studio makes one, with the renderer chosen for the device: which it got,
  * how big it draws, and whether anything was drawn.
  */
@@ -1256,6 +1338,7 @@ Object.assign(window, {
     subjectShare,
     rendering,
     pictureCheck,
+    jointPictureCheck,
     eventCost,
     characterCost,
     renderersAgree,

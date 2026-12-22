@@ -232,6 +232,28 @@ test('takes a picture of another moment without moving the scene (5.7)', async (
   expect(problems).toEqual([]);
 });
 
+for (const renderer of ['webgl2', 'auto'] as const)
+  test(`draws a character's joints as they are at the picture's moment, ${renderer} (5.7)`, async ({
+    page,
+  }) => {
+    const problems = await open(page);
+    const r = await call<{
+      renderer: string;
+      frames: number;
+      fresh: number;
+      turned: number;
+      still: number;
+    }>(page, 'jointPictureCheck', renderer);
+    // `auto` is WebGPU where the browser has it, and WebGL2 where it hasn't: the log says which.
+    console.log(JSON.stringify(r));
+    // The turned body changes enough of the picture to tell the two moments apart.
+    expect(r.frames).toBeGreaterThan(0.005);
+    // Before any frame, and after a frame of the other moment, the picture matches its own
+    // moment's frame: it doesn't keep the pose the last frame drew (S1, 22 Dec 2026).
+    for (const differ of [r.fresh, r.turned, r.still]) expect(differ).toBeLessThan(r.frames / 4);
+    expect(problems).toEqual([]);
+  });
+
 test('measures what view and occlusion events would cost (decision 0051)', async ({ page }) => {
   await open(page);
   const r = await call<{ objects: number; pairs: number; view: number; occlusion: number }>(

@@ -639,10 +639,15 @@ export class BabylonStage implements EditableStage {
         this.timeline.seek(at);
         this.show();
         placeForPicture(scene);
+        poseSkins(scene);
         target.render();
+        // WebGPU only records the drawing here, and writes the bones at once: sent later, it
+        // would draw the bones put back below (S1 found it, 22 Dec 2026).
+        this.engine.flushFramebuffer();
       } finally {
         this.timeline.seek(now);
         this.show();
+        poseSkins(scene);
       }
       const pixels = await target.readPixels();
       if (!pixels) throw new StageError('bad_argument', 'The picture could not be read back.');
@@ -1623,6 +1628,15 @@ function placeForPicture(scene: Scene): void {
   scene.activeCamera?.getViewMatrix(true);
   for (const node of scene.transformNodes) node.computeWorldMatrix(true);
   for (const mesh of scene.meshes) mesh.computeWorldMatrix(true);
+}
+
+/**
+ * Puts each skin in its skeleton's pose now. Drawing a frame does it, once a frame, but a render
+ * target doesn't, so a picture drew characters in the pose the last frame left them in, not the
+ * pose at its own moment (found by S1, 22 Dec 2026).
+ */
+function poseSkins(scene: Scene): void {
+  for (const skeleton of scene.skeletons) skeleton.prepare(true);
 }
 
 /**
