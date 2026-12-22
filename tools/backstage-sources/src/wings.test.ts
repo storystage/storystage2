@@ -8,6 +8,7 @@ import {
   placeOnBack,
   wingsProblem,
 } from './wings.ts';
+import { renameBones } from './build.ts';
 
 /**
  * A pair like Sorfo's: the upper wings in one mesh across the middle, under a moved, scaled node,
@@ -150,5 +151,14 @@ describe('makeWings (owner, 22 Dec 2026; S3’s design)', () => {
     const { doc } = pair();
     makeWings(doc, { join: [0, 1, 0] });
     expect(placeOnBack(doc)).toEqual([-0, -1, -WINGS_BEHIND - 0]);
+  });
+
+  it('finds the join by the name the list’s bones gave it, as the build renames it first', () => {
+    const { doc } = pair();
+    makeWings(doc, { join: [0, 1, 0] });
+    const bones = { [WING_JOINTS.base]: 'spineBase', [WING_JOINTS.upper.L]: 'leftWingShoulder' };
+    renameBones(doc, bones);
+    expect(placeOnBack(doc, bones)).toEqual([-0, -1, -WINGS_BEHIND - 0]);
+    expect(() => placeOnBack(doc)).toThrow(/0 nodes called "wing_base"/);
   });
 });

@@ -219,7 +219,7 @@ export async function buildSources(
       // Worn wings sit behind their origin, at its height, so "move to" a wearer's chest puts them
       // on the back (S3, 22 Dec 2026).
       if (item.wings) {
-        const shift = placeOnBack(doc);
+        const shift = placeOnBack(doc, item.bones);
         wrapScene(doc, () => doc.createNode('storystage-back').setTranslation(shift));
       } else if (item.section !== 'backdrops') standOnGround(doc);
       fetchedSize = reduced.before;
