@@ -73,7 +73,7 @@ const worldPositions = (node: Node): number[] => {
   for (const p of node.getMesh()!.listPrimitives()) {
     const a = p.getAttribute('POSITION')!;
     for (let i = 0; i < a.getCount(); i++) {
-      const [x, y, z] = a.getElement(i, []) as [number, number, number];
+      const [x, y, z] = a.getElement(i, [0, 0, 0]) as [number, number, number];
       out.push(
         ...[
           m[0] * x + m[4] * y + m[8] * z + m[12],
