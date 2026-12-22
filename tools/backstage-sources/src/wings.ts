@@ -233,12 +233,19 @@ function turnNormal(m: readonly number[], n: readonly [number, number, number]):
  * Puts a worn pair's join `WINGS_BEHIND` metres behind the origin, at its height, after the build has
  * turned and scaled it (see above); in place of standing it on the ground.
  */
-export function placeOnBack(doc: Document): [number, number, number] {
-  const base = doc
+export function placeOnBack(
+  doc: Document,
+  bones?: Readonly<Record<string, string>>,
+): [number, number, number] {
+  // The list's `bones` rename the join (to `spineBase`) before the build places it.
+  const name = bones?.[WING_JOINTS.base] ?? WING_JOINTS.base;
+  const found = doc
     .getRoot()
     .listNodes()
-    .find((n) => n.getName() === WING_JOINTS.base);
-  if (!base) throw new Error('wings: no wing_base to place.');
+    .filter((n) => n.getName() === name);
+  if (found.length !== 1)
+    throw new Error(`wings: ${found.length} nodes called "${name}" to place, not one.`);
+  const base = found[0]!;
   const w = base.getWorldMatrix();
   return [-w[12]!, -w[13]!, -WINGS_BEHIND - w[14]!];
 }
