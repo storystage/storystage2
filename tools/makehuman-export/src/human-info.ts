@@ -59,7 +59,7 @@ export interface HumanInfo {
   readonly storystage: {
     readonly displayName: string;
     readonly eyes: string;
-    readonly hairTint: 'grey' | 'white' | null;
+    readonly hairTint: 'grey' | 'white' | 'fair' | null;
     /** The outfit to recolour, and its colour: red, green and blue from 0 to 1. */
     readonly outfit: string;
     readonly clothesColour: readonly [number, number, number] | null;

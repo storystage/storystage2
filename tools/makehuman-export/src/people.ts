@@ -216,10 +216,10 @@ export interface Person {
   /** null for no hair. */
   readonly hair: string | null;
   /**
-   * The pack's hair comes in fixed colours, none of them grey, so older people's hair is tinted
-   * in the pipeline (owner, 1 Nov 2026).
+   * The pack's hair comes in fixed colours, none of them grey or fair, so older people's hair is
+   * tinted in the pipeline (owner, 1 Nov 2026), and so is fair hair (the twins, 22 Dec 2026).
    */
-  readonly hairTint?: 'grey' | 'white';
+  readonly hairTint?: 'grey' | 'white' | 'fair';
   readonly eyebrows: string;
   readonly clothes: readonly string[];
   /** The outfit's colour; left out, it keeps the pack's. */
@@ -292,8 +292,11 @@ export function validatePeople(people: readonly Person[]): Result {
       e(`eyes must be one of ${SYSTEM_ASSETS.eyes.join(', ')}.`);
     if (p.hair !== null && !has(SYSTEM_ASSETS.hair, p.hair))
       e(`hair must be null or one of ${SYSTEM_ASSETS.hair.join(', ')}.`);
-    if (p.hairTint !== undefined && (p.hair === null || !['grey', 'white'].includes(p.hairTint)))
-      e('hairTint must be grey or white, on someone with hair.');
+    if (
+      p.hairTint !== undefined &&
+      (p.hair === null || !['grey', 'white', 'fair'].includes(p.hairTint))
+    )
+      e('hairTint must be grey, white or fair, on someone with hair.');
     if (!has(SYSTEM_ASSETS.eyebrows, p.eyebrows)) e('eyebrows must be eyebrow001 to eyebrow012.');
     if (!Array.isArray(p.clothes) || p.clothes.length === 0) e('needs clothes.');
     else

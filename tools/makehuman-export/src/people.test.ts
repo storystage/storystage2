@@ -118,9 +118,10 @@ describe('clothes', () => {
 });
 
 describe('hairTint', () => {
-  it('accepts grey or white on someone with hair, and nothing else', () => {
+  it('accepts grey, white or fair on someone with hair, and nothing else', () => {
     expect(validatePeople([person({ hairTint: 'grey' })]).ok).toBe(true);
     expect(validatePeople([person({ hairTint: 'white' })]).ok).toBe(true);
+    expect(validatePeople([person({ hairTint: 'fair' })]).ok).toBe(true);
     expect(validatePeople([person({ hairTint: 'green' as never })]).ok).toBe(false);
     expect(validatePeople([person({ hair: null, hairTint: 'grey' })]).ok).toBe(false);
   });
@@ -129,10 +130,11 @@ describe('hairTint', () => {
     expect(peopleTable([person({ hairTint: 'grey' })])).toContain('| short02, tinted grey |');
   });
 
-  it('is on every older person with hair in people.json, and only them', () => {
+  it('greys every older person with hair in people.json, and only them; the twins are fair', () => {
     const file = fileURLToPath(new URL('../people.json', import.meta.url));
     const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
-    const tinted = people.filter((p) => p.hairTint).map((p) => p.name);
+    expect(people.filter((p) => p.hairTint === 'fair').map((p) => p.name)).toEqual(['Ivy', 'Rose']);
+    const tinted = people.filter((p) => p.hairTint && p.hairTint !== 'fair').map((p) => p.name);
     expect(tinted).toEqual(
       people.filter((p) => p.ageYears >= 65 && p.hair !== null).map((p) => p.name),
     );

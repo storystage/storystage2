@@ -93,14 +93,17 @@ def repaint(obj, paint):
 
 
 def tinted_hair(colour):
-    """Grey or white; each strand keeps its light and shade."""
-    base, span = (0.32, 0.42) if colour == "grey" else (0.6, 0.36)
+    """Grey, white or fair; each strand keeps its light and shade."""
+    base, span = {"grey": (0.32, 0.42), "white": (0.6, 0.36), "fair": (0.42, 0.5)}[colour]
+    # Fair is a warm blonde: the strand's lightness times a straw colour (linear RGB).
+    hue = np.array([0.95, 0.72, 0.42]) if colour == "fair" else np.ones(3)
 
     def paint(rgba, size):
         light = rgba[:, :3].dot([0.2126, 0.7152, 0.0722])
         opaque = rgba[:, 3] > 0.1
         top = np.percentile(light[opaque], 95) if opaque.any() else 1.0
-        rgba[:, :3] = (base + span * np.clip(light / max(top, 1e-3), 0, 1))[:, None]
+        level = base + span * np.clip(light / max(top, 1e-3), 0, 1)
+        rgba[:, :3] = level[:, None] * hue[None, :]
 
     return paint
 
