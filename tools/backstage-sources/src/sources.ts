@@ -22,6 +22,7 @@ import { globeProblem, type Globe } from './globe.ts';
 import { clipsProblem, type Clips } from './clips.ts';
 import type { Exclude } from './exclude.ts';
 import { kitbashProblems, type Kitbash } from './kitbash.ts';
+import { wingsProblem, type Wings } from './wings.ts';
 
 /** Licences the audit allows in the shipped catalogue (audit, section 2, rule 1). */
 export const SHIPPABLE_LICENCES = [
@@ -122,6 +123,12 @@ export interface SourceItem {
    * excludes. For a glTF fetched from GitHub only.
    */
   readonly kitbash?: Kitbash;
+  /**
+   * A pair of wings for a person to wear (`wings.ts`; the owner's choice of 22 Dec 2026): cut at
+   * `join`, hung on wing joints, set behind the origin rather than on the ground. A Flyer, from
+   * an unskinned glTF; its `bones` name `wing_base` and `wing_upper.L`/`.R`.
+   */
+  readonly wings?: Wings;
   /**
    * For the `backdrops` section, and only there: what to make of the fetched picture (spec 17
    * section 2, `backdrops.ts`). A ground is a tile `tile` metres across, colour-matched to
@@ -281,6 +288,14 @@ export function validateSources(json: unknown): Result {
       const kf = item.fetch as Record<string, unknown> | undefined;
       if (!kf || !('github' in kf) || typeof kf.path !== 'string' || !/.(glb|gltf)$/.test(kf.path))
         e('kitbash needs a glTF base fetched from GitHub, so its parts come from the same commit.');
+    }
+    if (item.wings !== undefined) {
+      const problem = wingsProblem(item.wings);
+      if (problem) e(problem);
+      if (item.class !== 'Flyer')
+        e('wings are a Flyer, so the stage spreads, folds and beats them.');
+      if (item.globe !== undefined || item.kitbash !== undefined)
+        e('wings come from a fetched glTF, not a globe or a kitbash.');
     }
     if (backdrop) backdropProblems(item).forEach(e);
     else if (item.backdrop !== undefined) e('backdrop is for the backdrops section only.');
