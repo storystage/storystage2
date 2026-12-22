@@ -48,6 +48,7 @@ import {
 } from '@storystage/backstage/optimize';
 import { makeSketches, type MakeReport } from '@storystage/make-sketches';
 import { addJoints } from './add-joints.ts';
+import { makeWings, placeOnBack } from './wings.ts';
 import { standardClips } from './clips.ts';
 import { alignGlb } from './glb-align.ts';
 import {
@@ -193,6 +194,8 @@ export async function buildSources(
       // NASA's insignia painted out of the shipped copy (`cover.ts`).
       if (item.cover) await coverTextures(doc, item.cover, sharpPainter);
       if (item.addJoints) addJoints(doc, item.addJoints);
+      // A worn pair of wings, cut at its join and hung on wing joints (`wings.ts`).
+      if (item.wings) makeWings(doc, item.wings);
       if (item.bones) renameBones(doc, item.bones);
       if (item.clips) standardClips(doc, item.clips);
       // A hopper never walks with a clip of its own (manifest 2.4.0; S3's review of #573).
@@ -213,7 +216,12 @@ export async function buildSources(
       if (item.height !== undefined) scaleToHeight(doc, item.height);
       // Everything stands on the ground, the stage placing it by its origin; a backdrop's ground
       // and sky are made to sit where they do (the owner's choice for props and sets, 20 Nov).
-      if (item.section !== 'backdrops') standOnGround(doc);
+      // Worn wings sit behind their origin, at its height, so "move to" a wearer's chest puts them
+      // on the back (S3, 22 Dec 2026).
+      if (item.wings) {
+        const shift = placeOnBack(doc);
+        wrapScene(doc, () => doc.createNode('storystage-back').setTranslation(shift));
+      } else if (item.section !== 'backdrops') standOnGround(doc);
       fetchedSize = reduced.before;
       bytes = await io.writeBinary(doc);
     } else {
