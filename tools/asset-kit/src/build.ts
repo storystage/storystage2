@@ -104,17 +104,24 @@ export async function buildKit(
   writeFileSync(join(out, 'THIRD-PARTY-NOTICES.txt'), notices([...folders]));
   if (backstage) {
     const manifest = json(join(backstage.folder, 'backstage.json')) as BackstageManifest;
-    writeFileSync(
-      join(tools, 'backstage-pictures.json'),
-      JSON.stringify(
-        Object.fromEntries(
-          manifest.items.map((item) => [
-            `${item.section}/${item.displayName}`,
-            readFileSync(join(backstage.folder, item.files.thumbnail)).toString('base64'),
-          ]),
+    const byName = (name: string, of: (item: BackstageManifest['items'][number]) => string) =>
+      writeFileSync(
+        join(tools, name),
+        JSON.stringify(
+          Object.fromEntries(
+            manifest.items.map((item) => [`${item.section}/${item.displayName}`, of(item)]),
+          ),
         ),
-      ),
+      );
+    byName('backstage-pictures.json', (item) =>
+      readFileSync(join(backstage.folder, item.files.thumbnail)).toString('base64'),
     );
+    // The Storyboard's drawing of each, for the contact sheet: a ground has only its front.
+    byName('backstage-drawings.json', (item) => {
+      const plain = item.sketches.filter((s) => !s.pose);
+      const drawing = plain.find((s) => s.facing === 'threeQuarter') ?? plain[0];
+      return drawing ? readFileSync(join(backstage.folder, drawing.file), 'utf8') : '';
+    });
     writeFileSync(
       join(tools, 'backstage-list.json'),
       JSON.stringify(shelfList(manifest, backstage.commit)),

@@ -35,6 +35,7 @@ const item = (displayName: string, description: string) => ({
   defaultSize: { height: 2 },
   credit: `${displayName} by Example (CC0)`,
   files: { thumbnail: 'picture.webp' },
+  sketches: [{ facing: 'front', file: 'front.svg' }],
 });
 const BACKSTAGE = {
   items: [item('River bank', 'a grassy bank'), item('Lamp post', 'a street lamp')],
@@ -54,6 +55,7 @@ beforeAll(async () => {
   mkdirSync(join(at, 'backstage'));
   writeFileSync(join(at, 'backstage/backstage.json'), JSON.stringify(BACKSTAGE));
   writeFileSync(join(at, 'backstage/picture.webp'), webp(256, 256));
+  writeFileSync(join(at, 'backstage/front.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
   built = await buildKit(plugin, { folder: join(at, 'backstage'), commit: 'abcdef0123' });
   for (const [name, bytes] of Object.entries(DOCS)) writeFileSync(file(`${name}.docx`), bytes);
   const crayon = drawing();
@@ -305,8 +307,48 @@ describe('a contact sheet', () => {
     ]);
     expect(made.said).toMatch(/A2 .*CAN'T BE USED\. This file is damaged/);
     expect(made.said).toMatch(/A4 .*nothing called exactly/);
-    expect(made.said).toMatch(/A5 Whoosh: already in StoryStage[^\n]*\n +LOOK: Loud/);
+    expect(made.said).toMatch(/A5 Whoosh: already in StoryStage[^\n]*\n +Note: Loud/);
     expect(made.said).toMatch(/B1 .*this film will be shared/);
+  });
+  test('shows the drawings the Storyboard will have', () => {
+    const [mine, , theirs] = sheet()
+      .split('<li class="card')
+      .slice(1)
+      .map((c) =>
+        [...c.matchAll(/data:image\/svg\+xml;base64,([^"]+)/g)].map((m) =>
+          Buffer.from(m[1]!, 'base64').toString(),
+        ),
+      );
+    expect(mine!.map((d) => /data-facing="(\w+)"/.exec(d)?.[1])).toEqual([
+      'front',
+      'threeQuarter',
+      'side',
+    ]);
+    // A drawing on a plain card would be a box, with four corners.
+    expect(mine![0]!.match(/L/g)!.length).toBeGreaterThan(20);
+    expect(theirs).toHaveLength(1);
+  });
+  test('a renamed model keeps its maker\u2019s title in the credit', () => {
+    const options = [
+      {
+        files: ['crayon.jpg'],
+        name: 'Striped one',
+        licence: 'CC BY 4.0',
+        maker: 'Example Maker',
+        page: 'https://example.org/1',
+      },
+    ];
+    const more = join(at, 'in/more.json');
+    writeFileSync(
+      more,
+      JSON.stringify({ topic: 'More', needs: [{ need: 'x', code: 'B', from: 6, options }] }),
+    );
+    expect(kit('pick', more, 'B6', '--out', join(at, 'sheet')).code).toBe(0);
+    const path = join(at, 'sheet', 'More list.json');
+    writeFileSync(path, readFileSync(path, 'utf8').replace('"Striped one"', '"Gull Rock"'));
+    expect(kit('pack', path).code).toBe(0);
+    const steps = join(at, 'sheet', 'More for StoryStage', 'What to do in StoryStage.html');
+    expect(readFileSync(steps, 'utf8')).toMatch(/Gull Rock[^]*Striped one[^<]* by Example Maker/);
   });
   test('works with no internet, and takes nothing it was given as code', () => {
     const html = sheet();

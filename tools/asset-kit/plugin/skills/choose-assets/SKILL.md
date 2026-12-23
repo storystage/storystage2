@@ -54,6 +54,8 @@ Write `compare.json` in "Working files", with each option as `pack` takes it (`$
 - Read the licence on the item's own page before you write it here. Never guess.
 - Needs get letters and options get numbers: A1, A2, B1.
 
+Each option also shows its **Storyboard** drawings: the black and white ones StoryStage makes by itself. The tool warns when one is hard to read.
+
 **Look before the teacher does.** Open every picture in "(pictures to check)". Is anything facing backwards, lying down, or the wrong size? Put it right with `turn`, `tilt` or `height`, and make the sheet again. An option StoryStage would refuse stays on the sheet with the reason, and can't be ticked: say so, and offer another.
 
 ## 3. Ask the teacher to choose
@@ -72,7 +74,9 @@ The choices come back as plain words: `USE A1`, `NOTE on A1: …`, `LOOK AGAIN`,
 
 1. Run `KIT pick "<compare.json>" A1 B2` with every code after USE. It saves the list for `pack`, and says what StoryStage has already.
 2. Follow each note in that list. **You can change** the name, the height, which way it faces, and how a drawing is cut. **You can't change** its colours, its shape or its clothes: say so, and offer another option.
-3. LOOK AGAIN: find two or three new ones, and start again at step 1 for that need only.
-4. NOT DECIDED: ask once. Leave it out if they don't mind.
-5. If a note could mean two things, ask before packing.
-6. Pack, check and hand over as in `plan-assets`, steps 6 to 8. Say how you followed each note, and what you couldn't do.
+   For new colours, offer a painting by the class, stood up as a cut-out (`prepare-pictures`), if there's nothing else. Never change a `title`: the credit needs the maker's own.
+3. If they tick something your note warned about, such as a likely copy, and the film will be shared, **ask before packing**, and offer the safe one again.
+4. LOOK AGAIN: find two or three new ones, and start again at step 1 for that need only. If it also has a tick, pack the ticked one now. On the new sheet, give the need the same letter and let its numbers carry on: `"code": "B", "from": 6`.
+5. NOT DECIDED: ask once. Leave it out if they don't mind.
+6. If a note could mean two things, ask before packing.
+7. Pack with `--out "<the lesson folder>/<topic> for StoryStage"`, so it isn't lost among the working files. Check and hand over as in `plan-assets`, steps 6 to 8. Say how you followed each note, and what you couldn't do.

@@ -65,7 +65,7 @@ ${s.script.look.length ? `<h3>Look at these first</h3><ul>${s.script.look.map((l
 <table><tr><th>File, in the Sounds folder</th><th>Name</th><th>Licence to choose</th><th>Its page</th><th>Who made it</th></tr>${s.sounds
       .map(
         (x) =>
-          `<tr><td>${esc(x.file)}${x.length ? `<br><small>${x.length < 10 ? x.length.toFixed(1) : Math.round(x.length)} s</small>` : ''}</td><td>${esc(x.name)}</td><td>${esc(x.licenceWords)}</td><td class="url">${esc(x.page ?? 'not asked for')}</td><td>${esc(x.maker ?? 'not asked for')}</td></tr>`,
+          `<tr><td>${esc(x.file)}${x.length ? `<br><small>${x.length < 10 ? x.length.toFixed(1) : Math.round(x.length)} s</small>` : ''}</td><td>${esc(x.name)}</td><td>${esc(x.licenceWords)}</td><td class="url">${esc(x.page ?? '(leave blank)')}</td><td>${esc(x.maker ?? '(leave blank)')}</td></tr>`,
       )
       .join('')}</table></section>`);
   if (s.stays.length)

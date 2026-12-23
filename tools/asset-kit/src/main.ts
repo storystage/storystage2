@@ -38,6 +38,7 @@ import {
   MODEL_PACK_EXTENSION,
   licenceAnswers,
   pack,
+  drawingTrouble,
   portraits,
   tryModel,
   views,
@@ -762,7 +763,11 @@ async function packCommand(path: string, out?: string) {
   const pictures = four.map((v) =>
     dataUrl('image/png', encodePng(cropped(decodePicture(v), 336, 8, 320, 320))),
   );
-  const checks = join(here, `${topic} (pictures to check)`);
+  const checks = join(here, `${topic} (pictures to check)`, 'Packed');
+  // Only this pack's pictures: an earlier one's would be under its old names.
+  if (models.length && existsSync(checks))
+    for (const f of readdirSync(checks))
+      if (/ \((views|cut out)\)\.png$/.test(f)) rmSync(join(checks, f));
   models.forEach((m, i) => save(checks, `${safeName(m.entry.name)} (views).png`, four[i]!));
   for (const [name, png] of cuts) save(checks, `${safeName(name)} (cut out).png`, png);
   const sheet = save(
@@ -812,8 +817,8 @@ async function packCommand(path: string, out?: string) {
   list('These keep a film in school (not shared outside it)', stays);
 }
 
-const sizeWords = (m: TriedModel) =>
-  `${m.size!.height.toFixed(1)} m tall, ${m.size!.width.toFixed(1)} m wide`;
+const sizeWords = ({ size }: TriedModel) =>
+  `${size!.height.toFixed(1)} m tall, ${size!.width.toFixed(1)} m wide${size!.depth > 0.02 ? `, ${size!.depth.toFixed(1)} m from front to back` : ''}`;
 
 // ---- Choosing ----------------------------------------------------------------------------------
 
@@ -828,8 +833,10 @@ type Choice = Partial<KitModel> &
 interface Comparison {
   topic: string;
   shared?: boolean;
-  needs: { need: string; why?: string; options: Choice[] }[];
+  /** `from`: the first option's number, where an earlier sheet has used some. */
+  needs: { need: string; why?: string; code?: string; from?: number; options: Choice[] }[];
 }
+const svgUrl = (svg: string) => dataUrl('image/svg+xml', new TextEncoder().encode(svg));
 const dataUrl = (type: string, bytes: Uint8Array) =>
   `data:${type};base64,${Buffer.from(bytes).toString('base64')}`;
 const SOUND_TYPES = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4' } as const;
@@ -844,15 +851,15 @@ function coded(path: string) {
   if (!list.needs?.length) tell('The list has no "needs" in it.');
   if (list.needs.length > 26)
     tell('That is over 26 needs. Make one sheet for each part of the film.');
-  return {
-    topic: list.topic.trim(),
-    shared: list.shared === true,
-    needs: list.needs.map((n, i) => {
-      const code = String.fromCharCode(65 + i);
-      if (!n.need?.trim() || !n.options?.length) tell(`Need ${code} has no name, or no options.`);
-      return { ...n, code, options: n.options.map((o, k) => ({ code: `${code}${k + 1}`, o })) };
-    }),
-  };
+  const needs = list.needs.map((n, i) => {
+    const code = /^[A-Z]$/.test(n.code ?? '') ? n.code! : String.fromCharCode(65 + i);
+    const from = Math.max(1, Math.round(n.from ?? 1));
+    if (!n.need?.trim() || !n.options?.length) tell(`Need ${code} has no name, or no options.`);
+    return { ...n, code, options: n.options.map((o, k) => ({ code: `${code}${from + k}`, o })) };
+  });
+  if (new Set(needs.map((n) => n.code)).size < needs.length)
+    tell('Two needs have the same letter.');
+  return { topic: list.topic.trim(), shared: list.shared === true, needs };
 }
 
 async function optionCard(
@@ -888,10 +895,12 @@ async function optionCard(
       if (found.length > 1)
         tell(`Backstage has ${m.n} in ${found.map((f) => f.s).join(' and ')}. Give its "section".`);
       const picture = shelfPictures()[`${m.s}/${m.n}`];
+      const drawing = shelfDrawings()[`${m.s}/${m.n}`];
       return {
         ...base,
         name: m.n,
         ...(picture ? { picture: `data:image/webp;base64,${picture}` } : {}),
+        ...(drawing ? { drawings: [svgUrl(drawing)] } : {}),
         facts: [m.d, m.h ? `${m.h} m tall` : ''].filter(Boolean),
         ...(m.r ? { credit: m.r } : {}),
         inBackstage: true,
@@ -928,11 +937,14 @@ async function optionCard(
     const { width, height, depth } = tried.size!;
     const long = depth > width * 1.2;
     const drawn = await portraits(tried.glb!, long);
+    const trouble = await drawingTrouble(tried.glb!);
+    if (trouble) look.push(trouble);
     return {
       ...base,
       ...from,
       picture: dataUrl('image/png', drawn.main),
       others: dataUrl('image/png', drawn.others),
+      drawings: tried.drawings!.map(svgUrl),
       ...(drawn.outline && {
         outline: {
           picture: dataUrl('image/png', drawn.outline),
@@ -941,7 +953,7 @@ async function optionCard(
         },
       }),
       facts: [
-        `${sizeWords(tried)}${depth > 0.02 ? `, ${depth.toFixed(1)} m from front to back` : ''}`,
+        sizeWords(tried),
         ...tried.importReport!.lines.filter((l) => /^(Prop only|Skeleton mapped)/.test(l)),
       ],
       licence: LICENCE_WORDS[o.licence ?? ''] ?? o.licence ?? '',
@@ -965,7 +977,7 @@ async function compareCommand(path: string, out?: string) {
     const options: ContactOption[] = [];
     for (const { code, o } of n.options) {
       const card = await optionCard(code, o, here, checks);
-      if (o.note) card.look.unshift(o.note);
+      if (o.note) card.note = o.note;
       if (shared && card.staysInSchool) card.problems.push(NOT_SHARED);
       options.push(card);
     }
@@ -983,6 +995,7 @@ async function compareCommand(path: string, out?: string) {
     for (const o of n.options)
       say(
         `  ${o.code} ${o.name}: ${o.problems.length ? `CAN'T BE USED. ${[...new Set(o.problems)].join(' ')}` : [o.inBackstage ? 'already in StoryStage' : o.licence, ...o.facts, ...(o.staysInSchool ? ['keeps a film in school'] : [])].join('; ')}`,
+        ...(o.note ? [`     Note: ${o.note}`] : []),
         ...o.look.map((l) => `     LOOK: ${l}`),
       );
   }
@@ -1013,7 +1026,8 @@ function pickCommand(path: string, codes: string[], out?: string) {
   const ours = chosen
     .filter((o) => !o.backstage)
     .map(full)
-    .map(({ note: _, ...o }) => o);
+    // Its maker's title stays in the credit if the teacher renames it.
+    .map(({ note: _, ...o }) => (isSound(o) ? o : { ...o, title: o.title ?? o.name! }));
   const kit = {
     topic,
     shared,
@@ -1046,6 +1060,9 @@ let shelf: Shelf | null = null;
 const shelfOf = () => (shelf ??= carried<Shelf>('backstage-list.json'));
 let shelfDrawn: Record<string, string> | null = null;
 /** Each model's picture, by its section and name, as WebP in base64. */
+let storyboardDrawings: Record<string, string> | undefined;
+const shelfDrawings = () =>
+  (storyboardDrawings ??= carried<Record<string, string>>('backstage-drawings.json'));
 const shelfPictures = () =>
   (shelfDrawn ??= carried<Record<string, string>>('backstage-pictures.json'));
 

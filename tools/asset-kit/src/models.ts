@@ -26,7 +26,13 @@ import {
 import { MODEL_KINDS } from '@storystage/backstage-import/kinds';
 import type { BackstageItem } from '@storystage/backstage';
 import { countTriangles } from '@storystage/backstage/optimize';
-import { meshFromDocument, renderThumbnail, type Picture } from '@storystage/sketches';
+import {
+  checkSketch,
+  meshFromDocument,
+  renderSketch,
+  renderThumbnail,
+  type Picture,
+} from '@storystage/sketches';
 import { backstageId } from '@storystage/story-api';
 import {
   canDecode,
@@ -43,6 +49,8 @@ import {
 export interface ModelEntry {
   files: string[];
   name: string;
+  /** Its maker's own title, for the credit, where the teacher calls it something else. */
+  title?: string;
   /** What it is, by the import's own words (`KINDS`). */
   kind: string;
   description?: string;
@@ -188,6 +196,8 @@ export interface TriedModel {
   item?: BackstageItem;
   glb?: Uint8Array;
   importReport?: ImportReport;
+  /** The Storyboard's line drawings of it, as the import made them (SVG): front, three-quarter, side. */
+  drawings?: string[];
   size?: { width: number; height: number; depth: number };
 }
 
@@ -204,7 +214,7 @@ export async function tryModel(
   if ([...e.name].length > NAME_MAX) return fail(`Its name is over ${NAME_MAX} characters.`);
   let licence;
   try {
-    licence = licenceRecord(e.name, licenceAnswers(e));
+    licence = licenceRecord(e.title?.trim() || e.name, licenceAnswers(e));
   } catch (error) {
     return fail((error as Error).message);
   }
@@ -282,6 +292,11 @@ export async function tryModel(
   tried.item = made.item;
   tried.glb = glb;
   tried.importReport = made.report;
+  const drawn = new Map(made.files.map((f) => [f.path, f.bytes]));
+  tried.drawings = ['front', 'threeQuarter', 'side'].flatMap((facing) => {
+    const svg = drawn.get(`sketches/${facing}.svg`);
+    return svg ? [new TextDecoder().decode(svg)] : [];
+  });
   tried.report = [
     ...made.report.lines,
     ...(moved
@@ -309,6 +324,17 @@ export async function tryModel(
   if (kind.section === 'cast' && box.size[2]! > box.size[1]! * 2.5 && kind.id === 'person')
     tried.advice.push('It seems to be lying down. Tilt it by -90 or 90.');
   return tried;
+}
+
+/** Whether the Storyboard's drawing of a model is hard to read, in words. Null if it's clear. */
+export async function drawingTrouble(glb: Uint8Array): Promise<string | null> {
+  const mesh = meshFromDocument(await (await io()).readBinary(glb));
+  const issues = new Set(checkSketch(renderSketch(mesh, 'threeQuarter')).map((f) => f.issue));
+  if (issues.has('busy'))
+    return 'Its Storyboard drawing is crowded with small lines, so it may be hard to make out.';
+  if (issues.has('thin') || issues.has('empty'))
+    return 'Its Storyboard drawing is very faint or thin.';
+  return null;
 }
 
 /** The model from four sides, to see which way it faces. */

@@ -14,6 +14,8 @@ export interface ContactOption {
   picture?: string;
   /** From the front, side and back. */
   others?: string;
+  /** The Storyboard's black and white drawings of it. */
+  drawings?: string[];
   /** Its front or its side, cut to its edges, with its real size in metres. */
   outline?: { picture: string; width: number; height: number };
   sound?: string;
@@ -26,6 +28,8 @@ export interface ContactOption {
   /** Its height, where there's no outline to stand beside the others. */
   height?: number;
   staysInSchool?: boolean;
+  /** What Claude wants to say about it. */
+  note?: string;
   look: string[];
   /** Why StoryStage would refuse it. It can't be ticked. */
   problems: string[];
@@ -69,11 +73,13 @@ function card(o: ContactOption): string {
   return `<li class="card${refused ? ' refused' : ''}">
 ${o.picture ? `<img class="main" src="${o.picture}" alt="${esc(o.name)}, seen from the front and one side">` : ''}
 ${o.others ? `<img class="others" src="${o.others}" alt="${esc(o.name)} from the front, the side and the back">` : ''}
+${o.drawings?.length ? `<figure class="drawn"><div>${o.drawings.map((d, i) => `<img src="${d}" alt="${i ? '' : `Line drawings of ${esc(o.name)}`}">`).join('')}</div><figcaption>In the Storyboard</figcaption></figure>` : ''}
 ${o.sound ? `<audio controls preload="none" src="${o.sound}" aria-label="Play ${esc(o.name)}"></audio>` : ''}
 <h3><span class="code">${o.code}</span> ${esc(o.name)}</h3>
 <p>${o.facts.map(esc).join('<br>')}</p>
 <p>${o.inBackstage ? '<b class="tag good">Already in StoryStage</b> ' : ''}${esc(o.licence)}${o.credit ? `<br><small>${esc(o.credit)}</small>` : ''}${link ? `<br><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Its page</a>` : ''}</p>
 ${o.staysInSchool ? '<p class="tag warn">A film that uses this must stay in school</p>' : ''}
+${o.note ? `<p class="say">${esc(o.note)}</p>` : ''}
 ${o.look.length ? `<ul class="look">${o.look.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
 ${refused ? `<p class="tag bad">Can’t be used: ${esc([...new Set(o.problems)].join(' '))}</p>` : `<label class="tick"><input type="checkbox" data-code="${o.code}" data-name="${esc(o.name)}"> Use ${o.code}</label>`}
 <label for="${id}">Notes on ${o.code}</label><textarea id="${id}" data-note="${o.code}" rows="2"></textarea></li>`;
@@ -135,7 +141,7 @@ section{background:#fff;border:1px solid #cfd6e0;border-radius:12px;padding:1rem
 .cards{list-style:none;padding:0;margin:.8rem 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr));gap:1rem}
 .card{border:2px solid #cfd6e0;border-radius:10px;padding:.7rem;display:flex;flex-direction:column}.card:has(input[data-code]:checked){border-color:#0f6b5c;background:#effaf7}
 .card label[for]{font-size:.9rem;margin-top:auto;padding-top:.5rem}.refused .main,.refused .others{opacity:.55}
-img.main{width:100%;aspect-ratio:1;object-fit:contain;background:#e2ecf4;border-radius:8px}img.others{width:100%;margin-top:.3rem;border-radius:6px}audio{width:100%}
+img.main{width:100%;aspect-ratio:1;object-fit:contain;background:#e2ecf4;border-radius:8px}img.others{width:100%;margin-top:.3rem;border-radius:6px}.say{background:#eef1f6;border-radius:6px;padding:.4rem .5rem;font-size:.9rem}.drawn{margin:.3rem 0 .4rem}.drawn div{display:flex;gap:.4rem;justify-content:space-around;background:#fff;border:1px solid #c5cedb;border-radius:6px;padding:.35rem}.drawn img{flex:0 1 auto;min-width:0;max-width:32%;height:4.6rem;object-fit:contain}.drawn img:only-child{max-width:95%}.drawn figcaption{font-size:.8rem;color:#48566a;text-align:center}.refused .drawn{opacity:.55}audio{width:100%}
 .code{background:#1d2433;color:#fff;border-radius:6px;padding:.05rem .45rem}small{color:#4a5468}a{color:#0b5cad}
 .tick{display:flex;align-items:center;gap:.6rem;font-weight:700;padding:.5rem 0;cursor:pointer}input[type=checkbox]{width:1.5rem;height:1.5rem;flex:none;accent-color:#0f6b5c}
 textarea{width:100%;font:inherit;padding:.45rem;border:1px solid #6b7688;border-radius:6px;background:#fff;color:inherit;resize:vertical}

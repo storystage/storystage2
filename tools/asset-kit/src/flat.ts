@@ -3,6 +3,7 @@
  * stands up, a **wall** (a painted backdrop, a poster, a window), or a **floor** (a map, a rug).
  */
 import { Document, WebIO } from '@gltf-transform/core';
+import { outlineOf } from './outline.ts';
 import { cropped, encodePng, resized, type Pixels } from './pixels.ts';
 
 export type FlatShape = 'cutout' | 'wall' | 'floor';
@@ -59,7 +60,20 @@ export async function flatModel(
       const [top, bottom] = [(1 - y0 / p.height) * height, (1 - y1 / p.height) * height];
       const at = (x: number, y: number) =>
         shape === 'floor' ? [x, thick, height / 2 - y] : [x, y, 0];
-      const positions = [at(l, bottom), at(right, bottom), at(right, top), at(l, top)].flat();
+      // A cut-out is cut to its outline, which is what the Storyboard draws.
+      const card = {
+        points: [
+          [0, 1],
+          [1, 1],
+          [1, 0],
+          [0, 0],
+        ] as [number, number][],
+        triangles: [0, 1, 2, 0, 2, 3],
+      };
+      const { points, triangles } = (shape === 'cutout' ? outlineOf(p) : null) ?? card;
+      const positions = points.flatMap(([u, v]) =>
+        at(l + (right - l) * u, top + (bottom - top) * v),
+      );
       const normal = shape === 'floor' ? [0, 1, 0] : [0, 0, 1];
       const accessor = (
         type: 'VEC3' | 'VEC2' | 'SCALAR',
@@ -68,12 +82,9 @@ export async function flatModel(
       const prim = doc
         .createPrimitive()
         .setAttribute('POSITION', accessor('VEC3', new Float32Array(positions)))
-        .setAttribute(
-          'NORMAL',
-          accessor('VEC3', new Float32Array([...normal, ...normal, ...normal, ...normal])),
-        )
-        .setAttribute('TEXCOORD_0', accessor('VEC2', new Float32Array([0, 1, 1, 1, 1, 0, 0, 0])))
-        .setIndices(accessor('SCALAR', new Uint16Array([0, 1, 2, 0, 2, 3])))
+        .setAttribute('NORMAL', accessor('VEC3', new Float32Array(points.flatMap(() => normal))))
+        .setAttribute('TEXCOORD_0', accessor('VEC2', new Float32Array(points.flat())))
+        .setIndices(accessor('SCALAR', new Uint16Array(triangles)))
         .setMaterial(material);
       scene.addChild(
         doc.createNode(`part-${r}-${c}`).setMesh(doc.createMesh('part').addPrimitive(prim)),

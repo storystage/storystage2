@@ -14,7 +14,7 @@ For teachers and trainers who use [StoryStage](https://storystage.org) with youn
 
 ## Choosing
 
-When there are several options, Claude gives you a list to download into your Downloads folder. Tell it when they're there. It then makes a **contact sheet**, a page that opens in your browser and shows every option side by side, with its size and licence, and sounds to play. Tick the ones you want, write notes ("taller", "call it Gull Rock"), and send your choices back with one button. Claude prepares only what you ticked.
+When there are several options, Claude gives you a list to download into your Downloads folder. Tell it when they're there. It then makes a **contact sheet**, a page that opens in your browser and shows every option side by side, with its size, its licence and the black and white drawing the Storyboard will use, and sounds to play. Tick the ones you want, write notes ("taller", "call it Gull Rock"), and send your choices back with one button. Claude prepares only what you ticked.
 
 ## What you get
 
