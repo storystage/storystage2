@@ -88,6 +88,14 @@ export interface PlayerOptions {
 /** The player's fade commands come after anything the runtime sends at the same moment. */
 const FADE_SEQ = 2 ** 30;
 
+/**
+ * When a command has finished on screen: its end, and for an effect the time what it gave out
+ * drifts on after it (`lingers`), so a scene that ends by itself waits for a puff still drifting
+ * then. A stream's duration already holds its time (spec 21, section 4.1).
+ */
+const endsOnScreen = (c: StageCommand): Micros =>
+  c.start + c.duration + (c.kind === 'effect' ? c.lingers : 0);
+
 type Pending = { readonly at: Micros; readonly ending: SceneEnding };
 type Phase =
   | { readonly kind: 'idle' }
@@ -141,7 +149,7 @@ export class ProductionPlayer {
     switch (message.type) {
       case 'commands':
         for (const c of message.commands)
-          this.lastCommandEnds = Math.max(this.lastCommandEnds, c.start + c.duration);
+          this.lastCommandEnds = Math.max(this.lastCommandEnds, endsOnScreen(c));
         if (this.waitingOut && this.pending)
           this.pending = {
             ...this.pending,

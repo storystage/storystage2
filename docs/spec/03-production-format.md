@@ -276,7 +276,7 @@ Each entry has a `Transition`, which says how that scene ends: `cut`, `fadeToBla
 Agreed with S6 (the Story API) and S3 (the stage) on 8 Nov 2026 (WP8.3). `playback.ts` holds the rules below (`firstScene`, `nextScene`, `waitsForViewer`). The player (Storyboard play, the Screening room, the export) asks it what comes next.
 
 1. **Play starts with the first scene in running order.** Each scene starts fresh, from its own set-up and fields. It's its own type, so nothing carries over from the scene before.
-2. **A scene ends on its own** when its script method has finished and its last stage command has ended, unless it **waits on the viewer**, with a listener for `clickOnScreen`, `clickOnObject`, `keyPress` or `arrowKeyPress` (`VIEWER_EVENTS`).
+2. **A scene ends on its own** when its script method has finished and its last stage command has ended (for an effect, once what it gave out has drifted away, its `lingers`; spec 21, section 4.1), unless it **waits on the viewer**, with a listener for `clickOnScreen`, `clickOnObject`, `keyPress` or `arrowKeyPress` (`VIEWER_EVENTS`).
     - A scene that waits ends only at `goToScene`, `crossfade` or `fadeToBlack`, or when play is stopped.
     - Other listeners (timers, collisions, proximity, view) don't keep a scene going, and they stop when it ends.
 3. **When a scene ends on its own,** the next scene in running order plays, and the ended scene's transition leads into it. After the last scene, the film ends.

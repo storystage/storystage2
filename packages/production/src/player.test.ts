@@ -19,6 +19,19 @@ const command = (start: number, duration: number): StageCommand => ({
   style: 'beginAndEndAbruptly',
   to: 0,
 });
+/** A puff of smoke (or, with `repeat`, a stream) that drifts on for `lingers` (spec 21, 4.1). */
+const puff = (start: number, duration: number, lingers: number, repeat?: true): StageCommand => ({
+  kind: 'effect',
+  seq: 1,
+  object: 'scene' as never,
+  start: micros(start),
+  duration: micros(duration),
+  style: 'beginAndEndAbruptly',
+  effect: 'smoke',
+  size: 1,
+  lingers: micros(lingers),
+  ...(repeat ? { repeat } : {}),
+});
 const commands = (...c: StageCommand[]): FromRuntime => ({
   type: 'commands',
   commands: c,
@@ -84,6 +97,48 @@ describe('ProductionPlayer', () => {
       scene: 's2',
       seed: 102,
       transition: { kind: 'cut' },
+    });
+  });
+
+  describe('waits for a puff still drifting when the scene would end (spec 21, 4.1)', () => {
+    it('after a shorter action that follows it', () => {
+      const pl = player();
+      pl.start();
+      // A puff (0.5 s, drifting 2 s more), then a 0.5 s action: the scene ends at 2.5 s, not 1 s.
+      pl.runtime(commands(puff(0, 0.5, 2), command(0.5, 0.5)));
+      pl.runtime(finished(1));
+      expect(pl.now(micros(2.4))).toEqual([]);
+      expect(loads(pl.now(micros(2.5)))[0]).toMatchObject({ scene: 's2' });
+    });
+
+    it('after a stream, from when the stream stops', () => {
+      const pl = player();
+      pl.start();
+      pl.runtime(commands(puff(0, 3, 2, true)));
+      pl.runtime(finished(3));
+      expect(pl.now(micros(4.9))).toEqual([]);
+      expect(loads(pl.now(micros(5)))[0]).toMatchObject({ scene: 's2' });
+    });
+
+    it('in an export, before a waiting scene starts its viewerWait', () => {
+      const pl = new ProductionPlayer(waiting(), {
+        mode: 'production',
+        seed: 100,
+        viewerWait: micros(5),
+      });
+      pl.start();
+      pl.runtime(commands(puff(0, 0.5, 2)));
+      pl.runtime(finished(1));
+      expect(pl.now(micros(7.4))).toEqual([]);
+      expect(loads(pl.now(micros(7.5)))[0]).toMatchObject({ scene: 's2' });
+    });
+
+    it('but not when a block ends the scene: Go to scene ends it at once', () => {
+      const pl = player();
+      pl.start();
+      pl.runtime(commands(puff(0, 0.5, 2)));
+      pl.runtime(goTo('s3', 0.5));
+      expect(loads(pl.now(micros(0.5)))[0]).toMatchObject({ scene: 's3' });
     });
   });
 
