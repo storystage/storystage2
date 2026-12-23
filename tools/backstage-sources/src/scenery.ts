@@ -2,7 +2,8 @@
  * Scenery and small props the build makes itself (`fetch: { made }`; the owner's choice of
  * 23 Dec 2026), where nothing free suited: a river bank in three pieces that join end to end, three
  * traps for a cave that hurt nobody, a roll of bandage with no red cross on it (a protected sign),
- * and a sheet of scribbled schoolwork.
+ * and a sheet of scribbled schoolwork; and three lamps, for the pictures of the lights a learner
+ * places (spec 21, section 5), which the stage never draws.
  *
  * A bank is dressed in the same pictures as the stage's own grass and dirt (`pictures` in its
  * `fetch`), matched to the same colours, so it sits beside them. Everything stands on the ground,
@@ -21,6 +22,9 @@ export const SCENERY = [
   'leafy-pit',
   'bandage',
   'schoolwork',
+  'lamplight',
+  'firelight',
+  'spotlight',
 ] as const;
 export type Scenery = (typeof SCENERY)[number];
 
@@ -574,6 +578,184 @@ async function schoolwork(name: string): Promise<Document> {
   return finish(doc, name, pages);
 }
 
+// --- The lamps ---------------------------------------------------------------------------------
+
+/**
+ * A shape turned on a lathe: `profile` is its outline, each point how far out and how far along
+ * `along` from `base`. Each stretch of the outline has points of its own, so its edges stay sharp.
+ */
+function turned(
+  surface: Surface,
+  base: V,
+  along: V,
+  profile: readonly (readonly [number, number])[],
+  sides = 20,
+): void {
+  const d = norm(along);
+  const side = norm(cross(d, Math.abs(d[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0]));
+  const up = cross(d, side);
+  const ring = ([out, far]: readonly [number, number]) =>
+    Array.from({ length: sides + 1 }, (_, i) => {
+      const a = ((i % sides) / sides) * Math.PI * 2;
+      const round = add(mul(side, Math.cos(a) * out), mul(up, Math.sin(a) * out));
+      return { p: add(add(base, mul(d, far)), round), uv: [0, 0] as const };
+    });
+  for (let i = 0; i + 1 < profile.length; i++)
+    surface.sheet([ring(profile[i]!), ring(profile[i + 1]!)]);
+}
+
+/** A table lamp, its shade lit. */
+function lamplight(name: string): Document {
+  const doc = new Document();
+  const brass = plain(doc, 'brass', 'b5893c');
+  const shade = plain(doc, 'shade', 'ffdf9e', true);
+  const bulb = plain(doc, 'bulb', 'fff6d8');
+  turned(
+    brass,
+    [0, 0, 0],
+    [0, 1, 0],
+    [
+      [0, 0],
+      [0.09, 0],
+      [0.09, 0.015],
+      [0.03, 0.035],
+      [0.014, 0.06],
+      [0.03, 0.11],
+      [0.034, 0.15],
+      [0.012, 0.2],
+      [0.012, 0.27],
+      [0, 0.27],
+    ],
+  );
+  turned(
+    shade,
+    [0, 0.23, 0],
+    [0, 1, 0],
+    [
+      [0.15, 0],
+      [0.085, 0.17],
+    ],
+  );
+  turned(
+    bulb,
+    [0, 0.27, 0],
+    [0, 1, 0],
+    [
+      [0.012, 0],
+      [0.032, 0.04],
+      [0.026, 0.07],
+      [0, 0.085],
+    ],
+  );
+  return finish(doc, name, [brass, shade, bulb]);
+}
+
+/** A small camp fire: five logs leaning together, with flames between them. */
+function firelight(name: string): Document {
+  const doc = new Document();
+  const bark = plain(doc, 'bark', WOOD);
+  const cut = plain(doc, 'cut wood', 'c79a63');
+  const [edge, mid, core] = ['f0641e', 'ff9a2b', 'ffd45c'].map((hex, i) =>
+    plain(doc, `flame ${i + 1}`, hex),
+  ) as [Surface, Surface, Surface];
+  const [long, thick] = [0.52, 0.045];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.3;
+    // Each leans in from its foot, on the ground, past the middle.
+    const foot: V = [Math.cos(a) * 0.3, thick, Math.sin(a) * 0.3];
+    const d = norm([-Math.cos(a) * 0.9, 0.5, -Math.sin(a) * 0.9]);
+    turned(
+      bark,
+      foot,
+      d,
+      [
+        [thick, 0],
+        [thick * 0.85, long],
+      ],
+      9,
+    );
+    const ends: readonly (readonly [V, V, number])[] = [
+      [foot, mul(d, -1), thick],
+      [add(foot, mul(d, long)), d, thick * 0.85],
+    ];
+    for (const [at, way, r] of ends)
+      turned(
+        cut,
+        at,
+        way,
+        [
+          [r, 0],
+          [0, 0],
+        ],
+        9,
+      );
+  }
+  /** A flame's outline: round at its foot, swelling, then drawn to a tip. */
+  const flame = (tall: number, wide: number) =>
+    [0, 0.12, 0.28, 0.45, 0.62, 0.8, 1].map(
+      (t) => [wide * Math.sin(Math.PI * t ** 0.6) ** 0.9 || 0, tall * t] as const,
+    );
+  turned(edge, [0, 0.08, 0], [0.04, 1, 0], flame(0.62, 0.15), 12);
+  for (const [x, z, tall] of [
+    [0.13, 0.05, 0.4],
+    [-0.12, 0.08, 0.46],
+    [0.02, -0.13, 0.42],
+  ] as const)
+    turned(mid, [x, 0.08, z], [x * 0.6, 1, z * 0.6], flame(tall, 0.09), 12);
+  // In front of the others, so each colour shows in its picture.
+  turned(mid, [0.02, 0.1, 0.1], [0, 1, 0.06], flame(0.4, 0.1), 12);
+  turned(core, [0.01, 0.1, 0.17], [0, 1, 0.03], flame(0.24, 0.06), 12);
+  return finish(doc, name, [bark, cut, edge, mid, core]);
+}
+
+/** A theatre spotlight on a stand, shining along +Z as its light does. */
+function spotlight(name: string): Document {
+  const doc = new Document();
+  const black = plain(doc, 'black metal', '34383f', true);
+  const lens = plain(doc, 'lens', 'fff4c8');
+  const middle: V = [0, 0.62, 0];
+  const forward: V = [0, 0, 1];
+  turned(black, add(middle, [0, 0, -0.17]), forward, [
+    [0, 0],
+    [0.07, 0.01],
+    [0.1, 0.05],
+    [0.1, 0.3],
+    [0.12, 0.3],
+    [0.12, 0.37],
+  ]);
+  turned(lens, add(middle, [0, 0, 0.14]), forward, [
+    [0.115, 0],
+    [0.08, 0.03],
+    [0, 0.045],
+  ]);
+  // The fork it hangs in, its pole, and three feet.
+  const fork = Array.from({ length: 13 }, (_, i): V => {
+    const a = Math.PI + (i / 12) * Math.PI;
+    return [Math.cos(a) * 0.14, 0.62 + Math.sin(a) * 0.17, 0];
+  });
+  black.cord(fork, 0.012, 6);
+  black.cord(
+    [
+      [0, 0.45, 0],
+      [0, 0.14, 0],
+    ],
+    0.016,
+    8,
+  );
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
+    black.cord(
+      [
+        [0, 0.2, 0],
+        [Math.cos(a) * 0.2, 0.012, Math.sin(a) * 0.2],
+      ],
+      0.012,
+      6,
+    );
+  }
+  return finish(doc, name, [black, lens]);
+}
+
 /** One of the models above, with the pictures its `fetch` brings. */
 export async function makeScenery(
   made: Scenery,
@@ -599,5 +781,11 @@ export async function makeScenery(
       return bandage(name);
     case 'schoolwork':
       return schoolwork(name);
+    case 'lamplight':
+      return lamplight(name);
+    case 'firelight':
+      return firelight(name);
+    case 'spotlight':
+      return spotlight(name);
   }
 }
