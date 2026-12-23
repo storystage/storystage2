@@ -1,0 +1,22 @@
+{
+  "name": "@storystage/spike-11-5-aac",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike 11.5 (throwaway): how fast and how big Mediabunny's WASM AAC encoder is, on a device whose browser can't encode AAC (the reference Chromebook). Plan: S2 to S1 and S8, 23 Dec 2026.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@mediabunny/aac-encoder": "1.66.8",
+    "mediabunny": "1.66.8"
+  },
+  "devDependencies": {
+    "vite": "^8.3.7",
+    "@playwright/test": "^1.64.1",
+    "vitest": "^5.0.5"
+  }
+}
