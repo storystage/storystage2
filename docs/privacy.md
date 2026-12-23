@@ -16,7 +16,7 @@
 
 ## Part 1: The privacy notice
 
-*For parents, carers, teachers and schools. Effective **[date]**. Updated 23 December 2026: a new section on the asset kit for teachers.*
+*For parents, carers, teachers and schools. Effective **[date]**. Updated 23 December 2026: a new section on the asset kit for teachers, and what Report this reply does.*
 
 ### Who we are
 
