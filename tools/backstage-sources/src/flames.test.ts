@@ -6,6 +6,7 @@ import { glowProblem } from './glow.ts';
 const YELLOW = [1, 0.8, 0, 1] as const;
 const ORANGE = [1, 0.3, 0, 1] as const;
 const RED = [1, 0.1, 0, 1] as const;
+const BLUE = [0, 0, 1, 1] as const;
 
 /** A fetched flame like Hippe's: three tongues, each a spike in a colour, and a flat round piece. */
 function flame() {
@@ -25,7 +26,7 @@ function flame() {
   piece('red', RED, 0.3, 0.05);
   piece('yellow', YELLOW, 0.2, 0.05);
   piece('orange', ORANGE, 0.25, 0.05);
-  piece('ball', [0, 0, 1, 1], 0.1, 0.1);
+  piece('ball', BLUE, 0.1, 0.1);
   return doc;
 }
 
@@ -54,10 +55,11 @@ describe('models made of flame (owner, 22 Dec 2026)', () => {
     expect(red.getBaseColorFactor()[3]).toBe(1);
   });
 
-  it('builds a dragon from the tongues in the maker’s colours, without the round pieces', () => {
+  it('builds a dragon from every piece of the flame, each in its own colour', () => {
     const dragon = dragonOf(flame(), 'Dragonflame');
-    // Reddest at the edges to yellowest at the heart; the round piece's blue is nowhere.
-    expect(lights(dragon)).toEqual([RED, ORANGE, YELLOW].map((c) => c.slice(0, 3)));
+    expect(lights(dragon)).toEqual([RED, YELLOW, ORANGE, BLUE].map((c) => c.slice(0, 3)));
+    // It takes the scene's lights in full, too (the owner's choice of 23 Dec).
+    expect(dragon.getRoot().listMaterials()[0]!.getBaseColorFactor()).toEqual([...RED]);
     const { min, max } = getBounds(dragon.getRoot().listScenes()[0]!);
     // Its wings are raised and spread, and it's longer than it's wide, facing +Z.
     expect(max[1]! - min[1]!).toBeGreaterThan(2);
@@ -67,10 +69,10 @@ describe('models made of flame (owner, 22 Dec 2026)', () => {
     expect(max[0]!).toBeGreaterThan(1);
   });
 
-  it('refuses a model with no tongues', () => {
+  it('refuses a model with no meshes', () => {
     const doc = flame();
-    for (const n of doc.getRoot().listNodes()) if (n.getName() !== 'ball') n.dispose();
-    expect(() => dragonOf(doc, 'Dragonflame')).toThrow(/no tongues/);
+    for (const n of doc.getRoot().listNodes()) n.dispose();
+    expect(() => dragonOf(doc, 'Dragonflame')).toThrow(/no meshes/);
   });
 
   it('makes a fireball that lights itself, its flames streaming back', () => {

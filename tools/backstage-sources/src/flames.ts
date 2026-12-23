@@ -3,9 +3,9 @@
  *
  * - `flames: 'light'`: a fetched flame lights itself in its own colours, as it is.
  * - `flames: 'dragon'`: a dragon built from a fetched flame's tongues. Each of the maker's meshes is
- *   one tongue, stood up its own +Y (its rounder pieces are left out); the dragon's body, head, wings
- *   and legs are laid out below, and each of its flames is one of the tongues, turned, stretched and
- *   lit, in the maker's own colours: the yellowest at its heart, the reddest at its edges.
+ *   one tongue, stood up its own +Y; the dragon's body, head, wings and legs are laid out below, and
+ *   each of its flames is the next of the tongues, in its own colour, turned, stretched and lit.
+ *   The owner chose this look over one with only the slimmer tongues (23 Dec 2026).
  * - `fetch: { made: 'fireball' }`: a fireball made here, with nothing fetched: a bright middle with
  *   flames streaming back from it.
  *
@@ -56,17 +56,17 @@ const LAYERS = ['edge', 'mid', 'core'] as const;
 type Layer = (typeof LAYERS)[number];
 
 /**
- * How much of its colour a lit surface keeps for the scene's lights: they add to its own light, and
- * at full strength they wash a flame's reds and oranges out to yellow and white.
+ * How much of its colour the flame and the fireball leave for the scene's lights: they add to its
+ * own light, and at full strength they wash its reds and oranges out to yellow and white.
  */
 const SCENE_LIGHT = 0.2;
 
-/** Lights a surface in its own colour. */
-function light(material: Material): Material {
+/** Lights a surface in its own colour, leaving `scene` of it for the scene's lights. */
+function light(material: Material, scene = SCENE_LIGHT): Material {
   const [r, g, b, a] = material.getBaseColorFactor();
   return material
     .setEmissiveFactor([r, g, b])
-    .setBaseColorFactor([r * SCENE_LIGHT, g * SCENE_LIGHT, b * SCENE_LIGHT, a]);
+    .setBaseColorFactor([r * scene, g * scene, b * scene, a]);
 }
 
 /** Lights every surface of a fetched flame in its own colour (`flames: 'light'`). */
@@ -174,15 +174,7 @@ interface Tongue {
   readonly indices: readonly number[];
   readonly colour: readonly [number, number, number, number];
   readonly height: number;
-  /** Across, at its widest. */
-  readonly width: number;
 }
-
-/** A piece at least this many times as tall as it's wide is a tongue; the rest are left out. */
-const TONGUE = 1.6;
-
-/** How wide a tongue is drawn, times its flame's `radius`: some overlap, so the shape is full. */
-const TONGUE_WIDTH = 2.6;
 
 function tonguesOf(doc: Document): Tongue[] {
   const tongues: Tongue[] = [];
@@ -195,8 +187,8 @@ function tonguesOf(doc: Document): Tongue[] {
       const count = pos.getCount();
       const points = new Float32Array(count * 3);
       const normals = new Float32Array(count * 3);
-      const low = [Infinity, Infinity, Infinity];
-      const high = [-Infinity, -Infinity, -Infinity];
+      let low = Infinity;
+      let high = -Infinity;
       const middle = [0, 0];
       const e: number[] = [];
       for (let i = 0; i < count; i++) {
@@ -209,16 +201,14 @@ function tonguesOf(doc: Document): Tongue[] {
         points.set(p, i * 3);
         middle[0]! += p[0]! / count;
         middle[1]! += p[2]! / count;
-        for (const c of [0, 1, 2]) {
-          low[c] = Math.min(low[c]!, p[c]!);
-          high[c] = Math.max(high[c]!, p[c]!);
-        }
+        low = Math.min(low, p[1]!);
+        high = Math.max(high, p[1]!);
         nrm.getElement(i, e);
         normals.set(turn(0), i * 3);
       }
       for (let i = 0; i < points.length; i += 3) {
         points[i]! -= middle[0]!;
-        points[i + 1]! -= low[1]!;
+        points[i + 1]! -= low;
         points[i + 2]! -= middle[1]!;
       }
       const index = prim.getIndices();
@@ -227,38 +217,29 @@ function tonguesOf(doc: Document): Tongue[] {
         normals,
         indices: index ? [...index.getArray()!] : Array.from({ length: count }, (_, i) => i),
         colour: prim.getMaterial()?.getBaseColorFactor() ?? [1, 0.5, 0, 1],
-        height: Math.max(high[1]! - low[1]!, 1e-3),
-        width: Math.max(high[0]! - low[0]!, high[2]! - low[2]!, 1e-3),
+        height: Math.max(high - low, 1e-3),
       });
     }
   }
-  const long = tongues.filter((t) => t.height >= TONGUE * t.width);
-  if (long.length === 0) throw new Error('flames: the flame has no tongues.');
-  return long;
+  if (tongues.length === 0) throw new Error('flames: the flame has no meshes.');
+  return tongues;
 }
 
 /** The dragon, built from a fetched flame's tongues (`flames: 'dragon'`); the flame is replaced. */
 export function dragonOf(flame: Document, name: string): Document {
   const tongues = tonguesOf(flame);
-  // The maker's colours, yellowest first: a layer each, its flames whichever tongues come next.
-  const colours = [...new Map(tongues.map((t) => [t.colour.join(), t.colour])).values()].sort(
-    (a, b) => b[1] / (b[0] || 1) - a[1] / (a[0] || 1),
-  );
-  const colourOf: Record<Layer, Tongue['colour']> = {
-    core: colours[0]!,
-    mid: colours[Math.floor(colours.length / 2)]!,
-    edge: colours.at(-1)!,
-  };
-  const shapes = new Map(LAYERS.map((layer) => [layer, new Shape()]));
-  dragonFlames().forEach(({ base, to, length, radius, layer }, i) => {
-    const { points: p, normals: n, indices, height, width } = tongues[i % tongues.length]!;
+  const shapes = new Map<string, { colour: Tongue['colour']; shape: Shape }>();
+  dragonFlames().forEach(({ base, to, length, radius }, i) => {
+    const { points: p, normals: n, indices, colour, height } = tongues[i % tongues.length]!;
     const d = norm(to);
     const { side, out } = around(d);
     const tall = length / height;
-    const wide = (radius * TONGUE_WIDTH) / width;
+    const wide = Math.max(radius * 4, 0.05) / height;
     const place = (x: number, y: number, z: number): V =>
       add(add(mul(side, x), mul(d, y)), mul(out, z));
-    const shape = shapes.get(layer)!;
+    const key = colour.join();
+    if (!shapes.has(key)) shapes.set(key, { colour, shape: new Shape() });
+    const { shape } = shapes.get(key)!;
     const start = shape.count;
     for (let k = 0; k < p.length; k += 3)
       shape.point(
@@ -272,12 +253,11 @@ export function dragonOf(flame: Document, name: string): Document {
   finish(
     doc,
     name,
-    LAYERS.map((layer) => ({
-      material: light(
-        doc.createMaterial(`flame ${layer}`).setBaseColorFactor([...colourOf[layer]]),
-      ),
-      shape: shapes.get(layer)!,
-    })),
+    [...shapes.values()].map(({ colour, shape }, i) => {
+      const material = doc.createMaterial(`flame ${i + 1}`).setBaseColorFactor([...colour]);
+      // All of it for the scene's lights: a blaze, as the owner chose it.
+      return { material: light(material, 1), shape };
+    }),
   );
   return doc;
 }
