@@ -20,6 +20,7 @@ import {
   WEATHERS,
   ease,
   type JointName,
+  type LightLook,
   type Micros,
   type ObjectId,
   type Orientation,
@@ -39,7 +40,7 @@ import {
 } from '@storystage/story-api';
 import { ROOM, resolveBackdrop, type Colour } from './backdrops.ts';
 import type { Missing, ObjectChange, Speech } from './contract.ts';
-import { FlashLimit, type LookChange, type Looks } from './flashes.ts';
+import { FlashLimit, type Look, type LookChange, type Looks } from './flashes.ts';
 import type { Box } from './hull.ts';
 import type { Navigation, NavigationArea, NavigationMaker } from './navigation.ts';
 import {
@@ -88,6 +89,7 @@ import {
   type WeatherOn,
 } from './particles.ts';
 import { paintColour } from './paint.ts';
+import { LAMPS_MOST, LAMP_BOX, checkLamp, lampOf, type LampOn, type LampState } from './lamps.ts';
 
 /**
  * A flyer's wings spread and folded: each wing joint's turn from rest, as a set-up's own turn
@@ -121,7 +123,17 @@ export interface Shape {
    * its mesh (`babylon/arm-room.ts`). Without it, its arms are held as KayKit's clips hold them.
    */
   readonly armHang?: number;
+  /** For a placed light: what it gives out, before the set-up's own values (`lamps.ts`). */
+  readonly light?: LightLook;
 }
+
+/** A placed light's shape: the small lamp the set-up draws. */
+export const lightShape = (light: LightLook): Shape => ({
+  joints: [],
+  box: LAMP_BOX,
+  jointPlaces: new Map(),
+  light,
+});
 
 /** A stand-in's block: half a metre square and a metre tall, standing on its origin. */
 export const STAND_IN_BOX: Box = { min: v(-0.25, 0, -0.25), max: v(0.25, 1, 0.25) };
@@ -190,6 +202,8 @@ export interface ObjectState {
   effects: { readonly seq: number; readonly since: Micros }[] | null;
   /** `SCENE`'s weather, once a program sets it: two kinds while one changes to another. */
   weather: readonly WeatherOn[] | null;
+  /** What a placed light is giving out; null for anything else. */
+  lamp: LampState | null;
 }
 
 export type SceneState = ReadonlyMap<ObjectId, ObjectState>;
@@ -251,6 +265,8 @@ type Resolved =
   | { kind: 'fog'; base: Sky; from: number; to: number }
   | { kind: 'fade'; from: number; to: number }
   | { kind: 'effect' }
+  /** `to` has only what changes. */
+  | { kind: 'lamp'; from: LampState; to: Partial<LampState> }
   | { kind: 'weather'; from: readonly WeatherOn[]; to: WeatherOn | null }
   /** A sound changes nothing in the scene: Rehearse's player and the export play it. */
   | { kind: 'sound' }
@@ -275,6 +291,11 @@ const SKY_KINDS: readonly StageCommand['kind'][] = [
   'fade',
   'weather',
 ];
+/** Which can flash the picture: the scene's own, and a placed light's. */
+const FLASH_KINDS: readonly StageCommand['kind'][] = [...SKY_KINDS, 'lamp'];
+
+/** A light's looks, as the limit on flashing names them. */
+const lampPart = (object: ObjectId, part: keyof LampState) => `lamp ${object} ${part}`;
 
 /** How long one puff of an effect gives out particles for. */
 const PUFF: Micros = 500_000;
@@ -353,6 +374,8 @@ export class Timeline {
   private bodies = new Map<ObjectId, Body | null>();
   /** Each animal's walk in code, if it has legs or wings and no walk clip (`coded-gait.ts`). */
   private codedGaits = new Map<ObjectId, CodedGait | null>();
+  /** The scene's lights that shine: the first `LAMPS_MOST` in the set-up. */
+  private shining: ObjectId[] = [];
   /** Pairs of wings to wear, which beat while whoever they ride on moves (`worn-wings.ts`). */
   private wornPairs: ObjectId[] = [];
   private readonly world: World = this.makeWorld();
@@ -415,7 +438,11 @@ export class Timeline {
   load(setup: SceneSetup, shapeFor: (object: SceneObjectSetup) => Shape): void {
     const shapes = new Map(setup.objects.map((o) => [o.id, shapeFor(o)]));
     // A pose's joint the model doesn't have is left out, and the scene plays on (spec 03 1.3).
-    this.start = startingState(setup, (id) => shapes.get(id)?.joints ?? []);
+    this.start = startingState(setup, (id) => shapes.get(id));
+    this.shining = setup.objects
+      .filter((o) => shapes.get(o.id)!.light)
+      .slice(0, LAMPS_MOST)
+      .map((o) => o.id);
     this.setup = setup;
     this.markers = new Map(setup.markers.map((m) => [m.id, m.transform]));
     this.shapes = shapes;
@@ -452,7 +479,7 @@ export class Timeline {
    */
   setObject(object: ObjectId, change: ObjectChange): void {
     const setup = this.loaded();
-    const { transform, opacity, paint, joints } = change;
+    const { transform, opacity, paint, joints, light } = change;
     if (transform) checkTransform(transform);
     if (opacity !== undefined && !(opacity >= 0 && opacity <= 1))
       throw bad('Opacity goes from 0 to 1.');
@@ -464,6 +491,7 @@ export class Timeline {
         poseTurn(turn);
       }
     }
+    if (light && this.start.has(object) && !this.isLight(object)) throw notLight(object);
     const i = setup.objects.findIndex((o) => o.id === object);
     let next: SceneSetup;
     if (i >= 0) {
@@ -474,6 +502,7 @@ export class Timeline {
         ...(opacity !== undefined ? { opacity } : {}),
         ...(paint !== undefined ? { paint } : {}),
         ...(joints ? { joints } : {}),
+        ...(light ? { light: { ...o.light, ...light } } : {}),
       };
       next = { ...setup, objects: setup.objects.map((x, k) => (k === i ? changed : x)) };
     } else if (object === CAMERA) {
@@ -482,7 +511,7 @@ export class Timeline {
       next = transform ? { ...setup, camera: { ...setup.camera, transform } } : setup;
     } else throw unknown(object);
     // Made before anything changes, so a bad paint leaves the scene as it was.
-    const start = startingState(next, (id) => this.shapes.get(id)?.joints ?? []);
+    const start = startingState(next, (id) => this.shapes.get(id));
     this.setup = next;
     this.start = start;
     this.restate();
@@ -549,6 +578,8 @@ export class Timeline {
     this.resolved.clear();
     this.sources.clear();
     this.walkable.clear();
+    // A light's own values may have changed.
+    this.flashes = null;
     this.state = this.evaluate(this.now);
   }
 
@@ -565,7 +596,7 @@ export class Timeline {
       this.resolved.delete(this.commands[i]!.seq);
     const from = this.commands[first]?.start ?? Infinity;
     for (const [key, { time }] of this.sources) if (time >= from) this.sources.delete(key);
-    if (added.some((c) => SKY_KINDS.includes(c.kind))) this.flashes?.use(this.lookChanges());
+    if (added.some((c) => FLASH_KINDS.includes(c.kind))) this.flashes?.use(this.lookChanges());
     this.state = this.evaluate(this.now);
   }
 
@@ -611,7 +642,7 @@ export class Timeline {
     const include: Vec3[] = [];
     for (const [id, cls] of this.classes) {
       include.push(scenePose(state, id).position);
-      if (!ACTORS.includes(cls) && state.get(id)!.vehicle === null)
+      if (!ACTORS.includes(cls) && !this.isLight(id) && state.get(id)!.vehicle === null)
         obstacles.push(this.subject(state, [id]));
     }
     return this.floor ? { obstacles, include, bounds: this.floor } : { obstacles, include };
@@ -643,19 +674,67 @@ export class Timeline {
     return { atmosphere, fromAbove, fromBelow, fog };
   }
 
-  /** The sky, light, fog and fade to draw: as the program has them, less any flashing (#1172). */
-  private looks(): Looks {
-    if (!this.flashes) {
-      this.flashes = new FlashLimit({ ...this.baseSky, fade: 0 });
-      this.flashes.use(this.lookChanges());
-    }
-    return this.flashes.at(this.now);
+  /** Whether something is a placed light, which isn't seen in the film. */
+  isLight(object: ObjectId): boolean {
+    return this.shapes.get(object)?.light !== undefined;
   }
 
-  /** The commands that can flash the whole picture. */
+  /** The scene's placed lights that shine, as they're drawn after the last `seek`. */
+  lamps(): readonly LampOn[] {
+    if (this.shining.length === 0) return [];
+    const looks = this.looks();
+    return this.shining.map((object) => ({
+      object,
+      ...scenePose(this.state, object),
+      ...this.lampInSetUp(object),
+      colour: looks[lampPart(object, 'colour')] as Colour,
+      brightness: looks[lampPart(object, 'brightness')] as number,
+      reach: (looks[lampPart(object, 'reach')] as { metres: number }).metres,
+    }));
+  }
+
+  /** What a light gives out as the set-up has it. */
+  private lampInSetUp(object: ObjectId) {
+    const own = this.loaded().objects.find((o) => o.id === object)?.light;
+    return lampOf(this.shapes.get(object)!.light!, own);
+  }
+
+  /**
+   * The set-up's small lamps, for the scene view: every light, where it is, and whether it's one
+   * of those that shine.
+   */
+  lampsInSetUp(): readonly (LampOn & { readonly shines: boolean })[] {
+    return this.objects()
+      .filter((id) => this.isLight(id))
+      .map((object) => ({
+        object,
+        ...scenePose(this.state, object),
+        ...this.lampInSetUp(object),
+        shines: this.shining.includes(object),
+      }));
+  }
+
+  /** What can flash the picture, to draw: as the program has it, less any flashing (#1172). */
+  private looks(): SceneLooks {
+    if (!this.flashes) {
+      const base: Record<string, Look> = { ...this.baseSky, fade: 0 };
+      for (const id of this.shining) {
+        const { colour, brightness, reach } = this.start.get(id)!.lamp!;
+        base[lampPart(id, 'colour')] = colour;
+        base[lampPart(id, 'brightness')] = brightness;
+        base[lampPart(id, 'reach')] = { metres: reach };
+      }
+      this.flashes = new FlashLimit(base);
+      this.flashes.use(this.lookChanges());
+    }
+    return this.flashes.at(this.now) as SceneLooks;
+  }
+
+  /** The commands that can flash the picture. */
   private lookChanges(): LookChange[] {
     return this.commands.flatMap((c, i): LookChange[] => {
-      if (!SKY_KINDS.includes(c.kind)) return [];
+      if (!FLASH_KINDS.includes(c.kind)) return [];
+      if (c.kind === 'lamp' && !this.shining.includes(c.object)) return [];
       const r = this.resolve(i);
       const end = c.start + c.duration;
       const p = (t: Micros) => (c.duration === 0 ? 1 : ease(c.style, (t - c.start) / c.duration));
@@ -665,6 +744,25 @@ export class Timeline {
         case 'fog':
         case 'fade':
           return [{ part: r.kind, start: c.start, end, at: (t) => lerp(r.from, r.to, p(t)) }];
+        case 'lamp': {
+          const { from, to } = r;
+          const { colour, brightness, reach } = to;
+          const change = (part: keyof LampState, at: LookChange['at']): LookChange => ({
+            part: lampPart(c.object, part),
+            start: c.start,
+            end,
+            at,
+          });
+          return [
+            ...(colour ? [change('colour', (t) => lerpColour(from.colour, colour, p(t)))] : []),
+            ...(brightness !== undefined
+              ? [change('brightness', (t) => lerp(from.brightness, brightness, p(t)))]
+              : []),
+            ...(reach !== undefined
+              ? [change('reach', (t) => ({ metres: lerp(from.reach, reach, p(t)) }))]
+              : []),
+          ];
+        }
         default:
           return [];
       }
@@ -808,7 +906,14 @@ export class Timeline {
         return { kind: 'distance', value: length(sub(from, target(query.to).position)) };
       }
       case 'isColliding':
-        return { kind: 'isColliding', value: touching(place(query.a), place(query.b)) };
+        // A light is only light: nothing bumps into it.
+        return {
+          kind: 'isColliding',
+          value:
+            touching(place(query.a), place(query.b)) &&
+            !this.isLight(query.a) &&
+            !this.isLight(query.b),
+        };
       case 'isVisible':
         return {
           kind: 'isVisible',
@@ -837,6 +942,12 @@ export class Timeline {
           fog: sky.fog,
         };
         return { kind: 'sceneLook', value };
+      }
+      case 'lamp': {
+        const lamp = state.get(this.require(state, query.object))!.lamp;
+        if (!lamp) throw notLight(query.object);
+        const { brightness, reach } = lamp;
+        return { kind: 'lamp', value: { brightness, colour: hex(lamp.colour), reach } };
       }
       case 'lens':
         return { kind: 'lens', value: state.get(CAMERA)!.lens ?? this.baseLens };
@@ -1085,7 +1196,10 @@ export class Timeline {
           return { kind: 'rotate', axis: carried(UP), turns };
         }
         case 'orient':
-          return { kind: 'rotate', ...turnTo(this.orientation(before, here, c.to, c.up)) };
+          return {
+            kind: 'rotate',
+            ...turnTo(this.orientation(before, here, c.to, c.up, this.isLight(c.object))),
+          };
         case 'resize':
           return { kind: 'resize', factor: c.factor };
         case 'setSize':
@@ -1161,6 +1275,15 @@ export class Timeline {
           return { kind: 'fade', from: self.fade ?? 0, to: c.to };
         case 'effect':
           return { kind: 'effect' };
+        case 'lamp': {
+          const { brightness, reach } = c;
+          const to = {
+            ...(c.colour !== undefined ? { colour: paintColour(c.colour)! } : {}),
+            ...(brightness !== undefined ? { brightness } : {}),
+            ...(reach !== undefined ? { reach } : {}),
+          };
+          return { kind: 'lamp', from: self.lamp!, to };
+        }
         case 'weather':
           return {
             kind: 'weather',
@@ -1313,6 +1436,7 @@ export class Timeline {
     here: Pose,
     to: Orientation,
     upTarget?: Target,
+    light = false,
   ): Quat | null {
     const up = upTarget ? rotate(this.targetPose(state, upTarget).rotation, UP) : UP;
     if (to === 'upright') {
@@ -1321,8 +1445,12 @@ export class Timeline {
       const level = sub(facing, scale(up, dot(facing, up)));
       return lookRotation(unit(level) ? level : rotate(here.rotation, v(0, -1, 0)), up);
     }
-    if ('pointAt' in to)
-      return lookRotation(sub(this.targetPose(state, to.pointAt).position, here.position), up);
+    if ('pointAt' in to) {
+      const way = sub(this.targetPose(state, to.pointAt).position, here.position);
+      // Straight up or down, nothing says which way round to be, and an object stays as it is. A
+      // light is the same whichever way round, and one above somebody has to point down at them.
+      return lookRotation(way, up) ?? (light ? lookRotation(way, FORWARD) : null);
+    }
     return this.targetPose(state, to.lineUpWith).rotation;
   }
 
@@ -1526,6 +1654,10 @@ export class Timeline {
         if (!(Number.isFinite(c.size) && c.size > 0)) throw bad("An effect's size is above 0.");
         if (c.colour !== undefined) colour(c.colour);
         break;
+      case 'lamp':
+        if (!this.isLight(c.object)) throw notLight(c.object);
+        checkLamp(c);
+        break;
       case 'weather':
         if (!WEATHERS.includes(c.weather)) throw bad(`There's no weather called ${c.weather}.`);
         if (!(c.heaviness >= 0 && c.heaviness <= 1)) throw bad('Weather goes from 0 to 1.');
@@ -1537,6 +1669,11 @@ export class Timeline {
     }
   }
 }
+
+/** What can flash the picture, as `Timeline.looks` has it: the lights' are by `lampPart`. */
+type SceneLooks = Sky & { readonly fade: number } & Looks;
+
+const notLight = (object: ObjectId) => bad(`${object} isn't a light.`);
 
 /** Classes that act, and so move about: a walking character isn't in another's way. */
 const ACTORS: readonly StoryClass[] = ['Biped', 'Quadruped', 'Flyer', 'Swimmer', 'Slitherer'];
@@ -1644,10 +1781,10 @@ function poseTurn(q: Quat): Quat {
   return { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n };
 }
 
-/** The scene's starting state. `jointsOf` gives the joints each object has, for its pose. */
+/** The scene's starting state. `shapeOf` gives each object's joints, for its pose, and its light. */
 function startingState(
   setup: SceneSetup,
-  jointsOf: (object: ObjectId) => readonly JointName[],
+  shapeOf: (object: ObjectId) => Shape | undefined,
 ): Map<ObjectId, ObjectState> {
   const places = new Map<ObjectId, Transform>(setup.objects.map((o) => [o.id, o.transform]));
   if (!places.has(CAMERA)) places.set(CAMERA, setup.camera.transform);
@@ -1673,11 +1810,14 @@ function startingState(
     sky: null,
     fade: null,
     body: null,
+    lamp: null,
   });
   const place = (id: ObjectId, o?: SceneObjectSetup) => {
     if (id === SCENE) throw bad('Nothing in a scene can be called scene.');
     const t = places.get(id)!;
     if (o?.paint && !paintColour(o.paint)) throw badPaint(o.paint);
+    const given = shapeOf(id)?.light;
+    const light = given ? lampOf(given, o?.light) : null;
     const vehicle = o?.vehicle ?? null;
     if (vehicle !== null) {
       if (!places.has(vehicle)) throw bad(`${id} rides on ${vehicle}, which isn't in the scene.`);
@@ -1689,9 +1829,12 @@ function startingState(
       opacity: o?.opacity ?? 1,
       paint: o?.paint ?? null,
       vehicle,
+      lamp: light
+        ? { colour: light.colour, brightness: light.brightness, reach: light.reach }
+        : null,
       joints: new Map(
         Object.entries(o?.joints ?? {})
-          .filter(([joint]) => jointsOf(id).includes(joint as JointName))
+          .filter(([joint]) => shapeOf(id)?.joints.includes(joint as JointName))
           .map(([joint, turn]) => [joint as JointName, poseTurn(turn)]),
       ),
     });
@@ -1826,6 +1969,16 @@ function apply(
       if (c.kind === 'effect' && t < c.start + c.duration + EFFECT_LINGERS[c.effect])
         (s.effects ??= []).push({ seq: c.seq, since: c.start });
       return;
+    case 'lamp': {
+      const { colour, brightness, reach } = r.to;
+      s.lamp = {
+        ...s.lamp!,
+        ...(colour ? { colour: lerpColour(r.from.colour, colour, p) } : {}),
+        ...(brightness !== undefined ? { brightness: lerp(r.from.brightness, brightness, p) } : {}),
+        ...(reach !== undefined ? { reach: lerp(r.from.reach, reach, p) } : {}),
+      };
+      return;
+    }
     case 'weather':
       s.weather = changing(r.from, r.to, p);
       return;
@@ -1909,6 +2062,7 @@ export function hashState(state: SceneState): number {
         s.text === null ? null : `text:${s.text}`,
         s.lens === null ? null : `lens:${n(s.lens)}`,
         s.body ? `body:${bodyHash(s.body, n)}` : null,
+        s.lamp ? `lamp:${colour(s.lamp.colour)},${n(s.lamp.brightness)},${n(s.lamp.reach)}` : null,
         s.effects ? `effects:${s.effects.map((e) => `${e.seq}@${e.since}`).join(',')}` : null,
       ].filter((x) => x !== null);
       return [

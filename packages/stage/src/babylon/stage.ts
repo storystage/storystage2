@@ -91,18 +91,20 @@ import { hullOf, within, type Box } from '../hull.ts';
 import { inOrder } from '../missing.ts';
 import { add, mul, rotate, scale, sub, v } from '../math.ts';
 import { checkPictureSize } from '../picture.ts';
+import { LAMP_BOX, PLAIN_LIGHT, isLight } from '../lamps.ts';
 import { Timeline, standInBox, standInShape, type Touching } from '../timeline.ts';
 import { humanoidsFor } from '../humanoid/library.ts';
 import { backdropItems, buildBackdrop, loadBackdropParts, type ShowSky } from './backdrop.ts';
 import { EditView, type EditDrawing } from './edit-view.ts';
 import { buildFade } from './fade.ts';
 import { SceneGlow } from './glow.ts';
+import { SceneLamps } from './lamps.ts';
 import { ParticleCloud, particlePictures } from './particles.ts';
 import { MappedShadows, SHADOW, type Caster, type Shadows } from './shadows.ts';
 import { SoftPatches } from './soft-patches.ts';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import type { Quality, Renderer } from './quality.ts';
-import { ModelLibrary, type ModelSource, type PlacedModel } from './models.ts';
+import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildStandIn } from './stand-in.ts';
 import { setRotation, type ObjectView } from './view.ts';
 
@@ -206,6 +208,8 @@ export class BabylonStage implements EditableStage {
   private glow: SceneGlow | null = null;
   /** The shadows everything casts, if anything does (WP26.3). */
   private shadows: Shadows | null = null;
+  /** The placed lights that shine, if it has any (WP26.5). */
+  private lamps: SceneLamps | null = null;
   /** The particles of effects and weather, once a command asks for any (WP26.4). */
   private particles: ParticleCloud | null = null;
   private watches: readonly Watch[] = [];
@@ -363,6 +367,7 @@ export class BabylonStage implements EditableStage {
           glow: this.glow,
           shadows: this.shadows,
           particles: this.particles,
+          lamps: this.lamps,
           timeline: this.timeline,
           from: this.timeline.time(),
           duration: crossfade,
@@ -391,6 +396,8 @@ export class BabylonStage implements EditableStage {
       const glowing = [...objects.values()].filter((o) => o.glows).flatMap((o) => o.view.meshes);
       this.glow = glowing.length ? new SceneGlow(scene, new Set(glowing), drawn) : null;
       this.particles = null;
+      const lamps = timeline.lamps();
+      this.lamps = lamps.length ? new SceneLamps(scene, lamps) : null;
       this.shadows =
         setup.shadows === false
           ? null
@@ -409,6 +416,9 @@ export class BabylonStage implements EditableStage {
     this.keepSceneView();
     this.show();
     this.notice(false);
+    // As they'll be drawn, so that being ready counts them too. A graphics card that prepares its
+    // shaders in the background left the shadow patches out of a first picture at low quality.
+    this.readyEffects();
     // A newer load may drop this scene before it's ready, and then it never will be.
     particlePictures();
     await readyOrGone(scene);
@@ -735,8 +745,10 @@ export class BabylonStage implements EditableStage {
     );
     const ids = [...hulls.keys()];
     const touching = new Map<string, readonly [ObjectId, ObjectId]>();
-    ids.forEach((a, i) => {
-      for (const b of ids.slice(i + 1))
+    // A light is only light: nothing bumps into it, and it can ride inside a lantern.
+    const solid = ids.filter((id) => !this.timeline.isLight(id));
+    solid.forEach((a, i) => {
+      for (const b of solid.slice(i + 1))
         if (within(hulls.get(a)!, hulls.get(b)!)) touching.set(`${a}\n${b}`, [a, b]);
     });
     const near = new Map<string, Near>();
@@ -872,6 +884,7 @@ export class BabylonStage implements EditableStage {
       views: this.views,
       showSky: this.showSky,
       showFade: this.showFade,
+      lamps: this.lamps,
       camera: this.camera,
     });
     this.fadeLeaving();
@@ -1306,6 +1319,14 @@ export class BabylonStage implements EditableStage {
   /** The nearest object (or, while editing, marker) along a ray, by what's drawn. */
   private hit(ray: Ray): { target: EditTarget; distance: number } | null {
     let nearest: { target: EditTarget; distance: number } | null = null;
+    // The lamps first: they're drawn over everything, so one inside a lantern can be chosen.
+    if (this.isEditing)
+      for (const { object, position, rotation } of this.timeline.lampsInSetUp()) {
+        const distance = rayHitsBox(ray, LAMP_BOX, { position, rotation, scale: v(1, 1, 1) });
+        if (distance !== null && (!nearest || distance < nearest.distance))
+          nearest = { target: { object }, distance };
+      }
+    if (nearest) return nearest;
     if (this.scene) {
       this.placeForPicking(this.scene, ray);
       const { origin: o, direction: d } = ray;
@@ -1342,7 +1363,10 @@ export class BabylonStage implements EditableStage {
     const view = this.views.get(target.object);
     if (!view) return null;
     const transform = this.timeline.transform(target.object);
-    return { transform, box: view.box, places: handlePlaces(view.box, transform, true) };
+    // A light has no size of its own to change.
+    const light = this.timeline.isLight(target.object);
+    const at = light ? { ...transform, scale: v(1, 1, 1) } : transform;
+    return { transform: at, box: view.box, places: handlePlaces(view.box, at, !light) };
   }
 
   /** A press on one of the chosen thing's handles, or on it, starts a drag. */
@@ -1503,6 +1527,7 @@ export class BabylonStage implements EditableStage {
         rotation: pose.rotation,
         chosen: !!target && 'marker' in target && target.marker === id,
       })),
+      lamps: this.timeline.lampsInSetUp(),
     };
     this.editView.draw(drawing);
   }
@@ -1612,7 +1637,7 @@ function placement(setup: SceneSetup): string {
   return JSON.stringify([
     setup.shadows ?? true,
     setup.backdrop,
-    setup.objects.map((o) => [o.id, o.model, o.class]),
+    setup.objects.map((o) => [o.id, o.model, o.class, typeof o.model !== 'string' && isLight(o)]),
   ]);
 }
 
@@ -1622,6 +1647,7 @@ interface Showing {
   readonly views: ReadonlyMap<ObjectId, ObjectView>;
   readonly showSky: ShowSky | null;
   readonly showFade: ((amount: number) => void) | null;
+  readonly lamps: SceneLamps | null;
   readonly camera: FreeCamera | null;
 }
 
@@ -1640,8 +1666,8 @@ interface Leaving extends Showing {
 }
 
 /**
- * The scene's shadows: every object casts one but a glowing item, which is a light itself, and a
- * stand-in's label. They fall on every object, the ground, and a room's walls and ceiling. A room
+ * The scene's shadows: every object casts one but a glowing item or a placed light, which are
+ * lights themselves, and a stand-in's label. They fall on every object, the ground, and a room's walls and ceiling. A room
  * casts none, or the light from above would leave all of it in shadow.
  */
 function castShadows(
@@ -1653,7 +1679,7 @@ function castShadows(
   const lit = (mesh: AbstractMesh) =>
     mesh.material instanceof StandardMaterial && !mesh.material.disableLighting;
   const casters = [...objects].flatMap(([id, { view, shape, glows }]): Caster[] => {
-    if (glows) return [];
+    if (glows || shape.light) return [];
     const { box } = view;
     const reach = shape.joints.length ? grown(box) : box;
     return [{ object: id, meshes: view.meshes.filter(lit), box, reach }];
@@ -1682,6 +1708,7 @@ function showScene(s: Showing): void {
     });
   }
   s.showFade?.(s.timeline.fade());
+  s.lamps?.show(s.timeline.lamps());
   let reach: number | undefined;
   if (s.camera) {
     const { position, rotation } = s.timeline.transform(CAMERA);
@@ -1781,6 +1808,7 @@ function place(
   missing: Missing[],
 ): PlacedModel | Promise<PlacedModel> {
   const standIn = (label: string, size?: Vec3): PlacedModel => {
+    if (isLight(object)) return placeLight(object.id, PLAIN_LIGHT, scene);
     const skeleton = skeletonOf(object.class);
     return {
       view: buildStandIn(object.id, label, scene, standInBox(size)),

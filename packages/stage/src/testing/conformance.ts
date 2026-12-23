@@ -14,6 +14,7 @@ import {
   objectId,
   type Look,
   type ObjectId,
+  type LampLook,
   type SceneLook,
   type SceneSetup,
   type ShotType,
@@ -904,6 +905,49 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
           cmd(0, 1, { object: SCENE, kind: 'weather', weather: 'rain', heaviness: 2 }),
         ])
           expect(() => stage.schedule([wrong])).toThrow(StageError);
+      });
+
+      it('changes a placed light over time, and answers with it (spec 21)', async () => {
+        const lamp = objectId('lamp');
+        const light = { colour: '#ff8800', brightness: 0.5, reach: 4 };
+        const setup: SceneSetup = {
+          ...SETUP,
+          objects: [
+            ...SETUP.objects,
+            {
+              id: lamp,
+              model: { standIn: 'lamp' },
+              class: 'Prop',
+              transform: at(-1, 0.5, 0),
+              light,
+            },
+          ],
+        };
+        const stage = await loaded(setup);
+        const look = (t: number) =>
+          stage.answer({ kind: 'lamp', object: lamp, at: micros(t) }).value as LampLook;
+        expect(look(0)).toEqual(light);
+        const start = stage.stateHash();
+        stage.schedule([
+          cmd(0, 1, { object: lamp, kind: 'lamp', brightness: 1 }),
+          cmd(0, 2, { object: lamp, kind: 'lamp', colour: 'white', reach: 6 }),
+        ]);
+        close(look(0.5).brightness, 0.75);
+        close(look(1).reach, 5);
+        expect(look(2)).toEqual({ colour: '#ffffff', brightness: 1, reach: 6 });
+        stage.seek(micros(1));
+        expect(stage.stateHash()).not.toBe(start);
+        // Nothing bumps into light, even the cat it's inside.
+        const touches = { kind: 'isColliding', a: cat, b: lamp, at: 0 } as const;
+        expect(stage.answer(touches).value).toBe(false);
+        for (const wrong of [
+          cmd(0, 1, { object: cat, kind: 'lamp', brightness: 1 }),
+          cmd(0, 1, { object: lamp, kind: 'lamp', brightness: 1.1 }),
+          cmd(0, 1, { object: lamp, kind: 'lamp', reach: 0 }),
+          cmd(0, 1, { object: lamp, kind: 'lamp', colour: 'nonesuch' }),
+        ])
+          expect(() => stage.schedule([wrong])).toThrow(StageError);
+        expect(() => stage.answer({ kind: 'lamp', object: cat, at: 0 })).toThrow(StageError);
       });
 
       it('changes the sky colour and fog over time, and answers with them', async () => {

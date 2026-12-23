@@ -13,6 +13,7 @@
 import type {
   BackstageId,
   JointName,
+  LightChange,
   Micros,
   ObjectId,
   Quat,
@@ -226,6 +227,8 @@ export interface ObjectChange {
    * `SceneObjectSetup.joints` has it. Refused for a joint the object doesn't have (`joints`).
    */
   readonly joints?: { readonly [joint: JointName]: Quat };
+  /** A placed light's own values: those left out stay as the set-up has them. Refused for anything else. */
+  readonly light?: LightChange;
 }
 
 /**

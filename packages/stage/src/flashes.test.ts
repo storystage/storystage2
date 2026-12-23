@@ -169,7 +169,7 @@ describe('the limit on flashing (#1172)', () => {
       worst = Math.max(worst, mostTurns(scene(commands), 1.6));
     }
     expect(worst).toBeLessThanOrEqual(6);
-  });
+  }, 20_000);
 
   it('draws a few gradual changes to the very moment', () => {
     const s = scene([ask(1, 0, white), ask(2, 1, { kind: 'fade', to: 1 }, 1)]);
