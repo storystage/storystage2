@@ -21,6 +21,13 @@
    - Particles are seeded and stepped on the export's fixed time step (5.5), so a film is drawn the same every time.
 4. **Spec 21** (`docs/spec/21-stage-effects.md`) is written first (26.1). It covers what each effect does on the stage, its blocks and words, its cost on the reference Chromebook, and its `low` version.
 
+## Changed on 23 Dec 2026 (the owner's cards, from S3's trials)
+
+- **Three placed lights** in a scene, not four: WebGPU draws eight lights at most on one surface, and the backdrop uses five.
+- **Shadows on every film,** the ones already made too, from one light high behind the camera's shoulder.
+- **A `Light` class** for placed lights. An older build can't open a film that has one.
+- Weather is a state ("change the weather to snow"), not a start and a stop (spec 21, section 4.2; S6's design).
+
 ## Why
 
 - **The stage used almost none of Babylon.js's effects.** It had a sun-like light, a sky light and fog: no shadows, particles, placeable lights or camera effects. People and props look as if they float, and night scenes and magic look flat.
@@ -41,7 +48,7 @@
 | Glow | Soft, bright edges on marked items | None: it comes with the model |
 | Shadows | Every model casts a shadow from the scene's light; `low` draws a soft dark patch under each object | None: always on (a scene setting may turn them off) |
 | Particle effects | A puff, burst or stream at an object, or weather across the scene | "puff of smoke at", "sparkles on … for …", "start snow", "stop rain", with size and colour where it makes sense |
-| Lights you can place | Point lights and spotlights as objects from Backstage, invisible in the film, able to ride on a lantern or torch; at most four in a scene | brightness, colour and reach, over a time; a spotlight turns and points like any object |
+| Lights you can place | Point lights and spotlights as objects from Backstage, invisible in the film, able to ride on a lantern or torch; at most three in a scene (changed 23 Dec) | brightness, colour and reach, over a time; a spotlight turns and points like any object |
 | Camera looks | Focus blur, colour looks (black and white, sepia, night, warm, cool), darkened corners, a sun flare | "camera focus on …", "camera look sepia", over a time |
 
 **Considered and not chosen now:**
