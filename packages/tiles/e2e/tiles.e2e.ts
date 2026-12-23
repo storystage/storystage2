@@ -227,7 +227,7 @@ test('choosing a value from its menu, with axe finding nothing while it is open'
 test('a move’s menu opens on the group it’s in, and its own menu on the move', async ({ page }) => {
   await open(page);
   await chooseObject(page, 'cat');
-  await page.getByRole('option', { name: 'cat ???', exact: true }).click();
+  await pressPaletteTile(page, 'cat ???');
   const menu = page.getByRole('menu', { name: 'move', exact: true });
   await menu.getByRole('menuitem', { name: 'work and tools' }).click();
   await page.getByRole('menuitem', { name: 'saw', exact: true }).click();
@@ -265,6 +265,21 @@ test('a typed number is checked before it goes in', async ({ page }) => {
 async function chooseObject(page: Page, name: string) {
   await page.getByRole('button', { name: /Blocks for/ }).click();
   await page.getByRole('option', { name, exact: true }).click();
+}
+
+/**
+ * Presses a palette tile that may be out of sight. React Aria puts a list back where its last
+ * scroll event left it when the list first gets the focus. Playwright scrolls and presses before
+ * that event comes, as no person can, and the palette then jumps back to the top under the press.
+ * So it waits for the scroll to be known first.
+ */
+async function pressPaletteTile(page: Page, name: string) {
+  const tile = page.getByRole('option', { name, exact: true });
+  await tile.scrollIntoViewIfNeeded();
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await tile.click();
 }
 
 const last = (page: Page) =>
