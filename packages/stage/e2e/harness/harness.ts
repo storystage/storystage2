@@ -12,6 +12,7 @@ import {
   micros,
   objectId,
   type BackstageId,
+  type LightLook,
   type SceneSetup,
   type StageCommand,
   type StageEvent,
@@ -1228,6 +1229,160 @@ async function particleCost(frames: number) {
   return { renderer: stage.renderer, none, some, full, again };
 }
 
+/**
+ * Placed lights (26.5): a spotlight, a lamp and a fourth light that gives none, over a crate at
+ * night, compared with the same scene without them, with itself in a picture, after going away
+ * and back, and as a crossfade begins, and on both renderers.
+ */
+async function lampCheck() {
+  const DRAWN_AT = micros(1);
+  const ids = ['spot', 'lamp', 'other', 'fourth'] as const;
+  const LIGHTS: Record<(typeof ids)[number], LightLook> = {
+    spot: { kind: 'spot', colour: '#ffffff', brightness: 1, reach: 12 },
+    lamp: { kind: 'point', colour: '#ff8a3c', brightness: 1, reach: 5 },
+    other: { kind: 'point', colour: '#4080ff', brightness: 1, reach: 4 },
+    fourth: { kind: 'point', colour: '#ff0000', brightness: 1, reach: 30 },
+  };
+  const models: ModelSource = {
+    find: (id) => {
+      const light = LIGHTS[id.split('/').pop() as (typeof ids)[number]];
+      // A light's file is never read.
+      return light ? { url: 'no-such-file.glb', joints: 'prop-only', light } : null;
+    },
+  };
+  const down = (degrees: number) => {
+    const half = (degrees * Math.PI) / 360;
+    return { x: Math.sin(half), y: 0, z: 0, w: Math.cos(half) };
+  };
+  const draw = async (
+    renderer: 'auto' | 'webgl2',
+    count: number,
+    how: {
+      low?: boolean;
+      picture?: boolean;
+      away?: boolean;
+      leaving?: boolean;
+      off?: boolean;
+    } = {},
+  ) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({
+      canvas,
+      renderer,
+      models,
+      ...(how.low ? { quality: 'low' as const } : { offscreen: true }),
+    });
+    const places = { spot: [0, 4, -1], lamp: [-2, 1, -1], other: [2, 1, -1], fourth: [0, 2, 3] };
+    const setup: SceneSetup = {
+      backdrop: BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop,
+      objects: [
+        {
+          id: objectId('crate'),
+          model: { standIn: 'crate' },
+          class: 'Prop',
+          transform: IDENTITY,
+        },
+        ...ids.slice(0, count).map((id) => ({
+          id: objectId(id),
+          model: backstageId(`test/Prop/${id}`),
+          class: 'Prop' as const,
+          transform: {
+            ...IDENTITY,
+            position: { x: places[id][0]!, y: places[id][1]!, z: places[id][2]! },
+            rotation: down(id === 'spot' ? 80 : 0),
+          },
+        })),
+      ],
+      camera: {
+        transform: { ...IDENTITY, position: { x: 0, y: 3, z: -6 }, rotation: down(20) },
+      },
+      markers: [],
+    };
+    await stage.load(setup);
+    const line = { start: micros(0), duration: micros(0), style: 'beginAndEndAbruptly' as const };
+    stage.schedule([
+      { ...line, seq: 1, object: SCENE, kind: 'light', from: 'above', colour: '#202840' },
+      { ...line, seq: 2, object: SCENE, kind: 'light', from: 'below', colour: '#101420' },
+      ...ids.slice(0, count).map((id, i): StageCommand => ({
+        ...line,
+        seq: 3 + i,
+        start: micros(how.off ? 0.5 : 2),
+        object: objectId(id),
+        kind: 'lamp',
+        brightness: 0,
+      })),
+    ]);
+    stage.seek(DRAWN_AT);
+    if (how.away) {
+      await stage.renderFrame();
+      stage.seek(micros(3));
+      await stage.renderFrame();
+      stage.seek(DRAWN_AT);
+    }
+    if (how.leaving) {
+      await stage.load({ ...setup, objects: [] }, { crossfade: micros(1) });
+      stage.seek(micros(0));
+    }
+    const frame =
+      how.picture || how.low ? await stage.picture(DRAWN_AT, W, H) : await stage.renderFrame();
+    const again = how.low ? await stage.picture(DRAWN_AT, W, H) : frame;
+    const used = stage.renderer;
+    const missing = stage.missing().length;
+    stage.dispose();
+    return { ...frame, again, used, missing };
+  };
+  type Frame = Awaited<ReturnType<typeof draw>>;
+  const most = (a: { data: Uint8ClampedArray }, b: { data: Uint8ClampedArray }) => {
+    let n = 0;
+    for (let i = 0; i < a.data.length; i++) n = Math.max(n, Math.abs(a.data[i]! - b.data[i]!));
+    return n;
+  };
+  /** How much of the picture is brighter for its lights. */
+  const lit = (a: Frame, b: Frame) => {
+    let n = 0;
+    for (let p = 0; p < a.data.length; p += 4)
+      if ([0, 1, 2].some((c) => a.data[p + c]! - b.data[p + c]! > 8)) n++;
+    return (4 * n) / a.data.length;
+  };
+  const shots: Record<string, Frame> = {};
+  for (const renderer of ['webgl2', 'auto'] as const) {
+    shots[`${renderer} none`] = await draw(renderer, 0);
+    shots[`${renderer} three`] = await draw(renderer, 3);
+    shots[`${renderer} four`] = await draw(renderer, 4);
+    shots[`${renderer} off`] = await draw(renderer, 3, { off: true });
+    shots[`${renderer} picture`] = await draw(renderer, 3, { picture: true });
+    shots[`${renderer} away`] = await draw(renderer, 3, { away: true });
+    shots[`${renderer} leaving`] = await draw(renderer, 3, { leaving: true });
+    shots[`${renderer} low`] = await draw(renderer, 3, { low: true });
+    shots[`${renderer} low none`] = await draw(renderer, 0, { low: true });
+  }
+  const of = (renderer: string) => {
+    const on = shots[`${renderer} three`]!;
+    const to = (name: string) => most(on, shots[`${renderer} ${name}`]!);
+    const low = shots[`${renderer} low`]!;
+    return {
+      used: on.used,
+      missing: on.missing,
+      lit: lit(on, shots[`${renderer} none`]!),
+      low: lit(low, shots[`${renderer} low none`]!),
+      // At low quality, the first picture after a load is the same as the next.
+      first: most(low, low.again),
+      off: most(shots[`${renderer} off`]!, shots[`${renderer} none`]!),
+      fourth: to('four'),
+      picture: to('picture'),
+      away: to('away'),
+      leaving: to('leaving'),
+    };
+  };
+  return {
+    webgl2: of('webgl2'),
+    auto: of('auto'),
+    apart: most(shots['webgl2 three']!, shots['auto three']!),
+  };
+}
+
 async function glowCheck(renderer: 'auto' | 'webgl2') {
   const url = tinySunUrl(await png(8, 4, () => 'rgb(255, 120, 20)'));
   const wall = { id: objectId('wall'), model: { standIn: 'wall', size: { x: 6, y: 6, z: 0.2 } } };
@@ -1743,6 +1898,7 @@ Object.assign(window, {
     glowCheck,
     shadowCheck,
     particleCheck,
+    lampCheck,
     particleCost,
     jointPictureCheck,
     eventCost,

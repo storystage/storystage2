@@ -131,6 +131,25 @@ export interface StandIn {
   readonly size?: Vec3;
 }
 
+/** How a placed light shines (spec 21, section 5): all round, or in a cone the way it faces. */
+export type LightKind = 'point' | 'spot';
+
+/** What a placed light gives out, from its Backstage item. */
+export interface LightLook {
+  readonly kind: LightKind;
+  /** A paint name from the Story API's list, or a `#rrggbb` colour. */
+  readonly colour: string;
+  /** 0 to 1. */
+  readonly brightness: number;
+  /** How far its light reaches, in metres, above 0. It fades to nothing there. */
+  readonly reach: number;
+  /** A spotlight's whole cone, side to side, in degrees: above 0 and at most 160. Default 40. */
+  readonly coneDegrees?: number;
+}
+
+/** What a set-up can change of a light: everything but its kind, which its name and picture say. */
+export type LightChange = Partial<Omit<LightLook, 'kind'>>;
+
 export interface SceneObjectSetup {
   readonly id: ObjectId;
   readonly model: BackstageId | StandIn;
@@ -147,6 +166,11 @@ export interface SceneObjectSetup {
    * as a unit quaternion. Joints only turn (decision 0051). A joint left out stays at rest.
    */
   readonly joints?: { readonly [joint: JointName]: Quat };
+  /**
+   * A light's own values where the set-up changes them, over its Backstage item's (spec 21,
+   * section 5). A stand-in with this is a light too. It means nothing on anything else.
+   */
+  readonly light?: LightChange;
 }
 
 export interface SceneSetup {

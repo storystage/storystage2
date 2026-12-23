@@ -266,6 +266,45 @@ describe("the Babylon.js stage's scene view", () => {
     expect(stage.editMeshes()).toBe(0);
   });
 
+  it('draws a small lamp for each light, which can be chosen and has no size (26.5)', async () => {
+    const lamp = objectId('lamp');
+    // Inside the cat, so only what's drawn over everything can be chosen there.
+    const light: SceneSetup['objects'][number] = {
+      id: lamp,
+      model: { standIn: 'lamp' },
+      class: 'Prop',
+      transform: at(-1, 0.5, 0),
+      light: { brightness: 0.5 },
+    };
+    const setup = { ...SETUP, objects: [...SETUP.objects, light] };
+    const { stage } = await editing(setup);
+    const { x, y } = onView(stage, v(-1, 0.5, 0));
+    // A bulb and its rim.
+    expect(stage.editMeshes()).toBe(2);
+    expect(stage.pick(x, y).target).toEqual({ object: lamp });
+    stage.choose({ object: lamp });
+    // With twelve edges and the ring, but no knob.
+    expect(stage.editMeshes()).toBe(15);
+    stage.choose(null);
+    stage.editing(false);
+    // Out of the set-up, it isn't there to see.
+    expect(stage.editMeshes()).toBe(0);
+    expect(stage.pick(x, y).target).toEqual({ object: cat });
+    expect(stage.inShot()).not.toContain(lamp);
+    const clicked: unknown[] = [];
+    stage.onEvent((e) => clicked.push(e));
+    stage.watch([{ kind: 'view', objects: [lamp] }]);
+    stage.seek(1000 as never);
+    expect(clicked).toEqual([]);
+    // Its values change without the scene being built again.
+    const inside = stage as unknown as { scene: { lights: { range?: number }[] } };
+    const { scene } = inside;
+    await stage.load({ ...setup, objects: [...SETUP.objects, { ...light, light: { reach: 9 } }] });
+    expect(inside.scene).toBe(scene);
+    expect(scene.lights).toHaveLength(6);
+    expect(scene.lights.at(-1)!.range).toBe(9);
+  });
+
   it('keeps the scene when a load changes only places, paint and fading', async () => {
     const stage = new BabylonStage(headlessEngine());
     await stage.load(SETUP);

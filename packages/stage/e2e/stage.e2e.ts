@@ -335,6 +335,43 @@ for (const renderer of ['webgl2', 'auto'] as const)
     expect(problems).toEqual([]);
   });
 
+test('lights a scene with placed lights, alike in every picture and on both renderers (26.5)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const problems = await open(page);
+  interface Lit {
+    used: string;
+    missing: number;
+    lit: number;
+    low: number;
+    first: number;
+    off: number;
+    fourth: number;
+    picture: number;
+    away: number;
+    leaving: number;
+  }
+  const r = await call<{ webgl2: Lit; auto: Lit; apart: number }>(page, 'lampCheck');
+  console.log(JSON.stringify(r));
+  for (const on of [r.webgl2, r.auto]) {
+    // Light where the lights are, and not all over.
+    for (const share of [on.lit, on.low]) {
+      expect(share).toBeGreaterThan(0.1);
+      expect(share).toBeLessThan(0.9);
+    }
+    // At brightness 0, and past the first three, there's none.
+    expect(on.off).toBeLessThanOrEqual(1);
+    expect(on.fourth).toBeLessThanOrEqual(1);
+    // The same frame in a picture, after going away and back, and as a crossfade begins.
+    for (const differ of [on.picture, on.away, on.leaving]) expect(differ).toBeLessThanOrEqual(3);
+    expect(on.first).toBeLessThanOrEqual(1);
+    expect(on.missing).toBe(0);
+  }
+  expect(r.apart).toBeLessThanOrEqual(12);
+  expect(problems).toEqual([]);
+});
+
 test('draws effects and weather, alike in every picture and on both renderers (26.4)', async ({
   page,
 }) => {

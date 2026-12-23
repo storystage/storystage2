@@ -22,6 +22,8 @@ export type {
 } from './contract.ts';
 /** Each way of going's walk and run clips (Story API 0.14.0), for tools that show them. */
 export { WAYS, type Way } from './actions.ts';
+/** The most placed lights a scene draws: the first ones in its set-up (WP26.5). */
+export { LAMPS_MOST } from './lamps.ts';
 export {
   BACKDROP_TEMPLATES,
   GROUND_TYPES,

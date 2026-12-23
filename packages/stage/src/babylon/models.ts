@@ -31,6 +31,7 @@ import {
   StageError,
   type BackstageId,
   type JointName,
+  type LightLook,
   type ObjectId,
   type Quat,
   type StoryClass,
@@ -42,7 +43,7 @@ import { gaitClipNames, strideSpeed, type Gaits } from '../gaits.ts';
 import { Body } from '../humanoid/body.ts';
 import { armHang } from './arm-room.ts';
 import type { Box } from '../hull.ts';
-import type { Shape, Wings } from '../timeline.ts';
+import { lightShape, type Shape, type Wings } from '../timeline.ts';
 import { plainMaterial } from './materials.ts';
 import {
   binaryFacesOf,
@@ -65,6 +66,8 @@ export interface ModelFile {
   readonly gait?: 'hop';
   /** Whether it lights itself and has a soft glow round it (manifest 2.5.0, `glow.ts`). */
   readonly glows?: true;
+  /** For a placed light: what it gives out. Its file isn't read, as a light isn't seen. */
+  readonly light?: LightLook;
 }
 
 /** Where the stage finds a model. The app gives it Backstage (`modelsFromManifest`). */
@@ -81,11 +84,14 @@ export function modelsFromManifest(manifest: BackstageManifest, folder: string):
       if (!item) return null;
       // Manifest 2.4.0's `gait` (S4), read so until its type reaches this package.
       const { gait } = item as { gait?: 'hop' };
+      // And `light` (WP26.5), the same.
+      const { light } = item as { light?: LightLook };
       return {
         url: `${folder}/${item.files.model}`,
         joints: item.joints,
         ...(gait === 'hop' ? { gait } : {}),
         ...(item.glows ? { glows: item.glows } : {}),
+        ...(light ? { light } : {}),
       };
     },
   };
@@ -98,6 +104,7 @@ const noModel = (id: BackstageId) =>
 export class ModelLibrary {
   private readonly scene: Scene;
   private readonly source: ModelSource;
+  private readonly found = new Map<BackstageId, Promise<ModelFile | null>>();
   private readonly loaded = new Map<BackstageId, Promise<LoadedModel>>();
 
   constructor(scene: Scene, source: ModelSource) {
@@ -107,16 +114,33 @@ export class ModelLibrary {
 
   /** Starts fetching and reading a model, or a backdrop's item, for a scene that may come next. Never rejects. */
   prefetch(id: BackstageId): Promise<void> {
-    return this.load(id).then(
-      () => {},
-      () => {},
-    );
+    return this.light(id)
+      .then((light) => (light ? undefined : this.load(id)))
+      .then(
+        () => {},
+        () => {},
+      );
+  }
+
+  /** Where an item's file is, asked for once. */
+  private find(id: BackstageId): Promise<ModelFile | null> {
+    let file = this.found.get(id);
+    if (!file) {
+      file = Promise.resolve().then(() => this.source.find(id));
+      this.found.set(id, file);
+    }
+    return file;
+  }
+
+  /** What an item gives out, if it's a placed light. */
+  private async light(id: BackstageId): Promise<LightLook | undefined> {
+    return (await this.find(id))?.light;
   }
 
   /** Whether Backstage has an item under `id`, without reading it. */
   async has(id: BackstageId): Promise<boolean> {
     try {
-      return !!(await this.source.find(id));
+      return !!(await this.find(id));
     } catch {
       return false;
     }
@@ -144,7 +168,7 @@ export class ModelLibrary {
    * An sRGB buffer would hand them linear values, which show darker.
    */
   private async fetch(id: BackstageId): Promise<LoadedModel> {
-    const file = await this.source.find(id);
+    const file = await this.find(id);
     if (!file) throw noModel(id);
     try {
       let json: GltfJson = {};
@@ -174,6 +198,8 @@ export class ModelLibrary {
 
   /** An object's own copy of a model. Rejects with `unknown_model` if it can't be had. */
   async place(object: ObjectId, id: BackstageId, cls: StoryClass): Promise<PlacedModel> {
+    const light = await this.light(id);
+    if (light) return placeLight(object, light, this.scene);
     const model = await this.load(id);
     const { container } = model;
     const copy = container.instantiateModelsToScene((name) => name, false, {
@@ -587,6 +613,14 @@ export interface PlacedModel {
   readonly shape: Shape;
   /** Whether Backstage marks it as glowing. */
   readonly glows?: true;
+}
+
+/** A placed light: a place in the scene, with nothing to see there (`lamps.ts`). */
+export function placeLight(object: ObjectId, light: LightLook, scene: Scene): PlacedModel {
+  const root = new TransformNode(object, scene);
+  root.rotationQuaternion = Quaternion.Identity();
+  const shape = lightShape(light);
+  return { view: new ObjectView({ root, meshes: [], box: shape.box, paintable: [] }), shape };
 }
 
 /**

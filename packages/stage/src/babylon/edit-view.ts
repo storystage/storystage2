@@ -1,6 +1,7 @@
 /**
  * What the scene view draws over the scene while editing (07-ux section 7.2): the chosen object's
- * amber outline (the edges of its box), its turn ring and resize knob, and the markers. They are
+ * amber outline (the edges of its box), its turn ring and resize knob, the markers, and a small
+ * lamp where each placed light is, which a film never shows (WP26.5). They are
  * in a utility layer of their own: drawn over the scene on the live canvas, never in `picture`,
  * and `renderFrame` turns the layer off while it draws. Lines keep the same width on the view
  * however near or far they are.
@@ -15,11 +16,14 @@ import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { UtilityLayerRenderer } from '@babylonjs/core/Rendering/utilityLayerRenderer.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import type { Quat, Transform, Vec3 } from '@storystage/story-api';
+import type { LightKind, Quat, Transform, Vec3 } from '@storystage/story-api';
+import type { Colour } from '../backdrops.ts';
 import { MARKER_BOX, boxPoints } from '../editing.ts';
 import { ringPoints, type HandlePlaces, type Viewing } from '../handles.ts';
 import type { Box } from '../hull.ts';
+import { LAMP_BOX } from '../lamps.ts';
 import { dot, rotate, sub, v } from '../math.ts';
+import { color3 } from './materials.ts';
 
 /** The studio's amber (`@storystage/ui`'s `amber`), for what's chosen. */
 const AMBER = Color3.FromHexString('#F4B740');
@@ -27,6 +31,8 @@ const AMBER = Color3.FromHexString('#F4B740');
 const MARKER = Color3.FromHexString('#5B8DEF');
 /** The sketches' ink, round a pose handle, so it shows on the amber outline (07-ux 7.4). */
 const INK = Color3.FromHexString('#161412');
+/** A placed light that gives none: one past the most a scene draws. */
+const DARK = Color3.FromHexString('#7A7672');
 /** Widths on the view, in CSS pixels. */
 const LINE = 2.5;
 const RING = 3.5;
@@ -52,6 +58,14 @@ export interface EditDrawing {
     readonly rotation: Quat;
     readonly chosen: boolean;
   }[];
+  /** The placed lights, each in its own colour, or dark if it's past the most a scene draws. */
+  readonly lamps?: readonly {
+    readonly kind: LightKind;
+    readonly position: Vec3;
+    readonly rotation: Quat;
+    readonly colour: Colour;
+    readonly shines: boolean;
+  }[];
 }
 
 const toVector = (p: Vec3) => new Vector3(p.x, p.y, p.z);
@@ -67,6 +81,7 @@ export class EditView {
   private readonly knob: Mesh;
   private markers: Mesh[] = [];
   private readonly poses: Mesh[] = [];
+  private readonly lamps: { readonly spot: boolean; readonly body: Mesh }[] = [];
   private readonly ink: StandardMaterial;
   private on = true;
 
@@ -118,6 +133,7 @@ export class EditView {
     this.ring?.setEnabled(handles);
     this.drawMarkers(drawing);
     this.drawPoseHandles(drawing);
+    this.drawLamps(drawing);
     if (!drawing || !chosen) return;
     const { view } = drawing;
     const pixel = (p: Vec3) => metresPerPixel(view, p);
@@ -177,6 +193,51 @@ export class EditView {
       ball.position.copyFrom(toVector(at));
       ball.scaling.setAll(KNOB * metresPerPixel(drawing.view, at));
     });
+  }
+
+  /**
+   * A bulb for a light that shines all round, and a cone opening the way it shines for a
+   * spotlight, each with a rim of ink, so a white one shows on a pale scene.
+   */
+  private drawLamps(drawing: EditDrawing | null): void {
+    const wanted = drawing?.lamps ?? [];
+    wanted.forEach(({ kind }, i) => {
+      const spot = kind === 'spot';
+      if (this.lamps[i]?.spot === spot) return;
+      this.lamps[i]?.body.dispose(false, true);
+      this.lamps[i] = { spot, body: this.lamp(spot) };
+    });
+    this.lamps.forEach(({ body }, i) => {
+      const lamp = wanted[i];
+      body.setEnabled(!!lamp);
+      if (!lamp) return;
+      body.position.copyFrom(toVector(lamp.position));
+      body.rotationQuaternion!.copyFrom(toQuaternion(lamp.rotation));
+      (body.material as StandardMaterial).emissiveColor = lamp.shines ? color3(lamp.colour) : DARK;
+    });
+  }
+
+  private lamp(spot: boolean): Mesh {
+    const across = LAMP_BOX.max.x - LAMP_BOX.min.x;
+    const make = (name: string, size: number) => {
+      if (!spot) return CreateSphere(name, { diameter: size, segments: 16 }, this.scene);
+      const cone = CreateCylinder(
+        name,
+        { height: size, diameterTop: size, diameterBottom: size / 3, tessellation: 24 },
+        this.scene,
+      );
+      // Its wide end is up: lay it along +Z, the way it shines.
+      cone.rotation.x = Math.PI / 2;
+      cone.bakeCurrentTransformIntoVertices();
+      return cone;
+    };
+    const body = make('lamp', across);
+    body.rotationQuaternion = Quaternion.Identity();
+    body.material = glow('lamp', INK, this.scene);
+    const edge = make('lamp edge', across * 1.2);
+    edge.material = this.ink.clone('lamp edge');
+    edge.parent = body;
+    return body;
   }
 
   private drawMarkers(drawing: EditDrawing | null): void {

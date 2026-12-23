@@ -49,7 +49,8 @@ import type { Box } from '../hull.ts';
 import { conjugate, length, mul, sub, v } from '../math.ts';
 import { furthestFor, orbitFrom, orbitStep, orbitView, stepCamera } from '../orbit.ts';
 import { checkPictureSize } from '../picture.ts';
-import { Timeline, hashState, standInShape, type Touching } from '../timeline.ts';
+import { PLAIN_LIGHT, isLight } from '../lamps.ts';
+import { Timeline, hashState, lightShape, standInShape, type Touching } from '../timeline.ts';
 import { humanoidsFor } from '../humanoid/library.ts';
 import { resolveBackdropKnown } from '../backdrops.ts';
 import { inOrder } from '../missing.ts';
@@ -149,12 +150,13 @@ export class FakeStage implements EditableStage {
         lost.push({ kind: 'model', object: o.id, model: o.model });
     const jointsFor = this.options.jointsFor ?? defaultJoints;
     // Every object is the size of a stand-in, so the fake and the real stage agree on them.
-    this.timeline.load(setup, (o) =>
-      standInShape(
+    this.timeline.load(setup, (o) => {
+      if (isLight(o)) return lightShape(PLAIN_LIGHT);
+      return standInShape(
         jointsFor(o.class, o.model),
         typeof o.model === 'string' ? undefined : o.model.size,
-      ),
-    );
+      );
+    });
     this.lost = inOrder(setup, lost, (id) => this.timeline.joints(id));
     const humanoids = await humanoidsFor(setup);
     // A newer load has its own timeline by now; this one leaves it alone.
@@ -273,6 +275,8 @@ export class FakeStage implements EditableStage {
     };
     for (const object of this.objects()) {
       const box = this.timeline.box(object);
+      // A light isn't seen but while editing, as a small lamp.
+      if (this.timeline.isLight(object) && !this.isEditing) continue;
       if (object !== CAMERA && box && this.showing(object))
         consider({ object }, box, this.timeline.transform(object));
     }
@@ -499,6 +503,7 @@ export class FakeStage implements EditableStage {
     return this.objects().filter((object) => {
       const box = this.timeline.box(object);
       if (object === CAMERA || !box || !this.showing(object)) return false;
+      if (this.timeline.isLight(object)) return false;
       return boxPoints(box, this.timeline.transform(object)).some((p) =>
         inViewOf(camera, lens, width / height, p),
       );

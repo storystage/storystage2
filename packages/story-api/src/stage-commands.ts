@@ -240,6 +240,16 @@ export type StageCommand =
       readonly weather: WeatherKind;
       readonly heaviness: number;
     })
+  /**
+   * Changes a placed light (spec 21, section 5): only what's given, the rest staying as it is.
+   * `brightness` is 0 to 1, `colour` a paint name or `#rrggbb`, and `reach` metres above 0.
+   */
+  | (Timed & {
+      readonly kind: 'lamp';
+      readonly brightness?: number;
+      readonly colour?: string;
+      readonly reach?: number;
+    })
   /*
    * Character actions (WP4.5) and faces (WP4.6). Each takes its own time: the Story API asks
    * `naturalDuration` and sends that. Another duration stretches or squeezes the action. On a
@@ -352,6 +362,8 @@ export type StageQuery =
   | { readonly kind: 'look'; readonly object: ObjectId; readonly at: Micros }
   | { readonly kind: 'vehicle'; readonly object: ObjectId; readonly at: Micros }
   | { readonly kind: 'sceneLook'; readonly at: Micros }
+  /** What a placed light is giving out, as the set-up and program have it. */
+  | { readonly kind: 'lamp'; readonly object: ObjectId; readonly at: Micros }
   /** The camera's vertical viewing angle, in turns. */
   | { readonly kind: 'lens'; readonly at: Micros }
   /**
@@ -389,6 +401,13 @@ export interface SceneLook {
   readonly fog: number;
 }
 
+/** A placed light's values. The colour is `#rrggbb`, and the reach metres. */
+export interface LampLook {
+  readonly brightness: number;
+  readonly colour: string;
+  readonly reach: number;
+}
+
 export type StageQueryResult =
   | { readonly kind: 'transform'; readonly value: Transform }
   | { readonly kind: 'distance' | 'lens'; readonly value: number }
@@ -398,7 +417,8 @@ export type StageQueryResult =
   | { readonly kind: 'size'; readonly value: Vec3 }
   | { readonly kind: 'look'; readonly value: Look }
   | { readonly kind: 'vehicle'; readonly value: ObjectId | null }
-  | { readonly kind: 'sceneLook'; readonly value: SceneLook };
+  | { readonly kind: 'sceneLook'; readonly value: SceneLook }
+  | { readonly kind: 'lamp'; readonly value: LampLook };
 
 /**
  * What a program wants the stage to keep an eye on, from its listeners. Collisions and keys

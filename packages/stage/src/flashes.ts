@@ -1,7 +1,8 @@
 /**
  * The limit on flashing (the owner's decision, 23 Dec 2026, #1172; spec 21, section 1, rule 8;
- * WCAG 2.3.1). A loop of quick changes to the scene's light, sky, fog or fade can flash the whole
- * picture many times a second, which can cause a seizure. So of those changes:
+ * WCAG 2.3.1). A loop of quick changes to the scene's light, sky, fog or fade, or to its placed
+ * lights (26.5), can flash the picture many times a second, which can cause a seizure. So of
+ * those changes, all counted together:
  *
  * - One on its own is shown just as it was asked for, however sudden: night falling, lightning.
  * - Three flashes in any one second are shown. A flash is two swings: brighter and back, or
@@ -16,24 +17,17 @@
 import type { Micros } from '@storystage/story-api';
 import type { Colour } from './backdrops.ts';
 
-/** What can flash the whole picture. */
-export interface Looks {
-  readonly atmosphere: Colour;
-  readonly fromAbove: Colour;
-  readonly fromBelow: Colour;
-  /** 0 to 1. */
-  readonly fog: number;
-  /** 0 (clear) to 1 (black). */
-  readonly fade: number;
-}
-export type LookPart = keyof Looks;
+/** Something that can flash the picture: a colour, an amount from 0 to 1, or how far a light reaches. */
+export type Look = Colour | number | { readonly metres: number };
+/** All of them in a scene, by name: its sky, light, fog and fade, and its placed lights. */
+export type Looks = Readonly<Record<string, Look>>;
 
 /** One change to a look: from `start` on, `at` says what it is, moving until `end`. */
-export interface LookChange<P extends LookPart = LookPart> {
-  readonly part: P;
+export interface LookChange {
+  readonly part: string;
   readonly start: Micros;
   readonly end: Micros;
-  readonly at: (t: Micros) => Looks[P];
+  readonly at: (t: Micros) => Look;
 }
 
 /** Three flashes: each brighter and back, or darker and back. */
@@ -54,7 +48,8 @@ const stepOf = ({ start, end }: LookChange) =>
  */
 const SWING = 0.02;
 
-const PARTS: readonly LookPart[] = ['atmosphere', 'fromAbove', 'fromBelow', 'fog', 'fade'];
+/** A reach that lights half as much as it could, for `measures`: a room's worth. */
+const ROOMFUL = 5;
 
 /** The light a screen gives out for a value it's sent, each 0 to 1 (the sRGB curve). */
 const light = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
@@ -66,8 +61,9 @@ const brightness = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g 
  * colours apart better. Two colours can be alike in one of these and far apart in another (S4's
  * review: #00ff00 and #b6b6b6).
  */
-function measures(look: Colour | number): readonly number[] {
+function measures(look: Look): readonly number[] {
   if (typeof look === 'number') return [look];
+  if ('metres' in look) return [look.metres / (look.metres + ROOMFUL)];
   const { r, g, b } = look;
   const red = Math.max(0, r - g - b);
   // WCAG counts red from where it's four-fifths of the colour.
@@ -122,7 +118,7 @@ function onwards(
 }
 
 interface Shown {
-  readonly look: Colour | number;
+  readonly look: Look;
   readonly going: readonly Going[];
   /** Waiting, with something else asked for. */
   readonly held: boolean;
@@ -130,21 +126,23 @@ interface Shown {
 
 interface Moment {
   readonly at: Micros;
-  readonly shown: Readonly<Record<LookPart, Shown>>;
+  readonly shown: Readonly<Record<string, Shown>>;
   /** A swing counts for as long as it goes on, and for a second after. */
   readonly swings: Swings;
 }
 
 export class FlashLimit {
   private readonly base: Looks;
+  private readonly parts: readonly string[];
   private readonly changes: LookChange[] = [];
   private last: Moment;
   /** How many changes have started by `last`, and the newest of each part. */
   private started = 0;
-  private newest = new Map<LookPart, LookChange>();
+  private newest = new Map<string, LookChange>();
 
   constructor(base: Looks) {
     this.base = base;
+    this.parts = Object.keys(base);
     this.last = this.beginning();
   }
 
@@ -178,21 +176,15 @@ export class FlashLimit {
     // be held at the next, and the picture would jump back (S4's review). It's 1/120 s old at most.
     // This goes by what has started, as live play doesn't know what's to come and an export does.
     const shown = this.started > FEW ? this.last.shown : null;
-    const of = <P extends LookPart>(part: P) =>
-      (shown ? shown[part].look : this.asked(part, t)) as Looks[P];
-    return {
-      atmosphere: of('atmosphere'),
-      fromAbove: of('fromAbove'),
-      fromBelow: of('fromBelow'),
-      fog: of('fog'),
-      fade: of('fade'),
-    };
+    return Object.fromEntries(
+      this.parts.map((part) => [part, shown ? shown[part]!.look : this.asked(part, t)]),
+    );
   }
 
   private beginning(): Moment {
-    const shown = (part: LookPart): Shown => ({
-      look: this.base[part],
-      going: measures(this.base[part]).map((now) => ({
+    const shown = (part: string): Shown => ({
+      look: this.base[part]!,
+      going: measures(this.base[part]!).map((now) => ({
         now,
         furthest: now,
         way: 0,
@@ -202,7 +194,7 @@ export class FlashLimit {
     });
     return {
       at: -1 as Micros,
-      shown: Object.fromEntries(PARTS.map((p) => [p, shown(p)])) as Moment['shown'],
+      shown: Object.fromEntries(this.parts.map((p) => [p, shown(p)])),
       swings: new Map(),
     };
   }
@@ -221,8 +213,8 @@ export class FlashLimit {
     }
   }
 
-  private asked(part: LookPart, t: Micros): Colour | number {
-    return this.newest.get(part)?.at(t) ?? this.base[part];
+  private asked(part: string, t: Micros): Look {
+    return this.newest.get(part)?.at(t) ?? this.base[part]!;
   }
 
   /**
@@ -237,7 +229,7 @@ export class FlashLimit {
       const { start, end } = change;
       if (end > at) times.push(Math.min(end, start + (Math.floor((at - start) / step) + 1) * step));
     }
-    if (PARTS.some((p) => shown[p].held))
+    if (this.parts.some((p) => shown[p]!.held))
       for (const seen of swings.values()) if (seen + SECOND > at) times.push(seen + SECOND);
     return Math.min(...times);
   }
@@ -248,8 +240,8 @@ export class FlashLimit {
     const free = counted.size < MOST_SWINGS || this.started <= FEW;
     const after = new Map(counted);
     const shown = Object.fromEntries(
-      PARTS.map((part): [LookPart, Shown] => {
-        const before = this.last.shown[part];
+      this.parts.map((part): [string, Shown] => {
+        const before = this.last.shown[part]!;
         const look = this.asked(part, t);
         const to = measures(look);
         const going = onwards(before.going, to, t, counted, free);
@@ -260,7 +252,7 @@ export class FlashLimit {
         });
         return [part, { look, going, held: false }];
       }),
-    ) as Moment['shown'];
+    );
     return { at: t, shown, swings: after };
   }
 }
