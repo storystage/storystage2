@@ -254,6 +254,42 @@ for (const renderer of ['webgl2', 'auto'] as const)
     expect(problems).toEqual([]);
   });
 
+for (const renderer of ['webgl2', 'auto'] as const)
+  test(`glows round a marked item only, alike in every picture, ${renderer} (26.2)`, async ({
+    page,
+  }) => {
+    const problems = await open(page);
+    interface Spread {
+      share: number;
+      wide: number;
+      tall: number;
+    }
+    const r = await call<{
+      renderer: string;
+      frame: Spread;
+      picture: number;
+      small: Spread;
+      long: Spread;
+      hidden: number;
+      black: number;
+    }>(page, 'glowCheck', renderer);
+    console.log(JSON.stringify(r));
+    // It glows, though its light comes from a picture, and round about, not over everything.
+    expect(r.frame.share).toBeGreaterThan(0.01);
+    expect(r.frame.tall).toBeLessThan(0.6);
+    // A picture shows what the frame does.
+    expect(r.picture).toBeLessThan(0.001);
+    // The halo is round, and the same share of the height, whatever the picture's size or shape.
+    for (const s of [r.frame, r.small, r.long]) {
+      expect(Math.abs(s.wide - s.tall)).toBeLessThan(0.05);
+      expect(Math.abs(s.tall - r.frame.tall)).toBeLessThan(0.05);
+    }
+    // It doesn't shine through a wall, or through a fade to black.
+    expect(r.hidden).toBe(0);
+    expect(r.black).toBe(0);
+    expect(problems).toEqual([]);
+  });
+
 test('measures what view and occlusion events would cost (decision 0051)', async ({ page }) => {
   await open(page);
   const r = await call<{ objects: number; pairs: number; view: number; occlusion: number }>(

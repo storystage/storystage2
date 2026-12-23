@@ -42,6 +42,12 @@ Call `resize()` when the canvas changes size. Clicks and keys on the canvas reac
 
 **Pictures (5.7).** `stage.picture(at, width, height)` draws the scene as it is at `at`, at any size up to 4096 each way, without moving the scene from its last `seek` and without firing events. It's for the Screening room's compare with the storyboard (WP11.6). No picture ever goes to the Prompter (CLAUDE.md rule 3).
 
+**Glow (26.2, the owner's choices of 22 and 23 Dec 2026; `glow.ts`).** An item Backstage marks `glows` has a soft, bright halo, and nothing else does. A scene with no such item has no glow layer, so it costs nothing.
+- The halo reaches over about a sixth of the picture's height, as in the picture the owner chose, whatever size is drawn. `low` draws the glow's own map at a quarter of the pixels, for the same halo a little coarser.
+- Everything else in the scene is drawn into the map in black, so what stands in front of a flame hides its glow. That's the cost: a scene with a glowing item draws its objects twice.
+- It fades with the item, with fog, and under a fade to black.
+- `picture()` and a crossfade's old scene are drawn as whole frames, so they glow as the live stage and an export do.
+
 **Budget.** `stage.measure()` counts the triangles the loaded scene draws, against Backstage's scene budget (`SCENE_BUDGET`, WP3.9). The budget is provisional until the reference devices have been measured (#6).
 
 ## Character machinery (5.8)
