@@ -422,10 +422,33 @@ def lengthen_skirt(outfit, rig, body):
             if moved > 0:
                 v[weights][thigh] -= moved
                 v[weights][calf] = v[weights].get(calf, 0.0) + moved
+    blend_weights(bm, weights, below=bone_z(rig, outfit, "thigh_l") - 0.1)
     bm.to_mesh(outfit.data)
     bm.free()
     outfit.data.update()
     print(f"lengthened the skirt to {target:.3f}, widened {spread:.2f} times at the hem", flush=True)
+
+
+def blend_weights(bm, weights, below, rounds=12):
+    """Spread each skin weight over its neighbours, below a height. Each side of the skirt followed
+    its own leg and nothing lay between, so a stride tore the back into a flap (the sisters' trial,
+    23 Dec 2026); blended, the cloth between the legs goes half-way."""
+    for _ in range(rounds):
+        spread = {}
+        for v in bm.verts:
+            if v.co.z >= below or not v.link_edges:
+                continue
+            near = [e.other_vert(v)[weights] for e in v.link_edges]
+            bones = {b for w in (v[weights], *near) for b in w.keys()}
+            spread[v] = {
+                b: v[weights].get(b, 0.0) / 2 + sum(w.get(b, 0.0) for w in near) / (2 * len(near))
+                for b in bones
+            }
+        for v, new in spread.items():
+            v[weights].clear()
+            for bone, weight in new.items():
+                if weight > 0.001:
+                    v[weights][bone] = weight
 
 
 def close_slit(outfit, rig):

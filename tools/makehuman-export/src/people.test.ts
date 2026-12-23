@@ -10,7 +10,7 @@ import {
   type Person,
 } from './people.ts';
 
-/** The twins and the three sisters, one family: fair, blue-eyed, with the same face shape. */
+/** The twins and the three sisters, one family: all fair-haired, with shaped faces. */
 const FAMILY = ['p38', 'p39', 'p40', 'p41', 'p42'];
 
 const person = (over: Partial<Person> = {}): Person => ({
@@ -198,17 +198,24 @@ describe('a dress for a child (the sisters, 23 Dec 2026)', () => {
     );
   });
 
-  it("dresses the three sisters alike and gives them the twins' eyes, hair and face shape", () => {
+  it('dresses the three sisters alike, and gives each a face of her own', () => {
     const file = fileURLToPath(new URL('../people.json', import.meta.url));
     const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
     const family = people.filter((p) => FAMILY.includes(p.id));
     const [twin, , ...sisters] = family;
     expect(sisters.map((p) => p.ageYears)).toEqual([18, 17, 11]);
     for (const p of sisters) {
-      expect(p).toMatchObject({ eyes: twin!.eyes, hairTint: 'fair', ancestry: twin!.ancestry });
-      expect(Object.keys(p.face!)).toEqual(Object.keys(twin!.face!));
+      expect(p).toMatchObject({ hairTint: 'fair', ancestry: twin!.ancestry });
       expect(p).toMatchObject({ skirtLength: 'ankle', underTop: 'white' });
     }
+    // Her own head shape, brows, eyes and hair: the first trial's three faces were too alike.
+    for (const of of [
+      (p: Person) => Object.keys(p.face!).find((t) => /^head-(oval|round|square)$/.test(t)),
+      (p: Person) => p.eyebrows,
+      (p: Person) => p.eyes,
+      (p: Person) => p.hair,
+    ])
+      expect(new Set(sisters.map(of)).size).toBe(3);
     expect(sisters.find((p) => p.ageYears < 12)!.cupsize).toBe(0);
   });
 });
