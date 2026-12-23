@@ -1,6 +1,6 @@
 # 0051 Joint moves and Alice's optional events
 
-- **Status:** settled, except occlusion events, which wait for a measurement
+- **Status:** settled (occlusion events on 23 Dec 2026, below)
 - **Decided:** 1 Nov 2026, by the owner
 - **Source:** the owner's review of five choices in spec 02, on cards in the S6 session, after #105
 
@@ -13,6 +13,16 @@
 | Occlusion events | **Measure first.** Out of the catalog for now. S3 measures their per-frame cost on the reference devices once the stage exists (WP5a), and the owner then decides | Each pair of objects is tested from the camera on every frame, and nobody has measured that |
 | Point-of-view event | **Left out** | It fires on every frame while an object moves, which is hard for a young programmer to reason about. Other events and the `follow` shot cover most uses |
 | Drag while playing (`addDefaultModelManipulation`) | **Left out** | It would share the screen with the scene view's drag handles (7.1) and the Rehearse controls, and it's pointer-only, so it needs a keyboard equivalent (rule 7). Arrow-key movement covers play |
+
+## Changed on 23 Dec 2026: occlusion events are left out until after the pilot
+
+Occlusion events ("when the cat goes behind the tree") stay out of the Story API for the first release and the pilot. The owner decides again after it.
+
+- **They were measured, as asked, and cost next to nothing:** 2.4 µs a frame for 30 objects and their 435 pairs on the reference Chromebook ([results](https://github.com/storystage/storystage2/pull/1201)). The reference iPad isn't chosen yet (#6).
+- **What they'd need is the reason:** new blocks, and wording for "behind", as the camera sees it, that a young programmer wouldn't take for "at the back of".
+- **There is little sign they are needed:** none of Alice's 34 starter worlds uses one.
+
+Adding them later breaks nothing.
 
 ## What the owner was told
 
