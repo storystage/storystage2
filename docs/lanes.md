@@ -251,13 +251,13 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S4 Backstage and Productions
 
-- In review:
-  - 23 Dec (PR open; the owner's requests of 23 Dec): **three sisters, and places to film in**:
+- In review: **Backstage pinned at backstage-assets#61** (ae59c21; this PR): 610 models and 331 sounds, with the three sisters and the 37 set pieces and props of #1166.
+- Merged:
+  - 23 Dec **Spec 21, stage effects** (26.1; #1167, merged by the owner; `docs/spec/21-stage-effects.md`): a draft from S3's and S6's designs and the owner's choices. S6 has approved sections 4 to 8. **S3, S2, S5 and D:** your parts are in #1168; S3's review comes before 26.3 is built.
+  - 23 Dec (#1166 and backstage-assets#61, merged by the owner): **three sisters, and places to film in**:
     - **Freya, 18, Erin, 17, and Orla, 11** (`makehuman/Biped/p40` to `p42`): fair hair and long dresses in one style, with a face each, from the owner's pick of two sets. `make_people.py` lets an ankle-length skirt follow the shins below the knee, blends the cloth between the legs, leaves out the legs it hides and adds a plain top under an open neck. Seen walking and flying on the stage. Margaret's skirt gets the same when she is next rebuilt, which needs a look first.
     - **37 set pieces and props** for the next build: river banks that join end to end, two islands, four cliff pieces, three icebergs, a cave and its entrance, crystals and geodes in six colours, stalagmites and stalactites, a rope snare, a hanging net, a pit hidden by leaves, a bandage and scribbled schoolwork. 29 are the owner's downloads and eight are made by the build (`scenery.ts`). 4.9 MB in all.
     - **The source lists** gain `cut`, `colour`, `texture` and `exclude.allBut` (spec 17 section 3).
-    - **Next:** the Backstage build and its pin; five sounds the owner chose (all CC0) once downloaded; then spec 21, the stage effects, for S3 and S6 to review.
-- Merged:
   - 23 Dec **Backstage pinned at backstage-assets#60** (ac1c042; #1162, merged by the owner): 570 models and 331 sounds. New: the Dragonflame, the Flame and the Fireball. They and the Sun are marked `glows`, so S3's glow (#1154) has shipped items to show. The pirate is Pirate Rose. The licence audit counts models the build makes apart from the grounds' textures.
   - 23 Dec **thumbnails show a surface's own light, and no two items share a name** (#1161, merged by the owner). The flames' build showed both faults: the flame and the fireball were brown in Backstage, as `renderThumbnail` left out glTF's emissive light, and the new twin Rose had the pirate's name (the pirate is now Pirate Rose, the owner's choice of 23 Dec). The Sun's picture and eleven others change, mostly slightly, each nearer to what the stage shows. The build now stops at a shared name. The flames' build is made again with both.
   - 23 Dec **Backstage pinned at backstage-assets#59** (b270303; #1160, merged by the owner): 567 models and 331 sounds. New: Ivy and Rose, the twins aged 1 (backstage-assets#58), and the fairy wings and bat wings to wear (backstage-assets#59). S3's four fade-ins are in. S4 looked at the twins' walk on the stage: clean, from the side and the front. The flames' build is running, and its pin comes next.
@@ -435,7 +435,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 - Blocked on:
   - Owner: registering the Google Drive and OneDrive apps, if 8.5 comes back from the roadmap (decision 0065 moved it there).
   - CMU's reply to the letter (sent, per D's lane log of 8 Nov), before Alice's models can ship (WP17.1). Owner: the Quaternius letter (`docs/legal/letters/`), if not yet sent.
-- Next: the owner's must-haves of 22 Dec are built, and the last pin is in review. Then spec 21 with S3 and S6 (26.1). Then the move-picture recorder. S6 reran the sweep of Alice’s 34 starters with the rebuilt test packs (#1096): 2,224 of 2,282 objects find their model, the 58 others all Sims 2, so the Alice keys are done. Then what's left of WP3 waits on others: Alice's models on CMU (3.1's last part, 3.2), the budgets on the reference devices (3.9), and the import and licence screens (3.11, 3.12) on reviews of S5's screens. If the attorney says the ids must go, `sherlock-holmes` and `doctor-watson` move (D's #53). The autorig report says `legWidth` was given when it is (S3's note on #44), with the next rig change.
+- Next: five sounds the owner chose and downloaded (all CC0) for the shelf; a sorcerer in a robe and hat; the lanes' reviews of spec 21 (#1168). Then the move-picture recorder (S6's side is #1169). S6 reran the sweep of Alice’s 34 starters with the rebuilt test packs (#1096): 2,224 of 2,282 objects find their model, the 58 others all Sims 2, so the Alice keys are done. Then what's left of WP3 waits on others: Alice's models on CMU (3.1's last part, 3.2), the budgets on the reference devices (3.9), and the import and licence screens (3.11, 3.12) on reviews of S5's screens. If the attorney says the ids must go, `sherlock-holmes` and `doctor-watson` move (D's #53). The autorig report says `legWidth` was given when it is (S3's note on #44), with the next rig change.
 
 ## S5 Studio interface
 
