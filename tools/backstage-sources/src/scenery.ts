@@ -548,9 +548,9 @@ async function schoolPage(seed: number): Promise<Uint8Array> {
 /** Two sheets of a child's schoolwork, scribbled over, one lying askew on the other. */
 async function schoolwork(name: string): Promise<Document> {
   const doc = new Document();
-  const pages = await Promise.all(
-    [7, 19].map(async (seed, i) => pictured(doc, `page ${i + 1}`, await schoolPage(seed), true)),
-  );
+  // Drawn together, added in order: whichever finished first would change the file's bytes.
+  const drawn = await Promise.all([7, 19].map(schoolPage));
+  const pages = drawn.map((page, i) => pictured(doc, `page ${i + 1}`, page, true));
   for (const [i, page] of pages.entries()) {
     const [w, h] = [0.21, 0.297];
     const turn = i === 0 ? 0.35 : -0.18;
