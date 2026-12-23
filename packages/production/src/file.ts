@@ -394,6 +394,9 @@ export const FORMAT_MIGRATIONS: FormatMigrations = {
   // 1.12.0 lets a scene turn its shadows off (spec 21 section 3, `SceneSetup.shadows`): nothing
   // else changes. It also marks Story API 0.14.0's new blocks, which came without a raise.
   '1.11.0': { to: '1.12.0', manifest: (m) => m },
+  // 1.13.0 marks Story API 0.15.0's blocks, `makeEffect` and `setWeather` (spec 21 section 8), so
+  // that a build without them only looks at a film that may use them. Nothing else changes.
+  '1.12.0': { to: '1.13.0', manifest: (m) => m },
 };
 
 /** 1.10.0 to 1.11.0: each imported clip gains the licence "not sure", and its credit. */
