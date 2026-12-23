@@ -77,6 +77,6 @@ The answers are in [0094](../decisions/0094-aac-encoder.md).
 - Load it only when the browser can't encode AAC, and only at export. Never replace the device's own encoder.
 - Pin the exact version, and check the WebAssembly's SHA-256 in the installed package in a test.
 - In the same pull request: the hand-kept `NOTICE` entry, the licence file, the source archive's link, and a test that the app builds don't contain the worker.
-- The file that talks to the worker may be adapted from the package's own code, under its MPL-2.0 notice (the owner's exception, 0094 point 4).
+- The file that talks to the worker is our own code, not adapted from the package's: MPL-2.0 is allowed only unmodified.
 - Measure time and memory on the reference Chromebook (done, 23 Dec: 44.2 times real time). Export a real film with sound there before the browser version's next upload.
 - S5 and D: the About line, and the words for a film that is still silent.
