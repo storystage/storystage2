@@ -171,6 +171,7 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 
 | Question | Who |
 |---|---|
+| Music and captions while a scene waits for a last puff (4.1)                              | S2 |
 | Several lamps taking turns to flash, and lamps or looks flashing together with the scene's own blocks: one count for all of them would settle it. Sky, fog and fade together can reach 7 or 8 swings (6 is three flashes) in rare programs | S3, in 26.5 |
 | Which `low` versions the Chromebook needs | S3, once timed |
 | Whether a sun flare can be done | S3 |
