@@ -440,6 +440,21 @@
   padding-left: 12px;
 }
 
+/* A choice's picture (menus.tsx). Its size is fixed, so nothing moves while it loads. */
+.tl-menu-picture {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin: 4px 12px 4px 0;
+}
+
+.tl-menu-picture img {
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 4px;
+}
+
 .tl-menu-remove {
   border-top: 1px solid var(--tl-control-divider);
 }

@@ -63,6 +63,8 @@ export interface ModelFile {
   readonly joints: BackstageItem['joints'];
   /** How it moves, if not as the stage would choose: `hop`s, as S4's frog does (manifest 2.4.0). */
   readonly gait?: 'hop';
+  /** Whether it lights itself and has a soft glow round it (manifest 2.5.0, `glow.ts`). */
+  readonly glows?: true;
 }
 
 /** Where the stage finds a model. The app gives it Backstage (`modelsFromManifest`). */
@@ -83,6 +85,7 @@ export function modelsFromManifest(manifest: BackstageManifest, folder: string):
         url: `${folder}/${item.files.model}`,
         joints: item.joints,
         ...(gait === 'hop' ? { gait } : {}),
+        ...(item.glows ? { glows: item.glows } : {}),
       };
     },
   };
@@ -253,6 +256,7 @@ export class ModelLibrary {
         ...(file.gait === 'hop' ? { hop: true } : {}),
         ...(hang !== undefined ? { armHang: hang } : {}),
       },
+      ...(file.glows ? { glows: file.glows } : {}),
     };
   }
 
@@ -580,6 +584,8 @@ interface LoadedModel {
 export interface PlacedModel {
   readonly view: ObjectView;
   readonly shape: Shape;
+  /** Whether Backstage marks it as glowing. */
+  readonly glows?: true;
 }
 
 /**

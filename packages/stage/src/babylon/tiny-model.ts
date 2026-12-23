@@ -390,6 +390,8 @@ function texturedUrl(
   alphaMode: 'OPAQUE' | 'MASK' | 'BLEND' = 'OPAQUE',
   /** A plain blue panel of the same shape 0.2 m behind it (along -Z), its own mesh. */
   behind = false,
+  /** Whether the picture is the surface's own light too, as the Sun's is. */
+  ownLight = false,
 ): string {
   const floats = (a: readonly number[]) => new Uint8Array(new Float32Array(a).buffer);
   const parts = [
@@ -433,6 +435,7 @@ function texturedUrl(
         pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 },
         ...(unlit ? { extensions: { KHR_materials_unlit: {} } } : {}),
         ...(alphaMode !== 'OPAQUE' ? { alphaMode } : {}),
+        ...(ownLight ? { emissiveTexture: { index: 0 }, emissiveFactor: [1, 1, 1] } : {}),
       },
       ...(behind ? [{ pbrMetallicRoughness: { baseColorFactor: [0, 0.1, 0.8, 1] } }] : []),
     ],
@@ -491,7 +494,16 @@ export function tinyHairUrl(png: Uint8Array): string {
  * A sky dome (spec 17 section 2): a sphere of radius 200 m facing in, unlit, with an
  * equirectangular picture whose middle (u = 0.5) faces +Z, u = 0.75 faces -X, and top +Y.
  */
-export function tinySkyDomeUrl(png: Uint8Array, across = 32, down = 16): string {
+export function tinySkyDomeUrl(png: Uint8Array): string {
+  return domeUrl(png, false);
+}
+
+/** The same dome lighting itself with its picture, as S4's Sun does, for a glow (WP26.2). */
+export function tinySunUrl(png: Uint8Array): string {
+  return domeUrl(png, true);
+}
+
+function domeUrl(png: Uint8Array, sun: boolean, across = 32, down = 16): string {
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
@@ -519,5 +531,5 @@ export function tinySkyDomeUrl(png: Uint8Array, across = 32, down = 16): string 
         at(i + 1, j + 1),
         at(i, j + 1),
       );
-  return texturedUrl(positions, uvs, indices, png, true);
+  return texturedUrl(positions, uvs, indices, png, !sun, 'OPAQUE', false, sun);
 }

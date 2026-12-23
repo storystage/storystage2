@@ -96,6 +96,7 @@ import { humanoidsFor } from '../humanoid/library.ts';
 import { backdropItems, buildBackdrop, loadBackdropParts, type ShowSky } from './backdrop.ts';
 import { EditView, type EditDrawing } from './edit-view.ts';
 import { buildFade } from './fade.ts';
+import { SceneGlow } from './glow.ts';
 import type { Quality, Renderer } from './quality.ts';
 import { ModelLibrary, type ModelSource, type PlacedModel } from './models.ts';
 import { buildStandIn } from './stand-in.ts';
@@ -197,6 +198,8 @@ export class BabylonStage implements EditableStage {
   private owners = new Map<AbstractMesh, ObjectId>();
   private showSky: ShowSky | null = null;
   private showFade: ((amount: number) => void) | null = null;
+  /** The glow round the scene's glowing items, if it has any (WP26.2). */
+  private glow: SceneGlow | null = null;
   private watches: readonly Watch[] = [];
   /** What was true at the last check, so that events fire on a change. */
   private touchingPairs = new Map<string, readonly [ObjectId, ObjectId]>();
@@ -340,8 +343,6 @@ export class BabylonStage implements EditableStage {
           this.scene,
           { generateMipMaps: false },
         );
-        target.renderList = this.scene.meshes.slice();
-        target.activeCamera = this.camera;
         const layer = new Layer('leaving', null, scene, false);
         layer.texture = target;
         this.leaving = {
@@ -351,6 +352,7 @@ export class BabylonStage implements EditableStage {
           views: this.views,
           showSky: this.showSky,
           showFade: this.showFade,
+          glow: this.glow,
           timeline: this.timeline,
           from: this.timeline.time(),
           duration: crossfade,
@@ -374,6 +376,10 @@ export class BabylonStage implements EditableStage {
         [...objects.values()].flatMap(({ view }) => view.meshes.map((m) => [m, view] as const)),
       );
       drawObjectsWhole(scene, (mesh) => viewOf.get(mesh));
+      const glowing = [...objects.values()].filter((o) => o.glows).flatMap((o) => o.view.meshes);
+      this.glow = glowing.length
+        ? new SceneGlow(scene, new Set(glowing), this.offscreen ? 'standard' : this.quality)
+        : null;
       this.shapes = new Map([...objects].map(([id, { shape }]) => [id, shape]));
       this.placedAs = placedAs;
       // The scene view's camera and drawing belonged to the scene before.
@@ -543,7 +549,8 @@ export class BabylonStage implements EditableStage {
     this.stopLive();
     this.drawing = () => {
       beforeFrame();
-      this.leaving?.target.render();
+      this.drawLeaving();
+      this.shapeGlow();
       this.scene?.render();
     };
     this.engine.runRenderLoop(this.drawing);
@@ -572,7 +579,7 @@ export class BabylonStage implements EditableStage {
     if (this.leaving) {
       await readyOrGone(this.leaving.scene);
       if (scene !== this.scene) return this.renderFrame();
-      this.leaving?.target.render();
+      this.drawLeaving();
     }
     const drawnWidth = this.engine.getRenderWidth();
     const drawnHeight = this.engine.getRenderHeight();
@@ -580,6 +587,7 @@ export class BabylonStage implements EditableStage {
     const view = scene.activeCamera;
     scene.activeCamera = this.camera;
     if (this.editView) this.editView.showing = false;
+    this.shapeGlow();
     let pixels: ArrayBufferView;
     try {
       scene.render();
@@ -632,19 +640,20 @@ export class BabylonStage implements EditableStage {
       },
     );
     try {
-      target.renderList = scene.meshes.slice();
-      target.activeCamera = this.camera;
       const now = this.timeline.time();
       try {
         this.timeline.seek(at);
         this.show();
-        placeForPicture(scene);
-        poseSkins(scene);
-        target.render();
+        // The scene's own picture: no handles, and nothing of a scene fading out over it.
+        if (this.editView) this.editView.showing = false;
+        if (this.leaving) this.leaving.layer.isEnabled = false;
+        drawInto(target, scene, this.camera!, this.glow);
         // WebGPU only records the drawing here, and writes the bones at once: sent later, it
         // would draw the bones put back below (S1 found it, 22 Dec 2026).
         this.engine.flushFramebuffer();
       } finally {
+        if (this.editView) this.editView.showing = true;
+        if (this.leaving) this.leaving.layer.isEnabled = true;
         this.timeline.seek(now);
         this.show();
         poseSkins(scene);
@@ -814,6 +823,17 @@ export class BabylonStage implements EditableStage {
     leaving.timeline.seek(still ? leaving.from : leaving.from + t);
     showScene(leaving);
     leaving.layer.color.a = 1 - t / leaving.duration;
+  }
+
+  /** Draws the scene of a crossfade that's leaving into its picture. */
+  private drawLeaving(): void {
+    const { leaving } = this;
+    if (leaving?.camera) drawInto(leaving.target, leaving.scene, leaving.camera, leaving.glow);
+  }
+
+  /** Keeps halos round on the canvas, whatever its shape. */
+  private shapeGlow(): void {
+    this.glow?.shape(this.engine.getRenderWidth(), this.engine.getRenderHeight());
   }
 
   /** Copies the timeline's state onto the scene. */
@@ -1139,7 +1159,7 @@ export class BabylonStage implements EditableStage {
    * tap beside a character's arm chose it and a tap on the arm missed (found on KayKit's knight).
    */
   private placeForPicking(scene: Scene, ray?: Ray): void {
-    placeForPicture(scene);
+    placeAll(scene);
     // Skinning on the CPU costs about 30 ms a character, so it's done again only when the scene
     // has changed, and, for a ray, only for what the ray passes near.
     const now = `${this.timeline.time()} ${this.timeline.stateHash()}`;
@@ -1580,6 +1600,7 @@ interface Leaving extends Showing {
   readonly from: Micros;
   readonly duration: Micros;
   readonly target: RenderTargetTexture;
+  readonly glow: SceneGlow | null;
   readonly layer: Layer;
 }
 
@@ -1619,11 +1640,10 @@ function reachOf(timeline: Timeline, views: ReadonlyMap<ObjectId, ObjectView>, f
 }
 
 /**
- * Brings every node's place up to date for a picture. A render target doesn't do it as drawing a
- * frame does, so a stand-in's label, which turns to face the camera, was left where it was made
- * and missing from the picture (found by S2 in Compare). The camera goes first: a label turns to it.
+ * Brings every node's place up to date without drawing, for picking. The camera goes first: a
+ * stand-in's label turns to face it.
  */
-function placeForPicture(scene: Scene): void {
+function placeAll(scene: Scene): void {
   scene.activeCamera?.computeWorldMatrix();
   scene.activeCamera?.getViewMatrix(true);
   for (const node of scene.transformNodes) node.computeWorldMatrix(true);
@@ -1631,9 +1651,31 @@ function placeForPicture(scene: Scene): void {
 }
 
 /**
- * Puts each skin in its skeleton's pose now. Drawing a frame does it, once a frame, but a render
- * target doesn't, so a picture drew characters in the pose the last frame left them in, not the
- * pose at its own moment (found by S1, 22 Dec 2026).
+ * Draws a scene through `camera` into a picture, just as a frame is drawn: every node placed, and
+ * the glow. A render target drawn by itself does neither, so a stand-in's label was missing from
+ * a picture (found by S2 in Compare), and so was a glow (found by S4).
+ */
+function drawInto(
+  target: RenderTargetTexture,
+  scene: Scene,
+  camera: FreeCamera,
+  glow: SceneGlow | null,
+): void {
+  const view = scene.activeCamera;
+  scene.activeCamera = camera;
+  camera.outputRenderTarget = target;
+  glow?.shape(target.getRenderWidth(), target.getRenderHeight());
+  try {
+    scene.render();
+  } finally {
+    camera.outputRenderTarget = null;
+    scene.activeCamera = view;
+  }
+}
+
+/**
+ * Puts each skin in its skeleton's pose now. Drawing a frame does it, once a frame, so after a
+ * picture of another moment the skins go back to the pose at the scene's own.
  */
 function poseSkins(scene: Scene): void {
   for (const skeleton of scene.skeletons) skeleton.prepare(true);

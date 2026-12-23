@@ -392,4 +392,19 @@ describe('a character’s moves (17 Dec 2026)', () => {
       value: 'chop',
     });
   });
+
+  it('carry the pictures the editor has, in submenus too, and none it hasn’t', () => {
+    const doMove = withBlock(call(field(ID.cat), 'doMove'), 'args', 'move');
+    const asked: string[] = [];
+    const choices = cascadeFor(doMove.program, doMove.place, mint, {
+      pictureOf: (type, value) => {
+        asked.push(`${type}.${value}`);
+        return value === 'chop' ? { moving: 'chop.webp', still: 'chop.still.webp' } : null;
+      },
+    });
+    const tools = choices[3]!.choices!;
+    expect(tools[0]!.picture).toEqual({ moving: 'chop.webp', still: 'chop.still.webp' });
+    expect(tools[1]).not.toHaveProperty('picture');
+    expect(asked).toContain('BodyMove.fishingReel');
+  });
 });
