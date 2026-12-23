@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Google Chrome on Linux has no AAC encoder (spike 1.8), like the reference Chromebook, so it runs
-// the fallback for real. WebKit has its own, so it runs both. 10 s each (`?short`).
+// the fallback for real. So does Playwright's WebKit, which reports no AAC encoder of its own.
+// 10 s each (`?short`).
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '*.e2e.ts',
