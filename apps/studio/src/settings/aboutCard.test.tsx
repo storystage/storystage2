@@ -196,6 +196,55 @@ describe('AboutCard', () => {
     ).toBeTruthy();
   });
 
+  it('credits the browser version’s sound encoder last, with its licences and source (0094)', async () => {
+    const user = userEvent.setup();
+    await user.click(within(open(CREDITS, null)).getByRole('button', { name: 'Credits…' }));
+    const headings = within(dialog())
+      .getAllByRole('heading', { level: 3 })
+      .map((h) => h.textContent);
+    expect(headings.slice(-2)).toEqual(['Voices', 'Sound in exported films']);
+    const encoder = within(dialog()).getByRole('list', { name: 'Sound in exported films' });
+    const lines = within(encoder).getAllByRole('listitem');
+    expect(lines.map((li) => li.querySelector('.st-credit-text')?.textContent)).toEqual([
+      'FFmpeg’s AAC encoder, by the FFmpeg developers',
+      'Mediabunny’s AAC encoder, by Vanilagy and contributors',
+    ]);
+    expect(
+      lines.map((li) =>
+        within(li)
+          .getAllByRole('link')
+          .map((link) => [link.textContent, link.getAttribute('href')]),
+      ),
+    ).toEqual([
+      [
+        ['GNU LGPL 2.1 or later', 'https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html'],
+        ['Where it came from', 'https://app.storystage.org/aac-encoder/SOURCE.txt'],
+      ],
+      [
+        ['MPL 2.0', 'https://www.mozilla.org/MPL/2.0/'],
+        [
+          'Where it came from',
+          'https://github.com/Vanilagy/mediabunny/tree/v1.66.8/packages/aac-encoder',
+        ],
+      ],
+    ]);
+  });
+
+  it('lists the encoder before the models have loaded, as it comes with the browser version', async () => {
+    const user = userEvent.setup();
+    await user.click(
+      within(open({ models: [], sounds: [] }, null)).getByRole('button', { name: 'Credits…' }),
+    );
+    expect(within(dialog()).getByRole('list', { name: 'Sound in exported films' })).toBeTruthy();
+  });
+
+  it('never lists the encoder in the apps, which don’t carry it (0094)', async () => {
+    const user = userEvent.setup();
+    await user.click(within(open(CREDITS, '1.2.3')).getByRole('button', { name: 'Credits…' }));
+    expect(within(dialog()).queryByText(/FFmpeg|Mediabunny/)).toBeNull();
+    expect(within(dialog()).queryByRole('list', { name: 'Sound in exported films' })).toBeNull();
+  });
+
   it('says the credits come once the models have loaded, and closes', async () => {
     const user = userEvent.setup();
     await user.click(

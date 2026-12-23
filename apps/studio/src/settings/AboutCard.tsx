@@ -3,7 +3,8 @@
  * 2b rule 7): the installed version (spec 05 section 4.6), and **Credits…**, every shipped model's
  * credit under Cast, Props, Set and Backdrops, then every shelf sound's under Music and Sound
  * effects, each with its licence and its own page as links, as CC BY asks where they're shared.
- * Last, the voices (decision 0083).
+ * Then the voices (decision 0083) and, in the browser version only, the encoder that gives a film
+ * its sound where the browser can't (decision 0094).
  *
  * The lists are the shipped Backstage's (`ModelSourceHandle.credits`), so a class's own models
  * aren't here: a film credits those it uses itself (spec 08 section 7).
@@ -14,7 +15,11 @@
  * Its links open through `LinkOut`: in the apps, in the system's browser, never inside StoryStage.
  */
 import type { Section, ShelfSoundKind } from '@storystage/backstage';
-import { VOICES_CREDITS } from '@storystage/export/credits';
+import {
+  AAC_ENCODER_CREDITS,
+  VOICES_CREDITS,
+  type FilmCreditLine,
+} from '@storystage/export/credits';
 import type { OpenLink } from '@storystage/host';
 import { Button, Dialog } from '@storystage/ui';
 import { useState } from 'react';
@@ -58,12 +63,22 @@ const KIND_WORDS: Readonly<Record<ShelfSoundKind, Key>> = {
  * before the models have loaded. Read from `@storystage/export/credits`, not the package itself,
  * which would bring the film export into the studio's first download.
  */
-const VOICE_LINES: readonly Line[] = VOICES_CREDITS.map((l, n) => ({
-  id: `voices-${n}`,
-  text: l.text,
-  ...(l.licence && { licence: l.licence }),
-  ...(l.source && { source: l.source }),
-}));
+const VOICE_LINES = linesOf('voices', VOICES_CREDITS);
+
+/**
+ * The AAC encoder the browser version carries for a browser without one, such as Chrome on a
+ * Chromebook (decision 0094). The apps don't carry it, so they never list it.
+ */
+const ENCODER_LINES = linesOf('encoder', AAC_ENCODER_CREDITS);
+
+function linesOf(id: string, credits: readonly FilmCreditLine[]): readonly Line[] {
+  return credits.map((l, n) => ({
+    id: `${id}-${n}`,
+    text: l.text,
+    ...(l.licence && { licence: l.licence }),
+    ...(l.source && { source: l.source }),
+  }));
+}
 
 function Credits({
   id,
@@ -168,6 +183,14 @@ export function AboutCard({ version, credits, openLink }: AboutCardProps) {
             lines={VOICE_LINES}
             openLink={openLink}
           />
+          {version === null && (
+            <Credits
+              id="st-credits-encoder"
+              title={words.t('about.encoder')}
+              lines={ENCODER_LINES}
+              openLink={openLink}
+            />
+          )}
         </div>
       </Dialog>
     </div>
