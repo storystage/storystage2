@@ -73,6 +73,14 @@ describe('humanInfo', () => {
     expect(round.storystage.hairLength).toBe(0.4);
   });
 
+  it('gives MPFB2 the cup size, and the script the under-top as numbers', () => {
+    expect(humanInfo(person).phenotype.cupsize).toBe(0.5);
+    expect(humanInfo(person).storystage.underTop).toBeNull();
+    const orla = humanInfo({ ...person, cupsize: 0, underTop: 'white' });
+    expect(orla.phenotype.cupsize).toBe(0);
+    expect(orla.storystage.underTop).toEqual([0.92, 0.92, 0.9]);
+  });
+
   it('gives the script the outfit to recolour and the colour as numbers', () => {
     expect(humanInfo({ ...person, clothesColour: 'teal' }).storystage).toMatchObject({
       outfit: 'female_casualsuit02',

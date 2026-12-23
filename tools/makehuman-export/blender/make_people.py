@@ -486,17 +486,19 @@ def close_slit(outfit, rig):
     )
 
 
-def main_bones(body, bm):
-    """Each vertex's bone: the one it follows most."""
+def main_bones(body, rig, bm):
+    """Each vertex's bone: the one it follows most. MPFB2's own groups ("body" is every vertex, at
+    full weight) aren't bones."""
     weights = bm.verts.layers.deform.verify()
-    names = {g.index: g.name for g in body.vertex_groups}
-    return {
-        v: names.get(max(v[weights].items(), key=lambda w: w[1])[0], "") if v[weights] else ""
-        for v in bm.verts
-    }
+    names = {g.index: g.name for g in body.vertex_groups if g.name in rig.data.bones}
+
+    def bone(v):
+        return max(((w, names[i]) for i, w in v[weights].items() if i in names), default=(0, ""))[1]
+
+    return {v: bone(v) for v in bm.verts}
 
 
-def hide_thighs(body):
+def hide_thighs(body, rig):
     """Under a skirt to the ankle nobody sees the thighs, and a young body's came through its front
     (the sisters' trial, 23 Dec 2026), so they're left out, as MakeHuman leaves out what other
     clothes hide. The skirt keeps its shape: it's skinned to the same bones."""
@@ -504,7 +506,7 @@ def hide_thighs(body):
 
     bm = bmesh.new()
     bm.from_mesh(body.data)
-    bone = main_bones(body, bm)
+    bone = main_bones(body, rig, bm)
     hidden = [f for f in bm.faces if all(bone[v].startswith("thigh") for v in f.verts)]
     if not hidden:
         raise RuntimeError("No thighs found under the skirt")
@@ -524,7 +526,7 @@ def add_under_top(body, rig, rgb):
     level = neck - 0.1 * (head - neck)
     bm = bmesh.new()
     bm.from_mesh(body.data)
-    bone = main_bones(body, bm)
+    bone = main_bones(body, rig, bm)
     torso = ("pelvis", "spine", "clavicle", "neck", "breast")
     faces = [f for f in bm.faces if any(bone[v].startswith(torso) for v in f.verts)]
     parts = {*faces, *(e for f in faces for e in f.edges), *(v for f in faces for v in f.verts)}
@@ -532,7 +534,7 @@ def add_under_top(body, rig, rgb):
     bmesh.ops.bisect_plane(
         bm, geom=list(parts), dist=1e-5, plane_co=(0, 0, level), plane_no=(0, 0, 1)
     )
-    bone = main_bones(body, bm)
+    bone = main_bones(body, rig, bm)
     body.data.materials.append(plain_material("under-top", rgb))
     index = len(body.data.materials) - 1
     covered = 0
@@ -1066,7 +1068,7 @@ def make_person(info, models):
         if extra.get("longSkirt"):
             lengthen_skirt(outfit, rig, basemesh)
             close_slit(outfit, rig)
-            hide_thighs(basemesh)
+            hide_thighs(basemesh, rig)
     if extra.get("underTop"):
         add_under_top(basemesh, rig, extra["underTop"])
     if extra.get("suitColour"):

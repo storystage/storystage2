@@ -174,6 +174,29 @@ describe('hairLength and face (the twins, 22 Dec 2026)', () => {
   });
 });
 
+describe('a dress for a child (the sisters, 23 Dec 2026)', () => {
+  const dress = { clothes: ['female_elegantsuit01'], clothesColour: 'coral' } as const;
+  const ok = (over: Partial<Person>) => validatePeople([person(over)]).ok;
+
+  it('puts a top in a listed colour under the blouse, and under nothing else', () => {
+    expect(ok({ ...dress, underTop: 'white' })).toBe(true);
+    expect(ok({ ...dress, underTop: 'tartan' as never })).toBe(false);
+    expect(ok({ clothes: ['male_casualsuit03'], underTop: 'white' })).toBe(false);
+  });
+
+  it('takes a cup size from 0 to 1', () => {
+    expect(ok({ ...dress, cupsize: 0 })).toBe(true);
+    expect(ok({ ...dress, cupsize: 1.2 })).toBe(false);
+  });
+
+  it('tints hair brown, and shows the top in the review table', () => {
+    const table = peopleTable([person({ ...dress, underTop: 'white', hairTint: 'brown' })]);
+    expect(ok({ hairTint: 'brown' })).toBe(true);
+    expect(table).toContain('short02, tinted brown');
+    expect(table).toContain('white under-top (made)');
+  });
+});
+
 describe('glasses', () => {
   it('accepts plain frames from the CC0 glasses pack, and nothing else', () => {
     expect(validatePeople([person({ glasses: 'kwnet_at_optical_glasses' })]).ok).toBe(true);
