@@ -3,7 +3,7 @@
 - **Covers:** glow, shadows, particle effects and weather, lights you can place, and camera looks: what each does on the stage, its blocks and words, its `standard` and `low` versions, its limits, and how export draws it
 - **Work package:** WP26
 - **Owner:** S4 (this spec, the Backstage items, the format); S3 (the stage); S6 (the Story API and Tiles); S5 (Blocks)
-- **Status:** draft for review (26.1, 23 Dec 2026); S6 has reviewed sections 4 to 8. S3 and S6 designed the parts they own, from trials on Babylon.js 9.31.1 and on the Story API as it is now. Names and words are proposals until D has read them.
+- **Status:** draft for review (26.1, 23 Dec 2026); S6 has reviewed sections 4 to 8. S3 and S6 designed the parts they own, from trials on Babylon.js 9.31.1 and on the Story API as it is now. D has read the words on screen.
 
 ## 0. Decisions this spec relies on
 
@@ -59,7 +59,7 @@ Backstage marks an item `glows` (spec 17, section 1). Its self-lit surfaces get 
 | `splash` | a splash | drops thrown up that fall back |
 | `bubbles` | bubbles | rise, wobble and pop |
 
-- **Details:** `effectSize` (above 0; 1 unless set), `effectColor` (the effect's own unless set), and `keepGoingFor` (seconds, from 0.14.0) for a stream in place of one puff.
+- **Details:** `effectSize` ("how big"; above 0; 1 unless set), `effectColor` ("colour"; the effect's own unless set), and `keepGoingFor` (seconds, from 0.14.0) for a stream in place of one puff.
 - **How long it takes.** A puff takes as long as it's giving out, about half a second (`naturalDuration`), and the next action starts then. What it gave out lingers and drifts on by itself, for a time fixed for each effect, 2 s at most (S3), so a scene's length never depends on the device.
 - **As a scene's last action,** a puff would be cut off as it began, so a scene that ends by itself waits for it. The `effect` command carries `lingers` beside its duration, and the player counts it (`lastCommandEnds` in `packages/production/src/player.ts`). "Go to scene", "crossfade" and "fade to black" end the scene at once, as now. Weather never lingers, or a snowy scene would never end. _S2 to confirm for music and captions._
 - **Where it starts:** the middle of the model, and its foot for a splash, because a model's own origin is at its feet; for a joint, the joint. A puff doesn't follow the object afterwards. A stream does. _For S3 to confirm._
@@ -69,7 +69,7 @@ Backstage marks an item `glows` (spec 17, section 1). Its self-lit surfaces get 
 `setWeather(weather)`, on the scene: "change the weather to {weather}".
 
 - `Weather`: `clear`, `rain`, `snow`, `embers`, `sparkles`, `bubbles`. One at a time. It replaces 0093's "start snow" and "stop rain": with a state there's nothing left running by mistake.
-- **Details:** `duration`, `animationStyle` and `heaviness` (0 to 1; 0.5 unless set). With a duration, one weather thins out as the next comes in. With `duration` 0 at the start of a scene, it's already falling in the first frame.
+- **Details:** `duration`, `animationStyle` and `heaviness` ("how heavy"; 0 to 1; 0.5 unless set). With a duration, one weather thins out as the next comes in. With `duration` 0 at the start of a scene, it's already falling in the first frame.
 - It falls around the camera's view, wherever the camera goes. It falls through roofs: S7's tips say to leave it out of a room.
 
 ### 4.3 How they're drawn
@@ -83,15 +83,15 @@ Backstage marks an item `glows` (spec 17, section 1). Its self-lit surfaces get 
 
 **A new class, `Light`.** It extends `MovableTurnable`, so it can be placed, moved, turned and pointed, and can ride on a lantern. It isn't a `Prop`: it has no size or paint, and it isn't seen in the film. In the set-up, the stage draws a small lamp where it is.
 
-**In Backstage** (S4), in Props: **Lamp light** and **Torch light** shine all round, and **Spotlight** shines in a cone. A manifest field, `light`, gives the kind (`point` or `spot`), colour, brightness, reach and, for a spotlight, the cone's angle.
+**In Backstage** (S4), in Props: **Lamplight** and **Firelight** shine all round, and **Spotlight** shines in a cone. A manifest field, `light`, gives the kind (`point` or `spot`), colour, brightness, reach and, for a spotlight, the cone's angle.
 
 | Block | On screen | Notes |
 |---|---|---|
 | `setBrightness(brightness)` | change brightness to {brightness} | 0 to 1 |
 | `setColor(color)` | change colour to {color} | the Story API's `Color` |
-| `setReach(reach)` | change how far it reaches to {reach} | metres, above 0 |
+| `setReach(reach)` | change reach to {reach} | metres, above 0 |
 
-Each takes `duration` and `animationStyle`, and has a question block that gives its value (`getBrightness`, `getColor`, `getReach`). A light starts with its item's values, and the set-up can change them (S5).
+Each takes `duration` and `animationStyle`, and has a question block that gives its value (`getBrightness`, `getColor`, `getReach`: "brightness", "colour" and "reach"). A light starts with its item's values, and the set-up can change them (S5).
 
 **Three in a scene.** WebGPU draws eight lights at most on one surface, and the backdrop uses five. A fourth would switch another off, and which one would differ from surface to surface.
 
@@ -103,10 +103,10 @@ Blocks on the camera, each with `duration` and `animationStyle`:
 
 | Block | On screen | What it does |
 |---|---|---|
-| `focusOn(target)` | focus on {target} | Keeps the target sharp and blurs what is nearer and farther. Detail `blur`, 0 to 1 (0.5 unless set). It follows the target, and doesn't turn the camera |
+| `focusOn(target)` | focus on {target} | Keeps the target sharp and blurs what is nearer and farther. Detail `blur` ("how blurry"), 0 to 1 (0.5 unless set). It follows the target, and doesn't turn the camera: its tip says so, as "look at" and "point at" sit near it |
 | `focusOnEverything()` | focus on everything | Ends the blur |
 | `setColorLook(look)` | change the film colours to {look} | `ColorLook`: `natural`, `blackAndWhite`, `sepia`, `night`, `warm`, `cool` |
-| `setDarkCorners(amount)` | darken the corners to {amount} | 0 to 1 |
+| `setDarkCorners(amount)` | change the dark corners to {amount} | 0 to 1 |
 | `setSunFlare(amount)` | change the sun flare to {amount} | 0 to 1 |
 
 - **Colour looks and dark corners** are one pass over the finished picture, after the glow, because the sky's plain colour isn't on any surface. Titles and captions go on top, uncoloured.
@@ -168,5 +168,5 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 | The shadow light's angle, and how dark a shadow is | S3, then the owner's look |
 | Which `low` versions the Chromebook needs | S3, once timed |
 | Whether a sun flare can be done | S3 |
-| Words on screen, and Learn's tips | D |
+| Learn's tips | D |
 | How the set-up shows a light and its starting values | S5 |
