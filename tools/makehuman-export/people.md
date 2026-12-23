@@ -116,9 +116,6 @@ The CC0 system pack is small, so some people StoryStage should show can't be mad
 | 40 | Freya | 18 | taller | Caucasian 100% | young_caucasian_female | braid01, tinted fair | blue | female_elegantsuit01 (lilac, flowers), skirt to the ankle, white under-top (made), shoes02 | a young woman of 18 with a blonde braid, in a long lilac flowered dress |
 | 41 | Erin | 17 | taller | Caucasian 100% | young_caucasian_female | long01, tinted fair | lightblue | female_elegantsuit01 (rose, plain), skirt to the ankle, white under-top (made), shoes06 | a girl of 17 with long blonde hair, in a long pink dress |
 | 42 | Orla | 11 | slight | Caucasian 100% | young_caucasian_female | ponytail01, tinted fair | bluegreen | female_elegantsuit01 (coral, plain), skirt to the ankle, white under-top (made), shoes04 | a girl of 11 with blonde hair tied back, in a long orange dress |
-| 43 | Freya (softer) | 18 | taller | Caucasian 100% | young_caucasian_female | braid01, tinted fair | blue | female_elegantsuit01 (lilac, flowers), skirt to the ankle, white under-top (made), shoes02 | a young woman of 18 with a blonde braid, in a long lilac flowered dress |
-| 44 | Erin (softer) | 17 | taller | Caucasian 100% | young_caucasian_female | long01, tinted fair | lightblue | female_elegantsuit01 (rose, plain), skirt to the ankle, white under-top (made), shoes06 | a girl of 17 with long blonde hair, in a long pink dress |
-| 45 | Orla (softer) | 11 | slight | Caucasian 100% | young_caucasian_female | ponytail01, tinted fair | bluegreen | female_elegantsuit01 (coral, plain), skirt to the ankle, white under-top (made), shoes04 | a girl of 11 with blonde hair tied back, in a long orange dress |
 
 <!-- /people -->
 
