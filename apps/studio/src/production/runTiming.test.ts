@@ -153,6 +153,23 @@ describe('TimingRecorder', () => {
     expect(failed.stopped(micros(5))).toBe(false);
   });
 
+  it('times the scene to a puff still drifting, as the player ends it (spec 21, 4.1)', () => {
+    // A puff of smoke (0.5 s, drifting 2 s more), then a shorter action: the scene is 2.5 s.
+    const puff = { object: 'cat', kind: 'effect', effect: 'smoke', size: 1, lingers: micros(2) };
+    const r = recorder();
+    r.hear(commands(cmd(0, 0.5, puff), cmd(0.5, 0.5, { object: 'cat', kind: 'turn', by: 90 })));
+    r.hear({ kind: 'finished', scene: s1, at: micros(1) });
+    expect(r.timing.length).toBe(2.5);
+
+    // Waiting for the viewer: stopped while the puff drifts isn't whole; after it, it is.
+    const waiting = recorder();
+    waiting.hear(commands(cmd(0, 0.5, puff)));
+    waiting.hear({ kind: 'finished', scene: s1, at: micros(0.5) });
+    expect(waiting.stopped(micros(1.5))).toBe(false);
+    expect(waiting.stopped(micros(2.5))).toBe(true);
+    expect(waiting.timing).toEqual({ whole: true, length: 2.5, sounds: [] });
+  });
+
   it('pairs two speak lines on one speaker at once by the block each caption names', () => {
     const other = nodeId('speak2');
     const r = new TimingRecorder(s1, [

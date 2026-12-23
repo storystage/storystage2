@@ -91,9 +91,10 @@ const FADE_SEQ = 2 ** 30;
 /**
  * When a command has finished on screen: its end, and for an effect the time what it gave out
  * drifts on after it (`lingers`), so a scene that ends by itself waits for a puff still drifting
- * then. A stream's duration already holds its time (spec 21, section 4.1).
+ * then. A stream's duration already holds its time (spec 21, section 4.1). The studio's run
+ * timing uses it too, so the Sound view's ruler ends where the scene does.
  */
-const endsOnScreen = (c: StageCommand): Micros =>
+export const endsOnScreen = (c: StageCommand): Micros =>
   c.start + c.duration + (c.kind === 'effect' ? c.lingers : 0);
 
 type Pending = { readonly at: Micros; readonly ending: SceneEnding };

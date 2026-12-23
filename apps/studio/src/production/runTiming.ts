@@ -6,7 +6,7 @@
  */
 import type { NodeId } from '@storystage/ast';
 import type { PlaybackEvent } from '@storystage/playback';
-import type { Production, SceneId } from '@storystage/production';
+import { endsOnScreen, type Production, type SceneId } from '@storystage/production';
 import type { SceneSetup } from '@storystage/story-api';
 import type { SpeakLineAt } from '../speech/speakLines.ts';
 
@@ -137,7 +137,8 @@ export class TimingRecorder {
       case 'commands':
         if (event.scene !== this.scene) break;
         for (const c of event.commands) {
-          this.end = Math.max(this.end, c.start + c.duration);
+          // As the player ends the scene: a puff still drifting counts (spec 21, 4.1).
+          this.end = Math.max(this.end, endsOnScreen(c));
           if (c.kind === 'sound' && c.node !== undefined)
             this.sounds.push({
               node: c.node,
