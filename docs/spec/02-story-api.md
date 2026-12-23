@@ -404,7 +404,7 @@ Everything in Alice's palette that StoryStage 2 doesn't keep. The `.a3p` import 
 
 Workplan 6.2 doesn't list `collisionEnd` or `proximityExit`, but they're kept: they're the natural pair of what it does list, and Alice has them.
 
-The owner reviewed the joint and event choices on 1 Nov 2026 (decision 0051). Occlusion is the one still open: it stays out until it's measured.
+The owner reviewed the joint and event choices on 1 Nov 2026 (decision 0051). Occlusion events cost next to nothing when S3 measured them, but they need new blocks and wording, so the owner left them out until after the pilot (23 Dec 2026).
 
 ## 9. What the stage contract needs
 
@@ -588,7 +588,6 @@ How each rule in this spec is tested, and at which level (`09-testing.md`).
 |---|---|---|
 | The `contract` pull request for section 9 | S3, S6 | WP4.3 |
 | `{name: 'TextModel'}` as a type | S2 | Section 1 rule 3 |
-| Measure occlusion on the reference devices once the stage exists, so the owner can decide | S3 | Decision 0051 |
 | Measure `viewEnter` and `viewExit` on the reference devices | S3 | Rule 6, section 6 rule 5 |
 | The warning before exporting a program that asks the learner something | S2 | Section 3 rule 1 |
 | Backstage entries for the built-in shapes | S4 | Section 1 rule 5 |
