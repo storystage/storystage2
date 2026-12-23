@@ -30,6 +30,7 @@ import {
   tinyLayersUrl,
   tinyModelUrl,
   tinySkyDomeUrl,
+  tinySunUrl,
 } from '../../src/babylon/tiny-model.ts';
 import type { ObjectView } from '../../src/babylon/view.ts';
 import type { EditEvent, EditTarget, Picked } from '../../src/contract.ts';
@@ -929,6 +930,114 @@ async function crossfadeSky() {
   return out;
 }
 
+/**
+ * WP26.2: a ball lit by a picture, as the Sun is, at night, marked as glowing and not. What the
+ * mark changes is its glow. Each `Spread` is the share of the picture that changed, and how wide
+ * and tall that part is, as shares of the picture's height.
+ */
+async function glowCheck(renderer: 'auto' | 'webgl2') {
+  const url = tinySunUrl(await png(8, 4, () => 'rgb(255, 120, 20)'));
+  const wall = { id: objectId('wall'), model: { standIn: 'wall', size: { x: 6, y: 6, z: 0.2 } } };
+  let used = '';
+  const draw = async (
+    glows: boolean,
+    {
+      hidden = false,
+      fade = 0,
+      size,
+    }: { hidden?: boolean; fade?: number; size?: [number, number] } = {},
+  ) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const models: ModelSource = {
+      find: () => ({ url, joints: 'prop-only', ...(glows ? { glows } : {}) }),
+    };
+    const stage = await createBabylonStage({ canvas, offscreen: true, renderer, models });
+    used = stage.renderer;
+    await stage.load({
+      backdrop: BACKDROP_TEMPLATES.find((t) => t.id === 'moon')!.backdrop,
+      objects: [
+        {
+          id: objectId('ball'),
+          model: backstageId('test/Prop/ball'),
+          class: 'Prop',
+          transform: {
+            ...IDENTITY,
+            position: { x: 0, y: 2, z: 0 },
+            scale: { x: 0.002, y: 0.002, z: 0.002 },
+          },
+        },
+        ...(hidden
+          ? [
+              {
+                ...wall,
+                class: 'Prop' as const,
+                transform: { ...IDENTITY, position: { x: 0, y: -1, z: -1 } },
+              },
+            ]
+          : []),
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 2, z: -5 } } },
+      markers: [],
+    });
+    if (fade)
+      stage.schedule([
+        {
+          seq: 1,
+          object: objectId('scene'),
+          start: 0 as never,
+          duration: 0 as never,
+          style: 'beginAndEndAbruptly',
+          kind: 'fade',
+          to: fade,
+        },
+      ]);
+    stage.seek(micros(0.1));
+    const frame = size ? await stage.picture(micros(0.1), ...size) : await stage.renderFrame();
+    stage.dispose();
+    return frame;
+  };
+  type Frame = Awaited<ReturnType<typeof draw>>;
+  const spread = (a: Frame, b: Frame) => {
+    let n = 0;
+    let [left, right, top, bottom] = [a.width, 0, a.height, 0];
+    for (let p = 0; p < a.data.length; p += 4) {
+      const apart = [0, 1, 2].reduce(
+        (sum, c) => sum + Math.abs(a.data[p + c]! - b.data[p + c]!),
+        0,
+      );
+      if (apart <= 24) continue;
+      n++;
+      const x = (p / 4) % a.width;
+      const y = Math.floor(p / 4 / a.width);
+      [left, right] = [Math.min(left, x), Math.max(right, x + 1)];
+      [top, bottom] = [Math.min(top, y), Math.max(bottom, y + 1)];
+    }
+    return {
+      share: n / (a.width * a.height),
+      wide: Math.max(0, right - left) / a.height,
+      tall: Math.max(0, bottom - top) / a.height,
+    };
+  };
+  const shapes: Record<string, [number, number]> = { small: [W / 4, H / 4], long: [W, W / 4] };
+  const glowing = await draw(true);
+  const at = async (size: [number, number]) =>
+    spread(await draw(true, { size }), await draw(false, { size }));
+  return {
+    renderer: used,
+    frame: spread(glowing, await draw(false)),
+    picture: spread(glowing, await draw(true, { size: [W, H] })).share,
+    small: await at(shapes.small!),
+    long: await at(shapes.long!),
+    hidden: spread(await draw(true, { hidden: true }), await draw(false, { hidden: true })).share,
+    black: (await draw(true, { fade: 1 })).data.reduce(
+      (most, v, i) => (i % 4 === 3 ? most : Math.max(most, v)),
+      0,
+    ),
+  };
+}
+
 /** A PNG `width` by `height` pixels, each the CSS colour `colour(x, y)` gives. */
 async function png(width: number, height: number, colour: (x: number, y: number) => string) {
   const canvas = new OffscreenCanvas(width, height);
@@ -1338,6 +1447,7 @@ Object.assign(window, {
     subjectShare,
     rendering,
     pictureCheck,
+    glowCheck,
     jointPictureCheck,
     eventCost,
     characterCost,

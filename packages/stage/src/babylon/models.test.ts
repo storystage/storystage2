@@ -220,6 +220,19 @@ describe('models', () => {
       joints: 'prop-only',
       gait: 'hop',
     });
+    // So does 2.5.0's `glows`, and only a marked item has it.
+    const sun = backstageId('sun');
+    const lit = modelsFromManifest(
+      {
+        items: [{ id: sun, files: { model: 'sun.glb' }, joints: 'prop-only', glows: true }],
+      } as unknown as BackstageManifest,
+      'backstage',
+    );
+    expect(lit.find(sun)).toEqual({
+      url: 'backstage/sun.glb',
+      joints: 'prop-only',
+      glows: true,
+    });
   });
 
   it('share the geometry but not the skeleton or surfaces', async () => {
