@@ -2,7 +2,16 @@
 export interface Shelf {
   /** When and from which Backstage the list was made. */
   made: string;
-  models: { n: string; s: string; c: string; d: string; t: string; m: 0 | 1 }[];
+  models: {
+    n: string;
+    s: string;
+    c: string;
+    d: string;
+    t: string;
+    m: 0 | 1;
+    /** Metres tall, and its credit line. */ h?: number;
+    r?: string;
+  }[];
   sounds: { n: string; d: string; t: string; k: string; l: number }[];
 }
 const plain = (w: string) =>
@@ -28,7 +37,13 @@ const SAME: Record<string, string> = {
   jungle: 'tree',
   wood: 'tree forest',
   beach: 'sand sea island',
+  seaside: 'sea beach sand island gull',
+  wave: 'sea ocean water',
+  harbour: 'sea boat lighthouse',
   ship: 'boat',
+  dinghy: 'boat',
+  canoe: 'boat',
+  raft: 'boat',
   boat: 'ship',
   car: 'vehicle van',
   lorry: 'truck',

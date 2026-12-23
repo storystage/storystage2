@@ -2,6 +2,8 @@
  * Pictures without any graphics library: PNG in and out, JPEG in (jpeg-js), the turn a phone's
  * camera records, and shrinking. Everything is red, green, blue and alpha, 8 bits each.
  */
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { decode as decodeJpegBytes } from 'jpeg-js';
 import { PICTURE_LIMITS, pictureSize } from '@storystage/backstage-import';
@@ -162,6 +164,42 @@ export const canDecode = (b: Uint8Array) => {
   const kind = pictureSize(b)?.kind;
   return kind === 'png' || kind === 'jpeg';
 };
+
+/** WebP pictures as PNG, by their hash: a model is drawn many times, and each turn is slow. */
+const turnedToPng = new Map<string, Uint8Array | null>();
+
+/**
+ * A model's own picture, for drawing it. Its pictures may be WebP, which StoryStage reads and this
+ * can't, so ffmpeg turns those into PNG where there is one. Null if it can't be read.
+ */
+export function decodeModelPicture(b: Uint8Array): Pixels | null {
+  try {
+    if (canDecode(b)) return decodePicture(b);
+    const key = createHash('sha256').update(b).digest('hex');
+    if (!turnedToPng.has(key)) turnedToPng.set(key, webpToPng(b));
+    const png = turnedToPng.get(key);
+    return png ? decodePng(png) : null;
+  } catch {
+    return null;
+  }
+}
+
+function webpToPng(b: Uint8Array): Uint8Array | null {
+  const size = pictureSize(b);
+  if (size?.kind !== 'webp' || size.width * size.height > PICTURE_LIMITS.pixels) return null;
+  const how = ['-v', 'error', '-f', 'webp_pipe', '-i', 'pipe:', '-frames:v', '1'];
+  try {
+    return new Uint8Array(
+      execFileSync('ffmpeg', [...how, '-f', 'image2pipe', '-c:v', 'png', 'pipe:'], {
+        input: b,
+        maxBuffer: 256 * 1024 * 1024,
+        stdio: ['pipe', 'pipe', 'ignore'],
+      }),
+    );
+  } catch {
+    return null;
+  }
+}
 
 export function decodePicture(b: Uint8Array): Pixels {
   const size = pictureSize(b);
