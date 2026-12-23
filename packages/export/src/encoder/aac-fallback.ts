@@ -12,8 +12,9 @@
  *
  * Only the browser version turns it on (`enableAacFallback`, in `aac-worker.ts`), and it's used
  * only where `canEncodeAudio('aac')` is false: the iPad, the desktop apps and Chrome on Windows
- * or a Mac use their own AAC. A worker that can't load, or stops, fails what's waiting on it, so
- * the export ends (and saves the film silent) rather than waiting for ever.
+ * or a Mac use their own AAC. A worker that can't load isn't used, so the film is saved silent
+ * and says so. A worker that stops part-way fails what's waiting on it, so the export ends with
+ * an error rather than waiting for ever.
  */
 import {
   CustomAudioEncoder,

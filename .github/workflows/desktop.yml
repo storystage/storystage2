@@ -268,6 +268,14 @@ jobs:
           signing=()
           if [ -n "$SIGNING_CONFIG" ]; then signing=(--config "$SIGNING_CONFIG"); fi
           pnpm --filter @storystage/desktop tauri build ${{ matrix.args }} "${signing[@]}" -- --locked
+      - name: The app leaves the browser version's AAC encoder out (WP11.5, decision 0094)
+        # The studio this app was built from: no file holds a stretch of the encoder's own
+        # WebAssembly string (beforeBuildCommand builds it into apps/studio/dist).
+        shell: bash
+        run: |
+          test -f apps/studio/dist/index.html
+          test ! -e apps/studio/dist/aac-encoder
+          node apps/studio/build/aac-encoder-check.ts absent apps/studio/dist
       - name: Every file in the installers is signed (0085)
         if: matrix.name == 'windows'
         shell: pwsh
