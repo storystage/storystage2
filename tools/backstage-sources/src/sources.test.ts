@@ -209,6 +209,26 @@ describe('validateSources', () => {
     }
   });
 
+  // The owner, 23 Dec 2026: icebergs, a cave, river banks and pieces of a set of stalagmites.
+  it('takes a cut, a colour, a smaller picture, and scenery the build makes', () => {
+    const check = (over: Record<string, unknown>) =>
+      validateSources({ source: 's', items: [item(over)] });
+    expect(check({ cut: 0.3, colour: 'e3eef2', texture: 512 }).ok).toBe(true);
+    expect(check({ fetch: { made: 'rope-snare' } }).ok).toBe(true);
+    for (const [over, why] of [
+      [{ cut: 0 }, /cut must be more than 0/],
+      [{ cut: 0.95 }, /at most 0.9/],
+      [{ cut: 0.3, bones: { hips: 'spineBase' } }, /no bones/],
+      [{ colour: 'white' }, /colour must be rrggbb/],
+      [{ texture: 1024 }, /texture must be 256 or 512/],
+      [{ fetch: { made: 'river-bank' } }, /pictures/],
+    ] as const) {
+      const r = check(over);
+      expect(r.ok, JSON.stringify(over)).toBe(false);
+      if (!r.ok) expect(r.errors.join('\n')).toMatch(why);
+    }
+  });
+
   // The owner's rule of 1 Dec 2026; the second Rose got into a build before this check.
   it('finds two items of a section with the same name, across the lists', () => {
     const named = (id: string, displayName: string, section: string) =>
@@ -287,6 +307,7 @@ describe('validateSources', () => {
         items: [item(itemExclude === undefined ? {} : { exclude: itemExclude })],
       }).ok;
     expect(list({ nodes: ['*Sword*'], animations: ['*Attack*'] }, { nodes: ['Cape'] })).toBe(true);
+    expect(list(undefined, { allBut: ['crystal.042'] })).toBe(true);
     expect(list({ meshes: ['x'] })).toBe(false);
     expect(list({ nodes: 'Sword' })).toBe(false);
     expect(list(undefined, { animations: [''] })).toBe(false);

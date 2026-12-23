@@ -4,6 +4,8 @@
  * clips by name (for example attacks), then everything only they used, so the file shrinks.
  * A node goes with everything under it (one of several animals sharing a file goes with its
  * armature, its bones and its skin), and so do the animation channels that moved them.
+ * Or the other way round, `allBut` names the only parts to keep, for one piece out of a set in a
+ * single file (six crystals, 23 Dec 2026): every other node with a mesh loses it.
  * Patterns match whole names, with `*` for any run of characters. VRM files are never rewritten.
  */
 import { WebIO, type Document, type Node, type Property } from '@gltf-transform/core';
@@ -11,6 +13,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 
 export interface Exclude {
   readonly nodes?: readonly string[];
+  readonly allBut?: readonly string[];
   readonly animations?: readonly string[];
 }
 
@@ -35,6 +38,17 @@ export async function applyExcludes(bytes: Uint8Array, exclude: Exclude): Promis
   const doc = await io.readBinary(bytes);
   const root = doc.getRoot();
   const removed = { nodes: [] as string[], animations: [] as string[] };
+  if (exclude.allBut?.length) {
+    const keep = exclude.allBut.map(globToRegExp);
+    const meshes = root.listNodes().filter((n) => n.getMesh());
+    const kept = meshes.filter((n) => keep.some((re) => re.test(n.getName())));
+    if (!kept.length) throw new Error(`No part is named ${exclude.allBut.join(' or ')}.`);
+    for (const node of meshes) {
+      if (kept.includes(node)) continue;
+      removed.nodes.push(node.getName());
+      node.setMesh(null);
+    }
+  }
   for (const node of root.listNodes()) {
     if (node.isDisposed() || !nodeRes.some((re) => re.test(node.getName()))) continue;
     removed.nodes.push(node.getName());

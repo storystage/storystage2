@@ -198,7 +198,8 @@ export async function buildSources(
       ext === 'glb'
         ? await applyExcludes(got.bytes, exclude)
         : { bytes: got.bytes, removed: { nodes: [], animations: [] } };
-    const budget = budgetFor(item);
+    const section = budgetFor(item);
+    const budget = item.texture ? { ...section, textureMaxPx: item.texture } : section;
     let bytes = trimmed.bytes;
     let fetchedSize: Budget;
     // A VRM whose pictures were packed is changed, so a licence asking it says so.

@@ -137,6 +137,11 @@ export interface SourceItem {
    * the water, a cave's rough floor. Its `height` is what is left. For a glTF with no bones.
    */
   readonly cut?: number;
+  /**
+   * Its pictures' longest side in pixels, where less than the section's budget is enough: 256 or
+   * 512. A stalagmite's picture is shared by a set of 14, and it uses a corner of it.
+   */
+  readonly texture?: 256 | 512;
   /** One matt colour for the whole model, `rrggbb`, in place of its own (`scenery.ts`). */
   readonly colour?: string;
   /**
@@ -204,6 +209,7 @@ export interface SourceList {
 /** The list's and the item's excludes together. */
 export const excludesFor = (list: SourceList, item: SourceItem): Exclude => ({
   nodes: [...(list.exclude?.nodes ?? []), ...(item.exclude?.nodes ?? [])],
+  allBut: item.exclude?.allBut ?? list.exclude?.allBut ?? [],
   animations: [...(list.exclude?.animations ?? []), ...(item.exclude?.animations ?? [])],
 });
 
@@ -211,7 +217,7 @@ const badExclude = (x: unknown) =>
   x !== undefined &&
   !(
     isObject(x) &&
-    Object.keys(x).every((k) => k === 'nodes' || k === 'animations') &&
+    Object.keys(x).every((k) => k === 'nodes' || k === 'allBut' || k === 'animations') &&
     Object.values(x).every((v) => Array.isArray(v) && v.every(isText))
   );
 
@@ -244,7 +250,8 @@ export function validateSources(json: unknown): Result {
   if (!isObject(json) || !isText(json.source) || !Array.isArray(json.items))
     return { ok: false, errors: ['A source list needs a "source" name and a list of "items".'] };
   const errors: string[] = [];
-  const EXCLUDE = 'exclude must be { nodes?: [...], animations?: [...] }, lists of name patterns.';
+  const EXCLUDE =
+    'exclude must be { nodes?: [...], allBut?: [...], animations?: [...] }, lists of name patterns.';
   if (badExclude(json.exclude)) errors.push(EXCLUDE);
   const seen = new Set<string>();
   json.items.forEach((item: unknown, i: number) => {
@@ -322,6 +329,8 @@ export function validateSources(json: unknown): Result {
       if (item.bones !== undefined || item.clips !== undefined || backdrop)
         e('cut is for a model with no bones.');
     }
+    if (item.texture !== undefined && item.texture !== 256 && item.texture !== 512)
+      e('texture must be 256 or 512, or left out.');
     if (item.colour !== undefined && !(isText(item.colour) && /^[0-9a-f]{6}$/.test(item.colour)))
       e('colour must be rrggbb.');
     if (item.glows !== undefined) {
