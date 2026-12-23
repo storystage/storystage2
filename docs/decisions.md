@@ -104,6 +104,7 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Trails directory | Option B: a curated directory of approved public trails on storystage.org, as an upgrade milestone (M14) after M13. Venues keep hosting the packs; no accounts, uploads, comments or analytics; editorial review, consent check and takedown. Hosting packs on storystage.org (option C) is not planned. Andrew Dakers owns the editorial review; a trail is taken down within 5 working days of a credible concern (WP25.12–25.15) ([0091](decisions/0091-trails-directory.md)) | 13 Dec 2026 |
 | AR route | Native AR plugins on both platforms: ARKit on iPad and iPhone, ARCore on Android (S8), behind one contract, with the camera drawn behind a see-through web view; WebXR only for the browser version in Chrome, as Android's WebView has none. One printed marker: a QR code in a textured border. A reference Android phone for trails; spike 1.9 tests it after the launch (WP21s) ([0092](decisions/0092-ar-native-plugins.md); amends 0042) | 13 Dec 2026 |
 | Stage effects | A glow on items Backstage marks as glowing, then shadows, particle effects, lights you can place and camera looks, specced and built after the launch in that order; each has a `standard` and a `low` version, and export always draws `standard`, so films look the same on every device (WP26) ([0093](decisions/0093-stage-effects.md)) | 22 Dec 2026 |
+| Sound in films exported on a Chromebook | An AAC encoder in the browser version only: one exception to the licence rule, for FFmpeg's LGPL code, as a separate file with its source published. Released without waiting for an answer on patents; the owner asks afterwards ([0094](decisions/0094-aac-encoder.md)) | 23 Dec 2026 |
 
 ## Still to decide (owner)
 
@@ -126,5 +127,4 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Choose the pilot window around the Easter holidays | M7 | WP19 |
 | Who runs StoryStage after the pilot (maintainer, funding, support) | Before the pilot | Design doc section 10 |
 | Find a venue partner with real projectors to try Export to Pixera's operator guide (screens, projectors, calibration). Build in Pixera is tested on the owner's PC (RTX 2060, Pixera Creator 26.1; spike 23.2, 21 Nov) | M11 | WP23 |
-| Sound in films exported on a Chromebook: allow an LGPL AAC encoder in the browser version, and whether its release waits for an answer on patents ([licence check](spikes/aac-encoder.md)) | Before S2 builds it | WP11.5 |
 | Which code editor continues, from the study | M12 | WP19.8 |

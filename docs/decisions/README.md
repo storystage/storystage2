@@ -73,3 +73,4 @@ Settled decisions change only by the owner. To propose a change, open an issue l
 | [0067](0067-playback-and-screening-packages.md) | Two packages for playing productions and the Screening room | 8 Nov 2026 |
 | [0071](0071-check-package.md) | A package for the automatic check against the storyboard | 10 Nov 2026 |
 | [0068](0068-bundled-voices.md) | Bundled voices for speak line | 8 Nov 2026 |
+| [0094](0094-aac-encoder.md) | An AAC encoder for Chromebooks, in the browser version | 23 Dec 2026 |
