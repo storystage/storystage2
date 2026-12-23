@@ -72,6 +72,27 @@ export type Gait = 'walk' | 'run';
 /** The ways a character's whole body can rest (WP4.5). */
 export type Posture = 'sit' | 'stand' | 'lie' | 'fall';
 
+/** The particle effects an object can make (spec 21, section 4.1). */
+export const EFFECTS = ['smoke', 'sparkles', 'snow', 'embers', 'splash', 'bubbles'] as const;
+export type Effect = (typeof EFFECTS)[number];
+
+/** The weathers a scene can have (spec 21, section 4.2). */
+export const WEATHERS = ['clear', 'rain', 'snow', 'embers', 'sparkles', 'bubbles'] as const;
+export type WeatherKind = (typeof WEATHERS)[number];
+
+/**
+ * How long an effect's last particles drift on after it stops giving them out. It's fixed for each
+ * effect, whatever its size and whatever the device, so it never changes how long a scene lasts.
+ */
+export const EFFECT_LINGERS: Readonly<Record<Effect, Micros>> = {
+  smoke: 2_000_000,
+  sparkles: 1_200_000,
+  snow: 2_000_000,
+  embers: 1_500_000,
+  splash: 800_000,
+  bubbles: 2_000_000,
+} as Record<Effect, Micros>;
+
 interface Timed {
   /** Unique and increasing per run; ties at the same start time are applied in this order. */
   readonly seq: number;
@@ -194,6 +215,31 @@ export type StageCommand =
    * production's (WP8.3), not the stage's.
    */
   | (Timed & { readonly kind: 'fade'; readonly to: number })
+  /**
+   * Gives out particles for the duration, from the middle of the object (its foot, for a splash)
+   * or from one of its joints: one puff, from where it is as the puff starts, or, with `repeat`, a
+   * stream that leaves them behind as it moves (spec 21, section 4). They drift on for `lingers`
+   * after it (`EFFECT_LINGERS`), and a scene that ends by itself waits for them. `size` is 1
+   * for a size that suits the object. Without a `colour`, the effect has its own.
+   */
+  | (Timed & {
+      readonly kind: 'effect';
+      readonly effect: Effect;
+      readonly joint?: JointName;
+      readonly size: number;
+      readonly colour?: string;
+      readonly repeat?: boolean;
+      readonly lingers: Micros;
+    })
+  /**
+   * Changes the weather, the old thinning out as the new comes in; `object` is `SCENE`.
+   * `heaviness` is 0 to 1. `clear` ends it. Loading a scene clears it too.
+   */
+  | (Timed & {
+      readonly kind: 'weather';
+      readonly weather: WeatherKind;
+      readonly heaviness: number;
+    })
   /*
    * Character actions (WP4.5) and faces (WP4.6). Each takes its own time: the Story API asks
    * `naturalDuration` and sends that. Another duration stretches or squeezes the action. On a
@@ -310,7 +356,8 @@ export type StageQuery =
   | { readonly kind: 'lens'; readonly at: Micros }
   /**
    * How long an action takes at its own pace if it starts at `at`: a walk by the length of its
-   * way, a clip or gesture by its length on that model. Any other command is instant, 0.
+   * way, a clip or gesture by its length on that model, a puff of an effect half a second. Any
+   * other command is instant, 0.
    */
   | { readonly kind: 'naturalDuration'; readonly action: StageAction; readonly at: Micros }
   /**

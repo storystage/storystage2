@@ -30,12 +30,12 @@ Browser spikes first, then spike 1.7 last on the Chromebook, because turning its
 | 1 | Chromebook, Chrome | **1.4** interpreter and scheduler | 5 min | |
 | 2 | Chromebook, Chrome | **1.5** both code editors, by touch and keyboard | 15 min | |
 | 3 | Chromebook, Chrome | **1.2** characters, budget sweep | 10 min | |
-| 3a | Chromebook, Chrome | **5.6 and 5.8**, the real stage: open **stage/device.html** from the index, tap **Run**, wait for "Done", then **Copy the results** | 5 min | |
+| 3a | Chromebook, Chrome | **5.6 and 5.8**, the real stage: open **stage/device.html** from the index, tap **Characters**, wait for "Done", then **Copy the results**. Then the same with **Effects** (spec 21, section 9) | 8 min | |
 | 4 | Chromebook, Chrome | **1.8** MP4 export, including the **AAC** answer | 10 min | |
 | 5 | Chromebook, Chrome | **1.3** speech to text, including airplane mode | 20 min | |
 | 5a | Chromebook, Chrome | Optional: **14.3** voices. Tap **Speak the test lines**, wait for the ten lines, and note `loadMs` and each line's `speakMs` and `realTimeFactor`: how much slower than real time Kokoro is on the Chromebook decides how long a film's lines take to prepare (spec 06, 4.6) | 10 min | |
 | 6 | iPad, Safari | **1.4**, **1.5** (touch), **1.2**, **5.6 and 5.8** (stage/device.html), **1.8**, **1.3**, in that order | 1 hour | |
-| 7 | Chromebook | **1.7** the Android app: developer settings, install, run | 45 min | |
+| 7 | Chromebook | **1.7** the Android app. From 23 Dec 2026: the real app, installed from Play's internal test (S8), so nobody needs the developer settings | 45 min | |
 
 Before each spike: close other apps and tabs, note the battery level and whether the device is warm, and keep the page in view until its results appear. If a page crashes or reloads by itself, note it: that is a result, especially for 1.3 (memory) on the Chromebook.
 

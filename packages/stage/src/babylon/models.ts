@@ -250,6 +250,7 @@ export class ModelLibrary {
         joints: file.joints === 'prop-only' ? [] : file.joints,
         box,
         jointPlaces,
+        jointTurns: view.restTurns,
         clips,
         ...(gaits ? { gaits } : {}),
         ...(wings ? { wings } : {}),

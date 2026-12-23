@@ -335,6 +335,85 @@ for (const renderer of ['webgl2', 'auto'] as const)
     expect(problems).toEqual([]);
   });
 
+test('draws effects and weather, alike in every picture and on both renderers (26.4)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const problems = await open(page);
+  interface Apart {
+    many: number;
+    mean: number;
+    most: number;
+  }
+  const r = await call<{
+    all: {
+      used: string;
+      smoke: Apart;
+      rain: Apart;
+      cleared: number;
+      away: number;
+      picture: number;
+      leaving: number;
+      low: Apart;
+    }[];
+    agree: Apart;
+  }>(page, 'particleCheck');
+  console.log(JSON.stringify(r));
+  for (const on of r.all) {
+    // A puff in the middle, and rain all over, neither of them hiding the picture.
+    expect(on.smoke.many).toBeGreaterThan(0.03);
+    expect(on.smoke.many).toBeLessThan(0.5);
+    expect(on.rain.many).toBeGreaterThan(0.01);
+    expect(on.rain.many).toBeLessThan(0.3);
+    expect(on.low.many).toBeGreaterThan(0.03);
+    // Weather that has cleared leaves nothing behind.
+    expect(on.cleared).toBe(0);
+    // The same after going away and back, in a picture, and as a crossfade begins.
+    expect(on.away).toBe(0);
+    for (const differ of [on.picture, on.leaving]) expect(differ).toBeLessThanOrEqual(4);
+  }
+  expect(r.agree.mean).toBeLessThan(1);
+  expect(problems).toEqual([]);
+});
+
+test('measures what particles cost each frame (26.4)', async ({ page }) => {
+  await open(page);
+  const r = await call<Record<'none' | 'some' | 'full' | 'again', number>>(
+    page,
+    'particleCost',
+    60,
+  );
+  // This run is only a check that it works: the numbers that count are the reference devices'.
+  console.log(JSON.stringify(r));
+  for (const ms of [r.none, r.some, r.full]) expect(ms).toBeGreaterThan(0);
+});
+
+test('measures what the stage’s effects cost each frame (spec 21, section 9)', async ({ page }) => {
+  const problems = await open(page);
+  interface Cost {
+    frame: number;
+    cpu: number;
+    fps: number;
+    particles?: number;
+  }
+  const cost = (scene: object) =>
+    call<Cost>(page, 'effectCost', scene, 'standard', [320, 180], 10, 0.5);
+  const plain = await cost({ people: 2 });
+  const full = await cost({ people: 2, shadows: true, splashes: 3, snow: 1 });
+  // This run is only a check that it works: the numbers that count are the reference devices'.
+  console.log(JSON.stringify([plain, full]));
+  for (const { frame, cpu, fps } of [plain, full]) {
+    expect(frame).toBeGreaterThan(0);
+    expect(cpu).toBeGreaterThan(0);
+    expect(fps).toBeGreaterThan(0);
+  }
+  expect(plain.particles).toBeUndefined();
+  // The scene's most, or near it.
+  expect(full.particles).toBeGreaterThan(1500);
+  expect(full.particles).toBeLessThanOrEqual(2000);
+  expect(problems).toEqual([]);
+});
+
 test('measures what view and occlusion events would cost (decision 0051)', async ({ page }) => {
   await open(page);
   const r = await call<{ objects: number; pairs: number; view: number; occlusion: number }>(

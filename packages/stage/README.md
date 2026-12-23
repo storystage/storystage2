@@ -57,6 +57,15 @@ Call `resize()` when the canvas changes size. Clicks and keys on the canvas reac
 - `low` has no map: it draws a soft dark patch on the ground under each object, smaller and fainter as it rises, gone at 6 m.
 - **What it costs:** everything that casts is drawn a second time, into the map. It hasn't been timed on a reference device.
 
+**Particles and weather (26.4; `particles.ts`, `joint-places.ts`, `babylon/particles.ts`).** The `effect` command gives out particles from an object or a joint, and `weather` fills the air round the camera. `particles.ts` works out every particle from its effect's seed, its number and the time, never by stepping, so any frame can be gone straight to.
+
+- `Timeline.effects()` and `weather()` say what's on at the time sought. A stream asks where its object was as each particle began (`sourceOf`, kept until a command changes it), so it leaves a trail.
+- `ParticleCloud.fit` puts the particles in order for the camera and size about to be drawn. Each way of drawing calls it: the canvas, a picture, and a crossfade's old scene.
+- They're one mesh, drawn once for each particle, with a shader written for WebGL2 and for WebGPU. A particle's sixteen numbers go where Babylon.js keeps an instance's matrix. Each says how far it covers what's behind it and how far it adds light to it, so smoke and sparks are one drawing.
+- Smoke is taken to be a little nearer than it is, so that its flat squares don't cut through a character with a hard edge.
+- At `low` it draws every fourth particle, larger.
+- The mesh is made when a command first asks for particles: a scene without any draws as it did before.
+
 **Budget.** `stage.measure()` counts the triangles the loaded scene draws, against Backstage's scene budget (`SCENE_BUDGET`, WP3.9). The budget is provisional until the reference devices have been measured (#6).
 
 ## Character machinery (5.8)
@@ -252,4 +261,4 @@ A `shot` moves the camera, over its duration, to frame its targets. Where it goe
 
 `pnpm test` runs the contract suite on `NullEngine`, which can't draw. `packages/stage/e2e` runs the real stage in a browser, for pixels, and `tests/scenes/` holds the reference scenes. Look at the pictures too: a room with a yellow floor once passed every test here.
 
-**On a reference device:** `e2e/harness/device.html`, published as **https://storystage.github.io/storystage2/stage/device.html**, runs the real stage with Backstage's own people, from the commit `backstage.lock.json` pins. One button measures, at low and standard quality, 1 to 16 of MakeHuman's people (about 20,000 triangles each) walking, looking and waving: the frames a second shown live, the stage's own work and the GPU's each frame, loading and working out the walks, and a crossfade. It also measures eight KayKit knights, and what view and occlusion events would cost (decision 0051). The results are text to paste into a chat with S3, and they set 5.6's budget per device and 5.8's cost (#6).
+**On a reference device:** `e2e/harness/device.html`, published as **https://storystage.github.io/storystage2/stage/device.html**, runs the real stage with Backstage's own people, from the commit `backstage.lock.json` pins. It draws at 938 by 528, the largest the studio's stage is on the reference Chromebook's screen. **Effects** measures glow, shadows and particles, each with and without, for spec 21's section 9 (about two minutes). **Characters** measures, at low and standard quality, 1 to 16 of MakeHuman's people (about 20,000 triangles each) walking, looking and waving: the frames a second shown live, the stage's own work and the GPU's each frame, loading and working out the walks, and a crossfade. It also measures eight KayKit knights, and what view and occlusion events would cost (decision 0051). The results are text to paste into a chat with S3, with the commit the page was built from and any step that failed, and they set 5.6's budget per device and 5.8's cost (#6).

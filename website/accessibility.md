@@ -33,7 +33,12 @@ The [teacher guide's accessibility page](teacher-guide/09-accessibility.md) has 
 
 ## What we know isn't right yet
 
-**[Open: the results of the accessibility check before launch (19.9), listing anything that doesn't yet meet WCAG 2.2 AA and when it will be fixed.]**
+We checked this website on 4 December 2026, and checked the problems we found again on 23 December 2026. These are now fixed: text that was too faint, long web addresses that spilled off the screen at 400% zoom, the "Skip to content" link, dark ticks on the home page, and the Resources menu on wide screens, which now opens with the keyboard. These aren't right yet:
+
+- **The Resources menu on a narrow screen,** such as a phone, opens with the keyboard, but the Tab key skips the two links inside it. Those pages, the [teacher guide](teacher-guide/index.md) and the [teacher pack](teacher-pack/index.md), are also linked from the Resources page, so they can be reached with the keyboard.
+- **One picture in the teacher guide,** on [the Prompter's page](teacher-guide/05-the-prompter.md), shows the approved design of StoryStage, not the finished app.
+
+In StoryStage itself:
 
 - **Films made by learners** have captions from their script, but StoryStage can't check that a learner's own words describe what's on screen. Teachers can help learners write captions that make sense on their own.
 - **StoryStage needs a window at least 1024 pixels wide.** On a narrower window it asks to turn the iPad or widen the window, rather than squashing the work.
@@ -49,7 +54,7 @@ We treat accessibility barriers as serious and aim to reply within 7 days. If yo
 
 ## How we checked
 
-**[Open: the date of this statement, and how it was checked: automated tests on every build of StoryStage (axe-core, in the project's end-to-end tests), plus a manual check of the website with a keyboard, a screen reader and zoom before launch (19.9).]**
+This statement was written on 4 December 2026 and updated on 23 December 2026. StoryStage itself is checked with automated tests on every build (axe-core, in the project's end-to-end tests). We checked this website on 4 December 2026 with a keyboard alone, with automated checks of every page (headings, text alternatives, link names, colour contrast and page landmarks, using the browser's accessibility information), and at 400% zoom (a 320-pixel-wide window). On 23 December 2026 we checked the earlier problems again, with a keyboard and with an automated check of every page's "Skip to content" link and main area. We haven't yet tested the website with a screen reader such as NVDA or VoiceOver. That's still to do, and we'll update this statement when it's done.
 
 StoryStage is provided by Sensonido Limited, which isn't a public sector body, so the Public Sector Bodies Accessibility Regulations don't apply to us. We publish this statement because we want StoryStage to work for everyone.
 
