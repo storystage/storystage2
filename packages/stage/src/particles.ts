@@ -394,19 +394,26 @@ export function effectNeeds(effect: Effect, repeat: boolean, lingers: number): n
 const LOW = 4;
 const LOW_LARGER = 1.6;
 
-function drawEffect(e: EffectOn, low: boolean, out: Particles): void {
+/**
+ * Draws an effect, and says how many of its particles there should be by now at `standard`: how
+ * many it has begun, less how many of those chance has ended. That changes smoothly, as the number
+ * really there doesn't, so weather can make room by it.
+ */
+function drawEffect(e: EffectOn, low: boolean, out: Particles): number {
   const look = LOOKS[e.effect];
   // At least one for a stream too short for its rate.
   const all = e.repeat ? Math.max(1, Math.floor(look.rate * e.duration)) : look.puff;
   const first = e.repeat ? Math.max(0, Math.floor((e.elapsed - e.lingers) * look.rate)) : 0;
+  let expected = 0;
   for (let i = first; i < all; i++) {
     const born = e.repeat ? i / look.rate : e.duration * (i / all) ** look.rush;
     if (born > e.elapsed) break;
+    const age = e.elapsed - born;
+    expected += e.share * clamp01((1 - age / e.lingers) / Math.max(1e-6, 1 - look.shortest));
     if (low && i % LOW !== 0) continue;
     const seed = seedOf(e.seq, i);
     if (chance(seed, 30) >= e.share) continue;
     const life = e.lingers * (look.shortest + (1 - look.shortest) * chance(seed, 0));
-    const age = e.elapsed - born;
     if (age >= life) continue;
     // A puff stays where it began; a stream's particles each begin where the object was.
     const { at, size, wide, tall } = e.source(e.repeat ? Math.floor((born * 1_000_000) / TICK) : 0);
@@ -416,6 +423,7 @@ function drawEffect(e: EffectOn, low: boolean, out: Particles): void {
       out,
     );
   }
+  return expected;
 }
 
 interface WeatherLook {
@@ -433,8 +441,13 @@ const BLOCK = 4;
 const BLOCK_REACH = (BLOCK * Math.sqrt(3)) / 2;
 /** Three sheets of it, one going a little faster than the next, so it doesn't move as one. */
 const SHEETS = [0.8, 1, 1.25];
-/** The picture's shape that weather is worked out for, so it's as thick on every screen. */
+/** The picture's shape that weather is worked out for, so it's as thick on every screen but a wider one. */
 const WIDE = 16 / 9;
+/**
+ * As weather gets heavier, this share of its particles are on their way in at once. With fewer,
+ * each would come or go in a frame or two, and the picture would flicker.
+ */
+const COMING = 0.15;
 /** Nearer than this to the camera it fades away, so none fills the picture. */
 const NEAREST = 1.6;
 
@@ -539,9 +552,9 @@ const FURTHEST = 40;
  * weather can have fill its view, at the thickness that weather has when it's heaviest. A long
  * lens sees further, so it looks as heavy through any.
  */
-function weatherReach(density: number, angle: number): number {
+function weatherReach(density: number, { angle, aspect }: ParticleView): number {
   const tall = Math.tan(angle / 2);
-  const wide = tall * WIDE;
+  const wide = tall * Math.max(WIDE, aspect);
   const holds = (r: number) => {
     const picture =
       4 * ((tall * wide * r ** 3) / 3 + (MARGIN * (tall + wide) * r ** 2) / 2 + MARGIN ** 2 * r);
@@ -571,7 +584,7 @@ function drawWeather(
   const kind = WEATHERS[w.weather];
   const amount = clamp01(w.amount);
   if (amount <= 0) return;
-  const reach = weatherReach(kind.density, view.angle);
+  const reach = weatherReach(kind.density, view);
   const tall = Math.tan(view.angle / 2);
   const wide = tall * view.aspect;
   const corners = [view.position];
@@ -580,16 +593,13 @@ function drawWeather(
       corners.push(
         add(view.position, rotate(view.rotation, v(x * wide * reach, y * tall * reach, reach))),
       );
-  const low3 = v(
-    Math.min(...corners.map((c) => c.x)) - MARGIN,
-    Math.min(...corners.map((c) => c.y)) - MARGIN,
-    Math.min(...corners.map((c) => c.z)) - MARGIN,
-  );
-  const high3 = v(
-    Math.max(...corners.map((c) => c.x)) + MARGIN,
-    Math.max(...corners.map((c) => c.y)) + MARGIN,
-    Math.max(...corners.map((c) => c.z)) + MARGIN,
-  );
+  // A very wide lens's corners are far past `reach`, where there's nothing to look for.
+  const from = (n: number, ns: number[]) => Math.max(n - reach, Math.min(...ns)) - MARGIN;
+  const upTo = (n: number, ns: number[]) => Math.min(n + reach, Math.max(...ns)) + MARGIN;
+  const [xs, ys, zs] = [corners.map((c) => c.x), corners.map((c) => c.y), corners.map((c) => c.z)];
+  const { x, y, z } = view.position;
+  const low3 = v(from(x, xs), from(y, ys), from(z, zs));
+  const high3 = v(upTo(x, xs), upTo(y, ys), upTo(z, zs));
   const back = conjugate(view.rotation);
   /** Whether a ball this big round a point could be in the picture. */
   const inPicture = (p: Vec3, radius: number) => {
@@ -599,7 +609,7 @@ function drawWeather(
     return at.z > -radius && length(at) <= reach + radius && edge(at.x, wide) && edge(at.y, tall);
   };
   const each = (kind.density * BLOCK ** 3) / SHEETS.length;
-  const wanted = amount * each;
+  const wanted = Math.min(each, (amount * each) / (1 - COMING));
   const kindSeed = Object.keys(WEATHERS).indexOf(w.weather);
   for (const [sheet, pace] of SHEETS.entries()) {
     const drift = scale(kind.speed, pace * t);
@@ -626,10 +636,12 @@ function drawWeather(
             const near =
               step(NEAREST * 0.4, NEAREST, away) *
               (1 - step(0.7 * reach, reach, away)) *
-              // The last one in each block comes in little by little as it gets heavier.
-              clamp01(wanted - i);
+              // The last ones in each block come in little by little as it gets heavier.
+              clamp01((amount - (1 - COMING) * (i / each)) / COMING);
+            const before = out.count;
             kind.draw(seed, t, at, near, out);
-            if (low && out.count > 0) out.data[(out.count - 1) * STRIDE + 3]! *= LOW_LARGER;
+            // One too faint to see isn't drawn.
+            if (low && out.count > before) out.data[before * STRIDE + 3]! *= LOW_LARGER;
           }
         }
   }
@@ -645,11 +657,13 @@ export function drawParticles(
   { ground, low }: { readonly ground: number | null; readonly low: boolean },
 ): void {
   out.count = 0;
-  for (const e of effects) drawEffect(e, low, out);
-  // Weather thins out evenly to fit in what the effects leave of the scene's 2,000.
-  const wanted = weather.reduce((sum, w) => sum + w.amount, 0) * WEATHER_MOST;
-  const room = Math.min(WEATHER_MOST, SCENE_MOST - out.count * (low ? LOW : 1));
-  const thinned = wanted > room ? Math.max(0, room) / wanted : 1;
+  let taken = 0;
+  for (const e of effects) taken += drawEffect(e, low, out);
+  // Weather thins out evenly to fit in what the effects leave of the scene's 2,000, with those
+  // on their way in or out.
+  const wanted = weather.reduce((sum, w) => sum + w.amount, 0);
+  const room = (1 - COMING) * (Math.max(0, SCENE_MOST - taken) / WEATHER_MOST);
+  const thinned = wanted > room ? room / wanted : 1;
   for (const w of weather)
     drawWeather({ ...w, amount: w.amount * thinned }, t, view, ground, low, out);
 }

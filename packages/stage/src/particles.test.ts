@@ -18,6 +18,7 @@ import {
   EFFECT_MOST,
   Particles,
   SCENE_MOST,
+  SHAPES,
   STRIDE,
   WEATHER_MOST,
   drawParticles,
@@ -238,11 +239,15 @@ describe('the weather', () => {
   });
 
   it.each(kinds)('%s: heavier is more of it, and at most 1,500, through any lens', (w) => {
-    for (const angle of [0.02, 0.2, 0.5, 1, 1.6, 2.3, 2.9]) {
+    for (const [angle, aspect] of [
+      ...[0.02, 0.2, 0.5, 1, 1.6, 2.3, 2.9, 3.12].map((a) => [a, 16 / 9] as const),
+      [0.35, 32 / 9] as const,
+      [1, 32 / 9] as const,
+    ]) {
       const count = (heaviness: number) => {
         const t = timeline();
         t.schedule([weather(w, heaviness)]);
-        return seen(t, 3, { view: { ...VIEW, position: v(0, 30, 0), angle } }).length;
+        return seen(t, 3, { view: { ...VIEW, position: v(0, 30, 0), angle, aspect } }).length;
       };
       const [none, light, heavy] = [count(0), count(0.3), count(1)];
       expect(none).toBe(0);
@@ -251,15 +256,27 @@ describe('the weather', () => {
     }
   });
 
-  it('is worked out quickly, whichever way a long lens looks', () => {
+  it.each([0.05, 1, 2.9, 3.12])('is worked out quickly through a lens of %s, turned', (angle) => {
     const t = timeline();
     t.schedule([weather('snow', 1)]);
     const rotation = mul(axisTurns(v(0, 1, 0), 0.125), axisTurns(v(1, 0, 0), 0.1));
-    const view = { ...VIEW, position: v(0, 90, 0), rotation, angle: 0.05 };
+    const view = { ...VIEW, position: v(0, 90, 0), rotation, angle };
     seen(t, 0, { view });
     const began = performance.now();
     for (let i = 0; i < 20; i++) seen(t, i, { view });
     expect((performance.now() - began) / 20).toBeLessThan(40);
+  });
+
+  it.each(kinds)('%s: is the same ones at low quality, each 1.6 times as large', (w) => {
+    const t = timeline();
+    t.schedule([effect('smoke', 0, 9, { repeat: true }), weather(w, 1)]);
+    const key = (p: number[]) => p.slice(0, 3).join();
+    for (let at = 1; at < 3; at += 0.1) {
+      const sizes = new Map(seen(t, at).map((p) => [key(p), p[3]!]));
+      const few = seen(t, at, { low: true });
+      expect(few.length).toBeGreaterThan(50);
+      for (const p of few) expect(p[3]! / sizes.get(key(p))!).toBeCloseTo(1.6, 3);
+    }
   });
 
   it('stays where it is in the scene when the camera moves', () => {
@@ -284,7 +301,9 @@ describe('the weather', () => {
     expect(amounts(2)['rain']).toBeCloseTo(0.5, 5);
     expect(amounts(2)['snow']).toBeCloseTo(0.5, 5);
     expect(amounts(3)).toEqual({ snow: 1 });
-    for (const at of [1.5, 2, 2.5]) expect(seen(t, at).length).toBeLessThanOrEqual(WEATHER_MOST);
+    // Those on their way in or out are a few more.
+    for (const at of [1.1, 1.5, 2, 2.5])
+      expect(seen(t, at).length).toBeLessThanOrEqual(WEATHER_MOST * 1.18);
   });
 
   it('gets heavier without starting again, and clears', () => {
@@ -307,9 +326,46 @@ describe('the weather', () => {
       ...Array.from({ length: 8 }, () => effect('splash', 0, 4, { repeat: true })),
     ]);
     const list = seen(t, 2);
-    expect(list.length).toBeLessThanOrEqual(SCENE_MOST);
+    for (let at = 0; at < 5; at += 0.05) expect(seen(t, at).length).toBeLessThan(SCENE_MOST);
     // Every effect it had room for is whole.
     expect(list.filter((p) => p[12] === 5).length).toBeGreaterThan(800);
+  });
+
+  it.each([false, true])('doesn’t flicker while effects crowd it (low: %s)', (low) => {
+    const t = timeline();
+    t.schedule([
+      weather('snow', 1),
+      ...Array.from({ length: 8 }, (_, i) => effect('splash', i / 4, 4, { repeat: true })),
+    ]);
+    const flake = SHAPES.indexOf('flake');
+    const tall = Math.tan(VIEW.angle / 2);
+    /** How solid each is, 0 to 1. It keeps its size, so that says which it is. */
+    const flakes = (at: number) => {
+      const all = new Map<number, { readonly solid: number; readonly shown: boolean }>();
+      for (const p of seen(t, at, { low })) {
+        if (p[12] !== flake) continue;
+        const [x, y, z] = [p[0]!, p[1]! - VIEW.position.y, p[2]! - VIEW.position.z];
+        // One past the picture's edge can come and go unseen, and one that lands is gone.
+        const inside = Math.abs(x) < tall * VIEW.aspect * z && Math.abs(y) < tall * z;
+        const shown = inside && p[1]! > 0.05;
+        all.set(p[3]!, { solid: p[11]!, shown });
+      }
+      return all;
+    };
+    let before = flakes(1);
+    let most = 0;
+    for (let at = 1 + 1 / 60; at < 4; at += 1 / 60) {
+      const now = flakes(at);
+      for (const [one, other] of [
+        [now, before],
+        [before, now],
+      ] as const)
+        for (const [n, { solid, shown }] of one)
+          if (shown) most = Math.max(most, Math.abs(solid - (other.get(n)?.solid ?? 0)));
+      before = now;
+    }
+    expect(before.size).toBeGreaterThan(0);
+    expect(most).toBeLessThan(0.3);
   });
 
   it('comes in little by little as it gets heavier', () => {
