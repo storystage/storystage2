@@ -24,8 +24,9 @@ For each model it:
    or of the half-width (`shoulderWidth`, `legWidth`);
 3. makes a skeleton with our joint names (spec 17, section 2a: VRM's humanoid bones), so the joint
    map reads it as it is, and the stage poses it as any humanoid resting in a T-pose;
-4. binds the mesh to it with Blender's automatic weights, and gives any corner those leave out to
-   its nearest bone. A part in `still` (`arms`, `legs`, `head`) keeps its bones but moves no mesh:
+4. binds the mesh to it with Blender's automatic weights. Those miss a surface cut into loose
+   pieces, as a glTF's often is, so any corner they leave out takes the weights of the same model
+   joined up, or else goes to its nearest bone. A part in `still` (`arms`, `legs`, `head`) keeps its bones but moves no mesh:
    a cloak that hides its arms shouldn't be pulled about by them;
 5. exports a binary glTF, and renders it at rest and posed (arms down, a step, the head turned),
    so a reviewer can see how the skin bends.
@@ -39,9 +40,11 @@ import os
 import sys
 import traceback
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.kdtree import KDTree
 
 # Our joint names (VRM 1.0 humanoid bones) and the parts `still` may name.
 PARTS = {
@@ -336,14 +339,60 @@ def make_skeleton(points, still):
     return rig
 
 
+def unweighted(body):
+    """The corners no bone moves yet."""
+    return [v.index for v in body.data.vertices if not any(g.weight > 0 for g in v.groups)]
+
+
+def welded_weights(body, rig, missed):
+    """Gives the corners Blender missed the weights of the same model with its split corners joined.
+
+    A glTF splits a corner wherever its colour or shading changes, which cuts the surface into loose
+    pieces, and Blender's weights need it whole. So a copy is joined up and bound, and each missed
+    corner takes the weights of the nearest corner of the copy that has some.
+    """
+    copy = body.copy()
+    copy.data = body.data.copy()
+    copy.parent = None
+    copy.modifiers.clear()
+    copy.vertex_groups.clear()
+    bpy.context.scene.collection.objects.link(copy)
+    mesh = bmesh.new()
+    mesh.from_mesh(copy.data)
+    size = max(v.co.z for v in mesh.verts) - min(v.co.z for v in mesh.verts)
+    bmesh.ops.remove_doubles(mesh, verts=mesh.verts, dist=size * 1e-4)
+    mesh.to_mesh(copy.data)
+    mesh.free()
+    select_only([copy, rig], active=rig)
+    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    names = {g.index: g.name for g in copy.vertex_groups}
+    given = [(v.co.copy(), [(names[g.group], g.weight) for g in v.groups if g.weight > 0]) for v in copy.data.vertices]
+    given = [(co, weights) for co, weights in given if weights]
+    bpy.data.objects.remove(copy)
+    if not given:
+        return
+    tree = KDTree(len(given))
+    for i, (co, _) in enumerate(given):
+        tree.insert(co, i)
+    tree.balance()
+    for i in missed:
+        _, nearest, _ = tree.find(body.data.vertices[i].co)
+        for name, weight in given[nearest][1]:
+            group = body.vertex_groups.get(name) or body.vertex_groups.new(name=name)
+            group.add([i], weight, "REPLACE")
+
+
 def bind(body, rig):
-    """Blender's automatic weights, then each corner they missed to its nearest moving bone."""
+    """Blender's automatic weights; then, for the corners they missed, those of the joined-up model;
+    then the nearest moving bone. Says how many each of the last two gave."""
     select_only([body, rig], active=rig)
     bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-    groups = {g.index: g for g in body.vertex_groups}
-    moving = [b for b in rig.data.bones if b.use_deform]
-    missed = [v.index for v in body.data.vertices if not any(g.weight > 0 for g in v.groups if g.group in groups)]
+    split = unweighted(body)
+    if split:
+        welded_weights(body, rig, split)
+    missed = unweighted(body)
     if missed:
+        moving = [b for b in rig.data.bones if b.use_deform]
         heads = np.array([b.head_local for b in moving])
         tails = np.array([b.tail_local for b in moving])
         co = np.array([body.data.vertices[i].co for i in missed])
@@ -353,7 +402,7 @@ def bind(body, rig):
         for i, b in zip(missed, nearest):
             group = body.vertex_groups.get(moving[b].name) or body.vertex_groups.new(name=moving[b].name)
             group.add([i], 1.0, "REPLACE")
-    return len(missed)
+    return len(split) - len(missed), len(missed)
 
 
 def export(body, rig, path):
@@ -453,7 +502,7 @@ def main():
                 None if "arms" in spec.get("still", []) else slanted_arms(surface(body)),
             )
             rig = make_skeleton(points, spec.get("still", []))
-            missed = bind(body, rig)
+            joined, missed = bind(body, rig)
             glb = os.path.join(models, f"{name}.glb")
             export(body, rig, glb)
             if draw:
@@ -467,6 +516,7 @@ def main():
                 "landmarks": {k: round(v, 3) for k, v in fractions.items()},
                 "how": how,
                 "still": spec.get("still", []),
+                "cornersJoined": joined,
                 "cornersNearestBone": missed,
                 "bytes": os.path.getsize(glb),
             }
