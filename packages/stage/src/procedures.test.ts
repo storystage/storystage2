@@ -150,6 +150,11 @@ const MODEL_CASES: Readonly<Record<string, Case>> = {
     args: { move: choice('BodyMove', 'chop') },
     check: (s) => close(where(s).position.x, 0),
   },
+  // Spec 21, 4.1: a puff takes half a second, and what it gave out drifts on after it.
+  makeEffect: {
+    args: { effect: choice('ParticleEffect', 'smoke') },
+    check: (s) => expect(s.time()).toBe(micros(0.5)),
+  },
   gesture: {
     args: { gesture: choice('Gesture', 'wave') },
     check: (s) => close(where(s).position.x, 0),
@@ -322,6 +327,12 @@ const SCENE_CASES: Readonly<Record<string, Case>> = {
     check: (s) => expect(sky(s).fromBelow).toBe('#ff0000'),
   },
   setFogDensity: { args: { density: 0.5 }, check: (s) => close(sky(s).fog, 0.5) },
+  // Spec 21, 4.2: the weather changes over the block's second.
+  setWeather: {
+    args: { weather: choice('Weather', 'rain') },
+    details: { heaviness: 1 },
+    check: (s) => expect(s.time()).toBe(micros(1)),
+  },
   getAtmosphereColor: { check: (_s, v) => expect(v).toEqual(choice('Color', 'black')) },
   getFromAboveLightColor: { check: (_s, v) => expect(v).toEqual(choice('Color', 'white')) },
   getFromBelowLightColor: { check: (_s, v) => expect(v).toEqual(choice('Color', 'black')) },

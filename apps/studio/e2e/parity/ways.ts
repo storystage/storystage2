@@ -88,10 +88,31 @@ export const tilesRow = (page: Page, id: string) =>
 export const tilesPaletteTile = (page: Page, words: string) =>
   page.locator('.pr-tiles').getByRole('option', { name: words, exact: true });
 
-/** Drags from `from` to just inside the bottom of `below`, where the drop line shows. */
+/**
+ * A drag's two ends are in the window. The mouse goes to a place on the page, not to an element,
+ * so an end below the window is missed without a word.
+ */
+function inWindow(page: Page, ends: Readonly<Record<string, number>>) {
+  const { height } = page.viewportSize()!;
+  for (const [end, y] of Object.entries(ends)) {
+    expect(y, `${end} is in the window`).toBeGreaterThanOrEqual(0);
+    expect(y, `${end} is in the window`).toBeLessThan(height);
+  }
+}
+
+/**
+ * Drags from `from` to just inside the bottom of `below`, where the drop line shows. `from` is
+ * scrolled to first, as a learner would: how far down the page it starts depends on how many
+ * blocks the palettes list.
+ */
 export async function tilesDragBelow(page: Page, from: Locator, below: Locator) {
+  await from.scrollIntoViewIfNeeded();
   const source = (await from.boundingBox())!;
   const row = (await below.boundingBox())!;
+  inWindow(page, {
+    'the tile to drag': source.y + 10,
+    'where it goes': row.y + row.height - 4,
+  });
   await page.mouse.move(source.x + 10, source.y + 10);
   await page.mouse.down();
   await page.mouse.move(source.x + 60, source.y + 20, { steps: 5 });
@@ -437,6 +458,10 @@ export async function dragOnto(page: Page, from: Locator, onto: Locator) {
   // Grabbed half its height in from its left, at its middle: a question is drawn rounded, so its
   // corner is outside it (S5). Dropped the same way onto the value.
   const grab = source.height / 2;
+  inWindow(page, {
+    'what is dragged': source.y + grab,
+    'where it goes': target.y + target.height / 2,
+  });
   await page.mouse.move(source.x + grab, source.y + grab);
   await page.mouse.down();
   await page.mouse.move(source.x + grab + 30, source.y + grab + 20, { steps: 5 });

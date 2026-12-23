@@ -2,6 +2,13 @@
 
 The versions of the `.storystage` file (`formatVersion` in `manifest.json`), newest first. The promise behind them is in `docs/spec/03-production-format.md`, section 1.2. The program inside has its own versions: `packages/ast/CHANGELOG.md`.
 
+## 1.13.0
+
+23 December 2026, with Story API 0.15.0 (S6's #1206; spec 21 section 8).
+
+- **It marks 0.15.0's blocks,** `makeEffect` ("make smoke") and `setWeather` ("change the weather to rain"). A build before 1.13.0 doesn't know them, so it opens the film to look at, not to edit.
+- **Migrating** changes nothing but the version.
+
 ## 1.12.0
 
 A scene can turn its shadows off (spec 21 section 3, WP26.3; the owner's choice of 23 Dec 2026 that every film has shadows, with S3 and S5). An older file opens, is migrated, and keeps its original.
