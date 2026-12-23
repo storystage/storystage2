@@ -169,8 +169,8 @@ importers:
         specifier: ^21.0.4
         version: 21.0.4
       mediabunny:
-        specifier: ^1.62.0
-        version: 1.62.0
+        specifier: 1.66.8
+        version: 1.66.8
       vite:
         specifier: ^8.3.7
         version: 8.3.7(@types/node@26.6.5)(yaml@2.9.1)
@@ -340,8 +340,8 @@ importers:
         specifier: workspace:*
         version: link:../story-api
       mediabunny:
-        specifier: ^1.62.0
-        version: 1.62.0
+        specifier: 1.66.8
+        version: 1.66.8
     devDependencies:
       '@storystage/ast':
         specifier: workspace:*

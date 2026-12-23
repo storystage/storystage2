@@ -19,7 +19,7 @@
     "@storystage/sound": "workspace:*",
     "@storystage/stage": "workspace:*",
     "@storystage/story-api": "workspace:*",
-    "mediabunny": "^1.62.0"
+    "mediabunny": "1.66.8"
   },
   "devDependencies": {
     "@storystage/ast": "workspace:*",
