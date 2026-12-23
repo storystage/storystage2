@@ -127,6 +127,20 @@ function withoutOperators(choices: readonly Choice[]): Choice[] {
 }
 
 /**
+ * The way to the value there now: its place in the menu, or its group's place and then its own
+ * ("chop" is in "work and tools"). One outside the groups comes first. Null if it isn't there.
+ */
+function wayTo(choices: readonly Choice[], words: string): readonly number[] | null {
+  const here = choices.findIndex((c) => c.value && c.words === words);
+  if (here >= 0) return [here];
+  for (const [i, c] of choices.entries()) {
+    const inside = c.choices ? wayTo(c.choices, words) : null;
+    if (inside) return [i, ...inside];
+  }
+  return null;
+}
+
+/**
  * A choice's picture, before its words. The words name the choice, so `alt` is empty, or a screen
  * reader would say them twice. It moves only while `playing`: a whole menu of moving pictures is
  * too much for some learners (WCAG 2.2.2). That follows the focus, which the pointer takes with it,
@@ -158,9 +172,21 @@ export function ValueMenu(props: ValueMenuProps) {
   }, [program, place, options, picks, maths]);
 
   // The value there now; for an empty slot, the one the cascade suggests (Alice's default).
-  const now = choices.findIndex((c) => c.value && c.words === props.current);
+  const suggested = choices.findIndex((c) => c.suggested);
   const chosen =
-    now >= 0 || props.current !== undefined ? now : choices.findIndex((c) => c.suggested);
+    props.current !== undefined
+      ? wayTo(choices, props.current)
+      : suggested >= 0
+        ? [suggested]
+        : null;
+  /** Marks the choice in one menu, or the group it's in, so the menu opens on it. */
+  const marked = (way: readonly number[] | null, path: string) =>
+    way
+      ? ({
+          selectionMode: 'single',
+          selectedKeys: [`${path}${way[0]}${way.length > 1 ? '-sub' : ''}`],
+        } as const)
+      : ({ selectionMode: 'none' } as const);
 
   const close = useCloseUnlessActed(props.onClose);
   const pick = (key: string) => {
@@ -177,9 +203,14 @@ export function ValueMenu(props: ValueMenuProps) {
     else if (choice?.pick) props.onPick?.(choice.pick);
   };
 
-  const items = (list: readonly Choice[], path: string): ReactNode[] =>
+  const items = (
+    list: readonly Choice[],
+    path: string,
+    way: readonly number[] | null,
+  ): ReactNode[] =>
     list.flatMap((c, i) => {
       const key = `${path}${i}`;
+      const inside = way && way.length > 1 && way[0] === i ? way.slice(1) : null;
       const item = (
         <MenuItem key={key} id={key} textValue={c.words} className="tl-menu-item">
           {({ isFocused, isPressed }) => (
@@ -200,8 +231,12 @@ export function ValueMenu(props: ValueMenuProps) {
             {named}
           </MenuItem>
           <Popover className="tl-popover" style={tileVariables()} aria-label={named}>
-            <Menu aria-label={named} onAction={(k) => pick(String(k))}>
-              {items(c.choices, `${key}.`)}
+            <Menu
+              aria-label={named}
+              {...marked(inside, `${key}.`)}
+              onAction={(k) => pick(String(k))}
+            >
+              {items(c.choices, `${key}.`, inside)}
             </Menu>
           </Popover>
         </SubmenuTrigger>
@@ -213,12 +248,11 @@ export function ValueMenu(props: ValueMenuProps) {
     <Popover triggerRef={anchorRef} {...popoverProps(close.closed)} aria-label={props.label}>
       <Menu
         aria-label={props.label}
-        autoFocus={chosen >= 0 ? true : 'first'}
-        selectionMode={chosen >= 0 ? 'single' : 'none'}
-        selectedKeys={chosen >= 0 ? [String(chosen)] : []}
+        autoFocus={chosen ? true : 'first'}
+        {...marked(chosen, '')}
         onAction={(k) => pick(String(k))}
       >
-        {items(choices, '')}
+        {items(choices, '', chosen)}
         {choices.length === 0 ? (
           // Nothing to choose: say why, rather than open an empty menu (7.17).
           <MenuItem id="nothing" isDisabled className="tl-menu-item tl-menu-note">

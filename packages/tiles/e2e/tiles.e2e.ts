@@ -224,6 +224,27 @@ test('choosing a value from its menu, with axe finding nothing while it is open'
   await expect(item(page, 'cat move backward 1 how long 2 add detail')).toBeVisible();
 });
 
+test('a move’s menu opens on the group it’s in, and its own menu on the move', async ({ page }) => {
+  await open(page);
+  await chooseObject(page, 'cat');
+  await page.getByRole('option', { name: 'cat ???', exact: true }).click();
+  const menu = page.getByRole('menu', { name: 'move', exact: true });
+  await menu.getByRole('menuitem', { name: 'work and tools' }).click();
+  await page.getByRole('menuitem', { name: 'saw', exact: true }).click();
+
+  const pill = page.locator('.tl-pill', { hasText: /^saw/ });
+  await pill.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu.getByRole('menuitem', { name: 'work and tools' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  const saw = page.getByRole('menuitemradio', { name: 'saw' });
+  await expect(saw).toBeFocused();
+  await expect(saw).toBeChecked();
+  expect(await seriousWithMenuOpen(page)).toEqual([]);
+  // Nothing outside the group is marked but the group itself.
+  await expect(page.locator('.tl-menu-item[data-selected]')).toHaveCount(2);
+});
+
 test('a typed number is checked before it goes in', async ({ page }) => {
   await open(page);
   await page.locator('[data-key="movest"] .tl-pill', { hasText: /^1$/ }).click();
