@@ -7,14 +7,14 @@ export default defineConfig({
   testMatch: '*.e2e.ts',
   workers: 1,
   reporter: 'list',
-  use: { baseURL: 'http://localhost:4190' },
+  use: { baseURL: 'http://localhost:4185' },
   projects: [
     { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
     command: 'pnpm build && pnpm exec vite preview',
-    url: 'http://localhost:4190',
+    url: 'http://localhost:4185',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
