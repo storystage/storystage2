@@ -74,7 +74,7 @@ A production can also be shown **in AR as a play**: on a table or life-size, wit
 2. **No live API key in CI or in chat.** Prompter tests use a fake Claude server with recorded responses. Live runs are done by the owner on their own machine.
 3. **Low-end devices first.** Every WP that touches rendering, speech or memory is checked against a 4 GB Chromebook and a non-Pro iPad from the last few years (WP1 picks the reference devices).
 4. **Children's data:** UK GDPR and the ICO Children's code (15 standards) apply to a service likely to be used by children. Privacy by default: no analytics, no accounts, no StoryStage server.
-5. **Licences:** permissive dependencies preferred (MIT, BSD, Apache-2.0). File-level copyleft (MPL-2.0) is acceptable unmodified. GPL is acceptable only for build tools whose output we ship (for example Blender used offline), never linked into the app. One LGPL exception: the AAC encoder, in the browser version only (0094). Every dependency is recorded in `NOTICE` with its licence.
+5. **Licences:** permissive dependencies preferred (MIT, BSD, Apache-2.0). File-level copyleft (MPL-2.0) is acceptable unmodified; one adapted file is allowed, `packages/export/src/encoder/aac-fallback.ts` (0094). GPL is acceptable only for build tools whose output we ship (for example Blender used offline), never linked into the app. One LGPL exception: the AAC encoder, in the browser version only (0094). Every dependency is recorded in `NOTICE` with its licence.
 6. **Accessibility:** WCAG 2.2 AA for every StoryStage-built screen. Full keyboard paths through all three tabs. Captions for all speech.
 
 ## 4. Repository and stack
