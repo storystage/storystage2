@@ -34,11 +34,14 @@ const loop = (looks: readonly Asked[], every: number, until: number, lasting = 0
   );
 
 const FRAME = 1 / 120;
+/** The light a screen gives out for a value it's sent (WCAG's relative luminance). */
+const light = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
 /** What's drawn, as numbers from 0 to 1. */
 function drawn(timeline: Timeline, t: number): number[] {
   timeline.seek(micros(t));
   const { atmosphere, fromAbove, fromBelow, fog } = timeline.sky();
   const parts = [atmosphere, fromAbove, fromBelow].flatMap(({ r, g, b }) => [
+    0.2126 * light(r) + 0.7152 * light(g) + 0.0722 * light(b),
     0.2126 * r + 0.7152 * g + 0.0722 * b,
     Math.max(0, r - g - b),
   ]);
@@ -69,6 +72,7 @@ function mostTurns(timeline: Timeline, until: number): number {
 }
 
 const white: Asked = { kind: 'atmosphere', colour: '#ffffff' };
+const sky = (colour: string): Asked => ({ kind: 'atmosphere', colour });
 const black: Asked = { kind: 'atmosphere', colour: '#000000' };
 const lit: Asked = { kind: 'light', from: 'above', colour: '#ffffff' };
 const unlit: Asked = { kind: 'light', from: 'above', colour: '#000000' };
@@ -130,6 +134,12 @@ describe('the limit on flashing (#1172)', () => {
         4,
       ),
     ],
+    // Alike in the values a screen is sent, and far apart in the light it gives out.
+    ['green and grey', loop([sky('#00ff00'), sky('#b6b6b6')], 0.05, 4)],
+    ['cyan and grey', loop([sky('#00ffff'), sky('#c9c9c9')], 0.05, 4)],
+    ['magenta and grey', loop([sky('#ff00ff'), sky('#494949')], 0.05, 4)],
+    ['near whites', loop([sky('#f4f4f4'), sky('#e2e2e2')], 0.05, 4)],
+    ['a first change in two steps', [ask(900, 0, white), ...loop([sky('#606060'), black], 0.1, 4)]],
     ['sky and light by turns', loop([white, lit, black, unlit], 0.03, 4)],
   ];
   it.each(flashing)('holds a loop of %s to three flashes in any second', (_, commands) => {

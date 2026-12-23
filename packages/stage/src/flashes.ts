@@ -42,20 +42,32 @@ const SECOND = 1_000_000;
 /** How often a gradual change is looked at. */
 const STEP = Math.round(SECOND / 120);
 /**
- * The least change that counts as a swing, of values from 0 to 1 as a screen is sent them. It's at
- * least as strict as WCAG's tenth of a screen's light, which falls between 0.05 and 0.35 of these.
+ * The least change that counts as a swing, of a measure from 0 to 1. WCAG's is a tenth of a
+ * screen's light, which is at least 0.044 of the values a screen is sent (near white, where they
+ * tell most). This is under half that, as two looks can change together.
  */
-const SWING = 0.05;
+const SWING = 0.02;
 /** A change this big is a swing to anyone, however dark or light it is: the other end of WCAG's tenth. */
 const PLAIN = 0.35;
+/** A change at once this big is seen, even one that goes on the same way as the last. */
+const JUMP = 0.1;
 
 const PARTS: readonly LookPart[] = ['atmosphere', 'fromAbove', 'fromBelow', 'fog', 'fade'];
 
-/** What an eye sees swing: brightness, and strong red, which WCAG counts apart. */
+/** The light a screen gives out for a value it's sent, each 0 to 1 (the sRGB curve). */
+const light = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+const brightness = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/**
+ * What an eye sees swing in a look: its brightness as WCAG counts it (relative luminance), strong
+ * red, which WCAG counts apart, and its brightness as a screen is sent it, which tells dark
+ * colours apart better. Two colours can be alike in one of these and far apart in another (S4's
+ * review: #00ff00 and #b6b6b6).
+ */
 function measures(look: Colour | number): readonly number[] {
   if (typeof look === 'number') return [look];
   const { r, g, b } = look;
-  return [0.2126 * r + 0.7152 * g + 0.0722 * b, Math.max(0, r - g - b)];
+  return [brightness(light(r), light(g), light(b)), brightness(r, g, b), Math.max(0, r - g - b)];
 }
 
 /** How far a measure last went, and which way it was going: 0 before it has moved. */
@@ -67,18 +79,23 @@ interface Going {
   readonly counted: Micros;
 }
 
-/** Whether going to `to` is a swing: a first move, or a turn back. */
-function swings({ furthest, way }: Going, to: number): boolean {
+/** Whether going to `to` at `t` is a swing: a first move, a turn back, or a late jump further on. */
+function swings({ furthest, way, counted }: Going, to: number, t: Micros): boolean {
   const by = to - furthest;
-  return Math.abs(by) >= SWING - 1e-9 && Math.sign(by) !== way;
+  if (Math.abs(by) < SWING - 1e-9) return false;
+  return Math.sign(by) !== way || (Math.abs(by) >= JUMP && counted + SECOND <= t);
 }
 
-/** The measure at `to` at `t`. A gradual swing is counted once it's plain, not as it begins. */
+/**
+ * The measure at `to` at `t`. A gradual swing is counted once it's plain, not as it begins, and
+ * one made of jumps the same way at its last jump.
+ */
 function onwards(was: Going, to: number, t: Micros): Going {
-  if (swings(was, to))
-    return { furthest: to, way: to > was.furthest ? 1 : -1, from: was.furthest, counted: t };
-  if ((to - was.furthest) * was.way <= 0) return was;
-  const plain = Math.abs(was.furthest - was.from) >= PLAIN;
+  const by = to - was.furthest;
+  if (swings(was, to, t))
+    return { furthest: to, way: by > 0 ? 1 : -1, from: was.furthest, counted: t };
+  if (by * was.way <= 0) return was;
+  const plain = Math.abs(was.furthest - was.from) >= PLAIN && Math.abs(by) < JUMP;
   return { ...was, furthest: to, counted: plain ? was.counted : t };
 }
 
@@ -204,7 +221,7 @@ export class FlashLimit {
         const before = this.last.shown[part];
         const look = this.asked(part, t);
         const to = measures(look);
-        const swing = before.going.some((g, i) => swings(g, to[i]!));
+        const swing = before.going.some((g, i) => swings(g, to[i]!, t));
         if (swing && !free) return [part, { ...before, held: true }];
         // Several looks that swing at one moment are one swing to the eye.
         swung ||= swing;

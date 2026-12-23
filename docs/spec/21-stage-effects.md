@@ -170,7 +170,7 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 | Question | Who |
 |---|---|
 | Music and captions while a scene waits for a last puff (4.1)                              | S2 |
-| Several lamps taking turns to flash | S3, in 26.5 |
+| Several lamps taking turns to flash, and lamps or looks flashing together with the scene's own blocks: one count for all of them would settle it | S3, in 26.5 |
 | Shadows inside a building from the Set section, and of a half-faded model | S3, in 26.3 |
 | The shadow light's angle, and how dark a shadow is | S3, then the owner's look |
 | Which `low` versions the Chromebook needs | S3, once timed |
