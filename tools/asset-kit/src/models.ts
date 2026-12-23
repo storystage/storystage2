@@ -28,7 +28,15 @@ import type { BackstageItem } from '@storystage/backstage';
 import { countTriangles } from '@storystage/backstage/optimize';
 import { meshFromDocument, renderThumbnail, type Picture } from '@storystage/sketches';
 import { backstageId } from '@storystage/story-api';
-import { canDecode, decodePicture, encodePng, fitted } from './pixels.ts';
+import {
+  canDecode,
+  cropped,
+  decodePicture,
+  encodePng,
+  fitted,
+  resized,
+  type Pixels,
+} from './pixels.ts';
 
 /** What a teacher says about a model, as the kit's list has it. */
 export interface ModelEntry {
@@ -321,6 +329,50 @@ export async function views(glb: Uint8Array): Promise<Uint8Array> {
       }
   });
   return encodePng({ width: w, height: h, data: out });
+}
+
+/** A picture cut to what's in it, or null if nothing is. */
+function trimmed(p: Picture): Pixels | null {
+  let [x0, y0, x1, y1] = [p.width, p.height, -1, -1];
+  for (let y = 0; y < p.height; y++)
+    for (let x = 0; x < p.width; x++)
+      if (p.data[(y * p.width + x) * 4 + 3]! > 8) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+  const whole = { width: p.width, height: p.height, data: new Uint8Array(p.data) };
+  return x1 < 0 ? null : cropped(whole, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+}
+
+/**
+ * For the contact sheet: a large three-quarter view, three small ones, and one cut out to stand
+ * beside a child. That one is the side where a model is longer than it's wide, as a boat is.
+ */
+export async function portraits(glb: Uint8Array, long: boolean) {
+  const mesh = meshFromDocument(await (await io()).readBinary(glb));
+  const draw = (facing: 'front' | 'threeQuarter' | 'side' | 'back', size: number) =>
+    renderThumbnail(mesh, {
+      facing,
+      size,
+      decodeImage: tools.decodeImage!,
+      elevation: facing === 'threeQuarter' ? 20 : 0,
+    });
+  const [main, front, side, back] = await Promise.all([
+    draw('threeQuarter', 360),
+    draw('front', 320),
+    draw('side', 320),
+    draw('back', 120),
+  ]);
+  const small = { width: 360, height: 120, data: new Uint8Array(360 * 120 * 4) };
+  const bytes = (p: Picture): Pixels => ({ ...p, data: new Uint8Array(p.data) });
+  [resized(bytes(front), 120, 120), resized(bytes(side), 120, 120), bytes(back)].forEach((p, n) => {
+    for (let y = 0; y < 120; y++)
+      small.data.set(p.data.subarray(y * 480, (y + 1) * 480), (y * 360 + n * 120) * 4);
+  });
+  const cut = trimmed(long ? side : front);
+  return { main: encodePng(bytes(main)), others: encodePng(small), outline: cut && encodePng(cut) };
 }
 
 /** The models in one file, checked by opening it the way StoryStage does. */

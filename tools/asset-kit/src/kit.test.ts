@@ -24,7 +24,7 @@ const file = (name: string) => join(at, 'in', name);
 const out = (name: string) => join(at, 'out', name);
 let built: Built;
 
-/** Just enough of Backstage's list to search. */
+/** Just enough of Backstage to search, and to show on a contact sheet. */
 const item = (displayName: string, description: string) => ({
   displayName,
   description,
@@ -32,6 +32,9 @@ const item = (displayName: string, description: string) => ({
   class: 'Prop',
   themes: [],
   joints: null,
+  defaultSize: { height: 2 },
+  credit: `${displayName} by Example (CC0)`,
+  files: { thumbnail: 'picture.webp' },
 });
 const BACKSTAGE = {
   items: [item('River bank', 'a grassy bank'), item('Lamp post', 'a street lamp')],
@@ -50,6 +53,7 @@ beforeAll(async () => {
   mkdirSync(join(at, 'in'));
   mkdirSync(join(at, 'backstage'));
   writeFileSync(join(at, 'backstage/backstage.json'), JSON.stringify(BACKSTAGE));
+  writeFileSync(join(at, 'backstage/picture.webp'), webp(256, 256));
   built = await buildKit(plugin, { folder: join(at, 'backstage'), commit: 'abcdef0123' });
   for (const [name, bytes] of Object.entries(DOCS)) writeFileSync(file(`${name}.docx`), bytes);
   const crayon = drawing();
@@ -239,6 +243,85 @@ test('a pack: nothing until everything is right, then everything', () => {
     'The Lost Kite.fountain',
     'What to do in StoryStage.html',
   ]);
+});
+
+describe('a contact sheet', () => {
+  const list = () => join(at, 'in/compare.json');
+  const sheet = () => readFileSync(join(at, 'sheet', 'Choose for The seaside.html'), 'utf8');
+  let made: ReturnType<typeof kit>;
+  beforeAll(() => {
+    writeFileSync(file('broken.glb'), 'not a model');
+    const page = 'https://example.org/1';
+    const needs = [
+      {
+        need: 'A sea monster',
+        why: 'Scene 2',
+        options: [
+          { file: 'crayon.jpg', name: 'Green one', licence: 'own-work', height: 1.4 },
+          {
+            file: 'broken.glb',
+            name: 'A <script>bad</script> one',
+            kind: 'prop',
+            licence: 'CC0',
+            page,
+          },
+          { backstage: 'lamp post' },
+          { backstage: 'Lamp' },
+        ],
+      },
+      {
+        need: 'A hum',
+        options: [
+          { file: 'hum.wav', name: 'Hum', licence: 'not-sure', page },
+          { file: 'hum.wav', name: 'Bad page', licence: 'CC0', page: 'javascript:alert(1)' },
+        ],
+      },
+    ];
+    writeFileSync(list(), JSON.stringify({ topic: 'The seaside', needs }));
+    made = kit('compare', list(), '--out', join(at, 'sheet'));
+  });
+
+  test('shows every option with its picture or sound, its size and its licence', () => {
+    expect(made.code, made.said).toBe(0);
+    expect(made.said).toMatch(/A1 Green one: Made it myself; 1\.4 m tall/);
+    expect(made.said).toMatch(/A3 Lamp post: already in StoryStage/);
+    const html = sheet();
+    expect(html.match(/<li class="card/g)).toHaveLength(6);
+    expect(html).toMatch(/<audio [^>]*src="data:audio\/wav;base64,/);
+    expect(html).toMatch(/src="data:image\/webp;base64,/);
+    expect(html).toMatch(/A1 is 1\.4 m tall, beside a child of 1\.2 m/);
+    expect(html).toMatch(/<b>A3<\/b> is 2\.0 m tall/);
+    expect(html).toMatch(/must stay in school/);
+  });
+  test('has a tick box and a notes box for each, but no tick for what can’t be used', () => {
+    const html = sheet();
+    for (const code of ['A1', 'A2', 'A3', 'A4', 'B1', 'B2'])
+      expect(html).toContain(`data-note="${code}"`);
+    expect([...html.matchAll(/type="checkbox" data-code="(\w+)"/g)].map((m) => m[1])).toEqual([
+      'A1',
+      'A3',
+      'B1',
+    ]);
+    expect(made.said).toMatch(/A2 .*CAN'T BE USED\. This file is damaged/);
+    expect(made.said).toMatch(/A4 .*nothing called exactly/);
+  });
+  test('works with no internet, and takes nothing it was given as code', () => {
+    const html = sheet();
+    expect(html).toMatch(/Content-Security-Policy" content="default-src 'none'/);
+    expect(html).not.toMatch(/<script>bad/);
+    expect(html).not.toMatch(/href="javascript/i);
+    expect(html).not.toMatch(/ src="(?!data:)/);
+  });
+  test('the ticked ones become the list to pack, and pack', () => {
+    const { code, said } = kit('pick', list(), 'a1', 'A3', '--out', join(at, 'sheet'));
+    expect(code, said).toBe(0);
+    expect(said).toMatch(/nothing to import\n {2}- lamp post/);
+    expect(said).toMatch(/nothing chosen\n {2}- B\. A hum/);
+    const packed = kit('pack', join(at, 'sheet', 'The seaside list.json'));
+    expect(packed.code, packed.said).toBe(0);
+    expect(packed.said).toMatch(/1 model, opened and checked/);
+    expect(kit('pick', list(), 'A9').said).toMatch(/There's no A9/);
+  });
 });
 
 test('what Backstage has, by other words for it too', () => {

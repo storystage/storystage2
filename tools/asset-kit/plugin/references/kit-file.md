@@ -1,5 +1,7 @@
 # The pack's list
 
+After a contact sheet, `pick` writes this file from what was ticked (`choose-assets`).
+
 `pack` reads one JSON file. Write it beside the assets, in UTF-8. Paths are from the file's own folder. Leave out what isn't needed.
 
 ```json

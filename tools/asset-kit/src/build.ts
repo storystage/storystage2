@@ -26,6 +26,8 @@ export function shelfList(b: BackstageManifest, commit: string): Shelf {
       d: i.description ?? '',
       t: i.themes.join(' '),
       m: Array.isArray(i.joints) ? 1 : 0,
+      ...(i.section === 'backdrops' ? {} : { h: i.defaultSize.height }),
+      r: i.credit,
     })),
     sounds: sounds.map((s) => ({
       n: s.displayName,
@@ -102,6 +104,17 @@ export async function buildKit(
   writeFileSync(join(out, 'THIRD-PARTY-NOTICES.txt'), notices([...folders]));
   if (backstage) {
     const manifest = json(join(backstage.folder, 'backstage.json')) as BackstageManifest;
+    writeFileSync(
+      join(tools, 'backstage-pictures.json'),
+      JSON.stringify(
+        Object.fromEntries(
+          manifest.items.map((item) => [
+            `${item.section}/${item.displayName}`,
+            readFileSync(join(backstage.folder, item.files.thumbnail)).toString('base64'),
+          ]),
+        ),
+      ),
+    );
     writeFileSync(
       join(tools, 'backstage-list.json'),
       JSON.stringify(shelfList(manifest, backstage.commit)),

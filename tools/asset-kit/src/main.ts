@@ -38,6 +38,7 @@ import {
   MODEL_PACK_EXTENSION,
   licenceAnswers,
   pack,
+  portraits,
   tryModel,
   views,
   type ModelEntry,
@@ -45,6 +46,7 @@ import {
 } from './models.ts';
 import { convertSound, hasFfmpeg, trySound } from './sounds.ts';
 import { search, type Shelf } from './backstage.ts';
+import { contactHtml, type ContactNeed, type ContactOption } from './contact.ts';
 import { sheetHtml, type SheetSound } from './sheet.ts';
 import { SOUND_LICENCE_PROBLEMS, SOUND_LIMITS } from '@storystage/production';
 import { captureLicence } from '@storystage/backstage';
@@ -61,6 +63,8 @@ const HELP = `StoryStage's asset kit
                                                          tries a model, and draws it from four sides
   sound <file> [--out folder] [--start 0.2] [--end 3] [--even] [--music] [--licence "CC0"]
                                                          checks a sound; converts it if asked
+  compare <compare.json> [--out folder]                  a contact sheet to choose from, with ticks and notes
+  pick <compare.json> A2 B1 [--out folder]               the chosen ones, as a list for pack
   pack <kit.json> [--out folder]                         everything for one lesson, ready to open`;
 
 class Told extends Error {}
@@ -537,24 +541,39 @@ function soundCommand(
 
 // ---- Everything for one lesson -----------------------------------------------------------------
 
+type KitModel = ModelEntry & {
+  file?: string;
+  as?: string;
+  width?: number;
+  cut?: string;
+  crop?: string;
+};
+interface KitSound {
+  file: string;
+  name: string;
+  licence: string;
+  version?: string;
+  page?: string;
+  maker?: string;
+}
 interface Kit {
   topic: string;
   script?: string;
-  models?: (ModelEntry & {
-    file?: string;
-    as?: string;
-    width?: number;
-    cut?: string;
-    crop?: string;
-  })[];
-  sounds?: {
-    file: string;
-    name: string;
-    licence: string;
-    version?: string;
-    page?: string;
-    maker?: string;
-  }[];
+  models?: KitModel[];
+  sounds?: KitSound[];
+}
+
+/** One of the JSON files that say what to pack or compare. */
+function readList<T extends { topic: string }>(path: string): T {
+  let made: T;
+  try {
+    made = JSON.parse(new TextDecoder().decode(read(path))) as T;
+  } catch (e) {
+    if (e instanceof Told) throw e;
+    return tell(`${basename(path)} isn't written properly: ${(e as Error).message}`);
+  }
+  if (!made.topic?.trim()) tell('The list needs a "topic", such as "The river".');
+  return made;
 }
 
 const LICENCE_WORDS: Record<string, string> = {
@@ -562,15 +581,63 @@ const LICENCE_WORDS: Record<string, string> = {
   'not-sure': 'Not sure',
 };
 
-async function packCommand(path: string, out?: string) {
-  let kit: Kit;
-  try {
-    kit = JSON.parse(new TextDecoder().decode(read(path))) as Kit;
-  } catch (e) {
-    if (e instanceof Told) throw e;
-    return tell(`${basename(path)} isn't written properly: ${(e as Error).message}`);
+/** A model or a picture from a list, tried as StoryStage would. */
+async function prepareModel(m: KitModel, here: string, taken: ReadonlySet<string>) {
+  const files = m.files ?? (m.file ? [m.file] : []);
+  if (!m.name?.trim()) tell('It needs a name.');
+  if (!files.length) tell('It needs its files.');
+  const entry: ModelEntry = { ...m, files, licence: m.licence ?? '' };
+  const look: string[] = [];
+  let parts: Map<string, Uint8Array>;
+  let cut: Uint8Array | null = null;
+  if (files.length === 1 && /\.(png|jpe?g)$/i.test(files[0]!)) {
+    // A drawing or a picture: its model is made here.
+    const drawn = await pictureModel(resolve(here, files[0]!), m);
+    parts = new Map([['model.glb', drawn.made.glb]]);
+    entry.kind ??= drawn.shape === 'wall' ? 'set' : 'prop';
+    delete entry.height; // it's that size already
+    look.push(...drawn.warnings);
+    if (drawn.cut) cut = encodePng(onBlue(drawn.picture));
+  } else parts = modelFiles(files.map((f) => resolve(here, f)));
+  const tried = await tryModel(parts, entry, taken);
+  look.push(...tried.advice);
+  return { entry, tried, look, cut };
+}
+
+/** A sound from a list, whole, and converted only where StoryStage can't read its kind. */
+function prepareSound(x: KitSound, here: string) {
+  if (!x.name?.trim()) tell('It needs a name.');
+  if ([...x.name].length > SOUND_LIMITS.label)
+    tell(`Its name is over ${SOUND_LIMITS.label} characters.`);
+  const from = resolve(here, x.file);
+  let bytes = read(from);
+  let tried = trySound(bytes);
+  if (!tried.type && OTHER_SOUND.test(from) && hasFfmpeg()) {
+    const to = join(mkdtempSync(join(tmpdir(), 'storystage-')), 'sound.mp3');
+    convertSound(from, to, {});
+    bytes = read(to);
+    rmSync(dirname(to), { recursive: true });
+    tried = trySound(bytes);
   }
-  if (!kit.topic?.trim()) tell('The list needs a "topic", such as "The river".');
+  if (!tried.ok) tell(tried.problems.join(' '));
+  const answers = licenceAnswers({ ...x, licence: x.licence ?? '' });
+  const licence = captureLicence(x.name, answers, false);
+  return {
+    problems: licence.ok ? [] : licence.problems.map((p) => SOUND_LICENCE_PROBLEMS[p]),
+    bytes,
+    type: tried.type!,
+    length: tried.length,
+    advice: tried.advice,
+    stays: answers.choice === 'not-sure' || answers.choice === 'CC BY-NC',
+    licenceWords:
+      LICENCE_WORDS[answers.choice] ??
+      (answers.version ? `${answers.choice}, version ${answers.version}` : answers.choice),
+  };
+}
+const OTHER_SOUND = /\.(ogg|oga|opus|flac|aiff?|wma)$/i;
+
+async function packCommand(path: string, out?: string) {
+  const kit = readList<Kit>(path);
   const here = dirname(resolve(path));
   const topic = safeName(kit.topic);
   const folder = out ?? join(here, `${topic} for StoryStage`);
@@ -582,30 +649,16 @@ async function packCommand(path: string, out?: string) {
   const cuts: [string, Uint8Array][] = [];
   const names = new Set<string>();
   for (const m of kit.models ?? []) {
-    const files = m.files ?? (m.file ? [m.file] : []);
-    const label = m.name || files[0] || 'A model';
+    const label = m.name || m.file || m.files?.[0] || 'A model';
     try {
-      if (!m.name?.trim()) tell('It needs a name.');
-      if (!files.length) tell('It needs its files.');
-      if (names.has(m.name.toLowerCase())) tell('Another model in this list has the same name.');
+      if (names.has(m.name?.toLowerCase())) tell('Another model in this list has the same name.');
+      const { entry, tried, look, cut } = await prepareModel(m, here, taken);
       names.add(m.name.toLowerCase());
-      let parts: Map<string, Uint8Array>;
-      const entry: ModelEntry = { ...m, files, licence: m.licence ?? '' };
-      const look: string[] = [];
-      if (files.length === 1 && /\.(png|jpe?g)$/i.test(files[0]!)) {
-        // A drawing or a picture: its model is made here.
-        const drawn = await pictureModel(resolve(here, files[0]!), m);
-        parts = new Map([['model.glb', drawn.made.glb]]);
-        entry.kind ??= drawn.shape === 'wall' ? 'set' : 'prop';
-        delete entry.height; // it's that size already
-        look.push(...drawn.warnings);
-        if (drawn.cut) cuts.push([m.name, encodePng(onBlue(drawn.picture))]);
-      } else parts = modelFiles(files.map((f) => resolve(here, f)));
-      const tried = await tryModel(parts, entry, taken);
+      if (cut) cuts.push([m.name, cut]);
       if (!tried.ok) problems.push(...tried.problems.map((p) => `${label}: ${p}`));
       else {
         taken.add(tried.item!.id);
-        models.push({ entry, tried, look: [...look, ...tried.advice] });
+        models.push({ entry, tried, look });
         if (tried.importReport!.staysInClass) stays.push(m.name);
       }
     } catch (e) {
@@ -618,41 +671,21 @@ async function packCommand(path: string, out?: string) {
   const used = new Set<string>();
   for (const x of kit.sounds ?? []) {
     try {
-      if (!x.name?.trim()) tell('It needs a name.');
-      if ([...x.name].length > SOUND_LIMITS.label)
-        tell(`Its name is over ${SOUND_LIMITS.label} characters.`);
-      const from = resolve(here, x.file);
-      let bytes = read(from);
-      let tried = trySound(bytes);
-      if (!tried.type && /\.(ogg|oga|opus|flac|aiff?|wma)$/i.test(from) && hasFfmpeg()) {
-        // Another kind of sound file, whole and only converted.
-        const to = join(mkdtempSync(join(tmpdir(), 'storystage-')), 'sound.mp3');
-        convertSound(from, to, {});
-        bytes = read(to);
-        rmSync(dirname(to), { recursive: true });
-        tried = trySound(bytes);
-      }
-      if (!tried.ok) tell(tried.problems.join(' '));
-      const answers = licenceAnswers({ ...x, licence: x.licence ?? '' });
-      const licence = captureLicence(x.name, answers, false);
-      if (!licence.ok)
-        return void problems.push(
-          ...licence.problems.map((p) => `${x.name}: ${SOUND_LICENCE_PROBLEMS[p]}`),
-        );
-      total += bytes.length;
-      let file = `${safeName(x.name)}.${tried.type}`;
+      const made = prepareSound(x, here);
+      problems.push(...made.problems.map((p) => `${x.name}: ${p}`));
+      if (made.problems.length) continue;
+      total += made.bytes.length;
+      let file = `${safeName(x.name)}.${made.type}`;
       for (let n = 2; used.has(file.toLowerCase()); n++)
-        file = `${safeName(x.name)} ${n}.${tried.type}`;
+        file = `${safeName(x.name)} ${n}.${made.type}`;
       used.add(file.toLowerCase());
-      if (answers.choice === 'not-sure' || answers.choice === 'CC BY-NC') stays.push(x.name);
+      if (made.stays) stays.push(x.name);
       sounds.push({
-        bytes,
+        bytes: made.bytes,
         file,
         name: x.name,
-        length: tried.length,
-        licenceWords:
-          LICENCE_WORDS[answers.choice] ??
-          (answers.version ? `${answers.choice}, version ${answers.version}` : answers.choice),
+        length: made.length,
+        licenceWords: made.licenceWords,
         ...(x.page ? { page: x.page } : {}),
         ...(x.maker ? { maker: x.maker } : {}),
       });
@@ -723,9 +756,8 @@ async function packCommand(path: string, out?: string) {
     };
   }
   const four = await Promise.all(models.map((m) => views(m.tried.glb!)));
-  const pictures = four.map(
-    (v) =>
-      `data:image/png;base64,${Buffer.from(encodePng(cropped(decodePicture(v), 336, 8, 320, 320))).toString('base64')}`,
+  const pictures = four.map((v) =>
+    dataUrl('image/png', encodePng(cropped(decodePicture(v), 336, 8, 320, 320))),
   );
   const checks = join(here, `${topic} (pictures to check)`);
   models.forEach((m, i) => save(checks, `${safeName(m.entry.name)} (views).png`, four[i]!));
@@ -780,21 +812,220 @@ async function packCommand(path: string, out?: string) {
 const sizeWords = (m: TriedModel) =>
   `${m.size!.height.toFixed(1)} m tall, ${m.size!.width.toFixed(1)} m wide`;
 
+// ---- Choosing ----------------------------------------------------------------------------------
+
+/** An option is an entry as `pack` takes it, or something StoryStage has, by its name there. */
+type Choice = Partial<KitModel> & Partial<KitSound> & { backstage?: string; section?: string };
+interface Comparison {
+  topic: string;
+  needs: { need: string; why?: string; options: Choice[] }[];
+}
+const dataUrl = (type: string, bytes: Uint8Array) =>
+  `data:${type};base64,${Buffer.from(bytes).toString('base64')}`;
+const SOUND_TYPES = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4' } as const;
+const isSound = (c: Choice) =>
+  /\.(mp3|wav|m4a)$/i.test(c.file ?? '') || OTHER_SOUND.test(c.file ?? '');
+/** The most sound a page carries for one option. Longer music is played from its own file. */
+const PAGE_SOUND = 6 * 1024 * 1024;
+
+/** A1, A2, B1: a letter for each need, and a number for each option. */
+function coded(path: string) {
+  const list = readList<Comparison>(path);
+  if (!list.needs?.length) tell('The list has no "needs" in it.');
+  if (list.needs.length > 26)
+    tell('That is over 26 needs. Make one sheet for each part of the film.');
+  return {
+    topic: list.topic.trim(),
+    needs: list.needs.map((n, i) => {
+      const code = String.fromCharCode(65 + i);
+      if (!n.need?.trim() || !n.options?.length) tell(`Need ${code} has no name, or no options.`);
+      return { ...n, code, options: n.options.map((o, k) => ({ code: `${code}${k + 1}`, o })) };
+    }),
+  };
+}
+
+async function optionCard(
+  code: string,
+  o: Choice,
+  here: string,
+  checks: string,
+): Promise<ContactOption> {
+  const name = o.name ?? o.backstage ?? basename(o.file ?? o.files?.[0] ?? 'Nothing given');
+  const base = { code, name, facts: [], licence: '', look: [], problems: [] };
+  const from = {
+    ...(o.page ? { page: o.page } : {}),
+    ...(o.maker ? { credit: `By ${o.maker}` } : {}),
+  };
+  try {
+    if (o.backstage) {
+      const found = shelfOf().models.filter(
+        (m) =>
+          m.n.toLowerCase() === o.backstage!.toLowerCase() && (!o.section || m.s === o.section),
+      );
+      const [m] = found;
+      if (!m) return tell(`Backstage has nothing called exactly \u201c${o.backstage}\u201d.`);
+      if (found.length > 1)
+        tell(`Backstage has ${m.n} in ${found.map((f) => f.s).join(' and ')}. Give its "section".`);
+      const picture = shelfPictures()[`${m.s}/${m.n}`];
+      return {
+        ...base,
+        name: m.n,
+        ...(picture ? { picture: `data:image/webp;base64,${picture}` } : {}),
+        facts: [m.d, m.h ? `${m.h} m tall` : ''].filter(Boolean),
+        ...(m.r ? { credit: m.r } : {}),
+        inBackstage: true,
+        ...(m.h ? { height: m.h } : {}),
+      };
+    }
+    if (isSound(o)) {
+      const made = prepareSound({ ...o, name } as KitSound, here);
+      const small = made.bytes.length <= PAGE_SOUND;
+      return {
+        ...base,
+        ...from,
+        ...(small ? { sound: dataUrl(SOUND_TYPES[made.type], made.bytes) } : {}),
+        facts: [
+          ...(made.length
+            ? [
+                made.length < 90
+                  ? `${made.length.toFixed(1)} seconds`
+                  : `${(made.length / 60).toFixed(1)} minutes`,
+              ]
+            : []),
+          ...(small ? [] : [`Too long to play here: open ${basename(o.file!)} yourself`]),
+        ],
+        licence: made.licenceWords,
+        staysInSchool: made.stays,
+        look: made.advice,
+        problems: made.problems,
+      };
+    }
+    const { tried, look, cut } = await prepareModel({ ...o, name } as KitModel, here, new Set());
+    if (!tried.ok) return { ...base, ...from, licence: o.licence ?? '', problems: tried.problems };
+    save(checks, `${code} ${safeName(name)} (views).png`, await views(tried.glb!));
+    if (cut) save(checks, `${code} ${safeName(name)} (cut out).png`, cut);
+    const { width, height, depth } = tried.size!;
+    const long = depth > width * 1.2;
+    const drawn = await portraits(tried.glb!, long);
+    return {
+      ...base,
+      ...from,
+      picture: dataUrl('image/png', drawn.main),
+      others: dataUrl('image/png', drawn.others),
+      ...(drawn.outline && {
+        outline: {
+          picture: dataUrl('image/png', drawn.outline),
+          width: long ? depth : width,
+          height,
+        },
+      }),
+      facts: [
+        `${sizeWords(tried)}${depth > 0.02 ? `, ${depth.toFixed(1)} m from front to back` : ''}`,
+        ...tried.importReport!.lines.filter((l) => /^(Prop only|Skeleton mapped)/.test(l)),
+      ],
+      licence: LICENCE_WORDS[o.licence ?? ''] ?? o.licence ?? '',
+      credit: tried.item!.credit,
+      staysInSchool: tried.importReport!.staysInClass !== null,
+      look,
+    };
+  } catch (e) {
+    return { ...base, ...from, licence: o.licence ?? '', problems: [(e as Error).message] };
+  }
+}
+
+async function compareCommand(path: string, out?: string) {
+  const { topic, needs } = coded(path);
+  const here = dirname(resolve(path));
+  const checks = join(here, `${safeName(topic)} (pictures to check)`);
+  const made: ContactNeed[] = [];
+  for (const n of needs) {
+    const options: ContactOption[] = [];
+    for (const { code, o } of n.options) options.push(await optionCard(code, o, here, checks));
+    made.push({ code: n.code, need: n.need, ...(n.why ? { why: n.why } : {}), options });
+  }
+  const answers = `Choices for ${safeName(topic)}.txt`;
+  const file = save(
+    out ?? here,
+    `Choose for ${safeName(topic)}.html`,
+    contactHtml({ topic, needs: made }, answers),
+  );
+  say(`Saved ${file}`);
+  for (const n of made) {
+    say('', `${n.code}. ${n.need}`);
+    for (const o of n.options)
+      say(
+        `  ${o.code} ${o.name}: ${o.problems.length ? `CAN'T BE USED. ${[...new Set(o.problems)].join(' ')}` : [o.inBackstage ? 'already in StoryStage' : o.licence, ...o.facts, ...(o.staysInSchool ? ['keeps a film in school'] : [])].join('; ')}`,
+        ...o.look.map((l) => `     LOOK: ${l}`),
+      );
+  }
+  say(
+    '',
+    `Look at every picture in ${checks} first: is each one the right way round, and the right size?`,
+    `Then ask the teacher to open the sheet, tick, write notes, and send back the choices: pasted into the chat, or saved as "${answers}".`,
+  );
+}
+
+function pickCommand(path: string, codes: string[], out?: string) {
+  const { topic, needs } = coded(path);
+  const here = dirname(resolve(path));
+  const all = new Map(needs.flatMap((n) => n.options.map(({ code, o }) => [code, o] as const)));
+  const wanted = [
+    ...new Set(codes.flatMap((c) => c.toUpperCase().split(/[\s,]+/)).filter(Boolean)),
+  ];
+  if (!wanted.length) tell('Say which ones were ticked: pick compare.json A2 B1');
+  const unknown = wanted.filter((c) => !all.has(c));
+  if (unknown.length) tell(`There's no ${unknown.join(', ')} on this sheet.`);
+  const chosen = wanted.map((c) => all.get(c)!);
+  // The list may go to another folder, so its files are given in full.
+  const full = (o: Choice): Choice => ({
+    ...o,
+    ...(o.file ? { file: resolve(here, o.file) } : {}),
+    ...(o.files ? { files: o.files.map((f) => resolve(here, f)) } : {}),
+  });
+  const ours = chosen.filter((o) => !o.backstage).map(full);
+  const kit = { topic, models: ours.filter((o) => !isSound(o)), sounds: ours.filter(isSound) };
+  if (ours.length)
+    say(
+      `Saved ${save(out ?? here, `${safeName(topic)} list.json`, `${JSON.stringify(kit, null, 2)}\n`)}`,
+      'Change it to follow the notes (name, height, turn), add the "script" if there is one, then run pack.',
+    );
+  list(
+    'Already in StoryStage, so nothing to import',
+    chosen.filter((o) => o.backstage).map((o) => o.backstage!),
+  );
+  list(
+    'Needs with nothing chosen',
+    needs
+      .filter((n) => !n.options.some((o) => wanted.includes(o.code)))
+      .map((n) => `${n.code}. ${n.need}`),
+  );
+}
+
 // ---- What StoryStage has -----------------------------------------------------------------------
+
+/** What the plugin carries about Backstage, beside the tool. */
+const carried = <T>(name: string): T =>
+  JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), name), 'utf8')) as T;
+let shelf: Shelf | null = null;
+const shelfOf = () => (shelf ??= carried<Shelf>('backstage-list.json'));
+let shelfDrawn: Record<string, string> | null = null;
+/** Each model's picture, by its section and name, as WebP in base64. */
+const shelfPictures = () =>
+  (shelfDrawn ??= carried<Record<string, string>>('backstage-pictures.json'));
 
 function backstageCommand(
   query: string,
   o: { models?: boolean; sounds?: boolean; limit?: number },
 ) {
-  const at = join(dirname(fileURLToPath(import.meta.url)), 'backstage-list.json');
-  const shelf = JSON.parse(readFileSync(at, 'utf8')) as Shelf;
+  const shelf = shelfOf();
   const limit = o.limit ?? 12;
   if (!o.sounds) {
     const found = search(shelf.models, query, limit);
     say(
       found.length ? 'Models in Backstage' : 'No models in Backstage match.',
       ...found.map(
-        (m) => `  - ${m.n} (${m.s}, ${m.c}${m.m ? ', has joints' : ''})${m.d ? `: ${m.d}` : ''}`,
+        (m) =>
+          `  - ${m.n} (${m.s}, ${m.c}${m.m ? ', has joints' : ''}${m.h ? `, ${m.h} m tall` : ''})${m.d ? `: ${m.d}` : ''}`,
       ),
     );
   }
@@ -880,6 +1111,10 @@ async function main() {
         rest[0]!,
         set({ out: v.out, start, end, even: v.even, music: v.music, licence: v.licence }) as object,
       );
+    case 'compare':
+      return compareCommand(rest[0]!, v.out);
+    case 'pick':
+      return pickCommand(rest[0]!, positionals.slice(2), v.out);
     case 'pack':
       return packCommand(rest[0]!, v.out);
     default:

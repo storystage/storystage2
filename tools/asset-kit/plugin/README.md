@@ -8,8 +8,13 @@ For teachers and trainers who use [StoryStage](https://storystage.org) with youn
 - "Convert this Word script for StoryStage." (attach the .docx)
 - "Turn these drawings into characters for StoryStage." (attach photos)
 - "Find a lighthouse we're allowed to use."
+- "Show me the options side by side."
 - "Will this model work in StoryStage?"
 - "StoryStage won't take this sound."
+
+## Choosing
+
+When there are several options, Claude gives you a list to download into your Downloads folder. Tell it when they're there. It then makes a **contact sheet**, a page that opens in your browser and shows every option side by side, with its size and licence, and sounds to play. Tick the ones you want, write notes ("taller", "call it Gull Rock"), and send your choices back with one button. Claude prepares only what you ticked.
 
 ## What you get
 
@@ -21,6 +26,7 @@ A folder with your script, one file with all the models in it, the sounds, and a
 | ---------------- | -------------------------------------------------------------------------------------- |
 | plan-assets      | Works out what a lesson or film needs, looks in StoryStage first, and packs the folder |
 | find-assets      | Finds openly licensed models, pictures and sounds, and checks each licence             |
+| choose-assets | Shows the options on a contact sheet, with tick boxes and notes, and does what you chose |
 | prepare-models   | Tries a model with StoryStage's own import, and fixes its size and direction           |
 | prepare-pictures | Turns drawings and pictures into cut-outs, painted walls and floors                    |
 | prepare-sounds   | Checks, converts and trims sounds                                                      |
