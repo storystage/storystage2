@@ -42,7 +42,7 @@ It only darkens. The light it falls from lights nothing, so everything is lit as
 
 **Standard:** one shadow map of 2,048 pixels, with soft edges. **Low:** a soft dark patch on the ground under each object, smaller and fainter as it rises, and gone at 6 m.
 
-**For learners.** No blocks. A scene's settings have **Shadows**, on unless turned off. It's saved with the scene (`shadows`, format 1.12.0), and a film made before is opened with it on.
+**For learners.** No blocks. A scene's settings have **Shadows in this scene**, on unless turned off. It's saved with the scene (`shadows`, format 1.12.0), and a film made before is opened with it on.
 
 **The change to every picture.** Each pinned picture of the stage, and the thumbnails of films, change once. S3 lists them in the PR, and the owner looks at a sheet of before and after.
 

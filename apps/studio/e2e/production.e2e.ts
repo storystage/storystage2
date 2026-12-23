@@ -753,6 +753,28 @@ test('the view moves by its buttons: Look around’s own, and the scene’s came
   await expect(undoButton(page)).toHaveText('Undo: Zoom the camera in');
 });
 
+test('the Shadows switch takes the scene’s shadows off the view, one undo step each way', async ({
+  page,
+}) => {
+  // Spec 21 section 3 (WP26.3): on unless turned off, and the view shows it at once.
+  await openCode(page);
+  await expect(page.getByText(/^In this shot: /)).toBeVisible();
+  const shadows = page.getByRole('switch', { name: 'Shadows in this scene' });
+  const view = page.locator('.pr-canvas');
+  await expect(shadows).toBeChecked();
+  const { violations } = await new AxeBuilder({ page }).include('.pr-scene-settings').analyze();
+  expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+
+  const withShadows = await view.screenshot();
+  await shadows.focus();
+  await page.keyboard.press('Space');
+  await expect(shadows).not.toBeChecked();
+  await expect(undoButton(page)).toHaveText('Undo: Turn shadows off in scene 1');
+  await expect.poll(async () => (await view.screenshot()).equals(withShadows)).toBe(false);
+  await undoButton(page).click();
+  await expect(shadows).toBeChecked();
+});
+
 test('an arrow key listener’s keys are chosen one at a time, added with “or ▾” and taken out', async ({
   page,
 }) => {

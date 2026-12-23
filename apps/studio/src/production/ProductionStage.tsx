@@ -41,6 +41,7 @@ import {
 import { StoryboardSetup } from './StoryboardSetup.tsx';
 import { liveLinks, withLink } from './links.ts';
 import { MARKER_KEY, ObjectsPanel } from './ObjectsPanel.tsx';
+import { SceneSettings } from './SceneSettings.tsx';
 import { poseJoints } from './pose.ts';
 import { BackstageRail } from './BackstageRail.tsx';
 import { refusalWords } from './refusals.ts';
@@ -822,6 +823,7 @@ export function ProductionStage({
                       : words.t('production.objects.standIn', { kind: o.model.standIn })
                   }
                 />
+                <SceneSettings studio={studio} scene={scene} />
                 {/* The browser version says so where the Prompter would be (12b), in the side
                     column, so the code below keeps its height. */}
                 {prompter === null && !taskCard && (

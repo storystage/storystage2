@@ -193,6 +193,49 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     expect(penguinOf(studio()).transform).toEqual(before);
   });
 
+  it('turns the scene’s shadows off and on, one undo step each, and shows it (spec 21, 26.3)', async () => {
+    const user = userEvent.setup();
+    const { fake, studio } = await stage();
+    const load = vi.spyOn(fake(), 'load');
+    const shadows = () =>
+      screen.getByRole('switch', { name: 'Shadows in this scene' }) as HTMLInputElement;
+    // On unless turned off: the film says nothing about them.
+    expect(shadows().checked).toBe(true);
+    expect('shadows' in setupOf(studio())).toBe(false);
+    const before = studio().production;
+    await user.click(shadows());
+    expect(shadows().checked).toBe(false);
+    expect(setupOf(studio()).shadows).toBe(false);
+    expect(studio().undoLabel).toBe('Turn shadows off in scene 1');
+    // Only this scene's, and the stage is given the set-up without them.
+    expect(studio().production.scenes.slice(1)).toEqual(before.scenes.slice(1));
+    await waitFor(() => expect(load.mock.lastCall?.[0]).toMatchObject({ shadows: false }));
+    // On again leaves the field out, so the film is as if it had never been changed.
+    await user.click(shadows());
+    expect(studio().undoLabel).toBe('Turn shadows on in scene 1');
+    expect(studio().production.scenes).toEqual(before.scenes);
+    expect('shadows' in setupOf(studio())).toBe(false);
+    act(() => studio().undo());
+    expect(shadows().checked).toBe(false);
+    act(() => studio().undo());
+    expect(shadows().checked).toBe(true);
+  });
+
+  it('shows a film’s Shadows choice, but can’t change it, when the film can’t be changed', async () => {
+    const { studio } = await stage();
+    const [first, ...rest] = example.scenes;
+    const off = {
+      ...example,
+      scenes: [{ ...first!, setup: { ...first!.setup, shadows: false } }, ...rest],
+    };
+    act(() => studio().open(off, 'This film is for looking at.'));
+    const shadows = screen.getByRole('switch', {
+      name: 'Shadows in this scene',
+    }) as HTMLInputElement;
+    expect(shadows.checked).toBe(false);
+    expect(shadows.disabled).toBe(true);
+  });
+
   it('picks an object up from the list by keyboard, as one undo step, saying where it is', async () => {
     const user = userEvent.setup();
     const { fake, studio, onAnnounce } = await stage();

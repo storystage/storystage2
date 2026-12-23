@@ -108,6 +108,16 @@ export function withObjectTransform(
   };
 }
 
+/**
+ * The production with `scene`'s shadows on or off (spec 21 section 3). On leaves the field out,
+ * so a scene turned on again is the same as one never changed.
+ */
+export function withShadows(p: Production, scene: SceneId, on: boolean): Production {
+  return withSetup(p, scene, ({ shadows: _shadows, ...setup }) =>
+    on ? setup : { ...setup, shadows: false },
+  );
+}
+
 /** A vector turned by a rotation. */
 function rotate(q: Quat, v: { x: number; y: number; z: number }) {
   // v' = q v q*, written out.

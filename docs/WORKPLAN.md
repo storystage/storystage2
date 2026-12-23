@@ -1314,7 +1314,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 <!-- /schedule:wp26 -->
 - [ ] 26.1 Spec `docs/spec/21-stage-effects.md` (S4 with S3 and S6): what each effect does on the stage, its blocks and words, its `standard` and `low` versions and their cost on the reference Chromebook, and how export draws it. (C)
 - [ ] 26.2 **Glow** (storystage/storystage2#1154): `glows: true` on a Backstage item (S4: the Sun, the Dragonflame, the fireball, the glowing flame); one glow layer for the marked items only, made only while one is in the scene, drawn alike live, in `picture()` and in export (S3). (C)
-- [ ] 26.3 **Shadows:** every model casts a shadow from the backdrop's light onto the ground and other models; `low` draws a soft dark patch under each object; a scene setting may turn them off. No new blocks. (C)
+- [x] 26.3 **Shadows:** every model casts a shadow from the backdrop's light onto the ground and other models; `low` draws a soft dark patch under each object; a scene setting may turn them off. No new blocks. (C)
 - [ ] 26.4 **Particle effects:** smoke, sparkles, snow, rain, embers, a splash and bubbles, as a puff, a stream on an object for a time, or weather across the scene; blocks in both editors; seeded and stepped on export's fixed time step; CC0 textures. (C)
 - [ ] 26.5 **Lights you can place:** point lights and spotlights as objects from Backstage, unseen in the film, which can ride on a lantern or torch; brightness, colour and reach over a time; at most three in a scene (0093). (C)
 - [ ] 26.6 **Camera looks:** focus blur on an object, colour looks (black and white, sepia, night, warm, cool), darkened corners and a sun flare, over a time; blocks on the camera. (C)
