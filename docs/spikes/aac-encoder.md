@@ -20,7 +20,8 @@ The reference Chromebook can't encode AAC (spike 1.8, run by the owner on 23 Dec
 - **Its own code** (the TypeScript and `src/bridge.c`): MPL-2.0, as Mediabunny is.
 - **Inside it:** a WebAssembly build of FFmpeg's `libavcodec` and `libavutil`, unmodified, at commit [`60a2818f`](https://github.com/FFmpeg/FFmpeg/commit/60a2818f76dcd1fee3155b1791304af104a0fc1b), made with Emscripten 4.0.21. The README gives the exact commands: `--disable-everything --enable-encoder=aac`, with no `--enable-gpl` and no `--enable-nonfree`. The five main AAC source files at that commit each carry the LGPL 2.1-or-later header.
 - **Checked:** the WebAssembly in the repository at the `v1.66.8` tag has the SHA-256 the README states (`023cd419…2a33b0f`; 582,424 bytes).
-- **Not checked:** that the npm package holds the same WebAssembly, or that the stated commands reproduce it. The pull request that adds it checks the first.
+- **Also checked:** the worker file in the npm package holds the same WebAssembly.
+- **Not checked:** that the stated commands reproduce it.
 - **It makes AAC-LC,** the plain kind, not HE-AAC or xHE-AAC.
 - **Its worker is also a separate file,** `mediabunny-aac-encoder.worker.js` (933 kB), which holds the WebAssembly. The page can be pointed at it.
 
@@ -35,6 +36,8 @@ Section 6 lets an Apache-2.0 app use the library if we do these things:
 | The exact source, with equal access from the same place | Keep the FFmpeg source at that commit, Mediabunny's source at its tag and the build commands as one archive of ours, linked from About and `NOTICE`, for as long as we ship it. A link to FFmpeg's own repository isn't enough: it isn't ours to keep there |
 | That someone can swap in their own changed FFmpeg | Ship the worker as **its own file, not inlined**, and test that the export runs with it replaced. Our source is public as well |
 | Terms that allow changes, and reverse engineering to debug them | Ours do: Apache-2.0, and the draft terms of use forbid neither |
+
+**The source archive** is made by `.github/workflows/aac-encoder-source.yml` and published, with the owner's approval, as the release `aac-encoder-source-v1.66.8` in this repository. It holds FFmpeg at that commit, Mediabunny at its tag, the build steps and both licences. Keep it for as long as we ship the encoder.
 
 **Browser version only.** An app store's own terms may add restrictions that the LGPL doesn't allow, and the apps shouldn't need the encoder: spike 1.8 found AAC in the Windows and macOS web views, and in WebKit. So the app builds leave the file out. Android's web view isn't known yet (S8 checks it). If it has no AAC, Android's own encoder is the thing to try first.
 

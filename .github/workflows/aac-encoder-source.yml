@@ -1,0 +1,97 @@
+# Collects the exact source of the AAC encoder the browser version hands out on devices that can't
+# encode AAC (decision 0094; docs/spikes/aac-encoder.md section 3), and publishes it as the
+# `aac-encoder-source-v1.66.8` release. The LGPL asks us to keep it available for as long as we
+# hand out the encoder, so don't delete that release while app.storystage.org serves it.
+#
+# A pull request that changes this file only collects and checks. Publishing is by hand, and through
+# the `release` environment, so the owner approves it.
+name: AAC encoder source
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/aac-encoder-source.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RELEASE: aac-encoder-source-v1.66.8
+  FFMPEG: 60a2818f76dcd1fee3155b1791304af104a0fc1b
+  MEDIABUNNY: 4a470008c6ec73c0ae614d7446e84374f78770ac
+  # The WebAssembly's SHA-256, as the package's README states it.
+  WASM: 023cd419e4cf6d95ca3342f0d5b5e0ee3678bef3c393bc1bf7a8fa94f2a33b0f
+
+jobs:
+  collect:
+    name: collect the encoder's source
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch both sources by commit
+        run: |
+          fetch() { # name, repository, commit
+            git init -q "$1"
+            git -C "$1" fetch -q --depth 1 "https://github.com/$2.git" "$3"
+            test "$(git -C "$1" rev-parse FETCH_HEAD)" = "$3"
+          }
+          fetch ffmpeg FFmpeg/FFmpeg "$FFMPEG"
+          fetch mediabunny Vanilagy/mediabunny "$MEDIABUNNY"
+      - name: Check the package names this FFmpeg commit and WebAssembly
+        run: |
+          git -C mediabunny show FETCH_HEAD:packages/aac-encoder/README.md > README.md
+          grep -q "$FFMPEG" README.md
+          grep -q "$WASM" README.md
+          git -C mediabunny show FETCH_HEAD:packages/aac-encoder/package.json | grep -q '"version": "1.66.8"'
+      - name: Pack them with the licences and the build steps
+        run: |
+          mkdir out
+          git -C ffmpeg archive --format=tar.gz --prefix="ffmpeg-${FFMPEG::8}/" \
+            -o "$PWD/out/ffmpeg-${FFMPEG::8}.tar.gz" FETCH_HEAD
+          git -C mediabunny archive --format=tar.gz --prefix=mediabunny-1.66.8/ \
+            -o "$PWD/out/mediabunny-1.66.8.tar.gz" FETCH_HEAD
+          tar -tzf "out/ffmpeg-${FFMPEG::8}.tar.gz" | grep -q '/libavcodec/aacenc.c$'
+          tar -tzf out/mediabunny-1.66.8.tar.gz | grep -q '/packages/aac-encoder/src/bridge.c$'
+          cp README.md out/BUILD.md
+          git -C ffmpeg show FETCH_HEAD:COPYING.LGPLv2.1 > out/COPYING.LGPLv2.1.txt
+          git -C mediabunny show FETCH_HEAD:packages/aac-encoder/LICENSE > out/LICENSE-MPL-2.0.txt
+          (cd out && sha256sum -- * > SHA256SUMS && cat SHA256SUMS && ls -l)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aac-encoder-source
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: publish the encoder's source
+    if: github.event_name == 'workflow_dispatch'
+    needs: collect
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aac-encoder-source
+          path: out
+      - name: Publish the release
+        run: |
+          (cd out && sha256sum -c SHA256SUMS)
+          cat > notes.md <<NOTES
+          The exact source of the AAC encoder that StoryStage's browser version uses on devices that can't encode AAC themselves, such as some Chromebooks. StoryStage doesn't change it.
+
+          - **FFmpeg** at commit $FFMPEG (its AAC encoder and libavutil), under the GNU LGPL 2.1 or later.
+          - **Mediabunny 1.66.8**, which includes \`packages/aac-encoder\` and its \`src/bridge.c\`, under the MPL 2.0.
+          - **BUILD.md**, the package's README: "Building and development" has the build commands, made with Emscripten 4.0.21.
+
+          StoryStage serves the encoder as its own file, \`aac-encoder/mediabunny-aac-encoder.worker.js\`, so you can replace it with a build of your own.
+          NOTES
+          gh release create "$RELEASE" out/* --latest=false \
+            --title "Source of the AAC encoder (FFmpeg, Mediabunny 1.66.8)" --notes-file notes.md
