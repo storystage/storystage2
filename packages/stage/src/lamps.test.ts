@@ -184,6 +184,29 @@ function mostSwings(t: Timeline, until: number): number {
   return Math.max(0, ...turns.map((a) => turns.filter((b) => b >= a && b < a + 1 - 1e-6).length));
 }
 
+/** The most swings in a second, in 3 s, of a wall that gets these shares of the lamps' light. */
+function wallSwings(
+  t: Timeline,
+  shares: readonly number[],
+  seenAs = (light: number) => light,
+): number {
+  const turns: number[] = [];
+  let [least, most, way] = [Infinity, -Infinity, 0];
+  for (let f = 0; f < 360; f++) {
+    t.seek(micros(f / 120));
+    const lit = seenAs(t.lamps().reduce((sum, l, i) => sum + l.brightness * (shares[i] ?? 0), 0));
+    [least, most] = [Math.min(least, lit), Math.max(most, lit)];
+    const down = most - lit >= 0.1 && way >= 0;
+    if (down || (lit - least >= 0.1 && way <= 0)) {
+      turns.push(f / 120);
+      way = down ? -1 : 1;
+      least = most = lit;
+    } else if (way > 0) least = lit;
+    else if (way < 0) most = lit;
+  }
+  return Math.max(0, ...turns.map((a) => turns.filter((b) => b >= a && b < a + 0.99).length));
+}
+
 describe('flashing with placed lights: one count for all (#1172)', () => {
   const lights = [0, 1, 2].map((i) => object(lamp(i)));
   const steps = Array.from({ length: 80 }, (_, i) => i);
@@ -262,27 +285,60 @@ describe('flashing with placed lights: one count for all (#1172)', () => {
       });
       const t = scene(lights);
       t.schedule(commands);
-      const shares = lights.map(() => made(0.75, 0.2 + random() * 0.5));
-      const turns: number[] = [];
-      let [least, most, way] = [Infinity, -Infinity, 0];
-      for (let f = 0; f < 360; f++) {
-        t.seek(micros(f / 120));
-        const lit = t
-          .lamps()
-          .slice(0, count)
-          .reduce((sum, l, i) => sum + l.brightness * shares[i]!, 0);
-        [least, most] = [Math.min(least, lit), Math.max(most, lit)];
-        const down = most - lit >= 0.1 && way >= 0;
-        const up = lit - least >= 0.1 && way <= 0;
-        if (down || up) {
-          turns.push(f / 120);
-          way = down ? -1 : 1;
-          least = most = lit;
-        } else if (way > 0) least = lit;
-        else if (way < 0) most = lit;
+      const shares = stairs.map(() => made(0.75, 0.2 + random() * 0.5));
+      expect(wallSwings(t, shares)).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it('counts a wall that lights changing together by unequal amounts flash (S4’s second review)', () => {
+    let seed = 21;
+    const random = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+    // S4's own case first: one lamp down evenly while the other goes up by a lot, then a little.
+    for (let program = 0; program < 60; program++) {
+      const made = <T>(first: T, other: T) => (program === 0 ? first : other);
+      const steps = made(5, 3 + Math.floor(random() * 4));
+      const gap = made(0.034, 0.03 + random() * 0.06);
+      const duration = random() < made(0, 0.3) ? gap * 0.8 : 0;
+      const [more, less] = [made(0.6, 0.5 + random() / 2), made(0.27, random() / 2)];
+      const shares = [0.9, 0.9 * made(0.5, 0.3 + random())];
+      const commands: StageCommand[] = [];
+      let [up, down] = [0, 1];
+      for (let n = 0; 0.2 + n * gap < 3; n++) {
+        const way = Math.floor(n / steps) % 2 ? -1 : 1;
+        up = Math.min(1, Math.max(0, up + (way * (n % 2 ? less : more)) / steps));
+        down = Math.min(1, Math.max(0, down - way / steps));
+        commands.push(
+          change(lamp(0), 0.2 + n * gap, { brightness: up }, duration),
+          change(lamp(1), 0.2 + n * gap, { brightness: down }, duration),
+        );
       }
-      for (const from of turns)
-        expect(turns.filter((at) => at >= from && at < from + 0.99).length).toBeLessThanOrEqual(6);
+      const t = scene(lights);
+      t.schedule(commands);
+      expect(wallSwings(t, shares)).toBeLessThanOrEqual(6);
+      // And as bright as a wall near them, where a small change is a big one to the eye.
+      expect(wallSwings(t, shares, (x) => Math.min(1, 0.05 + 2 * x) ** 2.2)).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it('never holds back a flicker too small to see, or lights crossing five times a second', () => {
+    for (const [size, gap] of [
+      [0.01, 0.05],
+      [1, 0.2],
+    ] as const) {
+      const t = scene(lights);
+      const at = (n: number) => 0.5 + (n % 2 ? size : -size) / 2;
+      const times = Array.from({ length: 40 }, (_, n) => n);
+      t.schedule(
+        times.flatMap((n) => [
+          change(lamp(0), n * gap, { brightness: at(n) }),
+          change(lamp(1), n * gap, { brightness: at(n + 1) }),
+        ]),
+      );
+      for (const n of times) {
+        t.seek(micros((n + 0.5) * gap));
+        expect(t.lamps()[0]!.brightness).toBeCloseTo(at(n), 9);
+        expect(t.lamps()[1]!.brightness).toBeCloseTo(at(n + 1), 9);
+      }
     }
   });
 

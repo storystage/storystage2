@@ -79,6 +79,8 @@ function measures(look: Look): readonly number[] {
   const near = brightness(lit(r), lit(g), lit(b));
   return [brightness(light(r), light(g), light(b)), brightness(r, g, b), red, strong, near];
 }
+/** Which of a colour's measures are of how bright it is, rather than how red. */
+const LIGHTS = [0, 1, 4];
 
 /**
  * A swing: the moment it began, and a fraction that tells apart those that began together. Looks
@@ -133,8 +135,8 @@ interface Going {
 const goesOn = ({ now, way }: Going, to: number): boolean => (to - now) * way > 0;
 
 /** Whether going to `to` is a swing begun: a first move, or a turn back. */
-const turns = (was: Going, to: number): boolean =>
-  !goesOn(was, to) && Math.abs(to - was.furthest) >= SWING - 1e-9;
+const turns = (was: Going, to: number, by = SWING): boolean =>
+  !goesOn(was, to) && Math.abs(to - was.furthest) >= by - 1e-9;
 
 /** A look's measures at `to`, or null when that needs a new swing, `begun`, and there's no place. */
 function onwards(
@@ -170,10 +172,40 @@ interface Place {
   readonly seen: readonly Micros[];
 }
 
-/** A place's brightness at `to`, or null when that's a swing too many for it. */
-function lightAt(was: Place, to: number, t: Micros, free: boolean): Place | null {
+/** Whether going from one look to another brightens the picture, darkens it, or may do either. */
+function waysOf(part: string, from: Look, to: Look): { up: boolean; down: boolean } {
+  const [was, now] = [measures(from), measures(to)];
+  // A colour can be brighter in one of its measures and darker in another.
+  const by = now.length === 1 ? [now[0]! - was[0]!] : LIGHTS.map((i) => now[i]! - was[i]!);
+  const [more, less] = [by.some((x) => x > 0), by.some((x) => x < 0)];
+  if (part === 'fog') return { up: more || less, down: more || less };
+  return part === 'fade' ? { up: less, down: more } : { up: more, down: less };
+}
+
+/**
+ * A place's brightness at `to`, or null when that's a swing too many for it. When something gets
+ * brighter at the same moment as something else gets darker, which way a place goes depends on
+ * how much of each it gets, so that's `mixed`: a swing whichever way it was going (`new`), or
+ * more of the same one (`same`), and whatever comes next is another (S4's review of #1193).
+ */
+function lightAt(
+  was: Place,
+  to: number,
+  t: Micros,
+  free: boolean,
+  mixed: 'new' | 'same' | null,
+): Place | null {
   const { going } = was;
-  const turned = turns(going, to);
+  if (mixed) {
+    const seen = was.seen.filter((at) => at + SECOND > t);
+    if (mixed === 'new' || seen.length === 0) {
+      if (seen.length >= MOST_SWINGS && !free) return null;
+      seen.push(t);
+    } else seen[seen.length - 1] = t;
+    return { going: { ...going, now: to, furthest: to, way: 0 }, seen };
+  }
+  // A look that has moved far enough to count does so in every place, however little it lights it.
+  const turned = turns(going, to, SWING * LESS);
   if (!turned && !goesOn(going, to))
     return to === going.now ? was : { ...was, going: { ...going, now: to } };
   const seen = was.seen.filter((at) => at + SECOND > t);
@@ -200,6 +232,8 @@ interface Moment {
   readonly shown: Readonly<Record<string, Shown>>;
   /** The places `placesOf` tells apart, each held to three flashes a second itself. */
   readonly places: readonly Place[];
+  /** The changes in the crossing that's going on, if one is. */
+  readonly mix: ReadonlySet<LookChange>;
   /** A swing counts for as long as it goes on, and for a second after. */
   readonly swings: Swings;
 }
@@ -269,6 +303,7 @@ export class FlashLimit {
         going: still(now),
         seen: [],
       })),
+      mix: new Set(),
       swings: new Map(),
     };
   }
@@ -321,13 +356,26 @@ export class FlashLimit {
     const begun = new Map<string, Swing>();
     const lights = this.lights(this.last.shown);
     const fog = this.parts.indexOf('fog');
-    let { places } = this.last;
+    let { places, mix } = this.last;
+    const moving = this.parts.map((part) => {
+      const before = this.last.shown[part]!;
+      const look = this.asked(part, t);
+      const to = measures(look);
+      const change = this.newest.get(part);
+      const moves = before.going.map((g, i) => goesOn(g, to[i]!) || turns(g, to[i]!));
+      // One that was held jumps now, however slow it is.
+      const slow = !!change && change.end - change.start >= SLOW && !before.held;
+      return { part, before, look, to, change, moves, quick: moves.includes(true) && !slow };
+    });
+    /**
+     * A crossing, some brighter as others get darker, is one swing for as long as just the same
+     * changes go on together: a place then keeps going one way.
+     */
+    const quick = moving.filter((m) => m.quick && !m.before.held).map((m) => m.change!);
+    const same = quick.length === mix.size && quick.every((c) => mix.has(c));
+    let [up, down, jumped, stopped] = [false, false, false, false];
     const shown = Object.fromEntries(
-      this.parts.map((part, p): [string, Shown] => {
-        const before = this.last.shown[part]!;
-        const look = this.asked(part, t);
-        const to = measures(look);
-        const change = this.newest.get(part);
+      moving.map(({ part, before, look, to, change, moves, quick }, p): [string, Shown] => {
         const over = change && change.end > t ? `${change.start} ${change.end}` : 'at once';
         const swing = begun.get(over) ?? t + begun.size * TOGETHER;
         begun.set(over, swing);
@@ -336,22 +384,28 @@ export class FlashLimit {
           after.size < MOST_SWINGS ||
           (after.has(swing) && !counted.has(swing));
         const going = onwards(before.going, to, swing, counted, free);
-        if (!going) return [part, { ...before, held: true }];
-        const moves = before.going.map((g, i) => goesOn(g, to[i]!) || turns(g, to[i]!));
+        if (!going) {
+          stopped ||= !before.held;
+          return [part, { ...before, held: true }];
+        }
         if (moves.includes(true)) {
-          const slow = !!change && change.end - change.start >= SLOW;
+          const ways = quick ? waysOf(part, before.look, look) : { up: false, down: false };
+          const [ups, downs, jumps] = [up || ways.up, down || ways.down, jumped || before.held];
+          const mixed = ups && downs ? (same && !jumps ? 'same' : 'new') : null;
           const was = lights[p]!;
           lights[p] = lightOf(part, look);
           const now = placesOf(lights, fog);
           // From the last moment, not from the look before this one: what changes together is one.
           const next = this.last.places.map((place, i) =>
-            lightAt(place, now[i]!, t, slow || this.started <= FEW),
+            lightAt(place, now[i]!, t, !quick || this.started <= FEW, mixed),
           );
           if (next.includes(null)) {
             lights[p] = was;
+            stopped ||= !before.held;
             return [part, { ...before, held: true }];
           }
           places = next as Place[];
+          [up, down, jumped] = [ups, downs, jumps];
           moves.forEach((moved, i) => {
             if (moved) after.set(going[i]!.swing, t);
           });
@@ -359,6 +413,7 @@ export class FlashLimit {
         return [part, { look, going, held: false }];
       }),
     );
-    return { at: t, shown, places, swings: after };
+    if (up || down) mix = new Set(up && down && !jumped && !stopped ? quick : []);
+    return { at: t, shown, places, mix, swings: after };
   }
 }
