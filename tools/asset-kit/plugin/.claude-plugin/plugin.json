@@ -1,0 +1,17 @@
+{
+  "name": "storystage-asset-kit",
+  "version": "0.1.0",
+  "description": "Prepares scripts, models, pictures and sounds for StoryStage: finds openly licensed ones, turns children's drawings into models, converts Word scripts to Fountain, and packs a lesson ready to import.",
+  "author": { "name": "Sensonido Limited", "url": "https://storystage.org" },
+  "homepage": "https://storystage.org",
+  "license": "Apache-2.0",
+  "keywords": [
+    "storystage",
+    "teaching",
+    "animation",
+    "fountain",
+    "3d-models",
+    "sound",
+    "creative-commons"
+  ]
+}
