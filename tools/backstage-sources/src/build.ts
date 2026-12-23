@@ -64,6 +64,8 @@ import { groundTile, hexToRgb, rgbToHex, skyDome } from './backdrops.ts';
 import { fetchModel, fetchPicture, httpFetch, type Fetcher, type Fetched } from './fetch.ts';
 import { applyExcludes, type Exclude } from './exclude.ts';
 import { applyKitbash } from './kitbash.ts';
+import { cutBottom } from './cut.ts';
+import { oneColour } from './scenery.ts';
 import {
   sharpDecoder,
   sharpEncoder,
@@ -207,6 +209,9 @@ export async function buildSources(
       const doc = item.flames === 'dragon' ? dragonOf(read, item.displayName) : read;
       if (item.flames === 'light') lightFlame(doc);
       stripExtras(doc);
+      if (item.colour) oneColour(doc, item.colour);
+      // An iceberg cut at its waterline, a cave at its floor (`cut.ts`).
+      if (item.cut !== undefined) await cutBottom(doc, item.cut);
       // NASA's insignia painted out of the shipped copy (`cover.ts`).
       if (item.cover) await coverTextures(doc, item.cover, sharpPainter);
       if (item.addJoints) addJoints(doc, item.addJoints);
