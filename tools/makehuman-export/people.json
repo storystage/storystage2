@@ -1027,11 +1027,11 @@
     "name": "Freya",
     "description": "a young woman of 18 with a blonde braid, in a long lilac flowered dress",
     "ageYears": 18,
-    "gender": 0.1,
+    "gender": 0.2,
     "build": {
       "weight": 0.5,
       "muscle": 0.5,
-      "height": 0.75,
+      "height": 0.68,
       "proportions": 0.5
     },
     "ancestry": {
@@ -1055,11 +1055,13 @@
       "mouth-lowerlip-volume-incr": 0.09,
       "mouth-cupidsbow-incr": 0.23
     },
+    "cupsize": 0.25,
     "eyebrows": "eyebrow001",
     "clothes": ["female_elegantsuit01"],
     "clothesColour": "lilac",
     "pattern": "flowers",
     "skirtLength": "ankle",
+    "underTop": "white",
     "shoes": "shoes02"
   },
   {
@@ -1067,11 +1069,11 @@
     "name": "Erin",
     "description": "a girl of 17 with long blonde hair, in a long pink dress",
     "ageYears": 17,
-    "gender": 0.1,
+    "gender": 0.2,
     "build": {
       "weight": 0.5,
       "muscle": 0.5,
-      "height": 0.72,
+      "height": 0.67,
       "proportions": 0.5
     },
     "ancestry": {
@@ -1095,23 +1097,25 @@
       "mouth-lowerlip-volume-incr": 0.09,
       "mouth-cupidsbow-incr": 0.23
     },
+    "cupsize": 0.2,
     "eyebrows": "eyebrow001",
     "clothes": ["female_elegantsuit01"],
     "clothesColour": "rose",
     "pattern": "plain",
     "skirtLength": "ankle",
+    "underTop": "white",
     "shoes": "shoes06"
   },
   {
     "id": "p42",
     "name": "Orla",
-    "description": "a girl of 11 with a blonde bob, in a long orange dress",
+    "description": "a girl of 11 with blonde hair to her shoulders, in a long orange dress",
     "ageYears": 11,
-    "gender": 0.1,
+    "gender": 0.3,
     "build": {
-      "weight": 0.45,
+      "weight": 0.4,
       "muscle": 0.5,
-      "height": 0.6,
+      "height": 0.62,
       "proportions": 0.5
     },
     "ancestry": {
@@ -1120,8 +1124,9 @@
       "caucasian": 1
     },
     "eyes": "blue",
-    "hair": "bob01",
+    "hair": "long01",
     "hairTint": "fair",
+    "hairLength": 0.4,
     "face": {
       "head-round": 0.21,
       "l-cheek-volume-incr": 0.15,
@@ -1135,11 +1140,13 @@
       "mouth-lowerlip-volume-incr": 0.12,
       "mouth-cupidsbow-incr": 0.3
     },
+    "cupsize": 0,
     "eyebrows": "eyebrow001",
     "clothes": ["female_elegantsuit01"],
     "clothesColour": "coral",
     "pattern": "plain",
     "skirtLength": "ankle",
+    "underTop": "white",
     "shoes": "shoes04"
   },
   {
@@ -1147,11 +1154,11 @@
     "name": "Freya (brown)",
     "description": "a young woman of 18 with a brown braid, in a long lilac flowered dress",
     "ageYears": 18,
-    "gender": 0.1,
+    "gender": 0.2,
     "build": {
       "weight": 0.5,
       "muscle": 0.5,
-      "height": 0.75,
+      "height": 0.68,
       "proportions": 0.5
     },
     "ancestry": {
@@ -1161,6 +1168,7 @@
     },
     "eyes": "blue",
     "hair": "braid01",
+    "hairTint": "brown",
     "face": {
       "head-round": 0.16,
       "l-cheek-volume-incr": 0.11,
@@ -1174,11 +1182,13 @@
       "mouth-lowerlip-volume-incr": 0.09,
       "mouth-cupidsbow-incr": 0.23
     },
+    "cupsize": 0.25,
     "eyebrows": "eyebrow001",
     "clothes": ["female_elegantsuit01"],
     "clothesColour": "lilac",
     "pattern": "flowers",
     "skirtLength": "ankle",
+    "underTop": "white",
     "shoes": "shoes02"
   },
   {
@@ -1186,11 +1196,11 @@
     "name": "Erin (brown)",
     "description": "a girl of 17 with long brown hair, in a long pink dress",
     "ageYears": 17,
-    "gender": 0.1,
+    "gender": 0.2,
     "build": {
       "weight": 0.5,
       "muscle": 0.5,
-      "height": 0.72,
+      "height": 0.67,
       "proportions": 0.5
     },
     "ancestry": {
@@ -1200,6 +1210,7 @@
     },
     "eyes": "blue",
     "hair": "long01",
+    "hairTint": "brown",
     "face": {
       "head-round": 0.16,
       "l-cheek-volume-incr": 0.11,
@@ -1213,23 +1224,25 @@
       "mouth-lowerlip-volume-incr": 0.09,
       "mouth-cupidsbow-incr": 0.23
     },
+    "cupsize": 0.2,
     "eyebrows": "eyebrow001",
     "clothes": ["female_elegantsuit01"],
     "clothesColour": "rose",
     "pattern": "plain",
     "skirtLength": "ankle",
+    "underTop": "white",
     "shoes": "shoes06"
   },
   {
     "id": "p45",
     "name": "Orla (brown)",
-    "description": "a girl of 11 with a brown bob, in a long orange dress",
+    "description": "a girl of 11 with brown hair to her shoulders, in a long orange dress",
     "ageYears": 11,
-    "gender": 0.1,
+    "gender": 0.3,
     "build": {
-      "weight": 0.45,
+      "weight": 0.4,
       "muscle": 0.5,
-      "height": 0.6,
+      "height": 0.62,
       "proportions": 0.5
     },
     "ancestry": {
@@ -1238,7 +1251,9 @@
       "caucasian": 1
     },
     "eyes": "blue",
-    "hair": "bob01",
+    "hair": "long01",
+    "hairTint": "brown",
+    "hairLength": 0.4,
     "face": {
       "head-round": 0.21,
       "l-cheek-volume-incr": 0.15,
@@ -1252,11 +1267,13 @@
       "mouth-lowerlip-volume-incr": 0.12,
       "mouth-cupidsbow-incr": 0.3
     },
+    "cupsize": 0,
     "eyebrows": "eyebrow001",
     "clothes": ["female_elegantsuit01"],
     "clothesColour": "coral",
     "pattern": "plain",
     "skirtLength": "ankle",
+    "underTop": "white",
     "shoes": "shoes04"
   }
 ]

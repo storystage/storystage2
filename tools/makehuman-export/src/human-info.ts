@@ -59,7 +59,7 @@ export interface HumanInfo {
   readonly storystage: {
     readonly displayName: string;
     readonly eyes: string;
-    readonly hairTint: 'grey' | 'white' | 'fair' | null;
+    readonly hairTint: 'grey' | 'white' | 'fair' | 'brown' | null;
     /** How long the hair hangs below the nape, as a share of the pack's; 1 leaves it. */
     readonly hairLength: number;
     /** The outfit to recolour, and its colour: red, green and blue from 0 to 1. */
@@ -75,6 +75,8 @@ export interface HumanInfo {
     readonly straightHem: boolean;
     /** Whether the skirt goes to the ankle. */
     readonly longSkirt: boolean;
+    /** The colour of a top to make under the blouse, or null for none. */
+    readonly underTop: readonly [number, number, number] | null;
     /** The glasses, whose lenses stay clear (`make_people.py` exports them as glTF's MASK). */
     readonly glasses: string | null;
     /** Headwear for `make_people.py` to make from the head, and its colour. */
@@ -97,7 +99,7 @@ export function humanInfo(p: Person): HumanInfo {
       weight: p.build.weight,
       proportions: p.build.proportions,
       height: p.build.height,
-      cupsize: 0.5,
+      cupsize: p.cupsize ?? 0.5,
       firmness: 0.5,
       race: { ...p.ancestry },
     },
@@ -135,6 +137,7 @@ export function humanInfo(p: Person): HumanInfo {
       pattern: p.pattern ?? null,
       straightHem: straightHem(p),
       longSkirt: p.skirtLength === 'ankle',
+      underTop: p.underTop ? PIECE_COLOURS[p.underTop] : null,
       glasses: p.glasses ?? null,
       headwear: p.headwear
         ? { kind: p.headwear.kind, colour: PIECE_COLOURS[p.headwear.colour] }

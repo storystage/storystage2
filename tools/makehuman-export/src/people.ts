@@ -238,9 +238,10 @@ export interface Person {
   readonly hair: string | null;
   /**
    * The pack's hair comes in fixed colours, none of them grey or fair, so older people's hair is
-   * tinted in the pipeline (owner, 1 Nov 2026), and so is fair hair (the twins, 22 Dec 2026).
+   * tinted in the pipeline (owner, 1 Nov 2026), and so is fair hair (the twins, 22 Dec 2026). Its
+   * browns differ from style to style, so sisters' brown hair is tinted to match.
    */
-  readonly hairTint?: 'grey' | 'white' | 'fair';
+  readonly hairTint?: 'grey' | 'white' | 'fair' | 'brown';
   /**
    * How long the hair hangs below the nape, as a share of the pack's (0.2 to 1); left out, as the
    * pack's. MakeHuman's ponytail is an older girl's, so a toddler's is shortened (the twins, 22 Dec
@@ -252,6 +253,11 @@ export interface Person {
    * the twins' rounder, cherub faces (owner, 22 Dec 2026).
    */
   readonly face?: Readonly<Record<string, number>>;
+  /**
+   * MakeHuman's cup size, 0 to 1; left out, 0.5. For a child in a blouse, which shows her figure:
+   * MakeHuman gives an 11-year-old an older girl's (the sisters, 23 Dec 2026).
+   */
+  readonly cupsize?: number;
   readonly eyebrows: string;
   readonly clothes: readonly string[];
   /** The outfit's colour; left out, it keeps the pack's. */
@@ -264,6 +270,8 @@ export interface Person {
   readonly pattern?: Pattern;
   /** A skirt to the ankle (`SKIRT_LENGTHS`); left out, the pack's, to the knee. */
   readonly skirtLength?: SkirtLength;
+  /** A plain top under the blouse, whose neck opens low on a child, in one of `PIECE_COLOURS`. */
+  readonly underTop?: PieceColour;
   readonly shoes: string;
   readonly hat?: string;
   /** Glasses from the community's CC0 glasses pack (`GLASSES`). */
@@ -326,9 +334,9 @@ export function validatePeople(people: readonly Person[]): Result {
       e(`hair must be null or one of ${SYSTEM_ASSETS.hair.join(', ')}.`);
     if (
       p.hairTint !== undefined &&
-      (p.hair === null || !['grey', 'white', 'fair'].includes(p.hairTint))
+      (p.hair === null || !['grey', 'white', 'fair', 'brown'].includes(p.hairTint))
     )
-      e('hairTint must be grey, white or fair, on someone with hair.');
+      e('hairTint must be grey, white, fair or brown, on someone with hair.');
     if (
       p.hairLength !== undefined &&
       (p.hair === null ||
@@ -375,6 +383,11 @@ export function validatePeople(people: readonly Person[]): Result {
       e(`skirtLength must be one of ${SKIRT_LENGTHS.join(', ')}.`);
     else if (p.skirtLength !== undefined && p.clothes?.[0] !== 'female_elegantsuit01')
       e('skirtLength needs the skirt, female_elegantsuit01.');
+    if (p.cupsize !== undefined && !in01(p.cupsize)) e('cupsize must be 0 to 1.');
+    if (p.underTop !== undefined && !has(Object.keys(PIECE_COLOURS), p.underTop))
+      e(`underTop must be one of ${Object.keys(PIECE_COLOURS).join(', ')}.`);
+    else if (p.underTop !== undefined && p.clothes?.[0] !== 'female_elegantsuit01')
+      e('underTop needs the blouse, female_elegantsuit01.');
     if (!has(SYSTEM_ASSETS.shoes, p.shoes))
       e(`shoes must be one of ${SYSTEM_ASSETS.shoes.join(', ')}.`);
     if (p.hat !== undefined && !has(SYSTEM_ASSETS.hats, p.hat))
@@ -438,6 +451,7 @@ const clothesWords = (p: Person) =>
     ...(p.trousersColour ? [`${p.trousersColour} trousers`] : []),
     ...(p.suitColour ? [`${p.suitColour} suit`] : []),
     ...(p.skirtLength ? [`skirt to the ${p.skirtLength}`] : []),
+    ...(p.underTop ? [`${p.underTop} under-top (made)`] : []),
     p.shoes,
     ...(p.hat ? [p.hat] : []),
     ...(p.glasses ? [p.glasses] : []),
