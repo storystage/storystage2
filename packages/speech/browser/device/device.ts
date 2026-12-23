@@ -12,8 +12,9 @@
  * The owner's run (23 Dec 2026, the apps' build, a 3.7 s clip) took 15.4 s for the first take and
  * 5.9 s for the next, nearly all in whisper's encoder. So the page also offers trial builds
  * (`scripts/build-whisper.sh`): the WebAssembly in its own file, which Chrome may keep compiled;
- * the same with whisper's threads started while it loads; and, in both, a window sized to the take
- * instead of whisper's 30 seconds. The apps change only after the owner chooses on these numbers.
+ * the same with whisper's threads started while it loads; the apps' single file with whisper.cpp's
+ * own memory settings, as spike 1.3 has them (its warm takes were twice as fast); and, in all three,
+ * a window sized to the take instead of whisper's 30 seconds. The apps change only after the owner chooses on these numbers.
  */
 import { DictationError, type Recogniser } from '../../src/dictation.ts';
 import { browserMicrophone, defaultMicrophoneBrowser } from '../../src/microphone.ts';
@@ -40,6 +41,10 @@ const BUILDS = {
   pool: {
     label: "Trial: its own file, and whisper's threads started while it loads",
     script: here('builds/pool/whisper.js'),
+  },
+  memory: {
+    label: "Trial: the apps' single file, with 512 MB at the start and 2,000 MB at most",
+    script: here('builds/memory/whisper.js'),
   },
 } as const;
 type Build = keyof typeof BUILDS;
@@ -366,6 +371,7 @@ action('three', async () => {
 /** Each build and window in turn, from a fresh worker, with the short clip three times. */
 const TRIAL: readonly { build: Build; window: 'full' | 'take' }[] = [
   { build: 'apps', window: 'full' },
+  { build: 'memory', window: 'full' },
   { build: 'separate', window: 'full' },
   { build: 'separate', window: 'take' },
   { build: 'pool', window: 'full' },
