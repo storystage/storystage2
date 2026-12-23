@@ -62,7 +62,9 @@ jobs:
           ls -l "$site" "$site/whisper"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ runner.temp }}/whisper-trials
+          # Only the finished builds: the script skips the rest when whisper.js is there, and the
+          # whole work folder is about 500 MB (the repository's caches are near GitHub's 10 GB).
+          path: ${{ runner.temp }}/whisper-trials/whisper-build-*
           key: whisper-trials-${{ hashFiles('packages/speech/scripts/build-whisper.sh') }}
       - name: The device page's trial whisper builds (S7), for the slow first take
         # Built from the same pinned sources as the apps' build, with the WebAssembly in its own
