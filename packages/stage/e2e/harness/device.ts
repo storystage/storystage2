@@ -4,7 +4,8 @@
  *   30 frames a second at each quality, which sets the budget per device;
  * - 5.8: what the stage's own work costs a frame, walking, looking and waving, and what working
  *   out the walks and a crossfade cost;
- * - decision 0051: what view and occlusion events would cost a frame.
+ * - decision 0051: what view and occlusion events would cost a frame;
+ * - spec 21, section 9: what each of the stage's effects costs, on its own button.
  *
  * The models are from the Backstage commit `backstage.lock.json` pins, so every device draws the
  * same files. The runs are `stageHarness`'s, which the end-to-end test also uses.
@@ -20,9 +21,27 @@ import './harness.ts';
 const BASE = new URLSearchParams(location.search).get('models') ?? './backstage/';
 const PERSON = `${BASE}makehuman/Biped/p01.glb`;
 const KNIGHT = `${BASE}kaykit/Biped/knight.glb`;
+const SUN = `${BASE}solar-system/Prop/sun.glb`;
+const DRAGONFLAME = `${BASE}polypizza/Prop/dragonflame.glb`;
+/**
+ * The size the studio draws at on the reference Chromebook's 1536 by 960 screen, at its largest:
+ * the Screening room (measured in the built studio, 23 Dec 2026). The Production stage's scene
+ * view is about 500 by 280 there.
+ */
+const SIZE = [938, 528] as const;
+/** The commit this page was built from (`vite.config.ts`). */
+declare const STAGE_COMMIT: string;
 /** Seconds each scene is measured frame by frame, then played live. */
 const MEASURED = 2;
 const LIVE = 4;
+
+interface EffectScene {
+  people?: number;
+  item?: { url: string; glows: boolean };
+  shadows?: boolean;
+  splashes?: number;
+  snow?: number;
+}
 
 interface Harness {
   characterCost(
@@ -32,58 +51,131 @@ interface Harness {
     renderer: 'auto',
     quality: 'low' | 'standard',
     live: number,
+    size: readonly [number, number],
+  ): Promise<unknown>;
+  effectCost(
+    scene: EffectScene,
+    quality: 'low' | 'standard',
+    size: readonly [number, number],
+    frames: number,
+    live: number,
+    url: string,
   ): Promise<unknown>;
   eventCost(objects: number): unknown;
 }
 const harness = () => (window as unknown as { stageHarness: Harness }).stageHarness;
 
-const RUNS: { name: string; run: () => Promise<unknown> | unknown }[] = [
+interface Run {
+  name: string;
+  run: () => Promise<unknown> | unknown;
+}
+
+const CHARACTERS: Run[] = [
   ...[1, 4, 8, 12, 16].flatMap((count) =>
     (['low', 'standard'] as const).map((quality) => ({
       name: `${count} ${count === 1 ? 'person' : 'people'}, ${quality}`,
-      run: () => harness().characterCost(count, MEASURED, PERSON, 'auto', quality, LIVE),
+      run: () => harness().characterCost(count, MEASURED, PERSON, 'auto', quality, LIVE, SIZE),
     })),
   ),
   {
     name: '8 knights, standard',
-    run: () => harness().characterCost(8, MEASURED, KNIGHT, 'auto', 'standard', LIVE),
+    run: () => harness().characterCost(8, MEASURED, KNIGHT, 'auto', 'standard', LIVE, SIZE),
   },
   { name: 'view and occlusion events, 30 objects', run: () => harness().eventCost(30) },
 ];
+
+/** Splashes with about 500 drops in the air, and with enough to fill what heavy snow leaves. */
+const SPLASHES = 3;
+const MANY_SPLASHES = 8;
+const flame = (glows: boolean) => ({ url: DRAGONFLAME, glows });
+/** Each effect beside the same scene without it. */
+const EFFECT_SCENES: [name: string, scene: EffectScene, low?: boolean][] = [
+  ['the Sun, no glow', { item: { url: SUN, glows: false } }],
+  ['the Sun, glowing', { item: { url: SUN, glows: true } }],
+  ['the Dragonflame, no glow', { item: flame(false) }],
+  ['the Dragonflame, glowing', { item: flame(true) }],
+  ['1 person, no shadows', { people: 1 }, true],
+  ['1 person, shadows', { people: 1, shadows: true }],
+  ['5 people, no shadows', { people: 5 }],
+  ['5 people, shadows', { people: 5, shadows: true }],
+  ['10 people, no shadows', { people: 10 }, true],
+  ['10 people, shadows', { people: 10, shadows: true }, true],
+  ['10 people and the Dragonflame, no glow', { people: 10, item: flame(false) }],
+  ['10 people and the Dragonflame, glowing', { people: 10, item: flame(true) }, true],
+  ['1 person, about 500 particles', { people: 1, splashes: SPLASHES }],
+  [
+    '1 person, about 1,700 particles, snow included',
+    { people: 1, splashes: MANY_SPLASHES, snow: 1 },
+    true,
+  ],
+  [
+    '10 people, the Dragonflame glowing, shadows and about 1,700 particles',
+    { people: 10, item: flame(true), shadows: true, splashes: MANY_SPLASHES, snow: 1 },
+    true,
+  ],
+];
+const EFFECTS: Run[] = (['standard', 'low'] as const).flatMap((quality) =>
+  EFFECT_SCENES.filter(([, , low]) => quality === 'standard' || low).map(([name, scene]) => ({
+    name: `${name}, ${quality}`,
+    run: () => harness().effectCost(scene, quality, SIZE, 45, 2, PERSON),
+  })),
+);
 
 const $ = (id: string) => document.getElementById(id)!;
 const status = $('status');
 const results = $('results');
 const copy = $('copy') as HTMLButtonElement;
-const runButton = $('run') as HTMLButtonElement;
+const buttons = [$('run'), $('effects')] as HTMLButtonElement[];
 
-runButton.addEventListener('click', async () => {
-  runButton.disabled = true;
+/** The step a run is on, kept by the browser in case the page itself is stopped part-way. */
+const STEP = 'storystage-device-step';
+const stopped = localStorage.getItem(STEP);
+if (stopped)
+  status.textContent = `Last time, the page stopped at: ${stopped}. Tell S3, then run it again.`;
+
+async function measure(page: string, list: readonly Run[]) {
+  for (const button of buttons) button.disabled = true;
   copy.disabled = true;
-  const report: Record<string, unknown> = {
-    page: 'stage on this device (5.6, 5.8)',
+  // Only the step and the picture: a browser does less for a picture it isn't showing.
+  document.body.classList.add('running');
+  scrollTo(0, 0);
+  const runs: Record<string, unknown> = {};
+  const failed: string[] = [];
+  const report = {
+    page,
     when: new Date().toISOString(),
+    build: STAGE_COMMIT,
     browser: navigator.userAgent,
     pixelRatio: devicePixelRatio,
     screen: `${screen.width}x${screen.height}`,
+    drawnAt: `${SIZE[0]}x${SIZE[1]}`,
     cores: navigator.hardwareConcurrency,
     backstage: lock.commit.slice(0, 7),
-    runs: {},
+    failed,
+    runs,
   };
-  const runs = report.runs as Record<string, unknown>;
-  for (const [i, { name, run }] of RUNS.entries()) {
-    status.textContent = `${i + 1} of ${RUNS.length}: ${name}…`;
+  for (const [i, { name, run }] of list.entries()) {
+    const step = `${i + 1} of ${list.length}: ${name}`;
+    status.textContent = `${step}…`;
+    localStorage.setItem(STEP, step);
     try {
       runs[name] = await run();
     } catch (e) {
       runs[name] = { failed: String(e) };
+      failed.push(step);
     }
     results.textContent = JSON.stringify(report, null, 1);
   }
-  status.textContent = 'Done. Copy the results into a chat with S3.';
-  runButton.disabled = false;
+  localStorage.removeItem(STEP);
+  document.body.classList.remove('running');
+  const which = failed.length > 0 ? ` These steps failed: ${failed.join('; ')}.` : '';
+  status.textContent = `Done.${which} Copy the results into a chat with S3.`;
+  for (const button of buttons) button.disabled = false;
   copy.disabled = false;
-});
+}
+
+$('run').addEventListener('click', () => measure('characters (5.6, 5.8)', CHARACTERS));
+$('effects').addEventListener('click', () => measure('effects (spec 21, section 9)', EFFECTS));
 
 copy.addEventListener('click', async () => {
   try {

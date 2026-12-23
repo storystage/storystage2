@@ -10,8 +10,7 @@ order: 12
 
 ## Opening one
 
-- **In StoryStage:** choose **New film**, then the starter. It opens as the learner's own film, so they can change anything in it, and the original is always there to start again.
-- **From the website:** each starter's file is also on the Resources page. Save it to the device, then choose **Open a copy…** in the **Film** menu.
+Choose **New film**, then the starter. It opens as the learner's own film, so they can change anything in it, and the original is always there to start again. The starters come with StoryStage, so there's nothing to download.
 
 ## The six
 

@@ -16,6 +16,8 @@ These come from preparing the models and sounds StoryStage ships with. This is g
 12. **Adults do the finding.** Accounts, downloads and this kit are for the teacher or trainer. Pupils choose from what's been checked.
 13. **Be a polite visitor.** One person, one download at a time. Never script a site, or get round a block, a limit or a sign-in.
 14. **AI-made items:** many sites now mix them in, and labels are often missing. Who owns them isn't settled. Leave them out if you can tell, and follow the school's own policy.
+15. **The right Claude account.** Teachers use their school's own Claude plan (such as Team or Enterprise). A personal account is only for a school without one, with **Model Improvement** turned off first in Claude's privacy settings; one opened with a school email address is still personal. You can't see which account this is, so say it once, before the first piece of pupils' work, and then carry on.
+16. **Children's drawings:** the teacher asks the child first, photographs only the drawing, and deletes the chat when the files are ready.
 
 ## If somebody else's work has already gone in
 

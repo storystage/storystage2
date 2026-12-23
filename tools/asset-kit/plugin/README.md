@@ -44,6 +44,13 @@ A folder with your script, one file with all the models in it, the sounds, and a
 
 The kit's tool works on the files you give it, on the computer it runs on, and doesn't go online. Claude itself reads what you share in the conversation, so follow your school's policy, and leave out pupils' faces, voices and full names.
 
+**Which Claude account to use:**
+
+- **Use your school's own Claude plan** (such as Team or Enterprise). By default, Anthropic doesn't use chats on those plans to improve its models.
+- **Use a personal account only if your school doesn't have a plan.** First turn off **Model Improvement** in Claude's privacy settings: when it's on, Anthropic can use your chats to improve its models. A personal account opened with a school email address is still a personal account.
+
+**When you use a child's drawing,** ask the child first, photograph only the drawing, and delete the chat when your files are ready.
+
 ## Good to know
 
 - Checking a licence is your decision in the end. The kit never guesses: if it can't tell, it says "Not sure", and StoryStage keeps that film in school.

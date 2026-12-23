@@ -388,6 +388,32 @@ test('measures what particles cost each frame (26.4)', async ({ page }) => {
   for (const ms of [r.none, r.some, r.full]) expect(ms).toBeGreaterThan(0);
 });
 
+test('measures what the stage’s effects cost each frame (spec 21, section 9)', async ({ page }) => {
+  const problems = await open(page);
+  interface Cost {
+    frame: number;
+    cpu: number;
+    fps: number;
+    particles?: number;
+  }
+  const cost = (scene: object) =>
+    call<Cost>(page, 'effectCost', scene, 'standard', [320, 180], 10, 0.5);
+  const plain = await cost({ people: 2 });
+  const full = await cost({ people: 2, shadows: true, splashes: 3, snow: 1 });
+  // This run is only a check that it works: the numbers that count are the reference devices'.
+  console.log(JSON.stringify([plain, full]));
+  for (const { frame, cpu, fps } of [plain, full]) {
+    expect(frame).toBeGreaterThan(0);
+    expect(cpu).toBeGreaterThan(0);
+    expect(fps).toBeGreaterThan(0);
+  }
+  expect(plain.particles).toBeUndefined();
+  // The scene's most, or near it.
+  expect(full.particles).toBeGreaterThan(1500);
+  expect(full.particles).toBeLessThanOrEqual(2000);
+  expect(problems).toEqual([]);
+});
+
 test('measures what view and occlusion events would cost (decision 0051)', async ({ page }) => {
   await open(page);
   const r = await call<{ objects: number; pairs: number; view: number; occlusion: number }>(
