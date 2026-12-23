@@ -1,0 +1,137 @@
+/**
+ * WP26.3: the part of the scene its shadow map covers, for one frame. The map has a fixed number
+ * of pixels, so it covers no more than it must: where things that cast are, as far as the camera
+ * sees shadows. It depends only on the frame, and it's kept to whole pixels of the map and to a
+ * few sizes, so the edges of shadows don't crawl while the camera or a character moves.
+ */
+import type { Transform, Vec3 } from '@storystage/story-api';
+import type { Box } from './hull.ts';
+import { boxPoints } from './editing.ts';
+import { add, cross, dot, rotate, scale, unit, v } from './math.ts';
+
+/** How far from the camera a shadow is drawn, in metres. */
+export const SHADOW_REACH = 60;
+/** The least the map covers, in metres, so shadows are no sharper close up. */
+const LEAST = 12;
+/** Room left round what casts, as a share, so no shadow touches the map's edge. */
+const ROOM = 1.05;
+/** Each size of the map is this many times the one before. */
+const STEP = Math.SQRT2;
+
+/** What the camera sees: its place and axes, half its height at one metre, and its shape. */
+export interface Seen {
+  readonly at: Vec3;
+  readonly forward: Vec3;
+  readonly up: Vec3;
+  readonly right: Vec3;
+  readonly tall: number;
+  readonly wide: number;
+}
+
+/** A box looked along the light: where the light's camera stands, and the box's size. */
+export interface Region {
+  readonly eye: Vec3;
+  readonly width: number;
+  readonly height: number;
+  readonly depth: number;
+  /**
+   * The most a pixel should be, in metres. It grows smoothly with what the map has to cover, where
+   * the map's own pixels grow in steps, so an edge as soft as this never jumps.
+   */
+  readonly pixel: number;
+}
+
+/** The first of the map's sizes that's at least `size`. */
+const sizeFor = (size: number) =>
+  LEAST * STEP ** Math.max(0, Math.ceil(Math.log(size / LEAST) / Math.log(STEP) - 1e-9));
+
+/** The region for a frame, or null when nothing that casts can shade what the camera sees. */
+export function fitShadow(
+  direction: Vec3,
+  casters: readonly Vec3[],
+  seen: Seen,
+  pixels: number,
+): Region | null {
+  if (casters.length === 0) return null;
+  // The light's own axes, as Babylon.js's left-handed look-at has them.
+  const along = unit(direction)!;
+  const across = unit(cross(v(0, 1, 0), along))!;
+  const upward = cross(along, across);
+  const span = (points: readonly Vec3[], axis: Vec3) => {
+    const at = points.map((p) => dot(p, axis));
+    return [at.reduce((a, b) => Math.min(a, b)), at.reduce((a, b) => Math.max(a, b))] as const;
+  };
+  const corners = [seen.at];
+  for (const x of [-1, 1])
+    for (const y of [-1, 1]) {
+      const side = scale(seen.right, x * seen.tall * seen.wide);
+      const ray = add(seen.forward, add(side, scale(seen.up, y * seen.tall)));
+      corners.push(add(seen.at, scale(ray, SHADOW_REACH)));
+    }
+  const fit = (axis: Vec3) => {
+    const [least, most] = span(casters, axis);
+    const slack = ((most - least) * (ROOM - 1)) / 2;
+    const [from, to] = span(corners, axis);
+    const [low, high] = [Math.max(least - slack, from), Math.min(most + slack, to)];
+    if (!(high > low)) return null;
+    let size = sizeFor(high - low);
+    // Kept to whole pixels, which can push an edge out by one.
+    let middle = Math.round((low + high) / 2 / (size / pixels)) * (size / pixels);
+    if (middle - size / 2 > low || middle + size / 2 < high) {
+      size *= STEP;
+      middle = Math.round((low + high) / 2 / (size / pixels)) * (size / pixels);
+    }
+    return { size, middle, pixel: (Math.max(LEAST, high - low) * STEP) / pixels };
+  };
+  const x = fit(across);
+  const y = fit(upward);
+  if (!x || !y) return null;
+  const [near, far] = span(casters, along);
+  const depth = far - near + 2;
+  const eye = add(add(scale(across, x.middle), scale(upward, y.middle)), scale(along, near - 1));
+  return { eye, width: x.size, height: y.size, depth, pixel: Math.max(x.pixel, y.pixel) };
+}
+
+/** A soft patch of shade on the ground (`low` quality), in metres, turned by `turn` radians. */
+export interface Patch {
+  readonly x: number;
+  readonly z: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly turn: number;
+  /** 0 to 1: fainter as its object rises. */
+  readonly strength: number;
+}
+
+/** How high an object is when its patch has gone, in metres. */
+const GONE = 6;
+/** How much smaller the patch is by then. */
+const SHRUNK = 0.5;
+/** A thing flatter than this, in metres, lies on the ground, and its patch would be hidden. */
+const FLAT = 0.03;
+
+/** The patch under an object, or null when it has none: too high, flat, or below the ground. */
+export function patchUnder(box: Box, at: Transform): Patch | null {
+  const points = boxPoints(box, at);
+  const heights = points.map((p) => p.y);
+  const [low, high] = [Math.min(...heights), Math.max(...heights)];
+  const rise = Math.max(0, low);
+  if (rise >= GONE || high < FLAT) return null;
+  // Round its middle, and as wide and as deep as it is, turned the way it faces.
+  const middle = points[points.length - 1]!;
+  const ahead = rotate(at.rotation, v(0, 0, 1));
+  const flat = unit(v(ahead.x, 0, ahead.z)) ?? v(0, 0, 1);
+  const reach = (axis: Vec3) =>
+    2 * Math.max(...points.map((p) => Math.abs(dot(p, axis) - dot(middle, axis))));
+  const size = 1 - (1 - SHRUNK) * (rise / GONE);
+  // The disc fades out towards its edge, so it's drawn a little bigger than its object.
+  const over = 1.5 * size;
+  return {
+    x: middle.x,
+    z: middle.z,
+    width: over * reach(v(flat.z, 0, -flat.x)),
+    depth: over * reach(flat),
+    turn: Math.atan2(flat.x, flat.z),
+    strength: 1 - rise / GONE,
+  };
+}
