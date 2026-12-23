@@ -27,6 +27,7 @@
     "speech:fetch": "pnpm --filter @storystage/speech exec node scripts/fetch-kokoro-assets.mjs ../../.speech-cache ../../.speech",
     "prompter:pins": "node packages/prompter/scripts/pins-cli.ts",
     "eval": "node tools/fake-claude/src/eval/cli.ts",
+    "moves:record": "node tools/move-pictures/src/cli.ts",
     "starters:build": "node tools/starters/src/cli.ts",
     "starters:films": "node tools/starters/src/films.ts",
     "starters:pack": "node tools/starters/src/pack.ts"
