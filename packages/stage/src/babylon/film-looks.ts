@@ -8,6 +8,8 @@
  *   on a picture with a fixed number of rows, so it's the same share of a thumbnail, a Chromebook's
  *   screen and an export.
  *
+ * At `low` the blur is worked out on fewer rows from fewer places, and there's no flare.
+ *
  * With no look on, no pass runs, and the scene is drawn straight to the screen as it always was.
  */
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
@@ -268,6 +270,8 @@ export class FilmLooks {
   private attached: readonly PostProcess[] = [];
   private timeline: Timeline | null = null;
   private leaving: LeavingPicture | null = null;
+  /** Whether everything has been ready once: from then on, live frames don't look again. */
+  private started = false;
 
   constructor(scene: Scene, camera: FreeCamera, quality: Quality, canvasSmoothed: boolean) {
     this.scene = scene;
@@ -292,7 +296,9 @@ export class FilmLooks {
 
   /** Gets the blur ready before there's any to draw. */
   withFocus(): void {
-    this.focusing ??= this.focus();
+    if (this.focusing) return;
+    this.focusing = this.focus();
+    this.started = false;
   }
 
   /**
@@ -307,10 +313,10 @@ export class FilmLooks {
   ): boolean {
     this.timeline = timeline;
     this.leaving = leaving;
-    const { colours, darkCorners, sunFlare } = timeline.film();
+    const { colours, darkCorners, sunFlare } = this.looks();
     const plainColours = colours.every((x, i) => Math.abs(x - (i % 4 === 0 ? 1 : 0)) < 1e-6);
     const focused = timeline.focus() !== null;
-    const on = this.ready() && (focused || !plainColours || darkCorners > 0 || sunFlare > 0);
+    const on = this.begun() && (focused || !plainColours || darkCorners > 0 || sunFlare > 0);
     this.scene.postProcessesEnabled = on;
     const passes = !on ? [] : focused ? this.focusing!.passes : [this.plain];
     this.attach(passes, focused && on);
@@ -333,7 +339,15 @@ export class FilmLooks {
     return true;
   }
 
-  /** Whether everything it draws with is ready. */
+  /**
+   * Whether it can draw live: once it has, it always can. Something that needs a new shader later,
+   * such as a model starting to fade, is out of the blur's map until it's ready.
+   */
+  begun(): boolean {
+    return (this.started ||= this.ready());
+  }
+
+  /** Whether everything it draws with is ready now, for a frame that must be exact. */
   ready(): boolean {
     if (!this.plain.isReady()) return false;
     if (!this.focusing) return true;
@@ -357,6 +371,16 @@ export class FilmLooks {
     } finally {
       engine.currentRenderPassId = pass;
     }
+  }
+
+  /**
+   * The film's looks now. The flare fades out with its scene, as it's light added after the fade.
+   * At `low` there's none.
+   */
+  private looks(): ReturnType<Timeline['film']> {
+    const film = this.timeline!.film();
+    const flare = this.quality === 'low' ? 0 : film.sunFlare * (1 - this.timeline!.fade());
+    return { ...film, sunFlare: flare };
   }
 
   private attach(passes: readonly PostProcess[], mapped: boolean): void {
@@ -402,7 +426,7 @@ export class FilmLooks {
       focus ? ['#define FOCUS'] : [],
     );
     pass.onApplyObservable.add((effect) => {
-      const { colours: c, darkCorners, sunFlare } = this.timeline!.film();
+      const { colours: c, darkCorners, sunFlare } = this.looks();
       // Columns, as a shader has them.
       effect.setMatrix('colours', {
         asArray: () => [

@@ -42,6 +42,7 @@ interface EffectScene {
   lights?: number;
   splashes?: number;
   snow?: number;
+  looks?: 'colours' | 'focus';
 }
 
 interface Harness {
@@ -113,14 +114,29 @@ const EFFECT_SCENES: [name: string, scene: EffectScene, low?: boolean][] = [
   ['5 people, 2 lights', { people: 5, lights: 2 }],
   ['5 people, 3 lights', { people: 5, lights: 3 }],
   ['10 people, shadows, 3 lights', { people: 10, shadows: true, lights: 3 }, true],
+  ['5 people, sepia and dark corners', { people: 5, looks: 'colours' }, true],
+  ['5 people, sepia, dark corners and focus blur', { people: 5, looks: 'focus' }, true],
   [
     '10 people, the Dragonflame glowing, shadows and about 1,700 particles',
     { people: 10, item: flame(true), shadows: true, splashes: MANY_SPLASHES, snow: 1 },
     true,
   ],
   [
-    'everything: 10 people, the Dragonflame glowing, shadows, 3 lights and about 1,700 particles',
+    '10 people, the Dragonflame glowing, shadows, 3 lights and about 1,700 particles',
     { people: 10, item: flame(true), shadows: true, lights: 3, splashes: MANY_SPLASHES, snow: 1 },
+    true,
+  ],
+  [
+    'everything: those, sepia, dark corners and focus blur',
+    {
+      people: 10,
+      item: flame(true),
+      shadows: true,
+      lights: 3,
+      splashes: MANY_SPLASHES,
+      snow: 1,
+      looks: 'focus',
+    },
     true,
   ],
 ];

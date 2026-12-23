@@ -602,7 +602,7 @@ export class BabylonStage implements EditableStage {
       beforeFrame();
       // The picture stays as it was for the moment a first look takes to get ready: a black and
       // white film would flash its colours before turning grey.
-      if (this.film && !this.film.ready() && this.waited++ < MOST_WAITED) return;
+      if (this.film && !this.film.begun() && this.waited++ < MOST_WAITED) return;
       this.drawLeaving();
       this.readyEffects();
       this.scene?.render();
