@@ -5,7 +5,9 @@
  * own joint, so the stage's spread, fold and wing beat move it:
  *
  * - `wing_base`, at the join, is the root (`spineBase` in the list's `bones`);
- * - `wing_upper.L` and `wing_upper.R` carry the upper pair (`leftWingShoulder`, `rightWingShoulder`);
+ * - `wing_upper.L` and `wing_upper.R` carry the upper pair (`leftWingShoulder`, `rightWingShoulder`),
+ *   each where its own wing begins, out from the join: the stage tells which way a wing reaches,
+ *   and so which way it beats, by the side its shoulder is on;
  * - `wing_lower.L` and `wing_lower.R`, children of the upper joints and left out of `bones`, carry
  *   a lower pair, which moves with the upper as a butterfly's hind wings do.
  *
@@ -16,8 +18,13 @@
  * The build then puts the join `WINGS_BEHIND` metres behind the model's origin and at its height,
  * not on the ground: "move to" a person's `spineUpper`, inside the chest, sets the wings on the
  * back, and "ride on" keeps them there (S3).
+ *
+ * A pair has no head, which a Flyer needs to count as mapped, so `wornJoints` takes it on its wing
+ * joints alone; a head joint with nothing on it would show in a learner's joint menus.
  */
 import type { Document, Material, Node, Primitive } from '@gltf-transform/core';
+import type { SkeletonMapping } from '@storystage/backstage';
+import type { JointName } from '@storystage/story-api';
 
 export interface Wings {
   /** Where the pair meets, in the model's frame as fetched. */
@@ -33,6 +40,9 @@ export const WINGS_BEHIND = 0.1;
 
 /** The near-white of `white`: paint multiplies it, so it keeps a hint of shade. */
 export const WINGS_WHITE = [0.92, 0.92, 0.92] as const;
+
+/** A shoulder is at least this much of its wing's reach out from the join, so it has a side. */
+const SHOULDER_OUT = 0.01;
 
 export const WING_JOINTS = {
   base: 'wing_base',
@@ -62,6 +72,12 @@ export function wingsProblem(v: unknown): string | null {
   if (white !== undefined && typeof white !== 'boolean')
     return 'wings.white must be true or false.';
   return null;
+}
+
+/** A worn pair's joints for the manifest: those it has, once both shoulders are found; else null. */
+export function wornJoints(mapping: SkeletonMapping | null): JointName[] | null {
+  if (!mapping?.bones.leftWingShoulder || !mapping.bones.rightWingShoulder) return null;
+  return Object.keys(mapping.bones) as JointName[];
 }
 
 type Side = 'L' | 'R';
@@ -110,22 +126,41 @@ export function makeWings(doc: Document, wings: Wings): void {
   const base = doc.createNode(WING_JOINTS.base).setTranslation([jx, jy, jz]);
   scene.addChild(base);
   for (const side of ['L', 'R'] as const) {
-    const upper = doc.createNode(WING_JOINTS.upper[side]);
+    const upperParts = parts.get(`upper.${side}`)!;
+    const out = shoulderAt(upperParts, side);
+    const upper = doc.createNode(WING_JOINTS.upper[side]).setTranslation([out, 0, 0]);
     base.addChild(upper);
-    upper.addChild(partNode(doc, `wing upper ${side}`, parts.get(`upper.${side}`)!));
+    upper.addChild(partNode(doc, `wing upper ${side}`, upperParts, out));
     const lowerParts = parts.get(`lower.${side}`);
     if (lowerParts) {
       const lower = doc.createNode(WING_JOINTS.lower[side]);
       upper.addChild(lower);
-      lower.addChild(partNode(doc, `wing lower ${side}`, lowerParts));
+      lower.addChild(partNode(doc, `wing lower ${side}`, lowerParts, out));
     }
   }
 }
 
-function partNode(doc: Document, name: string, prims: Primitive[]): Node {
+/** Where a side's shoulder is, across from the join: the inner edge of its upper wing. */
+function shoulderAt(prims: readonly Primitive[], side: Side): number {
+  let inner = Infinity;
+  let outer = 0;
+  for (const p of prims) {
+    const positions = p.getAttribute('POSITION')!.getArray()!;
+    for (let i = 0; i < positions.length; i += 3) {
+      const across = side === 'L' ? positions[i]! : -positions[i]!;
+      inner = Math.min(inner, across);
+      outer = Math.max(outer, across);
+    }
+  }
+  const out = Math.max(inner, outer * SHOULDER_OUT);
+  return side === 'L' ? out : -out;
+}
+
+/** A part's mesh, its points less the join, set back by its shoulder's place so nothing moves. */
+function partNode(doc: Document, name: string, prims: Primitive[], shoulder: number): Node {
   const mesh = doc.createMesh(name);
   for (const p of prims) mesh.addPrimitive(p);
-  return doc.createNode(name).setMesh(mesh);
+  return doc.createNode(name).setTranslation([-shoulder, 0, 0]).setMesh(mesh);
 }
 
 function paintWhite(material: Material): void {
