@@ -23,7 +23,7 @@ order: 13
 
 ## What StoryStage doesn't do yet
 
-- **It's new.** StoryStage 2 comes out on 18 December 2026, and schools start using it in a pilot in 2027. Other tools here have years of lessons and teachers' experience behind them.
+- **It's new.** StoryStage 2 opened to everyone in the browser in December 2026, its apps are available from Christmas 2026, and schools start using it in a pilot in 2027. Other tools here have years of lessons and teachers' experience behind them.
 - **No community inside the app.** Learners can't share or remix films in StoryStage. Our [Screening room](screening-room.md) is a playlist of films that schools and families publish themselves.
 - **No typed code.** Learners code with Blocks or Tiles. The text view is a bridge to typed code, not a place to write it.
 - **A smaller library** of models than the biggest platforms.
