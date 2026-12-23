@@ -42,6 +42,7 @@ Thirty-nine people in Backstage's Cast, made with MakeHuman's CC0 assets: MPFB2 
 
 - **Ages:**
     - twins aged 1, Ivy and Rose, with the same round, cherub face and a short blonde ponytail, one in a yellow T-shirt and one in pink, for films with a baby (owner, 22 Dec 2026);
+    - three sisters aged 18, 17 and 11, Freya, Erin and Orla, with fair hair and long dresses in one style, and a face each: their own head shape, brows, eye colour and features (owner, 23 Dec 2026);
     - 10 children aged 6 to 12, the learners' own ages;
     - 6 teenagers;
     - 9 adults from 26 to 55;
