@@ -17,6 +17,7 @@ import {
 import {
   typeOfClass,
   type BackstageId,
+  type LightChange,
   type ObjectId,
   type SceneObjectSetup,
   type StandIn,
@@ -26,6 +27,7 @@ import {
 import { skeletonOf } from '@storystage/backstage';
 import { keptJoints } from './pose.ts';
 import { applyProgramEdits, type SceneRefusal, type SceneStepResult } from './scenes.ts';
+import { lightChangeProblems } from './validate.ts';
 import { storyAncestor, type Production, type Scene, type SceneId } from './types.ts';
 
 /**
@@ -230,6 +232,11 @@ export interface ObjectChange {
    * malformed name or turn, more than `POSE_JOINTS_MAX`), so a saved pose always comes back.
    */
   readonly joints?: SceneObjectSetup['joints'];
+  /**
+   * All of a light's own values, in place of those it had (spec 21 section 5): only where they
+   * differ from its Backstage item's. `{}` is the item's own, and leaves nothing in the file.
+   */
+  readonly light?: LightChange;
 }
 
 /**
@@ -262,6 +269,11 @@ export function withObject(
   if (!object) return { code: 'noSuchObject' };
   if (change.opacity !== undefined && !(change.opacity >= 0 && change.opacity <= 1))
     return { code: 'refused', reason: 'Opacity goes from 0 (invisible) to 1.' };
+  if (change.light !== undefined) {
+    if (object.class !== 'Light') return { code: 'refused', reason: "It isn't a light." };
+    const [problem] = lightChangeProblems(change.light);
+    if (problem) return { code: 'refused', reason: problem };
+  }
   let changed: ObjectChange = change;
   let atRest = false;
   // `{}` is every joint at rest, which any object may be, a stand-in included.
@@ -288,6 +300,8 @@ export function withObject(
     };
     // An empty pose is every joint at rest: the field goes, so a file never holds `joints: {}`.
     if (atRest) delete next.joints;
+    // Nor `light: {}`: a light with its item's own values says nothing.
+    if (next.light && Object.keys(next.light).length === 0) delete next.light;
     return next as SceneObjectSetup;
   };
   return {

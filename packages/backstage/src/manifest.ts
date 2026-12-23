@@ -357,6 +357,8 @@ export function validateManifest(json: unknown): ValidationResult {
       if (item.glows !== true) e('glows must be true, or left out.');
       if (item.section === 'backdrops') e('a backdrop cannot glow.');
     }
+    if ((item.class === 'Light') !== (item.light !== undefined))
+      e('a light has the class Light, and the class Light has a light.');
     if (item.light !== undefined) {
       for (const problem of lightProblems(item.light)) e(problem);
       if (item.section !== 'props' || item.joints !== 'prop-only')

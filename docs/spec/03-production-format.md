@@ -60,7 +60,7 @@ A production gets shared between pupils and schools, so anything in it should be
 
 ### 1.2 Versions
 
-`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.13.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
+`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.14.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
 
 - **Semantic versions.** A patch changes no meaning, a minor adds something an older reader can skip, a major changes something it can't.
 - **Migrating keeps the original.** The original file stays beside the migrated one, unchanged, in the pupil's folder, until the learner deletes it (decision 0065: `openProduction` hands it back as `original`, and the first save keeps it with `PupilFolder.keepOriginal`).
@@ -74,6 +74,7 @@ A reader takes the older-is-migrated, newer-is-read-only decision on `formatVers
 
 **What each version added** (newest first; the details are in the changelog):
 
+- **1.14.0** (23 Dec 2026, with S3, S5 and S6): **lights a learner places** (spec 21 section 5): the class `Light`, and `light` on an object in the set-up, for a light's own colour, brightness, reach and cone where they differ from its Backstage item's. It also marks Story API 0.16.0's blocks. A build before it can't open a film with a light. The migration changes nothing else.
 - **1.13.0** (23 Dec 2026, with S6): it marks the blocks of Story API 0.15.0, `makeEffect` and `setWeather` (spec 21 section 8), so a build without them opens the film to look at, not to edit. The migration changes nothing else.
 - **1.12.0** (23 Dec 2026, the owner's choice of 23 Dec, with S3 and S5): **a scene can turn its shadows off**, `SceneSetup.shadows` (spec 21 section 3). Without it they're on, so a film made before has them. It also marks the blocks of Story API 0.14.0, which came without a raise: each release that adds blocks now raises this version (spec 21 section 8). The migration changes nothing else.
 - **1.11.0** (28 Nov 2026, the owner's choice of 28 Nov, with S2 and S5): **where an imported sound came from**, each `SoundClip`'s `licence`, `source` and `credit` (section 1.7). The migration gives each clip "not sure".

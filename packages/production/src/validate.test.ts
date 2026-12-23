@@ -61,4 +61,31 @@ describe('the shape checks', () => {
     expect(withShadows(true)).toEqual([]);
     expect(withShadows('off')).toEqual([expect.stringMatching(/setup\.shadows/)]);
   });
+
+  it('a light’s own values are in range, and only on a light (format 1.14.0)', () => {
+    const scene = json(p.scenes[0]!);
+    const [first] = scene.setup.objects;
+    const withLight = (light: unknown, cls = 'Light') =>
+      checkSceneShape(
+        { ...scene, setup: { ...scene.setup, objects: [{ ...first, class: cls, light }] } },
+        'scenes/s1.json',
+      );
+    expect(withLight(undefined)).toEqual([]);
+    expect(withLight({})).toEqual([]);
+    expect(withLight({ colour: 'red', brightness: 0, reach: 0.1, coneDegrees: 160 })).toEqual([]);
+    for (const [light, why] of [
+      [{ brightness: 1.1 }, /light\.brightness: should be a number from 0 to 1/],
+      [{ reach: 0 }, /light\.reach: should be more than 0/],
+      [{ reach: -1 }, /light\.reach/],
+      [{ coneDegrees: 0 }, /light\.coneDegrees: should be a number from 1 to 160/],
+      [{ colour: 7 }, /light\.colour/],
+      // Its kind is its item's.
+      [{ kind: 'spot' }, /light/],
+      ['bright', /light/],
+    ] as const)
+      expect(withLight(light), JSON.stringify(light)).toEqual([expect.stringMatching(why)]);
+    expect(withLight({ brightness: 1 }, 'Prop')).toEqual([
+      expect.stringMatching(/light: should be only on a light/),
+    ]);
+  });
 });

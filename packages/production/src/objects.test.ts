@@ -245,6 +245,35 @@ describe('setObject and withObject', () => {
     expect(withObject(p, s1, 'owl', { opacity: 1 })).toEqual({ code: 'noSuchObject' });
   });
 
+  it('change a light’s own values, and take them out again with {}', () => {
+    const p = exampleProduction();
+    const lit = done(
+      addObject(
+        p,
+        s1,
+        { model: { standIn: 'lamp' }, class: 'Light', name: 'Lamp', transform: here },
+        'Add lamp',
+      ),
+    );
+    const lampOf = (q: ReturnType<typeof withObject>) => {
+      if ('code' in q) throw new Error(q.code);
+      return q.scenes[0]!.setup.objects.find((o) => o.id === 'lamp')!;
+    };
+    const dim = withObject(lit, s1, 'lamp', { light: { brightness: 0.2, reach: 3 } });
+    expect(lampOf(dim).light).toEqual({ brightness: 0.2, reach: 3 });
+    // The whole of its own values, so one left out is the item's again.
+    const red = withObject(dim as Production, s1, 'lamp', { light: { colour: 'red' } });
+    expect(lampOf(red).light).toEqual({ colour: 'red' });
+    expect(withObject(red as Production, s1, 'lamp', { light: {} })).toEqual(lit);
+    // Moving it leaves them.
+    expect(
+      lampOf(withObject(red as Production, s1, 'lamp', { transform: IDENTITY })).light,
+    ).toEqual({ colour: 'red' });
+    for (const light of [{ brightness: 2 }, { reach: 0 }, { coneDegrees: 161 }, { kind: 'spot' }])
+      expect(withObject(lit, s1, 'lamp', { light } as never)).toMatchObject({ code: 'refused' });
+    expect(withObject(lit, s1, 'fox', { light: {} })).toMatchObject({ code: 'refused' });
+  });
+
   it('pose an object as one undo step, and put it back at rest with {}', () => {
     const nod = { x: 0.2588190451, y: 0, z: 0, w: 0.9659258263 };
     const pose = { head: nod, plumageCenterTip: { x: 0, y: 0, z: 0, w: 1 } };

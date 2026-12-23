@@ -179,7 +179,7 @@ describe('validateManifest', () => {
 
   // Spec 21, section 5.
   it('takes a light with every value it needs, for a shipped prop only', () => {
-    const lamp = { ...cat, section: 'props', joints: 'prop-only' };
+    const lamp = { ...cat, class: 'Light', section: 'props', joints: 'prop-only' };
     const point = { kind: 'point', colour: '#ffd9a0', brightness: 1, reach: 6 };
     const spot = { ...point, kind: 'spot', coneDegrees: 40 };
     for (const light of [point, spot, { ...spot, coneDegrees: undefined }])
@@ -196,6 +196,8 @@ describe('validateManifest', () => {
       [{ light: { ...spot, coneDegrees: 161 } }, /coneDegrees is from 1 to 160/],
       [{ light: { ...spot, coneDegrees: NaN } }, /coneDegrees is from 1 to 160/],
       [{ light: { ...point, size: 2 } }, /a light has no size/],
+      [{ light: undefined }, /the class Light has a light/],
+      [{ light: point, class: 'Prop' }, /a light has the class Light/],
       [{ light: point, section: 'cast' }, /a light is one of the props, with no joints/],
       [{ light: point, joints: ['head'] }, /a light is one of the props, with no joints/],
       [{ light: point, glows: true }, /a light cannot glow/],
