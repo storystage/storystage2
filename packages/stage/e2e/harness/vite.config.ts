@@ -4,6 +4,8 @@ import { defineConfig } from 'vite';
 // The stage harness for the end-to-end test; not shipped.
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
+  // The device page says which commit it was built from.
+  define: { STAGE_COMMIT: JSON.stringify(process.env['GITHUB_SHA']?.slice(0, 7) ?? 'local') },
   preview: { port: 4181, strictPort: true },
   build: {
     target: 'es2022',

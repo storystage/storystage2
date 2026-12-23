@@ -4,6 +4,8 @@
 - **Decided:** 2 to 3 Dec 2026, by the owner
 - **Source:** S1's plan for 16.10 (decision 0080). The owner answered three cards.
 
+**Changed 23 Dec 2026 (owner):** the starters are only in StoryStage, from New film. The website's Resources page describes them, but doesn't offer their files, films or pictures.
+
 ## Decision
 
 1. **S4 adds four models to Backstage for the starters.**

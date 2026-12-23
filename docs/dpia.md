@@ -239,7 +239,7 @@ Likelihood and severity before the measures in section 6: **remote**, **possible
 | R17 | **Accepted** (0065, PS2), and said plainly to schools: folders stop slips and casual looking, not a determined pupil reading files on a shared desktop login. Per-pupil sign-in on the device removes it; the teacher guide recommends it where the school has it | Owner, D | Medium (accepted) |
 | R18 | Sign-ups say they are for adults; double opt-in; open and click tracking off (0082); Mailchimp's page is linked, not embedded, so nothing loads on the site; the privacy notice names the service; a processor agreement with it (19.11) | Owner | Low |
 | R19 | The Screening room page asks for permission from parents or guardians and teachers, and for no full names or other personal details in the film, its title or description; the project checks each film against a checklist before adding it (19.12), and removes it on request; the site links to the playlist and never embeds it | Owner, D | Low |
-| R20 | The kit is for adults, optional and separate from the app; its rules and README, the website and the teacher guide tell teachers to follow the school's policy and leave out pupils' names, faces and voices; the guide and the privacy notice say to turn Model Improvement off on a personal account, and the guide says to delete the chat afterwards; class work is credited "made by our class". These are instructions, not controls: nothing in the kit can stop a teacher sharing a name or a face | S4, D | Medium (Q13) |
+| R20 | The kit is for adults, optional and separate from the app; its rules and README, the website and the teacher guide tell teachers to follow the school's policy and leave out pupils' names, faces and voices; **decided (owner, 23 Dec 2026):** teachers are told to use the school's own Claude plan, and a personal account only when the school doesn't have one, with Model Improvement turned off first (the guide, the privacy notice and Resources); the guide says to delete the chat afterwards; class work is credited "made by our class". These are instructions, not controls: nothing in the kit can stop a teacher sharing a name or a face | S4, D | Medium (Q13) |
 
 ### 6.2 Transparency (Children's code standard 4)
 
@@ -288,7 +288,7 @@ The full store answers, checked against both stores' rules on 4 Dec 2026, are in
 | Q10 | With R1 at medium after measures, is prior consultation with the ICO needed? |
 | Q11 | The Data (Use and Access) Act 2025's changes for services likely to be used by children: has anything commenced that changes this assessment? |
 | Q12 | The US: Annex B. |
-| Q13 | The asset kit (F22): are the roles in 2.5 right when a teacher uses the school's own Claude plan, and when they use a personal account? Should the project advise against personal accounts for pupils' work altogether? |
+| Q13 | The asset kit (F22): are the roles in 2.5 right when a teacher uses the school's own Claude plan, and when they use a personal account? *Decided by the owner (23 Dec 2026): a personal account is only a fallback, when the school has no Claude plan.* For advice: is that enough for photos of children's drawings? |
 
 ## Annex A: the ICO Children's code, standard by standard
 
