@@ -84,14 +84,12 @@ export function modelsFromManifest(manifest: BackstageManifest, folder: string):
       if (!item) return null;
       // Manifest 2.4.0's `gait` (S4), read so until its type reaches this package.
       const { gait } = item as { gait?: 'hop' };
-      // And `light` (WP26.5), the same.
-      const { light } = item as { light?: LightLook };
       return {
         url: `${folder}/${item.files.model}`,
         joints: item.joints,
         ...(gait === 'hop' ? { gait } : {}),
         ...(item.glows ? { glows: item.glows } : {}),
-        ...(light ? { light } : {}),
+        ...(item.light ? { light: item.light } : {}),
       };
     },
   };

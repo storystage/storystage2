@@ -88,6 +88,24 @@ describe('backstageFrom', () => {
     expect('gait' in backstage.find('kaykit/Biped/knight' as never)!).toBe(false);
   });
 
+  // Spec 21, section 5: for the stage, and for the values the studio shows (S5).
+  it('passes on what a light gives out', () => {
+    const light = { kind: 'spot', colour: '#ffffff', brightness: 1, reach: 12, coneDegrees: 40 };
+    const b = backstageFrom(
+      manifest(
+        item('storystage/Prop/spotlight', {
+          class: 'Prop',
+          section: 'props',
+          joints: 'prop-only',
+          light: light as BackstageItem['light'],
+        }),
+      ),
+      'https://app.storystage.org/backstage/',
+    );
+    expect(b.find('storystage/Prop/spotlight' as never)?.light).toEqual(light);
+    expect('light' in backstage.find('kaykit/Biped/knight' as never)!).toBe(false);
+  });
+
   // The owner, 22 Dec 2026; decision 0093.
   it('passes on that an item glows, so the stage glows it and nothing else', () => {
     const b = backstageFrom(
