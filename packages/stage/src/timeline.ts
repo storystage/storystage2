@@ -71,6 +71,7 @@ import {
   v,
 } from './math.ts';
 import { codedGait, type CodedGait } from './coded-gait.ts';
+import { beatAt, heldSpans, isWornPair, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
 import { paintColour } from './paint.ts';
 
@@ -314,6 +315,8 @@ export class Timeline {
   private bodies = new Map<ObjectId, Body | null>();
   /** Each animal's walk in code, if it has legs or wings and no walk clip (`coded-gait.ts`). */
   private codedGaits = new Map<ObjectId, CodedGait | null>();
+  /** Pairs of wings to wear, which beat while whoever they ride on moves (`worn-wings.ts`). */
+  private wornPairs: ObjectId[] = [];
   private readonly world: World = this.makeWorld();
 
   /**
@@ -390,6 +393,13 @@ export class Timeline {
         return [id, own ? null : codedGait(shape.joints, shape.jointPlaces, shape.box)] as const;
       }),
     );
+    this.wornPairs = setup.objects
+      .filter(
+        (o) =>
+          o.class === 'Flyer' &&
+          isWornPair(this.shapes.get(o.id)!.joints, this.codedGaits.get(o.id) ?? null),
+      )
+      .map((o) => o.id);
     this.walkable.clear();
     this.baseSky = skyOf(setup.backdrop);
     this.floor = isRoom(setup.backdrop) ? ROOM_FLOOR : null;
@@ -714,7 +724,61 @@ export class Timeline {
       apply(state.get(c.object)!, r, p, t, c, state);
       this.flying(state.get(c.object)!, r, t, c);
     }
+    for (const id of this.wornPairs) this.beating(state.get(id)!, id, t, limit);
     return state;
+  }
+
+  /**
+   * Worn wings beat while whoever wears them moves through the scene: walks, runs or is moved by a
+   * block of its own. Someone carried (in a boat, say) isn't moving, nor is someone turning on the
+   * spot. The learner's own spread, fold or turn of a wing wins (`worn-wings.ts`).
+   */
+  private beating(s: ObjectState, id: ObjectId, t: Micros, limit: number): void {
+    // Walking somewhere themselves, they beat already.
+    if (s.body?.layers.some((l) => l.coded)) return;
+    const seconds = (at: Micros) => at / 1_000_000;
+    const rides: { on: ObjectId | null; from: Micros }[] = [
+      { on: this.start.get(id)!.vehicle, from: 0 },
+    ];
+    const moves: { object: ObjectId; start: Micros; end: Micros }[] = [];
+    const turns: WingTurn[] = [];
+    for (let i = 0; i < limit; i++) {
+      const c = this.commands[i]!;
+      if (c.start > t) break;
+      const r = this.resolve(i);
+      const end = c.start + c.duration;
+      if (c.object !== id) {
+        if (c.duration > 0 && travels(r)) moves.push({ object: c.object, start: c.start, end });
+      } else if (r.kind === 'vehicle') rides.push({ on: r.vehicle, from: c.start });
+      else if (r.kind === 'joints')
+        turns.push({
+          ...(c.kind === 'pose' ? { holds: c.pose !== 'straight' } : {}),
+          start: seconds(c.start),
+          end: seconds(end),
+          turns: r.turns.map((j) => ({ joint: j.joint, by: axisTurns(j.axis, j.turns) })),
+        });
+    }
+    const worn = rides.flatMap(({ on, from }, i) => {
+      const until = rides[i + 1]?.from ?? Infinity;
+      return moves
+        .filter((m) => m.object === on && m.start < until && m.end > from)
+        .map((m) => ({
+          start: seconds(Math.max(m.start, from)),
+          end: seconds(Math.min(m.end, until)),
+        }));
+    });
+    if (worn.length === 0) return;
+    const now = seconds(t);
+    const beat = beatAt(worn, heldSpans(turns, this.start.get(id)!.joints, now), now);
+    if (!beat) return;
+    (s.body ??= freshBody()).layers.push({
+      clip: 'walk',
+      time: beat.elapsed * this.codedGaits.get(id)!.beat,
+      weight: beat.weight,
+      whole: true,
+      own: false,
+      coded: true,
+    });
   }
 
   /**
@@ -1467,6 +1531,12 @@ function boarding(
 const FLY_EASE = 0.2;
 
 /** A blend that has finished is just the new paint. */
+/** Whether a command carries its object through the scene. */
+const travels = (r: Resolved): boolean =>
+  r.kind === 'translate' || r.kind === 'shift'
+    ? length(r.delta) > 1e-6
+    : r.kind === 'action' && r.action.kind === 'walk' && r.action.total > 1e-6;
+
 const blendOf = (from: string | null, p: number): Blend | null =>
   p >= 1 ? null : { from, amount: p };
 
