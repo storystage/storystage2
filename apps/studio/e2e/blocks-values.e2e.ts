@@ -162,6 +162,14 @@ test('a gesture’s drop-down shows its pictures, moving only on the choice in f
 
   // A move's ▾ has its groups, and a way's its own menu, both with pictures.
   await blocksChip(page, MOVE).click();
+  // It opens on the group that holds the move there now, and the group on the move (S6's #1209).
+  await expect(page.getByRole('menuitem', { name: 'work and tools' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  const chop = page.getByRole('menuitemradio', { name: 'chop', exact: true });
+  await expect(chop).toBeFocused();
+  await expect(chop).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('ArrowLeft');
+  await expect(chop).toBeHidden();
   await page
     .getByRole('menu', { name: 'move', exact: true })
     .getByRole('menuitem', { name: 'jumps' })
