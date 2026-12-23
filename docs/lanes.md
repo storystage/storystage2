@@ -5,6 +5,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 ## S1 Platform and quality
 
 - In review:
+  - 23 Dec (this PR; WP0): **the `e2e` check may take 30 minutes, not 20.** Runs took 12 to 19 minutes that evening, and three were stopped at 20. If it keeps growing, the next step is to split it into two jobs.
   - 23 Dec (this PR; WP1.3, WP14): **speech to text timed on the Chromebook**, in `docs/test/results/M1-2026-12-23.md`: the apps' build takes 15.4 s for a first take and 6 s after that. **S7** has the numbers and proposes the fix.
   - 23 Dec (#1204, merged; the release is published; 0094, WP11.5): **the AAC encoder's source archive**: a workflow collects FFmpeg and Mediabunny at the encoder's exact commits, and publishes them as the release `aac-encoder-source-v1.66.8` once the owner approves the run. **S2:** 11.5's `SOURCE.md` links it; it must be published before 11.5 is merged.
   - 23 Dec (#1200, merged; WP11.5): **the AAC encoder's speed on the Chromebook** (the owner's run of spike 11.5): 44.2× real time, 247 MB, in `docs/test/results/M1-2026-12-23.md`. **S2** can start 11.5.
