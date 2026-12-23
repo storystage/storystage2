@@ -12,6 +12,7 @@ import {
   micros,
   objectId,
   type BackstageId,
+  type LampLook,
   type LightLook,
   type SceneSetup,
   type StageCommand,
@@ -1673,6 +1674,12 @@ async function playLive(
   };
 }
 
+/** Stops a timing whose models didn't load: stand-ins cost next to nothing to draw. */
+function noneMissing(stage: Awaited<ReturnType<typeof createBabylonStage>>) {
+  const missing = stage.missing();
+  if (missing.length > 0) throw new Error(`These didn't load: ${JSON.stringify(missing)}`);
+}
+
 /**
  * What a frame costs, for `frames` of them from `from`, 30 to a second, drawn one after another
  * as the studio draws them live: the same drawing, between the engine's own start and end of a
@@ -1815,6 +1822,7 @@ async function characterCost(
 
   const loadStart = performance.now();
   await stage.load(setup);
+  noneMissing(stage);
   const loadMs = Math.round(performance.now() - loadStart);
   const standing = await run(0);
 
@@ -1862,6 +1870,8 @@ interface EffectScene {
   /** One item in the middle, by its model's address, glowing or not. */
   readonly item?: { readonly url: string; readonly glows: boolean };
   readonly shadows?: boolean;
+  /** Lights placed in front of the people, up to three: a spotlight, then two that shine all round. */
+  readonly lights?: number;
   /** Splashes that keep going, one to a person or a box, and how heavily it snows, 0 to 1. */
   readonly splashes?: number;
   readonly snow?: number;
@@ -1873,7 +1883,7 @@ interface EffectScene {
  * it on the reference devices (spec 21, section 9).
  */
 async function effectCost(
-  { people = 0, item, shadows = false, splashes = 0, snow = 0 }: EffectScene,
+  { people = 0, item, shadows = false, lights = 0, splashes = 0, snow = 0 }: EffectScene,
   quality: 'low' | 'standard' = 'standard',
   [width, height]: readonly [number, number] = [W, H],
   frames = 30,
@@ -1887,9 +1897,19 @@ async function effectCost(
   document.body.append(canvas);
   const person = backstageId('test/Biped/person');
   const thing = backstageId('test/Prop/item');
+  const spot = backstageId('test/Prop/spot');
+  const lamp = backstageId('test/Prop/lamp');
+  const LIGHT = { colour: '#ffd9a0', brightness: 1, reach: 10 };
   const models: ModelSource = {
     find: (id) => {
       if (id === person) return { url, joints: [] };
+      // A light's file is never read.
+      if (id === spot || id === lamp)
+        return {
+          url: 'no-such-file.glb',
+          joints: 'prop-only',
+          light: { ...LIGHT, kind: id === spot ? 'spot' : 'point' },
+        };
       if (id !== thing || !item) return null;
       return { url: item.url, joints: 'prop-only', ...(item.glows ? { glows: true } : {}) };
     },
@@ -1924,6 +1944,12 @@ async function effectCost(
               },
             ]
           : []),
+        ...Array.from({ length: lights }, (_, i) => ({
+          id: objectId(`light${i}`),
+          model: i === 0 ? spot : lamp,
+          class: 'Prop' as const,
+          transform: { ...IDENTITY, position: { x: [0, -3, 3][i]!, y: 2.5, z: -3 } },
+        })),
       ],
       camera: { transform: { ...IDENTITY, position: { x: 0, y: 2, z: -8 } } },
       markers: [{ id: beyond, transform: { ...IDENTITY, position: { x: 0, y: 0, z: 14 } } }],
@@ -1965,16 +1991,26 @@ async function effectCost(
           ]
         : []),
     ]);
+    noneMissing(stage);
     // From when a splash has all its drops in the air.
     const { frame, render, seek } = await timeFrames(stage, 1, frames);
     const { particles } = stage as unknown as { particles: { found: { count: number } } | null };
     const drawn = particles?.found.count ?? 0;
+    const shining = Array.from({ length: lights }, (_, i) => {
+      const { value } = stage.answer({
+        kind: 'lamp',
+        object: objectId(`light${i}`),
+        at: micros(1),
+      });
+      return (value as LampLook).brightness > 0;
+    }).filter(Boolean).length;
     const played = live > 0 ? await playLive(stage, 1, live) : null;
     return {
       frame,
       cpu: Math.round((render.mean + seek.mean) * 100) / 100,
       ...(played ? { fps: played.fps, slowest: played.slowest } : {}),
       ...(drawn > 0 ? { particles: drawn } : {}),
+      ...(lights > 0 ? { lights: shining } : {}),
       renderer: stage.renderer,
     };
   } finally {
