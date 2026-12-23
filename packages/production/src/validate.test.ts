@@ -52,4 +52,13 @@ describe('the shape checks', () => {
       'scenes/s1.json: setup.backdrop.fog: should be a number from 0 to 1',
     ]);
   });
+
+  it('a scene’s shadows are on or off (format 1.12.0)', () => {
+    const scene = json(p.scenes[0]!);
+    const withShadows = (shadows: unknown) =>
+      checkSceneShape({ ...scene, setup: { ...scene.setup, shadows } }, 'scenes/s1.json');
+    expect(withShadows(false)).toEqual([]);
+    expect(withShadows(true)).toEqual([]);
+    expect(withShadows('off')).toEqual([expect.stringMatching(/setup\.shadows/)]);
+  });
 });

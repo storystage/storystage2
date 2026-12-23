@@ -391,6 +391,9 @@ export const FORMAT_MIGRATIONS: FormatMigrations = {
   // 1.11.0 says where each imported sound came from (spec 03 section 1.7; the owner's choice of
   // 28 Nov 2026): a clip kept before is "not sure", so the film shows in school until it's set.
   '1.10.0': { to: '1.11.0', manifest: soundsNotSure },
+  // 1.12.0 lets a scene turn its shadows off (spec 21 section 2, `SceneSetup.shadows`): nothing
+  // else changes. It also marks Story API 0.14.0's new blocks, which came without a raise.
+  '1.11.0': { to: '1.12.0', manifest: (m) => m },
 };
 
 /** 1.10.0 to 1.11.0: each imported clip gains the licence "not sure", and its credit. */

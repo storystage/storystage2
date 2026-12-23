@@ -2,6 +2,14 @@
 
 The versions of the `.storystage` file (`formatVersion` in `manifest.json`), newest first. The promise behind them is in `docs/spec/03-production-format.md`, section 1.2. The program inside has its own versions: `packages/ast/CHANGELOG.md`.
 
+## 1.12.0
+
+A scene can turn its shadows off (spec 21 section 2, WP26.3; the owner's choice of 23 Dec 2026 that every film has shadows, with S3 and S5). An older file opens, is migrated, and keeps its original.
+
+- `SceneSetup` gains `shadows`, optional: everything casts a shadow unless it's `false`. A film made before has none, so its shadows are on.
+- **It also marks Story API 0.14.0's new blocks** (`doMove` and the ways of walking), which came without a raise. A build that reads 1.11.0 opens a 1.12.0 film to look at, not to edit. Before, it opened a film with those blocks and then refused every edit. From here, each Story API release that adds blocks raises this version (spec 21 section 8).
+- **The migration** changes nothing but the version.
+
 ## 1.11.0
 
 Where an imported sound came from (spec 03 section 1.7; the owner's choice of 28 Nov 2026, on S2's question in reviewing spec 17 section 2b, with S2 and S5). An older file opens, is migrated, and keeps its original.
