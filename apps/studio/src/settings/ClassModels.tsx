@@ -5,13 +5,13 @@
  * **Make it the class's** (`promote`).
  */
 import type { BackstageImport, ClassFolders, FilePicker, StoredModel } from '@storystage/host';
+import { kindOf } from '@storystage/backstage-import/kinds';
 import type { ImportWorker } from '@storystage/backstage-import/worker-client';
 import { Button, Icon, NeutralNote } from '@storystage/ui';
 import { useEffect, useState } from 'react';
 import { words, type WordKey } from '../strings.ts';
 import { ImportModel } from './ImportModel.tsx';
 import { ModelPack } from './ModelPack.tsx';
-import { kindOf } from './modelKinds.ts';
 import type { PupilFilms } from './Pupils.tsx';
 
 /** What the card shows of a stored record, read defensively: the host keeps records as given. */

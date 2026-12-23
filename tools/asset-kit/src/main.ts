@@ -1,0 +1,896 @@
+/**
+ * StoryStage's asset kit, for a teacher's or trainer's own computer. It works on files it is given
+ * and writes only where it is told. It never goes on the internet.
+ */
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { unzipSync } from 'fflate';
+import { readDocx, type Para } from './docx.ts';
+import {
+  countLines,
+  difference,
+  fountainText,
+  spokenAloud,
+  readBack,
+  refusal,
+  speakers,
+  toScript,
+  wordsMissing,
+  type Script,
+} from './script.ts';
+import { cropped, decodePicture, encodePng, fitted, type Pixels } from './pixels.ts';
+import { cutOut, onBlue } from './cutout.ts';
+import { flatModel, PART, type FlatShape } from './flat.ts';
+import {
+  KINDS,
+  MODEL_PACK_EXTENSION,
+  licenceAnswers,
+  pack,
+  tryModel,
+  views,
+  type ModelEntry,
+  type TriedModel,
+} from './models.ts';
+import { convertSound, hasFfmpeg, trySound } from './sounds.ts';
+import { search, type Shelf } from './backstage.ts';
+import { sheetHtml, type SheetSound } from './sheet.ts';
+import { SOUND_LICENCE_PROBLEMS, SOUND_LIMITS } from '@storystage/production';
+import { captureLicence } from '@storystage/backstage';
+
+const HELP = `StoryStage's asset kit
+
+  backstage <words> [--models | --sounds] [--limit 12]   what StoryStage has already
+  script <file.docx | .txt | .fountain> [--out folder]   a script for "Import a script"
+  picture <picture> --name "Dragon" [--as cutout|wall|floor] [--height 1.2 | --width 6]
+          [--cut auto|fill|none] [--crop left,top,right,bottom]  (per cent)
+          [--out folder]                                 a picture as a model
+  model <files...> --kind ${Object.keys(KINDS).join('|')}
+          [--name "Robot"] [--height 1.7] [--turn 180] [--tilt -90] [--out folder]
+                                                         tries a model, and draws it from four sides
+  sound <file> [--out folder] [--start 0.2] [--end 3] [--even] [--music] [--licence "CC0"]
+                                                         checks a sound; converts it if asked
+  pack <kit.json> [--out folder]                         everything for one lesson, ready to open`;
+
+class Told extends Error {}
+const tell = (message: string): never => {
+  throw new Told(message);
+};
+const say = (...lines: string[]) => console.log(lines.join('\n'));
+const list = (title: string, items: readonly string[]) =>
+  items.length && say('', title, ...items.map((i) => `  - ${i.replace(/\n/g, ' / ')}`));
+
+/** Git Bash on Windows leaves a path with an apostrophe as /c/Users/\u2026, which Windows can't open. */
+const native = (path: string) =>
+  process.platform === 'win32'
+    ? path.replace(/^\/(?:mnt\/)?([a-z])\//i, (_, d: string) => `${d.toUpperCase()}:/`)
+    : path;
+
+function read(path: string): Uint8Array {
+  if (!existsSync(path)) tell(`There's no file at ${path}.`);
+  if (statSync(path).isDirectory()) tell(`${path} is a folder. Give the file itself.`);
+  if (statSync(path).size > 512 * 1024 * 1024)
+    tell(`${basename(path)} is over 512 MB, which is too big for StoryStage.`);
+  return new Uint8Array(readFileSync(path));
+}
+/** A file name safe on Windows, Mac and Chromebook. */
+const safeName = (s: string) =>
+  s
+    .normalize('NFC')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[. ]+$/, '')
+    .slice(0, 80) || 'StoryStage';
+function save(folder: string, name: string, bytes: Uint8Array | string): string {
+  mkdirSync(folder, { recursive: true });
+  const path = join(folder, name);
+  writeFileSync(path, bytes);
+  return path;
+}
+const number = (
+  v: string | undefined,
+  name: string,
+  lo: number,
+  hi: number,
+): number | undefined => {
+  if (v === undefined) return undefined;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < lo || n > hi)
+    tell(`--${name} must be a number from ${lo} to ${hi}.`);
+  return n;
+};
+
+// ---- Scripts -----------------------------------------------------------------------------------
+
+interface MadeScript {
+  text: string;
+  script: Script;
+  missing: string[];
+  notes: string[];
+}
+
+export function makeScript(path: string): MadeScript | { text: string; ready: true } {
+  const ext = extname(path).toLowerCase();
+  const title = basename(path, extname(path));
+  if (ext === '.doc')
+    tell(
+      'This is an old Word file (.doc). Open it in Word, choose File, Save As, and pick Word Document (.docx).',
+    );
+  if (ext === '.pdf')
+    tell(
+      "A PDF doesn't keep its paragraphs. Use the Word file it came from. If there isn't one, open the PDF in Word, check the text, and save it as .docx.",
+    );
+  if (ext === '.odt' || ext === '.rtf' || ext === '.pages')
+    tell(`Open this ${ext} file and save a copy as Word (.docx).`);
+  const bytes = read(path);
+  if (ext === '.fountain') return { text: new TextDecoder('utf-8').decode(bytes), ready: true };
+  let paras: Para[];
+  let notes: string[] = [];
+  if (ext === '.docx' || ext === '.docm') ({ paras, notes } = readDocx(bytes));
+  else if (ext === '.txt' || ext === '.md') {
+    let text: string;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      text = new TextDecoder('windows-1252').decode(bytes);
+    }
+    paras = text.split(/\r\n?|\n/).map((t) => ({
+      text: t
+        .replace(/^#+\s*/, '')
+        .replace(/\*\*/g, '')
+        .trim(),
+      style: '',
+    }));
+  } else
+    return tell(
+      `${basename(path)} isn't a Word (.docx), text (.txt) or Fountain (.fountain) file.`,
+    );
+  if (!paras.some((p) => p.text))
+    tell(
+      "There are no words in this file. If it's a scan or a picture of a script, it has to be typed.",
+    );
+  const script = toScript(paras, title);
+  const text = fountainText(script);
+  const no = refusal(text);
+  if (no) tell(`StoryStage wouldn't open this script. ${no}`);
+  const differs = difference(script, text);
+  if (differs) tell(`The script didn't read back as it was written. ${differs}`);
+  return { text, script, missing: wordsMissing(paras, script), notes };
+}
+
+function scriptCommand(path: string, out?: string) {
+  const made = makeScript(path);
+  if ('ready' in made) {
+    const no = refusal(made.text);
+    if (no) tell(`StoryStage wouldn't open this script. ${no}`);
+    const scenes = readBack(made.text);
+    say(`StoryStage reads this script: ${scenes.length} scenes, ${countLines(scenes)}.`);
+    scenes.forEach((s, i) =>
+      say(`  ${i + 1}. ${s.heading || '(no heading)'}: ${s.lines.length} lines`),
+    );
+    list(
+      'Speakers',
+      speakers(scenes).map((s) => `${s.name}: ${s.lines}`),
+    );
+    list('LOOK AT THESE', spokenAloud(scenes));
+    return;
+  }
+  const { script: s, text } = made;
+  const file = save(out ?? dirname(resolve(path)), `${safeName(s.title)}.fountain`, text);
+  say(
+    `Saved ${file}`,
+    `StoryStage's own reader opens it: ${s.scenes.length} scenes, ${countLines(s.scenes)}.`,
+  );
+  s.scenes.forEach((x, i) => say(`  ${i + 1}. ${x.heading}: ${x.lines.length} lines`));
+  say(
+    '',
+    "To type into the Storyboard (the import doesn't take them from the file):",
+    `  Title: ${s.title}`,
+    `  Logline: ${s.logline || '(none found)'}`,
+    `  Synopsis: ${s.synopsis || '(none found)'}`,
+  );
+  list(
+    'Speakers, and how many lines each has',
+    speakers(s.scenes).map((x) => `${x.name}: ${x.lines}`),
+  );
+  const spoken = new Set(speakers(s.scenes).map((x) => x.name.toLowerCase()));
+  list(
+    "In the script's list of characters, but with no lines",
+    s.cast.filter((c) => !spoken.has(c.toLowerCase())),
+  );
+  list('LOOK AT THESE', s.look);
+  list('What was changed', s.changed);
+  list('About the Word file', made.notes);
+  if (made.missing.length)
+    list("Words in the file that aren't in the script", made.missing.slice(0, 40));
+  else say('', 'Every word in the file is in the script or in the front matter above.');
+}
+
+// ---- Pictures ----------------------------------------------------------------------------------
+
+/** A picture as a flat model, with what was done to it. */
+async function pictureModel(
+  path: string,
+  o: { as?: string; height?: number; width?: number; cut?: string; crop?: string },
+) {
+  const shape = (o.as ?? 'cutout') as FlatShape;
+  if (!['cutout', 'wall', 'floor'].includes(shape)) tell('--as must be cutout, wall or floor.');
+  if (o.cut && !['auto', 'fill', 'none'].includes(o.cut)) tell('--cut must be auto, fill or none.');
+  let source = decodePicture(read(path));
+  if (o.crop) {
+    const c = o.crop.split(',').map(Number);
+    if (
+      c.length !== 4 ||
+      c.some((v) => !(v >= 0 && v < 100)) ||
+      c[0]! + c[2]! > 95 ||
+      c[1]! + c[3]! > 95
+    )
+      tell(
+        '--crop is four numbers, per cent off the left, top, right and bottom: --crop 10,5,10,0',
+      );
+    const [l, t, r, b] = [
+      (c[0]! * source.width) / 100,
+      (c[1]! * source.height) / 100,
+      (c[2]! * source.width) / 100,
+      (c[3]! * source.height) / 100,
+    ].map(Math.round) as [number, number, number, number];
+    source = cropped(source, l, t, source.width - l - r, source.height - t - b);
+  }
+  let picture: Pixels;
+  let did = 'The whole picture is used.';
+  const warnings: string[] = [];
+  let cut = false;
+  if (shape === 'cutout' && o.cut !== 'none') {
+    const made = cutOut(source, PART, o.cut === 'fill');
+    ({ picture, did } = made);
+    warnings.push(...made.warnings);
+    cut = true;
+  } else picture = fitted(source, shape === 'cutout' ? PART : PART * 4);
+  if (Math.max(picture.width, picture.height) < 300)
+    warnings.push('This picture is small, so it will look blurry up close.');
+  const size = o.width ? { width: o.width } : { height: o.height ?? (shape === 'cutout' ? 1 : 3) };
+  return {
+    shape,
+    source,
+    picture,
+    did,
+    warnings,
+    cut,
+    made: await flatModel(picture, shape, size),
+  };
+}
+
+async function pictureCommand(
+  path: string,
+  o: {
+    name?: string;
+    as?: string;
+    height?: number;
+    width?: number;
+    cut?: string;
+    crop?: string;
+    out?: string;
+  },
+) {
+  const name = o.name ?? basename(path, extname(path));
+  const folder = o.out ?? dirname(resolve(path));
+  const { shape, source, picture, did, warnings, cut, made } = await pictureModel(path, o);
+  say(`${basename(path)}: ${source.width} by ${source.height} pixels. ${did}`);
+  list('LOOK AT THIS', warnings);
+  const file = save(folder, `${safeName(name)}.glb`, made.glb);
+  const kind = shape === 'wall' ? 'set' : 'prop';
+  const tried = await tryModel(new Map([['model.glb', made.glb]]), {
+    files: [file],
+    name: name.slice(0, 40),
+    kind,
+    licence: 'own-work',
+  });
+  if (!tried.ok) tell(tried.problems.join(' '));
+  say(
+    `Saved ${file}`,
+    `It is ${made.width.toFixed(2)} metres wide${shape === 'floor' ? '' : ` and ${made.height.toFixed(2)} metres tall`}. In the pack's list its kind is "${kind}".`,
+    'StoryStage would import it.',
+  );
+  if (cut)
+    say(
+      `To check the cut, on blue: ${save(folder, `${safeName(name)} (cut out).png`, encodePng(onBlue(picture)))}`,
+    );
+  say(
+    `From four sides: ${save(folder, `${safeName(name)} (views).png`, await views(made.glb))}${shape === 'floor' ? ' (only the second shows a floor)' : ' (the side is blank, because it is flat)'}`,
+  );
+  if (shape === 'cutout')
+    say(
+      "It's flat, like card: it can move and turn, but not walk, and from the side it's a thin line.",
+    );
+}
+
+// ---- Models ------------------------------------------------------------------------------------
+
+const MODEL = /\.(glb|vrm|gltf|obj)$/i;
+const PART_OF_ONE = /\.(glb|vrm|gltf|bin|obj|mtl|png|jpe?g|webp)$/i;
+
+/** What a download's own licence file says, from the last model read. */
+let licenceNote = '';
+const LICENCE_FILE = /(^|[\\/])(licen[cs]e|copyright|readme)[^\\/]*\.(txt|md)$/i;
+const noteFrom = (bytes: Uint8Array) => {
+  if (!licenceNote)
+    licenceNote = new TextDecoder()
+      .decode(bytes.subarray(0, 900))
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 600);
+};
+
+/** A model's files. A folder or a .zip, as Sketchfab gives, is looked through for them. */
+function modelFiles(paths: readonly string[]): Map<string, Uint8Array> {
+  const found = new Map<string, Uint8Array>();
+  licenceNote = '';
+  let total = 0;
+  const add = (path: string, bytes: Uint8Array) => {
+    total += bytes.length;
+    if (total > 512 * 1024 * 1024)
+      tell('Together these files are over 512 MB, which is too big for StoryStage.');
+    found.set(path, bytes);
+  };
+  for (const p of paths) {
+    if (existsSync(p) && statSync(p).isDirectory()) {
+      const everything = readdirSync(p, { recursive: true, encoding: 'utf8' });
+      for (const f of everything.filter((x) => LICENCE_FILE.test(x)).slice(0, 1))
+        noteFrom(read(join(p, f)));
+      const inside = everything.filter((f) => PART_OF_ONE.test(f));
+      if (inside.length > 300) tell(`${p} has too many files in it. Give the folder of one model.`);
+      for (const f of inside) add(f, read(join(p, f)));
+    } else if (/\.zip$/i.test(p)) {
+      let left = 512 * 1024 * 1024;
+      try {
+        const files = unzipSync(read(p), {
+          filter: (f) =>
+            (PART_OF_ONE.test(f.name) || LICENCE_FILE.test(f.name)) &&
+            !f.name.startsWith('__MACOSX') &&
+            (left -= f.originalSize) > 0,
+        });
+        for (const [f, bytes] of Object.entries(files))
+          if (LICENCE_FILE.test(f)) noteFrom(bytes);
+          else add(f, bytes);
+      } catch (e) {
+        if (e instanceof Told) throw e;
+        tell(`${basename(p)} isn't a zip file, or it's damaged.`);
+      }
+    } else add(basename(p), read(p));
+  }
+  if (![...found.keys()].some((f) => MODEL.test(f))) {
+    if (paths.some((p) => /\.(fbx|blend|dae|stl|3ds|usdz?)$/i.test(p)))
+      tell(
+        "StoryStage can't import this kind of file. Download the .glb or .gltf version, or open it in Blender, which is free, and choose File, Export, glTF 2.0 (.glb).",
+      );
+    if (paths.some((p) => /\.(png|jpe?g|webp)$/i.test(p)))
+      tell('This is a picture. Use the "picture" command to make a model from it.');
+    tell(
+      `There's no .glb, .vrm, .gltf or .obj model in ${paths.map((p) => basename(p)).join(', ')}.`,
+    );
+  }
+  const models = [...found.keys()].filter((f) => MODEL.test(f));
+  if (models.length > 1)
+    tell(
+      `There's more than one model here: ${models.slice(0, 20).join(', ')}. Unzip it, and give the files of one.`,
+    );
+  // The import knows files by their names alone, as a browser gives them, and refuses a model that
+  // looks in a folder for its pictures, as Sketchfab's do. So the model is pointed at the names.
+  const flat = new Map<string, Uint8Array>();
+  for (const [f, bytes] of found) {
+    const name = basename(f.replace(/\\/g, '/'));
+    const was = flat.get(name);
+    if (was && Buffer.compare(was, bytes) !== 0)
+      tell(`Two different files here are called ${name}. Give the files of one model only.`);
+    flat.set(
+      name,
+      /\.gltf$/i.test(name) ? besideIt(bytes) : /\.mtl$/i.test(name) ? mtlBesideIt(bytes) : bytes,
+    );
+  }
+  return flat;
+}
+
+function besideIt(bytes: Uint8Array): Uint8Array {
+  try {
+    const json = JSON.parse(new TextDecoder().decode(bytes)) as Record<
+      string,
+      { uri?: string }[] | undefined
+    >;
+    for (const part of [...(json.buffers ?? []), ...(json.images ?? [])])
+      if (
+        typeof part.uri === 'string' &&
+        /[\\/]/.test(part.uri) &&
+        !/^(data|https?|file):/i.test(part.uri)
+      )
+        part.uri = part.uri.split(/[\\/]/).at(-1)!;
+    return new TextEncoder().encode(JSON.stringify(json));
+  } catch {
+    return bytes; // the import says what's wrong with it
+  }
+}
+const mtlBesideIt = (bytes: Uint8Array) =>
+  new TextEncoder().encode(
+    new TextDecoder()
+      .decode(bytes)
+      .replace(/^(\s*(?:map_\w+|bump|norm|refl|disp)\s.*?)(?:\S*[\\/])([^\\/\r\n]+)$/gim, '$1$2'),
+  );
+
+async function modelCommand(paths: string[], o: Partial<ModelEntry> & { out?: string }) {
+  if (!o.kind)
+    tell(
+      `Say what it is with --kind: ${Object.entries(KINDS)
+        .map(([k, v]) => `${k} (${v})`)
+        .join(', ')}.`,
+    );
+  const name =
+    o.name ??
+    basename(paths[0]!, extname(paths[0]!))
+      .replace(/ by .* - [\w-]{8,}$/, '')
+      .replace(/[_-]+/g, ' ')
+      .trim()
+      .slice(0, 40);
+  const tried = await tryModel(modelFiles(paths), {
+    ...o,
+    files: paths,
+    name,
+    kind: o.kind!,
+    licence: 'own-work',
+  });
+  if (!tried.ok) {
+    say(`StoryStage would refuse ${name}:`, ...[...new Set(tried.problems)].map((p) => `  - ${p}`));
+    process.exitCode = 1;
+    return;
+  }
+  const picture = save(
+    o.out ?? dirname(resolve(paths[0]!)),
+    `${safeName(name)} (views).png`,
+    await views(tried.glb!),
+  );
+  const { width, height, depth } = tried.size!;
+  say(
+    `StoryStage would import ${name}.`,
+    ...tried.report.filter((l) => !l.startsWith('Credit:')).map((l) => `  - ${l}`),
+    ...tried.advice.map((a) => `  - LOOK: ${a}`),
+  );
+  if (licenceNote) say(`  - The download's own licence file says: "${licenceNote}"`);
+  say(
+    `  - ${width.toFixed(2)} m wide, ${height.toFixed(2)} m tall, ${depth.toFixed(2)} m deep.`,
+    `Look at it from the front, three-quarters, the side and the back: ${picture}`,
+  );
+}
+
+// ---- Sounds ------------------------------------------------------------------------------------
+
+function soundCommand(
+  path: string,
+  o: {
+    out?: string;
+    start?: number;
+    end?: number;
+    even?: boolean;
+    music?: boolean;
+    licence?: string;
+  },
+) {
+  const change = o.start !== undefined || o.end !== undefined || o.even;
+  const tried = trySound(read(path));
+  if (!change && tried.ok) {
+    say(
+      `StoryStage would import ${basename(path)}: ${tried.type!.toUpperCase()}${tried.length ? `, ${tried.length.toFixed(1)} seconds` : ''}.`,
+      ...tried.advice.map((a) => `  - LOOK: ${a}`),
+    );
+    return;
+  }
+  if (!change && !o.out) {
+    say(
+      `StoryStage would refuse ${basename(path)}:`,
+      ...[...new Set(tried.problems)].map((p) => `  - ${p}`),
+      hasFfmpeg()
+        ? 'Give --out to convert it.'
+        : 'This computer has no ffmpeg to convert it. Audacity, which is free, can: open it, then File, Export Audio, MP3.',
+    );
+    process.exitCode = 1;
+    return;
+  }
+  if (change && /BY|ND/i.test(o.licence ?? ''))
+    tell(
+      "This licence asks for changes to be noted in the credit. Leave the file whole, and trim it in StoryStage as it's imported: StoryStage then adds \u201cchanged for StoryStage\u201d to the credit itself.",
+    );
+  if (change && !o.licence)
+    tell(
+      'Say its licence with --licence before cutting or evening it. For CC BY sounds, trim in StoryStage instead, so the credit says it was changed.',
+    );
+  if (o.start !== undefined && o.end !== undefined && o.end <= o.start)
+    tell('--end must be after --start.');
+  if (!hasFfmpeg())
+    tell(
+      "This computer has no ffmpeg, so the sound can't be changed here. Trim it in StoryStage as it's imported, or use Audacity, which is free.",
+    );
+  const folder = o.out ?? dirname(resolve(path));
+  mkdirSync(folder, { recursive: true });
+  const to = join(
+    folder,
+    `${safeName(basename(path, extname(path)))}${resolve(folder) === resolve(dirname(path)) ? ' (ready)' : ''}.mp3`,
+  );
+  try {
+    convertSound(resolve(path), to, o);
+  } catch {
+    tell("ffmpeg couldn't read this sound. It may be damaged.");
+  }
+  const after = trySound(read(to));
+  if (!after.ok) tell(`It still can't be imported. ${after.problems.join(' ')}`);
+  say(`Saved ${to}: ${after.length?.toFixed(1)} seconds. StoryStage would import it.`);
+}
+
+// ---- Everything for one lesson -----------------------------------------------------------------
+
+interface Kit {
+  topic: string;
+  script?: string;
+  models?: (ModelEntry & {
+    file?: string;
+    as?: string;
+    width?: number;
+    cut?: string;
+    crop?: string;
+  })[];
+  sounds?: {
+    file: string;
+    name: string;
+    licence: string;
+    version?: string;
+    page?: string;
+    maker?: string;
+  }[];
+}
+
+const LICENCE_WORDS: Record<string, string> = {
+  'own-work': 'Made it myself',
+  'not-sure': 'Not sure',
+};
+
+async function packCommand(path: string, out?: string) {
+  let kit: Kit;
+  try {
+    kit = JSON.parse(new TextDecoder().decode(read(path))) as Kit;
+  } catch (e) {
+    if (e instanceof Told) throw e;
+    return tell(`${basename(path)} isn't written properly: ${(e as Error).message}`);
+  }
+  if (!kit.topic?.trim()) tell('The list needs a "topic", such as "The river".');
+  const here = dirname(resolve(path));
+  const topic = safeName(kit.topic);
+  const folder = out ?? join(here, `${topic} for StoryStage`);
+  const problems: string[] = [];
+  const stays: string[] = [];
+
+  const models: { entry: ModelEntry; tried: TriedModel; look: string[] }[] = [];
+  const taken = new Set<string>();
+  const cuts: [string, Uint8Array][] = [];
+  const names = new Set<string>();
+  for (const m of kit.models ?? []) {
+    const files = m.files ?? (m.file ? [m.file] : []);
+    const label = m.name || files[0] || 'A model';
+    try {
+      if (!m.name?.trim()) tell('It needs a name.');
+      if (!files.length) tell('It needs its files.');
+      if (names.has(m.name.toLowerCase())) tell('Another model in this list has the same name.');
+      names.add(m.name.toLowerCase());
+      let parts: Map<string, Uint8Array>;
+      const entry: ModelEntry = { ...m, files, licence: m.licence ?? '' };
+      const look: string[] = [];
+      if (files.length === 1 && /\.(png|jpe?g)$/i.test(files[0]!)) {
+        // A drawing or a picture: its model is made here.
+        const drawn = await pictureModel(resolve(here, files[0]!), m);
+        parts = new Map([['model.glb', drawn.made.glb]]);
+        entry.kind ??= drawn.shape === 'wall' ? 'set' : 'prop';
+        delete entry.height; // it's that size already
+        look.push(...drawn.warnings);
+        if (drawn.cut) cuts.push([m.name, encodePng(onBlue(drawn.picture))]);
+      } else parts = modelFiles(files.map((f) => resolve(here, f)));
+      const tried = await tryModel(parts, entry, taken);
+      if (!tried.ok) problems.push(...tried.problems.map((p) => `${label}: ${p}`));
+      else {
+        taken.add(tried.item!.id);
+        models.push({ entry, tried, look: [...look, ...tried.advice] });
+        if (tried.importReport!.staysInClass) stays.push(m.name);
+      }
+    } catch (e) {
+      problems.push(`${label}: ${(e as Error).message}`);
+    }
+  }
+
+  const sounds: (SheetSound & { bytes: Uint8Array })[] = [];
+  let total = 0;
+  const used = new Set<string>();
+  for (const x of kit.sounds ?? []) {
+    try {
+      if (!x.name?.trim()) tell('It needs a name.');
+      if ([...x.name].length > SOUND_LIMITS.label)
+        tell(`Its name is over ${SOUND_LIMITS.label} characters.`);
+      const from = resolve(here, x.file);
+      let bytes = read(from);
+      let tried = trySound(bytes);
+      if (!tried.type && /\.(ogg|oga|opus|flac|aiff?|wma)$/i.test(from) && hasFfmpeg()) {
+        // Another kind of sound file, whole and only converted.
+        const to = join(mkdtempSync(join(tmpdir(), 'storystage-')), 'sound.mp3');
+        convertSound(from, to, {});
+        bytes = read(to);
+        rmSync(dirname(to), { recursive: true });
+        tried = trySound(bytes);
+      }
+      if (!tried.ok) tell(tried.problems.join(' '));
+      const answers = licenceAnswers({ ...x, licence: x.licence ?? '' });
+      const licence = captureLicence(x.name, answers, false);
+      if (!licence.ok)
+        return void problems.push(
+          ...licence.problems.map((p) => `${x.name}: ${SOUND_LICENCE_PROBLEMS[p]}`),
+        );
+      total += bytes.length;
+      let file = `${safeName(x.name)}.${tried.type}`;
+      for (let n = 2; used.has(file.toLowerCase()); n++)
+        file = `${safeName(x.name)} ${n}.${tried.type}`;
+      used.add(file.toLowerCase());
+      if (answers.choice === 'not-sure' || answers.choice === 'CC BY-NC') stays.push(x.name);
+      sounds.push({
+        bytes,
+        file,
+        name: x.name,
+        length: tried.length,
+        licenceWords:
+          LICENCE_WORDS[answers.choice] ??
+          (answers.version ? `${answers.choice}, version ${answers.version}` : answers.choice),
+        ...(x.page ? { page: x.page } : {}),
+        ...(x.maker ? { maker: x.maker } : {}),
+      });
+    } catch (e) {
+      problems.push(`${x.name || x.file}: ${(e as Error).message}`);
+    }
+  }
+  if (total > SOUND_LIMITS.totalBytes)
+    problems.push(
+      `The sounds come to ${Math.round(total / 1048576)} MB, and one film holds ${SOUND_LIMITS.totalBytes / 1048576} MB of imported sound.`,
+    );
+
+  let script: MadeScript | { text: string; ready: true } | null = null;
+  if (kit.script)
+    try {
+      script = makeScript(resolve(here, kit.script));
+      const no = refusal(script.text);
+      if (no) tell(no);
+    } catch (e) {
+      problems.push(`The script: ${(e as Error).message}`);
+    }
+
+  if (problems.length) {
+    say(
+      'Nothing was saved, because these need putting right first:',
+      ...[...new Set(problems)].map((p) => `  - ${p}`),
+    );
+    process.exitCode = 1;
+    return;
+  }
+  if (!models.length && !sounds.length && !script)
+    tell('The list has no models, sounds or script in it.');
+
+  const packFile = `${topic} models${MODEL_PACK_EXTENSION}`;
+  if (models.length) save(folder, packFile, await pack(models.map((m) => m.tried)));
+  if (sounds.length) {
+    for (const x of sounds) save(join(folder, 'Sounds'), x.file, x.bytes);
+  }
+  let scriptSheet;
+  if (script) {
+    const s = 'ready' in script ? null : script.script;
+    const scenes = readBack(script.text);
+    const front = (k: string) =>
+      new RegExp(`^${k}:[ \\t]*(.*)$`, 'im')
+        .exec(script!.text.split(/\n\s*\n/)[0] ?? '')?.[1]
+        ?.trim() ?? '';
+    const title = s?.title ?? (front('Title') || basename(kit.script!, extname(kit.script!)));
+    const file = `${safeName(title)}.fountain`;
+    save(folder, file, script.text);
+    scriptSheet = {
+      file,
+      title,
+      logline: s?.logline ?? front('Logline'),
+      synopsis:
+        s?.synopsis ??
+        /^Synopsis:[ \t]*(.*(?:\n[ \t]+.+)*)/im
+          .exec(script.text)?.[1]
+          ?.split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .join('\n') ??
+        '',
+      scenes: scenes.length,
+      lines: scenes.reduce((n, x) => n + x.lines.length, 0),
+      counted: countLines(scenes),
+      speakers: speakers(scenes),
+      look: s?.look ?? spokenAloud(scenes),
+    };
+  }
+  const four = await Promise.all(models.map((m) => views(m.tried.glb!)));
+  const pictures = four.map(
+    (v) =>
+      `data:image/png;base64,${Buffer.from(encodePng(cropped(decodePicture(v), 336, 8, 320, 320))).toString('base64')}`,
+  );
+  const checks = join(here, `${topic} (pictures to check)`);
+  models.forEach((m, i) => save(checks, `${safeName(m.entry.name)} (views).png`, four[i]!));
+  for (const [name, png] of cuts) save(checks, `${safeName(name)} (cut out).png`, png);
+  const sheet = save(
+    folder,
+    'What to do in StoryStage.html',
+    sheetHtml({
+      topic: kit.topic.trim(),
+      ...(models.length
+        ? {
+            pack: {
+              file: packFile,
+              models: models.map((m, i) => ({
+                name: m.entry.name,
+                kind: KINDS[m.entry.kind]!,
+                size: sizeWords(m.tried),
+                credit: m.tried.item!.credit,
+                note:
+                  m.tried.importReport!.lines.find((l) => /^(Prop only|Skeleton mapped)/.test(l)) ??
+                  '',
+                picture: pictures[i]!,
+              })),
+            },
+          }
+        : {}),
+      ...(scriptSheet ? { script: scriptSheet } : {}),
+      sounds,
+      stays,
+    }),
+  );
+  say(`Saved in ${folder}:`);
+  if (scriptSheet)
+    say(`  - ${scriptSheet.file}: ${scriptSheet.scenes} scenes, ${scriptSheet.counted}`);
+  if (models.length)
+    say(
+      `  - ${packFile}: ${models.length} model${models.length === 1 ? '' : 's'}, opened and checked as StoryStage does`,
+    );
+  if (sounds.length) say(`  - Sounds: ${sounds.length}`);
+  say(`  - ${basename(sheet)}: the steps to follow, and what to type`);
+  if (models.length) say(`Look at every picture in ${checks} before handing the folder over.`);
+  for (const m of models)
+    list(m.entry.name, [
+      `${sizeWords(m.tried)}. Compare it with the others.`,
+      ...m.tried.report.filter((l) => !/ metres tall\.$/.test(l)),
+      ...m.look.map((a) => `LOOK: ${a}`),
+    ]);
+  if (scriptSheet) list('LOOK AT THESE in the script', scriptSheet.look);
+  list('These keep a film in school (not shared outside it)', stays);
+}
+
+const sizeWords = (m: TriedModel) =>
+  `${m.size!.height.toFixed(1)} m tall, ${m.size!.width.toFixed(1)} m wide`;
+
+// ---- What StoryStage has -----------------------------------------------------------------------
+
+function backstageCommand(
+  query: string,
+  o: { models?: boolean; sounds?: boolean; limit?: number },
+) {
+  const at = join(dirname(fileURLToPath(import.meta.url)), 'backstage-list.json');
+  const shelf = JSON.parse(readFileSync(at, 'utf8')) as Shelf;
+  const limit = o.limit ?? 12;
+  if (!o.sounds) {
+    const found = search(shelf.models, query, limit);
+    say(
+      found.length ? 'Models in Backstage' : 'No models in Backstage match.',
+      ...found.map(
+        (m) => `  - ${m.n} (${m.s}, ${m.c}${m.m ? ', has joints' : ''})${m.d ? `: ${m.d}` : ''}`,
+      ),
+    );
+  }
+  if (!o.models) {
+    const found = search(shelf.sounds, query, limit);
+    say(
+      found.length ? "Sounds on Backstage's shelf" : 'No sounds on the shelf match.',
+      ...found.map((m) => `  - ${m.n} (${m.k}, ${m.l} s)${m.d ? `: ${m.d}` : ''}`),
+    );
+  }
+  say(`List: ${shelf.made}. A newer StoryStage may have more.`);
+}
+
+// ------------------------------------------------------------------------------------------------
+
+async function main() {
+  const { values: v, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      out: { type: 'string' },
+      name: { type: 'string' },
+      as: { type: 'string' },
+      height: { type: 'string' },
+      width: { type: 'string' },
+      cut: { type: 'string' },
+      kind: { type: 'string' },
+      turn: { type: 'string' },
+      tilt: { type: 'string' },
+      start: { type: 'string' },
+      end: { type: 'string' },
+      even: { type: 'boolean' },
+      music: { type: 'boolean' },
+      licence: { type: 'string' },
+      models: { type: 'boolean' },
+      sounds: { type: 'boolean' },
+      limit: { type: 'string' },
+      crop: { type: 'string' },
+      help: { type: 'boolean' },
+    },
+  });
+  const command = positionals[0];
+  const rest = positionals.slice(1).map((p) => (command === 'backstage' ? p : native(p)));
+  if (v.out) v.out = native(v.out);
+  if (!command || v.help) return say(HELP);
+  if (!rest.length) tell(`${command} needs a file or words to work on.\n\n${HELP}`);
+  const height = number(v.height, 'height', 0.01, 1000);
+  const width = number(v.width, 'width', 0.01, 1000);
+  const turn = number(v.turn, 'turn', -360, 360);
+  const tilt = number(v.tilt, 'tilt', -360, 360);
+  const start = number(v.start, 'start', 0, 600);
+  const end = number(v.end, 'end', 0, 600);
+  const limit = number(v.limit, 'limit', 1, 200);
+  const set = <T extends object>(o: T) =>
+    Object.fromEntries(Object.entries(o).filter(([, x]) => x !== undefined)) as T;
+  switch (command) {
+    case 'backstage':
+      return backstageCommand(
+        rest.join(' '),
+        set({ models: v.models, sounds: v.sounds, limit }) as object,
+      );
+    case 'script':
+      return scriptCommand(rest[0]!, v.out);
+    case 'picture':
+      return pictureCommand(
+        rest[0]!,
+        set({
+          name: v.name,
+          as: v.as,
+          height,
+          width,
+          cut: v.cut,
+          crop: v.crop,
+          out: v.out,
+        }) as object,
+      );
+    case 'model':
+      return modelCommand(
+        rest,
+        set({ name: v.name, kind: v.kind, height, turn, tilt, out: v.out }) as object,
+      );
+    case 'sound':
+      return soundCommand(
+        rest[0]!,
+        set({ out: v.out, start, end, even: v.even, music: v.music, licence: v.licence }) as object,
+      );
+    case 'pack':
+      return packCommand(rest[0]!, v.out);
+    default:
+      tell(`There's no "${command}".\n\n${HELP}`);
+  }
+}
+
+// The model library reports its tidying on the console, which means nothing to a teacher.
+console.debug = console.info = console.warn = () => {};
+
+main().catch((e: unknown) => {
+  console.error(e instanceof Told || e instanceof Error ? e.message : String(e));
+  process.exitCode = 1;
+});
