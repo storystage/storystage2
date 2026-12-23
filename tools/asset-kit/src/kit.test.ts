@@ -17,6 +17,8 @@ import type { BackstageManifest } from '@storystage/backstage';
 import { buildKit, filesIn, packKit, pluginProblems, shelfList, type Built } from './build.ts';
 import { decodePicture, encodePng } from './pixels.ts';
 import { blenderPlaces, findBlender, newer } from './blender.ts';
+import { posedViews } from './models.ts';
+import { renderThumbnail } from '@storystage/sketches';
 import { figure, glbFromMesh } from '@storystage/sketches/testing';
 import { DOCS, TURNED, drawing, halves, jpeg, wall, wav, webp } from './testing.ts';
 
@@ -417,6 +419,27 @@ describe('a skeleton', () => {
     });
   });
 
+  test('is drawn posed once, not stood up again by the drawing', async () => {
+    const strip = await decodePicture(await posedViews(await glbFromMesh(figure())));
+    const alone = await renderThumbnail(figure(), {
+      facing: 'threeQuarter',
+      size: 320,
+      elevation: 10,
+    });
+    let drawn = 0;
+    let differ = 0;
+    for (let y = 0; y < 320; y++)
+      for (let x = 0; x < 320; x++) {
+        const there = alone.data[(y * 320 + x) * 4 + 3]! > 128;
+        const at = ((y + 8) * strip.width + 8 + x) * 4;
+        const paper = [226, 236, 244].every((c, k) => Math.abs(strip.data[at + k]! - c) < 3);
+        drawn += Number(there);
+        differ += Number(there === paper);
+      }
+    expect(drawn).toBeGreaterThan(5000);
+    expect(differ / drawn).toBeLessThan(0.03);
+  });
+
   test('leaves the job ready when Blender is out of reach, and takes what it made', async () => {
     const model = file('Old_Tom.glb');
     writeFileSync(model, await statue());
@@ -470,6 +493,7 @@ describe('a skeleton', () => {
       return rows.join();
     };
     expect(new Set([0, 1, 2, 3].map(shot)).size).toBe(4);
+    expect(kit('model', model, '--kind', 'person', '--turn', '-90').said).toContain('would import');
     // One that walks already isn't done again.
     const again = kit('rig', join(to, 'Old Tom (with skeleton).glb'), ...none);
     expect(again.code).toBe(1);

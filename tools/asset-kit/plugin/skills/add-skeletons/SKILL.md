@@ -16,12 +16,12 @@ Try the easy ways first, and say which you think is best:
 - **Does it need to walk?** A shopkeeper behind a counter doesn't. "Prop only" is fine.
 - **Would another character do?** StoryStage has many who walk already (`KIT backstage "<words>"`), and so have the sources in `find-assets`. That's quicker, and always works.
 
-It works only for a **person-shaped character**: two arms, two legs, standing up, best with the arms held out to the sides. It doesn't work for:
+It works only for a **person-shaped character**: two arms, two legs, standing up, with the arms held away from the body, level or at an angle. It doesn't work for:
 
 - animals on four legs, birds, fish, snakes
 - anybody sitting, crouching, running or holding something with both hands
 - drawings and cut-outs, which are flat
-- a character whose arms are joined to its body, as many statues' and scans' are
+- a character whose arms hang against its body or are joined to it, as many statues' and scans' are
 
 Say so before the teacher installs anything. **The licence must allow changes**: CC0, CC BY and CC BY-SA do.
 

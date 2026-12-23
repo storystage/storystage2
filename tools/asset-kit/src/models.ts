@@ -32,6 +32,7 @@ import {
   POSES,
   poseMesh,
   renderSketch,
+  type SketchMesh,
   renderThumbnail,
   type Picture,
 } from '@storystage/sketches';
@@ -363,7 +364,7 @@ export async function posedViews(glb: Uint8Array): Promise<Uint8Array> {
   return strip(
     await Promise.all(
       (['stand', ...POSES] as const).map((pose) =>
-        renderThumbnail(poseMesh(mesh, pose), {
+        renderThumbnail(held(poseMesh(mesh, pose)), {
           facing: 'threeQuarter',
           size: SHOT,
           decodeImage: tools.decodeImage!,
@@ -373,6 +374,13 @@ export async function posedViews(glb: Uint8Array): Promise<Uint8Array> {
     ),
   );
 }
+
+/** Without its skeleton, or the drawing would stand it up again, on top of the pose. */
+const held = ({ positions, indices, surface }: SketchMesh): SketchMesh => ({
+  positions,
+  indices,
+  ...(surface && { surface }),
+});
 
 const SHOT = 320;
 /** Pictures side by side on pale blue. */

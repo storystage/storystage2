@@ -539,7 +539,7 @@ async function rigCommand(
       {
         name: RIGGED,
         file,
-        ...(fbx && o.turn ? { turn: o.turn } : {}),
+        ...(fbx && o.turn ? { turn: ((o.turn + 540) % 360) - 180 } : {}),
         ...(Object.keys(o.landmarks).length ? { landmarks: o.landmarks } : {}),
         ...(still.length ? { still } : {}),
       },
@@ -1256,7 +1256,14 @@ function backstageCommand(
 // ------------------------------------------------------------------------------------------------
 
 async function main() {
+  // Node takes the -90 of "--turn -90" for an option of its own, so it's joined on.
+  const args = process.argv.slice(2).reduce<string[]>((a, x) => {
+    if (/^-\d/.test(x) && /^--(turn|tilt)$/.test(a.at(-1) ?? '')) a.push(`${a.pop()}=${x}`);
+    else a.push(x);
+    return a;
+  }, []);
   const { values: v, positionals } = parseArgs({
+    args,
     allowPositionals: true,
     options: {
       out: { type: 'string' },
