@@ -10,6 +10,9 @@ import {
   type Person,
 } from './people.ts';
 
+/** The twins and the three sisters, one family: fair, blue-eyed, with the same face shape. */
+const FAMILY = ['p38', 'p39', 'p40', 'p41', 'p42'];
+
 const person = (over: Partial<Person> = {}): Person => ({
   id: 'p01',
   name: 'Alfie',
@@ -130,10 +133,10 @@ describe('hairTint', () => {
     expect(peopleTable([person({ hairTint: 'grey' })])).toContain('| short02, tinted grey |');
   });
 
-  it('greys every older person with hair in people.json, and only them; the twins are fair', () => {
+  it('greys every older person with hair in people.json, and only them; the twins and the sisters are fair', () => {
     const file = fileURLToPath(new URL('../people.json', import.meta.url));
     const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
-    expect(people.filter((p) => p.hairTint === 'fair').map((p) => p.name)).toEqual(['Ivy', 'Rose']);
+    expect(people.filter((p) => p.hairTint === 'fair').map((p) => p.id)).toEqual(FAMILY);
     const tinted = people.filter((p) => p.hairTint && p.hairTint !== 'fair').map((p) => p.name);
     expect(tinted).toEqual(
       people.filter((p) => p.ageYears >= 65 && p.hair !== null).map((p) => p.name),
@@ -161,13 +164,13 @@ describe('hairLength and face (the twins, 22 Dec 2026)', () => {
     expect(validatePeople([person({ face: ['head-round'] as never })]).ok).toBe(false);
   });
 
-  it('gives the twins, and only them, a short ponytail and the same round face', () => {
+  it('shapes only the twins and the sisters, and gives the twins the same face and ponytail', () => {
     const file = fileURLToPath(new URL('../people.json', import.meta.url));
     const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
     const shaped = people.filter((p) => p.face || p.hairLength);
-    expect(shaped.map((p) => p.name)).toEqual(['Ivy', 'Rose']);
+    expect(shaped.map((p) => p.id)).toEqual(FAMILY);
     expect(shaped[0]!.face).toEqual(shaped[1]!.face);
-    expect(shaped.map((p) => [p.hair, p.hairLength])).toEqual([
+    expect(shaped.slice(0, 2).map((p) => [p.hair, p.hairLength])).toEqual([
       ['ponytail01', 0.35],
       ['ponytail01', 0.35],
     ]);
@@ -189,11 +192,24 @@ describe('a dress for a child (the sisters, 23 Dec 2026)', () => {
     expect(ok({ ...dress, cupsize: 1.2 })).toBe(false);
   });
 
-  it('tints hair brown, and shows the top in the review table', () => {
-    const table = peopleTable([person({ ...dress, underTop: 'white', hairTint: 'brown' })]);
-    expect(ok({ hairTint: 'brown' })).toBe(true);
-    expect(table).toContain('short02, tinted brown');
-    expect(table).toContain('white under-top (made)');
+  it('shows the top in the review table', () => {
+    expect(peopleTable([person({ ...dress, underTop: 'white' })])).toContain(
+      'white under-top (made)',
+    );
+  });
+
+  it("dresses the three sisters alike and gives them the twins' eyes, hair and face shape", () => {
+    const file = fileURLToPath(new URL('../people.json', import.meta.url));
+    const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
+    const family = people.filter((p) => FAMILY.includes(p.id));
+    const [twin, , ...sisters] = family;
+    expect(sisters.map((p) => p.ageYears)).toEqual([18, 17, 11]);
+    for (const p of sisters) {
+      expect(p).toMatchObject({ eyes: twin!.eyes, hairTint: 'fair', ancestry: twin!.ancestry });
+      expect(Object.keys(p.face!)).toEqual(Object.keys(twin!.face!));
+      expect(p).toMatchObject({ skirtLength: 'ankle', underTop: 'white' });
+    }
+    expect(sisters.find((p) => p.ageYears < 12)!.cupsize).toBe(0);
   });
 });
 
@@ -318,10 +334,10 @@ describe('people.json', () => {
   const file = fileURLToPath(new URL('../people.json', import.meta.url));
   const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
 
-  it('is valid, with 39 people', () => {
+  it('is valid, with 42 people', () => {
     const r = validatePeople(people);
     expect(r.ok ? [] : r.errors).toEqual([]);
-    expect(people).toHaveLength(39);
+    expect(people).toHaveLength(42);
   });
 
   it('spans children, teenagers, adults and older people', () => {

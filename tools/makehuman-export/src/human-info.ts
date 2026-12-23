@@ -59,7 +59,7 @@ export interface HumanInfo {
   readonly storystage: {
     readonly displayName: string;
     readonly eyes: string;
-    readonly hairTint: 'grey' | 'white' | 'fair' | 'brown' | null;
+    readonly hairTint: 'grey' | 'white' | 'fair' | null;
     /** How long the hair hangs below the nape, as a share of the pack's; 1 leaves it. */
     readonly hairLength: number;
     /** The outfit to recolour, and its colour: red, green and blue from 0 to 1. */

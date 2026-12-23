@@ -186,8 +186,8 @@ export const PIECE_COLOURS = {
 export type PieceColour = keyof typeof PIECE_COLOURS;
 
 /**
- * The face targets a person may set (MPFB2 v2.0.18's names, matched exactly): the few a rounder,
- * younger face needs, not all of MakeHuman's.
+ * The face targets a person may set (MPFB2 v2.0.18's names, matched exactly): the ones the
+ * people here use, not all of MakeHuman's.
  */
 export const FACE_TARGETS: readonly string[] = [
   'head-round',
@@ -204,6 +204,40 @@ export const FACE_TARGETS: readonly string[] = [
   'mouth-lowerlip-volume-incr',
   'mouth-cupidsbow-incr',
   'chin-bones-decr',
+  // The three sisters, each with a face of her own (owner, 23 Dec 2026).
+  'chin-height-decr',
+  'chin-height-incr',
+  'chin-prominent-incr',
+  'chin-width-decr',
+  'chin-width-incr',
+  'eyebrows-angle-up',
+  'eyebrows-trans-down',
+  'head-oval',
+  'head-scale-vert-incr',
+  'head-square',
+  'l-cheek-bones-incr',
+  'l-cheek-inner-decr',
+  'l-cheek-volume-decr',
+  'l-ear-wing-incr',
+  'l-eye-corner2-up',
+  'l-eye-trans-in',
+  'l-eye-trans-out',
+  'mouth-angles-down',
+  'mouth-angles-up',
+  'mouth-scale-horiz-incr',
+  'mouth-upperlip-volume-decr',
+  'nose-hump-incr',
+  'nose-point-up',
+  'nose-point-width-decr',
+  'nose-scale-vert-incr',
+  'nose-width3-incr',
+  'r-cheek-bones-incr',
+  'r-cheek-inner-decr',
+  'r-cheek-volume-decr',
+  'r-ear-wing-incr',
+  'r-eye-corner2-up',
+  'r-eye-trans-in',
+  'r-eye-trans-out',
 ];
 
 export interface Person {
@@ -238,10 +272,9 @@ export interface Person {
   readonly hair: string | null;
   /**
    * The pack's hair comes in fixed colours, none of them grey or fair, so older people's hair is
-   * tinted in the pipeline (owner, 1 Nov 2026), and so is fair hair (the twins, 22 Dec 2026). Its
-   * browns differ from style to style, so sisters' brown hair is tinted to match.
+   * tinted in the pipeline (owner, 1 Nov 2026), and so is fair hair (the twins, 22 Dec 2026).
    */
-  readonly hairTint?: 'grey' | 'white' | 'fair' | 'brown';
+  readonly hairTint?: 'grey' | 'white' | 'fair';
   /**
    * How long the hair hangs below the nape, as a share of the pack's (0.2 to 1); left out, as the
    * pack's. MakeHuman's ponytail is an older girl's, so a toddler's is shortened (the twins, 22 Dec
@@ -334,9 +367,9 @@ export function validatePeople(people: readonly Person[]): Result {
       e(`hair must be null or one of ${SYSTEM_ASSETS.hair.join(', ')}.`);
     if (
       p.hairTint !== undefined &&
-      (p.hair === null || !['grey', 'white', 'fair', 'brown'].includes(p.hairTint))
+      (p.hair === null || !['grey', 'white', 'fair'].includes(p.hairTint))
     )
-      e('hairTint must be grey, white, fair or brown, on someone with hair.');
+      e('hairTint must be grey, white or fair, on someone with hair.');
     if (
       p.hairLength !== undefined &&
       (p.hair === null ||

@@ -93,18 +93,11 @@ def repaint(obj, paint):
 
 
 def tinted_hair(colour):
-    """Grey, white, fair or brown; each strand keeps its light and shade."""
-    base, span = {
-        "grey": (0.32, 0.42),
-        "white": (0.6, 0.36),
-        "fair": (0.5, 0.5),
-        "brown": (0.06, 0.26),
-    }[colour]
+    """Grey, white or fair; each strand keeps its light and shade."""
+    base, span = {"grey": (0.32, 0.42), "white": (0.6, 0.36), "fair": (0.5, 0.5)}[colour]
     # Fair is a golden blonde: the strand's lightness times a straw colour (linear RGB); lighter and
     # more golden for the twins' "princess" look (owner, 22 Dec 2026).
-    # Brown is a chestnut, so sisters with different hairstyles match: the pack's differ (black to
-    # dark brown).
-    hue = np.array({"fair": [1.0, 0.8, 0.45], "brown": [1.0, 0.55, 0.3]}.get(colour, [1.0] * 3))
+    hue = np.array([1.0, 0.8, 0.45]) if colour == "fair" else np.ones(3)
 
     def paint(rgba, size):
         light = rgba[:, :3].dot([0.2126, 0.7152, 0.0722])
@@ -385,7 +378,9 @@ def straighten_hem(outfit, rig):
 def lengthen_skirt(outfit, rig, body):
     """An ankle-length skirt (owner, 17 Nov 2026: Margaret's): below the hips the skirt is
     stretched down to just above the ankles, and widens towards its hem so it stays clear of the
-    legs, which stand apart. Its vertices keep their skin weights, so it moves with the legs."""
+    legs, which stand apart. The pack's skirt ends at the knee, so it follows only the thighs: below
+    the knee, what followed a thigh now follows its shin, or a bent knee puts the calf through the
+    back of the skirt (the sisters' trial, 23 Dec 2026)."""
     import bmesh
 
     hips = bone_z(rig, outfit, "pelvis")
@@ -413,6 +408,20 @@ def lengthen_skirt(outfit, rig, body):
         # only near the hem left the knees showing through (trial of 17 Nov).
         v.co.x = cx + (v.co.x - cx) * (1 + (spread - 1) * t)
         v.co.y = cy + (v.co.y - cy) * (1 + max(spread - 1, 0.35) * t)
+    knee = (bone_z(rig, outfit, "calf_l") + bone_z(rig, outfit, "calf_r")) / 2
+    weights = bm.verts.layers.deform.verify()
+    group = {
+        name: (outfit.vertex_groups.get(name) or outfit.vertex_groups.new(name=name)).index
+        for name in ("thigh_l", "thigh_r", "calf_l", "calf_r")
+    }
+    for v in below:
+        share = min(1.0, max(0.0, (knee + 0.05 - v.co.z) / 0.15))
+        for side in ("l", "r"):
+            thigh, calf = group[f"thigh_{side}"], group[f"calf_{side}"]
+            moved = v[weights].get(thigh, 0.0) * share
+            if moved > 0:
+                v[weights][thigh] -= moved
+                v[weights][calf] = v[weights].get(calf, 0.0) + moved
     bm.to_mesh(outfit.data)
     bm.free()
     outfit.data.update()
@@ -499,15 +508,20 @@ def main_bones(body, rig, bm):
 
 
 def hide_thighs(body, rig):
-    """Under a skirt to the ankle nobody sees the thighs, and a young body's came through its front
-    (the sisters' trial, 23 Dec 2026), so they're left out, as MakeHuman leaves out what other
-    clothes hide. The skirt keeps its shape: it's skinned to the same bones."""
+    """Under a skirt to the ankle nobody sees the thighs or knees, and a young body's thighs came
+    through its front (the sisters' trial, 23 Dec 2026), so they're left out, as MakeHuman leaves
+    out what other clothes hide. The skirt keeps its shape: it's skinned to the same bones."""
     import bmesh
 
     bm = bmesh.new()
     bm.from_mesh(body.data)
     bone = main_bones(body, rig, bm)
-    hidden = [f for f in bm.faces if all(bone[v].startswith("thigh") for v in f.verts)]
+    shin = bone_z(rig, body, "foot_l") + 0.6 * (bone_z(rig, body, "calf_l") - bone_z(rig, body, "foot_l"))
+    hidden = [
+        f
+        for f in bm.faces
+        if all(bone[v].startswith(("thigh", "calf")) and v.co.z > shin for v in f.verts)
+    ]
     if not hidden:
         raise RuntimeError("No thighs found under the skirt")
     bmesh.ops.delete(bm, geom=hidden, context="FACES")
