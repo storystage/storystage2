@@ -48,7 +48,7 @@ import {
 } from '@storystage/backstage/optimize';
 import { makeSketches, type MakeReport } from '@storystage/make-sketches';
 import { addJoints } from './add-joints.ts';
-import { makeWings, placeOnBack } from './wings.ts';
+import { makeWings, placeOnBack, wornJoints } from './wings.ts';
 import { standardClips } from './clips.ts';
 import { alignGlb } from './glb-align.ts';
 import {
@@ -255,6 +255,10 @@ export async function buildSources(
     );
     const boneNames = [...skinned, ...named];
     const mapping = skeleton && boneNames.length ? mapSkeleton(boneNames, skeleton) : null;
+    // Worn wings are taken on their wing joints: a pair has no head (`wings.ts`).
+    const worn = item.wings ? wornJoints(mapping) : null;
+    if (item.wings && !worn)
+      throw new Error(`${item.id}: wings need bones naming both wing shoulders.`);
     const triangles = countTriangles(doc);
     const textureMaxPx = largestTexture(doc);
     const fitsBudget = triangles <= budget.triangles && textureMaxPx <= budget.textureMaxPx;
@@ -286,7 +290,8 @@ export async function buildSources(
       files: { model, thumbnail },
       ...(vrm ? { vrm } : {}),
       joints:
-        mapping && mapping.status === 'mapped' ? (mapping.joints as JointName[]) : 'prop-only',
+        worn ??
+        (mapping && mapping.status === 'mapped' ? (mapping.joints as JointName[]) : 'prop-only'),
       defaultSize: { height: height(mesh.positions) },
       budget: { triangles, textureMaxPx },
       licence: item.licence,
@@ -307,8 +312,8 @@ export async function buildSources(
       // Builds before budgets (WP3.9) didn't record it; then the kept model is as first fetched.
       fetchedSize: first?.fetchedSize ?? fetchedSize,
       fitsBudget,
-      skeleton: mapping ? mapping.status : 'none',
-      missingJoints: mapping ? mapping.missingRequired : [],
+      skeleton: worn ? 'mapped' : mapping ? mapping.status : 'none',
+      missingJoints: mapping && !worn ? mapping.missingRequired : [],
       excluded: first?.excluded ?? trimmed.removed,
       ...(made ? { backdrop: made.colours } : {}),
     };

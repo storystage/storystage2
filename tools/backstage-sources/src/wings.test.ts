@@ -7,7 +7,9 @@ import {
   makeWings,
   placeOnBack,
   wingsProblem,
+  wornJoints,
 } from './wings.ts';
+import { mapSkeleton } from '@storystage/backstage';
 import { renameBones } from './build.ts';
 
 /**
@@ -123,6 +125,27 @@ describe('makeWings (owner, 22 Dec 2026; S3’s design)', () => {
         .listNodes()
         .map((n) => n.getName()),
     ).not.toContain('Sketchfab_model');
+  });
+
+  it('sets each shoulder where its own wing begins, so the stage can tell the sides apart', () => {
+    const { doc } = pair();
+    makeWings(doc, { join: [0, 1, 0], lower: ['lowL', 'lowR'] });
+    // The upper triangles start 0.2 out from the join (0.1, scaled by 2).
+    expect(named(doc, WING_JOINTS.upper.L).getTranslation()[0]).toBeCloseTo(0.2, 6);
+    expect(named(doc, WING_JOINTS.upper.R).getTranslation()[0]).toBeCloseTo(-0.2, 6);
+    // Where a wing touches the join, its shoulder is still out on its own side.
+    const touching = pair().doc;
+    makeWings(touching, { join: [0.2, 1, 0], lower: ['lowL', 'lowR'] });
+    expect(named(touching, WING_JOINTS.upper.L).getTranslation()[0]).toBeCloseTo(0.018, 6);
+  });
+
+  it('is taken on its wing joints, with no head', () => {
+    const names = ['spineBase', 'leftWingShoulder', 'rightWingShoulder'];
+    const mapping = mapSkeleton(names, 'flyer');
+    expect(mapping.status).toBe('prop-only');
+    expect([...wornJoints(mapping)!].sort()).toEqual([...names].sort());
+    expect(wornJoints(mapSkeleton(['spineBase', 'leftWingShoulder'], 'flyer'))).toBeNull();
+    expect(wornJoints(null)).toBeNull();
   });
 
   it('turns normals with their mesh, and keeps them one long', () => {
