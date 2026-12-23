@@ -10,6 +10,7 @@ For teachers and trainers who use [StoryStage](https://storystage.org) with youn
 - "Find a lighthouse we're allowed to use."
 - "Show me the options side by side."
 - "Will this model work in StoryStage?"
+- "This character can't walk. Can you give it a skeleton?"
 - "StoryStage won't take this sound."
 
 ## Choosing
@@ -28,6 +29,7 @@ A folder with your script, one file with all the models in it, the sounds, and a
 | find-assets      | Finds openly licensed models, pictures and sounds, and checks each licence             |
 | choose-assets | Shows the options on a contact sheet, with tick boxes and notes, and does what you chose |
 | prepare-models   | Tries a model with StoryStage's own import, and fixes its size and direction           |
+| add-skeletons    | Gives a person without a skeleton one, so it can walk and gesture, and helps you install Blender |
 | prepare-pictures | Turns drawings and pictures into cut-outs, painted walls and floors                    |
 | prepare-sounds   | Checks, converts and trims sounds                                                      |
 | convert-script   | Turns a Word script into the format StoryStage opens, without changing the words       |
@@ -36,6 +38,7 @@ A folder with your script, one file with all the models in it, the sounds, and a
 
 - **Node 20 or later.** Claude's own workspace has it. On your own computer it's free from nodejs.org.
 - **ffmpeg**, only to convert or trim sounds. Without it, use Audacity.
+- **Blender** (free, from blender.org), only to give a character a skeleton. Claude tells you how to install it when you need it, and there's a way that needs no administrator rights.
 
 ## Privacy
 

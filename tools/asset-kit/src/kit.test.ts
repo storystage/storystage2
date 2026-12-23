@@ -16,6 +16,10 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { BackstageManifest } from '@storystage/backstage';
 import { buildKit, filesIn, packKit, pluginProblems, shelfList, type Built } from './build.ts';
 import { decodePicture, encodePng } from './pixels.ts';
+import { blenderPlaces, findBlender, newer } from './blender.ts';
+import { posedViews } from './models.ts';
+import { renderThumbnail } from '@storystage/sketches';
+import { figure, glbFromMesh } from '@storystage/sketches/testing';
 import { DOCS, TURNED, drawing, halves, jpeg, wall, wav, webp } from './testing.ts';
 
 const at = mkdtempSync(join(tmpdir(), 'asset-kit-'));
@@ -386,4 +390,113 @@ test('a sound is checked, and a CC BY one is never cut', () => {
   expect(
     kit('sound', file('hum.wav'), '--start', '0', '--end', '1', '--licence', 'CC BY 4.0').said,
   ).toMatch(/Leave the file whole/);
+});
+
+describe('a skeleton', () => {
+  const statue = () => {
+    const { positions, indices } = figure();
+    return glbFromMesh({ positions, indices });
+  };
+
+  test('looks for Blender where its installers and an unpacked .zip leave it', () => {
+    const home = join(at, 'home');
+    const programs = join(at, 'Program Files');
+    const portable = 'blender-5.2.3-windows-x64';
+    mkdirSync(join(programs, 'Blender Foundation/Blender 5.2'), { recursive: true });
+    mkdirSync(join(home, 'Documents', portable, portable), { recursive: true });
+    mkdirSync(join(home, 'Applications/Blender.app'), { recursive: true });
+    const windows = blenderPlaces('win32', home, { ProgramFiles: programs });
+    expect(windows).toContain(join(programs, 'Blender Foundation/Blender 5.2/blender.exe'));
+    expect(windows).toContain(join(home, 'Documents', portable, portable, 'blender.exe'));
+    expect(blenderPlaces('darwin', home, {})).toContain(
+      join(home, 'Applications/Blender.app/Contents/MacOS/Blender'),
+    );
+    expect(newer('5.10.0', '5.9')).toBeGreaterThan(0);
+    expect(newer('4.2', '4.2.0')).toBe(0);
+    // A program that isn't Blender isn't taken for it.
+    expect(findBlender(process.execPath)).toEqual({
+      missing: `There's no Blender at ${process.execPath}.`,
+    });
+  });
+
+  test('is drawn posed once, not stood up again by the drawing', async () => {
+    const strip = await decodePicture(await posedViews(await glbFromMesh(figure())));
+    const alone = await renderThumbnail(figure(), {
+      facing: 'threeQuarter',
+      size: 320,
+      elevation: 10,
+    });
+    let drawn = 0;
+    let differ = 0;
+    for (let y = 0; y < 320; y++)
+      for (let x = 0; x < 320; x++) {
+        const there = alone.data[(y * 320 + x) * 4 + 3]! > 128;
+        const at = ((y + 8) * strip.width + 8 + x) * 4;
+        const paper = [226, 236, 244].every((c, k) => Math.abs(strip.data[at + k]! - c) < 3);
+        drawn += Number(there);
+        differ += Number(there === paper);
+      }
+    expect(drawn).toBeGreaterThan(5000);
+    expect(differ / drawn).toBeLessThan(0.03);
+  });
+
+  test('leaves the job ready when Blender is out of reach, and takes what it made', async () => {
+    const model = file('Old_Tom.glb');
+    writeFileSync(model, await statue());
+    const to = out('rig');
+    const none = ['--blender', join(at, 'nowhere')];
+    const asked = kit('rig', model, '--height', '1.7', '--still', 'legs', '--out', to, ...none);
+    expect(asked.code).toBe(0);
+    expect(asked.said).toContain('Run Script');
+    const job = join(to, 'Old Tom (skeleton)');
+    expect(readdirSync(job).sort()).toEqual([
+      'Add a skeleton.py',
+      'job.json',
+      'model.glb',
+      'rig.py',
+    ]);
+    expect(JSON.parse(readFileSync(join(job, 'job.json'), 'utf8'))).toEqual({
+      name: 'Old Tom',
+      height: 1.7,
+      models: [{ name: 'with skeleton', file: 'model.glb', still: ['legs'] }],
+    });
+    // The very script Backstage's own characters are rigged with.
+    expect(readFileSync(join(job, 'rig.py'), 'utf8')).toBe(
+      readFileSync(join(plugin, 'tools/rig.py'), 'utf8'),
+    );
+    expect(kit('rigged', job).said).toContain("There's no skeleton yet");
+
+    // As Blender leaves it.
+    mkdirSync(join(job, 'done'));
+    writeFileSync(join(job, 'done/with skeleton.glb'), await glbFromMesh(figure()));
+    writeFileSync(
+      join(job, 'done/rig-report.json'),
+      JSON.stringify([
+        { landmarks: { shoulders: 0.8, hips: 0.5, knees: 0.3 }, how: { arms: 'not held out' } },
+      ]),
+    );
+    const { code, said } = kit('rigged', job);
+    expect(said).toContain('it can walk and gesture');
+    expect(said).toContain('--still arms');
+    expect(said).toContain('shoulders 0.8, hips 0.5, knees 0.3');
+    expect(code).toBe(0);
+    expect(readdirSync(to)).toContain('Old Tom (with skeleton).glb');
+    // Standing isn't walking: the four pictures aren't all the same.
+    const posed = await decodePicture(
+      new Uint8Array(readFileSync(join(to, 'Old Tom (posed).png'))),
+    );
+    const shot = (n: number) => {
+      const rows: number[] = [];
+      for (let y = 8; y < 328; y += 4)
+        for (let x = 0; x < 320; x += 4)
+          rows.push(posed.data[(y * posed.width + 8 + n * 328 + x) * 4]!);
+      return rows.join();
+    };
+    expect(new Set([0, 1, 2, 3].map(shot)).size).toBe(4);
+    expect(kit('model', model, '--kind', 'person', '--turn', '-90').said).toContain('would import');
+    // One that walks already isn't done again.
+    const again = kit('rig', join(to, 'Old Tom (with skeleton).glb'), ...none);
+    expect(again.code).toBe(1);
+    expect(again.said).toContain('already');
+  }, 60_000);
 });

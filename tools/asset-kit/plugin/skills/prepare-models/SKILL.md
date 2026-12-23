@@ -27,7 +27,7 @@ node "${CLAUDE_PLUGIN_ROOT}/tools/storystage-assets.mjs" model "<file, folder or
 ## What the answers mean
 
 - **"Skeleton mapped… it can walk and gesture"**: a full cast member.
-- **"Prop only"**: it can move and turn, but not walk. That's right for things. For a person or an animal it means the skeleton wasn't recognised. People from KayKit, Mixamo, VRoid (.vrm), Unreal and Blender's Rigify usually are; four-legged animals rarely are. Say so before the teacher plans a walking scene.
+- **"Prop only"**: it can move and turn, but not walk. That's right for things. For a person or an animal it means the skeleton wasn't recognised. People from KayKit, Mixamo, VRoid (.vrm), Unreal and Blender's Rigify usually are; four-legged animals rarely are. Say so before the teacher plans a walking scene. If a **person** has to walk, the skill `add-skeletons` can give it a skeleton, with Blender, which is free.
 - **"Simplified from…"**: normal. Look at the views to see that it still reads.
 - **"Can't be simplified enough"**: look for a "low poly" version. Scans in many separate pieces crack or are refused; choose another.
 

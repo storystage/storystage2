@@ -253,7 +253,10 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
       s.boolean(cue.carriesOn, join(p, 'carriesOn'));
     });
   const setup = v.setup;
-  if (!s.object(setup, 'setup', ['backdrop', 'objects', 'camera', 'markers'])) return s.problems;
+  if (!s.object(setup, 'setup', ['backdrop', 'objects', 'camera', 'markers'], ['shadows']))
+    return s.problems;
+  // Everything casts a shadow unless this is false (format 1.12.0).
+  if (setup.shadows !== undefined) s.boolean(setup.shadows, 'setup.shadows');
   const b = setup.backdrop;
   if (s.object(b, 'setup.backdrop', [], ['ground', 'sky', 'lighting', 'fog'])) {
     for (const k of ['ground', 'sky', 'lighting'] as const)
