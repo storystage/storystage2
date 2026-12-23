@@ -148,12 +148,53 @@ describe('the limit on flashing (#1172)', () => {
     expect(turns).toBeLessThanOrEqual(6);
   });
 
+  it('never shows part of a change it goes on to hold (S4’s review)', () => {
+    // Several looks by turns, each change a short gradual one, drawn at times between its steps.
+    let seed = 3;
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+    const colour = () =>
+      `#${Math.floor(random() * 0xffffff)
+        .toString(16)
+        .padStart(6, '0')}`;
+    let worst = 0;
+    for (let film = 0; film < 300; film++) {
+      const looks = Array.from({ length: 2 + Math.floor(random() * 6) }, (): Asked => {
+        const which = random();
+        if (which < 0.4) return sky(colour());
+        if (which < 0.8)
+          return { kind: 'light', from: which < 0.6 ? 'above' : 'below', colour: colour() };
+        return { kind: 'fade', to: random() };
+      });
+      const commands = loop(looks, 0.025 + random() * 0.005, 1.6, 0.01 + random() * 0.007);
+      worst = Math.max(worst, mostTurns(scene(commands), 1.6));
+    }
+    expect(worst).toBeLessThanOrEqual(6);
+  });
+
+  it('draws a few gradual changes to the very moment', () => {
+    const s = scene([ask(1, 0, white), ask(2, 1, { kind: 'fade', to: 1 }, 1)]);
+    for (const t of [1.1234, 1.5071, 1.9]) {
+      s.seek(micros(t));
+      expect(s.fade()).toBeCloseTo(t - 1, 5);
+    }
+  });
+
   it('leaves a loop of three flashes a second or fewer alone', () => {
     const commands = loop([white, black], 1 / 6 + 0.001, 4);
     const slow = scene(commands);
     for (const [i, c] of commands.entries()) {
       slow.seek((c.start + 1000) as never);
       expect(slow.sky().atmosphere.r).toBe(i % 2 ? 0 : 1);
+    }
+  });
+
+  it('leaves gradual changes there and back alone, up to two and a half flashes a second', () => {
+    for (const every of [0.21, 0.5, 1]) {
+      const slow = scene(loop([white, black], every, 8 * every, every));
+      for (let i = 0; i < 8; i++) {
+        slow.seek(micros((i + 1) * every - 0.0001));
+        expect(slow.sky().atmosphere.r).toBeCloseTo(i % 2 ? 0 : 1, 1);
+      }
     }
   });
 
