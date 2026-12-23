@@ -29,6 +29,7 @@ import { boxPoints } from '../editing.ts';
 import type { Box } from '../hull.ts';
 import type { Timeline } from '../timeline.ts';
 import { fitShadow, type Region } from '../shadow-fit.ts';
+import { blending } from './view.ts';
 
 /** How a shadow looks. */
 export interface ShadowLook {
@@ -109,7 +110,7 @@ class ShadowOnSurface extends MaterialPluginBase {
     return true;
   }
 
-  /** A surface waits for its own drawing into the map, so no frame misses a shadow. */
+  /** A scene isn't ready until its surfaces can be drawn into the map (`partReady`). */
   override isReadyForSubMesh(
     _defines: MaterialDefines,
     _scene: Scene,
@@ -213,6 +214,10 @@ export class MappedShadows implements Shadows {
   private readonly casters: readonly Caster[];
   private readonly look: ShadowLook;
   private region: Region | null = null;
+  /** While a frame is drawn, a shadow not ready yet is missed, and its surface isn't. */
+  private drawing = false;
+  /** The parts whose faded shadow is ready too, so none blinks out as a fade begins. */
+  private readonly fadeReady = new WeakSet<SubMesh>();
 
   constructor(
     scene: Scene,
@@ -253,10 +258,12 @@ export class MappedShadows implements Shadows {
       softX: 0,
       softY: 0,
       lift: 0,
-      ready: (part) => !casting.has(part.getMesh()) || this.partReady(part),
+      ready: (part) => this.drawing || !casting.has(part.getMesh()) || this.partReady(part),
     };
     for (const surface of surfaces) new ShadowOnSurface(surface, this.shade);
     scene.customRenderTargets.push(map);
+    scene.onBeforeRenderObservable.add(() => (this.drawing = true));
+    scene.onAfterRenderObservable.add(() => (this.drawing = false));
     scene.onDisposeObservable.addOnce(() => {
       generator.dispose();
       light.dispose();
@@ -327,16 +334,27 @@ export class MappedShadows implements Shadows {
     );
   }
 
-  /** Whether a part's shader for the map is ready, asked as the map's own drawing would. */
+  /** Whether a part's shaders for the map are ready: as it is now, and part faded. */
   private partReady(part: SubMesh): boolean {
     const material = part.getMaterial();
     if (!material) return true;
     const engine = this.scene.getEngine();
     const pass = engine.currentRenderPassId;
     const { generator } = this.shade;
+    const ask = () =>
+      generator.isReady(part, false, material.needAlphaBlendingForMesh(part.getMesh()));
+    // The map's own drawing keeps its shaders apart from the picture's by this number.
     engine.currentRenderPassId = generator.getShadowMap()!.renderPassId;
     try {
-      return generator.isReady(part, false, material.needAlphaBlendingForMesh(part.getMesh()));
+      const mode = material.transparencyMode;
+      if (mode !== null && !this.fadeReady.has(part)) {
+        material.transparencyMode = blending(mode);
+        const ready = ask();
+        material.transparencyMode = mode;
+        if (!ready) return false;
+        this.fadeReady.add(part);
+      }
+      return ask();
     } finally {
       engine.currentRenderPassId = pass;
     }

@@ -744,7 +744,7 @@ function solidOrCutOut(mode: number | null, material: StandardMaterial): boolean
 }
 
 /** A surface's transparency mode while it's part faded: a cut-out stays cut out. */
-function blending(mode: number): number {
+export function blending(mode: number): number {
   return mode === Material.MATERIAL_ALPHATEST || mode === Material.MATERIAL_ALPHATESTANDBLEND
     ? Material.MATERIAL_ALPHATESTANDBLEND
     : Material.MATERIAL_ALPHABLEND;
