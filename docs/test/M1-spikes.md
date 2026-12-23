@@ -30,7 +30,7 @@ Before each spike: close other apps and tabs, plug the device in, and note the b
 |---|---|---|---|
 | 1 | Open the page in Chrome on the Chromebook, and in Safari on the iPad. Wait for the results to appear (under a minute). | `pixelsIdentical: true`, `statesIdentical: true`. | |
 | 2 | Note `live.lookahead100ms`. | `lateCommands: 0`. Note `worstMarginMs` and `fps`: ______ | |
-| 3 | Watch the two boxes while it runs. | The orange box speaks, both move together, then the orange one turns three times; the motion looks smooth. | |
+| 3 | Watch the two boxes while it runs. | The orange box stands still for the first second (it is "speaking", but this page has no sound and shows no words). Then both boxes move together, and the orange one turns three times. The motion looks smooth. | |
 
 ## 1.5 Both code editors (`spikes/1.5-editors`), by touch
 

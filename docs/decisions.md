@@ -126,4 +126,5 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Choose the pilot window around the Easter holidays | M7 | WP19 |
 | Who runs StoryStage after the pilot (maintainer, funding, support) | Before the pilot | Design doc section 10 |
 | Find a venue partner with real projectors to try Export to Pixera's operator guide (screens, projectors, calibration). Build in Pixera is tested on the owner's PC (RTX 2060, Pixera Creator 26.1; spike 23.2, 21 Nov) | M11 | WP23 |
+| Sound in films exported on a Chromebook: allow an LGPL AAC encoder in the browser version, and whether its release waits for an answer on patents ([licence check](spikes/aac-encoder.md)) | Before S2 builds it | WP11.5 |
 | Which code editor continues, from the study | M12 | WP19.8 |
