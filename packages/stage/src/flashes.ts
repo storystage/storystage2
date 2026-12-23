@@ -47,6 +47,11 @@ const stepOf = ({ start, end }: LookChange) =>
  * tell most). This is under half that, as two looks can change together.
  */
 const SWING = 0.02;
+/**
+ * A change that takes this long goes on whichever way the rest of the picture goes: there are at
+ * most three a second of them, and a slow sunset shouldn't wait for a lamp to stop flickering.
+ */
+const SLOW = SECOND / 3;
 
 /** A reach that lights half as much as it could, for `measures`: a room's worth. */
 const ROOMFUL = 5;
@@ -68,7 +73,11 @@ function measures(look: Look): readonly number[] {
   const red = Math.max(0, r - g - b);
   // WCAG counts red from where it's four-fifths of the colour.
   const strong = r >= 0.8 * (r + g + b) ? red : 0;
-  return [brightness(light(r), light(g), light(b)), brightness(r, g, b), red, strong];
+  // Close to a lamp a surface can be lit past white, and a grey looks white there where a green
+  // stays green: from the grey to the green is then darker, not brighter.
+  const lit = (x: number) => light(Math.min(1, 2 * x));
+  const near = brightness(lit(r), lit(g), lit(b));
+  return [brightness(light(r), light(g), light(b)), brightness(r, g, b), red, strong, near];
 }
 
 /**
@@ -78,6 +87,35 @@ function measures(look: Look): readonly number[] {
  */
 type Swing = number;
 const TOGETHER = 1 / 1024;
+
+/** How bright a look makes the picture, in `placesOf`: a fade darkens it. */
+function lightOf(part: string, look: Look): number {
+  if (part === 'fade') return -(look as number);
+  if (typeof look === 'object' && !('metres' in look)) return brightness(look.r, look.g, look.b);
+  return measures(look)[0]!;
+}
+
+/** How much a place that's lit mostly by one look gets from each of the others. */
+const LESS = 0.25;
+
+/**
+ * How bright all the looks together make some places in the picture. Two lights stepping opposite
+ * ways by turns never turn back themselves, but a wall they both light flashes at every step
+ * (S4's review of #1193). There's a place for each look, where it counts most, and one where all
+ * count alike. They come again with fog darkening instead of brightening, as which it does depends
+ * on the sky's colour.
+ */
+function placesOf(lights: readonly number[], fog: number): readonly number[] {
+  const places: number[] = [];
+  for (const way of [1, -1]) {
+    let all = 0;
+    for (const [i, light] of lights.entries()) all += i === fog ? way * light : light;
+    places.push(all);
+    for (const [i, light] of lights.entries())
+      places.push(LESS * all + (1 - LESS) * (i === fog ? way * light : light));
+  }
+  return places;
+}
 
 /** The swings that count now, with when each was last seen. */
 type Swings = ReadonlyMap<Swing, Micros>;
@@ -125,6 +163,31 @@ function onwards(
   return placed ? next : null;
 }
 
+/** How bright one place in the picture is, with a count of swings of its own. */
+interface Place {
+  readonly going: Going;
+  /** When each swing was last seen, oldest first; the last is the one it's in. */
+  readonly seen: readonly Micros[];
+}
+
+/** A place's brightness at `to`, or null when that's a swing too many for it. */
+function lightAt(was: Place, to: number, t: Micros, free: boolean): Place | null {
+  const { going } = was;
+  const turned = turns(going, to);
+  if (!turned && !goesOn(going, to))
+    return to === going.now ? was : { ...was, going: { ...going, now: to } };
+  const seen = was.seen.filter((at) => at + SECOND > t);
+  // Going on with a swing so old that it no longer counts is a new one too.
+  if (turned || seen.length === 0) {
+    if (seen.length >= MOST_SWINGS && !free) return null;
+    seen.push(t);
+  } else seen[seen.length - 1] = t;
+  if (turned)
+    return { going: { ...going, now: to, furthest: to, way: to > going.furthest ? 1 : -1 }, seen };
+  const further = (to - going.furthest) * going.way > 0;
+  return { going: { ...going, now: to, furthest: further ? to : going.furthest }, seen };
+}
+
 interface Shown {
   readonly look: Look;
   readonly going: readonly Going[];
@@ -135,6 +198,8 @@ interface Shown {
 interface Moment {
   readonly at: Micros;
   readonly shown: Readonly<Record<string, Shown>>;
+  /** The places `placesOf` tells apart, each held to three flashes a second itself. */
+  readonly places: readonly Place[];
   /** A swing counts for as long as it goes on, and for a second after. */
   readonly swings: Swings;
 }
@@ -190,21 +255,27 @@ export class FlashLimit {
   }
 
   private beginning(): Moment {
+    const still = (now: number): Going => ({ now, furthest: now, way: 0, swing: -1 });
     const shown = (part: string): Shown => ({
       look: this.base[part]!,
-      going: measures(this.base[part]!).map((now) => ({
-        now,
-        furthest: now,
-        way: 0,
-        swing: -1,
-      })),
+      going: measures(this.base[part]!).map(still),
       held: false,
     });
+    const start = Object.fromEntries(this.parts.map((p) => [p, shown(p)]));
     return {
       at: -1 as Micros,
-      shown: Object.fromEntries(this.parts.map((p) => [p, shown(p)])),
+      shown: start,
+      places: placesOf(this.lights(start), this.parts.indexOf('fog')).map((now) => ({
+        going: still(now),
+        seen: [],
+      })),
       swings: new Map(),
     };
+  }
+
+  /** How bright each look makes the picture, in the order of `parts`. */
+  private lights(shown: Moment['shown']): number[] {
+    return this.parts.map((part) => lightOf(part, shown[part]!.look));
   }
 
   private restart(): void {
@@ -230,7 +301,7 @@ export class FlashLimit {
    * on a step, or a held one may be shown.
    */
   private next(): number {
-    const { at, shown, swings } = this.last;
+    const { at, shown, swings, places } = this.last;
     const times = [this.changes[this.started]?.start ?? Infinity];
     for (const change of this.newest.values()) {
       const step = stepOf(change);
@@ -238,7 +309,8 @@ export class FlashLimit {
       if (end > at) times.push(Math.min(end, start + (Math.floor((at - start) / step) + 1) * step));
     }
     if (this.parts.some((p) => shown[p]!.held))
-      for (const seen of swings.values()) if (seen + SECOND > at) times.push(seen + SECOND);
+      for (const seen of [...swings.values(), ...places.flatMap((place) => place.seen)])
+        if (seen + SECOND > at) times.push(seen + SECOND);
     return Math.min(...times);
   }
 
@@ -247,8 +319,11 @@ export class FlashLimit {
     const counted: Swings = new Map([...this.last.swings].filter(([, seen]) => seen + SECOND > t));
     const after = new Map(counted);
     const begun = new Map<string, Swing>();
+    const lights = this.lights(this.last.shown);
+    const fog = this.parts.indexOf('fog');
+    let { places } = this.last;
     const shown = Object.fromEntries(
-      this.parts.map((part): [string, Shown] => {
+      this.parts.map((part, p): [string, Shown] => {
         const before = this.last.shown[part]!;
         const look = this.asked(part, t);
         const to = measures(look);
@@ -262,12 +337,28 @@ export class FlashLimit {
           (after.has(swing) && !counted.has(swing));
         const going = onwards(before.going, to, swing, counted, free);
         if (!going) return [part, { ...before, held: true }];
-        before.going.forEach((g, i) => {
-          if (goesOn(g, to[i]!) || turns(g, to[i]!)) after.set(going[i]!.swing, t);
-        });
+        const moves = before.going.map((g, i) => goesOn(g, to[i]!) || turns(g, to[i]!));
+        if (moves.includes(true)) {
+          const slow = !!change && change.end - change.start >= SLOW;
+          const was = lights[p]!;
+          lights[p] = lightOf(part, look);
+          const now = placesOf(lights, fog);
+          // From the last moment, not from the look before this one: what changes together is one.
+          const next = this.last.places.map((place, i) =>
+            lightAt(place, now[i]!, t, slow || this.started <= FEW),
+          );
+          if (next.includes(null)) {
+            lights[p] = was;
+            return [part, { ...before, held: true }];
+          }
+          places = next as Place[];
+          moves.forEach((moved, i) => {
+            if (moved) after.set(going[i]!.swing, t);
+          });
+        }
         return [part, { look, going, held: false }];
       }),
     );
-    return { at: t, shown, swings: after };
+    return { at: t, shown, places, swings: after };
   }
 }

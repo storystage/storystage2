@@ -37,6 +37,8 @@ export const PLAIN_LIGHT: LightLook = {
   reach: 5,
 };
 const CONE = 40;
+/** Narrower, a graphics card's numbers can't tell the edge from the middle (S4's review). */
+const NARROWEST = 1;
 const WIDEST = 160;
 
 /** What a light is giving out now. */
@@ -84,8 +86,8 @@ export function lampOf(item: LightLook, own: LightChange = {}): Lamp {
   checkLamp(look);
   const { kind, brightness, reach, coneDegrees = CONE } = look;
   if (kind !== 'point' && kind !== 'spot') throw bad(`There's no light called ${String(kind)}.`);
-  if (!(coneDegrees > 0 && coneDegrees <= WIDEST))
-    throw bad(`A spotlight's cone is more than 0 and at most ${WIDEST} degrees.`);
+  if (!(coneDegrees >= NARROWEST && coneDegrees <= WIDEST))
+    throw bad(`A spotlight's cone is from ${NARROWEST} to ${WIDEST} degrees.`);
   return { kind, colour: paintColour(look.colour)!, brightness, reach, coneDegrees };
 }
 

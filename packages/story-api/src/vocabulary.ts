@@ -143,7 +143,7 @@ export interface LightLook {
   readonly brightness: number;
   /** How far its light reaches, in metres, above 0. It fades to nothing there. */
   readonly reach: number;
-  /** A spotlight's whole cone, side to side, in degrees: above 0 and at most 160. Default 40. */
+  /** A spotlight's whole cone, side to side, in degrees: from 1 to 160. Default 40. */
   readonly coneDegrees?: number;
 }
 

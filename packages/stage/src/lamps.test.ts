@@ -78,6 +78,7 @@ describe('placed lights (26.5)', () => {
       { reach: Infinity },
       { colour: 'nonesuch' },
       { coneDegrees: 0 },
+      { coneDegrees: 0.5 },
       { coneDegrees: 200 },
     ])
       expect(() => scene([object(lamp(), { light })])).toThrow(StageError);
@@ -235,6 +236,70 @@ describe('flashing with placed lights: one count for all (#1172)', () => {
       t.schedule(commands);
       expect(mostSwings(t, 3)).toBeLessThanOrEqual(6);
     }
+  }, 20_000);
+
+  it('counts a wall that lights stepping opposite ways flash, though neither turns back', () => {
+    let seed = 11;
+    const random = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+    // S4's own case first: two lamps, a third at a time, 0.05 s apart. Then others at random.
+    for (let program = 0; program < 60; program++) {
+      const made = <T>(first: T, other: T) => (program === 0 ? first : other);
+      const count = made(2, 2 + Math.floor(random() * 2));
+      const gap = made(0.05, 0.02 + random() * 0.08);
+      const stairs = Array.from({ length: count }, (_, i) => {
+        const steps = made(3, 2 + Math.floor(random() * 6));
+        return i % 2 ? { steps, on: steps, way: -1 } : { steps, on: 0, way: 1 };
+      });
+      const commands = Array.from({ length: Math.floor(3 / gap) }, (_, n) => {
+        const stair = stairs[n % count]!;
+        stair.on += stair.way;
+        if (stair.on === 0 || stair.on === stair.steps) stair.way = -stair.way;
+        return change(lamp(n % count), n * gap, { brightness: stair.on / stair.steps });
+      });
+      const t = scene(lights);
+      t.schedule(commands);
+      const shares = lights.map(() => made(0.75, 0.2 + random() * 0.5));
+      const turns: number[] = [];
+      let [least, most, way] = [Infinity, -Infinity, 0];
+      for (let f = 0; f < 360; f++) {
+        t.seek(micros(f / 120));
+        const lit = t
+          .lamps()
+          .slice(0, count)
+          .reduce((sum, l, i) => sum + l.brightness * shares[i]!, 0);
+        [least, most] = [Math.min(least, lit), Math.max(most, lit)];
+        const down = most - lit >= 0.1 && way >= 0;
+        const up = lit - least >= 0.1 && way <= 0;
+        if (down || up) {
+          turns.push(f / 120);
+          way = down ? -1 : 1;
+          least = most = lit;
+        } else if (way > 0) least = lit;
+        else if (way < 0) most = lit;
+      }
+      for (const from of turns)
+        expect(turns.filter((at) => at >= from && at < from + 0.99).length).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it('never holds back changes that come five a second or fewer', () => {
+    let seed = 3;
+    const random = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+    const t = scene(lights);
+    const lit = [1, 1, 1];
+    const commands: StageCommand[] = [];
+    const shown: number[][] = [];
+    for (let n = 0; n < 60; n++) {
+      const which = Math.floor(random() * 3);
+      lit[which] = Math.round(random() * 10) / 10;
+      commands.push(change(lamp(which), n * 0.2, { brightness: lit[which]! }));
+      shown.push([...lit]);
+    }
+    t.schedule(commands);
+    shown.forEach((asked, n) => {
+      t.seek(micros(n * 0.2 + 0.1));
+      t.lamps().forEach((l, i) => expect(l.brightness).toBeCloseTo(asked[i]!, 9));
+    });
   });
 
   it('shows changes made together at once, however many there are', () => {
