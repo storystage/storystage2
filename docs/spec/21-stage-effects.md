@@ -63,7 +63,8 @@ It only darkens. The light it falls from lights nothing, so everything is lit as
 
 - **Details:** `effectSize` ("how big"; above 0; 1 unless set), `effectColor` ("colour"; the effect's own unless set), and `keepGoingFor` (seconds, from 0.14.0) for a stream in place of one puff.
 - **How long it takes.** A puff takes as long as it's giving out, about half a second (`naturalDuration`), and the next action starts then. What it gave out lingers and drifts on by itself, for a time fixed for each effect, so a scene's length never depends on the device: smoke, snow and bubbles 2 s, embers 1.5 s, sparkles 1.2 s and a splash 0.8 s. These are in the contract (`EFFECT_LINGERS`). `effectSize` makes a puff bigger, not longer.
-- **As a scene's last action,** a puff would be cut off as it began, so a scene that ends by itself waits for it. The `effect` command carries `lingers` beside its duration, and the player counts it (`lastCommandEnds` in `packages/production/src/player.ts`). "Go to scene", "crossfade" and "fade to black" end the scene at once, as now. Weather never lingers, or a snowy scene would never end. _S2 to confirm for music and captions._
+- **A puff still drifting when a scene would end** would be cut off, so a scene that ends by itself waits for it, even if a shorter action came after it. The `effect` command carries `lingers` beside its duration, and the player counts it (`lastCommandEnds` in `packages/production/src/player.ts`). The timeline, the export and Rehearse take a scene's length from the same player, so they agree. In a scene that waits for the viewer, the wait starts after the drift. "Go to scene", "crossfade" and "fade to black" end the scene at once, as now. Weather never lingers, or a snowy scene would never end.
+- **Music and captions during that wait** (S2, 23 Dec 2026) do as in any other wait. Music that runs to the scene's end plays on, and its fade-out or crossfade comes at the real end, after the drift. A line's caption still ends with its line.
 - **How big it is:** 1 suits the object. It goes by the middle of the object's two longest sides, so a whale's splash is a whale's size.
 - **Where it starts:** the middle of the model's box, placed and turned with the model, and its foot for a splash, because a model's own origin is at its feet; embers start all over the object, or a solid thing would hide them; for a joint, the joint, as it's posed. (While a model plays a clip of its own, as an animal does, the joint is where the learner's turns alone put it.) A puff doesn't follow the object afterwards. A stream starts from wherever the object is, and leaves its particles behind, so a moving torch leaves a trail.
 
@@ -170,7 +171,6 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 
 | Question | Who |
 |---|---|
-| Music and captions while a scene waits for a last puff (4.1)                              | S2 |
 | Several lamps taking turns to flash, and lamps or looks flashing together with the scene's own blocks: one count for all of them would settle it. Sky, fog and fade together can reach 7 or 8 swings (6 is three flashes) in rare programs | S3, in 26.5 |
 | Which `low` versions the Chromebook needs | S3, once timed |
 | Whether a sun flare can be done | S3 |
