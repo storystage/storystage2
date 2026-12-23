@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.14.0, a draft for comment.** 101 blocks, 14 events, 22 details and 21 value types.
+**Version 0.14.1, a draft for comment.** 101 blocks, 14 events, 22 details and 21 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.

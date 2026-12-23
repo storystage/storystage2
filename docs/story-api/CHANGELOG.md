@@ -2,6 +2,12 @@
 
 Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
+## 0.14.1
+
+23 December 2026. Words only, so a patch version.
+
+- Three of `doMove`'s moves say where the hands work, in place of a number (the owner's choice of 18 December): `workA` is "work at a bench", `workB` "work up high" and `workC` "work down low". The values are unchanged, so no program changes.
+
 ## 0.14.0
 
 17 December 2026. A block, two details and two value types added, so a minor version. The owner's choices of 17 December, for the KayKit Character Animations 1.1 clips (CC0) they picked.

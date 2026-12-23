@@ -18,15 +18,30 @@ import { BOOLEAN, NUMBER, storyType, TEXT, WHOLE } from '../catalog/program-type
 import { indexOf, typesOf } from './cache.ts';
 import { isSceneVariable } from './scene-variables.ts';
 import { ENUMS } from '../catalog/types.ts';
-import type { NumberRange, ParamDef } from '../catalog/types.ts';
+import type { EnumName, NumberRange, ParamDef } from '../catalog/types.ts';
 import type { ValuePlace } from './drop.ts';
 import { joinChoice, mathsGroup, testGroups, type OperatorGroup } from './operators.ts';
 import { arrowOf, describer, word, type ReferenceType, type WordsOptions } from './words.ts';
 
 export type Ask = 'number' | 'wholeNumber' | 'text';
 
+/**
+ * What a choice looks like when it's done (the owner's choice of 18 Dec 2026): addresses of a
+ * square picture that loops and of one still frame of it, for an `img`.
+ */
+export interface ChoicePicture {
+  readonly moving: string;
+  readonly still: string;
+}
+
 export interface Choice {
   readonly words: string;
+  /**
+   * Shown beside the words, which already name the choice, so its `alt` is empty. The still shows;
+   * the moving one plays only while the choice has the focus, which the pointer takes with it, and
+   * never when the device asks for reduced motion.
+   */
+  readonly picture?: ChoicePicture;
   /** Drawn after the words and hidden from screen readers (`arrowOf`): "left ↺". */
   readonly arrow?: string;
   /** The value it puts in the slot. Absent when it asks (`ask`) or opens a submenu. */
@@ -57,12 +72,15 @@ export interface CascadeOptions extends WordsOptions {
    * The cascade never calls it; the editor does, so the menu stays as it is, worked out at once.
    */
   readonly pickReference?: (type: ReferenceType) => Promise<string | null>;
+  /** The picture of an enumeration's value (a move, a way, a gesture), or null if it has none. */
+  readonly pictureOf?: (type: EnumName, value: string) => ChoicePicture | null;
 }
 
 const typeRef = (name: string): TypeRef =>
   name.endsWith('[]') ? { kind: 'array', of: typeRef(name.slice(0, -2)) } : storyType(name);
 
 const withArrow = (arrow: string | null) => (arrow ? { arrow } : {});
+const withPicture = (picture: ChoicePicture | null | undefined) => (picture ? { picture } : {});
 
 /** Alice's common numbers, and the one each starts on. */
 const NUMBERS = [0.25, 0.5, 1, 2, 5, 10];
@@ -338,6 +356,7 @@ export function cascadeFor(
       const choiceOf = (v: string): Choice => ({
         words: word(`value.${name}.${v}`),
         ...withArrow(arrowOf(name, v)),
+        ...withPicture(options.pictureOf?.(name, v)),
         value: { id: mint(), kind: 'enum', type: name, value: v },
         ...(v === suggested ? { suggested: true as const } : {}),
       });

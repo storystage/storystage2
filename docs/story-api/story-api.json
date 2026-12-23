@@ -1,7 +1,7 @@
 {
   "$schema": "https://storystage.org/spec/story-api/0.14/story-api.schema.json",
   "$id": "https://storystage.org/spec/story-api/0.14/story-api.json",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "status": "draft",
   "language": "en-GB",
   "space": {
@@ -1052,15 +1052,15 @@
         },
         {
           "name": "workA",
-          "words": "work (1)"
+          "words": "work at a bench"
         },
         {
           "name": "workB",
-          "words": "work (2)"
+          "words": "work up high"
         },
         {
           "name": "workC",
-          "words": "work (3)"
+          "words": "work down low"
         },
         {
           "name": "fishingCast",
