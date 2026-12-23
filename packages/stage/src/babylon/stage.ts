@@ -39,6 +39,7 @@ import {
 } from '@storystage/story-api';
 import { resolveBackdropKnown } from '../backdrops.ts';
 import { drawObjectsWhole } from './draw-order.ts';
+import { FilmLooks } from './film-looks.ts';
 import type {
   EditEvent,
   EditTarget,
@@ -103,7 +104,7 @@ import { ParticleCloud, particlePictures } from './particles.ts';
 import { MappedShadows, SHADOW, type Caster, type Shadows } from './shadows.ts';
 import { SoftPatches } from './soft-patches.ts';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
-import type { Quality, Renderer } from './quality.ts';
+import { QUALITY, type Quality, type Renderer } from './quality.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildStandIn } from './stand-in.ts';
 import { setRotation, type ObjectView } from './view.ts';
@@ -113,6 +114,11 @@ const CAMERA_TURN: Quat = { x: 0, y: 1, z: 0, w: 0 };
 /** Alice's clipping distances. The viewing angle is the timeline's `lens`. */
 const NEAR = 0.125;
 const FAR = 256;
+
+/** The most live frames left out while a first camera look gets ready: about two seconds. */
+const MOST_WAITED = 120;
+/** How long a frame of an export waits for one, in milliseconds. */
+const LONGEST_READYING = 15_000;
 
 /** A pair being watched for proximity, and the distance that counts as near. */
 interface Near {
@@ -212,6 +218,10 @@ export class BabylonStage implements EditableStage {
   private lamps: SceneLamps | null = null;
   /** The particles of effects and weather, once a command asks for any (WP26.4). */
   private particles: ParticleCloud | null = null;
+  /** The camera's looks, once a command asks for any (WP26.6). */
+  private film: FilmLooks | null = null;
+  /** How many live frames have been left out while the looks got ready. */
+  private waited = 0;
   private watches: readonly Watch[] = [];
   /** What was true at the last check, so that events fire on a change. */
   private touchingPairs = new Map<string, readonly [ObjectId, ObjectId]>();
@@ -367,6 +377,7 @@ export class BabylonStage implements EditableStage {
           glow: this.glow,
           shadows: this.shadows,
           particles: this.particles,
+          film: this.film,
           lamps: this.lamps,
           timeline: this.timeline,
           from: this.timeline.time(),
@@ -396,6 +407,7 @@ export class BabylonStage implements EditableStage {
       const glowing = [...objects.values()].filter((o) => o.glows).flatMap((o) => o.view.meshes);
       this.glow = glowing.length ? new SceneGlow(scene, new Set(glowing), drawn) : null;
       this.particles = null;
+      this.film = null;
       const lamps = timeline.lamps();
       this.lamps = lamps.length ? new SceneLamps(scene, lamps) : null;
       this.shadows =
@@ -497,6 +509,13 @@ export class BabylonStage implements EditableStage {
         this.offscreen ? 'standard' : this.quality,
         this.glow,
       );
+    if (this.scene && this.camera && this.timeline.hasFilmLooks()) {
+      const { antialias } = QUALITY[this.quality];
+      const drawn = this.offscreen ? 'standard' : this.quality;
+      if (!this.film) this.waited = 0;
+      this.film ??= new FilmLooks(this.scene, this.camera, drawn, antialias && !this.offscreen);
+      if (this.timeline.hasFocus()) this.film.withFocus();
+    }
     this.show();
   }
 
@@ -581,6 +600,9 @@ export class BabylonStage implements EditableStage {
     this.stopLive();
     this.drawing = () => {
       beforeFrame();
+      // The picture stays as it was for the moment a first look takes to get ready: a black and
+      // white film would flash its colours before turning grey.
+      if (this.film && !this.film.ready() && this.waited++ < MOST_WAITED) return;
       this.drawLeaving();
       this.readyEffects();
       this.scene?.render();
@@ -606,10 +628,12 @@ export class BabylonStage implements EditableStage {
     const scene = this.loaded();
     // A material can need a new shader part-way through a film (spike 1.4, rule 5).
     await readyOrGone(scene);
+    await looksReady(scene, this.film);
     // A load meanwhile replaced the scene: the frame is the new one's.
     if (scene !== this.scene) return this.renderFrame();
     if (this.leaving) {
       await readyOrGone(this.leaving.scene);
+      await looksReady(this.leaving.scene, this.leaving.film);
       if (scene !== this.scene) return this.renderFrame();
       this.drawLeaving();
     }
@@ -658,6 +682,7 @@ export class BabylonStage implements EditableStage {
     const scene = this.loaded();
     checkPictureSize(width, height);
     await readyOrGone(scene);
+    await looksReady(scene, this.film);
     if (scene !== this.scene) return this.picture(at, width, height);
     // Smoothed edges, as an export's frames are: drawn bigger with no multisampling, which a GPU
     // doesn't repeat exactly, then averaged. A picture too big for that is drawn as asked.
@@ -679,8 +704,8 @@ export class BabylonStage implements EditableStage {
         // The scene's own picture: no handles, and nothing of a scene fading out over it.
         if (this.editView) this.editView.showing = false;
         if (this.leaving) this.leaving.layer.isEnabled = false;
-        const { glow, shadows, particles, timeline } = this;
-        drawInto(target, scene, this.camera!, { glow, shadows, particles, timeline });
+        const { glow, shadows, particles, film, timeline } = this;
+        drawInto(target, scene, this.camera!, { glow, shadows, particles, film, timeline });
         // WebGPU only records the drawing here, and writes the bones at once: sent later, it
         // would draw the bones put back below (S1 found it, 22 Dec 2026).
         this.engine.flushFramebuffer();
@@ -875,6 +900,15 @@ export class BabylonStage implements EditableStage {
     if (!camera) return;
     this.shadows?.fit(this.timeline, camera, width, height);
     this.particles?.fit(this.timeline, camera, width, height);
+    // The looks are the film camera's, not Look around's.
+    const { leaving, film } = this;
+    if (!film || camera !== this.camera) {
+      if (leaving) leaving.layer.isEnabled = true;
+      return;
+    }
+    const over = leaving && { texture: leaving.target, amount: leaving.layer.color.a };
+    const laid = film.fit(this.timeline, { width, height }, true, over);
+    if (leaving) leaving.layer.isEnabled = !laid;
   }
 
   /** Copies the timeline's state onto the scene. */
@@ -1662,6 +1696,7 @@ interface Leaving extends Showing {
   readonly glow: SceneGlow | null;
   readonly shadows: Shadows | null;
   readonly particles: ParticleCloud | null;
+  readonly film: FilmLooks | null;
   readonly layer: Layer;
 }
 
@@ -1753,8 +1788,9 @@ function drawInto(
     glow,
     shadows,
     particles,
+    film,
     timeline,
-  }: Pick<Leaving, 'glow' | 'shadows' | 'particles' | 'timeline'>,
+  }: Pick<Leaving, 'glow' | 'shadows' | 'particles' | 'film' | 'timeline'>,
 ): void {
   const view = scene.activeCamera;
   scene.activeCamera = camera;
@@ -1762,6 +1798,8 @@ function drawInto(
   glow?.shape(target.getRenderWidth(), target.getRenderHeight());
   shadows?.fit(timeline, camera, target.getRenderWidth(), target.getRenderHeight());
   particles?.fit(timeline, camera, target.getRenderWidth(), target.getRenderHeight());
+  const size = { width: target.getRenderWidth(), height: target.getRenderHeight() };
+  film?.fit(timeline, size, false, null);
   try {
     scene.render();
   } finally {
@@ -1798,6 +1836,21 @@ function readyOrGone(scene: Scene): Promise<void> {
       },
     );
   });
+}
+
+/**
+ * Waits until a scene's camera looks are ready to draw, or the scene is dropped. If they never are,
+ * as on a device that can't, the film goes on without them.
+ */
+async function looksReady(scene: Scene, film: FilmLooks | null): Promise<void> {
+  const until = performance.now() + LONGEST_READYING;
+  while (film && !scene.isDisposed && !film.ready()) {
+    if (performance.now() > until) {
+      Logger.Error('The camera looks never got ready to draw.');
+      return;
+    }
+    await new Promise((ok) => setTimeout(ok, 4));
+  }
 }
 
 /** A stand-in has its class's joints, so code written for the real model still runs. */

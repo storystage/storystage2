@@ -13,12 +13,14 @@
  */
 import {
   CAMERA,
+  COLOUR_LOOKS,
   SCENE,
   StageError,
   EFFECTS,
   EFFECT_LINGERS,
   WEATHERS,
   ease,
+  type ColourLook,
   type JointName,
   type LightLook,
   type Micros,
@@ -41,6 +43,7 @@ import {
 import { ROOM, resolveBackdrop, type Colour } from './backdrops.ts';
 import type { Missing, ObjectChange, Speech } from './contract.ts';
 import { FlashLimit, type Look, type LookChange, type Looks } from './flashes.ts';
+import { filmColours, type ColourLookOn, type FilmColours, type Focus } from './film-looks.ts';
 import type { Box } from './hull.ts';
 import type { Navigation, NavigationArea, NavigationMaker } from './navigation.ts';
 import {
@@ -204,6 +207,20 @@ export interface ObjectState {
   weather: readonly WeatherOn[] | null;
   /** What a placed light is giving out; null for anything else. */
   lamp: LampState | null;
+  /** The camera's focus, once a program focuses it. */
+  focus: FocusState | null;
+  /** The film's colours, once a program changes the camera's: none is natural. */
+  colourLook: readonly ColourLookOn[] | null;
+  /** How dark the picture's corners are, and how much the lens flares, 0 to 1, once set. */
+  darkCorners: number | null;
+  sunFlare: number | null;
+}
+
+/** What the camera is focused on: two targets while it changes from one to another. */
+interface FocusState {
+  /** Their amounts add up to 1. */
+  readonly on: readonly { readonly target: Target; readonly amount: number }[];
+  readonly blur: number;
 }
 
 export type SceneState = ReadonlyMap<ObjectId, ObjectState>;
@@ -268,6 +285,9 @@ type Resolved =
   /** `to` has only what changes. */
   | { kind: 'lamp'; from: LampState; to: Partial<LampState> }
   | { kind: 'weather'; from: readonly WeatherOn[]; to: WeatherOn | null }
+  | { kind: 'focus'; from: FocusState; to: { target: Target | null; blur: number } }
+  | { kind: 'colourLook'; from: readonly ColourLookOn[]; to: ColourLook }
+  | { kind: 'darkCorners' | 'sunFlare'; from: number; to: number }
   /** A sound changes nothing in the scene: Rehearse's player and the export play it. */
   | { kind: 'sound' }
   | { kind: 'action'; action: Action };
@@ -291,11 +311,17 @@ const SKY_KINDS: readonly StageCommand['kind'][] = [
   'fade',
   'weather',
 ];
-/** Which can flash the picture: the scene's own, and a placed light's. */
-const FLASH_KINDS: readonly StageCommand['kind'][] = [...SKY_KINDS, 'lamp'];
+/** Camera looks that change how bright the picture is, and those that are the camera's alone. */
+const FILM_KINDS: readonly StageCommand['kind'][] = ['colourLook', 'darkCorners', 'sunFlare'];
+const CAMERA_KINDS: readonly StageCommand['kind'][] = [...FILM_KINDS, 'focus'];
+/** Which can flash the picture: the scene's own, a placed light's, and the camera's looks. */
+const FLASH_KINDS: readonly StageCommand['kind'][] = [...SKY_KINDS, 'lamp', ...FILM_KINDS];
 
 /** A light's looks, as the limit on flashing names them. */
 const lampPart = (object: ObjectId, part: keyof LampState) => `lamp ${object} ${part}`;
+
+/** The nearest the camera focuses, in metres: as near as it sees anything. */
+const NEAREST_FOCUS = 0.125;
 
 /** How long one puff of an effect gives out particles for. */
 const PUFF: Micros = 500_000;
@@ -717,7 +743,13 @@ export class Timeline {
   /** What can flash the picture, to draw: as the program has it, less any flashing (#1172). */
   private looks(): SceneLooks {
     if (!this.flashes) {
-      const base: Record<string, Look> = { ...this.baseSky, fade: 0 };
+      const base: Record<string, Look> = {
+        ...this.baseSky,
+        fade: 0,
+        colourLook: { film: filmColours([]) },
+        darkCorners: 0,
+        sunFlare: 0,
+      };
       for (const id of this.shining) {
         const { colour, brightness, reach } = this.start.get(id)!.lamp!;
         base[lampPart(id, 'colour')] = colour;
@@ -743,7 +775,13 @@ export class Timeline {
           return [{ part: r.part, start: c.start, end, at: (t) => lerpColour(r.from, r.to, p(t)) }];
         case 'fog':
         case 'fade':
+        case 'darkCorners':
+        case 'sunFlare':
           return [{ part: r.kind, start: c.start, end, at: (t) => lerp(r.from, r.to, p(t)) }];
+        case 'colourLook': {
+          const film = (t: Micros) => filmColours(recoloured(r.from, r.to, p(t)));
+          return [{ part: r.kind, start: c.start, end, at: (t) => ({ film: film(t) }) }];
+        }
         case 'lamp': {
           const { from, to } = r;
           const { colour, brightness, reach } = to;
@@ -767,6 +805,49 @@ export class Timeline {
           return [];
       }
     });
+  }
+
+  /** Whether anything scheduled so far is a camera look, and whether any is a focus. */
+  hasFilmLooks(): boolean {
+    return this.commands.some((c) => CAMERA_KINDS.includes(c.kind));
+  }
+  hasFocus(): boolean {
+    return this.commands.some((c) => c.kind === 'focus');
+  }
+
+  /** The film's colours, dark corners and flare after the last `seek`. */
+  film(): {
+    readonly colours: FilmColours;
+    readonly darkCorners: number;
+    readonly sunFlare: number;
+  } {
+    const { colourLook, darkCorners, sunFlare } = this.looks();
+    return { colours: colourLook.film, darkCorners, sunFlare };
+  }
+
+  /**
+   * Where the camera's focus is after the last `seek`, or null with everything sharp. All of the
+   * target is sharp, its nearest point to its furthest. One that's behind the camera leaves
+   * everything blurred, as if the lens were focused on its own glass.
+   */
+  focus(): Focus | null {
+    const focus = this.state.get(CAMERA)!.focus;
+    if (!focus || focus.blur <= 0) return null;
+    const camera = scenePose(this.state, CAMERA);
+    const forward = rotate(camera.rotation, FORWARD);
+    // Halfway between two is by how many metres go into one, as a lens works.
+    let [near, far] = [0, 0];
+    for (const { target, amount } of focus.on) {
+      const { min, max } = this.subject(this.state, [target]);
+      const away = [min.x, max.x].flatMap((x) =>
+        [min.y, max.y].flatMap((y) =>
+          [min.z, max.z].map((z) => dot(sub(v(x, y, z), camera.position), forward)),
+        ),
+      );
+      near += amount / Math.max(NEAREST_FOCUS, Math.min(...away));
+      far += amount / Math.max(NEAREST_FOCUS, Math.max(...away));
+    }
+    return { near: 1 / near, far: 1 / far, blur: focus.blur };
   }
 
   /** The weather after the last `seek`: two kinds while one changes to another. */
@@ -1290,6 +1371,17 @@ export class Timeline {
             from: before.get(SCENE)!.weather ?? [],
             to: c.weather === 'clear' ? null : { weather: c.weather, amount: c.heaviness },
           };
+        case 'focus':
+          return {
+            kind: 'focus',
+            from: self.focus ?? { on: [], blur: 0 },
+            to: { target: c.target, blur: c.blur },
+          };
+        case 'colourLook':
+          return { kind: 'colourLook', from: self.colourLook ?? [], to: c.look };
+        case 'darkCorners':
+        case 'sunFlare':
+          return { kind: c.kind, from: self[c.kind] ?? 0, to: c.amount };
         case 'sound':
           return { kind: 'sound' };
       }
@@ -1501,6 +1593,8 @@ export class Timeline {
     if (!isSky && !sceneToo) exists(c.object);
     if (c.kind === 'effect' && c.object === CAMERA) throw bad("The camera can't do that.");
     if (c.kind === 'lens' && c.object !== CAMERA) throw bad('Only the camera has a lens.');
+    if (CAMERA_KINDS.includes(c.kind) && c.object !== CAMERA)
+      throw bad('Only the camera can do that.');
     if (
       !Number.isInteger(c.start) ||
       c.start < 0 ||
@@ -1662,6 +1756,18 @@ export class Timeline {
         if (!WEATHERS.includes(c.weather)) throw bad(`There's no weather called ${c.weather}.`);
         if (!(c.heaviness >= 0 && c.heaviness <= 1)) throw bad('Weather goes from 0 to 1.');
         break;
+      case 'focus':
+        if (c.target !== null) this.checkTarget(c.target);
+        if (c.target === CAMERA) throw bad("The camera can't focus on itself.");
+        if (!(c.blur >= 0 && c.blur <= 1)) throw bad('A blur goes from 0 to 1.');
+        break;
+      case 'colourLook':
+        if (!COLOUR_LOOKS.includes(c.look)) throw bad(`There's no colour look called ${c.look}.`);
+        break;
+      case 'darkCorners':
+      case 'sunFlare':
+        if (!(c.amount >= 0 && c.amount <= 1)) throw bad('An amount goes from 0 to 1.');
+        break;
       case 'sound':
         if (typeof c.sound !== 'string' || c.sound === '') throw bad('A sound needs its name.');
         if (c.missing && c.duration !== 0) throw bad('A missing sound takes no time.');
@@ -1671,7 +1777,12 @@ export class Timeline {
 }
 
 /** What can flash the picture, as `Timeline.looks` has it: the lights' are by `lampPart`. */
-type SceneLooks = Sky & { readonly fade: number } & Looks;
+type SceneLooks = Sky & {
+  readonly fade: number;
+  readonly colourLook: { readonly film: FilmColours };
+  readonly darkCorners: number;
+  readonly sunFlare: number;
+} & Looks;
 
 const notLight = (object: ObjectId) => bad(`${object} isn't a light.`);
 
@@ -1811,6 +1922,10 @@ function startingState(
     fade: null,
     body: null,
     lamp: null,
+    focus: null,
+    colourLook: null,
+    darkCorners: null,
+    sunFlare: null,
   });
   const place = (id: ObjectId, o?: SceneObjectSetup) => {
     if (id === SCENE) throw bad('Nothing in a scene can be called scene.');
@@ -1982,6 +2097,16 @@ function apply(
     case 'weather':
       s.weather = changing(r.from, r.to, p);
       return;
+    case 'focus':
+      s.focus = refocused(r.from, r.to, p);
+      return;
+    case 'colourLook':
+      s.colourLook = recoloured(r.from, r.to, p);
+      return;
+    case 'darkCorners':
+    case 'sunFlare':
+      s[r.kind] = lerp(r.from, r.to, p);
+      return;
     case 'sound':
       return;
   }
@@ -2000,6 +2125,42 @@ function changing(
     const amount = lerp(was, to?.weather === weather ? to.amount : 0, p);
     return amount > 0 ? [{ weather, amount }] : [];
   });
+}
+
+/** The film's colours part of the way from what they were to `to`. */
+function recoloured(
+  from: readonly ColourLookOn[],
+  to: ColourLook,
+  p: number,
+): readonly ColourLookOn[] {
+  const looks = new Set([...from.map((o) => o.look), ...(to === 'natural' ? [] : [to])]);
+  return [...looks].flatMap((look): ColourLookOn[] => {
+    const was = from.find((o) => o.look === look)?.amount ?? 0;
+    const amount = lerp(was, look === to ? 1 : 0, p);
+    return amount > 0 ? [{ look, amount }] : [];
+  });
+}
+
+/**
+ * The focus part of the way from what it was to `to`. From everything sharp, it's on the target at
+ * once and only the blur grows; back to that, the blur goes and the focus stays where it was.
+ */
+function refocused(
+  from: FocusState,
+  { target, blur }: { readonly target: Target | null; readonly blur: number },
+  p: number,
+): FocusState {
+  if (target === null) return { on: from.on, blur: lerp(from.blur, 0, p) };
+  const name = targetName(target);
+  if (from.blur <= 0 || from.on.length === 0)
+    return { on: [{ target, amount: 1 }], blur: blur * p };
+  const others = from.on.filter((o) => targetName(o.target) !== name);
+  const was = from.on.find((o) => targetName(o.target) === name)?.amount ?? 0;
+  const on = [
+    ...others.map((o) => ({ ...o, amount: lerp(o.amount, 0, p) })),
+    { target, amount: lerp(was, 1, p) },
+  ];
+  return { on: on.filter((o) => o.amount > 0), blur: lerp(from.blur, blur, p) };
 }
 
 function sceneTransform(state: SceneState, id: ObjectId): Transform {
@@ -2063,6 +2224,14 @@ export function hashState(state: SceneState): number {
         s.lens === null ? null : `lens:${n(s.lens)}`,
         s.body ? `body:${bodyHash(s.body, n)}` : null,
         s.lamp ? `lamp:${colour(s.lamp.colour)},${n(s.lamp.brightness)},${n(s.lamp.reach)}` : null,
+        s.focus && s.focus.blur > 0
+          ? `focus:${n(s.focus.blur)}:${s.focus.on.map((o) => `${targetName(o.target)}*${n(o.amount)}`).join(',')}`
+          : null,
+        s.colourLook?.length
+          ? `colours:${s.colourLook.map((o) => `${o.look}*${n(o.amount)}`).join(',')}`
+          : null,
+        s.darkCorners ? `corners:${n(s.darkCorners)}` : null,
+        s.sunFlare ? `flare:${n(s.sunFlare)}` : null,
         s.effects ? `effects:${s.effects.map((e) => `${e.seq}@${e.since}`).join(',')}` : null,
       ].filter((x) => x !== null);
       return [
