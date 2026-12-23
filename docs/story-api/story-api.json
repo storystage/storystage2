@@ -1,7 +1,7 @@
 {
-  "$schema": "https://storystage.org/spec/story-api/0.14/story-api.schema.json",
-  "$id": "https://storystage.org/spec/story-api/0.14/story-api.json",
-  "version": "0.14.1",
+  "$schema": "https://storystage.org/spec/story-api/0.15/story-api.schema.json",
+  "$id": "https://storystage.org/spec/story-api/0.15/story-api.json",
+  "version": "0.15.0",
   "status": "draft",
   "language": "en-GB",
   "space": {
@@ -1119,6 +1119,66 @@
           "words": "carry in front (3)"
         }
       ]
+    },
+    {
+      "name": "ParticleEffect",
+      "origin": "storystage",
+      "values": [
+        {
+          "name": "smoke",
+          "words": "smoke"
+        },
+        {
+          "name": "sparkles",
+          "words": "sparkles"
+        },
+        {
+          "name": "snow",
+          "words": "snow"
+        },
+        {
+          "name": "embers",
+          "words": "embers"
+        },
+        {
+          "name": "splash",
+          "words": "a splash"
+        },
+        {
+          "name": "bubbles",
+          "words": "bubbles"
+        }
+      ]
+    },
+    {
+      "name": "Weather",
+      "origin": "storystage",
+      "values": [
+        {
+          "name": "clear",
+          "words": "clear"
+        },
+        {
+          "name": "rain",
+          "words": "rain"
+        },
+        {
+          "name": "snow",
+          "words": "snow"
+        },
+        {
+          "name": "embers",
+          "words": "embers"
+        },
+        {
+          "name": "sparkles",
+          "words": "sparkles"
+        },
+        {
+          "name": "bubbles",
+          "words": "bubbles"
+        }
+      ]
     }
   ],
   "details": [
@@ -1248,6 +1308,27 @@
       "defaultMeans": "once",
       "range": "positive",
       "words": "keep going for"
+    },
+    {
+      "name": "effectSize",
+      "type": "Number",
+      "default": 1,
+      "range": "positive",
+      "words": "how big"
+    },
+    {
+      "name": "effectColor",
+      "type": "Color",
+      "default": null,
+      "defaultMeans": "the effect’s own",
+      "words": "colour"
+    },
+    {
+      "name": "heaviness",
+      "type": "Number",
+      "default": 0.5,
+      "range": "portion",
+      "words": "how heavy"
     },
     {
       "name": "setOfVisuals",
@@ -2272,6 +2353,29 @@
     },
     {
       "class": "Scene",
+      "name": "setWeather",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "weather",
+          "type": "Weather",
+          "words": "weather"
+        }
+      ],
+      "details": [
+        "duration",
+        "animationStyle",
+        "heaviness"
+      ],
+      "words": "change the weather to {weather}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "A Niagara system around the camera"
+      }
+    },
+    {
+      "class": "Scene",
       "name": "goToScene",
       "kind": "procedure",
       "params": [
@@ -2565,6 +2669,29 @@
       ],
       "crosswalk": {
         "unreal": "Get Component Bounds"
+      }
+    },
+    {
+      "class": "Joint",
+      "name": "makeEffect",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "effect",
+          "type": "ParticleEffect",
+          "words": "what to make"
+        }
+      ],
+      "details": [
+        "effectSize",
+        "effectColor",
+        "keepGoingFor"
+      ],
+      "words": "make {effect}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Spawn a Niagara system"
       }
     },
     {
@@ -2960,6 +3087,29 @@
       "crosswalk": {
         "bml": "speech",
         "unreal": "Audio with lip-sync tools"
+      }
+    },
+    {
+      "class": "Model",
+      "name": "makeEffect",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "effect",
+          "type": "ParticleEffect",
+          "words": "what to make"
+        }
+      ],
+      "details": [
+        "effectSize",
+        "effectColor",
+        "keepGoingFor"
+      ],
+      "words": "make {effect}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Spawn a Niagara system"
       }
     },
     {

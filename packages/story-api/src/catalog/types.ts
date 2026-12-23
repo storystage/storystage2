@@ -5,7 +5,13 @@
  * Owner: S6. Blocks, Tiles, the Prompter, the `.a3p` import and the program check all read it.
  * The display words are kept apart, in `strings/en-GB.json`, so they can be translated.
  */
-import type { StageCommandKind, StageEvent, StageQuery } from '../stage-commands.ts';
+import {
+  EFFECTS,
+  WEATHERS,
+  type StageCommandKind,
+  type StageEvent,
+  type StageQuery,
+} from '../stage-commands.ts';
 import { SHOT_TYPES, ANIMATION_STYLES, type StoryClass } from '../vocabulary.ts';
 
 // ---- Classes ---------------------------------------------------------------------------------
@@ -189,6 +195,9 @@ export const ENUMS = {
     'holdB',
     'holdC',
   ],
+  // Spec 21, sections 4.1 and 4.2: what an object gives out, and the scene's weather.
+  ParticleEffect: EFFECTS,
+  Weather: WEATHERS,
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 export type EnumName = keyof typeof ENUMS;
 
@@ -201,6 +210,8 @@ export const ADDED_ENUMS: readonly EnumName[] = [
   'JointChain',
   'Way',
   'BodyMove',
+  'ParticleEffect',
+  'Weather',
 ];
 
 /**
@@ -247,7 +258,7 @@ export interface DetailDef {
 }
 
 /** Workplan tasks that implement entries. 4.3 is Alice's own; the others are additions. */
-export type Task = '4.3' | '4.4' | '4.5' | '4.6' | '4.10';
+export type Task = '4.3' | '4.4' | '4.5' | '4.6' | '4.10' | '26.4';
 
 export interface EntryBase {
   readonly on: ApiClass;

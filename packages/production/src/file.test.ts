@@ -243,6 +243,7 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
       '1.9.0',
       '1.10.0',
       '1.11.0',
+      '1.12.0',
     ]) {
       const older = changed('manifest.json', (m) => ({ ...m, formatVersion: version }));
       expect(openProduction(older)).toMatchObject({ status: 'migrated', original: older });
@@ -261,21 +262,21 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
 
   it('migrates step by step, and refuses a version with no step', () => {
     const migrations = {
-      '1.12.0': { to: '1.13.0', manifest: (m: object) => m },
-      '1.13.0': { to: '2.0.0', manifest: (m: object) => ({ ...m, title: 'Moved on' }) },
+      '1.13.0': { to: '1.14.0', manifest: (m: object) => m },
+      '1.14.0': { to: '2.0.0', manifest: (m: object) => ({ ...m, title: 'Moved on' }) },
     };
     const opened = openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations });
     expect(opened.status).toBe('migrated');
     if (opened.status === 'broken') return;
     expect(opened.production.manifest).toMatchObject({ formatVersion: '2.0.0', title: 'Moved on' });
-    const stuck = { '1.12.0': { to: '1.12.0', manifest: (m: object) => m } };
+    const stuck = { '1.13.0': { to: '1.13.0', manifest: (m: object) => m } };
     expect(
       openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations: stuck }),
     ).toMatchObject({ status: 'broken' });
-    const gap = { '1.12.0': { to: '1.13.0', manifest: (m: object) => m } };
+    const gap = { '1.13.0': { to: '1.14.0', manifest: (m: object) => m } };
     expect(
       openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations: gap }),
-    ).toMatchObject({ status: 'broken', problems: ['Nothing migrates format 1.13.0 to 2.0.0.'] });
+    ).toMatchObject({ status: 'broken', problems: ['Nothing migrates format 1.14.0 to 2.0.0.'] });
   });
 
   it('keeps a scene’s shadows off (format 1.12.0), and an older film’s on', () => {
@@ -298,6 +299,17 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
     expect(older.status).toBe('migrated');
     if (older.status === 'broken') return;
     expect(older.production.scenes[0]!.setup.shadows).toBeUndefined();
+  });
+
+  it("only looks at a film with 0.15.0's blocks in a build before 1.13.0", () => {
+    const saved = saveProduction(p);
+    expect(openProduction(saved, { formatVersion: '1.12.0' }).status).toBe('readOnly');
+    const older = changed('manifest.json', (m) => ({ ...m, formatVersion: '1.12.0' }));
+    const opened = openProduction(older);
+    expect(opened).toMatchObject({ status: 'migrated', original: older });
+    if (opened.status === 'broken') return;
+    // The film is the same but for its version.
+    expect(opened.production).toEqual(p);
   });
 
   it('carries a stand-in’s size (format 1.2.0), and refuses one misshapen', () => {

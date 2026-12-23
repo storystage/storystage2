@@ -453,11 +453,10 @@ const TASKS: readonly Task[] = [
       'Tiles by pointer': async (page) => {
         await chooseObjectByPointer(page, 'penguin');
         await paletteTab(page, 'Questions', 'pointer');
-        await dragOnto(
-          page,
-          tilesPaletteTile(page, 'penguin distance to ???'),
-          tilesPill(page, DURATION),
-        );
+        const question = tilesPaletteTile(page, 'penguin distance to ???');
+        // As a learner would: how far down the page it is depends on the palettes' lengths.
+        await question.scrollIntoViewIfNeeded();
+        await dragOnto(page, question, tilesPill(page, DURATION));
         await itemByPointer(page, 'the other one', 'fox');
       },
       'Tiles by keyboard': async (page) => {

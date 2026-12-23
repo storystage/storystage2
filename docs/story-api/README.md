@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.14.1, a draft for comment.** 101 blocks, 14 events, 22 details and 21 value types.
+**Version 0.15.0, a draft for comment.** 104 blocks, 14 events, 25 details and 23 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
@@ -109,6 +109,8 @@ Alice's shapes (box, sphere, cone and the others) are Props here. A joint can tu
 | `JointChain` | `neck`, `tail` | storystage |
 | `Way` | `usual`, `briskly`, `slowly`, `sneaking`, `crawling`, `backwards`, `sidewaysLeft`, `sidewaysRight` | storystage |
 | `BodyMove` | `jump`, `longJump`, `dodgeForward`, `dodgeBackward`, `dodgeLeft`, `dodgeRight`, `pushUps`, `sitUps`, `chop`, `dig`, `hammer`, `pickaxe`, `saw`, `workA`, `workB`, `workC`, `fishingCast`, `fishingWait`, `fishingBite`, `fishingTug`, `fishingReel`, `fishingStruggle`, `fishingCatch`, `appearFromAir`, `appearFromGround`, `throw`, `useItem`, `holdA`, `holdB`, `holdC` | storystage |
+| `ParticleEffect` | `smoke`, `sparkles`, `snow`, `embers`, `splash`, `bubbles` | storystage |
+| `Weather` | `clear`, `rain`, `snow`, `embers`, `sparkles`, `bubbles` | storystage |
 <!-- /reference:types -->
 
 A whole number fits where a number is wanted, a colour where paint is, and a class where any of its parents is.
@@ -138,6 +140,9 @@ A whole number fits where a number is wanted, a colour where paint is, and a cla
 | `multipleEventPolicy` | `MultipleEventPolicy` | `ignore` | — | if it happens again while running |
 | `way` | `Way` | `usual` | — | how |
 | `keepGoingFor` | `Number` | once | positive | keep going for |
+| `effectSize` | `Number` | `1` | positive | how big |
+| `effectColor` | `Color` | the effect’s own | — | colour |
+| `heaviness` | `Number` | `0.5` | portion | how heavy |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /reference:details -->
@@ -234,12 +239,15 @@ A whole number fits where a number is wanted, a colour where paint is, and a cla
 <!-- reference:new-blocks -->
 | Class | Block | Kind | Parameters | Returns | Details | Words |
 | --- | --- | --- | --- | --- | --- | --- |
+| `Scene` | `setWeather` | procedure | `weather: Weather` | — | `duration`, `animationStyle`, `heaviness` | change the weather to {weather} |
 | `Scene` | `goToScene` | procedure | `scene: SceneId` | — | — | go to {scene} |
 | `Scene` | `fadeToBlack` | procedure | — | — | `duration` | fade to black |
 | `Scene` | `crossfade` | procedure | `scene: SceneId` | — | `duration` | crossfade to {scene} |
 | `Scene` | `getRandomWholeNumber` | function | `a: WholeNumber`, `b: WholeNumber` | `WholeNumber` | — | random whole number from {a} to {b} |
 | `Camera` | `frameShot` | procedure | `shot: ShotType`, `targets: Thing[]` | — | `duration`, `animationStyle` | frame a {shot} of {targets} |
+| `Joint` | `makeEffect` | procedure | `effect: ParticleEffect` | — | `effectSize`, `effectColor`, `keepGoingFor` | make {effect} |
 | `Model` | `speakLine` | procedure | `text: Text` | — | `duration`, `line` | speak line {text} |
+| `Model` | `makeEffect` | procedure | `effect: ParticleEffect` | — | `effectSize`, `effectColor`, `keepGoingFor` | make {effect} |
 | `JointedModel` | `playAnimation` | procedure | `clip: AnimationClip` | — | — | play animation {clip} |
 | `Biped` | `walkTo` | procedure | `target: Thing` | — | `way` | walk to {target} |
 | `Biped` | `runTo` | procedure | `target: Thing` | — | `way` | run to {target} |

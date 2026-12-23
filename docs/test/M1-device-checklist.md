@@ -69,7 +69,7 @@ S1 does these from your results. The decisions are yours.
 | Spike | The device run answers | Then |
 |---|---|---|
 | **1.2** | The largest preset that holds **30 fps on the Chromebook at "low"** (WP5's done-when) | S1 proposes go and the budgets per model and per scene. You record go or no-go. The budgets go to S4 (WP3.9) and S3 (WP5a), replacing the working assumption of about 20k triangles per character and 100k per scene. |
-| **5.6 and 5.8** | How many of Backstage's heaviest people (MakeHuman's) the real stage holds at **30 fps** at each quality; what the stage's own work, a crossfade and view and occlusion events cost | S3 proposes the budget per device (5.6) and records 5.8's costs; you decide occlusion events (decision 0051). The results go to S3. |
+| **5.6 and 5.8** | How many of Backstage's heaviest people (MakeHuman's) the real stage holds at **30 fps** at each quality; what the stage's own work, a crossfade and view and occlusion events cost | S3 proposes the budget per device (5.6) and records 5.8's costs; occlusion events are settled (decision 0051). The results go to S3. |
 | **1.3** | Whether whisper fits in 4 GB without the tab crashing, and how long a 5-second request takes | S1 proposes go, or a plan change such as a smaller starting memory or the quantised model only (WP14.1). |
 | **1.4** | Timing on the devices | Already go (21 Oct). Recorded as confirmed, or reopened if `lateCommands` isn't 0. |
 | **1.5** | Touch on both editors, and Blockly's stutter as a drag starts | Already go for both (21 Oct). Your touch impressions and the stutter numbers go to WP7 (S5) and WP7c (S6). |

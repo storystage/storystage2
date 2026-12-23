@@ -11,14 +11,17 @@ import { MOVE_AXES, ROLL_AXES, TURN_AXES } from '../catalog/axes.ts';
 import { DETAILS } from '../catalog/details.ts';
 import { BODY_MOVES, moveClip } from '../catalog/moves.ts';
 import type { ENUMS } from '../catalog/types.ts';
-import type {
-  BubbleLook,
-  Look,
-  SceneLook,
-  StageCommand,
-  StageQuery,
-  StageQueryResult,
-  Target,
+import {
+  EFFECT_LINGERS,
+  EFFECTS,
+  WEATHERS,
+  type BubbleLook,
+  type Look,
+  type SceneLook,
+  type StageCommand,
+  type StageQuery,
+  type StageQueryResult,
+  type Target,
 } from '../stage-commands.ts';
 import {
   CAMERA,
@@ -637,6 +640,18 @@ export const STORY_LIBRARY: StoryLibrary = {
     density: portion(call.args.density, 'density'),
     ...timing(call),
   })),
+  // Spec 21, section 4.2: the weather that was thins out as this one comes in.
+  setWeather: procedure((call) => {
+    const weather = choice('Weather', call.args.weather, 'weather');
+    if (!WEATHERS.includes(weather)) throw new StoryFault('weather must be a Weather.');
+    return {
+      object: SCENE,
+      kind: 'weather',
+      weather,
+      heaviness: portion(detail(call, 'heaviness'), 'heaviness'),
+      ...timing(call),
+    };
+  }),
   // 4.4. Scene changes (goToScene, crossfade, fadeToBlack) end the scene in the runtime, and the
   // production's player makes the transition (spec 02, section 9, rule 8): none is the stage's.
   *getAtmosphereColor(_call, context) {
@@ -676,6 +691,32 @@ export const STORY_LIBRARY: StoryLibrary = {
       ...timing(call),
     };
   }),
+
+  // Spec 21, section 4.1: one puff from a model or a joint, as long as the stage gives it out, or,
+  // kept going, a stream for that long. What it gave out drifts on (`lingers`) after the block ends.
+  makeEffect: function* (call, context) {
+    const effect = choice('ParticleEffect', call.args.effect, 'effect');
+    if (!EFFECTS.includes(effect)) throw new StoryFault('effect must be a ParticleEffect.');
+    const colour = call.details.effectColor;
+    const kept = call.details.keepGoingFor;
+    const untimed = {
+      ...(isJoint(call.target)
+        ? { object: call.target.object as ObjectId, joint: call.target.joint as JointName }
+        : { object: self(call) }),
+      kind: 'effect' as const,
+      effect,
+      size: positive(detail(call, 'effectSize'), 'effectSize'),
+      ...(colour === undefined ? {} : { colour: choice('Color', colour, 'effectColor') }),
+      ...(kept === undefined ? {} : { repeat: true }),
+      lingers: EFFECT_LINGERS[effect],
+    };
+    const duration =
+      kept === undefined
+        ? ((yield* ask({ kind: 'naturalDuration', action: untimed, at: context.now }))
+            .value as number)
+        : micros(positive(kept, 'keepGoingFor'));
+    return yield* perform(context, { ...untimed, duration, style: 'beginAndEndGently' });
+  },
 
   // Questions
   *isCollidingWith(call, context) {

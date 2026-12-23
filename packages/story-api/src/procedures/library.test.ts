@@ -1,7 +1,12 @@
 import type { NodeId } from '@storystage/ast';
 import { describe, expect, it } from 'vitest';
 import { ENTRIES } from '../catalog/entries.ts';
-import type { StageCommand, StageQuery, StageQueryResult } from '../stage-commands.ts';
+import {
+  EFFECT_LINGERS,
+  type StageCommand,
+  type StageQuery,
+  type StageQueryResult,
+} from '../stage-commands.ts';
 import { CAMERA, IDENTITY, SCENE, micros, type Transform } from '../vocabulary.ts';
 import { STORY_LIBRARY } from './library.ts';
 import { StoryFault, type StoryCall, type StoryWait, type Value } from './types.ts';
@@ -380,8 +385,69 @@ describe('procedures', () => {
     ).toThrow(StoryFault);
   });
 
+  it('make one puff at the stage’s own pace, from the object or a joint', () => {
+    const asked: StageQuery[] = [];
+    const natural = (q: StageQuery): StageQueryResult => {
+      asked.push(q);
+      return { kind: 'naturalDuration', value: micros(0.5) } as StageQueryResult;
+    };
+    const splash = { args: { effect: choice('ParticleEffect', 'splash') } };
+    const puff = { kind: 'effect', effect: 'splash', size: 1, lingers: EFFECT_LINGERS.splash };
+    const timed = { duration: micros(0.5), style: 'beginAndEndGently' };
+    const { sent, waits } = run('makeEffect', splash, natural);
+    expect(sent).toEqual([{ object: 'cat', ...puff, ...timed }]);
+    expect(asked).toEqual([
+      { kind: 'naturalDuration', action: { object: 'cat', ...puff }, at: micros(3) },
+    ]);
+    // The block ends with the puff, not with what drifts on after it.
+    expect(waits.at(-1)).toEqual({ kind: 'sleep', duration: micros(0.5) });
+
+    const hand: Value = { kind: 'joint', object: 'cat', joint: 'leftHand' };
+    expect(run('makeEffect', { ...splash, target: hand }, natural).sent).toEqual([
+      { object: 'cat', joint: 'leftHand', ...puff, ...timed },
+    ]);
+  });
+
+  it('make a stream for as long as it’s kept going, in a size and colour', () => {
+    const { sent } = run('makeEffect', {
+      args: { effect: choice('ParticleEffect', 'smoke') },
+      details: { keepGoingFor: 4, effectSize: 2, effectColor: choice('Color', 'green') },
+    });
+    expect(sent).toEqual([
+      {
+        object: 'cat',
+        kind: 'effect',
+        effect: 'smoke',
+        size: 2,
+        colour: 'green',
+        repeat: true,
+        lingers: EFFECT_LINGERS.smoke,
+        duration: micros(4),
+        style: 'beginAndEndGently',
+      },
+    ]);
+  });
+
+  it('change the weather, half as heavy as it can be unless told', () => {
+    const rain = { target: obj(SCENE), args: { weather: choice('Weather', 'rain') } };
+    const sent = { object: SCENE, kind: 'weather', weather: 'rain', style: 'beginAndEndGently' };
+    expect(run('setWeather', rain).sent).toEqual([
+      { ...sent, heaviness: 0.5, duration: micros(1) },
+    ]);
+    expect(run('setWeather', { ...rain, details: { heaviness: 1, duration: 0 } }).sent).toEqual([
+      { ...sent, heaviness: 1, duration: 0 },
+    ]);
+  });
+
   it('refuse a value out of range or of the wrong kind', () => {
+    const smoke = { effect: choice('ParticleEffect', 'smoke') };
     const bad: [string, Partial<StoryCall>][] = [
+      ['makeEffect', { args: { effect: choice('ParticleEffect', 'fire') } }],
+      ['makeEffect', { args: smoke, details: { keepGoingFor: 0 } }],
+      ['makeEffect', { args: smoke, details: { effectSize: 0 } }],
+      ['makeEffect', { args: smoke, details: { effectColor: 'cheese' } }],
+      ['setWeather', { args: { weather: choice('Weather', 'fog') } }],
+      ['setWeather', { args: { weather: choice('Weather', 'rain') }, details: { heaviness: 2 } }],
       ['setOpacity', { args: { opacity: 2 } }],
       ['resize', { args: { factor: 0 } }],
       ['move', { args: { direction: choice('TurnDirection', 'left'), amount: 1 } }],

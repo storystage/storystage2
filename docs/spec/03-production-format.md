@@ -60,7 +60,7 @@ A production gets shared between pupils and schools, so anything in it should be
 
 ### 1.2 Versions
 
-`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.12.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
+`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.13.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
 
 - **Semantic versions.** A patch changes no meaning, a minor adds something an older reader can skip, a major changes something it can't.
 - **Migrating keeps the original.** The original file stays beside the migrated one, unchanged, in the pupil's folder, until the learner deletes it (decision 0065: `openProduction` hands it back as `original`, and the first save keeps it with `PupilFolder.keepOriginal`).
@@ -74,6 +74,7 @@ A reader takes the older-is-migrated, newer-is-read-only decision on `formatVers
 
 **What each version added** (newest first; the details are in the changelog):
 
+- **1.13.0** (23 Dec 2026, with S6): it marks the blocks of Story API 0.15.0, `makeEffect` and `setWeather` (spec 21 section 8), so a build without them opens the film to look at, not to edit. The migration changes nothing else.
 - **1.12.0** (23 Dec 2026, the owner's choice of 23 Dec, with S3 and S5): **a scene can turn its shadows off**, `SceneSetup.shadows` (spec 21 section 3). Without it they're on, so a film made before has them. It also marks the blocks of Story API 0.14.0, which came without a raise: each release that adds blocks now raises this version (spec 21 section 8). The migration changes nothing else.
 - **1.11.0** (28 Nov 2026, the owner's choice of 28 Nov, with S2 and S5): **where an imported sound came from**, each `SoundClip`'s `licence`, `source` and `credit` (section 1.7). The migration gives each clip "not sure".
 - **1.10.0** (23 Nov 2026, the owner's choice of 22 Nov, from S6's review of #642; with S6 and S7): **3D text is `TextModel` in code**, as `Text` is words (spec 02 section 1, rule 3). The first migration that changes the program: the field of each set-up object of class `Text` that was typed `Text`, and each class that extends `Text`, becomes `TextModel`; every other field, variable and input of type `Text` stays words. An input, variable or list typed `Text` that held 3D text (as the Alice importer made them before) stays words, and the program check shows where: it is the learner's own code, so the file isn't damaged (S6's note). A 1.10.0 file whose 3D text is words in code is damaged, and says so. Older builds call a migrated film damaged rather than opening it read-only, as they read `TextModel` as no class (the owner accepted this).
