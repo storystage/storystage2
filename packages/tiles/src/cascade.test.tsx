@@ -41,6 +41,48 @@ describe('@storystage/tiles/cascade', () => {
     );
   });
 
+  it('shows a choice’s picture, still until the choice has the focus', async () => {
+    render(
+      <ValueMenu
+        program={fixture()}
+        place={{ kind: 'value', node: IDS.move, slot: 'args', param: 'direction' }}
+        label="direction"
+        current="forward"
+        options={{
+          pictureOf: (type, value) =>
+            value === 'up' ? null : { moving: `${type}.${value}.webp`, still: `${value}.still` },
+        }}
+        anchor={anchor()}
+        onChoose={() => undefined}
+        onAsk={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    // The words alone name it: the picture's alt is empty, so it isn't read twice.
+    const back = await screen.findByRole('menuitemradio', { name: 'backward' });
+    const img = back.querySelector('img')!;
+    expect(img.getAttribute('src')).toBe('backward.still');
+    expect(img.getAttribute('alt')).toBe('');
+    expect(back.querySelector('source')).toBeNull();
+    expect(screen.getByRole('menuitemradio', { name: 'up' }).querySelector('img')).toBeNull();
+
+    // Only one moves at a time, and never when the device asks for reduced motion.
+    const user = userEvent.setup();
+    await act(async () => {
+      await user.hover(back);
+    });
+    const source = back.querySelector('source')!;
+    expect(source.getAttribute('srcset')).toBe('MoveDirection.backward.webp');
+    expect(source.getAttribute('media')).toBe('(prefers-reduced-motion: no-preference)');
+    expect(document.querySelectorAll('.tl-menu-picture source')).toHaveLength(1);
+    // The arrow keys leave the pointer behind: the picture under it stops.
+    await act(async () => {
+      await user.keyboard('{ArrowUp}');
+    });
+    expect(back.querySelector('source')).toBeNull();
+    expect(document.querySelectorAll('.tl-menu-picture source')).toHaveLength(1);
+  });
+
   it('gives the details a block can still take', async () => {
     const onChoose = vi.fn<(detail: string) => void>();
     render(

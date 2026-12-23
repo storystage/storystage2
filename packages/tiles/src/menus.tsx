@@ -18,6 +18,7 @@ import {
   type Ask,
   type CascadeOptions,
   type Choice,
+  type ChoicePicture,
   type NameInScope,
   type ReferenceType,
   type ValuePlace,
@@ -125,6 +126,24 @@ function withoutOperators(choices: readonly Choice[]): Choice[] {
   });
 }
 
+/**
+ * A choice's picture, before its words. The words name the choice, so `alt` is empty, or a screen
+ * reader would say them twice. It moves only while `playing`: a whole menu of moving pictures is
+ * too much for some learners (WCAG 2.2.2). That follows the focus, which the pointer takes with it,
+ * and not the pointer as well, or two would move once the arrow keys leave the pointer behind. With reduced motion the browser never takes the moving
+ * one, even if the setting changes while the menu is open.
+ */
+function Picture({ picture, playing }: { picture: ChoicePicture; playing: boolean }) {
+  return (
+    <picture className="tl-menu-picture">
+      {playing ? (
+        <source srcSet={picture.moving} media="(prefers-reduced-motion: no-preference)" />
+      ) : null}
+      <img src={picture.still} alt="" width={48} height={48} decoding="async" draggable={false} />
+    </picture>
+  );
+}
+
 /** The menu of values that fit a slot. */
 export function ValueMenu(props: ValueMenuProps) {
   const { program, place, options, anchor } = props;
@@ -163,8 +182,13 @@ export function ValueMenu(props: ValueMenuProps) {
       const key = `${path}${i}`;
       const item = (
         <MenuItem key={key} id={key} textValue={c.words} className="tl-menu-item">
-          {c.words}
-          <Arrow arrow={c.arrow} />
+          {({ isFocused, isPressed }) => (
+            <>
+              {c.picture ? <Picture picture={c.picture} playing={isFocused || isPressed} /> : null}
+              {c.words}
+              <Arrow arrow={c.arrow} />
+            </>
+          )}
         </MenuItem>
       );
       if (!c.choices) return [item];
