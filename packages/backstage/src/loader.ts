@@ -45,6 +45,8 @@ export interface BackstageModel {
   readonly gait?: BackstageItem['gait'];
   /** The stage draws a soft glow round it (decision 0093): the Sun, a flame. */
   readonly glows?: true;
+  /** For a light the learner places: what it gives out to start with (spec 21, section 5). */
+  readonly light?: BackstageItem['light'];
 }
 
 /** What a player needs of a shelf sound (spec 17 section 2b, rule 9). */
@@ -154,6 +156,7 @@ export function backstageFrom(manifest: BackstageManifest, folder: string): Back
         ...(i.vrm ? { vrm: i.vrm } : {}),
         ...(i.gait ? { gait: i.gait } : {}),
         ...(i.glows ? { glows: i.glows } : {}),
+        ...(i.light ? { light: i.light } : {}),
       };
     },
     thumbnail(id) {

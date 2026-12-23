@@ -177,6 +177,36 @@ describe('validateManifest', () => {
     }
   });
 
+  // Spec 21, section 5.
+  it('takes a light with every value it needs, for a shipped prop only', () => {
+    const lamp = { ...cat, section: 'props', joints: 'prop-only' };
+    const point = { kind: 'point', colour: '#ffd9a0', brightness: 1, reach: 6 };
+    const spot = { ...point, kind: 'spot', coneDegrees: 40 };
+    for (const light of [point, spot, { ...spot, coneDegrees: undefined }])
+      expect(validateManifest(manifest({ ...lamp, light }))).toMatchObject({ ok: true });
+    for (const [over, why] of [
+      [{ light: true }, /light must give its kind/],
+      [{ light: { ...point, kind: 'beam' } }, /a light's kind is point or spot/],
+      [{ light: { ...point, colour: 'white' } }, /a light's colour is written #rrggbb/],
+      [{ light: { ...point, brightness: 1.5 } }, /a light's brightness is from 0 to 1/],
+      [{ light: { ...point, brightness: undefined } }, /a light's brightness is from 0 to 1/],
+      [{ light: { ...point, reach: 0 } }, /a light's reach is more than 0 metres/],
+      [{ light: { ...point, reach: Infinity } }, /a light's reach is more than 0 metres/],
+      [{ light: { ...point, coneDegrees: 40 } }, /only a spotlight has coneDegrees/],
+      [{ light: { ...spot, coneDegrees: 161 } }, /coneDegrees is from 1 to 160/],
+      [{ light: { ...spot, coneDegrees: NaN } }, /coneDegrees is from 1 to 160/],
+      [{ light: { ...point, size: 2 } }, /a light has no size/],
+      [{ light: point, section: 'cast' }, /a light is one of the props, with no joints/],
+      [{ light: point, joints: ['head'] }, /a light is one of the props, with no joints/],
+      [{ light: point, glows: true }, /a light cannot glow/],
+      [{ light: point, origin: 'imported' }, /an imported model cannot be a light/],
+    ] as const) {
+      const r = validateManifest(manifest({ ...lamp, ...over }));
+      expect(r.ok, JSON.stringify(over)).toBe(false);
+      if (!r.ok) expect(r.errors.join('\n')).toMatch(why);
+    }
+  });
+
   it('needs a section, a licence and a credit for every item', () => {
     const r = validateManifest(
       manifest({ ...cat, section: 'scenery', licence: 'MIT', credit: ' ' }),

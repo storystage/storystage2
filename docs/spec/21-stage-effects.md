@@ -96,7 +96,15 @@ It only darkens. The light it falls from lights nothing, so everything is lit as
 | `setColor(color)` | change colour to {color} | the Story API's `Color` |
 | `setReach(reach)` | change reach to {reach} | metres, above 0 |
 
-Each takes `duration` and `animationStyle`, and has a question block that gives its value (`getBrightness`, `getColor`, `getReach`: "brightness", "colour" and "reach"). A light starts with its item's values, and the set-up can change them all but its kind (S5): `light` on the object, in the scene's set-up.
+Each takes `duration` and `animationStyle`, and has a question block that gives its value (`getBrightness`, `getColor`, `getReach`: "brightness", "colour" and "reach"). A light starts with its item's values, and the set-up can change them all but its kind (S5): `light` on the object, in the scene's set-up. The studio and the stage read the item's own values from Backstage's `find(id)`.
+
+**In the set-up** (S5, 23 Dec 2026). A light is in "Objects in this scene" and is picked, moved, turned and removed like anything else, but it has no size.
+
+- **Its values** show when it's chosen: colour, brightness, reach and, for a spotlight, its cone. They start as the item's. Only what differs is saved, so an unchanged light saves nothing. Each change is one undo step.
+- **Tilt,** for a spotlight only: from -90° (straight up) to 90° (straight down). It's part of the object's ordinary rotation, a turn about the vertical and then the tilt, so the format needs nothing new. Turning a light keeps its tilt.
+- **Blocks on a tilted light** (S3) work as on any tilted object. "turn" and "roll" go round the light's own axes, so "turn left" swings it round its own up, not the vertical. "turn to face" goes round the vertical and keeps the tilt, and "point at" aims it afresh.
+- **A new light** is put 2 m up. A spotlight also starts tipped 45° down and shining away from the camera, so it lights the side the audience sees.
+- **A fourth light or later** says in the list that it doesn't shine, as a grey lamp alone would leave that to colour. D gives the words.
 
 **On the stage** (S3, built). A light at brightness 1 is twice as strong as one of the backdrop's (the owner's choice of 23 Dec, from a sheet of 1, 2 and 3). Its light falls evenly to nothing at its reach. It makes no shine on a surface. A spotlight's cone is 40° across unless its item says otherwise, from 1° to 160°, and a little soft at its edge. A spotlight told to point at something straight below it points straight down. Smoke, weather and other particles aren't lit by it.
 
@@ -173,10 +181,8 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 
 | Question | Who |
 |---|---|
-| Music and captions while a scene waits for a last puff (4.1)                              | S2 |
 | Camera looks in the same count of flashes (section 1, rule 8) | S3, in 26.6 |
 | The storyboard's check of who is in a shot: a light is never seen, so it's never missing from one | S2, S5 |
 | Which `low` versions the Chromebook needs | S3, once timed |
 | Whether a sun flare can be done | S3 |
 | Learn's tips | D |
-| How the set-up shows a light and its starting values | S5 |
