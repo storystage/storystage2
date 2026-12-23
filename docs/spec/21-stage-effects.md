@@ -23,7 +23,7 @@
 5. **An effect not in the scene costs nothing.** Its layer, map or pass is made when the first one is needed.
 6. **Loading a scene clears every effect** the last one left: weather, looks, dark corners, focus and flare. A fade works the same way now.
 7. **Past a limit, the earliest stay.** The editors say so where the learner adds one too many. Playing never fails.
-8. **Nothing flashes.** No light or look may flash the picture more than three times a second (WCAG 2.3.1). So a full change of brightness takes at least 0.17 s, even where its duration is 0 and the scene is already playing. A change that has begun runs its 0.17 s before the next one starts, and then the latest one asked for is used. Without that, a loop that turns back half-way would flicker about ten times a second. Several lamps taking turns, and the scene's own light, sky and fade blocks, are still open (section 10).
+8. **Nothing flashes.** No light or look may flash the picture more than three times a second (WCAG 2.3.1). So a full change of brightness takes at least 0.17 s, even where its duration is 0 and the scene is already playing. A change that has begun runs its 0.17 s before the next one starts, and then the latest one asked for is used. Without that, a loop that turns back half-way would flicker about ten times a second. Several lamps taking turns are still open (section 10). The scene's own light, sky, fog and fade blocks have their own limit (the owner's choice of 23 Dec, #1172; `packages/stage/src/flashes.ts`): one sudden change on its own is shown as it is, up to three flashes in any second are shown, and changes past that wait, with the picture held, until there's room. Then the latest one asked for is shown.
 
 ## 2. Glow (26.2, built)
 
@@ -169,8 +169,7 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 | Question | Who |
 |---|---|
 | Music and captions while a scene waits for a last puff (4.1)                              | S2 |
-| Flashing from the scene's own light, sky and fade blocks in a loop (section 1, rule 8): S3 suggests leaving a single instant change alone, letting three flashes through in any second and holding the rest. It would change how a film that flashes now plays | The owner, in an issue of its own |
-| Several lamps taking turns to flash | S3, in 26.5 |
+| Several lamps taking turns to flash, and lamps or looks flashing together with the scene's own blocks: one count for all of them would settle it. Sky, fog and fade together can reach 7 or 8 swings (6 is three flashes) in rare programs | S3, in 26.5 |
 | Which `low` versions the Chromebook needs | S3, once timed |
 | Whether a sun flare can be done | S3 |
 | Learn's tips | D |
