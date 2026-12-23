@@ -33,9 +33,8 @@ The [teacher guide's accessibility page](teacher-guide/09-accessibility.md) has 
 
 ## What we know isn't right yet
 
-We checked this website on 4 December 2026, and checked the problems we found again on 23 December 2026. These are now fixed: text that was too faint, long web addresses that spilled off the screen at 400% zoom, the "Skip to content" link, dark ticks on the home page, and the Resources menu on wide screens, which now opens with the keyboard. These aren't right yet:
+We checked this website on 4 December 2026, and checked the problems we found again on 23 December 2026. These are now fixed: text that was too faint, long web addresses that spilled off the screen at 400% zoom, the "Skip to content" link, dark ticks on the home page, and the Resources menu, which now opens with the keyboard, links included, on wide and narrow screens. This isn't right yet:
 
-- **The Resources menu on a narrow screen,** such as a phone, opens with the keyboard, but the Tab key skips the two links inside it. Those pages, the [teacher guide](teacher-guide/index.md) and the [teacher pack](teacher-pack/index.md), are also linked from the Resources page, so they can be reached with the keyboard.
 - **One picture in the teacher guide,** on [the Prompter's page](teacher-guide/05-the-prompter.md), shows the approved design of StoryStage, not the finished app.
 
 In StoryStage itself:
