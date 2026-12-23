@@ -16,7 +16,8 @@ description: Finds openly licensed 3D models, pictures, music and sound effects 
 - For a set of things that will be seen together, look for one maker or one pack. Models by five makers in five styles look like a jumble; one simple style looks designed.
 - Prefer simple ("low poly") models. StoryStage reduces people and sets to 20,000 triangles and props to 8,000, and very detailed scans lose their detail or are refused.
 - For people and animals that should walk, look for "rigged". See `prepare-models` for which skeletons walk.
-- Offer two or three choices for each need, never one: a link, who made it, its licence, and why it fits.
+- Aim for two or three choices for each need. **What Backstage has counts.** If it covers a need with two or more, show those first, and look online only if the teacher wants more.
+- For each one found online, note a link, who made it, its licence, and why it fits. If the film may leave school, look for CC0 and CC BY only, and offer a "Not sure" or NC one only when there's nothing else. The teacher then chooses from a contact sheet, not from the links: see `choose-assets`.
 
 ## Checking a licence
 
@@ -32,11 +33,11 @@ Open the item's **own page** and read the licence there. A search result, a list
 | CC BY 2.0 or 2.5, or a site's own licence (Pixabay)                                                           | Not sure: **film stays in school**                                  |                            |
 | ND (no derivatives), "editorial", "personal use", NoAI, Quaternius's QAL, all rights reserved, nothing at all | **Don't use it**                                                    |                            |
 
-Write down for each: name, page address, maker, licence with its version, and today's date. The pack needs them.
+Write down for each: name, page address, maker, licence with its version, and today's date. The pack needs them. If a page names no maker, leave the maker out: only CC BY licences need one. A CC BY item with no maker can't be used.
 
 ## Downloading
 
-Give the teacher a list of links, with exactly which button and format to choose: **glTF or GLB** for models, **MP3 or WAV** for sounds, **PNG or JPEG** for pictures. They download in their own browser, with their own account where one is needed. Then ask for the folder.
+Give the teacher a list of links, with exactly which button and format to choose: **glTF or GLB** for models, **MP3 or WAV** for sounds, **PNG or JPEG** for pictures. They download in their own browser, with their own account where one is needed, into their **Downloads** folder. Wait until they say they're done. Then show them the options side by side, with the `choose-assets` skill.
 
 Don't download in bulk, get round a sign-in, a CAPTCHA or a block, or keep asking a site that has refused. If a site refuses, it's the teacher's turn or another source's.
 

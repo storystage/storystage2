@@ -935,6 +935,120 @@ async function crossfadeSky() {
  * mark changes is its glow. Each `Spread` is the share of the picture that changed, and how wide
  * and tall that part is, as shares of the picture's height.
  */
+/** WP26.3: a crate's shadow on the ground, drawn every way a frame can be. */
+async function shadowCheck(renderer: 'auto' | 'webgl2') {
+  let used = '';
+  let lights = 0;
+  const draw = async (
+    how: {
+      shadows?: boolean;
+      low?: boolean;
+      opacity?: number;
+      picture?: boolean;
+      away?: boolean;
+      crates?: number;
+      up?: number;
+      leaving?: boolean;
+    } = {},
+  ) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({
+      canvas,
+      renderer,
+      ...(how.low ? { quality: 'low' as const } : { offscreen: true }),
+    });
+    used = stage.renderer;
+    const down = Math.PI / 12;
+    const setup: SceneSetup = {
+      backdrop: BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop,
+      objects: Array.from({ length: how.crates ?? 1 }, () => ({
+        id: objectId('crate'),
+        model: { standIn: 'crate' },
+        class: 'Prop' as const,
+        transform: { ...IDENTITY, position: { x: 0, y: how.up ?? 0, z: 0 } },
+        ...(how.opacity === undefined ? {} : { opacity: how.opacity }),
+      })),
+      camera: {
+        transform: {
+          ...IDENTITY,
+          position: { x: 0, y: 3.5, z: -5 },
+          rotation: { x: Math.sin(down), y: 0, z: 0, w: Math.cos(down) },
+        },
+      },
+      markers: [],
+      ...(how.shadows === undefined ? {} : { shadows: how.shadows }),
+    };
+    await stage.load(setup);
+    stage.schedule([
+      {
+        seq: 1,
+        object: objectId('camera'),
+        start: 0 as never,
+        duration: micros(4),
+        style: 'beginAndEndAbruptly',
+        kind: 'moveTo',
+        target: { x: 1, y: 3.5, z: -5 },
+      },
+    ]);
+    stage.seek(micros(1));
+    if (how.away) {
+      await stage.renderFrame();
+      stage.seek(micros(4));
+      await stage.renderFrame();
+      stage.seek(micros(1));
+    }
+    if (how.leaving) {
+      // The next scene has only just begun, so the one leaving is all there is to see.
+      await stage.load({ ...setup, objects: [] }, { crossfade: micros(1) });
+      stage.seek(micros(0));
+    }
+    const frame =
+      how.picture || how.low ? await stage.picture(micros(1), W, H) : await stage.renderFrame();
+    lights = (stage as unknown as { scene: { lights: unknown[] } }).scene.lights.length;
+    stage.dispose();
+    return frame;
+  };
+  type Frame = Awaited<ReturnType<typeof draw>>;
+  /** Pixels darker than the plain frame, and by how much on average; and the most any differs. */
+  const against = (a: Frame, plain: Frame) => {
+    let [dark, by, most] = [0, 0, 0];
+    for (let p = 0; p < a.data.length; p += 4) {
+      const drop = plain.data[p + 1]! - a.data[p + 1]!;
+      for (const c of [0, 1, 2])
+        most = Math.max(most, Math.abs(a.data[p + c]! - plain.data[p + c]!));
+      if (drop <= 4) continue;
+      dark++;
+      by += drop;
+    }
+    return { dark: dark / (a.data.length / 4), by: dark ? by / dark : 0, most };
+  };
+  const off = await draw({ shadows: false });
+  const on = await draw();
+  const lightsOn = lights;
+  return {
+    used,
+    lights: lightsOn,
+    on: against(on, off),
+    away: against(await draw({ away: true }), on).most,
+    picture: against(await draw({ picture: true }), on).most,
+    leaving: against(await draw({ leaving: true }), on).most,
+    half: against(await draw({ opacity: 0.5 }), await draw({ opacity: 0.5, shadows: false })),
+    hidden: against(await draw({ opacity: 0 }), await draw({ opacity: 0, shadows: false })).most,
+    empty: against(await draw({ crates: 0 }), await draw({ crates: 0, shadows: false })).most,
+    low: against(await draw({ low: true }), await draw({ low: true, shadows: false })),
+    lowUp: against(
+      await draw({ low: true, up: 3 }),
+      await draw({ low: true, up: 3, shadows: false }),
+    ),
+    lowHigher: against(
+      await draw({ low: true, up: 5 }),
+      await draw({ low: true, up: 5, shadows: false }),
+    ),
+  };
+}
+
 async function glowCheck(renderer: 'auto' | 'webgl2') {
   const url = tinySunUrl(await png(8, 4, () => 'rgb(255, 120, 20)'));
   const wall = { id: objectId('wall'), model: { standIn: 'wall', size: { x: 6, y: 6, z: 0.2 } } };
@@ -1448,6 +1562,7 @@ Object.assign(window, {
     rendering,
     pictureCheck,
     glowCheck,
+    shadowCheck,
     jointPictureCheck,
     eventCost,
     characterCost,

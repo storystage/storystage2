@@ -97,6 +97,9 @@ import { backdropItems, buildBackdrop, loadBackdropParts, type ShowSky } from '.
 import { EditView, type EditDrawing } from './edit-view.ts';
 import { buildFade } from './fade.ts';
 import { SceneGlow } from './glow.ts';
+import { MappedShadows, SHADOW, type Caster, type Shadows } from './shadows.ts';
+import { SoftPatches } from './soft-patches.ts';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import type { Quality, Renderer } from './quality.ts';
 import { ModelLibrary, type ModelSource, type PlacedModel } from './models.ts';
 import { buildStandIn } from './stand-in.ts';
@@ -200,6 +203,8 @@ export class BabylonStage implements EditableStage {
   private showFade: ((amount: number) => void) | null = null;
   /** The glow round the scene's glowing items, if it has any (WP26.2). */
   private glow: SceneGlow | null = null;
+  /** The shadows everything casts, if anything does (WP26.3). */
+  private shadows: Shadows | null = null;
   private watches: readonly Watch[] = [];
   /** What was true at the last check, so that events fire on a change. */
   private touchingPairs = new Map<string, readonly [ObjectId, ObjectId]>();
@@ -353,6 +358,7 @@ export class BabylonStage implements EditableStage {
           showSky: this.showSky,
           showFade: this.showFade,
           glow: this.glow,
+          shadows: this.shadows,
           timeline: this.timeline,
           from: this.timeline.time(),
           duration: crossfade,
@@ -376,10 +382,14 @@ export class BabylonStage implements EditableStage {
         [...objects.values()].flatMap(({ view }) => view.meshes.map((m) => [m, view] as const)),
       );
       drawObjectsWhole(scene, (mesh) => viewOf.get(mesh));
+      // An export always draws every effect in full.
+      const drawn = this.offscreen ? 'standard' : this.quality;
       const glowing = [...objects.values()].filter((o) => o.glows).flatMap((o) => o.view.meshes);
-      this.glow = glowing.length
-        ? new SceneGlow(scene, new Set(glowing), this.offscreen ? 'standard' : this.quality)
-        : null;
+      this.glow = glowing.length ? new SceneGlow(scene, new Set(glowing), drawn) : null;
+      this.shadows =
+        setup.shadows === false
+          ? null
+          : castShadows(scene, objects, drawn, backdrop.ground !== null);
       this.shapes = new Map([...objects].map(([id, { shape }]) => [id, shape]));
       this.placedAs = placedAs;
       // The scene view's camera and drawing belonged to the scene before.
@@ -550,7 +560,7 @@ export class BabylonStage implements EditableStage {
     this.drawing = () => {
       beforeFrame();
       this.drawLeaving();
-      this.shapeGlow();
+      this.readyEffects();
       this.scene?.render();
     };
     this.engine.runRenderLoop(this.drawing);
@@ -587,7 +597,7 @@ export class BabylonStage implements EditableStage {
     const view = scene.activeCamera;
     scene.activeCamera = this.camera;
     if (this.editView) this.editView.showing = false;
-    this.shapeGlow();
+    this.readyEffects();
     let pixels: ArrayBufferView;
     try {
       scene.render();
@@ -647,7 +657,8 @@ export class BabylonStage implements EditableStage {
         // The scene's own picture: no handles, and nothing of a scene fading out over it.
         if (this.editView) this.editView.showing = false;
         if (this.leaving) this.leaving.layer.isEnabled = false;
-        drawInto(target, scene, this.camera!, this.glow);
+        const { glow, shadows, timeline } = this;
+        drawInto(target, scene, this.camera!, { glow, shadows, timeline });
         // WebGPU only records the drawing here, and writes the bones at once: sent later, it
         // would draw the bones put back below (S1 found it, 22 Dec 2026).
         this.engine.flushFramebuffer();
@@ -828,12 +839,16 @@ export class BabylonStage implements EditableStage {
   /** Draws the scene of a crossfade that's leaving into its picture. */
   private drawLeaving(): void {
     const { leaving } = this;
-    if (leaving?.camera) drawInto(leaving.target, leaving.scene, leaving.camera, leaving.glow);
+    if (leaving?.camera) drawInto(leaving.target, leaving.scene, leaving.camera, leaving);
   }
 
-  /** Keeps halos round on the canvas, whatever its shape. */
-  private shapeGlow(): void {
-    this.glow?.shape(this.engine.getRenderWidth(), this.engine.getRenderHeight());
+  /** Before the canvas is drawn: halos kept round, and shadows where the camera looks. */
+  private readyEffects(): void {
+    const width = this.engine.getRenderWidth();
+    const height = this.engine.getRenderHeight();
+    this.glow?.shape(width, height);
+    const camera = this.scene?.activeCamera as FreeCamera | null | undefined;
+    if (camera) this.shadows?.fit(this.timeline, camera, width, height);
   }
 
   /** Copies the timeline's state onto the scene. */
@@ -1580,7 +1595,11 @@ function asTransform(pose: { readonly position: Vec3; readonly rotation: Quat })
 
 /** What a scene is built from: a load that changes nothing here keeps the scene (`loadInPlace`). */
 function placement(setup: SceneSetup): string {
-  return JSON.stringify([setup.backdrop, setup.objects.map((o) => [o.id, o.model, o.class])]);
+  return JSON.stringify([
+    setup.shadows ?? true,
+    setup.backdrop,
+    setup.objects.map((o) => [o.id, o.model, o.class]),
+  ]);
 }
 
 /** What a scene is drawn from: its timeline, and the views, sky, fade and camera it shows. */
@@ -1601,7 +1620,36 @@ interface Leaving extends Showing {
   readonly duration: Micros;
   readonly target: RenderTargetTexture;
   readonly glow: SceneGlow | null;
+  readonly shadows: Shadows | null;
   readonly layer: Layer;
+}
+
+/**
+ * The scene's shadows: every object casts one but a glowing item, which is a light itself, and a
+ * stand-in's label. They fall on every object, the ground, and a room's walls and ceiling. A room
+ * casts none, or the light from above would leave all of it in shadow.
+ */
+function castShadows(
+  scene: Scene,
+  objects: ReadonlyMap<ObjectId, PlacedModel>,
+  quality: Quality,
+  ground: boolean,
+): Shadows | null {
+  const lit = (mesh: AbstractMesh) =>
+    mesh.material instanceof StandardMaterial && !mesh.material.disableLighting;
+  const casters = [...objects].flatMap(([id, { view, shape, glows }]): Caster[] => {
+    if (glows) return [];
+    const { box } = view;
+    const reach = shape.joints.length ? grown(box) : box;
+    return [{ object: id, meshes: view.meshes.filter(lit), box, reach }];
+  });
+  if (casters.length === 0) return null;
+  if (quality === 'low') return ground ? new SoftPatches(scene, casters, SHADOW) : null;
+  const glowing = new Set([...objects.values()].flatMap((o) => (o.glows ? o.view.meshes : [])));
+  const surfaces = scene.meshes
+    .filter((mesh) => lit(mesh) && !glowing.has(mesh))
+    .map((mesh) => mesh.material as StandardMaterial);
+  return new MappedShadows(scene, casters, new Set(surfaces), SHADOW);
 }
 
 /** Copies a timeline's state onto its scene. */
@@ -1659,12 +1707,13 @@ function drawInto(
   target: RenderTargetTexture,
   scene: Scene,
   camera: FreeCamera,
-  glow: SceneGlow | null,
+  { glow, shadows, timeline }: Pick<Leaving, 'glow' | 'shadows' | 'timeline'>,
 ): void {
   const view = scene.activeCamera;
   scene.activeCamera = camera;
   camera.outputRenderTarget = target;
   glow?.shape(target.getRenderWidth(), target.getRenderHeight());
+  shadows?.fit(timeline, camera, target.getRenderWidth(), target.getRenderHeight());
   try {
     scene.render();
   } finally {

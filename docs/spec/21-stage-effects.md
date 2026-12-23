@@ -31,14 +31,16 @@ Backstage marks an item `glows` (spec 17, section 1). Its self-lit surfaces get 
 
 ## 3. Shadows (26.3)
 
-**On the stage.** Every model casts a shadow on the ground and on the others. A backdrop has three equal lights from above, which would give three faint shadows in a fan. So one more direction is set for shadows alone: from high behind the camera's shoulder, falling back and to one side. It belongs to the stage, not the camera: it stays put when the camera moves or cuts, or shadows would swing about. S3 sets its angle and how dark a shadow is, for the owner to see on a pinned picture.
+**On the stage.** Every model casts a shadow on the ground and on the others. A backdrop has three equal lights from above, which would give three faint shadows in a fan. So one more direction is set for shadows alone: from high behind the camera's shoulder, falling back and to one side. It belongs to the stage, not the camera: it stays put when the camera moves or cuts, or shadows would swing about. The light is 55° above the ground, and shadows fall 40° to one side of straight back, to the right of the usual camera's picture. A shadow takes away 40% of the brightness (the owner's choices, 23 Dec 2026, from a sheet of three angles and three darknesses).
+
+It only darkens. The light it falls from lights nothing, so everything is lit as it was, and it takes none of the eight lights a surface can have (section 5).
 
 - **Water and sky:** a shadow falls on water as on any ground, so it shows how high somebody is flying. Nothing falls on the sky.
-- **A room's** own walls and ceiling cast none, or the light from above would put the whole room in shadow. The people and things in it do. A building from the Set section could have the same trouble inside: S3 tests real ones, for the owner's sheet.
-- **What casts none:** an item that glows, particles, weather, labels, and a placed light's lamp in the set-up. A model fading out takes its shadow with it; how a half-faded one looks is still to be tried.
+- **A room's** own walls and ceiling cast none, or the light from above would put the whole room in shadow. The people and things in it do. Inside a cave or a building from the Set section it's shady, by the same 40%: everything there can still be seen.
+- **What casts none:** an item that glows, particles, weather, labels, and a placed light's lamp in the set-up. A model fading out takes its shadow with it: half faded, its shadow is half as dark.
 - **Placed lights** (section 5) cast no shadows.
 
-**Standard:** one shadow map of 2,048 pixels, with soft edges. **Low:** a soft dark patch on the ground under each object, smaller and fainter as it rises.
+**Standard:** one shadow map of 2,048 pixels, with soft edges. **Low:** a soft dark patch on the ground under each object, smaller and fainter as it rises, and gone at 6 m.
 
 **For learners.** No blocks. A scene's settings have **Shadows**, on unless turned off. It's saved with the scene (`shadows`, format 1.12.0), and a film made before is opened with it on.
 
@@ -95,10 +97,7 @@ Each takes `duration` and `animationStyle`, and has a question block that gives 
 
 **Three in a scene.** WebGPU draws eight lights at most on one surface, and the backdrop uses five. S3's trial with nine, on 23 Dec, showed why the limit matters: WebGPU left one out and WebGL2 drew them all, so two devices would show different films.
 
-**S3 keeps the shadow and three lamps within eight.** The light that casts the shadow (section 3) counts too, which would make nine. There are two ways, both S3's to settle in 26.3:
-
-- a shadow that only darkens, and needs no light of its own. It's tried first, because an ordinary light also brightens faces and things;
-- or the backdrop's even light moved into each surface's own colour, which frees a place. In S3's trial that made eight, with one change to see, a stand-in's label, which S3 would fix.
+**The shadow and three lamps fit within eight.** A light that casts a shadow would count too, which would make nine. So a shadow only darkens, and needs no light of its own (section 3, built in 26.3). The backdrop's five and three lamps make eight.
 
 **Low:** the same three lights. If the Chromebook can't hold 30 frames a second, `low` keeps the first two placed; the timings decide. Choosing by what the camera sees would switch lamps on and off as it moves.
 
@@ -170,9 +169,7 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 | Question | Who |
 |---|---|
 | Music and captions while a scene waits for a last puff (4.1)                              | S2 |
-| Several lamps taking turns to flash, and lamps or looks flashing together with the scene's own blocks: one count for all of them would settle it | S3, in 26.5 |
-| Shadows inside a building from the Set section, and of a half-faded model | S3, in 26.3 |
-| The shadow light's angle, and how dark a shadow is | S3, then the owner's look |
+| Several lamps taking turns to flash, and lamps or looks flashing together with the scene's own blocks: one count for all of them would settle it. Sky, fog and fade together can reach 7 or 8 swings (6 is three flashes) in rare programs | S3, in 26.5 |
 | Which `low` versions the Chromebook needs | S3, once timed |
 | Whether a sun flare can be done | S3 |
 | Learn's tips | D |
