@@ -44,6 +44,27 @@ Imported models stay in the class's Backstage on that device (**Class models**, 
 
 Sounds have licences too, chosen the same way: [Sound and voices](11-sound-and-voices.md#learners-own-sounds).
 
+## Getting your own things ready: the asset kit
+
+The **[StoryStage asset kit](https://storystage.org/resources/#asset-kit)** is a free add-on (a plugin) for Claude, Anthropic's AI assistant. It helps an adult get files ready before a lesson:
+
+- turn a script typed in Word into one that **Import a script** opens, without changing the words;
+- turn children's drawings and paintings into stand-up characters and backdrops;
+- find models and sounds a school may use, with each one's licence, and compare them side by side;
+- fix a model's size and direction, or give a person-shaped character a skeleton so it can walk.
+
+**It's optional, and for adults only.** StoryStage works without it, and it isn't part of the app. You need your own Claude account, and Anthropic's personal accounts are for people aged 18 or over. Learners choose from what you've checked.
+
+**Before you share pupils' work with it:**
+
+- **Claude reads what you give it,** and it goes to Anthropic. Follow your school's policy on AI tools, and use your school's own Claude plan (such as Team or Enterprise) if it has one. A personal account opened with a school email address is still a personal account.
+- **On a personal Claude account,** turn off **Model Improvement** in Claude's privacy settings. When it's on, Anthropic can use your chats to improve its models.
+- **Photograph only the drawing.** Cover or crop out names, and leave out faces, voices and school badges, in file names too.
+- **Ask the child first,** and credit the drawing as "made by our class", not with a name.
+- **Delete the chat** when the files are ready.
+
+Check every licence, and everything the kit makes, before the lesson. StoryStage still checks each model and sound, and asks for its licence, when you import it.
+
 ## Stand-ins
 
 If imports are off, or a model can't be found, learners place a **stand-in**: a labelled outline ("dragon") that works on frames and on the stage, and keeps its code if a real model replaces it. Stand-ins are listed for the teacher.

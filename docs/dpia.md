@@ -4,7 +4,7 @@
 - **Written:** 8 November 2026, by session D, from the specs and decisions as they stand that day. Sections marked **To verify** describe things specified but not yet built; they are checked against the build before the pilot (WP19), and this document is updated then.
 - **Covers:** StoryStage 2 as the first release will ship it (the apps for Windows, iPad and Android, with a Mac app only if schools ask (0080), and the browser version), the website `storystage.org`, updates, and the features planned for after the release candidate that the workplan says the DPIA must cover (AR, 21.5 and 22.8–22.9). Workplan 17.3 lists them; section 2.4 maps each one.
 - **Follows** the structure of the ICO's DPIA template: the need (1), the processing (2), consultation (3), necessity and proportionality (4), risks (5), measures (6), sign-off (7). Annex A reviews the ICO Children's code's 15 standards. Annex B covers the US, because the apps are offered in US stores (decision 0043).
-- **Ids:** F1–F21 are the data flows (section 2.1), R1–R19 the risks (section 5), Q1–Q12 the legal questions (section 8). Ids such as W8, L5, B2 or U6 are threats in the threat model (`docs/spec/15-security.md`). "The Anthropic note" is `docs/legal/anthropic-terms-under-18s.md` (#52), whose own requirements are also numbered R1–R10; they are always called "requirement Rn in the Anthropic note" here.
+- **Ids:** F1–F22 are the data flows (section 2.1), R1–R20 the risks (section 5), Q1–Q13 the legal questions (section 8). Ids such as W8, L5, B2 or U6 are threats in the threat model (`docs/spec/15-security.md`). "The Anthropic note" is `docs/legal/anthropic-terms-under-18s.md` (#52), whose own requirements are also numbered R1–R10; they are always called "requirement Rn in the Anthropic note" here.
 - **Feeds:** the privacy notice and the set-up wizard's consent text (17.4, `docs/privacy.md`), the app-store privacy labels (15.5), the teacher guide (19.2), and the pilot's consent and information sheets (19.6).
 
 ## 1. Why a DPIA is needed
@@ -46,8 +46,9 @@ StoryStage is designed to process almost everything **on the device**. There are
 | F19 | **The mailing list** | An adult's email address (and a name if they give it), which lists they joined (pilot interest, news, the release date), and when they agreed | **Leaves the device:** Mailchimp (Intuit, United States), as processor (0082). Signing up happens on Mailchimp's own page, linked from storystage.org, never embedded (0079). Double opt-in on; open and click tracking off | When an adult signs up | Planned (19.11); Mailchimp chosen (0082) |
 | F20 | **Site statistics** | Counts of page views, with the page, the referring site and the kind of device; no cookies, no identifier across visits, IP addresses not stored | On `storystage.org` itself: Koko Analytics, a WordPress plugin keeping its counts in the site's database, with its cookie off; nothing sent to a third party (0079, 0082) | When anyone visits | Planned (19.9); Koko Analytics chosen (0082) |
 | F21 | **The Screening room playlist** | A link to a film a school or family has published on YouTube, in an email to the feedback address; the film's public title, description and pictures | The feedback mailbox (as F9); the link added to a StoryStage playlist on YouTube, under Google's terms. The project never holds the film (0079) | When someone sends a link | Planned (19.12) |
+| F22 | **The asset kit** (a Claude plugin for teachers, `tools/asset-kit`) | What a teacher shares with Claude to get it ready: scripts, photos of children's drawings, models, sounds, and what they type. A drawing or script can carry a child's name | **Leaves the device:** to Anthropic, under the teacher's own Claude account, which may be on the school's own plan (such as Team or Enterprise) or personal. Claude may also search the web for models and sounds. The kit's own tool works on local files and doesn't go online. It is downloaded from GitHub, which sees the device's IP address | Only when a teacher installs the kit and uses it. Never by learners, and never from inside StoryStage | Published 23 Dec 2026 (0.3.0) |
 
-**Never collected or sent anywhere:** location; contacts; device identifiers; advertising identifiers; usage analytics; crash reports sent automatically; camera images or audio to the Prompter (rule 3); anything to a StoryStage server (there is none).
+**Never collected or sent anywhere:** location; contacts; device identifiers; advertising identifiers; usage analytics; crash reports sent automatically; camera images or audio to the Prompter (rule 3); anything to a StoryStage server (there is none). The asset kit (F22) is outside the app: there, a teacher can choose to share pictures with Claude.
 
 ### 2.2 Scope
 
@@ -92,6 +93,7 @@ StoryStage is designed to process almost everything **on the device**. There are
 | **A school** (or club) using StoryStage | Controller | Pupils' data processed on its devices for its teaching: productions, study logs it exports, Prompter use under a key it holds, AR recordings |
 | **The adult who holds the Claude key** (a teacher, club leader or, if Anthropic confirms, a parent) | Anthropic's customer; for a school's key, acting for the school | The Prompter requests sent under their key (F2) |
 | **Anthropic** | Processor for the key holder's organisation, under Anthropic's Commercial Terms and data processing addendum | F2 |
+| **Anthropic**, for the asset kit | Depends on the teacher's account (question Q13): the school's processor on the school's own plan, under the Commercial Terms; likely an independent controller on a personal account under the Consumer Terms | F22 |
 | **A parent** using StoryStage at home | Likely within the household exemption | Their own family's use |
 | **The StoryStage project:** Sensonido Limited, a company registered in England (03929456), whose not-for-profit initiative StoryStage is (decision 0080) | Controller | The website (F13), update checks (F11), the feedback mailbox (F9), and the editor study's data once received (F8) |
 | **The StoryStage project** | Designer and provider | The design of everything else. It receives none of that data, but it decides what the app does with it, so it carries the duty to build privacy in: this DPIA |
@@ -124,6 +126,7 @@ StoryStage is designed to process almost everything **on the device**. There are
 | Productions and settings, in class | The school | Public task (state schools), or legitimate interests (independent schools and clubs): teaching the curriculum (`docs/curriculum/`) |
 | The Prompter, in class or a club | The school or club | As above. **Not consent:** a pupil can't freely refuse a classroom tool, and children can't agree to Anthropic's terms. The adult who sets up the Prompter agrees as Anthropic's customer, which is a contract matter, not the pupil's lawful basis |
 | The editor study | The study team (the StoryStage project, with any university partner) | Public task (if a university leads) or legitimate interests, with the research safeguards of UK GDPR Article 89. **Research consent** (19.6) is still asked, as an ethical requirement, separate from the lawful basis |
+| The asset kit, for class work | The school or club | As productions, above. The school decides whether staff may use Claude for pupils' work, and on which account |
 | Website and update logs | The StoryStage project | Legitimate interests: delivering and securing the site and the apps |
 | The mailing list | The StoryStage project | **Consent**, given by an adult on the service's sign-up page, with double opt-in; withdrawn by leaving the list at any time |
 | Site statistics | The StoryStage project | Legitimate interests: knowing which pages help. Nothing is stored on or read from the visitor's device, so PECR's cookie rule doesn't apply |
@@ -155,6 +158,7 @@ The Prompter can be wrong. It never decides anything about a learner: no marks, 
 | Study logs with the study team | **Open:** set by the study protocol (19.6). Proposed: pseudonymous logs kept until the editor decision (19.8) plus 12 months, then deleted |
 | Diagnostic bundles | Until the teacher deletes the file. Feedback emails: until the issue is closed, plus 12 months (decision 0063) |
 | Data sent to Anthropic | Anthropic's retention under the key holder's terms. **To check** (Q7) |
+| What a teacher shares through the asset kit | Anthropic's retention under the teacher's account. On a personal account (checked 23 Dec 2026): a deleted chat leaves Anthropic's storage within 30 days; with Model Improvement on, chats may be kept de-identified for up to 5 years for training. On the school's own plan: the school's agreement |
 | Website and update-check logs | The host's own retention. **To check** with Bluehost and GitHub (Q8) |
 | The mailing list | Until the person leaves the list; the service deletes them under its terms. **Proposed:** a list unused for 2 years is deleted |
 | Site statistics | Aggregated counts only. **Proposed:** kept 25 months, then deleted |
@@ -173,14 +177,15 @@ Because StoryStage holds nothing centrally, most rights are exercised **on the d
 ### 4.6 Transfers outside the UK
 
 - **Anthropic** (US): a restricted transfer, made by the key holder's organisation. It relies on Anthropic's terms and data processing addendum. **To check** (Q7): the transfer mechanism (the UK Extension to the EU–US Data Privacy Framework, or the IDTA or UK Addendum in Anthropic's DPA), and say which in the privacy notice.
-- **GitHub** (US) for update checks: IP addresses only.
+- **Anthropic, through the asset kit (F22):** a transfer made by the teacher or their school, under their own account's terms (Q13).
+- **GitHub** (US) for update checks and the asset kit's download: IP addresses only.
 - **Bluehost:** **to check** where it hosts `storystage.org` (Q8).
 - **Microsoft 365:** **to check** where the project's mailbox is stored (the tenant's data location, Q8).
 - **Mailchimp (F19):** keeps the list in the United States. **To check** before the first sign-up (0082): Mailchimp's data processing terms, and the safeguard they rely on for UK data (the UK Extension to the EU–US Data Privacy Framework, or the UK's transfer addendum). The owner accepts the terms.
 
 ### 4.7 Processors and suppliers
 
-Each must be named in the privacy notice: Mailchimp (F19), YouTube (F21), Anthropic (F2), Bluehost (F13, and forwarding email), Microsoft 365 (the feedback mailbox, F9), GitHub (F11), Poly Pizza only if search is switched on (F14), and Google or Microsoft only as the school's own storage, when a teacher collects work there (F1).
+Each must be named in the privacy notice: Mailchimp (F19), YouTube (F21), Anthropic (F2, F22), Bluehost (F13, and forwarding email), Microsoft 365 (the feedback mailbox, F9), GitHub (F11), Poly Pizza only if search is switched on (F14), and Google or Microsoft only as the school's own storage, when a teacher collects work there (F1).
 
 ## 5. Risks
 
@@ -207,6 +212,7 @@ Likelihood and severity before the measures in section 6: **remote**, **possible
 | R17 | On a shared desktop login, a pupil reads another pupil's files on disk, outside the app (threat PS2) | Possible | Minimal to significant | Medium |
 | R18 | A child signs up to the mailing list, or the list is exposed by the service | Possible | Minimal | Low |
 | R19 | A film on the playlist identifies a child (a full name in the credits, title or description), or was published without the permission the school or family needs | Possible | Significant | Medium |
+| R20 | A teacher shares a pupil's personal details with Claude through the asset kit (a name on a drawing, a face or a voice), or uses a personal account that allows training on it | Possible | Significant | Medium |
 
 ## 6. Measures
 
@@ -233,6 +239,7 @@ Likelihood and severity before the measures in section 6: **remote**, **possible
 | R17 | **Accepted** (0065, PS2), and said plainly to schools: folders stop slips and casual looking, not a determined pupil reading files on a shared desktop login. Per-pupil sign-in on the device removes it; the teacher guide recommends it where the school has it | Owner, D | Medium (accepted) |
 | R18 | Sign-ups say they are for adults; double opt-in; open and click tracking off (0082); Mailchimp's page is linked, not embedded, so nothing loads on the site; the privacy notice names the service; a processor agreement with it (19.11) | Owner | Low |
 | R19 | The Screening room page asks for permission from parents or guardians and teachers, and for no full names or other personal details in the film, its title or description; the project checks each film against a checklist before adding it (19.12), and removes it on request; the site links to the playlist and never embeds it | Owner, D | Low |
+| R20 | The kit is for adults, optional and separate from the app; its rules and README, the website and the teacher guide tell teachers to follow the school's policy and leave out pupils' names, faces and voices; the guide and the privacy notice say to turn Model Improvement off on a personal account, and the guide says to delete the chat afterwards; class work is credited "made by our class". These are instructions, not controls: nothing in the kit can stop a teacher sharing a name or a face | S4, D | Medium (Q13) |
 
 ### 6.2 Transparency (Children's code standard 4)
 
@@ -258,7 +265,7 @@ The full store answers, checked against both stores' rules on 4 Dec 2026, are in
 | Item | Name and date | Notes |
 |---|---|---|
 | Measures approved by | **[owner]** | Integrate them into the work packages named in section 6 |
-| Residual risks approved by | **[owner]** | R1 stays **medium** with the measures; no residual risk is high, so prior consultation with the ICO isn't expected (to confirm, Q10) |
+| Residual risks approved by | **[owner]** | R1, R17 (accepted, 0065) and R20 stay **medium** with the measures; no residual risk is high, so prior consultation with the ICO isn't expected (to confirm, Q10) |
 | DPO or specialist advice | **[to arrange]** | Section 8 |
 | Summary of advice | | |
 | Advice accepted or overruled by | | If overruled, record why |
@@ -281,6 +288,7 @@ The full store answers, checked against both stores' rules on 4 Dec 2026, are in
 | Q10 | With R1 at medium after measures, is prior consultation with the ICO needed? |
 | Q11 | The Data (Use and Access) Act 2025's changes for services likely to be used by children: has anything commenced that changes this assessment? |
 | Q12 | The US: Annex B. |
+| Q13 | The asset kit (F22): are the roles in 2.5 right when a teacher uses the school's own Claude plan, and when they use a personal account? Should the project advise against personal accounts for pupils' work altogether? |
 
 ## Annex A: the ICO Children's code, standard by standard
 
@@ -294,7 +302,7 @@ The full store answers, checked against both stores' rules on 4 Dec 2026, are in
 | 6 | **Policies and community standards:** uphold your own published terms | The privacy notice describes only what the app does; tests check the claims (for example that the browser build makes no third-party request, B2) | Publish terms of use with the release (owner) |
 | 7 | **Default settings:** high privacy by default | Prompter off; voice input only while a button is held, on the device, with nothing sent; study off; search for teachers only (0058); no sign-in to Drive or OneDrive (0065); each pupil sees only their own folder; AR recording off; first-name credits | None |
 | 8 | **Data minimisation** | Section 4.2 | None |
-| 9 | **Data sharing:** don't disclose children's data unless there's a compelling reason | Only to Anthropic, only when the learner asks the Prompter, only at a level the teacher allows, under the adult's agreement | None |
+| 9 | **Data sharing:** don't disclose children's data unless there's a compelling reason | In the app: only to Anthropic, only when the learner asks the Prompter, only at a level the teacher allows, under the adult's agreement. Outside it, a teacher can choose to share class work with Claude through the asset kit (F22) | Q13 |
 | 10 | **Geolocation:** off by default, obvious when on | No location is collected, including in AR (22.9) | None |
 | 11 | **Parental controls:** tell the child when they're being monitored | The teacher levels, the school lock and study mode are controls. The learner is told when the study is on (6.2), and that a teacher can see Prompter plans saved with a frame (spec 04 §6.7) | S5: the learner-facing study notice and the plan-visibility note |
 | 12 | **Profiling:** off by default | None at all | None |
