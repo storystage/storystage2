@@ -73,27 +73,36 @@ export function meshFromDocument(doc: Document): SketchMesh {
   const materialIndex = new Map<Material, number>();
   const images: { bytes: Uint8Array; mimeType: string }[] = [];
   const imageIndex = new Map<Texture, number>();
+  const imageOf = (texture: Texture | null): number => {
+    const bytes = texture?.getImage();
+    if (!texture || !bytes) return -1;
+    const known = imageIndex.get(texture);
+    if (known !== undefined) return known;
+    images.push({ bytes, mimeType: texture.getMimeType() });
+    imageIndex.set(texture, images.length - 1);
+    return images.length - 1;
+  };
   const materialOf = (m: Material | null): number => {
     if (!m) return 0;
     const known = materialIndex.get(m);
     if (known !== undefined) return known;
-    const texture = m.getBaseColorTexture();
-    const bytes = texture?.getImage();
-    let image = -1;
-    if (texture && bytes) {
-      image = imageIndex.get(texture) ?? images.length;
-      if (image === images.length) {
-        images.push({ bytes, mimeType: texture.getMimeType() });
-        imageIndex.set(texture, image);
-      }
-    }
+    const image = imageOf(m.getBaseColorTexture());
     const [r, g, b, a] = m.getBaseColorFactor();
+    const light = m.getEmissiveFactor();
     materials.push({
       colour: [r, g, b, a],
       image,
       alpha: m.getAlphaMode(),
       cutoff: m.getAlphaCutoff(),
       unlit: m.getExtension('KHR_materials_unlit') !== null,
+      ...(light.some((c) => c > 0)
+        ? {
+            light: {
+              colour: [light[0], light[1], light[2]] as const,
+              image: imageOf(m.getEmissiveTexture()),
+            },
+          }
+        : {}),
     });
     materialIndex.set(m, materials.length - 1);
     return materials.length - 1;

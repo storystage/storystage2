@@ -77,7 +77,13 @@ import { dragonOf, lightFlame } from './flames.ts';
 import { glowProblem, isGlowing } from './glow.ts';
 import { makeGlobe } from './globe.ts';
 import { packVrmTextures, type PicturePacker } from './vrm-textures.ts';
-import { excludesFor, stageLook, validateSources, type SourceItem } from './sources.ts';
+import {
+  excludesFor,
+  sharedNames,
+  stageLook,
+  validateSources,
+  type SourceItem,
+} from './sources.ts';
 
 export interface Provenance {
   readonly source: string;
@@ -142,14 +148,19 @@ export async function buildSources(
   const lists = (await readdir(join(dir, 'sources'))).filter((f) => f.endsWith('.json')).sort();
   const items: { item: SourceItem; source: string; exclude: Exclude }[] = [];
   const read = new Set<string>();
+  const listed: SourceItem[] = [];
   for (const file of lists) {
     const checked = validateSources(JSON.parse(await readFile(join(dir, 'sources', file), 'utf8')));
     if (!checked.ok) throw new Error(`sources/${file} is not valid:\n${checked.errors.join('\n')}`);
+    listed.push(...checked.list.items);
     if (options.only && checked.list.source !== options.only) continue;
     read.add(checked.list.source);
     for (const item of checked.list.items)
       items.push({ item, source: checked.list.source, exclude: excludesFor(checked.list, item) });
   }
+
+  const shared = sharedNames(listed);
+  if (shared.length) throw new Error(`Items that share a name:\n${shared.join('\n')}`);
 
   const manifestPath = join(dir, 'backstage.json');
   const old: BackstageManifest = existsSync(manifestPath)

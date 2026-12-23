@@ -206,6 +206,24 @@ const isObject = (x: unknown): x is Record<string, unknown> =>
 const isText = (x: unknown): x is string => typeof x === 'string' && x.trim().length > 0;
 const isUrl = (x: unknown) => typeof x === 'string' && /^https:\/\/\S+$/.test(x);
 
+/**
+ * Names given to two items of the same section, in any of the lists: a learner browsing the section
+ * couldn't tell them apart (the owner's rule of 1 Dec 2026).
+ */
+export function sharedNames(items: readonly SourceItem[]): string[] {
+  const byName = new Map<string, SourceItem[]>();
+  for (const item of items) {
+    const key = `${item.section}/${item.displayName.trim().toLowerCase()}`;
+    byName.set(key, [...(byName.get(key) ?? []), item]);
+  }
+  return [...byName.values()]
+    .filter((same) => same.length > 1)
+    .map(
+      (same) =>
+        `${same[0]!.section}: "${same[0]!.displayName}" is the name of ${same.map((i) => i.id).join(' and ')}.`,
+    );
+}
+
 export function validateSources(json: unknown): Result {
   if (!isObject(json) || !isText(json.source) || !Array.isArray(json.items))
     return { ok: false, errors: ['A source list needs a "source" name and a list of "items".'] };
