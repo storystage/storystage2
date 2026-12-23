@@ -13,6 +13,7 @@ import { DictationError, type Recogniser } from '../../src/dictation.ts';
 import { browserMicrophone, defaultMicrophoneBrowser } from '../../src/microphone.ts';
 import { toMono } from '../../src/resample.ts';
 import { whisperRecogniser } from '../../src/worker-recogniser.ts';
+import { timedTake, wipe } from './take.ts';
 
 const here = (path: string) => new URL(path, location.href).href;
 const MODEL = here('../1.3-whisper/models/ggml-tiny.en-q5_1.bin');
@@ -166,9 +167,9 @@ async function hear(what: string, audio: Float32Array, rate: number): Promise<vo
     take.threads = results.loads.at(-1)?.threads ?? take.threads;
     status(`Take ${take.n}: hearing ${take.audioSeconds} s…`);
     whisperTimes = {};
-    const start = performance.now();
-    take.words = await r.transcribe(audio, rate);
-    take.heardMs = Math.round(performance.now() - start);
+    const heard = await timedTake(r, audio, rate);
+    take.words = heard.words;
+    take.heardMs = heard.heardMs;
     take.whisper = whisperTimes;
     take.memoryMb = whisperMemoryMb;
     step(`take ${take.n} heard in ${take.heardMs} ms`);
@@ -181,7 +182,8 @@ async function hear(what: string, audio: Float32Array, rate: number): Promise<vo
     recogniser = null;
     problem(`Take ${take.n}`, error);
   } finally {
-    audio.fill(0);
+    // The worker took the audio if whisper heard it; otherwise it is still here to zero.
+    wipe(audio);
   }
   results.takes.push(take);
   const row = showTake(take);
