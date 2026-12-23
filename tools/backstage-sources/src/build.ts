@@ -73,6 +73,7 @@ import {
 } from './sharp-encoder.ts';
 import { undraco } from './draco.ts';
 import { coverTextures } from './cover.ts';
+import { dragonOf, lightFlame } from './flames.ts';
 import { glowProblem, isGlowing } from './glow.ts';
 import { makeGlobe } from './globe.ts';
 import { packVrmTextures, type PicturePacker } from './vrm-textures.ts';
@@ -190,7 +191,10 @@ export async function buildSources(
     // A VRM whose pictures were packed is changed, so a licence asking it says so.
     let vrmChanged = false;
     if (ext === 'glb') {
-      const doc = await io.readBinary(bytes);
+      const read = await io.readBinary(bytes);
+      // The Dragonflame, built from the fetched flame's tongues (`flames.ts`).
+      const doc = item.flames === 'dragon' ? dragonOf(read, item.displayName) : read;
+      if (item.flames === 'light') lightFlame(doc);
       stripExtras(doc);
       // NASA's insignia painted out of the shipped copy (`cover.ts`).
       if (item.cover) await coverTextures(doc, item.cover, sharpPainter);

@@ -3,6 +3,7 @@
  * file fetched for the provenance record. A .gltf and its files are packed into one binary glTF;
  * .glb and .vrm files are kept byte for byte. A generated model (MakeHuman) is read from the
  * uncommitted `generated/` folder, or, when that isn't there, from its committed `models/` file.
+ * A made one (the fireball, `flames.ts`) is fetched from nowhere.
  */
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -10,6 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { WebIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { makeModel } from './flames.ts';
 import type { SourceItem } from './sources.ts';
 
 export type Fetcher = (url: string) => Promise<Uint8Array>;
@@ -75,7 +77,8 @@ export async function fetchPicture(
   fetcher: Fetcher,
 ): Promise<{ readonly bytes: Uint8Array; readonly fetched: Fetched['fetched'] }> {
   const f = item.fetch;
-  if ('generated' in f) throw new Error(`${item.id}: a backdrop's picture is fetched, not made.`);
+  if ('generated' in f || 'made' in f)
+    throw new Error(`${item.id}: a backdrop's picture is fetched, not made.`);
   const url =
     'url' in f
       ? f.url
@@ -94,6 +97,11 @@ export async function fetchModel(
   folder = '.',
 ): Promise<Fetched> {
   const f = item.fetch;
+  if ('made' in f) {
+    const io = new WebIO().registerExtensions(ALL_EXTENSIONS);
+    const bytes = await io.writeBinary(makeModel(f.made, item.displayName));
+    return { bytes, ext: 'glb', fetched: [{ url: `made:${f.made}`, sha256: sha256(bytes) }] };
+  }
   if ('generated' in f) {
     const made = join(folder, 'generated', f.generated);
     if (existsSync(made)) {

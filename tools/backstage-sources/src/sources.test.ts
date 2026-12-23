@@ -188,6 +188,27 @@ describe('validateSources', () => {
     if (!r.ok) expect(r.errors.join('\n')).toMatch(/glows must be true, or left out/);
   });
 
+  // The owner, 22 Dec 2026: the Dragonflame, the glowing flame and the fireball.
+  it('takes flames from a fetched .glb that glows, and a model the build makes', () => {
+    const check = (over: Record<string, unknown>) =>
+      validateSources({ source: 's', items: [item(over)] });
+    for (const flames of ['light', 'dragon']) expect(check({ flames, glows: true }).ok).toBe(true);
+    expect(check({ glows: true, fetch: { made: 'fireball' } }).ok).toBe(true);
+    for (const [over, why] of [
+      [{ flames: 'phoenix', glows: true }, /flames must be one of light, dragon/],
+      [{ flames: 'light' }, /they need glows: true/],
+      [
+        { flames: 'light', glows: true, fetch: { made: 'fireball' } },
+        /a flame fetched from GitHub/,
+      ],
+      [{ fetch: { made: 'sun' } }, /fetch.made must be one of fireball/],
+    ] as const) {
+      const r = check(over);
+      expect(r.ok, JSON.stringify(over)).toBe(false);
+      if (!r.ok) expect(r.errors.join('\n')).toMatch(why);
+    }
+  });
+
   // The owner's choice of 20 Nov 2026: the chicken's wings and the ladybird's head.
   it('takes joints to add, only for a class with joints', () => {
     const ladybird = {
