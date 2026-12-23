@@ -43,6 +43,8 @@ export interface BackstageModel {
   readonly vrm?: '0' | '1';
   /** How it moves when it walks, in place of the stage's own choice (manifest 2.4.0): the frog hops. */
   readonly gait?: BackstageItem['gait'];
+  /** The stage draws a soft glow round it (decision 0093): the Sun, a flame. */
+  readonly glows?: true;
 }
 
 /** What a player needs of a shelf sound (spec 17 section 2b, rule 9). */
@@ -151,6 +153,7 @@ export function backstageFrom(manifest: BackstageManifest, folder: string): Back
         joints: i.joints,
         ...(i.vrm ? { vrm: i.vrm } : {}),
         ...(i.gait ? { gait: i.gait } : {}),
+        ...(i.glows ? { glows: i.glows } : {}),
       };
     },
     thumbnail(id) {

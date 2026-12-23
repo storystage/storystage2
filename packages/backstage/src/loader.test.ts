@@ -88,6 +88,16 @@ describe('backstageFrom', () => {
     expect('gait' in backstage.find('kaykit/Biped/knight' as never)!).toBe(false);
   });
 
+  // The owner, 22 Dec 2026; decision 0093.
+  it('passes on that an item glows, so the stage glows it and nothing else', () => {
+    const b = backstageFrom(
+      manifest(item('solar-system/Prop/sun', { class: 'Prop', joints: 'prop-only', glows: true })),
+      'https://app.storystage.org/backstage/',
+    );
+    expect(b.find('solar-system/Prop/sun' as never)?.glows).toBe(true);
+    expect('glows' in backstage.find('kaykit/Biped/knight' as never)!).toBe(false);
+  });
+
   it('gives thumbnails, items, credits and the Prompter catalogue from the same manifest', () => {
     expect(backstage.thumbnail('kaykit/Prop/mug' as never)).toBe(
       'https://app.storystage.org/backstage/thumbnails/kaykit/Prop/mug.webp',

@@ -178,6 +178,16 @@ describe('validateSources', () => {
     }
   });
 
+  // The owner, 22 Dec 2026; decision 0093.
+  it('takes glows as true or left out', () => {
+    const check = (over: Record<string, unknown>) =>
+      validateSources({ source: 's', items: [item(over)] });
+    expect(check({ glows: true }).ok).toBe(true);
+    const r = check({ glows: 'yes' });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.join('\n')).toMatch(/glows must be true, or left out/);
+  });
+
   // The owner's choice of 20 Nov 2026: the chicken's wings and the ladybird's head.
   it('takes joints to add, only for a class with joints', () => {
     const ladybird = {
