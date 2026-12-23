@@ -227,7 +227,11 @@ test('choosing a value from its menu, with axe finding nothing while it is open'
 test('a move’s menu opens on the group it’s in, and its own menu on the move', async ({ page }) => {
   await open(page);
   await chooseObject(page, 'cat');
-  await page.getByRole('option', { name: 'cat ???', exact: true }).click();
+  // The move block is below the palette's fold. Clicked from there in one go, it wasn't put in
+  // (CI and Edge, 23 Dec 2026); scrolled into view first, as a learner would, it is.
+  const block = page.getByRole('option', { name: 'cat ???', exact: true });
+  await block.scrollIntoViewIfNeeded();
+  await block.click();
   const menu = page.getByRole('menu', { name: 'move', exact: true });
   await menu.getByRole('menuitem', { name: 'work and tools' }).click();
   await page.getByRole('menuitem', { name: 'saw', exact: true }).click();
