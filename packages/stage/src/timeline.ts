@@ -15,6 +15,9 @@ import {
   CAMERA,
   SCENE,
   StageError,
+  EFFECTS,
+  EFFECT_LINGERS,
+  WEATHERS,
   ease,
   type JointName,
   type Micros,
@@ -32,6 +35,7 @@ import {
   type Target,
   type Transform,
   type Vec3,
+  type WeatherKind,
 } from '@storystage/story-api';
 import { ROOM, resolveBackdrop, type Colour } from './backdrops.ts';
 import type { Missing, ObjectChange, Speech } from './contract.ts';
@@ -74,6 +78,15 @@ import {
 import { codedGait, type CodedGait } from './coded-gait.ts';
 import { beatAt, heldSpans, isWornPair, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
+import { jointNow } from './joint-places.ts';
+import {
+  SCENE_MOST,
+  TICK,
+  effectNeeds,
+  type EffectOn,
+  type Source,
+  type WeatherOn,
+} from './particles.ts';
 import { paintColour } from './paint.ts';
 
 /**
@@ -93,6 +106,8 @@ export interface Shape {
   readonly box: Box;
   /** Where each joint rests, in the object's own space at scale 1. */
   readonly jointPlaces: ReadonlyMap<JointName, Vec3>;
+  /** Which way each joint faces at rest, in the model's axes; as the model faces, if not given. */
+  readonly jointTurns?: ReadonlyMap<JointName, Quat>;
   /** The model's own clips, by name, and how long each is in seconds. */
   readonly clips?: ReadonlyMap<string, number>;
   /** Its own clips for walking, running and standing, if it isn't a humanoid (`gaits.ts`). */
@@ -171,6 +186,10 @@ export interface ObjectState {
   fade: number | null;
   /** What a character's body is doing (WP4c), once an action sets it. */
   body: BodyState | null;
+  /** The effects it's giving out, or whose last particles are drifting on: which, and since when. */
+  effects: { readonly seq: number; readonly since: Micros }[] | null;
+  /** `SCENE`'s weather, once a program sets it: two kinds while one changes to another. */
+  weather: readonly WeatherOn[] | null;
 }
 
 export type SceneState = ReadonlyMap<ObjectId, ObjectState>;
@@ -231,6 +250,8 @@ type Resolved =
   | { kind: 'skyColour'; part: SkyPart; base: Sky; from: Colour; to: Colour }
   | { kind: 'fog'; base: Sky; from: number; to: number }
   | { kind: 'fade'; from: number; to: number }
+  | { kind: 'effect' }
+  | { kind: 'weather'; from: readonly WeatherOn[]; to: WeatherOn | null }
   /** A sound changes nothing in the scene: Rehearse's player and the export play it. */
   | { kind: 'sound' }
   | { kind: 'action'; action: Action };
@@ -247,7 +268,16 @@ const FORWARD = v(0, 0, 1);
 const ALICE_LENS = 0.5 / (2 * Math.PI);
 
 /** Which commands are the scene's, and which the camera's. */
-const SKY_KINDS: readonly StageCommand['kind'][] = ['atmosphere', 'light', 'fog', 'fade'];
+const SKY_KINDS: readonly StageCommand['kind'][] = [
+  'atmosphere',
+  'light',
+  'fog',
+  'fade',
+  'weather',
+];
+
+/** How long one puff of an effect gives out particles for. */
+const PUFF: Micros = 500_000;
 
 const unknown = (id: ObjectId) =>
   new StageError('unknown_object', `There is nothing called ${id} in this scene.`);
@@ -276,6 +306,9 @@ function relativeTo(carrier: Pose, pose: Pose): Pose {
     rotation: mul(back, pose.rotation),
   };
 }
+
+/** The least an effect is drawn as if its object were, in metres: a coin's sparkles still show. */
+const EFFECT_LEAST = 0.12;
 
 const extents = (box: Box) => sub(box.max, box.min);
 const centre = (box: Box) => scale(add(box.min, box.max), 0.5);
@@ -307,6 +340,8 @@ export class Timeline {
   private floor: Box | null = null;
   private commands: StageCommand[] = [];
   private resolved = new Map<number, Resolved>();
+  /** Where each effect's particles began, by its `seq` and the step of `TICK` (`sourceOf`). */
+  private sources = new Map<string, { readonly time: Micros; readonly source: Source }>();
   /** What's drawn of the sky, light, fog and fade; made when first drawn. */
   private flashes: FlashLimit | null = null;
   private now: Micros = 0;
@@ -512,6 +547,7 @@ export class Timeline {
   /** Every command is resolved again from the set-up, and the scene shown at its time. */
   private restate(): void {
     this.resolved.clear();
+    this.sources.clear();
     this.walkable.clear();
     this.state = this.evaluate(this.now);
   }
@@ -527,6 +563,8 @@ export class Timeline {
     const first = this.commands.findIndex((c) => fresh.has(c));
     for (let i = first; i >= 0 && i < this.commands.length; i++)
       this.resolved.delete(this.commands[i]!.seq);
+    const from = this.commands[first]?.start ?? Infinity;
+    for (const [key, { time }] of this.sources) if (time >= from) this.sources.delete(key);
     if (added.some((c) => SKY_KINDS.includes(c.kind))) this.flashes?.use(this.lookChanges());
     this.state = this.evaluate(this.now);
   }
@@ -544,6 +582,7 @@ export class Timeline {
   reset(): void {
     this.commands = [];
     this.resolved.clear();
+    this.sources.clear();
     this.flashes = null;
     this.now = 0;
     this.state = this.evaluate(0);
@@ -632,6 +671,107 @@ export class Timeline {
     });
   }
 
+  /** The weather after the last `seek`: two kinds while one changes to another. */
+  weather(): readonly WeatherOn[] {
+    return this.state.get(SCENE)!.weather ?? [];
+  }
+
+  /** Whether anything scheduled so far draws particles. */
+  hasParticles(): boolean {
+    return this.commands.some((c) => c.kind === 'effect' || c.kind === 'weather');
+  }
+
+  /** The effects there's anything to see of after the last `seek`, in the order they started. */
+  effects(): readonly EffectOn[] {
+    const on = [...this.state.values()].flatMap((s) => s.effects ?? []);
+    if (on.length === 0) return [];
+    const shares = this.shares();
+    return this.commands.flatMap((c): EffectOn[] => {
+      if (c.kind !== 'effect' || !on.some((e) => e.seq === c.seq)) return [];
+      return [
+        {
+          seq: c.seq,
+          effect: c.effect,
+          elapsed: (this.now - c.start) / 1_000_000,
+          duration: c.duration / 1_000_000,
+          lingers: EFFECT_LINGERS[c.effect] / 1_000_000,
+          repeat: c.repeat === true,
+          colour: c.colour === undefined ? null : paintColour(c.colour),
+          share: shares.get(c.seq)!,
+          source: (tick) => this.sourceOf(c, tick),
+        },
+      ];
+    });
+  }
+
+  /**
+   * How much of what it needs each effect has, 0 to 1: a scene has room for 2,000 particles, and
+   * the earliest effects keep theirs. It's settled as an effect starts, so none it's drawing go.
+   */
+  private shares(): Map<number, number> {
+    const out = new Map<number, number>();
+    const given: { readonly until: Micros; readonly count: number }[] = [];
+    for (const c of this.commands) {
+      if (c.kind !== 'effect') continue;
+      const lingers = EFFECT_LINGERS[c.effect];
+      const taken = given.reduce((sum, g) => (g.until > c.start ? sum + g.count : sum), 0);
+      const needs = effectNeeds(c.effect, c.repeat === true, lingers / 1_000_000);
+      const count = Math.min(needs, Math.max(0, SCENE_MOST - taken));
+      given.push({ until: c.start + c.duration + lingers, count });
+      out.set(c.seq, count / needs);
+    }
+    return out;
+  }
+
+  /** Where an effect's particles began, `tick` steps after it started. */
+  private sourceOf(c: StageCommand & { readonly kind: 'effect' }, tick: number): Source {
+    const key = `${c.seq} ${tick}`;
+    const known = this.sources.get(key);
+    if (known) return known.source;
+    const time = c.start + tick * TICK;
+    const state = this.evaluate(time);
+    const source = this.effectSource(state, c, time);
+    this.sources.set(key, { time, source });
+    return source;
+  }
+
+  private effectSource(
+    state: SceneState,
+    c: StageCommand & { readonly kind: 'effect' },
+    time: Micros,
+  ): Source {
+    const s = state.get(c.object)!;
+    const shape = this.shapes.get(c.object)!;
+    const pose = scenePose(state, c.object);
+    const inScene = (p: Vec3) => add(pose.position, rotate(pose.rotation, times(p, s.scale)));
+    const size = times(extents(shape.box), s.scale);
+    // What suits the object: the middle of its two longest sides, so a long boat's splash is big
+    // and a flat rug's smoke isn't nothing.
+    const [, middle, longest] = [size.x, size.y, size.z].sort((a, b) => a - b);
+    const suits = Math.max(EFFECT_LEAST, (middle! + longest!) / 2) * c.size;
+    if (c.joint !== undefined) {
+      const at = jointNow(c.joint, {
+        cls: this.classes.get(c.object)!,
+        rest: shape.jointPlaces,
+        facing: shape.jointTurns ?? new Map(),
+        turned: s.joints,
+        body: this.bodies.get(c.object) ?? null,
+        shown: bodyPose(this.world, state, c.object, s, time),
+      });
+      return { at: inScene(at ?? centre(shape.box)), size: suits, wide: 0, tall: 0 };
+    }
+    const wide = (size.x + size.z) / 4;
+    const tall = size.y / 2;
+    if (c.effect !== 'splash') return { at: inScene(centre(shape.box)), size: suits, wide, tall };
+    // Its foot: the lowest part of its box, however it's turned.
+    const { min, max } = shape.box;
+    const corners = [min.x, max.x].flatMap((x) =>
+      [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => inScene(v(x, y, z)))),
+    );
+    const at = inScene(centre(shape.box));
+    return { at: v(at.x, Math.min(...corners.map((p) => p.y)), at.z), size: suits, wide, tall };
+  }
+
   /** The camera's vertical viewing angle in turns after the last `seek`. */
   lens(): number {
     return this.state.get(CAMERA)!.lens ?? this.baseLens;
@@ -718,6 +858,7 @@ export class Timeline {
           style: 'beginAndEndGently',
         } as StageCommand;
         this.validate(c);
+        if (c.kind === 'effect') return { kind: 'naturalDuration', value: PUFF };
         if (!isAction(c)) return { kind: 'naturalDuration', value: 0 };
         const here = scenePose(state, c.object);
         const seconds = naturalLength(resolveAction(this.world, c, state, here));
@@ -1018,6 +1159,14 @@ export class Timeline {
           return { kind: 'fog', base: sky, from: sky.fog, to: c.density };
         case 'fade':
           return { kind: 'fade', from: self.fade ?? 0, to: c.to };
+        case 'effect':
+          return { kind: 'effect' };
+        case 'weather':
+          return {
+            kind: 'weather',
+            from: before.get(SCENE)!.weather ?? [],
+            to: c.weather === 'clear' ? null : { weather: c.weather, amount: c.heaviness },
+          };
         case 'sound':
           return { kind: 'sound' };
       }
@@ -1222,6 +1371,7 @@ export class Timeline {
     if (!sceneToo && (isSky ? c.object !== SCENE : c.object === SCENE))
       throw bad(isSky ? 'Only the scene has a sky, light and fog.' : `The scene can't do that.`);
     if (!isSky && !sceneToo) exists(c.object);
+    if (c.kind === 'effect' && c.object === CAMERA) throw bad("The camera can't do that.");
     if (c.kind === 'lens' && c.object !== CAMERA) throw bad('Only the camera has a lens.');
     if (
       !Number.isInteger(c.start) ||
@@ -1370,6 +1520,16 @@ export class Timeline {
       case 'fade':
         if (!(c.to >= 0 && c.to <= 1)) throw bad('A fade goes from 0 to 1.');
         break;
+      case 'effect':
+        if (!EFFECTS.includes(c.effect)) throw bad(`There's no effect called ${c.effect}.`);
+        if (c.joint !== undefined) this.checkTarget({ object: c.object, joint: c.joint });
+        if (!(Number.isFinite(c.size) && c.size > 0)) throw bad("An effect's size is above 0.");
+        if (c.colour !== undefined) colour(c.colour);
+        break;
+      case 'weather':
+        if (!WEATHERS.includes(c.weather)) throw bad(`There's no weather called ${c.weather}.`);
+        if (!(c.heaviness >= 0 && c.heaviness <= 1)) throw bad('Weather goes from 0 to 1.');
+        break;
       case 'sound':
         if (typeof c.sound !== 'string' || c.sound === '') throw bad('A sound needs its name.');
         if (c.missing && c.duration !== 0) throw bad('A missing sound takes no time.');
@@ -1502,6 +1662,8 @@ function startingState(
     paintBlend: null,
     backPaint: null,
     backPaintBlend: null,
+    effects: null,
+    weather: null,
     text: null,
     speech: null,
     vehicle: null,
@@ -1660,9 +1822,31 @@ function apply(
     case 'fade':
       s.fade = lerp(r.from, r.to, p);
       return;
+    case 'effect':
+      if (c.kind === 'effect' && t < c.start + c.duration + EFFECT_LINGERS[c.effect])
+        (s.effects ??= []).push({ seq: c.seq, since: c.start });
+      return;
+    case 'weather':
+      s.weather = changing(r.from, r.to, p);
+      return;
     case 'sound':
       return;
   }
+}
+
+/** The weather part of the way from what there was to `to`; the same weather only gets heavier. */
+function changing(
+  from: readonly WeatherOn[],
+  to: WeatherOn | null,
+  p: number,
+): readonly WeatherOn[] {
+  const kinds: WeatherKind[] = [...new Set([...from, ...(to ? [to] : [])].map((w) => w.weather))];
+  return kinds.flatMap((weather): WeatherOn[] => {
+    if (weather === 'clear') return [];
+    const was = from.find((w) => w.weather === weather)?.amount ?? 0;
+    const amount = lerp(was, to?.weather === weather ? to.amount : 0, p);
+    return amount > 0 ? [{ weather, amount }] : [];
+  });
 }
 
 function sceneTransform(state: SceneState, id: ObjectId): Transform {
@@ -1708,10 +1892,11 @@ export function hashState(state: SceneState): number {
       const s = state.get(id)!;
       if (id === SCENE) {
         const sky = s.sky;
-        if (!sky && s.fade === null) return [];
+        if (!sky && s.fade === null && s.weather === null) return [];
         const parts = sky ? [sky.atmosphere, sky.fromAbove, sky.fromBelow].map(colour) : [];
         const fade = s.fade === null ? [] : [`fade:${n(s.fade)}`];
-        return [[id, ...parts, ...(sky ? [n(sky.fog)] : []), ...fade].join('|')];
+        const weather = (s.weather ?? []).map((w) => `${w.weather}:${n(w.amount)}`);
+        return [[id, ...parts, ...(sky ? [n(sky.fog)] : []), ...fade, ...weather].join('|')];
       }
       const pose = scenePose(state, id);
       const joints = [...s.joints.entries()]
@@ -1724,6 +1909,7 @@ export function hashState(state: SceneState): number {
         s.text === null ? null : `text:${s.text}`,
         s.lens === null ? null : `lens:${n(s.lens)}`,
         s.body ? `body:${bodyHash(s.body, n)}` : null,
+        s.effects ? `effects:${s.effects.map((e) => `${e.seq}@${e.since}`).join(',')}` : null,
       ].filter((x) => x !== null);
       return [
         [

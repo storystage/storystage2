@@ -5,6 +5,7 @@
  */
 import {
   CAMERA,
+  EFFECT_LINGERS,
   IDENTITY,
   SCENE,
   StageError,
@@ -870,6 +871,37 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
         for (const wrong of [
           cmd(0, 1, { object: cat, kind: 'fade', to: 1 }),
           cmd(0, 1, { object: SCENE, kind: 'fade', to: 1.5 }),
+        ])
+          expect(() => stage.schedule([wrong])).toThrow(StageError);
+      });
+
+      it('puffs and rains, as part of the scene, for as long as it says (spec 21)', async () => {
+        const stage = await loaded();
+        const start = stage.stateHash();
+        const smoke = {
+          kind: 'effect',
+          effect: 'smoke',
+          size: 1,
+          lingers: EFFECT_LINGERS.smoke,
+        } as const;
+        stage.schedule([
+          cmd(0, 0.5, { object: cat, ...smoke, joint: head }),
+          cmd(3, 1, { object: SCENE, kind: 'weather', weather: 'rain', heaviness: 1 }),
+        ]);
+        const hash = (t: number) => {
+          stage.seek(micros(t));
+          return stage.stateHash();
+        };
+        expect(hash(2.4)).not.toBe(start);
+        expect(hash(2.5)).toBe(start);
+        expect(new Set([start, hash(3.5), hash(4)]).size).toBe(3);
+        expect(hash(5)).toBe(hash(4));
+        for (const wrong of [
+          cmd(0, 1, { object: CAMERA, ...smoke }),
+          cmd(0, 1, { object: cat, ...smoke, size: 0 }),
+          cmd(0, 1, { object: cat, ...smoke, joint: jointName('petal') }),
+          cmd(0, 1, { object: cat, kind: 'weather', weather: 'rain', heaviness: 1 }),
+          cmd(0, 1, { object: SCENE, kind: 'weather', weather: 'rain', heaviness: 2 }),
         ])
           expect(() => stage.schedule([wrong])).toThrow(StageError);
       });

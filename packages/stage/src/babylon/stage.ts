@@ -97,6 +97,7 @@ import { backdropItems, buildBackdrop, loadBackdropParts, type ShowSky } from '.
 import { EditView, type EditDrawing } from './edit-view.ts';
 import { buildFade } from './fade.ts';
 import { SceneGlow } from './glow.ts';
+import { ParticleCloud, particlePictures } from './particles.ts';
 import { MappedShadows, SHADOW, type Caster, type Shadows } from './shadows.ts';
 import { SoftPatches } from './soft-patches.ts';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
@@ -205,6 +206,8 @@ export class BabylonStage implements EditableStage {
   private glow: SceneGlow | null = null;
   /** The shadows everything casts, if anything does (WP26.3). */
   private shadows: Shadows | null = null;
+  /** The particles of effects and weather, once a command asks for any (WP26.4). */
+  private particles: ParticleCloud | null = null;
   private watches: readonly Watch[] = [];
   /** What was true at the last check, so that events fire on a change. */
   private touchingPairs = new Map<string, readonly [ObjectId, ObjectId]>();
@@ -359,6 +362,7 @@ export class BabylonStage implements EditableStage {
           showFade: this.showFade,
           glow: this.glow,
           shadows: this.shadows,
+          particles: this.particles,
           timeline: this.timeline,
           from: this.timeline.time(),
           duration: crossfade,
@@ -386,6 +390,7 @@ export class BabylonStage implements EditableStage {
       const drawn = this.offscreen ? 'standard' : this.quality;
       const glowing = [...objects.values()].filter((o) => o.glows).flatMap((o) => o.view.meshes);
       this.glow = glowing.length ? new SceneGlow(scene, new Set(glowing), drawn) : null;
+      this.particles = null;
       this.shadows =
         setup.shadows === false
           ? null
@@ -405,6 +410,7 @@ export class BabylonStage implements EditableStage {
     this.show();
     this.notice(false);
     // A newer load may drop this scene before it's ready, and then it never will be.
+    particlePictures();
     await readyOrGone(scene);
     await this.warm(scene);
   }
@@ -475,6 +481,12 @@ export class BabylonStage implements EditableStage {
 
   schedule(commands: readonly StageCommand[]): void {
     this.timeline.schedule(commands);
+    if (this.scene && !this.particles && this.timeline.hasParticles())
+      this.particles = new ParticleCloud(
+        this.scene,
+        this.offscreen ? 'standard' : this.quality,
+        this.glow,
+      );
     this.show();
   }
 
@@ -657,8 +669,8 @@ export class BabylonStage implements EditableStage {
         // The scene's own picture: no handles, and nothing of a scene fading out over it.
         if (this.editView) this.editView.showing = false;
         if (this.leaving) this.leaving.layer.isEnabled = false;
-        const { glow, shadows, timeline } = this;
-        drawInto(target, scene, this.camera!, { glow, shadows, timeline });
+        const { glow, shadows, particles, timeline } = this;
+        drawInto(target, scene, this.camera!, { glow, shadows, particles, timeline });
         // WebGPU only records the drawing here, and writes the bones at once: sent later, it
         // would draw the bones put back below (S1 found it, 22 Dec 2026).
         this.engine.flushFramebuffer();
@@ -842,13 +854,15 @@ export class BabylonStage implements EditableStage {
     if (leaving?.camera) drawInto(leaving.target, leaving.scene, leaving.camera, leaving);
   }
 
-  /** Before the canvas is drawn: halos kept round, and shadows where the camera looks. */
+  /** Before the canvas is drawn: halos kept round, and shadows and particles for the camera. */
   private readyEffects(): void {
     const width = this.engine.getRenderWidth();
     const height = this.engine.getRenderHeight();
     this.glow?.shape(width, height);
     const camera = this.scene?.activeCamera as FreeCamera | null | undefined;
-    if (camera) this.shadows?.fit(this.timeline, camera, width, height);
+    if (!camera) return;
+    this.shadows?.fit(this.timeline, camera, width, height);
+    this.particles?.fit(this.timeline, camera, width, height);
   }
 
   /** Copies the timeline's state onto the scene. */
@@ -1621,6 +1635,7 @@ interface Leaving extends Showing {
   readonly target: RenderTargetTexture;
   readonly glow: SceneGlow | null;
   readonly shadows: Shadows | null;
+  readonly particles: ParticleCloud | null;
   readonly layer: Layer;
 }
 
@@ -1707,13 +1722,19 @@ function drawInto(
   target: RenderTargetTexture,
   scene: Scene,
   camera: FreeCamera,
-  { glow, shadows, timeline }: Pick<Leaving, 'glow' | 'shadows' | 'timeline'>,
+  {
+    glow,
+    shadows,
+    particles,
+    timeline,
+  }: Pick<Leaving, 'glow' | 'shadows' | 'particles' | 'timeline'>,
 ): void {
   const view = scene.activeCamera;
   scene.activeCamera = camera;
   camera.outputRenderTarget = target;
   glow?.shape(target.getRenderWidth(), target.getRenderHeight());
   shadows?.fit(timeline, camera, target.getRenderWidth(), target.getRenderHeight());
+  particles?.fit(timeline, camera, target.getRenderWidth(), target.getRenderHeight());
   try {
     scene.render();
   } finally {

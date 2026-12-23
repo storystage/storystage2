@@ -57,6 +57,15 @@ Call `resize()` when the canvas changes size. Clicks and keys on the canvas reac
 - `low` has no map: it draws a soft dark patch on the ground under each object, smaller and fainter as it rises, gone at 6 m.
 - **What it costs:** everything that casts is drawn a second time, into the map. It hasn't been timed on a reference device.
 
+**Particles and weather (26.4; `particles.ts`, `joint-places.ts`, `babylon/particles.ts`).** The `effect` command gives out particles from an object or a joint, and `weather` fills the air round the camera. `particles.ts` works out every particle from its effect's seed, its number and the time, never by stepping, so any frame can be gone straight to.
+
+- `Timeline.effects()` and `weather()` say what's on at the time sought. A stream asks where its object was as each particle began (`sourceOf`, kept until a command changes it), so it leaves a trail.
+- `ParticleCloud.fit` puts the particles in order for the camera and size about to be drawn. Each way of drawing calls it: the canvas, a picture, and a crossfade's old scene.
+- They're one mesh, drawn once for each particle, with a shader written for WebGL2 and for WebGPU. A particle's sixteen numbers go where Babylon.js keeps an instance's matrix. Each says how far it covers what's behind it and how far it adds light to it, so smoke and sparks are one drawing.
+- Smoke is taken to be a little nearer than it is, so that its flat squares don't cut through a character with a hard edge.
+- At `low` it draws every fourth particle, larger.
+- The mesh is made when a command first asks for particles: a scene without any draws as it did before.
+
 **Budget.** `stage.measure()` counts the triangles the loaded scene draws, against Backstage's scene budget (`SCENE_BUDGET`, WP3.9). The budget is provisional until the reference devices have been measured (#6).
 
 ## Character machinery (5.8)
