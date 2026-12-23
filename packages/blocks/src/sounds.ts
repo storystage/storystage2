@@ -13,12 +13,12 @@ import type * as Blockly from 'blockly/core';
 import { splitWords, word, type CascadeOptions } from '@storystage/story-api/editing';
 
 /**
- * The film's sounds and their words, the shelf's picker, and the objects' joints and their words,
- * as the editing model's options give them.
+ * The film's sounds and their words, the shelf's picker, the objects' joints and their words, and
+ * the moves' pictures, as the editing model's options give them.
  */
 export type FilmSoundWords = Pick<
   CascadeOptions,
-  'references' | 'referenceWord' | 'pickReference' | 'jointsOf' | 'jointWord'
+  'references' | 'referenceWord' | 'pickReference' | 'jointsOf' | 'jointWord' | 'pictureOf'
 >;
 
 const FILM_SOUNDS = new WeakMap<Blockly.Workspace, FilmSoundWords>();

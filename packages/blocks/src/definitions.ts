@@ -9,6 +9,7 @@ import type { EnumName, TypeName } from '@storystage/story-api';
 import type { Extra } from './mapping.ts';
 import { styleOf } from './renderer.ts';
 import { keyChoices } from './keys.ts';
+import { ChoiceField } from './pictures.ts';
 import { jointChoices, soundChoices, soundPicker } from './sounds.ts';
 import {
   ENTRY_NAMES,
@@ -148,7 +149,7 @@ function build(block: StoryBlock, shape: Shape) {
       }
       case 'choice': {
         // A key offers only the keys its listener is for (spec 02, 6a).
-        const f = new Blockly.FieldDropdown(
+        const f = new ChoiceField(
           block.type === enumType('Key') ? keyChoices(part.options) : part.options,
         );
         f.name = part.field;
