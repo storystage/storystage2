@@ -143,7 +143,8 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 
 **Every release that adds blocks raises the production format's version.** S6 ran a film with a new block in an older build. With the version left alone, it opens and then refuses every edit. With it raised, it opens read-only, plays up to the first block the build doesn't know, and stops there with "Something went wrong inside StoryStage". Nothing more is built for this (the owner, 23 Dec). 0.14.0's `doMove` came without a raise, so 1.12.0 marks it.
 
-- 1.12.0 (built): the scene's `shadows`. Then one version for each release in section 7.
+- 1.12.0 (built): the scene's `shadows`.
+- 1.13.0 (built): 0.15.0's blocks. Then one version for each later release in section 7.
 - No film needs its contents changed.
 - A film with a `Light` can't be opened by an older build at all, because the build doesn't know the class. The owner accepted this on 23 Dec.
 
