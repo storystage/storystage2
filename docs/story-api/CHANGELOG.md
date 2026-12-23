@@ -2,6 +2,16 @@
 
 Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
+## 0.15.0
+
+23 December 2026. Two blocks, three details and two value types added, so a minor version. The owner's choices of 22 and 23 December for stage effects.
+
+- `makeEffect(effect)` on `Model` and `Joint`, "make smoke": a `ParticleEffect`, which is `smoke`, `sparkles`, `snow`, `embers`, `splash` or `bubbles`. It comes from the middle of the object (its foot, for a splash) or from the joint. The block takes about half a second; what it gave out drifts on for up to 2 seconds more, and a scene that ends by itself waits for that.
+- Its details are `effectSize` ("how big"; 1 unless set), `effectColor` ("colour"; the effect's own unless set) and `keepGoingFor`, which makes a stream for that many seconds in place of one puff.
+- `setWeather(weather)` on `Scene`, "change the weather to rain": a `Weather`, which is `clear`, `rain`, `snow`, `embers`, `sparkles` or `bubbles`. There's one weather at a time; `clear` ends it. The weather that was thins out as the new one comes in, over the `duration`.
+- `heaviness` on `setWeather` ("how heavy"), from 0 to 1; 0.5 unless set.
+- The stage's `effect` and `weather` commands run them.
+
 ## 0.14.1
 
 23 December 2026. Words only, so a patch version.

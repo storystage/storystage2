@@ -206,6 +206,8 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 | `JointChain` | neck, tail | StoryStage |
 | `Way` | usual, briskly, slowly, sneaking, crawling, backwards, sidewaysLeft, sidewaysRight | StoryStage |
 | `BodyMove` | jump, longJump, dodgeForward, dodgeBackward, dodgeLeft, dodgeRight, pushUps, sitUps, chop, dig, hammer, pickaxe, saw, workA, workB, workC, fishingCast, fishingWait, fishingBite, fishingTug, fishingReel, fishingStruggle, fishingCatch, appearFromAir, appearFromGround, throw, useItem, holdA, holdB, holdC | StoryStage |
+| `ParticleEffect` | smoke, sparkles, snow, embers, splash, bubbles | StoryStage |
+| `Weather` | clear, rain, snow, embers, sparkles, bubbles | StoryStage |
 <!-- /catalog:values -->
 
 - **Names** are Alice's constants in camel case, as `ANIMATION_STYLES` already are: `IN_FRONT_OF` is `inFrontOf`. **S2:** in the AST an `enum` node is `{type: 'MoveDirection', value: 'forward'}`. There's no type called `Direction`, because Alice has three, and they differ.
@@ -241,6 +243,9 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 | `multipleEventPolicy` | `MultipleEventPolicy` | `ignore` | — | if it happens again while running |
 | `way` | `Way` | `usual` | — | how |
 | `keepGoingFor` | `Number` | once | positive | keep going for |
+| `effectSize` | `Number` | `1` | positive | how big |
+| `effectColor` | `Color` | the effect’s own | — | colour |
+| `heaviness` | `Number` | `0.5` | portion | how heavy |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /catalog:details -->
@@ -352,12 +357,15 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 <!-- catalog:added -->
 | Class | Block | Parameters | Details | Task | On screen | Runs |
 | --- | --- | --- | --- | --- | --- | --- |
+| `Scene` | `setWeather` | `weather: Weather` | `duration`, `animationStyle`, `heaviness` | 26.4 | change the weather to {weather} | `command:weather` |
 | `Scene` | `goToScene` | `scene: SceneId` | — | 4.4 | go to {scene} | `runtime` |
 | `Scene` | `fadeToBlack` | — | `duration` | 4.4 | fade to black | `runtime` |
 | `Scene` | `crossfade` | `scene: SceneId` | `duration` | 4.4 | crossfade to {scene} | `runtime` |
 | `Scene` | `getRandomWholeNumber` | `a: WholeNumber`, `b: WholeNumber` | — | 4.10 | random whole number from {a} to {b} | `runtime` |
 | `Camera` | `frameShot` | `shot: ShotType`, `targets: Thing[]` | `duration`, `animationStyle` | 4.10 | frame a {shot} of {targets} | `command:shot` |
+| `Joint` | `makeEffect` | `effect: ParticleEffect` | `effectSize`, `effectColor`, `keepGoingFor` | 26.4 | make {effect} | `command:effect` |
 | `Model` | `speakLine` | `text: Text` | `duration`, `line` | 4.4 | speak line {text} | `command:say` |
+| `Model` | `makeEffect` | `effect: ParticleEffect` | `effectSize`, `effectColor`, `keepGoingFor` | 26.4 | make {effect} | `command:effect` |
 | `JointedModel` | `playAnimation` | `clip: AnimationClip` | — | 4.6 | play animation {clip} | `command:clip` |
 | `Biped` | `walkTo` | `target: Thing` | `way` | 4.5 | walk to {target} | `command:walk` |
 | `Biped` | `runTo` | `target: Thing` | `way` | 4.5 | run to {target} | `command:walk` |
@@ -489,6 +497,7 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Scene.setFromBelowLightColor` | — | Sky Atmosphere and Directional Light settings |
 | `Scene.getFogDensity` | — | Exponential Height Fog |
 | `Scene.setFogDensity` | — | Exponential Height Fog |
+| `Scene.setWeather` | — | A Niagara system around the camera |
 | `Scene.goToScene` | — | Open Level, or level streaming |
 | `Scene.fadeToBlack` | — | Fade track in Sequencer |
 | `Scene.crossfade` | — | Shot blend in Sequencer |
@@ -504,6 +513,7 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Joint.getWidth` | — | Get Component Bounds |
 | `Joint.getHeight` | — | Get Component Bounds |
 | `Joint.getDepth` | — | Get Component Bounds |
+| `Joint.makeEffect` | — | Spawn a Niagara system |
 | `Model.getPaint` | — | Dynamic material instance parameter |
 | `Model.setPaint` | — | Dynamic material instance parameter |
 | `Model.getOpacity` | — | Dynamic material instance parameter |
@@ -521,6 +531,7 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Model.say` | `speech` | A UI widget; there is no built-in speech bubble |
 | `Model.think` | — | A UI widget; there is no built-in speech bubble |
 | `Model.speakLine` | `speech` | Audio with lip-sync tools |
+| `Model.makeEffect` | — | Spawn a Niagara system |
 | `JointedModel.getJoint` | — | Get Socket Transform |
 | `JointedModel.getJointChain` | — | Get Bone Names, filtered |
 | `JointedModel.straightenOutJoints` | — | Reset the Control Rig pose |

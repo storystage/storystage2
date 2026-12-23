@@ -42,11 +42,12 @@ For the object the learner has chosen (a scene object, a joint, or the scene its
     | Actions | ride on | `setVehicle` |
     | Actions | timing | `delay` |
     | Actions | sound | `playAudio` |
-    | Actions | sky and light | `setAtmosphereColor`, `setFromAboveLightColor`, `setFromBelowLightColor`, `setFogDensity` |
+    | Actions | sky and light | `setAtmosphereColor`, `setFromAboveLightColor`, `setFromBelowLightColor`, `setFogDensity`, `setWeather` |
+    | Actions | special effects | `makeEffect` |
     | Actions | camera | `setVerticalViewingAngle`, `frameShot` |
     | Actions | words | `setValue` |
     | Actions | scenes | `goToScene`, `fadeToBlack`, `crossfade` |
-    | Actions | body | `straightenOutJoints`, `foldWings`, `spreadWings`, `playAnimation`, `gesture`, `showExpression`, `lookAt` |
+    | Actions | body | `straightenOutJoints`, `foldWings`, `spreadWings`, `playAnimation`, `doMove`, `gesture`, `showExpression`, `lookAt` |
     | Actions | moving about | `walkTo`, `runTo`, `sitOn`, `standUp`, `lieDown`, `fall`, `enterFrom`, `exitTo` |
     | Actions | hands | `touch`, `reachFor`, `pickUp`, `putDown` |
     | Questions | joints | `getJoint`, `getJointChain` |
