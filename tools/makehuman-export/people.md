@@ -113,6 +113,12 @@ The CC0 system pack is small, so some people StoryStage should show can't be mad
 | 37 | George | 80 | average | Caucasian 100% | old_caucasian_male | short02, tinted white | blue | male_elegantsuit01, brown suit, shoes03, hearing aids (beige, made) | an older man of 80 with short white hair and hearing aids, in a brown suit and striped tie |
 | 38 | Ivy | 1 | average | Caucasian 100% | young_caucasian_female | ponytail01, tinted fair | blue | male_worksuit01 (mustard), shoes01 | a girl of 1 with a short blonde ponytail, in blue dungarees and a yellow T-shirt |
 | 39 | Rose | 1 | average | Caucasian 100% | young_caucasian_female | ponytail01, tinted fair | blue | male_worksuit01 (rose), shoes01 | a girl of 1 with a short blonde ponytail, in blue dungarees and a pink T-shirt |
+| 40 | Freya | 18 | taller | Caucasian 100% | young_caucasian_female | braid01, tinted fair | blue | female_elegantsuit01 (lilac, flowers), skirt to the ankle, shoes02 | a young woman of 18 with a blonde braid, in a long lilac flowered dress |
+| 41 | Erin | 17 | taller | Caucasian 100% | young_caucasian_female | long01, tinted fair | blue | female_elegantsuit01 (rose, plain), skirt to the ankle, shoes06 | a girl of 17 with long blonde hair, in a long pink dress |
+| 42 | Orla | 11 | average | Caucasian 100% | young_caucasian_female | bob01, tinted fair | blue | female_elegantsuit01 (coral, plain), skirt to the ankle, shoes04 | a girl of 11 with a blonde bob, in a long orange dress |
+| 43 | Freya (brown) | 18 | taller | Caucasian 100% | young_caucasian_female | braid01 | blue | female_elegantsuit01 (lilac, flowers), skirt to the ankle, shoes02 | a young woman of 18 with a brown braid, in a long lilac flowered dress |
+| 44 | Erin (brown) | 17 | taller | Caucasian 100% | young_caucasian_female | long01 | blue | female_elegantsuit01 (rose, plain), skirt to the ankle, shoes06 | a girl of 17 with long brown hair, in a long pink dress |
+| 45 | Orla (brown) | 11 | average | Caucasian 100% | young_caucasian_female | bob01 | blue | female_elegantsuit01 (coral, plain), skirt to the ankle, shoes04 | a girl of 11 with a brown bob, in a long orange dress |
 
 <!-- /people -->
 

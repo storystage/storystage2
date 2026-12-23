@@ -1021,5 +1021,242 @@
     "clothes": ["male_worksuit01"],
     "clothesColour": "rose",
     "shoes": "shoes01"
+  },
+  {
+    "id": "p40",
+    "name": "Freya",
+    "description": "a young woman of 18 with a blonde braid, in a long lilac flowered dress",
+    "ageYears": 18,
+    "gender": 0.1,
+    "build": {
+      "weight": 0.5,
+      "muscle": 0.5,
+      "height": 0.75,
+      "proportions": 0.5
+    },
+    "ancestry": {
+      "african": 0,
+      "asian": 0,
+      "caucasian": 1
+    },
+    "eyes": "blue",
+    "hair": "braid01",
+    "hairTint": "fair",
+    "face": {
+      "head-round": 0.16,
+      "l-cheek-volume-incr": 0.11,
+      "r-cheek-volume-incr": 0.11,
+      "l-eye-scale-incr": 0.18,
+      "r-eye-scale-incr": 0.18,
+      "nose-scale-horiz-decr": 0.09,
+      "nose-volume-decr": 0.14,
+      "mouth-scale-horiz-decr": 0.09,
+      "mouth-upperlip-volume-incr": 0.09,
+      "mouth-lowerlip-volume-incr": 0.09,
+      "mouth-cupidsbow-incr": 0.23
+    },
+    "eyebrows": "eyebrow001",
+    "clothes": ["female_elegantsuit01"],
+    "clothesColour": "lilac",
+    "pattern": "flowers",
+    "skirtLength": "ankle",
+    "shoes": "shoes02"
+  },
+  {
+    "id": "p41",
+    "name": "Erin",
+    "description": "a girl of 17 with long blonde hair, in a long pink dress",
+    "ageYears": 17,
+    "gender": 0.1,
+    "build": {
+      "weight": 0.5,
+      "muscle": 0.5,
+      "height": 0.72,
+      "proportions": 0.5
+    },
+    "ancestry": {
+      "african": 0,
+      "asian": 0,
+      "caucasian": 1
+    },
+    "eyes": "blue",
+    "hair": "long01",
+    "hairTint": "fair",
+    "face": {
+      "head-round": 0.16,
+      "l-cheek-volume-incr": 0.11,
+      "r-cheek-volume-incr": 0.11,
+      "l-eye-scale-incr": 0.18,
+      "r-eye-scale-incr": 0.18,
+      "nose-scale-horiz-decr": 0.09,
+      "nose-volume-decr": 0.14,
+      "mouth-scale-horiz-decr": 0.09,
+      "mouth-upperlip-volume-incr": 0.09,
+      "mouth-lowerlip-volume-incr": 0.09,
+      "mouth-cupidsbow-incr": 0.23
+    },
+    "eyebrows": "eyebrow001",
+    "clothes": ["female_elegantsuit01"],
+    "clothesColour": "rose",
+    "pattern": "plain",
+    "skirtLength": "ankle",
+    "shoes": "shoes06"
+  },
+  {
+    "id": "p42",
+    "name": "Orla",
+    "description": "a girl of 11 with a blonde bob, in a long orange dress",
+    "ageYears": 11,
+    "gender": 0.1,
+    "build": {
+      "weight": 0.45,
+      "muscle": 0.5,
+      "height": 0.6,
+      "proportions": 0.5
+    },
+    "ancestry": {
+      "african": 0,
+      "asian": 0,
+      "caucasian": 1
+    },
+    "eyes": "blue",
+    "hair": "bob01",
+    "hairTint": "fair",
+    "face": {
+      "head-round": 0.21,
+      "l-cheek-volume-incr": 0.15,
+      "r-cheek-volume-incr": 0.15,
+      "l-eye-scale-incr": 0.24,
+      "r-eye-scale-incr": 0.24,
+      "nose-scale-horiz-decr": 0.12,
+      "nose-volume-decr": 0.18,
+      "mouth-scale-horiz-decr": 0.12,
+      "mouth-upperlip-volume-incr": 0.12,
+      "mouth-lowerlip-volume-incr": 0.12,
+      "mouth-cupidsbow-incr": 0.3
+    },
+    "eyebrows": "eyebrow001",
+    "clothes": ["female_elegantsuit01"],
+    "clothesColour": "coral",
+    "pattern": "plain",
+    "skirtLength": "ankle",
+    "shoes": "shoes04"
+  },
+  {
+    "id": "p43",
+    "name": "Freya (brown)",
+    "description": "a young woman of 18 with a brown braid, in a long lilac flowered dress",
+    "ageYears": 18,
+    "gender": 0.1,
+    "build": {
+      "weight": 0.5,
+      "muscle": 0.5,
+      "height": 0.75,
+      "proportions": 0.5
+    },
+    "ancestry": {
+      "african": 0,
+      "asian": 0,
+      "caucasian": 1
+    },
+    "eyes": "blue",
+    "hair": "braid01",
+    "face": {
+      "head-round": 0.16,
+      "l-cheek-volume-incr": 0.11,
+      "r-cheek-volume-incr": 0.11,
+      "l-eye-scale-incr": 0.18,
+      "r-eye-scale-incr": 0.18,
+      "nose-scale-horiz-decr": 0.09,
+      "nose-volume-decr": 0.14,
+      "mouth-scale-horiz-decr": 0.09,
+      "mouth-upperlip-volume-incr": 0.09,
+      "mouth-lowerlip-volume-incr": 0.09,
+      "mouth-cupidsbow-incr": 0.23
+    },
+    "eyebrows": "eyebrow001",
+    "clothes": ["female_elegantsuit01"],
+    "clothesColour": "lilac",
+    "pattern": "flowers",
+    "skirtLength": "ankle",
+    "shoes": "shoes02"
+  },
+  {
+    "id": "p44",
+    "name": "Erin (brown)",
+    "description": "a girl of 17 with long brown hair, in a long pink dress",
+    "ageYears": 17,
+    "gender": 0.1,
+    "build": {
+      "weight": 0.5,
+      "muscle": 0.5,
+      "height": 0.72,
+      "proportions": 0.5
+    },
+    "ancestry": {
+      "african": 0,
+      "asian": 0,
+      "caucasian": 1
+    },
+    "eyes": "blue",
+    "hair": "long01",
+    "face": {
+      "head-round": 0.16,
+      "l-cheek-volume-incr": 0.11,
+      "r-cheek-volume-incr": 0.11,
+      "l-eye-scale-incr": 0.18,
+      "r-eye-scale-incr": 0.18,
+      "nose-scale-horiz-decr": 0.09,
+      "nose-volume-decr": 0.14,
+      "mouth-scale-horiz-decr": 0.09,
+      "mouth-upperlip-volume-incr": 0.09,
+      "mouth-lowerlip-volume-incr": 0.09,
+      "mouth-cupidsbow-incr": 0.23
+    },
+    "eyebrows": "eyebrow001",
+    "clothes": ["female_elegantsuit01"],
+    "clothesColour": "rose",
+    "pattern": "plain",
+    "skirtLength": "ankle",
+    "shoes": "shoes06"
+  },
+  {
+    "id": "p45",
+    "name": "Orla (brown)",
+    "description": "a girl of 11 with a brown bob, in a long orange dress",
+    "ageYears": 11,
+    "gender": 0.1,
+    "build": {
+      "weight": 0.45,
+      "muscle": 0.5,
+      "height": 0.6,
+      "proportions": 0.5
+    },
+    "ancestry": {
+      "african": 0,
+      "asian": 0,
+      "caucasian": 1
+    },
+    "eyes": "blue",
+    "hair": "bob01",
+    "face": {
+      "head-round": 0.21,
+      "l-cheek-volume-incr": 0.15,
+      "r-cheek-volume-incr": 0.15,
+      "l-eye-scale-incr": 0.24,
+      "r-eye-scale-incr": 0.24,
+      "nose-scale-horiz-decr": 0.12,
+      "nose-volume-decr": 0.18,
+      "mouth-scale-horiz-decr": 0.12,
+      "mouth-upperlip-volume-incr": 0.12,
+      "mouth-lowerlip-volume-incr": 0.12,
+      "mouth-cupidsbow-incr": 0.3
+    },
+    "eyebrows": "eyebrow001",
+    "clothes": ["female_elegantsuit01"],
+    "clothesColour": "coral",
+    "pattern": "plain",
+    "skirtLength": "ankle",
+    "shoes": "shoes04"
   }
 ]
