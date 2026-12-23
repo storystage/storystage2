@@ -1,6 +1,6 @@
 # Story starters
 
-The six story starters (workplan 16.10, decisions 0080 and 0081), built from Backstage with the production's own steps and the Story API's real blocks. New film offers them, bundled with the app (S5, WP16e), and storystage.org's Resources page offers each file to download.
+The six story starters (workplan 16.10, decisions 0080 and 0081), built from Backstage with the production's own steps and the Story API's real blocks. New film offers them, bundled with the app (S5, WP16e). storystage.org's Resources page describes them, but doesn't offer the files (0081, changed 23 Dec 2026).
 
 | Starter | Who builds it |
 |---|---|
