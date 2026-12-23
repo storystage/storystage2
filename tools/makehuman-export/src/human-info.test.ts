@@ -116,10 +116,23 @@ describe('sourceList', () => {
     readFileSync(fileURLToPath(new URL('../people.json', import.meta.url)), 'utf8'),
   ) as Person[];
 
+  it("names the author of CC BY clothes in the wearer's credit, and nobody else changes", () => {
+    const file = fileURLToPath(new URL('../people.json', import.meta.url));
+    const list = sourceList(JSON.parse(readFileSync(file, 'utf8')) as Person[]);
+    const credited = list.items.filter((i) => i.licence !== 'CC0-1.0');
+    expect(credited.map((i) => [i.id, i.licence, i.credit])).toEqual([
+      [
+        'makehuman/Biped/p43',
+        'CC-BY-4.0',
+        'Sorcerer, made with MakeHuman; wizard robe and wizard hat by MaciekG (CC BY 4.0), via MakeHuman Community',
+      ],
+    ]);
+  });
+
   it('makes a valid Backstage source list of generated models', () => {
     const list = sourceList(people);
     expect(validateSources(list).ok).toBe(true);
-    expect(list.items).toHaveLength(42);
+    expect(list.items).toHaveLength(43);
     expect(list.items[25]).toMatchObject({
       id: 'makehuman/Biped/p26',
       displayName: 'Margaret',

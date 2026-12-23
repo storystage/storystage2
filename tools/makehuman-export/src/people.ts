@@ -70,6 +70,28 @@ export const GLASSES = [
 ] as const;
 
 /**
+ * The community's CC BY clothes that a person may wear, kept in backstage-assets
+ * (`originals/makehuman`, whose README gives each one's pack and licence). Whoever wears one is
+ * CC BY too, and their credit names its author (the sorcerer; owner, 23 Dec 2026).
+ */
+export const CREDITED_CLOTHES = {
+  maciekg_wizard_robe: { kind: 'clothes', title: 'wizard robe', by: 'MaciekG' },
+  maciekg_wizard_hat: { kind: 'hat', title: 'wizard hat', by: 'MaciekG' },
+} as const;
+export type CreditedClothes = keyof typeof CREDITED_CLOTHES;
+export const ROBE = 'maciekg_wizard_robe';
+const credited = (name: unknown, kind: 'clothes' | 'hat'): boolean =>
+  typeof name === 'string' &&
+  Object.hasOwn(CREDITED_CLOTHES, name) &&
+  CREDITED_CLOTHES[name as CreditedClothes].kind === kind;
+
+/** The credited clothes a person wears, in the order they're put on. */
+export const creditedClothes = (p: Pick<Person, 'clothes' | 'hat'>) =>
+  [...p.clothes, ...(p.hat ? [p.hat] : [])]
+    .filter((c): c is CreditedClothes => Object.hasOwn(CREDITED_CLOTHES, c))
+    .map((c) => CREDITED_CLOTHES[c]);
+
+/**
  * Outfits in the pack that nobody wears (owner, 1 Nov 2026): the crop top and the short denim
  * shorts don't suit a tool for 6 to 13-year-olds, and the rest carry MakeHuman's logo.
  */
@@ -100,6 +122,7 @@ export const CLOTHES_COLOURS = {
   lilac: [0.66, 0.55, 0.82],
   mustard: [0.85, 0.66, 0.2],
   plum: [0.52, 0.27, 0.5],
+  purple: [0.31, 0.15, 0.52],
   rose: [0.85, 0.5, 0.6],
   rust: [0.7, 0.36, 0.2],
   teal: [0.16, 0.56, 0.58],
@@ -390,7 +413,8 @@ export function validatePeople(people: readonly Person[]): Result {
     if (!Array.isArray(p.clothes) || p.clothes.length === 0) e('needs clothes.');
     else
       for (const c of p.clothes)
-        if (!has(SYSTEM_ASSETS.clothes, c)) e(`clothes: "${c}" is not in the system pack.`);
+        if (credited(c, 'clothes')) continue;
+        else if (!has(SYSTEM_ASSETS.clothes, c)) e(`clothes: "${c}" is not in the system pack.`);
         else if (has(RETIRED_CLOTHES, c)) e(`clothes: "${c}" is retired.`);
     if (p.clothesColour !== undefined && !(p.clothesColour in CLOTHES_COLOURS))
       e(`clothesColour must be one of ${Object.keys(CLOTHES_COLOURS).join(', ')}.`);
@@ -423,7 +447,11 @@ export function validatePeople(people: readonly Person[]): Result {
       e('underTop needs the blouse, female_elegantsuit01.');
     if (!has(SYSTEM_ASSETS.shoes, p.shoes))
       e(`shoes must be one of ${SYSTEM_ASSETS.shoes.join(', ')}.`);
-    if (p.hat !== undefined && !has(SYSTEM_ASSETS.hats, p.hat))
+    if (p.clothes?.includes(ROBE) && (p.clothesColour === undefined || p.pattern !== undefined))
+      e('the robe needs a clothesColour, and takes no pattern: its own picture is a test grid.');
+    if (credited(p.hat, 'hat') && !p.clothes?.includes(ROBE))
+      e('the wizard hat goes with the robe, whose colour it takes.');
+    else if (p.hat !== undefined && !has(SYSTEM_ASSETS.hats, p.hat) && !credited(p.hat, 'hat'))
       e(`hat must be one of ${SYSTEM_ASSETS.hats.join(', ')}.`);
     if (p.glasses !== undefined && !has(GLASSES, p.glasses))
       e(`glasses must be one of ${GLASSES.join(', ')}.`);

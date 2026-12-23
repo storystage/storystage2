@@ -141,7 +141,7 @@ describe('hairTint', () => {
     expect(tinted).toEqual(
       people.filter((p) => p.ageYears >= 65 && p.hair !== null).map((p) => p.name),
     );
-    expect(tinted).toEqual(['Margaret', 'Lin', 'Ravi', 'Eileen', 'George']);
+    expect(tinted).toEqual(['Margaret', 'Lin', 'Ravi', 'Eileen', 'George', 'Sorcerer']);
   });
 });
 
@@ -217,6 +217,24 @@ describe('a dress for a child (the sisters, 23 Dec 2026)', () => {
     ])
       expect(new Set(sisters.map(of)).size).toBe(3);
     expect(sisters.find((p) => p.ageYears < 12)!.cupsize).toBe(0);
+  });
+});
+
+describe("the wizard's robe and hat", () => {
+  const robe = { clothes: ['maciekg_wizard_robe'], clothesColour: 'purple' } as const;
+  const ok = (over: Partial<Person>) => validatePeople([person(over)]).ok;
+
+  it('takes the robe in a colour, alone or with its hat', () => {
+    expect(ok(robe)).toBe(true);
+    expect(ok({ ...robe, hat: 'maciekg_wizard_hat' })).toBe(true);
+    expect(ok({ clothes: ['maciekg_wizard_robe'] })).toBe(false);
+    expect(ok({ ...robe, pattern: 'dots' })).toBe(false);
+  });
+
+  it('takes the hat only with the robe, and neither in the other one’s place', () => {
+    expect(ok({ hat: 'maciekg_wizard_hat' })).toBe(false);
+    expect(ok({ ...robe, hat: 'maciekg_wizard_robe' })).toBe(false);
+    expect(ok({ ...robe, clothes: ['maciekg_wizard_hat'] })).toBe(false);
   });
 });
 
@@ -341,10 +359,10 @@ describe('people.json', () => {
   const file = fileURLToPath(new URL('../people.json', import.meta.url));
   const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
 
-  it('is valid, with 42 people', () => {
+  it('is valid, with 43 people', () => {
     const r = validatePeople(people);
     expect(r.ok ? [] : r.errors).toEqual([]);
-    expect(people).toHaveLength(42);
+    expect(people).toHaveLength(43);
   });
 
   it('spans children, teenagers, adults and older people', () => {

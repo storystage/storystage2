@@ -9,7 +9,9 @@
 import {
   ageToMacro,
   CLOTHES_COLOURS,
+  creditedClothes,
   PIECE_COLOURS,
+  ROBE,
   skinFor,
   straightHem,
   SUIT_COLOURS,
@@ -75,6 +77,10 @@ export interface HumanInfo {
     readonly straightHem: boolean;
     /** Whether the skirt goes to the ankle. */
     readonly longSkirt: boolean;
+    /** Whether they wear the wizard's robe, which is dyed `clothesColour` with a gold hem. */
+    readonly robe: boolean;
+    /** The hat; the wizard's is dyed to match the robe. */
+    readonly hat: string | null;
     /** The colour of a top to make under the blouse, or null for none. */
     readonly underTop: readonly [number, number, number] | null;
     /** The glasses, whose lenses stay clear (`make_people.py` exports them as glTF's MASK). */
@@ -137,6 +143,8 @@ export function humanInfo(p: Person): HumanInfo {
       pattern: p.pattern ?? null,
       straightHem: straightHem(p),
       longSkirt: p.skirtLength === 'ankle',
+      robe: p.clothes[0] === ROBE,
+      hat: p.hat ?? null,
       underTop: p.underTop ? PIECE_COLOURS[p.underTop] : null,
       glasses: p.glasses ?? null,
       headwear: p.headwear
@@ -153,6 +161,21 @@ const MAKEHUMAN_LICENCE_PAGE =
 const ageGroup = (years: number) =>
   years <= 12 ? 'children' : years <= 17 ? 'teenagers' : years <= 64 ? 'adults' : 'older people';
 
+/** CC0, unless they wear someone's CC BY clothes: then CC BY, with the clothes' author named. */
+function licenceAndCredit(p: Person) {
+  const worn = creditedClothes(p);
+  if (worn.length === 0)
+    return { licence: 'CC0-1.0', credit: `${p.name}, made with MakeHuman (CC0)` };
+  const by = [...new Set(worn.map((w) => w.by))].map((author) => {
+    const theirs = worn.filter((w) => w.by === author).map((w) => w.title);
+    return `${theirs.join(' and ')} by ${author}`;
+  });
+  return {
+    licence: 'CC-BY-4.0',
+    credit: `${p.name}, made with MakeHuman; ${by.join('; ')} (CC BY 4.0), via MakeHuman Community`,
+  };
+}
+
 /** The people as a Backstage source list. The models are made in CI, not fetched. */
 export function sourceList(people: readonly Person[]) {
   return {
@@ -164,8 +187,7 @@ export function sourceList(people: readonly Person[]) {
       section: 'cast',
       themes: ['everyday', ageGroup(p.ageYears)],
       description: p.description,
-      licence: 'CC0-1.0',
-      credit: `${p.name}, made with MakeHuman (CC0)`,
+      ...licenceAndCredit(p),
       page: MAKEHUMAN_LICENCE_PAGE,
       fetch: { generated: `makehuman/${p.id}.glb` },
     })),
