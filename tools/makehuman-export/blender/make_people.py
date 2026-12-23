@@ -541,7 +541,7 @@ def hide_legs(body, rig):
     bm.from_mesh(body.data)
     bone = main_bones(body, rig, bm)
     ankle, knee = bone_z(rig, body, "foot_l"), bone_z(rig, body, "calf_l")
-    shin = ankle + 0.35 * (knee - ankle)
+    shin = ankle + 0.24 * (knee - ankle)
     hidden = [
         f
         for f in bm.faces
