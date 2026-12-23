@@ -34,6 +34,11 @@ export interface Region {
   readonly width: number;
   readonly height: number;
   readonly depth: number;
+  /**
+   * The most a pixel should be, in metres. It grows smoothly with what the map has to cover, where
+   * the map's own pixels grow in steps, so an edge as soft as this never jumps.
+   */
+  readonly pixel: number;
 }
 
 /** The first of the map's sizes that's at least `size`. */
@@ -76,7 +81,7 @@ export function fitShadow(
       size *= STEP;
       middle = Math.round((low + high) / 2 / (size / pixels)) * (size / pixels);
     }
-    return { size, middle };
+    return { size, middle, pixel: (Math.max(LEAST, high - low) * STEP) / pixels };
   };
   const x = fit(across);
   const y = fit(upward);
@@ -84,7 +89,7 @@ export function fitShadow(
   const [near, far] = span(casters, along);
   const depth = far - near + 2;
   const eye = add(add(scale(across, x.middle), scale(upward, y.middle)), scale(along, near - 1));
-  return { eye, width: x.size, height: y.size, depth };
+  return { eye, width: x.size, height: y.size, depth, pixel: Math.max(x.pixel, y.pixel) };
 }
 
 /** A soft patch of shade on the ground (`low` quality), in metres, turned by `turn` radians. */

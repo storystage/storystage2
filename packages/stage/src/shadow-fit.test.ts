@@ -74,6 +74,25 @@ describe('the part of a scene its shadow map covers', () => {
       }
     }
   });
+
+  it('gets softer smoothly as somebody walks far off, though the map grows in steps', () => {
+    const still = boxPoints(block, at(0, 0, 0));
+    let last: Region | null = null;
+    let [grew, softest] = [0, 1];
+    for (let z = 5; z < 55; z += 0.05) {
+      const points = [...still, ...boxPoints(block, at(z / 3, 0, z))];
+      const r = fitShadow(sun, points, seen(v(0, 1.6, -5)), PIXELS)!;
+      if (last) {
+        grew = Math.max(grew, Math.max(r.width, r.height) / Math.max(last.width, last.height));
+        softest = Math.max(softest, r.pixel / last.pixel);
+      }
+      // A pixel is that big or smaller, but for a step taken to keep to whole pixels.
+      expect(Math.max(r.width, r.height) / PIXELS).toBeLessThanOrEqual(r.pixel * 1.42);
+      last = r;
+    }
+    expect(grew).toBeCloseTo(Math.SQRT2);
+    expect(softest).toBeLessThan(1.02);
+  });
 });
 
 describe('the patch under an object at low quality', () => {

@@ -52,7 +52,7 @@ Call `resize()` when the canvas changes size. Clicks and keys on the canvas reac
 
 - A shadow only darkens. The light it falls from lights nothing, so people and things are lit as they always were, and it doesn't count towards the eight lights WebGPU can draw a surface with. Each surface reads the shadow map itself (`ShadowOnSurface`, written for WebGL2 and for WebGPU).
 - The direction and the darkness are `SHADOW`. The direction is fixed in the scene, so shadows stay put when the camera moves.
-- One map of 2,048 pixels covers what casts, as far as 60 m from the camera. It moves by whole pixels and has a few fixed sizes, so edges don't crawl. In a wide scene shadows are softer.
+- One map of 2,048 pixels covers what casts, as far as 60 m from the camera. It moves by whole pixels and has a few fixed sizes, so edges don't crawl. In a wide scene shadows are softer, and how soft follows the scene's true width, not the map's steps, so an edge doesn't visibly jump as somebody walks away.
 - A part-faded object's shadow is as faint as the object.
 - `low` has no map: it draws a soft dark patch on the ground under each object, smaller and fainter as it rises, gone at 6 m.
 - **What it costs:** everything that casts is drawn a second time, into the map. It hasn't been timed on a reference device.

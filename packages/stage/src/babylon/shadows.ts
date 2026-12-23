@@ -300,12 +300,11 @@ export class MappedShadows implements Shadows {
     }
     if (drawn < 0) list.push(map);
     light.position.set(region.eye.x, region.eye.y, region.eye.z);
-    const texel = Math.max(region.width, region.height) / MAP;
-    const soft = Math.max(SOFT, 1.5 * texel);
+    const soft = Math.max(SOFT, 1.5 * region.pixel);
     shade.darkness = this.look.darkness;
     shade.softX = soft / region.width;
     shade.softY = soft / region.height;
-    shade.lift = soft + texel;
+    shade.lift = soft + region.pixel;
     // Babylon.js draws the map with this same view and projection (`getTransformMatrix`).
     const view = Matrix.LookAtLH(light.position, light.position.add(light.direction), Vector3.Up());
     const projection = Matrix.Identity();
