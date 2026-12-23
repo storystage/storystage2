@@ -8,11 +8,11 @@ Babylon.js scene, model loading, joints, cameras and markers, picking, transform
 
 ## Entries
 
-| Import | What it gives | Loads Babylon.js? |
-| --- | --- | --- |
-| `@storystage/stage` | The `Stage` contract, the backdrop list | No |
-| `@storystage/stage/babylon` | `createBabylonStage`, for the studio and export | Yes |
-| `@storystage/stage/testing` | `FakeStage` and the contract's test suite | No |
+| Import                      | What it gives                                   | Loads Babylon.js? |
+| --------------------------- | ----------------------------------------------- | ----------------- |
+| `@storystage/stage`         | The `Stage` contract, the backdrop list         | No                |
+| `@storystage/stage/babylon` | `createBabylonStage`, for the studio and export | Yes               |
+| `@storystage/stage/testing` | `FakeStage` and the contract's test suite       | No                |
 
 ## Using it
 
@@ -43,10 +43,20 @@ Call `resize()` when the canvas changes size. Clicks and keys on the canvas reac
 **Pictures (5.7).** `stage.picture(at, width, height)` draws the scene as it is at `at`, at any size up to 4096 each way, without moving the scene from its last `seek` and without firing events. It's for the Screening room's compare with the storyboard (WP11.6). No picture ever goes to the Prompter (CLAUDE.md rule 3).
 
 **Glow (26.2, the owner's choices of 22 and 23 Dec 2026; `glow.ts`).** An item Backstage marks `glows` has a soft, bright halo, and nothing else does. A scene with no such item has no glow layer, so it costs nothing.
+
 - The halo reaches over about a sixth of the picture's height, as in the picture the owner chose, whatever size is drawn. `low` draws the glow's own map at a quarter of the pixels, for the same halo a little coarser.
 - Everything else in the scene is drawn into the map in black, so what stands in front of a flame hides its glow. That's the cost: a scene with a glowing item draws its objects twice.
 - It fades with the item, with fog, and under a fade to black.
 - `picture()` and a crossfade's old scene are drawn as whole frames, so they glow as the live stage and an export do.
+
+**Shadows (26.3, the owner's choices of 22 and 23 Dec 2026; `shadows.ts`, `shadow-fit.ts`, `soft-patches.ts`).** Every object casts a shadow on the ground and on the others, except a glowing item and a stand-in's label. A set-up with `shadows: false` has none. A room's own walls and ceiling don't cast.
+
+- A shadow only darkens. The light it falls from lights nothing, so people and things are lit as they always were, and it doesn't count towards the eight lights WebGPU can draw a surface with. Each surface reads the shadow map itself (`ShadowOnSurface`, written for WebGL2 and for WebGPU).
+- The direction and the darkness are `SHADOW`. The direction is fixed in the scene, so shadows stay put when the camera moves.
+- One map of 2,048 pixels covers what casts, as far as 60 m from the camera. It moves by whole pixels and has a few fixed sizes, so edges don't crawl. In a wide scene shadows are softer.
+- A part-faded object's shadow is as faint as the object.
+- `low` has no map: it draws a soft dark patch on the ground under each object, smaller and fainter as it rises, gone at 6 m.
+- **What it costs:** everything that casts is drawn a second time, into the map. It hasn't been timed on a reference device.
 
 **Budget.** `stage.measure()` counts the triangles the loaded scene draws, against Backstage's scene budget (`SCENE_BUDGET`, WP3.9). The budget is provisional until the reference devices have been measured (#6).
 
@@ -62,6 +72,7 @@ These are the parts WP4.5–4.6's commands use ("Character actions", below).
   - `loop`, which is on unless it's turned off.
 
   Weights under 1 leave the rest to the model's resting pose, and weights over 1 are scaled down to 1.
+
 - **Order.** The clips come first, then each joint's own turn on top of them, then reaching, then looking.
 - **Reaching** (`ik.ts`) bends a limb of three joints so that its end is at a point, with the middle joint bending towards a pole. When the point is out of reach, the limb points at it.
 - **Looking** turns a joint to face a point, by no more than its limit. The limit is a fifth of a turn unless told otherwise, counted from where the clips left the joint.
@@ -108,7 +119,6 @@ The contract's `walk`, `enter`, `posture`, `reach`, `pickUp`, `putDown`, `clip`,
 - **A second idle:** a person who has stood still for 8 s (since it last walked, sat, reached, played a clip or anything else with its body; a new face or look doesn't count) shifts its weight with KayKit's `idleB`, faded in and out over 0.4 s, then stands again for 8 s, and so on (the owner's card, 17 Dec 2026).
 - **Not yet:** visemes for speaking (waiting on S1's speak line design, WP14.3); turning the eyes as well as the head; and a walk round other characters, which aren't in the way.
 
-
 ### Animals (agreed with S4, 18 Nov)
 
 An animal, or any model that isn't a humanoid, walks, runs and stands with its own clips (`gaits.ts`), as a humanoid does with the shared ones. Spec 17's standard clip names: `walk`, `run`, `idle`, a flyer's `fly` and a swimmer's `swim`; `jump` is kept for later. A flyer or swimmer walks with its own `walk` if it has one (a penguin), else with its `fly` or `swim` (a butterfly). S4's build gives a shipped model's clips those names, playing in place; until then the stage reads Styloo's `iddle` as `idle`.
@@ -124,22 +134,24 @@ An animal, or any model that isn't a humanoid, walks, runs and stands with its o
   - It's a layer of the pair's own state, so `stateHash`, a picture and an export have it too.
 - **With no walk clip** (Styloo's cat and giraffe), an animal with four legs, or a bird with two (S4's chick), walks in code (`coded-gait.ts`). Walking, it puts its feet down one at a time (back left, front left, back right, front right); running, it trots, a front leg with the back leg across from it. A bird puts one foot down, then the other, its wings still. Its legs swing about its sideways axis with the ground covered, not the clock, so a foot on the ground stays put (about two thirds of a walk, under half a run), and a knee lifts each foot as it swings forward. It walks as fast as its legs are long, as animals do (a Froude number of 0.1 walking, 0.8 trotting: legs 20 cm long walk at about 0.45 m/s, and legs four times as long twice as fast). A flyer with wings, no legs and no fly clip beats them while it walks, faster for smaller wings. A stand-in's joints all rest at one place, so it has no walk in code. An animal with a run of its own and no walk (S4's elephant) walks in code and runs with its run, at its own pace unless the stage could measure it.
 - **Hopping** (the owner's choice, 20 Nov): an animal whose Backstage entry says `gait: 'hop'` (manifest 2.4.0; S4's frog, whose one clip is a throat swell) hops when it walks, in code, at a pace for legs half its height. Each hop goes 1.5 of its heights and rises 0.4 walking, 3 and 0.7 running; it's in the air for 0.7 of each, its nose tipping up as it leaves and down as it lands, and the hops ease in and out with the walk. A whole number of hops fits each walk, so it lands as the walk ends, and walking and running hops blend as it speeds up, as the walk in code's steps do. Its own clips (its `idle`) play as ever. The model needs no mapped joints: the whole model hops.
+
 ## What characters cost
 
 `stageHarness.characterCost(count)` in the stage harness measures it, as `eventCost` does for events.
+
 - It has `count` humanoids stand, then walk round a wall looking at the first of them (every third one waving), then crossfades into a second scene of the same.
 - For each, it times the stage's own work a frame (`seek`: timeline, poses, reaching and looking, views) and the whole frame, the GPU's drawing included.
 - On a reference device, open the harness and call it in the console (#6). CI runs it small, to check it works.
 
 Measured on the owner's PC, 9 Nov 2026 (Edge, 640 × 360), in milliseconds a frame. A frame at 30 fps has 33 ms.
 
-| Characters, walking | Stage's own work | Frame, on the GPU (GeForce RTX 2060) | Frame, software rendering (SwiftShader) |
-| --- | --- | --- | --- |
-| 10 MakeHuman people | 0.9 | 3.0 | 122 |
-| 20 MakeHuman people | 1.5 | 5.2 | 235 |
-| 20 100Avatars (`david.vrm`) | 1.7 | 3.7 | 43 |
-| 20 KayKit knights | 1.1 | 4.0 | 161 |
-| 40 MakeHuman people | 3.2 | 11.1 | 451 |
+| Characters, walking         | Stage's own work | Frame, on the GPU (GeForce RTX 2060) | Frame, software rendering (SwiftShader) |
+| --------------------------- | ---------------- | ------------------------------------ | --------------------------------------- |
+| 10 MakeHuman people         | 0.9              | 3.0                                  | 122                                     |
+| 20 MakeHuman people         | 1.5              | 5.2                                  | 235                                     |
+| 20 100Avatars (`david.vrm`) | 1.7              | 3.7                                  | 43                                      |
+| 20 KayKit knights           | 1.1              | 4.0                                  | 161                                     |
+| 40 MakeHuman people         | 3.2              | 11.1                                 | 451                                     |
 
 - **The stage's own work is small:** about 0.08 ms a character walking, the same with or without a GPU. It isn't what limits a scene.
 - **Drawing is:** it grows with triangles.
@@ -225,14 +237,14 @@ A `shot` moves the camera, over its duration, to frame its targets. Where it goe
 - **Side:** the camera looks level at the subject's front. With one target that's the way it faces. With more, it's across the line between the first two, on the side they face, or on the camera's side if they face each other.
 - **How close:** each shot takes in a part of the subject's height, looking that far down from its top.
 
-| Shot | Takes in | Looks at, down from the top | Notes |
-| --- | --- | --- | --- |
-| `wide` | 2.2 × its height | half way | Wide enough for 1.6 × its width |
-| `medium` | 0.7 × its height | 0.3 | From the top down to the waist, with room above |
-| `closeUp` | 0.38 × its height | 0.15 | Head and shoulders, with room above |
-| `twoShot` | 0.7 × its height | 0.3 | Two side by side; wide enough for 1.3 × their width |
-| `follow` | 1.4 × its height | 0.4 | From behind and a little above, then rides on the target |
-| `overTheShoulder` | — | — | Behind and beside the first target's shoulder, looking at the second's face |
+| Shot              | Takes in          | Looks at, down from the top | Notes                                                                       |
+| ----------------- | ----------------- | --------------------------- | --------------------------------------------------------------------------- |
+| `wide`            | 2.2 × its height  | half way                    | Wide enough for 1.6 × its width                                             |
+| `medium`          | 0.7 × its height  | 0.3                         | From the top down to the waist, with room above                             |
+| `closeUp`         | 0.38 × its height | 0.15                        | Head and shoulders, with room above                                         |
+| `twoShot`         | 0.7 × its height  | 0.3                         | Two side by side; wide enough for 1.3 × their width                         |
+| `follow`          | 1.4 × its height  | 0.4                         | From behind and a little above, then rides on the target                    |
+| `overTheShoulder` | —                 | —                           | Behind and beside the first target's shoulder, looking at the second's face |
 
 - **Distance** comes from the lens, and from a 16:9 picture for width.
 - **Not done:** keeping out of the way. A shot doesn't move round something between the camera and its subject, as Cinemachine's collider would.

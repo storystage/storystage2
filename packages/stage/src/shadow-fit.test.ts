@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { IDENTITY, type Transform, type Vec3 } from '@storystage/story-api';
+import { SHADOW, shadowDirection } from './babylon/shadows.ts';
+import { boxPoints } from './editing.ts';
+import { cross, dot, sub, unit, v } from './math.ts';
+import { SHADOW_REACH, fitShadow, patchUnder, type Region, type Seen } from './shadow-fit.ts';
+
+const PIXELS = 2048;
+const sun = shadowDirection(SHADOW);
+const block = { min: v(-0.5, 0, -0.5), max: v(0.5, 1.7, 0.5) };
+const at = (x: number, y: number, z: number): Transform => ({ ...IDENTITY, position: v(x, y, z) });
+const seen = (from: Vec3): Seen => ({
+  at: from,
+  forward: v(0, 0, 1),
+  up: v(0, 1, 0),
+  right: v(-1, 0, 0),
+  tall: 0.4,
+  wide: 16 / 9,
+});
+const across = unit(cross(v(0, 1, 0), sun))!;
+const upward = cross(sun, across);
+/** Where a point falls in the map: across, up and depth, each 0 to 1. */
+function inMap(r: Region, p: Vec3) {
+  const from = sub(p, r.eye);
+  return [
+    dot(from, across) / r.width + 0.5,
+    dot(from, upward) / r.height + 0.5,
+    dot(from, sun) / r.depth,
+  ];
+}
+
+describe('the shadows’ light', () => {
+  it('shines down, away from the camera and to one side, a unit long', () => {
+    expect(sun.y).toBeLessThan(-0.5);
+    expect(sun.z).toBeGreaterThan(0);
+    expect(sun.x).toBeLessThan(0);
+    expect(Math.hypot(sun.x, sun.y, sun.z)).toBeCloseTo(1);
+  });
+});
+
+describe('the part of a scene its shadow map covers', () => {
+  it('holds everything that casts, when it’s near', () => {
+    const points = [...boxPoints(block, at(-3, 0, 2)), ...boxPoints(block, at(4, 2, 9))];
+    const r = fitShadow(sun, points, seen(v(0, 1.6, -5)), PIXELS)!;
+    for (const p of points)
+      for (const share of inMap(r, p)) {
+        expect(share).toBeGreaterThan(0);
+        expect(share).toBeLessThan(1);
+      }
+  });
+
+  it('stops where the camera sees shadows no more, so a wide scene keeps its detail', () => {
+    const wide = { min: v(-500, 0, -500), max: v(500, 1, 500) };
+    const r = fitShadow(sun, boxPoints(wide, IDENTITY), seen(v(0, 1.6, -5)), PIXELS)!;
+    expect(Math.max(r.width, r.height)).toBeLessThan(4 * SHADOW_REACH);
+  });
+
+  it('is nothing when nothing casts, or only things far off', () => {
+    expect(fitShadow(sun, [], seen(v(0, 1.6, -5)), PIXELS)).toBeNull();
+    expect(fitShadow(sun, boxPoints(block, at(900, 0, 0)), seen(v(0, 1.6, -5)), PIXELS)).toBeNull();
+  });
+
+  it('moves by whole pixels and keeps its size as a character walks, so edges don’t crawl', () => {
+    const still = boxPoints(block, at(0, 0, 0));
+    const first = fitShadow(sun, still, seen(v(0, 1.6, -5)), PIXELS)!;
+    for (let i = 1; i <= 40; i++) {
+      const points = [...still, ...boxPoints(block, at(i * 0.013, 0, i * 0.029))];
+      const r = fitShadow(sun, points, seen(v(i * 0.01, 1.6, -5)), PIXELS)!;
+      expect([r.width, r.height]).toEqual([first.width, first.height]);
+      const moved = sub(r.eye, first.eye);
+      for (const axis of [across, upward]) {
+        const pixels = dot(moved, axis) / (first.width / PIXELS);
+        expect(Math.abs(pixels - Math.round(pixels))).toBeLessThan(1e-6);
+      }
+    }
+  });
+});
+
+describe('the patch under an object at low quality', () => {
+  it('lies under its middle, a little wider than it is', () => {
+    const p = patchUnder(block, at(2, 0, 3))!;
+    expect([p.x, p.z]).toEqual([2, 3]);
+    expect(p.width).toBeCloseTo(1.5);
+    expect(p.strength).toBe(1);
+  });
+
+  it('turns with its object', () => {
+    const long = { min: v(-0.2, 0, -2), max: v(0.2, 1, 2) };
+    const quarter: Transform = {
+      ...IDENTITY,
+      rotation: { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 },
+    };
+    const p = patchUnder(long, quarter)!;
+    expect(p.depth / p.width).toBeCloseTo(10);
+    expect(p.turn).toBeCloseTo(Math.PI / 2);
+  });
+
+  it('gets smaller and fainter as the object rises, and then goes', () => {
+    const low = patchUnder(block, IDENTITY)!;
+    const up = patchUnder(block, at(0, 3, 0))!;
+    expect(up.width).toBeLessThan(low.width);
+    expect(up.strength).toBeCloseTo(0.5);
+    expect(patchUnder(block, at(0, 7, 0))).toBeNull();
+  });
+
+  it('isn’t drawn for a flat piece of ground, or something under the floor', () => {
+    expect(patchUnder({ min: v(-5, 0, -5), max: v(5, 0.01, 5) }, IDENTITY)).toBeNull();
+    expect(patchUnder(block, at(0, -3, 0))).toBeNull();
+  });
+});

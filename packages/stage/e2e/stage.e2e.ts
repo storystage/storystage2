@@ -290,6 +290,51 @@ for (const renderer of ['webgl2', 'auto'] as const)
     expect(problems).toEqual([]);
   });
 
+for (const renderer of ['webgl2', 'auto'] as const)
+  test(`everything casts a shadow, alike in every picture, ${renderer} (26.3)`, async ({
+    page,
+  }) => {
+    const problems = await open(page);
+    interface Shade {
+      dark: number;
+      by: number;
+      most: number;
+    }
+    const r = await call<{
+      used: string;
+      lights: number;
+      on: Shade;
+      away: number;
+      picture: number;
+      leaving: number;
+      half: Shade;
+      hidden: number;
+      empty: number;
+      low: Shade;
+      lowUp: Shade;
+      lowHigher: Shade;
+    }>(page, 'shadowCheck', renderer);
+    console.log(JSON.stringify(r));
+    // It's there to see, and a shadow, not the whole picture darkened.
+    expect(r.on.dark).toBeGreaterThan(0.005);
+    expect(r.on.dark).toBeLessThan(0.2);
+    // It takes no light's place: WebGPU has room for eight, and three are for placed lights.
+    expect(r.lights).toBe(5);
+    // The same frame after going away and back, in a picture, and as a crossfade begins.
+    for (const differ of [r.away, r.picture, r.leaving]) expect(differ).toBeLessThanOrEqual(3);
+    // A half-faded thing's shadow is about half as dark, and one that can't be seen has none.
+    expect(r.half.by / r.on.by).toBeGreaterThan(0.35);
+    expect(r.half.by / r.on.by).toBeLessThan(0.65);
+    expect(r.hidden).toBe(0);
+    expect(r.empty).toBe(0);
+    // At low quality, a soft patch, smaller and fainter the higher its object is.
+    expect(r.low.dark).toBeGreaterThan(0.002);
+    expect(r.lowHigher.dark).toBeGreaterThan(0);
+    expect(r.lowHigher.dark).toBeLessThan(r.lowUp.dark);
+    expect(r.lowHigher.most).toBeLessThan(r.lowUp.most);
+    expect(problems).toEqual([]);
+  });
+
 test('measures what view and occlusion events would cost (decision 0051)', async ({ page }) => {
   await open(page);
   const r = await call<{ objects: number; pairs: number; view: number; occlusion: number }>(

@@ -162,4 +162,6 @@ export interface SceneSetup {
   readonly camera: { readonly transform: Transform; readonly fieldOfViewDegrees?: number };
   /** Camera and object markers (WP5.4). */
   readonly markers: readonly { readonly id: string; readonly transform: Transform }[];
+  /** Whether everything casts a shadow (WP26.3). They're on unless this is false. */
+  readonly shadows?: boolean;
 }
