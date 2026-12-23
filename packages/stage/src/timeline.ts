@@ -35,6 +35,7 @@ import {
 } from '@storystage/story-api';
 import { ROOM, resolveBackdrop, type Colour } from './backdrops.ts';
 import type { Missing, ObjectChange, Speech } from './contract.ts';
+import { FlashLimit, type LookChange, type Looks } from './flashes.ts';
 import type { Box } from './hull.ts';
 import type { Navigation, NavigationArea, NavigationMaker } from './navigation.ts';
 import {
@@ -306,6 +307,8 @@ export class Timeline {
   private floor: Box | null = null;
   private commands: StageCommand[] = [];
   private resolved = new Map<number, Resolved>();
+  /** What's drawn of the sky, light, fog and fade; made when first drawn. */
+  private flashes: FlashLimit | null = null;
   private now: Micros = 0;
   private state: SceneState = new Map();
   /** The shared humanoid clips and walkable areas, once the stage has loaded them (WP4c). */
@@ -524,6 +527,7 @@ export class Timeline {
     const first = this.commands.findIndex((c) => fresh.has(c));
     for (let i = first; i >= 0 && i < this.commands.length; i++)
       this.resolved.delete(this.commands[i]!.seq);
+    if (added.some((c) => SKY_KINDS.includes(c.kind))) this.flashes?.use(this.lookChanges());
     this.state = this.evaluate(this.now);
   }
 
@@ -540,6 +544,7 @@ export class Timeline {
   reset(): void {
     this.commands = [];
     this.resolved.clear();
+    this.flashes = null;
     this.now = 0;
     this.state = this.evaluate(0);
   }
@@ -590,12 +595,41 @@ export class Timeline {
 
   /** How far the picture has faded to black after the last `seek`: 0 clear, 1 black. */
   fade(): number {
-    return this.state.get(SCENE)!.fade ?? 0;
+    return this.looks().fade;
   }
 
   /** The sky, light and fog after the last `seek`. */
   sky(): Sky {
-    return this.state.get(SCENE)!.sky ?? this.baseSky;
+    const { atmosphere, fromAbove, fromBelow, fog } = this.looks();
+    return { atmosphere, fromAbove, fromBelow, fog };
+  }
+
+  /** The sky, light, fog and fade to draw: as the program has them, less any flashing (#1172). */
+  private looks(): Looks {
+    if (!this.flashes) {
+      this.flashes = new FlashLimit({ ...this.baseSky, fade: 0 });
+      this.flashes.use(this.lookChanges());
+    }
+    return this.flashes.at(this.now);
+  }
+
+  /** The commands that can flash the whole picture. */
+  private lookChanges(): LookChange[] {
+    return this.commands.flatMap((c, i): LookChange[] => {
+      if (!SKY_KINDS.includes(c.kind)) return [];
+      const r = this.resolve(i);
+      const end = c.start + c.duration;
+      const p = (t: Micros) => (c.duration === 0 ? 1 : ease(c.style, (t - c.start) / c.duration));
+      switch (r.kind) {
+        case 'skyColour':
+          return [{ part: r.part, start: c.start, end, at: (t) => lerpColour(r.from, r.to, p(t)) }];
+        case 'fog':
+        case 'fade':
+          return [{ part: r.kind, start: c.start, end, at: (t) => lerp(r.from, r.to, p(t)) }];
+        default:
+          return [];
+      }
+    });
   }
 
   /** The camera's vertical viewing angle in turns after the last `seek`. */
