@@ -48,6 +48,7 @@ import { refusalWords } from './refusals.ts';
 import {
   backdropPartOf,
   dragKind,
+  asNewLight,
   facingCamera,
   inFrontOfCamera,
   withBackdrop,
@@ -614,6 +615,10 @@ export function ProductionStage({
     }
     const name = objectName(now, scene, item.displayName);
     if (!name) return;
+    // Where it was dropped, or in front of the camera for Add and Enter.
+    const at = ground
+      ? facingCamera(setup.camera.transform, ground)
+      : inFrontOfCamera(setup.camera.transform, setup.objects.length);
     const result = addObject(
       now,
       scene,
@@ -623,10 +628,7 @@ export function ProductionStage({
         name: item.displayName,
         // Of the learner's class for the model once there is one, so it has its moves (0074).
         type: newObjectType(now, { model: item.id, class: item.class, name: item.displayName }),
-        // Where it was dropped, or in front of the camera for Add and Enter.
-        transform: ground
-          ? facingCamera(setup.camera.transform, ground)
-          : inFrontOfCamera(setup.camera.transform, setup.objects.length),
+        transform: item.light ? asNewLight(at, item.light.kind) : at,
       },
       words.t('production.backstage.addStep', { name }),
     );
@@ -815,6 +817,9 @@ export function ProductionStage({
                     typeof o.model === 'string'
                       ? poseJoints(o.class, models.item(o.model)?.joints)
                       : []
+                  }
+                  lightOf={(o) =>
+                    typeof o.model === 'string' ? (models.item(o.model)?.light ?? null) : null
                   }
                   {...(onReveal ? { onReveal } : {})}
                   modelName={(o) =>
