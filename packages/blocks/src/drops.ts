@@ -88,6 +88,8 @@ export interface AskRequest {
   readonly place: ValuePlace;
   /** What the value is for, in words ("direction"). */
   readonly label: string;
+  /** The words of the value there now, which the menu marks as chosen, when it has one. */
+  readonly current?: string;
 }
 
 /** The learner's answer, or `null` for Escape. */
@@ -102,7 +104,7 @@ const STORY = STORY_WORDS as Readonly<Record<string, string>>;
 const BLOCK_WORDS = blockWords as Readonly<Record<string, string>>;
 
 /** The words for what a value slot is for. */
-function slotWords(place: ValuePlace, node: Statement | Expression): string {
+export function slotWords(place: ValuePlace, node: Statement | Expression): string {
   // As Tiles names its question (spec 14, 2.3): a parameter's or detail's words, a variable's
   // own name for what it starts as, or else the slot's words ("how many times").
   if (place.param !== undefined)

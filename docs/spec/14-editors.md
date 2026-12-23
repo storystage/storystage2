@@ -98,7 +98,7 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
    - **How they're made:** `tools/move-pictures` records each one from the stage itself, so it shows what the block does, and the studio carries them in `moves/` (S4). Its tests fail if a menu's choice has no picture.
    - **How it's shown:** 48 px square, before the words, with room kept for it while it loads. The words name the choice, so the picture's `alt` is empty, or a screen reader would say them twice.
    - **When it moves:** only while its choice has the focus, which the pointer takes with it, or is held down by a finger. Otherwise it's the still, as a whole menu of moving pictures is too much for some learners (WCAG 2.2.2). With reduced motion it's always the still.
-   - `ValueMenu` does this for Tiles, and for Blocks where it opens the same menu.
+   - `ValueMenu` does this for Tiles, and for Blocks where it opens the same menu. A Blocks chip's own ▾ opens it too when its choices have pictures (S5, #1187): Blockly's drop-down draws an option as words or as a picture, never both. Every other ▾ stays Blockly's. The value chosen goes in as one step, and focus goes back to the ▾.
 
 ### 2.4 Labels
 

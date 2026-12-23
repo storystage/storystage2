@@ -1,7 +1,8 @@
 import { COLOR_TOKENS } from '@storystage/ui/tokens';
+import { CATEGORIES } from '@storystage/story-api/editing';
 import { describe, expect, it } from 'vitest';
 import { blockTypes } from './definitions.ts';
-import { FAMILIES, familyOf } from './renderer.ts';
+import { BY_CATEGORY, FAMILIES, familyOf } from './renderer.ts';
 import { LISTENER, METHOD, USER_CALL, nodeType, storyStatementType } from './shapes.ts';
 
 describe('the Alice-like look (14-editors 3i.5)', () => {
@@ -19,6 +20,12 @@ describe('the Alice-like look (14-editors 3i.5)', () => {
     expect(familyOf(METHOD)).toBe('method');
     expect(familyOf(LISTENER)).toBe('method');
     expect(familyOf(USER_CALL)).toBe('yours');
+  });
+
+  it('gives every group of actions in the palette a family, so a new one isn’t blue unnoticed', () => {
+    // With no family a block gets the moves' blue, whatever it does (S6's #1206).
+    const groups = CATEGORIES.filter((c) => c.tab === 'actions' && c.blocks.length > 0);
+    expect(groups.map((c) => c.key).filter((key) => !(key in BY_CATEGORY))).toEqual([]);
   });
 
   it('has a colour and a colour for its words in the tokens, for each coloured family', () => {

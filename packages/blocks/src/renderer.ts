@@ -43,7 +43,7 @@ export const FAMILIES = [
 export type Family = (typeof FAMILIES)[number];
 
 /** The palette's action categories (`editing/palette.ts`), by family. */
-const BY_CATEGORY: Readonly<Record<string, Family>> = {
+export const BY_CATEGORY: Readonly<Record<string, Family>> = {
   sayThink: 'speech',
   words: 'speech',
   position: 'move',
@@ -56,6 +56,7 @@ const BY_CATEGORY: Readonly<Record<string, Family>> = {
   size: 'look',
   appearance: 'look',
   skyAndLight: 'look',
+  specialEffects: 'look',
   timing: 'sound',
   sound: 'sound',
   camera: 'camera',
