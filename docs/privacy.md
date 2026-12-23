@@ -101,6 +101,17 @@ Emails to us pass through **Bluehost**, which hosts our domain, and are kept in 
 - **Model search (Poly Pizza),** for teachers only: teachers can search Poly Pizza's free models from inside StoryStage, unless the school switches it off. The search words, and the device's IP address, go to Poly Pizza. Learners can't use search, and the browser version doesn't have it. Models about guns are screened out.
 - **AR (augmented reality), in a later release:** placing a film's set on a real table using the camera. Camera images stay on the device and never go to the Prompter. Recording a film with the camera background is off unless a teacher allows it, and no location is stored.
 
+### The asset kit (for teachers, optional)
+
+The **asset kit** is a free add-on (a plugin) for Claude that helps teachers and trainers get scripts, drawings, models and sounds ready to import. It is separate from the StoryStage apps, learners don't use it, and StoryStage works without it.
+
+- **What is sent, and to whom.** The adult uses the kit in their own Claude account. Claude reads what they share in the conversation, which can include scripts and photos of children's drawings, so it goes to **Anthropic**. If they ask it to find models or sounds, Claude searches the web. The kit's own tool works on the files on the computer it runs on, and doesn't go online.
+- **What Anthropic does with it** depends on the account. On a school's or company's own Claude plan (such as Team or Enterprise), Anthropic doesn't use it to train its models by default. On a personal account, it can if **Model Improvement** is on in Claude's privacy settings, so we ask teachers to turn it off. [How long Anthropic keeps chats](https://privacy.claude.com/en/articles/10023548-how-long-do-you-store-my-data).
+- **What we ask teachers to do:** follow the school's policy, and leave out pupils' names, faces and voices.
+- **What we see:** nothing. The kit is downloaded from GitHub, which sees the device's IP address.
+
+This is different from the Prompter, which never sends pictures.
+
 ### This website
 
 `storystage.org` and the browser version at `app.storystage.org` are hosted by **Bluehost** (Newfold Digital). Like any web host, Bluehost keeps server logs, including visitors' IP addresses. **[To complete from the DPIA's Q8: where, and for how long.]** This website sets no cookies for visitors and loads nothing from other companies.
