@@ -23,7 +23,7 @@
 5. **An effect not in the scene costs nothing.** Its layer, map or pass is made when the first one is needed.
 6. **Loading a scene clears every effect** the last one left: weather, looks, dark corners, focus and flare. A fade works the same way now.
 7. **Past a limit, the earliest stay.** The editors say so where the learner adds one too many. Playing never fails.
-8. **Nothing flashes.** No light or look may flash the picture more than three times a second (WCAG 2.3.1). So a full change of brightness takes at least 0.17 s, even where its duration is 0 and the scene is already playing. A change that has begun runs its 0.17 s before the next one starts, and then the latest one asked for is used. Without that, a loop that turns back half-way would flicker about ten times a second. Several lamps taking turns are still open (section 10). The scene's own light, sky, fog and fade blocks have their own limit (the owner's choice of 23 Dec, #1172; `packages/stage/src/flashes.ts`): one sudden change on its own is shown as it is, up to three flashes in any second are shown, and changes past that wait, with the picture held, until there's room. Then the latest one asked for is shown.
+8. **Nothing flashes.** No light or look may flash the picture more than three times a second (WCAG 2.3.1). One count covers the scene's own light, sky, fog and fade blocks, and the brightness, colour and reach of its placed lights (the owner's choice of 23 Dec, #1172; `packages/stage/src/flashes.ts`), so lights taking turns count together. One sudden change on its own is shown as it is, up to three flashes in any second are shown, and changes past that wait, with the picture held, until there's room. Then the latest one asked for is shown. Changes made at the same moment, or over the same time, count as one. Moving or turning a light quickly isn't counted, nor is an object moving in front of the camera. Camera looks join the count in 26.6.
 
 ## 2. Glow (26.2, built)
 
@@ -85,7 +85,7 @@ It only darkens. The light it falls from lights nothing, so everything is lit as
 
 ## 5. Lights you can place (26.5)
 
-**A new class, `Light`.** It extends `MovableTurnable`, so it can be placed, moved, turned and pointed, and can ride on a lantern. It isn't a `Prop`: it has no size or paint, and it isn't seen in the film. In the set-up, the stage draws a small lamp where it is.
+**A new class, `Light`.** It extends `MovableTurnable`, so it can be placed, moved, turned and pointed, and can ride on a lantern. It isn't a `Prop`: it has no size or paint, and it isn't seen in the film. Nothing bumps into it, and it's never "in view". In the set-up, the stage draws a small lamp where it is, over everything else so it can always be tapped: a bulb, or for a spotlight a cone that opens the way it shines. The lamp has the light's colour, or is grey if it's past the first three.
 
 **In Backstage** (S4), in Props: **Lamplight** and **Firelight** shine all round, and **Spotlight** shines in a cone. A manifest field, `light`, gives the kind (`point` or `spot`), colour, brightness, reach and, for a spotlight, the cone's angle.
 
@@ -95,13 +95,15 @@ It only darkens. The light it falls from lights nothing, so everything is lit as
 | `setColor(color)` | change colour to {color} | the Story API's `Color` |
 | `setReach(reach)` | change reach to {reach} | metres, above 0 |
 
-Each takes `duration` and `animationStyle`, and has a question block that gives its value (`getBrightness`, `getColor`, `getReach`: "brightness", "colour" and "reach"). A light starts with its item's values, and the set-up can change them (S5).
+Each takes `duration` and `animationStyle`, and has a question block that gives its value (`getBrightness`, `getColor`, `getReach`: "brightness", "colour" and "reach"). A light starts with its item's values, and the set-up can change them all but its kind (S5): `light` on the object, in the scene's set-up.
 
-**Three in a scene.** WebGPU draws eight lights at most on one surface, and the backdrop uses five. S3's trial with nine, on 23 Dec, showed why the limit matters: WebGPU left one out and WebGL2 drew them all, so two devices would show different films.
+**On the stage** (S3, built). A light at brightness 1 is twice as strong as one of the backdrop's (the owner's choice of 23 Dec, from a sheet of 1, 2 and 3). Its light falls evenly to nothing at its reach. It makes no shine on a surface. A spotlight's cone is 40° across unless its item says otherwise, at most 160°, and a little soft at its edge. A spotlight told to point at something straight below it points straight down. Smoke, weather and other particles aren't lit by it.
+
+**Three in a scene.** The first three in the set-up shine, and any past them give no light. WebGPU draws eight lights at most on one surface, and the backdrop uses five. S3's trial with nine, on 23 Dec, showed why the limit matters: WebGPU left one out and WebGL2 drew them all, so two devices would show different films.
 
 **The shadow and three lamps fit within eight.** A light that casts a shadow would count too, which would make nine. So a shadow only darkens, and needs no light of its own (section 3, built in 26.3). The backdrop's five and three lamps make eight.
 
-**Low:** the same three lights. If the Chromebook can't hold 30 frames a second, `low` keeps the first two placed; the timings decide. Choosing by what the camera sees would switch lamps on and off as it moves.
+**Low:** the same three lights, built. If the Chromebook can't hold 30 frames a second, `low` keeps the first two placed; the timings decide. Choosing by what the camera sees would switch lamps on and off as it moves.
 
 ## 6. Camera looks (26.6)
 
@@ -171,7 +173,8 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 | Question | Who |
 |---|---|
 | Music and captions while a scene waits for a last puff (4.1)                              | S2 |
-| Several lamps taking turns to flash, and lamps or looks flashing together with the scene's own blocks: one count for all of them would settle it. Sky, fog and fade together can reach 7 or 8 swings (6 is three flashes) in rare programs | S3, in 26.5 |
+| Camera looks in the same count of flashes (section 1, rule 8) | S3, in 26.6 |
+| The storyboard's check of who is in a shot: a light is never seen, so it's never missing from one | S2, S5 |
 | Which `low` versions the Chromebook needs | S3, once timed |
 | Whether a sun flare can be done | S3 |
 | Learn's tips | D |

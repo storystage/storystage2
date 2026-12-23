@@ -416,8 +416,8 @@ export class BabylonStage implements EditableStage {
     this.keepSceneView();
     this.show();
     this.notice(false);
-    // As they'll be drawn, so that being ready counts them too: a first picture at low quality had
-    // no shadow patches.
+    // As they'll be drawn, so that being ready counts them too. A graphics card that prepares its
+    // shaders in the background left the shadow patches out of a first picture at low quality.
     this.readyEffects();
     // A newer load may drop this scene before it's ready, and then it never will be.
     particlePictures();

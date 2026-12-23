@@ -163,6 +163,8 @@ function mostSwings(t: Timeline, until: number): number {
     t.seek(micros(f / 120));
     const now: [string, number][] = [
       ['sky', t.sky().atmosphere.g],
+      ['fog', t.sky().fog],
+      ['fade', t.fade()],
       ...t.lamps().flatMap(({ object: id, brightness, colour, reach }): [string, number][] => [
         [`${id} light`, brightness * colour.g],
         [`${id} reach`, reach / (reach + 5)],
@@ -206,6 +208,50 @@ describe('flashing with placed lights: one count for all (#1172)', () => {
     const most = mostSwings(t, 4);
     expect(most).toBeGreaterThan(2);
     expect(most).toBeLessThanOrEqual(6);
+  });
+
+  it.each([0, 0.3])('holds for programs made at random, changes up to %d s long', (longest) => {
+    let seed = 7;
+    const random = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+    for (let program = 0; program < 60; program++) {
+      const commands: StageCommand[] = [];
+      for (let at = 0; at < 3; at += random() * 0.12) {
+        const [up, seconds] = [random() < 0.5 ? 1 : 0, random() * longest];
+        const kind = Math.floor(random() * 6);
+        const line = {
+          seq: seq++,
+          object: SCENE,
+          start: micros(at),
+          duration: micros(seconds),
+          style: 'beginAndEndAbruptly' as const,
+        };
+        const colour = up ? '#ffffff' : '#000000';
+        if (kind < 3) commands.push(change(lamp(kind), at, { brightness: up }, seconds));
+        else if (kind === 3) commands.push({ ...line, kind: 'atmosphere', colour });
+        else if (kind === 4) commands.push({ ...line, kind: 'fog', density: up });
+        else commands.push({ ...line, kind: 'fade', to: up });
+      }
+      const t = scene(lights);
+      t.schedule(commands);
+      expect(mostSwings(t, 3)).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it('shows changes made together at once, however many there are', () => {
+    // Night falling with three lamps lit, three times over: a swing each time, not six.
+    const t = scene(lights);
+    const night = [0, 1, 2].flatMap((i) => [
+      sky(1 + i * 0.1, i % 2 ? '#ffffff' : '#000000'),
+      ...lights.map(({ id }) => change(id, 1 + i * 0.1, { brightness: i % 2 ? 0 : 1 })),
+      ...lights.map(({ id }) => change(id, 1 + i * 0.1, { reach: i % 2 ? 1 : 9 })),
+    ]);
+    t.schedule(night);
+    for (const i of [0, 1, 2]) {
+      t.seek(micros(1 + i * 0.1));
+      expect(t.sky().atmosphere.r).toBe(i % 2);
+      expect(t.lamps().map((l) => l.brightness)).toEqual(i % 2 ? [0, 0, 0] : [1, 1, 1]);
+      expect(t.lamps().map((l) => l.reach)).toEqual(i % 2 ? [1, 1, 1] : [9, 9, 9]);
+    }
   });
 
   it('shows one sudden change as it is, and tells a program what it set', () => {

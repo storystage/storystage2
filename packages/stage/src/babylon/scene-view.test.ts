@@ -12,8 +12,9 @@ import {
   type SceneSetup,
   type Transform,
 } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EditEvent, Picked } from '../contract.ts';
+import { BACKDROP_TEMPLATES } from '../backdrops.ts';
 import { toView } from '../editing.ts';
 import { handlePlaces } from '../handles.ts';
 import { heading, v } from '../math.ts';
@@ -303,6 +304,24 @@ describe("the Babylon.js stage's scene view", () => {
     expect(inside.scene).toBe(scene);
     expect(scene.lights).toHaveLength(6);
     expect(scene.lights.at(-1)!.range).toBe(9);
+  });
+
+  it('waits for shadow patches as they will be drawn, at low quality', async () => {
+    // Fitted only later, a patch wasn't ready for the first picture on a graphics card that
+    // prepares shaders in the background. Software drawing never shows it, so look as it waits.
+    const stage = new BabylonStage(headlessEngine(), { quality: 'low' });
+    const { backdrop } = BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!;
+    const loading = stage.load({ ...SETUP, backdrop });
+    const inside = stage as unknown as {
+      scene: { getMeshByName(name: string): { visibility: number } | null } | null;
+    };
+    await vi.waitFor(() => {
+      const patch = inside.scene?.getMeshByName('cat shadow');
+      expect(patch?.visibility).toBeGreaterThan(0);
+      expect(patch?.visibility).toBeLessThan(1);
+    });
+    stage.dispose();
+    await loading;
   });
 
   it('keeps the scene when a load changes only places, paint and fading', async () => {

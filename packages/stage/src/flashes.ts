@@ -71,8 +71,16 @@ function measures(look: Look): readonly number[] {
   return [brightness(light(r), light(g), light(b)), brightness(r, g, b), red, strong];
 }
 
-/** The swings that count now: when each was last seen, by the moment it began. */
-type Swings = ReadonlyMap<Micros, Micros>;
+/**
+ * A swing: the moment it began, and a fraction that tells apart those that began together. Looks
+ * that jump at one moment are one swing to the eye, and so are looks changing over the same time.
+ * Others that happen to turn together move at speeds of their own, and are a swing each.
+ */
+type Swing = number;
+const TOGETHER = 1 / 1024;
+
+/** The swings that count now, with when each was last seen. */
+type Swings = ReadonlyMap<Swing, Micros>;
 
 /** A measure as last shown, how far its swing has gone, which way, and when that swing began. */
 interface Going {
@@ -80,7 +88,7 @@ interface Going {
   readonly furthest: number;
   /** 0 before it has moved. */
   readonly way: -1 | 0 | 1;
-  readonly swing: Micros;
+  readonly swing: Swing;
 }
 
 /** Whether going to `to` goes on the way it was going, even after a drift back too small to count. */
@@ -90,17 +98,17 @@ const goesOn = ({ now, way }: Going, to: number): boolean => (to - now) * way > 
 const turns = (was: Going, to: number): boolean =>
   !goesOn(was, to) && Math.abs(to - was.furthest) >= SWING - 1e-9;
 
-/** A look's measures at `to` at `t`, or null when that needs a new swing and there's no place. */
+/** A look's measures at `to`, or null when that needs a new swing, `begun`, and there's no place. */
 function onwards(
   going: readonly Going[],
   to: readonly number[],
-  t: Micros,
+  begun: Swing,
   counted: Swings,
   free: boolean,
 ): readonly Going[] | null {
   // Measures of one look see a turn at slightly different moments: that's one swing to the eye.
   const on = going.flatMap((g, i) => (goesOn(g, to[i]!) && counted.has(g.swing) ? [g.swing] : []));
-  const latest = Math.max(-1, ...on) as Micros;
+  const latest = Math.max(-1, ...on);
   let placed = true;
   const next = going.map((was, i): Going => {
     const now = to[i]!;
@@ -109,7 +117,7 @@ function onwards(
     const fresh = turned || (goesOn(was, now) && !counted.has(was.swing));
     const joins = latest > was.swing;
     if (fresh && !joins && !free) placed = false;
-    const swing = fresh ? (joins ? latest : t) : was.swing;
+    const swing = fresh ? (joins ? latest : begun) : was.swing;
     if (turned) return { now, furthest: now, way: now > was.furthest ? 1 : -1, swing };
     const further = (now - was.furthest) * was.way > 0;
     return { ...was, now, furthest: further ? now : was.furthest, swing };
@@ -188,7 +196,7 @@ export class FlashLimit {
         now,
         furthest: now,
         way: 0,
-        swing: -1 as Micros,
+        swing: -1,
       })),
       held: false,
     });
@@ -237,16 +245,23 @@ export class FlashLimit {
   /** What's shown at `t`, given what was shown before it. */
   private look(t: Micros): Moment {
     const counted: Swings = new Map([...this.last.swings].filter(([, seen]) => seen + SECOND > t));
-    const free = counted.size < MOST_SWINGS || this.started <= FEW;
     const after = new Map(counted);
+    const begun = new Map<string, Swing>();
     const shown = Object.fromEntries(
       this.parts.map((part): [string, Shown] => {
         const before = this.last.shown[part]!;
         const look = this.asked(part, t);
         const to = measures(look);
-        const going = onwards(before.going, to, t, counted, free);
+        const change = this.newest.get(part);
+        const over = change && change.end > t ? `${change.start} ${change.end}` : 'at once';
+        const swing = begun.get(over) ?? t + begun.size * TOGETHER;
+        begun.set(over, swing);
+        const free =
+          this.started <= FEW ||
+          after.size < MOST_SWINGS ||
+          (after.has(swing) && !counted.has(swing));
+        const going = onwards(before.going, to, swing, counted, free);
         if (!going) return [part, { ...before, held: true }];
-        // Several looks that swing at one moment are one swing too.
         before.going.forEach((g, i) => {
           if (goesOn(g, to[i]!) || turns(g, to[i]!)) after.set(going[i]!.swing, t);
         });
