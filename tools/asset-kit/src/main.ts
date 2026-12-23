@@ -40,11 +40,13 @@ import {
   pack,
   drawingTrouble,
   portraits,
+  posedViews,
   tryModel,
   views,
   type ModelEntry,
   type TriedModel,
 } from './models.ts';
+import { BUTTON, findBlender, runBlender } from './blender.ts';
 import { convertSound, hasFfmpeg, trySound } from './sounds.ts';
 import { search, type Shelf } from './backstage.ts';
 import { contactHtml, type ContactNeed, type ContactOption } from './contact.ts';
@@ -62,6 +64,11 @@ const HELP = `StoryStage's asset kit
   model <files...> --kind ${Object.keys(KINDS).join('|')}
           [--name "Robot"] [--height 1.7] [--turn 180] [--tilt -90] [--out folder]
                                                          tries a model, and draws it from four sides
+  blender                                                looks for Blender, which makes skeletons
+  rig <model> [--name "Robot"] [--turn 180] [--height 1.7] [--still arms,legs,head]
+      [--shoulders 0.7] [--hips 0.45] [--knees 0.25] [--blender path] [--out folder]
+                                                         gives a person without one a skeleton
+  rigged <folder>                                        checks and draws what Blender made
   sound <file> [--out folder] [--start 0.2] [--end 3] [--even] [--music] [--licence "CC0"]
                                                          checks a sound; converts it if asked
   compare <compare.json> [--out folder]                  a contact sheet to choose from, with ticks and notes
@@ -475,6 +482,160 @@ async function modelCommand(paths: string[], o: Partial<ModelEntry> & { out?: st
     `  - ${width.toFixed(2)} m wide, ${height.toFixed(2)} m tall, ${depth.toFixed(2)} m deep.`,
     `Look at it from the front, three-quarters, the side and the back: ${picture}`,
   );
+}
+
+// ---- Skeletons ---------------------------------------------------------------------------------
+
+const PARTS = ['arms', 'legs', 'head'];
+interface RigJob {
+  name: string;
+  height?: number;
+  models: { name: string; file: string; turn?: number; landmarks?: object; still?: string[] }[];
+}
+const RIGGED = 'with skeleton';
+
+async function rigCommand(
+  path: string,
+  o: {
+    name?: string;
+    turn?: number;
+    tilt?: number;
+    height?: number;
+    still?: string;
+    blender?: string;
+    out?: string;
+    landmarks: Record<string, number>;
+  },
+) {
+  const still = (o.still ?? '').split(/[\s,]+/).filter(Boolean);
+  if (still.some((p) => !PARTS.includes(p))) tell(`--still takes ${PARTS.join(', ')}.`);
+  const name = (o.name ?? basename(path, extname(path)).replace(/[_-]+/g, ' ')).trim().slice(0, 40);
+  const fbx = /\.fbx$/i.test(path);
+  let model: Uint8Array;
+  if (fbx) model = read(path);
+  else {
+    // Turned, stood up and sized here, so Blender gets it upright and facing the front.
+    const { turn, tilt, height } = o;
+    const tried = await tryModel(modelFiles([path]), {
+      files: [path],
+      name,
+      kind: 'person',
+      licence: 'own-work',
+      ...(turn !== undefined && { turn }),
+      ...(tilt !== undefined && { tilt }),
+      ...(height !== undefined && { height }),
+    });
+    if (!tried.ok) return tell(`StoryStage would refuse ${name}: ${tried.problems.join(' ')}`);
+    if (tried.item!.joints !== 'prop-only')
+      return tell(`${name} has a skeleton StoryStage knows already, so it can walk and gesture.`);
+    model = tried.glb!;
+  }
+  const folder = join(o.out ?? dirname(resolve(path)), `${safeName(name)} (skeleton)`);
+  const file = fbx ? 'model.fbx' : 'model.glb';
+  const job: RigJob = {
+    name,
+    ...(o.height !== undefined && { height: o.height }),
+    models: [
+      {
+        name: RIGGED,
+        file,
+        ...(fbx && o.turn ? { turn: ((o.turn + 540) % 360) - 180 } : {}),
+        ...(Object.keys(o.landmarks).length ? { landmarks: o.landmarks } : {}),
+        ...(still.length ? { still } : {}),
+      },
+    ],
+  };
+  save(folder, file, model);
+  save(folder, 'job.json', `${JSON.stringify(job, null, 2)}\n`);
+  save(
+    folder,
+    'rig.py',
+    readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'rig.py'), 'utf8'),
+  );
+  const button = save(folder, 'Add a skeleton.py', BUTTON);
+  // An earlier try's answer mustn't be taken for this one's.
+  for (const old of [`${RIGGED}.glb`, 'rig-report.json'])
+    rmSync(join(folder, 'done', old), { force: true });
+  const blender = findBlender(o.blender);
+  if ('missing' in blender) {
+    say(
+      blender.missing,
+      `The job is ready in ${folder}.`,
+      `Ask the teacher to open "${basename(button)}" in Blender and press Run Script (references/blender.md has the steps), then: rigged "${folder}"`,
+    );
+    return;
+  }
+  say(`Using Blender ${blender.version}, at ${blender.path}`);
+  const { ok, said } = runBlender(blender.path, folder);
+  save(folder, 'what happened.txt', said);
+  if (!ok) return tell(`Blender couldn't do it. ${blenderError(folder)}`);
+  await riggedCommand(folder);
+}
+
+/** Why it failed, from the script's own report, or from what Blender said. */
+function blenderError(folder: string): string {
+  const report = join(folder, 'done', 'rig-report.json');
+  if (existsSync(report)) {
+    const [made] = JSON.parse(readFileSync(report, 'utf8')) as { error?: string }[];
+    if (made?.error) return made.error;
+  }
+  return `"what happened.txt" in ${folder} has what it said.`;
+}
+
+/** What Blender made: checked as StoryStage would, saved beside the job, and drawn posed. */
+async function riggedCommand(folder: string) {
+  const at = join(folder, 'job.json');
+  if (!existsSync(at)) tell('Give the folder that "rig" made, with job.json in it.');
+  const job = JSON.parse(readFileSync(at, 'utf8')) as RigJob;
+  const made = join(folder, 'done', `${RIGGED}.glb`);
+  if (!existsSync(made)) tell(`There's no skeleton yet. ${blenderError(folder)}`);
+  const tried = await tryModel(new Map([['model.glb', read(made)]]), {
+    files: [made],
+    name: job.name,
+    kind: 'person',
+    licence: 'own-work',
+    ...(job.height !== undefined && { height: job.height }),
+  });
+  if (!tried.ok) return tell(`StoryStage would refuse it: ${tried.problems.join(' ')}`);
+  if (tried.item!.joints === 'prop-only')
+    return tell('It came back without a skeleton StoryStage knows, so it still can\u2019t walk.');
+  const out = dirname(resolve(folder));
+  const model = save(out, `${safeName(job.name)} (with skeleton).glb`, tried.glb!);
+  const picture = save(out, `${safeName(job.name)} (posed).png`, await posedViews(tried.glb!));
+  const [report] = JSON.parse(readFileSync(join(folder, 'done', 'rig-report.json'), 'utf8')) as {
+    how?: Record<string, string>;
+    landmarks?: Record<string, number>;
+  }[];
+  const look = [
+    ...(report?.how?.['arms']?.startsWith('not')
+      ? [
+          'Its arms aren\u2019t held out, so their joints are a guess. If they pull the body about, add --still arms.',
+        ]
+      : []),
+    ...(report?.how?.['hips']?.startsWith('in proportion')
+      ? [
+          'Its legs are hidden or close together, so their joints are a guess. If a skirt or cloak tears, add --still legs.',
+        ]
+      : []),
+  ];
+  say(
+    `${job.name} has a skeleton: ${model}`,
+    ...tried.report.filter((l) => l.startsWith('Skeleton')).map((l) => `  - ${l}`),
+    ...look.map((l) => `  - LOOK: ${l}`),
+    `  - Joints found, as shares of its height: ${Object.entries(report?.landmarks ?? {})
+      .filter(([k]) => ['shoulders', 'hips', 'knees'].includes(k))
+      .map(([k, v]) => `${k} ${v}`)
+      .join(', ')}`,
+    `Look at it standing, walking, pointing and sitting: ${picture}`,
+  );
+}
+
+function blenderCommand(given?: string) {
+  const found = findBlender(given);
+  if ('missing' in found) {
+    say(found.missing);
+    process.exitCode = 1;
+  } else say(`Blender ${found.version} is ready, at ${found.path}`);
 }
 
 // ---- Sounds ------------------------------------------------------------------------------------
@@ -1095,7 +1256,14 @@ function backstageCommand(
 // ------------------------------------------------------------------------------------------------
 
 async function main() {
+  // Node takes the -90 of "--turn -90" for an option of its own, so it's joined on.
+  const args = process.argv.slice(2).reduce<string[]>((a, x) => {
+    if (/^-\d/.test(x) && /^--(turn|tilt)$/.test(a.at(-1) ?? '')) a.push(`${a.pop()}=${x}`);
+    else a.push(x);
+    return a;
+  }, []);
   const { values: v, positionals } = parseArgs({
+    args,
     allowPositionals: true,
     options: {
       out: { type: 'string' },
@@ -1116,6 +1284,11 @@ async function main() {
       sounds: { type: 'boolean' },
       limit: { type: 'string' },
       crop: { type: 'string' },
+      still: { type: 'string' },
+      shoulders: { type: 'string' },
+      hips: { type: 'string' },
+      knees: { type: 'string' },
+      blender: { type: 'string' },
       help: { type: 'boolean' },
     },
   });
@@ -1123,6 +1296,7 @@ async function main() {
   const rest = positionals.slice(1).map((p) => (command === 'backstage' ? p : native(p)));
   if (v.out) v.out = native(v.out);
   if (!command || v.help) return say(HELP);
+  if (command === 'blender') return blenderCommand(v.blender && native(v.blender));
   if (!rest.length) tell(`${command} needs a file or words to work on.\n\n${HELP}`);
   const height = number(v.height, 'height', 0.01, 1000);
   const width = number(v.width, 'width', 0.01, 1000);
@@ -1159,6 +1333,27 @@ async function main() {
         rest,
         set({ name: v.name, kind: v.kind, height, turn, tilt, out: v.out }) as object,
       );
+    case 'rig': {
+      const landmarks = set({
+        shoulders: number(v.shoulders, 'shoulders', 0.3, 0.95),
+        hips: number(v.hips, 'hips', 0.1, 0.7),
+        knees: number(v.knees, 'knees', 0.05, 0.5),
+      }) as Record<string, number>;
+      return rigCommand(rest[0]!, {
+        ...(set({
+          name: v.name,
+          turn,
+          tilt,
+          height,
+          still: v.still,
+          blender: v.blender && native(v.blender),
+          out: v.out,
+        }) as object),
+        landmarks,
+      });
+    }
+    case 'rigged':
+      return riggedCommand(rest[0]!);
     case 'sound':
       return soundCommand(
         rest[0]!,

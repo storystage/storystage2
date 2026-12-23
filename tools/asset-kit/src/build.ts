@@ -80,6 +80,8 @@ export async function buildKit(
   cpSync(here('plugin'), out, { recursive: true });
   const tools = join(out, 'tools');
   mkdirSync(tools, { recursive: true });
+  // The script Backstage's own found characters are rigged with.
+  cpSync(here('../backstage-sources/blender/autorig.py'), join(tools, 'rig.py'));
   const bundle = await rolldown({
     input: here('src/main.ts'),
     platform: 'node',

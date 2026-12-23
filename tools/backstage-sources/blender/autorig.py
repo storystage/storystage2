@@ -5,6 +5,9 @@ never linked into the app (CLAUDE.md, rule 8); the models keep their own licence
 
     blender -b --python-exit-code 1 --python autorig.py -- <rigs.json> <models folder> <previews folder>
 
+A previews folder of `-` draws none. The teachers' asset kit (`tools/asset-kit`) carries this script
+as `rig.py` and runs it that way, in a Blender the teacher has installed.
+
 `rigs.json` sits beside the original files and lists them:
 
     {"models": [{"name": "grandmother", "file": "Granny.glb",
@@ -131,8 +134,63 @@ def corners(obj):
     return co @ m[:3, :3].T + m[:3, 3]
 
 
-def landmarks(v, overrides):
-    """The joints of a person standing in a T-pose, facing -Y (glTF's +Z), from the shape."""
+def surface(obj, count=40_000):
+    """Points spread evenly over the model: a simple one has too few corners to follow an arm by."""
+    obj.data.calc_loop_triangles()
+    tris = np.array([t.vertices for t in obj.data.loop_triangles])
+    a, b, c = (corners(obj)[tris[:, i]] for i in range(3))
+    area = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    pick = np.random.default_rng(1)
+    at = pick.choice(len(tris), count, p=area / area.sum())
+    s, t = pick.random((2, count, 1))
+    over = s + t > 1
+    s, t = np.where(over, 1 - s, s), np.where(over, 1 - t, t)
+    return a[at] + s * (b - a)[at] + t * (c - a)[at]
+
+
+def slanted_arms(points):
+    """Arms held out at an angle, as many characters are made: points along the arm from the shoulder
+    to the tip, each as (how far out, depth, height). None if they're level, hang straight down, or can't be told from the body.
+
+    It follows the arm in from the hand until it grows thick, which is the body."""
+    out, height = np.abs(points[:, 0]), points[:, 2].max()
+    half = out.max()
+    along = []
+    step = 0.03 * half
+    for far in np.arange(half, 0.1 * half, -step):
+        s = points[(out <= far) & (out > far - step)]
+        if along and len(s):
+            # The part of this slice that goes on from the last, up and down to the first gap.
+            z = np.sort(s[:, 2])
+            gap = np.diff(z) > 0.025 * height
+            piece = np.concatenate([[0], np.cumsum(gap)])
+            here = piece[np.abs(z - along[-1][2]).argmin()]
+            low, high = z[piece == here][[0, -1]]
+            s = s[(s[:, 2] >= low) & (s[:, 2] <= high)]
+        if len(s) < 12:
+            break
+        low, high = np.percentile(s[:, 2], (5, 95))
+        # Not the hand itself, which may be wide. A sleeve grows a little, and the body a lot.
+        if len(along) > 8 and high - low > 1.7 * np.median([a[3] for a in along[4:]]):
+            break
+        along.append((far - step / 2, float(np.median(s[:, 1])), float((low + high) / 2), high - low))
+    if len(along) < 10:
+        return None
+    a = np.array(along)
+    slope, start = np.polyfit(a[2:, 0], a[2:, 2], 1)
+    if np.abs(a[2:, 2] - (slope * a[2:, 0] + start)).max() > 0.04 * height:
+        return None
+    inner = float(a[-1, 0])
+    if abs(slope) * (half - inner) < 0.05 * height:
+        return None
+    # Straight, seen from the front; from the side, it may bend forward at the elbow.
+    x = np.concatenate([[inner], a[-2:0:-1, 0], [half]])
+    return np.column_stack([x, np.interp(x, a[::-1, 0], a[::-1, 1]), slope * x + start])
+
+
+def landmarks(v, overrides, arms=None):
+    """The joints of a person standing in a T-pose, facing -Y (glTF's +Z), from the shape. `arms`
+    is where they are if they aren't level."""
     how = {}
     x, y, z = v[:, 0], v[:, 1], v[:, 2]
     height = z.max()
@@ -147,9 +205,14 @@ def landmarks(v, overrides):
     # The arms: the widest part, if they reach well beyond the body.
     wide = v[np.abs(x) > 0.75 * half]
     shoulders = overrides.get("shoulders")
+    if arms is not None and shoulders is not None and abs(arms[0][2] / height - shoulders) > 0.1:
+        arms = None  # a hat's brim, perhaps
     if shoulders is None:
         shoulders = float(np.median(wide[:, 2]) / height) if len(wide) else 0.7
         how["shoulders"] = "the widest part"
+        if arms is not None:
+            shoulders = float(arms[0][2] / height)
+            how["shoulders"] = "where the arms leave the body"
     else:
         how["shoulders"] = "given"
     below = band(shoulders - 0.14, shoulders - 0.05)
@@ -158,6 +221,10 @@ def landmarks(v, overrides):
     how["arms"] = "outstretched" if arms_out else "not outstretched: placed level with the shoulders"
     shoulder_x = overrides.get("shoulderWidth", min(torso, 0.6 * half) / half) * half
     tip = half if arms_out else max(half, 2.5 * shoulder_x)
+    if arms is not None:
+        how["arms"] = "held out at an angle"
+        torso, tip = arms[0][0], half
+        shoulder_x = overrides.get("shoulderWidth", torso / half) * half
 
     # The legs: two columns at the bottom, joined at the crotch.
     feet = band(0, 0.06)
@@ -210,6 +277,12 @@ def landmarks(v, overrides):
         p[f"{side}LowerArm"] = (sign * (shoulder_x + 0.42 * reach), arm_y, shoulders * height)
         p[f"{side}Hand"] = (sign * (shoulder_x + 0.8 * reach), arm_y, shoulders * height)
         p[f"{side}Fingers"] = (sign * tip, arm_y, shoulders * height)
+        if arms is not None:
+            # Along the arm, from where the shoulder has been put.
+            for joint, t in (("UpperArm", 0), ("LowerArm", 0.42), ("Hand", 0.8), ("Fingers", 1)):
+                ax = shoulder_x + t * (tip - shoulder_x)
+                az = shoulders * height + t * (arms[-1][2] - shoulders * height)
+                p[f"{side}{joint}"] = (sign * ax, float(np.interp(ax, arms[:, 0], arms[:, 1])), az)
         p[f"{side}UpperLeg"] = (sign * leg_x, centre["hips"], hips * height)
         p[f"{side}LowerLeg"] = (sign * leg_x, centre["hips"], knees * height)
         p[f"{side}Foot"] = (sign * leg_x, centre["hips"], 0.05 * height)
@@ -358,7 +431,9 @@ def main():
     with open(rigs_file, encoding="utf-8") as f:
         rigs = json.load(f)["models"]
     os.makedirs(models, exist_ok=True)
-    os.makedirs(previews, exist_ok=True)
+    draw = previews != "-"
+    if draw:
+        os.makedirs(previews, exist_ok=True)
     report = []
     for spec in rigs:
         name = spec["name"]
@@ -372,13 +447,18 @@ def main():
             if not isinstance(turn, (int, float)) or isinstance(turn, bool) or not -180 <= turn <= 180:
                 raise ValueError("turn is degrees about the vertical, from -180 to 180")
             body, removed = one_mesh(turn)
-            points, fractions, how = landmarks(corners(body), spec.get("landmarks", {}))
+            points, fractions, how = landmarks(
+                corners(body),
+                spec.get("landmarks", {}),
+                None if "arms" in spec.get("still", []) else slanted_arms(surface(body)),
+            )
             rig = make_skeleton(points, spec.get("still", []))
             missed = bind(body, rig)
             glb = os.path.join(models, f"{name}.glb")
             export(body, rig, glb)
-            render(glb, os.path.join(previews, f"{name}.png"), posed=False)
-            render(glb, os.path.join(previews, f"{name}-posed.png"), posed=True)
+            if draw:
+                render(glb, os.path.join(previews, f"{name}.png"), posed=False)
+                render(glb, os.path.join(previews, f"{name}-posed.png"), posed=True)
             entry = {
                 "name": name,
                 "file": spec["file"],
@@ -398,13 +478,14 @@ def main():
 
     with open(os.path.join(models, "rig-report.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
-    with open(os.path.join(previews, "README.md"), "w", encoding="utf-8") as f:
-        f.write("# Found characters, rigged: previews\n\n")
-        f.write("Rendered from the exported glTF files, at rest and posed (arms down, a step, the head turned).\n\n")
-        f.write("| Model | At rest | Posed |\n|---|---|---|\n")
-        for r in report:
-            if "error" not in r:
-                f.write(f"| {r['name']} | ![]({r['name']}.png) | ![]({r['name']}-posed.png) |\n")
+    if draw:
+        with open(os.path.join(previews, "README.md"), "w", encoding="utf-8") as f:
+            f.write("# Found characters, rigged: previews\n\n")
+            f.write("Rendered from the exported glTF files, at rest and posed (arms down, a step, the head turned).\n\n")
+            f.write("| Model | At rest | Posed |\n|---|---|---|\n")
+            for r in report:
+                if "error" not in r:
+                    f.write(f"| {r['name']} | ![]({r['name']}.png) | ![]({r['name']}-posed.png) |\n")
     failed = [r["name"] for r in report if "error" in r]
     if failed:
         raise SystemExit(f"Could not rig: {', '.join(failed)}")
