@@ -3,7 +3,13 @@
  * test can check the file itself: codec, size, frames, duration and the sound track.
  */
 import { ALL_FORMATS, BufferSource, Input } from 'mediabunny';
-import { exportMp4, probeExport, type ExportError, type Frame } from '../../src/index.ts';
+import {
+  enableAacFallback,
+  exportMp4,
+  probeExport,
+  type ExportError,
+  type Frame,
+} from '../../src/index.ts';
 
 const W = 1280;
 const H = 720;
@@ -67,8 +73,31 @@ async function inspect(bytes: ArrayBuffer) {
   };
 }
 
+const params = new URLSearchParams(location.search);
+
+// `?noNativeAac`: as a browser without AAC of its own, such as the Chromebook's, on any machine.
+if (params.has('noNativeAac') && typeof AudioEncoder !== 'undefined') {
+  const own = AudioEncoder.isConfigSupported.bind(AudioEncoder);
+  AudioEncoder.isConfigSupported = (config) =>
+    config.codec.startsWith('mp4a') ? Promise.resolve({ supported: false, config }) : own(config);
+}
+
+/** How many times the server has served each copy of the AAC worker (`vite.config.ts`). */
+type Hits = Record<'aac-encoder' | 'replaced', number>;
+const hits = async (): Promise<Hits> => (await fetch('/aac-hits')).json() as Promise<Hits>;
+
 async function main() {
   const result: Record<string, unknown> = { userAgent: navigator.userAgent };
+  const hitsBefore = await hits();
+  // Whether the browser has AAC of its own, asked before the fallback is on (11.5).
+  const own = await probeExport({ audio: { channels: 2, sampleRate: 48_000 } });
+  result.aacNative = own.audioCodec === 'aac';
+  // As the browser version does; `?aacWorker=` puts another copy of the file in its place.
+  const worker = params.get('aacWorker');
+  enableAacFallback(
+    new URL(worker ?? '/aac-encoder/mediabunny-aac-encoder.worker.js', location.href),
+  );
+
   result.probe = await probeExport({
     audio: { channels: 2, sampleRate: 48_000 },
     audioCodecs: ['aac', 'opus'],
@@ -92,13 +121,19 @@ async function main() {
   const raw = await exportMp4({ seconds: 1, renderFrame: rgbaFrames() });
   result.rawFrames = { ms: raw.ms, file: await inspect(raw.bytes) };
 
-  // AAC only, as today's default: on a device without AAC this must refuse, not make a file.
+  // AAC only, the film's default: with the fallback, every browser makes it (11.5).
   try {
     const aac = await exportMp4({ seconds: 1, renderFrame: canvasFrames(), audio: tone(1) });
-    result.aacOnly = { made: true, audioCodec: aac.audioCodec };
+    result.aacOnly = { made: true, audioCodec: aac.audioCodec, file: await inspect(aac.bytes) };
   } catch (e) {
     result.aacOnly = { made: false, code: (e as ExportError).code };
   }
+  // This page's fetches only, so a test run before it doesn't count.
+  const hitsAfter = await hits();
+  result.aacHits = {
+    'aac-encoder': hitsAfter['aac-encoder'] - hitsBefore['aac-encoder'],
+    replaced: hitsAfter.replaced - hitsBefore.replaced,
+  };
 
   const abort = new AbortController();
   try {

@@ -86,6 +86,23 @@ test('speak line’s engine is beside the app, its WebAssembly as WebAssembly', 
   expect(model.headers['content-type']).toBe('application/octet-stream');
 });
 
+test('the AAC encoder is beside the app, with its licences and its source (11.5, 0094)', async ({
+  request,
+}) => {
+  const worker = await head('/aac-encoder/mediabunny-aac-encoder.worker.js');
+  expect(worker.status).toBe(200);
+  expect(worker.headers['content-type']).toMatch(/^text\/javascript/);
+  expect(String(worker.headers['cache-control'])).toBe('public, max-age=3600');
+  const licence = await request.get('/aac-encoder/COPYING.LGPLv2.1.txt');
+  expect(licence.status()).toBe(200);
+  expect(licence.headers()['content-type']).toMatch(/^text\/plain/);
+  expect(await licence.text()).toContain('GNU LESSER GENERAL PUBLIC LICENSE');
+  expect((await request.get('/aac-encoder/LICENSE-MPL-2.0.txt')).status()).toBe(200);
+  expect(await (await request.get('/aac-encoder/SOURCE.txt')).text()).toContain(
+    'github.com/FFmpeg/FFmpeg/tree/60a2818f76dcd1fee3155b1791304af104a0fc1b',
+  );
+});
+
 test('the files Vite names by their content are kept for a year', async ({ request }) => {
   const page = await (await request.get('/')).text();
   const script = /src="(\/assets\/[^"]+\.js)"/.exec(page)?.[1];

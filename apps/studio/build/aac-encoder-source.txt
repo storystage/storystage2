@@ -1,0 +1,28 @@
+StoryStage: the AAC encoder in this folder
+==========================================
+
+mediabunny-aac-encoder.worker.js makes the sound in films exported from the browser version of
+StoryStage, on a browser that can't encode AAC itself, such as Chrome on a Chromebook. Other
+browsers, and the StoryStage apps, use their own encoder and never load it.
+
+What it is
+- @mediabunny/aac-encoder 1.66.8, by Vanilagy and contributors, unmodified.
+  Licence: MPL-2.0 (LICENSE-MPL-2.0.txt).
+- Inside it, as WebAssembly: FFmpeg's AAC encoder (libavcodec) and libavutil, by the FFmpeg
+  developers, unmodified, built without GPL, version 3 or nonfree parts
+  (--disable-everything --enable-encoder=aac).
+  Licence: LGPL-2.1-or-later (COPYING.LGPLv2.1.txt).
+- SHA-256 of the WebAssembly inside the worker:
+  023cd419e4cf6d95ca3342f0d5b5e0ee3678bef3c393bc1bf7a8fa94f2a33b0f
+
+The source
+- Our copy of the exact source, with the commands that build it:
+  https://github.com/storystage/storystage2/releases/tag/aac-encoder-source-v1.66.8
+- FFmpeg at commit 60a2818f76dcd1fee3155b1791304af104a0fc1b:
+  https://github.com/FFmpeg/FFmpeg/tree/60a2818f76dcd1fee3155b1791304af104a0fc1b
+- Mediabunny at v1.66.8 (packages/aac-encoder):
+  https://github.com/Vanilagy/mediabunny/tree/v1.66.8/packages/aac-encoder
+
+Using your own build
+Replace mediabunny-aac-encoder.worker.js in this folder with your own build of the same file.
+StoryStage loads it from here when a page opens, and uses it if it starts.

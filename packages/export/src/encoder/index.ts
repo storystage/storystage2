@@ -17,3 +17,4 @@ export {
   type ExportResult,
 } from './export-mp4.ts';
 export { mediabunnyBackend } from './mediabunny-backend.ts';
+export { enableAacFallback } from './aac-worker.ts';

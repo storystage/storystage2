@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./credits": "./src/film/credits.ts"
+    "./credits": "./src/film/credits.ts",
+    "./aac-worker": "./src/encoder/aac-worker.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
@@ -22,6 +23,7 @@
     "mediabunny": "1.66.8"
   },
   "devDependencies": {
+    "@mediabunny/aac-encoder": "1.66.8",
     "@storystage/ast": "workspace:*",
     "@storystage/runtime": "workspace:*",
     "vite": "^8.3.7"

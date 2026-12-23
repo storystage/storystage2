@@ -1,7 +1,8 @@
 /**
  * The encoder's backend: the one part that touches WebCodecs and the MP4 muxer. Kept behind an
  * interface so `exportMp4` is tested without a browser (a fake backend) and so a different
- * backend (an FFmpeg sidecar on desktop, WP11.5) can be added without changing the callers.
+ * backend can be added without changing the callers. Where the browser can't encode AAC, the
+ * browser version gives Mediabunny an encoder of its own (`aac-fallback.ts`, WP11.5).
  */
 
 /** MP4 for distribution is H.264 (every player has it, spike 1.8). */

@@ -93,6 +93,29 @@ export const VOICE_TRAINING_CREDITS: readonly FilmCreditLine[] = [
 /** Every line under Voices: the engine, then what it was trained on. */
 export const VOICES_CREDITS: readonly FilmCreditLine[] = [VOICES_CREDIT, ...VOICE_TRAINING_CREDITS];
 
+/**
+ * The AAC encoder the browser version carries for a browser that can't encode AAC itself (WP11.5,
+ * decision 0094), for its About screen, as `NOTICE` credits it: FFmpeg's encoder, inside
+ * Mediabunny's. **Where it came from** opens the folder's SOURCE.txt: what it is, our copy of
+ * its exact source, and how to put another build in its place. The apps don't carry it, so they
+ * don't list it, and a film's roll never does.
+ */
+export const AAC_ENCODER_CREDITS: readonly FilmCreditLine[] = [
+  {
+    text: 'FFmpeg’s AAC encoder, by the FFmpeg developers',
+    licence: {
+      name: 'GNU LGPL 2.1 or later',
+      url: 'https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html',
+    },
+    source: 'https://app.storystage.org/aac-encoder/SOURCE.txt',
+  },
+  {
+    text: 'Mediabunny’s AAC encoder, by Vanilagy and contributors',
+    licence: { name: 'MPL 2.0', url: 'https://www.mozilla.org/MPL/2.0/' },
+    source: 'https://github.com/Vanilagy/mediabunny/tree/v1.66.8/packages/aac-encoder',
+  },
+];
+
 /** What a film needs of a shelf sound (`Backstage.sounds`): its length, and its credit. */
 export type FilmShelfSound = Pick<ShelfSound, 'id' | 'length' | 'licence' | 'credit'>;
 
