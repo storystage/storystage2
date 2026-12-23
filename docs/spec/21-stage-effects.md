@@ -3,7 +3,7 @@
 - **Covers:** glow, shadows, particle effects and weather, lights you can place, and camera looks: what each does on the stage, its blocks and words, its `standard` and `low` versions, its limits, and how export draws it
 - **Work package:** WP26
 - **Owner:** S4 (this spec, the Backstage items, the format); S3 (the stage); S6 (the Story API and Tiles); S5 (Blocks)
-- **Status:** draft for review (26.1, 23 Dec 2026). S3 and S6 designed the parts they own, from trials on Babylon.js 9.31.1 and on the Story API as it is now. Names and words are proposals until D has read them.
+- **Status:** draft for review (26.1, 23 Dec 2026); S6 has reviewed sections 4 to 8. S3 and S6 designed the parts they own, from trials on Babylon.js 9.31.1 and on the Story API as it is now. Names and words are proposals until D has read them.
 
 ## 0. Decisions this spec relies on
 
@@ -23,7 +23,7 @@
 5. **An effect not in the scene costs nothing.** Its layer, map or pass is made when the first one is needed.
 6. **Loading a scene clears every effect** the last one left: weather, looks, dark corners, focus and flare. A fade works the same way now.
 7. **Past a limit, the earliest stay.** The editors say so where the learner adds one too many. Playing never fails.
-8. **Nothing flashes.** No effect may change the whole picture's brightness more than three times a second. A colour look or a light's brightness changes over at least 0.1 s, even where its duration is 0 and the scene is already playing.
+8. **Nothing flashes.** No effect may flash the picture more than three times a second (WCAG 2.3.1). So a full change of brightness takes at least 0.17 s each way, even where its duration is 0 and the scene is already playing. The scene's own light, sky and opacity blocks can flash in a loop today; that is outside this spec, and still open (section 10).
 
 ## 2. Glow (26.2, built)
 
@@ -48,7 +48,7 @@ Backstage marks an item `glows` (spec 17, section 1). Its self-lit surfaces get 
 
 ### 4.1 At an object
 
-`makeEffect(effect)`, on anything that can be turned (`Turnable`): "make {effect}".
+`makeEffect(effect)`, on a model or one of its joints (`Model` and `Joint`): "make {effect}". So a hand can throw sparkles, and a torch makes its own embers. The camera and a placed light have no such block.
 
 | `ParticleEffect` | On screen | How it moves |
 |---|---|---|
@@ -60,9 +60,9 @@ Backstage marks an item `glows` (spec 17, section 1). Its self-lit surfaces get 
 | `bubbles` | bubbles | rise, wobble and pop |
 
 - **Details:** `effectSize` (above 0; 1 unless set), `effectColor` (the effect's own unless set), and `keepGoingFor` (seconds, from 0.14.0) for a stream in place of one puff.
-- **How long it takes.** A puff takes as long as it's giving out, about half a second (`naturalDuration`), and the next action starts then. What it gave out drifts on by itself.
-- **As a scene's last action,** a puff would be cut off as it began. So a scene's length counts the drift: it ends when the last particle has gone. _For S2, S3 and S6 to confirm: it changes timing, not only drawing._
-- **It starts where the object is** and doesn't follow it. A stream does follow it.
+- **How long it takes.** A puff takes as long as it's giving out, about half a second (`naturalDuration`), and the next action starts then. What it gave out lingers and drifts on by itself, for a time fixed for each effect, 2 s at most (S3), so a scene's length never depends on the device.
+- **As a scene's last action,** a puff would be cut off as it began, so a scene that ends by itself waits for it. The `effect` command carries `lingers` beside its duration, and the player counts it (`lastCommandEnds` in `packages/production/src/player.ts`). "Go to scene", "crossfade" and "fade to black" end the scene at once, as now. Weather never lingers, or a snowy scene would never end. _S2 to confirm for music and captions._
+- **Where it starts:** the middle of the model, and its foot for a splash, because a model's own origin is at its feet; for a joint, the joint. A puff doesn't follow the object afterwards. A stream does. _For S3 to confirm._
 
 ### 4.2 Weather
 
@@ -76,7 +76,7 @@ Backstage marks an item `glows` (spec 17, section 1). Its self-lit surfaces get 
 
 - A particle's place, size and colour are worked out from the effect's seed, the particle's number and the time. The seed comes from the command's place in the scene (`seq`), so two puffs differ and each is the same every time. Babylon.js's own particle system can't do this: it steps, and it draws on `Math.random`.
 - The particles are one mesh drawn many times, with a CC0 picture for each kind (S4; for example, Kenney's Particle Pack).
-- **Limits:** 500 particles in an effect and 2,000 in a scene, weather included.
+- **Limits:** 500 particles in an effect and 2,000 in a scene, weather included. Weather takes 1,500 at most, so a puff in heavy snow always has its 500.
 - **Low:** the first quarter of the same particles, each a little larger, so the shape stays.
 
 ## 5. Lights you can place (26.5)
@@ -87,11 +87,11 @@ Backstage marks an item `glows` (spec 17, section 1). Its self-lit surfaces get 
 
 | Block | On screen | Notes |
 |---|---|---|
-| `setBrightness(amount)` | change brightness to | 0 to 1 |
-| `setColor(color)` | change colour to | the Story API's `Color` |
-| `setReach(metres)` | change how far it reaches to | above 0 |
+| `setBrightness(brightness)` | change brightness to {brightness} | 0 to 1 |
+| `setColor(color)` | change colour to {color} | the Story API's `Color` |
+| `setReach(reach)` | change how far it reaches to {reach} | metres, above 0 |
 
-Each takes `duration` and `animationStyle`, and has a question block that gives its value. A light starts with its item's values, and the set-up can change them (S5).
+Each takes `duration` and `animationStyle`, and has a question block that gives its value (`getBrightness`, `getColor`, `getReach`). A light starts with its item's values, and the set-up can change them (S5).
 
 **Three in a scene.** WebGPU draws eight lights at most on one surface, and the backdrop uses five. A fourth would switch another off, and which one would differ from surface to surface.
 
@@ -106,8 +106,8 @@ Blocks on the camera, each with `duration` and `animationStyle`:
 | `focusOn(target)` | focus on {target} | Keeps the target sharp and blurs what is nearer and farther. Detail `blur`, 0 to 1 (0.5 unless set). It follows the target, and doesn't turn the camera |
 | `focusOnEverything()` | focus on everything | Ends the blur |
 | `setColorLook(look)` | change the film colours to {look} | `ColorLook`: `natural`, `blackAndWhite`, `sepia`, `night`, `warm`, `cool` |
-| `setDarkCorners(amount)` | darken the corners to | 0 to 1 |
-| `setSunFlare(amount)` | change the sun flare to | 0 to 1 |
+| `setDarkCorners(amount)` | darken the corners to {amount} | 0 to 1 |
+| `setSunFlare(amount)` | change the sun flare to {amount} | 0 to 1 |
 
 - **Colour looks and dark corners** are one pass over the finished picture, after the glow, because the sky's plain colour isn't on any surface. Titles and captions go on top, uncoloured.
 - **Sun flare** isn't settled. Babylon.js's own flare failed in S3's trial. S3 tries drawing one; if it can't be the same live and in export, it's left out, and this spec and 0093 say so.
@@ -118,20 +118,20 @@ Blocks on the camera, each with `duration` and `animationStyle`:
 | Release | Adds |
 |---|---|
 | none | Shadows |
-| 0.15.0 | `makeEffect`, `setWeather`, `ParticleEffect`, `Weather` |
-| 0.16.0 | `Light` |
-| 0.17.0 | The camera's five blocks, `ColorLook` |
+| 0.15.0 | `makeEffect`, `setWeather`, `ParticleEffect`, `Weather`, and the details `effectSize`, `effectColor` and `heaviness` |
+| 0.16.0 | `Light`, with its three setters and three getters |
+| 0.17.0 | The camera's five blocks (four, if the sun flare is left out), `ColorLook`, and the detail `blur` |
 
 If 1.0 comes first (after the pilot), they're minor releases of it.
 
-- **Commands** (WP0.8 contract), each timed: `effect` (joint, size, colour, repeat), `weather`, `lamp`, `focus` (a target or none, and the blur), `colourLook`, `darkCorners` and `sunFlare`. And one query, `lamp`.
+- **Commands** (WP0.8 contract), each timed: `effect` (joint, size, colour, repeat, lingers), `weather`, `lamp`, `focus` (a target or none, and the blur), `colourLook`, `darkCorners` and `sunFlare`. And one query, `lamp`.
 - **The AST doesn't change** (`SCHEMA_VERSION` stays at 1.0.0).
 - **Tiles** need no new kind of menu. `setWeather` goes under "sky and light" and the camera's under "camera"; effects and lights each get a group.
 - **Names kept clear of:** "atmosphere" and the scene's light colour blocks, which mean other things; `none` as a choice; and "effect" alone on screen.
 
 ## 8. The film format
 
-**Every release that adds blocks raises the production format's version.** S6 tested a film with a new block in an older build. With the version left alone, it opens and then refuses every edit. With it raised, it opens to watch only, and says it was made with a newer StoryStage. 0.14.0's `doMove` came without a raise, so S4 raises it in the next release.
+**Every release that adds blocks raises the production format's version.** S6 ran a film with a new block in an older build. With the version left alone, it opens and then refuses every edit. With it raised, it opens read-only, plays up to the first block the build doesn't know, and stops there with "Something went wrong inside StoryStage". Nothing more is built for this (the owner, 23 Dec). 0.14.0's `doMove` came without a raise, so S4 raises it in the next release.
 
 - 1.12.0: the scene's `shadows`. Then one version for each release in section 7.
 - No film needs its contents changed.
@@ -163,7 +163,8 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 
 | Question | Who |
 |---|---|
-| Does a scene's length count a last puff's drift? (4.1) | S2, S3, S6 |
+| Music and captions while a scene waits for a last puff (4.1)                              | S2 |
+| Flashing from the scene's own light, sky and opacity blocks in a loop (section 1, rule 8) | S4 to raise with S3 and S6 |
 | The shadow light's angle, and how dark a shadow is | S3, then the owner's look |
 | Which `low` versions the Chromebook needs | S3, once timed |
 | Whether a sun flare can be done | S3 |
