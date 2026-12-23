@@ -25,6 +25,13 @@ const log = (line: string) => {
 
 const outOfMemory = (what: unknown) => /memory|oom|alloc/i.test(String(what));
 
+/** In verbose mode: how much memory whisper holds, for the device page (spec 06 section 1.8). */
+let heap: { readonly HEAPU8?: Uint8Array } | null = null;
+const logMemory = (when: string) => {
+  const bytes = heap?.HEAPU8?.buffer.byteLength;
+  if (bytes !== undefined) log(`memory ${when}: ${(bytes / 1048576).toFixed(1)} MB`);
+};
+
 /** In verbose mode: log each thread worker whisper starts, and any error it raises. */
 function watchThreads(): void {
   const g = globalThis as unknown as {
@@ -65,6 +72,7 @@ function loadModule(requested: string): Promise<WhisperModule> {
       },
       onAbort: (what: unknown) => {
         log(`whisper aborted: ${String(what)}`);
+        logMemory('when it aborted');
         scope.postMessage({
           type: 'error',
           id: current,
@@ -95,9 +103,11 @@ scope.addEventListener('message', ({ data }) => {
       verbose = data.verbose === true;
       try {
         const module = await loadModule(data.script);
+        heap = module as unknown as { readonly HEAPU8?: Uint8Array };
         core = new WhisperCore(module, data.threads, log);
         core.load(new Uint8Array(data.model));
         log('model loaded');
+        logMemory('after loading');
         scope.postMessage({ type: 'ready' });
       } catch (error) {
         log(`load failed: ${String(error)}`);
@@ -110,8 +120,11 @@ scope.addEventListener('message', ({ data }) => {
     try {
       if (!core) throw new WhisperError('model_failed');
       const text = await core.transcribe(data.audio, data.rate);
+      logMemory('after hearing');
       scope.postMessage({ type: 'text', id: data.id, text });
     } catch (error) {
+      log(`hearing failed: ${String(error)}`);
+      logMemory('when it failed');
       const code =
         error instanceof WhisperError
           ? error.code
