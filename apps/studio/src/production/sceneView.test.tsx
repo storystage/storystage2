@@ -200,6 +200,9 @@ describe('Rehearse (07-ux 7.4)', () => {
     const first = say(words('Hello there, fox.'));
     const p = withSceneOne([first]);
     const { stages, onAnnounce, ended } = harness(p);
+    // The editor is loaded on demand, and its first load can take over a second on a busy computer:
+    // it's there before the run starts, or the run's marks could come and go without it.
+    await waitFor(() => expect(marks.length).toBeGreaterThan(0), { timeout: 5_000 });
     const rehearse = await screen.findByRole('button', { name: 'Rehearse' });
     await waitFor(() => expect(rehearse.hasAttribute('disabled')).toBe(false));
     await user.click(rehearse);
