@@ -55,6 +55,7 @@ import {
   dropFromPalette,
   freshIn,
   holdsKnown,
+  slotWords,
   type AskRequest,
   type Fresh,
 } from './drops.ts';
@@ -62,6 +63,7 @@ import { ADD_DETAIL_INPUT, AddDetailField } from './addDetail.ts';
 import { dragsAlone } from './drag.ts';
 import { editsFor } from './gestures.ts';
 import { addItemAsk, addItemName, takeOutItem } from './listItems.ts';
+import { picturedChoice, picturesFor } from './pictures.ts';
 import { soundsFor, type FilmSoundWords } from './sounds.ts';
 import { RENDERER, registerRenderer, storyTheme } from './renderer.ts';
 import {
@@ -619,10 +621,14 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     // A value chosen in place is a new node: drawn again with its new id, focus on it if it had it.
     if (result.renewed.size > 0) {
       const was = Blockly.getFocusManager().getFocusedNode();
-      const on = was instanceof Blockly.BlockSvg ? (was.id as NodeId) : null;
+      // Its ▾, when that has the focus: Enter then opens it again.
+      const field = was instanceof Blockly.Field ? was : null;
+      const block = field ? field.getSourceBlock() : was;
+      const on = block instanceof Blockly.BlockSvg ? (block.id as NodeId) : null;
+      const name = field?.name;
       rebuild();
       const next = on ? (result.renewed.get(on) ?? on) : null;
-      if (next) focusOn(next);
+      if (next) focusOn(next, name);
     }
   }
 
@@ -812,6 +818,37 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (detail) await act(node, { kind: 'addDetail', detail });
   }
 
+  /**
+   * A move, a way of walking or a gesture chosen from the shared menu, with its pictures, in place
+   * of Blockly's drop-down (`pictures.ts`). The value goes into the block as Blockly's own choice
+   * does, so it's the same one step; Escape changes nothing. Focus goes back to its ▾ first,
+   * as Blockly's drop-down gives it back, so it's on the value once it's drawn again.
+   */
+  function choosePictured(block: Blockly.Block): boolean {
+    if (!host || !options.ask || !(block instanceof Blockly.BlockSvg)) return false;
+    const program = host.program();
+    const id = block.id as NodeId;
+    const choice = picturedChoice(program, id, options.pictureOf);
+    const holder = choice && indexProgram(program).get(choice.place.node)?.node;
+    if (!choice || !holder) return false;
+    if (asking) return true;
+    asking = true;
+    const label = slotWords(choice.place, holder as Statement | Expression);
+    void options
+      .ask({ program, ...choice, label, anchor: block.getSvgRoot() })
+      .catch(() => null)
+      .then((answer) => {
+        asking = false;
+        setTimeout(() => {
+          const now = ws?.getBlockById(id);
+          if (!now) return;
+          Blockly.getFocusManager().focusNode(now.getField('VALUE') ?? now);
+          if (answer?.kind === 'enum') now.setFieldValue(answer.value, 'VALUE');
+        }, 0);
+      });
+    return true;
+  }
+
   /** A block's menu: ours, in place of whatever Blockly offers. */
   function menuOn(block: Blockly.BlockSvg) {
     return (offered: unknown[]) => {
@@ -925,13 +962,14 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   }
 
   /**
-   * Focus on a block once Blockly's menu has closed: closing, it puts focus back where the menu
+   * Focus on a block, or its field named `field`, once Blockly's menu has closed: closing, it puts focus back where the menu
    * opened, on a block the redraw has replaced.
    */
-  function focusOn(node: NodeId) {
+  function focusOn(node: NodeId, field?: string) {
     setTimeout(() => {
       const block = ws?.getBlockById(node);
-      if (block) Blockly.getFocusManager().focusNode(block);
+      const at = field === undefined ? null : block?.getField(field);
+      if (block) Blockly.getFocusManager().focusNode(at ?? block);
     }, 0);
   }
 
@@ -1015,6 +1053,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       ws.MAX_UNDO = 0;
       // Before any block is drawn: a sound block's ▾ and label read the film's sounds.
       soundsFor(ws, options);
+      picturesFor(ws, choosePictured);
       for (const id of BLOCKLY_MENU)
         if (Blockly.ContextMenuRegistry.registry.getItem(id))
           Blockly.ContextMenuRegistry.registry.unregister(id);

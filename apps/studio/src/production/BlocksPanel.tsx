@@ -248,6 +248,7 @@ export default function BlocksPanel({
           place={question.request.place}
           label={question.request.label}
           anchor={question.request.anchor}
+          {...(question.request.current === undefined ? {} : { current: question.request.current })}
           {...(sounds ? { options: sounds } : {})}
           // The maths and tests (7.18): every ask in Blocks then asks for their sides.
           offerMaths
