@@ -54,6 +54,7 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `Scene.setFromBelowLightColor` | `SScene.setFromBelowLightColor` | — | Sky Atmosphere and Directional Light settings |
 | `Scene.getFogDensity` | `SScene.getFogDensity` | — | Exponential Height Fog |
 | `Scene.setFogDensity` | `SScene.setFogDensity` | — | Exponential Height Fog |
+| `Scene.setWeather` | — | — | A Niagara system around the camera |
 | `Scene.goToScene` | — | — | Open Level, or level streaming |
 | `Scene.fadeToBlack` | — | — | Fade track in Sequencer |
 | `Scene.crossfade` | — | — | Shot blend in Sequencer |
@@ -69,6 +70,7 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `Joint.getWidth` | `SJoint.getWidth` | — | Get Component Bounds |
 | `Joint.getHeight` | `SJoint.getHeight` | — | Get Component Bounds |
 | `Joint.getDepth` | `SJoint.getDepth` | — | Get Component Bounds |
+| `Joint.makeEffect` | — | — | Spawn a Niagara system |
 | `Model.getPaint` | `SModel.getPaint` | — | Dynamic material instance parameter |
 | `Model.setPaint` | `SModel.setPaint`, `SBillboard.setPaint` | — | Dynamic material instance parameter |
 | `Model.getOpacity` | `SModel.getOpacity` | — | Dynamic material instance parameter |
@@ -86,6 +88,7 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `Model.say` | `SModel.say` | `speech` | A UI widget; there is no built-in speech bubble |
 | `Model.think` | `SModel.think` | — | A UI widget; there is no built-in speech bubble |
 | `Model.speakLine` | — | `speech` | Audio with lip-sync tools |
+| `Model.makeEffect` | — | — | Spawn a Niagara system |
 | `JointedModel.getJoint` | — | — | Get Socket Transform |
 | `JointedModel.getJointChain` | — | — | Get Bone Names, filtered |
 | `JointedModel.straightenOutJoints` | `SJointedModel.straightenOutJoints` | — | Reset the Control Rig pose |

@@ -85,6 +85,15 @@ const FOG = 'Exponential Height Fog';
 const CINE_CAMERA = 'CineCamera with Sequencer camera cuts';
 const RELATIVE = 'Get Actor Location, compared along an axis';
 
+/** Spec 21, section 4.1: particles from a model, or from one of its joints. */
+const effect = (on: ApiClass): Procedure =>
+  proc(on, 'makeEffect', [param('effect', 'ParticleEffect')], {
+    task: '26.4',
+    details: ['effectSize', 'effectColor', 'keepGoingFor'],
+    runs: 'command:effect',
+    unreal: 'Spawn a Niagara system',
+  });
+
 /** A test against one direction, with its "how far" twin. */
 const direction = (word: string): readonly FunctionEntry[] => [
   func('Turnable', `getDistance${word}`, [other], 'Number', {
@@ -282,6 +291,13 @@ export const ENTRIES: readonly ApiEntry[] = [
     runs: 'command:fog',
     unreal: FOG,
   }),
+  // Spec 21, section 4.2: one weather at a time, and `clear` ends it.
+  proc('Scene', 'setWeather', [param('weather', 'Weather')], {
+    task: '26.4',
+    details: [...TIMED, 'heaviness'],
+    runs: 'command:weather',
+    unreal: 'A Niagara system around the camera',
+  }),
   // The three scene changes end the scene in the runtime, and the production's player makes the
   // transition (spec 18, 3.1; spec 03, 3.1).
   proc('Scene', 'goToScene', [param('scene', 'SceneId')], {
@@ -340,6 +356,8 @@ export const ENTRIES: readonly ApiEntry[] = [
   func('Joint', 'getHeight', [], 'Number', { runs: 'query:size', unreal: COMPONENT_BOUNDS }),
   func('Joint', 'getDepth', [], 'Number', { runs: 'query:size', unreal: COMPONENT_BOUNDS }),
 
+  effect('Joint'),
+
   // Model
   ...paintAndOpacity('Model'),
   ...['Width', 'Height', 'Depth'].flatMap(dimension),
@@ -368,6 +386,8 @@ export const ENTRIES: readonly ApiEntry[] = [
     bml: 'speech',
     unreal: 'Audio with lip-sync tools',
   }),
+
+  effect('Model'),
 
   // JointedModel
   func('JointedModel', 'getJoint', [param('joint', 'JointId')], 'Joint', {
