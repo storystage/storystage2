@@ -15,7 +15,7 @@ description: Finds openly licensed 3D models, pictures, music and sound effects 
 - Search the web for the thing, the site and the licence together: "low poly lighthouse CC0 glb", "site:sketchfab.com lighthouse CC BY". Prefer sources that are CC0 throughout.
 - For a set of things that will be seen together, look for one maker or one pack. Models by five makers in five styles look like a jumble; one simple style looks designed.
 - Prefer simple ("low poly") models. StoryStage reduces people and sets to 20,000 triangles and props to 8,000, and very detailed scans lose their detail or are refused.
-- For people and animals that should walk, look for "rigged". See `prepare-models` for which skeletons walk.
+- For people and animals that should walk, look for "rigged". See `prepare-models` for which skeletons walk. A person without one can be given one (`add-skeletons`), but it takes longer and may not work.
 - Aim for two or three choices for each need. **What Backstage has counts.** If it covers a need with two or more, show those first, and look online only if the teacher wants more.
 - For each one found online, note a link, who made it, its licence, and why it fits. If the film may leave school, look for CC0 and CC BY only, and offer a "Not sure" or NC one only when there's nothing else. The teacher then chooses from a contact sheet, not from the links: see `choose-assets`.
 

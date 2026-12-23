@@ -29,6 +29,8 @@ import { countTriangles } from '@storystage/backstage/optimize';
 import {
   checkSketch,
   meshFromDocument,
+  POSES,
+  poseMesh,
   renderSketch,
   renderThumbnail,
   type Picture,
@@ -341,21 +343,45 @@ export async function drawingTrouble(glb: Uint8Array): Promise<string | null> {
 export async function views(glb: Uint8Array): Promise<Uint8Array> {
   const mesh = meshFromDocument(await (await io()).readBinary(glb));
   const facings = ['front', 'threeQuarter', 'side', 'back'] as const;
-  const size = 320;
-  const gap = 8;
-  const w = facings.length * (size + gap) + gap;
-  const h = size + gap * 2;
-  const out = new Uint8Array(w * h * 4).fill(255);
-  const shots = await Promise.all(
-    facings.map((facing) =>
-      renderThumbnail(mesh, {
-        facing,
-        size,
-        decodeImage: tools.decodeImage!,
-        elevation: facing === 'threeQuarter' ? 20 : 0,
-      }),
+  return strip(
+    await Promise.all(
+      facings.map((facing) =>
+        renderThumbnail(mesh, {
+          facing,
+          size: SHOT,
+          decodeImage: tools.decodeImage!,
+          elevation: facing === 'threeQuarter' ? 20 : 0,
+        }),
+      ),
     ),
   );
+}
+
+/** A character standing, walking, pointing and sitting, to see how its skin bends. */
+export async function posedViews(glb: Uint8Array): Promise<Uint8Array> {
+  const mesh = meshFromDocument(await (await io()).readBinary(glb));
+  return strip(
+    await Promise.all(
+      (['stand', ...POSES] as const).map((pose) =>
+        renderThumbnail(poseMesh(mesh, pose), {
+          facing: 'threeQuarter',
+          size: SHOT,
+          decodeImage: tools.decodeImage!,
+          elevation: 10,
+        }),
+      ),
+    ),
+  );
+}
+
+const SHOT = 320;
+/** Pictures side by side on pale blue. */
+function strip(shots: readonly Picture[]): Uint8Array {
+  const size = SHOT;
+  const gap = 8;
+  const w = shots.length * (size + gap) + gap;
+  const h = size + gap * 2;
+  const out = new Uint8Array(w * h * 4).fill(255);
   shots.forEach((shot, n) => {
     for (let y = 0; y < shot.height; y++)
       for (let x = 0; x < shot.width; x++) {

@@ -5,6 +5,9 @@ never linked into the app (CLAUDE.md, rule 8); the models keep their own licence
 
     blender -b --python-exit-code 1 --python autorig.py -- <rigs.json> <models folder> <previews folder>
 
+A previews folder of `-` draws none. The teachers' asset kit (`tools/asset-kit`) carries this script
+as `rig.py` and runs it that way, in a Blender the teacher has installed.
+
 `rigs.json` sits beside the original files and lists them:
 
     {"models": [{"name": "grandmother", "file": "Granny.glb",
@@ -358,7 +361,9 @@ def main():
     with open(rigs_file, encoding="utf-8") as f:
         rigs = json.load(f)["models"]
     os.makedirs(models, exist_ok=True)
-    os.makedirs(previews, exist_ok=True)
+    draw = previews != "-"
+    if draw:
+        os.makedirs(previews, exist_ok=True)
     report = []
     for spec in rigs:
         name = spec["name"]
@@ -377,8 +382,9 @@ def main():
             missed = bind(body, rig)
             glb = os.path.join(models, f"{name}.glb")
             export(body, rig, glb)
-            render(glb, os.path.join(previews, f"{name}.png"), posed=False)
-            render(glb, os.path.join(previews, f"{name}-posed.png"), posed=True)
+            if draw:
+                render(glb, os.path.join(previews, f"{name}.png"), posed=False)
+                render(glb, os.path.join(previews, f"{name}-posed.png"), posed=True)
             entry = {
                 "name": name,
                 "file": spec["file"],
@@ -398,13 +404,14 @@ def main():
 
     with open(os.path.join(models, "rig-report.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
-    with open(os.path.join(previews, "README.md"), "w", encoding="utf-8") as f:
-        f.write("# Found characters, rigged: previews\n\n")
-        f.write("Rendered from the exported glTF files, at rest and posed (arms down, a step, the head turned).\n\n")
-        f.write("| Model | At rest | Posed |\n|---|---|---|\n")
-        for r in report:
-            if "error" not in r:
-                f.write(f"| {r['name']} | ![]({r['name']}.png) | ![]({r['name']}-posed.png) |\n")
+    if draw:
+        with open(os.path.join(previews, "README.md"), "w", encoding="utf-8") as f:
+            f.write("# Found characters, rigged: previews\n\n")
+            f.write("Rendered from the exported glTF files, at rest and posed (arms down, a step, the head turned).\n\n")
+            f.write("| Model | At rest | Posed |\n|---|---|---|\n")
+            for r in report:
+                if "error" not in r:
+                    f.write(f"| {r['name']} | ![]({r['name']}.png) | ![]({r['name']}-posed.png) |\n")
     failed = [r["name"] for r in report if "error" in r]
     if failed:
         raise SystemExit(f"Could not rig: {', '.join(failed)}")
