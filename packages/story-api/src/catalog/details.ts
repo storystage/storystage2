@@ -39,6 +39,15 @@ export const DETAILS: Readonly<Record<string, DetailDef>> = {
     range: 'positive',
     storystage: true,
   },
+  // Spec 21, section 4: `makeEffect`'s size and colour, and how heavy the weather is.
+  effectSize: { type: 'Number', default: 1, range: 'positive', storystage: true },
+  effectColor: {
+    type: 'Color',
+    default: null,
+    defaultMeans: 'the effect’s own',
+    storystage: true,
+  },
+  heaviness: { type: 'Number', default: 0.5, range: 'portion', storystage: true },
   setOfVisuals: { type: 'Thing[]', default: null, defaultMeans: 'every object' },
   // Spec 06, 4.1: the script line a speak line came from, as the production's `LineId`.
   line: {

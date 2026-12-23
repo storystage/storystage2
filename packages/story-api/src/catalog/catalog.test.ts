@@ -170,7 +170,7 @@ describe('the metadata holds together', () => {
   it('gives every default a value of its type, or says what it means', () => {
     for (const [name, d] of Object.entries(DETAILS)) {
       if (d.default === null) expect(d.defaultMeans, name).toBeTruthy();
-      if (d.type in ENUMS) {
+      else if (d.type in ENUMS) {
         expect(ENUMS[d.type as EnumName] as readonly unknown[], name).toContain(d.default);
       }
     }
