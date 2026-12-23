@@ -62,9 +62,10 @@ It only darkens. The light it falls from lights nothing, so everything is lit as
 | `bubbles` | bubbles | rise, wobble and pop |
 
 - **Details:** `effectSize` ("how big"; above 0; 1 unless set), `effectColor` ("colour"; the effect's own unless set), and `keepGoingFor` (seconds, from 0.14.0) for a stream in place of one puff.
-- **How long it takes.** A puff takes as long as it's giving out, about half a second (`naturalDuration`), and the next action starts then. What it gave out lingers and drifts on by itself, for a time fixed for each effect, so a scene's length never depends on the device: smoke, snow and bubbles 2 s, embers 1.5 s, sparkles 1.2 s and a splash 0.8 s. These are S3's judgement, and may change until 26.4 is built. `effectSize` makes a puff bigger, not longer.
+- **How long it takes.** A puff takes as long as it's giving out, about half a second (`naturalDuration`), and the next action starts then. What it gave out lingers and drifts on by itself, for a time fixed for each effect, so a scene's length never depends on the device: smoke, snow and bubbles 2 s, embers 1.5 s, sparkles 1.2 s and a splash 0.8 s. These are in the contract (`EFFECT_LINGERS`). `effectSize` makes a puff bigger, not longer.
 - **As a scene's last action,** a puff would be cut off as it began, so a scene that ends by itself waits for it. The `effect` command carries `lingers` beside its duration, and the player counts it (`lastCommandEnds` in `packages/production/src/player.ts`). "Go to scene", "crossfade" and "fade to black" end the scene at once, as now. Weather never lingers, or a snowy scene would never end. _S2 to confirm for music and captions._
-- **Where it starts:** the middle of the model's box, placed and turned with the model, and its foot for a splash, because a model's own origin is at its feet; for a joint, the joint. A puff doesn't follow the object afterwards. A stream starts from wherever the object is, and leaves its particles behind, so a moving torch leaves a trail.
+- **How big it is:** 1 suits the object. It goes by the middle of the object's two longest sides, so a whale's splash is a whale's size.
+- **Where it starts:** the middle of the model's box, placed and turned with the model, and its foot for a splash, because a model's own origin is at its feet; embers start all over the object, or a solid thing would hide them; for a joint, the joint, as it's posed. (While a model plays a clip of its own, as an animal does, the joint is where the learner's turns alone put it.) A puff doesn't follow the object afterwards. A stream starts from wherever the object is, and leaves its particles behind, so a moving torch leaves a trail.
 
 ### 4.2 Weather
 
@@ -76,9 +77,10 @@ It only darkens. The light it falls from lights nothing, so everything is lit as
 
 ### 4.3 How they're drawn
 
-- A particle's place, size and colour are worked out from the effect's seed, the particle's number and the time. The seed comes from the command's place in the scene (`seq`, which starts again at 0 in each scene), so two puffs differ, and each is the same in Rehearse and in the whole film if the same blocks run in the same order. Babylon.js's own particle system can't do this: it steps, and it draws on `Math.random`.
-- The particles are one mesh drawn many times, with a CC0 picture for each kind (S4; for example, Kenney's Particle Pack).
-- **Limits:** 500 particles at most in an effect (many need fewer) and 2,000 in a scene, weather included. Weather takes 1,500 at most, shared between the old and the new while one changes to another. So one effect always has its 500, even in heavy snow; a second at the same time may have none. A crossfade can draw two scenes' worth.
+- A particle's place, size and colour are worked out from the effect's seed, the particle's number and the time. An effect's seed comes from the command's place in the scene (`seq`, which starts again at 0 in each scene), so two puffs differ, and each is the same in Rehearse and in the whole film if the same blocks run in the same order. The weather's comes from its kind, so snow that gets heavier is the same snow with more in it. Babylon.js's own particle system can't do this: it steps, and it draws on `Math.random`.
+- The particles are one mesh drawn many times. Their seven small pictures are drawn in code as the first scene loads, so there's nothing to download, credit or wait for.
+- Weather hangs in the scene, not on the camera: moving the camera moves past it. It reaches as far as its 1,500 fill the view, up to 40 m, and fades out there, so it looks as heavy through any lens.
+- **Limits:** 500 particles at most in an effect (many need fewer) and 2,000 in a scene, weather included. Weather takes 1,500 at most, shared between the old and the new while one changes to another. Effects come first, the earliest before the later ones, and what each may have is settled as it starts, so none loses particles part-way. Weather thins out evenly to fit in what they leave, and comes back. A crossfade can draw two scenes' worth.
 - **Low:** the first quarter of the same particles, each a little larger, so the shape stays.
 
 ## 5. Lights you can place (26.5)

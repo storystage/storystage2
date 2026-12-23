@@ -15,6 +15,7 @@ import { GlowLayer } from '@babylonjs/core/Layers/glowLayer.js';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import type { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import type { Quality } from './quality.ts';
 
@@ -65,6 +66,11 @@ export class SceneGlow {
       }
     };
     this.layer = layer;
+  }
+
+  /** Leaves a mesh out: particles, which hide nothing behind them. */
+  leaveOut(mesh: Mesh): void {
+    this.layer.addExcludedMesh(mesh);
   }
 
   /** Before each drawing: the map is square, so its blur across is narrowed to keep halos round. */

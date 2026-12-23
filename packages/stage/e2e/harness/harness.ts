@@ -4,7 +4,9 @@
  * can't affect each other.
  */
 import {
+  EFFECT_LINGERS,
   IDENTITY,
+  SCENE,
   backstageId,
   jointName,
   micros,
@@ -1049,6 +1051,183 @@ async function shadowCheck(renderer: 'auto' | 'webgl2') {
   };
 }
 
+/** WP26.4: a puff of smoke and rain, or whatever `commands` gives, drawn every way a frame can be. */
+async function particleCheck() {
+  const DRAWN_AT = micros(0.8);
+  const box = objectId('box');
+  const line = { start: micros(0), style: 'beginAndEndGently' as const };
+  const smoke: StageCommand = {
+    ...line,
+    seq: 1,
+    duration: micros(0.5),
+    object: box,
+    kind: 'effect',
+    effect: 'smoke',
+    size: 1.5,
+    lingers: EFFECT_LINGERS.smoke,
+  };
+  const sky = (weather: 'rain' | 'clear', seq = 2): StageCommand => ({
+    ...line,
+    seq,
+    duration: micros(0),
+    object: SCENE,
+    kind: 'weather',
+    weather,
+    heaviness: 0.6,
+  });
+  const draw = async (
+    renderer: 'auto' | 'webgl2',
+    commands: readonly StageCommand[],
+    how: {
+      low?: boolean;
+      picture?: boolean;
+      away?: boolean;
+      leaving?: boolean;
+      live?: boolean;
+    } = {},
+  ) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({
+      canvas,
+      renderer,
+      ...(how.low ? { quality: 'low' as const } : { offscreen: true }),
+    });
+    const down = Math.PI / 40;
+    const setup: SceneSetup = {
+      backdrop: BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop,
+      objects: [{ id: box, model: { standIn: 'box' }, class: 'Prop', transform: IDENTITY }],
+      camera: {
+        transform: {
+          ...IDENTITY,
+          position: { x: 0, y: 1.6, z: -5 },
+          rotation: { x: Math.sin(down), y: 0, z: 0, w: Math.cos(down) },
+        },
+      },
+      markers: [],
+    };
+    await stage.load(setup);
+    if (commands.length > 0) stage.schedule(commands);
+    stage.seek(DRAWN_AT);
+    if (how.away) {
+      await stage.renderFrame();
+      stage.seek(micros(2));
+      await stage.renderFrame();
+      stage.seek(DRAWN_AT);
+    }
+    if (how.leaving) {
+      await stage.load({ ...setup, objects: [] }, { crossfade: micros(1) });
+      stage.seek(micros(0));
+    }
+    const frame =
+      how.picture || how.low ? await stage.picture(DRAWN_AT, W, H) : await stage.renderFrame();
+    const used = stage.renderer;
+    stage.dispose();
+    return { data: frame.data, used };
+  };
+  type Frame = Awaited<ReturnType<typeof draw>>;
+  /** The share of the picture that differs, the average difference, and the most. */
+  const apart = (a: Frame, b: Frame) => {
+    let [many, sum, most] = [0, 0, 0];
+    for (let p = 0; p < a.data.length; p += 4) {
+      const by = Math.max(...[0, 1, 2].map((c) => Math.abs(a.data[p + c]! - b.data[p + c]!)));
+      if (by > 4) many++;
+      sum += by;
+      most = Math.max(most, by);
+    }
+    const all = a.data.length / 4;
+    return { many: many / all, mean: sum / all, most };
+  };
+  const both = [smoke, sky('rain')];
+  const of = async (renderer: 'auto' | 'webgl2') => {
+    const plain = await draw(renderer, []);
+    const on = await draw(renderer, both);
+    const lowPlain = await draw(renderer, [], { low: true });
+    return {
+      on,
+      report: {
+        used: on.used,
+        smoke: apart(await draw(renderer, [smoke]), plain),
+        rain: apart(await draw(renderer, [sky('rain')]), plain),
+        cleared: apart(await draw(renderer, [sky('rain', 2), sky('clear', 3)]), plain).most,
+        away: apart(await draw(renderer, both, { away: true }), on).most,
+        picture: apart(await draw(renderer, both, { picture: true }), on).most,
+        leaving: apart(await draw(renderer, both, { leaving: true }), on).most,
+        low: apart(await draw(renderer, both, { low: true }), lowPlain),
+      },
+    };
+  };
+  const auto = await of('auto');
+  const webgl2 = await of('webgl2');
+  return { all: [auto.report, webgl2.report], agree: apart(auto.on, webgl2.on) };
+}
+
+/** WP26.4: what `streams` splashes and the weather cost a frame, against none, in milliseconds. */
+async function particleCost(frames: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1280;
+  canvas.height = 720;
+  const stage = await createBabylonStage({ canvas });
+  const id = (i: number) => objectId(`o${i}`);
+  const setup: SceneSetup = {
+    backdrop: BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop,
+    objects: Array.from({ length: 5 }, (_, i) => ({
+      id: id(i),
+      model: { standIn: 'box' },
+      class: 'Prop' as const,
+      transform: { ...IDENTITY, position: { x: i - 2, y: 0, z: 0 } },
+    })),
+    camera: { transform: { ...IDENTITY, position: { x: 0, y: 1.6, z: -8 } } },
+    markers: [],
+  };
+  const measure = async (streams: number, heaviness: number) => {
+    await stage.load(setup);
+    stage.reset();
+    const line = { start: micros(0), style: 'beginAndEndGently' as const };
+    stage.schedule([
+      ...Array.from({ length: streams }, (_, i): StageCommand => ({
+        ...line,
+        seq: i,
+        duration: micros(60),
+        object: id(i % 5),
+        kind: 'effect',
+        effect: 'splash',
+        size: 1,
+        repeat: true,
+        lingers: EFFECT_LINGERS.splash,
+      })),
+      ...(heaviness > 0
+        ? [
+            {
+              ...line,
+              seq: 99,
+              duration: micros(0),
+              object: SCENE,
+              kind: 'weather',
+              weather: 'snow',
+              heaviness,
+            } as StageCommand,
+          ]
+        : []),
+    ]);
+    stage.seek(micros(2));
+    await stage.renderFrame();
+    const began = performance.now();
+    for (let i = 0; i < frames; i++) {
+      stage.seek(micros(2 + i / 60));
+      await stage.renderFrame();
+    }
+    return (performance.now() - began) / frames;
+  };
+  const none = await measure(0, 0);
+  const some = await measure(3, 0);
+  const full = await measure(3, 1);
+  const again = await measure(0, 0);
+  stage.dispose();
+  return { renderer: stage.renderer, none, some, full, again };
+}
+
 async function glowCheck(renderer: 'auto' | 'webgl2') {
   const url = tinySunUrl(await png(8, 4, () => 'rgb(255, 120, 20)'));
   const wall = { id: objectId('wall'), model: { standIn: 'wall', size: { x: 6, y: 6, z: 0.2 } } };
@@ -1563,6 +1742,8 @@ Object.assign(window, {
     pictureCheck,
     glowCheck,
     shadowCheck,
+    particleCheck,
+    particleCost,
     jointPictureCheck,
     eventCost,
     characterCost,

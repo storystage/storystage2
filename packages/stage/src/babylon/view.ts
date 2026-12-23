@@ -194,7 +194,8 @@ export class ObjectView {
   /** The way each joint faces, in its own axes: the way the model faces (+Z), at rest. */
   private readonly facings: ReadonlyMap<JointName, Vec3>;
   /** How each joint is turned in the model at rest, to turn it in the model's own axes. */
-  private readonly restTurns: ReadonlyMap<JointName, Quat>;
+  /** Which way each joint faces at rest, in the model's axes. */
+  readonly restTurns: ReadonlyMap<JointName, Quat>;
   private readonly clipsByName: ReadonlyMap<string, Clip>;
   /** The rest of every node a clip moves, to blend with and to go back to. */
   private readonly rests: ReadonlyMap<TransformNode, NodeRest>;
