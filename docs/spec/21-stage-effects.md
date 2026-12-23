@@ -104,7 +104,7 @@ Each takes `duration` and `animationStyle`, and has a question block that gives 
 
 **The shadow and three lamps fit within eight.** A light that casts a shadow would count too, which would make nine. So a shadow only darkens, and needs no light of its own (section 3, built in 26.3). The backdrop's five and three lamps make eight.
 
-**Low:** the same three lights, built. If the Chromebook can't hold 30 frames a second, `low` keeps the first two placed; the timings decide. Choosing by what the camera sees would switch lamps on and off as it moves.
+**Low:** the same three lights, built. If the Chromebook can't hold 30 frames a second with them, `low` keeps the first two placed; their timing decides (section 9). Choosing by what the camera sees would switch lamps on and off as it moves.
 
 ## 6. Camera looks (26.6)
 
@@ -149,7 +149,20 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 
 ## 9. Cost and testing
 
-**Nothing here has been timed on the reference Chromebook.** S3's trials ran on a fast desktop computer, where every effect took under 5 ms a frame at 1080p. That says nothing useful about a Chromebook. Each PR times its effect there, at `standard` and `low`:
+**On the reference Chromebook** (Acer Spin 314, Intel N100, 4 GB; 23 Dec 2026, WebGPU, at 938 by 528, the largest the studio's stage is there), every scene played at 59 to 60 frames a second, which is as fast as its screen goes. A frame has 16.7 ms at 60 a second, and 33.3 ms at 30. [All the numbers](../test/results/effects-2026-12-23.md).
+
+| Effect, at `standard` | Adds to a frame |
+|---|---|
+| Glow | 2.5 to 3.3 ms |
+| Shadows: 1, 5 and 10 characters | 0.5, 2.1 and 2.4 ms |
+| Particles: 418, and 1,736 with snow | 0.1 and 1.3 ms |
+| Ten characters with all of these: the whole frame | 10.9 ms (6.7 at `low`) |
+| Placed lights | not timed yet; on the page since |
+| Camera looks | not built yet |
+
+**What this doesn't say:** how a long lesson goes, as each scene played live for 2 seconds; or how slower devices do.
+
+Each PR times its effect there, at `standard` and `low`:
 
 | Effect | To time |
 |---|---|
@@ -176,7 +189,7 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 | Music and captions while a scene waits for a last puff (4.1)                              | S2 |
 | Camera looks in the same count of flashes (section 1, rule 8) | S3, in 26.6 |
 | The storyboard's check of who is in a shot: a light is never seen, so it's never missing from one | S2, S5 |
-| Which `low` versions the Chromebook needs | S3, once timed |
+| Which `low` versions the Chromebook needs | None so far (section 9); placed lights and camera looks once timed |
 | Whether a sun flare can be done | S3 |
 | Learn's tips | D |
 | How the set-up shows a light and its starting values | S5 |

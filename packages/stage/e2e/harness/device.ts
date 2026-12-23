@@ -39,6 +39,7 @@ interface EffectScene {
   people?: number;
   item?: { url: string; glows: boolean };
   shadows?: boolean;
+  lights?: number;
   splashes?: number;
   snow?: number;
 }
@@ -108,9 +109,18 @@ const EFFECT_SCENES: [name: string, scene: EffectScene, low?: boolean][] = [
     { people: 1, splashes: MANY_SPLASHES, snow: 1 },
     true,
   ],
+  ['5 people, 1 light', { people: 5, lights: 1 }],
+  ['5 people, 2 lights', { people: 5, lights: 2 }],
+  ['5 people, 3 lights', { people: 5, lights: 3 }],
+  ['10 people, shadows, 3 lights', { people: 10, shadows: true, lights: 3 }, true],
   [
     '10 people, the Dragonflame glowing, shadows and about 1,700 particles',
     { people: 10, item: flame(true), shadows: true, splashes: MANY_SPLASHES, snow: 1 },
+    true,
+  ],
+  [
+    'everything: 10 people, the Dragonflame glowing, shadows, 3 lights and about 1,700 particles',
+    { people: 10, item: flame(true), shadows: true, lights: 3, splashes: MANY_SPLASHES, snow: 1 },
     true,
   ],
 ];

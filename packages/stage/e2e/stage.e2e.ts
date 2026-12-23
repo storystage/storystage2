@@ -432,11 +432,12 @@ test('measures what the stage’s effects cost each frame (spec 21, section 9)',
     cpu: number;
     fps: number;
     particles?: number;
+    lights?: number;
   }
   const cost = (scene: object) =>
     call<Cost>(page, 'effectCost', scene, 'standard', [320, 180], 10, 0.5);
   const plain = await cost({ people: 2 });
-  const full = await cost({ people: 2, shadows: true, splashes: 3, snow: 1 });
+  const full = await cost({ people: 2, shadows: true, lights: 3, splashes: 3, snow: 1 });
   // This run is only a check that it works: the numbers that count are the reference devices'.
   console.log(JSON.stringify([plain, full]));
   for (const { frame, cpu, fps } of [plain, full]) {
@@ -445,6 +446,7 @@ test('measures what the stage’s effects cost each frame (spec 21, section 9)',
     expect(fps).toBeGreaterThan(0);
   }
   expect(plain.particles).toBeUndefined();
+  expect(full.lights).toBe(3);
   // The scene's most, or near it.
   expect(full.particles).toBeGreaterThan(1500);
   expect(full.particles).toBeLessThanOrEqual(2000);
