@@ -163,6 +163,20 @@ describe('validateManifest', () => {
     }
   });
 
+  // The owner, 22 Dec 2026; decision 0093.
+  it('takes glows as true or left out, and never on a backdrop', () => {
+    expect(validateManifest(manifest({ ...cat, glows: true }))).toMatchObject({ ok: true });
+    for (const [over, why] of [
+      [{ glows: false }, /glows must be true, or left out/],
+      [{ glows: 'yes' }, /glows must be true, or left out/],
+      [{ glows: true, section: 'backdrops' }, /a backdrop cannot glow/],
+    ] as const) {
+      const r = validateManifest(manifest({ ...cat, ...over }));
+      expect(r.ok, JSON.stringify(over)).toBe(false);
+      if (!r.ok) expect(r.errors.join('\n')).toMatch(why);
+    }
+  });
+
   it('needs a section, a licence and a credit for every item', () => {
     const r = validateManifest(
       manifest({ ...cat, section: 'scenery', licence: 'MIT', credit: ' ' }),

@@ -73,6 +73,7 @@ import {
 } from './sharp-encoder.ts';
 import { undraco } from './draco.ts';
 import { coverTextures } from './cover.ts';
+import { glowProblem, isGlowing } from './glow.ts';
 import { makeGlobe } from './globe.ts';
 import { packVrmTextures, type PicturePacker } from './vrm-textures.ts';
 import { excludesFor, stageLook, validateSources, type SourceItem } from './sources.ts';
@@ -238,6 +239,10 @@ export async function buildSources(
     await writeFile(join(dir, model), bytes);
 
     const { doc, vrm } = await readModel(bytes);
+    // An item marked to glow must light itself: the stage's glow spreads only what does.
+    const glowing = isGlowing(item);
+    const dark = glowing ? glowProblem(doc) : null;
+    if (dark) throw new Error(`${item.id}: ${dark}`);
     const mesh = await meshFromModel(bytes);
     const skeleton = skeletonOf(item.class);
     const skinned = (mesh.joints ?? []).map((i) => mesh.nodes![i]!.name);
@@ -287,6 +292,7 @@ export async function buildSources(
       themes: item.themes,
       ...(item.description ? { description: item.description } : {}),
       ...(item.gait ? { gait: item.gait } : {}),
+      ...(glowing ? { glows: true as const } : {}),
       files: { model, thumbnail },
       ...(vrm ? { vrm } : {}),
       joints:

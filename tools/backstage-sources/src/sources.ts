@@ -115,6 +115,11 @@ export interface SourceItem {
    * Copied to the manifest. Not with a `walk` clip, so the two can't disagree.
    */
   readonly gait?: Gait;
+  /**
+   * The stage draws a soft glow round it (the owner, 22 Dec 2026; decision 0093). Its model must
+   * light itself (`glow.ts`). A globe with `glow` (the Sun) is marked without it.
+   */
+  readonly glows?: true;
   /** Parts to remove, added to the list's own `exclude` (`exclude.ts`). */
   readonly exclude?: Exclude;
   /**
@@ -260,6 +265,10 @@ export function validateSources(json: unknown): Result {
         e('a gait is for an animal in the cast, whose class has joints and is not Biped.');
       if (isObject(item.clips) && 'walk' in item.clips)
         e('a gait is for an animal with no walk clip of its own; it has one.');
+    }
+    if (item.glows !== undefined) {
+      if (item.glows !== true) e('glows must be true, or left out.');
+      if (backdrop) e('a backdrop cannot glow.');
     }
     if (item.cover !== undefined) {
       const problem = coverProblem(item.cover);
