@@ -109,7 +109,7 @@ export const DROPPED: readonly DroppedGroup[] = [
     members: ['SScene.addPointOfViewChangeListener', 'PointOfViewEvent.getEntity'],
   },
   {
-    why: 'Waiting for a measurement. Each pair of objects is tested from the camera on every frame. S3 measures that on the reference devices, then the owner decides (decision 0051).',
+    why: 'Left out until after the pilot in schools. They cost next to nothing when S3 measured them, but they need new blocks and wording (the owner’s choice of 23 Dec 2026, decision 0051).',
     members: [
       'SScene.addOcclusionStartListener',
       'SScene.addOcclusionEndListener',

@@ -2,6 +2,17 @@
 
 Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
+## 0.16.0
+
+23 December 2026. A class and six blocks added, so a minor version. The owner's choice of 22 December for lights the learner places.
+
+- `Light` extends `MovableTurnable`, so it moves, turns, points at things and rides on them. It isn't seen in the film, so it isn't a `Model`: it has no size, paint or opacity, and doesn't speak.
+- `setBrightness(brightness)`, "change brightness to 0.5", from 0 to 1; `setColor(color)`, "change colour to red", a `Color`; and `setReach(reach)`, "change reach to 5", in metres, above 0: how far its light goes. Each changes over its `duration`, and leaves the light's other values as they are.
+- `getBrightness`, `getColor` and `getReach` give each value as it is now.
+- Whether it shines all round or in a cone belongs to the light, and no block changes it. The first three lights in a scene shine.
+- The stage's `lamp` command and query run them.
+- Occlusion events ("when the cat goes behind the tree") are left out until after the pilot in schools (the owner's choice of 23 December). They were waiting for a measurement, which showed they cost next to nothing; they still need blocks and wording.
+
 ## 0.15.0
 
 23 December 2026. Two blocks, three details and two value types added, so a minor version. The owner's choices of 22 and 23 December for stage effects.

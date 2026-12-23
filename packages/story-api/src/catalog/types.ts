@@ -42,6 +42,8 @@ export const CLASS_PARENTS: Readonly<Record<ApiClass, ApiClass | null>> = {
   MovableTurnable: 'Turnable',
   Camera: 'MovableTurnable',
   Marker: 'MovableTurnable',
+  // Not from Alice (spec 21, section 5). No size, paint or say: it isn't a model.
+  Light: 'MovableTurnable',
   Model: 'MovableTurnable',
   Billboard: 'Model',
   Text: 'Model',
@@ -258,7 +260,7 @@ export interface DetailDef {
 }
 
 /** Workplan tasks that implement entries. 4.3 is Alice's own; the others are additions. */
-export type Task = '4.3' | '4.4' | '4.5' | '4.6' | '4.10' | '26.4';
+export type Task = '4.3' | '4.4' | '4.5' | '4.6' | '4.10' | '26.4' | '26.5';
 
 export interface EntryBase {
   readonly on: ApiClass;

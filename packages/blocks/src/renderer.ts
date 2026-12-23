@@ -56,6 +56,7 @@ export const BY_CATEGORY: Readonly<Record<string, Family>> = {
   size: 'look',
   appearance: 'look',
   skyAndLight: 'look',
+  light: 'look',
   specialEffects: 'look',
   timing: 'sound',
   sound: 'sound',

@@ -70,6 +70,7 @@ export const CATEGORIES: readonly Category[] = [
       'setWeather',
     ],
   },
+  { tab: 'actions', key: 'light', blocks: ['setBrightness', 'setColor', 'setReach'] },
   { tab: 'actions', key: 'specialEffects', blocks: ['makeEffect'] },
   { tab: 'actions', key: 'camera', blocks: ['setVerticalViewingAngle', 'frameShot'] },
   { tab: 'actions', key: 'words', blocks: ['setValue'] },
@@ -122,6 +123,7 @@ export const CATEGORIES: readonly Category[] = [
       'getFogDensity',
     ],
   },
+  { tab: 'questions', key: 'light', blocks: ['getBrightness', 'getColor', 'getReach'] },
   { tab: 'questions', key: 'camera', blocks: ['getVerticalViewingAngle'] },
 ];
 

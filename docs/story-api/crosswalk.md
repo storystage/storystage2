@@ -99,6 +99,12 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `Text.setValue` | `STextModel.setValue` | — | Set Text |
 | `Flyer.foldWings` | `SFlyer.foldWings` | — | Play Montage |
 | `Flyer.spreadWings` | `SFlyer.spreadWings` | — | Play Montage |
+| `Light.getBrightness` | — | — | Point Light or Spot Light component |
+| `Light.setBrightness` | — | — | Set Intensity |
+| `Light.getColor` | — | — | Point Light or Spot Light component |
+| `Light.setColor` | — | — | Set Light Color |
+| `Light.getReach` | — | — | Point Light or Spot Light component |
+| `Light.setReach` | — | — | Set Attenuation Radius |
 | `Biped.walkTo` | — | `locomotion` | AI MoveTo with a navigation mesh |
 | `Biped.runTo` | — | `locomotion` | AI MoveTo with a navigation mesh |
 | `Biped.sitOn` | — | `posture` | Montage with Attach To Component |

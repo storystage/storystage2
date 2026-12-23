@@ -59,7 +59,7 @@ export const SCENE = 'scene' as ObjectId;
 export const backstageId = (s: string) => s as BackstageId;
 export const jointName = (s: string) => s as JointName;
 
-/** The Story API classes (WP4.1), Alice's names without the `S` prefix. */
+/** The Story API classes (WP4.1), Alice's names without the `S` prefix, and `Light`. */
 export const STORY_CLASSES = [
   'Scene',
   'Camera',
@@ -73,6 +73,8 @@ export const STORY_CLASSES = [
   'Ground',
   'Billboard',
   'Text',
+  // StoryStage's own (spec 21, section 5): a light the learner places.
+  'Light',
 ] as const;
 export type StoryClass = (typeof STORY_CLASSES)[number];
 
