@@ -49,6 +49,7 @@ import {
 } from './characters.ts';
 import { paletteLines } from './scriptLines.ts';
 import { InputsMenu } from './InputsMenu.tsx';
+import { MOVE_PICTURES } from './movePictures.ts';
 import { NewMethod } from './NewMethod.tsx';
 import { NEW_VARIABLE, SceneVariables, type VariableDialog } from './SceneVariables.tsx';
 import { useTextViewSetting } from './textViewSetting.ts';
@@ -232,7 +233,12 @@ export function CodeEditor({
   // The editors are made again once when the shelf first has sounds, so they offer it.
   const [picking, setPicking] = useState<((id: string | null) => void) | null>(null);
   const hasShelf = shelfSounds.length > 0;
-  const filmWords = film.words;
+  // The moves' pictures in the menus: read once, and looked up as each menu opens.
+  useEffect(() => void MOVE_PICTURES.ready(), []);
+  const [filmWords] = useState<SoundWords>(() => ({
+    ...film.words,
+    pictureOf: MOVE_PICTURES.pictureOf,
+  }));
   const sounds = useMemo<SoundWords>(
     () =>
       hasShelf

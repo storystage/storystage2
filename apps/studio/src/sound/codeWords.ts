@@ -19,10 +19,13 @@ import { musicOf } from '@storystage/sound';
 import { referenceTypeAt, splitWords, type CascadeOptions } from '@storystage/story-api/editing';
 import { poseJoints, type PoseJoint } from '../production/pose.ts';
 
-/** What the editors and the shared cascade are given: the film's sounds, and the shelf's picker. */
+/**
+ * What the editors and the shared cascade are given: the film's sounds, the shelf's picker, its
+ * objects' joints and, from the Code editor, the moves' pictures (`movePictures.ts`).
+ */
 export type SoundWords = Pick<
   CascadeOptions,
-  'references' | 'referenceWord' | 'pickReference' | 'jointsOf' | 'jointWord'
+  'references' | 'referenceWord' | 'pickReference' | 'jointsOf' | 'jointWord' | 'pictureOf'
 >;
 
 /** The open film, and Backstage's sound shelf (empty until it opens). */
