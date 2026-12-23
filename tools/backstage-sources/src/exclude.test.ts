@@ -117,6 +117,23 @@ describe('applyExcludes', () => {
     expect(result.bytes.length).toBeLessThan(before.length);
   });
 
+  // Six crystals out of one file of thirty (23 Dec 2026).
+  it('keeps only the parts named, the other way round', async () => {
+    const before = await armedFigure();
+    const result = await applyExcludes(before, { allBut: ['1H_Sword'] });
+    const doc = await new WebIO().readBinary(result.bytes);
+    const meshes = doc
+      .getRoot()
+      .listNodes()
+      .filter((n) => n.getMesh());
+    expect(meshes.map((n) => n.getName())).toEqual(['1H_Sword']);
+    expect(doc.getRoot().listMeshes()).toHaveLength(1);
+    expect(result.bytes.length).toBeLessThan(before.length);
+    await expect(applyExcludes(before, { allBut: ['Shield'] })).rejects.toThrow(
+      'No part is named Shield.',
+    );
+  });
+
   // Mamzi's four savanna animals share one file, each with its own armature, skeleton and skin,
   // and every clip moves all four. Keeping one excludes the others' armatures.
   it('removes an excluded armature with its bones, skin and the channels that moved them', async () => {

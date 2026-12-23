@@ -3,7 +3,8 @@
  * file fetched for the provenance record. A .gltf and its files are packed into one binary glTF;
  * .glb and .vrm files are kept byte for byte. A generated model (MakeHuman) is read from the
  * uncommitted `generated/` folder, or, when that isn't there, from its committed `models/` file.
- * A made one (the fireball, `flames.ts`) is fetched from nowhere.
+ * A made one (the fireball, `flames.ts`; scenery, `scenery.ts`) is made here, from its pictures if
+ * it has any.
  */
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -12,6 +13,7 @@ import { join } from 'node:path';
 import { WebIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { makeModel } from './flames.ts';
+import { makeScenery, SCENERY, type Scenery } from './scenery.ts';
 import type { SourceItem } from './sources.ts';
 
 export type Fetcher = (url: string) => Promise<Uint8Array>;
@@ -99,8 +101,25 @@ export async function fetchModel(
   const f = item.fetch;
   if ('made' in f) {
     const io = new WebIO().registerExtensions(ALL_EXTENSIONS);
-    const bytes = await io.writeBinary(makeModel(f.made, item.displayName));
-    return { bytes, ext: 'glb', fetched: [{ url: `made:${f.made}`, sha256: sha256(bytes) }] };
+    const name = item.displayName;
+    // Scenery may be dressed in pictures, each pinned and recorded as a backdrop's is.
+    const pictures: Record<string, Uint8Array> = {};
+    const from: { url: string; sha256: string }[] = [];
+    for (const [key, p] of Object.entries(f.pictures ?? {})) {
+      const url = `https://raw.githubusercontent.com/${p.github}/${p.commit}/${p.path}`;
+      pictures[key] = await fetcher(url);
+      from.push({ url, sha256: sha256(pictures[key]) });
+    }
+    const isScenery = (made: string): made is Scenery => SCENERY.includes(made as Scenery);
+    const doc = isScenery(f.made)
+      ? await makeScenery(f.made, name, pictures)
+      : makeModel(f.made, name);
+    const bytes = await io.writeBinary(doc);
+    return {
+      bytes,
+      ext: 'glb',
+      fetched: [{ url: `made:${f.made}`, sha256: sha256(bytes) }, ...from],
+    };
   }
   if ('generated' in f) {
     const made = join(folder, 'generated', f.generated);

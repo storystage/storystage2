@@ -378,7 +378,9 @@ def straighten_hem(outfit, rig):
 def lengthen_skirt(outfit, rig, body):
     """An ankle-length skirt (owner, 17 Nov 2026: Margaret's): below the hips the skirt is
     stretched down to just above the ankles, and widens towards its hem so it stays clear of the
-    legs, which stand apart. Its vertices keep their skin weights, so it moves with the legs."""
+    legs, which stand apart. The pack's skirt ends at the knee, so it follows only the thighs: below
+    the knee, what followed a thigh now follows its shin, or a bent knee puts the calf through the
+    back of the skirt (the sisters' trial, 23 Dec 2026)."""
     import bmesh
 
     hips = bone_z(rig, outfit, "pelvis")
@@ -406,10 +408,185 @@ def lengthen_skirt(outfit, rig, body):
         # only near the hem left the knees showing through (trial of 17 Nov).
         v.co.x = cx + (v.co.x - cx) * (1 + (spread - 1) * t)
         v.co.y = cy + (v.co.y - cy) * (1 + max(spread - 1, 0.35) * t)
+    knee = (bone_z(rig, outfit, "calf_l") + bone_z(rig, outfit, "calf_r")) / 2
+    weights = bm.verts.layers.deform.verify()
+    group = {
+        name: (outfit.vertex_groups.get(name) or outfit.vertex_groups.new(name=name)).index
+        for name in ("thigh_l", "thigh_r", "calf_l", "calf_r")
+    }
+    for v in below:
+        share = min(1.0, max(0.0, (knee + 0.05 - v.co.z) / 0.15))
+        for side in ("l", "r"):
+            thigh, calf = group[f"thigh_{side}"], group[f"calf_{side}"]
+            moved = v[weights].get(thigh, 0.0) * share
+            if moved > 0:
+                v[weights][thigh] -= moved
+                v[weights][calf] = v[weights].get(calf, 0.0) + moved
+    blend_weights(bm, weights, below=bone_z(rig, outfit, "thigh_l") - 0.1)
     bm.to_mesh(outfit.data)
     bm.free()
     outfit.data.update()
     print(f"lengthened the skirt to {target:.3f}, widened {spread:.2f} times at the hem", flush=True)
+
+
+def blend_weights(bm, weights, below, rounds=8):
+    """Spread each skin weight over its neighbours, below a height. Each side of the skirt followed
+    its own leg and nothing lay between, so a stride tore the back into a flap (the sisters' trial,
+    23 Dec 2026); blended, the cloth between the legs goes half-way."""
+    for _ in range(rounds):
+        spread = {}
+        for v in bm.verts:
+            if v.co.z >= below or not v.link_edges:
+                continue
+            near = [e.other_vert(v)[weights] for e in v.link_edges]
+            bones = {b for w in (v[weights], *near) for b in w.keys()}
+            spread[v] = {
+                b: v[weights].get(b, 0.0) / 2 + sum(w.get(b, 0.0) for w in near) / (2 * len(near))
+                for b in bones
+            }
+        for v, new in spread.items():
+            v[weights].clear()
+            for bone, weight in new.items():
+                if weight > 0.001:
+                    v[weights][bone] = weight
+
+
+def close_slit(outfit, rig):
+    """The pack's skirt has a slit at the back, from its hem to about the knee. On an ankle-length
+    skirt it opens on the bare leg as soon as the legs part (the sisters' trial, 23 Dec 2026), so
+    its two sides are joined. Each joined vertex takes the mean of both sides' weights."""
+    import bmesh
+
+    hips = bone_z(rig, outfit, "pelvis")
+    bm = bmesh.new()
+    bm.from_mesh(outfit.data)
+    skirt = [v for v in skirt_piece(bm, hips) if v.co.z < hips]
+    hem = min(v.co.z for v in skirt)
+    xs = [v.co.x for v in skirt]
+    cx = (max(xs) + min(xs)) / 2
+    # The edge that runs round the hem and up both sides of the slit, walked from the hem.
+    todo = [v for v in skirt if v.is_boundary and v.co.z < hem + 1e-4]
+    edge = set(todo)
+    while todo:
+        for e in todo.pop().link_edges:
+            for v in e.verts:
+                if e.is_boundary and v not in edge and v.co.z < hips:
+                    edge.add(v)
+                    todo.append(v)
+    slit = {v for v in edge if v.co.z > hem + 1e-4}
+    if not slit:
+        bm.free()
+        print("no slit to close", flush=True)
+        return
+    # With each side's corner at the hem.
+    slit |= {
+        e.other_vert(v)
+        for v in list(slit)
+        for e in v.link_edges
+        if e.is_boundary and e.other_vert(v) in edge
+    }
+    sides = [
+        sorted((v for v in slit if (v.co.x - cx) * side > 1e-5), key=lambda v: v.co.z)
+        for side in (1, -1)
+    ]
+    if not all(sides):
+        raise RuntimeError("The skirt's slit has only one side")
+    keep, gone = sorted(sides, key=len)
+    widest = max(abs(v.co.x - cx) for v in slit)
+    weights = bm.verts.layers.deform.verify()
+    joined = {}
+    for v in gone:
+        joined[v] = min(keep, key=lambda k: abs(k.co.z - v.co.z))
+    for k in keep:
+        group = [k, *(v for v, to in joined.items() if to is k)]
+        mean = {}
+        for v in group:
+            for i, w in v[weights].items():
+                mean[i] = mean.get(i, 0.0) + w / len(group)
+        k[weights].clear()
+        for i, w in mean.items():
+            k[weights][i] = w
+        k.co.x = cx
+        k.co.y = sum(v.co.y for v in group) / len(group)
+    bmesh.ops.weld_verts(bm, targetmap=joined)
+    bm.to_mesh(outfit.data)
+    bm.free()
+    outfit.data.update()
+    print(
+        f"closed the slit: {len(gone)} vertices onto {len(keep)}, up to {widest:.3f} from the middle",
+        flush=True,
+    )
+
+
+def main_bones(body, rig, bm):
+    """Each vertex's bone: the one it follows most. MPFB2's own groups ("body" is every vertex, at
+    full weight) aren't bones."""
+    weights = bm.verts.layers.deform.verify()
+    names = {g.index: g.name for g in body.vertex_groups if g.name in rig.data.bones}
+
+    def bone(v):
+        return max(((w, names[i]) for i, w in v[weights].items() if i in names), default=(0, ""))[1]
+
+    return {v: bone(v) for v in bm.verts}
+
+
+def hide_legs(body, rig):
+    """Under a skirt to the ankle nobody sees the legs, and a young body's came through it, standing
+    and mid-stride (the sisters' trials, 23 Dec 2026), so they're left out, as MakeHuman leaves out
+    what other clothes hide. The last of the shin stays, for a hem that lifts as they walk. The
+    skirt keeps its shape: it's skinned to the same bones."""
+    import bmesh
+
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bone = main_bones(body, rig, bm)
+    ankle, knee = bone_z(rig, body, "foot_l"), bone_z(rig, body, "calf_l")
+    shin = ankle + 0.24 * (knee - ankle)
+    hidden = [
+        f
+        for f in bm.faces
+        if all(bone[v].startswith(("thigh", "calf")) and v.co.z > shin for v in f.verts)
+    ]
+    if not hidden:
+        raise RuntimeError("No legs found under the skirt")
+    bmesh.ops.delete(bm, geom=hidden, context="FACES")
+    bm.to_mesh(body.data)
+    bm.free()
+    body.data.update()
+    print(f"left out {len(hidden)} faces of leg under the skirt", flush=True)
+
+
+def add_under_top(body, rig, rgb):
+    """A plain top under the blouse, whose neck opens low on a child (the sisters' trial, 23 Dec
+    2026): the body's own surface inside the neckline, up to a level just under the neck."""
+    import bmesh
+
+    neck, head = bone_z(rig, body, "neck_01"), bone_z(rig, body, "head")
+    level = neck - 0.1 * (head - neck)
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bone = main_bones(body, rig, bm)
+    torso = ("pelvis", "spine", "clavicle", "neck", "breast")
+    faces = [f for f in bm.faces if any(bone[v].startswith(torso) for v in f.verts)]
+    parts = {*faces, *(e for f in faces for e in f.edges), *(v for f in faces for v in f.verts)}
+    # Cut level, so the top has a straight edge and not the body's zigzag of faces.
+    bmesh.ops.bisect_plane(
+        bm, geom=list(parts), dist=1e-5, plane_co=(0, 0, level), plane_no=(0, 0, 1)
+    )
+    bone = main_bones(body, rig, bm)
+    body.data.materials.append(plain_material("under-top", rgb))
+    index = len(body.data.materials) - 1
+    covered = 0
+    for f in bm.faces:
+        if f.calc_center_median().z < level and all(bone[v].startswith(torso) for v in f.verts):
+            f.material_index = index
+            covered += 1
+    if not covered:
+        raise RuntimeError("Nothing inside the neckline to cover")
+    bm.to_mesh(body.data)
+    bm.free()
+    body.data.update()
+    print(f"under-top: {covered} faces below {level:.3f} (neck {neck:.3f})", flush=True)
 
 
 def make_solid(obj):
@@ -929,6 +1106,10 @@ def make_person(info, models):
         straighten_hem(outfit, rig)
         if extra.get("longSkirt"):
             lengthen_skirt(outfit, rig, basemesh)
+            close_slit(outfit, rig)
+            hide_legs(basemesh, rig)
+    if extra.get("underTop"):
+        add_under_top(basemesh, rig, extra["underTop"])
     if extra.get("suitColour"):
         if outfit is None:
             raise RuntimeError(f"No {extra['outfit']} among {[p.name for p in parts]}")

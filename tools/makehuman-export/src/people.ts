@@ -186,8 +186,8 @@ export const PIECE_COLOURS = {
 export type PieceColour = keyof typeof PIECE_COLOURS;
 
 /**
- * The face targets a person may set (MPFB2 v2.0.18's names, matched exactly): the few a rounder,
- * younger face needs, not all of MakeHuman's.
+ * The face targets a person may set (MPFB2 v2.0.18's names, matched exactly): the ones the
+ * people here use, not all of MakeHuman's.
  */
 export const FACE_TARGETS: readonly string[] = [
   'head-round',
@@ -204,6 +204,40 @@ export const FACE_TARGETS: readonly string[] = [
   'mouth-lowerlip-volume-incr',
   'mouth-cupidsbow-incr',
   'chin-bones-decr',
+  // The three sisters, each with a face of her own (owner, 23 Dec 2026).
+  'chin-height-decr',
+  'chin-height-incr',
+  'chin-prominent-incr',
+  'chin-width-decr',
+  'chin-width-incr',
+  'eyebrows-angle-up',
+  'eyebrows-trans-down',
+  'head-oval',
+  'head-scale-vert-incr',
+  'head-square',
+  'l-cheek-bones-incr',
+  'l-cheek-inner-decr',
+  'l-cheek-volume-decr',
+  'l-ear-wing-incr',
+  'l-eye-corner2-up',
+  'l-eye-trans-in',
+  'l-eye-trans-out',
+  'mouth-angles-down',
+  'mouth-angles-up',
+  'mouth-scale-horiz-incr',
+  'mouth-upperlip-volume-decr',
+  'nose-hump-incr',
+  'nose-point-up',
+  'nose-point-width-decr',
+  'nose-scale-vert-incr',
+  'nose-width3-incr',
+  'r-cheek-bones-incr',
+  'r-cheek-inner-decr',
+  'r-cheek-volume-decr',
+  'r-ear-wing-incr',
+  'r-eye-corner2-up',
+  'r-eye-trans-in',
+  'r-eye-trans-out',
 ];
 
 export interface Person {
@@ -252,6 +286,11 @@ export interface Person {
    * the twins' rounder, cherub faces (owner, 22 Dec 2026).
    */
   readonly face?: Readonly<Record<string, number>>;
+  /**
+   * MakeHuman's cup size, 0 to 1; left out, 0.5. For a child in a blouse, which shows her figure:
+   * MakeHuman gives an 11-year-old an older girl's (the sisters, 23 Dec 2026).
+   */
+  readonly cupsize?: number;
   readonly eyebrows: string;
   readonly clothes: readonly string[];
   /** The outfit's colour; left out, it keeps the pack's. */
@@ -264,6 +303,8 @@ export interface Person {
   readonly pattern?: Pattern;
   /** A skirt to the ankle (`SKIRT_LENGTHS`); left out, the pack's, to the knee. */
   readonly skirtLength?: SkirtLength;
+  /** A plain top under the blouse, whose neck opens low on a child, in one of `PIECE_COLOURS`. */
+  readonly underTop?: PieceColour;
   readonly shoes: string;
   readonly hat?: string;
   /** Glasses from the community's CC0 glasses pack (`GLASSES`). */
@@ -375,6 +416,11 @@ export function validatePeople(people: readonly Person[]): Result {
       e(`skirtLength must be one of ${SKIRT_LENGTHS.join(', ')}.`);
     else if (p.skirtLength !== undefined && p.clothes?.[0] !== 'female_elegantsuit01')
       e('skirtLength needs the skirt, female_elegantsuit01.');
+    if (p.cupsize !== undefined && !in01(p.cupsize)) e('cupsize must be 0 to 1.');
+    if (p.underTop !== undefined && !has(Object.keys(PIECE_COLOURS), p.underTop))
+      e(`underTop must be one of ${Object.keys(PIECE_COLOURS).join(', ')}.`);
+    else if (p.underTop !== undefined && p.clothes?.[0] !== 'female_elegantsuit01')
+      e('underTop needs the blouse, female_elegantsuit01.');
     if (!has(SYSTEM_ASSETS.shoes, p.shoes))
       e(`shoes must be one of ${SYSTEM_ASSETS.shoes.join(', ')}.`);
     if (p.hat !== undefined && !has(SYSTEM_ASSETS.hats, p.hat))
@@ -438,6 +484,7 @@ const clothesWords = (p: Person) =>
     ...(p.trousersColour ? [`${p.trousersColour} trousers`] : []),
     ...(p.suitColour ? [`${p.suitColour} suit`] : []),
     ...(p.skirtLength ? [`skirt to the ${p.skirtLength}`] : []),
+    ...(p.underTop ? [`${p.underTop} under-top (made)`] : []),
     p.shoes,
     ...(p.hat ? [p.hat] : []),
     ...(p.glasses ? [p.glasses] : []),

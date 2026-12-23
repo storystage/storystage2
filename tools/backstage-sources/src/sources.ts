@@ -19,6 +19,7 @@ import { STORY_CLASSES, backstageId, type StoryClass } from '@storystage/story-a
 import { addJointsProblem, type AddedJoint } from './add-joints.ts';
 import { coverProblem, type Cover } from './cover.ts';
 import { FLAMES, MADE, type Flames, type Made } from './flames.ts';
+import { SCENERY, SCENERY_PICTURES, type Scenery } from './scenery.ts';
 import { globeProblem, type Globe } from './globe.ts';
 import { clipsProblem, type Clips } from './clips.ts';
 import type { Exclude } from './exclude.ts';
@@ -46,8 +47,16 @@ export type FetchSpec =
     }
   /** A model made in the build itself: a path under the Backstage folder's `generated/`. */
   | { readonly generated: string }
-  /** A model the build makes with nothing fetched (`flames.ts`): the fireball. */
-  | { readonly made: Made };
+  /**
+   * A model the build makes itself: the fireball (`flames.ts`), or scenery (`scenery.ts`), some of
+   * it dressed in `pictures`, each pinned to its commit as a backdrop's is.
+   */
+  | {
+      readonly made: Made | Scenery;
+      readonly pictures?: Readonly<
+        Record<string, { readonly github: string; readonly commit: string; readonly path: string }>
+      >;
+    };
 
 export interface SourceItem {
   /** `source/Class/name`, as the manifest's ids (WP3.4). */
@@ -124,6 +133,18 @@ export interface SourceItem {
    */
   readonly glows?: true;
   /**
+   * How much of its height to slice off the bottom, 0 to 0.9 (`cut.ts`): an iceberg's part under
+   * the water, a cave's rough floor. Its `height` is what is left. For a glTF with no bones.
+   */
+  readonly cut?: number;
+  /**
+   * Its pictures' longest side in pixels, where less than the section's budget is enough: 256 or
+   * 512. A stalagmite's picture is shared by a set of 14, and it uses a corner of it.
+   */
+  readonly texture?: 256 | 512;
+  /** One matt colour for the whole model, `rrggbb`, in place of its own (`scenery.ts`). */
+  readonly colour?: string;
+  /**
    * What to make of a fetched flame (`flames.ts`; the owner's choices of 22 Dec 2026): `light`, the
    * flame lit in its own colours, or `dragon`, a dragon built from its tongues. With `glows`.
    */
@@ -188,6 +209,7 @@ export interface SourceList {
 /** The list's and the item's excludes together. */
 export const excludesFor = (list: SourceList, item: SourceItem): Exclude => ({
   nodes: [...(list.exclude?.nodes ?? []), ...(item.exclude?.nodes ?? [])],
+  allBut: item.exclude?.allBut ?? list.exclude?.allBut ?? [],
   animations: [...(list.exclude?.animations ?? []), ...(item.exclude?.animations ?? [])],
 });
 
@@ -195,7 +217,7 @@ const badExclude = (x: unknown) =>
   x !== undefined &&
   !(
     isObject(x) &&
-    Object.keys(x).every((k) => k === 'nodes' || k === 'animations') &&
+    Object.keys(x).every((k) => k === 'nodes' || k === 'allBut' || k === 'animations') &&
     Object.values(x).every((v) => Array.isArray(v) && v.every(isText))
   );
 
@@ -228,7 +250,8 @@ export function validateSources(json: unknown): Result {
   if (!isObject(json) || !isText(json.source) || !Array.isArray(json.items))
     return { ok: false, errors: ['A source list needs a "source" name and a list of "items".'] };
   const errors: string[] = [];
-  const EXCLUDE = 'exclude must be { nodes?: [...], animations?: [...] }, lists of name patterns.';
+  const EXCLUDE =
+    'exclude must be { nodes?: [...], allBut?: [...], animations?: [...] }, lists of name patterns.';
   if (badExclude(json.exclude)) errors.push(EXCLUDE);
   const seen = new Set<string>();
   json.items.forEach((item: unknown, i: number) => {
@@ -300,6 +323,16 @@ export function validateSources(json: unknown): Result {
       if (!ff || !('github' in ff) || typeof ff.path !== 'string' || !ff.path.endsWith('.glb'))
         e('flames are made from a flame fetched from GitHub, a .glb.');
     }
+    if (item.cut !== undefined) {
+      if (typeof item.cut !== 'number' || !(item.cut > 0 && item.cut <= 0.9))
+        e('cut must be more than 0 and at most 0.9 of its height.');
+      if (item.bones !== undefined || item.clips !== undefined || backdrop)
+        e('cut is for a model with no bones.');
+    }
+    if (item.texture !== undefined && item.texture !== 256 && item.texture !== 512)
+      e('texture must be 256 or 512, or left out.');
+    if (item.colour !== undefined && !(isText(item.colour) && /^[0-9a-f]{6}$/.test(item.colour)))
+      e('colour must be rrggbb.');
     if (item.glows !== undefined) {
       if (item.glows !== true) e('glows must be true, or left out.');
       if (backdrop) e('a backdrop cannot glow.');
@@ -370,8 +403,25 @@ export function validateSources(json: unknown): Result {
         'needs a fetch: { github, commit, path }, { url, sha256, ext }, { generated } or { made }.',
       );
     else if ('made' in f) {
-      if (!(MADE as readonly unknown[]).includes(f.made))
-        e(`fetch.made must be one of ${MADE.join(', ')}.`);
+      const makes: readonly unknown[] = [...MADE, ...SCENERY];
+      if (!makes.includes(f.made)) e(`fetch.made must be one of ${makes.join(', ')}.`);
+      const needs = SCENERY_PICTURES[f.made as Scenery] ?? [];
+      const pictures = isObject(f.pictures) ? f.pictures : {};
+      if (Object.keys(pictures).sort().join() !== [...needs].sort().join())
+        e(
+          `fetch.pictures must be ${needs.length ? `pictures of ${needs.join(' and ')}` : 'left out'}.`,
+        );
+      for (const p of Object.values(pictures))
+        if (
+          !isObject(p) ||
+          !isText(p.github) ||
+          !/^[\w.-]+\/[\w.-]+$/.test(p.github) ||
+          typeof p.commit !== 'string' ||
+          !/^[0-9a-f]{40}$/.test(p.commit) ||
+          !isText(p.path) ||
+          !PICTURE.test(p.path)
+        )
+          e('each of fetch.pictures needs { github, commit, path }: a full commit, and a picture.');
       if (backdrop || item.globe !== undefined) e('a backdrop or a globe is made from a picture.');
     } else if ('generated' in f) {
       if (typeof f.generated !== 'string' || !/^[\w-]+(\/[\w-]+)*\.glb$/.test(f.generated))

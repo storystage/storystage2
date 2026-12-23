@@ -73,6 +73,14 @@ describe('humanInfo', () => {
     expect(round.storystage.hairLength).toBe(0.4);
   });
 
+  it('gives MPFB2 the cup size, and the script the under-top as numbers', () => {
+    expect(humanInfo(person).phenotype.cupsize).toBe(0.5);
+    expect(humanInfo(person).storystage.underTop).toBeNull();
+    const orla = humanInfo({ ...person, cupsize: 0, underTop: 'white' });
+    expect(orla.phenotype.cupsize).toBe(0);
+    expect(orla.storystage.underTop).toEqual([0.92, 0.92, 0.9]);
+  });
+
   it('gives the script the outfit to recolour and the colour as numbers', () => {
     expect(humanInfo({ ...person, clothesColour: 'teal' }).storystage).toMatchObject({
       outfit: 'female_casualsuit02',
@@ -111,7 +119,7 @@ describe('sourceList', () => {
   it('makes a valid Backstage source list of generated models', () => {
     const list = sourceList(people);
     expect(validateSources(list).ok).toBe(true);
-    expect(list.items).toHaveLength(39);
+    expect(list.items).toHaveLength(42);
     expect(list.items[25]).toMatchObject({
       id: 'makehuman/Biped/p26',
       displayName: 'Margaret',

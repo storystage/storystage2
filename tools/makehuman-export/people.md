@@ -42,6 +42,7 @@ Thirty-nine people in Backstage's Cast, made with MakeHuman's CC0 assets: MPFB2 
 
 - **Ages:**
     - twins aged 1, Ivy and Rose, with the same round, cherub face and a short blonde ponytail, one in a yellow T-shirt and one in pink, for films with a baby (owner, 22 Dec 2026);
+    - three sisters aged 18, 17 and 11, Freya, Erin and Orla, with fair hair and long dresses in one style, and a face each: their own head shape, brows, eye colour and features (owner, 23 Dec 2026);
     - 10 children aged 6 to 12, the learners' own ages;
     - 6 teenagers;
     - 9 adults from 26 to 55;
@@ -113,6 +114,9 @@ The CC0 system pack is small, so some people StoryStage should show can't be mad
 | 37 | George | 80 | average | Caucasian 100% | old_caucasian_male | short02, tinted white | blue | male_elegantsuit01, brown suit, shoes03, hearing aids (beige, made) | an older man of 80 with short white hair and hearing aids, in a brown suit and striped tie |
 | 38 | Ivy | 1 | average | Caucasian 100% | young_caucasian_female | ponytail01, tinted fair | blue | male_worksuit01 (mustard), shoes01 | a girl of 1 with a short blonde ponytail, in blue dungarees and a yellow T-shirt |
 | 39 | Rose | 1 | average | Caucasian 100% | young_caucasian_female | ponytail01, tinted fair | blue | male_worksuit01 (rose), shoes01 | a girl of 1 with a short blonde ponytail, in blue dungarees and a pink T-shirt |
+| 40 | Freya | 18 | taller | Caucasian 100% | young_caucasian_female | braid01, tinted fair | blue | female_elegantsuit01 (lilac, flowers), skirt to the ankle, white under-top (made), shoes02 | a young woman of 18 with a blonde braid, in a long lilac flowered dress |
+| 41 | Erin | 17 | taller | Caucasian 100% | young_caucasian_female | long01, tinted fair | lightblue | female_elegantsuit01 (rose, plain), skirt to the ankle, white under-top (made), shoes06 | a girl of 17 with long blonde hair, in a long pink dress |
+| 42 | Orla | 11 | slight | Caucasian 100% | young_caucasian_female | ponytail01, tinted fair | bluegreen | female_elegantsuit01 (coral, plain), skirt to the ankle, white under-top (made), shoes04 | a girl of 11 with blonde hair tied back, in a long orange dress |
 
 <!-- /people -->
 
