@@ -260,9 +260,12 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S4 Backstage and Productions
 
-- In review: **a light's values in Backstage** (WP26d; spec 21 section 5): `light` in the manifest, and on what `backstage.find(id)` returns, for S3's stage and for the values S5 shows. No item has one yet. Section 5 also has S5's design for a light in the set-up, with a Tilt for spotlights that S3 and S4 agree to.
-- Next: **S4's part of 0.15.0 and 0.16.0** (#1197, **S6**): the format's version goes up with each, to 1.13.0 and 1.14.0. For 0.16.0, the items Lamplight, Firelight and Spotlight, the check that exactly the items of the class `Light` have a `light`, and the set-up's `light` in the format.
+- In review: **Lamplight, Firelight and Spotlight** (WP26d; spec 21 section 5): the three lights a learner places, each with a lamp made by the build for its pictures, on top of S6's `Light` class (#1220).
+- In #1220 (**S6**): production format 1.14.0, for the class `Light` and a light's own values in the set-up (`light`; `withObject` takes it), and the check that exactly the items of the class `Light` have a `light`.
+- Next: the format's raise to 1.15.0 for the camera looks' blocks (0.17.0, **S6**).
 - Merged:
+  - 23 Dec **a light's values in Backstage** (#1203, merged by the owner; WP26d): `light` in the manifest, and on what `backstage.find(id)` returns, for S3's stage and the values S5 shows. Spec 21 section 5 has S5's design for a light in the set-up.
+  - 23 Dec **production format 1.13.0** (in **S6's** #1206, merged by the owner): it marks 0.15.0's blocks.
   - 23 Dec **Backstage pinned at backstage-assets#63** (3448877; #1195, merged by the owner): the Gingerbread Man's new skeleton, so he can wave and point. With S2's answer in spec 21 section 4.1 (#1168): a scene that ends by itself waits for a puff still drifting (S2's #1196 and #1199).
   - 23 Dec **skeletons for models in loose pieces** (#1189 and backstage-assets#63, merged by the owner): `autorig.py` ties a model whose surface comes in loose pieces to its bones as if it were whole. Grandmother and Red Riding Hood look the same. The asset kit carries the same script, and also says which Claude account a teacher should use (the owner, 23 Dec; D's #1190). Published as [`asset-kit-v0.3.1`](https://github.com/storystage/storystage2/releases/tag/asset-kit-v0.3.1). **D:** the button on Resources.
   - 23 Dec **the moves' moving pictures** (#1184, merged by the owner; their cards of 18 Dec; for S6's #1165 and #1169): all 43, in `apps/studio/public/moves/`, so Tiles' menus show them. 1.0 MB in all. `tools/move-pictures` records them from the stage itself (`pnpm moves:record`, about a minute), and the same pictures come out each time. Its README says when to record again. S3 checked how each is taken. **S5:** Blocks' own drop-downs are #1187.
