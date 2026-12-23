@@ -7,7 +7,7 @@
  * (`THUMBNAIL_VIEWS`: a character from the front, a prop or set from three-quarters and a little
  * above), orthographic, fitted to the picture; give each corner a smooth normal, keeping sharp folds
  * sharp; fill each triangle with its material's colour, picture and vertex colours, lit softly
- * from the front, above and to the left; draw see-through parts last, back to front; and
+ * from the front, above and to the left, and add its own light, as the stage does; draw see-through parts last, back to front; and
  * average each 3 x 3 block of pixels so edges are smooth. The background is clear.
  *
  * Pictures are decoded by the caller (`decodeImage`): sharp in the tools, the browser's own
@@ -238,6 +238,11 @@ export async function renderThumbnail(
     if (Math.abs(area) < 1e-12) return;
     const material = materialOf(t);
     const texture = material && material.image >= 0 ? (textures[material.image] ?? null) : null;
+    // Its own light (glTF's emissive): a surface with no lighting has none, by glTF's rules, and
+    // one whose light is a picture that can't be read is drawn without it.
+    const own = material?.unlit ? undefined : material?.light;
+    const ownTexture = own && own.image >= 0 ? (textures[own.image] ?? null) : null;
+    const shines = own !== undefined && (own.image < 0 || ownTexture !== null);
     const x0 = Math.max(0, Math.floor(Math.min(px[a]!, px[b]!, px[c]!)));
     const x1 = Math.min(W - 1, Math.ceil(Math.max(px[a]!, px[b]!, px[c]!)));
     const y0 = Math.max(0, Math.floor(Math.min(py[a]!, py[b]!, py[c]!)));
@@ -296,12 +301,25 @@ export async function renderThumbnail(
           const lambert = (nx * light[0] + ny * light[1] + nz * light[2]) / len;
           shade = AMBIENT + DIFFUSE * Math.max(0, lambert);
         }
+        let [er, eg, eb] = shines ? own.colour : [0, 0, 0];
+        if (shines && ownTexture && surface) {
+          const uv = surface.uvs;
+          sample(
+            ownTexture,
+            wa * uv[a * 2]! + wb * uv[b * 2]! + wc * uv[c * 2]!,
+            wa * uv[a * 2 + 1]! + wb * uv[b * 2 + 1]! + wc * uv[c * 2 + 1]!,
+            texel,
+          );
+          er *= texel[0]!;
+          eg *= texel[1]!;
+          eb *= texel[2]!;
+        }
         // Over what is already there (nothing shows through a solid part, whose alpha is 1).
         const o = i * 4;
         const keep = 1 - al;
-        colour[o] = r * shade * al + colour[o]! * keep;
-        colour[o + 1] = g * shade * al + colour[o + 1]! * keep;
-        colour[o + 2] = bl * shade * al + colour[o + 2]! * keep;
+        colour[o] = Math.min(1, r * shade + er) * al + colour[o]! * keep;
+        colour[o + 1] = Math.min(1, g * shade + eg) * al + colour[o + 1]! * keep;
+        colour[o + 2] = Math.min(1, bl * shade + eb) * al + colour[o + 2]! * keep;
         colour[o + 3] = al + colour[o + 3]! * keep;
         // A nearly solid see-through part hides what's further back, as a solid one does.
         if (!blend || al > 0.95) depth[i] = z;

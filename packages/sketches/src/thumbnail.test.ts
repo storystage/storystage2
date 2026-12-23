@@ -66,6 +66,35 @@ describe('renderThumbnail', () => {
     expect(r).toBeLessThan(200);
   });
 
+  it('adds a surface’s own light, in its colour or its picture, as the stage does', async () => {
+    const dark = { colour: [0.1, 0.1, 0.1, 1] as const, unlit: false };
+    const draw = (over: Partial<SketchMaterial>, rgba?: [number, number, number, number]) =>
+      renderThumbnail(
+        dressed(cube, material({ ...dark, ...over })),
+        rgba ? { decodeImage: solid(rgba) } : {},
+      ).then(centre);
+    const plain = await draw({});
+    const red = await draw({ light: { colour: [1, 0, 0], image: -1 } });
+    expect(red).toEqual([255, plain[1], plain[2], 255]);
+    const blue = await draw({ light: { colour: [1, 1, 1], image: 0 } }, [0, 0, 255, 255]);
+    expect(blue).toEqual([plain[0], plain[1], 255, 255]);
+    // A picture of its light that can't be read leaves it out, and unlit surfaces have none.
+    expect(await draw({ light: { colour: [1, 1, 1], image: 0 } })).toEqual(plain);
+    const unlit = { unlit: true, light: { colour: [1, 0, 0], image: -1 } } as const;
+    expect(await draw(unlit)).toEqual(await draw({ unlit: true }));
+  });
+
+  it('reads a surface’s own light from the glTF', () => {
+    const doc = documentFromMesh(cube);
+    const m = doc.createMaterial('lit').setEmissiveFactor([1, 0.5, 0]);
+    for (const mesh of doc.getRoot().listMeshes())
+      for (const p of mesh.listPrimitives()) p.setMaterial(m);
+    const lights = () => meshFromDocument(doc).surface!.materials.map((x) => x.light);
+    expect(lights()).toContainEqual({ colour: [1, 0.5, 0], image: -1 });
+    m.setEmissiveFactor([0, 0, 0]);
+    expect(lights().every((l) => l === undefined)).toBe(true);
+  });
+
   it("multiplies in the material's picture, decoded by the caller", async () => {
     const red = dressed(cube, material({ image: 0 }));
     const p = await renderThumbnail(red, { decodeImage: solid([255, 0, 0, 255]) });

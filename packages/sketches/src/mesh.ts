@@ -43,6 +43,8 @@ export interface SketchMaterial {
   readonly cutoff: number;
   /** Lit by nothing: drawn in its own colours (`KHR_materials_unlit`, many VRM avatars). */
   readonly unlit: boolean;
+  /** The surface's own light (glTF's emissive), linear, and the index of its picture, or -1. */
+  readonly light?: { readonly colour: readonly [number, number, number]; readonly image: number };
 }
 
 export interface SketchSurface {

@@ -16,7 +16,7 @@ import {
 } from '@storystage/sketches/testing';
 import { buildSources, renameBones } from './build.ts';
 import { fetchModel, type Fetcher } from './fetch.ts';
-import { validateSources } from './sources.ts';
+import { sharedNames, validateSources, type SourceItem } from './sources.ts';
 
 const COMMIT = 'a'.repeat(40);
 const RAW = `https://raw.githubusercontent.com/kaykit/pack/${COMMIT}/`;
@@ -209,6 +209,17 @@ describe('validateSources', () => {
     }
   });
 
+  // The owner's rule of 1 Dec 2026; the second Rose got into a build before this check.
+  it('finds two items of a section with the same name, across the lists', () => {
+    const named = (id: string, displayName: string, section: string) =>
+      ({ ...item({}), id, displayName, section }) as unknown as SourceItem;
+    const rose = named('a/Biped/rose', 'Rose', 'cast');
+    expect(sharedNames([rose, named('b/Prop/rose', 'Rose', 'props')])).toEqual([]);
+    expect(sharedNames([rose, named('b/Biped/p39', 'rose ', 'cast')])).toEqual([
+      'cast: "Rose" is the name of a/Biped/rose and b/Biped/p39.',
+    ]);
+  });
+
   // The owner's choice of 20 Nov 2026: the chicken's wings and the ladybird's head.
   it('takes joints to add, only for a class with joints', () => {
     const ladybird = {
@@ -382,6 +393,7 @@ describe('CC BY credits', () => {
           item({ licence: 'CC-BY-4.0', credit: 'Knight by Kay, CC BY 4.0' }),
           item({
             id: 'osa/Biped/robert',
+            displayName: 'Robert',
             licence: 'CC-BY-4.0',
             credit: 'Robert by Polygonal Mind, CC BY 4.0',
             fetch: { url: 'https://arweave.net/robert', sha256: sha(vrm), ext: 'vrm' },
