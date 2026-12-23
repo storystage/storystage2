@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spike 11.5: sound for films on a device without AAC</title>
+    <style>
+      body {
+        font:
+          18px/1.5 system-ui,
+          sans-serif;
+        margin: 1.5rem;
+        max-width: 40rem;
+      }
+      button {
+        font: inherit;
+        padding: 0.6rem 1.2rem;
+      }
+      pre {
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>How fast is the sound fallback?</h1>
+    <p>
+      For the Chromebook, which can't put sound into a film. Tap the button: it makes 10 seconds,
+      then 10 minutes, of a speech-like sound and encodes it as AAC, first with the browser's own
+      encoder if it has one, then with the fallback (it loads about 1.1 MB once). It sends nothing
+      anywhere. Then copy everything below into your chat with S2.
+    </p>
+    <button id="run" type="button">Measure the sound fallback</button>
+    <pre id="out" aria-live="polite"></pre>
+    <p>
+      <small>
+        The fallback is
+        <a href="https://github.com/Vanilagy/mediabunny/tree/v1.66.8/packages/aac-encoder"
+          >@mediabunny/aac-encoder 1.66.8</a
+        >
+        (MPL-2.0), with a WebAssembly build of
+        <a href="https://ffmpeg.org/download.html#get-sources">FFmpeg</a>'s AAC encoder under the
+        <a href="https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html">LGPL-2.1</a>, used
+        unmodified. Mediabunny (MPL-2.0) writes the MP4.
+      </small>
+    </p>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

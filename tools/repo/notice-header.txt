@@ -45,6 +45,14 @@ Baked into packages/stage/src/humanoid/kaykit-more-clips.ts by scripts/make-clip
 KayKit Character Animations 1.1 (50 of its animations)  CC0-1.0  Kay Lousberg
   Not required by CC0; credited as KayKit asks.
 
+== Inside the AAC encoder (spikes/11.5-aac; decision 0094; kept by hand) ==
+
+Compiled into @mediabunny/aac-encoder, which is listed below under its own MPL-2.0 licence:
+FFmpeg (libavcodec's AAC encoder and libavutil, unmodified, as WebAssembly)  LGPL-2.1-or-later
+  the FFmpeg developers  https://ffmpeg.org
+  Commit 60a2818f76dcd1fee3155b1791304af104a0fc1b; built without GPL or nonfree parts
+  Licence: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
 == Native layer (Rust, apps/desktop/src-tauri/Cargo.toml, direct dependencies) ==
 
 tauri  2  Apache-2.0 OR MIT

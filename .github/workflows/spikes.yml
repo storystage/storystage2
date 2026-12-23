@@ -396,6 +396,29 @@ jobs:
             spikes/24.3-relay/target/release/relay-probe.exe
           retention-days: 90
 
+  spike-11-5:
+    name: spike 11.5 (an AAC fallback where the browser has none)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: spikes/11.5-aac
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Tests (the test sound, the verdict)
+        run: pnpm exec vitest run
+      - name: Install browsers (Google Chrome on Linux has no AAC encoder of its own)
+        run: pnpm exec playwright install --with-deps chrome webkit
+      - name: Encode with the fallback in each browser
+        run: pnpm exec playwright test
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike-11.5-results
+          path: spikes/11.5-aac/test-results/
+          retention-days: 30
+
   spike-11-7:
     name: spike 11.7 (does an MP3 start on time)
     runs-on: ubuntu-latest
