@@ -429,7 +429,7 @@ def lengthen_skirt(outfit, rig, body):
     print(f"lengthened the skirt to {target:.3f}, widened {spread:.2f} times at the hem", flush=True)
 
 
-def blend_weights(bm, weights, below, rounds=12):
+def blend_weights(bm, weights, below, rounds=8):
     """Spread each skin weight over its neighbours, below a height. Each side of the skirt followed
     its own leg and nothing lay between, so a stride tore the back into a flap (the sisters' trial,
     23 Dec 2026); blended, the cloth between the legs goes half-way."""
@@ -530,28 +530,30 @@ def main_bones(body, rig, bm):
     return {v: bone(v) for v in bm.verts}
 
 
-def hide_thighs(body, rig):
-    """Under a skirt to the ankle nobody sees the thighs or knees, and a young body's thighs came
-    through its front (the sisters' trial, 23 Dec 2026), so they're left out, as MakeHuman leaves
-    out what other clothes hide. The skirt keeps its shape: it's skinned to the same bones."""
+def hide_legs(body, rig):
+    """Under a skirt to the ankle nobody sees the legs, and a young body's came through it, standing
+    and mid-stride (the sisters' trials, 23 Dec 2026), so they're left out, as MakeHuman leaves out
+    what other clothes hide. The last of the shin stays, for a hem that lifts as they walk. The
+    skirt keeps its shape: it's skinned to the same bones."""
     import bmesh
 
     bm = bmesh.new()
     bm.from_mesh(body.data)
     bone = main_bones(body, rig, bm)
-    shin = bone_z(rig, body, "foot_l") + 0.6 * (bone_z(rig, body, "calf_l") - bone_z(rig, body, "foot_l"))
+    ankle, knee = bone_z(rig, body, "foot_l"), bone_z(rig, body, "calf_l")
+    shin = ankle + 0.35 * (knee - ankle)
     hidden = [
         f
         for f in bm.faces
         if all(bone[v].startswith(("thigh", "calf")) and v.co.z > shin for v in f.verts)
     ]
     if not hidden:
-        raise RuntimeError("No thighs found under the skirt")
+        raise RuntimeError("No legs found under the skirt")
     bmesh.ops.delete(bm, geom=hidden, context="FACES")
     bm.to_mesh(body.data)
     bm.free()
     body.data.update()
-    print(f"left out {len(hidden)} faces of thigh under the skirt", flush=True)
+    print(f"left out {len(hidden)} faces of leg under the skirt", flush=True)
 
 
 def add_under_top(body, rig, rgb):
@@ -1105,7 +1107,7 @@ def make_person(info, models):
         if extra.get("longSkirt"):
             lengthen_skirt(outfit, rig, basemesh)
             close_slit(outfit, rig)
-            hide_thighs(basemesh, rig)
+            hide_legs(basemesh, rig)
     if extra.get("underTop"):
         add_under_top(basemesh, rig, extra["underTop"])
     if extra.get("suitColour"):
