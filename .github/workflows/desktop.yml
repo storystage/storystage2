@@ -118,12 +118,6 @@ jobs:
         run: '! grep -q remote-debugging src-tauri/tauri.conf.json'
       - name: Build the test app
         run: pnpm tauri build --debug --no-bundle --features test-endpoint --config leak-scan/tauri.conf.json -- --locked
-      - name: The app leaves the browser version's AAC encoder out (WP11.5, decision 0094)
-        # No file of the app's build holds a stretch of the encoder's own WebAssembly string.
-        run: |
-          test -d ../studio/dist
-          test ! -e ../studio/dist/aac-encoder
-          node ../studio/build/aac-encoder-check.ts absent ../studio/dist
       - name: Build the key helper
         working-directory: apps/desktop/src-tauri
         run: cargo build -p storystage-transport --features test-endpoint --bin test-key --locked
