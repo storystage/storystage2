@@ -1646,7 +1646,6 @@ async function backdropPictures() {
   return { ground: pngOf(ground.data), sky: pngOf(picture.data) };
 }
 
-/** Milliseconds: the mean, and the slowest but one in twenty. */
 /**
  * Plays the scene live from `from` for `seconds`, as the studio does, and counts the frames the
  * browser shows: frames a second, and the slowest frames (95th percentile), in milliseconds.
@@ -1674,6 +1673,62 @@ async function playLive(
   };
 }
 
+/**
+ * What a frame costs, for `frames` of them from `from`, 30 to a second, drawn one after another
+ * as the studio draws them live: the same drawing, between the engine's own start and end of a
+ * frame. Milliseconds, with `frame` the whole of it, the GPU's work included. Checked on
+ * 23 Dec 2026 against live play too slow to reach 60: within 2%, on both renderers. Calling
+ * `scene.render()` in a loop, as this did before, came out at up to 1.7 times that on WebGPU.
+ */
+async function timeFrames(
+  stage: Awaited<ReturnType<typeof createBabylonStage>>,
+  from: number,
+  frames: number,
+) {
+  const inside = stage as unknown as {
+    drawing: () => void;
+    engine: {
+      beginFrame(): void;
+      endFrame(): void;
+      readPixels(x: number, y: number, w: number, h: number): Promise<unknown>;
+    };
+  };
+  const seek: number[] = [];
+  const whole: number[] = [];
+  let at = from;
+  stage.startLive(() => {
+    const start = performance.now();
+    stage.seek(micros(at));
+    seek.push(performance.now() - start);
+  });
+  const { drawing, engine } = inside;
+  stage.stopLive();
+  const draw = async (count: number) => {
+    seek.length = whole.length = 0;
+    const start = performance.now();
+    for (let f = 0; f < count; f++) {
+      at = from + f / 30;
+      const began = performance.now();
+      engine.beginFrame();
+      drawing();
+      engine.endFrame();
+      whole.push(performance.now() - began);
+    }
+    // Waits for the GPU to finish what it was given.
+    await engine.readPixels(0, 0, 1, 1);
+    return (performance.now() - start) / count;
+  };
+  // Some first that aren't counted: they compile shaders, and make the buffers the rest use again.
+  await draw(15);
+  const frame = await draw(frames);
+  return {
+    seek: spread(seek),
+    render: spread(whole.map((ms, i) => ms - seek[i]!)),
+    frame: Math.round(frame * 100) / 100,
+  };
+}
+
+/** Milliseconds: the mean, and the slowest but one in twenty. */
 function spread(times: readonly number[]) {
   const sorted = [...times].sort((a, b) => a - b);
   const mean = times.reduce((s, t) => s + t, 0) / Math.max(1, times.length);
@@ -1702,10 +1757,11 @@ async function characterCost(
   renderer: 'auto' | 'webgl2' = 'webgl2',
   quality: 'low' | 'standard' = 'standard',
   live = 0,
+  [width, height]: readonly [number, number] = [W, H],
 ) {
   const canvas = document.createElement('canvas');
-  canvas.style.width = `${W}px`;
-  canvas.style.height = `${H}px`;
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
   document.body.append(canvas);
   const person = backstageId('test/Biped/person');
   const stage = await createBabylonStage({
@@ -1739,37 +1795,7 @@ async function characterCost(
       { id: objectId('beyond'), transform: { ...IDENTITY, position: { x: 0, y: 0, z: 14 } } },
     ],
   };
-  const inside = stage as unknown as {
-    scene: { render(): void };
-    engine: { readPixels(x: number, y: number, w: number, h: number): Promise<unknown> };
-  };
-  const run = async (from: number) => {
-    const seek: number[] = [];
-    const render: number[] = [];
-    const frames = Math.round(seconds * 30);
-    // A few frames first, unmeasured: the first ones also compile shaders.
-    for (let f = 0; f < 5; f++) {
-      stage.seek(micros(from));
-      inside.scene.render();
-    }
-    await inside.engine.readPixels(0, 0, 1, 1);
-    const start = performance.now();
-    for (let f = 0; f < frames; f++) {
-      const a = performance.now();
-      stage.seek(micros(from + f / 30));
-      const b = performance.now();
-      inside.scene.render();
-      render.push(performance.now() - b);
-      seek.push(b - a);
-    }
-    // Waits for the GPU to finish what it was given.
-    await inside.engine.readPixels(0, 0, 1, 1);
-    return {
-      seek: spread(seek),
-      render: spread(render),
-      frame: Math.round(((performance.now() - start) / frames) * 100) / 100,
-    };
-  };
+  const run = (from: number) => timeFrames(stage, from, Math.round(seconds * 30));
   let seq = 0;
   const command = (c: object, start: number): StageCommand => {
     const timed = {
@@ -1809,15 +1835,17 @@ async function characterCost(
   const crossfade = await run(0);
 
   // Which GPU drew it: software (SwiftShader) in CI, the device's own otherwise.
-  const gpu =
-    (inside.engine as unknown as { getGlInfo?(): { renderer: string } }).getGlInfo?.().renderer ??
-    '';
+  const { engine } = stage as unknown as {
+    engine: { getGlInfo?(): { renderer: string } };
+  };
+  const gpu = engine.getGlInfo?.().renderer ?? '';
   stage.dispose();
   canvas.remove();
   return {
     count,
     renderer: stage.renderer,
     quality,
+    size: `${width}x${height}`,
     gpu,
     loadMs,
     planMs,
@@ -1826,6 +1854,133 @@ async function characterCost(
     crossfade,
     ...(liveFps ? { liveFps } : {}),
   };
+}
+
+/** A scene for `effectCost`: people walking, and what's on. */
+interface EffectScene {
+  readonly people?: number;
+  /** One item in the middle, by its model's address, glowing or not. */
+  readonly item?: { readonly url: string; readonly glows: boolean };
+  readonly shadows?: boolean;
+  /** Splashes that keep going, one to a person or a box, and how heavily it snows, 0 to 1. */
+  readonly splashes?: number;
+  readonly snow?: number;
+}
+
+/**
+ * WP26: what the stage's effects cost a frame, and the frames a second a scene with them plays
+ * at live. Run with an effect and without, the difference is what it costs. `device.html` runs
+ * it on the reference devices (spec 21, section 9).
+ */
+async function effectCost(
+  { people = 0, item, shadows = false, splashes = 0, snow = 0 }: EffectScene,
+  quality: 'low' | 'standard' = 'standard',
+  [width, height]: readonly [number, number] = [W, H],
+  frames = 30,
+  live = 0,
+  url: string = tinyHumanUrl(),
+  renderer: 'auto' | 'webgl2' = 'auto',
+) {
+  const canvas = document.createElement('canvas');
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  document.body.append(canvas);
+  const person = backstageId('test/Biped/person');
+  const thing = backstageId('test/Prop/item');
+  const models: ModelSource = {
+    find: (id) => {
+      if (id === person) return { url, joints: [] };
+      if (id !== thing || !item) return null;
+      return { url: item.url, joints: 'prop-only', ...(item.glows ? { glows: true } : {}) };
+    },
+  };
+  const stage = await createBabylonStage({ canvas, models, renderer, quality });
+  try {
+    const ids = Array.from({ length: people }, (_, i) => objectId(`p${i}`));
+    const beyond = objectId('beyond');
+    await stage.load({
+      backdrop: BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop,
+      objects: [
+        ...ids.map((id, i) => ({
+          id,
+          model: person,
+          class: 'Biped' as const,
+          transform: {
+            ...IDENTITY,
+            position: {
+              x: ((i % 5) - Math.min(people - 1, 4) / 2) * 1.5,
+              y: 0,
+              z: Math.floor(i / 5) * 1.5,
+            },
+          },
+        })),
+        ...(item
+          ? [
+              {
+                id: objectId('item'),
+                model: thing,
+                class: 'Prop' as const,
+                transform: { ...IDENTITY, position: { x: 0, y: 0, z: 4 } },
+              },
+            ]
+          : []),
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 2, z: -8 } } },
+      markers: [{ id: beyond, transform: { ...IDENTITY, position: { x: 0, y: 0, z: 14 } } }],
+      shadows,
+    });
+    const line = { start: micros(0), style: 'beginAndEndGently' as const };
+    stage.schedule([
+      ...ids.map((object, i): StageCommand => ({
+        ...line,
+        seq: i,
+        duration: micros(8),
+        object,
+        kind: 'walk',
+        to: beyond,
+        gait: 'walk',
+      })),
+      ...Array.from({ length: splashes }, (_, i): StageCommand => ({
+        ...line,
+        seq: 100 + i,
+        duration: micros(60),
+        object: ids[i % ids.length]!,
+        kind: 'effect',
+        effect: 'splash',
+        size: 1,
+        repeat: true,
+        lingers: EFFECT_LINGERS.splash,
+      })),
+      ...(snow > 0
+        ? [
+            {
+              ...line,
+              seq: 200,
+              duration: micros(0),
+              object: SCENE,
+              kind: 'weather',
+              weather: 'snow',
+              heaviness: snow,
+            } as StageCommand,
+          ]
+        : []),
+    ]);
+    // From when a splash has all its drops in the air.
+    const { frame, render, seek } = await timeFrames(stage, 1, frames);
+    const { particles } = stage as unknown as { particles: { found: { count: number } } | null };
+    const drawn = particles?.found.count ?? 0;
+    const played = live > 0 ? await playLive(stage, 1, live) : null;
+    return {
+      frame,
+      cpu: Math.round((render.mean + seek.mean) * 100) / 100,
+      ...(played ? { fps: played.fps, slowest: played.slowest } : {}),
+      ...(drawn > 0 ? { particles: drawn } : {}),
+      renderer: stage.renderer,
+    };
+  } finally {
+    stage.dispose();
+    canvas.remove();
+  }
 }
 
 /**
@@ -1903,6 +2058,7 @@ Object.assign(window, {
     jointPictureCheck,
     eventCost,
     characterCost,
+    effectCost,
     renderersAgree,
     picture,
     humanPicture,

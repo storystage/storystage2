@@ -1,6 +1,6 @@
 {
   "name": "storystage-asset-kit",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Prepares scripts, models, pictures and sounds for StoryStage: finds openly licensed ones, shows the options on a contact sheet to choose from, turns children's drawings into models, gives characters skeletons so they can walk (with Blender, free), converts Word scripts to Fountain, and packs a lesson ready to import.",
   "author": { "name": "Sensonido Limited", "url": "https://storystage.org" },
   "homepage": "https://storystage.org",

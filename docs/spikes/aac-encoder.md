@@ -2,7 +2,7 @@
 
 The reference Chromebook can't encode AAC (spike 1.8, run by the owner on 23 Dec 2026: [results](../test/results/M1-2026-12-23.md)), so a film exported there is silent. The owner asked for a plan to ship our own encoder, starting with this check. S1 made it on 23 Dec 2026 from the package's and FFmpeg's own files and from the patent pool's public pages. **It is not legal advice.** Nothing has been added or built.
 
-**Status: waiting for the owner's decision** (section 5).
+**Decided by the owner on 23 Dec 2026** ([0094](../decisions/0094-aac-encoder.md)): the exception is allowed on section 3's conditions, and it's released without waiting for an answer on patents.
 
 ## 1. The answer in short
 
@@ -54,7 +54,9 @@ What the pool's patent list says ([Q3 2026](https://www.via-la.com/wp-content/up
 
 So the risk looks low for a free app, but only the pool or a patent adviser can settle it.
 
-## 5. For the owner to decide
+## 5. What the owner was asked
+
+The answers are in [0094](../decisions/0094-aac-encoder.md).
 
 1. **The licence rule:** allow this one LGPL component, in the browser version only, as a separate file that can be replaced, on section 3's conditions. The rule stays as it is for everything else.
 2. **The patents:** build and measure it now, or stop. If it's built, whether it waits for an answer from Via LA or a patent adviser before the public gets it. **S1's proposal:** build and measure, and wait for the answer before release.
@@ -67,7 +69,7 @@ So the risk looks low for a free app, but only the pool or a patent adviser can 
 | **Leave the film silent** (today) | Nothing to do; the export says so | No sound for schools on Chromebooks |
 | **Export on another device** | Works now | Many of those schools have only Chromebooks |
 
-## 6. If it goes ahead (for S2's pull request)
+## 6. Building it (for S2's pull request)
 
 - Load it only when the browser can't encode AAC, and only at export. Never replace the device's own encoder.
 - Pin the exact version, and check the WebAssembly's SHA-256 in the installed package in a test.

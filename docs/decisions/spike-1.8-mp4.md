@@ -22,4 +22,4 @@ Recorded by S1 from the owner's answer in the S1 session, 21 Oct 2026.
 
 ## The Chromebook's answer, 23 Dec 2026
 
-**It can't encode AAC** ([results](../test/results/M1-2026-12-23.md)). The owner asked for a plan to ship our own encoder, licence check first: [aac-encoder.md](../spikes/aac-encoder.md). The choice of fallback is still open.
+**It can't encode AAC** ([results](../test/results/M1-2026-12-23.md)). The owner asked for a plan to ship our own encoder, licence check first: [aac-encoder.md](../spikes/aac-encoder.md). The owner allowed it the same day, for the browser version ([0094](0094-aac-encoder.md)).
