@@ -30,12 +30,17 @@ export const SOURCE_NAMES: Readonly<Record<string, string>> = {
   'solar-system': "The Sun, the Moon and the planets, from Solar System Scope's textures",
   storybook: 'Storybook cast, KayKit models and characters made from their parts',
   storystage: "Backdrops' grounds, from ambientCG and Poly Haven textures",
+  'storystage-made': "Made by StoryStage's own build",
   styloo: 'Styloo, Animals Asset Pack',
   vrmc: 'VRM Consortium (Seed-san)',
   vuena: 'Vuena, Free Low-Poly Animals',
 };
 
-const sourceOf = (item: Item) => item.id.split('/')[0]!;
+/** By the first part of its id, but for the models StoryStage's own build makes (`made`). */
+const sourceOf = (item: Item) => {
+  const source = item.id.split('/')[0]!;
+  return source === 'storystage' && item.section !== 'backdrops' ? 'storystage-made' : source;
+};
 
 /** Text for a Markdown table cell: backslashes first, then the bars that would end the cell. */
 const cell = (text: string) => text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|');

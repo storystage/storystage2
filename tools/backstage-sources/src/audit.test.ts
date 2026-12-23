@@ -40,6 +40,17 @@ describe('shippedTable', () => {
     expect(table).toContain('| **All** | | **3** | |');
   });
 
+  it("keeps a model StoryStage's build makes apart from the grounds' textures", () => {
+    const table = shippedTable(
+      manifest(
+        item({ id: 'storystage/Ground/bricks', section: 'backdrops', credit: 'Bricks (CC0)' }),
+        item({ id: 'storystage/Prop/fireball', section: 'props', credit: 'Fireball (CC0)' }),
+      ),
+    );
+    expect(table).toContain("| Made by StoryStage's own build | CC0-1.0 | 1 | Fireball (CC0) |");
+    expect(table).toContain('Poly Haven textures | CC0-1.0 | 1 | Bricks (CC0) |');
+  });
+
   it('names an unknown source by its id', () => {
     expect(shippedTable(manifest(item({ id: 'newsource/Prop/x' })))).toContain('| newsource |');
   });
