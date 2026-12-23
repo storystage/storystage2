@@ -6,6 +6,7 @@
  * warning, with **Add to class models**. Changing a detail goes back a step.
  */
 import { DESCRIPTION_MAX } from '@storystage/backstage';
+import { MODEL_KINDS } from '@storystage/backstage-import/kinds';
 import {
   LICENCE_CHOICES,
   LICENCE_PROBLEMS,
@@ -30,7 +31,6 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import { words, type WordKey } from '../strings.ts';
-import { MODEL_KINDS } from './modelKinds.ts';
 
 /** The longest name for an imported model. */
 export const MODEL_NAME_LIMIT = 40;
