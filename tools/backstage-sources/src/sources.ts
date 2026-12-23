@@ -18,6 +18,7 @@ import { groundLook } from '@storystage/stage';
 import { STORY_CLASSES, backstageId, type StoryClass } from '@storystage/story-api';
 import { addJointsProblem, type AddedJoint } from './add-joints.ts';
 import { coverProblem, type Cover } from './cover.ts';
+import { FLAMES, MADE, type Flames, type Made } from './flames.ts';
 import { globeProblem, type Globe } from './globe.ts';
 import { clipsProblem, type Clips } from './clips.ts';
 import type { Exclude } from './exclude.ts';
@@ -44,7 +45,9 @@ export type FetchSpec =
       readonly ext: 'glb' | 'vrm' | 'jpg' | 'png' | 'webp';
     }
   /** A model made in the build itself: a path under the Backstage folder's `generated/`. */
-  | { readonly generated: string };
+  | { readonly generated: string }
+  /** A model the build makes with nothing fetched (`flames.ts`): the fireball. */
+  | { readonly made: Made };
 
 export interface SourceItem {
   /** `source/Class/name`, as the manifest's ids (WP3.4). */
@@ -120,6 +123,11 @@ export interface SourceItem {
    * light itself (`glow.ts`). A globe with `glow` (the Sun) is marked without it.
    */
   readonly glows?: true;
+  /**
+   * What to make of a fetched flame (`flames.ts`; the owner's choices of 22 Dec 2026): `light`, the
+   * flame lit in its own colours, or `dragon`, a dragon built from its tongues. With `glows`.
+   */
+  readonly flames?: Flames;
   /** Parts to remove, added to the list's own `exclude` (`exclude.ts`). */
   readonly exclude?: Exclude;
   /**
@@ -266,6 +274,14 @@ export function validateSources(json: unknown): Result {
       if (isObject(item.clips) && 'walk' in item.clips)
         e('a gait is for an animal with no walk clip of its own; it has one.');
     }
+    if (item.flames !== undefined) {
+      if (!(FLAMES as readonly unknown[]).includes(item.flames))
+        e(`flames must be one of ${FLAMES.join(', ')}.`);
+      if (item.glows !== true) e('flames light themselves, so they need glows: true.');
+      const ff = item.fetch as Record<string, unknown> | undefined;
+      if (!ff || !('github' in ff) || typeof ff.path !== 'string' || !ff.path.endsWith('.glb'))
+        e('flames are made from a flame fetched from GitHub, a .glb.');
+    }
     if (item.glows !== undefined) {
       if (item.glows !== true) e('glows must be true, or left out.');
       if (backdrop) e('a backdrop cannot glow.');
@@ -332,8 +348,14 @@ export function validateSources(json: unknown): Result {
     }
     const f = item.fetch;
     if (!isObject(f))
-      e('needs a fetch: { github, commit, path }, { url, sha256, ext } or { generated }.');
-    else if ('generated' in f) {
+      e(
+        'needs a fetch: { github, commit, path }, { url, sha256, ext }, { generated } or { made }.',
+      );
+    else if ('made' in f) {
+      if (!(MADE as readonly unknown[]).includes(f.made))
+        e(`fetch.made must be one of ${MADE.join(', ')}.`);
+      if (backdrop || item.globe !== undefined) e('a backdrop or a globe is made from a picture.');
+    } else if ('generated' in f) {
       if (typeof f.generated !== 'string' || !/^[\w-]+(\/[\w-]+)*\.glb$/.test(f.generated))
         e('fetch.generated must be a .glb path under generated/.');
     } else if ('github' in f) {
