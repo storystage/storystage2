@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 type File = {
   duration: number;
   video: { codec: string; width: number; height: number; frames: number } | null;
-  audio: { codec: string; channels: number } | null;
+  audio: { codec: string; channels: number; peak: number | null } | null;
 };
 type Result = {
   error?: string;
@@ -18,7 +18,7 @@ type Result = {
   withSound: { audioCodec: string | null; progressSteps: number; file: File };
   rawFrames: { file: File };
   aacOnly: { made: boolean; code?: string; audioCodec?: string; file?: File };
-  aacHits: { 'aac-encoder': number; replaced: number };
+  aacHits: { served: number; replacedRan: number };
   cancel: { stopped: boolean; code?: string };
 };
 
@@ -59,21 +59,31 @@ test('exports real MP4s, checked by reading them back', async ({ page }) => {
   expect(r.aacOnly.file?.audio?.codec).toBe('aac');
   expect(r.aacOnly.file?.duration).toBeGreaterThanOrEqual(0.99);
   // Without AAC of its own, the browser fetched the fallback's worker, the one served.
-  if (!r.aacNative) expect(r.aacHits['aac-encoder']).toBeGreaterThan(0);
-  expect(r.aacHits.replaced).toBe(0);
+  if (!r.aacNative) expect(r.aacHits.served).toBeGreaterThan(0);
+  expect(r.aacHits.replacedRan).toBe(0);
 
   expect(r.cancel).toEqual({ stopped: true, code: 'cancelled' });
 });
 
-test('uses another copy of the AAC worker put in its place (LGPL, decision 0094)', async ({
+test('uses someone’s own build of the AAC worker put in its place (LGPL, decision 0094)', async ({
   page,
+  request,
 }) => {
   test.setTimeout(180_000);
-  // As on a browser without AAC (`?noNativeAac`), so this runs the fallback on every machine.
-  const r = await run(page, '?noNativeAac&aacWorker=/replaced/mediabunny-aac-encoder.worker.js');
-  expect(r.aacNative).toBe(false);
-  expect(r.aacOnly).toMatchObject({ made: true, audioCodec: 'aac' });
-  expect(r.aacOnly.file?.audio?.codec).toBe('aac');
-  expect(r.withSound.file.audio).toMatchObject({ codec: 'aac', channels: 2 });
-  expect(r.aacHits.replaced).toBeGreaterThan(0);
+  // Changed bytes at the same address: the worker with a line added that says it ran.
+  await request.post('http://localhost:4180/aac-replace?on');
+  try {
+    // As on a browser without AAC (`?noNativeAac`), so this runs the fallback on every machine.
+    const r = await run(page, '?noNativeAac');
+    expect(r.aacNative).toBe(false);
+    expect(r.aacOnly).toMatchObject({ made: true, audioCodec: 'aac' });
+    expect(r.aacOnly.file?.audio?.codec).toBe('aac');
+    expect(r.withSound.file.audio).toMatchObject({ codec: 'aac', channels: 2 });
+    // Sound, not silence, where the browser can decode it to tell (the tone is 0.2).
+    const peak = r.withSound.file.audio?.peak;
+    if (peak !== null && peak !== undefined) expect(peak).toBeGreaterThan(0.15);
+    expect(r.aacHits.replacedRan).toBeGreaterThan(0);
+  } finally {
+    await request.post('http://localhost:4180/aac-replace?off');
+  }
 });

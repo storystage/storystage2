@@ -12,10 +12,10 @@
  * `dist/aac-encoder/`, for the browser version only: when Tauri is building (it sets
  * `TAURI_ENV_PLATFORM`), nothing is copied, as the apps leave the encoder out (0094).
  */
-import { cpSync, mkdirSync, readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
 /** Where the files are served, beside the app. */
@@ -92,4 +92,42 @@ export function wasmInWorker(worker: string): Uint8Array {
   const literal = worker.slice(start + 3, i + 1);
   const text = new Function(`return ${literal};`)() as string;
   return Uint8Array.from(text, (c) => c.charCodeAt(0));
+}
+
+/**
+ * A stretch of the worker's own WebAssembly string, 200 characters from 1,000 characters into it,
+ * as raw text (read as latin1). It's in the browser version's build only in the worker file, and
+ * in no app's (S1's check, decision 0094): a marker such as "\0asm" would be no use, as the apps
+ * rightly carry other WebAssembly, and this string's raw bytes aren't in the file at all.
+ */
+export function workerFingerprint(workerText: string): string {
+  // Where the string starts: its escaped text, \0asm, is in the file once.
+  const start = workerText.indexOf('SA(`\\0asm');
+  if (start < 0) throw new Error('No WebAssembly in the worker.');
+  // The string ends at the first backtick that isn't escaped; the stretch must lie inside it.
+  let end = start + 4;
+  while (end < workerText.length && workerText[end] !== '`')
+    end += workerText[end] === '\\' ? 2 : 1;
+  if (end < start + 1_200) throw new Error('The worker’s WebAssembly is too short.');
+  return workerText.slice(start + 1_000, start + 1_200);
+}
+
+/** The files under `dir` holding `text` (all read as latin1), by their paths from `dir`. */
+export function filesHolding(dir: string, text: string): string[] {
+  const found: string[] = [];
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    if (readFileSync(path, 'latin1').includes(text))
+      found.push(relative(dir, path).split(sep).join('/'));
+  }
+  return found.sort();
+}
+
+/** Where the encoder is in a build: only the worker (`present`), or nowhere (`absent`). */
+export function checkBuild(dist: string, want: 'present' | 'absent', pkg = aacEncoderPackage()) {
+  const worker = readFileSync(join(pkg, 'dist', 'bundles', AAC_WORKER), 'latin1');
+  const found = filesHolding(dist, workerFingerprint(worker));
+  const expected = want === 'present' ? [`${AAC_ENCODER_DIR}/${AAC_WORKER}`] : [];
+  return { ok: JSON.stringify(found) === JSON.stringify(expected), found, expected };
 }

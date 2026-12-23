@@ -1,26 +1,19 @@
-/*!
- * Adapted from @mediabunny/aac-encoder 1.66.8 (src/encoder.ts and src/shared.ts),
- * Copyright (c) 2026-present, Vanilagy and contributors.
- *
- * This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/.
- */
 /**
  * WP11.5: AAC for a browser that can't encode it itself, such as Chrome on the reference
  * Chromebook, so its films have sound (decision 0094; docs/spikes/aac-encoder.md, section 6).
  *
- * The encoding is done by the package's own worker file, `mediabunny-aac-encoder.worker.js`,
- * which holds FFmpeg's AAC encoder (LGPL-2.1-or-later) as WebAssembly. The browser version serves
- * it as a file of its own, beside its licence and where its source is (`aac-encoder/`), so anyone
- * can put their own build in its place. This file holds none of FFmpeg's code: it only talks to
- * the worker. Changes from the original: MP4 only (no ADTS); the worker from the URL the browser
- * version gives, never the package's inline copy; and the worker must load before the fallback
- * counts as there, so a film that can't have sound says so before it's made.
+ * The encoding is done by `@mediabunny/aac-encoder`'s own worker file, unmodified, which holds
+ * FFmpeg's AAC encoder (LGPL-2.1-or-later) as WebAssembly. The browser version serves it as a
+ * file of its own, beside its licences and where its source is (`aac-encoder/`), so anyone can
+ * put their own build in its place. This file is our own code: a Mediabunny `CustomAudioEncoder`,
+ * written to Mediabunny's public API and the three messages the worker understands (`init`,
+ * `encode`, `flush`). It holds none of FFmpeg's code or the package's, and never loads the
+ * package's JavaScript, which carries a second, inline copy of the worker.
  *
  * Only the browser version turns it on (`enableAacFallback`, in `aac-worker.ts`), and it's used
  * only where `canEncodeAudio('aac')` is false: the iPad, the desktop apps and Chrome on Windows
- * or a Mac use their own AAC.
+ * or a Mac use their own AAC. A worker that can't load, or stops, fails what's waiting on it, so
+ * the export ends (and saves the film silent) rather than waiting for ever.
  */
 import {
   CustomAudioEncoder,
@@ -31,29 +24,85 @@ import {
 } from 'mediabunny';
 import { aacWorkerUrl } from './aac-worker.ts';
 
-/** What the worker understands (the package's `src/shared.ts`). */
-type WorkerCommand =
-  | {
-      type: 'init';
-      data: { numberOfChannels: number; sampleRate: number; bitrate: number };
-    }
+/** What we ask the worker. Each request carries an id; its reply carries the same id. */
+type Request =
+  | { type: 'init'; data: { numberOfChannels: number; sampleRate: number; bitrate: number } }
   | { type: 'encode'; data: { ctx: number; audioData: ArrayBuffer; timestamp: number } }
   | { type: 'flush'; data: { ctx: number } };
-type PacketInfo = { encodedData: ArrayBuffer; pts: number; duration: number };
-type WorkerResponseData =
+/** A packet as the worker gives it, its times in samples. */
+interface WorkerPacket {
+  encodedData: ArrayBuffer;
+  pts: number;
+  duration: number;
+}
+type Reply =
   | { type: 'init'; ctx: number; frameSize: number; extradata: ArrayBuffer }
-  | { type: 'encode'; packets: PacketInfo[] }
-  | { type: 'flush'; packets: PacketInfo[] };
-type WorkerResponse = { id: number } & (
-  { success: true; data: WorkerResponseData } | { success: false; error: unknown }
-);
-
-const AAC_SAMPLE_RATES = [
-  96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350,
-];
+  | { type: 'encode' | 'flush'; packets: WorkerPacket[] };
+type WorkerMessage =
+  { id: number; success: true; data: Reply } | { id: number; success: false; error: unknown };
 
 /** How long the worker may take to load and start, on a slow school connection. */
 const START_LIMIT_MS = 30_000;
+/** The film's track is 48 kHz (spec 08 section 4); 44.1 kHz is the other rate browsers take. */
+const RATES: readonly number[] = [48_000, 44_100];
+/** Frames sent ahead of the packets handed on, so the worker is never idle and memory stays low. */
+const AHEAD = 16;
+
+const asError = (e: unknown, otherwise: string) =>
+  e instanceof Error ? e : new Error(typeof e === 'string' && e ? e : otherwise);
+
+/**
+ * One worker, and the requests waiting on it. If it can't load, stops, or sends a reply that can't
+ * be read, every request waiting, and any after, fails with that error; `end` stops it.
+ */
+export class EncoderWorker {
+  private readonly worker: Worker;
+  private readonly waiting = new Map<
+    number,
+    { resolve: (reply: Reply) => void; reject: (error: Error) => void }
+  >();
+  private nextId = 0;
+  private failure: Error | null = null;
+
+  constructor(url: string) {
+    this.worker = new Worker(url);
+    this.worker.addEventListener('message', (e: MessageEvent<WorkerMessage>) => {
+      const waiting = this.waiting.get(e.data?.id);
+      if (!waiting) return;
+      this.waiting.delete(e.data.id);
+      if (e.data.success) waiting.resolve(e.data.data);
+      else waiting.reject(asError(e.data.error, 'The AAC encoder failed.'));
+    });
+    this.worker.addEventListener('error', (e: ErrorEvent) => {
+      e.preventDefault();
+      this.fail(new Error(e.message || 'The AAC encoder failed to load, or stopped.'));
+    });
+    this.worker.addEventListener('messageerror', () =>
+      this.fail(new Error('A reply from the AAC encoder couldn’t be read.')),
+    );
+  }
+
+  ask(request: Request, transfer: Transferable[] = []): Promise<Reply> {
+    if (this.failure) return Promise.reject(this.failure);
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.waiting.set(id, { resolve, reject });
+      this.worker.postMessage({ id, command: request }, transfer);
+    });
+  }
+
+  /** Stops the worker, failing whatever is waiting on it. */
+  fail(error: Error): void {
+    this.failure ??= error;
+    for (const waiting of this.waiting.values()) waiting.reject(this.failure);
+    this.waiting.clear();
+    this.worker.terminate();
+  }
+
+  end(): void {
+    this.fail(new Error('The AAC encoder was closed.'));
+  }
+}
 
 /** The worker file seen to load and start, which the encoder then uses. */
 let working: string | null = null;
@@ -94,220 +143,138 @@ export function aacFallbackReady(
 }
 
 /** Loads the worker and starts one encoder in it, then lets it go: the check before use. */
-function startWorker(url: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(url);
-    const done = (error?: unknown) => {
-      clearTimeout(timer);
-      worker.terminate();
-      if (error === undefined) resolve();
-      else reject(error instanceof Error ? error : new Error(String(error)));
-    };
-    const timer = setTimeout(
-      () => done(new Error('The AAC encoder took too long to start.')),
-      START_LIMIT_MS,
-    );
-    worker.addEventListener('message', (e: MessageEvent<WorkerResponse>) => {
-      if (e.data?.id === 0) done(e.data.success ? undefined : (e.data.error ?? 'failed'));
-    });
-    worker.addEventListener('error', (e) =>
-      done(new Error(e.message || 'The AAC encoder failed to load.')),
-    );
-    const command: WorkerCommand = {
+export async function startWorker(url: string): Promise<void> {
+  const worker = new EncoderWorker(url);
+  const timer = setTimeout(
+    () => worker.fail(new Error('The AAC encoder took too long to start.')),
+    START_LIMIT_MS,
+  );
+  try {
+    await worker.ask({
       type: 'init',
       data: { numberOfChannels: 1, sampleRate: 48_000, bitrate: 128_000 },
-    };
-    worker.postMessage({ id: 0, command });
-  });
+    });
+  } finally {
+    clearTimeout(timer);
+    worker.end();
+  }
 }
 
-/** The package's encoder, as described above. */
-class AacFallbackEncoder extends CustomAudioEncoder {
-  private worker: Worker | null = null;
-  private workerError: Error | null = null;
-  private nextMessageId = 0;
-  private pendingMessages = new Map<
-    number,
-    { resolve: (value: WorkerResponseData) => void; reject: (reason?: unknown) => void }
-  >();
-
+/**
+ * Mediabunny's encoder for AAC in MP4 (`mp4a.40.2`) through the worker. It gathers the samples
+ * into the worker's frames, sends each whole frame as it fills, pads the last with silence, and
+ * hands the packets on in order, the first with the encoder's AudioSpecificConfig.
+ */
+export class AacFallbackEncoder extends CustomAudioEncoder {
+  private worker: EncoderWorker | null = null;
   private ctx = 0;
-  private encoderFrameSize = 0;
-  private sampleRate = 0;
-  private numberOfChannels = 0;
-  private chunkMetadata: EncodedAudioChunkMetadata = {};
-  private description: Uint8Array | null = null;
-
-  // Interleaved f32 samples, gathered until there's a whole frame.
-  private pendingBuffer = new Float32Array(2 ** 16);
-  private pendingFrames = 0;
-  private nextSampleTimestampInSamples: number | null = null;
-  private inFlightEncode: Promise<void> | null = null;
+  private channels = 0;
+  private frameSize = 0;
+  /** The frame being filled, interleaved, and how many of its samples (per channel) are in. */
+  private frame = new Float32Array(0);
+  private filled = 0;
+  /** The first sample's time, in samples, and how many frames have been sent since. */
+  private start: number | null = null;
+  private sent = 0;
+  /** The packets handed on so far, in order; and those of the last few frames sent. */
+  private handed: Promise<void> = Promise.resolve();
+  private inFlight: Promise<void>[] = [];
+  private decoderConfig: AudioDecoderConfig | null = null;
 
   static override supports(codec: AudioCodec, config: AudioEncoderConfig): boolean {
     return (
       codec === 'aac' &&
       working !== null &&
       config.numberOfChannels >= 1 &&
-      config.numberOfChannels <= 8 &&
-      AAC_SAMPLE_RATES.includes(config.sampleRate) &&
+      config.numberOfChannels <= 2 &&
+      RATES.includes(config.sampleRate) &&
       config.bitrate !== undefined
     );
   }
 
-  async init() {
-    this.worker = new Worker(working!);
-    this.worker.addEventListener('message', (event: MessageEvent<WorkerResponse>) => {
-      const data = event.data;
-      const pending = this.pendingMessages.get(data.id);
-      assert(pending !== undefined);
-      this.pendingMessages.delete(data.id);
-      if (data.success) pending.resolve(data.data);
-      else pending.reject(data.error);
-    });
-    // Any worker error is fatal: it rejects what's waiting and anything after.
-    this.worker.addEventListener('error', (event) => {
-      const error = new Error(event.message || 'The AAC encoder failed to load or stopped.');
-      this.workerError = error;
-      for (const pending of this.pendingMessages.values()) pending.reject(error);
-      this.pendingMessages.clear();
-      this.worker?.terminate();
-      this.worker = null;
-    });
-
-    assert(this.config.bitrate !== undefined);
-    this.sampleRate = this.config.sampleRate;
-    this.numberOfChannels = this.config.numberOfChannels;
-    const result = await this.sendCommand({
+  override async init(): Promise<void> {
+    const { numberOfChannels, sampleRate, bitrate } = this.config;
+    this.worker = new EncoderWorker(working!);
+    const reply = await this.worker.ask({
       type: 'init',
-      data: {
-        numberOfChannels: this.config.numberOfChannels,
-        sampleRate: this.config.sampleRate,
-        bitrate: this.config.bitrate,
-      },
+      data: { numberOfChannels, sampleRate, bitrate: bitrate! },
     });
-    this.ctx = result.ctx;
-    this.encoderFrameSize = result.frameSize;
-    // FFmpeg's encoder gives its AudioSpecificConfig as extradata, which the MP4 needs.
-    this.description = new Uint8Array(result.extradata);
-    this.resetInternalState();
-  }
-
-  private resetInternalState() {
-    this.pendingFrames = 0;
-    this.nextSampleTimestampInSamples = null;
-    this.chunkMetadata = {
-      decoderConfig: {
-        codec: 'mp4a.40.2',
-        numberOfChannels: this.config.numberOfChannels,
-        sampleRate: this.config.sampleRate,
-        ...(this.description ? { description: this.description } : {}),
-      },
+    if (reply.type !== 'init') throw new Error('The AAC encoder didn’t start.');
+    this.ctx = reply.ctx;
+    this.channels = numberOfChannels;
+    this.frameSize = reply.frameSize;
+    this.frame = new Float32Array(reply.frameSize * numberOfChannels);
+    this.decoderConfig = {
+      codec: 'mp4a.40.2',
+      numberOfChannels,
+      sampleRate,
+      description: new Uint8Array(reply.extradata),
     };
   }
 
-  async encode(audioSample: AudioSample) {
-    this.nextSampleTimestampInSamples ??= Math.round(audioSample.timestamp * this.sampleRate);
-    const channels = this.numberOfChannels;
-    const incomingFrames = audioSample.numberOfFrames;
-
-    const totalBytes = audioSample.allocationSize({ format: 'f32', planeIndex: 0 });
-    const audioBytes = new Uint8Array(totalBytes);
-    audioSample.copyTo(audioBytes, { format: 'f32', planeIndex: 0 });
-    const incomingData = new Float32Array(audioBytes.buffer);
-
-    const requiredSamples = (this.pendingFrames + incomingFrames) * channels;
-    if (requiredSamples > this.pendingBuffer.length) {
-      let newSize = this.pendingBuffer.length;
-      while (newSize < requiredSamples) newSize *= 2;
-      const newBuffer = new Float32Array(newSize);
-      newBuffer.set(this.pendingBuffer.subarray(0, this.pendingFrames * channels));
-      this.pendingBuffer = newBuffer;
+  override async encode(sample: AudioSample): Promise<void> {
+    this.start ??= Math.round(sample.timestamp * this.config.sampleRate);
+    const samples = new Float32Array(sample.allocationSize({ format: 'f32', planeIndex: 0 }) / 4);
+    sample.copyTo(samples, { format: 'f32', planeIndex: 0 });
+    for (let at = 0; at < samples.length;) {
+      const room = this.frame.length - this.filled * this.channels;
+      const take = Math.min(room, samples.length - at);
+      this.frame.set(samples.subarray(at, at + take), this.filled * this.channels);
+      this.filled += take / this.channels;
+      at += take;
+      if (this.filled === this.frameSize) this.sendFrame();
     }
-    this.pendingBuffer.set(incomingData, this.pendingFrames * channels);
-    this.pendingFrames += incomingFrames;
-
-    let encodedFrames = 0;
-    while (this.pendingFrames - encodedFrames >= this.encoderFrameSize) {
-      await this.encodeOneFrame(encodedFrames);
-      encodedFrames += this.encoderFrameSize;
-    }
-    this.pendingBuffer.copyWithin(0, encodedFrames * channels, this.pendingFrames * channels);
-    this.pendingFrames -= encodedFrames;
+    while (this.inFlight.length > AHEAD) await this.inFlight.shift();
   }
 
-  async flush() {
-    // The last part frame, padded with silence.
-    if (this.pendingFrames > 0) {
-      const channels = this.numberOfChannels;
-      this.pendingBuffer.fill(0, this.pendingFrames * channels, this.encoderFrameSize * channels);
-      this.pendingFrames = 0;
-      await this.encodeOneFrame(0);
+  override async flush(): Promise<void> {
+    if (this.filled > 0) {
+      this.frame.fill(0, this.filled * this.channels);
+      this.sendFrame();
     }
-    await this.inFlightEncode;
-    this.inFlightEncode = null;
-    const result = await this.sendCommand({ type: 'flush', data: { ctx: this.ctx } });
-    this.emitPackets(result.packets);
-    this.resetInternalState();
+    this.handOn(this.worker!.ask({ type: 'flush', data: { ctx: this.ctx } }));
+    const handed = this.handed;
+    this.inFlight = [];
+    this.start = null;
+    this.sent = 0;
+    await handed;
   }
 
-  close() {
-    this.worker?.terminate();
+  override close(): void {
+    this.worker?.end();
+    this.worker = null;
   }
 
-  private async encodeOneFrame(startFrame: number) {
-    assert(this.nextSampleTimestampInSamples !== null);
-    const channels = this.numberOfChannels;
-    const frameData = this.pendingBuffer.slice(
-      startFrame * channels,
-      (startFrame + this.encoderFrameSize) * channels,
+  private sendFrame() {
+    const audioData = this.frame.slice().buffer;
+    const timestamp = this.start! + this.sent * this.frameSize;
+    this.sent += 1;
+    this.filled = 0;
+    this.handOn(
+      this.worker!.ask({ type: 'encode', data: { ctx: this.ctx, audioData, timestamp } }, [
+        audioData,
+      ]),
     );
-    const audioData = frameData.buffer;
-    const encode = this.sendCommand(
-      {
-        type: 'encode',
-        data: { ctx: this.ctx, audioData, timestamp: this.nextSampleTimestampInSamples },
-      },
-      [audioData],
-    ).then((result) => this.emitPackets(result.packets));
-    encode.catch(() => {}); // it surfaces through whatever awaits it next
-    this.nextSampleTimestampInSamples += this.encoderFrameSize;
-    // One frame in flight, so the worker has the next by the time it's done with this one.
-    const previousEncode = this.inFlightEncode;
-    this.inFlightEncode = encode;
-    await previousEncode;
   }
 
-  private emitPackets(packets: PacketInfo[]) {
-    for (const p of packets) {
-      const packet = new EncodedPacket(
-        new Uint8Array(p.encodedData),
-        'key',
-        p.pts / this.sampleRate,
-        p.duration / this.sampleRate,
-      );
-      this.onPacket(packet, this.chunkMetadata);
-      this.chunkMetadata = {};
-    }
-  }
-
-  private sendCommand<T extends WorkerCommand['type']>(
-    command: WorkerCommand & { type: T },
-    transferables?: Transferable[],
-  ) {
-    return new Promise<WorkerResponseData & { type: T }>((resolve, reject) => {
-      if (this.workerError) return reject(this.workerError);
-      const id = this.nextMessageId++;
-      this.pendingMessages.set(id, {
-        resolve: resolve as (value: WorkerResponseData) => void,
-        reject,
-      });
-      assert(this.worker);
-      this.worker.postMessage({ id, command }, transferables ?? []);
+  /** Hands a reply's packets on after those before it; a failure stops all that follow. */
+  private handOn(reply: Promise<Reply>) {
+    const handed = Promise.all([this.handed, reply]).then(([, r]) => {
+      if (r.type === 'init') return;
+      for (const p of r.packets) {
+        const packet = new EncodedPacket(
+          new Uint8Array(p.encodedData),
+          'key',
+          p.pts / this.config.sampleRate,
+          p.duration / this.config.sampleRate,
+        );
+        if (this.decoderConfig) this.onPacket(packet, { decoderConfig: this.decoderConfig });
+        else this.onPacket(packet);
+        this.decoderConfig = null;
+      }
     });
+    handed.catch(() => {}); // it surfaces through whatever awaits it: encode or flush
+    this.handed = handed;
+    this.inFlight.push(handed);
   }
-}
-
-function assert(x: unknown): asserts x {
-  if (!x) throw new Error('Assertion failed.');
 }

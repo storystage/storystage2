@@ -9,8 +9,10 @@ import {
   AAC_WORKER,
   aacEncoderFiles,
   aacEncoderPackage,
+  checkBuild,
   shippedAacEncoder,
   wasmInWorker,
+  workerFingerprint,
 } from './aac-encoder.ts';
 
 /** The WebAssembly's SHA-256, as the package's README gives it for v1.66.8 (S1's check). */
@@ -106,5 +108,22 @@ describe('shippedAacEncoder (11.5, decision 0094)', () => {
 
   it('copies nothing when Tauri builds the apps, which leave the encoder out', () => {
     expect(existsSync(join(build(true), 'aac-encoder'))).toBe(false);
+  });
+
+  it('finds the encoder in a build by its own WebAssembly, and only where it is', () => {
+    const worker = readFileSync(join(aacEncoderPackage(), 'dist', 'bundles', AAC_WORKER), 'latin1');
+    const fingerprint = workerFingerprint(worker);
+    expect(fingerprint).toHaveLength(200);
+    expect(worker.split(fingerprint)).toHaveLength(2); // once in the worker
+    const browser = build(false);
+    expect(checkBuild(browser, 'present').ok).toBe(true);
+    expect(checkBuild(browser, 'absent')).toMatchObject({
+      ok: false,
+      found: ['aac-encoder/mediabunny-aac-encoder.worker.js'],
+    });
+    // An app's build: nothing, so it passes "absent" and fails "present", never by accident.
+    const app = build(true);
+    expect(checkBuild(app, 'absent').ok).toBe(true);
+    expect(checkBuild(app, 'present').ok).toBe(false);
   });
 });

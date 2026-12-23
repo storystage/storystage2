@@ -119,11 +119,10 @@ jobs:
       - name: Build the test app
         run: pnpm tauri build --debug --no-bundle --features test-endpoint --config leak-scan/tauri.conf.json -- --locked
       - name: The app leaves the browser version's AAC encoder out (WP11.5, decision 0094)
-        # Its worker and licences are copied only into the browser version's build, and the
-        # package's own JS, with its inline copy of the worker, is never bundled.
+        # No file of the app's build holds a stretch of the encoder's own WebAssembly string.
         run: |
           test ! -e ../studio/dist/aac-encoder
-          ! grep -rlq 'Failed to initialize AAC encoder' ../studio/dist
+          node ../studio/build/aac-encoder-check.ts absent ../studio/dist
       - name: Build the key helper
         working-directory: apps/desktop/src-tauri
         run: cargo build -p storystage-transport --features test-endpoint --bin test-key --locked
