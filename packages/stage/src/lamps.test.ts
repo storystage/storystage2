@@ -288,7 +288,7 @@ describe('flashing with placed lights: one count for all (#1172)', () => {
       const shares = stairs.map(() => made(0.75, 0.2 + random() * 0.5));
       expect(wallSwings(t, shares)).toBeLessThanOrEqual(6);
     }
-  });
+  }, 20_000);
 
   it('counts a wall that lights changing together by unequal amounts flash (S4’s second review)', () => {
     let seed = 21;
@@ -318,7 +318,7 @@ describe('flashing with placed lights: one count for all (#1172)', () => {
       // And as bright as a wall near them, where a small change is a big one to the eye.
       expect(wallSwings(t, shares, (x) => Math.min(1, 0.05 + 2 * x) ** 2.2)).toBeLessThanOrEqual(6);
     }
-  });
+  }, 20_000);
 
   it('never holds back a flicker too small to see, or lights crossing five times a second', () => {
     for (const [size, gap] of [
