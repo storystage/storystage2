@@ -182,11 +182,12 @@ def pattern_colours(pattern, colour, x, y):
     raise RuntimeError(f"Unknown pattern {pattern}")
 
 
-def surface_coords(obj, width, height):
+def surface_coords(obj, width, height, upright=False):
     """For each pixel of `obj`'s picture, where it lies on the cloth, in metres: across and up the
     face it's on, seen from the front, the side or above, whichever that face looks towards. NaN
     for a pixel no face uses. The cloth is as it will be shipped, so a lengthened skirt's pattern
-    isn't stretched with it."""
+    isn't stretched with it. `upright` gives every face its true height, for a hem or a band: a
+    shoulder faces up, so it would otherwise be measured front to back."""
     mesh = obj.data
     scale = obj.matrix_world.to_scale()
     across = np.full(width * height, np.nan, dtype=np.float64)
@@ -199,7 +200,7 @@ def surface_coords(obj, width, height):
         n = tri.normal
         an = (abs(n.x), abs(n.y), abs(n.z))
         # The two axes the face is seen across: from the front (x, z), the side (y, z) or above.
-        if an[1] >= an[0] and an[1] >= an[2]:
+        if upright or (an[1] >= an[0] and an[1] >= an[2]):
             axes = (0, 2)
         elif an[0] >= an[2]:
             axes = (1, 2)
@@ -261,7 +262,7 @@ def dyed_cloth(colour, cloth_obj, trim):
         x, y = np.nan_to_num(across), np.nan_to_num(up)
         folds = 0.86 + 0.09 * np.sin(x * 75 + 2.2 * np.sin(y * 4)) + 0.05 * np.sin(x * 31 - y * 6)
         rgba[:, :3] = folds[:, None] * np.array(colour, dtype=np.float32)
-        gold = trim(up)
+        gold = trim(surface_coords(cloth_obj, *size, upright=True)[1])
         rgba[gold, :3] = folds[gold, None] * np.array(GOLD, dtype=np.float32)
         rgba[:, 3] = 1.0
 
@@ -275,6 +276,41 @@ def flat_cloth(obj):
             if node.type == "BSDF_PRINCIPLED":
                 for link in list(node.inputs["Normal"].links):
                     slot.material.node_tree.links.remove(link)
+
+
+def tuck_hair(hair, hat, rig):
+    """Hair under a hat's crown came through it (the sorcerer's first trial, 23 Dec 2026): what's
+    wholly inside is left out, and what's half in is drawn in behind the cloth. Level rays from
+    the middle of the head say where the crown is; the brim is further out, and doesn't count."""
+    import bmesh
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    tree = BVHTree.FromPolygons(
+        [hat.matrix_world @ v.co for v in hat.data.vertices], [list(p.vertices) for p in hat.data.polygons]
+    )
+    to_world, to_hair = hair.matrix_world, hair.matrix_world.inverted()
+    centre = rig.matrix_world @ rig.data.bones["head"].head_local
+    bm = bmesh.new()
+    bm.from_mesh(hair.data)
+    inside = {}
+    for v in bm.verts:
+        at = to_world @ v.co
+        axis = Vector((centre.x, centre.y, at.z))
+        out = at - axis
+        if out.length < 1e-4:
+            continue
+        hit = tree.ray_cast(axis, out.normalized(), out.length + 0.03)
+        if hit[0] is not None:
+            inside[v] = axis + out.normalized() * min(out.length, max(0.0, hit[3] - 0.008))
+    covered = [f for f in bm.faces if all(v in inside for v in f.verts)]
+    for v, at in inside.items():
+        v.co = to_hair @ at
+    bmesh.ops.delete(bm, geom=covered, context="FACES")
+    bm.to_mesh(hair.data)
+    bm.free()
+    hair.data.update()
+    print(f"tucked in the hair: {len(covered)} faces left out under the hat", flush=True)
 
 
 def dress_wizard(robe, hat, colour):
@@ -1166,6 +1202,9 @@ def make_person(info, models):
         if extra["hat"] and hat is None:
             raise RuntimeError(f"No {extra['hat']} among {[p.name for p in parts]}")
         dress_wizard(outfit, hat, extra["clothesColour"])
+        hair = ObjectService.find_object_of_type_amongst_nearest_relatives(basemesh, "Hair")
+        if hat and hair:
+            tuck_hair(hair, hat, rig)
     elif extra["clothesColour"] or extra.get("trousersColour"):
         if outfit is None:
             raise RuntimeError(f"No {extra['outfit']} among {[p.name for p in parts]}")

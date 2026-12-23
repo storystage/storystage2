@@ -172,7 +172,7 @@ function licenceAndCredit(p: Person) {
   });
   return {
     licence: 'CC-BY-4.0',
-    credit: `${p.name}, made with MakeHuman; ${by.join('; ')}, recoloured (CC BY 4.0), via MakeHuman Community`,
+    credit: `${p.name}, made with MakeHuman; ${by.join('; ')} (CC BY 4.0), via MakeHuman Community`,
   };
 }
 

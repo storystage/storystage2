@@ -124,7 +124,7 @@ describe('sourceList', () => {
       [
         'makehuman/Biped/p43',
         'CC-BY-4.0',
-        'Sorcerer, made with MakeHuman; wizard robe and wizard hat by MaciekG, recoloured (CC BY 4.0), via MakeHuman Community',
+        'Sorcerer, made with MakeHuman; wizard robe and wizard hat by MaciekG (CC BY 4.0), via MakeHuman Community',
       ],
     ]);
   });
