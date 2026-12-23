@@ -20,6 +20,7 @@ import {
 } from 'react-aria-components';
 import { SpokenField } from '../speech/SpokenField.tsx';
 import { words } from '../strings.ts';
+import { droppedAt } from './droppedAt.ts';
 import { LIMITS, sceneNumber } from './edits.ts';
 import { sceneFrames } from './frames.ts';
 import { useSketches } from './sketchSource.tsx';
@@ -93,9 +94,13 @@ export function ScriptPane({
     onReorder: (e) => {
       const [moving] = [...e.keys] as LineId[];
       if (!moving) return;
-      const rest = lines.filter((l) => l.id !== moving).map((l) => l.id);
-      const at = rest.indexOf(e.target.key as LineId);
-      const to = e.target.dropPosition === 'before' ? at : at + 1;
+      const to = droppedAt(
+        lines.map((l) => l.id),
+        moving,
+        e.target.key,
+        e.target.dropPosition,
+      );
+      if (to === null) return;
       onChange(
         words.t('step.moveLine', { number: lineNumber(p, moving) }),
         moveLine(p, moving, to),

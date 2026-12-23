@@ -458,9 +458,11 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S5 Studio interface
 
-- In review: a browser test that a move's menu opens on the current move in Blocks, and this lane log.
-- Next: after S6's `Light` class (#1197), a placed light in the set-up (spec 21 section 5): its values, and a Tilt box for a spotlight, which the Turn box and the `[` `]` keys must keep. An effect on a joint, tried in Blocks (S6's #1206).
+- In review: a scene, frame or line put straight back stays where it is, with steadier keyboard tests. Then, once S2's #1215 is on main, the AAC encoder's credits on About, in the browser version only (decision 0094; words approved by D), which the next upload to app.storystage.org waits for.
+- Next: after S6's `Light` class (#1197), a placed light in the set-up (spec 21 section 5): its values, and a Tilt box for a spotlight, which the Turn box and the `[` `]` keys must keep. For a fourth light or later, D's words: "Doesn’t shine: only the first three lights do." An effect on a joint, tried in Blocks (S6's #1206).
+- Open: `production.e2e.ts`, Blockly's own move by keyboard: on a slow runner (23 Dec, #1214) focus left the block for 5 s, on both tries. Not reproduced; the test now says what had the focus.
 - Merged:
+  - 23 Dec (#1213, approved by S1 and S6, merged by the owner) A browser test that a move's menu opens on the current move in Blocks, and a fix to S6's Tiles test, which had failed on main since #1209.
   - 23 Dec (#1211, spec 14 approved by S6, merged by the owner; #1187) **The moves' pictures in Blocks' own drop-downs**: the ▾ on a gesture, a way of walking or a move opens Tiles' menu, with its pictures, in place of Blockly's list; every other ▾ stays Blockly's. S6's #1209 opens the menu on the group that holds the current move, and on the move, in both editors. A new group of actions in the palette now fails a test until it has a colour.
   - 23 Dec (#1202, approved by S4, merged by the owner; #1182) **Shadows in this scene** (WP26.3; words by D), a switch under the scene's objects on the Production stage. It's on unless turned off, for that scene alone, and each change is one undo step. The view shows it at once, as the stage builds the scene again when its shadows change, so S3 has nothing to add. With it 26.3 is built; its timings on a Chromebook are still to take (spec 21 section 9).
   - 9 Dec (#1113 and #1114, merged by the owner): **a scene's frames, its Shot menu and Length share one row** on the Storyboard, and the lesson tests wait for their rows.

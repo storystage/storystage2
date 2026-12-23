@@ -17,6 +17,7 @@ import {
   type Selection,
 } from 'react-aria-components';
 import { words } from '../strings.ts';
+import { droppedAt } from './droppedAt.ts';
 import { canAddScene, framesOf, sceneNumber, sceneSeconds } from './edits.ts';
 import { partName } from './ScriptHeader.tsx';
 
@@ -52,9 +53,8 @@ export function SceneStrip({
     onReorder: (e) => {
       const [moving] = [...e.keys] as SceneId[];
       if (!moving) return;
-      const rest = order.filter((s) => s !== moving);
-      const at = rest.indexOf(e.target.key as SceneId);
-      const to = e.target.dropPosition === 'before' ? at : at + 1;
+      const to = droppedAt(order, moving, e.target.key, e.target.dropPosition);
+      if (to === null) return;
       const result = moveScene(
         p,
         moving,
