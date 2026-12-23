@@ -41,3 +41,10 @@ test('the AAC fallback encodes 10 s of sound', async ({ page }, info) => {
   expect(Math.abs((wasm?.decodedSeconds ?? 0) - 10)).toBeLessThan(0.1);
   await expect(page.locator('#out')).toContainText('real time');
 });
+
+test('the page carries the LGPL that FFmpeg asks for', async ({ page, request }) => {
+  await page.goto('/?short');
+  const link = await page.getByRole('link', { name: 'LGPL-2.1' }).getAttribute('href');
+  const licence = await request.get(`/${link}`);
+  expect(await licence.text()).toContain('GNU LESSER GENERAL PUBLIC LICENSE');
+});
