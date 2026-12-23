@@ -117,6 +117,7 @@ The CC0 system pack is small, so some people StoryStage should show can't be mad
 | 40 | Freya | 18 | taller | Caucasian 100% | young_caucasian_female | braid01, tinted fair | blue | female_elegantsuit01 (lilac, flowers), skirt to the ankle, white under-top (made), shoes02 | a young woman of 18 with a blonde braid, in a long lilac flowered dress |
 | 41 | Erin | 17 | taller | Caucasian 100% | young_caucasian_female | long01, tinted fair | lightblue | female_elegantsuit01 (rose, plain), skirt to the ankle, white under-top (made), shoes06 | a girl of 17 with long blonde hair, in a long pink dress |
 | 42 | Orla | 11 | slight | Caucasian 100% | young_caucasian_female | ponytail01, tinted fair | bluegreen | female_elegantsuit01 (coral, plain), skirt to the ankle, white under-top (made), shoes04 | a girl of 11 with blonde hair tied back, in a long orange dress |
+| 43 | Sorcerer | 80 | taller | Caucasian 100% | old_caucasian_male | short02, tinted white | blue | maciekg_wizard_robe (purple), shoes03, maciekg_wizard_hat | a sorcerer of 80 with short white hair, in a long purple robe with a gold hem and a tall purple hat |
 
 <!-- /people -->
 

@@ -5,7 +5,7 @@ tools and are never linked into the app (CLAUDE.md, rule 8); the people they mak
 CC0 assets are CC0. The decisions live in `src/human-info.ts`, which is tested; this stays thin.
 
     blender -b --python-exit-code 1 --python make_people.py -- \
-        <people.json> <makehuman_system_assets_cc0.zip> [more CC0 packs, such as glasses01_cc0.zip]
+        <people.json> <makehuman_system_assets_cc0.zip> [more packs: glasses01_cc0.zip, our originals]
         <models folder> <previews folder>
 
 For each person it builds the character, bakes its shape, tints older people's hair, and exports a
@@ -246,6 +246,49 @@ def recoloured_suit(colour):
         rgba[cloth, :3] = (0.35 + 0.65 * shade)[:, None] * target
 
     return paint
+
+
+GOLD = (0.83, 0.64, 0.2)
+
+
+def dyed_cloth(colour, cloth_obj, trim):
+    """Plain cloth in `colour` with gold trim, for the wizard's robe and hat (owner, 23 Dec 2026):
+    their own pictures are test grids, not cloth. `trim` says which pixels are gold, from how high
+    each is on the cloth. Broad soft folds are drawn in, as the plain colour looked like plastic."""
+
+    def paint(rgba, size):
+        across, up = surface_coords(cloth_obj, *size)
+        x, y = np.nan_to_num(across), np.nan_to_num(up)
+        folds = 0.86 + 0.09 * np.sin(x * 75 + 2.2 * np.sin(y * 4)) + 0.05 * np.sin(x * 31 - y * 6)
+        rgba[:, :3] = folds[:, None] * np.array(colour, dtype=np.float32)
+        gold = trim(up)
+        rgba[gold, :3] = folds[gold, None] * np.array(GOLD, dtype=np.float32)
+        rgba[:, 3] = 1.0
+
+    return paint
+
+
+def flat_cloth(obj):
+    """Leaves out a test cloth's bumps, which are the same grid as its picture."""
+    for slot in obj.material_slots:
+        for node in slot.material.node_tree.nodes if slot.material else []:
+            if node.type == "BSDF_PRINCIPLED":
+                for link in list(node.inputs["Normal"].links):
+                    slot.material.node_tree.links.remove(link)
+
+
+def dress_wizard(robe, hat, colour):
+    """The robe's hem is gold for 5 cm, and the hat has a gold band above its brim."""
+    heights = lambda obj: [v.co.z * obj.matrix_world.to_scale().z for v in obj.data.vertices]
+    hem = min(heights(robe))
+    repaint(robe, dyed_cloth(colour, robe, lambda up: up < hem + 0.05))
+    flat_cloth(robe)
+    if hat:
+        low, high = min(heights(hat)), max(heights(hat))
+        band = low + 0.22 * (high - low)
+        repaint(hat, dyed_cloth(colour, hat, lambda up: (up > band) & (up < band + 0.035)))
+        flat_cloth(hat)
+    print(f"robe's hem at {hem:.3f}", flush=True)
 
 
 def recoloured_outfit(colour, trousers=None, pattern=None, cloth_obj=None):
@@ -1096,7 +1139,9 @@ def make_person(info, models):
         repaint(hair, tinted_hair(extra["hairTint"]))
 
     parts = ObjectService.get_list_of_children(rig)
-    outfit = next((p for p in parts if extra["outfit"] in p.name + p.data.name), None)
+    # A piece's object may be named after its file or by the name inside it, which can differ.
+    named = lambda name: next((p for p in parts if name and name in p.name + p.data.name), None)
+    outfit = named(extra["outfit"]) or (named("mage_robe") if extra.get("robe") else None)
     # The skirt is shaped first, so a pattern painted on it afterwards isn't stretched.
     if extra.get("straightHem"):
         if outfit is None:
@@ -1114,7 +1159,14 @@ def make_person(info, models):
         if outfit is None:
             raise RuntimeError(f"No {extra['outfit']} among {[p.name for p in parts]}")
         repaint(outfit, recoloured_suit(extra["suitColour"]))
-    if extra["clothesColour"] or extra.get("trousersColour"):
+    if extra.get("robe"):
+        if outfit is None:
+            raise RuntimeError(f"No {extra['outfit']} among {[p.name for p in parts]}")
+        hat = named(extra["hat"]) or (named("wizard_hat") if extra["hat"] else None)
+        if extra["hat"] and hat is None:
+            raise RuntimeError(f"No {extra['hat']} among {[p.name for p in parts]}")
+        dress_wizard(outfit, hat, extra["clothesColour"])
+    elif extra["clothesColour"] or extra.get("trousersColour"):
         if outfit is None:
             raise RuntimeError(f"No {extra['outfit']} among {[p.name for p in parts]}")
         repaint(
