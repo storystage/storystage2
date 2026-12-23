@@ -45,9 +45,12 @@ Write `compare.json` in "Working files", with each option as `pack` takes it (`$
 }
 ```
 
-- **backstage** is the exact name `KIT backstage "<words>"` gives. If two sections have that name, add `"section"`.
+- **backstage** is the exact name `KIT backstage "<words>"` gives, of a model or a sound. If two sections have that name, add `"section"`.
+- If the film will be shared outside school, add `"shared": true` beside the topic. Anything that has to stay in school then can't be ticked.
+- Give an option a `"note"` for anything the teacher should know about it first.
+- If a download looks the same as something Backstage has, it is probably a copy, and its licence may not be the uploader's to give. Say so in its note, and suggest Backstage's own.
 - **why** can be left out.
-- Give every model its real **height**. The sheet stands them beside a child of 1.2 metres. A long thing, such as a boat, is shown from the side.
+- Give a model its real **height**, unless the file's own is already right. The sheet stands them beside a child of 1.2 metres. A long thing, such as a boat, is shown from the side.
 - Read the licence on the item's own page before you write it here. Never guess.
 - Needs get letters and options get numbers: A1, A2, B1.
 

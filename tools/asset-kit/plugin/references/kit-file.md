@@ -45,6 +45,7 @@ After a contact sheet, `pick` writes this file from what was ticked (`choose-ass
 - **kind**: `person`, `fourLegs`, `flyer`, `swimmer`, `slitherer`, `prop`, `vehicle`, `set`.
 - **licence**: `CC0`, `CC BY 4.0`, `CC BY 3.0`, `CC BY-SA`, `CC BY-NC`, `own-work`, `not-sure`. The CC ones need `page`; every CC BY one needs `maker`.
 - A sound in OGG, FLAC or AIFF is converted whole if this computer has ffmpeg.
+- **shared**: `true`, beside the topic, if the film will leave the school. Nothing is packed that would have to stay.
 - **height** (metres), **turn** and **tilt** (degrees) are optional.
 - **script** may be .docx, .txt or .fountain.
 

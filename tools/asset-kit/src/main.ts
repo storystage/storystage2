@@ -558,6 +558,8 @@ interface KitSound {
 }
 interface Kit {
   topic: string;
+  /** The film will leave the school, so nothing may be in it that has to stay. */
+  shared?: boolean;
   script?: string;
   models?: KitModel[];
   sounds?: KitSound[];
@@ -693,6 +695,7 @@ async function packCommand(path: string, out?: string) {
       problems.push(`${x.name || x.file}: ${(e as Error).message}`);
     }
   }
+  if (kit.shared) problems.push(...stays.map((name) => `${name}: ${NOT_SHARED}`));
   if (total > SOUND_LIMITS.totalBytes)
     problems.push(
       `The sounds come to ${Math.round(total / 1048576)} MB, and one film holds ${SOUND_LIMITS.totalBytes / 1048576} MB of imported sound.`,
@@ -815,9 +818,16 @@ const sizeWords = (m: TriedModel) =>
 // ---- Choosing ----------------------------------------------------------------------------------
 
 /** An option is an entry as `pack` takes it, or something StoryStage has, by its name there. */
-type Choice = Partial<KitModel> & Partial<KitSound> & { backstage?: string; section?: string };
+type Choice = Partial<KitModel> &
+  Partial<KitSound> & {
+    backstage?: string;
+    section?: string;
+    /** Anything the teacher should know about this one before choosing. */
+    note?: string;
+  };
 interface Comparison {
   topic: string;
+  shared?: boolean;
   needs: { need: string; why?: string; options: Choice[] }[];
 }
 const dataUrl = (type: string, bytes: Uint8Array) =>
@@ -836,6 +846,7 @@ function coded(path: string) {
     tell('That is over 26 needs. Make one sheet for each part of the film.');
   return {
     topic: list.topic.trim(),
+    shared: list.shared === true,
     needs: list.needs.map((n, i) => {
       const code = String.fromCharCode(65 + i);
       if (!n.need?.trim() || !n.options?.length) tell(`Need ${code} has no name, or no options.`);
@@ -858,11 +869,21 @@ async function optionCard(
   };
   try {
     if (o.backstage) {
-      const found = shelfOf().models.filter(
-        (m) =>
-          m.n.toLowerCase() === o.backstage!.toLowerCase() && (!o.section || m.s === o.section),
-      );
+      const same = (x: { n: string }) => x.n.toLowerCase() === o.backstage!.toLowerCase();
+      const found = shelfOf().models.filter((m) => same(m) && (!o.section || m.s === o.section));
       const [m] = found;
+      const heard = shelfOf().sounds.find(same);
+      if (!m && heard)
+        return {
+          ...base,
+          name: heard.n,
+          facts: [
+            heard.d,
+            `${heard.l} seconds`,
+            'Play it in StoryStage, in its sound shelf',
+          ].filter(Boolean),
+          inBackstage: true,
+        };
       if (!m) return tell(`Backstage has nothing called exactly \u201c${o.backstage}\u201d.`);
       if (found.length > 1)
         tell(`Backstage has ${m.n} in ${found.map((f) => f.s).join(' and ')}. Give its "section".`);
@@ -933,14 +954,21 @@ async function optionCard(
   }
 }
 
+const NOT_SHARED = 'Its licence keeps a film in school, and this film will be shared.';
+
 async function compareCommand(path: string, out?: string) {
-  const { topic, needs } = coded(path);
+  const { topic, needs, shared } = coded(path);
   const here = dirname(resolve(path));
   const checks = join(here, `${safeName(topic)} (pictures to check)`);
   const made: ContactNeed[] = [];
   for (const n of needs) {
     const options: ContactOption[] = [];
-    for (const { code, o } of n.options) options.push(await optionCard(code, o, here, checks));
+    for (const { code, o } of n.options) {
+      const card = await optionCard(code, o, here, checks);
+      if (o.note) card.look.unshift(o.note);
+      if (shared && card.staysInSchool) card.problems.push(NOT_SHARED);
+      options.push(card);
+    }
     made.push({ code: n.code, need: n.need, ...(n.why ? { why: n.why } : {}), options });
   }
   const answers = `Choices for ${safeName(topic)}.txt`;
@@ -966,7 +994,7 @@ async function compareCommand(path: string, out?: string) {
 }
 
 function pickCommand(path: string, codes: string[], out?: string) {
-  const { topic, needs } = coded(path);
+  const { topic, needs, shared } = coded(path);
   const here = dirname(resolve(path));
   const all = new Map(needs.flatMap((n) => n.options.map(({ code, o }) => [code, o] as const)));
   const wanted = [
@@ -982,8 +1010,16 @@ function pickCommand(path: string, codes: string[], out?: string) {
     ...(o.file ? { file: resolve(here, o.file) } : {}),
     ...(o.files ? { files: o.files.map((f) => resolve(here, f)) } : {}),
   });
-  const ours = chosen.filter((o) => !o.backstage).map(full);
-  const kit = { topic, models: ours.filter((o) => !isSound(o)), sounds: ours.filter(isSound) };
+  const ours = chosen
+    .filter((o) => !o.backstage)
+    .map(full)
+    .map(({ note: _, ...o }) => o);
+  const kit = {
+    topic,
+    shared,
+    models: ours.filter((o) => !isSound(o)),
+    sounds: ours.filter(isSound),
+  };
   if (ours.length)
     say(
       `Saved ${save(out ?? here, `${safeName(topic)} list.json`, `${JSON.stringify(kit, null, 2)}\n`)}`,

@@ -31,6 +31,7 @@ import { backstageId } from '@storystage/story-api';
 import {
   canDecode,
   cropped,
+  decodeModelPicture,
   decodePicture,
   encodePng,
   fitted,
@@ -123,7 +124,11 @@ const tools: ImportTools = {
       };
     return { bytes: encodePng(fitted(decodePicture(image), maxPx)), mimeType: 'image/png' };
   },
-  decodeImage: async (bytes) => decodePicture(bytes) as Picture,
+  decodeImage: async (bytes) => {
+    const picture = decodeModelPicture(bytes);
+    if (!picture) throw new Error('This picture can\u2019t be drawn here.');
+    return picture as Picture;
+  },
   encodeThumbnail: async (p) => ({
     bytes: encodePng({ width: p.width, height: p.height, data: new Uint8Array(p.data) }),
     mimeType: 'image/png',
@@ -286,6 +291,14 @@ export async function tryModel(
       : []),
   ];
   tried.size = { width: box.size[0]!, height: box.size[1]!, depth: box.size[2]! };
+  const pictures = doc
+    .getRoot()
+    .listTextures()
+    .flatMap((t) => t.getImage() ?? []);
+  if (pictures.some((p) => !canDecode(p) && !decodeModelPicture(p)))
+    tried.advice.push(
+      'Some of its colours are in a kind of picture this kit can\u2019t draw without ffmpeg, so they look white here. StoryStage will show them.',
+    );
   const h = box.size[1]!;
   if (!e.height && (h > 60 || h < 0.02))
     tried.advice.push(`It's ${h.toFixed(2)} metres tall, which looks wrong. Give its real height.`);

@@ -267,6 +267,7 @@ describe('a contact sheet', () => {
           },
           { backstage: 'lamp post' },
           { backstage: 'Lamp' },
+          { backstage: 'Whoosh', note: 'Loud' },
         ],
       },
       {
@@ -277,7 +278,7 @@ describe('a contact sheet', () => {
         ],
       },
     ];
-    writeFileSync(list(), JSON.stringify({ topic: 'The seaside', needs }));
+    writeFileSync(list(), JSON.stringify({ topic: 'The seaside', shared: true, needs }));
     made = kit('compare', list(), '--out', join(at, 'sheet'));
   });
 
@@ -286,7 +287,7 @@ describe('a contact sheet', () => {
     expect(made.said).toMatch(/A1 Green one: Made it myself; 1\.4 m tall/);
     expect(made.said).toMatch(/A3 Lamp post: already in StoryStage/);
     const html = sheet();
-    expect(html.match(/<li class="card/g)).toHaveLength(6);
+    expect(html.match(/<li class="card/g)).toHaveLength(7);
     expect(html).toMatch(/<audio [^>]*src="data:audio\/wav;base64,/);
     expect(html).toMatch(/src="data:image\/webp;base64,/);
     expect(html).toMatch(/A1 is 1\.4 m tall, beside a child of 1\.2 m/);
@@ -295,15 +296,17 @@ describe('a contact sheet', () => {
   });
   test('has a tick box and a notes box for each, but no tick for what can’t be used', () => {
     const html = sheet();
-    for (const code of ['A1', 'A2', 'A3', 'A4', 'B1', 'B2'])
+    for (const code of ['A1', 'A2', 'A3', 'A4', 'A5', 'B1', 'B2'])
       expect(html).toContain(`data-note="${code}"`);
     expect([...html.matchAll(/type="checkbox" data-code="(\w+)"/g)].map((m) => m[1])).toEqual([
       'A1',
       'A3',
-      'B1',
+      'A5',
     ]);
     expect(made.said).toMatch(/A2 .*CAN'T BE USED\. This file is damaged/);
     expect(made.said).toMatch(/A4 .*nothing called exactly/);
+    expect(made.said).toMatch(/A5 Whoosh: already in StoryStage[^\n]*\n +LOOK: Loud/);
+    expect(made.said).toMatch(/B1 .*this film will be shared/);
   });
   test('works with no internet, and takes nothing it was given as code', () => {
     const html = sheet();
@@ -320,6 +323,10 @@ describe('a contact sheet', () => {
     const packed = kit('pack', join(at, 'sheet', 'The seaside list.json'));
     expect(packed.code, packed.said).toBe(0);
     expect(packed.said).toMatch(/1 model, opened and checked/);
+    kit('pick', list(), 'B1', '--out', join(at, 'sheet'));
+    expect(kit('pack', join(at, 'sheet', 'The seaside list.json')).said).toMatch(
+      /Hum: .*will be shared/,
+    );
     expect(kit('pick', list(), 'A9').said).toMatch(/There's no A9/);
   });
 });
