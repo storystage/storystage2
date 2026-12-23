@@ -1,4 +1,4 @@
-import type { Expression } from '@storystage/ast';
+import type { Expression, Program } from '@storystage/ast';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -38,6 +38,47 @@ describe('@storystage/tiles/cascade', () => {
     await userEvent.setup().click(screen.getByRole('menuitemradio', { name: 'backward' }));
     expect(onChoose).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'enum', value: 'backward' }),
+    );
+  });
+
+  // S5, 23 Dec 2026: "chop" is in "work and tools", and the menu opened on "jumps".
+  it('opens on the group that holds the value there now, and marks the value in it', async () => {
+    const chop = {
+      id: IDS.move,
+      kind: 'call',
+      callee: { kind: 'story', name: 'doMove' },
+      args: { move: { id: 'mvchop', kind: 'enum', type: 'BodyMove', value: 'chop' } },
+      details: {},
+    };
+    // The fixture's move, as a Biped's `doMove`.
+    const program = JSON.parse(JSON.stringify(fixture()), (_key, v) =>
+      v?.id === IDS.move ? { ...v, ...chop } : v === 'Quadruped' ? 'Biped' : v,
+    ) as Program;
+    render(
+      <ValueMenu
+        program={program}
+        place={{ kind: 'value', node: IDS.move, slot: 'args', param: 'move' }}
+        label="move"
+        current="chop"
+        anchor={anchor()}
+        onChoose={() => undefined}
+        onAsk={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    const group = await screen.findByRole('menuitem', { name: 'work and tools' });
+    // Where the focus goes (happy-dom leaves it on the popover; tiles.e2e.ts sees it move).
+    expect(group.tabIndex).toBe(0);
+    expect(group.hasAttribute('data-selected')).toBe(true);
+    expect(document.querySelectorAll('[data-selected]')).toHaveLength(1);
+
+    await act(async () => {
+      await userEvent.setup().click(group);
+    });
+    const inside = await screen.findByRole('menuitemradio', { name: 'chop' });
+    expect(inside.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('menuitemradio', { name: 'dig' }).getAttribute('aria-checked')).toBe(
+      'false',
     );
   });
 
