@@ -1165,7 +1165,7 @@
   {
     "id": "p43",
     "name": "Sorcerer",
-    "description": "a sorcerer of 80 with short white hair, in a long purple robe with a gold hem and a tall purple hat",
+    "description": "a sorcerer of 80 with long grey hair, in a long purple robe with a gold hem and a tall purple hat",
     "ageYears": 80,
     "gender": 0.85,
     "build": {
@@ -1180,8 +1180,8 @@
       "caucasian": 1
     },
     "eyes": "blue",
-    "hair": "short02",
-    "hairTint": "white",
+    "hair": "long01",
+    "hairTint": "grey",
     "eyebrows": "eyebrow010",
     "clothes": ["maciekg_wizard_robe"],
     "clothesColour": "purple",
