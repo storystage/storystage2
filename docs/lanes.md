@@ -856,6 +856,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 ## S7 Prompter and speech
 
 - Open:
+  - 24 Dec (this pull request; asked by S2 for D's privacy notice, before S2's #1284 merges): **A film's credits never go to Claude.** The Prompter sends only the manifest's running order and imported models; a test now puts names in the credits and checks they're in none of the requests, in Show me how, Story coach and Explain, and spec 04 section 2.6 says so. I checked the test fails when the manifest is sent whole.
   - 24 Dec (this pull request; the owner's cards of 24 Dec): **The effects rows, live, kept** (docs/eval/results/2026-12-24-owner-routed-effects): effects-01 to effects-09, routed. **21 of 23 checks** after the owner's grades. Both failures were the rows': effects-01's start has no house, and the Prompter rightly asked about one; effects-03's "lamps" got lamp models, with "only three lights in a scene can shine". The owner chose to reword both rows (a house first; four lights), and the tips are unchanged. Live, the Prompter put a lamplight riding on a lamp model, focused without turning, and turned "a hundred years ago" into sepia in D's words.
 - Merged:
   - 24 Dec (#1263, merged by the owner; S1's note on #1258): **Tidying after the window.** A whisper-core.ts comment no longer names the device page's trial build, and #1258 is under Merged.

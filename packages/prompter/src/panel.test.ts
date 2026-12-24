@@ -6,6 +6,7 @@ import {
   frameId,
   sceneId,
   type FrameId,
+  type Production,
 } from '@storystage/production';
 import { checkProgram } from '@storystage/story-api/program-check';
 import type { PrompterLevel } from './levels.ts';
@@ -80,6 +81,8 @@ interface Options {
   /** Replaces a whole request's reply with one transport event. */
   readonly fail?: PrompterEvent;
   readonly checkResult?: (frame: FrameId) => Json | null;
+  /** The production to start from: `exampleProduction()` unless given. */
+  readonly production?: Production;
 }
 
 function setUp(replies: PrompterEvent[][], options: Options = {}) {
@@ -92,7 +95,7 @@ function setUp(replies: PrompterEvent[][], options: Options = {}) {
     status: async () => options.status ?? { available: true },
     send: (r, s) => scripted.send(r, s),
   };
-  const production = new ProductionSession<string>(exampleProduction(), {
+  const production = new ProductionSession<string>(options.production ?? exampleProduction(), {
     check: (p) => checkProgram(p),
   });
   let level: PrompterLevel = options.level ?? 'full';
@@ -239,6 +242,42 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     const turn = JSON.stringify(transport.sent[0]!.body.messages);
     expect(turn).toContain('<production_data>');
     expect(turn).toContain('<storyboard_data>');
+  });
+
+  it("never sends the film's credits, in any mode (spec 04, section 2.6; S2's 11.8, D's privacy notice)", async () => {
+    // Learners type real names into a film's credits (the Screening room, 11.8), saved in the
+    // manifest. The Prompter sends only the running order and the imported models from it.
+    const example = exampleProduction();
+    const credits = {
+      above: [{ heading: 'Directed by', names: ['Zebedee Quillfeather'] }],
+      below: [{ heading: 'Voices', names: ['Marigold Thistlewood', 'Ptolemy Fairweather'] }],
+    };
+    const production = {
+      ...example,
+      manifest: { ...example.manifest, credits },
+    } as unknown as Production;
+    const { panel, transport } = setUp(
+      [say('Yes.'), say('What happens next?'), say('A scene is a part of a film.')],
+      { production },
+    );
+    await panel.refresh();
+    panel.setMode('showMeHow');
+    await panel.ask('Who made this film?');
+    panel.setMode('storyCoach');
+    await panel.ask('Who is in the credits?');
+    panel.setMode('explain');
+    await panel.ask('What is a scene?');
+    expect(transport.sent.map((r) => r.body.model)).toEqual([
+      'claude-opus-5-5',
+      'claude-opus-5-5',
+      'claude-haiku-5-5',
+    ]);
+    const sent = JSON.stringify(transport.sent.map((r) => r.body));
+    for (const name of [...credits.above, ...credits.below].flatMap((c) => c.names))
+      expect(sent).not.toContain(name);
+    expect(sent).not.toContain('Directed by');
+    // The production itself went: the names were in it, and only they were left out.
+    expect(sent).toContain('<production_data>');
   });
 
   it("sends Backstage's lines for the request where models are placed, and none to the coach (2.7)", async () => {
