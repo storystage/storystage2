@@ -884,6 +884,57 @@ test('an arrow key listener’s keys are chosen one at a time, added with “or 
   await expect.poll(() => focusedBlock(page)).toBeTruthy();
 });
 
+test('rain in the Room backdrop says under the view why it isn’t seen (#1242)', async ({
+  page,
+}) => {
+  // CI has no Backstage, so this one holds only the Room. Its floor's picture doesn't matter here.
+  const room = {
+    id: 'storystage/Ground/room',
+    section: 'backdrops',
+    class: 'Ground',
+    displayName: 'Room',
+    themes: [],
+    files: { model: 'models/room.glb', thumbnail: 'thumbs/room.webp' },
+    joints: 'prop-only',
+    defaultSize: { height: 1 },
+    budget: { triangles: 2, textureMaxPx: 16 },
+    licence: 'CC0-1.0',
+    credit: 'Room by StoryStage (CC0)',
+    source: { url: 'https://storystage.org', retrieved: '2026-12-24' },
+    origin: 'shipped',
+    sketches: [],
+  };
+  await page.route(
+    (url) => url.pathname.startsWith('/backstage/'),
+    (route) =>
+      route.request().url().endsWith('/backstage/backstage.json')
+        ? route.fulfill({ json: { manifestVersion: '2.5.0', items: [room], sounds: [] } })
+        : route.fulfill({ status: 404 }),
+  );
+  await openCode(page);
+  const line = page.locator('.pr-in-shot');
+  await expect(line).toHaveText(/^In this shot: /);
+  const outside = line.getByRole('status');
+  const height = (await line.boundingBox())!.height;
+
+  const change = flyoutBlock(page, 'setWeather');
+  await flyoutScrolledTo(page, change);
+  const last = (await block(page, main.body.at(-1)!.id).boundingBox())!;
+  await drag(page, change, { x: last.x + 8, y: last.y + last.height + 6 });
+  await page.getByRole('menu').getByRole('menuitem', { name: 'rain', exact: true }).click();
+  await expect(undoButton(page)).toHaveText(/^Undo: .*rain/);
+  await expect(outside).toHaveText('');
+
+  await page.getByRole('button', { name: 'Backdrops', exact: true }).click();
+  await page.getByRole('button', { name: 'Use Room in this scene' }).click();
+  await expect(outside).toHaveText('Rain stays outside. You won’t see it in this room.');
+  // It fits beside what's in the shot, so nothing below moves.
+  expect((await line.boundingBox())!.height).toBe(height);
+
+  await undoButton(page).click();
+  await expect(outside).toHaveText('');
+});
+
 test('nothing below the scene view moves as its stage gets ready', async ({ page }) => {
   // A click on the Code switch was lost in CI when In this shot appeared and pushed it down
   // (#739): where the switch is, every frame from the page's start.

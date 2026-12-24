@@ -696,6 +696,11 @@
   color: var(--ss-text-2);
 }
 
+/* Rain or snow that the room keeps out: a sentence of its own, apart from the names. */
+.pr-in-shot > [role='status']:not(:empty) {
+  margin-inline-start: 12px;
+}
+
 /*
  * Move the view (07-ux 7.2): four groups, each one bar of 44 px icon buttons under its word, as
  * the segmented controls are drawn, so the ten read as four controls. In a row that wraps only

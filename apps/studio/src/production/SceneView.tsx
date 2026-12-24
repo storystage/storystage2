@@ -14,7 +14,7 @@ import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
 import { Button, NeutralNote, Segmented } from '@storystage/ui';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { screenSignals } from '../learn/signals.ts';
@@ -27,6 +27,7 @@ import {
 } from '../sound/rehearseSounds.ts';
 import { ViewPad } from './ViewPad.tsx';
 import { IDLE, Rehearsal, type RehearsalState, type Speaker } from './rehearsal.ts';
+import { weatherOutside } from './weather.ts';
 
 export interface SceneViewProps {
   readonly production: Production;
@@ -180,6 +181,7 @@ export default function SceneView(props: SceneViewProps) {
   const [shown, setShown] = useState(0);
   const [looking, setLooking] = useState(false);
   const [shot, setShot] = useState<readonly string[] | null>(null);
+  const outside = useMemo(() => weatherOutside(production, scene), [production, scene]);
 
   // The view's own stage, made when it opens and disposed when the learner leaves the tab. Each
   // stage gets a canvas of its own, as the Screening tab's does.
@@ -549,6 +551,9 @@ export default function SceneView(props: SceneViewProps) {
             : shot.length > 0
               ? words.t('production.view.inShot', { names: shot.join(', ') })
               : words.t('production.view.inShotNone')}
+          {outside && ' '}
+          {/* Always here, so a screen reader says it when it comes. */}
+          <span role="status">{outside && words.t(`production.view.outside.${outside}`)}</span>
         </p>
       </div>
       {/* Move the view: always there, so nothing below moves as the stage gets ready. */}
