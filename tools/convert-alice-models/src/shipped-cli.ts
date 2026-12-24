@@ -8,9 +8,10 @@
  *
  *   node tools/backstage-sources/src/cli.ts <backstage folder> --only alice
  */
-import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { FinishedModel } from './finish.ts';
+import { NEW_ART, repaint } from './repaint.ts';
 import { planShipped } from './shipped.ts';
 
 const [from, to] = process.argv.slice(2);
@@ -39,10 +40,19 @@ await writeFile(
   join(to, 'sources/alice.json'),
   `${JSON.stringify({ source: 'alice', items }, null, 2)}\n`,
 );
+// The looks with new artwork (`repaint.ts`), whose pictures are in the Backstage repository.
+const art = new Map(
+  items.map((i) => [i.fetch.generated, NEW_ART[`${i.alice.key}/${i.alice.variant}`]]),
+);
 for (const [generated, file] of files) {
   const path = join(to, 'generated', generated);
   await mkdir(dirname(path), { recursive: true });
-  await copyFile(join(from, file), path);
+  const glb = await readFile(join(from, file));
+  const picture = art.get(generated);
+  await writeFile(
+    path,
+    picture ? await repaint(glb, await readFile(join(to, 'originals/alice', picture))) : glb,
+  );
 }
 console.log(`${items.length} looks of ${new Set(items.map((i) => i.alice.key)).size} models.`);
 for (const h of held) console.log(`Held back: ${h.alice.key}/${h.alice.variant}: ${h.why}.`);
