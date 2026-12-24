@@ -20,6 +20,17 @@ StoryStage is built to the Web Content Accessibility Guidelines (WCAG) 2.2 at le
 | **Light or dark** | **Settings**: Dark (the default), Light, or Match this device. |
 | **Two code editors** | Some learners find Blocks easier; others find Tiles' structure clearer. The school can set the default. |
 
+## Finding a model with a screen reader
+
+Backstage has hundreds of models, and its list holds only the ones near those on screen, so that it opens quickly. Reading it line by line may stop before the end. To reach every model:
+
+- **Search:** type what you want in **Search Backstage**. It looks through every model.
+- **Use the keyboard:** press Tab to reach the list, then use the arrow keys, **Home** or **End**, or type a model's name.
+
+We've checked this with a keyboard, but not yet with a screen reader. **[Open: the screen reader test (`docs/test/editors-screen-reader.md`, section 6).]**
+
+The browser's own Find (Ctrl+F) has the same limit, so use Search Backstage instead.
+
 ## Talk to type in a busy classroom
 
 The microphone picks up everyone nearby, so another child's words can end up in the box. To help:
