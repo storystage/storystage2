@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Film export on this device</title>
+    <!-- Cross-origin isolation on GitHub Pages, as app.storystage.org has; reloads once. -->
+    <script src="coi-serviceworker.min.js"></script>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 60rem;
+        margin: 1.5rem auto;
+        padding: 0 1rem;
+        line-height: 1.45;
+      }
+      button {
+        font: inherit;
+        min-height: 44px;
+        padding: 0.4rem 0.9rem;
+        margin: 0.25rem 0.4rem 0.25rem 0;
+      }
+      section {
+        border-top: 1px solid #999;
+        margin-top: 1rem;
+        padding-top: 0.5rem;
+      }
+      video {
+        display: block;
+        width: 100%;
+        max-width: 40rem;
+        margin: 0.5rem 0;
+      }
+      a {
+        margin-right: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Film export on this device</h1>
+    <p>
+      This makes a test film the way StoryStage's browser version does, with its sound, and checks
+      the file. On a device whose browser can't make AAC sound itself, such as the Chromebook, the
+      sound comes from StoryStage's own encoder (WP11.5). Not part of the app; nothing is sent
+      anywhere.
+    </p>
+    <ul id="facts"></ul>
+    <p>
+      <button class="film" data-seconds="30" disabled>Export a 30-second film</button>
+      <button class="film" data-seconds="300" disabled>Export a 5-minute film</button>
+    </p>
+    <p>
+      Then play the film below and listen for the notes going up and down. Memory is the page's own;
+      the sound encoder's worker isn't counted.
+    </p>
+    <p id="status" role="status"></p>
+    <div id="runs"></div>
+    <p><a href="aac-encoder/SOURCE.txt">The sound encoder's source and licences</a></p>
+    <script type="module" src="./device.ts"></script>
+  </body>
+</html>

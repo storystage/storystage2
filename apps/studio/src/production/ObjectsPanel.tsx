@@ -2,7 +2,7 @@
  * Objects in this scene (`07-ux.md` section 7.2): the scene's set-up as a list beside the view,
  * its keyboard path, as the sketches are on a frame: its objects, then its markers. Choosing one
  * shows its fields: x, y and z in metres, its turn in turns (Alice's unit) and, for an object, its
- * size. Typing in a field moves it on the stage, as one undo step for each run of typing ("Move
+ * size. A light has no size: it has its own values (`LightPanel`) and, for a spotlight, a tilt. Typing in a field moves it on the stage, as one undo step for each run of typing ("Move
  * penguin"). The choice is the scene view's too: clicking an object or a marker on the stage
  * chooses it here, and choosing it here gives it the stage's outline and handles. From the
  * keyboard, Enter (or Space) picks the focused one up: the arrow keys, Page Up and Page Down,
@@ -11,7 +11,7 @@
  */
 import type { SceneId } from '@storystage/production';
 import type { EditableStage } from '@storystage/stage';
-import type { SceneObjectSetup, Transform } from '@storystage/story-api';
+import type { LightLook, SceneObjectSetup, Transform } from '@storystage/story-api';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Input, Label, ListBox, ListBoxItem, NumberField, type Key } from 'react-aria-components';
 import { words } from '../strings.ts';
@@ -31,21 +31,29 @@ import {
   type SetupField,
 } from './setup.ts';
 import { refusalWords } from './refusals.ts';
+import { LightPanel } from './LightPanel.tsx';
+import { darkLights, isLight } from './lights.ts';
 import { PosePanel } from './PosePanel.tsx';
 import type { PoseJoint } from './pose.ts';
 
 const OBJECT_FIELDS: readonly SetupField[] = ['x', 'y', 'z', 'turn', 'size'];
 /** A marker has a place and a turn, and no size. */
 const MARKER_FIELDS: readonly SetupField[] = ['x', 'y', 'z', 'turn'];
+/** Nor has a light; a spotlight has a tilt too (spec 21 section 5). */
+const SPOT_FIELDS: readonly SetupField[] = ['x', 'y', 'z', 'turn', 'tilt'];
 
 const STEP_WORD: Record<
   SetupField,
-  'production.objects.moveStep' | 'production.objects.turnStep' | 'production.objects.sizeStep'
+  | 'production.objects.moveStep'
+  | 'production.objects.turnStep'
+  | 'production.objects.tiltStep'
+  | 'production.objects.sizeStep'
 > = {
   x: 'production.objects.moveStep',
   y: 'production.objects.moveStep',
   z: 'production.objects.moveStep',
   turn: 'production.objects.turnStep',
+  tilt: 'production.objects.tiltStep',
   size: 'production.objects.sizeStep',
 };
 
@@ -70,6 +78,7 @@ export function ObjectsPanel({
   onChoose,
   onAnnounce = () => {},
   poseJoints = () => [],
+  lightOf = () => null,
   poseStage = null,
   poseShown = 0,
 }: {
@@ -80,6 +89,8 @@ export function ObjectsPanel({
   poseShown?: number;
   /** The joints an object can be posed by, from its model's joints and its class's joint map. */
   poseJoints?: (object: SceneObjectSetup) => readonly PoseJoint[];
+  /** A light's own values in Backstage (spec 21 section 5), or null until it opens. */
+  lightOf?: (object: SceneObjectSetup) => LightLook | null;
   /** Says a pick-up and a put-down to a screen reader. */
   onAnnounce?: (words: string) => void;
   /** What's chosen, here or on the stage: an object's name, or `marker:` and a marker's id. */
@@ -109,6 +120,12 @@ export function ObjectsPanel({
   ];
   const entry = entries.find((e) => e.key === chosen) ?? null;
   const readOnly = studio.readOnly !== null;
+  const dark = darkLights(setup?.objects ?? []);
+  const light = entry?.object && isLight(entry.object) ? lightOf(entry.object) : null;
+  /** A marker and a light have no size. */
+  const sized = (e: Entry) => e.object !== null && !isLight(e.object);
+  const fields = (e: Entry) =>
+    sized(e) ? OBJECT_FIELDS : light?.kind === 'spot' ? SPOT_FIELDS : MARKER_FIELDS;
   // What the last Remove said: refused while code uses the object, with where.
   const [refusal, setRefusal] = useState<{ name: string; refusal: SceneRefusal } | null>(null);
   // The entry picked up from the keyboard, and which pick-up this is, for its one undo step.
@@ -136,7 +153,7 @@ export function ObjectsPanel({
       turn: fieldOf(e.transform, 'turn'),
     };
     onAnnounce(
-      e.object
+      sized(e)
         ? words.t('production.objects.putDown', { ...where, size: fieldOf(e.transform, 'size') })
         : words.t('production.objects.putDownMarker', where),
     );
@@ -158,7 +175,11 @@ export function ObjectsPanel({
         onChoose(e.key);
         setLifted(e.key);
         lifts.current += 1;
-        onAnnounce(words.t('production.objects.pickedUp', { name: e.name }));
+        onAnnounce(
+          words.t(sized(e) ? 'production.objects.pickedUp' : 'production.objects.pickedUpNoSize', {
+            name: e.name,
+          }),
+        );
       }
       return;
     }
@@ -167,8 +188,7 @@ export function ObjectsPanel({
       return putDown();
     }
     const nudge = camera && nudgeObject(e.transform, k.key, k.shiftKey, camera);
-    // A marker has no size to change.
-    if (!nudge || (nudge.kind === 'size' && !e.object)) {
+    if (!nudge || (nudge.kind === 'size' && !sized(e))) {
       // Nothing else happens to the list while something is up.
       if (k.key.startsWith('Arrow') || k.key === 'Home' || k.key === 'End' || k.key.length === 1)
         stop();
@@ -226,6 +246,7 @@ export function ObjectsPanel({
               onChoose(key === undefined ? null : String(key));
             }}
             items={entries.map((e) => ({ id: e.key, e }))}
+            dependencies={[lifted, [...dark].join()]}
           >
             {({ id, e }) => {
               const model = e.object ? modelName(e.object) : words.t('production.objects.marker');
@@ -238,6 +259,9 @@ export function ObjectsPanel({
                 >
                   <span className="pr-object-name">{e.name}</span>
                   {model && <span className="pr-object-model">{model}</span>}
+                  {e.object && dark.has(e.object.id) && (
+                    <span className="pr-object-dark">{words.t('production.light.dark')}</span>
+                  )}
                 </ListBoxItem>
               );
             }}
@@ -250,7 +274,7 @@ export function ObjectsPanel({
           role="group"
           aria-label={words.t('production.objects.fieldsOf', { name: entry.name })}
         >
-          {(entry.object ? OBJECT_FIELDS : MARKER_FIELDS).map((field) => (
+          {fields(entry).map((field) => (
             <NumberField
               key={`${entry.key}-${field}`}
               className="pr-number"
@@ -285,6 +309,15 @@ export function ObjectsPanel({
             </Button>
           )}
         </div>
+      )}
+      {entry?.object && light && (
+        <LightPanel
+          key={entry.key}
+          studio={studio}
+          scene={scene}
+          object={entry.object}
+          item={light}
+        />
       )}
       {entry?.object && poseJoints(entry.object).length > 0 && (
         <PosePanel

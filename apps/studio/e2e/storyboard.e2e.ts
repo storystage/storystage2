@@ -29,19 +29,32 @@ async function planThreeScenes(page: Page) {
     .toEqual(['1 · The locked gate', '2 · Finding the key', '3 · Home at last']);
 }
 
+/**
+ * An arrow key while something is moved by keyboard, once there's a place to drop it. React Aria
+ * takes the arrows, and marks the first place, only from the frame after the move starts, so on a
+ * slow machine an arrow pressed at once was lost. Then it waits for the place to change.
+ */
+async function dropArrow(page: Page, key: 'ArrowLeft' | 'ArrowUp') {
+  const place = page.locator('[data-drop-target]');
+  await expect(place).not.toHaveCount(0);
+  const at = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('*')].findIndex((e) => e.hasAttribute('data-drop-target')),
+    );
+  const before = await at();
+  await page.keyboard.press(key);
+  await expect.poll(at).not.toBe(before);
+  await expect(place).not.toHaveCount(0);
+}
+
 test('a scene moves with the keyboard alone, as one undo step', async ({ page }) => {
   await planThreeScenes(page);
   await page.getByRole('button', { name: 'Move scene 3' }).focus();
   await page.keyboard.press('Enter');
-  // Wait for the drag to start, and for a place to drop it, before moving on.
   await expect(page.locator('.sb-scene-card[data-dragging]')).toHaveCount(1);
   // The first place to the left is just after scene 2, where scene 3 already is; the second is
-  // before scene 2. Each key press is given a moment to land.
-  for (let i = 0; i < 2; i++) {
-    await page.keyboard.press('ArrowLeft');
-    await page.waitForTimeout(150);
-  }
-  await expect(page.locator('[data-drop-target]')).not.toHaveCount(0);
+  // before scene 2.
+  for (let i = 0; i < 2; i++) await dropArrow(page, 'ArrowLeft');
   await page.keyboard.press('Enter');
   // Home at last is no longer the last scene. (How far one arrow key moves the drop place is
   // React Aria's; that the move happens by keyboard is what this checks.)
@@ -52,6 +65,43 @@ test('a scene moves with the keyboard alone, as one undo step', async ({ page })
   await expect
     .poll(() => titles(page))
     .toEqual(['1 · The locked gate', '2 · Finding the key', '3 · Home at last']);
+});
+
+test('a scene, frame or line picked up and put straight back stays where it is', async ({
+  page,
+}) => {
+  await planThreeScenes(page);
+  const script = page.getByRole('complementary', { name: 'Script' });
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Add a frame' }).click();
+  for (const text of ['The gate is locked.', 'Who has the key?', 'The fox has it.']) {
+    await script.getByRole('textbox', { name: 'New line' }).fill(text);
+    await script.getByRole('textbox', { name: 'New line' }).press('Enter');
+  }
+  await expect.poll(() => scriptLines(page)).toHaveLength(3);
+  const undo = page.getByRole('button', { name: /^Undo/ });
+  const step = await undo.textContent();
+  const lines = await scriptLines(page);
+  for (const name of ['Move scene 3', 'Move frame 3.2', 'Move line 3']) {
+    // Chosen first, so the list is on its row: focus set straight on a handle from outside leaves
+    // the list on another row, and it offers that row's place.
+    const handle = page.getByRole('button', { name, exact: true });
+    await page.getByRole('row').filter({ has: handle }).click();
+    await handle.focus();
+    await expect(handle).toBeFocused();
+    await page.keyboard.press('Enter');
+    // The first place offered is its own.
+    await expect(page.locator('[data-drop-target]')).not.toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-dragging]')).toHaveCount(0);
+    // Before, it went to the front, as a step of its own.
+    await expect(undo, name).toHaveText(step!);
+  }
+  expect(await titles(page)).toEqual([
+    '1 · The locked gate',
+    '2 · Finding the key',
+    '3 · Home at last',
+  ]);
+  expect(await scriptLines(page)).toEqual(lines);
 });
 
 test('Ctrl+Z changes nothing behind the delete dialog, so it deletes the scene it asked about', async ({
@@ -221,10 +271,7 @@ test('lines are written, pinned and reordered with the keyboard alone', async ({
   await script.getByRole('button', { name: 'Move line 2' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.sb-line[data-dragging]')).toHaveCount(1);
-  for (let i = 0; i < 2; i++) {
-    await page.keyboard.press('ArrowUp');
-    await page.waitForTimeout(150);
-  }
+  for (let i = 0; i < 2; i++) await dropArrow(page, 'ArrowUp');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await scriptLines(page))[0]).toContain('Here is the key.');
   await expect(page.getByRole('button', { name: /^Undo/ })).toHaveText('Undo: Move line 2');

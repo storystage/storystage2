@@ -314,6 +314,7 @@ export async function buildSources(
       ...(item.description ? { description: item.description } : {}),
       ...(item.gait ? { gait: item.gait } : {}),
       ...(glowing ? { glows: true as const } : {}),
+      ...(item.light ? { light: item.light } : {}),
       files: { model, thumbnail },
       ...(vrm ? { vrm } : {}),
       joints:
