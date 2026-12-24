@@ -68,6 +68,7 @@ export async function addAliceSounds(
     production: failed.size > 0 ? { ...p, program: withoutSounds(p.program, failed) } : p,
     files,
     report: {
+      ...report,
       gaps: [...report.gaps, ...gaps],
       counts: { ...report.counts, value: report.counts.value + gaps.length },
     },

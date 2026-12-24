@@ -52,14 +52,7 @@ export interface AliceFile {
 }
 
 export type A3pProblemCode =
-  | ArchiveProblemCode
-  | 'notAlice'
-  | 'unknownVersion'
-  | 'notText'
-  | 'declaration'
-  | 'badXml'
-  /** An `.a3w` that carries models from The Sims 2 (decision 0095). */
-  | 'sims2';
+  ArchiveProblemCode | 'notAlice' | 'unknownVersion' | 'notText' | 'declaration' | 'badXml';
 
 export interface A3pProblem {
   readonly code: A3pProblemCode;
@@ -77,9 +70,6 @@ const MESSAGES: Readonly<Record<Exclude<A3pProblemCode, ArchiveProblemCode>, str
   notText: 'Part of this Alice world can’t be read, so it wasn’t opened.',
   declaration: 'Something inside this Alice world isn’t safe to read, so it wasn’t opened.',
   badXml: 'This Alice world is damaged, so it wasn’t opened.',
-  // The owner's own words, 24 December 2026 (decision 0095).
-  sims2:
-    "Due to copyright protections on The Sims 2 models this isn't an Alice world StoryStage can open.",
 };
 
 export const refuse = (

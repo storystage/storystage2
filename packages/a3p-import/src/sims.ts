@@ -1,111 +1,37 @@
-import { isAliceMaker } from '@storystage/backstage/alice-gallery';
-
 /**
- * The 95 Sims 2 models in Alice's gallery, as `<class folder>/<name>` keys: Electronic Arts's
- * art, which StoryStage will never ship (`docs/legal/licence-audit.md`, appendix A). An imported
- * object with one of these models gets a stand-in, and the report says so (spec 19, section 4.2).
- * `sims.test.ts` keeps this list the same as `docs/legal/letters/cmu-sims2-models-left-out.csv`.
+ * The Sims 2's models in an Alice world, and what takes their place (decision 0095, point 3; spec
+ * 19, section 11). Alice's gallery has 95 of them, two bamboo that wear one's picture, and all its
+ * people: Electronic Arts' art, which StoryStage never opens, shows or saves. Each object gets
+ * Backstage's closest model from `sims-swaps.ts`, or a labelled stand-in where nothing is close.
  */
-export const SIMS2_MODELS: ReadonlySet<string> = new Set([
-  'Aircraft/HangGlider',
-  'Aircraft/Helicopter',
-  'Aircraft/HotAirBalloon',
-  'Aircraft/UFO',
-  'Automobile/Ambulance',
-  'Automobile/BoxTruck',
-  'Automobile/Bus',
-  'Automobile/FireEngine',
-  'Automobile/Hatchback',
-  'Automobile/Humvee',
-  'Automobile/Limousine',
-  'Automobile/PickupTruck',
-  'Automobile/PoliceCar',
-  'Automobile/Sedan',
-  'Automobile/SportsCar',
-  'Automobile/Taxi',
-  'Automobile/Towncar',
-  'Automobile/Van',
-  'Prop/Armoire',
-  'Prop/BathSink',
-  'Prop/Bathtub',
-  'Prop/BayLaurelTree',
-  'Prop/BedDouble',
-  'Prop/BedSingle',
-  'Prop/BiotechStation',
-  'Prop/BirchTree',
-  'Prop/BonsaiTree',
-  'Prop/Bookcase',
-  'Prop/Box',
-  'Prop/Cake',
-  'Prop/CandyFactory',
-  'Prop/Cattails',
-  'Prop/CenturyPlant',
-  'Prop/Chair',
-  'Prop/ClothingRack',
-  'Prop/CoffeeMaker',
-  'Prop/CoffeeTable',
-  'Prop/Computer',
-  'Prop/Crib',
-  'Prop/CypressTree',
-  'Prop/DaffodilVase',
-  'Prop/Desk',
-  'Prop/DiningTable',
-  'Prop/Dishwasher',
-  'Prop/Dollhouse',
-  'Prop/Dresser',
-  'Prop/Easel',
-  'Prop/EndTable',
-  'Prop/EspressoMachine',
-  'Prop/Fern',
-  'Prop/Ficus',
-  'Prop/FigTree',
-  'Prop/Fireplace',
-  'Prop/FoodProcessor',
-  'Prop/GardenGnome',
-  'Prop/GrandfatherClock',
-  'Prop/Grill',
-  'Prop/HibiscusTree',
-  'Prop/HotTub',
-  'Prop/JadeHouseplant',
-  'Prop/JapaneseMapleTree',
-  'Prop/JoshuaTree',
-  'Prop/KitchenCounter',
-  'Prop/KitchenCounterCorner',
-  'Prop/Lamp',
-  'Prop/LilyPads',
-  'Prop/Loveseat',
-  'Prop/Microwave',
-  'Prop/Orchid',
-  'Prop/PaintBrush',
-  'Prop/PaintingCanvas',
-  'Prop/PaintPalette',
-  'Prop/PalmTree',
-  'Prop/Philodendron',
-  'Prop/PinballMachine',
-  'Prop/PineTree',
-  'Prop/Refrigerator',
-  'Prop/SaguaroCactus',
-  'Prop/Shower',
-  'Prop/ShowerBath',
-  'Prop/Sofa',
-  'Prop/Stereo',
-  'Prop/Stove',
-  'Prop/Suitcase',
-  'Prop/SunflowerHouseplant',
-  'Prop/Television',
-  'Prop/TelevisionRemote',
-  'Prop/ThistlePatch',
-  'Prop/Toilet',
-  'Prop/Trashcan',
-  'Prop/TrashPile',
-  'Prop/Volleyball',
-  'Prop/WillowTree',
-  'Watercraft/Sailboat',
-  'Watercraft/WoodenBoat',
-]);
+import { isAliceMaker } from '@storystage/backstage/alice-gallery';
+import { listProp, nodeProp, textProp, type AliceNode } from './decode.ts';
+import {
+  PEOPLE,
+  SIMS_DRESSED,
+  SIMS_PEOPLE,
+  SIMS_THINGS,
+  type Age,
+  type Sex,
+  type Tone,
+} from './sims-swaps.ts';
 
-/** The two of Alice's own bamboo that wear a Sims 2 picture; its other eight don't. */
-const SIMS2_BAMBOO: ReadonlySet<string> = new Set(['THICKET_DARK_GREEN', 'THICKET_LIGHT_GREEN']);
+/** One line of the table, for one object. */
+export interface SimsMatch {
+  /** The line, so people take turns along it. */
+  readonly line: string;
+  /** What it is: "sailing boat". */
+  readonly what: string;
+  /** Backstage's models for it, in the order they're used; none for a labelled stand-in. */
+  readonly models: readonly string[];
+  /** Whether the model keeps its own size, not Alice's. */
+  readonly ownSize: boolean;
+}
+
+/** The 95 Sims 2 models, as `<class folder>/<name>` keys. Bamboo is Alice's own, bar two looks. */
+export const SIMS2_MODELS: ReadonlySet<string> = new Set(
+  SIMS_THINGS.map(([key]) => key).filter((key) => key !== 'Prop/Bamboo'),
+);
 
 /** The names alone. No other gallery model shares one, so a renamed folder doesn't hide them. */
 const SIMS2_NAMES: ReadonlySet<string> = new Set([
@@ -113,64 +39,125 @@ const SIMS2_NAMES: ReadonlySet<string> = new Set([
   // Older Alice's names for two of them, whose classes Alice still has.
   'HelicopterProp',
   'UFOProp',
+  // Its people: `Person`, and older worlds' `AdultPerson` and so on.
+  ...['', 'Toddler', 'Child', 'Teen', 'Adult', 'Elder'].map((age) => `${age}Person`),
 ]);
 
-/** What an Alice Player export says it holds. */
-export interface A3wContents {
-  /** Each model's own manifest. */
-  readonly models: readonly {
-    readonly name: string;
-    readonly maker: string;
-    readonly variants: readonly string[];
-  }[];
-  /** The model classes in its code (`CypressTreeResource`). */
-  readonly resources: readonly string[];
-  /** Everything its main manifest names. */
-  readonly references: readonly string[];
-  /** The models and variants the code names. */
-  readonly uses: readonly { readonly resource: string; readonly variant: string }[];
+/** The line for a gallery model and look, or null if it isn't one of The Sims 2's. */
+export function simsThing(key: string, variant: string): SimsMatch | null {
+  const row = SIMS_THINGS.find(
+    ([k, looks]) =>
+      k === key && (looks === '' || looks.split(' ').some((look) => variant.startsWith(look))),
+  );
+  if (!row) return null;
+  const [, looks, what, model, size] = row;
+  return {
+    line: `${key} ${looks}`,
+    what,
+    models: model === null ? [] : [model],
+    ownSize: size === 'its own size',
+  };
+}
+
+/** Alice's own colours for its four skin tones, read from Alice 3.9.1. */
+const TONES: readonly (readonly [Tone, number, number, number])[] = [
+  ['lighter', 206, 148, 115],
+  ['lighter', 189, 129, 90],
+  ['darker', 158, 102, 58],
+  ['darker', 102, 54, 13],
+];
+
+/** The skin tone nearest a colour whose parts are 0 to 1. */
+function nearestTone([r, g, b]: readonly number[]): Tone {
+  const far = ([, x, y, z]: (typeof TONES)[number]) =>
+    (r! * 255 - x) ** 2 + (g! * 255 - y) ** 2 + (b! * 255 - z) ** 2;
+  return TONES.reduce((best, tone) => (far(tone) < far(best) ? tone : best))[0];
+}
+
+const AGES: Readonly<Record<string, Age>> = {
+  TODDLER: 'Toddler',
+  CHILD: 'Child',
+  TEEN: 'Teen',
+  ADULT: 'Adult',
+  ELDER: 'Elder',
+};
+
+/**
+ * The line for one of Alice's people, or null if `resource`, what the object is made from, isn't
+ * one. An `.a3p` says each part (`new AdultPersonResource(Gender.FEMALE, new Color(…), …)`). An
+ * `.a3w` says it all in a name (`new PersonResource("Person/ADULT_FEMALE_DARK_Color(…)…")`), which
+ * leaves the kind of outfit out, so an astronaut there is a woman or a man.
+ */
+export function simsPerson(resource: AliceNode | null): SimsMatch | null {
+  if (resource?.type !== 'InstanceCreation') return null;
+  const java = nodeProp(resource, 'constructor')?.java;
+  if (java?.kind !== 'constructor') return null;
+  const made = /(?:^|\.)(Toddler|Child|Teen|Adult|Elder)?PersonResource$/.exec(java.declaringClass);
+  if (!made) return null;
+
+  let age = made[1] as Age | undefined;
+  let sex: Sex | undefined;
+  let tone: Tone = 'lighter';
+  for (const argument of listProp(resource, 'requiredArguments')) {
+    const value = nodeProp(argument, 'expression');
+    if (!value) continue;
+    const name = value.type === 'StringLiteral' ? textProp(value, 'value') : null;
+    if (name) {
+      const said =
+        /^Person\/(TODDLER|CHILD|TEEN|ADULT|ELDER)_(FEMALE|MALE)_(LIGHT|DARK)(?:ER)?_/.exec(name);
+      if (!said) continue;
+      age = AGES[said[1]!];
+      sex = said[2] as Sex;
+      tone = said[3] === 'DARK' ? 'darker' : 'lighter';
+      continue;
+    }
+    const field = nodeProp(value, 'field')?.java;
+    if (field?.kind === 'field') {
+      const kind = field.declaringClass.slice(field.declaringClass.lastIndexOf('.') + 1);
+      if (kind === 'Gender') sex = field.name === 'MALE' ? 'MALE' : 'FEMALE';
+      else if (kind === 'BaseSkinTone') tone = field.name.startsWith('DARK') ? 'darker' : 'lighter';
+      const dressed = SIMS_DRESSED.find(([ends]) => kind.endsWith(`Outfit${ends}`));
+      if (dressed)
+        return { line: dressed[0], what: dressed[1], models: dressed[2], ownSize: false };
+      continue;
+    }
+    // Alice since 3.4 says a skin tone as a colour.
+    const colour = nodeProp(value, 'constructor')?.java;
+    if (colour?.kind === 'constructor' && colour.declaringClass.endsWith('.Color')) {
+      const parts = listProp(value, 'requiredArguments').map(
+        (a) => nodeProp(a, 'expression')?.props['value'],
+      );
+      if (parts.length >= 3 && parts.every((p) => typeof p === 'number'))
+        tone = nearestTone(parts as number[]);
+    }
+  }
+  const row = SIMS_PEOPLE.find(([a, s, t]) => a === age && s === sex && t === tone);
+  return {
+    line: `${age} ${sex} ${tone}`,
+    what: row?.[3] ?? 'person',
+    models: (row?.[4] ?? []).map((id) => PEOPLE + id),
+    ownSize: false,
+  };
 }
 
 /** Electronic Arts, as Alice's files name it. */
 const isElectronicArts = (maker: string) => /^(ea|electronic arts\b.*)$/i.test(maker);
 
 /**
- * Whether a maker's name says a model called "Chair" is somebody's own. Alice's 95 records name EA
- * for 94 and nobody for the bookcase, so a blank says nothing, and a maker of Alice's own gallery
- * is a changed record (S1's review, 24 Dec 2026).
- */
-const isSomebodyElse = (maker: string) =>
-  maker !== '' && !isElectronicArts(maker) && !isAliceMaker(maker);
-
-/**
- * Whether an `.a3w` has any of The Sims 2's models (decision 0095). The file carries its models,
- * and Electronic Arts' terms don't let anybody else use these, so StoryStage doesn't open it. An
- * `.a3p` carries no models, so it isn't asked: it gets stand-ins (spec 19, section 4.2).
+ * Whether one of an `.a3w`'s models, or one look of it, is The Sims 2's, so its files are never
+ * unpacked. Its maker, its name and its folder are all looked at, so changing one isn't enough.
  *
- * It looks at the models' own manifests, the main manifest and the code, so changing one of them
- * isn't enough. A model a learner brought into Alice and called "Chair" isn't one of these: its
- * manifest names somebody else as its maker.
+ * A model a learner brought into Alice and called "Chair" isn't one: its maker is somebody else.
+ * Alice's 95 records name EA for 94 and nobody for the bookcase, so a blank says nothing, and a
+ * maker of Alice's own gallery is a changed record (S1's review, 24 Dec 2026).
  */
-export function hasSims2Models(world: A3wContents): boolean {
-  const own = new Set(
-    world.models.filter((m) => isSomebodyElse(m.maker)).map((m) => `${m.name}Resource`),
-  );
-  const isSims = (resource: string) => {
-    const name = resource.replace(/Resource$/, '');
-    // People are all The Sims 2's: `PersonResource`, and `AdultPersonResource` and so on.
-    return /Person$/.test(name) || (SIMS2_NAMES.has(name) && !own.has(`${name}Resource`));
-  };
-  return (
-    world.models.some(
-      (m) =>
-        isElectronicArts(m.maker) ||
-        isSims(m.name) ||
-        (m.name === 'Bamboo' && m.variants.some((v) => SIMS2_BAMBOO.has(v))),
-    ) ||
-    world.resources.some(isSims) ||
-    world.references.some((r) => r.endsWith('Resource') && isSims(r)) ||
-    world.uses.some(
-      (u) => isSims(u.resource) || (u.resource === 'BambooResource' && SIMS2_BAMBOO.has(u.variant)),
-    )
-  );
+export function isSims2Model(
+  model: { readonly name: string; readonly folder: string; readonly maker: string },
+  look: string,
+): boolean {
+  const { maker } = model;
+  if (isElectronicArts(maker)) return true;
+  if (model.name === 'Bamboo') return simsThing('Prop/Bamboo', look) !== null;
+  if (maker !== '' && !isAliceMaker(maker)) return false;
+  return [model.name, model.folder.split('/')[1] ?? ''].some((name) => SIMS2_NAMES.has(name));
 }

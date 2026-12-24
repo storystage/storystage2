@@ -22,7 +22,7 @@ import { buildProgram, type BuildOptions } from './code.ts';
 import { AliceDecodeError, decodeAlice, type AliceNode } from './decode.ts';
 import type { GapKind, ImportGap } from './gaps.ts';
 import { readA3p, refuse, type A3pProblem, type ReadA3pOptions } from './read.ts';
-import { importSetUp, type WorldOptions } from './world.ts';
+import { importSetUp, type AliceSwap, type WorldOptions } from './world.ts';
 
 export interface ImportOptions extends WorldOptions, ReadA3pOptions {
   /** The file's name: the production's title is it without `.a3p` or `.a3w` (spec 19, 8). */
@@ -32,8 +32,8 @@ export interface ImportOptions extends WorldOptions, ReadA3pOptions {
   /**
    * Backstage's models as data, for a worker, which can't call back to the page: each Alice
    * gallery key (`Prop/MangoTree`, or with its variant, `Prop/MangoTree/DEFAULT`) to the model's
-   * id and its height at scale 1 (`defaultSize.height`). The variant's key is tried first. Used
-   * where `findModel` or `modelHeight` isn't given.
+   * id and its height at scale 1 (`defaultSize.height`). The variant's key is tried first. The
+   * models that take the place of The Sims 2's are there by their own ids. Used where `findModel` or `modelHeight` isn't given.
    */
   readonly models?: ReadonlyMap<string, AliceModel>;
 }
@@ -42,6 +42,8 @@ export interface ImportOptions extends WorldOptions, ReadA3pOptions {
 export interface AliceModel {
   readonly id: string;
   readonly height?: number | null;
+  /** Its name, for one that takes the place of a Sims 2 model: the report says it. */
+  readonly name?: string;
 }
 
 /** `findModel` and `modelHeight` from `models`, where they aren't given themselves. */
@@ -57,6 +59,7 @@ function lookups(options: ImportOptions): WorldOptions {
       ((key, variant) =>
         (models.get(`${key}/${variant}`)?.id ?? models.get(key)?.id ?? null) as BackstageId | null),
     modelHeight: options.modelHeight ?? ((id) => heights.get(id) ?? null),
+    swapModel: options.swapModel ?? ((id) => models.get(id) ?? null),
   };
 }
 
@@ -66,6 +69,11 @@ export interface ImportReport {
   readonly gaps: readonly ImportGap[];
   /** How many of each kind, for the report's headings. */
   readonly counts: Readonly<Record<GapKind, number>>;
+  /**
+   * Each object whose Sims 2 model was swapped for Backstage's closest, in the order the scene has
+   * them; empty if none was. Not gaps, and not in `counts`. One with nothing close is a gap.
+   */
+  readonly swaps: readonly AliceSwap[];
 }
 
 /** One of the world's own sounds, as it was in the file (`addAliceSounds` puts it in the film). */
@@ -217,7 +225,7 @@ export function importDecodedWorld(
   return {
     ok: true,
     production,
-    report: { gaps, counts },
+    report: { gaps, counts, swaps: world.swaps },
     sizes: world.sizes,
     modelFiles: new Map(),
     broughtModels: [],

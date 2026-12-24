@@ -23,17 +23,27 @@ import {
 import { listProp, nodeProp, textProp, type AliceNode, type AliceValue } from './decode.ts';
 import { STAND_IN_SIZE_MAX } from '@storystage/production';
 import { words, type ImportGap } from './gaps.ts';
-import { SIMS2_MODELS } from './sims.ts';
+import { simsPerson, simsThing, type SimsMatch } from './sims.ts';
 
 export interface WorldOptions {
   /** Backstage's id for an Alice gallery key (`Prop/MangoTree`) and variant, or null. */
   readonly findModel?: (key: string, variant: string) => BackstageId | null;
   /** A Backstage model's height at scale 1, in metres (`defaultSize.height`). */
   readonly modelHeight?: (id: BackstageId) => number | null;
+  /** Backstage's model of this id, if it's there, to take the place of one of The Sims 2's. */
+  readonly swapModel?: (id: string) => { readonly name?: string } | null;
   /** Why the file's own model couldn't come in, as a sentence, or null if it had none (`.a3w`). */
   readonly whyNoModel?: (key: string, variant: string) => string | null;
   /** Backstage's ground for each of Alice's `SurfaceAppearance` names (`ALICE_GROUNDS`). */
   readonly grounds?: Readonly<Record<string, BackstageId>>;
+}
+
+/** One of The Sims 2's models, and Backstage's in its place (decision 0095, point 3). */
+export interface AliceSwap {
+  /** What it is, in British words, without "the": "sailing boat", "older man". */
+  readonly what: string;
+  /** The Backstage model's name. */
+  readonly model: string;
 }
 
 /** A scene field: an object, the camera, the ground or a marker. */
@@ -56,6 +66,8 @@ export interface WorldSetUp {
   /** Alice's size, in metres, for each Backstage model Backstage gives no size for. */
   readonly sizes: ReadonlyMap<string, Vec3>;
   readonly gaps: readonly ImportGap[];
+  /** Each object whose model was swapped, in the order the scene has them. */
+  readonly swaps: readonly AliceSwap[];
 }
 
 const STORY = 'org.lgna.story.';
@@ -191,6 +203,12 @@ function resourceIn(
   return null;
 }
 
+/** What an object is made from: `Alice` in `new Adult(new AdultPersonResource(…))`. */
+const firstArgument = (initializer: AliceNode | null): AliceNode | null => {
+  const argument = initializer ? listProp(initializer, 'requiredArguments')[0] : undefined;
+  return argument ? nodeProp(argument, 'expression') : null;
+};
+
 /**
  * The resource a gallery object is made from. Alice passes it where the object is created
  * (`new Alice(AliceResource.DEFAULT)`), or, from Alice 3.3, in its class's constructor
@@ -262,7 +280,22 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
 
   // ---- Fields ----
   const fields: WorldField[] = [];
-  const objects = new Map<string, { field: WorldField; model: SceneObjectSetup['model'] }>();
+  const objects = new Map<
+    string,
+    { field: WorldField; model: SceneObjectSetup['model']; ownSize: boolean }
+  >();
+  const swaps: AliceSwap[] = [];
+  /** How many of each line's people there are so far, as they take turns. */
+  const turns = new Map<string, number>();
+  const swapFor = (match: SimsMatch): BackstageId | null => {
+    const there = match.models.filter((id) => options.swapModel?.(id));
+    if (there.length === 0) return null;
+    const turn = turns.get(match.line) ?? 0;
+    turns.set(match.line, turn + 1);
+    const id = there[turn % there.length]!;
+    swaps.push({ what: match.what, model: options.swapModel?.(id)?.name ?? id });
+    return id as BackstageId;
+  };
   const markerNames = new Set<string>();
   /** Models already reported: the report names each once (spec 19, 4.2). */
   const reported = new Set<string>();
@@ -297,29 +330,42 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     if (storyClass === 'Camera' || storyClass === 'Ground' || storyClass === 'Scene') continue;
 
     // The object's model: Backstage's, or a labelled stand-in (decision 0069, 3).
-    const resource = resourceOf(nodeProp(f, 'initializer'));
+    const initializer = nodeProp(f, 'initializer');
+    const resource = resourceOf(initializer);
+    const variant = resource?.variant ?? 'DEFAULT';
     const shape =
       aliceClass && CLASS_MAP[aliceClass] === 'Prop' && !resource ? aliceClass.slice(1) : null;
     const key = resource?.key ?? (shape ? `Prop/${shape}` : null);
-    const label = words(resource?.name ?? shape ?? name);
-    const found = key ? (options.findModel?.(key, resource?.variant ?? 'DEFAULT') ?? null) : null;
-    if (!found && !reported.has(key ?? label)) {
-      reported.add(key ?? label);
-      const why = key ? (options.whyNoModel?.(key, resource?.variant ?? 'DEFAULT') ?? null) : null;
+    const known = key ? (options.findModel?.(key, variant) ?? null) : null;
+    const why = known || !key ? null : (options.whyNoModel?.(key, variant) ?? null);
+    // One of The Sims 2's gets Backstage's closest (decision 0095, point 3). A learner's own model
+    // of the same name isn't one: it's `known`, or there's a reason it couldn't come in.
+    const sims =
+      known || why
+        ? null
+        : resource
+          ? simsThing(resource.key, variant)
+          : simsPerson(firstArgument(initializer));
+    const found = known ?? (sims && swapFor(sims));
+    const label = sims?.what ?? words(resource?.name ?? shape ?? name);
+    const once = sims?.line ?? key ?? label;
+    if (!found && !reported.has(once)) {
+      reported.add(once);
       gap({
         kind: 'model',
         what: `the ${label}`,
         where,
         why: why
           ? `${why} A labelled stand-in takes its place.`
-          : key && SIMS2_MODELS.has(key)
-            ? 'It’s one of the Sims 2 models in Alice’s gallery, which StoryStage will never have, so a labelled stand-in takes its place.'
+          : sims
+            ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
             : 'Backstage doesn’t have this model yet, so a labelled stand-in takes its place until it does.',
       });
     }
     objects.set(name, {
       field,
       model: found ?? { standIn: label.charAt(0).toUpperCase() + label.slice(1) },
+      ownSize: Boolean(found && sims?.ownSize),
     });
   }
 
@@ -441,11 +487,11 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
 
   const objectSetups: SceneObjectSetup[] = [];
   const unsized = new Map<string, Vec3>();
-  for (const [name, { field, model: found }] of objects) {
+  for (const [name, { field, model: found, ownSize }] of objects) {
     const s = state.get(name);
     let scale: Vec3 = IDENTITY.scale;
     let model = found;
-    if (s?.size) {
+    if (s?.size && !ownSize) {
       const height = typeof model === 'string' ? (options.modelHeight?.(model) ?? null) : null;
       if (height && height > 0) {
         // One scale, from the height (S4: `defaultSize` is the height only).
@@ -499,5 +545,5 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     camera: { transform: transformOf(cameraName ? state.get(cameraName) : undefined) },
     markers: [...markers].map(([id, s]) => ({ id, transform: transformOf(s) })),
   };
-  return { sceneName, sceneType, setup, fields, asCode, sizes: unsized, gaps };
+  return { sceneName, sceneType, setup, fields, asCode, sizes: unsized, gaps, swaps };
 }

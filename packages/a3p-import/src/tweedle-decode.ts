@@ -226,17 +226,9 @@ export interface TweedleWorld {
   readonly folders: ReadonlyMap<string, string>;
 }
 
-/** One of the gallery's models, as the code names it: `MushroomResource`, `SHORT_RED`. */
-export interface ModelUse {
-  readonly resource: string;
-  readonly variant: string;
-}
-
 export interface DecodedTweedle {
   /** The world's `Program`, as `decodeAlice` gives it. */
   readonly program: AliceNode;
-  /** Every model and variant the code names, once each. */
-  readonly uses: readonly ModelUse[];
 }
 
 /** Turns a world's classes into Alice's graph, or throws `TweedleRefused`. */
@@ -244,7 +236,6 @@ export function decodeTweedle(world: TweedleWorld): DecodedTweedle {
   const damaged = (detail: string): never => {
     throw new TweedleRefused('badCode', detail);
   };
-  const uses = new Map<string, ModelUse>();
 
   // ---- Types ----
   const javaTypes = new Map<string, AliceNode>();
@@ -392,6 +383,13 @@ export function decodeTweedle(world: TweedleWorld): DecodedTweedle {
     );
   };
 
+  /**
+   * `getMouth` and the eyes' getters, which Alice writes into everybody's `Person` so its Player can
+   * move their faces (`$SceneGraph.trackFacialJoint`). Each only gives the joint a biped has anyway.
+   */
+  const isFaceGetter = (c: Class, m: TweedleMethod): boolean =>
+    c.tweedle.name === 'Person' && /^get(?:Mouth|(?:Left|Right)Eye(?:lid)?)$/.test(m.name);
+
   for (const c of classes.values()) {
     const isScene = lineage(c.node)[0] === 'SScene';
     for (const f of c.tweedle.fields) {
@@ -410,6 +408,7 @@ export function decodeTweedle(world: TweedleWorld): DecodedTweedle {
       );
     }
     for (const m of c.tweedle.methods) {
+      if (isFaceGetter(c, m)) continue;
       const got = getterOf(m);
       if (got !== null && c.fields.has(got)) {
         c.getters.set(m.name, got);
@@ -474,8 +473,6 @@ export function decodeTweedle(world: TweedleWorld): DecodedTweedle {
       };
     // `Double.NaN` and infinity: no block can hold them.
     if (owner === 'Double' || owner === 'Float') return unknown('NotANumber');
-    if (owner.endsWith('Resource') && world.folders.has(owner))
-      uses.set(`${owner}.${name}`, { resource: owner, variant: name });
     const declaringClass = MODULES[owner] ?? fullName(owner);
     const java: JavaRef = {
       kind: 'field',
@@ -710,9 +707,6 @@ export function decodeTweedle(world: TweedleWorld): DecodedTweedle {
         if (WRAPPERS.has(e.type) && e.args.length === 1)
           return expression(e.args[0]!.value, self, scope);
         const own = classes.get(e.type) ?? null;
-        // A person is made where it's used, with its own values: `new AdultPersonResource(…)`.
-        if (!own && e.type.endsWith('Resource'))
-          uses.set(`${e.type}.`, { resource: e.type, variant: '' });
         const args = e.args.map((a) => simple(expression(a.value, self, scope).node));
         return {
           node: make('InstanceCreation', {
@@ -905,5 +899,5 @@ export function decodeTweedle(world: TweedleWorld): DecodedTweedle {
 
   const program = [...classes.values()].find((c) => c.tweedle.superName === 'SProgram');
   if (!program) return damaged('no program');
-  return { program: program.node, uses: [...uses.values()] };
+  return { program: program.node };
 }
