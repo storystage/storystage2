@@ -138,10 +138,7 @@ describe('hairTint', () => {
   it('greys every older person with hair in people.json, and only them; the twins and the sisters are fair', () => {
     const file = fileURLToPath(new URL('../people.json', import.meta.url));
     const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
-    expect(people.filter((p) => p.hairTint === 'fair').map((p) => p.id)).toEqual([
-      ...FAMILY,
-      ...TODDLERS,
-    ]);
+    expect(people.filter((p) => p.hairTint === 'fair').map((p) => p.id)).toEqual(FAMILY);
     const tinted = people.filter((p) => p.hairTint && p.hairTint !== 'fair').map((p) => p.name);
     expect(tinted).toEqual(
       people.filter((p) => p.ageYears >= 65 && p.hair !== null).map((p) => p.name),
@@ -173,7 +170,7 @@ describe('hairLength and face (the twins, 22 Dec 2026)', () => {
     const file = fileURLToPath(new URL('../people.json', import.meta.url));
     const people = JSON.parse(readFileSync(file, 'utf8')) as Person[];
     const shaped = people.filter((p) => p.face || p.hairLength);
-    expect(shaped.map((p) => p.id)).toEqual(FAMILY);
+    expect(shaped.map((p) => p.id)).toEqual([...FAMILY, ...TODDLERS]);
     expect(shaped[0]!.face).toEqual(shaped[1]!.face);
     expect(shaped.slice(0, 2).map((p) => [p.hair, p.hairLength])).toEqual([
       ['ponytail01', 0.35],
