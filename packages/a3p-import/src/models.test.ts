@@ -80,6 +80,18 @@ describe('aliceModelsFrom', () => {
     expect(models.get('Quadruped/AbyssinianCat')?.id).toBe('Quadruped/Cat/AbyssinianCat');
   });
 
+  it('gives the models that take the place of The Sims 2’s, by their own ids, with their names', () => {
+    const models = aliceModelsFrom({
+      items: [
+        { ...item('polypizza/Prop/sofa', 0.8), displayName: 'Sofa' },
+        { ...item('polypizza/Prop/teapot', 0.2), displayName: 'Teapot' },
+      ],
+    });
+    expect([...models]).toEqual([
+      ['polypizza/Prop/sofa', { id: 'polypizza/Prop/sofa', height: 0.8, name: 'Sofa' }],
+    ]);
+  });
+
   it('prefers the DEFAULT variant for the key alone, whatever its id', () => {
     const models = aliceModelsFrom({
       items: [
@@ -112,8 +124,11 @@ describe('aliceModelsFrom', () => {
   it('loads nothing: the page can import it without the importer', () => {
     const source = readFileSync(new URL('./models.ts', import.meta.url), 'utf8');
     const imports = [...source.matchAll(/^import\s+(type\s+)?[^;]*?from\s+'([^']+)'/gms)];
-    // It has imports, all of them `import type`, which load nothing when it runs.
-    expect(imports.length).toBeGreaterThan(0);
-    expect(imports.filter((m) => !m[1]).map((m) => m[2])).toEqual([]);
+    // All but the swap table are `import type`, which load nothing when it runs, and the table
+    // imports nothing itself.
+    expect(imports.length).toBeGreaterThan(1);
+    expect(imports.filter((m) => !m[1]).map((m) => m[2])).toEqual(['./sims-swaps.ts']);
+    const table = readFileSync(new URL('./sims-swaps.ts', import.meta.url), 'utf8');
+    expect(table).not.toMatch(/^import/m);
   });
 });

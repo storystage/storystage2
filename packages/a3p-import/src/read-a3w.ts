@@ -20,9 +20,8 @@ import {
   type AliceVersion,
   type ReadA3pOptions,
 } from './read.ts';
-import { hasSims2Models } from './sims.ts';
 import { decodeText } from './text.ts';
-import { decodeTweedle, type ModelUse } from './tweedle-decode.ts';
+import { decodeTweedle } from './tweedle-decode.ts';
 import { parseTweedle, TweedleRefused, tweedleHeader, type TweedleClass } from './tweedle.ts';
 import { ALICE_RENAMED } from './world.ts';
 
@@ -38,6 +37,8 @@ export interface A3wModel {
   readonly parentClass: string;
   readonly maker: string;
   readonly variants: readonly string[];
+  /** The model file each variant is in: several can share one. */
+  readonly files: ReadonlyMap<string, string>;
 }
 
 export interface A3wFile {
@@ -45,8 +46,6 @@ export interface A3wFile {
   /** The world's `Program`, as `decodeAlice` gives an `.a3p`'s. */
   readonly program: AliceNode;
   readonly models: readonly A3wModel[];
-  /** The models and variants the code names. */
-  readonly uses: readonly ModelUse[];
   /** The world's own sounds: each one's name, as the code has it, and its place in the file. */
   readonly sounds: ReadonlyMap<string, string>;
   /** The names of the world's own pictures. */
@@ -94,6 +93,12 @@ const objects = (v: unknown) => (Array.isArray(v) ? v.filter(isObject) : []);
 /** A model's manifest, as far as this file needs it. */
 function modelOf(folder: string, manifest: unknown): A3wModel {
   const m = isObject(manifest) ? manifest : {};
+  // A variant names its structure, whose resource names the file (S4's import reads it so too).
+  const structures = new Map(
+    objects(m['resources'])
+      .filter((r) => r['type'] === 'skeletonMesh' || r['contentType'] === 'skeletonMesh')
+      .map((r) => [text(r['name']), text(r['file'])]),
+  );
   const inFolder = folder.slice('models/'.length, -1);
   return {
     folder,
@@ -102,6 +107,12 @@ function modelOf(folder: string, manifest: unknown): A3wModel {
     parentClass: text(m['parentClass']).replace(/Resource$/, ''),
     maker: text(isObject(m['provenance']) ? m['provenance']['creator'] : ''),
     variants: objects(m['models']).map((v) => text(v['name'])),
+    files: new Map(
+      objects(m['models']).map((v) => [
+        text(v['name']),
+        structures.get(text(v['structure'])) ?? '',
+      ]),
+    ),
   };
 }
 
@@ -157,40 +168,19 @@ export function readA3w(bytes: Uint8Array, options: ReadA3pOptions = {}): ReadA3
   }
 
   // The code: the world's own classes in full, and which gallery folder each model's class is in.
-  const sources: string[] = [];
+  const classes: TweedleClass[] = [];
   const folders = new Map<string, string>();
-  let unread: TweedleRefused | null = null;
   try {
     for (const [name, content] of entries) {
       if (!SOURCE.test(name)) continue;
       const source = decodeText(content);
       if (source === null) return refuse('notText');
-      let header;
-      try {
-        header = tweedleHeader(source);
-      } catch (e) {
-        // Said below, once it's known whether there's a more important reason.
-        if (!(e instanceof TweedleRefused)) throw e;
-        unread ??= e;
-        continue;
-      }
-      const { name: cls, superName } = header;
+      const { name: cls, superName } = tweedleHeader(source);
       if (cls.endsWith('Resource')) folders.set(cls, superName.replace(/Resource$/, ''));
-      else sources.push(source);
+      else classes.push(parseTweedle(source, limits.jsonDepth));
     }
+    const { program } = decodeTweedle({ classes, folders });
     const references = objects(isObject(root.value) ? root.value['resources'] : []);
-    // Checked before the code is read, so a world with them is told why even if it's damaged too.
-    const listed = {
-      models,
-      resources: [...folders.keys()],
-      references: references.map((r) => text(r['name'])),
-    };
-    if (hasSims2Models({ ...listed, uses: [] })) return refuse('sims2');
-    if (unread) throw unread;
-
-    const classes: TweedleClass[] = sources.map((s) => parseTweedle(s, limits.jsonDepth));
-    const { program, uses } = decodeTweedle({ classes, folders });
-    if (hasSims2Models({ ...listed, uses })) return refuse('sims2');
     const sounds = new Map<string, string>();
     for (const r of references) {
       // The code names a sound just so, spaces and all.
@@ -200,7 +190,7 @@ export function readA3w(bytes: Uint8Array, options: ReadA3pOptions = {}): ReadA3
     const pictures = references
       .filter((r) => text(r['type']) === 'image')
       .map((r) => text(r['name']));
-    return { ok: true, file: { version, program, models, uses, sounds, pictures } };
+    return { ok: true, file: { version, program, models, sounds, pictures } };
   } catch (e) {
     if (!(e instanceof TweedleRefused)) throw e;
     return e.code === 'tooDeep' ? TOO_DEEP : refuse('badXml');
@@ -214,22 +204,28 @@ export interface A3wParts {
   readonly sounds: ReadonlyMap<string, Uint8Array>;
 }
 
-/** The second pass: the models in `folders` and the sounds at `places`, unpacked. */
+/**
+ * The second pass: the models' files in `folders` and the sounds at `places`, unpacked. Only the
+ * looks the world uses are: Alice's own bamboo comes with two that wear a Sims 2 picture.
+ */
 export function readA3wParts(
   bytes: Uint8Array,
-  folders: ReadonlySet<string>,
+  /** Each model's folder, and the files in it that the world uses. */
+  folders: ReadonlyMap<string, ReadonlySet<string>>,
   places: ReadonlySet<string>,
   options: ReadA3pOptions = {},
 ): A3wParts | A3pProblem {
   const folderOf = (name: string) => /^models\/[^/]+\//.exec(name)?.[0] ?? '';
   const archive = readArchive(bytes, {
     wanted: (name) =>
-      (folders.has(folderOf(name)) && /\.glb$/i.test(name)) ||
+      Boolean(folders.get(folderOf(name))?.has(name.slice(folderOf(name).length))) ||
       (places.has(name) && !name.startsWith('models/')),
     limits: options.limits ?? {},
   });
   if (!archive.ok) return archive.problem;
-  const models = new Map<string, Map<string, Uint8Array>>([...folders].map((f) => [f, new Map()]));
+  const models = new Map<string, Map<string, Uint8Array>>(
+    [...folders.keys()].map((f) => [f, new Map()]),
+  );
   const sounds = new Map<string, Uint8Array>();
   for (const [name, content] of archive.entries) {
     const folder = folderOf(name);

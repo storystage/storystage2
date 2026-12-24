@@ -18,7 +18,7 @@ export {
   type A3wFile,
   type A3wModel,
 } from './read-a3w.ts';
-export { hasSims2Models, SIMS2_MODELS } from './sims.ts';
+export { SIMS2_MODELS } from './sims.ts';
 export type { A3wImportOptions, importAlicePlayerWorld } from './import-a3w.ts';
 export * from './world.ts';
 export { decodeText, encodingOf, type TextEncoding } from './text.ts';

@@ -20,6 +20,7 @@ import {
   type BroughtModel,
 } from './import.ts';
 import { readA3w, readA3wParts, type A3wFile, type A3wModel } from './read-a3w.ts';
+import { isSims2Model, simsThing } from './sims.ts';
 import { importSetUp } from './world.ts';
 
 export interface A3wImportOptions extends ImportOptions {
@@ -31,17 +32,22 @@ export interface A3wImportOptions extends ImportOptions {
   readonly onModel?: (n: number, total: number) => void;
 }
 
-/** Which of the file's models, and which look of it, the code means by a class and variant. */
+/**
+ * Which of the file's models, and which look of it, the code means by a class and variant. Never one
+ * of The Sims 2's, so none is ever unpacked (decision 0095, point 3). With one of theirs beside a
+ * learner's of the same name, the file doesn't say which is meant, so neither is used and the
+ * object gets Backstage's closest (S1's and S4's reviews of #1270).
+ */
 function modelFor(file: A3wFile, key: string, variant: string) {
   const name = key.slice(key.indexOf('/') + 1);
-  const gallery = file.models.find((m) => m.name === name && m.variants.includes(variant));
+  const named = file.models.filter((m) => m.name === name);
+  if (named.some((m) => isSims2Model(m, variant))) return null;
+  const gallery = named.find((m) => m.variants.includes(variant));
   if (gallery) return { model: gallery, look: variant };
   // A learner's own model has a class for each look, called after it: `RobotResource.DEFAULT`.
-  const own = file.models.find((m) => m.variants.includes(name));
+  const own = file.models.find((m) => m.variants.includes(name) && !isSims2Model(m, name));
   return own ? { model: own, look: name } : null;
 }
-
-const keyOf = (m: A3wModel) => `${m.parentClass || 'Prop'}/${m.name}`;
 
 /** Reads an Alice Player export and turns it into a production, or says in plain words why not. */
 export async function importAlicePlayerWorld(
@@ -81,7 +87,12 @@ export async function importAlicePlayerWorld(
 
   const parts = readA3wParts(
     bytes,
-    new Set([...asked.keys()].map((m) => m.folder)),
+    new Map(
+      [...asked].map(([m, looks]) => [
+        m.folder,
+        new Set([...looks].map((l) => m.files.get(l) ?? '')),
+      ]),
+    ),
     new Set(file.sounds.values()),
     limits,
   );
@@ -108,7 +119,7 @@ export async function importAlicePlayerWorld(
     packed.push({ folder, item: f.item });
     for (const { path, bytes: content } of f.files)
       modelFiles.set(`models/${folder}/${path}`, content);
-    inFile.set(`${f.key}/${f.variant}`, {
+    inFile.set(`${f.from} ${f.variant}`, {
       id: f.item.id as BackstageId,
       height: f.item.defaultSize.height,
     });
@@ -119,10 +130,19 @@ export async function importAlicePlayerWorld(
       ...(f.origin === 'own' && f.maker ? { maker: f.maker } : {}),
     });
   }
-  const why = new Map(leftOut.map((l) => [`${l.key}/${l.variant}`, l.reason]));
-  const ownKey = (key: string, variant: string) => {
+  const why = new Map(leftOut.map((l) => [`${l.from} ${l.variant}`, l.reason]));
+  /** One of The Sims 2's that the table hasn't got, as from a newer Alice. */
+  const unknownSims = (key: string, variant: string) =>
+    !simsThing(key, variant) &&
+    file.models.some((m) => m.name === key.split('/')[1] && isSims2Model(m, variant));
+  // By its place in the list, as S4's import tidies a model's name (S4's review of #1270).
+  const order = [...asked.keys()];
+  const own = <T>(of: ReadonlyMap<string, T>, key: string, variant: string): T | undefined => {
     const at = modelFor(file, key, variant);
-    return at ? `${keyOf(at.model)}/${at.look}` : `${key}/${variant}`;
+    if (!at) return undefined;
+    const from = order.indexOf(at.model);
+    // With no look, it's about the whole model.
+    return of.get(`${from} ${at.look}`) ?? of.get(`${from} `);
   };
 
   const heights = new Map([...inFile.values()].map((m) => [m.id, m.height]));
@@ -135,10 +155,14 @@ export async function importAlicePlayerWorld(
       // Backstage's own first, then the file's, then another look of it in Backstage.
       findModel: (key, variant) =>
         inBackstage(key, variant) ??
-        inFile.get(ownKey(key, variant))?.id ??
+        own(inFile, key, variant)?.id ??
         ((options.models?.get(key)?.id ?? null) as BackstageId | null),
       modelHeight: (id) => heights.get(id) ?? null,
-      whyNoModel: (key, variant) => why.get(ownKey(key, variant)) ?? null,
+      whyNoModel: (key, variant) =>
+        own(why, key, variant) ??
+        (unknownSims(key, variant)
+          ? 'It’s one of The Sims 2’s models, which StoryStage can’t use.'
+          : null),
     },
     { models: packed, sound },
   );
@@ -154,6 +178,7 @@ export async function importAlicePlayerWorld(
   return ifWhole({
     ...result,
     report: {
+      ...result.report,
       gaps,
       counts: { ...result.report.counts, value: result.report.counts.value + pictures.length },
     },

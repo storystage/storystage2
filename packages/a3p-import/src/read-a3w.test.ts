@@ -3,11 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { importAliceWorld } from './import.ts';
 import { A3W_CODE_BYTES, isA3wFile, readA3w, readA3wParts } from './read-a3w.ts';
 import { smallAliceWorld } from './testing.ts';
-import { modelClass, playerArchive, resourceClass, type PlayerWorld } from './testing-a3w.ts';
-
-// The owner's own words (24 Dec 2026; decision 0095).
-const NOTICE =
-  "Due to copyright protections on The Sims 2 models this isn't an Alice world StoryStage can open.";
+import { playerArchive, type PlayerWorld } from './testing-a3w.ts';
 
 const codeOf = (world: PlayerWorld) => {
   const r = readA3w(playerArchive(world));
@@ -95,11 +91,22 @@ describe('readA3w', () => {
       expect(() => readA3w(playerArchive({ scene: { code } })), code).not.toThrow();
   });
 
+  it('takes a model’s file for its shape, not a picture of the same name', async () => {
+    const boulder = await entries({ name: 'Boulder', parentClass: 'Prop' });
+    const at = [...boulder.keys()].find((name) => name.endsWith('.json'))!;
+    const manifest = JSON.parse(new TextDecoder().decode(boulder.get(at)));
+    const [shape] = manifest.resources;
+    manifest.resources.push({ name: shape.name, file: 'icon.png', type: 'image' });
+    boulder.set(at, new TextEncoder().encode(JSON.stringify(manifest)));
+    const r = readA3w(playerArchive({ entries: boulder }));
+    expect(r.ok && [...r.file.models[0]!.files.values()]).toEqual([shape.file]);
+  });
+
   it('unpacks only the models and sounds it’s asked for', async () => {
     const bytes = playerArchive({
       entries: new Map([
         ...(await entries(
-          { name: 'Tiger', parentClass: 'Quadruped' },
+          { name: 'Tiger', parentClass: 'Quadruped', variants: ['DEFAULT', 'OTHER'] },
           { name: 'Boulder', parentClass: 'Prop' },
         )),
         ['resources/bark.wav', new Uint8Array([1, 2])],
@@ -108,7 +115,7 @@ describe('readA3w', () => {
     });
     const parts = readA3wParts(
       bytes,
-      new Set(['models/Tiger/']),
+      new Map([['models/Tiger/', new Set(['Tiger_Default.glb'])]]),
       // A manifest can call anything a sound: a model isn't one.
       new Set(['resources/bark.wav', 'models/Boulder/Boulder_Default.glb', 'src/None.twe']),
     );
@@ -119,129 +126,10 @@ describe('readA3w', () => {
   });
 });
 
-describe('an export with The Sims 2’s models (decision 0095)', () => {
-  it('is refused in the owner’s words', async () => {
-    const r = readA3w(
-      playerArchive({
-        entries: await entries({ name: 'Rug', parentClass: 'Prop', creator: 'EA' }),
-      }),
-    );
-    expect(r).toEqual({ ok: false, problem: { code: 'sims2', message: NOTICE } });
-  });
-
-  it.each<[string, () => Promise<PlayerWorld>]>([
-    [
-      'a model made by EA, whatever it’s called',
-      async () => ({ entries: await entries({ name: 'Zog', parentClass: 'Prop', creator: 'EA' }) }),
-    ],
-    [
-      'the bookcase, whose file names no maker',
-      async () => ({ entries: await entries({ name: 'Bookcase', parentClass: 'Prop' }) }),
-    ],
-    [
-      'a person’s class',
-      async () => ({ classes: { AdultPersonResource: resourceClass('AdultPerson', 'Biped') } }),
-    ],
-    [
-      'a person in the main manifest alone',
-      async () => ({ resources: [{ name: 'ChildPersonResource', type: 'Class' }] }),
-    ],
-    [
-      'a person in the code alone',
-      async () => ({
-        scene: {
-          fields: `  Adult u_sam <- new Adult(resource: new AdultPersonResource(skinTone: 1));`,
-        },
-        classes: { Adult: modelClass('Adult', 'SBiped') },
-      }),
-    ],
-    [
-      'the bamboo that wears its picture',
-      async () => ({
-        entries: await entries({
-          name: 'Bamboo',
-          parentClass: 'Prop',
-          creator: 'A maker',
-          variants: ['THICKET_DARK_GREEN'],
-        }),
-      }),
-    ],
-    ...['', 'EA', 'Laura Paoletti'].map((creator): [string, () => Promise<PlayerWorld>] => [
-      `a "Box" made by ${creator || 'nobody'}`,
-      async () => ({ entries: await entries({ name: 'Box', parentClass: 'Prop', creator }) }),
-    ]),
-    [
-      'a model by the name older Alice gave it',
-      async () => ({ classes: { UFOPropResource: resourceClass('UFOProp', 'Prop') } }),
-    ],
-    [
-      'a damaged world too: the reason that matters comes first',
-      async () => ({
-        classes: { ChairResource: resourceClass('Chair', 'Prop'), Bad: 'class Bad extends {' },
-      }),
-    ],
-  ])('is refused for %s', async (_what, world) => {
-    expect(codeOf(await world())).toBe('sims2');
-  });
-
-  it('is refused whatever the file is called, and whichever folder the model is in', async () => {
-    const chair = await entries({ name: 'Chair', parentClass: 'Prop', creator: 'EA' });
-    const renamed = new Map(
-      [...chair].map(([name, bytes]) => [name.replace('models/Chair/', 'models/Box/'), bytes]),
-    );
-    expect(codeOf({ entries: renamed })).toBe('sims2');
-  });
-
-  it('isn’t refused for other bamboo, or a learner’s own model of the same name', async () => {
-    expect(
-      codeOf({
-        entries: await entries({
-          name: 'Bamboo',
-          parentClass: 'Prop',
-          creator: 'A maker',
-          variants: ['SINGLE_GREEN'],
-        }),
-      }),
-    ).toBe('read');
-    expect(
-      codeOf({
-        entries: await entries({ name: 'Chair', parentClass: 'Prop', creator: 'Sam' }),
-        classes: { ChairResource: resourceClass('Chair', 'Prop') },
-      }),
-    ).toBe('read');
-  });
-
-  it('isn’t refused for a learner’s own model whose name ends as Alice’s people do', () => {
-    const one = (name: string) =>
-      codeOf({
-        scene: { fields: `  ${name} u_it <- new ${name}(resource: ${name}Resource.DEFAULT);` },
-        classes: {
-          [name]: modelClass(name, 'SProp'),
-          [`${name}Resource`]: resourceClass(name, 'Prop'),
-        },
-      });
-    expect(one('SnowPerson')).toBe('read');
-    expect(one('ElderPerson')).toBe('sims2');
-  });
-
-  it('leaves an .a3p as it was: it holds no models', () => {
+describe('an export renamed .a3p', () => {
+  it('is still an export, and its own reader is the one that opens it', () => {
     expect(importAliceWorld(smallAliceWorld()).ok).toBe(true);
-    // An export renamed .a3p is still an export, and its own reader is the one that opens it.
     const r = importAliceWorld(playerArchive(), { fileName: 'x.a3p' });
     expect(r).toMatchObject({ ok: false, problem: { code: 'notAlice' } });
-  });
-
-  it('is refused before any model is unpacked', async () => {
-    // The model is damaged beyond reading: only unpacking it would say so.
-    const bytes = playerArchive({
-      entries: new Map([
-        ...(await entries({ name: 'Rug', parentClass: 'Prop', creator: 'EA' })),
-        ['models/Rug/Rug_Default.glb', new Uint8Array(4000).fill(7)],
-      ]),
-    });
-    const at = new TextDecoder('latin1').decode(bytes).indexOf('models/Rug/Rug_Default.glb');
-    bytes[at + 'models/Rug/Rug_Default.glb'.length + 2]! ^= 0xff;
-    expect('code' in readA3wParts(bytes, new Set(['models/Rug/']), new Set())).toBe(true);
-    expect(readA3w(bytes)).toMatchObject({ ok: false, problem: { code: 'sims2' } });
   });
 });
