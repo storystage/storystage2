@@ -188,6 +188,8 @@ function load(): Promise<Recogniser> {
     const fetchMs = Math.round(performance.now() - fetchStart);
     step(`model fetched: ${model.byteLength} bytes in ${fetchMs} ms`);
     const modelBytes = model.byteLength;
+    // A new worker's whisper counts its fallbacks from 0 again.
+    whisperFallbacks = 0;
     const loadStart = performance.now();
     const made = await whisperRecogniser({
       script: BUILDS[build].script,
