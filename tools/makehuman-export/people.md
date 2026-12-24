@@ -119,6 +119,12 @@ The CC0 system pack is small, so some people StoryStage should show can't be mad
 | 41 | Erin | 17 | taller | Caucasian 100% | young_caucasian_female | long01, tinted fair | lightblue | female_elegantsuit01 (rose, plain), skirt to the ankle, white under-top (made), shoes06 | a girl of 17 with long blonde hair, in a long pink dress |
 | 42 | Orla | 11 | slight | Caucasian 100% | young_caucasian_female | ponytail01, tinted fair | bluegreen | female_elegantsuit01 (coral, plain), skirt to the ankle, white under-top (made), shoes04 | a girl of 11 with blonde hair tied back, in a long orange dress |
 | 43 | Sorcerer | 80 | taller | Caucasian 100% | old_caucasian_male | long01, tinted grey | blue | maciekg_wizard_robe (purple), shoes03, maciekg_wizard_hat | a sorcerer of 80 with long grey hair, in a long purple robe with a gold hem and a tall purple hat |
+| 44 | Ada | 2 | average | African 100% | young_african_female | afro01 | brown | male_worksuit01 (plum), shoes01 | a girl of 2 with short curly black hair, in blue dungarees and a purple T-shirt |
+| 45 | Zuri | 3 | average | African 100% | young_african_female | afro01 | brown | male_casualsuit03 (coral, plain), shoes02 | a girl of 3 with short curly black hair, in a coral shirt and jeans |
+| 46 | Theo | 2 | average | African 100% | young_african_male | short01 | brown | male_worksuit01 (green), shoes01 | a boy of 2 with short black hair, in blue dungarees and a green T-shirt |
+| 47 | Otis | 3 | average | African 100% | young_african_male | short04 | brown | male_casualsuit03 (mustard, plain), grey trousers, shoes03 | a boy of 3 with short black hair, in a yellow shirt and grey trousers |
+| 48 | Finn | 2 | average | Caucasian 100% | young_caucasian_male | short02 | blue | male_worksuit01 (teal), shoes01 | a boy of 2 with short brown hair, in blue dungarees and a teal T-shirt |
+| 49 | Jude | 3 | average | Caucasian 100% | young_caucasian_male | short03 | green | male_casualsuit03 (green, plain), navy trousers, shoes03 | a boy of 3 with a brown side fringe, in a green shirt and navy trousers |
 
 <!-- /people -->
 
