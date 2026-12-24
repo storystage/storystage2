@@ -4,7 +4,14 @@
  * aren't ours to copy, so each surface is a flat colour, unless Backstage has a CC0 texture for it
  * under the same id (spec 17 section 2). Picture skies come from Backstage too.
  */
-import { StageError, backstageId, type BackstageId, type SceneSetup } from '@storystage/story-api';
+import {
+  StageError,
+  backstageId,
+  type BackstageId,
+  type SceneSetup,
+  type Vec3,
+} from '@storystage/story-api';
+import type { Box } from './hull.ts';
 
 export interface Colour {
   readonly r: number;
@@ -289,6 +296,31 @@ export function resolveBackdropKnown(backdrop: SceneSetup['backdrop']): {
 export function isRoom(backdrop: SceneSetup['backdrop']): boolean {
   return backdrop.ground !== undefined && GROUNDS.get(backdrop.ground)?.room !== undefined;
 }
+
+/** The space in the room, from just under its floor. */
+export const ROOM_INSIDE: Box = {
+  min: { x: -ROOM.width / 2, y: -0.05, z: -ROOM.depth / 2 },
+  max: { x: ROOM.width / 2, y: ROOM.height, z: ROOM.depth / 2 },
+};
+
+/** A centimetre, so rounding can't put a camera on a wall's own line outside. */
+const ON_THE_LINE = 0.01;
+
+/**
+ * Whether a camera here is in the room, and so sees no rain or snow. One on a wall's own line is:
+ * a new scene's camera starts on the front wall's.
+ */
+export const seesFromInside = ({ min, max }: Box, { x, y, z }: Vec3): boolean =>
+  x >= min.x - ON_THE_LINE &&
+  x <= max.x + ON_THE_LINE &&
+  y >= min.y - ON_THE_LINE &&
+  y <= max.y + ON_THE_LINE &&
+  z >= min.z - ON_THE_LINE &&
+  z <= max.z + ON_THE_LINE;
+
+/** Whether a backdrop is a room with this camera in it, where rain and snow aren't seen. */
+export const inRoom = (backdrop: SceneSetup['backdrop'], camera: Vec3): boolean =>
+  isRoom(backdrop) && seesFromInside(ROOM_INSIDE, camera);
 
 /** What a scene's backdrop looks like. Rejects an id that isn't built in with `unknown_model`. */
 export function resolveBackdrop(backdrop: SceneSetup['backdrop']): Backdrop {

@@ -40,7 +40,7 @@ import {
   type Vec3,
   type WeatherKind,
 } from '@storystage/story-api';
-import { ROOM, isRoom, resolveBackdrop, type Colour } from './backdrops.ts';
+import { ROOM, ROOM_INSIDE, isRoom, resolveBackdrop, type Colour } from './backdrops.ts';
 import type { Missing, ObjectChange, Speech } from './contract.ts';
 import { FlashLimit, type Look, type LookChange, type Looks } from './flashes.ts';
 import { filmColours, type ColourLookOn, type FilmColours, type Focus } from './film-looks.ts';
@@ -1800,8 +1800,6 @@ const ROOM_FLOOR: Box = {
   min: v(-ROOM.width / 2, -0.05, -ROOM.depth / 2),
   max: v(ROOM.width / 2, 0, ROOM.depth / 2),
 };
-
-const ROOM_INSIDE: Box = { min: ROOM_FLOOR.min, max: { ...ROOM_FLOOR.max, y: ROOM.height } };
 
 /** The picture's width over its height, for fitting a subject's width: the export's 16:9. */
 const ASPECT = 16 / 9;
