@@ -52,7 +52,7 @@ describe('checkFilmModels (spec 03, section 1.3)', () => {
     expect((await checkFilmModels(models, files)).checked).toEqual(['flyer-owl']);
     expect(await checkFilmModels(models, files, false)).toMatchObject({
       checked: [],
-      refused: [{ name: 'Owl', reason: expect.stringMatching(/Carnegie Mellon/) }],
+      refused: [{ name: 'Owl', reason: expect.stringMatching(/isn.t allowed/) }],
     });
   });
 

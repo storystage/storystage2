@@ -30,7 +30,18 @@ node tools/convert-alice-models/src/finish-cli.ts <folder>
 - It turns every model to face +Z (Alice's face -Z), once, however often it runs.
 - It writes `alice-models.json` and `conversion-report.md`: each variant's class, home section, triangles, largest texture, and whether its skeleton maps onto the joint map.
 
-**Converted models are subject to CMU's permission before distribution** (the owner, 22 Nov 2026; WP17.1). They may be converted and used for testing, privately. Don't publish them, commit them to a public repository, attach them to a release or share a link to them until CMU agrees in writing.
+**The converted files stay private.** Carnegie Mellon allows its models in Backstage (decision 0096), so the shipped copies are public, but the files this tool writes are never committed, released or linked to. Some of them may not ship (`HELD_BACK`, and the weapons).
+
+## The shipped models
+
+```
+node tools/convert-alice-models/src/shipped-cli.ts <converted folder> <backstage folder>
+node tools/backstage-sources/src/cli.ts <backstage folder> --only alice
+```
+
+- **The first** writes `sources/alice.json`, one item for each look, and copies the converted files it names into `generated/alice/`. It lists what it held back and why (`src/shipped.ts`).
+- **Never commit `generated/`.** Stage `sources/`, `models/`, `thumbnails/`, `sketches/` and the build's records by name.
+- **Makers:** `src/makers.json` gives each model's maker and year as Alice's own files do, read from the models Alice 3.9.1 exports.
 
 ## The private test packs
 

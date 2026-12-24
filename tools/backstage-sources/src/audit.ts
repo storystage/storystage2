@@ -13,6 +13,7 @@ type Item = BackstageManifest['items'][number];
 
 /** Each source's name in the audit, by the first part of a Backstage id. */
 export const SOURCE_NAMES: Readonly<Record<string, string>> = {
+  alice: "Alice 3's gallery, Carnegie Mellon University",
   'blender-studio': 'Blender Studio',
   gobkit: "Gobkit's free animal packs",
   kaykit: 'KayKit',
@@ -78,6 +79,8 @@ export function auditProblems(manifest: BackstageManifest): string[] {
     if (!item.credit?.trim()) p('has no credit line.');
     if (item.licence === 'public-domain' && !item.publicDomain?.startsWith('docs/legal/'))
       p('is public domain but names no record in docs/legal/.');
+    if (item.licence === 'permission' && !item.permission?.startsWith('docs/legal/'))
+      p('is by permission but names no record in docs/legal/.');
     if (!item.source?.url?.startsWith('https://')) p("has no https link to the item's own page.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(item.source?.retrieved ?? ''))
       p('has no date it was retrieved.');

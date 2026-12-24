@@ -324,6 +324,8 @@ export async function buildSources(
       budget: { triangles, textureMaxPx },
       licence: item.licence,
       ...(item.publicDomain ? { publicDomain: item.publicDomain } : {}),
+      ...(item.permission ? { permission: item.permission } : {}),
+      ...(item.alice ? { alice: item.alice } : {}),
       // A changed CC BY model says so (owner, 8 Nov 2026); VRM files are kept as they are.
       credit: creditFor(item, ext === 'glb' || vrmChanged),
       source: { url: item.page, retrieved },
