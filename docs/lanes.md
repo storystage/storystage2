@@ -5,8 +5,9 @@ Each session keeps its own section current. Newest entries first. One line each.
 ## S1 Platform and quality
 
 - In review:
-  - 24 Dec (this PR; WP0.10): **the schedule as of 24 Dec** (the owner, 24 Dec): the storybook cast (3.6, WP3d) is finished, not cancelled: the owner chose no commission on 14 Nov, and 18 characters from open models were in Backstage by 30 Nov. Stage effects 26.1 to 26.6 (WP26a to WP26d) finished 22 to 24 Dec, months before the plan; WP26e stays open for 26.7. The stores' milestone, due 25 Dec, is now forecast late.
+  - 24 Dec (this PR; 1.3, 11.5): **the Chromebook's talk-to-type trial and film sound** in `docs/test/results/M1-2026-12-23.md`: the window sized to the take, at least 10 s, is 2.2 times as fast on an 11 s clip, and takes 1.9 s instead of about 6 s on a short one once warm; both test films sounded right all the way through (the owner, 24 Dec). S7 makes the whisper.js release for the apps.
 - Merged:
+  - 24 Dec (#1248; WP0.10): **the schedule as of 24 Dec** (the owner, 24 Dec): the storybook cast (3.6, WP3d) is finished, not cancelled: the owner chose no commission on 14 Nov, and 18 characters from open models were in Backstage by 30 Nov. Stage effects 26.1 to 26.6 (WP26a to WP26d) finished 22 to 24 Dec, months before the plan; WP26e stays open for 26.7. The stores' milestone, due 25 Dec, is now forecast late.
   - 24 Dec (#1237; WP0): **each part of the browser tests may take 30 minutes, not 20.** They take 4 to 13, but a slow package server once used 17 before the tests began (S5, #1236).
   - 24 Dec (#1234; WP0): **the timed browser tests run on a machine of their own**, one at a time. The three-part split (#1233) had put them beside the stage's software drawing, and Tiles' arrow-key test failed its first try in both runs after it. Their limits are unchanged.
   - 24 Dec (#1233; WP0): **the browser tests run in three parts side by side.** One job had grown to 12 to 24 minutes. The required check is still `e2e`, and passes only when every part did. The kept files are now `playwright-results-1`, `-2` and `-3`.
