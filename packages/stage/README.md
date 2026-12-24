@@ -216,6 +216,7 @@ Measured on the owner's PC, 9 Nov 2026 (Edge, 640 × 360), in milliseconds a fra
 - **A model's colours.** Every surface is a plain, matt material, as in Alice. A model's colours and pictures show as its file means them: glTF's linear colour is turned to sRGB, and pictures are read without sRGB buffers, so their pixels reach the plain material as they are. Until 10 Nov 2026 both came out darker (the owner chose the fix from before and after pictures).
 - **Facing the camera.** A camera with no rotation and a model with no rotation both face +Z, so the camera sees the model's back. To face the camera, a model needs half a turn.
 - **Events.** Each fires once, at the change: two things start or stop touching, a watched pair comes within or goes beyond its distance, a watched object comes into or leaves the picture. Nothing fires for what was already so when listening or watching starts, and rewinding fires nothing. An object faded to nothing is out of the picture.
+- **Taking paint off.** `paint: null`, in a command or in `setObject`, is the model's own colours: a command blends back to them over its duration. White isn't the same: it whitens a model with plain colours (spec 17, "How a paint looks").
 - **Hashes.** What only the newer commands set (paint part-way through a blend, back paint, words, the lens, the sky) is in `stateHash` only once something sets it, so older scenes hash as they did.
 - **Budgets.** Spike 1.2 is waiting for its device runs, so nothing here is held to a budget yet.
 
