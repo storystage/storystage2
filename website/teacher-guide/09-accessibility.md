@@ -20,6 +20,15 @@ StoryStage is built to the Web Content Accessibility Guidelines (WCAG) 2.2 at le
 | **Light or dark** | **Settings**: Dark (the default), Light, or Match this device. |
 | **Two code editors** | Some learners find Blocks easier; others find Tiles' structure clearer. The school can set the default. |
 
+## Talk to type in a busy classroom
+
+The microphone picks up everyone nearby, so another child's words can end up in the box. To help:
+
+- **Talk close to the device,** in a quieter corner if there is one.
+- **Read the words before using them.** Learners can correct them like any typing. A request to the Prompter waits until the learner presses **Send**.
+
+What the microphone hears stays on the device and is deleted once it has been turned into words.
+
 ## Devices
 
 StoryStage needs a window at least 1024 pixels wide (an iPad held sideways, a laptop or a Chromebook). In a narrower window, it asks to turn the iPad or widen the window, rather than squashing the work.
