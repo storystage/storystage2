@@ -200,6 +200,23 @@ describe('filmCredits', () => {
     });
   });
 
+  it('links Alice 3’s licence for a model from an Alice Player export (decision 0095)', () => {
+    const cat = item({
+      id: id('class/Quadruped/cat'),
+      credit: 'Cat by Laura Paoletti, 2011, from Alice 3, Carnegie Mellon University',
+      licence: 'alice-gallery',
+      origin: 'imported',
+    });
+    const [block] = filmCredits(using(['class/Quadruped/cat']), (i) =>
+      i === cat.id ? cat : undefined,
+    );
+    expect(block!.lines[0]!.text).toContain(cat.credit);
+    expect(block!.lines[0]!.licence).toEqual({
+      name: 'Alice 3 licence',
+      url: 'https://github.com/TheAliceProject/alice3/blob/develop/License.txt',
+    });
+  });
+
   it('marks a model the class imported, from the file, and never groups it', () => {
     const imported: BackstageItem = {
       ...(item({

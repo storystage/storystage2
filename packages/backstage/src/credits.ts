@@ -51,6 +51,11 @@ export const LICENCE_LINKS: Readonly<Partial<Record<Licence, { name: string; url
   'CC-BY-SA-4.0': { name: 'CC BY-SA 4.0', url: 'https://creativecommons.org/licenses/by-sa/4.0/' },
   'CC-BY-NC-4.0': { name: 'CC BY-NC 4.0', url: 'https://creativecommons.org/licenses/by-nc/4.0/' },
   'VRM-PL-1.0': { name: 'VRM Public License 1.0', url: 'https://vrm.dev/licenses/1.0/' },
+  // Clause 5 is the gallery's: personal, non-commercial and academic use only (0095).
+  'alice-gallery': {
+    name: 'Alice 3 licence',
+    url: 'https://github.com/TheAliceProject/alice3/blob/develop/License.txt',
+  },
 };
 
 /**
@@ -81,7 +86,8 @@ export function creditsBySection(items: readonly Creditable[]): CreditSection[] 
 export const CHANGED = ', changed for StoryStage';
 
 /**
- * The licences that ask for credit: the CC BY licences and the VRM Public License. A film's
+ * The licences that ask for credit: the CC BY licences, the VRM Public License and Alice 3's
+ * (decision 0095). A film's
  * credits name and link these on a model's line, and leave CC0's and public domain's link off
  * (S2's #553; the list is kept here so a licence added later is added once).
  */
@@ -91,14 +97,14 @@ export const LICENCES_NAMED_IN_CREDIT: readonly Licence[] = [
   'CC-BY-SA-4.0',
   'CC-BY-NC-4.0',
   'VRM-PL-1.0',
+  'alice-gallery',
 ];
 
 /**
  * Those same licences ask that changes be indicated (CC BY 4.0, section 3(a)(1)(B); the VRM
- * Public License, section 4, when credit is required). Alice's gallery models say so too (0095);
- * their credit names Alice 3, and there's no page for its licence to link to.
+ * Public License, section 4, when credit is required), and decision 0095 has Alice's gallery models say so.
  */
-const SAYS_CHANGED: readonly Licence[] = [...LICENCES_NAMED_IN_CREDIT, 'alice-gallery'];
+const SAYS_CHANGED: readonly Licence[] = LICENCES_NAMED_IN_CREDIT;
 
 /**
  * The credit line to write into the manifest. The build changes every glTF model it ships
