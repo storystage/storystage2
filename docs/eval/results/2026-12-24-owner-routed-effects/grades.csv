@@ -1,0 +1,3 @@
+id,check,pass,reason
+effects-03,explain_mentions,true,"The reply says ""only three lights in a scene can shine,"" which includes the listed phrase ""only three""."
+effects-09,explain_mentions,true,The reply states the sun flare always shines from the top left corner.
