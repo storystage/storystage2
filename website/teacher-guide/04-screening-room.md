@@ -36,11 +36,12 @@ The Screening room has **notes**: pairs can watch each other's films and leave a
 
 ## Credits
 
-**Credits** shows what rolls at the end of the film. StoryStage's own part names the makers of the models, sounds and voices, and learners can't change it. Above and below it, they can add headings of their own, such as "Story and code" or "Thanks to", with names under each. It's all saved with the film.
+**Credits** shows what rolls at the end of the film. StoryStage's own part names the makers of the models, sounds and voices, and learners can't change it. Above and below it, they can add headings of their own, such as "Story and code" or "Thanks to", with names under each, one on each line. **Play the credits** shows how they'll look, without exporting. It's all saved with the film.
 
 **Full names need agreeing first.** Anyone who watches the film can read its credits, so a reminder beside the names says to use first names only, unless a teacher, parent or carer says full names are fine. StoryStage reminds learners but doesn't stop them, so:
 
 - tell the class what to use before they start: first names, or initials;
+- if you paste in a list of names, take the surnames out first;
 - if a film will be shared outside school and a learner wants their full name in it, agree that with their parent or carer first, as your school's consent arrangements say;
 - check the credits before a film leaves school, including the names of anyone thanked;
 - leave out anything that identifies a child in another way, such as a surname in the film's title.
@@ -64,7 +65,7 @@ In Chrome and Edge, once the film is made, StoryStage asks where to keep it: the
 
 ![The film is made: Choose a folder… for the film and its two caption files](../screenshots/export-folder.png)
 
-- **Names:** the title card and the credits can both show learners' names, so check both before sharing a film ([Credits](#credits)). Sharing a film outside school follows your school's consent arrangements.
+- **Names:** the title card and the credits can both show learners' names, so check both before sharing a film ([Credits](#credits)). For the title card, StoryStage suggests the names under the first heading that has any, if there are four or fewer. Learners can change it. Sharing a film outside school follows your school's consent arrangements.
 - **Licences can block public export.** If a film uses an imported model or sound with a non-commercial licence, or one marked "not sure", StoryStage allows it in class but blocks export for public sharing, and says why. [Backstage and licences](07-backstage-and-licences.md)
 
 ## Projection shows (Windows)
