@@ -386,11 +386,11 @@ describe('mayDistribute', () => {
     expect(nc.allowed).toBe(false);
     if (!nc.allowed) expect(nc.reason).toMatch(/Dragon/);
     expect(mayDistribute({ licence: 'not-sure', displayName: 'Robot' }).allowed).toBe(false);
-    // Decision 0095: Alice's own terms, so the film stays in school.
-    expect(mayDistribute({ licence: 'alice-gallery', displayName: 'Owl' })).toMatchObject({
-      allowed: false,
-      reason: expect.stringMatching(/Alice's gallery.*academic use/),
-    });
+  });
+
+  it('lets Alice’s gallery models leave the school, shipped or from a world (decision 0096)', () => {
+    for (const licence of ['alice-gallery', 'permission'] as const)
+      expect(mayDistribute({ licence, displayName: 'Owl' })).toEqual({ allowed: true });
   });
 });
 

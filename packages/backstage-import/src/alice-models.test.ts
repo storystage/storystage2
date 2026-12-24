@@ -40,8 +40,8 @@ describe('importAliceModels: a gallery model (decision 0095)', () => {
     expect(
       validateManifest({ manifestVersion: MANIFEST_VERSION, sounds: [], items: [item] }).ok,
     ).toBe(true);
-    // The film stays in school.
-    expect(mayDistribute(item)).toMatchObject({ allowed: false });
+    // The film can be shared, with the credit (decision 0096).
+    expect(mayDistribute(item)).toEqual({ allowed: true });
   });
 
   it('leaves a maker or a year the file doesn’t give out of the credit', async () => {

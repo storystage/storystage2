@@ -4,9 +4,9 @@
  * owner's choice of 4 Dec 2026, spec 19 section 4.2), so an Alice world opened with the packs finds
  * its models. `test-packs-cli.ts` writes them.
  *
- * **Converted models are subject to Carnegie Mellon's permission before distribution.** The packs
- * are for testing, privately: never in a public repository, a release, the shipped Backstage or a
- * shared link until CMU agrees in writing. This file holds only the plan, no model.
+ * **The packs stay private:** they're for testing, and hold models that don't ship (the weapons, and
+ * those in `HELD_BACK`), so never put them in a public repository, a release or a shared link. The
+ * shipped copies are `shipped.ts`'s (decision 0096). This file holds only the plan, no model.
  */
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

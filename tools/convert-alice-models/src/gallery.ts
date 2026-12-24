@@ -8,7 +8,8 @@
  * - the converter's `--list` report (`java/ConvertAliceModels.java`) gives the same for every
  *   model, from Alice's own jars, including the 95 StoryStage 1 has no source for.
  */
-import { aliceStoryClass } from '@storystage/backstage/alice-gallery';
+import { aliceStoryClass, isAliceWeapon } from '@storystage/backstage/alice-gallery';
+import { HELD_BACK } from './shipped.ts';
 
 export interface GalleryName {
   /** Alice's class folder, as the gallery shows it (`MarineMammal`). */
@@ -81,7 +82,15 @@ export function homeSection(pkg: string): GalleryModel['section'] {
   return 'cast';
 }
 
-const WAIT = 'Not yet: convert for testing only; ship only if CMU confirms (WP17.1)';
+/** Whether Alice's own model ships, in the audit's words (decision 0096; `shipped.ts`). */
+export function aliceVerdict(key: string): string {
+  if (isAliceWeapon(key)) return "Never ship: a weapon (the owner's rule of 21 Nov 2026)";
+  if (HELD_BACK[key]) return `Held back until the owner decides: ${HELD_BACK[key]} (0096)`;
+  const looks = Object.entries(HELD_BACK).filter(([k]) => k.startsWith(`${key}/`));
+  if (looks.length)
+    return `Ship, but for ${looks.map(([k, why]) => `${k.split('/')[2]}, held back until the owner decides: ${why}`).join('; ')} (0096)`;
+  return 'Ship, with its credit (0096)';
+}
 const NEVER = "Never ship: drawn from The Sims 2's art (WP17.7)";
 
 /**
@@ -122,8 +131,8 @@ export function galleryList(
       verdict: allSims
         ? NEVER
         : sims.length
-          ? `Never ship the Sims 2 variants (${sims.join(', ')}; WP17.7). Others: ${WAIT}`
-          : WAIT,
+          ? `Never ship the Sims 2 variants (${sims.join(', ')}; WP17.7). Others: ${aliceVerdict(key)}`
+          : aliceVerdict(key),
     };
   });
 }
