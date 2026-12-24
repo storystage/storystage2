@@ -98,6 +98,23 @@ describe('importAlicePlayerWorld', () => {
     expect(JSON.stringify(r.production)).not.toContain('Sam');
   });
 
+  it('uses somebody’s own model whatever its name is like', async () => {
+    for (const name of ['My  Robot', 'R'.repeat(90)]) {
+      const { scene, classes } = await prop('Robot');
+      const model = await aliceModel({
+        name,
+        parentClass: 'Prop',
+        creator: 'Sam',
+        variants: ['Robot'],
+      });
+      const r = await opened(
+        playerArchive({ scene, classes, entries: aliceModelEntries([model]) }),
+      );
+      expect(r.broughtModels).toHaveLength(1);
+      expect(Object.values(cast(r))).toEqual([r.broughtModels[0]!.id]);
+    }
+  });
+
   it('uses Backstage’s model where it has the same one, and the file’s for another look', async () => {
     const world = playerArchive(await prop('Boulder', { variants: ['BROWN', 'GRAY'] }));
     const models = new Map([
@@ -251,6 +268,23 @@ ${members}}`;
     expect(r.broughtModels).toMatchObject([{ origin: 'own', maker: 'Sam' }]);
     expect(r.report.swaps).toEqual([]);
   });
+
+  it.each(['', 'EA', 'Matt Kline'])(
+    'aren’t let in by a learner’s own beside one of the same name, made by "%s"',
+    async (creator) => {
+      const sam = await prop('Sofa', { creator: 'Sam' });
+      const other = await prop('Sofa', { creator });
+      const theirs = [...other.entries].map(
+        ([name, bytes]) => [name.replace('models/Sofa/', 'models/A/'), bytes] as const,
+      );
+      const r = await opened(
+        playerArchive({ ...sam, entries: new Map([...theirs, ...sam.entries]) }),
+        { models },
+      );
+      expect(r.broughtModels).toMatchObject([{ origin: 'own', maker: 'Sam' }]);
+      expect(Object.values(cast(r))).toEqual([r.broughtModels[0]!.id]);
+    },
+  );
 });
 
 describe('the world’s own sounds (decision 0095, point 5)', () => {

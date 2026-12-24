@@ -55,6 +55,11 @@ export interface AliceModelInput {
 
 /** Which of the world's models it is, as the world's code names it. */
 interface AliceName {
+  /**
+   * Its place in the list given, from 0. The key is made from the model's name as tidied here, so
+   * match on this and not on the key.
+   */
+  readonly from: number;
   /** `<gallery folder>/<name>`, such as `Biped/Alice`: `aliceModelsFrom`'s key. */
   readonly key: string;
   readonly variant: string;
@@ -175,10 +180,11 @@ export async function importAliceModels(
   const total = read.reduce((n, m) => n + Math.max(1, m.wanted.length), 0);
   let n = 0;
 
-  for (const { input, manifest, wanted } of read) {
+  for (const [from, { input, manifest, wanted }] of read.entries()) {
     if (!manifest || wanted.length === 0) {
       options.onModel?.(++n, total);
       leftOut.push({
+        from,
         key: manifest ? `${manifest.folder}/${manifest.name}` : '',
         variant: '',
         name: manifest ? sentence(aliceWords(manifest.name)) : 'A model',
@@ -195,7 +201,7 @@ export async function importAliceModels(
       options.onModel?.(++n, total);
       const look = wanted.length > 1 && variant !== 'DEFAULT' ? aliceWords(variant) : '';
       const name = line(look ? `${model}, ${look}` : model, 80);
-      const leave = (reason: string) => leftOut.push({ key, variant, name, reason });
+      const leave = (reason: string) => leftOut.push({ from, key, variant, name, reason });
       if (isElectronicArts(manifest.maker)) {
         leave(SIMS);
         continue;
@@ -249,6 +255,7 @@ export async function importAliceModels(
       taken.add(id);
       const alice: AliceRef = { key, variant };
       found.push({
+        from,
         key,
         variant,
         item: gallery ? { ...built.item, alice } : built.item,

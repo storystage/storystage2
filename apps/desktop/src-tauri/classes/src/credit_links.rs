@@ -11,13 +11,14 @@ use std::collections::BTreeSet;
 
 /// Each licence's deed, as `LICENCE_LINKS` in `packages/backstage/src/credits.ts` gives it. A test
 /// reads that file and keeps the two the same.
-pub const LICENCE_PAGES: [&str; 6] = [
+pub const LICENCE_PAGES: [&str; 7] = [
     "https://creativecommons.org/publicdomain/zero/1.0/",
     "https://creativecommons.org/licenses/by/3.0/",
     "https://creativecommons.org/licenses/by/4.0/",
     "https://creativecommons.org/licenses/by-sa/4.0/",
     "https://creativecommons.org/licenses/by-nc/4.0/",
     "https://vrm.dev/licenses/1.0/",
+    "https://github.com/TheAliceProject/alice3/blob/develop/License.txt",
 ];
 
 /// The voices' links not already in `LICENCE_PAGES`: Kokoro's Apache 2.0, as `VOICES_CREDIT`
