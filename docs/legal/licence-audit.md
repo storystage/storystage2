@@ -315,7 +315,7 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 144 | `Prop/CircusBleachers` | CircusBleachers | Prop | props or set | 4 | Ship, with its credit (0096) |
 | 145 | `Prop/CircusGround` | CircusGround | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 146 | `Prop/CircusPost` | CircusPost | Prop | props or set | 1 | Ship, with its credit (0096) |
-| 147 | `Prop/CircusPoster` | CircusPoster | Prop | props or set | 4 | Ship Adelaide’s. Esther’s, Gideon’s and Nicholas’s are held back until they have new artwork, as their sideshow acts could offend (the owner, 24 Dec 2026; 0096) |
+| 147 | `Prop/CircusPoster` | CircusPoster | Prop | props or set | 4 | Ship, with its credit (0096). Esther’s, Gideon’s and Nicholas’s have new pictures made from Alice’s own models, as their sideshow acts could offend (the owner, 24 Dec 2026) |
 | 148 | `Prop/CircusRing` | CircusRing | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 149 | `Prop/CircusTent` | CircusTent | Prop | props or set | 15 | Ship, with its credit (0096) |
 | 150 | `Prop/CircusTrampoline` | CircusTrampoline | Prop | props or set | 1 | Ship, with its credit (0096) |

@@ -21,13 +21,11 @@ import type { FinishedModel } from './finish.ts';
 /** The record of what Carnegie Mellon allowed, which every one of its models names. */
 export const CMU_PERMISSION = 'docs/legal/permissions/cmu-alice-models.md';
 
-const NEW_POSTER = 'its sideshow act waits for new artwork';
-
 /**
  * Left out until the owner decides (decision 0096), each with why: a gallery key, or a key and look.
- * The first six carry somebody else's mark, or Alice's own. The three posters wait for new artwork
- * (the owner, 24 Dec 2026). The rest belong to living religions and cultures, and wait for a check
- * that they're shown with respect.
+ * The first six carry somebody else's mark, or Alice's own. The rest belong to living religions
+ * and cultures, and wait for a check that they're shown with respect. (Three circus posters ship with
+ * new artwork, `repaint.ts`.)
  */
 export const HELD_BACK: Readonly<Record<string, string>> = {
   'Aircraft/Biplane/PLANE3': 'First World War German crosses',
@@ -36,9 +34,6 @@ export const HELD_BACK: Readonly<Record<string, string>> = {
   'Prop/WackAMole': 'its sign is a toy maker’s trade mark',
   'Biped/StuffedTiger': 'Alice’s name on its shirt',
   'Watercraft/PirateShip': 'Alice’s emblem on its sails',
-  'Prop/CircusPoster/ESTHER': NEW_POSTER,
-  'Prop/CircusPoster/GIDEON': NEW_POSTER,
-  'Prop/CircusPoster/NICHOLAS': NEW_POSTER,
   'Biped/MonkeyKing': 'cultural check',
   'Biped/Rakshasa': 'cultural check',
   'Biped/Curupira': 'cultural check',
