@@ -39,6 +39,23 @@ const storyType = (model: CharacterModel): TypeRef => ({
 const isStoryType = (t: TypeRef, model: CharacterModel): boolean =>
   t.kind === 'story' && t.name === typeOfClass(model.storyClass as ApiClass);
 
+/**
+ * The Story API class a learner's class extends, through any classes of the learner's between them
+ * ("Cat extends Quadruped", as an Alice world can have it), or `''`.
+ */
+export function storyClassOf(program: Program, type: TypeDecl): string {
+  const seen = new Set<TypeDecl>();
+  for (let t: TypeDecl | undefined = type; t && !seen.has(t);) {
+    seen.add(t);
+    const up: TypeRef = t.extends;
+    if (up.kind === 'story') return up.name;
+    t = up.kind === 'user' ? program.types.find((x) => x.id === up.type) : undefined;
+  }
+  return '';
+}
+const isOf = (program: Program, type: TypeDecl, model: CharacterModel): boolean =>
+  storyClassOf(program, type) === typeOfClass(model.storyClass as ApiClass);
+
 /** "Emperor penguin" → "EmperorPenguin": a model's name as a class's. */
 export function classNameFor(model: CharacterModel): string {
   const words = model.name.match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -64,7 +81,7 @@ export function classOf(
     if (f?.kind !== 'field' || f.type.kind !== 'user') continue;
     const type = (f.type as { readonly type: NodeId }).type;
     const cls = program.types.find((t) => t.id === type);
-    if (cls && isStoryType(cls.extends, model)) return cls;
+    if (cls && isOf(program, cls, model)) return cls;
   }
   const name = classNameFor(model);
   return (
@@ -72,7 +89,7 @@ export function classOf(
       (t) =>
         t.name.startsWith(name) &&
         /^\d*$/.test(t.name.slice(name.length)) &&
-        isStoryType(t.extends, model),
+        isOf(program, t, model),
     ) ?? null
   );
 }

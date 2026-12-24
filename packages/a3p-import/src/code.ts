@@ -39,7 +39,8 @@ import {
 import { word } from '@storystage/story-api/editing';
 import { listProp, nodeProp, nodesOf, textProp, type AliceNode } from './decode.ts';
 import { words, type ImportGap } from './gaps.ts';
-import { aliceClassOf, isLearnerMade, type WorldSetUp } from './world.ts';
+import { jointGetter, upperSnake } from './joints.ts';
+import { aliceClassOf, isLearnerMade, lineage, type WorldSetUp } from './world.ts';
 
 /** `SMovableTurnable.move`: Alice's member as the catalog's `alice` lists name it. */
 const memberOf = (declaringClass: string, name: string) =>
@@ -91,7 +92,8 @@ const ARITHMETIC: Readonly<
   TIMES: 'multiply',
   REAL_DIVIDE: 'divide',
   INTEGER_DIVIDE: 'divide',
-  REMAINDER: 'remainder',
+  REAL_REMAINDER: 'remainder',
+  INTEGER_REMAINDER: 'remainder',
 };
 const COMPARE: Readonly<
   Record<string, 'equal' | 'notEqual' | 'less' | 'lessOrEqual' | 'greater' | 'greaterOrEqual'>
@@ -150,11 +152,20 @@ export function buildProgram(aliceProgram: AliceNode, world: WorldSetUp): BuiltP
   const knownType = (t: AliceNode | null): TypeRef | null => {
     if (!t) return { kind: 'story', name: 'Thing' };
     if (t.type === 'NamedUserType') {
-      const id = ids.get(t);
-      if (id) return { kind: 'user', type: id };
+      // The class, or the nearest one it extends, that came across.
+      const known = lineage(t).find((c) => ids.has(c));
+      if (known) return { kind: 'user', type: ids.get(known)! };
       const cls = aliceClassOf(t);
       const api = cls && CLASS_MAP[cls];
       return { kind: 'story', name: api ? typeOfClass(api) : 'Thing' };
+    }
+    // A list of one of the world's own classes, or a list of those.
+    if (t.type === 'UserArrayType') {
+      let of = knownType(nodeProp(t, 'leafType'));
+      const count = t.props['dimensionCount'];
+      for (let i = 0; of && i < (typeof count === 'number' ? count : 1); i++)
+        of = { kind: 'array', of };
+      return of;
     }
     const name = t.java?.kind === 'type' ? t.java.name : '';
     if (name.startsWith('[')) {
@@ -315,8 +326,23 @@ export function buildProgram(aliceProgram: AliceNode, world: WorldSetUp): BuiltP
     details: {},
   });
 
-  /** "LeftFlap" as Alice's joint name, "LEFT_FLAP". */
-  const upperSnake = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
+  /** `getJointChain` with a whole tail or neck, on `target`. */
+  const chainCall = (target: Expression, chain: string): Expression => ({
+    id: mint(),
+    kind: 'functionCall',
+    target,
+    callee: { kind: 'story', name: 'getJointChain' },
+    args: { chain: { id: mint(), kind: 'enum', type: 'JointChain', value: chain } },
+    details: {},
+  });
+
+  /** A joint named in text, as Alice names those of a model the learner brought into it. */
+  const jointNamed = (e: AliceNode | null): string | null => {
+    if (e?.type === 'StringLiteral') return textProp(e, 'value');
+    // The Alice Player's file puts "u_" before the name.
+    if (e?.type === 'StringConcatenation') return jointNamed(nodeProp(e, 'rightOperand'));
+    return null;
+  };
 
   /** A colour Alice made from numbers, as the nearest of the Story API's colours. */
   const nearestColor = (e: AliceNode): Expression | null => {
@@ -424,17 +450,16 @@ export function buildProgram(aliceProgram: AliceNode, world: WorldSetUp): BuiltP
           if (id?.kind === 'field' && method.java.name === 'getJoint')
             return jointCall(on, id.name, skeletonFor(target));
           const chain = id?.kind === 'field' ? /TAIL|NECK/.exec(id.name)?.[0] : undefined;
-          if (chain)
-            return {
-              id: mint(),
-              kind: 'functionCall',
-              target: on,
-              callee: { kind: 'story', name: 'getJointChain' },
-              args: {
-                chain: { id: mint(), kind: 'enum', type: 'JointChain', value: chain.toLowerCase() },
-              },
-              details: {},
-            };
+          if (chain) return chainCall(on, chain.toLowerCase());
+          const named = method.java.name === 'getJoint' ? jointNamed(argument) : null;
+          if (named) return jointCall(on, named, skeletonFor(target));
+        }
+        // Alice's own: `getRightShoulder` is a method of its `SBiped`.
+        if (on && method?.java?.kind === 'method') {
+          const { declaringClass, name } = method.java;
+          const joint = jointGetter(declaringClass.replace(/^.*\./, ''), name);
+          if (joint?.kind === 'joint') return jointCall(on, joint.alice, joint.skeleton);
+          if (joint) return chainCall(on, joint.chain);
         }
         if (on && method?.type === 'UserMethod' && !ids.has(method)) {
           const name = textProp(method, 'name') ?? '';
@@ -489,9 +514,14 @@ export function buildProgram(aliceProgram: AliceNode, world: WorldSetUp): BuiltP
         const index = expression(nodeProp(e, 'index'));
         return array && index ? { id: mint(), kind: 'arrayItem', array, index } : null;
       }
-      case 'InstanceCreation':
-        // Alice's only value made with `new` that the Story API takes as a value: a colour.
+      case 'InstanceCreation': {
+        // Alice's `new Double(3)`, a whole number where any number goes, is the number.
+        const made = nodeProp(e, 'constructor')?.java;
+        if (made?.kind === 'constructor' && made.declaringClass === 'java.lang.Double')
+          return expression(nodeProp(listProp(e, 'requiredArguments')[0] ?? e, 'expression'));
+        // The only other value made with `new` that the Story API takes as a value: a colour.
         return nearestColor(e);
+      }
       case 'ArrayLength': {
         const array = expression(nodeProp(e, 'array'));
         return array ? { id: mint(), kind: 'arrayLength', array } : null;
@@ -894,13 +924,11 @@ export function buildProgram(aliceProgram: AliceNode, world: WorldSetUp): BuiltP
           initial: expression(nodeProp(f, 'initializer')),
         };
       });
-    const cls = aliceClassOf(t);
-    const api = cls && CLASS_MAP[cls];
     return {
       id: ids.get(t)!,
       kind: 'type',
       name: textProp(t, 'name') ?? 'Class',
-      extends: { kind: 'story', name: api ? typeOfClass(api) : 'Thing' },
+      extends: typeOf(nodeProp(t, 'superType')),
       fields,
       methods: (methodsOf.get(t) ?? []).map((m) =>
         methodDecl(m, ids.get(m)!, textProp(t, 'name') ?? 'a class'),

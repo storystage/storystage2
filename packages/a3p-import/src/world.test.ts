@@ -228,6 +228,22 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
   });
 });
 
+describe('models by the names Alice gives them', () => {
+  it('finds a marine mammal, and a model by its name in older Alice', () => {
+    const asked: string[] = [];
+    const [sea, prop] = [javaType('SSwimmer'), javaType('SProp')];
+    const seal = field('seal', sea, create(sea, resource('marinemammal', 'Seal')));
+    const saucer = field('saucer', prop, create(prop, resource('prop', 'UFOProp')));
+    importSetUp(world([camera, seal, saucer], []), {
+      findModel: (key) => {
+        asked.push(key);
+        return null;
+      },
+    });
+    expect(asked).toEqual(['MarineMammal/Seal', 'Aircraft/UFO']);
+  });
+});
+
 describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
   const setUp = [
     call(on(cat), 'SModel', 'setVehicle', on(ground)),
