@@ -193,8 +193,13 @@ describe('Study tasks (6.4)', () => {
     trace.run = NOT_YET;
     const user = userEvent.setup();
     await user.click(within(card).getByRole('button', { name: 'Check my step' }));
+    // It stays once it's said, so a slow start on a busy computer only takes longer.
     expect(
-      await within(card).findByText('Not quite yet. Rehearse it and watch what happens.'),
+      await within(card).findByText(
+        'Not quite yet. Rehearse it and watch what happens.',
+        {},
+        { timeout: 5_000 },
+      ),
     ).toBeTruthy();
     // A run that reaches T1's end state: Teddy by the tree, facing it, having said Hello.
     const { STUDY_TASKS } = await import('@storystage/study');
