@@ -15,7 +15,7 @@ import {
 } from '@storystage/backstage';
 import { licensedSound, SOUND_LICENCE_PROBLEMS, type SoundClip } from '@storystage/production';
 import { Button, Dialog, NeutralNote, RadioCards, Segmented, TextField } from '@storystage/ui';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { words, type WordKey } from '../strings.ts';
 
 /** What the learner has put in the licence's fields so far. */
@@ -98,7 +98,8 @@ const STAYS_IN_SCHOOL: readonly LicenceChoice[] = ['not-sure', 'CC BY-NC'];
 /**
  * The licence, its version for CC BY, the page and, where asked, who made it. `of` words it for a
  * model, as an Alice file can bring in (`AliceLicences`). `suggestedMaker` is a name the file gives:
- * a button puts it in, never the dialog itself, as it's often a pupil's own.
+ * a button puts it in the box, where it can be edited, and nothing else does: it's often a pupil's
+ * full name, which a school's credits shouldn't show (D's rule).
  */
 export function LicenceStep({
   of = 'sound',
@@ -111,6 +112,7 @@ export function LicenceStep({
   readonly value: LicenceFields;
   readonly onChange: (next: LicenceFields) => void;
 }) {
+  const helpId = useId();
   const set = (patch: Partial<LicenceFields>) => onChange({ ...value, ...patch });
   const { choice } = value;
   const byLicence = choice !== '' && BY.includes(choice);
@@ -165,10 +167,17 @@ export function LicenceStep({
         />
       )}
       {(byLicence || choice === 'CC0') && suggestedMaker && value.maker !== suggestedMaker && (
-        <div>
-          <Button variant="secondary" onPress={() => set({ maker: suggestedMaker })}>
+        <div className="sd-suggest">
+          <Button
+            variant="secondary"
+            aria-describedby={helpId}
+            onPress={() => set({ maker: suggestedMaker })}
+          >
             {words.t('alice.ask.useMaker', { maker: suggestedMaker })}
           </Button>
+          <p id={helpId} className="sd-note">
+            {words.t('alice.ask.useMakerHelp')}
+          </p>
         </div>
       )}
       {choice !== '' && STAYS_IN_SCHOOL.includes(choice) && (

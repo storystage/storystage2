@@ -64,11 +64,11 @@ export function AliceLicences({
       // Not by a stray click or Escape, which would lose every answer: Cancel does it.
       isDismissable={false}
       onOpenChange={(isOpen) => !isOpen && onCancel()}
-      title={words.t('alice.ask.title')}
+      title={words.plural('alice.ask.title', asks.length)}
       icon="edit_note"
       width={680}
     >
-      <p className="al-summary">{words.t('alice.ask.intro')}</p>
+      <p className="al-summary">{words.plural('alice.ask.intro', asks.length)}</p>
       <ul className="al-asks" ref={list}>
         {asks.map((ask, at) => {
           const value = fields[at] ?? NO_LICENCE;

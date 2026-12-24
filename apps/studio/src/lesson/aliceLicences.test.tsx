@@ -63,6 +63,14 @@ describe('Where did these come from? (decision 0095)', () => {
     expect(screen.queryByText('Cat')).toBeNull();
   });
 
+  it('says “this” when there’s only one', () => {
+    const p = world();
+    const asks = asksOf(p, []);
+    render(<AliceLicences production={p} asks={asks} onDone={() => {}} onCancel={() => {}} />);
+    expect(screen.getByRole('dialog', { name: 'Where did this come from?' })).toBeTruthy();
+    expect(screen.getByText(/^This was added to the Alice world/)).toBeTruthy();
+  });
+
   it('answers everything left with one press, and keeps what was answered', async () => {
     const { onDone } = ask();
     await userEvent.click(screen.getByRole('radio', { name: /Made it myself/ }));
@@ -102,19 +110,25 @@ describe('Where did these come from? (decision 0095)', () => {
 
   it('shows who Alice says made a model, and puts the name in only when pressed', async () => {
     const { onDone } = ask();
-    expect(screen.getByText('Alice says it was made by Pip.')).toBeTruthy();
+    expect(screen.getByText('The Alice file says Pip made it.')).toBeTruthy();
     await userEvent.click(screen.getByRole('radio', { name: /^CC BY Free/ }));
     const maker = screen.getByRole<HTMLInputElement>('textbox', { name: /Who made it/ });
     expect(maker.value).toBe('');
-    await press('Use the name Pip');
+    const use = screen.getByRole('button', { name: 'Use the name Pip' });
+    expect(document.getElementById(use.getAttribute('aria-describedby')!)!.textContent).toContain(
+      'use only their first name',
+    );
+    await userEvent.click(use);
     expect(maker.value).toBe('Pip');
+    // Editable: a pupil's full name can be cut to a first name.
+    await userEvent.type(maker, 'pa');
     await userEvent.type(
       screen.getByRole('textbox', { name: /Where is it from/ }),
       'https://example.org/rocket',
     );
     await press('Not sure about the rest');
     await press('Open the film');
-    expect(film(onDone).models[0]!.item.credit).toContain('Rocket by Pip, CC BY 4.0');
+    expect(film(onDone).models[0]!.item.credit).toContain('Rocket by Pippa, CC BY 4.0');
   });
 
   it('isn’t closed by Escape, which would lose the answers; Cancel closes it', async () => {
@@ -139,14 +153,14 @@ describe('the report’s lists of what came in (decision 0095)', () => {
         onClose={() => {}}
       />,
     );
-    const models = screen.getByRole('region', { name: 'Models that came in (2)' });
+    const models = screen.getByRole('region', { name: 'Models that came across (2)' });
     expect(
       within(models)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual(['Rocket', 'Cat']);
-    expect(screen.getByRole('region', { name: 'Sounds that came in (1)' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Sounds that came across (1)' })).toBeTruthy();
     rerender(<AliceReport title="Moon walk" report={report} onClose={() => {}} />);
-    expect(screen.queryByText(/came in/)).toBeNull();
+    expect(screen.queryByText(/that came across/)).toBeNull();
   });
 });
