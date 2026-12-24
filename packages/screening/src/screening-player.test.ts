@@ -163,6 +163,28 @@ describe('ScreeningPlayer', () => {
     expect(player.state.time).toBe(timeline.length);
   });
 
+  it('draws one frame at a time, so a slow frame never takes the bar back from the end', async () => {
+    // The page asks for a frame on every animation frame; one still drawing when the next comes
+    // (a slow CI runner, S1's flake of 23 Dec) once wrote its older time over the film's end.
+    await settle();
+    const { player, after } = setup();
+    const timeline = (await player.prepare())!;
+    const times: number[] = [];
+    player.subscribe(() => times.push(player.state.time));
+    await player.play();
+    for (let i = 0; i < 400 && player.state.playing; i++) {
+      // Two frames asked for before either is drawn, as when one is slow.
+      const first = after(50);
+      await player.tick();
+      await first;
+      await settle();
+    }
+    await settle();
+    expect(player.state.playing).toBe(false);
+    expect(player.state.time).toBe(timeline.length);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+
   it("says at once when the film can't be played, from measuring", async () => {
     await settle();
     const w = workers();
