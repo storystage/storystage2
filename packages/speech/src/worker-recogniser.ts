@@ -31,6 +31,16 @@ export interface WhisperWorkerOptions {
   readonly fallback?: boolean;
 }
 
+/**
+ * How the apps hear each take (spec 06 section 1.2; the owner's choice of 24 Dec 2026, confirmed on
+ * the Chromebook): whisper's window sized to the take, never under 10 s, with its fallback on. A
+ * whisper.js that can't size its window (one built before WHISPER_AUDIO_CTX=1) keeps its 30 s.
+ */
+export const APP_HEARING = { fitWindow: true, windowFloor: 10 } as const satisfies Pick<
+  WhisperWorkerOptions,
+  'fitWindow' | 'windowFloor'
+>;
+
 const defaultWorker = (): WorkerLike =>
   new Worker(new URL('./whisper-worker.ts', import.meta.url)) as unknown as WorkerLike;
 

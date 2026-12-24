@@ -38,7 +38,8 @@ jobs:
           path: ${{ runner.temp }}/whisper-work
           key: speech-whisper-${{ hashFiles('packages/speech/scripts/*.sh') }}
       - name: Build whisper.cpp
-        run: bash packages/speech/scripts/build-whisper.sh "$RUNNER_TEMP/whisper-work" packages/speech/browser/harness/public
+        # As the Whisper workflow builds the apps' whisper.js: able to size its window (spec 06, 1.2).
+        run: WHISPER_AUDIO_CTX=1 bash packages/speech/scripts/build-whisper.sh "$RUNNER_TEMP/whisper-work" packages/speech/browser/harness/public
       # The window trial (S7): the apps' build with set_audio_ctx, to size whisper's window to each
       # take. Only when the workflow is started by hand, which also runs the trial below.
       - name: Build the trial whisper (a window sized to the take), when started by hand
