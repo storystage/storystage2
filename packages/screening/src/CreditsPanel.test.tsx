@@ -132,6 +132,14 @@ describe('CreditsPanel: the learners’ own credits', () => {
     expect(document.activeElement).toBe(add);
   });
 
+  it('stops saying a heading was removed once undo brings it back', async () => {
+    const t = setup(FILM);
+    await userEvent.click(screen.getAllByRole('button', { name: /^Remove / })[0]!);
+    expect(screen.getByText('Removed.')).toBeTruthy();
+    t.undo();
+    expect(screen.queryByText('Removed.')).toBeNull();
+  });
+
   it('keeps the first-names reminder beside every list of names, and tied to it', () => {
     setup({ ...FILM, below: [{ heading: 'Thanks to', names: [] }] });
     const names = screen.getAllByRole('textbox', { name: 'Names, one on each line' });
@@ -162,7 +170,7 @@ describe('CreditsPanel: the credits the film must have', () => {
     const must = screen.getByRole('region', { name: 'StoryStage’s credits' });
     expect(within(must).getByText(/You can’t change them/)).toBeTruthy();
     expect(within(must).getByText('Robot by our class · Imported')).toBeTruthy();
-    expect(within(must).getByText('CC BY 4.0')).toBeTruthy();
+    expect(within(must).getByText('creativecommons.org/licenses/by/4.0')).toBeTruthy();
     expect(within(must).queryByRole('textbox')).toBeNull();
     expect(within(must).queryByRole('button')).toBeNull();
   });

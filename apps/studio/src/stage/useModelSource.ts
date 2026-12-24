@@ -79,6 +79,11 @@ export interface ModelSourceHandle {
    * every model's, then every shelf sound's. Empty until it opens; a class's models aren't in it.
    */
   readonly credits: ShippedCredits;
+  /**
+   * The shipped Backstage is still opening, so a film's models may not be found yet: the credits
+   * wait for it (WP11.8). Over once it's open, or can't be.
+   */
+  readonly opening?: boolean;
 }
 
 /** Every shipped model's credit by section, then every shelf sound's by kind. */
@@ -129,6 +134,7 @@ export function useModelSource(
   const [catalogue, setCatalogue] = useState<readonly BackstageItem[]>(NO_ITEMS);
   const [shelf, setShelf] = useState<readonly ShelfSound[]>(NO_SOUNDS);
   const [credits, setCredits] = useState<ShippedCredits>(NO_CREDITS);
+  const [opening, setOpening] = useState(() => host.backstageFolder !== '');
   // Shelf sounds' files, in the order they were last asked for: `size` once read.
   const shelfFiles = useRef(
     new Map<string, { readonly read: Promise<Uint8Array | null>; size: number }>(),
@@ -155,9 +161,12 @@ export function useModelSource(
         listCatalogue();
         setShelf(b.sounds.length > 0 ? b.sounds : NO_SOUNDS);
         setCredits({ models: b.credits(), sounds: b.soundCredits() });
+        setOpening(false);
       },
       // Missing or damaged: stand-ins show, and the rough cut still plays.
-      () => undefined,
+      () => {
+        if (live) setOpening(false);
+      },
     );
     return () => {
       live = false;
@@ -315,7 +324,7 @@ export function useModelSource(
     [checkFilm, fetch, shelfKept],
   );
   return useMemo(
-    () => ({ ...handle, refused, catalogue, shelf, credits }),
-    [handle, refused, catalogue, shelf, credits],
+    () => ({ ...handle, refused, catalogue, shelf, credits, opening }),
+    [handle, refused, catalogue, shelf, credits, opening],
   );
 }

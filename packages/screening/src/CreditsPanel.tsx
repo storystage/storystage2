@@ -1,4 +1,4 @@
-import type { CreditBlock } from '@storystage/export';
+import { licenceAddress, type CreditBlock } from '@storystage/export';
 import { TEXT_LIMITS, type CreditSection, type FilmOwnCredits } from '@storystage/production';
 import { Button, NeutralNote, TextField } from '@storystage/ui';
 import { useEffect, useRef, useState } from 'react';
@@ -57,7 +57,9 @@ export function CreditsPanel(props: CreditsPanelProps) {
   const focus = useRef<Focus | null>(null);
   // The heading last worked in, so an undo that takes it away doesn't lose a keyboard's place.
   const last = useRef<{ readonly place: CreditPlace; readonly element: HTMLElement } | null>(null);
-  const [said, setSaid] = useState('');
+  // What the last change did, said while the credits are as it left them: an undo clears it.
+  const [did, setDid] = useState<{ words: string; to: FilmOwnCredits } | null>(null);
+  const said = did && did.to === credits ? did.words : '';
   // What the last typing or paste left out, said beside its box until the next change.
   const [cut, setCut] = useState<{ place: CreditPlace; at: number; words: string } | null>(null);
   useEffect(() => {
@@ -87,23 +89,27 @@ export function CreditsPanel(props: CreditsPanelProps) {
       credits={credits}
       readOnly={readOnly}
       onDone={props.onDone}
-      cut={cut?.place === place ? cut : null}
+      cut={said !== '' && cut?.place === place ? cut : null}
       onWrite={(next, step, cutWords = '') => {
-        setSaid(cutWords);
+        setDid({ words: cutWords, to: next });
         setCut(cutWords === '' ? null : { place, at: step.at, words: cutWords });
         props.onChange(next, { label: step.label, key: step.key });
       }}
       onAdd={() => {
         focus.current = { place, at: credits[place].length, on: 'heading' };
-        setSaid('');
+        setDid(null);
         setCut(null);
         props.onChange(addSection(credits, place), { label: words.t('credits.step.add') });
       }}
       onMove={(at, by) => {
         focus.current = { place, at: at + by, on: by < 0 ? 'up' : 'down' };
         setCut(null);
-        setSaid(words.t('credits.moved', { n: at + by + 1, count: credits[place].length }));
-        props.onChange(moveSection(credits, place, at, by), {
+        const next = moveSection(credits, place, at, by);
+        setDid({
+          words: words.t('credits.moved', { n: at + by + 1, count: credits[place].length }),
+          to: next,
+        });
+        props.onChange(next, {
           label: words.t('credits.step.move'),
         });
       }}
@@ -111,8 +117,9 @@ export function CreditsPanel(props: CreditsPanelProps) {
         const left = credits[place].length - 1;
         focus.current = { place, at: Math.min(at, left - 1), on: 'heading' };
         setCut(null);
-        setSaid(words.t('credits.removed'));
-        props.onChange(removeSection(credits, place, at), {
+        const next = removeSection(credits, place, at);
+        setDid({ words: words.t('credits.removed'), to: next });
+        props.onChange(next, {
           label: words.t('credits.step.remove'),
         });
       }}
@@ -181,7 +188,9 @@ function Mandatory({ mandatory }: { mandatory: MandatoryCredits }) {
               // Two models can have the same words; the order never changes under a learner's hands.
               <dd key={i}>
                 {line.imported ? words.t('credits.imported', { line: line.text }) : line.text}
-                {line.licence && <span className="sr-credits-licence">{line.licence.name}</span>}
+                {line.licence && (
+                  <span className="sr-credits-licence">{licenceAddress(line.licence)}</span>
+                )}
               </dd>
             ))}
           </div>

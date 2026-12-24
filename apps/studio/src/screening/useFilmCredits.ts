@@ -131,7 +131,8 @@ export function useFilmCredits(options: FilmCreditsOptions): MandatoryCredits {
     if (failed) return { kind: 'failed' };
     if (film?.end.kind === 'error') return { kind: 'stops' };
     if (film?.end.kind === 'fault') return { kind: 'failed' };
-    if (!film || !known) return { kind: 'working' };
+    // Until Backstage has opened, its models and sounds would be missing from the list.
+    if (!film || !known || models.opening) return { kind: 'working' };
     const facts = {
       ...heardIn(production, film),
       voiced: known.is,

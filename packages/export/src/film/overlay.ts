@@ -88,6 +88,10 @@ function wrapWords(
 const shown = (c: Caption): CaptionText =>
   c.thoughtFrom === undefined ? { text: c.text } : { text: c.text, thoughtFrom: c.thoughtFrom };
 
+/** A licence's address as the roll shows it, under its line. */
+export const licenceAddress = (licence: { readonly url: string }): string =>
+  licence.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+
 /** The credits as rows, top to bottom. */
 function rows(blocks: readonly CreditBlock[]): Row[] {
   const out: Row[] = [];
@@ -101,7 +105,7 @@ function rows(blocks: readonly CreditBlock[]): Row[] {
       if (line.licence)
         out.push({
           kind: 'licence',
-          text: line.licence.url.replace(/^https?:\/\//, '').replace(/\/$/, ''),
+          text: licenceAddress(line.licence),
         });
     }
   });

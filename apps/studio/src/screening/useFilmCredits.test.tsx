@@ -29,6 +29,7 @@ const timeline: Timeline = {
   missing: [],
 };
 const models = { item: () => undefined, shelf: [] } as unknown as ModelSourceHandle;
+const OPENING: ModelSourceHandle = { ...models, opening: true };
 
 /** Voices whose lines are made by hand, and whose `prepare` ends only with `finish`. */
 function handVoices(made: string[] = []) {
@@ -49,14 +50,14 @@ function handVoices(made: string[] = []) {
   return { voices, prepare, make, finish: () => act(async () => finish()) };
 }
 
-function setup(first: FilmVoices | undefined) {
+function setup(first: FilmVoices | undefined, opening = false) {
   const { result, rerender } = renderHook(
-    ({ voices }: { voices: FilmVoices | undefined }) =>
+    ({ voices, opening }: { voices: FilmVoices | undefined; opening: boolean }) =>
       useFilmCredits({
         production: film,
         timeline,
         failed: false,
-        models,
+        models: opening ? OPENING : models,
         voices,
         makeStage: () => Promise.reject(new Error('Not needed.')),
         startWorker: () => {
@@ -65,16 +66,24 @@ function setup(first: FilmVoices | undefined) {
         seed: 1,
         busy: false,
       }),
-    { initialProps: { voices: first } },
+    { initialProps: { voices: first, opening } },
   );
   const now = () => {
     const c = result.current;
     return c.kind === 'ready' ? c.blocks.map((b) => b.heading) : c.kind;
   };
-  return { now, give: (voices: FilmVoices) => rerender({ voices }) };
+  return { now, give: (voices: FilmVoices) => rerender({ voices, opening: false }) };
 }
 
 describe('useFilmCredits: the voices (S1)', () => {
+  it('is still finding out while Backstage opens, whose models it would leave out', () => {
+    const v = handVoices(['Hello.']);
+    const t = setup(v.voices, true);
+    expect(t.now()).toBe('working');
+    t.give(v.voices);
+    expect(t.now()).toEqual(['Voices']);
+  });
+
   it('goes back to finding out when the voices load after the film, never a short list', async () => {
     const v = handVoices();
     const t = setup(undefined);
