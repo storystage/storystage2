@@ -69,7 +69,14 @@ The grounds, skies and lighting are built into the stage (`packages/stage/src/ba
     - It uses mipmaps and anisotropic filtering, up to 8 or the device's limit, so distant ground doesn't shimmer.
     - `load()` and `preload` wait for the texture, so the first frame is the same every time.
     - **A missing item is normal and isn't reported.** An item that's found but fails to load falls back to the colour and is reported as `{ kind: 'backdrop', id }`, so a broken Backstage shows.
-    - **`paint` keeps the colours:** painting a model "grass" tints it, it doesn't texture it.
+    - **`paint` keeps the colours:** painting a model "grass" uses that ground's colour, it doesn't texture it.
+
+**How a paint looks** (`packages/stage/src/paint.ts`; the owner's choice from picture sheets, 24 December 2026):
+1. **A surface with a picture is tinted**, as in Alice: the picture times the paint. White leaves it as it was made.
+2. **A model with plain colours keeps its light and dark parts.** Its main colour becomes the paint, darker parts take a darker paint, and lighter parts go towards white. So a barn painted blue has blue walls, white trim and dark windows. A tint would be nearly black (red on a green tree), and one flat colour would lose eyes, windows and markings.
+3. **The main colour** is the one covering the most of the model. Where others cover at least three quarters as much, it's the lightest of them: the rocket is white, though its red fins have a little more surface.
+4. **White paints a plain-coloured model white.** It doesn't bring back its own colours, as Alice's white does, so the Alice import leaves white out of a set-up (spec 19).
+5. **A model with both** counts its pictures as white when finding the main colour.
 
 **Picture skies** (the owner's choice, 10 Nov 2026: a few new picture skies, with the 20 template skies staying colours, because code sets the atmosphere colour and fog fades to it):
 
