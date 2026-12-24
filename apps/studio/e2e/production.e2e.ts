@@ -1,7 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { exampleProduction } from '@storystage/production';
-import { blocklyKey, flyoutBlock, flyoutScrolledTo, focusedOn, paletteTab } from './parity/ways.ts';
+import {
+  blocklyKey,
+  blocksFocusBlock,
+  flyoutBlock,
+  flyoutScrolledTo,
+  focusedOn,
+  paletteTab,
+} from './parity/ways.ts';
 
 // The Production stage's Code editor with the real Blocks editor (Blockly), in a browser
 // (docs/spec/07-ux.md section 7.3; 14-editors.md section 3i): the example production's scene 1,
@@ -569,6 +576,50 @@ test('the Blocks editor by keyboard alone: add, answer, move and delete, each sa
   await expect(undoButton(page)).toHaveText(/^Undo: Delete the scene wait /);
   await expect(said).toHaveText(/^Delete the scene wait /);
   await expect(says).toHaveCount(1);
+});
+
+test('a block keeps the focus when Enter puts it down before the next frame', async ({ page }) => {
+  // Blockly shows where a moving block will join, and a frame later puts that mark on top of the
+  // others there. Put down by then, the block is moved in the page with them, which takes its
+  // focus: on a slow device, or for someone quick. Here the frames wait until after Enter.
+  await page.addInitScript(() => {
+    const w = window as unknown as { holdFrames: boolean; letFramesGo: () => void };
+    const next = window.requestAnimationFrame.bind(window);
+    let held: FrameRequestCallback[] = [];
+    w.holdFrames = false;
+    window.requestAnimationFrame = (f) => (w.holdFrames ? held.push(f) : next(f));
+    w.letFramesGo = () => {
+      w.holdFrames = false;
+      const all = held;
+      held = [];
+      next((t) => all.forEach((f) => f(t)));
+    };
+  });
+  const hold = () =>
+    page.evaluate(() => void ((window as unknown as { holdFrames: boolean }).holdFrames = true));
+  const letGo = () =>
+    page.evaluate(() => (window as unknown as { letFramesGo: () => void }).letFramesGo());
+  await openCode(page);
+  // A copy of the say under it, so there's a block to move past. Pasted, it has the focus.
+  const say = main.body[0]!.id;
+  await blocksFocusBlock(page, say);
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(page.locator('.pr-workspace .ss_story_say')).toHaveCount(2);
+  await expect.poll(() => focusedOn(page)).toContain('ss_story_say');
+  await expect.poll(() => focusedOn(page)).not.toContain(say);
+  const id = (await focusedOn(page)).split(' | ').at(-1)!;
+  for (const arrow of ['ArrowUp', 'ArrowDown', 'ArrowUp']) {
+    await blocklyKey(page, 'm');
+    await expect(page.locator('.pr-workspace .blocklyDragging').first()).toBeAttached();
+    await hold();
+    await page.keyboard.press(arrow);
+    await page.keyboard.press('Enter');
+    await letGo();
+    // Past the frame, and what Blockly and the editor do on timers after it.
+    await page.waitForTimeout(500);
+    expect(await focusedOn(page), arrow).toContain(id);
+  }
 });
 
 test('axe finds no serious issues with the Code editor open', async ({ page }) => {
