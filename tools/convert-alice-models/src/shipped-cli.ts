@@ -11,7 +11,7 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { FinishedModel } from './finish.ts';
-import { NEW_ART, repaint } from './repaint.ts';
+import { NEW_ART, refuseOldArt, repaint } from './repaint.ts';
 import { planShipped } from './shipped.ts';
 
 const [from, to] = process.argv.slice(2);
@@ -49,10 +49,12 @@ for (const [generated, file] of files) {
   await mkdir(dirname(path), { recursive: true });
   const glb = await readFile(join(from, file));
   const picture = art.get(generated);
-  await writeFile(
-    path,
-    picture ? await repaint(glb, await readFile(join(to, 'originals/alice', picture))) : glb,
-  );
+  const out = picture
+    ? await repaint(glb, await readFile(join(to, 'originals/alice', picture)))
+    : glb;
+  // Only the posters, by their folder: reading all 878 again would be slow.
+  if (generated.includes('circus-poster')) await refuseOldArt(generated, out);
+  await writeFile(path, out);
 }
 console.log(`${items.length} looks of ${new Set(items.map((i) => i.alice.key)).size} models.`);
 for (const h of held) console.log(`Held back: ${h.alice.key}/${h.alice.variant}: ${h.why}.`);

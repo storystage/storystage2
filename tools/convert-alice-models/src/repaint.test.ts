@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { Document, WebIO } from '@gltf-transform/core';
 import { describe, expect, it } from 'vitest';
 import { ALICE_GALLERY } from '@storystage/backstage/alice-gallery';
-import { NEW_ART, repaint } from './repaint.ts';
+import { NEW_ART, OLD_ART, refuseOldArt, repaint } from './repaint.ts';
 import { heldBack } from './shipped.ts';
 
 /** A model with this many pictures. */
@@ -28,6 +29,19 @@ describe('repaint', () => {
   it('refuses a model with no picture, or with several', async () => {
     for (const n of [0, 2])
       await expect(repaint(await model(n), new Uint8Array([1]))).rejects.toThrow(/one picture/);
+  });
+
+  it('refuses an original picture, under any name, and takes the new one', async () => {
+    const old = new Set([
+      createHash('sha256')
+        .update(new Uint8Array([1, 2, 3]))
+        .digest('hex'),
+    ]);
+    const original = await model(1);
+    await expect(refuseOldArt('Prop/Anything', original, old)).rejects.toThrow(/original picture/);
+    const repainted = await repaint(original, new Uint8Array([9, 8, 7, 6]));
+    await expect(refuseOldArt('Prop/Anything', repainted, old)).resolves.toBeUndefined();
+    expect(OLD_ART.size).toBe(Object.keys(NEW_ART).length);
   });
 
   it('has new artwork only for looks that ship', () => {
