@@ -34,13 +34,15 @@ export interface A3wImportOptions extends ImportOptions {
 
 /**
  * Which of the file's models, and which look of it, the code means by a class and variant. Never one
- * of The Sims 2's, so none is ever unpacked (decision 0095, point 3).
+ * of The Sims 2's, so none is ever unpacked (decision 0095, point 3). With one of theirs beside a
+ * learner's of the same name, the file doesn't say which is meant, so neither is used and the
+ * object gets Backstage's closest (S1's and S4's reviews of #1270).
  */
 function modelFor(file: A3wFile, key: string, variant: string) {
   const name = key.slice(key.indexOf('/') + 1);
-  const gallery = file.models.find(
-    (m) => m.name === name && m.variants.includes(variant) && !isSims2Model(m, variant),
-  );
+  const named = file.models.filter((m) => m.name === name);
+  if (named.some((m) => isSims2Model(m, variant))) return null;
+  const gallery = named.find((m) => m.variants.includes(variant));
   if (gallery) return { model: gallery, look: variant };
   // A learner's own model has a class for each look, called after it: `RobotResource.DEFAULT`.
   const own = file.models.find((m) => m.variants.includes(name) && !isSims2Model(m, name));

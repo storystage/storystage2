@@ -270,7 +270,7 @@ ${members}}`;
   });
 
   it.each(['', 'EA', 'Matt Kline'])(
-    'aren’t let in by a learner’s own beside one of the same name, made by "%s"',
+    'aren’t let in by a learner’s own of the same name, beside one made by "%s"',
     async (creator) => {
       const sam = await prop('Sofa', { creator: 'Sam' });
       const other = await prop('Sofa', { creator });
@@ -281,8 +281,9 @@ ${members}}`;
         playerArchive({ ...sam, entries: new Map([...theirs, ...sam.entries]) }),
         { models },
       );
-      expect(r.broughtModels).toMatchObject([{ origin: 'own', maker: 'Sam' }]);
-      expect(Object.values(cast(r))).toEqual([r.broughtModels[0]!.id]);
+      expect(r.broughtModels).toEqual([]);
+      expect(Object.values(cast(r))).toEqual([sofa.id]);
+      expect(r.report.swaps).toEqual([{ what: 'sofa', model: 'Sofa' }]);
     },
   );
 });

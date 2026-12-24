@@ -82,6 +82,7 @@ export interface AliceSound {
   readonly id: string;
   /** Alice's name for it. */
   readonly name: string;
+  /** The parts of one file share this array: the studio asks about each file once by it (S5). */
   readonly bytes: Uint8Array;
   /** The part the world plays, in seconds: `stop` is null for the end. */
   readonly start: number;
