@@ -4,6 +4,7 @@
  * complete before anybody answers; `withAnswers` changes them all at once, before it opens.
  * Models from Alice's own gallery have Alice's licence, which nobody is asked about.
  */
+import type { BroughtModel } from '@storystage/a3p-import';
 import type { LicenceAnswers } from '@storystage/backstage';
 import { LICENCE_PROBLEMS, withModelLicence } from '@storystage/backstage-import/worker-client';
 import { SOUND_LICENCE_PROBLEMS, withSoundLicence, type Production } from '@storystage/production';
@@ -20,16 +21,8 @@ export interface AliceAsk {
   readonly maker?: string;
 }
 
-/** A model the import brought in, as its result lists them. */
-export interface AliceModelIn {
-  readonly id: string;
-  readonly name: string;
-  readonly origin: 'gallery' | 'own';
-  readonly maker?: string;
-}
-
 /** What to ask about in a film an Alice file made: the learner's own models, then its sounds. */
-export function asksOf(p: Production, models: readonly AliceModelIn[]): readonly AliceAsk[] {
+export function asksOf(p: Production, models: readonly BroughtModel[]): readonly AliceAsk[] {
   return [
     ...models
       .filter((m) => m.origin === 'own')

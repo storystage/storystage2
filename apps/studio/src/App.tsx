@@ -23,6 +23,9 @@ import { Button, NeutralNote, ThemeRoot, type Mode } from '@storystage/ui';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
 import type { ImportReport } from '@storystage/a3p-import';
+import { asksOf, type AliceAsk } from './lesson/aliceAsk.ts';
+import { AliceLicences } from './lesson/AliceLicences.tsx';
+import { AliceOpening, type AliceProgress } from './lesson/AliceOpening.tsx';
 import { AliceReport } from './lesson/AliceReport.tsx';
 import { aliceModelSource, startAliceWorker, usedModelIds } from './lesson/aliceWorker.ts';
 import { FilmMenu, type FilmAction } from './lesson/FilmMenu.tsx';
@@ -167,6 +170,27 @@ const folderProblem = (error: unknown) =>
   codeOf(error) === 'full' ? words.t('lesson.folderFull') : words.t('lesson.folderProblem');
 
 /** A film as opened, with its kept sounds' names when the folder gave them (S4's #711). */
+/** An Alice world as it came in, ready to open as a film. */
+interface AliceWorld {
+  readonly production: Production;
+  readonly files: ProductionFiles;
+  readonly report: ImportReport;
+  /** The names of the models that came with it. */
+  readonly models: readonly string[];
+}
+
+/** Opening an Alice world, one dialog at a time: it's coming in, then the licences, then the report. */
+type AliceStep =
+  | { readonly kind: 'opening'; readonly progress: AliceProgress; readonly stop: () => void }
+  | { readonly kind: 'asking'; readonly world: AliceWorld; readonly asks: readonly AliceAsk[] }
+  | {
+      readonly kind: 'report';
+      readonly title: string;
+      readonly report: ImportReport;
+      readonly models: readonly string[];
+      readonly sounds: readonly string[];
+    };
+
 type OpenedFilm = OpenedProduction & { readonly soundNames?: ReadonlyMap<string, string> };
 
 /** A film the folder couldn't read opens as broken, with S4's words for why. */
@@ -321,7 +345,7 @@ export function App({
   // A block for the Code editor to open at (Screening's Fix), until the learner leaves the tab.
   const [reveal, setReveal] = useState<{ node: NodeId; n: number } | null>(null);
   // What came across from the Alice world just opened, until it's read and closed.
-  const [alice, setAlice] = useState<{ title: string; report: ImportReport } | null>(null);
+  const [aliceStep, setAliceStep] = useState<AliceStep | null>(null);
   const aliceInput = useRef<HTMLInputElement>(null);
   const editors = useEditorHost(studio.session, setSaid, host.policy.editor.locked);
   // The frames Rehearse has played since they last changed (07-ux 2.3), for this session only.
@@ -549,34 +573,77 @@ export function App({
   /**
    * An .a3p or .a3w the learner picked: imported in S6's worker, then opened as a new film. An
    * .a3w brings its own models and sounds (decision 0095). The sounds are decoded here, since a
-   * worker can't, and each starts as "not sure" where it came from, as its own models do.
+   * worker can't. Its film is complete as it comes in, each of them "not sure" where it came from;
+   * the learner is asked about them all at once before it opens.
    */
   const openAlice = async (file: File | undefined) => {
     if (!file || !folder) return;
     if (file.size > FILE_LIMIT) return setNote(words.t('alice.tooBig'));
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    setNote(words.t('alice.opening'));
-    const result = await importAliceInWorker(startAlice, bytes, file.name, await aliceModels(), {
-      taken: await usedModelIds(host),
-      onModel: (n, total) => setNote(words.t('alice.checking', { n, total })),
-    });
-    if (!result.ok) return setNote(result.problem.message);
-    const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
-    const {
-      production,
-      report,
-      files: sounds,
-    } = await addAliceSounds(result, (b, type) => readSound().measure(b, type));
-    // This film's save failed: it stays open, with the failure's words in place of "Opening…".
-    if (!(await saving.save('auto'))) return setNote(null);
-    const files = { audio: new Map(), models: result.modelFiles, sounds };
+    setNote(null);
+    let worker: ImportWorker | null = null;
+    let stopped = false;
+    const start = () => (worker = startAlice());
+    const show = (progress: AliceProgress) =>
+      setAliceStep({
+        kind: 'opening',
+        progress,
+        stop: () => {
+          stopped = true;
+          worker?.terminate();
+          setAliceStep(null);
+        },
+      });
+    show(null);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const [models, taken] = await Promise.all([aliceModels(), usedModelIds(host)]);
+      if (stopped) return;
+      const result = await importAliceInWorker(start, bytes, file.name, models, {
+        taken,
+        onModel: (n, total) => !stopped && show({ n, total }),
+      });
+      if (stopped) return;
+      if (!result.ok) {
+        setAliceStep(null);
+        return setNote(result.problem.message);
+      }
+      const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
+      const added = await addAliceSounds(result, (b, type) => readSound().measure(b, type));
+      if (stopped) return;
+      const world: AliceWorld = {
+        production: added.production,
+        files: { audio: new Map(), models: result.modelFiles, sounds: added.files },
+        report: added.report,
+        models: result.broughtModels.map((m) => m.name),
+      };
+      const asks = asksOf(world.production, result.broughtModels);
+      if (asks.length > 0) return setAliceStep({ kind: 'asking', world, asks });
+      await openWorld(world);
+    } catch (error) {
+      if (stopped) return;
+      setAliceStep(null);
+      throw error;
+    }
+  };
+
+  /** An Alice world, all there: this film is saved, then the world opens as a new one. */
+  const openWorld = async ({ production, files, report, models }: AliceWorld) => {
+    setAliceStep(null);
+    // This film's save failed: it stays open, and the failure's words show.
+    if (!folder || !(await saving.save('auto'))) return;
     await opened(
       folder,
       { status: 'ok', production, files, message: null, original: null },
       null,
       true,
     );
-    setAlice({ title: production.manifest.title, report });
+    setAliceStep({
+      kind: 'report',
+      title: production.manifest.title,
+      report,
+      models,
+      sounds: (production.manifest.sounds ?? []).map((sound) => sound.label),
+    });
   };
 
   const newFilmDialog =
@@ -719,8 +786,23 @@ export function App({
         />
       )}
       <QuestionsDialog tasks={tasks} />
-      {alice && (
-        <AliceReport title={alice.title} report={alice.report} onClose={() => setAlice(null)} />
+      {aliceStep?.kind === 'opening' && (
+        <AliceOpening progress={aliceStep.progress} onCancel={aliceStep.stop} />
+      )}
+      {aliceStep?.kind === 'asking' && (
+        <AliceLicences
+          production={aliceStep.world.production}
+          asks={aliceStep.asks}
+          onDone={(production) =>
+            void openWorld({ ...aliceStep.world, production }).catch((error: unknown) =>
+              setNote(folderProblem(error)),
+            )
+          }
+          onCancel={() => setAliceStep(null)}
+        />
+      )}
+      {aliceStep?.kind === 'report' && (
+        <AliceReport {...aliceStep} onClose={() => setAliceStep(null)} />
       )}
       <SketchSourceProvider source={sketchSource}>
         <TalkToType

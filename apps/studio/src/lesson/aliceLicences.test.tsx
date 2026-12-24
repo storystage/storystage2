@@ -1,3 +1,4 @@
+import type { BroughtModel } from '@storystage/a3p-import';
 import type { BackstageItem } from '@storystage/backstage';
 import { exampleProduction, type Production } from '@storystage/production';
 import { render, screen, within } from '@testing-library/react';
@@ -6,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RAIN } from '../sound/testing.ts';
 import { AliceLicences } from './AliceLicences.tsx';
 import { AliceReport } from './AliceReport.tsx';
-import { asksOf, type AliceModelIn } from './aliceAsk.ts';
+import { asksOf } from './aliceAsk.ts';
 
 // The licence questions for what an Alice file brought in (decision 0095), and the report's lists.
 
@@ -37,7 +38,7 @@ function world(): Production {
     },
   };
 }
-const CAME: readonly AliceModelIn[] = [
+const CAME: readonly BroughtModel[] = [
   { id: ROCKET, name: 'Rocket', origin: 'own', maker: 'Pip' },
   { id: CAT, name: 'Cat', origin: 'gallery' },
 ];
