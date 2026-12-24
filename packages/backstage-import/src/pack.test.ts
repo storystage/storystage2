@@ -113,6 +113,21 @@ describe('packModels (spec 03, section 1.3)', () => {
     expect(again.files.models.size).toBe(0);
   });
 
+  it('gives a new model a folder of its own, even beside one the film has stopped using', async () => {
+    const { item, classModels } = await classWithCrate();
+    const p = using(item.id);
+    // The film's own crate, out of use for now: Undo can still bring it back, with its folder.
+    const own = { folder: 'prop-crate', item: { ...item, id: backstageId('class/Prop/crate-0') } };
+    const packed = await packModels(
+      { ...p, manifest: { ...p.manifest, models: [own] } },
+      NO_FILES,
+      classModels,
+    );
+    expect(packed.production.manifest.models.map((m) => [m.item.id, m.folder])).toEqual([
+      [item.id, 'prop-crate-2'],
+    ]);
+  });
+
   it('says which class models it couldn’t find, and leaves shipped ones out', async () => {
     const { classModels } = await classWithCrate();
     const packed = await packModels(using('class/Prop/lost'), NO_FILES, classModels);

@@ -56,6 +56,25 @@ export interface Saving {
   packed(): Promise<Packed>;
 }
 
+/** What was just written, with the models and their files from before that it left out. */
+function keptWith(
+  { production, files }: Packed,
+  before: Production['manifest']['models'],
+  bytes: ProductionFiles['models'] = new Map(),
+): { readonly models: Production['manifest']['models']; readonly files: ProductionFiles } {
+  const written = production.manifest.models;
+  const ids = new Set(written.map((m) => m.item.id));
+  const left = before.filter((m) => !ids.has(m.item.id));
+  if (left.length === 0) return { models: written, files };
+  const theirs = [...bytes].filter(([path]) =>
+    left.some((m) => path.startsWith(`models/${m.folder}/`)),
+  );
+  return {
+    models: [...written, ...left],
+    files: { ...files, models: new Map([...theirs, ...files.models]) },
+  };
+}
+
 /** Autosaves `production` into `film` as it changes; nothing while `film` is null or read-only. */
 export function useSaving(
   production: Production,
@@ -75,7 +94,9 @@ export function useSaving(
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The film's files and packed models as last written: they grow as class models are packed
   // into it. The studio keeps editing its own production, whose `manifest.models` stays as the
-  // film opened, so packing starts from these, never from that (S4's review of #280).
+  // film opened, so packing starts from these, never from that (S4's review of #280). A model the
+  // film stops using is left out of the file but stays here, for Undo to bring back: one that came
+  // with the film, as an Alice world's own do, is nowhere else.
   const files = useRef<ProductionFiles | null>(null);
   const models = useRef<Production['manifest']['models'] | null>(null);
 
@@ -121,8 +142,9 @@ export function useSaving(
       const outcome = await film.saver.save(toWrite.production, toWrite.files, kind);
       if (outcome.ok) {
         saved.current = now;
-        files.current = toWrite.files;
-        models.current = toWrite.production.manifest.models;
+        const kept = keptWith(toWrite, models.current ?? [], files.current?.models);
+        files.current = kept.files;
+        models.current = kept.models;
         setShown({
           film,
           status: { kind: 'saved', at: outcome.savedAt, missing: toWrite.missing },
