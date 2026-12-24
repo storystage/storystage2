@@ -49,7 +49,7 @@ test('a drag moves the one statement grabbed, into a do together below it', asyn
           document.activeElement?.closest('[data-callee]')?.getAttribute('data-callee'),
         );
       },
-      { timeout: 60_000 },
+      { intervals: [50], timeout: 60_000 },
     )
     .toBe('control:doTogether');
   for (const key of ['Enter', 'ArrowDown', 'ArrowDown', 'Enter']) {

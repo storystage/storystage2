@@ -68,7 +68,7 @@ test('a turn’s direction chip shows its arrow, and its drop-down changes it as
         await page.keyboard.press('ArrowDown');
         return page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
       },
-      { timeout: 30_000 },
+      { intervals: [50], timeout: 30_000 },
     )
     .toMatch(/turn, /);
   for (const key of ['Enter', 'ArrowDown', 'Enter']) {
