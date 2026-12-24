@@ -28,8 +28,10 @@ afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
 test('the pins are whisper.js and its licence, from this repository’s release', () => {
   const real = readWhisperPins();
   expect(real.source).toBe(
-    'https://github.com/storystage/storystage2/releases/download/whisper-js-v1.9.5/',
+    'https://github.com/storystage/storystage2/releases/download/whisper-js-v1.9.5-audio-ctx/',
   );
+  // The apps size whisper's window to each take (APP_HEARING), which needs a build that can.
+  expect(real.version).toContain('AUDIO_CTX=1');
   expect(real.files.map((f) => f.file)).toEqual(['whisper.js', 'LICENSE-whisper.cpp.txt']);
   for (const f of real.files) expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
 });

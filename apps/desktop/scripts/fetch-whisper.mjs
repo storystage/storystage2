@@ -1,8 +1,9 @@
-// Fetches whisper.js for Talk to type (spec 06 section 1.11), from the `whisper-js-v1.9.5` release
-// the `Whisper` workflow published, and checks each file against its size and SHA-256 pinned in
-// src-tauri/whisper.json. It goes into `.speech/` beside speak line's engine, where the app serves
-// `speech/whisper.js` from its own origin; `.speech/whisper/files.json` lists what was placed, for
-// the app's build to pin (src-tauri/build.rs).
+// Fetches whisper.js for Talk to type (spec 06 section 1.11), from the
+// `whisper-js-v1.9.5-audio-ctx` release the `Whisper` workflow published, and checks each file
+// against its size and SHA-256 pinned in src-tauri/whisper.json. It goes into `.speech/` beside
+// speak line's engine, where the app serves `speech/whisper.js` from its own origin;
+// `.speech/whisper/files.json` lists what was placed, for the app's build to pin
+// (src-tauri/build.rs).
 //
 //   node fetch-whisper.mjs           into .speech/ at the repository's root
 //   node fetch-whisper.mjs <dir>     into <dir>
