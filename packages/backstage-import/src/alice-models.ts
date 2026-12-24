@@ -24,7 +24,7 @@
  * It never throws for a bad model, and runs in the import's worker.
  */
 import { backstageId } from '@storystage/story-api';
-import { ALICE_VARIANT, type AliceRef, type BackstageItem } from '@storystage/backstage';
+import { ALICE_VARIANT, creditFor, type AliceRef, type BackstageItem } from '@storystage/backstage';
 import {
   ALICE_GALLERY_CLEARED,
   ALICE_PAGE,
@@ -124,6 +124,9 @@ function readManifest(manifest: unknown) {
   // Alice writes the folder ("Biped"), or its class for resources ("BipedResource").
   const folder = line(manifest.parentClass, 80).replace(/Resource$/, '') || 'Prop';
   const maker = line(isObject(manifest.provenance) ? manifest.provenance.creator : '', MAKER_MAX);
+  // The year alone, as the gallery's models have it; a learner's own has a date and time.
+  const created = isObject(manifest.provenance) ? manifest.provenance.created : '';
+  const year = /^\d{4}$/.exec(String(created ?? ''))?.[0] ?? '';
   // A variant names its structure, and the structure's resource names the file: Alice names the
   // file for the texture set, not the variant, and calls its format "png".
   const structures = new Map(
@@ -134,14 +137,20 @@ function readManifest(manifest: unknown) {
   const variants = new Map(
     objects(manifest.models).map((m) => [text(m.name), structures.get(text(m.structure)) ?? '']),
   );
-  return { name, folder, maker, variants };
+  return { name, folder, maker, year, variants };
 }
 
-/** A gallery model's licence record: Alice's terms, its maker, and Alice's page. */
-function galleryRecord(name: string, maker: string): LicenceRecord {
+/**
+ * A gallery model's licence record: Alice's terms, the credit decision 0095 gives (without a maker
+ * or year the file doesn't), and Alice's page.
+ */
+function galleryRecord(name: string, maker: string, year: string): LicenceRecord {
+  const licence = 'alice-gallery';
+  const by = [`${name}${maker ? ` by ${maker}` : ''}`, ...(year ? [year] : [])].join(', ');
+  const credit = `${by}, from Alice 3, Carnegie Mellon University`;
   return {
-    licence: 'alice-gallery',
-    credit: `${name}${maker ? ` by ${maker}` : ''}, from the Alice 3 gallery by Carnegie Mellon University, for personal, non-commercial and academic use only`,
+    licence,
+    credit: creditFor({ licence, credit }, true),
     source: { url: ALICE_PAGE },
   };
 }
@@ -224,7 +233,7 @@ export async function importAliceModels(
           class: storyClass,
           name,
           themes: [],
-          licence: own ? own.record : galleryRecord(name, manifest.maker),
+          licence: own ? own.record : galleryRecord(name, manifest.maker, manifest.year),
           reduce: 'always',
           facesAway: true,
         },

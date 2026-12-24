@@ -10,15 +10,21 @@ import type { StoryClass } from '@storystage/story-api';
 import type { Section } from './manifest.ts';
 
 /**
- * **The one switch for Alice's own models (decision 0095).** `true` on the owner's assumption that
- * Carnegie Mellon University (CMU) will clear them for use; it hasn't yet, in writing (WP17.1). If
- * it says no, make this `false`: a world's gallery models, and those already in films, become
- * labelled stand-ins. A learner's own models aren't affected.
+ * **The one switch for bringing in Alice's own models (decision 0095).** `true` on the owner's
+ * assumption that Carnegie Mellon University (CMU) will clear them for use; it hasn't yet, in
+ * writing (WP17.1). If it says no, make this `false`: the gallery models in a world opened after
+ * that become labelled stand-ins. A learner's own models aren't affected.
  *
  * It covers only reading models from a file somebody already has. Alice's models still aren't
  * shipped, committed, released or used as test files until CMU agrees in writing.
  */
 export const ALICE_GALLERY_CLEARED: boolean = true;
+
+/**
+ * Whether a film that already holds Alice's gallery models shows them. If CMU says no, the owner
+ * decides this then (0095): `false` shows outlines instead. Nothing is deleted from a film.
+ */
+export const ALICE_GALLERY_IN_FILMS: boolean = true;
 
 /** Alice's page: where a gallery model's credit points, since no model has a page of its own. */
 export const ALICE_PAGE = 'https://www.alice.org/';

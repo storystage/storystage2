@@ -12,6 +12,7 @@ import {
   type LicenceProblem,
   type LicenceRecord,
 } from '@storystage/backstage';
+import type { Production } from '@storystage/production';
 
 export {
   LICENCE_CHOICES,
@@ -70,4 +71,24 @@ export function withLicence(
   // The old source goes with the old licence.
   if (!source) delete (changed as { source?: unknown }).source;
   return { ok: true, item: changed };
+}
+
+/**
+ * A film with the licence of one of its own models changed (`withLicence`), as `withSoundLicence`
+ * does for a sound: one undo step. The licence is kept in the film's list of models, not in the
+ * model's files. A model the film doesn't hold changes nothing.
+ */
+export function withModelLicence(
+  p: Production,
+  id: BackstageItem['id'],
+  answers: LicenceAnswers,
+):
+  | { readonly ok: true; readonly production: Production }
+  | { readonly ok: false; readonly problems: readonly LicenceProblem[] } {
+  const model = p.manifest.models.find((m) => m.item.id === id);
+  if (!model) return { ok: true, production: p };
+  const licensed = withLicence(model.item, answers);
+  if (!licensed.ok) return licensed;
+  const models = p.manifest.models.map((m) => (m === model ? { ...m, item: licensed.item } : m));
+  return { ok: true, production: { ...p, manifest: { ...p.manifest, models } } };
 }

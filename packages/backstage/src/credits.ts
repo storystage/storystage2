@@ -95,9 +95,10 @@ export const LICENCES_NAMED_IN_CREDIT: readonly Licence[] = [
 
 /**
  * Those same licences ask that changes be indicated (CC BY 4.0, section 3(a)(1)(B); the VRM
- * Public License, section 4, when credit is required).
+ * Public License, section 4, when credit is required). Alice's gallery models say so too (0095);
+ * their credit names Alice 3, and there's no page for its licence to link to.
  */
-const SAYS_CHANGED: readonly Licence[] = LICENCES_NAMED_IN_CREDIT;
+const SAYS_CHANGED: readonly Licence[] = [...LICENCES_NAMED_IN_CREDIT, 'alice-gallery'];
 
 /**
  * The credit line to write into the manifest. The build changes every glTF model it ships

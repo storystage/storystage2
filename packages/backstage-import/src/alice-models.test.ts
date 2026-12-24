@@ -4,7 +4,8 @@ import { MANIFEST_VERSION, mayDistribute, validateManifest } from '@storystage/b
 import { meshFromDocument } from '@storystage/sketches';
 import { importAliceModels } from './alice-models.ts';
 import type { ImportTools } from './import.ts';
-import { ALICE_NOT_CLEARED, withLicence } from './licence.ts';
+import { exampleProduction } from '@storystage/production';
+import { ALICE_NOT_CLEARED, withLicence, withModelLicence } from './licence.ts';
 import { aliceModel, aliceModelEntries } from './testing.ts';
 
 const tools: ImportTools = {
@@ -32,7 +33,7 @@ describe('importAliceModels: a gallery model (decision 0095)', () => {
       displayName: 'Alice',
       licence: 'alice-gallery',
       credit:
-        'Alice by Laura Paoletti, from the Alice 3 gallery by Carnegie Mellon University, for personal, non-commercial and academic use only',
+        'Alice by Laura Paoletti, 2014, from Alice 3, Carnegie Mellon University, changed for StoryStage',
       origin: 'imported',
       alice: { key: 'Biped/Alice', variant: 'DEFAULT' },
     });
@@ -41,6 +42,18 @@ describe('importAliceModels: a gallery model (decision 0095)', () => {
     ).toBe(true);
     // The film stays in school.
     expect(mayDistribute(item)).toMatchObject({ allowed: false });
+  });
+
+  it('leaves a maker or a year the file doesn’t give out of the credit', async () => {
+    const tiger = await aliceModel({ name: 'Tiger', parentClass: 'Quadruped', creator: '' });
+    const provenance = { creator: null, created: '2026-12-24T10:00:00Z' };
+    const { found } = await importAliceModels(
+      [{ ...tiger, manifest: { ...tiger.manifest, provenance } }],
+      tools,
+    );
+    expect(found[0]!.item.credit).toBe(
+      'Tiger, from Alice 3, Carnegie Mellon University, changed for StoryStage',
+    );
   });
 
   it('is turned to face +Z at Alice’s size, with its joints mapped', async () => {
@@ -140,6 +153,44 @@ describe('importAliceModels: somebody’s own model', () => {
     expect(withLicence(found[1]!.item, { choice: 'own-work' })).toEqual({
       ok: true,
       item: found[1]!.item,
+    });
+  });
+});
+
+describe('withModelLicence: a model already in a film', () => {
+  it('changes that model’s record alone, or gives the problems', async () => {
+    const own = (name: string) => aliceModel({ name, parentClass: 'Prop', creator: 'Pip' });
+    const { found } = await importAliceModels([await own('Rocket'), await own('Moon')], tools);
+    const p = exampleProduction();
+    const film = {
+      ...p,
+      manifest: {
+        ...p.manifest,
+        models: found.map((f, i) => ({ folder: `m-${i}`, item: f.item })),
+      },
+    };
+    const answers = {
+      choice: 'CC BY' as const,
+      maker: 'A. Maker',
+      sourceUrl: 'https://example.org/rocket',
+    };
+    const done = withModelLicence(film, found[0]!.item.id, answers);
+    if (!done.ok) throw new Error('refused');
+    expect(done.production.manifest.models.map((m) => m.item.licence)).toEqual([
+      'CC-BY-4.0',
+      'not-sure',
+    ]);
+    expect(done.production.manifest.models[0]!.item).toMatchObject({
+      credit: 'Rocket by A. Maker, CC BY 4.0, changed for StoryStage',
+      source: { url: 'https://example.org/rocket' },
+    });
+    // Answered again: the page goes with the licence it was given for.
+    const again = withModelLicence(done.production, found[0]!.item.id, { choice: 'own-work' });
+    if (!again.ok) throw new Error('refused');
+    expect(again.production.manifest.models[0]!.item.source).toBeUndefined();
+    expect(withModelLicence(film, found[0]!.item.id, { choice: 'CC0' })).toEqual({
+      ok: false,
+      problems: ['needsSource'],
     });
   });
 });
