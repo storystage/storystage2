@@ -52,4 +52,4 @@ The critical path runs across sessions: S1 (WP0, WP1) → S3 (WP5a, WP4b) → S5
 
 **If you can review fewer than eight sessions,** pause S6 (Tile editor) first, then fold D into this project chat; the workplan's section 5a shows what each cap costs.
 
-Owner-only items (no session): WP1.1 (Choose reference devices (1.1)), WP1g (Classroom ground truth: TR1 lessons, school IT managers (1.11)), WP3d (Storybook cast commissioned and delivered (3.6)), WP19 (Pilot in schools (19.3, 19.4)). See `OWNER.md`.
+Owner-only items (no session): WP1.1 (Choose reference devices (1.1)), WP1g (Classroom ground truth: TR1 lessons, school IT managers (1.11)), WP3d (Storybook cast, from open models: nothing commissioned (3.6)), WP19 (Pilot in schools (19.3, 19.4)). See `OWNER.md`.
