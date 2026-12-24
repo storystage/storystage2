@@ -1176,8 +1176,8 @@ async function particleCheck() {
 }
 
 /**
- * The trial of #1242: heavy rain, seen from under a flat roof 8 m square, with rain and snow
- * stopping at roofs and not. The roof slides away between 1 and 2 seconds.
+ * #1242: heavy rain, seen from under a flat roof 8 m square, with rain and snow stopping at roofs
+ * and not. The roof slides away between 1 and 2 seconds.
  */
 async function roofCheck() {
   const roof = objectId('roof');
@@ -2176,7 +2176,7 @@ interface EffectScene {
   readonly snow?: number;
   /** Camera looks: a colour look with dark corners, or those with focus blur too. */
   readonly looks?: 'colours' | 'focus';
-  /** A set of this many things, by one model's address, and whether they keep the snow off (#1242). */
+  /** A set of this many things, by one model's address, and whether snow stops at them (#1242). */
   readonly set?: { readonly url: string; readonly count: number };
   readonly roofs?: boolean;
 }
@@ -2196,7 +2196,7 @@ async function effectCost(
     snow = 0,
     looks,
     set,
-    roofs = false,
+    roofs = true,
   }: EffectScene,
   quality: 'low' | 'standard' = 'standard',
   [width, height]: readonly [number, number] = [W, H],
