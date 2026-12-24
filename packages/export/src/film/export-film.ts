@@ -151,7 +151,7 @@ export function distributionProblems(
     const item = packed.get(id) ?? find(id);
     if (item?.licence === 'not-sure' && settable.has(id)) {
       reasons.push(
-        `${item.displayName}'s licence isn't set yet. Choose Where the models came from in the Film menu, then export again.`,
+        `We don’t know where ${item.displayName} came from, so this film can’t be shared outside school. If you find out, choose Where the models came from in the Film menu, then export again.`,
       );
       continue;
     }
@@ -161,7 +161,7 @@ export function distributionProblems(
   for (const clip of usedSounds(production)) {
     if (clip.licence === 'not-sure') {
       reasons.push(
-        `${clip.label}'s licence isn't set yet. Set where it came from in Sound, then export again.`,
+        `We don’t know where ${clip.label} came from, so this film can’t be shared outside school. If you find out, set it in Sound, then export again.`,
       );
       continue;
     }

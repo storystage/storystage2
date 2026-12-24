@@ -202,7 +202,7 @@ describe('exportFilm', () => {
       return (refused as FilmRefused).reasons;
     };
     expect((await reasons(new Set([PENGUIN.id])))[0]).toBe(
-      "Penguin's licence isn't set yet. Choose Where the models came from in the Film menu, then export again.",
+      'We don’t know where Penguin came from, so this film can’t be shared outside school. If you find out, choose Where the models came from in the Film menu, then export again.',
     );
     // A class model, or a read-only film: the words that were there before.
     const before = await reasons();
@@ -558,7 +558,7 @@ describe('exportFilm: Sound FX and music (decision 0076)', () => {
     const refused = await exportFilm(options).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(FilmRefused);
     expect((refused as FilmRefused).reasons).toEqual([
-      "Birdsong's licence isn't set yet. Set where it came from in Sound, then export again.",
+      'We don’t know where Birdsong came from, so this film can’t be shared outside school. If you find out, set it in Sound, then export again.',
     ]);
     expect(workers().started).toBe(0);
   });
