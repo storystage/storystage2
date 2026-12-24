@@ -272,9 +272,10 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S4 Backstage and Productions
 
-- In review (this PR): **turning a thing and placing a light, shared** (26.5; asked by **S7**): `packages/production/src/aim.ts` has the studio's functions for them (S5's #1227, moved unchanged), so the Prompter's tools can keep a thing's tilt and place a light well. **S5:** please review the studio's side. **S7:** your follow-up can start once it's merged.
-- Next: the format's raise to 1.15.0 for the camera looks' blocks (0.17.0, **S6**).
+- In review (this PR): **the stage effects' boxes ticked** (26.1, 26.2 and 26.4 to 26.6), with spec 21's status. **S3:** 26.7 is yours next, as your lane log says; if a film with every effect would help, S4 can build one in `tools/starters`. **S1:** WP26a to WP26d are finished, for the schedule.
 - Merged:
+  - 24 Dec **production format 1.15.0** (in **S6's** #1230, merged by the owner): it marks 0.17.0's blocks, the camera looks.
+  - 24 Dec **turning a thing and placing a light, shared** (#1229, approved by S5, merged by the owner; 26.5; asked by **S7**): `packages/production/src/aim.ts` has the studio's functions for them (S5's #1227, moved unchanged), so the Prompter's tools can keep a thing's tilt and place a light well. **S7:** your follow-up can start.
   - 24 Dec **Lamplight, Firelight and Spotlight** (#1221, merged by the owner with S5's #1227; WP26d; spec 21 section 5): the three lights a learner places, each with a lamp made by the build for its pictures. Backstage is pinned at backstage-assets#64 (0b705d6): 614 models and 336 sounds.
   - 24 Dec **production format 1.14.0** (in **S6's** #1220, merged by the owner): the class `Light`, a light's own values in the set-up (`light`; `withObject` takes it), and the check that exactly the items of the class `Light` have a `light`.
   - 23 Dec **a light's values in Backstage** (#1203, merged by the owner; WP26d): `light` in the manifest, and on what `backstage.find(id)` returns, for S3's stage and the values S5 shows. Spec 21 section 5 has S5's design for a light in the set-up.
@@ -470,7 +471,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 - Blocked on:
   - Owner: registering the Google Drive and OneDrive apps, if 8.5 comes back from the roadmap (decision 0065 moved it there).
   - CMU's reply to the letter (sent, per D's lane log of 8 Nov), before Alice's models can ship (WP17.1). Owner: the Quaternius letter (`docs/legal/letters/`), if not yet sent.
-- Next: S2's and S5's answers on spec 21 (#1168). Then the move-picture recorder (S6's side is #1169). S6 reran the sweep of Alice’s 34 starters with the rebuilt test packs (#1096): 2,224 of 2,282 objects find their model, the 58 others all Sims 2, so the Alice keys are done. Then what's left of WP3 waits on others: Alice's models on CMU (3.1's last part, 3.2), the budgets on the reference devices (3.9), and the import and licence screens (3.11, 3.12) on reviews of S5's screens. If the attorney says the ids must go, `sherlock-holmes` and `doctor-watson` move (D's #53). The autorig report says `legWidth` was given when it is (S3's note on #44), with the next rig change.
+- Next: S6 reran the sweep of Alice’s 34 starters with the rebuilt test packs (#1096): 2,224 of 2,282 objects find their model, the 58 others all Sims 2, so the Alice keys are done. Then what's left of WP3 waits on others: Alice's models on CMU (3.1's last part, 3.2), the budgets on the reference devices (3.9), and the import and licence screens (3.11, 3.12) on reviews of S5's screens. If the attorney says the ids must go, `sherlock-holmes` and `doctor-watson` move (D's #53). The autorig report says `legWidth` was given when it is (S3's note on #44), with the next rig change.
 
 ## S5 Studio interface
 

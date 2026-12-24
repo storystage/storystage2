@@ -3,7 +3,7 @@
 - **Covers:** glow, shadows, particle effects and weather, lights you can place, and camera looks: what each does on the stage, its blocks and words, its `standard` and `low` versions, its limits, and how export draws it
 - **Work package:** WP26
 - **Owner:** S4 (this spec, the Backstage items, the format); S3 (the stage); S6 (the Story API and Tiles); S5 (Blocks)
-- **Status:** draft for review (26.1, 23 Dec 2026); S6 has approved sections 4 to 8, and S3 has approved the design for building. S3 and S6 designed the parts they own, from trials on Babylon.js 9.31.1 and on the Story API as it is now. D has read the words on screen.
+- **Status:** built (26.1 to 26.6, 24 Dec 2026), and reviewed by S2, S3, S5, S6 and D. Still to come: 26.7, and the Chromebook's timings of placed lights and camera looks (section 9). S3 and S6 designed the parts they own, from trials on Babylon.js 9.31.1 and on the Story API.
 
 ## 0. Decisions this spec relies on
 
