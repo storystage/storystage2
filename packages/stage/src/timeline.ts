@@ -1004,8 +1004,10 @@ export class Timeline {
         if (typeof query.object !== 'string') throw notYet('the size of a joint');
         const id = this.require(state, query.object);
         const box = this.shapes.get(id)?.box;
-        const size = box ? times(extents(box), state.get(id)!.scale) : v(0, 0, 0);
-        return { kind: 'size', value: size };
+        if (!box) return { kind: 'size', value: v(0, 0, 0), centre: v(0, 0, 0) };
+        const { scale } = state.get(id)!;
+        const centre = times(times(add(box.min, box.max), v(0.5, 0.5, 0.5)), scale);
+        return { kind: 'size', value: times(extents(box), scale), centre };
       }
       case 'look': {
         const s = state.get(this.require(state, query.object))!;

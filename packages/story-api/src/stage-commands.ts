@@ -434,7 +434,11 @@ export type StageQueryResult =
   | { readonly kind: 'naturalDuration'; readonly value: Micros }
   | { readonly kind: 'jointChain'; readonly value: readonly JointName[] }
   | { readonly kind: 'isColliding' | 'isVisible'; readonly value: boolean }
-  | { readonly kind: 'size'; readonly value: Vec3 }
+  /**
+   * `centre` is the middle of its box from its origin, in metres along its own axes, as it is now.
+   * Most models stand on their origin, so theirs is half their height up; a light's is 0.
+   */
+  | { readonly kind: 'size'; readonly value: Vec3; readonly centre: Vec3 }
   | { readonly kind: 'look'; readonly value: Look }
   | { readonly kind: 'vehicle'; readonly value: ObjectId | null }
   | { readonly kind: 'sceneLook'; readonly value: SceneLook }
