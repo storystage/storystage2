@@ -3,8 +3,15 @@
  * in metres, its turn in turns (Alice's unit, spec 02 section 1) and its size. Pure functions from
  * one production to the next, for `studio.commit`; the program isn't touched.
  */
-import type { Production, SceneId } from '@storystage/production';
-import type { LightKind, Quat, Transform, Vec3 } from '@storystage/story-api';
+import {
+  aimedAt,
+  tiltOf,
+  turnOf,
+  turnedTo,
+  type Production,
+  type SceneId,
+} from '@storystage/production';
+import type { Quat, Transform, Vec3 } from '@storystage/story-api';
 import { withSetup } from '@storystage/staging';
 
 // Setting the stage needs these too, so they live with that (`@storystage/staging`).
@@ -16,50 +23,16 @@ export {
   type BackdropPart,
 } from '@storystage/staging';
 
-/** How far round an object faces, about the vertical: 0 to just under 1 turn. */
-export function turnOf(rotation: Quat): number {
-  const turns = (2 * Math.atan2(rotation.y, rotation.w)) / (2 * Math.PI);
-  const wrapped = ((turns % 1) + 1) % 1;
-  // Round away floating-point dust, so a quarter turn reads 0.25.
-  return Math.round(wrapped * 1e6) / 1e6;
-}
-
-/** A rotation of `turns` about the vertical. */
-export function rotationOf(turns: number): Quat {
-  const half = turns * Math.PI;
-  return { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) };
-}
-
-/** One turn and then another: `a` after `b`. */
-const after = (a: Quat, b: Quat): Quat => ({
-  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
-});
-
-/**
- * A rotation turned to `turns` about the vertical, keeping any tilt it has (a spotlight's, or one
- * from an Alice world), as the stage's ring does.
- */
-const turnedTo = (rotation: Quat, turns: number): Quat =>
-  rotation.x === 0 && rotation.z === 0
-    ? rotationOf(turns)
-    : after(rotationOf(turns - turnOf(rotation)), rotation);
-
-/** How far down a spotlight points, in degrees: -90 straight up, 0 level, 90 straight down. */
-export function tiltOf(rotation: Quat): number {
-  const down = -rotate(rotation, { x: 0, y: 0, z: 1 }).y;
-  const degrees = (Math.asin(Math.min(1, Math.max(-1, down))) * 180) / Math.PI;
-  // Asin loses digits near straight up and down, so a thousandth of a degree is as fine as it goes.
-  return Math.round(degrees * 1e3) / 1e3 + 0;
-}
-
-/** The way a spotlight points: a turn about the vertical, and then the tilt (spec 21 section 5). */
-export const aimedAt = (turns: number, tilt: number): Quat => {
-  const half = (tilt * Math.PI) / 360;
-  return after(rotationOf(turns), { x: Math.sin(half), y: 0, z: 0, w: Math.cos(half) });
-};
+// The Prompter turns things and places lights too, so those live with the production format.
+export {
+  LIGHT_UP,
+  SPOT_TILT,
+  aimedAt,
+  asNewLight,
+  rotationOf,
+  tiltOf,
+  turnOf,
+} from '@storystage/production';
 
 /** An object's size: its scale, which the Production stage keeps the same on every side. */
 export const sizeOf = (t: Transform): number => Math.round(t.scale.x * 1e6) / 1e6;
@@ -291,20 +264,6 @@ export function facingCamera(camera: Transform, at: Vec3): Transform {
     rotation: { x: 0, y: Math.sin(towards / 2), z: 0, w: Math.cos(towards / 2) },
     scale: { x: 1, y: 1, z: 1 },
   };
-}
-
-/** How far up a new light goes, in metres, and how far down a new spotlight points, in degrees. */
-export const LIGHT_UP = 2;
-export const SPOT_TILT = 45;
-
-/**
- * Where a new light goes, from where a model would (spec 21 section 5): 2 m up. A spotlight points
- * down and away from the camera, so it lights the side the audience sees.
- */
-export function asNewLight(t: Transform, kind: LightKind): Transform {
-  const position = { ...t.position, y: t.position.y + LIGHT_UP };
-  if (kind === 'point') return { ...t, position };
-  return { ...t, position, rotation: aimedAt(turnOf(t.rotation) + 0.5, SPOT_TILT) };
 }
 
 /** The production with one of the scene's markers moved. */
