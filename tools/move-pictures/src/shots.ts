@@ -3,9 +3,8 @@
  * Plain sums on the stage's own clips, so it can be tested without a browser.
  */
 import type { Quat, Transform, Vec3 } from '@storystage/story-api';
-import { ENUMS } from '@storystage/story-api';
+import { ENUMS, moveClip, type BodyMove } from '@storystage/story-api';
 import { WAYS, type Way } from '@storystage/stage';
-import { moveClip, type BodyMove } from '../../../packages/story-api/src/catalog/moves.ts';
 
 /** Pictures a second, or a little either side, so a loop is a whole number of them. */
 export const RATE = 15;
