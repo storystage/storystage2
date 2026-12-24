@@ -52,11 +52,12 @@ export interface CatalogueItem {
   /** The index line: `id: Name (J2)` or `id: Name (no joints)`; a backdrop's is `id: Name`. */
   readonly short: string;
   /**
-   * Left out of the index: Alice 3's gallery models (decision 0096), which would take more than the
-   * index's whole budget. `searchCatalogue` finds them, so find_models does, and one that's in the
-   * film comes with its full line as any model does.
+   * For one of Alice 3's gallery models (decision 0096), which model it is a look of
+   * (`Quadruped/Dragon`). These are left out of the index, as they'd take more than its whole
+   * budget. `searchCatalogue` finds them, one look of each, and one that's in the film comes with
+   * its full line as any model does.
    */
-  readonly unlisted?: true;
+  readonly alice?: string;
   /** Its name, description, themes and class in lower-case words, each once, for searching. */
   readonly words: readonly string[];
 }
@@ -83,9 +84,15 @@ const INDEX_HEADER = [
   'A model with no joints can move and turn, but not walk or gesture. Use only the joints in its set.',
 ];
 
-/** Said after the header, once Backstage has models the index leaves out. */
-const UNLISTED_HEADER =
-  "Alice 3's own models, many in several looks, are in Backstage too but aren't listed here: find_models finds them.";
+/** The index's header once Backstage has Alice 3's models, which it leaves out. */
+const ALICE_HEADER = [
+  INDEX_HEADER[0]!.replace(
+    'Every model shipped in Backstage,',
+    "Every model shipped in Backstage but Alice 3's own,",
+  ),
+  "Alice 3's own come with their full line when the film uses one, or from find_models. Use one only when the film has it already, the learner asks for it, or nothing listed here fits.",
+  ...INDEX_HEADER.slice(1),
+];
 
 /** One of Alice 3's gallery models: shipped, but left out of the index. */
 const unlisted = (i: BackstageItem) => i.alice !== undefined;
@@ -188,7 +195,7 @@ export function catalogueText(manifest: BackstageManifest): string {
 export function catalogueData(manifest: BackstageManifest): Catalogue {
   const { items, sets, setOf } = prepare(manifest);
   return {
-    header: [...INDEX_HEADER, ...(items.some(unlisted) ? [UNLISTED_HEADER] : [])].join('\n'),
+    header: (items.some(unlisted) ? ALICE_HEADER : INDEX_HEADER).join('\n'),
     joints: Object.fromEntries([...sets].map(([joints, name]) => [name, joints.split(', ')])),
     items: items.map((i) => {
       const set = setOf(i);
@@ -200,7 +207,7 @@ export function catalogueData(manifest: BackstageManifest): Catalogue {
         joints: set,
         line: fullLine(i, set),
         short: shortLine(i, set),
-        ...(unlisted(i) ? { unlisted: true as const } : {}),
+        ...(i.alice ? { alice: i.alice.key } : {}),
         words: [
           ...new Set(
             termsOf(`${i.displayName} ${i.description ?? ''} ${i.themes.join(' ')} ${i.class}`),
@@ -222,7 +229,7 @@ export const catalogueJson = (manifest: BackstageManifest): string =>
  * pose a model, and they come with the model's full line (`catalogue.joints`).
  */
 export function renderIndex(catalogue: Catalogue): string {
-  const listed = catalogue.items.filter((i) => !i.unlisted);
+  const listed = catalogue.items.filter((i) => !i.alice);
   return render(catalogue.header.split('\n'), null, listed, (n) => listed[n]!.short);
 }
 
@@ -242,7 +249,8 @@ export function jointsFor(
  * The models that match some words, best first (spec 04, section 2.7): for the full lines a
  * request carries, and for find_models. Each word scores 3 when it is in a model's name and 1
  * when it is only in its description, themes or class, with plain plurals folded; a model no word
- * matches is left out. Ties go to a model the index lists, then by section (cast, props, set,
+ * matches is left out. Alice 3's models come after every listed one that matches as well, and only
+ * the best look of each. Ties go by section (cast, props, set,
  * backdrops), then id, so the same
  * words always give the same list. The words only choose models: nothing of them is returned.
  */
@@ -267,11 +275,19 @@ export function searchCatalogue(
   scored.sort(
     (a, b) =>
       b.score - a.score ||
-      Number(a.item.unlisted ?? false) - Number(b.item.unlisted ?? false) ||
+      Number(!!a.item.alice) - Number(!!b.item.alice) ||
       SECTIONS.indexOf(a.item.section) - SECTIONS.indexOf(b.item.section) ||
       byText(a.item.id, b.item.id),
   );
-  return scored.slice(0, options.limit ?? scored.length).map((s) => s.item);
+  // Ten looks of one dragon would crowd out everything else.
+  const seen = new Set<string>();
+  const best = scored.filter(({ item }) => {
+    if (!item.alice) return true;
+    if (seen.has(item.alice)) return false;
+    seen.add(item.alice);
+    return true;
+  });
+  return best.slice(0, options.limit ?? best.length).map((s) => s.item);
 }
 
 /**
