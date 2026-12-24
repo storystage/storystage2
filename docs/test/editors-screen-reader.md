@@ -35,6 +35,7 @@ Choose **Tiles** in the **Code editor** switch, at the top of the code.
 | 12 | Press the **Menu key** (or **Shift+F10**) on a statement. | Its menu is read by name ("Menu for …"), with each item: Switch off, Add detail, Move up, Move down, Duplicate, Delete. **Escape** closes it, and focus is back on the statement. | |
 | 13 | Press **Delete** on a statement, then **Ctrl+Z**, then **Ctrl+Shift+Z**. | The delete, the undo and the redo are each said in words that name the statement. | |
 | 14 | From the control blocks, add a **variable**. Leave its name empty and choose **Use it**, then type a name that's already used. | Each problem is read as it appears ("Give it a name.", "… is already used here."), without your having to look for it. | |
+| 15 | Add a character with joints from Backstage’s **Cast**. In Tiles, add a **turn** block for it. On the new statement, press the right arrow once, then **Enter**. Go down to its joints, press the right arrow, and choose one. | The first stop is the character’s name, then "who or what does it". The menu is read by that name, with the character ticked, then "knight’s joints", which opens a second menu. After choosing, the change is said in the same words as Undo ("Change knight to knight’s head in knight turn"), and the statement reads "knight’s head turn left…". | |
 
 ## 2. Blocks, with NVDA
 

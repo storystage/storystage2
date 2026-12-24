@@ -77,7 +77,7 @@ const backstage = {
 };
 
 const subject = (page: Page) => tilesRow(page, SMOKE).locator('[data-subject]');
-const menu = (page: Page) => page.getByRole('menu', { name: 'who does it', exact: true });
+const menu = (page: Page) => page.getByRole('menu', { name: 'who or what does it', exact: true });
 const joints = (page: Page) => page.getByRole('menu', { name: 'penguin’s joints' });
 
 for (const by of ['pointer', 'keyboard'] as const)

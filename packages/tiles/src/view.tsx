@@ -87,6 +87,8 @@ const LONG_PRESS_MS = 500;
 const LONG_PRESS_SLOP = 10;
 /** After a long press opens a menu, how long the click and menu event that follow are ignored. */
 const LONG_PRESS_QUIET_MS = 700;
+/** The click that ends a drag comes at once: a later one is the learner's next. */
+const DRAG_CLICK_MS = 50;
 
 interface LongPress {
   readonly timer: ReturnType<typeof setTimeout>;
@@ -798,6 +800,8 @@ export function TilesView(props: ViewProps) {
   const [ghost, setGhost] = useState<{ x: number; y: number; words: string } | null>(null);
   const pending = useRef<Pending | null>(null);
   const dragging = useRef(false);
+  /** When a drag was last let go, by the event's own clock: its click has the same time. */
+  const droppedAt = useRef(-Infinity);
   const press = useRef<LongPress | null>(null);
   /**
    * When a long press last opened a row's menu, so the click and menu event after it don't. Never,
@@ -905,8 +909,9 @@ export function TilesView(props: ViewProps) {
       const at = tree.current ? placeAt(tree.current, e.clientX, e.clientY, start.node) : null;
       handlers.current.onDragOver(at);
     };
-    const end = (drop: boolean) => () => {
+    const end = (drop: boolean) => (e?: Event) => {
       const was = dragging.current;
+      if (was && e) droppedAt.current = e.timeStamp;
       pending.current = null;
       dragging.current = false;
       setGhost(null);
@@ -1065,6 +1070,9 @@ export function TilesView(props: ViewProps) {
   const onClick = (e: MouseEvent) => {
     // The click that ends a long press isn't a tap on what's under it.
     if (e.timeStamp - pressedAt.current < LONG_PRESS_QUIET_MS) return;
+    // Nor is the click that ends a drag let go where it began: a row dragged by its object and
+    // put back doesn't open the object's menu (S5, 24 Dec 2026).
+    if (e.timeStamp - droppedAt.current < DRAG_CLICK_MS) return;
     const target = (e.target as HTMLElement).closest<HTMLElement>('[data-pill],[data-detail]');
     if (!target || dragging.current) return;
     const key = target.dataset['key']!;

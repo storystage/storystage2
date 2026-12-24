@@ -50,7 +50,9 @@ describe('the object a tile’s block is on', () => {
     expect(subject(IDS.say)).toBeNull();
     // The row's name is still the words it shows: ▾ isn't read out.
     expect(screen.getByRole('treeitem', { name: /^cat turn left 0.25/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'cat', description: 'who does it' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'cat', description: 'who or what does it' }),
+    ).toBeTruthy();
   });
 
   it('goes to a joint in one step, ticks it, and goes back', async () => {
@@ -78,7 +80,7 @@ describe('the object a tile’s block is on', () => {
     await user.keyboard('{ArrowRight}');
     expect(document.activeElement).toBe(subject(IDS.turn));
     await user.keyboard('{Enter}');
-    expect(await screen.findByRole('menu', { name: 'who does it' })).toBeTruthy();
+    expect(await screen.findByRole('menu', { name: 'who or what does it' })).toBeTruthy();
   });
 
   it('comes once the model’s joints have loaded, though the film is the same', () => {
@@ -89,6 +91,24 @@ describe('the object a tile’s block is on', () => {
     joints = [{ id: 'head', words: 'head' }];
     act(() => editor!.setPalette({ id: IDS.cat, kind: 'this' }, 'questions'));
     expect(subject(IDS.turn)).not.toBeNull();
+  });
+
+  it('opens no menu when a row dragged by it is put back where it was', async () => {
+    setup();
+    const cat = subject(IDS.turn)!;
+    const drag = () => {
+      fireEvent.pointerDown(cat, { button: 0, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(window, { clientX: 60, clientY: 40 });
+      fireEvent.pointerMove(window, { clientX: 10, clientY: 10 });
+      fireEvent.pointerUp(window);
+    };
+    drag();
+    fireEvent.click(cat);
+    expect(screen.queryByRole('menu')).toBeNull();
+    // The next click, which isn't the drag's, opens it.
+    await act(() => new Promise((done) => setTimeout(done, 60)));
+    fireEvent.click(cat);
+    expect(await screen.findByRole('menu', { name: 'who or what does it' })).toBeTruthy();
   });
 
   it('still drags the row, as it did when it was only words', () => {
