@@ -343,14 +343,14 @@ Cast
     makehuman/Biped/p01: Alfie (J2)
 Props
   Prop
-    kaykit/Prop/mug: Mug (no joints)
+    kaykit/Prop/mug: Mug
 ```
 
 ### Rules
 
 1. **Shipped models only.** Imported models are a class's, named and described by learners and teachers, so they go in the user turn as data (spec 04, section 2.1), never among the instructions.
 2. **Each line gives what Claude needs to choose and use a model:** its id exactly as `add_model` takes it, its name and description, its themes, its height at scale 1, and its joints. Licences, credits, files and budgets are left out.
-3. **Joint sets are numbered once** and each model names its set, because models of one class differ (a KayKit character has 18 joints, a MakeHuman person 52). Claude uses only the joints in a model's set; a model with none can move and turn, but not walk or gesture. The index names a model's set but leaves its joints out (on 21 Nov 2026, 55 sets were more than half the catalogue): they go with the model's full line (`jointsFor(catalogue, items)`, each set once).
+3. **Joint sets are numbered once** and each model names its set, because models of one class differ (a KayKit character has 18 joints, a MakeHuman person 52). Claude uses only the joints in a model's set; a model with none can move and turn, but not walk or gesture. The index names a model's set, and gives nothing after the name of a model with none, which its header explains (24 Dec 2026: "(no joints)" on most lines took about 1,750 tokens). It leaves the joints out (on 21 Nov 2026, 55 sets were more than half the catalogue): they go with the model's full line (`jointsFor(catalogue, items)`, each set once).
 4. **The same manifest always gives the same text,** whatever order it lists its items in, sorted in code-point order rather than the machine's locale. The native layer pins the system prompt's hash for a release (spec 04, section 1.8), so the index a release ships is fixed with it.
 5. **The index fits 12,000 tokens** (`CATALOGUE_INDEX_TOKEN_BUDGET`), counted at three characters a token (spec 04, section 2.1). The build (`tools/backstage-sources`) stops before writing anything if it doesn't, and puts the index's size and the full lines' in the build report. The full lines have no budget of their own, since a request carries only some (spec 04, section 2.7). On 21 Nov 2026 the 398 shipped models' index took about 6,400 tokens and their full lines about 23,800, near the whole catalogue's earlier budget of 24,000 (12,000 until the owner's choice of 19 Nov 2026).
 6. **The build writes two files.** `prompter-catalogue.json` (`catalogueJson`) is what the Prompter reads: `{ header, joints, items }`, the index's header, each set's joints by J name, and each model as `{ id, section, class, name, joints, line, short, words }`, its set (`J2`, or `none`), its full line, its index line and its words (name, description, themes and class, lower-cased, each once, without the commonest) for searching. `prompter-catalogue.txt` (`catalogueText`) is every full line under the joint sets, for people to read alongside the sketches.

@@ -26,7 +26,7 @@ const item = (
     name,
     joints,
     line: `${id}: ${name}${more ? `, ${more}` : ''} 1 m, ${joints === 'none' ? 'no joints' : `joints ${joints}`}`,
-    short: `${id}: ${name} (${joints === 'none' ? 'no joints' : joints})`,
+    short: `${id}: ${name}${joints === 'none' ? '' : ` (${joints})`}`,
     words: [...new Set(`${name} ${more} ${cls}`.toLowerCase().match(/[a-z]+/g) ?? [])],
   };
 };
