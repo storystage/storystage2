@@ -114,8 +114,20 @@ export interface BuiltProgram {
   readonly gaps: readonly ImportGap[];
 }
 
+export interface BuildOptions {
+  /**
+   * The film's id for one of the world's own sounds, by its name in Alice and the part played, in
+   * seconds; `stop` is null for the end. Without it, a sound needs choosing again.
+   */
+  readonly sound?: (name: string, start: number, stop: number | null) => string | null;
+}
+
 /** The program for an Alice world whose scene and start `importSetUp` has read. */
-export function buildProgram(aliceProgram: AliceNode, world: WorldSetUp): BuiltProgram {
+export function buildProgram(
+  aliceProgram: AliceNode,
+  world: WorldSetUp,
+  options: BuildOptions = {},
+): BuiltProgram {
   const taken = new Set<string>();
   const mint = (): NodeId => {
     const id = mintId(taken);
@@ -393,6 +405,27 @@ export function buildProgram(aliceProgram: AliceNode, world: WorldSetUp): BuiltP
     return null;
   };
 
+  /** `new AudioSource("bark", 1.0, 0.5, 2.0)`: a sound, its volume, and the part to play. */
+  const soundValue = (e: AliceNode): Expression | null => {
+    const args = listProp(e, 'requiredArguments').map((a) => nodeProp(a, 'expression'));
+    const name = args[0]?.type === 'StringLiteral' ? textProp(args[0], 'value') : null;
+    if (name === null) return null;
+    const number = (i: number) => {
+      const v = args[i]?.props['value'];
+      return typeof v === 'number' ? v : null;
+    };
+    const id = options.sound?.(name, number(2) ?? 0, number(3)) ?? null;
+    if (id === null) return null;
+    const volume = number(1) ?? 1;
+    if (Math.abs(volume - 1) > 0.01)
+      gap({
+        kind: 'value',
+        what: `the volume of the sound ${name}`,
+        why: 'StoryStage sets the volume of a film’s sounds together, so it plays at the film’s.',
+      });
+    return { id: mint(), kind: 'text', value: id };
+  };
+
   const expression = (e: AliceNode | null): Expression | null => {
     if (!e) return null;
     const p = e.props;
@@ -519,6 +552,8 @@ export function buildProgram(aliceProgram: AliceNode, world: WorldSetUp): BuiltP
         const made = nodeProp(e, 'constructor')?.java;
         if (made?.kind === 'constructor' && made.declaringClass === 'java.lang.Double')
           return expression(nodeProp(listProp(e, 'requiredArguments')[0] ?? e, 'expression'));
+        if (made?.kind === 'constructor' && made.declaringClass.endsWith('.AudioSource'))
+          return soundValue(e);
         // The only other value made with `new` that the Story API takes as a value: a colour.
         return nearestColor(e);
       }

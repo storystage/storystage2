@@ -775,6 +775,7 @@
   "alice.file": "An Alice world to open",
   "alice.tooBig": "That Alice world is too big to open.",
   "alice.opening": "Opening the Alice world. This can take up to a minute.",
+  "alice.checking": "Opening the Alice world. Checking model {n} of {total}.",
   "alice.reportTitle": "From Alice: {title}",
   "alice.allCame": "Everything in this world came across.",
   "alice.gaps.one": "One thing couldn’t come across from Alice, or came across differently:",

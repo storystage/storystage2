@@ -24,7 +24,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
 import type { ImportReport } from '@storystage/a3p-import';
 import { AliceReport } from './lesson/AliceReport.tsx';
-import { aliceModelSource, startAliceWorker } from './lesson/aliceWorker.ts';
+import { aliceModelSource, startAliceWorker, usedModelIds } from './lesson/aliceWorker.ts';
 import { FilmMenu, type FilmAction } from './lesson/FilmMenu.tsx';
 import { FilmList, FolderProblem, NamePage, OpenProblem } from './lesson/LessonPages.tsx';
 import { NewFilm } from './lesson/NewFilm.tsx';
@@ -36,6 +36,7 @@ import { NONE_REHEARSED, type Rehearsed } from './production/frameProgress.ts';
 import { NO_TIMINGS, type RunTimings } from './production/runTiming.ts';
 import { ProductionStage, type CodeView } from './production/ProductionStage.tsx';
 import { FilmSounds, packingSounds } from './sound/filmSounds.ts';
+import { readSound } from './sound/readSound.ts';
 import { StudioSoundOut } from './sound/rehearseSounds.ts';
 import { usePrompter } from './prompter/usePrompter.ts';
 import { usePrompterSetup } from './prompter/usePrompterSetup.tsx';
@@ -545,24 +546,37 @@ export function App({
     return backToNames();
   };
 
-  /** An .a3p the learner picked: imported in S6's worker, then opened as a new film. */
+  /**
+   * An .a3p or .a3w the learner picked: imported in S6's worker, then opened as a new film. An
+   * .a3w brings its own models and sounds (decision 0095). The sounds are decoded here, since a
+   * worker can't, and each starts as "not sure" where it came from, as its own models do.
+   */
   const openAlice = async (file: File | undefined) => {
     if (!file || !folder) return;
     if (file.size > FILE_LIMIT) return setNote(words.t('alice.tooBig'));
     const bytes = new Uint8Array(await file.arrayBuffer());
     setNote(words.t('alice.opening'));
-    const result = await importAliceInWorker(startAlice, bytes, file.name, await aliceModels());
+    const result = await importAliceInWorker(startAlice, bytes, file.name, await aliceModels(), {
+      taken: await usedModelIds(host),
+      onModel: (n, total) => setNote(words.t('alice.checking', { n, total })),
+    });
     if (!result.ok) return setNote(result.problem.message);
+    const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
+    const {
+      production,
+      report,
+      files: sounds,
+    } = await addAliceSounds(result, (b, type) => readSound().measure(b, type));
     // This film's save failed: it stays open, with the failure's words in place of "Opening…".
     if (!(await saving.save('auto'))) return setNote(null);
-    const files = { audio: new Map(), models: new Map() };
+    const files = { audio: new Map(), models: result.modelFiles, sounds };
     await opened(
       folder,
-      { status: 'ok', production: result.production, files, message: null, original: null },
+      { status: 'ok', production, files, message: null, original: null },
       null,
       true,
     );
-    setAlice({ title: result.production.manifest.title, report: result.report });
+    setAlice({ title: production.manifest.title, report });
   };
 
   const newFilmDialog =
@@ -683,7 +697,7 @@ export function App({
       <input
         ref={aliceInput}
         type="file"
-        accept={acceptFor('.a3p')}
+        accept={acceptFor('.a3p,.a3w')}
         hidden
         aria-label={words.t('alice.file')}
         onChange={(e) => {

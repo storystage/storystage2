@@ -1,10 +1,10 @@
 # @storystage/a3p-import
 
-Alice 3 worlds (`.a3p`) into StoryStage (WP9).
+Alice 3 worlds (`.a3p`), and Alice Player exports (`.a3w`), into StoryStage (WP9).
 
 - **Owner:** S6
-- **Workplan:** WP9 (9.1, 9.2 and 9.3 are built)
-- **Spec:** `docs/spec/15-security.md`, section 3 (the rules for imported files)
+- **Workplan:** WP9 (9.1 to 9.4 are built)
+- **Spec:** `docs/spec/19-alice-import.md`, and `docs/spec/15-security.md`, section 3 (the rules for imported files)
 
 ## Reading a file: `readA3p` (9.1)
 
@@ -21,6 +21,20 @@ It's written for untrusted files, to run in the import worker:
 `importAliceWorld(bytes, { fileName, findModel, modelHeight })` gives a one-scene production marked `origin: 'alice'`, and a report of every gap in plain words, counted by kind (spec 19, sections 7 and 8; decision 0069). Or it says why it can't, never quoting the file. The production always passes `checkReferences`, so it saves and opens again. The caller passes Backstage's lookups (`findModel` by Alice's gallery key, `modelHeight`); grounds come from `@storystage/backstage`'s `ALICE_GROUNDS`. In a worker, which can't call back to the page, pass Backstage's models as data instead: `models`, a map from Alice gallery key (or key and variant, `Prop/MangoTree/DEFAULT`) to `{ id, height }`. The import reads untrusted files, so it runs in a worker (`./worker`, started by `./worker-client`'s `importAliceInWorker`, spec 15 §3). For `models`, `aliceModelsFrom(backstage)` (`@storystage/a3p-import/models`, which loads nothing) keys every Backstage item that is an Alice gallery model the way the import asks, `Quadruped/Cat/AbyssinianCat` as `Quadruped/AbyssinianCat`, with its `defaultSize.height`.
 
 In steps, for the tests and anything that needs one part: `readA3p` (9.1), `decodeAlice` (Alice's XML as one graph), `importSetUp` (the scene, objects and start), `buildProgram` (the code), and `importDecodedWorld` (the production).
+
+## Alice Player exports: `importAlicePlayerWorld` (9.4)
+
+An `.a3w` (Alice's File > Export) holds the code as Tweedle, with the world's 3D models and sounds. `importAlicePlayerWorld(bytes, { fileName, models, tools, taken, onModel })` (`@storystage/a3p-import/a3w`) gives what `importAliceWorld` gives, and:
+
+- **`modelFiles`:** the files of the models it brought, for the film. `taken` is the ids they can't have: those the class's Backstage has used.
+- **`broughtModels`:** those models, by id and name, for the report. One with `origin: 'own'` was added to Alice by somebody, so its licence is asked, with its `maker` to show.
+- **`sounds`:** the world's sounds. A worker can't decode them, so the page finishes with `addAliceSounds(result, measure)` (`@storystage/a3p-import/sounds`).
+
+A world with The Sims 2's models is refused before any model is unpacked, with decision 0095's notice. The worker tells an `.a3w` from an `.a3p` by its contents, loads this part only then, and says as each model is checked. Each model has 60 seconds of its own.
+
+In steps: `parseTweedle` (`tweedle.ts`), `decodeTweedle` (the graph `decodeAlice` gives), `readA3w` (the archive), then the same `importSetUp` and `buildProgram` as an `.a3p`.
+
+**Never commit a real `.a3w`:** it holds Carnegie Mellon's models. `@storystage/a3p-import/testing-a3w` makes some up: `smallPlayerWorld()` has a tiger, a robot of the learner's own, a sound, and no gaps.
 
 ## Alice's starter projects
 

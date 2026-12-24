@@ -52,7 +52,14 @@ export interface AliceFile {
 }
 
 export type A3pProblemCode =
-  ArchiveProblemCode | 'notAlice' | 'unknownVersion' | 'notText' | 'declaration' | 'badXml';
+  | ArchiveProblemCode
+  | 'notAlice'
+  | 'unknownVersion'
+  | 'notText'
+  | 'declaration'
+  | 'badXml'
+  /** An `.a3w` that carries models from The Sims 2 (decision 0095). */
+  | 'sims2';
 
 export interface A3pProblem {
   readonly code: A3pProblemCode;
@@ -70,9 +77,14 @@ const MESSAGES: Readonly<Record<Exclude<A3pProblemCode, ArchiveProblemCode>, str
   notText: 'Part of this Alice world can’t be read, so it wasn’t opened.',
   declaration: 'Something inside this Alice world isn’t safe to read, so it wasn’t opened.',
   badXml: 'This Alice world is damaged, so it wasn’t opened.',
+  // The owner's own words, 24 December 2026 (decision 0095).
+  sims2:
+    "Due to copyright protections on The Sims 2 models this isn't an Alice world StoryStage can open.",
 };
 
-const refuse = (code: Exclude<A3pProblemCode, ArchiveProblemCode>): ReadA3pResult => ({
+export const refuse = (
+  code: Exclude<A3pProblemCode, ArchiveProblemCode>,
+): Extract<ReadA3pResult, { ok: false }> => ({
   ok: false,
   problem: { code, message: MESSAGES[code] },
 });
@@ -93,10 +105,13 @@ export interface ReadA3pOptions {
   readonly limits?: Partial<ArchiveLimits>;
 }
 
-/** Alice 3 only: Alice 2's worlds are another format altogether (`.a2w`). */
-function versionOf(text: string): AliceVersion | null {
+/**
+ * Alice 3 only: Alice 2's worlds are another format altogether (`.a2w`). An `.a3w` adds the
+ * build to the version, "3.9.1.0+build1492".
+ */
+export function versionOf(text: string): AliceVersion | null {
   const trimmed = text.trim();
-  const match = /^(\d+)\.(\d+)(\.\d+)*$/.exec(trimmed);
+  const match = /^(\d{1,4})\.(\d{1,4})(\.\d{1,4}){0,4}(\+[\w.-]{1,40})?$/.exec(trimmed);
   if (!match) return null;
   const major = Number(match[1]);
   const minor = Number(match[2]);

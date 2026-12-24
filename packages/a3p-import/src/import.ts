@@ -7,23 +7,25 @@
  * puts them in a production marked `origin: 'alice'`, so a teacher can relax the storyboard rule
  * for it (WP10.8). The production always passes `checkReferences`, so it can be saved and opened.
  */
+import { validateProgram } from '@storystage/ast';
 import { ALICE_GROUNDS } from '@storystage/backstage';
 import {
   checkReferences,
   FORMAT_VERSION,
   sceneId,
+  type PackedModel,
   type Production,
   type SceneCard,
 } from '@storystage/production';
 import type { BackstageId, StandIn, Vec3 } from '@storystage/story-api';
-import { buildProgram } from './code.ts';
+import { buildProgram, type BuildOptions } from './code.ts';
 import { AliceDecodeError, decodeAlice, type AliceNode } from './decode.ts';
 import type { GapKind, ImportGap } from './gaps.ts';
-import { readA3p, type A3pProblem, type ReadA3pOptions } from './read.ts';
+import { readA3p, refuse, type A3pProblem, type ReadA3pOptions } from './read.ts';
 import { importSetUp, type WorldOptions } from './world.ts';
 
 export interface ImportOptions extends WorldOptions, ReadA3pOptions {
-  /** The file's name: the production's title is it without `.a3p` (spec 19, section 8). */
+  /** The file's name: the production's title is it without `.a3p` or `.a3w` (spec 19, 8). */
   readonly fileName?: string;
   /** This build of StoryStage, for the manifest's `createdWith`. */
   readonly appVersion?: string;
@@ -66,6 +68,33 @@ export interface ImportReport {
   readonly counts: Readonly<Record<GapKind, number>>;
 }
 
+/** One of the world's own sounds, as it was in the file (`addAliceSounds` puts it in the film). */
+export interface AliceSound {
+  /** The id the program's blocks already name it by: `sn1`. */
+  readonly id: string;
+  /** Alice's name for it. */
+  readonly name: string;
+  readonly bytes: Uint8Array;
+  /** The part the world plays, in seconds: `stop` is null for the end. */
+  readonly start: number;
+  readonly stop: number | null;
+}
+
+/** A model that came in with the world, for the report and the licence questions. */
+export interface BroughtModel {
+  /** Its Backstage id in the film. */
+  readonly id: string;
+  /** As the learner knows it: "Tiger". */
+  readonly name: string;
+  /**
+   * From Alice's gallery, or somebody's own, whose licence the learner is asked: it starts as "not
+   * sure", which keeps the film in school.
+   */
+  readonly origin: 'gallery' | 'own';
+  /** For somebody's own: who Alice says made it, to show with the question. Often a pupil's own name. */
+  readonly maker?: string;
+}
+
 export type ImportResult =
   | {
       readonly ok: true;
@@ -76,6 +105,11 @@ export type ImportResult =
        * carries its own (`StandIn.size`).
        */
       readonly sizes: ReadonlyMap<string, Vec3>;
+      /** The files of the world's own models, as a film keeps them (`ProductionFiles.models`). */
+      readonly modelFiles: ReadonlyMap<string, Uint8Array>;
+      /** Those models, each with its name and whose it is. */
+      readonly broughtModels: readonly BroughtModel[];
+      readonly sounds: readonly AliceSound[];
     }
   | {
       readonly ok: false;
@@ -94,7 +128,7 @@ const KINDS: readonly GapKind[] = ['model', 'setUp', 'class', 'block', 'value', 
 const titleOf = (fileName: string | undefined) => {
   const base = (fileName ?? '')
     .replace(/^.*[\\/]/, '')
-    .replace(/\.a3p$/i, '')
+    .replace(/\.a3[pw]$/i, '')
     .trim();
   return base === '' ? 'Alice world' : base;
 };
@@ -117,22 +151,29 @@ export function importAliceWorld(bytes: Uint8Array, options: ImportOptions = {})
     alice = decodeAlice(read.file.program);
   } catch (e) {
     if (!(e instanceof AliceDecodeError)) throw e;
-    return {
-      ok: false,
-      problem: { code: 'badXml', message: 'This Alice world is damaged, so it wasn’t opened.' },
-    };
+    return refuse('badXml');
   }
 
-  return importDecodedWorld(alice, options);
+  return ifWhole(importDecodedWorld(alice, options));
 }
+
+/**
+ * The import, or a refusal if its program isn't one a film can hold, as from a damaged world whose
+ * class extends itself. Saved, such a film would be refused when it's opened again (S1's review of
+ * #1266).
+ */
+export const ifWhole = (result: Extract<ImportResult, { ok: true }>): ImportResult =>
+  validateProgram(result.production.program).length === 0 ? result : refuse('badXml');
 
 /** The production for a world already read and decoded: `importAliceWorld`'s second half. */
 export function importDecodedWorld(
   alice: AliceNode,
   options: ImportOptions = {},
+  /** What an `.a3w` carries besides: its models, packed for the film, and its sounds. */
+  carried: BuildOptions & { readonly models?: readonly PackedModel[] } = {},
 ): Extract<ImportResult, { ok: true }> {
   const world = importSetUp(alice, { grounds: ALICE_GROUNDS, ...lookups(options) });
-  const built = buildProgram(alice, world);
+  const built = buildProgram(alice, world, carried);
   const scene = sceneId('s1');
 
   // The scene's card names its cast, each model once.
@@ -155,7 +196,7 @@ export function importDecodedWorld(
       origin: 'alice',
       runningOrder: [{ scene, transition: { kind: 'cut', duration: 0 } }],
       audio: [],
-      models: [],
+      models: carried.models ?? [],
     },
     program: built.program,
     scenes: [{ id: scene, setup: world.setup, method: built.sceneMethod }],
@@ -173,5 +214,13 @@ export function importDecodedWorld(
   const counts = Object.fromEntries(
     KINDS.map((k) => [k, gaps.filter((g) => g.kind === k).length]),
   ) as Record<GapKind, number>;
-  return { ok: true, production, report: { gaps, counts }, sizes: world.sizes };
+  return {
+    ok: true,
+    production,
+    report: { gaps, counts },
+    sizes: world.sizes,
+    modelFiles: new Map(),
+    broughtModels: [],
+    sounds: [],
+  };
 }

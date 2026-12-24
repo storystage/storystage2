@@ -49,6 +49,20 @@ export function aliceModelSource(
   };
 }
 
+/**
+ * Every id the class's Backstage has used, in the bin too: an `.a3w`'s own models take others, so
+ * a film's model can't be mistaken for one of the class's (decision 0095).
+ */
+export async function usedModelIds(host: HostInterface): Promise<readonly string[]> {
+  try {
+    const store = host.classes.backstage();
+    const [live, binned] = await Promise.all([store.list(), store.bin()]);
+    return [...live, ...binned].map((m) => m.id);
+  } catch {
+    return []; // No class open on this device, or it can't be read.
+  }
+}
+
 /** The class's own Alice models, or none where no class is open or it can't be read. */
 async function classAliceModels(host: HostInterface): Promise<ReadonlyMap<string, AliceModel>> {
   let store;

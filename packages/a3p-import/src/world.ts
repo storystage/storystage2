@@ -30,6 +30,8 @@ export interface WorldOptions {
   readonly findModel?: (key: string, variant: string) => BackstageId | null;
   /** A Backstage model's height at scale 1, in metres (`defaultSize.height`). */
   readonly modelHeight?: (id: BackstageId) => number | null;
+  /** Why the file's own model couldn't come in, as a sentence, or null if it had none (`.a3w`). */
+  readonly whyNoModel?: (key: string, variant: string) => string | null;
   /** Backstage's ground for each of Alice's `SurfaceAppearance` names (`ALICE_GROUNDS`). */
   readonly grounds?: Readonly<Record<string, BackstageId>>;
 }
@@ -303,12 +305,14 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const found = key ? (options.findModel?.(key, resource?.variant ?? 'DEFAULT') ?? null) : null;
     if (!found && !reported.has(key ?? label)) {
       reported.add(key ?? label);
+      const why = key ? (options.whyNoModel?.(key, resource?.variant ?? 'DEFAULT') ?? null) : null;
       gap({
         kind: 'model',
         what: `the ${label}`,
         where,
-        why:
-          key && SIMS2_MODELS.has(key)
+        why: why
+          ? `${why} A labelled stand-in takes its place.`
+          : key && SIMS2_MODELS.has(key)
             ? 'It’s one of the Sims 2 models in Alice’s gallery, which StoryStage will never have, so a labelled stand-in takes its place.'
             : 'Backstage doesn’t have this model yet, so a labelled stand-in takes its place until it does.',
       });

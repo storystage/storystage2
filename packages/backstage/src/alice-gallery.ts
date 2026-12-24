@@ -110,6 +110,9 @@ const ALICE_MAKERS: ReadonlySet<string> = new Set([
   'Yi-Yi',
 ]);
 
+/** Whether Alice's own files name `maker` as a model's maker. */
+export const isAliceMaker = (maker: string): boolean => ALICE_MAKERS.has(maker);
+
 /**
  * Whether a model is Alice's own: its key is in the gallery, and its maker is one Alice names, or
  * is blank, as `Quadruped/Tiger`'s is. A blank maker counts as Alice's for every key, so taking the
@@ -117,7 +120,7 @@ const ALICE_MAKERS: ReadonlySet<string> = new Set([
  * added to Alice can share a gallery model's name, and has their own as its maker.
  */
 export const isAliceGallery = (key: string, maker: string): boolean =>
-  ALICE_GALLERY.has(key) && (maker === '' || ALICE_MAKERS.has(maker));
+  ALICE_GALLERY.has(key) && (maker === '' || isAliceMaker(maker));
 
 /** No weapons in StoryStage (the owner, 21 Nov 2026): the gallery's, by name. */
 const WEAPONS: ReadonlySet<string> = new Set([
