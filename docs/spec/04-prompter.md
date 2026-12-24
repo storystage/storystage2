@@ -263,6 +263,7 @@ Tool schemas are fixed for a release, so they use plain strings where StoryStage
 Strict mode also rules out free-form objects, recursive schemas and numeric or length constraints. So:
 
 - `arguments` and `details` are lists of `{ name, value }` pairs, and **every `value` is text**, read by the client by its type in the catalog: a number as digits, a name, words, a position as `"x, y, z"` in metres, or a list as its items separated by commas (`"owl, cat"`, for the camera's frame shot), each read by the type of one item. The full run (22 Nov) found lists refused, so a frame shot of two characters couldn't be built;
+- a **paint** is a `Color` name, `original` (the original colours, `ModelPaint`, Story API 0.18.0), a `#rrggbb` colour or a Backstage surface, with or without its type before it (`ModelPaint.original` is `original`). The client builds a colour name or `original` as the editors' menus do, as the `Color` or `ModelPaint` value, and keeps the others as words. A step's words and its tick read a paint the same way (`paintName`, `values.ts`);
 - plan steps are flat;
 - the client checks ranges, whole numbers and lengths before anything runs (`checkToolInput`, section 1.6). A string field may be empty only where `""` means none.
 
