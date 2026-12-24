@@ -24,6 +24,7 @@ import {
   STRIDE,
   WEATHER_MOST,
   drawParticles,
+  fromTheSky,
   type ParticleView,
 } from './particles.ts';
 import { cmd } from './testing/conformance.ts';
@@ -282,6 +283,18 @@ describe('the weather', () => {
       const few = seen(t, at, { low: true });
       expect(few.length).toBeGreaterThan(50);
       for (const p of few) expect(p[3]! / sizes.get(key(p))!).toBeCloseTo(1.6, 3);
+    }
+  });
+
+  it('marks only rain and snow for a roof to stop (#1242)', () => {
+    for (const w of WEATHERS) {
+      const t = timeline();
+      t.schedule([effect('snow'), effect('splash'), weather(w, 1)]);
+      const marked = seen(t, 0.6).filter((p) => p[STRIDE - 1] === 1).length;
+      const alone = timeline();
+      alone.schedule([weather(w, 1)]);
+      expect(marked).toBe(w === 'rain' || w === 'snow' ? seen(alone, 0.6).length : 0);
+      expect(fromTheSky(t.weather())).toBe(marked > 0);
     }
   });
 

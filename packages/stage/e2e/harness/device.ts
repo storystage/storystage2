@@ -43,6 +43,8 @@ interface EffectScene {
   splashes?: number;
   snow?: number;
   looks?: 'colours' | 'focus';
+  set?: { url: string; count: number };
+  roofs?: boolean;
 }
 
 interface Harness {
@@ -90,6 +92,8 @@ const CHARACTERS: Run[] = [
 const SPLASHES = 3;
 const MANY_SPLASHES = 8;
 const flame = (glows: boolean) => ({ url: DRAGONFLAME, glows });
+/** Ten things of 5,744 triangles each, for a heavy set. */
+const SET = { url: DRAGONFLAME, count: 10 };
 /** Each effect beside the same scene without it. */
 const EFFECT_SCENES: [name: string, scene: EffectScene, low?: boolean][] = [
   ['the Sun, no glow', { item: { url: SUN, glows: false } }],
@@ -136,6 +140,37 @@ const EFFECT_SCENES: [name: string, scene: EffectScene, low?: boolean][] = [
       splashes: MANY_SPLASHES,
       snow: 1,
       looks: 'focus',
+    },
+    true,
+  ],
+  ['a set of 10, snow', { people: 1, set: SET, snow: 1 }, true],
+  ['a set of 10, snow stopping at roofs', { people: 1, set: SET, snow: 1, roofs: true }, true],
+  [
+    'everything, and a set of 10',
+    {
+      people: 10,
+      item: flame(true),
+      shadows: true,
+      lights: 3,
+      splashes: MANY_SPLASHES,
+      snow: 1,
+      looks: 'focus',
+      set: SET,
+    },
+    true,
+  ],
+  [
+    'everything, and a set of 10, snow stopping at roofs',
+    {
+      people: 10,
+      item: flame(true),
+      shadows: true,
+      lights: 3,
+      splashes: MANY_SPLASHES,
+      snow: 1,
+      looks: 'focus',
+      set: SET,
+      roofs: true,
     },
     true,
   ],

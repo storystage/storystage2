@@ -657,6 +657,8 @@ function drawWeather(
               clamp01((amount - (1 - COMING) * (i / each)) / COMING);
             const before = out.count;
             kind.draw(seed, t, at, near, out);
+            // Its last number says that a roof stops it.
+            if (kind.outdoors && out.count > before) out.data[before * STRIDE + 15] = 1;
             if (dry && out.count > before) {
               // Where it's drawn, not where it hangs: snow sways.
               const k = before * STRIDE;
@@ -668,6 +670,10 @@ function drawWeather(
         }
   }
 }
+
+/** Whether any of it falls from the sky, for a roof to stop. */
+export const fromTheSky = (weather: readonly WeatherOn[]) =>
+  weather.some((w) => w.amount > 0 && WEATHERS[w.weather].outdoors);
 
 /** Everything the scene's effects and weather draw at `t` seconds, for one view of it. */
 export function drawParticles(

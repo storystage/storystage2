@@ -32,9 +32,14 @@ import {
 } from '@storystage/ast';
 import type { Catalogue, Section } from '@storystage/backstage';
 import {
+  LIGHT_UP,
+  SPOT_TILT,
   addObject,
+  aimedAt,
+  changedLight,
   objectName,
   setObject,
+  turnedTo,
   type Frame,
   type FrameId,
   type Production,
@@ -52,6 +57,8 @@ import {
   findEvent,
   typeOfClass,
   type ApiClass,
+  type LightChange,
+  type LightLook,
   type SceneObjectSetup,
   type SceneSetup,
   type StoryClass,
@@ -59,6 +66,7 @@ import {
   type TypeName,
 } from '@storystage/story-api';
 import { findModels } from './backstage-data.ts';
+import { LIGHTS_SHINE, LIGHT_VALUES, darkLights, isLight } from './lights.ts';
 import { productionData, storyboardData } from './context.ts';
 import { dataBlock } from './data.ts';
 import {
@@ -126,6 +134,11 @@ export interface RunnerSetup<S extends string = string> {
   readonly openMethod?: () => NodeId | null;
   /** A shipped Backstage model's class, or null if there is no such model. */
   readonly backstageClass: (id: string) => StoryClass | null;
+  /**
+   * A shipped Backstage light's own values (spec 21 section 5), or null. Without it a spotlight is
+   * added level, and a light's set-up keeps every value it is given, even one its item has.
+   */
+  readonly backstageLight?: (id: string) => LightLook | null;
   /**
    * The catalogue `find_models` searches: this release's, whose index is in the pinned `system`
    * (section 2.7). Tests may give another.
@@ -206,6 +219,8 @@ const STATEMENT_SLOTS: ReadonlySet<string> = new Set(['body', 'then', 'else']);
 const NO_STAGING =
   "Setting the stage from the storyboard isn't available here. Add each model with add_model in a plan of its own, or ask the learner to press Set the stage from the storyboard.";
 const SCALE = { min: 0.05, max: 20 };
+/** What a light's set-up changes, by set_property's name for it. */
+const LIGHT_PROPERTIES = { brightness: 'brightness', colour: 'colour', reach: 'reach' } as const;
 const PAINTS: ReadonlySet<string> = new Set(enumValues('Color'));
 
 type Input = Readonly<Record<string, unknown>>;
@@ -247,6 +262,7 @@ function nextBeside(steps: readonly PlanStep[], number: number): PlanStep | unde
 const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** A turn about the vertical axis, as a unit quaternion. */
 function yaw(degrees: number): Transform['rotation'] {
@@ -1458,13 +1474,23 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       return fail('bad_argument', `scale must be from ${SCALE.min} to ${SCALE.max}.`);
     const turn = input.turn_degrees === undefined ? 0 : input.turn_degrees;
     if (!finite(turn)) return fail('bad_argument', 'turn_degrees must be a number.');
+    const light = cls === 'Light';
+    if (light && scale !== 1)
+      return fail(
+        'bad_argument',
+        'A light has no size. Leave scale out; change its reach instead.',
+      );
 
     const production = this.#setup.session.production();
     const scene = this.#setup.scene();
     const wanted = text(input.name).trim() || item.split('/').at(-1) || 'model';
     const name = objectName(production, scene, camelWords(wanted));
     if (name === null) return fail('unknown_method', "This scene can't be found.");
-    const [x, y, z] = position as number[];
+    const [x, at_y, z] = position as number[];
+    // A light goes up and a spotlight points down, as the studio's Add puts them (spec 21 section 5):
+    // on the ground a light would only light the floor.
+    const y = light && at_y === 0 ? LIGHT_UP : at_y;
+    const spot = light && this.#setup.backstageLight?.(item)?.kind === 'spot';
     const object = { model: item as SceneObjectSetup['model'], class: cls };
     const type = this.#setup.objectType?.(production, object);
     const added = addObject(
@@ -1476,7 +1502,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         name,
         transform: {
           position: { x: x!, y: y!, z: z! },
-          rotation: yaw(turn),
+          rotation: spot ? aimedAt(turn / 360, SPOT_TILT) : yaw(turn),
           scale: { x: scale, y: scale, z: scale },
         },
       },
@@ -1484,7 +1510,18 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       this.#setup.random,
     );
     if (!added.ok) return refusal(added.refusal, name);
-    return this.#step(added.step) ?? ok(`Added ${name}.`, { name });
+    const lit = light ? this.#lightWords(added.step.production, scene, name) : '';
+    return this.#step(added.step) ?? ok(`Added ${name}.${lit}`, { name });
+  }
+
+  /** Where a new light is, and that it won't shine if the scene has enough. */
+  #lightWords(production: Production, scene: SceneId, name: string): string {
+    const objects = production.scenes.find((s) => s.id === scene)?.setup.objects ?? [];
+    const placed = objects.find((o) => o.id === name);
+    const where = placed ? ` It is ${round2(placed.transform.position.y)} m up.` : '';
+    return darkLights(objects).has(name)
+      ? `${where} It won't shine: only the first ${LIGHTS_SHINE} lights in a scene do.`
+      : where;
   }
 
   #setProperty(input: Input): Result {
@@ -1503,6 +1540,10 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
 
     const number = value === '' ? NaN : Number(value);
     const bad = (why: string) => fail('bad_argument', `${property} for ${name}: ${why}`);
+    if (object && isLight(object) && ['scale', 'paint', 'opacity'].includes(property))
+      return bad(
+        'a light has no size, paint or see-through. Change its brightness, colour or reach instead.',
+      );
     let change: (o: SceneObjectSetup) => SceneObjectSetup;
     let words: string;
     switch (property) {
@@ -1517,9 +1558,45 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       }
       case 'turn_degrees':
         if (!finite(number)) return bad('give a number of degrees.');
-        change = (o) => ({ ...o, transform: { ...o.transform, rotation: yaw(number) } });
+        // Keeping any tilt it has: a spotlight's, the camera's, or one from an Alice world.
+        change = (o) => ({
+          ...o,
+          transform: { ...o.transform, rotation: turnedTo(o.transform.rotation, number / 360) },
+        });
         words = `Turn ${name}`;
         break;
+      case 'brightness':
+      case 'colour':
+      case 'reach': {
+        if (!object || !isLight(object))
+          return bad(`only a light has a ${property}. Change its paint or opacity instead.`);
+        let given: string | number = number;
+        if (property === 'colour') {
+          if (!PAINTS.has(value) && !/^#[0-9a-fA-F]{6}$/.test(value))
+            return bad('give a colour from the catalog, or #rrggbb.');
+          given = value;
+        } else {
+          const { min, max } = LIGHT_VALUES[property];
+          if (!finite(number) || number < min || number > max)
+            return bad(
+              `give a number from ${min} to ${max}${property === 'reach' ? ' metres' : ''}.`,
+            );
+        }
+        const wanted: LightChange = { [LIGHT_PROPERTIES[property]]: given };
+        const look = this.#setup.backstageLight?.(String(object.model));
+        const own = look
+          ? changedLight(look, object.light, wanted)
+          : { ...object.light, ...wanted };
+        const set = setObject(
+          production,
+          scene.id,
+          name,
+          { light: own },
+          `Change ${name}'s ${property}`,
+        );
+        if (!set.ok) return refusal(set.refusal, name);
+        return this.#step(set.step) ?? ok(`Change ${name}'s ${property}: done.`);
+      }
       case 'scale':
         if (!finite(number) || number < SCALE.min || number > SCALE.max)
           return bad(`give a number from ${SCALE.min} to ${SCALE.max}.`);

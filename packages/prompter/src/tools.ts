@@ -219,7 +219,7 @@ const DEFINITIONS: Readonly<Record<ToolName, ToolDefinition>> = {
   ),
   add_model: tool(
     'add_model',
-    `Add a model to the scene, as Backstage's Add does. Use only ids in the Backstage catalogue or the production's imported models. ${BUILDING}`,
+    `Add a model to the scene, as Backstage's Add does. Use only ids in the Backstage catalogue or the production's imported models. A light given y 0 goes 2 m up, and a spotlight points 45 degrees down, the way it turns. ${BUILDING}`,
     {
       backstage_item: text('A Backstage id: "Quadruped/Cat/AbyssinianCat".'),
       name: text('Its name in the scene. Made unique if taken; the result says the final name.'),
@@ -235,11 +235,21 @@ const DEFINITIONS: Readonly<Record<ToolName, ToolDefinition>> = {
   set_property: tool('set_property', `Change how an object starts in the scene. ${BUILDING}`, {
     object: text('A name in the scene: "cat", or "camera".'),
     property: oneOf(
-      ['position', 'turn_degrees', 'scale', 'paint', 'opacity', 'vehicle'],
-      'Which property.',
+      [
+        'position',
+        'turn_degrees',
+        'scale',
+        'paint',
+        'opacity',
+        'vehicle',
+        'brightness',
+        'colour',
+        'reach',
+      ],
+      'Which property. A light has brightness, colour and reach instead of scale, paint and opacity; turning keeps any tilt.',
     ),
     value: text(
-      'As text: a position as "x, y, z" in metres; degrees (as turn_degrees in add_model) or a scale as a number; a paint name or #rrggbb; opacity from 0 to 1; or the name of the object it rides on.',
+      'As text: a position as "x, y, z" in metres; degrees (as turn_degrees in add_model) or a scale as a number; a paint name or #rrggbb; opacity from 0 to 1; the name of the object it rides on; or for a light, brightness from 0 to 1, a colour as a paint name or #rrggbb, or reach from 0.1 to 100 metres.',
     ),
     ...CHANGE_FIELDS,
   }),

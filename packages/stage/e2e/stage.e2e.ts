@@ -415,6 +415,37 @@ test('draws effects and weather, alike in every picture and on both renderers (2
   expect(problems).toEqual([]);
 });
 
+test('stops rain at what is over it, while that is on trial (#1242)', async ({ page }) => {
+  test.setTimeout(90_000);
+  const problems = await open(page);
+  const r = await call<{
+    all: {
+      used: string;
+      through: number;
+      stopped: number;
+      gone: number;
+      away: number;
+      picture: number;
+      low: { through: number; stopped: number };
+    }[];
+    agree: number;
+  }>(page, 'roofCheck');
+  console.log(JSON.stringify(r));
+  for (const on of r.all) {
+    // Dry close to, under the roof, with the rain beyond it still there.
+    for (const { through, stopped } of [on, on.low]) {
+      expect(stopped).toBeGreaterThan(0);
+      expect(stopped).toBeLessThan(through * 0.7);
+    }
+    // Once the roof has slid away, it's as if there never was one.
+    expect(on.gone).toBe(0);
+    expect(on.away).toBe(0);
+    expect(on.picture).toBeLessThanOrEqual(4);
+  }
+  expect(r.agree).toBeLessThan(640 * 360 * 0.001);
+  expect(problems).toEqual([]);
+});
+
 test('draws camera looks, each scene with its own, alike in every picture and on both renderers (26.6)', async ({
   page,
 }) => {

@@ -24,11 +24,14 @@ import {
   SHAPES,
   STRIDE,
   drawParticles,
+  fromTheSky,
   type ParticleShape,
 } from '../particles.ts';
 import type { Timeline } from '../timeline.ts';
 import type { SceneGlow } from './glow.ts';
 import type { Quality } from './quality.ts';
+import { Roofs } from './roofs.ts';
+import type { Caster } from './shadows.ts';
 
 const NAME = 'stageParticles';
 /** The pictures' size in pixels, and how many across and down. */
@@ -56,6 +59,11 @@ uniform mat4 view;
 uniform mat4 projection;
 uniform vec4 air;
 uniform float pixel;
+#ifdef ROOFS
+uniform mat4 toRoofs;
+uniform float roofsOn;
+varying vec4 under;
+#endif
 varying vec2 at;
 varying vec4 tint;
 varying vec3 look;
@@ -79,6 +87,9 @@ void main() {
   vec4 seen = view * vec4(placed, 1.);
   if (world3.x < 1.5) seen.xyz *= max(0.2, 1. - radius * ${NEARER} / away);
   gl_Position = projection * seen;
+#ifdef ROOFS
+  under = vec4((toRoofs * vec4(world0.xyz, 1.)).xyz, roofsOn * world3.w);
+#endif
 }`;
 
 const GLSL_FRAGMENT = `
@@ -90,12 +101,21 @@ varying vec3 where;
 uniform sampler2D pictures;
 uniform vec4 air;
 uniform vec4 light;
+#ifdef ROOFS
+uniform highp sampler2DShadow roofs;
+varying vec4 under;
+#endif
 void main() {
   vec4 p = texture2D(pictures, at);
   vec3 colour = mix(tint.rgb * p.g, vec3(1.), p.r) * mix(vec3(1.), light.rgb, look.y);
   colour = mix(air.rgb * (1. - look.x), colour, look.z);
   float alpha = p.a * tint.a;
   if (where.z < 1.5) alpha *= smoothstep(0., where.y * 0.6, where.x - light.w);
+#ifdef ROOFS
+  // The same place for the whole of a drop, so it's all there or all gone.
+  bool within = all(greaterThan(under.xy, vec2(0.))) && all(lessThan(under.xy, vec2(1.)));
+  if (under.w > 0.5 && within) alpha *= textureLod(roofs, vec3(under.xy, min(under.z, 0.9999)), 0.);
+#endif
   gl_FragColor = vec4(colour * alpha, alpha * (1. - look.x));
 }`;
 
@@ -109,6 +129,11 @@ uniform view : mat4x4f;
 uniform projection : mat4x4f;
 uniform air : vec4f;
 uniform pixel : f32;
+#ifdef ROOFS
+uniform toRoofs : mat4x4f;
+uniform roofsOn : f32;
+varying under : vec4f;
+#endif
 varying at : vec2f;
 varying tint : vec4f;
 varying look : vec3f;
@@ -139,6 +164,9 @@ fn main(input : VertexInputs) -> FragmentInputs {
   var seen = m * vec4f(placed, 1.0);
   if (d.x < 1.5) { seen = vec4f(seen.xyz * max(0.2, 1.0 - radius * ${NEARER} / away), 1.0); }
   vertexOutputs.position = uniforms.projection * seen;
+#ifdef ROOFS
+  vertexOutputs.under = vec4f((uniforms.toRoofs * vec4f(a.xyz, 1.0)).xyz, uniforms.roofsOn * d.w);
+#endif
 }`;
 
 const WGSL_FRAGMENT = `
@@ -150,6 +178,11 @@ var picturesSampler : sampler;
 var pictures : texture_2d<f32>;
 uniform air : vec4f;
 uniform light : vec4f;
+#ifdef ROOFS
+var roofsSampler : sampler_comparison;
+var roofs : texture_depth_2d;
+varying under : vec4f;
+#endif
 @fragment
 fn main(input : FragmentInputs) -> FragmentOutputs {
   let p = textureSample(pictures, picturesSampler, fragmentInputs.at);
@@ -159,6 +192,12 @@ fn main(input : FragmentInputs) -> FragmentOutputs {
   colour = mix(uniforms.air.rgb * (1.0 - look.x), colour, look.z);
   var alpha = p.a * fragmentInputs.tint.a;
   if (w.z < 1.5) { alpha *= smoothstep(0.0, w.y * 0.6, w.x - uniforms.light.w); }
+#ifdef ROOFS
+  let under = fragmentInputs.under;
+  if (under.w > 0.5 && all(under.xy > vec2f(0.0)) && all(under.xy < vec2f(1.0))) {
+    alpha *= textureSampleCompareLevel(roofs, roofsSampler, under.xy, min(under.z, 0.9999));
+  }
+#endif
   fragmentOutputs.color = vec4f(colour * alpha, alpha * (1.0 - look.x));
 }`;
 
@@ -298,16 +337,33 @@ export class ParticleCloud {
   /** The same, furthest first: what's drawn. */
   private readonly sorted = new Float32Array(SCENE_MOST * STRIDE);
 
-  constructor(scene: Scene, quality: Quality, glow: SceneGlow | null) {
+  private readonly roofs: Roofs | null;
+
+  constructor(
+    scene: Scene,
+    quality: Quality,
+    glow: SceneGlow | null,
+    overhead: readonly Caster[] = [],
+  ) {
     this.low = quality === 'low';
+    const roofs = overhead.length > 0 ? new Roofs(scene, overhead) : null;
+    this.roofs = roofs;
     ShaderStore.ShadersStore[`${NAME}VertexShader`] = GLSL_VERTEX;
     ShaderStore.ShadersStore[`${NAME}FragmentShader`] = GLSL_FRAGMENT;
     ShaderStore.ShadersStoreWGSL[`${NAME}VertexShader`] = WGSL_VERTEX;
     ShaderStore.ShadersStoreWGSL[`${NAME}FragmentShader`] = WGSL_FRAGMENT;
     const material = new ShaderMaterial(NAME, scene, NAME, {
       attributes: ['position'],
-      uniforms: ['view', 'projection', 'air', 'light', 'pixel'],
-      samplers: ['pictures'],
+      uniforms: [
+        'view',
+        'projection',
+        'air',
+        'light',
+        'pixel',
+        ...(roofs ? ['toRoofs', 'roofsOn'] : []),
+      ],
+      samplers: ['pictures', ...(roofs ? ['roofs'] : [])],
+      defines: roofs ? ['#define ROOFS'] : [],
       needAlphaBlending: true,
       useClipPlane: false,
       shaderLanguage: scene.getEngine().isWebGPU ? ShaderLanguage.WGSL : ShaderLanguage.GLSL,
@@ -337,6 +393,11 @@ export class ParticleCloud {
     mesh.doNotSyncBoundingInfo = true;
     mesh.thinInstanceSetBuffer('matrix', this.sorted, STRIDE, false);
     glow?.leaveOut(mesh);
+    if (roofs) {
+      material.onBindObservable.add(() => roofs.bind(material.getEffect()));
+      const own = mesh.isReady.bind(mesh);
+      mesh.isReady = (...how) => own(...how) && roofs.ready();
+    }
     this.mesh = mesh;
     this.material = material;
     this.count(0);
@@ -348,6 +409,7 @@ export class ParticleCloud {
   fit(timeline: Timeline, camera: FreeCamera, width: number, height: number): void {
     const effects = timeline.effects();
     const weather = timeline.weather();
+    this.roofs?.fit(timeline, camera, width, height, fromTheSky(weather));
     if (effects.length === 0 && weather.length === 0) {
       this.count(0);
       return;
