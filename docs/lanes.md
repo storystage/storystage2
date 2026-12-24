@@ -285,6 +285,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S4 Backstage and Productions
 
+- In review (this PR): **the export says where to set a model's licence** (S5's #1286, "Where the models came from…"). `exportFilm` and `distributionProblems` take the ids that item covers (`settableModels`). **S5:** pass `filmModelAsks(production, classIds).asks`' ids from `ScreeningTab.tsx`, in both places. Without them, the words are as before.
 - In review (this PR): **production format 1.16.0: learners head their own credits** (WP11.8; the owner, 24 Dec; for **S2's** #1284). `manifest.ownCredits`, `{ above, below }`, replaces `manifest.credits`, whose names move under "Story and code". **S2:** the field has a new name, because an older build would refuse a `credits` without `names`. **S5:** saving and Undo need nothing special, as it's part of the manifest.
 - In review (this PR): **a film's credits link Alice 3's licence** for a model from an Alice Player export (decision 0095; from S1's review of #1264). The address joins the pages the desktop app may open, so **S8:** please review `credit_links.rs`.
 - Working on: **models for the Alice objects Backstage has nothing close to** (the owner's commission of 24 Dec, through **S6**, for swapping Sims 2 models on import): 30 objects, a dining chair and an armchair first, and three toddlers. All CC0 or CC BY, chosen by the owner from contact sheets; nothing of The Sims 2's is used, even as a reference.
