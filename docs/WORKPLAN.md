@@ -177,12 +177,12 @@ The same dependencies, scheduled with a cap on parallel Claude Code sessions. Ow
 
 | Parallel lanes | Release candidate | Pilot ends |
 |---|---|---|
-| Unlimited (17 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
+| Unlimited (18 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
 | **9 (recommended)** | **week 18.5** | **week 24.5** |
 | 8 | week 21 | week 29 |
-| 6 | week 27 | week 33 |
+| 6 | week 27.5 | week 33.5 |
 | 5 | week 31.5 | week 39 |
-| 4 | week 38.5 | week 45.5 |
+| 4 | week 40 | week 46 |
 
 <!-- /schedule:lanes -->
 
@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 24 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 57 of 94 items finished and 18 more started:
+**As of 24 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 57 of 95 items finished and 19 more started:
 
 - **Release candidate:** week 10 (28 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -305,6 +305,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP7p | Parameters and a character's own moves (7.14) | Interface | WP7, WP7c, WP6 | 1 | wk 14.5 (29 Jan 2027) | 3 | 0.3 (21–22 Nov) |
 | WP7s | Sound in the studio: the Sound view, the trim dialog, choosing a sound (7.17) | Interface | WP11s, WP7, WP7c | 2 | wk 14.5 (29 Jan 2027) | 2 | 1.3 (21–29 Nov) |
 | WP7v | Copy and paste of blocks (7.15) | Interface | WP7, WP7c | 0.5 | wk 14.5 (29 Jan 2027) | 3.5 | 0.3 (21–22 Nov) |
+| WP9c | Open Alice Player exports, .a3w, with their models (9.4) | Productions | WP9b, WP3i | 1.5 | wk 14.5 (29 Jan 2027) | 8.5 | started 24 Dec; ends about 4 Jan |
 | WP13c | Prompter panel, storyboard tools, story coach, live eval | Prompter and speech | WP13b, WP10a, WP7 | 2 | wk 14.5 (29 Jan 2027) | **0 (critical)** | 2.9 (17 Nov–6 Dec) |
 | WP11m | Sound: three tracks, playing, and the export's mix (11.7) | Screening room | WP11s, WP11b, WP6 | 2 | wk 14.5 (29 Jan 2027) | 2 | started 27 Nov; ends about 28 Dec |
 | WP5d | Drag posing: hand and foot handles, by inverse kinematics (5.9) | Stage | WP4c | 1 | wk 14.5 (29 Jan 2027) | 2.5 | 0.1 (26 Nov) |
@@ -421,6 +422,7 @@ gantt
     WP8f Production format spec and data model :WP8f, 2026-11-20, 10d
     WP9b Map Alice worlds onto the AST :WP9b, 2026-12-10, 14d
     WP8 Scenes, running order, save and open :WP8, 2026-12-18, 21d
+    WP9c Open Alice Player exports, .a3w, with their models :WP9c, 2027-01-29, 10d
     section Screening room
     WP11a MP4 encoder module :WP11a, 2026-11-20, 14d
     WP11b Screening room - rough cut, compare, titles, credits, captions :WP11b, 2027-01-07, 21d
@@ -770,17 +772,18 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
 **Done when:** a three-scene production saves, reopens identically (round-trip test) and plays through with each transition type.
 
-### WP9: Alice `.a3p` import
+### WP9: Alice world import (`.a3p` and `.a3w`)
 **Objective:** open existing Alice worlds as one-scene productions, so Alice's lessons and teachers still have a route in.
 **Depends on:** WP0 and the threat model (0.9) for the reader (9.1); WP2, WP4.1–4.2 and WP3.4 for the mapping (9.2, 9.3).
 <!-- schedule:wp9 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP9a after WP0, WP0s; WP9b after WP9a, WP2, WP4a, WP3c.
+**Schedule items** (`tools/plan/schedule.yaml`): WP9a after WP0, WP0s; WP9b after WP9a, WP2, WP4a, WP3c; WP9c after WP9b, WP3i.
 <!-- /schedule:wp9 -->
 - [x] 9.1 Read `.a3p` (zip, `programType.xml`, `type.xml`, `resources.xml`, `version.txt`; XML encoded UTF-8 before 3.7, UTF-16 from 3.7), with the same import hardening as 8.4. (C)
 - [x] 9.2 Map Alice types, fields, methods, statements and events onto the StoryStage 2 AST. Map Alice gallery fields onto the converted models in Backstage. Report anything that can't be mapped (for example Sims models) in plain words. (C)
 - [x] 9.3 Imported worlds are marked "imported", so the teacher's switch can relax the storyboard rule for them (WP10.8). (C)
+- [ ] 9.4 **Open Alice Player exports (`.a3w`)** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md)): read the Tweedle code and `manifest.json`, map them as 9.2 does, and bring in the world's own glTF models through the import's checks, with their credits. A world with Sims 2 models is refused, with the owner's notice. S6 leads, with S4 for the models and S5 for the picker and report. The release candidate doesn't wait for it. (C)
 
-**Done when:** Alice's 34 starter projects import with no errors, or with every gap reported. (The owner dropped the TR1 evaluation worlds on 9 Nov 2026: no Alice copies of them exist, they are four small worlds the starters already cover, and the evaluation set is now StoryStage 2 productions in `docs/eval/productions/`.)
+**Done when:** Alice's 34 starter projects import with no errors, or with every gap reported. For 9.4: the same projects, exported from Alice as `.a3w`, import the same way with their models, and those with Sims 2 models are refused. (The owner dropped the TR1 evaluation worlds on 9 Nov 2026: no Alice copies of them exist, they are four small worlds the starters already cover, and the evaluation set is now StoryStage 2 productions in `docs/eval/productions/`.)
 
 ### WP10: Storyboard
 **Objective:** the first tab: plan the film, write the script and draw the frames.

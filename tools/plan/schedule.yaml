@@ -47,6 +47,7 @@ bases:
   native AR: S1's estimate (13 Dec 2026) for decision 0092, a native ARCore plugin on Android as well as the ARKit plugin on iPad, from the size of the apps' other native plugins; not yet checked against anything built.
   trails plan: The owner's planning chat in Claude, 13 Dec 2026 (decisions 0087 to 0091), estimates in weeks for one lane; not yet checked against anything built.
   Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
+  Alice exports: S1's estimate (24 Dec 2026) for decision 0095 (9.4), a Tweedle reader onto WP9b's mapping, the world's glTF models through WP3i's checks, and the refusal of Sims 2 models; WP9a and WP9b took three days together, but Tweedle has no reader to follow and the models are new. S6 and S4 are to confirm it.
   textbook: S1's estimate (21 Dec 2026) for the owner's request of 21 Dec (16.11), covering D's brief from the two Alice 3 textbooks' contents pages, the owner's answers, an outline and one sample chapter, from how long the teacher guide and pack took; the full book is estimated once the outline is agreed.
 
 items:
@@ -417,6 +418,14 @@ items:
     after: [WP9a, WP2, WP4a, WP3c]
     started: 2026-11-08
     finished: 2026-11-09
+  - id: WP9c
+    label: Open Alice Player exports, .a3w, with their models (9.4)
+    lane: Productions
+    who: C
+    weeks: 1.5
+    basis: Alice exports
+    after: [WP9b, WP3i]
+    started: 2026-12-24
   - id: WP4b
     label: Story API procedures, new blocks, shot types (4.3, 4.4, 4.10)
     lane: Language
