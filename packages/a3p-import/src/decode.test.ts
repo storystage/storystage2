@@ -38,6 +38,16 @@ describe('decodeAlice', () => {
     });
   });
 
+  it('reads a list of one of the world’s own classes', () => {
+    const cls = `<node key="1" type="${A}NamedUserType"><property name="name"><value type="java.lang.String">Biped</value></property></node>`;
+    const list = (dimensions: string) =>
+      `<node key="2" type="${A}UserArrayType"><leafType>${cls}</leafType><dimensionCount>${dimensions}</dimensionCount></node>`;
+    const read = decode(list('2'));
+    expect(textProp(nodeProp(read, 'leafType')!, 'name')).toBe('Biped');
+    expect(read.props['dimensionCount']).toBe(2);
+    for (const bad of ['0', '9', 'many']) expect(refused(list(bad))).toMatch(/a bad list/);
+  });
+
   it('names Alice’s own members, and resolves every use of a key to one node', () => {
     const root = decode(PROGRAM);
     const all = [...nodesOf(root)];

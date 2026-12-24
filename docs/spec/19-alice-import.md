@@ -1,7 +1,7 @@
 # 19 Alice import
 
-- **Covers:** Reading Alice 3 worlds (`.a3p`) and turning them into one-scene StoryStage productions: classes, objects and their set-up, methods, statements, values and events, and the report of everything that can't come across
-- **Work package:** WP9 (9.1 reading, 9.2 mapping, 9.3 marking)
+- **Covers:** Reading Alice 3 worlds (`.a3p`, and the `.a3w` Alice exports for its Player: section 10) and turning them into one-scene StoryStage productions: classes, objects and their set-up, methods, statements, values and events, and the report of everything that can't come across
+- **Work package:** WP9 (9.1 reading, 9.2 mapping, 9.3 marking, 9.4 Alice Player exports)
 - **Owner:** S6
 - **Status:** written by S6, 8 Nov 2026, before the code, from a survey of Alice's 34 starter projects, and built: section 1 is `readA3p` (#238), section 2 `decodeAlice` (#267), sections 3 and 4 `importSetUp` (#269), sections 5 and 6 `buildProgram` (#275), and sections 7 and 8 `importAliceWorld`. All 34 starter projects import, save and open again, with every gap reported, and stand-ins carry their Alice size (`StandIn.size`, #291). That is WP9's done-when: the owner dropped the TR1 evaluation worlds on 9 Nov 2026, since no Alice copies of them exist and the starters cover them.
 
@@ -51,8 +51,9 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 1. **`Program` goes.** It only starts the scene (`main`, `initializeInFrame`, `setActiveScene`), which StoryStage's player does. Nothing in it is reported.
 2. **The scene's type becomes the scene's class,** extending `Scene`, named as in Alice ("Scene"). Its `myFirstMethod` becomes the scene's script method (`Scene.method`, `03-production-format.md` section 2).
 3. **Alice's scene plumbing goes:** `performGeneratedSetUp` becomes the set-up (section 4); `handleActiveChanged`, `preserveStateAndEventListeners` and `restoreStateAndEventListeners` go without a report; `initializeEventListeners` becomes listeners (section 6). `performCustomSetup`, where a learner may write set-up code, becomes statements at the start of the script method, if it has any.
-4. **A gallery class goes unless the learner made it their own** (0069). Alice marks what it generated (`managementLevel` other than `NONE`): the resource constructor, `set…Resource` and joint getters such as `getLeftGate`. A class with nothing else goes, and its object's field has the Story API class of its Alice superclass (`SBiped` is `Biped`, `02-story-api.md` section 1). A class with a method or field of the learner's is kept, extending that Story API class, with only the learner's members.
-5. **Other learner-made classes** are kept as they are.
+4. **A gallery class goes unless the learner made it their own** (0069). Alice marks what it generated (`managementLevel` other than `NONE`): the resource constructor, `set…Resource` and joint getters such as `getLeftGate`. A class with nothing else goes, and its object's field has the Story API class of its Alice superclass (`SBiped` is `Biped`, `02-story-api.md` section 1). A class with a method or field of the learner's is kept, extending that Story API class, with only the learner's members. **An object's class that extends a kept one is kept too, and extends it,** even with nothing of its own: a procedure written in Alice's `Biped` belongs to every person in the world, so "Alice" extends "Biped", which extends the Story API's `Biped`. (Until 24 Dec 2026 such a class lost its parent, and the calls of its procedures weren't valid.)
+   **A class that extends itself,** or anything else that leaves a program a film can't hold, is a damaged world, and it's refused rather than opened as a film that couldn't be opened again.
+5. **Other learner-made classes** are kept as they are. A list of one of the world's own classes (`UserArrayType`) is a list of the class it came across as.
 
 ## 4. Objects and the set-up
 
@@ -129,9 +130,26 @@ The report is a list the studio shows after an import, grouped by kind (models, 
 |---|---|---|
 | Section 2: keys resolved, a dangling key refused, every expected node type | `packages/a3p-import/src/decode.test.ts` | Unit |
 | Sections 3 and 4: classes kept or gone; objects, models, stand-ins and the set-up; axes, with a world whose object faces the camera | `packages/a3p-import/src/world.test.ts` | Unit |
+| Section 10: the parser, its limits, and what it refuses | `packages/a3p-import/src/tweedle.test.ts` | Unit |
+| Section 10: Tweedle as the same graph: values, details, joints, loops, events, the set-up, the learner's own classes | `packages/a3p-import/src/tweedle-decode.test.ts` | Unit |
+| Section 10: the file told by its contents, damaged files, and every way a Sims 2 model can be named | `packages/a3p-import/src/read-a3w.test.ts` | Unit |
+| Section 10: whose model an object gets, sounds, what's left out, and saving and opening again | `packages/a3p-import/src/import-a3w.test.ts` | Unit |
+| Section 10: a made-up world through the real worker, picture tools and sound decoder, still there after a reload; and the Sims 2 notice | `apps/studio/e2e/lesson.e2e.ts` | Browser |
 | Sections 5 and 6: calls, details, joints, values, notes for what's missing, events | `packages/a3p-import/src/code.test.ts` | Unit |
 | Every result passes `checkProgram` and `checkReferences` | Each of the above | Unit |
 | WP9's done-when: Alice's 34 starter projects import, with every gap reported | `packages/a3p-import/src/starters.test.ts`, with `ALICE_STARTERS` | Unit, fetched in CI |
 | `aliceModelsFrom`: an item's `alice` by key and variant and by key as its `DEFAULT`; Alice gallery ids keyed without the theme folder where no item named the key, other sources left out, the first by id kept, and the import given Backstage's model, in the variant asked for, at Alice's size; it loads nothing | `packages/a3p-import/src/models.test.ts` | Unit |
 | The studio's models for an Alice world: the shipped Backstage's, read once, then the class's own, read at each import, the shipped kept for a model both have | `apps/studio/src/lesson/aliceModels.test.ts` | Unit |
 | For other packages' tests: `encodeAlice` (the inverse of `decodeAlice`) and `smallAliceWorld`, a real `.a3p` that imports with a stand-in, a mixed colour and a block left out, and saves and opens again (`@storystage/a3p-import/testing`) | `packages/a3p-import/src/testing.test.ts` | Unit |
+
+## 10. Alice Player exports: `.a3w` (9.4; decision 0095)
+
+An `.a3w` is what Alice's File > Export writes. It holds the same world as the `.a3p`, written differently: the code as Tweedle text (`src/*.twe`), the 3D models as glTF, and a JSON manifest. The import tells the two apart by what's in the file, never by its name.
+
+1. **One import, two readers.** `readA3w` parses the Tweedle and builds the same graph `decodeAlice` gives (section 2), so sections 3 to 8 hold for both. Alice's 34 starters were exported by Alice 3.9.1 and compared: the 24 without Sims 2 models give the same scenes and the same program as their `.a3p`, with the same report. The export does differ from the `.a3p` in one way: a comment of two lines becomes two comments.
+2. **Refused before any model is unpacked: The Sims 2.** A world with any of the 95 Sims 2 models, either of the two Bamboo variants that wear a Sims 2 picture, or any of Alice's people isn't opened, with decision 0095's notice, word for word. The models' own manifests, the main manifest, the model classes and the code are all looked at, so changing one isn't enough, and this comes before any other fault in the code. A model the learner added and called "Chair" is let through if its manifest names its maker, and that isn't Electronic Arts or a maker of Alice's own gallery. Alice 3.9.1's own records name EA for 94 of the 95 and nobody for the bookcase (checked 24 Dec 2026).
+3. **Which model an object gets:** Backstage's own, in the variant asked for; else the file's (`importAliceModels`, spec 17); else Backstage's in another variant; else a labelled stand-in, with the reason in the report (a weapon, a damaged model). Each model from the file is kept in the film (decision 0049). One of Alice's gallery has the licence `alice-gallery`; anybody else's is "not sure" until the learner answers, which keeps the film in school. The result lists what came in (`broughtModels`: id, name, whose it is and, for somebody's own, its maker) for the report and the licence questions.
+4. **Sounds** come in with the blocks that play them, and the part of each that Alice played. A film sets its sounds' volume together, so a volume of a block's own is reported. A worker can't decode a sound, so the page adds them (`addAliceSounds`, `@storystage/a3p-import/sounds`), through the same checks as a sound the learner picks. Each starts as "not sure". One that can't come in is reported.
+5. **Pictures** (a photo on a billboard) are left for later, and the report lists them.
+6. **Tweedle is untrusted text.** The parser is ours, written from what Alice 3.9.1's export writes, and nothing was copied from Carnegie Mellon's grammar. It runs nothing. It's linear in the text's length, has the archive's limits on size and depth, and refuses what it can't read as damaged, never quoting it.
+7. **No real `.a3w` is a test file.** One holds Carnegie Mellon's models, so the tests make their own (`@storystage/a3p-import/testing-a3w`), and the comparison in point 1 was run by hand, outside the repository.

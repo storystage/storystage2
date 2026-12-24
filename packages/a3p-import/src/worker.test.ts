@@ -1,8 +1,10 @@
 import { writeArchive } from '@storystage/production';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ImportResult } from './import.ts';
 import type { AliceImportAnswer, AliceImportMessage } from './messages.ts';
-import { serveAliceImports, type WorkerPort } from './worker.ts';
+import { importAlicePlayerWorld } from './import-a3w.ts';
+import { smallPlayerWorld } from './testing-a3w.ts';
+import { serveAliceImports, type LoadA3wImport, type WorkerPort } from './worker.ts';
 
 // The worker's side, through a port that clones every message as a real worker's would.
 
@@ -21,14 +23,15 @@ const world = () =>
   );
 
 /** The worker's side behind a port; answers come back as a real worker's would. */
-function serve() {
+function serve(load?: LoadA3wImport) {
   const listeners: ((event: { data: unknown }) => void)[] = [];
   const answers: AliceImportAnswer[] = [];
   const port: WorkerPort = {
-    postMessage: (m) => void answers.push(structuredClone(m) as AliceImportAnswer),
+    postMessage: (m, transfer) =>
+      void answers.push(structuredClone(m, { transfer: transfer ?? [] }) as AliceImportAnswer),
     addEventListener: (_type, l) => void listeners.push(l),
   };
-  serveAliceImports(port);
+  serveAliceImports(port, load);
   const send = (data: unknown) => listeners.forEach((l) => l({ data: structuredClone(data) }));
   return { send, answers };
 }
@@ -49,6 +52,38 @@ describe('serveAliceImports', () => {
     expect(result.production.manifest).toMatchObject({ title: 'tiny', origin: 'alice' });
     expect(result.production.program.types[0]!.name).toBe('Scene');
     expect(result.sizes).toBeInstanceOf(Map);
+  });
+
+  it('tells an .a3w by what’s in it, and says as each of its models is checked', async () => {
+    const { send, answers } = serve(async () => ({
+      importAlicePlayerWorld,
+      // The browser's own picture tools aren't in Node: the made-up models' pictures pass through.
+      tools: {
+        encodeTexture: async (image) => image,
+        encodeThumbnail: async () => ({ bytes: new Uint8Array([1]), mimeType: 'image/webp' }),
+      },
+    }));
+    // The name says .a3p: only the contents count.
+    send(ask(await smallPlayerWorld()));
+    await vi.waitFor(() => expect(answers.at(-1)?.type).toBe('aliceResult'));
+    expect(answers.slice(0, -1)).toEqual([
+      { type: 'aliceProgress', n: 1, total: 2 },
+      { type: 'aliceProgress', n: 2, total: 2 },
+    ]);
+    const { result } = answers.at(-1)!;
+    expect(result.ok && result.production.manifest.models.length).toBe(2);
+    if (!result.ok) return;
+    // Handed over whole: the bytes are there on this side, for models and sounds.
+    expect(result.modelFiles.size).toBeGreaterThan(0);
+    for (const b of [...result.modelFiles.values(), ...result.sounds.map((s) => s.bytes)])
+      expect(b.length).toBeGreaterThan(0);
+  });
+
+  it('refuses an .a3w it can’t load the reader for', async () => {
+    const { send, answers } = serve(() => Promise.reject(new Error('no network')));
+    send(ask(await smallPlayerWorld()));
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    expect(answers[0]!.result).toMatchObject({ ok: false, problem: { code: 'broke' } });
   });
 
   it('passes on a refusal in plain words', () => {

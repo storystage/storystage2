@@ -10,7 +10,7 @@ import {
 } from '@storystage/ast';
 import { describe, expect, it } from 'vitest';
 import { checkProgram } from '../catalog/program-check.ts';
-import { classFor, classNameFor, classOf, fieldTypeFor } from './character.ts';
+import { classFor, classNameFor, classOf, fieldTypeFor, storyClassOf } from './character.ts';
 import { palette } from './palette.ts';
 import { describer } from './words.ts';
 import { field, ID, scene } from './testing.ts';
@@ -106,6 +106,25 @@ describe('a class found by its objects (S5’s #623)', () => {
     // A move for the cat goes on the kitty class, and no second class is made.
     const again = classFor(program, CAT, [ID.cat], '');
     expect(again).toEqual({ edits: [], type: kitty });
+  });
+
+  it('finds a class that extends another of the learner’s, as an Alice world has them', () => {
+    const made = apply(scene([]), classFor(scene([]), CAT, [ID.cat])!.edits).program;
+    const own = made.types.at(-1)!;
+    const parent = { ...own, id: nodeId('parent'), name: 'Person' };
+    const extended: Program = {
+      ...made,
+      types: [
+        ...made.types.slice(0, -1),
+        parent,
+        { ...own, extends: { kind: 'user', type: parent.id } },
+      ],
+    };
+    expect(classOf(extended, CAT, [ID.cat])?.id).toBe(own.id);
+    expect(storyClassOf(extended, extended.types.at(-1)!)).toBe('Biped');
+    // One that extends itself, in a damaged program, has none.
+    const loop = { ...own, extends: { kind: 'user', type: own.id } } as const;
+    expect(storyClassOf({ ...made, types: [loop] }, loop)).toBe('');
   });
 
   it('isn’t fooled by an object of another kind’s class', () => {

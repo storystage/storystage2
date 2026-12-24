@@ -1,0 +1,167 @@
+/**
+ * WP9.4: an Alice Player export (`.a3w`) as a one-scene production, with its own models and
+ * sounds (decision 0095; spec 19, section 10). The scene, the code and the report are made by the
+ * same steps as an `.a3p`'s (`importDecodedWorld`); this adds what only an `.a3w` carries.
+ *
+ * It loads S4's model import, which is heavy, so the worker loads this file only for an `.a3w`.
+ */
+import type { AliceModelInput } from '@storystage/backstage-import/alice-models';
+import { importAliceModels } from '@storystage/backstage-import/alice-models';
+import { packFolder, type ImportTools } from '@storystage/backstage-import';
+import type { PackedModel } from '@storystage/production';
+import type { BackstageId } from '@storystage/story-api';
+import type { ImportGap } from './gaps.ts';
+import {
+  ifWhole,
+  importDecodedWorld,
+  type AliceSound,
+  type ImportOptions,
+  type ImportResult,
+  type BroughtModel,
+} from './import.ts';
+import { readA3w, readA3wParts, type A3wFile, type A3wModel } from './read-a3w.ts';
+import { importSetUp } from './world.ts';
+
+export interface A3wImportOptions extends ImportOptions {
+  /** The browser's picture tools, for S4's import (`browserImageTools()` in the worker). */
+  readonly tools: ImportTools;
+  /** Ids a model of the world's can't have: those the class Backstage has had. */
+  readonly taken?: ReadonlySet<string>;
+  /** Called as each model's checks begin: its place, from 1, and how many there are. */
+  readonly onModel?: (n: number, total: number) => void;
+}
+
+/** Which of the file's models, and which look of it, the code means by a class and variant. */
+function modelFor(file: A3wFile, key: string, variant: string) {
+  const name = key.slice(key.indexOf('/') + 1);
+  const gallery = file.models.find((m) => m.name === name && m.variants.includes(variant));
+  if (gallery) return { model: gallery, look: variant };
+  // A learner's own model has a class for each look, called after it: `RobotResource.DEFAULT`.
+  const own = file.models.find((m) => m.variants.includes(name));
+  return own ? { model: own, look: name } : null;
+}
+
+const keyOf = (m: A3wModel) => `${m.parentClass || 'Prop'}/${m.name}`;
+
+/** Reads an Alice Player export and turns it into a production, or says in plain words why not. */
+export async function importAlicePlayerWorld(
+  bytes: Uint8Array,
+  options: A3wImportOptions,
+): Promise<ImportResult> {
+  const limits = options.limits ? { limits: options.limits } : {};
+  const read = readA3w(bytes, limits);
+  if (!read.ok) return read;
+  const { file } = read;
+
+  // The models the scene asks for that Backstage hasn't got in the same look.
+  const inBackstage = (key: string, variant: string): BackstageId | null =>
+    (options.models?.get(`${key}/${variant}`)?.id ?? null) as BackstageId | null;
+  const asked = new Map<A3wModel, Set<string>>();
+  importSetUp(file.program, {
+    findModel: (key, variant) => {
+      const at = inBackstage(key, variant) ? null : modelFor(file, key, variant);
+      if (at) asked.set(at.model, (asked.get(at.model) ?? new Set()).add(at.look));
+      return null;
+    },
+  });
+
+  // The sounds the code plays, each part of a file once, with the ids they'll have in the film.
+  const sounds = new Map<string, AliceSound & { readonly path: string }>();
+  const sound = (name: string, start: number, stop: number | null): string | null => {
+    const path = file.sounds.get(name);
+    if (path === undefined) return null;
+    const at = `${path}|${start}|${stop}`;
+    let known = sounds.get(at);
+    if (!known) {
+      known = { id: `sn${sounds.size + 1}`, name, bytes: new Uint8Array(), start, stop, path };
+      sounds.set(at, known);
+    }
+    return known.id;
+  };
+
+  const parts = readA3wParts(
+    bytes,
+    new Set([...asked.keys()].map((m) => m.folder)),
+    new Set(file.sounds.values()),
+    limits,
+  );
+  if ('code' in parts) return { ok: false, problem: parts };
+
+  const inputs = [...asked].map(([model, looks]): AliceModelInput => ({
+    manifest: model.manifest,
+    files: parts.models.get(model.folder) ?? new Map(),
+    wanted: [...looks],
+  }));
+  const { found, leftOut } = await importAliceModels(inputs, options.tools, {
+    ...(options.taken ? { taken: options.taken } : {}),
+    ...(options.onModel ? { onModel: options.onModel } : {}),
+  });
+
+  const packed: PackedModel[] = [];
+  const modelFiles = new Map<string, Uint8Array>();
+  const broughtModels: BroughtModel[] = [];
+  const folders = new Set<string>();
+  const inFile = new Map<string, { readonly id: BackstageId; readonly height: number }>();
+  for (const f of found) {
+    const folder = packFolder(f.item.id, folders);
+    folders.add(folder);
+    packed.push({ folder, item: f.item });
+    for (const { path, bytes: content } of f.files)
+      modelFiles.set(`models/${folder}/${path}`, content);
+    inFile.set(`${f.key}/${f.variant}`, {
+      id: f.item.id as BackstageId,
+      height: f.item.defaultSize.height,
+    });
+    broughtModels.push({
+      id: f.item.id,
+      name: f.item.displayName,
+      origin: f.origin,
+      ...(f.origin === 'own' && f.maker ? { maker: f.maker } : {}),
+    });
+  }
+  const why = new Map(leftOut.map((l) => [`${l.key}/${l.variant}`, l.reason]));
+  const ownKey = (key: string, variant: string) => {
+    const at = modelFor(file, key, variant);
+    return at ? `${keyOf(at.model)}/${at.look}` : `${key}/${variant}`;
+  };
+
+  const heights = new Map([...inFile.values()].map((m) => [m.id, m.height]));
+  for (const m of options.models?.values() ?? [])
+    if (m.height && m.height > 0) heights.set(m.id as BackstageId, m.height);
+  const result = importDecodedWorld(
+    file.program,
+    {
+      ...options,
+      // Backstage's own first, then the file's, then another look of it in Backstage.
+      findModel: (key, variant) =>
+        inBackstage(key, variant) ??
+        inFile.get(ownKey(key, variant))?.id ??
+        ((options.models?.get(key)?.id ?? null) as BackstageId | null),
+      modelHeight: (id) => heights.get(id) ?? null,
+      whyNoModel: (key, variant) => why.get(ownKey(key, variant)) ?? null,
+    },
+    { models: packed, sound },
+  );
+
+  // The world's own pictures come later (decision 0095, point 5): the report lists them.
+  const pictures = file.pictures.map((name): ImportGap => ({
+    kind: 'value',
+    what: `the picture ${name}`,
+    where: result.production.manifest.title,
+    why: 'StoryStage doesn’t bring in a world’s own pictures yet, so what wore it has its usual look.',
+  }));
+  const gaps = [...result.report.gaps, ...pictures];
+  return ifWhole({
+    ...result,
+    report: {
+      gaps,
+      counts: { ...result.report.counts, value: result.report.counts.value + pictures.length },
+    },
+    modelFiles,
+    broughtModels,
+    sounds: [...sounds.values()].map(({ path, ...s }) => ({
+      ...s,
+      bytes: parts.sounds.get(path) ?? new Uint8Array(),
+    })),
+  });
+}

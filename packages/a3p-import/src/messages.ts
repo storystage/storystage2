@@ -5,14 +5,27 @@
  */
 import type { AliceModel, ImportResult } from './import.ts';
 
-/** The studio to the worker: an `.a3p` file's bytes, its name, and Backstage's models as data. */
+/**
+ * The studio to the worker: an `.a3p` or `.a3w` file's bytes, its name, and Backstage's models as
+ * data.
+ */
 export interface AliceImportMessage {
   readonly type: 'importAlice';
   readonly request: {
     readonly bytes: Uint8Array;
     readonly fileName: string;
     readonly models: ReadonlyMap<string, AliceModel>;
+    /** Ids an `.a3w`'s own models can't have: those the class Backstage has had. */
+    readonly taken?: readonly string[];
   };
+}
+
+/** The worker to the studio, as each of an `.a3w`'s models begins its checks. */
+export interface AliceImportProgress {
+  readonly type: 'aliceProgress';
+  /** The model now being checked, from 1. */
+  readonly n: number;
+  readonly total: number;
 }
 
 /** The worker to the studio: `importAliceWorld`'s result. */

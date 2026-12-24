@@ -30,6 +30,8 @@ export interface WorldOptions {
   readonly findModel?: (key: string, variant: string) => BackstageId | null;
   /** A Backstage model's height at scale 1, in metres (`defaultSize.height`). */
   readonly modelHeight?: (id: BackstageId) => number | null;
+  /** Why the file's own model couldn't come in, as a sentence, or null if it had none (`.a3w`). */
+  readonly whyNoModel?: (key: string, variant: string) => string | null;
   /** Backstage's ground for each of Alice's `SurfaceAppearance` names (`ALICE_GROUNDS`). */
   readonly grounds?: Readonly<Record<string, BackstageId>>;
 }
@@ -62,7 +64,10 @@ const simpleName = (javaName: string) => javaName.slice(javaName.lastIndexOf('.'
 
 /** The Alice class a type is, or ends in: `SBiped` for `class Alice extends SBiped`. */
 export function aliceClassOf(type: AliceNode | null): string | null {
-  for (let t = type; t; t = nodeProp(t, 'superType')) {
+  // A class in a damaged file could extend itself, so each is met once.
+  const seen = new Set<AliceNode>();
+  for (let t = type; t && !seen.has(t); t = nodeProp(t, 'superType')) {
+    seen.add(t);
     if (t.java?.kind === 'type') return simpleName(t.java.name);
     if (t.type !== 'NamedUserType') return null;
   }
@@ -74,6 +79,15 @@ export const isLearnerMade = (type: AliceNode): boolean =>
   [...listProp(type, 'methods'), ...listProp(type, 'fields')].some(
     (m) => textProp(m, 'managementLevel') === 'NONE' && !isResourceSetter(m),
   );
+
+/** A class of the world's own and each one it extends, up to Alice's: `Cat`, `Quadruped`. */
+export function lineage(type: AliceNode | null): readonly AliceNode[] {
+  // A class in a damaged file could extend itself, so each is met once.
+  const found = new Set<AliceNode>();
+  for (let t = type; t?.type === 'NamedUserType' && !found.has(t); t = nodeProp(t, 'superType'))
+    found.add(t);
+  return [...found];
+}
 
 /** Half a turn about Y (spec 19, 4.5): Alice's forward is -Z, StoryStage's is +Z. */
 export const turnPosition = (p: Vec3): Vec3 => ({ x: negate(p.x), y: p.y, z: negate(p.z) });
@@ -151,7 +165,12 @@ function enumName(e: AliceNode | null): string | null {
  */
 export const ALICE_RENAMED: ReadonlyMap<string, string> = new Map([
   ['Prop/PirateShipProp', 'Watercraft/PirateShip'],
+  ['Prop/HelicopterProp', 'Aircraft/Helicopter'],
+  ['Prop/UFOProp', 'Aircraft/UFO'],
 ]);
+
+/** The gallery folders Alice's package names, all in small letters, don't give by themselves. */
+const FOLDERS: Readonly<Record<string, string>> = { marinemammal: 'MarineMammal' };
 
 /** A gallery resource named in a list of arguments: `MangoTreeResource.DEFAULT`. */
 function resourceIn(
@@ -164,7 +183,8 @@ function resourceIn(
       field.java.declaringClass,
     );
     if (!match) continue;
-    const folder = match[1]!.charAt(0).toUpperCase() + match[1]!.slice(1);
+    const pack = match[1]!;
+    const folder = FOLDERS[pack] ?? pack.charAt(0).toUpperCase() + pack.slice(1);
     const key = `${folder}/${match[2]}`;
     return { key: ALICE_RENAMED.get(key) ?? key, name: match[2]!, variant: field.java.name };
   }
@@ -270,7 +290,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       continue;
     }
     const storyClass = apiClass as StoryClass;
-    const keptClass = type?.type === 'NamedUserType' && isLearnerMade(type) ? type : null;
+    // Its class, if the learner wrote in it or in one it extends (`Biped`, for every person).
+    const keptClass = lineage(type).some(isLearnerMade) ? type : null;
     const field: WorldField = { name, alice: f, storyClass, keptClass };
     fields.push(field);
     if (storyClass === 'Camera' || storyClass === 'Ground' || storyClass === 'Scene') continue;
@@ -284,12 +305,14 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const found = key ? (options.findModel?.(key, resource?.variant ?? 'DEFAULT') ?? null) : null;
     if (!found && !reported.has(key ?? label)) {
       reported.add(key ?? label);
+      const why = key ? (options.whyNoModel?.(key, resource?.variant ?? 'DEFAULT') ?? null) : null;
       gap({
         kind: 'model',
         what: `the ${label}`,
         where,
-        why:
-          key && SIMS2_MODELS.has(key)
+        why: why
+          ? `${why} A labelled stand-in takes its place.`
+          : key && SIMS2_MODELS.has(key)
             ? 'It’s one of the Sims 2 models in Alice’s gallery, which StoryStage will never have, so a labelled stand-in takes its place.'
             : 'Backstage doesn’t have this model yet, so a labelled stand-in takes its place until it does.',
       });

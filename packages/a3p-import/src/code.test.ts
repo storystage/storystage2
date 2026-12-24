@@ -3,6 +3,7 @@ import { jointFromAlice } from '@storystage/backstage';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import {
+  arg,
   color,
   constant,
   create,
@@ -240,6 +241,37 @@ describe('values (spec 19, 5.3)', () => {
     ]);
   });
 
+  it('keeps a remainder, and a whole number given where any number goes', () => {
+    const made = (name: string, args: AliceNode[]) =>
+      n('InstanceCreation', {
+        constructor: n(
+          'JavaConstructor',
+          {},
+          { java: { kind: 'constructor', declaringClass: name, parameters: [] } },
+        ),
+        requiredArguments: args.map((a) => arg(a)),
+      });
+    const remainder = n('ArithmeticInfixExpression', {
+      leftOperand: whole(7),
+      operator: 'INTEGER_REMAINDER',
+      rightOperand: whole(4),
+    });
+    const move = (amount: AliceNode) =>
+      statement(
+        invoke(on(cat), javaMethod('SMovableTurnable', 'move'), [
+          constant('MoveDirection', 'FORWARD'),
+          amount,
+        ]),
+      );
+    const { built, body } = build([move(remainder), move(made('java.lang.Double', [whole(3)]))]);
+    expect(body).toMatchObject([
+      { args: { amount: { op: 'remainder', left: { value: 7 }, right: { value: 4 } } } },
+      { args: { amount: { value: 3 } } },
+    ]);
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+  });
+
   it('reports a value StoryStage doesn’t have, and the block keeps its usual one', () => {
     const { built } = build([
       statement(
@@ -277,6 +309,22 @@ describe('joints (spec 19, 5.2)', () => {
       },
     });
     expect(body[1]).toMatchObject({ target: { args: { joint: { value: 'leftFlap' } } } });
+  });
+
+  it('come from the getters of Alice’s own classes too: getRightShoulder', () => {
+    const shoulder = invoke(on(cat), javaMethod('SBiped', 'getRightShoulder'));
+    const { body, built } = build([
+      statement(
+        invoke(shoulder, javaMethod('STurnable', 'turn'), [
+          constant('TurnDirection', 'LEFT'),
+          num(0.25),
+        ]),
+      ),
+    ]);
+    const joint = jointFromAlice('biped', 'RIGHT_SHOULDER');
+    expect(joint).toBeTruthy();
+    expect(body[0]).toMatchObject({ target: { args: { joint: { value: joint } } } });
+    expect(built.gaps).toEqual([]);
   });
 });
 
@@ -400,6 +448,44 @@ describe('classes (spec 19, 3.4–3.5)', () => {
       type: kept!.id,
     });
     expect(valid(built)).toEqual([]);
+  });
+});
+
+describe('a class that extends one the learner wrote in', () => {
+  // As Alice has it: "class Kitten extends Biped", with a procedure in Biped for every person.
+  const hop = method('hop', []);
+  const biped = userType('Biped', javaType('SBiped'), { methods: [hop] });
+  const kittenType = userType('Kitten', biped);
+  const kitten = field('kitten', kittenType, create(resource('biped', 'Alice')));
+  const list = n('UserArrayType', { leafType: biped, dimensionCount: 1 });
+
+  it('keeps both, and calls the learner’s procedure on it', () => {
+    const { built, scene } = build([statement(invoke(on(kitten), hop))], { fields: [kitten] });
+    const [, ...classes] = built.program.types;
+    const named = (name: string) => classes.find((t) => t.name === name)!;
+    expect(classes).toHaveLength(2);
+    expect(named('Biped').extends).toEqual({ kind: 'story', name: 'Biped' });
+    expect(named('Biped').methods.map((m) => m.name)).toEqual(['hop']);
+    expect(named('Kitten')).toMatchObject({
+      extends: { kind: 'user', type: named('Biped').id },
+      methods: [],
+    });
+    expect(scene.fields.find((f) => f.name === 'kitten')!.type).toEqual({
+      kind: 'user',
+      type: named('Kitten').id,
+    });
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('keeps a list of one of the world’s own classes', () => {
+    const all = method('all', [], { params: [param('given', list)] });
+    const { scene, built } = build([], { fields: [kitten], methods: [all] });
+    expect(scene.methods.find((m) => m.name === 'all')!.params[0]!.type).toEqual({
+      kind: 'array',
+      of: { kind: 'user', type: built.program.types.find((t) => t.name === 'Biped')!.id },
+    });
+    expect(built.gaps).toEqual([]);
   });
 });
 

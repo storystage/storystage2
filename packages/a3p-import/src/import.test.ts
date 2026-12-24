@@ -17,6 +17,7 @@ import {
   world,
 } from './alice-testing.ts';
 import { importAliceWorld, importDecodedWorld } from './import.ts';
+import { aliceArchive } from './testing.ts';
 
 // Spec 19, sections 7 and 8: the production and the report.
 
@@ -121,6 +122,27 @@ describe('importAliceWorld', () => {
       }),
     );
     expect(result).toMatchObject({ ok: false, problem: { code: 'notAWorld' } });
+  });
+
+  it('refuses a damaged world whose class extends itself, however far round', () => {
+    for (const length of [1, 2]) {
+      const classes = Array.from({ length }, (_, i) =>
+        userType(`Loop${i}`, javaType('SBiped'), { methods: [method(`hop${i}`, [])] }),
+      );
+      classes.forEach((c, i) => {
+        (c.props as Record<string, unknown>)['superType'] = classes[(i + 1) % length];
+      });
+      const loop = field('loop', classes[0]!, create(resource('biped', 'Alice')));
+      const root = world(
+        [field('camera', javaType('SCamera')), loop],
+        [],
+        [method('myFirstMethod', [])],
+      );
+      expect(importAliceWorld(aliceArchive(root))).toMatchObject({
+        ok: false,
+        problem: { code: 'badXml' },
+      });
+    }
   });
 
   it('refuses a world whose XML refers to a node never written', () => {

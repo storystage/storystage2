@@ -171,6 +171,14 @@ export function decodeAlice(root: XmlElement): AliceNode {
       } else if (child.name === 'index') {
         const index = Number(textOf(child));
         building.index = Number.isInteger(index) && index >= 0 ? index : fail('a bad index');
+      } else if (building.type === 'UserArrayType' && child.name === 'leafType') {
+        // A list of one of the world's own classes, `Biped[]`: the class, then how many lists.
+        const inner = childElements(child);
+        building.props['leafType'] = inner[0] ? valueOf(inner[0]) : fail('a list of nothing');
+      } else if (building.type === 'UserArrayType' && child.name === 'dimensionCount') {
+        const count = Number(textOf(child));
+        building.props['dimensionCount'] =
+          Number.isInteger(count) && count >= 1 && count <= 8 ? count : fail('a bad list');
       } else if (!java) {
         fail(`an unexpected <${child.name}> in ${building.type}`);
       }

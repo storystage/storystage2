@@ -59,7 +59,15 @@ function moonWalk(gaps: boolean): ImportResult {
     : [];
   const counts = { model: 0, setUp: 0, class: 0, block: 0, value: 0, event: 0, unknown: 0 };
   for (const g of list) counts[g.kind]++;
-  return { ok: true, production, report: { gaps: list, counts }, sizes: new Map() };
+  return {
+    ok: true,
+    production,
+    report: { gaps: list, counts },
+    sizes: new Map(),
+    modelFiles: new Map(),
+    broughtModels: [],
+    sounds: [],
+  };
 }
 
 async function inStudio(startAlice: () => ImportWorker) {
