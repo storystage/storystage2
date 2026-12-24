@@ -177,7 +177,7 @@ The same dependencies, scheduled with a cap on parallel Claude Code sessions. Ow
 
 | Parallel lanes | Release candidate | Pilot ends |
 |---|---|---|
-| Unlimited (18 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
+| Unlimited (19 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
 | **9 (recommended)** | **week 18.5** | **week 24.5** |
 | 8 | week 21 | week 29 |
 | 6 | week 27.5 | week 33.5 |
@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 24 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 57 of 97 items finished and 20 more started:
+**As of 24 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 58 of 98 items finished and 21 more started:
 
 - **Release candidate:** week 10 (28 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -306,12 +306,13 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP7p | Parameters and a character's own moves (7.14) | Interface | WP7, WP7c, WP6 | 1 | wk 14.5 (29 Jan 2027) | 3 | 0.3 (21–22 Nov) |
 | WP7s | Sound in the studio: the Sound view, the trim dialog, choosing a sound (7.17) | Interface | WP11s, WP7, WP7c | 2 | wk 14.5 (29 Jan 2027) | 2 | 1.3 (21–29 Nov) |
 | WP7v | Copy and paste of blocks (7.15) | Interface | WP7, WP7c | 0.5 | wk 14.5 (29 Jan 2027) | 3.5 | 0.3 (21–22 Nov) |
-| WP9c | Open Alice Player exports, .a3w, with their models (9.4) | Productions | WP9b, WP3i | 0.5 | wk 14.5 (29 Jan 2027) | 9 | started 24 Dec; ends about 28 Dec |
+| WP9c | Open Alice Player exports, .a3w, with their models (9.4) | Productions | WP9b, WP3i | 0.5 | wk 14.5 (29 Jan 2027) | 9 | 0.1 (24 Dec) |
 | WP13c | Prompter panel, storyboard tools, story coach, live eval | Prompter and speech | WP13b, WP10a, WP7 | 2 | wk 14.5 (29 Jan 2027) | **0 (critical)** | 2.9 (17 Nov–6 Dec) |
+| WP11d | Credits in the Screening room: your own headings and names, saved in the film (11.8) | Screening room | WP11b, WP8 | 0.5 | wk 14.5 (29 Jan 2027) | 9.5 | started 24 Dec; ends about 28 Dec |
 | WP11m | Sound: three tracks, playing, and the export's mix (11.7) | Screening room | WP11s, WP11b, WP6 | 2 | wk 14.5 (29 Jan 2027) | 2 | started 27 Nov; ends about 28 Dec |
 | WP5d | Drag posing: hand and foot handles, by inverse kinematics (5.9) | Stage | WP4c | 1 | wk 14.5 (29 Jan 2027) | 2.5 | 0.1 (26 Nov) |
 | WP7t | Editor switch, parity tests, study build (7.11–7.13) | Tile editor | WP7, WP7c | 1.5 | wk 14.5 (29 Jan 2027) | 0.5 | 0.1 (17 Nov) |
-| WP9d | Sims 2 objects become Backstage's closest models (9.5) | Productions | WP9c | 0.5 | wk 15 (1 Feb 2027) | 9 | forecast: 28 Dec to 1 Jan |
+| WP9d | Sims 2 objects become Backstage's closest models (9.5) | Productions | WP9c | 0.5 | wk 15 (1 Feb 2027) | 9 | started 24 Dec; ends about 28 Dec |
 | WP7d | The Pose panel's drag (7.16) | Interface | WP5d, WP7 | 0.5 | wk 15.5 (4 Feb 2027) | 2.5 | 0.1 (26 Nov) |
 | WP18b | Milestone gate tests and device runs (18.2, 18.3) | Foundations | WP7, WP7t, WP8, WP9b, WP10b, WP11b, WP13c, WP14b, WP4c, WP5b, WP15k, WP15w, WP15b, WP24b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | started 12 Nov; ends about 28 Dec |
 | WP11c | Automatic check against the storyboard (11.6) | Screening room | WP10b, WP11b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | 1.9 (10–22 Nov) |
@@ -430,6 +431,7 @@ gantt
     section Screening room
     WP11a MP4 encoder module :WP11a, 2026-11-20, 14d
     WP11b Screening room - rough cut, compare, titles, credits, captions :WP11b, 2027-01-07, 21d
+    WP11d Credits in the Screening room - your own headings and names, saved in the film :WP11d, 2027-01-29, 4d
     WP11m Sound - three tracks, playing, and the export's mix :WP11m, 2027-01-29, 14d
     WP11c Automatic check against the storyboard :crit, WP11c, 2027-02-12, 14d
     section Stage
@@ -786,8 +788,8 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [x] 9.1 Read `.a3p` (zip, `programType.xml`, `type.xml`, `resources.xml`, `version.txt`; XML encoded UTF-8 before 3.7, UTF-16 from 3.7), with the same import hardening as 8.4. (C)
 - [x] 9.2 Map Alice types, fields, methods, statements and events onto the StoryStage 2 AST. Map Alice gallery fields onto the converted models in Backstage. Report anything that can't be mapped (for example Sims models) in plain words. (C)
 - [x] 9.3 Imported worlds are marked "imported", so the teacher's switch can relax the storyboard rule for them (WP10.8). (C)
-- [ ] 9.4 **Open Alice Player exports (`.a3w`)** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md)): read the Tweedle code and `manifest.json`, map them as 9.2 does, and bring in the world's own glTF models and sounds through the import's checks, with their licences and credits. Until 9.5, a world with Sims 2 models is refused, with the owner's notice. S6 leads, with S4 for the models and S5 for the picker and report. The release candidate doesn't wait for it. (C)
-- [ ] 9.5 **Sims 2 objects become Backstage's closest models** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md), point 3): from the owner's approved table, in `.a3w` and `.a3p` worlds alike, at the size they had in Alice, with a labelled stand-in where nothing is close. People go by age, sex and nearest skin tone. Electronic Arts' files are never unpacked, and the report names every swap. This replaces the refusal. S6 leads, with S5 for the report; new matches join the table as 3.13 delivers them. (C)
+- [x] 9.4 **Open Alice Player exports (`.a3w`)** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md)): read the Tweedle code and `manifest.json`, map them as 9.2 does, and bring in the world's own glTF models and sounds through the import's checks, with their licences and credits. S6 led, with S4 for the models and S5 for the picker and report. The release candidate doesn't wait for it. (C) Done 24 Dec: the models (#1264), the import (#1270) and the screens (#1272). A real world hasn't been timed on the Chromebook yet.
+- [ ] 9.5 **Sims 2 objects become Backstage's closest models** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md), point 3): from the owner's approved table, in `.a3w` and `.a3p` worlds alike, at the size they had in Alice, with a labelled stand-in where nothing is close. People go by age, sex and nearest skin tone. Electronic Arts' files are never unpacked, and the report names every swap. This replaces the refusal. S6 leads, with S5 for the report; new matches join the table as 3.13 delivers them. (C) The swap is in (24 Dec, #1273); the report's list of swaps is still to come, and is needed before a release.
 
 **Done when:** Alice's 34 starter projects import with no errors, or with every gap reported. For 9.4: the same projects, exported from Alice as `.a3w`, import the same way with their models. For 9.5: the ten starters with Sims 2 models open too, with every swap in the report and nothing of Electronic Arts' in the film. (The owner dropped the TR1 evaluation worlds on 9 Nov 2026: no Alice copies of them exist, they are four small worlds the starters already cover, and the evaluation set is now StoryStage 2 productions in `docs/eval/productions/`.)
 
@@ -821,7 +823,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** the third tab: watch the rough cut and export the finished film.
 **Depends on:** WP1.8 (go) for the encoder (11.3, 11.5), tested with synthetic frames first; WP5.5, WP6.5, WP8 and WP12 for the Screening room (11.1, 11.2, 11.4); WP10.8 (frame-to-block links) for the automatic check (11.6).
 <!-- schedule:wp11 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6.
+**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6; WP11d after WP11b, WP8.
 <!-- /schedule:wp11 -->
 - [x] 11.1 Rough-cut playback of the whole running order with transitions; jump between scenes; frame strip alongside showing the current frame. (C)
 - [x] 11.2 **Compare:** a frame's sketch layout beside a still from the rough cut; notes per scene for retakes. (C)
@@ -843,6 +845,15 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - **three tracks,** Speech, Music and Sound FX, each with its own volume;
     - **playing:** `playAudio` in Rehearse and on the stage, and music in Rehearse (S3); the runtime's `playAudio` timing (S2);
     - **the export's mix:** the three tracks, music lowered under speech, and music crossfading at a scene cut (S2; spec 08 section 4).
+
+    (C)
+- [ ] 11.8 **Credits in the Screening room** (the owner, 24 Dec 2026). A film already credits its models, sounds and voices by itself, but no screen let anyone see those credits or add names, so "Story and code" (11.4) never showed.
+    - **Your credits, above and below:** any number of headings, each with its names, to add, reorder and remove (S2);
+    - **The mandatory credits between them,** read-only, with a line saying why: the same lines as the export’s, which follow the film (S2);
+    - **a reminder always beside the names:** first names only, unless a teacher, parent or carer says full names are fine. It reminds, and blocks nothing (D’s words);
+    - **a preview of the roll,** without exporting (S2);
+    - **saved in the project file,** so they can be edited at any time and go with the film: a new format version, with today’s names kept as the first heading (S4), and saving and undo in the studio (S5). Nothing fills them in from the class list;
+    - the DPIA, the privacy notice and the teacher guide checked for it (D).
 
     (C)
 
@@ -1328,7 +1339,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 - [x] 26.4 **Particle effects:** smoke, sparkles, snow, rain, embers, a splash and bubbles, as a puff, a stream on an object for a time, or weather across the scene; blocks in both editors; seeded and stepped on export's fixed time step; CC0 textures. (C)
 - [x] 26.5 **Lights you can place:** point lights and spotlights as objects from Backstage, unseen in the film, which can ride on a lantern or torch; brightness, colour and reach over a time; at most three in a scene (0093). (C)
 - [x] 26.6 **Camera looks:** focus blur on an object, colour looks (black and white, sepia, night, warm, cool), darkened corners and a sun flare, over a time; blocks on the camera. (C)
-- [ ] 26.7 Learn tips and words for each effect (D), the Prompter's catalogue and an evaluation scene each (S7), and a test that exports a scene with every effect on two devices and compares the frames. (C)
+- [ ] 26.7 Learn tips and words for each effect (D), the Prompter's catalogue and an evaluation scene each (S7), and a test that exports a scene with every effect on two devices and compares the frames. (C) **24 Dec 2026:** the two-device test passed (`docs/test/results/effects-2026-12-24.md`), and S7's rows ran live, 21 of 23, with the other two reworded and not run again yet. D's tips and words are left.
 
 **Done when:** each effect works in Rehearse, the Screening room and export; the reference scenes with all the effects on stay at 30 fps or better at `low` on the reference Chromebook; and a film exported on the Chromebook matches one exported on the desktop.
 
