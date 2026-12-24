@@ -101,8 +101,10 @@ describe('Pose (07-ux 7.2)', () => {
     const straighten = () => within(pose()).getByRole('button', { name: 'Straighten the neck' });
     expect(straighten().hasAttribute('disabled')).toBe(true);
     await user.clear(field('Roll (turns)'));
-    await user.type(field('Roll (turns)'), '0.2');
+    // Between the box's steps, and kept so.
+    await user.type(field('Roll (turns)'), '0.21');
     await user.tab();
+    expect(field('Roll (turns)').value).toBe('0.21');
     expect(penguin(studio()).joints?.[jointName('neck')]).toBeDefined();
     await user.click(straighten());
     expect('joints' in penguin(studio())).toBe(false);

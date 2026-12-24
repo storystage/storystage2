@@ -1072,6 +1072,9 @@
   flex-direction: column;
   gap: 4px;
 }
+.pr-number-keys {
+  display: contents;
+}
 .pr-number-label {
   font-size: calc(14px * var(--ss-text-size, 1));
   color: var(--ss-text-2);

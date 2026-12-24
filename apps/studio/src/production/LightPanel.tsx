@@ -14,11 +14,9 @@ import { word as storyWord } from '@storystage/story-api/editing';
 import { Icon, useThemeStyle } from '@storystage/ui';
 import {
   Button as AriaButton,
-  Input,
   Label,
   ListBox,
   ListBoxItem,
-  NumberField,
   Popover,
   Select,
   SelectValue,
@@ -26,6 +24,7 @@ import {
 import { words } from '../strings.ts';
 import type { Studio } from '../studio.ts';
 import { LIGHT_LIMITS, changedLight, lightShown, type LightNumber } from './lights.ts';
+import { NumberBox } from './NumberBox.tsx';
 
 const STEP_WORD = {
   colour: 'production.light.colourStep',
@@ -110,30 +109,17 @@ export function LightPanel({
           </ListBox>
         </Popover>
       </Select>
-      {boxes.map((field) => {
-        // Widened to take in the value it has, as an object's boxes are (`limitsOf`).
-        const { min, max, step } = LIGHT_LIMITS[field];
-        const now = shown[field];
-        return (
-          <NumberField
-            key={`${name}-${field}`}
-            className="pr-number"
-            value={now}
-            minValue={Math.min(min, now)}
-            maxValue={Math.max(max, now)}
-            step={step}
-            isDisabled={readOnly}
-            formatOptions={{ maximumFractionDigits: 3 }}
-            onChange={(value) => {
-              if (Number.isFinite(value)) change(field, { [field]: value });
-            }}
-            onBlur={() => studio.seal()}
-          >
-            <Label className="pr-number-label">{words.t(`production.light.${field}`)}</Label>
-            <Input className="ss-input pr-number-input" />
-          </NumberField>
-        );
-      })}
+      {boxes.map((field) => (
+        <NumberBox
+          key={`${name}-${field}`}
+          label={words.t(`production.light.${field}`)}
+          value={shown[field]}
+          limits={LIGHT_LIMITS[field]}
+          isDisabled={readOnly}
+          onChange={(value) => change(field, { [field]: value })}
+          onDone={() => studio.seal()}
+        />
+      ))}
     </div>
   );
 }

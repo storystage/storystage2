@@ -16,11 +16,9 @@ import { Button, Icon, Toggle, useThemeStyle } from '@storystage/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   Button as AriaButton,
-  Input,
   Label,
   ListBox,
   ListBoxItem,
-  NumberField,
   Popover,
   Select,
   SelectValue,
@@ -41,6 +39,7 @@ import {
   type JointTurns,
   type PoseJoint,
 } from './pose.ts';
+import { NumberBox } from './NumberBox.tsx';
 import { nudgePlace } from './setup.ts';
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
@@ -248,24 +247,15 @@ export function PosePanel({
       </Select>
       <div className="pr-pose-fields">
         {AXES.map((axis) => (
-          <NumberField
+          <NumberBox
             key={`${key}-${axis}`}
-            className="pr-number"
+            label={words.t(`production.pose.${axis}`)}
             value={shown[axis]}
-            minValue={-POSE_LIMITS[axis]}
-            maxValue={POSE_LIMITS[axis]}
-            step={POSE_STEP}
+            limits={{ min: -POSE_LIMITS[axis], max: POSE_LIMITS[axis], step: POSE_STEP }}
             isDisabled={readOnly}
-            formatOptions={{ maximumFractionDigits: 3 }}
-            onChange={(value) => {
-              if (!Number.isFinite(value)) return;
-              pose({ ...shown, [axis]: value }, axis);
-            }}
-            onBlur={() => studio.seal()}
-          >
-            <Label className="pr-number-label">{words.t(`production.pose.${axis}`)}</Label>
-            <Input className="ss-input pr-number-input" />
-          </NumberField>
+            onChange={(value) => pose({ ...shown, [axis]: value }, axis)}
+            onDone={() => studio.seal()}
+          />
         ))}
         {!readOnly && (
           <Button

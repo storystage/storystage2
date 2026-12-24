@@ -13,7 +13,7 @@ import type { SceneId } from '@storystage/production';
 import type { EditableStage } from '@storystage/stage';
 import type { LightLook, SceneObjectSetup, Transform } from '@storystage/story-api';
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { Input, Label, ListBox, ListBoxItem, NumberField, type Key } from 'react-aria-components';
+import { ListBox, ListBoxItem, type Key } from 'react-aria-components';
 import { words } from '../strings.ts';
 import type { Studio } from '../studio.ts';
 import type { NodeId } from '@storystage/ast';
@@ -22,7 +22,6 @@ import { Button, NeutralNote } from '@storystage/ui';
 import {
   FIELD_LIMITS,
   fieldOf,
-  limitsOf,
   nudgeObject,
   removeMarker,
   withField,
@@ -33,6 +32,7 @@ import {
 import { refusalWords } from './refusals.ts';
 import { LightPanel } from './LightPanel.tsx';
 import { darkLights, isLight } from './lights.ts';
+import { NumberBox } from './NumberBox.tsx';
 import { PosePanel } from './PosePanel.tsx';
 import type { PoseJoint } from './pose.ts';
 
@@ -275,28 +275,21 @@ export function ObjectsPanel({
           aria-label={words.t('production.objects.fieldsOf', { name: entry.name })}
         >
           {fields(entry).map((field) => (
-            <NumberField
+            <NumberBox
               key={`${entry.key}-${field}`}
-              className="pr-number"
+              label={words.t(`production.objects.${field}`)}
               value={fieldOf(entry.transform, field)}
-              minValue={limitsOf(entry.transform, field).min}
-              maxValue={limitsOf(entry.transform, field).max}
-              step={FIELD_LIMITS[field].step}
+              limits={FIELD_LIMITS[field]}
               isDisabled={readOnly}
-              formatOptions={{ maximumFractionDigits: 3 }}
-              onChange={(value) => {
-                if (!Number.isFinite(value)) return;
+              onChange={(value) =>
                 studio.commit(
                   words.t(STEP_WORD[field], { name: entry.name }),
                   placed(entry, withField(entry.transform, field, value)),
                   `object:${scene}:${entry.key}:${field}`,
-                );
-              }}
-              onBlur={() => studio.seal()}
-            >
-              <Label className="pr-number-label">{words.t(`production.objects.${field}`)}</Label>
-              <Input className="ss-input pr-number-input" />
-            </NumberField>
+                )
+              }
+              onDone={() => studio.seal()}
+            />
           ))}
           {!readOnly && (
             <Button
