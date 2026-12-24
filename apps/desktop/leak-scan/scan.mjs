@@ -12,6 +12,10 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const pins = JSON.parse(
   readFileSync(new URL('../src-tauri/speech-models.json', import.meta.url), 'utf8'),
 );
+// The whisper.js this build bundles, as pinned: a new release changes only the pin.
+const pinnedWhisper = JSON.parse(
+  readFileSync(new URL('../src-tauri/whisper.json', import.meta.url), 'utf8'),
+).files.find((f) => f.file === 'whisper.js');
 const bundled = pins.models.find((model) => model.bundled);
 
 // Every wait has a limit, so a page or DevTools that stops answering fails the scan in minutes,
@@ -148,7 +152,7 @@ const checks = [
     'whisper.js is served from the app, for Talk to type',
     report.whisper?.status === 200 &&
       /javascript/.test(report.whisper.type ?? '') &&
-      report.whisper.bytes === 1_771_953,
+      report.whisper.bytes === pinnedWhisper.bytes,
   ],
   ['nothing outside the Backstage is served', report.backstage?.outside === 404],
   [
