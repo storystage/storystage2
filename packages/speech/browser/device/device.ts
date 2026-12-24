@@ -15,8 +15,8 @@
  * found windows under 10 s can run away. So the page offers the apps' build and the one the apps
  * would get (`scripts/build-whisper.sh`, WHISPER_AUDIO_CTX=1: the same single file, which can size
  * whisper's window and turn off its temperature fallback), with whisper's 30 s window, a window
- * sized to the take but never under 10 s (the owner's choice, 24 Dec 2026), and that decoding each
- * take only once. The apps change only once the owner's Chromebook confirms it.
+ * sized to the take but never under 10 s (the owner's choice, 24 Dec 2026), and that without
+ * whisper's temperature fallback. The apps change only once the owner's Chromebook confirms it.
  */
 import { DictationError, type Recogniser } from '../../src/dictation.ts';
 import { browserMicrophone, defaultMicrophoneBrowser } from '../../src/microphone.ts';
@@ -50,8 +50,8 @@ const WINDOWS = {
     label: 'sized to the take, at least 10 s (trial build)',
     hearing: { fitWindow: true, windowFloor: 10 },
   },
-  once: {
-    label: 'sized, at least 10 s, each take decoded once (trial build)',
+  noFallback: {
+    label: "sized, at least 10 s, without whisper's fallback (trial build)",
     hearing: { fitWindow: true, windowFloor: 10, fallback: false },
   },
 } as const;
@@ -67,8 +67,10 @@ interface Take {
   build: Build;
   /** How whisper heard it: its 30 s window, or one sized to the take (the trial build only). */
   window: Window;
-  /** whisper's temperature fallbacks: each one decodes the take again. */
+  /** whisper's temperature fallbacks in this take: each one decodes again, hotter. */
   fallbacks: number | null;
+  /** whisper's passes over the take: its encoder's runs. More than one, it went back to decode the rest. */
+  passes: number | null;
   audioSeconds: number;
   threads: number;
   /** From handing whisper the audio to getting its words. */
@@ -104,7 +106,9 @@ const results = {
 
 let whisperMemoryMb: number | null = null;
 let whisperTimes: Record<string, number> = {};
-let whisperFallbacks: number | null = null;
+/** whisper's fallbacks since the worker started: whisper_reset_timings leaves them. */
+let whisperFallbacks = 0;
+let whisperPasses: number | null = null;
 
 function step(line: string): void {
   results.steps.push(`${seconds()} s: ${line}`);
@@ -117,6 +121,8 @@ function step(line: string): void {
   if (timed) whisperTimes[timed[1]!] = Math.round(Number(timed[2]));
   const failed = /fallbacks =\s*(\d+) p \/\s*(\d+) h/.exec(line);
   if (failed) whisperFallbacks = Number(failed[1]) + Number(failed[2]);
+  const encoded = /encode time =\s*[\d.]+ ms \/\s*(\d+) runs/.exec(line);
+  if (encoded) whisperPasses = Number(encoded[1]);
 }
 
 function status(text: string): void {
@@ -216,6 +222,7 @@ async function hear(what: string, audio: Float32Array, rate: number): Promise<vo
     build: buildChosen(),
     window: windowChosen(),
     fallbacks: null,
+    passes: null,
     audioSeconds: Math.round((audio.length / rate) * 10) / 10,
     threads: threadsChosen(),
     heardMs: null,
@@ -232,12 +239,14 @@ async function hear(what: string, audio: Float32Array, rate: number): Promise<vo
     take.window = loaded?.window ?? take.window;
     status(`Take ${take.n}: hearing ${take.audioSeconds} s…`);
     whisperTimes = {};
-    whisperFallbacks = null;
+    const fallbacksBefore = whisperFallbacks;
+    whisperPasses = null;
     const heard = await timedTake(r, audio, rate);
     take.words = heard.words;
     take.heardMs = heard.heardMs;
     take.whisper = whisperTimes;
-    take.fallbacks = whisperFallbacks;
+    take.fallbacks = whisperFallbacks - fallbacksBefore;
+    take.passes = whisperPasses;
     take.memoryMb = whisperMemoryMb;
     step(`take ${take.n} heard in ${take.heardMs} ms`);
     status(`Take ${take.n} heard in ${take.heardMs} ms.`);
@@ -268,7 +277,7 @@ function showTake(take: Take): HTMLTableRowElement {
     .join(', ');
   for (const text of [
     String(take.n),
-    `${take.what} (${take.build}, ${take.window === 'full' ? '30 s window' : take.window === 'once' ? 'window at least 10 s, decoded once' : 'window at least 10 s'}, ${take.threads} threads)`,
+    `${take.what} (${take.build}, ${take.window === 'full' ? '30 s window' : take.window === 'noFallback' ? 'window at least 10 s, no fallback' : 'window at least 10 s'}, ${take.threads} threads)`,
     `${take.audioSeconds} s`,
     take.heardMs === null ? 'failed' : `${take.heardMs} ms`,
     times ? `${times} ms` : '',
@@ -393,7 +402,7 @@ action('three', async () => {
 const TRIAL: readonly { build: Build; window: Window }[] = [
   { build: 'apps', window: 'full' },
   { build: 'sized', window: 'floor10' },
-  { build: 'sized', window: 'once' },
+  { build: 'sized', window: 'noFallback' },
 ];
 action('trial', async () => {
   for (const [i, { build, window: heardIn }] of TRIAL.entries()) {

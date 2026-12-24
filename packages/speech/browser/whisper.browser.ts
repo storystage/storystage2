@@ -117,13 +117,13 @@ test('speak line: Kokoro speaks in the real worker, British and American, and wh
   expect(wer.reduce((a, b) => a + b, 0) / wer.length).toBeLessThan(0.2);
 });
 
-/** What the trial compares: whisper's own window, one sized with a 10 s floor, and that decoded once. */
-const WINDOWS = ['full', 'floor10', 'once'] as const;
+/** What the trial compares: whisper's own window, one sized with a 10 s floor, and that without its fallback. */
+const WINDOWS = ['full', 'floor10', 'noFallback'] as const;
 type WindowName = (typeof WINDOWS)[number];
 
 type WindowTake = { text: string; voice: string; seconds: number } & Record<
   WindowName,
-  { words: string; ms: number; fallbacks: number | null }
+  { words: string; ms: number; fallbacks: number; passes: number | null }
 >;
 
 /** A word or phrase said again straight after itself, as in "Jump it. Jump it.": whisper looping. */
@@ -159,7 +159,10 @@ test('window trial: the words with a window sized to the take, against whisperâ€
           worseThanFull: list.filter((t) => wer(t, w) > wer(t, 'full')).length,
           repeats: list.filter((t) => repeats(t[w].words)).length,
           over8s: list.filter((t) => t[w].ms > 8000).length,
-          fallbacks: list.reduce((n, t) => n + (t[w].fallbacks ?? 0), 0),
+          fallbacks: list.reduce((n, t) => n + t[w].fallbacks, 0),
+          // Takes whisper went back over: its encoder ran more than once.
+          morePasses: list.filter((t) => (t[w].passes ?? 1) > 1).length,
+          mostPasses: Math.max(...list.map((t) => t[w].passes ?? 1)),
         },
       ]),
     );

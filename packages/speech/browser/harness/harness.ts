@@ -299,18 +299,21 @@ async function windows() {
   ];
   engine.dispose();
   const trial = new URL('/trial/whisper.js', location.href).href;
-  type Heard = { words: string; ms: number; fallbacks: number | null };
+  type Heard = { words: string; ms: number; fallbacks: number; passes: number | null };
   const heard: Record<string, Heard[]> = {};
   // Whisper's 30 s window; one sized to the take with a 10 s floor (the owner's choice, from the
   // first runs, where windows under 10 s sometimes took 30 to 51 s); and that with whisper's
-  // temperature fallback off, so each take is decoded once, as a guard against runaway decoding.
+  // temperature fallback off (one temperature for each pass), as a guard against runaway decoding.
   const WINDOWS = {
     full: {},
     floor10: { fitWindow: true, windowFloor: 10 },
-    once: { fitWindow: true, windowFloor: 10, fallback: false },
+    noFallback: { fitWindow: true, windowFloor: 10, fallback: false },
   } as const;
   for (const [name, hearing] of Object.entries(WINDOWS)) {
-    let fallbacks: number | null;
+    // whisper_reset_timings leaves the fallbacks, so they count from the worker's start; the
+    // encoder's runs are reset for each take, and count its passes.
+    let fallbacks = 0;
+    let passes: number | null;
     const recogniser = await whisperRecogniser({
       script: trial,
       ...hearing,
@@ -319,16 +322,20 @@ async function windows() {
         // whisper_print_timings: "fallbacks =   0 p /   0 h" (logprob and entropy failures).
         const failed = /fallbacks =\s*(\d+) p \/\s*(\d+) h/.exec(line);
         if (failed) fallbacks = Number(failed[1]) + Number(failed[2]);
+        const encoded = /encode time =\s*[\d.]+ ms \/\s*(\d+) runs/.exec(line);
+        if (encoded) passes = Number(encoded[1]);
       },
     })(model.slice(0));
     // One take first, so the slow first take (the optimising compile) isn't in the times.
     await recogniser.transcribe(new Float32Array(16_000), 16_000);
     const list: Heard[] = (heard[name] = []);
     for (const take of takes) {
-      fallbacks = null;
+      const before = fallbacks;
+      passes = null;
       const started = performance.now();
       const words = await recogniser.transcribe(take.sound.slice(), take.rate);
-      list.push({ words, ms: Math.round(performance.now() - started), fallbacks });
+      const ms = Math.round(performance.now() - started);
+      list.push({ words, ms, fallbacks: fallbacks - before, passes });
       stage(`${name} ${take.voice} (${Math.round(performance.now() - started)} ms): ${words}`);
     }
     recogniser.end();
@@ -340,7 +347,7 @@ async function windows() {
       seconds: Math.round((take.sound.length / take.rate) * 10) / 10,
       full: heard['full']![i]!,
       floor10: heard['floor10']![i]!,
-      once: heard['once']![i]!,
+      noFallback: heard['noFallback']![i]!,
     })),
   };
 }

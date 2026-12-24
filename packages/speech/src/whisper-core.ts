@@ -30,7 +30,7 @@ export interface WhisperModule {
   /**
    * Also only with WHISPER_AUDIO_CTX=1: whether whisper decodes a take again, hotter, when its words
    * look unlikely or repeat (its temperature fallback, up to five more times with five decoders).
-   * Off, each take is decoded once.
+   * Off, whisper tries one temperature for each pass over the take.
    */
   set_fallback?(on: boolean): void;
 }
@@ -41,7 +41,7 @@ export interface Hearing {
   readonly fitWindow?: boolean;
   /** With `fitWindow`, the shortest window, in seconds. */
   readonly floorSeconds?: number;
-  /** false: decode each take once, without whisper's temperature fallback. */
+  /** false: without whisper's temperature fallback, one temperature for each pass. */
   readonly fallback?: boolean;
 }
 
@@ -163,7 +163,7 @@ export class WhisperCore {
     const { fitWindow = false, floorSeconds = 0, fallback = true } = this.#hearing;
     if (this.#module.set_fallback) this.#module.set_fallback(fallback);
     else if (!fallback) this.#log("fallback: this build can't turn it off");
-    if (!fallback) this.#log('fallback: off, each take decoded once');
+    if (!fallback) this.#log('fallback: off, one temperature for each pass');
     if (!this.#module.set_audio_ctx) {
       if (fitWindow) this.#log("window: this build can't size it, so whisper's 30 s");
       return;

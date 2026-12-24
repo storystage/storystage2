@@ -27,7 +27,7 @@ export interface WhisperWorkerOptions {
   readonly fitWindow?: boolean;
   /** With `fitWindow`, the shortest window, in seconds. */
   readonly windowFloor?: number;
-  /** false: decode each take once, without whisper's temperature fallback (the trials only). */
+  /** false: without whisper's temperature fallback (the trials only). */
   readonly fallback?: boolean;
 }
 
