@@ -12,7 +12,7 @@ import type { Box } from '../hull.ts';
 import type { HumanPose } from '../humanoid/pose.ts';
 import { localAfter, lookTurn, reachTurns } from '../ik.ts';
 import { conjugate, mul, rotate, v } from '../math.ts';
-import { paintColour } from '../paint.ts';
+import { paintColour, shaded } from '../paint.ts';
 import type { Blend, ObjectState } from '../timeline.ts';
 import type { FaceTarget, FaceTexture } from './faces.ts';
 import { HumanoidRig } from './humanoid-rig.ts';
@@ -32,6 +32,8 @@ export interface ViewParts {
   readonly box: Box;
   /** The surfaces a paint changes. */
   readonly paintable: readonly StandardMaterial[];
+  /** How light its main colour is, if it has plain colours to tell apart (`modelLightness`). */
+  readonly mainLightness?: number | null;
   /** The model's nodes for its joints. */
   readonly joints?: ReadonlyMap<JointName, TransformNode>;
   /**
@@ -189,6 +191,7 @@ export class ObjectView {
     colour: Color3;
     mode: number | null;
   }[];
+  private readonly mainLightness: number | null;
   private readonly bones: readonly { joint: JointName; node: TransformNode; rest: Quat }[];
   private readonly jointNodes: ReadonlyMap<JointName, TransformNode>;
   /** The way each joint faces, in its own axes: the way the model faces (+Z), at rest. */
@@ -228,6 +231,7 @@ export class ObjectView {
     meshes,
     box,
     paintable,
+    mainLightness = null,
     joints,
     label,
     animations = [],
@@ -244,6 +248,7 @@ export class ObjectView {
       colour: material.diffuseColor,
       mode: material.transparencyMode,
     }));
+    this.mainLightness = mainLightness;
     this.bones = [...(joints ?? [])].map(([joint, node]) => {
       // A copy: `setRotation` writes to the node's own quaternion.
       const { x, y, z, w } = node.rotationQuaternion ?? Quaternion.FromEulerVector(node.rotation);
@@ -722,17 +727,19 @@ export class ObjectView {
     }
   }
 
-  /** A paint tints each surface; part-way through a blend, the old tint and the new are mixed. */
+  /** Paints each surface (`paint.ts`); part-way through a blend, the old and the new are mixed. */
   private repaint(paint: string | null, blend: Blend | null): void {
-    const tint = (name: string | null, own: Color3) => {
-      const colour = name === null ? null : paintColour(name);
-      return colour ? color3(colour) : own;
-    };
-    for (const s of this.surfaces) {
-      const to = tint(paint, s.colour);
-      s.material.diffuseColor = blend
-        ? Color3.Lerp(tint(blend.from, s.colour), to, blend.amount)
-        : to;
+    const main = this.mainLightness;
+    for (const { material, colour: own } of this.surfaces) {
+      const painted = (name: string | null) => {
+        const colour = name === null ? null : paintColour(name);
+        if (!colour) return own;
+        const plain = main !== null && !material.diffuseTexture;
+        return color3(plain ? shaded(colour, own, main) : colour);
+      };
+      material.diffuseColor = blend
+        ? Color3.Lerp(painted(blend.from), painted(paint), blend.amount)
+        : painted(paint);
     }
   }
 }
