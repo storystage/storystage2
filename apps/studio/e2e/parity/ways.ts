@@ -14,7 +14,10 @@ export const WAYS: readonly Way[] = [
 ];
 export const editorOf = (way: Way) => (way.startsWith('Blocks') ? 'Blocks' : 'Tiles');
 
-/** Where a key could have moved something: the focus, Blockly's move marker, a menu's highlight. */
+/**
+ * Where a key could have moved something: the focus, Blockly's move marker or the value it would
+ * replace, a menu's highlight, Tiles' drop line.
+ */
 const whereNow = (page: Page) =>
   page.evaluate(() => {
     const seen = window as { seenByKeys?: WeakMap<Element, number>; seenCount?: number };
@@ -24,10 +27,16 @@ const whereNow = (page: Page) =>
       if (!ids.has(e)) ids.set(e, (seen.seenCount = (seen.seenCount ?? 0) + 1));
       return ids.get(e);
     };
-    const marks = document.querySelectorAll('.blocklyInsertionMarker, .blocklyMenuItemHighlight');
+    const marks = document.querySelectorAll(
+      '.blocklyInsertionMarker, .blocklyReplaceable, .blocklyMenuItemHighlight, .tl-drop-line',
+    );
     return [
       id(document.activeElement),
-      ...[...marks].map((m) => `${id(m)} ${id(m.parentElement)} ${m.getAttribute('transform')}`),
+      ...[...marks].map((m) =>
+        [id(m), id(m.parentElement), m.getAttribute('transform'), m.getAttribute('style')].join(
+          ' ',
+        ),
+      ),
     ].join(',');
   });
 
@@ -35,17 +44,19 @@ const whereNow = (page: Page) =>
  * Presses a key and waits for what it moves, so the next look isn't at the old place: on a slow
  * machine a fixed pause was too short, and a walk could pass its target (S1's and S3's CI runs,
  * 23 Dec 2026). A key that rightly moves nothing waits a second. Then a pause and two drawn
- * frames, since Blockly acts on a key's events a frame later, and faster presses can lose focus.
+ * frames, both at once, since Blockly acts on a key's events a frame later.
  */
 export async function blocklyKey(page: Page, key: string) {
   const before = await whereNow(page);
   await page.keyboard.press(key);
   const until = Date.now() + 1_000;
   while (Date.now() < until && (await whereNow(page)) === before) await page.waitForTimeout(25);
-  await page.waitForTimeout(150);
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-  );
+  await Promise.all([
+    page.waitForTimeout(150),
+    page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    ),
+  ]);
 }
 
 /** What has keyboard focus, in words, so a failed test says where it went. */
