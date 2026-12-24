@@ -628,7 +628,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const found = findModels(this.#setup.catalogue ?? SHIPPED_CATALOGUE, query, section);
     const summary = found.models.length
       ? `${found.models.length} shipped ${found.models.length === 1 ? 'model matches' : 'models match'}, best first.`
-      : 'No shipped model matches those words. The Backstage index lists every one.';
+      : 'No shipped model matches those words. Try other words, or offer the nearest model in the Backstage index.';
     return { ok: true, ids: {}, summary, models: found.models, joints: found.joints };
   }
 

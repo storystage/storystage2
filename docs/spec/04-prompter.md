@@ -382,7 +382,7 @@ Changes nothing. Returns the latest `<production_data>` and `<storyboard_data>` 
 
 #### `find_models`
 
-Changes nothing. Returns the full Backstage lines (section 2.7) of the shipped models that best match, by `searchCatalogue` in `@storystage/backstage`: `{"ok": true, "models": [line, …], "joints": {"J7": [joint, …]}, "summary": "…"}`, up to 20, best first, with the joints of every set those lines name. Nothing matching is `ok` with no models, and a summary that says so and that the index lists every model. Imported models aren't searched; they're in `<production_data>`. New in StoryStage 2 (section 2.7, the owner's choice of 21 Nov 2026).
+Changes nothing. Returns the full Backstage lines (section 2.7) of the shipped models that best match, by `searchCatalogue` in `@storystage/backstage`: `{"ok": true, "models": [line, …], "joints": {"J7": [joint, …]}, "summary": "…"}`, up to 20, best first, with the joints of every set those lines name. Nothing matching is `ok` with no models, and a summary that says so and suggests other words or the nearest model in the index. The index lists every shipped model but Alice 3's own (decision 0096), which only this finds, one look of each, the best match first. Imported models aren't searched; they're in `<production_data>`. New in StoryStage 2 (section 2.7, the owner's choice of 21 Nov 2026).
 
 | Field | Type | Notes |
 |---|---|---|

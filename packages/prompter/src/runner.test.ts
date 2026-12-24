@@ -1225,7 +1225,7 @@ describe('find_models (spec 04, sections 2.7 and 3.1)', () => {
       expect(run('find_models', input)).toMatchObject({
         ok: true,
         models: [],
-        summary: 'No shipped model matches those words. The Backstage index lists every one.',
+        summary: 'No shipped model matches those words. Try other words, or offer the nearest model in the Backstage index.',
       });
   });
 

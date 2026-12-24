@@ -186,7 +186,7 @@ const DEFINITIONS: Readonly<Record<ToolName, ToolDefinition>> = {
   ),
   find_models: tool(
     'find_models',
-    "Get the full Backstage lines, with their joints, of the shipped models that best match some words: for a model in the Backstage index whose full line isn't in <backstage_data>. Imported models aren't searched; they're in <production_data>. Changes nothing.",
+    "Get the full Backstage lines, with their joints, of the shipped models that best match some words: for a model in the Backstage index whose full line isn't in <backstage_data>, or one of Alice 3's own, which the index leaves out. Imported models aren't searched; they're in <production_data>. Changes nothing.",
     {
       query: text('What to look for, under 10 words: "oak tree", "rocket", "girl with a hat".'),
       section: oneOf(
