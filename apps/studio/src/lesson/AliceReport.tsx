@@ -1,8 +1,9 @@
 /**
  * What came across from an Alice world (spec 19, section 7): after the import, a list grouped by
  * kind (models, set-up, blocks…) with the count of each, every gap with what it was in Alice,
- * where, and why. A world with no gaps says so in one line. An `.a3w` brings its models and sounds
- * with it (decision 0095), so what came in is listed too, after the gaps.
+ * where, and why. A world with no gaps says so in one line. Then every model of The Sims 2's that
+ * was swapped for Backstage's closest, the same ones together. An `.a3w` brings its models and
+ * sounds with it (decision 0095), so what came in is listed too, last.
  */
 import type { GapKind, ImportReport } from '@storystage/a3p-import';
 import { Button, Dialog } from '@storystage/ui';
@@ -37,7 +38,7 @@ export function AliceReport({
     >
       <div className="al-report">
         {kinds.length === 0 ? (
-          <p className="al-summary">{words.t('alice.allCame')}</p>
+          report.swaps.length === 0 && <p className="al-summary">{words.t('alice.allCame')}</p>
         ) : (
           <>
             <p className="al-summary">{words.plural('alice.gaps', report.gaps.length)}</p>
@@ -61,6 +62,10 @@ export function AliceReport({
             ))}
           </>
         )}
+        <Swapped swaps={report.swaps} />
+        {kinds.length === 0 && report.swaps.length > 0 && (
+          <p className="al-summary">{words.t('alice.restCame')}</p>
+        )}
         <CameIn heading="alice.came.models" id="al-came-models" names={models} />
         <CameIn heading="alice.came.sounds" id="al-came-sounds" names={sounds} />
         <div className="al-actions">
@@ -70,6 +75,33 @@ export function AliceReport({
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** Each swap once, with how many objects had it: nothing at all when there were none. */
+function Swapped({ swaps }: { swaps: ImportReport['swaps'] }) {
+  if (swaps.length === 0) return null;
+  const lines = new Map<string, { what: string; model: string; count: number }>();
+  for (const { what, model } of swaps) {
+    const key = JSON.stringify([what, model]);
+    lines.set(key, { what, model, count: (lines.get(key)?.count ?? 0) + 1 });
+  }
+  return (
+    <section aria-labelledby="al-swaps">
+      <h3 id="al-swaps" className="al-kind">
+        {words.t('alice.swaps', { count: String(swaps.length) })}
+      </h3>
+      <p className="al-summary">{words.t('alice.swapsWhy')}</p>
+      <ul className="al-came">
+        {[...lines].map(([key, { what, model, count }]) => (
+          <li key={key}>
+            {count === 1
+              ? words.t('alice.swap', { what, model })
+              : words.t('alice.swapMany', { what, model, count: String(count) })}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -5,6 +5,7 @@
  * **Make it the class's** (`promote`).
  */
 import type { BackstageImport, ClassFolders, FilePicker, StoredModel } from '@storystage/host';
+import { mayDistribute, type Licence } from '@storystage/backstage';
 import { kindOf } from '@storystage/backstage-import/kinds';
 import type { ImportWorker } from '@storystage/backstage-import/worker-client';
 import { Button, Icon, NeutralNote } from '@storystage/ui';
@@ -22,7 +23,7 @@ export interface ClassModel {
   readonly kind: string | null;
   readonly credit: string;
   readonly thumbnail: string | null;
-  /** CC BY-NC or "not sure": films using it stay in school. */
+  /** Films using it stay in school (`mayDistribute`): CC BY-NC or "not sure", for example. */
   readonly staysInClass: boolean;
 }
 
@@ -32,15 +33,17 @@ export function classModel(stored: StoredModel): ClassModel {
   const r = (stored.record ?? {}) as Record<string, unknown>;
   const files = (r.files ?? {}) as Record<string, unknown>;
   const kind = kindOf(text(r.section), text(r.class));
-  const licence = text(r.licence);
+  const displayName = text(r.displayName);
+  // A licence this build doesn't know isn't one the shared rule stops.
+  const licence = text(r.licence) as Licence;
   return {
     id: stored.id,
     owner: stored.owner,
-    name: text(r.displayName) || stored.id,
+    name: displayName || stored.id,
     kind: kind ? words.t(`models.kind.${kind.id}` as WordKey) : null,
     credit: text(r.credit),
     thumbnail: text(files.thumbnail) || null,
-    staysInClass: licence === 'CC-BY-NC-4.0' || licence === 'not-sure',
+    staysInClass: !mayDistribute({ licence, displayName }).allowed,
   };
 }
 
