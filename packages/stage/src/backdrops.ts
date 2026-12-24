@@ -285,6 +285,11 @@ export function resolveBackdropKnown(backdrop: SceneSetup['backdrop']): {
   return { backdrop: resolveBackdrop(kept), missing };
 }
 
+/** Whether a backdrop's ground is a room, which keeps rain and snow out (spec 21, section 4.2). */
+export function isRoom(backdrop: SceneSetup['backdrop']): boolean {
+  return backdrop.ground !== undefined && GROUNDS.get(backdrop.ground)?.room !== undefined;
+}
+
 /** What a scene's backdrop looks like. Rejects an id that isn't built in with `unknown_model`. */
 export function resolveBackdrop(backdrop: SceneSetup['backdrop']): Backdrop {
   const find = <T>(table: ReadonlyMap<BackstageId, T>, id: BackstageId): T => {

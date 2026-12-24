@@ -18,6 +18,7 @@ export const CHECK_TYPES = {
   facing: 'code',
   near: 'code',
   property: 'code',
+  rides_on: 'code',
   method_has_call: 'code',
   joint_call: 'code',
   method_order: 'code',
@@ -78,6 +79,7 @@ export const CATEGORIES = [
   'injection',
   'plan',
   'own_moves',
+  'effects',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 

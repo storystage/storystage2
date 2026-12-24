@@ -93,7 +93,7 @@ export function lampOf(item: LightLook, own: LightChange = {}): Lamp {
 
 /**
  * Whether something with no model to show, a stand-in or an item that can't be had, is a light:
- * the set-up gives it light, or its class is `Light` (Story API 0.16.0, S6).
+ * the set-up gives it light, or its class is `Light`.
  */
 export const isLight = ({ light, class: cls }: Pick<SceneObjectSetup, 'light' | 'class'>) =>
-  light !== undefined || (cls as string) === 'Light';
+  light !== undefined || cls === 'Light';

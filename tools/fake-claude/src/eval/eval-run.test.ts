@@ -904,7 +904,7 @@ describe('a live run (docs/eval/README.md, "A live run")', () => {
   it('pilots one row from each category', () => {
     const pilot = pilotRows(rows);
     expect(new Set(pilot.map((r) => r.category)).size).toBe(pilot.length);
-    expect(pilot).toHaveLength(14);
+    expect(pilot).toHaveLength(15);
   });
 
   it('stops at a refused key: no row can run with it', () => {

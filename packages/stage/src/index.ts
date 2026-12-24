@@ -29,5 +29,6 @@ export {
   GROUND_TYPES,
   PICTURE_SKY_TYPES,
   groundLook,
+  isRoom,
   type BackdropTemplate,
 } from './backdrops.ts';
