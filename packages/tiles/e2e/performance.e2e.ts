@@ -26,6 +26,8 @@ interface Timing {
   readonly frame: number;
   /** From the input to the end of its handlers: the editor's work. */
   readonly work: number;
+  /** How much of `work` was waiting for the page to finish something else first. */
+  readonly wait: number;
   /** When the input happened. */
   readonly start: number;
 }
@@ -48,16 +50,18 @@ async function open(page: Page) {
           name: e.name,
           frame: e.duration,
           work: e.processingEnd - e.startTime,
+          wait: e.processingStart - e.startTime,
           start: e.startTime,
         });
     }).observe({ type: 'event', durationThreshold: 16 } as PerformanceObserverInit);
   });
 }
 
-type Slowest = Record<string, { frame: number; work: number }>;
+type Slowest = Record<string, { frame: number; work: number; wait: number }>;
 
 /**
- * The longest times for each kind of input made since the last call. An input's timing can be
+ * The longest times for each kind of input made since the last call, with how much of the longest
+ * `work` was waiting: a slow editor and a busy page look alike without it. An input's timing can be
  * reported after the call that should have counted it (on CI, drawing in software, a slow frame
  * arrives late), so each is placed by when it happened, not by when it was reported.
  */
@@ -78,10 +82,12 @@ async function slowest(page: Page): Promise<Slowest> {
   const out: Slowest = {};
   for (const t of timings) {
     if (!INPUTS.includes(t.name)) continue;
-    const was = out[t.name] ?? { frame: 0, work: 0 };
+    const was = out[t.name] ?? { frame: 0, work: 0, wait: 0 };
     out[t.name] = {
       frame: Math.max(was.frame, Math.round(t.frame)),
-      work: Math.max(was.work, Math.round(t.work)),
+      ...(Math.round(t.work) > was.work
+        ? { work: Math.round(t.work), wait: Math.round(t.wait) }
+        : { work: was.work, wait: was.wait }),
     };
   }
   return out;
@@ -93,7 +99,9 @@ function report(what: string, times: Slowest) {
   if (SLOWDOWN > 1) return;
   for (const [name, t] of Object.entries(times)) {
     const held = SOFTWARE_DRAWING ? t.work : t.frame;
-    expect(held, `${what}: ${name}`).toBeLessThan(LIMIT);
+    expect(held, `${what}: ${name} (${t.wait} ms of its ${t.work} ms was waiting)`).toBeLessThan(
+      LIMIT,
+    );
   }
 }
 
