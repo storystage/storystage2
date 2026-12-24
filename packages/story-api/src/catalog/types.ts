@@ -7,6 +7,7 @@
  */
 import {
   EFFECTS,
+  COLOUR_LOOKS,
   WEATHERS,
   type StageCommandKind,
   type StageEvent,
@@ -197,9 +198,11 @@ export const ENUMS = {
     'holdB',
     'holdC',
   ],
-  // Spec 21, sections 4.1 and 4.2: what an object gives out, and the scene's weather.
+  // Spec 21, sections 4.1, 4.2 and 6: what an object gives out, the scene's weather, and the
+  // film's colours.
   ParticleEffect: EFFECTS,
   Weather: WEATHERS,
+  ColorLook: COLOUR_LOOKS,
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 export type EnumName = keyof typeof ENUMS;
 
@@ -214,6 +217,7 @@ export const ADDED_ENUMS: readonly EnumName[] = [
   'BodyMove',
   'ParticleEffect',
   'Weather',
+  'ColorLook',
 ];
 
 /**
@@ -260,7 +264,7 @@ export interface DetailDef {
 }
 
 /** Workplan tasks that implement entries. 4.3 is Alice's own; the others are additions. */
-export type Task = '4.3' | '4.4' | '4.5' | '4.6' | '4.10' | '26.4' | '26.5';
+export type Task = '4.3' | '4.4' | '4.5' | '4.6' | '4.10' | '26.4' | '26.5' | '26.6';
 
 export interface EntryBase {
   readonly on: ApiClass;

@@ -1,7 +1,7 @@
 {
-  "$schema": "https://storystage.org/spec/story-api/0.16/story-api.schema.json",
-  "$id": "https://storystage.org/spec/story-api/0.16/story-api.json",
-  "version": "0.16.0",
+  "$schema": "https://storystage.org/spec/story-api/0.17/story-api.schema.json",
+  "$id": "https://storystage.org/spec/story-api/0.17/story-api.json",
+  "version": "0.17.0",
   "status": "draft",
   "language": "en-GB",
   "space": {
@@ -1186,6 +1186,36 @@
           "words": "bubbles"
         }
       ]
+    },
+    {
+      "name": "ColorLook",
+      "origin": "storystage",
+      "values": [
+        {
+          "name": "natural",
+          "words": "natural"
+        },
+        {
+          "name": "blackAndWhite",
+          "words": "black and white"
+        },
+        {
+          "name": "sepia",
+          "words": "sepia"
+        },
+        {
+          "name": "night",
+          "words": "night"
+        },
+        {
+          "name": "warm",
+          "words": "warm"
+        },
+        {
+          "name": "cool",
+          "words": "cool"
+        }
+      ]
     }
   ],
   "details": [
@@ -1336,6 +1366,13 @@
       "default": 0.5,
       "range": "portion",
       "words": "how heavy"
+    },
+    {
+      "name": "blur",
+      "type": "Number",
+      "default": 0.5,
+      "range": "portion",
+      "words": "how blurry"
     },
     {
       "name": "setOfVisuals",
@@ -2628,6 +2665,113 @@
       "fromAlice": [],
       "crosswalk": {
         "unreal": "CineCamera with Sequencer camera cuts"
+      }
+    },
+    {
+      "class": "Camera",
+      "name": "focusOn",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "target",
+          "type": "Thing",
+          "words": "target"
+        }
+      ],
+      "details": [
+        "duration",
+        "animationStyle",
+        "blur"
+      ],
+      "words": "focus on {target}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "CineCamera focus settings, tracking an actor"
+      }
+    },
+    {
+      "class": "Camera",
+      "name": "focusOnEverything",
+      "kind": "procedure",
+      "params": [],
+      "details": [
+        "duration",
+        "animationStyle"
+      ],
+      "words": "focus on everything",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "CineCamera focus settings, with focus off"
+      }
+    },
+    {
+      "class": "Camera",
+      "name": "setColorLook",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "look",
+          "type": "ColorLook",
+          "words": "film colours"
+        }
+      ],
+      "details": [
+        "duration",
+        "animationStyle"
+      ],
+      "words": "change the film colours to {look}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Post process colour grading"
+      }
+    },
+    {
+      "class": "Camera",
+      "name": "setDarkCorners",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "amount",
+          "type": "Number",
+          "range": "portion",
+          "words": "amount"
+        }
+      ],
+      "details": [
+        "duration",
+        "animationStyle"
+      ],
+      "words": "change the dark corners to {amount}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Post process vignette"
+      }
+    },
+    {
+      "class": "Camera",
+      "name": "setSunFlare",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "amount",
+          "type": "Number",
+          "range": "portion",
+          "words": "amount"
+        }
+      ],
+      "details": [
+        "duration",
+        "animationStyle"
+      ],
+      "words": "change the sun flare to {amount}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Post process lens flare"
       }
     },
     {

@@ -210,6 +210,7 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 | `BodyMove` | jump, longJump, dodgeForward, dodgeBackward, dodgeLeft, dodgeRight, pushUps, sitUps, chop, dig, hammer, pickaxe, saw, workA, workB, workC, fishingCast, fishingWait, fishingBite, fishingTug, fishingReel, fishingStruggle, fishingCatch, appearFromAir, appearFromGround, throw, useItem, holdA, holdB, holdC | StoryStage |
 | `ParticleEffect` | smoke, sparkles, snow, embers, splash, bubbles | StoryStage |
 | `Weather` | clear, rain, snow, embers, sparkles, bubbles | StoryStage |
+| `ColorLook` | natural, blackAndWhite, sepia, night, warm, cool | StoryStage |
 <!-- /catalog:values -->
 
 - **Names** are Alice's constants in camel case, as `ANIMATION_STYLES` already are: `IN_FRONT_OF` is `inFrontOf`. **S2:** in the AST an `enum` node is `{type: 'MoveDirection', value: 'forward'}`. There's no type called `Direction`, because Alice has three, and they differ.
@@ -248,6 +249,7 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 | `effectSize` | `Number` | `1` | positive | how big |
 | `effectColor` | `Color` | the effect’s own | — | colour |
 | `heaviness` | `Number` | `0.5` | portion | how heavy |
+| `blur` | `Number` | `0.5` | portion | how blurry |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /catalog:details -->
@@ -365,6 +367,11 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | `Scene` | `crossfade` | `scene: SceneId` | `duration` | 4.4 | crossfade to {scene} | `runtime` |
 | `Scene` | `getRandomWholeNumber` | `a: WholeNumber`, `b: WholeNumber` | — | 4.10 | random whole number from {a} to {b} | `runtime` |
 | `Camera` | `frameShot` | `shot: ShotType`, `targets: Thing[]` | `duration`, `animationStyle` | 4.10 | frame a {shot} of {targets} | `command:shot` |
+| `Camera` | `focusOn` | `target: Thing` | `duration`, `animationStyle`, `blur` | 26.6 | focus on {target} | `command:focus` |
+| `Camera` | `focusOnEverything` | — | `duration`, `animationStyle` | 26.6 | focus on everything | `command:focus` |
+| `Camera` | `setColorLook` | `look: ColorLook` | `duration`, `animationStyle` | 26.6 | change the film colours to {look} | `command:colourLook` |
+| `Camera` | `setDarkCorners` | `amount: Number` (portion) | `duration`, `animationStyle` | 26.6 | change the dark corners to {amount} | `command:darkCorners` |
+| `Camera` | `setSunFlare` | `amount: Number` (portion) | `duration`, `animationStyle` | 26.6 | change the sun flare to {amount} | `command:sunFlare` |
 | `Joint` | `makeEffect` | `effect: ParticleEffect` | `effectSize`, `effectColor`, `keepGoingFor` | 26.4 | make {effect} | `command:effect` |
 | `Model` | `speakLine` | `text: Text` | `duration`, `line` | 4.4 | speak line {text} | `command:say` |
 | `Model` | `makeEffect` | `effect: ParticleEffect` | `effectSize`, `effectColor`, `keepGoingFor` | 26.4 | make {effect} | `command:effect` |
@@ -518,6 +525,11 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Camera.getVerticalViewingAngle` | — | CineCamera field of view |
 | `Camera.setVerticalViewingAngle` | — | CineCamera field of view |
 | `Camera.frameShot` | — | CineCamera with Sequencer camera cuts |
+| `Camera.focusOn` | — | CineCamera focus settings, tracking an actor |
+| `Camera.focusOnEverything` | — | CineCamera focus settings, with focus off |
+| `Camera.setColorLook` | — | Post process colour grading |
+| `Camera.setDarkCorners` | — | Post process vignette |
+| `Camera.setSunFlare` | — | Post process lens flare |
 | `Joint.getWidth` | — | Get Component Bounds |
 | `Joint.getHeight` | — | Get Component Bounds |
 | `Joint.getDepth` | — | Get Component Bounds |

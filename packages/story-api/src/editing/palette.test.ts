@@ -57,6 +57,19 @@ describe('palette', () => {
     );
   });
 
+  it('keeps the camera’s looks with its other blocks, and off everything else (spec 21, section 6)', () => {
+    expect(words(palette(program, field(ID.camera), ID.scene, 'actions'), 'camera')).toEqual([
+      'camera change the viewing angle to ???',
+      'camera frame a ??? of ???',
+      'camera focus on ???',
+      'camera focus on everything',
+      'camera change the film colours to ???',
+      'camera change the dark corners to ???',
+      'camera change the sun flare to ???',
+    ]);
+    expect(keys(palette(program, field(ID.cat), ID.scene, 'actions'))).not.toContain('camera');
+  });
+
   it('gives a light its own group on each tab, and nothing a model has (spec 21, section 5)', () => {
     const lit: Program = {
       ...program,
