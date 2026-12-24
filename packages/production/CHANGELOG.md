@@ -2,6 +2,15 @@
 
 The versions of the `.storystage` file (`formatVersion` in `manifest.json`), newest first. The promise behind them is in `docs/spec/03-production-format.md`, section 1.2. The program inside has its own versions: `packages/ast/CHANGELOG.md`.
 
+## 1.16.0
+
+24 December 2026 (WP11.8, the owner's choice; with S2 and S5). An older file opens, is migrated, and keeps its original.
+
+- **Learners head their own credits:** `manifest.ownCredits`, optional: `{ above, below }`, each a list of `{ heading, names }`, for what goes above and below StoryStage's own lines. Up to 20 headings in each place, 40 characters for a heading or a name, and 100 names in the film. Empty text is allowed.
+- **It replaces `manifest.credits`,** which held names alone.
+- **A build before 1.16.0** opens the film to look at, not to edit, and doesn't show these credits.
+- **Migrating** puts the names of `credits` above, under "Story and code". An empty list goes.
+
 ## 1.15.0
 
 24 December 2026, with Story API 0.17.0 (S6; spec 21 section 8). An older file opens, is migrated, and keeps its original.

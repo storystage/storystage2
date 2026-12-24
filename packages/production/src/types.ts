@@ -40,7 +40,7 @@ import {
 } from '@storystage/story-api';
 import { SOUND_LIMITS, SOUND_TYPES } from './sound.ts';
 
-export const FORMAT_VERSION = '1.15.0';
+export const FORMAT_VERSION = '1.16.0';
 
 export type SceneId = string & { readonly __sceneId: true };
 export type FrameId = string & { readonly __frameId: true };
@@ -158,6 +158,20 @@ export interface Transition {
   readonly duration: Micros;
 }
 
+/** One heading in the learners' own credits, and the names under it (format 1.16.0). */
+export interface CreditSection {
+  /** In the learners' words: "Voices". It may be empty while they type. */
+  readonly heading: string;
+  /** In their order. An empty one is a line still being typed. */
+  readonly names: readonly string[];
+}
+
+/** What the learners add to the film's end credits, above and below StoryStage's own lines. */
+export interface FilmOwnCredits {
+  readonly above: readonly CreditSection[];
+  readonly below: readonly CreditSection[];
+}
+
 /** `manifest.json`. */
 export interface ProductionManifest {
   readonly format: 'storystage';
@@ -177,10 +191,12 @@ export interface ProductionManifest {
   /** Every class-imported model the production uses. Shipped models are never here. */
   readonly models: readonly PackedModel[];
   /**
-   * Names the learners chose for the film's end credits (WP11.4), in their order. Optional. The
-   * learners' own words, in a film they'll share (spec section 1.1). Format 1.1.0.
+   * The headings and names the learners add to the film's end credits (WP11.8). Optional. Their own
+   * words, in a film they'll share (spec section 1.1). The lines StoryStage must show aren't here:
+   * they're worked out from the film each time. Format 1.16.0; before it, `credits` held names
+   * alone, and a build that knows only that one skips this.
    */
-  readonly credits?: { readonly names: readonly string[] };
+  readonly ownCredits?: FilmOwnCredits;
   /**
    * Each character's speak-line voice, by the name of its set-up objects (their field name, as
    * written), so every object of that name in any scene speaks with it (spec 06 section 4.3,

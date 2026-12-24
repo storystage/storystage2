@@ -8,7 +8,7 @@ import type { BroughtModel } from '@storystage/a3p-import';
 import type { LicenceAnswers } from '@storystage/backstage';
 import { LICENCE_PROBLEMS, withModelLicence } from '@storystage/backstage-import/worker-client';
 import { SOUND_LICENCE_PROBLEMS, withSoundLicence, type Production } from '@storystage/production';
-import { answersOf, NO_LICENCE, type LicenceFields } from '../sound/SoundLicence.tsx';
+import { answersOf, fieldsOf, NO_LICENCE, type LicenceFields } from '../sound/SoundLicence.tsx';
 import { words } from '../strings.ts';
 
 /** One sound or model to ask about. */
@@ -61,6 +61,33 @@ export function asksOf(
   ];
 }
 
+/**
+ * The film's own models, to change where they came from later (**Where the models came from…** in
+ * the Film menu): those that came in with it. Not Alice's gallery's, whose licence isn't anybody's
+ * to change, nor the class's (`classIds`), which was answered when it was imported.
+ */
+export function filmModelAsks(
+  p: Production,
+  classIds: ReadonlySet<string>,
+): { readonly asks: readonly AliceAsk[]; readonly fields: readonly LicenceFields[] } {
+  const own = p.manifest.models
+    .map((m) => m.item)
+    .filter(
+      (item) =>
+        item.origin === 'imported' && item.licence !== 'alice-gallery' && !classIds.has(item.id),
+    );
+  return {
+    asks: own.map((item) => ({ kind: 'model', ids: [item.id], name: item.displayName })),
+    fields: own.map(fieldsOf),
+  };
+}
+
+const sameFields = (a: LicenceFields | undefined, b: LicenceFields | undefined) =>
+  a?.choice === b?.choice &&
+  a?.version === b?.version &&
+  a?.source === b?.source &&
+  a?.maker === b?.maker;
+
 function withAnswer(p: Production, ask: AliceAsk, answers: LicenceAnswers) {
   let production = p;
   for (const id of ask.ids) {
@@ -76,17 +103,20 @@ function withAnswer(p: Production, ask: AliceAsk, answers: LicenceAnswers) {
 
 /**
  * The film with every answer in it, or the first thing that still needs one and what it needs, in
- * plain words. `fields` holds the answers in the order of `asks`.
+ * plain words. `fields` holds the answers in the order of `asks`. Where `before` is given, an answer
+ * that hasn't changed from it is left as it is: its maker is only in its credit, so can't be asked for.
  */
 export function withAnswers(
   p: Production,
   asks: readonly AliceAsk[],
   fields: readonly LicenceFields[],
+  before: readonly LicenceFields[] = [],
 ):
   | { readonly ok: true; readonly production: Production }
   | { readonly ok: false; readonly at: number; readonly problems: readonly string[] } {
   let production = p;
   for (const [at, ask] of asks.entries()) {
+    if (before[at] && sameFields(before[at], fields[at])) continue;
     const answers = answersOf(fields[at] ?? NO_LICENCE);
     if (!answers)
       return {
