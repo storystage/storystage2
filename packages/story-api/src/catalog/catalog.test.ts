@@ -290,6 +290,20 @@ describe('classes', () => {
     expect(findEntry('Ground', 'turn')).toBeUndefined();
   });
 
+  it('lets a light move, turn and ride, but not be seen, sized or spoken by (spec 21, section 5)', () => {
+    const light = entriesOf('Light').map((e) => e.name);
+    expect(light).toEqual(
+      expect.arrayContaining(['setBrightness', 'getColor', 'setReach', 'move', 'pointAt']),
+    );
+    expect(findEntry('Light', 'setVehicle')).toBeDefined();
+    for (const name of ['setPaint', 'setOpacity', 'resize', 'getWidth', 'say', 'makeEffect'])
+      expect(findEntry('Light', name), name).toBeUndefined();
+    expect(findEntry('Prop', 'setBrightness')).toBeUndefined();
+    expect(typeOfClass('Light')).toBe('Light');
+    expect(fits('Light', 'Thing')).toBe(true);
+    expect(fits('Light', 'Model')).toBe(false);
+  });
+
   it('gives each class its own blocks and its parents’', () => {
     const biped = entriesOf('Biped').map((e) => e.name);
     expect(biped).toEqual(expect.arrayContaining(['walkTo', 'getJoint', 'say', 'move', 'delay']));

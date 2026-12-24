@@ -83,6 +83,7 @@ const MATERIAL = 'Dynamic material instance parameter';
 const ATMOSPHERE = 'Sky Atmosphere and Directional Light settings';
 const FOG = 'Exponential Height Fog';
 const CINE_CAMERA = 'CineCamera with Sequencer camera cuts';
+const LIGHT = 'Point Light or Spot Light component';
 const RELATIVE = 'Get Actor Location, compared along an axis';
 
 /** Spec 21, section 4.1: particles from a model, or from one of its joints. */
@@ -422,6 +423,33 @@ export const ENTRIES: readonly ApiEntry[] = [
   proc('Text', 'setValue', [param('text', 'Text')], { runs: 'command:text', unreal: 'Set Text' }),
   wings('foldWings'),
   wings('spreadWings'),
+
+  // Light (spec 21, section 5): each starts as its Backstage item or the set-up has it.
+  func('Light', 'getBrightness', [], 'Number', {
+    task: '26.5',
+    runs: 'query:lamp',
+    unreal: LIGHT,
+  }),
+  proc('Light', 'setBrightness', [param('brightness', 'Number', 'portion')], {
+    task: '26.5',
+    details: TIMED,
+    runs: 'command:lamp',
+    unreal: 'Set Intensity',
+  }),
+  func('Light', 'getColor', [], 'Color', { task: '26.5', runs: 'query:lamp', unreal: LIGHT }),
+  proc('Light', 'setColor', [param('color', 'Color')], {
+    task: '26.5',
+    details: TIMED,
+    runs: 'command:lamp',
+    unreal: 'Set Light Color',
+  }),
+  func('Light', 'getReach', [], 'Number', { task: '26.5', runs: 'query:lamp', unreal: LIGHT }),
+  proc('Light', 'setReach', [param('reach', 'Number', 'positive')], {
+    task: '26.5',
+    details: TIMED,
+    runs: 'command:lamp',
+    unreal: 'Set Attenuation Radius',
+  }),
 
   // Biped: character actions (4.5) and faces (4.6)
   proc('Biped', 'walkTo', [target], {

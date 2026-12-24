@@ -93,8 +93,8 @@ describe('backstageFrom', () => {
     const light = { kind: 'spot', colour: '#ffffff', brightness: 1, reach: 12, coneDegrees: 40 };
     const b = backstageFrom(
       manifest(
-        item('storystage/Prop/spotlight', {
-          class: 'Prop',
+        item('storystage/Light/spotlight', {
+          class: 'Light',
           section: 'props',
           joints: 'prop-only',
           light: light as BackstageItem['light'],
@@ -102,7 +102,7 @@ describe('backstageFrom', () => {
       ),
       'https://app.storystage.org/backstage/',
     );
-    expect(b.find('storystage/Prop/spotlight' as never)?.light).toEqual(light);
+    expect(b.find('storystage/Light/spotlight' as never)?.light).toEqual(light);
     expect('light' in backstage.find('kaykit/Biped/knight' as never)!).toBe(false);
   });
 

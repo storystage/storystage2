@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SCHEMA_VERSION } from '@storystage/ast';
 import { readArchive, writeArchive, type ArchiveEntry } from './archive.ts';
 import { exampleProduction } from './example.ts';
+import { addObject, withObject } from './objects.ts';
 import { openProduction, saveProduction, stableJson, SaveRefused } from './file.ts';
 import { FORMAT_VERSION, frameId, type FrameCheck, type Production } from './types.ts';
 import { CHECK_LIMITS } from './validate.ts';
@@ -244,6 +245,7 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
       '1.10.0',
       '1.11.0',
       '1.12.0',
+      '1.13.0',
     ]) {
       const older = changed('manifest.json', (m) => ({ ...m, formatVersion: version }));
       expect(openProduction(older)).toMatchObject({ status: 'migrated', original: older });
@@ -262,21 +264,21 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
 
   it('migrates step by step, and refuses a version with no step', () => {
     const migrations = {
-      '1.13.0': { to: '1.14.0', manifest: (m: object) => m },
-      '1.14.0': { to: '2.0.0', manifest: (m: object) => ({ ...m, title: 'Moved on' }) },
+      '1.14.0': { to: '1.15.0', manifest: (m: object) => m },
+      '1.15.0': { to: '2.0.0', manifest: (m: object) => ({ ...m, title: 'Moved on' }) },
     };
     const opened = openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations });
     expect(opened.status).toBe('migrated');
     if (opened.status === 'broken') return;
     expect(opened.production.manifest).toMatchObject({ formatVersion: '2.0.0', title: 'Moved on' });
-    const stuck = { '1.13.0': { to: '1.13.0', manifest: (m: object) => m } };
+    const stuck = { '1.14.0': { to: '1.14.0', manifest: (m: object) => m } };
     expect(
       openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations: stuck }),
     ).toMatchObject({ status: 'broken' });
-    const gap = { '1.13.0': { to: '1.14.0', manifest: (m: object) => m } };
+    const gap = { '1.14.0': { to: '1.15.0', manifest: (m: object) => m } };
     expect(
       openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations: gap }),
-    ).toMatchObject({ status: 'broken', problems: ['Nothing migrates format 1.14.0 to 2.0.0.'] });
+    ).toMatchObject({ status: 'broken', problems: ['Nothing migrates format 1.15.0 to 2.0.0.'] });
   });
 
   it('keeps a scene’s shadows off (format 1.12.0), and an older film’s on', () => {
@@ -310,6 +312,36 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
     if (opened.status === 'broken') return;
     // The film is the same but for its version.
     expect(opened.production).toEqual(p);
+  });
+
+  it('keeps a light’s own values (format 1.14.0), and opens a film with four lights', () => {
+    let lit: Production = p;
+    const scene = p.scenes[0]!.id;
+    for (let n = 1; n <= 4; n++) {
+      const added = addObject(
+        lit,
+        scene,
+        {
+          model: 'storystage/Light/spotlight' as never,
+          class: 'Light',
+          name: 'Spotlight',
+          transform: p.scenes[0]!.setup.objects[0]!.transform,
+        },
+        'Add spotlight',
+      );
+      if (!added.ok) throw new Error(added.refusal.code);
+      lit = added.step.production;
+    }
+    const light = { colour: '#ff8a3c', brightness: 0.5, reach: 4, coneDegrees: 60 };
+    const changedLight = withObject(lit, scene, 'spotlight', { light });
+    if ('code' in changedLight) throw new Error(changedLight.code);
+    const opened = openProduction(saveProduction(changedLight));
+    if (opened.status === 'broken') throw new Error(opened.problems.join(' / '));
+    expect(opened.status).toBe('ok');
+    expect(opened.production).toEqual(changedLight);
+    const lights = opened.production.scenes[0]!.setup.objects.filter((o) => o.class === 'Light');
+    // Only the first three shine (spec 21 section 5). The file has them all.
+    expect(lights.map((o) => o.light)).toEqual([light, undefined, undefined, undefined]);
   });
 
   it('carries a stand-in’s size (format 1.2.0), and refuses one misshapen', () => {

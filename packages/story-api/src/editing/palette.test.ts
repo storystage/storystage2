@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ENTRIES } from '../catalog/entries.ts';
 import strings from '../strings/en-GB.json' with { type: 'json' };
 import { emptySlots } from './cascade.ts';
-import { nodeId } from '@storystage/ast';
+import { nodeId, type Program } from '@storystage/ast';
 import { CATEGORIES, palette, paletteKey, speakerOf } from './palette.ts';
 import { describer } from './words.ts';
 import { field, ID, scene, self } from './testing.ts';
@@ -55,6 +55,29 @@ describe('palette', () => {
     expect(words(palette(program, field(ID.camera), ID.scene, 'actions'), 'camera')).toContain(
       'camera frame a ??? of ???',
     );
+  });
+
+  it('gives a light its own group on each tab, and nothing a model has (spec 21, section 5)', () => {
+    const lit: Program = {
+      ...program,
+      types: program.types.map((t) => ({
+        ...t,
+        fields: t.fields.map((f) =>
+          f.id === ID.chair ? { ...f, type: { kind: 'story', name: 'Light' } } : f,
+        ),
+      })),
+    };
+    const actions = palette(lit, field(ID.chair), ID.scene, 'actions');
+    expect(words(actions, 'light')).toEqual([
+      'chair change brightness to ???',
+      'chair change colour to ???',
+      'chair change reach to ???',
+    ]);
+    expect(keys(actions)).toEqual(expect.arrayContaining(['position', 'orientation', 'rideOn']));
+    for (const key of ['sayThink', 'size', 'appearance', 'specialEffects'])
+      expect(keys(actions), key).not.toContain(key);
+    const questions = palette(lit, field(ID.chair), ID.scene, 'questions');
+    expect(words(questions, 'light')).toEqual(['chair brightness', 'chair colour', 'chair reach']);
   });
 
   it('doesn’t offer the scene’s script as a block: it runs when the scene starts (14, 3a)', () => {

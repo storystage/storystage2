@@ -16,6 +16,7 @@ import {
   EFFECTS,
   WEATHERS,
   type BubbleLook,
+  type LampLook,
   type Look,
   type SceneLook,
   type StageCommand,
@@ -374,6 +375,9 @@ const sceneColour = (part: 'atmosphere' | 'above' | 'below') =>
 function* lookOf(call: StoryCall, context: StoryContext): Generator<StoryWait, Look, unknown> {
   return (yield* ask({ kind: 'look', object: self(call), at: context.now })).value as Look;
 }
+function* lampOf(call: StoryCall, context: StoryContext): Generator<StoryWait, LampLook, unknown> {
+  return (yield* ask({ kind: 'lamp', object: self(call), at: context.now })).value as LampLook;
+}
 function* skyOf(context: StoryContext): Generator<StoryWait, SceneLook, unknown> {
   return (yield* ask({ kind: 'sceneLook', at: context.now })).value as SceneLook;
 }
@@ -665,6 +669,35 @@ export const STORY_LIBRARY: StoryLibrary = {
   },
   *getFogDensity(_call, context) {
     return (yield* skyOf(context)).fog;
+  },
+
+  // A placed light (spec 21, section 5): each changes one value and leaves the others as they are.
+  setBrightness: procedure((call) => ({
+    object: self(call),
+    kind: 'lamp',
+    brightness: portion(call.args.brightness, 'brightness'),
+    ...timing(call),
+  })),
+  setColor: procedure((call) => ({
+    object: self(call),
+    kind: 'lamp',
+    colour: choice('Color', call.args.color, 'color'),
+    ...timing(call),
+  })),
+  setReach: procedure((call) => ({
+    object: self(call),
+    kind: 'lamp',
+    reach: positive(call.args.reach, 'reach'),
+    ...timing(call),
+  })),
+  *getBrightness(call, context) {
+    return (yield* lampOf(call, context)).brightness;
+  },
+  *getColor(call, context) {
+    return colourValue((yield* lampOf(call, context)).colour);
+  },
+  *getReach(call, context) {
+    return (yield* lampOf(call, context)).reach;
   },
 
   // The camera

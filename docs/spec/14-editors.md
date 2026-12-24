@@ -43,6 +43,7 @@ For the object the learner has chosen (a scene object, a joint, or the scene its
     | Actions | timing | `delay` |
     | Actions | sound | `playAudio` |
     | Actions | sky and light | `setAtmosphereColor`, `setFromAboveLightColor`, `setFromBelowLightColor`, `setFogDensity`, `setWeather` |
+    | Actions | light | `setBrightness`, `setColor`, `setReach` |
     | Actions | special effects | `makeEffect` |
     | Actions | camera | `setVerticalViewingAngle`, `frameShot` |
     | Actions | words | `setValue` |
@@ -57,6 +58,7 @@ For the object the learner has chosen (a scene object, a joint, or the scene its
     | Questions | ask the audience | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser` |
     | Questions | chance | `getRandomWholeNumber` (the scene's; Story API 0.13.0) |
     | Questions | sky and light | `getAtmosphereColor`, `getFromAboveLightColor`, `getFromBelowLightColor`, `getFogDensity` |
+    | Questions | light | `getBrightness`, `getColor`, `getReach` |
     | Questions | camera | `getVerticalViewingAngle` |
 
     The category is a field in the metadata, with its words in the strings file. A test checks every block has exactly one.

@@ -234,6 +234,26 @@ export function checkManifestShape(v: unknown, options: ShapeOptions = {}): stri
   return s.problems;
 }
 
+/**
+ * What a set-up changes of a light (format 1.14.0; spec 21 section 5), within the stage's own
+ * limits. Its colour is a paint name or `#rrggbb`, as an object's `paint` is.
+ */
+function lightChange(s: Shape, v: unknown, path: string) {
+  if (!s.object(v, path, [], ['colour', 'brightness', 'reach', 'coneDegrees'])) return;
+  if (v.colour !== undefined) s.string(v.colour, join(path, 'colour'));
+  if (v.brightness !== undefined) s.number(v.brightness, join(path, 'brightness'), 0, 1);
+  if (v.reach !== undefined && s.number(v.reach, join(path, 'reach'), 0) && v.reach === 0)
+    s.fail(join(path, 'reach'), 'should be more than 0');
+  if (v.coneDegrees !== undefined) s.number(v.coneDegrees, join(path, 'coneDegrees'), 1, 160);
+}
+
+/** What's wrong with a set-up's `light`, for `withObject`: the file's own check. */
+export function lightChangeProblems(light: unknown): string[] {
+  const s = new Shape('light', {});
+  lightChange(s, light, '');
+  return s.problems;
+}
+
 /** `scenes/<id>.json`: a `Scene`, with its `SceneSetup`. */
 export function checkSceneShape(v: unknown, where: string, options: ShapeOptions = {}): string[] {
   const s = new Shape(where, options);
@@ -266,7 +286,7 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
   s.array(setup.objects, 'setup.objects', (o, p) => {
     // `joints` (format 1.5.0) is only allowed here: `keptJoints` keeps what fits when the file
     // opens.
-    const optional = ['opacity', 'paint', 'vehicle', 'joints'];
+    const optional = ['opacity', 'paint', 'vehicle', 'joints', 'light'];
     if (!s.object(o, p, ['id', 'model', 'class', 'transform'], optional)) return;
     s.string(o.id, join(p, 'id'));
     modelRef(s, o.model, join(p, 'model'));
@@ -275,6 +295,10 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
     if (o.opacity !== undefined) s.number(o.opacity, join(p, 'opacity'), 0, 1);
     if (o.paint !== undefined) s.string(o.paint, join(p, 'paint'));
     if (o.vehicle !== undefined) s.stringOrNull(o.vehicle, join(p, 'vehicle'));
+    if (o.light !== undefined) {
+      lightChange(s, o.light, join(p, 'light'));
+      if (o.class !== 'Light') s.fail(join(p, 'light'), 'should be only on a light');
+    }
   });
   if (s.object(setup.camera, 'setup.camera', ['transform'], ['fieldOfViewDegrees'])) {
     transform(s, setup.camera.transform, 'setup.camera.transform');

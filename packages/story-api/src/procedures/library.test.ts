@@ -439,6 +439,19 @@ describe('procedures', () => {
     ]);
   });
 
+  it('change one value of a light, and leave the others to the stage (spec 21, section 5)', () => {
+    const lamp = obj('lantern');
+    const sent = { object: 'lantern', kind: 'lamp', style: 'beginAndEndGently' };
+    expect(run('setBrightness', { target: lamp, args: { brightness: 0 } }).sent).toEqual([
+      { ...sent, brightness: 0, duration: micros(1) },
+    ]);
+    const red = { target: lamp, args: { color: choice('Color', 'red') }, details: { duration: 3 } };
+    expect(run('setColor', red).sent).toEqual([{ ...sent, colour: 'red', duration: micros(3) }]);
+    expect(run('setReach', { target: lamp, args: { reach: 7.5 } }).sent).toEqual([
+      { ...sent, reach: 7.5, duration: micros(1) },
+    ]);
+  });
+
   it('refuse a value out of range or of the wrong kind', () => {
     const smoke = { effect: choice('ParticleEffect', 'smoke') };
     const bad: [string, Partial<StoryCall>][] = [
@@ -449,6 +462,9 @@ describe('procedures', () => {
       ['setWeather', { args: { weather: choice('Weather', 'fog') } }],
       ['setWeather', { args: { weather: choice('Weather', 'rain') }, details: { heaviness: 2 } }],
       ['setOpacity', { args: { opacity: 2 } }],
+      ['setBrightness', { args: { brightness: 1.5 } }],
+      ['setReach', { args: { reach: 0 } }],
+      ['setColor', { args: { color: '#ff0000' } }],
       ['resize', { args: { factor: 0 } }],
       ['move', { args: { direction: choice('TurnDirection', 'left'), amount: 1 } }],
       ['move', { args: { direction: choice('MoveDirection', 'left'), amount: Number.NaN } }],
@@ -490,6 +506,19 @@ describe('functions', () => {
     expect(run('getAtmosphereColor', scene, sky).value).toEqual(choice('Color', 'blue'));
     expect(run('getFromBelowLightColor', scene, sky).value).toBe('#010203');
     expect(run('getFogDensity', scene, sky).value).toBe(0.3);
+  });
+
+  it('give a light’s own values, its colour by name where they can', () => {
+    const lamp = (colour: string) => () =>
+      ({ kind: 'lamp', value: { brightness: 0.4, colour, reach: 6 } }) as const;
+    expect(run('getBrightness', {}, lamp('#ff0000')).value).toBe(0.4);
+    expect(run('getReach', {}, lamp('#ff0000')).value).toBe(6);
+    expect(run('getColor', {}, lamp('#ff0000')).value).toEqual(choice('Color', 'red'));
+    // A flame's colour, from Backstage, has no name.
+    expect(run('getColor', {}, lamp('#ffb066')).value).toBe('#ffb066');
+    expect(run('getReach', {}, lamp('#ff0000')).waits).toEqual([
+      { kind: 'ask', query: { kind: 'lamp', object: 'cat', at: micros(3) } },
+    ]);
   });
 
   it('give the scene as the vehicle of something riding on nothing', () => {

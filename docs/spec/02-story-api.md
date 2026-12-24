@@ -38,6 +38,7 @@ The workplan asks for this spec to be generated from Alice's `PRIME_TIME` method
 | `MovableTurnable` | `Turnable` | `SMovableTurnable` | anything that moves |
 | `Camera` | `MovableTurnable` | `SCamera` | camera |
 | `Marker` | `MovableTurnable` | `SMarker`, `SCameraMarker`, `SThingMarker`, `STarget` | marker |
+| `Light` | `MovableTurnable` | — | light |
 | `Model` | `MovableTurnable` | `SModel` | model |
 | `Billboard` | `Model` | `SBillboard` | billboard |
 | `Text` | `Model` | `STextModel` | 3D text |
@@ -59,6 +60,7 @@ The workplan asks for this spec to be generated from Alice's `PRIME_TIME` method
 6. **Markers** are the camera and object markers of `SceneSetup`. A program can move to them and turn to face them. All of Alice's marker classes and her `STarget` are one `Marker`.
 7. **Props and transports** extend `JointedModel` as they do in Alice. They have no joint set of their own, but their moving parts (a propeller, an axle) are the model's own joints (`17-backstage.md`, 2a rule 6).
 8. **A learner's own class** extends a concrete class and has all of its blocks (`01-ast.md`).
+9. **`Light` is StoryStage's own** (`21-stage-effects.md`, section 5): a light the learner places. It moves, turns and rides on things, and its three values are its own blocks. It isn't a `Model`, as it's never seen: it has no size, paint or opacity, says nothing and makes no effect.
 
 ### Directions
 
@@ -367,6 +369,12 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | `Model` | `speakLine` | `text: Text` | `duration`, `line` | 4.4 | speak line {text} | `command:say` |
 | `Model` | `makeEffect` | `effect: ParticleEffect` | `effectSize`, `effectColor`, `keepGoingFor` | 26.4 | make {effect} | `command:effect` |
 | `JointedModel` | `playAnimation` | `clip: AnimationClip` | — | 4.6 | play animation {clip} | `command:clip` |
+| `Light` | `getBrightness` | — | — | 26.5 | brightness | `query:lamp` |
+| `Light` | `setBrightness` | `brightness: Number` (portion) | `duration`, `animationStyle` | 26.5 | change brightness to {brightness} | `command:lamp` |
+| `Light` | `getColor` | — | — | 26.5 | colour | `query:lamp` |
+| `Light` | `setColor` | `color: Color` | `duration`, `animationStyle` | 26.5 | change colour to {color} | `command:lamp` |
+| `Light` | `getReach` | — | — | 26.5 | reach | `query:lamp` |
+| `Light` | `setReach` | `reach: Number` (positive) | `duration`, `animationStyle` | 26.5 | change reach to {reach} | `command:lamp` |
 | `Biped` | `walkTo` | `target: Thing` | `way` | 4.5 | walk to {target} | `command:walk` |
 | `Biped` | `runTo` | `target: Thing` | `way` | 4.5 | run to {target} | `command:walk` |
 | `Biped` | `sitOn` | `target: Thing` | — | 4.5 | sit on {target} | `command:posture` |
@@ -404,7 +412,7 @@ Everything in Alice's palette that StoryStage 2 doesn't keep. The `.a3p` import 
 | `STextModel.append`, `STextModel.charAt`, `STextModel.delete`, `STextModel.deleteCharAt`, `STextModel.getLength`, `STextModel.indexOf`, `STextModel.insert`, `STextModel.lastIndexOf`, `STextModel.replace`, `STextModel.setCharAt` | Java’s string editing, left over on Alice’s text model. `getValue` and `setValue` stay. |
 | `SScene.addDefaultModelManipulation` | Dragging objects while a film plays. It would share the screen with the scene view’s drag handles (7.1) and the Rehearse controls, and it’s pointer-only (decision 0051). |
 | `SScene.addPointOfViewChangeListener`, `PointOfViewEvent.getEntity` | It fires on every frame while an object moves, which is hard for a young programmer to reason about. Proximity, collision, timers and the `follow` shot cover most uses (decision 0051). |
-| `SScene.addOcclusionStartListener`, `SScene.addOcclusionEndListener`, `OcclusionEvent.getBackgroundModel`, `OcclusionEvent.getForegroundModel` | Waiting for a measurement. Each pair of objects is tested from the camera on every frame. S3 measures that on the reference devices, then the owner decides (decision 0051). |
+| `SScene.addOcclusionStartListener`, `SScene.addOcclusionEndListener`, `OcclusionEvent.getBackgroundModel`, `OcclusionEvent.getForegroundModel` | Left out until after the pilot in schools. They cost next to nothing when S3 measured them, but they need new blocks and wording (the owner’s choice of 23 Dec 2026, decision 0051). |
 | `AbstractKeyEvent.isKey`, `KeyEvent.isDigit`, `KeyEvent.isLetter` | A handler gets the key itself, so it can compare it. `numberKeyPress` covers digits. |
 | `SMovableTurnable.moveToward.asSeenBy`, `SMovableTurnable.moveAwayFrom.asSeenBy` | Alice’s source accepts these details and then ignores them. |
 | `Key` beyond the list in section 3a, `TimerFrequency.ASAP`, `Scale.IDENTITY`, `VantagePoint.IDENTITY` | Function keys, keypads and input-method keys, which many school keyboards and iPads lack; “as often as possible”, which can’t work with the time-slice budget (6.3); and two constants no kept block uses. |
@@ -542,6 +550,12 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Text.setValue` | — | Set Text |
 | `Flyer.foldWings` | — | Play Montage |
 | `Flyer.spreadWings` | — | Play Montage |
+| `Light.getBrightness` | — | Point Light or Spot Light component |
+| `Light.setBrightness` | — | Set Intensity |
+| `Light.getColor` | — | Point Light or Spot Light component |
+| `Light.setColor` | — | Set Light Color |
+| `Light.getReach` | — | Point Light or Spot Light component |
+| `Light.setReach` | — | Set Attenuation Radius |
 | `Biped.walkTo` | `locomotion` | AI MoveTo with a navigation mesh |
 | `Biped.runTo` | `locomotion` | AI MoveTo with a navigation mesh |
 | `Biped.sitOn` | `posture` | Montage with Attach To Component |

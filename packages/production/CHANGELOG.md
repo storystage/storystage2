@@ -2,6 +2,16 @@
 
 The versions of the `.storystage` file (`formatVersion` in `manifest.json`), newest first. The promise behind them is in `docs/spec/03-production-format.md`, section 1.2. The program inside has its own versions: `packages/ast/CHANGELOG.md`.
 
+## 1.14.0
+
+23 December 2026, with Story API 0.16.0 (S6's #1220; spec 21 sections 5 and 8). An older file opens, is migrated, and keeps its original.
+
+- **Lights a learner places:** an object in a scene's set-up may be of the class `Light`. It gains `light`, optional and only for a light: its `colour` (a paint name or `#rrggbb`), `brightness` (0 to 1), `reach` (metres, above 0) and, for a spotlight, `coneDegrees` (1 to 160), where they differ from its Backstage item's.
+- **It marks 0.16.0's blocks,** `setBrightness`, `setColor` and `setReach`, and their questions.
+- **A build before 1.14.0** can't open a film with a light, as it doesn't know the class (the owner, 23 Dec). It opens any other 1.14.0 film to look at, not to edit.
+- **A film may have more than three lights.** Only the first three shine.
+- **Migrating** changes nothing but the version.
+
 ## 1.13.0
 
 23 December 2026, with Story API 0.15.0 (S6's #1206; spec 21 section 8).

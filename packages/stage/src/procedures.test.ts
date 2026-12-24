@@ -14,6 +14,7 @@ import {
   micros,
   objectId,
   type ApiClass,
+  type LampLook,
   type Look,
   type ObjectId,
   type SceneLook,
@@ -100,6 +101,8 @@ const close = (a: number, b: number) => expect(a).toBeCloseTo(b, 5);
 const where = (stage: Stage) => stage.transform(it_);
 const look = (stage: Stage) =>
   stage.answer({ kind: 'look', object: it_, at: stage.time() }).value as Look;
+const lamp = (stage: Stage) =>
+  stage.answer({ kind: 'lamp', object: it_, at: stage.time() }).value as LampLook;
 const sky = (stage: Stage) =>
   stage.answer({ kind: 'sceneLook', at: stage.time() }).value as SceneLook;
 
@@ -359,6 +362,38 @@ const CAMERA_CASES: Readonly<Record<string, Case>> = {
   },
 };
 
+/** A light's own blocks (spec 21, section 5). It starts as `LIT`. */
+const LIT = { brightness: 0.4, colour: 'red', reach: 3 } as const;
+const nextTo = (metres: number): Case => ({
+  args: { other: obj(other) },
+  check: (_s, v) => close(v as number, metres),
+});
+const LIGHT_CASES: Readonly<Record<string, Case>> = {
+  setBrightness: {
+    args: { brightness: 0.9 },
+    check: (s) => expect(lamp(s)).toEqual({ brightness: 0.9, colour: '#ff0000', reach: 3 }),
+  },
+  setColor: {
+    args: { color: choice('Color', 'blue') },
+    check: (s) => expect(lamp(s)).toEqual({ brightness: 0.4, colour: '#0000ff', reach: 3 }),
+  },
+  setReach: {
+    args: { reach: 8 },
+    check: (s) => expect(lamp(s)).toEqual({ brightness: 0.4, colour: '#ff0000', reach: 8 }),
+  },
+  getBrightness: { check: (_s, v) => close(v as number, 0.4) },
+  getColor: { check: (_s, v) => expect(v).toEqual(choice('Color', 'red')) },
+  getReach: { check: (_s, v) => close(v as number, 3) },
+  // A light counts as 20 cm across, where the other stand-ins are half a metre.
+  place: { ...MODEL_CASES.place!, check: (s) => close(where(s).position.x, 2.35) },
+  getDistanceToTheRightOf: nextTo(1.65),
+  getDistanceToTheLeftOf: nextTo(-2.35),
+  getDistanceInFrontOf: nextTo(-0.35),
+  getDistanceBehind: nextTo(-0.35),
+  // Measured as if it stood on its origin, which is a model's foot but a light's middle: 10 cm out.
+  getDistanceBelow: nextTo(-0.2),
+};
+
 /** The blocks a class has that the stage runs. */
 const staged = (cls: ApiClass) =>
   entriesOf(cls)
@@ -415,6 +450,23 @@ describe('every Story API block, against the stage', () => {
           c.check(stage, drive(stage, name, target, c.args ?? {}, c.details ?? {}));
         });
     });
+
+  // A light moves and turns as a model does, besides its own blocks.
+  describe('Light', () => {
+    for (const name of staged('Light'))
+      it(name, async () => {
+        const stage = new FakeStage();
+        const scene = setup('Light');
+        await stage.load({
+          ...scene,
+          objects: scene.objects.map((o) => (o.id === it_ ? { ...o, light: LIT } : o)),
+        });
+        ran.add(name);
+        const c = LIGHT_CASES[name] ?? MODEL_CASES[name];
+        if (!c) throw new Error(`No case for ${name}.`);
+        c.check(stage, drive(stage, name, it_, c.args ?? {}, c.details ?? {}));
+      });
+  });
 
   it('ran every block in the library', () => {
     expect([...ran].sort()).toEqual(Object.keys(STORY_LIBRARY).sort());
