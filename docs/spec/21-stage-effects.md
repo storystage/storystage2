@@ -105,6 +105,7 @@ Each takes `duration` and `animationStyle`, and has a question block that gives 
 - **Blocks on a tilted light** (S3) work as on any tilted object. "turn" and "roll" go round the light's own axes, so "turn left" swings it round its own up, not the vertical. "turn to face" goes round the vertical and keeps the tilt, and "point at" aims it afresh.
 - **A new light** is put 2 m up. A spotlight also starts tipped 45° down and shining away from the camera, so it lights the side the audience sees.
 - **A fourth light or later** says in the list that it doesn't shine, as a grey lamp alone would leave that to colour. D's words: "Doesn’t shine: only the first three lights do."
+- **Not on the Storyboard** (S4 and S5, 24 Dec). Its Backstage leaves the lights out, as a light is never seen in a shot. So no frame asks for one, and the check of who is in a shot never finds one missing.
 
 **On the stage** (S3, built). A light at brightness 1 is twice as strong as one of the backdrop's (the owner's choice of 23 Dec, from a sheet of 1, 2 and 3). Its light falls evenly to nothing at its reach. It makes no shine on a surface. A spotlight's cone is 40° across unless its item says otherwise, from 1° to 160°, and a little soft at its edge. A spotlight told to point at something straight below it points straight down. Smoke, weather and other particles aren't lit by it.
 
@@ -200,6 +201,5 @@ Each PR times its effect there, at `standard` and `low`:
 
 | Question | Who |
 |---|---|
-| The storyboard's check of who is in a shot: a light is never seen, so it's never missing from one | S2, S5 |
 | Which `low` versions the Chromebook needs | None so far (section 9); placed lights and camera looks once timed |
 | Learn's tips | D |

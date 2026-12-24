@@ -122,7 +122,9 @@ describe('a placed light (spec 21 section 5)', () => {
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Tilt (° down)' }).value).toBe(
       '45',
     );
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Beam width (°)' }).value).toBe('30');
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Beam width (°)' }).value).toBe(
+      '30',
+    );
   });
 
   it('keeps only what differs from its item, each change one step to undo', async () => {
