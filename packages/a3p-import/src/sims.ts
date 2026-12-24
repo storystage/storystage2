@@ -115,6 +115,11 @@ const SIMS2_NAMES: ReadonlySet<string> = new Set([
   'UFOProp',
 ]);
 
+/** Alice's people, by the exact names it has for them: a learner's `SnowPerson` isn't one. */
+const PEOPLE: ReadonlySet<string> = new Set(
+  ['', 'Toddler', 'Child', 'Teen', 'Adult', 'Elder'].map((age) => `${age}Person`),
+);
+
 /** What an Alice Player export says it holds. */
 export interface A3wContents {
   /** Each model's own manifest. */
@@ -158,7 +163,7 @@ export function hasSims2Models(world: A3wContents): boolean {
   const isSims = (resource: string) => {
     const name = resource.replace(/Resource$/, '');
     // People are all The Sims 2's: `PersonResource`, and `AdultPersonResource` and so on.
-    return /Person$/.test(name) || (SIMS2_NAMES.has(name) && !own.has(`${name}Resource`));
+    return PEOPLE.has(name) || (SIMS2_NAMES.has(name) && !own.has(`${name}Resource`));
   };
   return (
     world.models.some(

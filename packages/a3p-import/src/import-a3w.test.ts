@@ -216,6 +216,22 @@ describe('the world’s own sounds (decision 0095, point 5)', () => {
     expect(report.counts.value).toBe(1);
   });
 
+  it('are decoded once for each file, however many parts of it are played', async () => {
+    const parts = Array.from({ length: 50 }, (_, i) =>
+      play(`, volume: 1.0, startTime: 0.0, stopTime: ${(i + 1) / 100}`),
+    );
+    const r = await opened(world(parts.join('\n')));
+    expect(r.sounds).toHaveLength(50);
+    let tries = 0;
+    const { files, report } = await addAliceSounds(r, async () => {
+      tries++;
+      throw new Error('no codec');
+    });
+    expect(tries).toBe(1);
+    expect(files.size).toBe(0);
+    expect(report.gaps).toHaveLength(1);
+  });
+
   it('refuse a sound that isn’t in the file, or isn’t a sound', async () => {
     const r = await opened(world(play(), new Uint8Array([1, 2, 3])));
     const { report } = await addAliceSounds(r, async () => 1);
