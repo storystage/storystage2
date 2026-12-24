@@ -821,6 +821,7 @@ export function ProductionStage({
                   lightOf={(o) =>
                     typeof o.model === 'string' ? (models.item(o.model)?.light ?? null) : null
                   }
+                  takesPaint={(o) => typeof o.model !== 'string' || !models.item(o.model)?.glows}
                   {...(onReveal ? { onReveal } : {})}
                   modelName={(o) =>
                     typeof o.model === 'string'

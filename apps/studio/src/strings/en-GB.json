@@ -1052,6 +1052,7 @@
   "production.objects.turn": "Turn (turns)",
   "production.objects.tilt": "Tilt (° down)",
   "production.objects.size": "Size",
+  "production.objects.ownColours": "Its own colours",
   "production.objects.moveStep": "Move {name}",
   "production.objects.turnStep": "Turn {name}",
   "production.objects.tiltStep": "Tilt {name}",

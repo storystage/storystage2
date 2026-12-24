@@ -1,7 +1,7 @@
 import { addObject, exampleProduction, withObject, type Production } from '@storystage/production';
 import type { BackstageId, LightKind, LightLook } from '@storystage/story-api';
 import { ThemeRoot } from '@storystage/ui';
-import { render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { useStudio, type Studio } from '../studio.ts';
@@ -16,7 +16,7 @@ const ITEMS: Record<LightKind, LightLook> = {
   spot: { kind: 'spot', colour: '#ffffff', brightness: 1, reach: 8, coneDegrees: 30 },
 };
 
-function show(p: Production, chosen: string) {
+function show(p: Production, chosen: string, takesPaint?: () => boolean) {
   const said: string[] = [];
   let latest: Studio;
   function View() {
@@ -31,6 +31,7 @@ function show(p: Production, chosen: string) {
           modelName={() => null}
           onAnnounce={(w) => said.push(w)}
           lightOf={(o) => ITEMS[o.model === 'light/spot' ? 'spot' : 'point']}
+          {...(takesPaint ? { takesPaint } : {})}
         />
       </ThemeRoot>
     );
@@ -176,6 +177,65 @@ const type = async (name: string, value: string) => {
   await user.clear(box);
   await user.type(box, `${value}{Enter}`);
 };
+
+describe('an object’s colour (07-ux 7.2; the owner, 24 Dec 2026)', () => {
+  const colour = () => screen.queryByRole('button', { name: /Colour$/ });
+  const first = (p: Production) => p.scenes[0]!.setup.objects[0]!.id as string;
+  const painted = (p: Production, paint: string) => {
+    const next = withObject(p, p.scenes[0]!.id, first(p), { paint });
+    if ('code' in next) throw new Error(next.code);
+    return next;
+  };
+  const pick = async (name: string) => {
+    await userEvent.click(colour()!);
+    await userEvent.click(screen.getByRole('option', { name }));
+  };
+
+  it('starts as the model’s own, and is chosen, changed and undone a step at a time', async () => {
+    const p = exampleProduction();
+    const { object, studio } = show(p, first(p));
+    expect(colour()!.textContent).toContain('Its own colours');
+    await pick('light blue');
+    expect(object(first(p)).paint).toBe('lightBlue');
+    expect(colour()!.textContent).toContain('light blue');
+    expect(studio().undoLabel).toBe(`Change ${first(p)}’s colour`);
+    await pick('red');
+    expect(object(first(p)).paint).toBe('red');
+    act(() => studio().undo());
+    expect(object(first(p)).paint).toBe('lightBlue');
+    // Back to the model's own: nothing is left in the film.
+    await pick('Its own colours');
+    expect('paint' in object(first(p))).toBe(false);
+  });
+
+  it('keeps a colour that isn’t on the list, as an Alice world can have', async () => {
+    const p = exampleProduction();
+    const { object } = show(painted(p, '#336699'), first(p));
+    expect(colour()!.textContent).toContain('Another colour');
+    await userEvent.click(colour()!);
+    const list = screen.getByRole('listbox', { name: /Colour/ });
+    const offered = within(list)
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(offered.slice(0, 2)).toEqual(['Its own colours', 'Another colour']);
+    await userEvent.keyboard('{Escape}');
+    expect(object(first(p)).paint).toBe('#336699');
+  });
+
+  it('isn’t offered for a model that glows, unless it has a paint to take off', () => {
+    const p = exampleProduction();
+    show(p, first(p), () => false);
+    expect(colour()).toBeNull();
+    cleanup();
+    show(painted(p, 'red'), first(p), () => false);
+    expect(colour()).not.toBeNull();
+  });
+
+  it('isn’t added to a light, which has its own', () => {
+    show(lit(['point']), 'lamp');
+    expect(screen.getAllByRole('button', { name: /Colour$/ })).toHaveLength(1);
+  });
+});
 
 describe('a placed light (spec 21 section 5)', () => {
   it('has its place, turn, brightness and reach, and no size, tilt or cone', () => {
