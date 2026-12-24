@@ -188,6 +188,33 @@ describe('validateSources', () => {
     if (!r.ok) expect(r.errors.join('\n')).toMatch(/glows must be true, or left out/);
   });
 
+  // Spec 21, section 5: the lights a learner places.
+  it('takes what a light gives out, for exactly the items of the class Light', () => {
+    const light = { kind: 'spot', colour: '#ffffff', brightness: 1, reach: 12, coneDegrees: 40 };
+    const lamp = {
+      id: 'storystage/Light/spotlight',
+      class: 'Light',
+      section: 'props',
+      fetch: { made: 'spotlight' },
+      light,
+    };
+    const check = (over: Record<string, unknown>) =>
+      validateSources({ source: 's', items: [item({ ...lamp, ...over })] });
+    const right = check({});
+    expect(right.ok ? [] : right.errors).toEqual([]);
+    for (const [over, why] of [
+      [{ light: undefined }, /the class Light has a light/],
+      [{ class: 'Prop' }, /a light has the class Light/],
+      [{ section: 'set' }, /a light is one of the props/],
+      [{ glows: true }, /a light cannot glow/],
+      [{ light: { ...light, reach: 0 } }, /reach is more than 0/],
+      [{ light: { ...light, kind: 'point' } }, /only a spotlight has coneDegrees/],
+    ] as const) {
+      const r = check(over);
+      expect(r.ok ? '' : r.errors.join('\n'), JSON.stringify(over)).toMatch(why);
+    }
+  });
+
   // The owner, 22 Dec 2026: the Dragonflame, the glowing flame and the fireball.
   it('takes flames from a fetched .glb that glows, and a model the build makes', () => {
     const check = (over: Record<string, unknown>) =>
