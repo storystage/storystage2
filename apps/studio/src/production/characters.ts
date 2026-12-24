@@ -9,7 +9,12 @@ import type { MethodDecl, NodeId, TypeDecl } from '@storystage/ast';
 import type { Production, SceneId } from '@storystage/production';
 import { modelFields, newObjectType, sceneType } from '@storystage/staging';
 import type { BackstageId, SceneObjectSetup, StoryClass } from '@storystage/story-api';
-import { classOf, splitWords, type CharacterModel } from '@storystage/story-api/editing';
+import {
+  classOf,
+  splitWords,
+  storyClassOf,
+  type CharacterModel,
+} from '@storystage/story-api/editing';
 
 export { modelFields, sceneType };
 
@@ -86,7 +91,7 @@ export function characterOfClass(p: Production, type: TypeDecl, modelName: Model
         return { ...character(p, o, modelName), type: type.id };
     }
   }
-  const storyClass = type.extends.kind === 'story' ? type.extends.name : '';
+  const storyClass = storyClassOf(p.program, type);
   return { model: { name: classWords(type), storyClass }, fields: [], type: type.id };
 }
 
