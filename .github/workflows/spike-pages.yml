@@ -70,21 +70,6 @@ jobs:
           (cd packages/export && pnpm exec vite build --config browser/device/vite.config.ts --outDir "$site" --emptyOutDir)
           cp spikes/1.3-whisper/node_modules/coi-serviceworker/coi-serviceworker.min.js "$site/"
           node apps/studio/build/aac-encoder-check.ts present "$site"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          # Only the finished builds: the script skips the rest when whisper.js is there, and the
-          # whole work folder is about 500 MB (the repository's caches are near GitHub's 10 GB).
-          path: ${{ runner.temp }}/whisper-trials/whisper-build-*
-          key: whisper-trials-${{ hashFiles('packages/speech/scripts/build-whisper.sh') }}
-      - name: The device page's trial whisper build (S7), for the slow first take
-        # The apps' build from the same pinned sources, able to size whisper's window to each take
-        # and to turn off its temperature fallback (WHISPER_AUDIO_CTX=1): what the apps would get.
-        # A failed trial build leaves the rest of the site to deploy; the page then says it's missing.
-        continue-on-error: true
-        run: |
-          site="$GITHUB_WORKSPACE/_site/talk-to-type/builds"
-          WHISPER_AUDIO_CTX=1 bash packages/speech/scripts/build-whisper.sh "$RUNNER_TEMP/whisper-trials" "$site/sized"
-          ls -l "$site/sized"
       - name: The real stage's device page (5.6, 5.8), with some of Backstage's models at the pinned commit
         run: |
           site="$GITHUB_WORKSPACE/_site/stage"
