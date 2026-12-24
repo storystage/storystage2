@@ -526,7 +526,7 @@ describe('functions', () => {
     ]);
   });
 
-  it('give a model’s own paint as white, and a colour by name where they can', () => {
+  it('give a model’s own paint as its original colours, and a colour by name where they can', () => {
     const look = (paint: string | null) => () =>
       ({ kind: 'look', value: { paint, opacity: 1, backPaint: null, text: null } }) as const;
     // So painting another thing with it leaves that in its own colours too, not white.
