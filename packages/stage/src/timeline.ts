@@ -1794,7 +1794,13 @@ type SceneLooks = Sky & {
 const notLight = (object: ObjectId) => bad(`${object} isn't a light.`);
 
 /** Classes that act, and so move about: a walking character isn't in another's way. */
-const ACTORS: readonly StoryClass[] = ['Biped', 'Quadruped', 'Flyer', 'Swimmer', 'Slitherer'];
+export const ACTORS: readonly StoryClass[] = [
+  'Biped',
+  'Quadruped',
+  'Flyer',
+  'Swimmer',
+  'Slitherer',
+];
 
 const ROOM_FLOOR: Box = {
   min: v(-ROOM.width / 2, -0.05, -ROOM.depth / 2),
