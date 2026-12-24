@@ -62,6 +62,89 @@ describe('the boxes of what’s chosen', () => {
   });
 });
 
+/** The example's first object, somewhere no box's step lands. */
+function offStep(change: { x?: number; turn?: number; size?: number }) {
+  const p = exampleProduction();
+  const o = p.scenes[0]!.setup.objects[0]!;
+  const { x = 0, turn = 0, size = 1 } = change;
+  const transform = {
+    position: { x, y: 0, z: 0 },
+    rotation: rotationOf(turn),
+    scale: { x: size, y: size, z: size },
+  };
+  const moved = withObject(p, p.scenes[0]!.id, o.id, { transform });
+  if ('code' in moved) throw new Error(moved.code);
+  return { ...show(moved, o.id), id: o.id, transform };
+}
+
+describe('a number that isn’t on its box’s step', () => {
+  const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+
+  it('is shown as it is', () => {
+    offStep({ x: 1.27, turn: 0.23, size: 1.37 });
+    expect(box('x (m)').value).toBe('1.27');
+    expect(box('Turn (turns)').value).toBe('0.23');
+    expect(box('Size').value).toBe('1.37');
+  });
+
+  it('is kept as it’s typed, and isn’t called wrong', async () => {
+    const { object, id } = offStep({ turn: 0.25 });
+    const user = userEvent.setup();
+    for (const [name, value] of [
+      ['x (m)', '1.27'],
+      ['Turn (turns)', '0.3'],
+      ['Size', '1.37'],
+    ] as const) {
+      await user.clear(box(name));
+      await user.type(box(name), `${value}{Enter}`);
+      expect(box(name).value).toBe(value);
+      expect(box(name).getAttribute('aria-invalid')).toBeNull();
+    }
+    const t = object(id).transform;
+    expect([t.position.x, fieldOf(t, 'turn'), t.scale.x]).toEqual([1.27, 0.3, 1.37]);
+  });
+
+  it('goes to the next step either way with the arrows, and to its limits with Home and End', async () => {
+    const { object, id } = offStep({ turn: 0.23, size: 1.37 });
+    const user = userEvent.setup();
+    const turn = () => fieldOf(object(id).transform, 'turn');
+    await user.click(box('Turn (turns)'));
+    await user.keyboard('{ArrowUp}');
+    expect(turn()).toBe(0.25);
+    await user.keyboard('{ArrowUp}');
+    expect(turn()).toBe(0.375);
+    await user.clear(box('Turn (turns)'));
+    await user.keyboard('0.3{ArrowDown}');
+    expect(turn()).toBe(0.25);
+    await user.click(box('Size'));
+    await user.keyboard('{ArrowDown}');
+    expect(object(id).transform.scale.x).toBe(1.3);
+    await user.keyboard('{End}');
+    expect(object(id).transform.scale.x).toBe(10);
+    await user.keyboard('{ArrowUp}');
+    expect(object(id).transform.scale.x).toBe(10);
+    await user.keyboard('{Home}');
+    expect(object(id).transform.scale.x).toBe(0.1);
+  });
+
+  it('stays exactly as it is, past what the box shows, when a learner only tabs through', async () => {
+    const { object, id, transform } = offStep({ x: 133.37064, turn: 0.234567, size: 1.23456 });
+    const user = userEvent.setup();
+    await user.click(box('x (m)'));
+    for (let i = 0; i < 5; i++) await user.tab();
+    expect(object(id).transform).toEqual(transform);
+  });
+
+  it('is kept within its limits', async () => {
+    const { object, id } = offStep({});
+    const user = userEvent.setup();
+    await user.clear(box('Size'));
+    await user.type(box('Size'), '12.34{Enter}');
+    expect(object(id).transform.scale.x).toBe(10);
+    expect(box('Size').value).toBe('10');
+  });
+});
+
 /** The example with lights in its first scene: "lamp", "lamp2", … */
 function lit(kinds: readonly LightKind[]): Production {
   return kinds.reduce<Production>((p, kind) => {
@@ -137,6 +220,15 @@ describe('a placed light (spec 21 section 5)', () => {
     await type('Brightness (0 to 1)', '1');
     await type('Beam width (°)', '30');
     expect('light' in object('lamp')).toBe(false);
+  });
+
+  it('keeps a value between its box’s steps', async () => {
+    const { object } = show(lit(['spot']), 'lamp');
+    await type('Brightness (0 to 1)', '0.52');
+    await type('Reach (m)', '5.25');
+    await type('Tilt (° down)', '22.5');
+    expect(object('lamp').light).toEqual({ brightness: 0.52, reach: 5.25 });
+    expect(fieldOf(object('lamp').transform, 'tilt')).toBe(22.5);
   });
 
   it('takes one of the Story API’s colours, and goes back to its own', async () => {
