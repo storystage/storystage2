@@ -542,6 +542,28 @@ describe("a flyer's wings", () => {
   });
 });
 
+describe('two-sided surfaces', () => {
+  it('are lit on the back as facing back, but not a see-through one', async () => {
+    const lit = async (options: Parameters<typeof tinySkeletonUrl>[1]) => {
+      const panel = tinySkeletonUrl([{ name: 'hips' }, { name: 'head', parent: 'hips' }], options);
+      const stage = new BabylonStage(headlessEngine(), {
+        models: { find: () => ({ url: panel, joints: [head] }) },
+      });
+      await stage.load({ ...setup, objects: [place(ann, 0)] });
+      expect(stage.missing()).toEqual([]);
+      const material = (stage as unknown as { scene: Scene }).scene
+        .getTransformNodeByName(ann)!
+        .getChildMeshes()
+        .find((m) => m.name === 'Body')!.material as StandardMaterial;
+      return [!material.backFaceCulling, material.twoSidedLighting];
+    };
+    expect(await lit({})).toEqual([false, false]);
+    expect(await lit({ twoSided: true })).toEqual([true, true]);
+    expect(await lit({ twoSided: true, cutOut: true })).toEqual([true, true]);
+    expect(await lit({ twoSided: true, seeThrough: true })).toEqual([true, false]);
+  });
+});
+
 describe('opacity and paint', () => {
   it('fade every part of an object, and hide it at nothing', async () => {
     const { stage, root, body } = await loaded();
