@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { indexProgram, type NodeId } from '@storystage/ast';
+import type { BackstageItem } from '@storystage/backstage';
 import {
   ProductionSession,
   exampleProduction,
   frameId,
   sceneId,
+  type FilmOwnCredits,
   type FrameId,
   type Production,
 } from '@storystage/production';
@@ -246,9 +248,10 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
 
   it("never sends the film's credits or a model's maker, in any mode (spec 04, section 2.6; S2's 11.8, D's privacy notice)", async () => {
     // Learners type real names into a film's credits (the Screening room, 11.8), saved in the
-    // manifest's ownCredits (format 1.16.0, S4's #1288; `credits` in older films), and an imported model's credit can name a pupil who made it (an Alice Player
-    // file names each model's maker). The Prompter sends only the running order and, of each
-    // imported model, its id, name, section, class, description and joints.
+    // manifest's ownCredits (format 1.16.0; an older film's `credits.names` move there when it
+    // opens), and an imported model's credit can name a pupil who made it (an Alice Player file
+    // names each model's maker). The Prompter sends only the running order and, of each imported
+    // model, its id, name, section, class, description and joints.
     const example = exampleProduction();
     const maker = 'Ottoline Pembertwist';
     const robot = {
@@ -261,23 +264,22 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
       licence: 'own-work',
       credit: `Robot by ${maker} (own work)`,
       source: { url: 'https://example.org/ottoline-pembertwist/robot' },
-    };
-    const credits = {
+    } as unknown as BackstageItem; // only the fields the Prompter could read
+    const credits: FilmOwnCredits = {
       above: [{ heading: 'Directed by', names: ['Zebedee Quillfeather'] }],
       below: [{ heading: 'Voices', names: ['Marigold Thistlewood', 'Ptolemy Fairweather'] }],
     };
-    const production = {
+    // Before 1.16.0 (not in the type, and moved when a file opens): kept in case one slips by.
+    const older = { credits: { names: ['Peregrine Ashcombe'] } };
+    const production: Production = {
       ...example,
       manifest: {
         ...example.manifest,
+        ...older,
         ownCredits: credits,
-        credits: {
-          above: [{ heading: 'Story by', names: ['Peregrine Ashcombe'] }],
-          below: [],
-        },
         models: [{ folder: 'robot', item: robot }],
       },
-    } as unknown as Production;
+    };
     const { panel, transport } = setUp(
       [say('Yes.'), say('What happens next?'), say('A scene is a part of a film.')],
       { production },
