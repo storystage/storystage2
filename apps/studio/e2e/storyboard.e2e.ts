@@ -93,6 +93,9 @@ test('a scene, frame or line picked up and put straight back stays where it is',
     await expect(page.locator('[data-drop-target]')).not.toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-dragging]')).toHaveCount(0);
+    // React Aria gives the row its focus back a moment after (50 ms and a frame), and takes it from
+    // whatever was clicked by then: the next Enter went to this row instead (24 Dec 2026).
+    await expect(page.getByRole('row').filter({ has: handle })).toBeFocused();
     // Before, it went to the front, as a step of its own.
     await expect(undo, name).toHaveText(step!);
   }
