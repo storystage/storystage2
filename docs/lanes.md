@@ -266,10 +266,10 @@ Each session keeps its own section current. Newest entries first. One line each.
 
 ## S4 Backstage and Productions
 
-- In review: **Lamplight, Firelight and Spotlight** (WP26d; spec 21 section 5): the three lights a learner places, each with a lamp made by the build for its pictures, on top of S6's `Light` class (#1220).
-- In #1220 (**S6**): production format 1.14.0, for the class `Light` and a light's own values in the set-up (`light`; `withObject` takes it), and the check that exactly the items of the class `Light` have a `light`.
+- In review: **Lamplight, Firelight and Spotlight** (#1221; WP26d; spec 21 section 5): the three lights a learner places, each with a lamp made by the build for its pictures, and Backstage pinned at backstage-assets#64 (0b705d6, merged by the owner): 614 models and 336 sounds. **S5:** it merges straight after your set-up for lights.
 - Next: the format's raise to 1.15.0 for the camera looks' blocks (0.17.0, **S6**).
 - Merged:
+  - 24 Dec **production format 1.14.0** (in **S6's** #1220, merged by the owner): the class `Light`, a light's own values in the set-up (`light`; `withObject` takes it), and the check that exactly the items of the class `Light` have a `light`.
   - 23 Dec **a light's values in Backstage** (#1203, merged by the owner; WP26d): `light` in the manifest, and on what `backstage.find(id)` returns, for S3's stage and the values S5 shows. Spec 21 section 5 has S5's design for a light in the set-up.
   - 23 Dec **production format 1.13.0** (in **S6's** #1206, merged by the owner): it marks 0.15.0's blocks.
   - 23 Dec **Backstage pinned at backstage-assets#63** (3448877; #1195, merged by the owner): the Gingerbread Man's new skeleton, so he can wave and point. With S2's answer in spec 21 section 4.1 (#1168): a scene that ends by itself waits for a puff still drifting (S2's #1196 and #1199).
