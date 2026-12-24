@@ -108,6 +108,9 @@ describe('planShipped (decision 0096)', () => {
 
   it('refuses one of The Sims 2’s models', () => {
     expect(() => planShipped([model('Prop/Armoire')], MAKERS, new Set())).toThrow(/own models/);
+    // Alice's own bamboo has two looks that are The Sims 2's.
+    for (const look of ['THICKET_DARK_GREEN', 'THICKET_LIGHT_GREEN'])
+      expect(() => planShipped([model('Prop/Bamboo', look)], MAKERS, new Set())).toThrow(/Sims 2/);
   });
 
   it('gives every look a name of its own in its section, in plain words', () => {
