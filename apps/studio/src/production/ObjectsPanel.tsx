@@ -93,6 +93,7 @@ export function ObjectsPanel({
   poseJoints = () => [],
   lightOf = () => null,
   takesPaint = () => true,
+  isPerson = () => false,
   poseStage = null,
   poseShown = 0,
 }: {
@@ -107,6 +108,8 @@ export function ObjectsPanel({
   lightOf?: (object: SceneObjectSetup) => LightLook | null;
   /** False for a model that paint barely shows on: one that glows, such as the sun. */
   takesPaint?: (object: SceneObjectSetup) => boolean;
+  /** A person, whose paint colours their skin and hair too: the panel says so (D). */
+  isPerson?: (object: SceneObjectSetup) => boolean;
   /** Says a pick-up and a put-down to a screen reader. */
   onAnnounce?: (words: string) => void;
   /** What's chosen, here or on the stage: an object's name, or `marker:` and a marker's id. */
@@ -322,6 +325,11 @@ export function ObjectsPanel({
               label={words.t('production.light.colour')}
               colours={paintsFor(entry.object.paint)}
               chosen={entry.object.paint ?? OWN_COLOURS}
+              hint={
+                isPerson(entry.object)
+                  ? words.t('production.objects.colourPerson', { name: entry.name })
+                  : undefined
+              }
               isDisabled={readOnly}
               onChoose={(id) => entry.object && paint(entry.object, id)}
             />

@@ -16,7 +16,12 @@ const ITEMS: Record<LightKind, LightLook> = {
   spot: { kind: 'spot', colour: '#ffffff', brightness: 1, reach: 8, coneDegrees: 30 },
 };
 
-function show(p: Production, chosen: string, takesPaint?: () => boolean) {
+function show(
+  p: Production,
+  chosen: string,
+  takesPaint?: () => boolean,
+  isPerson?: () => boolean,
+) {
   const said: string[] = [];
   let latest: Studio;
   function View() {
@@ -32,6 +37,7 @@ function show(p: Production, chosen: string, takesPaint?: () => boolean) {
           onAnnounce={(w) => said.push(w)}
           lightOf={(o) => ITEMS[o.model === 'light/spot' ? 'spot' : 'point']}
           {...(takesPaint ? { takesPaint } : {})}
+          {...(isPerson ? { isPerson } : {})}
         />
       </ThemeRoot>
     );
@@ -194,7 +200,7 @@ describe('an object’s colour (07-ux 7.2; the owner, 24 Dec 2026)', () => {
   it('starts as the model’s own, and is chosen, changed and undone a step at a time', async () => {
     const p = exampleProduction();
     const { object, studio } = show(p, first(p));
-    expect(colour()!.textContent).toContain('Its own colours');
+    expect(colour()!.textContent).toContain('Original colours');
     await pick('light blue');
     expect(object(first(p)).paint).toBe('lightBlue');
     expect(colour()!.textContent).toContain('light blue');
@@ -204,7 +210,7 @@ describe('an object’s colour (07-ux 7.2; the owner, 24 Dec 2026)', () => {
     act(() => studio().undo());
     expect(object(first(p)).paint).toBe('lightBlue');
     // Back to the model's own: nothing is left in the film.
-    await pick('Its own colours');
+    await pick('Original colours');
     expect('paint' in object(first(p))).toBe(false);
   });
 
@@ -217,7 +223,7 @@ describe('an object’s colour (07-ux 7.2; the owner, 24 Dec 2026)', () => {
     const offered = within(list)
       .getAllByRole('option')
       .map((o) => o.textContent);
-    expect(offered.slice(0, 2)).toEqual(['Its own colours', 'Another colour']);
+    expect(offered.slice(0, 2)).toEqual(['Original colours', 'Another colour']);
     await userEvent.keyboard('{Escape}');
     expect(object(first(p)).paint).toBe('#336699');
   });
@@ -229,6 +235,18 @@ describe('an object’s colour (07-ux 7.2; the owner, 24 Dec 2026)', () => {
     cleanup();
     show(painted(p, 'red'), first(p), () => false);
     expect(colour()).not.toBeNull();
+  });
+
+  it('says it colours all of a person, and only a person', () => {
+    const p = exampleProduction();
+    const all = `This colours all of ${first(p)}: skin, hair and clothes.`;
+    show(p, first(p), undefined, () => true);
+    // With the list, so a screen reader hears it there too.
+    const said = colour()!.getAttribute('aria-describedby')!.split(' ');
+    expect(said.map((id) => document.getElementById(id)?.textContent)).toContain(all);
+    cleanup();
+    show(p, first(p));
+    expect(screen.queryByText(/^This colours all of/)).toBeNull();
   });
 
   it('isn’t added to a light, which has its own', () => {

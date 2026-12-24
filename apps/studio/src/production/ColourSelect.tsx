@@ -14,6 +14,7 @@ import {
   Popover,
   Select,
   SelectValue,
+  Text,
 } from 'react-aria-components';
 
 const NAMES = Object.keys(COLOR_BYTES) as (keyof typeof COLOR_BYTES)[];
@@ -40,12 +41,15 @@ export function ColourSelect({
   label,
   colours,
   chosen,
+  hint,
   isDisabled,
   onChoose,
 }: {
   label: string;
   colours: readonly ColourChoice[];
   chosen: string;
+  /** What a choice does, where it may surprise: under the list, and read out with it. */
+  hint?: string | undefined;
   isDisabled: boolean;
   /** A different one was chosen. */
   onChoose: (id: string) => void;
@@ -65,6 +69,11 @@ export function ColourSelect({
         <SelectValue className="pr-colour" />
         <Icon name="arrow_drop_down" />
       </AriaButton>
+      {hint && (
+        <Text slot="description" className="pr-colour-hint">
+          {hint}
+        </Text>
+      )}
       <Popover className="ss-root sb-popover" style={themeStyle}>
         <ListBox className="sb-menu" items={colours}>
           {(c) => (

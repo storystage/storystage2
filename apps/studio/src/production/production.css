@@ -1023,6 +1023,10 @@
   border: 2px dashed var(--ss-line-1);
   box-shadow: none;
 }
+.pr-colour-hint {
+  color: var(--ss-text-2);
+  font-size: calc(14px * var(--ss-text-size, 1));
+}
 .pr-object-fields > .pr-picker {
   grid-column: 1 / -1;
 }
