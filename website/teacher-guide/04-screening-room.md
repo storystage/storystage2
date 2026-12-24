@@ -55,7 +55,7 @@ A film doesn't need any names. A class or group name, such as "Willow Class", wo
 - a **title card** ("A film by Willow Class");
 - **captions** from the script;
 - the **soundtrack**: voices, music and sound effects, at the film's three volumes, with music quieter under speech ([Sound and voices](11-sound-and-voices.md));
-- **credits**, filled in automatically: the learners' credits, and the makers of every model and sound that needs crediting.
+- **credits**: any headings and names the learners added, and the makers of every model and sound that needs crediting, which StoryStage fills in.
 
 ![Export film: the title card, the line under the title, captions on the picture, and 720p or 1080p](../screenshots/export-film.png)
 
