@@ -43,7 +43,7 @@ StoryStage is a free app for making 3D animated films, for learners aged 6 to 13
 
 **On a shared computer login,** folders keep pupils' work apart in StoryStage, but a determined pupil could still find another's files on the computer itself. Where the school gives each pupil their own sign-in on the device, that can't happen.
 
-A production is a file, and files can be passed on. Anything a learner types into one (for example their full name in the credits) goes wherever the file goes. We recommend first names or initials, and StoryStage suggests that by default.
+A production is a file, and files can be passed on. Anything a learner types into one (for example their full name in the credits) goes wherever the file goes. Learners can add names to a film's credits in the Screening room. They're saved in the production, and anyone who watches the exported film can read them. We recommend first names or initials, and a reminder beside the names says to use first names only, unless a teacher, parent or carer says full names are fine. StoryStage never fills in names from the class list.
 
 **In the browser version,** work is kept in the browser until it's saved to a file. On a shared computer, the next person could find it there, so StoryStage shows a banner until the work is saved, and asks to download it at the end of a session.
 
