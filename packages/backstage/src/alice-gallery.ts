@@ -178,3 +178,19 @@ export const aliceWords = (name: string): string =>
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
+
+/**
+ * A shipped gallery model's name in its two parts, for a list that shows one entry for each model
+ * with its looks inside: "Dragon, green" is the model "Dragon" and the look "green". Only a model
+ * with several looks has one. The build names them so (`tools/convert-alice-models`, `shipped.ts`,
+ * whose test checks it), and every look of a model has the same `alice.key` and section.
+ */
+export function aliceLook(displayName: string): {
+  readonly model: string;
+  readonly look: string | null;
+} {
+  const at = displayName.indexOf(', ');
+  return at < 0
+    ? { model: displayName, look: null }
+    : { model: displayName.slice(0, at), look: displayName.slice(at + 2) };
+}

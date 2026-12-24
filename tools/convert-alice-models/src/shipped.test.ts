@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALICE_GALLERY, isAliceMaker } from '@storystage/backstage/alice-gallery';
+import { ALICE_GALLERY, aliceLook, isAliceMaker } from '@storystage/backstage/alice-gallery';
 import { validateSources } from '../../backstage-sources/src/sources.ts';
 import type { FinishedModel } from './finish.ts';
 import { CMU_PERMISSION, HELD_BACK, heldBack, planShipped } from './shipped.ts';
@@ -55,6 +55,22 @@ describe('planShipped (decision 0096)', () => {
       fetch: { generated: 'alice/Biped/alice-wonderland.glb' },
     });
     expect(files.get('alice/Biped/alice-wonderland.glb')).toBe('Biped/Alice/Alice_WONDERLAND.glb');
+  });
+
+  it('names every look so that `aliceLook` gives its model and its look', () => {
+    const { items } = planShipped(
+      [...ALICE_GALLERY].flatMap((key) => [model(key, 'DEFAULT'), model(key, 'GREEN')]),
+      MAKERS,
+      new Set(['props/teapot, green']),
+    );
+    const names = new Map<string, Set<string>>();
+    for (const { alice, displayName } of items) {
+      const { model: own, look } = aliceLook(displayName);
+      expect(look, displayName).toMatch(/^(plain|green)( \(Alice\))?$/);
+      names.set(alice.key, (names.get(alice.key) ?? new Set()).add(own));
+    }
+    expect([...names.values()].every((n) => n.size === 1)).toBe(true);
+    expect(aliceLook('Camel (Alice)')).toEqual({ model: 'Camel (Alice)', look: null });
   });
 
   it('leaves the maker and year out where Alice’s file gives none', () => {
