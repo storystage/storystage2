@@ -203,7 +203,7 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 32 | `Biped/Hare` | Hare | Biped | cast | 1 | Ship, with its credit (0096) |
 | 33 | `Biped/IceSkater` | IceSkater | Biped | cast | 1 | Ship, with its credit (0096) |
 | 34 | `Biped/Loki` | Loki | Biped | cast | 1 | Ship, with its credit (0096) |
-| 35 | `Biped/MadHatter` | MadHatter | Biped | cast | 1 | Held back until the owner decides: its face looks like a photograph of a real person (0096) |
+| 35 | `Biped/MadHatter` | MadHatter | Biped | cast | 1 | Ship, with its credit, the owner’s decision of 24 Dec 2026: its face looks like a photograph of a real person, so the letter should say whose (0096) |
 | 36 | `Biped/Mandril` | Mandril | Biped | cast | 1 | Ship, with its credit (0096) |
 | 37 | `Biped/Mapinguari` | Mapinguari | Biped | cast | 1 | Held back until the owner decides: cultural check (0096) |
 | 38 | `Biped/MarchHare` | MarchHare | Biped | cast | 1 | Ship, with its credit (0096) |
@@ -315,7 +315,7 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 144 | `Prop/CircusBleachers` | CircusBleachers | Prop | props or set | 4 | Ship, with its credit (0096) |
 | 145 | `Prop/CircusGround` | CircusGround | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 146 | `Prop/CircusPost` | CircusPost | Prop | props or set | 1 | Ship, with its credit (0096) |
-| 147 | `Prop/CircusPoster` | CircusPoster | Prop | props or set | 4 | Held back until the owner decides: it advertises a sideshow with Black children and a Black woman as its acts (0096) |
+| 147 | `Prop/CircusPoster` | CircusPoster | Prop | props or set | 4 | Ship Adelaide’s. Esther’s, Gideon’s and Nicholas’s are held back until they have new artwork, as their sideshow acts could offend (the owner, 24 Dec 2026; 0096) |
 | 148 | `Prop/CircusRing` | CircusRing | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 149 | `Prop/CircusTent` | CircusTent | Prop | props or set | 15 | Ship, with its credit (0096) |
 | 150 | `Prop/CircusTrampoline` | CircusTrampoline | Prop | props or set | 1 | Ship, with its credit (0096) |
