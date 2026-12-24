@@ -69,6 +69,16 @@ test('dictation hears a recorded clip through the real whisper worker', async ({
   console.log(JSON.stringify(r));
   expect(r.error).toBeUndefined();
   expect(wordErrorRate(KENNEDY, String(r.text))).toBeLessThan(0.25);
+  // As the apps hear (APP_HEARING): this build sized whisper's window to the 11 s clip, above the
+  // 10 s floor, rather than quietly keeping its 30 s.
+  const stages = await page.evaluate(
+    () => (window as unknown as { harnessStages?: string[] }).harnessStages ?? [],
+  );
+  const sized = stages.find((s) => s.includes('worker: window: '));
+  expect(sized).toMatch(/window: (\d+) of 1500 /);
+  const frames = Number(/window: (\d+) of/.exec(sized!)![1]);
+  expect(frames).toBeGreaterThan(500);
+  expect(frames).toBeLessThan(1500);
 });
 
 test('the browser microphone passes on samples, and stops when closed', async ({ page }) => {

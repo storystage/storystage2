@@ -10,7 +10,7 @@ import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 import type { ModelSource } from '@storystage/stage/babylon';
 import { FakeStage } from '@storystage/stage/testing';
-import { STORY_LIBRARY } from '@storystage/story-api';
+import { STORY_LIBRARY, type BackstageId } from '@storystage/story-api';
 import { addSceneVariable } from '@storystage/story-api/editing';
 import { ThemeRoot } from '@storystage/ui';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -263,6 +263,36 @@ describe('Rehearse (07-ux 7.4)', () => {
     expect(marks.filter((m) => m.kind === 'rehearse').at(-1)?.marks).toContainEqual({
       node: last.id,
     });
+  });
+
+  it('says rain is outside when the scene is in the Room backdrop, and stops when it isn’t', async () => {
+    const rain: Statement = {
+      id: id(),
+      kind: 'call',
+      target: self(),
+      callee: { kind: 'story', name: 'setWeather' },
+      args: { weather: { id: id(), kind: 'enum', type: 'Weather', value: 'rain' } },
+      details: {},
+    };
+    const inRoom = (body: readonly Statement[]): Production => {
+      const p = withSceneOne(body);
+      const [first, ...rest] = p.scenes;
+      const backdrop = { ground: 'storystage/Ground/room' as BackstageId };
+      return { ...p, scenes: [{ ...first!, setup: { ...first!.setup, backdrop } }, ...rest] };
+    };
+    const { rerender } = harness(inRoom([]));
+    const line = await waitFor(() => {
+      const status = document.querySelector('.pr-in-shot [role="status"]');
+      expect(status).not.toBeNull();
+      return status!;
+    });
+    expect(line.textContent).toBe('');
+    rerender(inRoom([rain]));
+    // The same element, so a screen reader says what comes into it.
+    expect(document.querySelector('.pr-in-shot [role="status"]')).toBe(line);
+    expect(line.textContent).toBe('Rain stays outside. You won’t see it in this room.');
+    rerender(withSceneOne([rain]));
+    expect(line.textContent).toBe('');
   });
 
   it('keeps In this shot’s line before the stage is ready, so nothing below moves', async () => {

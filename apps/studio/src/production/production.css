@@ -696,6 +696,19 @@
   color: var(--ss-text-2);
 }
 
+/* Rain or snow that the room keeps out: a sentence of its own, apart from the names. */
+.pr-in-shot > [role='status']:not(:empty) {
+  margin-inline-start: 12px;
+}
+/* The names join it once the stage is ready. In a narrow window that takes a second line, which is
+   kept from the start, so nothing below moves (#739). */
+@media (max-width: 1279px) {
+  .pr-in-shot:has(> [role='status']:not(:empty)) {
+    min-height: 2.7em;
+    min-height: 2lh;
+  }
+}
+
 /*
  * Move the view (07-ux 7.2): four groups, each one bar of 44 px icon buttons under its word, as
  * the segmented controls are drawn, so the ten read as four controls. In a row that wraps only

@@ -884,6 +884,87 @@ test('an arrow key listener’s keys are chosen one at a time, added with “or 
   await expect.poll(() => focusedBlock(page)).toBeTruthy();
 });
 
+test('rain and snow in the Room backdrop say under the view why they aren’t seen (#1242)', async ({
+  page,
+}) => {
+  // CI has no Backstage, so this one holds only the Room. Its floor's picture doesn't matter here.
+  const room = {
+    id: 'storystage/Ground/room',
+    section: 'backdrops',
+    class: 'Ground',
+    displayName: 'Room',
+    themes: [],
+    files: { model: 'models/room.glb', thumbnail: 'thumbs/room.webp' },
+    joints: 'prop-only',
+    defaultSize: { height: 1 },
+    budget: { triangles: 2, textureMaxPx: 16 },
+    licence: 'CC0-1.0',
+    credit: 'Room by StoryStage (CC0)',
+    source: { url: 'https://storystage.org', retrieved: '2026-12-24' },
+    origin: 'shipped',
+    sketches: [],
+  };
+  await page.route(
+    (url) => url.pathname.startsWith('/backstage/'),
+    (route) =>
+      route.request().url().endsWith('/backstage/backstage.json')
+        ? route.fulfill({ json: { manifestVersion: '2.5.0', items: [room], sounds: [] } })
+        : route.fulfill({ status: 404 }),
+  );
+  await openCode(page);
+  const line = page.locator('.pr-in-shot');
+  await expect(line).toHaveText(/^In this shot: /);
+  const outside = line.getByRole('status');
+  const height = (await line.boundingBox())!.height;
+
+  const change = flyoutBlock(page, 'setWeather');
+  for (const weather of ['snow', 'rain']) {
+    // Each goes straight after the scene's own line, so rain comes before snow.
+    await flyoutScrolledTo(page, change);
+    const row = (await block(page, main.body.at(-1)!.id)
+      .locator(':scope > .blocklyPath')
+      .first()
+      .boundingBox())!;
+    await drag(page, change, { x: row.x + 8, y: row.y + row.height + 6 });
+    await page.getByRole('menu').getByRole('menuitem', { name: weather, exact: true }).click();
+    await expect(undoButton(page)).toHaveText(new RegExp(`^Undo: .*${weather}`));
+  }
+  await expect(outside).toHaveText('');
+
+  await page.getByRole('button', { name: 'Backdrops', exact: true }).click();
+  await page.getByRole('button', { name: 'Use Room in this scene' }).click();
+  await expect(outside).toHaveText('Rain and snow stay outside. You won’t see them in this room.');
+  // It fits beside what's in the shot, so nothing below moves.
+  expect((await line.boundingBox())!.height).toBe(height);
+
+  // Where it and the names need two lines, as on a tablet, both are kept from the start: the
+  // names come only once the stage is ready, and mustn't push the Code switch down (#739).
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.getByRole('tab', { name: 'Storyboard' }).click();
+  await page.evaluate(() => {
+    const heights = new Set<string>();
+    (window as unknown as { heights: Set<string> }).heights = heights;
+    const frame = () => {
+      const p = document.querySelector('.pr-in-shot:has([role="status"])');
+      if (p) heights.add(`${/^In/.test(p.textContent) ? 'names' : 'waiting'} ${p.clientHeight}`);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(line).toHaveText(/^In this shot: penguin Rain and snow stay outside/);
+  const heights = await page.evaluate(() => [
+    ...(window as unknown as { heights: Set<string> }).heights,
+  ]);
+  expect(heights.map((h) => h.split(' ')[0])).toEqual(['waiting', 'names']);
+  expect(new Set(heights.map((h) => h.split(' ')[1])).size, heights.join(', ')).toBe(1);
+  expect(Number(heights[0]!.split(' ')[1])).toBeGreaterThan(height * 1.5);
+  await page.setViewportSize({ width: 1366, height: 900 });
+
+  await undoButton(page).click();
+  await expect(outside).toHaveText('');
+});
+
 test('nothing below the scene view moves as its stage gets ready', async ({ page }) => {
   // A click on the Code switch was lost in CI when In this shot appeared and pushed it down
   // (#739): where the switch is, every frame from the page's start.

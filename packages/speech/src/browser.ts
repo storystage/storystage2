@@ -5,7 +5,7 @@
 import type { SpeechModelName, SpeechModels } from '@storystage/host';
 import { createDictation, type AwayWatcher, type Dictation } from './dictation.ts';
 import { browserMicrophone, defaultMicrophoneBrowser } from './microphone.ts';
-import { whisperRecogniser } from './worker-recogniser.ts';
+import { APP_HEARING, whisperRecogniser } from './worker-recogniser.ts';
 
 export interface BrowserDictationOptions {
   /** whisper.cpp's built `main.js`, served by the app itself (`scripts/build-whisper.sh`). */
@@ -37,7 +37,7 @@ export function createBrowserDictation(
   if (!speech || !browser) return null;
   return createDictation(speech, {
     microphone: browserMicrophone(browser),
-    recogniser: whisperRecogniser({ script: options.whisperScript }),
+    recogniser: whisperRecogniser({ script: options.whisperScript, ...APP_HEARING }),
     away: pageAway,
     ...(options.model ? { model: options.model } : {}),
   });

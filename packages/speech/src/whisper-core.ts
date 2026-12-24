@@ -23,8 +23,8 @@ export interface WhisperModule {
     translate: boolean,
   ): number;
   /**
-   * Only in the device page's trial builds (`scripts/build-whisper.sh`, WHISPER_AUDIO_CTX=1):
-   * whisper.cpp's `audio_ctx`, the window it hears in, in 20 ms steps; 0 is its whole 30 seconds.
+   * Only in builds made with WHISPER_AUDIO_CTX=1 (`scripts/build-whisper.sh`): the apps' since
+   * `whisper-js-v1.9.5-audio-ctx`, and the device page's trial build. whisper.cpp's `audio_ctx`, the window it hears in, in 20 ms steps; 0 is its whole 30 seconds.
    */
   set_audio_ctx?(frames: number): void;
   /**
@@ -35,7 +35,10 @@ export interface WhisperModule {
   set_fallback?(on: boolean): void;
 }
 
-/** How whisper hears each take, in a build that can (the trial builds; the apps set none). */
+/**
+ * How whisper hears each take, in a build that can. The apps ask for `APP_HEARING`
+ * (`worker-recogniser.ts`); only the trials turn the fallback off.
+ */
 export interface Hearing {
   /** Size whisper's window to each take. */
   readonly fitWindow?: boolean;
