@@ -40,7 +40,7 @@ import {
   type Vec3,
   type WeatherKind,
 } from '@storystage/story-api';
-import { ROOM, resolveBackdrop, type Colour } from './backdrops.ts';
+import { ROOM, isRoom, resolveBackdrop, type Colour } from './backdrops.ts';
 import type { Missing, ObjectChange, Speech } from './contract.ts';
 import { FlashLimit, type Look, type LookChange, type Looks } from './flashes.ts';
 import { filmColours, type ColourLookOn, type FilmColours, type Focus } from './film-looks.ts';
@@ -592,6 +592,11 @@ export class Timeline {
   /** The ground's height: 0, or a room's floor. */
   ground(): number {
     return this.floor ? this.floor.max.y : 0;
+  }
+
+  /** The inside of a room, or null for open ground. */
+  room(): Box | null {
+    return this.floor && ROOM_INSIDE;
   }
 
   private loaded(): SceneSetup {
@@ -1796,14 +1801,7 @@ const ROOM_FLOOR: Box = {
   max: v(ROOM.width / 2, 0, ROOM.depth / 2),
 };
 
-/** Whether a backdrop's ground is a room. A ground Babylon.js doesn't know is open ground. */
-function isRoom(backdrop: SceneSetup['backdrop']): boolean {
-  try {
-    return resolveBackdrop(backdrop).ground?.room !== undefined;
-  } catch {
-    return false;
-  }
-}
+const ROOM_INSIDE: Box = { min: ROOM_FLOOR.min, max: { ...ROOM_FLOOR.max, y: ROOM.height } };
 
 /** The picture's width over its height, for fitting a subject's width: the export's 16:9. */
 const ASPECT = 16 / 9;

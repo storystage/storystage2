@@ -6,6 +6,7 @@ import {
   PICTURE_SKY_TYPES,
   fogDensity,
   groundLook,
+  isRoom,
   resolveBackdrop,
 } from './backdrops.ts';
 
@@ -62,6 +63,10 @@ describe('backdrops', () => {
   it('gives the room walls and a ceiling', () => {
     expect(template('room').ground?.room).toBeDefined();
     expect(template('grass').ground?.room).toBeUndefined();
+    const rooms = BACKDROP_TEMPLATES.filter((t) => isRoom(t.backdrop)).map((t) => t.id);
+    expect(rooms).toEqual(['room']);
+    for (const backdrop of [{}, { ground: backstageId('storystage/Ground/nonesuch') }])
+      expect(isRoom(backdrop)).toBe(false);
   });
 
   it('has a sky, white light from above and none from below when a scene sets nothing', () => {

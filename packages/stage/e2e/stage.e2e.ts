@@ -392,6 +392,7 @@ test('draws effects and weather, alike in every picture and on both renderers (2
       picture: number;
       leaving: number;
       low: Apart;
+      room: number[];
     }[];
     agree: Apart;
   }>(page, 'particleCheck');
@@ -405,6 +406,7 @@ test('draws effects and weather, alike in every picture and on both renderers (2
     expect(on.low.many).toBeGreaterThan(0.03);
     // Weather that has cleared leaves nothing behind.
     expect(on.cleared).toBe(0);
+    expect(on.room).toEqual([0, 0, 0]);
     // The same after going away and back, in a picture, and as a crossfade begins.
     expect(on.away).toBe(0);
     for (const differ of [on.picture, on.leaving]) expect(differ).toBeLessThanOrEqual(4);

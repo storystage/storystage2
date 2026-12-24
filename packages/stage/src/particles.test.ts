@@ -5,11 +5,13 @@ import {
   IDENTITY,
   SCENE,
   WEATHERS,
+  backstageId,
   jointName,
   micros,
   objectId,
   type Effect,
   type SceneSetup,
+  type StageCommand,
   type WeatherKind,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
@@ -75,7 +77,11 @@ const weather = (w: WeatherKind, heaviness = 0.5, start = 0, seconds = 0) =>
 function seen(t: Timeline, at: number, { low = false, view = VIEW } = {}): number[][] {
   t.seek(micros(at));
   const out = new Particles();
-  drawParticles(out, t.effects(), t.weather(), at, view, { ground: t.ground(), low });
+  drawParticles(out, t.effects(), t.weather(), at, view, {
+    ground: t.ground(),
+    room: t.room(),
+    low,
+  });
   return Array.from({ length: out.count }, (_, i) => [
     ...out.data.slice(i * STRIDE, (i + 1) * STRIDE),
   ]);
@@ -277,6 +283,55 @@ describe('the weather', () => {
       expect(few.length).toBeGreaterThan(50);
       for (const p of few) expect(p[3]! / sizes.get(key(p))!).toBeCloseTo(1.6, 3);
     }
+  });
+
+  describe('in a room (#1242)', () => {
+    const room = backstageId('storystage/Ground/room');
+    const inRoom = (...commands: StageCommand[]) => {
+      const t = timeline({ ...scene(), backdrop: { ground: room } });
+      t.schedule(commands);
+      return t;
+    };
+    const OUTSIDE = { ...VIEW, position: v(0, 2.5, -9) };
+    const isIn = ([x, y, z]: number[]) => Math.abs(x!) < 5 && Math.abs(z!) < 5 && y! < 3;
+
+    it.each(['rain', 'snow'] as const)('%s: isn’t seen from in it, low or not', (w) => {
+      const t = inRoom(weather(w, 1));
+      for (const position of [v(0, 1.5, -4.9), v(4.9, 2.9, 4.9), v(0, 0.1, 0)])
+        for (const low of [false, true])
+          expect(seen(t, 3, { low, view: { ...VIEW, position } })).toEqual([]);
+    });
+
+    it.each(['rain', 'snow'] as const)('%s: falls round it from outside, none in it', (w) => {
+      const open = timeline();
+      open.schedule([weather(w, 1)]);
+      const t = inRoom(weather(w, 1));
+      for (let at = 0; at < 4; at += 0.5) {
+        const all = seen(open, at, { view: OUTSIDE });
+        expect(all.some(isIn)).toBe(true);
+        // The rest are just as they are on open ground, so none blinks beside a wall.
+        expect(seen(t, at, { view: OUTSIDE })).toEqual(all.filter((p) => !isIn(p)));
+      }
+    });
+
+    it.each(['sparkles', 'bubbles', 'embers'] as const)('%s: still comes indoors', (w) => {
+      const open = timeline();
+      open.schedule([weather(w, 1)]);
+      const view = { ...VIEW, position: v(0, 1.5, -4.5) };
+      const all = seen(open, 2, { view });
+      expect(all.length).toBeGreaterThan(50);
+      expect(seen(inRoom(weather(w, 1)), 2, { view })).toEqual(all);
+    });
+
+    it('leaves effects as they are', () => {
+      const smoke = effect('smoke');
+      const t = inRoom(smoke, weather('rain', 1));
+      const open = timeline();
+      open.schedule([smoke]);
+      const view = { ...VIEW, position: v(0, 1.5, -4.5) };
+      expect(seen(open, 0.6, { view }).length).toBeGreaterThan(5);
+      expect(seen(t, 0.6, { view })).toEqual(seen(open, 0.6, { view }));
+    });
   });
 
   it('stays where it is in the scene when the camera moves', () => {
