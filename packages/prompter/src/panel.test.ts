@@ -246,7 +246,7 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
 
   it("never sends the film's credits or a model's maker, in any mode (spec 04, section 2.6; S2's 11.8, D's privacy notice)", async () => {
     // Learners type real names into a film's credits (the Screening room, 11.8), saved in the
-    // manifest, and an imported model's credit can name a pupil who made it (an Alice Player
+    // manifest's ownCredits (format 1.16.0, S4's #1288; `credits` in older films), and an imported model's credit can name a pupil who made it (an Alice Player
     // file names each model's maker). The Prompter sends only the running order and, of each
     // imported model, its id, name, section, class, description and joints.
     const example = exampleProduction();
@@ -268,7 +268,15 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     };
     const production = {
       ...example,
-      manifest: { ...example.manifest, credits, models: [{ folder: 'robot', item: robot }] },
+      manifest: {
+        ...example.manifest,
+        ownCredits: credits,
+        credits: {
+          above: [{ heading: 'Story by', names: ['Peregrine Ashcombe'] }],
+          below: [],
+        },
+        models: [{ folder: 'robot', item: robot }],
+      },
     } as unknown as Production;
     const { panel, transport } = setUp(
       [say('Yes.'), say('What happens next?'), say('A scene is a part of a film.')],
@@ -290,6 +298,7 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     for (const name of [...credits.above, ...credits.below].flatMap((c) => c.names))
       expect(sent).not.toContain(name);
     expect(sent).not.toContain('Directed by');
+    expect(sent).not.toContain('Ashcombe');
     expect(sent).not.toContain('Pembertwist');
     expect(sent).not.toContain('example.org');
     // The production itself went, the imported robot with it: only the names were left out.
