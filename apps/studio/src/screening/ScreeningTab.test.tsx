@@ -919,6 +919,32 @@ describe('ScreeningTab', () => {
     expect(hiddenMade).toBe(3);
   }, 20_000);
 
+  it('undoes and redoes here, with its keys and its buttons (WP11.8)', async () => {
+    const { studio } = harness();
+    await screen.findByRole('button', { name: 'Play' });
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveProperty('disabled', true);
+    const add = screen.getByRole('button', { name: 'Add a heading above StoryStage’s credits' });
+    await userEvent.click(add);
+    await userEvent.keyboard('Puppets by');
+    await userEvent.tab();
+    await userEvent.keyboard('Ana{Enter}Sam');
+    const above = () => studio().production.manifest.ownCredits?.above;
+    // Removed by mistake: Ctrl+Z brings the heading back with its names, and says so.
+    await userEvent.click(screen.getByRole('button', { name: /^Remove/ }));
+    expect(above()).toEqual([]);
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(above()).toEqual([{ heading: 'Puppets by', names: ['Ana', 'Sam'] }]);
+    expect(screen.getByText(/^Undone:/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /^Redo/ }));
+    expect(above()).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: /^Undo/ }));
+    expect(above()).toEqual([{ heading: 'Puppets by', names: ['Ana', 'Sam'] }]);
+    // In a field, Ctrl+Z is the field's own.
+    await userEvent.click(screen.getByRole('textbox', { name: 'Heading' }));
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(above()).toEqual([{ heading: 'Puppets by', names: ['Ana', 'Sam'] }]);
+  });
+
   it('keeps the learner’s credits in the film, a step for each change, and undoes them (WP11.8)', async () => {
     const { studio } = harness();
     await screen.findByRole('button', { name: 'Play' });
