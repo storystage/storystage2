@@ -6,16 +6,17 @@
  * means a build fetches exactly what was reviewed.
  */
 import {
-  GAITS,
-  SECTIONS,
   descriptionProblem,
-  jointsOf,
-  skeletonOf,
   type Gait,
+  GAITS,
+  jointsOf,
+  lightProblems,
   type Section,
+  SECTIONS,
+  skeletonOf,
 } from '@storystage/backstage';
 import { groundLook } from '@storystage/stage';
-import { STORY_CLASSES, backstageId, type StoryClass } from '@storystage/story-api';
+import { STORY_CLASSES, backstageId, type LightLook, type StoryClass } from '@storystage/story-api';
 import { addJointsProblem, type AddedJoint } from './add-joints.ts';
 import { coverProblem, type Cover } from './cover.ts';
 import { FLAMES, MADE, type Flames, type Made } from './flames.ts';
@@ -132,6 +133,11 @@ export interface SourceItem {
    * light itself (`glow.ts`). A globe with `glow` (the Sun) is marked without it.
    */
   readonly glows?: true;
+  /**
+   * What a light the learner places gives out (spec 21, section 5): copied to the manifest. For
+   * exactly the items of the class `Light`. The stage never draws its model: that is for pictures.
+   */
+  readonly light?: LightLook;
   /**
    * How much of its height to slice off the bottom, 0 to 0.9 (`cut.ts`): an iceberg's part under
    * the water, a cave's rough floor. Its `height` is what is left. For a glTF with no bones.
@@ -336,6 +342,13 @@ export function validateSources(json: unknown): Result {
     if (item.glows !== undefined) {
       if (item.glows !== true) e('glows must be true, or left out.');
       if (backdrop) e('a backdrop cannot glow.');
+    }
+    if ((item.class === 'Light') !== (item.light !== undefined))
+      e('a light has the class Light, and the class Light has a light.');
+    if (item.light !== undefined) {
+      for (const problem of lightProblems(item.light)) e(problem);
+      if (item.section !== 'props') e('a light is one of the props.');
+      if (item.glows !== undefined) e('a light cannot glow, as it is not seen.');
     }
     if (item.cover !== undefined) {
       const problem = coverProblem(item.cover);

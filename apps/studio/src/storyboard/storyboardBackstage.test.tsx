@@ -26,6 +26,8 @@ const CATALOGUE = [
   item('kaykit/Biped/knight', 'cast', 'Biped', 'Knight'),
   item('kaykit/Ground/forest', 'backdrops', 'Ground', 'Forest floor'),
   item('kaykit/Biped/rogue', 'cast', 'Biped', 'Rogue'),
+  item('kaykit/Prop/torch', 'props', 'Prop', 'Torch'),
+  item('storystage/Light/spotlight', 'props', 'Light', 'Spotlight'),
 ];
 const example = exampleProduction();
 const scene = example.scenes[0]!.id;
@@ -107,6 +109,16 @@ describe('Backstage from the Storyboard (10.9)', () => {
     expect(within(library()).getByRole('row', { name: /^Add dragon to frame 1\.1/ })).toBeTruthy();
     await user.type(screen.getByRole('textbox', { name: 'What is it?' }), 'Dragon{Enter}');
     expect(screen.getByRole('alert').textContent).toBe('Dragon is in scene 1’s cast already.');
+  });
+
+  it('leaves out the lights, which are never seen in a shot', async () => {
+    const user = userEvent.setup();
+    storyboard();
+    await user.click(screen.getByRole('button', { name: 'Props' }));
+    expect(screen.getByRole('button', { name: 'Add Torch to scene 1’s cast' })).toBeTruthy();
+    expect(screen.queryByText('Spotlight')).toBeNull();
+    await user.type(screen.getByRole('searchbox'), 'spot');
+    expect(screen.queryByText('Spotlight')).toBeNull();
   });
 
   it('puts a backdrop’s sketch on the current frame', async () => {

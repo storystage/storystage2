@@ -100,7 +100,7 @@ What the shipped Backstage holds, source by source. Signing off this audit signs
 
 <!-- shipped -->
 
-Generated from `backstage.json` at storystage/backstage-assets 3448877 (the commit `backstage.lock.json` pins) by `tools/backstage-sources/src/audit-cli.ts`, which also checks every item against section 2. Each item's own licence, credit line, page and date are in `backstage.json`.
+Generated from `backstage.json` at storystage/backstage-assets 0b705d6 (the commit `backstage.lock.json` pins) by `tools/backstage-sources/src/audit-cli.ts`, which also checks every item against section 2. Each item's own licence, credit line, page and date are in `backstage.json`.
 
 | Source | Licence | Models | For example |
 |---|---|---|---|
@@ -109,7 +109,7 @@ Generated from `backstage.json` at storystage/backstage-assets 3448877 (the comm
 | Gobkit's free animal packs | CC0-1.0 | 30 | Bat by Gobkit, Free Animal Pack (CC0) |
 | KayKit | CC0-1.0 | 10 | Barbarian by Kay Lousberg, KayKit (CC0) |
 | KayKit Forest Nature Pack | CC0-1.0 | 28 | Tree Bare 1 A by Kay Lousberg, KayKit Forest Nature Pack (CC0) |
-| Made by StoryStage's own build | CC0-1.0 | 9 | Bandage made for StoryStage (CC0) |
+| Made by StoryStage's own build | CC0-1.0 | 12 | Firelight made for StoryStage (CC0) |
 | MakeHuman people | CC-BY-4.0 | 1 | Sorcerer, made with MakeHuman; wizard robe and wizard hat by MaciekG (CC BY 4.0), via MakeHuman Community, changed for StoryStage |
 | MakeHuman people | CC0-1.0 | 42 | Alfie, made with MakeHuman (CC0) |
 | NASA's own models (public domain) | public-domain | 16 | Gemini spacesuit by NASA/Michael D. Carbajal (public domain) |
@@ -129,7 +129,7 @@ Generated from `backstage.json` at storystage/backstage-assets 3448877 (the comm
 | The Sun, the Moon and the planets, from Solar System Scope's textures | CC-BY-4.0 | 10 | Earth from a texture by Solar System Scope, CC BY 4.0, changed for StoryStage |
 | VRM Consortium (Seed-san) | VRM-PL-1.0 | 1 | Seed-san by VirtualCast, Inc. (VRM Public License 1.0), changed for StoryStage |
 | Vuena, Free Low-Poly Animals | CC0-1.0 | 3 | Owl by Popyca (Vuena), Free Low-Poly Animals (CC0) |
-| **All** | | **611** | |
+| **All** | | **614** | |
 
 <!-- /shipped -->
 

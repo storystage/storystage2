@@ -268,7 +268,7 @@ const oneOf = <T extends string>(list: readonly T[], x: unknown): x is T =>
   typeof x === 'string' && list.includes(x as T);
 
 /** What's wrong with a light's values (spec 21, section 5). The stage takes the same ones. */
-function lightProblems(light: unknown): string[] {
+export function lightProblems(light: unknown): string[] {
   if (!isObject(light)) return ['light must give its kind, colour, brightness and reach.'];
   const { kind, colour, brightness, reach, coneDegrees, ...rest } = light;
   const within = (x: unknown, from: number, to: number) =>

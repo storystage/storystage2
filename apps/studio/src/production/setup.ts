@@ -4,7 +4,7 @@
  * one production to the next, for `studio.commit`; the program isn't touched.
  */
 import type { Production, SceneId } from '@storystage/production';
-import type { Quat, Transform, Vec3 } from '@storystage/story-api';
+import type { LightKind, Quat, Transform, Vec3 } from '@storystage/story-api';
 import { withSetup } from '@storystage/staging';
 
 // Setting the stage needs these too, so they live with that (`@storystage/staging`).
@@ -30,10 +30,41 @@ export function rotationOf(turns: number): Quat {
   return { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) };
 }
 
+/** One turn and then another: `a` after `b`. */
+const after = (a: Quat, b: Quat): Quat => ({
+  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+});
+
+/**
+ * A rotation turned to `turns` about the vertical, keeping any tilt it has (a spotlight's, or one
+ * from an Alice world), as the stage's ring does.
+ */
+const turnedTo = (rotation: Quat, turns: number): Quat =>
+  rotation.x === 0 && rotation.z === 0
+    ? rotationOf(turns)
+    : after(rotationOf(turns - turnOf(rotation)), rotation);
+
+/** How far down a spotlight points, in degrees: -90 straight up, 0 level, 90 straight down. */
+export function tiltOf(rotation: Quat): number {
+  const down = -rotate(rotation, { x: 0, y: 0, z: 1 }).y;
+  const degrees = (Math.asin(Math.min(1, Math.max(-1, down))) * 180) / Math.PI;
+  // Asin loses digits near straight up and down, so a thousandth of a degree is as fine as it goes.
+  return Math.round(degrees * 1e3) / 1e3 + 0;
+}
+
+/** The way a spotlight points: a turn about the vertical, and then the tilt (spec 21 section 5). */
+export const aimedAt = (turns: number, tilt: number): Quat => {
+  const half = (tilt * Math.PI) / 360;
+  return after(rotationOf(turns), { x: Math.sin(half), y: 0, z: 0, w: Math.cos(half) });
+};
+
 /** An object's size: its scale, which the Production stage keeps the same on every side. */
 export const sizeOf = (t: Transform): number => Math.round(t.scale.x * 1e6) / 1e6;
 
-export type SetupField = 'x' | 'y' | 'z' | 'turn' | 'size';
+export type SetupField = 'x' | 'y' | 'z' | 'turn' | 'tilt' | 'size';
 
 /** The limits a field keeps to, so a typed value can't throw an object out of the world. */
 export const FIELD_LIMITS: Record<SetupField, { min: number; max: number; step: number }> = {
@@ -41,6 +72,8 @@ export const FIELD_LIMITS: Record<SetupField, { min: number; max: number; step: 
   y: { min: -10, max: 50, step: 0.1 },
   z: { min: -100, max: 100, step: 0.1 },
   turn: { min: 0, max: 1, step: 0.125 },
+  // Degrees down: a spotlight only.
+  tilt: { min: -90, max: 90, step: 1 },
   size: { min: 0.1, max: 10, step: 0.1 },
 };
 
@@ -65,7 +98,9 @@ export function withField(t: Transform, field: SetupField, value: number): Trans
     case 'z':
       return { ...t, position: { ...t.position, [field]: v } };
     case 'turn':
-      return { ...t, rotation: rotationOf(v === 1 ? 0 : v) };
+      return { ...t, rotation: turnedTo(t.rotation, v === 1 ? 0 : v) };
+    case 'tilt':
+      return { ...t, rotation: aimedAt(turnOf(t.rotation), v) };
     case 'size':
       return { ...t, scale: { x: v, y: v, z: v } };
   }
@@ -80,6 +115,8 @@ export function fieldOf(t: Transform, field: SetupField): number {
       return Math.round(t.position[field] * 1000) / 1000;
     case 'turn':
       return turnOf(t.rotation);
+    case 'tilt':
+      return tiltOf(t.rotation);
     case 'size':
       return sizeOf(t);
   }
@@ -186,7 +223,8 @@ const toMillimetre = (n: number) => Math.round(n * 1000) / 1000;
  * What a key does to an object picked up in Objects in this scene (`07-ux.md` section 7.2), or
  * `null` for a key that does nothing. The arrow keys move it along the ground as the scene's camera
  * sees it (Up away from the camera, Right to its right), Page Up and Page Down raise and lower it,
- * [ and ] turn it an eighth, and + and − resize it by 10%, each within the fields' limits.
+ * [ and ] turn it an eighth (keeping any tilt), and + and − resize it by 10%, each within the
+ * fields' limits.
  */
 export function nudgeObject(
   t: Transform,
@@ -253,6 +291,20 @@ export function facingCamera(camera: Transform, at: Vec3): Transform {
     rotation: { x: 0, y: Math.sin(towards / 2), z: 0, w: Math.cos(towards / 2) },
     scale: { x: 1, y: 1, z: 1 },
   };
+}
+
+/** How far up a new light goes, in metres, and how far down a new spotlight points, in degrees. */
+export const LIGHT_UP = 2;
+export const SPOT_TILT = 45;
+
+/**
+ * Where a new light goes, from where a model would (spec 21 section 5): 2 m up. A spotlight points
+ * down and away from the camera, so it lights the side the audience sees.
+ */
+export function asNewLight(t: Transform, kind: LightKind): Transform {
+  const position = { ...t.position, y: t.position.y + LIGHT_UP };
+  if (kind === 'point') return { ...t, position };
+  return { ...t, position, rotation: aimedAt(turnOf(t.rotation) + 0.5, SPOT_TILT) };
 }
 
 /** The production with one of the scene's markers moved. */
