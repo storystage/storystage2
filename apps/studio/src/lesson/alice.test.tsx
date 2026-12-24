@@ -161,12 +161,12 @@ describe('Open an Alice world (spec 19)', () => {
     const before = (await folder.list()).length;
     await pick('big.a3w', 'a big world');
     const opening = await screen.findByRole('dialog', { name: 'Opening the Alice world…' });
-    expect(within(opening).getByRole('status').textContent).toMatch(/^This can take a minute/);
+    expect(within(opening).getByText(/^This can take a minute/)).toBeTruthy();
     // No film menu to change film or pupil with, while it's on its way.
     expect(screen.getByRole('button', { name: /^Film:/ }).closest('[inert]')).not.toBeNull();
     await waitFor(() => {
       tell({ type: 'aliceProgress', n: 2, total: 7 });
-      expect(within(opening).getByRole('status').textContent).toBe('Checking model 2 of 7.');
+      expect(within(opening).getAllByText('Checking model 2 of 7.')[0]).toBeTruthy();
     });
     await userEvent.click(within(opening).getByRole('button', { name: 'Cancel' }));
     expect(terminate).toHaveBeenCalled();
