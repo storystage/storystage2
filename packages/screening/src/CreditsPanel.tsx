@@ -60,8 +60,13 @@ export function CreditsPanel(props: CreditsPanelProps) {
   // What the last change did, said while the credits are as it left them: an undo clears it.
   const [did, setDid] = useState<{ words: string; to: FilmOwnCredits } | null>(null);
   const said = did && did.to === credits ? did.words : '';
-  // What the last typing or paste left out, said beside its box until the next change.
-  const [cut, setCut] = useState<{ place: CreditPlace; at: number; words: string } | null>(null);
+  // What the last typing or paste left out, said beside its box until the next change or undo.
+  const [cut, setCut] = useState<{
+    place: CreditPlace;
+    at: number;
+    words: string;
+    to: FilmOwnCredits;
+  } | null>(null);
   useEffect(() => {
     const to = focus.current;
     if (!to) {
@@ -89,10 +94,10 @@ export function CreditsPanel(props: CreditsPanelProps) {
       credits={credits}
       readOnly={readOnly}
       onDone={props.onDone}
-      cut={said !== '' && cut?.place === place ? cut : null}
+      cut={cut?.place === place && cut.to === credits ? cut : null}
       onWrite={(next, step, cutWords = '') => {
-        setDid({ words: cutWords, to: next });
-        setCut(cutWords === '' ? null : { place, at: step.at, words: cutWords });
+        setDid(null);
+        setCut(cutWords === '' ? null : { place, at: step.at, words: cutWords, to: next });
         props.onChange(next, { label: step.label, key: step.key });
       }}
       onAdd={() => {
@@ -241,6 +246,7 @@ function OwnSections(props: OwnSectionsProps) {
         <ol className="sr-credits-own">
           {list.map((s, at) => {
             const name = nameOf(s, at);
+            const cutHere = props.cut?.at === at ? props.cut.words : '';
             return (
               <li key={at} data-credit={`${place}-${at}`} aria-label={s.heading.trim() || name}>
                 <div data-on="heading">
@@ -260,38 +266,45 @@ function OwnSections(props: OwnSectionsProps) {
                     onBlur={props.onDone}
                   />
                 </div>
-                <TextField
-                  label={words.t('credits.namesLabel')}
-                  multiline
-                  value={s.names.join('\n')}
-                  isReadOnly={readOnly}
-                  onChange={(text) => {
-                    const { short, left } = namesCut(credits, place, at, text);
-                    props.onWrite(
-                      writeNames(credits, place, at, text),
-                      {
-                        at,
-                        label: words.t('credits.step.names'),
-                        key: `credits:${place}:${at}:names`,
-                      },
-                      [
-                        short > 0 && words.t('credits.cutShort', { n: TEXT_LIMITS.creditName }),
-                        left > 0 && words.t('credits.leftOff', { n: TEXT_LIMITS.creditNames }),
-                      ]
-                        .filter((w) => w !== false)
-                        .join(' '),
-                    );
-                  }}
-                  onBlur={props.onDone}
-                  description={[
-                    words.t('credits.firstNames'),
-                    props.cut?.at === at
-                      ? props.cut.words
-                      : full && words.t('credits.full', { n: TEXT_LIMITS.creditNames }),
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                />
+                <div>
+                  <TextField
+                    label={words.t('credits.namesLabel')}
+                    multiline
+                    value={s.names.join('\n')}
+                    isReadOnly={readOnly}
+                    onChange={(text) => {
+                      const { short, left } = namesCut(credits, place, at, text);
+                      props.onWrite(
+                        writeNames(credits, place, at, text),
+                        {
+                          at,
+                          label: words.t('credits.step.names'),
+                          key: `credits:${place}:${at}:names`,
+                        },
+                        [
+                          short > 0 && words.t('credits.cutShort', { n: TEXT_LIMITS.creditName }),
+                          left > 0 && words.t('credits.leftOff', { n: TEXT_LIMITS.creditNames }),
+                        ]
+                          .filter((w) => w !== false)
+                          .join(' '),
+                      );
+                    }}
+                    onBlur={props.onDone}
+                    description={[
+                      words.t('credits.firstNames'),
+                      full &&
+                        cutHere === '' &&
+                        words.t('credits.full', { n: TEXT_LIMITS.creditNames }),
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                  />
+                  {/* Only here, not in the box's description too: a screen reader says it once,
+                    and typing on past the limit leaves it as it is (D). */}
+                  <p role="status" className="sr-credits-cut">
+                    {cutHere}
+                  </p>
+                </div>
                 {!readOnly && (
                   <div className="sr-credits-actions">
                     <span data-on="up">

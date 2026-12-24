@@ -106,20 +106,20 @@ describe('CreditsPanel: the learners’ own credits', () => {
   it('says beside the box when a pasted list is cut (S1)', async () => {
     const t = setup();
     const box = within(first()).getAllByRole('textbox', { name: 'Names, one on each line' })[0]!;
-    const told = () => document.getElementById(box.getAttribute('aria-describedby')!)!.textContent;
+    // Beside its own box, not at the top of the section.
+    const told = () => box.closest('li')!.querySelector('[role="status"]')!.textContent;
     await userEvent.click(box);
     await userEvent.paste('\n' + 'x'.repeat(41));
     expect(t.latest().above[0]!.names).toEqual(['Ana', 'Sam', 'x'.repeat(40)]);
-    expect(told()).toContain(
-      'A name can have 40 characters at most, so a longer one was cut short.',
+    expect(told()).toBe(
+      'A name can have 40 letters and spaces at most, so a longer one was cut short.',
     );
-    expect(told()).toContain('Use first names only');
     await userEvent.keyboard('{Backspace}');
-    expect(told()).not.toContain('cut short');
+    expect(told()).toBe('');
     await userEvent.paste('\n' + Array(120).fill('Jo').join('\n'));
     // 99 with the one under Music.
     expect(t.latest().above[0]!.names).toHaveLength(99);
-    expect(told()).toContain('some names were left off the end of your list');
+    expect(told()).toContain('the last names on your list were left off');
   });
 
   it('keeps a keyboard’s place when undo takes the heading away (S5)', async () => {

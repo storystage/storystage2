@@ -968,6 +968,35 @@ describe('ScreeningTab', () => {
     expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
   });
 
+  it('says once that a name was cut short, not at each key (D)', async () => {
+    harness();
+    await screen.findByRole('button', { name: 'Play' });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add a heading above StoryStage’s credits' }),
+    );
+    const names = screen.getByRole('textbox', { name: 'Names, one on each line' });
+    await userEvent.click(names);
+    await userEvent.keyboard('a'.repeat(40));
+    const cut = 'A name can have 40 letters and spaces at most, so a longer one was cut short.';
+    expect(screen.queryByText(cut)).toBeNull();
+    // Every change to the words on the page that a screen reader could read out.
+    let said = 0;
+    const watch = new MutationObserver((changes) => {
+      if (changes.some((c) => c.target.textContent?.includes('cut short'))) said++;
+    });
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    await userEvent.keyboard('bcde');
+    watch.disconnect();
+    expect(said).toBe(1);
+    // In one place, a status beside the box, and not in the box's own description as well.
+    expect(screen.getByText(cut).getAttribute('role')).toBe('status');
+    const described = document.getElementById(names.getAttribute('aria-describedby')!)!;
+    expect(described.textContent).not.toContain('cut short');
+    expect(names).toHaveProperty('value', 'a'.repeat(40));
+    await userEvent.keyboard('{Backspace}');
+    expect(screen.queryByText(cut)).toBeNull();
+  });
+
   it("says so in plain words when this device can't make a stage", async () => {
     harness({ stage: async () => Promise.reject(new Error('no WebGL')) });
     expect(await screen.findByText(/can't show the film here/)).toBeTruthy();
