@@ -45,7 +45,7 @@ For the object the learner has chosen (a scene object, a joint, or the scene its
     | Actions | sky and light | `setAtmosphereColor`, `setFromAboveLightColor`, `setFromBelowLightColor`, `setFogDensity`, `setWeather` |
     | Actions | light | `setBrightness`, `setColor`, `setReach` |
     | Actions | special effects | `makeEffect` |
-    | Actions | camera | `setVerticalViewingAngle`, `frameShot` |
+    | Actions | camera | `setVerticalViewingAngle`, `frameShot`, `focusOn`, `focusOnEverything`, `setColorLook`, `setDarkCorners`, `setSunFlare` |
     | Actions | words | `setValue` |
     | Actions | scenes | `goToScene`, `fadeToBlack`, `crossfade` |
     | Actions | body | `straightenOutJoints`, `foldWings`, `spreadWings`, `playAnimation`, `doMove`, `gesture`, `showExpression`, `lookAt` |

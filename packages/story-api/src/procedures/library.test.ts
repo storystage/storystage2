@@ -439,6 +439,34 @@ describe('procedures', () => {
     ]);
   });
 
+  it('change how the film looks, on the camera (spec 21, section 6)', () => {
+    const camera = { target: obj(CAMERA) };
+    const sent = { object: CAMERA, duration: micros(1), style: 'beginAndEndGently' };
+    expect(run('focusOn', { ...camera, args: { target: obj('dog') } }).sent).toEqual([
+      { ...sent, kind: 'focus', target: 'dog', blur: 0.5 },
+    ]);
+    const nose: Value = { kind: 'joint', object: 'dog', joint: 'head' };
+    expect(
+      run('focusOn', { ...camera, args: { target: nose }, details: { blur: 1, duration: 0 } }).sent,
+    ).toEqual([
+      { ...sent, kind: 'focus', target: { object: 'dog', joint: 'head' }, blur: 1, duration: 0 },
+    ]);
+    expect(run('focusOnEverything', camera).sent).toEqual([
+      { ...sent, kind: 'focus', target: null, blur: 0 },
+    ]);
+    const sepia = { ...camera, args: { look: choice('ColorLook', 'sepia') } };
+    expect(run('setColorLook', sepia).sent).toEqual([
+      { ...sent, kind: 'colourLook', look: 'sepia' },
+    ]);
+    for (const [name, kind] of [
+      ['setDarkCorners', 'darkCorners'],
+      ['setSunFlare', 'sunFlare'],
+    ] as const)
+      expect(run(name, { ...camera, args: { amount: 0.3 } }).sent).toEqual([
+        { ...sent, kind, amount: 0.3 },
+      ]);
+  });
+
   it('change one value of a light, and leave the others to the stage (spec 21, section 5)', () => {
     const lamp = obj('lantern');
     const sent = { object: 'lantern', kind: 'lamp', style: 'beginAndEndGently' };
@@ -461,6 +489,11 @@ describe('procedures', () => {
       ['makeEffect', { args: smoke, details: { effectColor: 'cheese' } }],
       ['setWeather', { args: { weather: choice('Weather', 'fog') } }],
       ['setWeather', { args: { weather: choice('Weather', 'rain') }, details: { heaviness: 2 } }],
+      ['focusOn', { args: { target: obj(CAMERA) } }],
+      ['focusOn', { args: { target: obj('dog') }, details: { blur: 1.1 } }],
+      ['setColorLook', { args: { look: choice('ColorLook', 'neon') } }],
+      ['setDarkCorners', { args: { amount: -0.1 } }],
+      ['setSunFlare', { args: { amount: 2 } }],
       ['setOpacity', { args: { opacity: 2 } }],
       ['setBrightness', { args: { brightness: 1.5 } }],
       ['setReach', { args: { reach: 0 } }],

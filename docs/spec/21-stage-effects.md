@@ -121,7 +121,7 @@ Blocks on the camera, each with `duration` and `animationStyle`:
 
 | Block | On screen | What it does |
 |---|---|---|
-| `focusOn(target)` | focus on {target} | Keeps the target sharp and blurs what is nearer and farther. Detail `blur` ("how blurry"), 0 to 1 (0.5 unless set). It follows the target, and doesn't turn the camera: its tip says so, as "look at" and "point at" sit near it |
+| `focusOn(target)` | focus on {target} | Keeps the target sharp and blurs what is nearer and farther. Detail `blur` ("how blurry the rest is"), 0 to 1 (0.5 unless set). It follows the target, and doesn't turn the camera: its tip says so, as "look at" and "point at" sit near it |
 | `focusOnEverything()` | focus on everything | Ends the blur |
 | `setColorLook(look)` | change the film colours to {look} | `ColorLook`: `natural`, `blackAndWhite`, `sepia`, `night`, `warm`, `cool` |
 | `setDarkCorners(amount)` | change the dark corners to {amount} | 0 to 1 |
@@ -158,7 +158,8 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 
 - 1.12.0 (built): the scene's `shadows`.
 - 1.13.0 (built): 0.15.0's blocks.
-- 1.14.0 (built): the class `Light` and its blocks (0.16.0), and `light` in the set-up. Then one version for each later release in section 7.
+- 1.14.0 (built): the class `Light` and its blocks (0.16.0), and `light` in the set-up.
+- 1.15.0 (built): 0.17.0's blocks. Then one version for each later release that adds blocks.
 - No film needs its contents changed.
 - A film with a `Light` can't be opened by an older build at all, because the build doesn't know the class. The owner accepted this on 23 Dec.
 

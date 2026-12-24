@@ -67,6 +67,11 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `Camera.getVerticalViewingAngle` | `SCamera.getVerticalViewingAngle` | — | CineCamera field of view |
 | `Camera.setVerticalViewingAngle` | `SCamera.setVerticalViewingAngle` | — | CineCamera field of view |
 | `Camera.frameShot` | — | — | CineCamera with Sequencer camera cuts |
+| `Camera.focusOn` | — | — | CineCamera focus settings, tracking an actor |
+| `Camera.focusOnEverything` | — | — | CineCamera focus settings, with focus off |
+| `Camera.setColorLook` | — | — | Post process colour grading |
+| `Camera.setDarkCorners` | — | — | Post process vignette |
+| `Camera.setSunFlare` | — | — | Post process lens flare |
 | `Joint.getWidth` | `SJoint.getWidth` | — | Get Component Bounds |
 | `Joint.getHeight` | `SJoint.getHeight` | — | Get Component Bounds |
 | `Joint.getDepth` | `SJoint.getDepth` | — | Get Component Bounds |

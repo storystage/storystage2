@@ -400,6 +400,9 @@ export const FORMAT_MIGRATIONS: FormatMigrations = {
   // 1.14.0 has the class `Light` and its blocks (Story API 0.16.0), and a light's own values in the
   // set-up, `SceneObjectSetup.light` (spec 21 section 5). No film before it has either.
   '1.13.0': { to: '1.14.0', manifest: (m) => m },
+  // 1.15.0 marks Story API 0.17.0's blocks, the camera looks, so an older build opens the film to
+  // look at (spec 21 section 8). Nothing in the set-up is new.
+  '1.14.0': { to: '1.15.0', manifest: (m) => m },
 };
 
 /** 1.10.0 to 1.11.0: each imported clip gains the licence "not sure", and its credit. */

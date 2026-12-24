@@ -72,7 +72,19 @@ export const CATEGORIES: readonly Category[] = [
   },
   { tab: 'actions', key: 'light', blocks: ['setBrightness', 'setColor', 'setReach'] },
   { tab: 'actions', key: 'specialEffects', blocks: ['makeEffect'] },
-  { tab: 'actions', key: 'camera', blocks: ['setVerticalViewingAngle', 'frameShot'] },
+  {
+    tab: 'actions',
+    key: 'camera',
+    blocks: [
+      'setVerticalViewingAngle',
+      'frameShot',
+      'focusOn',
+      'focusOnEverything',
+      'setColorLook',
+      'setDarkCorners',
+      'setSunFlare',
+    ],
+  },
   { tab: 'actions', key: 'words', blocks: ['setValue'] },
   { tab: 'actions', key: 'scenes', blocks: ['goToScene', 'fadeToBlack', 'crossfade'] },
   {
