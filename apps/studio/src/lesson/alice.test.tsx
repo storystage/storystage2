@@ -1,11 +1,13 @@
 import { importAliceWorld, type ImportResult } from '@storystage/a3p-import';
+import { importModel } from '@storystage/backstage-import';
 import type { ImportWorker } from '@storystage/a3p-import/worker-client';
 import { browserHost, type HostInterface } from '@storystage/host';
-import { memoryClassFolders, memoryFilePicker } from '@storystage/host/testing';
+import { memoryClassFolders, memoryFilePicker, memoryStore } from '@storystage/host/testing';
 import { exampleProduction, openProduction } from '@storystage/production';
+import { box, glbFromMesh } from '@storystage/sketches/testing';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App } from '../App.tsx';
 
 // "Open an Alice world…" (spec 19, sections 7 and 8): S6's import in its worker, opened as a new
@@ -70,8 +72,33 @@ function moonWalk(gaps: boolean): ImportResult {
   };
 }
 
+/** Moon walk with a model of a learner's own, really imported, as an .a3w brings one. */
+async function withRocket(): Promise<ImportResult> {
+  const result = moonWalk(false);
+  const made = await importModel(
+    new Map([['rocket.glb', await glbFromMesh(box([0, 0, 0], [1, 1, 1]))]]),
+    { section: 'props', class: 'Prop', name: 'Rocket', licence: { choice: 'not-sure' } },
+    {
+      encodeTexture: async (image) => image,
+      encodeThumbnail: async () => ({ bytes: new Uint8Array([1, 2]), mimeType: 'image/webp' }),
+    },
+  );
+  if (!result.ok || !made.ok) throw new Error('the rocket wasn’t made');
+  const { production } = result;
+  const models = [{ folder: 'rocket', item: made.item }];
+  return {
+    ...result,
+    production: { ...production, manifest: { ...production.manifest, models } },
+    modelFiles: new Map(
+      [...made.files].map(({ path, bytes }) => [`models/rocket/${path}`, bytes] as const),
+    ),
+    broughtModels: [{ id: made.item.id, name: 'Rocket', origin: 'own', maker: 'Pip' }],
+  };
+}
+
 async function inStudio(startAlice: () => ImportWorker) {
-  const classes = memoryClassFolders();
+  const store = memoryStore();
+  const classes = memoryClassFolders(undefined, undefined, store);
   const sam = await classes.addPupil('Sam');
   const host: HostInterface = {
     ...browserHost,
@@ -85,7 +112,7 @@ async function inStudio(startAlice: () => ImportWorker) {
   await screen.findByRole('textbox', { name: 'Title' });
   await userEvent.click(screen.getByRole('button', { name: /^Film:/ }));
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Open an Alice world…' }));
-  return { folder: await classes.folder(sam.id) };
+  return { folder: await classes.folder(sam.id), store };
 }
 
 const pick = (name: string, bytes: Uint8Array | string) =>
@@ -120,6 +147,107 @@ describe('Open an Alice world (spec 19)', () => {
     await pick('moon walk.a3p', 'a world');
     const report = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
     expect(within(report).getByText('Everything in this world came across.')).toBeTruthy();
+  });
+
+  it('shows it’s opening, with nothing behind it to press, until Cancel stops it', async () => {
+    const terminate = vi.fn();
+    let tell: (data: unknown) => void = () => {};
+    const { folder } = await inStudio(() => ({
+      postMessage() {},
+      addEventListener(type: string, listener: (event: { data: unknown }) => void) {
+        if (type === 'message') tell = (data) => listener({ data });
+      },
+      terminate,
+    }));
+    const before = (await folder.list()).length;
+    await pick('big.a3w', 'a big world');
+    const opening = await screen.findByRole('dialog', { name: 'Opening the Alice world…' });
+    expect(within(opening).getByText(/^This can take a minute/)).toBeTruthy();
+    // No film menu to change film or pupil with, while it's on its way.
+    expect(screen.getByRole('button', { name: /^Film:/ }).closest('[inert]')).not.toBeNull();
+    await waitFor(() => {
+      tell({ type: 'aliceProgress', n: 2, total: 7 });
+      expect(within(opening).getAllByText('Checking model 2 of 7.')[0]).toBeTruthy();
+    });
+    await userEvent.click(within(opening).getByRole('button', { name: 'Cancel' }));
+    expect(terminate).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // An answer already on its way changes nothing.
+    tell({ type: 'aliceResult', result: moonWalk(false) });
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeTruthy();
+    expect((await folder.list()).length).toBe(before);
+  });
+
+  it('asks where a learner’s own models came from before the film opens (0095)', async () => {
+    const { folder } = await inStudio(aliceWorker(await withRocket()));
+    await pick('moon walk.a3w', 'a world');
+    const asks = await screen.findByRole('dialog', { name: 'Where did this come from?' });
+    expect((await folder.list()).map((f) => f.name)).not.toContain('Moon walk');
+    await userEvent.click(within(asks).getByRole('radio', { name: /Made it myself/ }));
+    await userEvent.click(within(asks).getByRole('button', { name: 'Open the film' }));
+    const report = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
+    const came = within(report).getByRole('region', { name: 'Models that came across (1)' });
+    expect(within(came).getByText('Rocket')).toBeTruthy();
+    await waitFor(async () =>
+      expect((await folder.list()).map((f) => f.name)).toEqual(['Moon walk']),
+    );
+    const [film] = await folder.list();
+    const opened = openProduction(await folder.read(film!.key));
+    expect(opened.status === 'ok' && opened.production.manifest.models[0]!.item.licence).toBe(
+      'own-work',
+    );
+  });
+
+  it('opens nothing when the questions are cancelled', async () => {
+    const { folder } = await inStudio(aliceWorker(await withRocket()));
+    await pick('moon walk.a3w', 'a world');
+    const asks = await screen.findByRole('dialog', { name: 'Where did this come from?' });
+    await userEvent.click(within(asks).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeTruthy();
+    expect((await folder.list()).map((f) => f.name)).not.toContain('Moon walk');
+  });
+
+  it.each([
+    ['with nothing to ask about', async () => moonWalk(false)],
+    ['once its questions are answered', withRocket],
+  ])('covers the studio until the new film is saved and open, %s', async (_, world) => {
+    const { store } = await inStudio(aliceWorker(await world()));
+    // A slow device: the new film's save waits here.
+    let finish: () => void = () => {};
+    const held = new Promise<void>((done) => (finish = done));
+    const { write } = store;
+    const writing = vi.spyOn(store, 'write').mockImplementation(async (...given) => {
+      await held;
+      return write(...given);
+    });
+    await pick('moon walk.a3w', 'a world');
+    if (world === withRocket) {
+      const asks = await screen.findByRole('dialog', { name: 'Where did this come from?' });
+      await userEvent.click(within(asks).getByRole('radio', { name: /Made it myself/ }));
+      await userEvent.click(within(asks).getByRole('button', { name: 'Open the film' }));
+    }
+    await waitFor(() => expect(writing).toHaveBeenCalled());
+    const opening = screen.getByRole('dialog', { name: 'Opening the Alice world…' });
+    // Part-way through a save there's nothing to cancel, and no pupil or film to change to.
+    expect(within(opening).queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Film:/ }).closest('[inert]')).not.toBeNull();
+    finish();
+    await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
+    expect(screen.getByRole('button', { name: 'Film: Moon walk · Sam' })).toBeTruthy();
+  });
+
+  it('gives the studio back when the film open now can’t be saved', async () => {
+    const { store } = await inStudio(aliceWorker(moonWalk(false)));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Kite');
+    const writing = vi.spyOn(store, 'write').mockRejectedValue(new Error('no room'));
+    await pick('moon walk.a3p', 'a world');
+    await waitFor(() => expect(writing).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: /Moon walk/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Film:/ }).closest('[inert]')).toBeNull();
   });
 
   it('says why a file isn’t an Alice world, in S6’s words, and stays on the film', async () => {

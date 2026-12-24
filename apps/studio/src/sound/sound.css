@@ -6,6 +6,16 @@
   gap: 16px;
 }
 
+.sd-suggest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sd-suggest .ss-button {
+  flex-shrink: 0;
+  max-width: 50%;
+}
+
 .sd-note,
 .sd-kept {
   margin: 0;

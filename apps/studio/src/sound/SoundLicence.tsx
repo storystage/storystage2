@@ -15,7 +15,7 @@ import {
 } from '@storystage/backstage';
 import { licensedSound, SOUND_LICENCE_PROBLEMS, type SoundClip } from '@storystage/production';
 import { Button, Dialog, NeutralNote, RadioCards, Segmented, TextField } from '@storystage/ui';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { words, type WordKey } from '../strings.ts';
 
 /** What the learner has put in the licence's fields so far. */
@@ -95,14 +95,24 @@ export function licenceFor(
 /** "Not sure" and CC BY-NC keep a film in school (`mayDistribute`). */
 const STAYS_IN_SCHOOL: readonly LicenceChoice[] = ['not-sure', 'CC BY-NC'];
 
-/** The licence, its version for CC BY, the page and, where asked, who made it. */
+/**
+ * The licence, its version for CC BY, the page and, where asked, who made it. `of` words it for a
+ * model, as an Alice file can bring in (`AliceLicences`). `suggestedMaker` is a name the file gives:
+ * a button puts it in the box, where it can be edited, and nothing else does: it's often a pupil's
+ * full name, which a school's credits shouldn't show (D's rule).
+ */
 export function LicenceStep({
+  of = 'sound',
+  suggestedMaker,
   value,
   onChange,
 }: {
+  readonly of?: 'sound' | 'model';
+  readonly suggestedMaker?: string;
   readonly value: LicenceFields;
   readonly onChange: (next: LicenceFields) => void;
 }) {
+  const helpId = useId();
   const set = (patch: Partial<LicenceFields>) => onChange({ ...value, ...patch });
   const { choice } = value;
   const byLicence = choice !== '' && BY.includes(choice);
@@ -134,7 +144,9 @@ export function LicenceStep({
       <TextField
         label={words.t('models.source')}
         description={
-          pageNeeded ? words.t('sound.licence.sourceHelp') : words.t('models.sourceOptional')
+          pageNeeded
+            ? words.t(of === 'sound' ? 'sound.licence.sourceHelp' : 'models.sourceHelp')
+            : words.t('models.sourceOptional')
         }
         value={value.source}
         onChange={(source) => set({ source })}
@@ -145,15 +157,33 @@ export function LicenceStep({
         <TextField
           label={words.t('models.maker')}
           description={
-            byLicence ? words.t('sound.licence.makerHelp') : words.t('models.makerOptional')
+            byLicence
+              ? words.t(of === 'sound' ? 'sound.licence.makerHelp' : 'models.makerHelp')
+              : words.t('models.makerOptional')
           }
           value={value.maker}
           onChange={(maker) => set({ maker })}
           maxLength={MAKER_MAX}
         />
       )}
+      {(byLicence || choice === 'CC0') && suggestedMaker && value.maker !== suggestedMaker && (
+        <div className="sd-suggest">
+          <Button
+            variant="secondary"
+            aria-describedby={helpId}
+            onPress={() => set({ maker: suggestedMaker })}
+          >
+            {words.t('alice.ask.useMaker', { maker: suggestedMaker })}
+          </Button>
+          <p id={helpId} className="sd-note">
+            {words.t('alice.ask.useMakerHelp')}
+          </p>
+        </div>
+      )}
       {choice !== '' && STAYS_IN_SCHOOL.includes(choice) && (
-        <NeutralNote>{words.t('sound.licence.inSchool')}</NeutralNote>
+        <NeutralNote>
+          {words.t(of === 'sound' ? 'sound.licence.inSchool' : 'models.licence.inSchool')}
+        </NeutralNote>
       )}
     </>
   );

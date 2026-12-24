@@ -156,10 +156,18 @@ test('an Alice Player export opens with its own models and sounds (decision 0095
     mimeType: 'application/octet-stream',
     buffer: Buffer.from(await smallPlayerWorld()),
   });
+  // The world's own sound and the learner's own model need a licence before the film opens.
+  const asks = page.getByRole('dialog', { name: 'Where did these come from?' });
+  await expect(asks).toBeVisible({ timeout: 60_000 });
+  await asks.getByRole('button', { name: 'Not sure about the rest' }).click();
+  await asks.getByRole('button', { name: 'Open the film' }).click();
   // The real worker, picture tools and sound decoder: nothing is left out.
   const report = page.getByRole('dialog', { name: 'From Alice: player' });
   await expect(report).toBeVisible({ timeout: 60_000 });
   await expect(report.getByText('Everything in this world came across.')).toBeVisible();
+  const models = report.getByRole('region', { name: 'Models that came across (2)' });
+  for (const name of ['Tiger', 'Robot']) await expect(models.getByText(name)).toBeVisible();
+  await expect(report.getByRole('region', { name: /^Sounds that came across/ })).toBeVisible();
   await report.getByRole('button', { name: 'Start working' }).click();
   await expect(page.getByRole('button', { name: 'Film: player · Sam' })).toBeVisible();
   // Saved with its models and sound: it opens whole after a reload.
