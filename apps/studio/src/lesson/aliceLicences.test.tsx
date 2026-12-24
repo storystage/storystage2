@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RAIN } from '../sound/testing.ts';
 import { AliceLicences } from './AliceLicences.tsx';
 import { AliceReport } from './AliceReport.tsx';
-import { asksOf } from './aliceAsk.ts';
+import { asksOf, withAnswers } from './aliceAsk.ts';
 
 // The licence questions for what an Alice file brought in (decision 0095), and the report's lists.
 
@@ -48,7 +48,12 @@ function ask() {
   const onCancel = vi.fn();
   const p = world();
   render(
-    <AliceLicences production={p} asks={asksOf(p, CAME)} onDone={onDone} onCancel={onCancel} />,
+    <AliceLicences
+      production={p}
+      asks={asksOf(p, CAME, new Map())}
+      onDone={onDone}
+      onCancel={onCancel}
+    />,
   );
   return { onDone, onCancel, dialog: screen.getByRole('dialog') };
 }
@@ -66,7 +71,7 @@ describe('Where did these come from? (decision 0095)', () => {
 
   it('says “this” when there’s only one', () => {
     const p = world();
-    const asks = asksOf(p, []);
+    const asks = asksOf(p, [], new Map());
     render(<AliceLicences production={p} asks={asks} onDone={() => {}} onCancel={() => {}} />);
     expect(screen.getByRole('dialog', { name: 'Where did this come from?' })).toBeTruthy();
     expect(screen.getByText(/^This was added to the Alice world/)).toBeTruthy();
@@ -138,6 +143,38 @@ describe('Where did these come from? (decision 0095)', () => {
     expect(onCancel).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a world that plays many parts of one sound file', () => {
+  it('asks about the file once, and gives every part the answer', () => {
+    const p = world();
+    const part = (n: number) => ({ ...RAIN, id: `sn${n}`, file: `sn${n}.wav`, label: `Rain ${n}` });
+    const sounds = [RAIN, part(2), part(3), { ...part(4), label: 'Bark' }];
+    const film = { ...p, manifest: { ...p.manifest, sounds } };
+    const [rain, bark] = [new Uint8Array([1]), new Uint8Array([1])];
+    const files = new Map([
+      ['sounds/sn1.wav', rain],
+      ['sounds/sn2.wav', rain],
+      ['sounds/sn3.wav', rain],
+      ['sounds/sn4.wav', bark],
+    ]);
+    const asks = asksOf(film, [], files);
+    expect(asks.map((a) => [a.name, a.ids])).toEqual([
+      ['Rain', ['sn1', 'sn2', 'sn3']],
+      ['Bark', ['sn4']],
+    ]);
+    const fields = { version: '4.0' as const, source: '', maker: '' };
+    const made = withAnswers(film, asks, [
+      { ...fields, choice: 'own-work' },
+      { ...fields, choice: 'not-sure' },
+    ]);
+    expect(made.ok && made.production.manifest.sounds!.map((c) => c.licence)).toEqual([
+      'own-work',
+      'own-work',
+      'own-work',
+      'not-sure',
+    ]);
   });
 });
 

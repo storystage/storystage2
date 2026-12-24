@@ -14,32 +14,65 @@ import { words } from '../strings.ts';
 /** One sound or model to ask about. */
 export interface AliceAsk {
   readonly kind: 'model' | 'sound';
-  /** Its id in the film: a clip's, or a model's Backstage id. */
-  readonly id: string;
+  /**
+   * Its ids in the film: a model's Backstage id, or a clip for each part of the sound the world
+   * plays, since they all come from one file.
+   */
+  readonly ids: readonly string[];
   readonly name: string;
   /** Who Alice says made it, often a pupil's own name: shown, and used only if they choose it. */
   readonly maker?: string;
 }
 
+/**
+ * The film's sounds, each file once: a world can play many parts of one, each a clip of its own.
+ * `files` are the film's (`ProductionFiles.sounds`), where the parts of a file share its bytes.
+ */
+export function soundsOf(
+  p: Production,
+  files: ReadonlyMap<string, Uint8Array>,
+): readonly AliceAsk[] {
+  const byFile = new Map<unknown, { kind: 'sound'; ids: string[]; name: string }>();
+  for (const clip of p.manifest.sounds ?? []) {
+    const file = files.get(`sounds/${clip.file}`) ?? clip.id;
+    const same = byFile.get(file);
+    if (same) same.ids.push(clip.id);
+    else byFile.set(file, { kind: 'sound', ids: [clip.id], name: clip.label });
+  }
+  return [...byFile.values()];
+}
+
 /** What to ask about in a film an Alice file made: the learner's own models, then its sounds. */
-export function asksOf(p: Production, models: readonly BroughtModel[]): readonly AliceAsk[] {
+export function asksOf(
+  p: Production,
+  models: readonly BroughtModel[],
+  files: ReadonlyMap<string, Uint8Array>,
+): readonly AliceAsk[] {
   return [
     ...models
       .filter((m) => m.origin === 'own')
       .map(({ id, name, maker }): AliceAsk => ({
         kind: 'model',
-        id,
+        ids: [id],
         name,
         ...(maker ? { maker } : {}),
       })),
-    ...(p.manifest.sounds ?? []).map((s): AliceAsk => ({ kind: 'sound', id: s.id, name: s.label })),
+    ...soundsOf(p, files),
   ];
 }
 
-const withAnswer = (p: Production, ask: AliceAsk, answers: LicenceAnswers) =>
-  ask.kind === 'sound'
-    ? withSoundLicence(p, ask.id, answers)
-    : withModelLicence(p, ask.id as Parameters<typeof withModelLicence>[1], answers);
+function withAnswer(p: Production, ask: AliceAsk, answers: LicenceAnswers) {
+  let production = p;
+  for (const id of ask.ids) {
+    const made =
+      ask.kind === 'sound'
+        ? withSoundLicence(production, id, answers)
+        : withModelLicence(production, id as Parameters<typeof withModelLicence>[1], answers);
+    if (!made.ok) return made;
+    production = made.production;
+  }
+  return { ok: true as const, production };
+}
 
 /**
  * The film with every answer in it, or the first thing that still needs one and what it needs, in

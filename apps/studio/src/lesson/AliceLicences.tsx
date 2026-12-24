@@ -74,7 +74,7 @@ export function AliceLicences({
           const value = fields[at] ?? NO_LICENCE;
           const isOpen = open === at;
           return (
-            <li key={`${ask.kind}-${ask.id}`}>
+            <li key={`${ask.kind}-${ask.ids[0]}`}>
               <h3 className="al-ask-head">
                 <AriaButton
                   ref={(el) => {

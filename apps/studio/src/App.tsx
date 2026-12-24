@@ -23,7 +23,7 @@ import { Button, NeutralNote, ThemeRoot, type Mode } from '@storystage/ui';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
 import type { ImportReport } from '@storystage/a3p-import';
-import { asksOf, type AliceAsk } from './lesson/aliceAsk.ts';
+import { asksOf, soundsOf, type AliceAsk } from './lesson/aliceAsk.ts';
 import { AliceLicences } from './lesson/AliceLicences.tsx';
 import { AliceOpening, type AliceProgress } from './lesson/AliceOpening.tsx';
 import { AliceReport } from './lesson/AliceReport.tsx';
@@ -616,7 +616,7 @@ export function App({
         report: added.report,
         models: result.broughtModels.map((m) => m.name),
       };
-      const asks = asksOf(world.production, result.broughtModels);
+      const asks = asksOf(world.production, result.broughtModels, added.files);
       if (asks.length > 0) return setAliceStep({ kind: 'asking', world, asks });
       await openWorld(world);
     } catch (error) {
@@ -642,7 +642,7 @@ export function App({
       title: production.manifest.title,
       report,
       models,
-      sounds: (production.manifest.sounds ?? []).map((sound) => sound.label),
+      sounds: soundsOf(production, files.sounds ?? new Map()).map((sound) => sound.name),
     });
   };
 
