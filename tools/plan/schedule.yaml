@@ -50,6 +50,7 @@ bases:
   Alice exports: S1's estimate (24 Dec 2026) for decision 0095 (9.4), a Tweedle reader onto WP9b's mapping and the world's glTF models and sounds through WP3i's checks. Half a week, not the first 1.5, from S6 (a day), S4 (a day) and S5 (an hour once theirs are merged), all on 24 Dec.
   Sims 2 swaps: S1's estimate (24 Dec 2026) for the change to decision 0095 (9.5, 3.13), a table the owner has approved applied in both importers, half a week with its review; and S4's models, about a day for the first 35 once the owner has downloaded the files, and the rest of a week for the 42 the owner added. S4 and S6 are to confirm it.
   textbook: S1's estimate (21 Dec 2026) for the owner's request of 21 Dec (16.11), covering D's brief from the two Alice 3 textbooks' contents pages, the owner's answers, an outline and one sample chapter, from how long the teacher guide and pack took; the full book is estimated once the outline is agreed.
+  Screening credits: S1's estimate (24 Dec 2026) for the owner's request of 24 Dec (11.8), a small format change (S4), a panel and a preview over the export's own credits (S2), saving and undo (S5) and the words (D), from how long WP11b and the sound panel's changes took.
 
 items:
   - id: WP0
@@ -435,6 +436,7 @@ items:
     basis: Alice exports
     after: [WP9b, WP3i]
     started: 2026-12-24
+    finished: 2026-12-24
   - id: WP9d
     label: Sims 2 objects become Backstage's closest models (9.5)
     lane: Productions
@@ -442,6 +444,7 @@ items:
     weeks: 0.5
     basis: Sims 2 swaps
     after: [WP9c]
+    started: 2026-12-24
   - id: WP4b
     label: Story API procedures, new blocks, shot types (4.3, 4.4, 4.10)
     lane: Language
@@ -602,6 +605,14 @@ items:
     basis: Alice depth
     after: [WP11s, WP11b, WP6]
     started: 2026-11-27
+  - id: WP11d
+    label: 'Credits in the Screening room: your own headings and names, saved in the film (11.8)'
+    lane: Screening room
+    who: C
+    weeks: 0.5
+    basis: Screening credits
+    after: [WP11b, WP8]
+    started: 2026-12-24
   - id: WP17b
     label: DPIA and privacy notice (17.3, 17.4)
     lane: Curriculum and legal
@@ -919,7 +930,7 @@ sessions:
   S2:
     brief: S2-language-runtime-screening.md
     area: Language, runtime and Screening room
-    first_release: [WP2, WP8f, WP6, WP11b, WP11c, WP11m]
+    first_release: [WP2, WP8f, WP6, WP11b, WP11c, WP11m, WP11d]
     later: [WP20]
   S3:
     brief: S3-stage-story-api.md

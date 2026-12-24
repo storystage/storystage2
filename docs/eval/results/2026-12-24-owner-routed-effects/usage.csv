@@ -1,0 +1,10 @@
+id,mode,requests,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens
+effects-01,buildIt,1,4,636,0,71378
+effects-02,buildIt,6,28,2051,432250,7850
+effects-03,buildIt,7,32,2348,522156,10604
+effects-04,buildIt,6,28,1681,438518,8614
+effects-05,buildIt,4,20,515,289138,7402
+effects-06,buildIt,5,24,1133,356098,6382
+effects-07,buildIt,4,20,859,288312,7408
+effects-08,buildIt,7,32,2423,536208,13212
+effects-09,explain,1,4,273,0,71088

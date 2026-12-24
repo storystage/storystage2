@@ -1,4 +1,4 @@
-import { backstageId, type Quat, type Vec3 } from '@storystage/story-api';
+import { backstageId, type BackstageId, type Quat, type Vec3 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { AliceNode, AliceValue } from './decode.ts';
 import { STAND_IN_SIZE_MAX } from '@storystage/production';
@@ -184,14 +184,99 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     expect(w.gaps.filter((g) => g.kind === 'model')).toEqual([]);
   });
 
-  it('says a Sims 2 model will never come', () => {
-    const glider = field(
-      'glider',
-      userType('HangGlider', javaType('STransport')),
-      create(catClass, resource('aircraft', 'HangGlider')),
-    );
-    const w = importSetUp(world([glider], []));
-    expect(w.gaps[0]?.why).toMatch(/Sims 2/);
+  describe('The Sims 2’s models (decision 0095, point 3)', () => {
+    const propType = userType('Prop', javaType('SProp'));
+    const prop = (name: string, cls: string, variant?: string) =>
+      field(name, propType, create(propType, resource('prop', cls, variant)));
+    const sized = (name: string, y: number) =>
+      call(on(field(name, propType)), 'SModel', 'setSize', make('Size', 1, y, 1));
+    const swapModel = (id: string) => ({ name: `the ${id.split('/').at(-1)}` });
+
+    it('become Backstage’s closest, at Alice’s height, and are listed in order', () => {
+      const w = importSetUp(
+        world(
+          [prop('seat', 'Loveseat', 'PARK_BENCH_GREEN'), prop('sofa', 'Sofa'), prop('two', 'Sofa')],
+          [sized('sofa', 0.9)],
+        ),
+        { swapModel, modelHeight: () => 0.6 },
+      );
+      expect(w.setup.objects.map((o) => o.model)).toEqual([
+        'polypizza/Prop/bench',
+        'polypizza/Prop/sofa',
+        'polypizza/Prop/sofa',
+      ]);
+      expect(w.setup.objects[1]!.transform.scale.y).toBeCloseTo(1.5);
+      expect(w.swaps).toEqual([
+        { what: 'park bench', model: 'the bench' },
+        { what: 'sofa', model: 'the sofa' },
+        { what: 'sofa', model: 'the sofa' },
+      ]);
+      expect(w.gaps).toEqual([]);
+    });
+
+    it('keep the new model’s own size where the shapes differ too much', () => {
+      const boat = field('boat', propType, create(propType, resource('watercraft', 'Sailboat')));
+      const w = importSetUp(world([boat], [sized('boat', 9)]), {
+        swapModel,
+        modelHeight: () => 0.6,
+      });
+      expect(w.setup.objects[0]!.transform.scale).toEqual({ x: 1, y: 1, z: 1 });
+      expect(w.gaps).toEqual([]);
+    });
+
+    it('are a labelled stand-in where nothing is close, or Backstage hasn’t the model', () => {
+      const fields = [prop('gnome', 'GardenGnome'), prop('sofa', 'Sofa')];
+      const w = importSetUp(world(fields, []));
+      expect(w.setup.objects.map((o) => o.model)).toEqual([
+        { standIn: 'Garden gnome' },
+        { standIn: 'Sofa' },
+      ]);
+      expect(w.swaps).toEqual([]);
+      expect(w.gaps.map((g) => g.what)).toEqual(['the garden gnome', 'the sofa']);
+      expect(w.gaps[0]!.why).toMatch(/can’t use The Sims 2’s models/);
+    });
+
+    it('leaves a model of that name that is somebody’s own', () => {
+      const own = importSetUp(world([prop('chair', 'Chair')], []), {
+        findModel: () => backstageId('class/Prop/chair'),
+        swapModel,
+      });
+      expect(own.setup.objects[0]!.model).toBe('class/Prop/chair');
+      const broken = importSetUp(world([prop('chair', 'Chair')], []), {
+        whyNoModel: () => 'It’s too big.',
+        swapModel,
+      });
+      expect(broken.setup.objects[0]!.model).toEqual({ standIn: 'Chair' });
+      expect([own.swaps, broken.swaps]).toEqual([[], []]);
+    });
+
+    it('gives people who are alike the next one in the line, then the first again', () => {
+      const personType = userType('AdultPerson', javaType('SBiped'));
+      const resourceNode = n('InstanceCreation', {
+        constructor: n(
+          'JavaConstructor',
+          {},
+          {
+            java: {
+              kind: 'constructor',
+              declaringClass: 'org.lgna.story.resources.PersonResource',
+              parameters: [],
+            },
+          },
+        ),
+        requiredArguments: [arg(n('StringLiteral', { value: 'Person/ELDER_MALE_LIGHT_x' }))],
+      });
+      const people = ['ann', 'bo', 'cy'].map((name) =>
+        field(name, personType, create(personType, resourceNode)),
+      );
+      const w = importSetUp(world(people, []), { swapModel });
+      expect(w.setup.objects.map((o) => o.model)).toEqual([
+        'makehuman/Biped/p29',
+        'makehuman/Biped/p37',
+        'makehuman/Biped/p29',
+      ]);
+      expect(w.swaps[0]).toEqual({ what: 'older man', model: 'the p29' });
+    });
   });
 
   it('keeps a class the learner wrote in, and lets an empty or resource-only one go (0069, 1)', () => {
@@ -275,6 +360,18 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     expect(object!.vehicle).toBeUndefined();
     near(w.setup.camera.transform.position, { x: 0, y: 1, z: -8 });
     expect(w.setup.backdrop).toEqual({ ground: 'Ground/Moon' });
+  });
+
+  it('leaves a model painted white as it was made, as Alice does', () => {
+    const paints = (of: AliceNode, findModel: () => BackstageId | null) =>
+      importSetUp(world([cat], [call(on(cat), 'SModel', 'setPaint', of)]), { findModel }).setup
+        .objects[0]!.paint;
+    const found = () => backstageId('Quadruped/Cat');
+    expect(paints(constant('Color', 'WHITE'), found)).toBeUndefined();
+    expect(paints(make('Color', 1, 1, 1), found)).toBeUndefined();
+    expect(paints(constant('Color', 'RED'), found)).toBe('red');
+    // A stand-in has no colours of its own.
+    expect(paints(constant('Color', 'WHITE'), () => null)).toBe('white');
   });
 
   it('keeps the sky and anything else as code, and reports only what the set-up couldn’t hold', () => {

@@ -110,7 +110,7 @@ describe('importAliceModels: a gallery model (decision 0095)', () => {
     });
     expect(found.map((f) => f.key)).toEqual(['Biped/MyRobot']);
     expect(leftOut).toEqual([
-      { key: 'Biped/Alice', variant: 'DEFAULT', name: 'Alice', reason: ALICE_NOT_CLEARED },
+      { from: 0, key: 'Biped/Alice', variant: 'DEFAULT', name: 'Alice', reason: ALICE_NOT_CLEARED },
     ]);
   });
 });

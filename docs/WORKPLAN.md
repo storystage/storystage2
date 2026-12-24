@@ -177,7 +177,7 @@ The same dependencies, scheduled with a cap on parallel Claude Code sessions. Ow
 
 | Parallel lanes | Release candidate | Pilot ends |
 |---|---|---|
-| Unlimited (18 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
+| Unlimited (19 at the peak, in weeks 14.5–15) | week 18.5 (26 Feb 2027) | week 24.5 (9 Apr 2027) |
 | **9 (recommended)** | **week 18.5** | **week 24.5** |
 | 8 | week 21 | week 29 |
 | 6 | week 27.5 | week 33.5 |
@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 24 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 57 of 97 items finished and 20 more started:
+**As of 24 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 58 of 98 items finished and 21 more started:
 
 - **Release candidate:** week 10 (28 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -306,12 +306,13 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP7p | Parameters and a character's own moves (7.14) | Interface | WP7, WP7c, WP6 | 1 | wk 14.5 (29 Jan 2027) | 3 | 0.3 (21–22 Nov) |
 | WP7s | Sound in the studio: the Sound view, the trim dialog, choosing a sound (7.17) | Interface | WP11s, WP7, WP7c | 2 | wk 14.5 (29 Jan 2027) | 2 | 1.3 (21–29 Nov) |
 | WP7v | Copy and paste of blocks (7.15) | Interface | WP7, WP7c | 0.5 | wk 14.5 (29 Jan 2027) | 3.5 | 0.3 (21–22 Nov) |
-| WP9c | Open Alice Player exports, .a3w, with their models (9.4) | Productions | WP9b, WP3i | 0.5 | wk 14.5 (29 Jan 2027) | 9 | started 24 Dec; ends about 28 Dec |
+| WP9c | Open Alice Player exports, .a3w, with their models (9.4) | Productions | WP9b, WP3i | 0.5 | wk 14.5 (29 Jan 2027) | 9 | 0.1 (24 Dec) |
 | WP13c | Prompter panel, storyboard tools, story coach, live eval | Prompter and speech | WP13b, WP10a, WP7 | 2 | wk 14.5 (29 Jan 2027) | **0 (critical)** | 2.9 (17 Nov–6 Dec) |
+| WP11d | Credits in the Screening room: your own headings and names, saved in the film (11.8) | Screening room | WP11b, WP8 | 0.5 | wk 14.5 (29 Jan 2027) | 9.5 | started 24 Dec; ends about 28 Dec |
 | WP11m | Sound: three tracks, playing, and the export's mix (11.7) | Screening room | WP11s, WP11b, WP6 | 2 | wk 14.5 (29 Jan 2027) | 2 | started 27 Nov; ends about 28 Dec |
 | WP5d | Drag posing: hand and foot handles, by inverse kinematics (5.9) | Stage | WP4c | 1 | wk 14.5 (29 Jan 2027) | 2.5 | 0.1 (26 Nov) |
 | WP7t | Editor switch, parity tests, study build (7.11–7.13) | Tile editor | WP7, WP7c | 1.5 | wk 14.5 (29 Jan 2027) | 0.5 | 0.1 (17 Nov) |
-| WP9d | Sims 2 objects become Backstage's closest models (9.5) | Productions | WP9c | 0.5 | wk 15 (1 Feb 2027) | 9 | forecast: 28 Dec to 1 Jan |
+| WP9d | Sims 2 objects become Backstage's closest models (9.5) | Productions | WP9c | 0.5 | wk 15 (1 Feb 2027) | 9 | started 24 Dec; ends about 28 Dec |
 | WP7d | The Pose panel's drag (7.16) | Interface | WP5d, WP7 | 0.5 | wk 15.5 (4 Feb 2027) | 2.5 | 0.1 (26 Nov) |
 | WP18b | Milestone gate tests and device runs (18.2, 18.3) | Foundations | WP7, WP7t, WP8, WP9b, WP10b, WP11b, WP13c, WP14b, WP4c, WP5b, WP15k, WP15w, WP15b, WP24b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | started 12 Nov; ends about 28 Dec |
 | WP11c | Automatic check against the storyboard (11.6) | Screening room | WP10b, WP11b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | 1.9 (10–22 Nov) |
@@ -430,6 +431,7 @@ gantt
     section Screening room
     WP11a MP4 encoder module :WP11a, 2026-11-20, 14d
     WP11b Screening room - rough cut, compare, titles, credits, captions :WP11b, 2027-01-07, 21d
+    WP11d Credits in the Screening room - your own headings and names, saved in the film :WP11d, 2027-01-29, 4d
     WP11m Sound - three tracks, playing, and the export's mix :WP11m, 2027-01-29, 14d
     WP11c Automatic check against the storyboard :crit, WP11c, 2027-02-12, 14d
     section Stage
@@ -573,7 +575,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
 | Source | Licence | What it gives | Notes |
 |---|---|---|---|
-| Alice's own models (about 340) | Alice 3 EULA; CMU to confirm (WP17.1) | Animals, props, scenery, some characters; the joint vocabulary | Converted from `.a3r`/`.a3t`; ship only what CMU confirms |
+| Alice's own models (about 340) | CMU, agreed verbally on 17 Dec 2026, with a credit; the letter is to follow (0096, WP17.1) | Animals, props, scenery, some characters; the joint vocabulary | Converted from `.a3r`/`.a3t`; they ship, except weapons and what 0096 holds back |
 | [MakeHuman](https://static.makehumancommunity.org/oldsite/faq/can_i_sell_models_created_with_makehuman.html) | Exported models CC0 | Diverse, rigged everyday people (ages, body types, skin tones, clothes, hair): the Sims 2 cast's role | Use only CC0 assets inside MakeHuman; some add-ons are CC-BY |
 | Commissioned storybook cast | Ours (commissioned, assigned to the project) | Recognisable characters from public-domain stories | Designs drawn from the public-domain text and illustrations only; trade-mark checks (WP17.8) |
 | Kenney | CC0 | Rigged stylised characters, props, scenery, in glTF | Flat, blocky style; the Blocky and Mini character packs have no skeleton |
@@ -588,7 +590,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 | The Sims 2 (only with EA's written permission) | Alice 3.0 Art Gallery Licence | The Alice 3 people | The licence allows use only "without modification" and "solely with programs written with Alice 3.0"; StoryStage 2 meets neither (WP17.7) |
 
 - [ ] 3.1 **Licence audit:** list every candidate asset with its source, licence, credit line and ship / don't ship. For Alice's own models (about 340), the Alice 3 EULA, clause 5, says the gallery "is contributed by Electronic Arts Inc. and may be used for personal, non-commercial, and academic use only"; confirm with CMU which models CMU made and on what terms (WP17.1). (C drafts; U confirms with CMU)
-- [ ] 3.2 `tools/convert-alice-models`: a Java CLI that reuses StoryStage 1's model-loading code to read `.a3r` and `.a3t` files and write glTF 2.0. It keeps meshes, textures, skeleton and joint names, and the default pose. It runs once, on StoryStage 1's checkout, never ships, and writes a conversion report; the glTF files and report are committed with their provenance to an assets repository and the tool is archived, so StoryStage 1 need not stay buildable. Only models cleared in 3.1 are published. (C)
+- [ ] 3.2 `tools/convert-alice-models`: a Java CLI that reuses StoryStage 1's model-loading code to read `.a3r` and `.a3t` files and write glTF 2.0. It keeps meshes, textures, skeleton and joint names, and the default pose. It runs once, on StoryStage 1's checkout, never ships, and writes a conversion report; the glTF files and report are committed with their provenance to an assets repository and the tool is archived, so StoryStage 1 need not stay buildable. Only models cleared in 3.1 are published; Alice's own are, by 0096 (24 Dec 2026). (C)
 - [x] 3.3 **Joint map** (see `docs/spec/10-crosswalk.md`):
     - humanoids use **VRM 1.0 bone names** as internal ids, with an **H-Anim (ISO/IEC 19774)** mapping;
     - Alice's friendly words (for example "mouth", "left elbow") are display names on the blocks;
@@ -786,8 +788,8 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [x] 9.1 Read `.a3p` (zip, `programType.xml`, `type.xml`, `resources.xml`, `version.txt`; XML encoded UTF-8 before 3.7, UTF-16 from 3.7), with the same import hardening as 8.4. (C)
 - [x] 9.2 Map Alice types, fields, methods, statements and events onto the StoryStage 2 AST. Map Alice gallery fields onto the converted models in Backstage. Report anything that can't be mapped (for example Sims models) in plain words. (C)
 - [x] 9.3 Imported worlds are marked "imported", so the teacher's switch can relax the storyboard rule for them (WP10.8). (C)
-- [ ] 9.4 **Open Alice Player exports (`.a3w`)** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md)): read the Tweedle code and `manifest.json`, map them as 9.2 does, and bring in the world's own glTF models and sounds through the import's checks, with their licences and credits. Until 9.5, a world with Sims 2 models is refused, with the owner's notice. S6 leads, with S4 for the models and S5 for the picker and report. The release candidate doesn't wait for it. (C)
-- [ ] 9.5 **Sims 2 objects become Backstage's closest models** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md), point 3): from the owner's approved table, in `.a3w` and `.a3p` worlds alike, at the size they had in Alice, with a labelled stand-in where nothing is close. People go by age, sex and nearest skin tone. Electronic Arts' files are never unpacked, and the report names every swap. This replaces the refusal. S6 leads, with S5 for the report; new matches join the table as 3.13 delivers them. (C)
+- [x] 9.4 **Open Alice Player exports (`.a3w`)** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md)): read the Tweedle code and `manifest.json`, map them as 9.2 does, and bring in the world's own glTF models and sounds through the import's checks, with their licences and credits. S6 led, with S4 for the models and S5 for the picker and report. The release candidate doesn't wait for it. (C) Done 24 Dec: the models (#1264), the import (#1270) and the screens (#1272). A real world hasn't been timed on the Chromebook yet.
+- [ ] 9.5 **Sims 2 objects become Backstage's closest models** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md), point 3): from the owner's approved table, in `.a3w` and `.a3p` worlds alike, at the size they had in Alice, with a labelled stand-in where nothing is close. People go by age, sex and nearest skin tone. Electronic Arts' files are never unpacked, and the report names every swap. This replaces the refusal. S6 leads, with S5 for the report; new matches join the table as 3.13 delivers them. (C) The swap is in (24 Dec, #1273); the report's list of swaps is still to come, and is needed before a release.
 
 **Done when:** Alice's 34 starter projects import with no errors, or with every gap reported. For 9.4: the same projects, exported from Alice as `.a3w`, import the same way with their models. For 9.5: the ten starters with Sims 2 models open too, with every swap in the report and nothing of Electronic Arts' in the film. (The owner dropped the TR1 evaluation worlds on 9 Nov 2026: no Alice copies of them exist, they are four small worlds the starters already cover, and the evaluation set is now StoryStage 2 productions in `docs/eval/productions/`.)
 
@@ -821,7 +823,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** the third tab: watch the rough cut and export the finished film.
 **Depends on:** WP1.8 (go) for the encoder (11.3, 11.5), tested with synthetic frames first; WP5.5, WP6.5, WP8 and WP12 for the Screening room (11.1, 11.2, 11.4); WP10.8 (frame-to-block links) for the automatic check (11.6).
 <!-- schedule:wp11 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6.
+**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6; WP11d after WP11b, WP8.
 <!-- /schedule:wp11 -->
 - [x] 11.1 Rough-cut playback of the whole running order with transitions; jump between scenes; frame strip alongside showing the current frame. (C)
 - [x] 11.2 **Compare:** a frame's sketch layout beside a still from the rough cut; notes per scene for retakes. (C)
@@ -843,6 +845,15 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - **three tracks,** Speech, Music and Sound FX, each with its own volume;
     - **playing:** `playAudio` in Rehearse and on the stage, and music in Rehearse (S3); the runtime's `playAudio` timing (S2);
     - **the export's mix:** the three tracks, music lowered under speech, and music crossfading at a scene cut (S2; spec 08 section 4).
+
+    (C)
+- [ ] 11.8 **Credits in the Screening room** (the owner, 24 Dec 2026). A film already credits its models, sounds and voices by itself, but no screen let anyone see those credits or add names, so "Story and code" (11.4) never showed.
+    - **Your credits, above and below:** any number of headings, each with its names, to add, reorder and remove (S2);
+    - **The mandatory credits between them,** read-only, with a line saying why: the same lines as the export’s, which follow the film (S2);
+    - **a reminder always beside the names:** first names only, unless a teacher, parent or carer says full names are fine. It reminds, and blocks nothing (D’s words);
+    - **a preview of the roll,** without exporting (S2);
+    - **saved in the project file,** so they can be edited at any time and go with the film: a new format version, with today’s names kept as the first heading (S4), and saving and undo in the studio (S5). Nothing fills them in from the class list;
+    - the DPIA, the privacy notice and the teacher guide checked for it (D).
 
     (C)
 
@@ -992,7 +1003,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 <!-- schedule:wp17 -->
 **Schedule items** (`tools/plan/schedule.yaml`): WP17a needs nothing first; WP17b after WP13b, WP14a.
 <!-- /schedule:wp17 -->
-- [ ] 17.1 **CMU:** confirm whether Alice's own gallery models (not the Sims models) may be converted to glTF and shipped in StoryStage 2. The Alice 3 EULA, clause 5, describes the gallery as EA-contributed and limited to non-commercial use. Also confirm the credit wording. (C drafts; U sends)
+- [ ] 17.1 **CMU:** confirm whether Alice's own gallery models (not the Sims models) may be converted to glTF and shipped in StoryStage 2. The Alice 3 EULA, clause 5, describes the gallery as EA-contributed and limited to non-commercial use. Also confirm the credit wording. **24 Dec 2026:** agreed verbally, with credit (the owner; 0096); ticked when the letter is filed. (C drafts; U sends)
 - [ ] 17.2 Licence register for every dependency and asset (NOTICE), checked in CI (WP0.6). (C)
 - [ ] 17.3 **Data protection impact assessment (DPIA)** and a review against the ICO Children's code's 15 standards. Covers the Prompter's data flow to Anthropic under the user's account, scene pictures, speech (on device), shared devices and the Prompter route (WP24.2, 24.3), the AR camera (WP21.5), AR packs and mixed-reality films (WP22.8, 22.9), the editor study (WP7.13, 19.5–19.6), Drive/OneDrive and app-store privacy labels. (C drafts; U approves)
 - [ ] 17.4 Privacy notice and the set-up wizard's consent text, updated from StoryStage 1. (C drafts; U approves)
@@ -1328,7 +1339,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 - [x] 26.4 **Particle effects:** smoke, sparkles, snow, rain, embers, a splash and bubbles, as a puff, a stream on an object for a time, or weather across the scene; blocks in both editors; seeded and stepped on export's fixed time step; CC0 textures. (C)
 - [x] 26.5 **Lights you can place:** point lights and spotlights as objects from Backstage, unseen in the film, which can ride on a lantern or torch; brightness, colour and reach over a time; at most three in a scene (0093). (C)
 - [x] 26.6 **Camera looks:** focus blur on an object, colour looks (black and white, sepia, night, warm, cool), darkened corners and a sun flare, over a time; blocks on the camera. (C)
-- [ ] 26.7 Learn tips and words for each effect (D), the Prompter's catalogue and an evaluation scene each (S7), and a test that exports a scene with every effect on two devices and compares the frames. (C)
+- [ ] 26.7 Learn tips and words for each effect (D), the Prompter's catalogue and an evaluation scene each (S7), and a test that exports a scene with every effect on two devices and compares the frames. (C) **24 Dec 2026:** the two-device test passed (`docs/test/results/effects-2026-12-24.md`), and S7's rows ran live, 21 of 23, with the other two reworded and not run again yet. D's tips and words are left.
 
 **Done when:** each effect works in Rehearse, the Screening room and export; the reference scenes with all the effects on stay at 30 fps or better at `low` on the reference Chromebook; and a film exported on the Chromebook matches one exported on the desktop.
 
@@ -1423,7 +1434,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 
 | Risk | Effect | Response |
 |---|---|---|
-| CMU or the EULA rules out shipping Alice's models | Gaps in Backstage; joint vocabulary still usable | MakeHuman people, the commissioned storybook cast, Kenney and museum scans (WP3.5–3.7); keep the converter for users' own Alice worlds only if allowed |
+| CMU's letter turns out narrower than its verbal agreement (0096) | Alice's models come out of Backstage; copies already made can't be called back | MakeHuman people, the commissioned storybook cast, Kenney and museum scans (WP3.5–3.7); keep the converter for users' own Alice worlds only if allowed |
 | No Sims 2 models (EA permission unlikely) | Loss of the familiar Alice 3 people | MakeHuman for everyday people (WP3.5); the storybook cast as the recognisable hook (WP3.6) |
 | A storybook character still has trade-mark or illustration rights | Character dropped or renamed | Rights check before commissioning (WP17.8); designs from public-domain sources only |
 | Low-end Chromebooks or iPads too slow for Babylon.js or whisper | Poor experience on the devices schools have most | WP1 measures first; quality settings; smaller models; desktop-only voice input if needed |

@@ -307,6 +307,69 @@
   font-size: calc(14px * var(--ss-text-size, 1));
   color: var(--ss-muted);
 }
+.al-came {
+  margin: 0;
+  padding-left: 22px;
+}
+/* The licence questions for what an Alice file brought in: the list scrolls, the buttons stay. */
+.al-asks {
+  max-height: 58vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.al-asks li {
+  border-bottom: 1px solid var(--ss-line-1);
+}
+.al-ask-head {
+  margin: 0;
+  font: inherit;
+}
+.al-ask-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.al-ask-row[data-focus-visible] {
+  outline: 3px solid var(--ss-focus);
+  outline-offset: -3px;
+}
+.al-ask-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.al-ask-answer {
+  font-size: calc(14px * var(--ss-text-size, 1));
+}
+.al-ask-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 8px 18px;
+}
+/* Six choices in two columns, so "Not sure" is in sight as a row opens. */
+@media (min-width: 640px) {
+  .al-ask-body .ss-radio-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .al-ask-body .ss-radio-cards > .ss-group-label {
+    grid-column: 1 / -1;
+  }
+}
 .al-actions {
   display: flex;
   justify-content: flex-end;

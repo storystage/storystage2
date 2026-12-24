@@ -1,9 +1,11 @@
+import { packModels } from '@storystage/backstage-import/pack';
 import {
   exampleProduction,
   type Production,
   type ProductionFiles,
   type ProductionSaver,
 } from '@storystage/production';
+import { backstageId } from '@storystage/story-api';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useSaving, type OpenFilm, type Pack } from './useSaving.ts';
@@ -141,6 +143,62 @@ describe('useSaving with packing', () => {
     const [written, files] = save.mock.calls[1]!;
     expect(written.manifest.models.map((m) => m.item.id)).toEqual(['class/Prop/crate']);
     expect(files).toBe(crateFiles);
+  });
+
+  it('keeps a model only the film has through a save without it, for Undo to bring back', async () => {
+    const { saver, save } = fakeSaver();
+    // An Alice world's own robot: in the film, and not in the class Backstage.
+    const id = 'class/Prop/robot';
+    const robot = {
+      folder: 'robot',
+      item: { id, files: { model: 'model.glb', thumbnail: 'thumbnail.webp' }, sketches: [] },
+    } as never;
+    const bytes = new Uint8Array([1]);
+    const paths = ['models/robot/model.glb', 'models/robot/thumbnail.webp'];
+    const film: OpenFilm = {
+      saver,
+      files: { audio: new Map(), models: new Map(paths.map((path) => [path, bytes])) },
+    };
+    const none = { list: async () => [], read: async () => bytes };
+    const pack: Pack = (p, files) => packModels(p, files, none);
+    const p = titled('Robot film');
+    const cast = (models: readonly string[]): Production => ({
+      ...p,
+      manifest: { ...p.manifest, models: [robot] },
+      scenes: p.scenes.map((scene, i) =>
+        i > 0
+          ? scene
+          : {
+              ...scene,
+              setup: {
+                ...scene.setup,
+                objects: [
+                  ...scene.setup.objects,
+                  ...models.map((model) => ({
+                    ...scene.setup.objects[0]!,
+                    model: backstageId(model),
+                  })),
+                ],
+              },
+            },
+      ),
+    });
+    const withRobot = cast([id]);
+    const { result, rerender } = renderHook(
+      ({ production }) => useSaving(production, film, null, pack),
+      { initialProps: { production: withRobot } },
+    );
+    // The robot is taken out, and the film saves itself without it.
+    rerender({ production: cast([]) });
+    await act(() => result.current.save('asked'));
+    expect(save.mock.calls[0]![1].models.size).toBe(0);
+    // Undo: it's back in the scene, so it's back in the file, with its files.
+    rerender({ production: withRobot });
+    await act(() => result.current.save('asked'));
+    const [written, files] = save.mock.calls[1]!;
+    expect(written.manifest.models.map((m) => m.item.id)).toEqual([id]);
+    expect([...files.models.keys()]).toEqual(paths);
+    expect(result.current.status).toMatchObject({ kind: 'saved', missing: [] });
   });
 
   it('gives Save a copy the packed film', async () => {

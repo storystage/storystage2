@@ -98,7 +98,8 @@ export async function packModels(
   // Packed already and still used: kept, with their files.
   const kept = p.manifest.models.filter((m) => used.has(m.item.id));
   const keptIds = new Set<string>(kept.map((m) => m.item.id));
-  const folders = new Set(kept.map((m) => m.folder));
+  // Every folder it was given is taken, even an unused model's: Undo can bring that one back.
+  const folders = new Set(p.manifest.models.map((m) => m.folder));
   const modelFiles = new Map<string, Uint8Array>();
   for (const { folder, item } of kept)
     for (const file of filesOf(item)) {

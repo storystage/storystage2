@@ -30,7 +30,7 @@ An `.a3w` (Alice's File > Export) holds the code as Tweedle, with the world's 3D
 - **`broughtModels`:** those models, by id and name, for the report. One with `origin: 'own'` was added to Alice by somebody, so its licence is asked, with its `maker` to show.
 - **`sounds`:** the world's sounds. A worker can't decode them, so the page finishes with `addAliceSounds(result, measure)` (`@storystage/a3p-import/sounds`).
 
-A world with The Sims 2's models is refused before any model is unpacked, with decision 0095's notice. The worker tells an `.a3w` from an `.a3p` by its contents, loads this part only then, and says as each model is checked. Each model has 60 seconds of its own.
+The Sims 2's models are never unpacked. In both formats, each gets Backstage's closest from the owner's table (`src/sims-swaps.ts`, one line each), and `report.swaps` lists them; `aliceModelsFrom` gives the worker those models too (decision 0095, spec 19 section 11). The worker tells an `.a3w` from an `.a3p` by its contents, loads this part only then, and says as each model is checked. Each model has 60 seconds of its own.
 
 In steps: `parseTweedle` (`tweedle.ts`), `decodeTweedle` (the graph `decodeAlice` gives), `readA3w` (the archive), then the same `importSetUp` and `buildProgram` as an `.a3p`.
 

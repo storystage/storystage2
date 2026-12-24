@@ -156,10 +156,18 @@ test('an Alice Player export opens with its own models and sounds (decision 0095
     mimeType: 'application/octet-stream',
     buffer: Buffer.from(await smallPlayerWorld()),
   });
+  // The world's own sound and the learner's own model need a licence before the film opens.
+  const asks = page.getByRole('dialog', { name: 'Where did these come from?' });
+  await expect(asks).toBeVisible({ timeout: 60_000 });
+  await asks.getByRole('button', { name: 'Not sure about the rest' }).click();
+  await asks.getByRole('button', { name: 'Open the film' }).click();
   // The real worker, picture tools and sound decoder: nothing is left out.
   const report = page.getByRole('dialog', { name: 'From Alice: player' });
   await expect(report).toBeVisible({ timeout: 60_000 });
   await expect(report.getByText('Everything in this world came across.')).toBeVisible();
+  const models = report.getByRole('region', { name: 'Models that came across (2)' });
+  for (const name of ['Tiger', 'Robot']) await expect(models.getByText(name)).toBeVisible();
+  await expect(report.getByRole('region', { name: /^Sounds that came across/ })).toBeVisible();
   await report.getByRole('button', { name: 'Start working' }).click();
   await expect(page.getByRole('button', { name: 'Film: player · Sam' })).toBeVisible();
   // Saved with its models and sound: it opens whole after a reload.
@@ -173,27 +181,43 @@ test('an Alice Player export opens with its own models and sounds (decision 0095
   await expect(page.getByText(/shown as outlines|Missing sound/)).toHaveCount(0);
 });
 
-test('an Alice Player export with The Sims 2’s models isn’t opened, and says why', async ({
+test('an Alice Player export with The Sims 2’s models opens with others in their place', async ({
   page,
 }) => {
-  const { playerArchive, resourceClass } = await import('@storystage/a3p-import/testing-a3w');
+  const { modelClass, playerArchive, resourceClass } =
+    await import('@storystage/a3p-import/testing-a3w');
   await startWithClass(page, ['Sam']);
   await page.getByRole('row', { name: 'Sam' }).click();
   await page.getByRole('button', { name: /^Film:/ }).click();
   await page.getByRole('menuitem', { name: 'Open an Alice world…' }).click();
   await page.getByLabel('An Alice world to open').setInputFiles({
-    name: 'sofa.a3w',
+    name: 'garden.a3w',
     mimeType: 'application/octet-stream',
     buffer: Buffer.from(
-      playerArchive({ classes: { SofaResource: resourceClass('Sofa', 'Prop') } }),
+      playerArchive({
+        scene: {
+          fields: ['Sofa', 'GardenGnome']
+            .map((name) => `  ${name} u_${name} <- new ${name}(resource: ${name}Resource.DEFAULT);`)
+            .join('\n'),
+        },
+        classes: Object.fromEntries(
+          ['Sofa', 'GardenGnome'].flatMap((name) => [
+            [name, modelClass(name, 'SProp')],
+            [`${name}Resource`, resourceClass(name, 'Prop')],
+          ]),
+        ),
+      }),
     ),
   });
-  await expect(
-    page.getByText(
-      "Due to copyright protections on The Sims 2 models this isn't an Alice world StoryStage can open.",
-    ),
-  ).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeVisible();
+  // Backstage has a sofa, and nothing close to a garden gnome.
+  const report = page.getByRole('dialog', { name: 'From Alice: garden' });
+  await expect(report).toBeVisible({ timeout: 30_000 });
+  await expect(report.getByText('the garden gnome')).toBeVisible();
+  await report.getByRole('button', { name: 'Start working' }).click();
+  await expect(page.getByRole('button', { name: 'Film: garden · Sam' })).toBeVisible();
+  const cast = page.getByRole('grid', { name: 'Cast and props' });
+  for (const name of ['Sofa', 'Garden gnome'])
+    await expect(cast.getByRole('row', { name })).toBeVisible();
 });
 
 test('an Alice world opens as a new film, with what didn’t come across', async ({ page }) => {

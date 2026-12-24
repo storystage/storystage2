@@ -3,6 +3,7 @@ import { aliceModel, aliceModelEntries } from '@storystage/backstage-import/test
 import { openProduction, saveProduction } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
 import { importAlicePlayerWorld, type A3wImportOptions } from './import-a3w.ts';
+import { readA3wParts } from './read-a3w.ts';
 import { addAliceSounds } from './sounds.ts';
 import {
   modelClass,
@@ -97,6 +98,23 @@ describe('importAlicePlayerWorld', () => {
     expect(JSON.stringify(r.production)).not.toContain('Sam');
   });
 
+  it('uses somebody’s own model whatever its name is like', async () => {
+    for (const name of ['My  Robot', 'R'.repeat(90)]) {
+      const { scene, classes } = await prop('Robot');
+      const model = await aliceModel({
+        name,
+        parentClass: 'Prop',
+        creator: 'Sam',
+        variants: ['Robot'],
+      });
+      const r = await opened(
+        playerArchive({ scene, classes, entries: aliceModelEntries([model]) }),
+      );
+      expect(r.broughtModels).toHaveLength(1);
+      expect(Object.values(cast(r))).toEqual([r.broughtModels[0]!.id]);
+    }
+  });
+
   it('uses Backstage’s model where it has the same one, and the file’s for another look', async () => {
     const world = playerArchive(await prop('Boulder', { variants: ['BROWN', 'GRAY'] }));
     const models = new Map([
@@ -158,13 +176,116 @@ describe('importAlicePlayerWorld', () => {
     await opened(await smallPlayerWorld(), { onModel: (n, of) => void said.push(`${n}/${of}`) });
     expect(said).toEqual(['1/2', '2/2']);
   });
+});
 
-  it('refuses a world with The Sims 2’s models', async () => {
-    const r = await importAlicePlayerWorld(playerArchive(await prop('Chair', { creator: 'EA' })), {
-      tools,
-    });
-    expect(r).toMatchObject({ ok: false, problem: { code: 'sims2' } });
+describe('The Sims 2’s models in an export (decision 0095, point 3)', () => {
+  const sofa = { id: 'polypizza/Prop/sofa', height: 0.5, name: 'Sofa' };
+  const models = new Map([[sofa.id, sofa]]);
+
+  it('are swapped for Backstage’s closest, and nothing of theirs is in the film', async () => {
+    const world = await prop('Sofa', { creator: 'EA', variants: ['SECRET_LOOK'] });
+    const r = await opened(playerArchive(world), { models });
+    expect(Object.values(cast(r))).toEqual([sofa.id]);
+    expect(r.report.swaps).toEqual([{ what: 'sofa', model: 'Sofa' }]);
+    expect(r.report.gaps).toEqual([]);
+    expect(r.broughtModels).toEqual([]);
+    expect([...r.modelFiles]).toEqual([]);
+    expect(JSON.stringify(r.production)).not.toMatch(/Sofa_|SECRET_LOOK|"EA"/i);
+    expect(openProduction(saveProduction(r.production)).status).toBe('ok');
   });
+
+  it('are people too, made in the code from an age, a sex and a skin tone', async () => {
+    // As Alice 3.9.1 writes them, with the getters it adds for its Player to move their faces.
+    const person = (name: string, said: string) =>
+      `  AdultPerson u_${name} <- new AdultPerson(resource: new PersonResource(name: "Person/${said}_Color(0.6,0.4,0.2)_BROWN_0.1_SECRET_LOOK"));`;
+    const made = (cls: string, extends_: string, members = '') =>
+      `class ${cls} extends ${extends_} models ${cls} {
+  ${cls}(PersonResource resource) {
+    super(resource: resource);
+  }
+${members}}`;
+    const face = `  SJoint getMouth() {
+    SJoint mouth <- super.getMouth();
+    $SceneGraph.trackFacialJoint(joint: mouth, person: this);
+    return mouth;
+  }
+`;
+    const grace = { id: 'makehuman/Biped/p17', height: 1.79, name: 'Grace' };
+    const r = await opened(
+      playerArchive({
+        scene: {
+          fields: `${person('mum', 'ADULT_FEMALE_DARK')}\n${person('dad', 'ADULT_MALE_LIGHT')}`,
+          code: '    this.u_mum.getMouth().turn(direction: TurnDirection.LEFT, amount: 0.1);',
+        },
+        classes: {
+          Biped: modelClass('Biped', 'SBiped'),
+          Person: made('Person', 'Biped', face),
+          AdultPerson: made('AdultPerson', 'Person'),
+        },
+      }),
+      { models: new Map([[grace.id, grace]]) },
+    );
+    expect(cast(r)).toEqual({ mum: grace.id, dad: { standIn: 'Man' } });
+    expect(r.report.swaps).toEqual([{ what: 'woman', model: 'Grace' }]);
+    expect(r.report.gaps.map((g) => g.what)).toEqual(['the man']);
+    expect(r.production.program.types.map((t) => t.name)).toEqual(['Scene']);
+    expect(JSON.stringify(r.production)).not.toContain('SECRET_LOOK');
+  });
+
+  it('are never unpacked: one damaged beyond reading makes no difference', async () => {
+    const world = await prop('Sofa', { creator: 'EA' });
+    const file = 'models/Sofa/Sofa_Default.glb';
+    const bytes = playerArchive({
+      ...world,
+      entries: new Map([...world.entries, [file, new Uint8Array(4000).fill(7)]]),
+    });
+    const at = new TextDecoder('latin1').decode(bytes).indexOf(file);
+    bytes[at + file.length + 2]! ^= 0xff;
+    const unpack = new Map([['models/Sofa/', new Set(['Sofa_Default.glb'])]]);
+    expect('code' in readA3wParts(bytes, unpack, new Set())).toBe(true);
+    expect(Object.values(cast(await opened(bytes, { models })))).toEqual([sofa.id]);
+  });
+
+  it('are a stand-in where the table hasn’t got one, however its maker is written', async () => {
+    const r = await opened(playerArchive(await prop('Rug', { creator: 'EA' })), { models });
+    expect(Object.values(cast(r))).toEqual([{ standIn: 'Rug' }]);
+    expect(r.report.gaps[0]!.why).toMatch(/one of The Sims 2’s models/);
+    expect(r.report.swaps).toEqual([]);
+  });
+
+  it('leave Alice’s own bamboo, whose other looks wear their picture', async () => {
+    const world = await prop('Bamboo', {
+      creator: 'Matt Kline',
+      variants: ['CLUSTER1', 'THICKET_DARK_GREEN'],
+    });
+    const r = await opened(playerArchive(world));
+    expect(Object.values(cast(r))).toEqual(['class/Prop/bamboo', { standIn: 'Bamboo' }]);
+    expect(r.broughtModels).toHaveLength(1);
+  });
+
+  it('don’t stop a learner’s own model of the same name', async () => {
+    const r = await opened(playerArchive(await prop('Sofa', { creator: 'Sam' })), { models });
+    expect(r.broughtModels).toMatchObject([{ origin: 'own', maker: 'Sam' }]);
+    expect(r.report.swaps).toEqual([]);
+  });
+
+  it.each(['', 'EA', 'Matt Kline'])(
+    'aren’t let in by a learner’s own of the same name, beside one made by "%s"',
+    async (creator) => {
+      const sam = await prop('Sofa', { creator: 'Sam' });
+      const other = await prop('Sofa', { creator });
+      const theirs = [...other.entries].map(
+        ([name, bytes]) => [name.replace('models/Sofa/', 'models/A/'), bytes] as const,
+      );
+      const r = await opened(
+        playerArchive({ ...sam, entries: new Map([...theirs, ...sam.entries]) }),
+        { models },
+      );
+      expect(r.broughtModels).toEqual([]);
+      expect(Object.values(cast(r))).toEqual([sofa.id]);
+      expect(r.report.swaps).toEqual([{ what: 'sofa', model: 'Sofa' }]);
+    },
+  );
 });
 
 describe('the world’s own sounds (decision 0095, point 5)', () => {
