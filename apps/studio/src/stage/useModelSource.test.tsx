@@ -68,6 +68,26 @@ describe('useModelSource', () => {
     await waitFor(() => expect(result.current.refused.map((r) => r.name)).toEqual(['Gran']));
   });
 
+  it('keeps what it checked when a model’s licence changes, and checks another film’s', async () => {
+    const f = filmWithModel();
+    const relisted = (change: object): Production => {
+      const { manifest } = f.production;
+      const models = manifest.models.map((m) => ({ ...m, item: { ...m.item, ...change } }));
+      return { ...f.production, manifest: { ...manifest, models } as Production['manifest'] };
+    };
+    const { result, rerender } = renderHook(
+      ({ p }) => useModelSource(host, p, NO_FILES, { startWorker: f.startWorker }),
+      { initialProps: { p: f.production } },
+    );
+    await result.current.prepare([]);
+    rerender({ p: relisted({ licence: 'own-work' }) });
+    await result.current.prepare([]);
+    expect(f.checks()).toBe(1);
+    rerender({ p: relisted({ id: 'class/Biped/another' }) });
+    await result.current.prepare([]);
+    expect(f.checks()).toBe(2);
+  });
+
   it('lists the shipped sound shelf, and reads a shelf sound’s file once (spec 17 section 2b)', async () => {
     const folder = '/shelf-test';
     const served = servingShelf(folder, [SHELF_WAVES, SHELF_DOOR]);

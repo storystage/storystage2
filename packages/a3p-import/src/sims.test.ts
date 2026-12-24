@@ -39,7 +39,8 @@ describe('the table', () => {
   it('has a line for people of every age, sex and tone', () => {
     const lines = SIMS_PEOPLE.map(([age, sex, tone]) => `${age} ${sex} ${tone}`);
     expect(new Set(lines).size).toBe(20);
-    expect(SIMS_DRESSED.map(([, what]) => what)).toEqual(['astronaut', 'pirate']);
+    const dressed = SIMS_DRESSED.map((row) => row.slice(0, 4).join(' '));
+    expect(new Set(dressed).size).toBe(dressed.length);
   });
 
   // Backstage's own list isn't in the repository: `pnpm backstage:fetch` puts it here, as CI does.
@@ -119,7 +120,28 @@ describe('simsPerson', () => {
     );
   });
 
-  it('gives an astronaut or a pirate one, whoever they are', () => {
+  it('never makes a child in costume a grown-up', () => {
+    // Alice writes the outfit before or after the rest, so the order can't matter.
+    const pirate = part('ChildFullBodyOutfitPirate', 'RED_STRIPE');
+    for (const [sex, tone, what, first] of [
+      ['FEMALE', 'DARK', 'girl', 'p02'],
+      ['FEMALE', 'LIGHT', 'girl', 'p10'],
+      ['MALE', 'DARK', 'boy', 'p09'],
+      ['MALE', 'LIGHT', 'boy', 'p05'],
+    ] as const) {
+      const who = [part('Gender', sex), part('BaseSkinTone', tone)];
+      for (const parts of [
+        [...who, pirate],
+        [pirate, ...who],
+      ]) {
+        const match = simsPerson(person('Child', ...parts))!;
+        expect(match.what).toBe(`${what} in pirate costume`);
+        expect(match.models[0]).toBe(`makehuman/Biped/${first}`);
+      }
+    }
+  });
+
+  it('gives a grown-up astronaut or pirate one', () => {
     const dressed = (cls: string) =>
       simsPerson(person('Adult', part('Gender', 'MALE'), part(cls, 'WHITE')));
     expect(dressed('AdultFullBodyOutfitAstronaut')?.what).toBe('astronaut');

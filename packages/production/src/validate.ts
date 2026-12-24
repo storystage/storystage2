@@ -19,16 +19,20 @@ export interface ShapeOptions {
 }
 
 /**
- * Lengths for the learner's own words that format 1.1.0 added (spec 07, section 6.9). The screens
+ * Lengths for the learner's own words that formats 1.1.0 and 1.16.0 added (spec 07, section 6.9). The screens
  * keep to them; a file over them, edited by hand, is refused when it opens.
  */
 export const TEXT_LIMITS = {
   /** One scene's retake notes. */
   retakeNotes: 200,
-  /** One name in the end credits. */
+  /** A heading in the learners' own credits. */
+  creditHeading: 40,
+  /** One name in them. */
   creditName: 40,
-  /** How many names the end credits hold. */
-  creditNames: 40,
+  /** How many headings go above StoryStage's lines, and how many below. */
+  creditSections: 20,
+  /** How many names they hold, in the whole film. */
+  creditNames: 100,
 } as const;
 
 type Json = Record<string, unknown>;
@@ -171,7 +175,7 @@ export function checkManifestShape(v: unknown, options: ShapeOptions = {}): stri
     'models',
   ];
   // `voices` is only allowed here: `keptVoices` keeps what fits when the file opens (format 1.4.0).
-  if (!s.object(v, '', keys, ['credits', 'voices', 'sounds', 'mix'])) return s.problems;
+  if (!s.object(v, '', keys, ['ownCredits', 'voices', 'sounds', 'mix'])) return s.problems;
   // Imported sounds and the tracks' volumes (format 1.9.0); `checkReferences` checks the rest.
   if (v.sounds !== undefined)
     s.array(v.sounds, 'sounds', (c, p) => {
@@ -195,11 +199,22 @@ export function checkManifestShape(v: unknown, options: ShapeOptions = {}): stri
   if (v.mix !== undefined && s.object(v.mix, 'mix', ['speech', 'music', 'effects']))
     for (const track of ['speech', 'music', 'effects'] as const)
       s.number(v.mix[track], `mix.${track}`, 0, 1);
-  if (v.credits !== undefined && s.object(v.credits, 'credits', ['names'])) {
-    const names = v.credits.names;
-    if (s.array(names, 'credits.names', (n, p) => s.string(n, p, TEXT_LIMITS.creditName)))
-      if ((names as unknown[]).length > TEXT_LIMITS.creditNames)
-        s.fail('credits.names', `should hold at most ${TEXT_LIMITS.creditNames} names`);
+  if (v.ownCredits !== undefined && s.object(v.ownCredits, 'ownCredits', ['above', 'below'])) {
+    let names = 0;
+    for (const place of ['above', 'below'] as const) {
+      const at = `ownCredits.${place}`;
+      const sections = v.ownCredits[place];
+      const listed = s.array(sections, at, (c, p) => {
+        if (!s.object(c, p, ['heading', 'names'])) return;
+        s.string(c.heading, join(p, 'heading'), TEXT_LIMITS.creditHeading);
+        const each = (n: unknown, q: string) => s.string(n, q, TEXT_LIMITS.creditName);
+        if (s.array(c.names, join(p, 'names'), each)) names += (c.names as unknown[]).length;
+      });
+      if (listed && (sections as unknown[]).length > TEXT_LIMITS.creditSections)
+        s.fail(at, `should hold at most ${TEXT_LIMITS.creditSections} headings`);
+    }
+    if (names > TEXT_LIMITS.creditNames)
+      s.fail('ownCredits', `should hold at most ${TEXT_LIMITS.creditNames} names`);
   }
   if (v.format !== 'storystage') s.fail('format', 'should be storystage');
   s.string(v.formatVersion, 'formatVersion');

@@ -15,6 +15,7 @@ import {
   type BackstageId,
   type ObjectId,
   type SceneSetup,
+  StageError,
 } from '@storystage/story-api';
 import type { BackstageManifest } from '@storystage/backstage';
 import { describe, expect, it, vi } from 'vitest';
@@ -657,6 +658,26 @@ describe('opacity and paint', () => {
     stage.seek(micros(2));
     expect(colour().r).toBeCloseTo(0.2, 5);
     stage.seek(0);
+    expect(colour().b).toBeCloseTo(SHOWN_BLUE, 5);
+  });
+
+  it("take the set-up's paint off, back to the model's own colours", async () => {
+    const { stage, body } = await loaded();
+    const colour = () => (body(ann).material as StandardMaterial).diffuseColor;
+    stage.setObject(ann, { paint: 'orange' });
+    expect(colour().g).toBeCloseTo(200 / 255, 5);
+    // Another change leaves the paint as it is.
+    stage.setObject(ann, { opacity: 0.5 });
+    expect(colour().g).toBeCloseTo(200 / 255, 5);
+    stage.setObject(ann, { paint: null });
+    expect(colour().b).toBeCloseTo(SHOWN_BLUE, 5);
+    // The code's own paint still shows, and goes back to the model's colours.
+    stage.schedule([cmd(1, 0, { object: ann, kind: 'paint', paint: '#336699' })]);
+    stage.seek(micros(1));
+    expect(colour().r).toBeCloseTo(0.2, 5);
+    stage.seek(0);
+    expect(colour().b).toBeCloseTo(SHOWN_BLUE, 5);
+    expect(() => stage.setObject(ann, { paint: 'rainbow' })).toThrow(StageError);
     expect(colour().b).toBeCloseTo(SHOWN_BLUE, 5);
   });
 

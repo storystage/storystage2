@@ -220,8 +220,8 @@ export interface ObjectChange {
   readonly transform?: Transform;
   /** 0 to 1. */
   readonly opacity?: number;
-  /** A paint name or `#rrggbb`. */
-  readonly paint?: string;
+  /** A paint name or `#rrggbb`; `null` takes the paint off, back to the model's own colours. */
+  readonly paint?: string | null;
   /**
    * Its whole pose, which replaces the set-up's: each joint's turn from rest, as
    * `SceneObjectSetup.joints` has it. Refused for a joint the object doesn't have (`joints`).

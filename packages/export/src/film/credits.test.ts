@@ -93,13 +93,19 @@ describe('usedModels', () => {
 });
 
 describe('filmCredits', () => {
-  it('runs: story and code, the models by section, sound, notices, then StoryStage', () => {
+  it('runs: the learners’ own above, the models by section, sound, notices, their own below, then StoryStage', () => {
     const p = using(['sc/Flyer/owl', 'kk/Prop/mug'], { ground: 'bd/grass' });
     const withNames: Production = {
       ...p,
       manifest: {
         ...p.manifest,
-        credits: { names: ['Ana', 'Sam'] },
+        ownCredits: {
+          above: [
+            { heading: 'Story and code', names: ['Ana', ' ', 'Sam'] },
+            { heading: 'Still to fill in', names: [''] },
+          ],
+          below: [{ heading: 'Thank you', names: ['Class 5'] }],
+        },
         audio: [{ file: 'a.webm', scene: null, label: 'Rain on the window' }],
       },
     };
@@ -112,6 +118,7 @@ describe('filmCredits', () => {
       'Props',
       'Backdrops',
       'Sound',
+      'Thank you',
       null,
     ]);
     expect(blocks[0]!.lines.map((l) => l.text)).toEqual(['Ana', 'Sam']);

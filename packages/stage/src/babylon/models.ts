@@ -44,6 +44,7 @@ import { Body } from '../humanoid/body.ts';
 import { armHang } from './arm-room.ts';
 import type { Box } from '../hull.ts';
 import { lightShape, type Shape, type Wings } from '../timeline.ts';
+import { modelLightness } from './main-colour.ts';
 import { plainMaterial } from './materials.ts';
 import {
   binaryFacesOf,
@@ -248,6 +249,7 @@ export class ModelLibrary {
       meshes,
       box,
       paintable,
+      mainLightness: modelLightness(meshes),
       joints,
       animations: copy.animationGroups,
       faces: faceTargets(facesOf(json), root.getChildMeshes()),

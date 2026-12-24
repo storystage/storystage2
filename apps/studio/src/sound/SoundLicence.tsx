@@ -49,10 +49,12 @@ export const choiceOf = (licence: Licence): LicenceChoice | null =>
   CHOICE_OF[licence]?.choice ?? null;
 
 /**
- * A sound's fields as it has them, to change later. Who made it is only in the credit line, so a
- * CC BY sound's maker is asked again.
+ * A sound's or a model's fields as it has them, to change later. Who made it is only in the credit
+ * line, so a CC BY one's maker is asked again.
  */
-export function fieldsOf(clip: SoundClip): LicenceFields {
+export function fieldsOf(
+  clip: Pick<SoundClip, 'licence'> & { readonly source?: { readonly url: string } },
+): LicenceFields {
   const known = CHOICE_OF[clip.licence];
   return {
     choice: known?.choice ?? '',
@@ -99,16 +101,19 @@ const STAYS_IN_SCHOOL: readonly LicenceChoice[] = ['not-sure', 'CC BY-NC'];
  * The licence, its version for CC BY, the page and, where asked, who made it. `of` words it for a
  * model, as an Alice file can bring in (`AliceLicences`). `suggestedMaker` is a name the file gives:
  * a button puts it in the box, where it can be edited, and nothing else does: it's often a pupil's
- * full name, which a school's credits shouldn't show (D's rule).
+ * full name, which a school's credits shouldn't show (D's rule). `firstNames` says that rule beside
+ * the box where the file gives no name.
  */
 export function LicenceStep({
   of = 'sound',
   suggestedMaker,
+  firstNames = false,
   value,
   onChange,
 }: {
   readonly of?: 'sound' | 'model';
   readonly suggestedMaker?: string;
+  readonly firstNames?: boolean;
   readonly value: LicenceFields;
   readonly onChange: (next: LicenceFields) => void;
 }) {
@@ -165,6 +170,9 @@ export function LicenceStep({
           onChange={(maker) => set({ maker })}
           maxLength={MAKER_MAX}
         />
+      )}
+      {(byLicence || choice === 'CC0') && firstNames && (
+        <p className="sd-note">{words.t('alice.ask.useMakerHelp')}</p>
       )}
       {(byLicence || choice === 'CC0') && suggestedMaker && value.maker !== suggestedMaker && (
         <div className="sd-suggest">
