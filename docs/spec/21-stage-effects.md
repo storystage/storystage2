@@ -75,7 +75,8 @@ It only darkens. The light it falls from lights nothing, so everything is lit as
 - `Weather`: `clear`, `rain`, `snow`, `embers`, `sparkles`, `bubbles`. One at a time. It replaces 0093's "start snow" and "stop rain": with a state there's nothing left running by mistake.
 - **Details:** `duration`, `animationStyle` and `heaviness` ("how heavy"; 0 to 1; 0.5 unless set). With a duration, one weather thins out as the next comes in. With `duration` 0 at the start of a scene, it's already falling in the first frame.
 - It falls around the camera's view, wherever the camera goes. The ground stops it.
-- **Indoors:** `rain` and `snow` don't fall in the Room backdrop (the owner's choice, 24 Dec 2026, #1242). It has no windows, so with the camera in the room none is seen. From outside, it falls round the room. `sparkles`, `bubbles` and `embers` still appear indoors. Buildings and caves don't stop rain or snow: that's on trial (#1242).
+- **Indoors:** `rain` and `snow` don't fall in the Room backdrop (the owner's choice, 24 Dec 2026, #1242). It has no windows, so with the camera in the room none is seen. From outside, it falls round the room. `sparkles`, `bubbles` and `embers` still appear indoors. Buildings and caves don't stop rain or snow yet: that's on trial, in the next point.
+- **Under a roof, on trial (#1242):** built, and off until the owner decides (`roofs` in `createBabylonStage`; nothing sets it but the tests and the timing page). In each frame with rain or snow, the stage draws a map of the scene from the sky, looking the way rain falls, and leaves out every drop and flake below the first solid thing. So a cave, tent or umbrella is dry inside with the rain still seen beyond it, and it keeps up with what moves. Trees keep it off too: a question for the owner. People and animals don't, to save time, and nor does a thing fainter than half. The map is the same size at `standard` and `low`.
 
 ### 4.3 How they're drawn
 
@@ -176,6 +177,7 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 | Ten characters with all of these: the whole frame | 10.9 ms (6.7 at `low`) |
 | Placed lights | not timed yet; on the page since |
 | Camera looks | not timed yet; on the page since |
+| Rain and snow stopping at roofs (on trial) | not timed yet; on the page since |
 
 **What this doesn't say:** how a long lesson goes, as each scene played live for 2 seconds; or how slower devices do.
 
@@ -188,6 +190,7 @@ Each PR times its effect there, at `standard` and `low`:
 | Particles | 500; 2,000 |
 | Placed lights | 1, 2 and 3; 3 with shadows on |
 | Camera looks | a colour look with dark corners; focus blur |
+| Roofs (on trial) | snow and a set of ten items of 5,744 triangles each, stopping at them and not; the same with everything |
 | All together | the reference scenes, at `low`: 30 frames a second or better |
 
 **Tests for each effect:**

@@ -26,6 +26,8 @@ export interface BabylonStageOptions {
   readonly models?: ModelSource;
   /** True for export: keeps each frame so it can be read back. It costs speed on iPads. */
   readonly offscreen?: boolean;
+  /** On trial (#1242): rain and snow stop at whatever is over them. Off unless asked for. */
+  readonly roofs?: boolean;
   /** WebGPU where the device has it, by default; `webgl2` to be sure of the same pixels everywhere. */
   readonly renderer?: RendererChoice;
   /** `standard` by default. The reference devices use `low` (WP5.6). */
@@ -112,6 +114,7 @@ async function webgpuEngine(
 /** Makes the stage, with the renderer and quality asked for. */
 export async function createBabylonStage(options: BabylonStageOptions): Promise<BabylonStage> {
   const { canvas, models, offscreen = false, renderer = 'auto', quality = 'standard' } = options;
+  const { roofs = false } = options;
   const settings = QUALITY[quality];
   const supported = typeof navigator !== 'undefined' && 'gpu' in navigator;
   let engine: AbstractEngine | null = null;
@@ -137,7 +140,7 @@ export async function createBabylonStage(options: BabylonStageOptions): Promise<
     stencil: false,
   });
   engine.setHardwareScalingLevel(offscreen ? 1 / SUPERSAMPLE : settings.scale);
-  const stage = new BabylonStage(engine, { models, renderer: used, quality, offscreen });
+  const stage = new BabylonStage(engine, { models, renderer: used, quality, offscreen, roofs });
   if (!offscreen && 'addEventListener' in canvas && 'clientWidth' in canvas)
     listenTo(canvas, stage);
   return stage;

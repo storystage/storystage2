@@ -1175,6 +1175,115 @@ async function particleCheck() {
   return { all: [auto.report, webgl2.report], agree: apart(auto.on, webgl2.on) };
 }
 
+/**
+ * The trial of #1242: heavy rain, seen from under a flat roof 8 m square, with rain and snow
+ * stopping at roofs and not. The roof slides away between 1 and 2 seconds.
+ */
+async function roofCheck() {
+  const roof = objectId('roof');
+  const line = { style: 'beginAndEndGently' as const };
+  const rain: StageCommand = {
+    ...line,
+    seq: 0,
+    start: micros(0),
+    duration: micros(0),
+    object: SCENE,
+    kind: 'weather',
+    weather: 'rain',
+    heaviness: 1,
+  };
+  const slide: StageCommand = {
+    ...line,
+    seq: 1,
+    start: micros(1),
+    duration: micros(1),
+    object: roof,
+    kind: 'moveTo',
+    target: { x: 60, y: 3, z: 0 },
+  };
+  const draw = async (
+    renderer: 'auto' | 'webgl2',
+    seconds: number,
+    how: { roofs?: boolean; dry?: boolean; low?: boolean; picture?: boolean; away?: boolean } = {},
+  ) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({
+      canvas,
+      renderer,
+      roofs: how.roofs ?? true,
+      ...(how.low ? { quality: 'low' as const } : { offscreen: true }),
+    });
+    await stage.load({
+      backdrop: BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop,
+      objects: [
+        {
+          id: roof,
+          model: { standIn: 'roof', size: { x: 8, y: 0.2, z: 8 } },
+          class: 'Prop',
+          transform: { ...IDENTITY, position: { x: 0, y: 3, z: 0 } },
+        },
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 1.5, z: -3.5 } } },
+      markers: [],
+      shadows: false,
+    });
+    stage.schedule(how.dry ? [slide] : [rain, slide]);
+    const at = micros(seconds);
+    if (how.away) {
+      stage.seek(micros(3 - seconds));
+      await stage.renderFrame();
+    }
+    stage.seek(at);
+    const frame =
+      how.picture || how.low ? await stage.picture(at, W, H) : await stage.renderFrame();
+    const used = stage.renderer;
+    stage.dispose();
+    return { data: frame.data, used };
+  };
+  type Frame = Awaited<ReturnType<typeof draw>>;
+  /** How many pixels differ by more than a little, and the most any differs. */
+  const apart = (a: Frame, b: Frame) => {
+    let [many, most] = [0, 0];
+    for (let p = 0; p < a.data.length; p += 4) {
+      const by = Math.max(...[0, 1, 2].map((c) => Math.abs(a.data[p + c]! - b.data[p + c]!)));
+      if (by > 4) many++;
+      most = Math.max(most, by);
+    }
+    return { many, most };
+  };
+  const of = async (renderer: 'auto' | 'webgl2') => {
+    const on = await draw(renderer, 0.5);
+    const dry = await draw(renderer, 0.5, { dry: true });
+    const gone = await draw(renderer, 2.5);
+    return {
+      on,
+      report: {
+        used: on.used,
+        through: apart(await draw(renderer, 0.5, { roofs: false }), dry).many,
+        stopped: apart(on, dry).many,
+        gone: apart(gone, await draw(renderer, 2.5, { roofs: false })).most,
+        away: apart(await draw(renderer, 0.5, { away: true }), on).most,
+        picture: apart(await draw(renderer, 0.5, { picture: true }), on).most,
+        low: {
+          through: apart(
+            await draw(renderer, 0.5, { roofs: false, low: true }),
+            await draw(renderer, 0.5, { dry: true, low: true }),
+          ).many,
+          stopped: apart(
+            await draw(renderer, 0.5, { low: true }),
+            await draw(renderer, 0.5, { dry: true, low: true }),
+          ).many,
+        },
+      },
+    };
+  };
+  const auto = await of('auto');
+  const webgl2 = await of('webgl2');
+  return { all: [auto.report, webgl2.report], agree: apart(auto.on, webgl2.on).many };
+}
+
 /** WP26.4: what `streams` splashes and the weather cost a frame, against none, in milliseconds. */
 async function particleCost(frames: number) {
   const canvas = document.createElement('canvas');
@@ -2067,6 +2176,9 @@ interface EffectScene {
   readonly snow?: number;
   /** Camera looks: a colour look with dark corners, or those with focus blur too. */
   readonly looks?: 'colours' | 'focus';
+  /** A set of this many things, by one model's address, and whether they keep the snow off (#1242). */
+  readonly set?: { readonly url: string; readonly count: number };
+  readonly roofs?: boolean;
 }
 
 /**
@@ -2075,7 +2187,17 @@ interface EffectScene {
  * it on the reference devices (spec 21, section 9).
  */
 async function effectCost(
-  { people = 0, item, shadows = false, lights = 0, splashes = 0, snow = 0, looks }: EffectScene,
+  {
+    people = 0,
+    item,
+    shadows = false,
+    lights = 0,
+    splashes = 0,
+    snow = 0,
+    looks,
+    set,
+    roofs = false,
+  }: EffectScene,
   quality: 'low' | 'standard' = 'standard',
   [width, height]: readonly [number, number] = [W, H],
   frames = 30,
@@ -2089,6 +2211,7 @@ async function effectCost(
   document.body.append(canvas);
   const person = backstageId('test/Biped/person');
   const thing = backstageId('test/Prop/item');
+  const scenery = backstageId('test/Prop/scenery');
   const spot = backstageId('test/Prop/spot');
   const lamp = backstageId('test/Prop/lamp');
   const LIGHT = { colour: '#ffd9a0', brightness: 1, reach: 10 };
@@ -2102,11 +2225,12 @@ async function effectCost(
           joints: 'prop-only',
           light: { ...LIGHT, kind: id === spot ? 'spot' : 'point' },
         };
+      if (id === scenery && set) return { url: set.url, joints: 'prop-only' };
       if (id !== thing || !item) return null;
       return { url: item.url, joints: 'prop-only', ...(item.glows ? { glows: true } : {}) };
     },
   };
-  const stage = await createBabylonStage({ canvas, models, renderer, quality });
+  const stage = await createBabylonStage({ canvas, models, renderer, quality, roofs });
   try {
     const ids = Array.from({ length: people }, (_, i) => objectId(`p${i}`));
     const beyond = objectId('beyond');
@@ -2136,6 +2260,15 @@ async function effectCost(
               },
             ]
           : []),
+        ...Array.from({ length: set?.count ?? 0 }, (_, i) => ({
+          id: objectId(`set${i}`),
+          model: scenery,
+          class: 'Prop' as const,
+          transform: {
+            ...IDENTITY,
+            position: { x: ((i % 5) - 2) * 3, y: 0, z: 5 + Math.floor(i / 5) * 3 },
+          },
+        })),
         ...Array.from({ length: lights }, (_, i) => ({
           id: objectId(`light${i}`),
           model: i === 0 ? spot : lamp,
@@ -2299,6 +2432,7 @@ Object.assign(window, {
     glowCheck,
     shadowCheck,
     particleCheck,
+    roofCheck,
     lampCheck,
     particleCost,
     jointPictureCheck,

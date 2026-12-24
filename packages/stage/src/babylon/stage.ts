@@ -93,7 +93,7 @@ import { inOrder } from '../missing.ts';
 import { add, mul, rotate, scale, sub, v } from '../math.ts';
 import { checkPictureSize } from '../picture.ts';
 import { LAMP_BOX, PLAIN_LIGHT, isLight } from '../lamps.ts';
-import { Timeline, standInBox, standInShape, type Touching } from '../timeline.ts';
+import { ACTORS, Timeline, standInBox, standInShape, type Touching } from '../timeline.ts';
 import { humanoidsFor } from '../humanoid/library.ts';
 import { backdropItems, buildBackdrop, loadBackdropParts, type ShowSky } from './backdrop.ts';
 import { EditView, type EditDrawing } from './edit-view.ts';
@@ -137,6 +137,8 @@ export interface BabylonStageParts {
   readonly quality?: Quality;
   /** Drawing an export, frame by frame: a crossfade's old scene always moves. */
   readonly offscreen?: boolean;
+  /** On trial (#1242): rain and snow stop at whatever is over them. */
+  readonly roofs?: boolean;
 }
 
 /** How much the scene asks of the device, against Backstage's scene budget (WP3.9). */
@@ -235,6 +237,9 @@ export class BabylonStage implements EditableStage {
   /** The scene before, fading out over this one (WP8.3). */
   private leaving: Leaving | null = null;
   private readonly offscreen: boolean;
+  private readonly roofs: boolean;
+  /** What can keep rain and snow off, while that's on trial. */
+  private overhead: readonly Caster[] = [];
   /** Each object's shape as placed, so a load that changes only places can keep the scene. */
   private shapes = new Map<ObjectId, PlacedModel['shape']>();
   private placedAs = '';
@@ -267,8 +272,10 @@ export class BabylonStage implements EditableStage {
       renderer = 'webgl2',
       quality = 'standard',
       offscreen = false,
+      roofs = false,
     }: BabylonStageParts = {},
   ) {
+    this.roofs = roofs;
     this.offscreen = offscreen;
     this.engine = engine;
     this.models = models;
@@ -414,6 +421,10 @@ export class BabylonStage implements EditableStage {
         setup.shadows === false
           ? null
           : castShadows(scene, objects, drawn, backdrop.ground !== null);
+      const acting = new Set(
+        setup.objects.filter((o) => ACTORS.includes(o.class)).map((o) => o.id),
+      );
+      this.overhead = this.roofs ? castersOf(objects).filter((c) => !acting.has(c.object)) : [];
       this.shapes = new Map([...objects].map(([id, { shape }]) => [id, shape]));
       this.placedAs = placedAs;
       // The scene view's camera and drawing belonged to the scene before.
@@ -508,6 +519,7 @@ export class BabylonStage implements EditableStage {
         this.scene,
         this.offscreen ? 'standard' : this.quality,
         this.glow,
+        this.overhead,
       );
     if (this.scene && this.camera && this.timeline.hasFilmLooks()) {
       const { antialias } = QUALITY[this.quality];
@@ -1700,6 +1712,17 @@ interface Leaving extends Showing {
   readonly layer: Layer;
 }
 
+const lit = (mesh: AbstractMesh) =>
+  mesh.material instanceof StandardMaterial && !mesh.material.disableLighting;
+
+const castersOf = (objects: ReadonlyMap<ObjectId, PlacedModel>): readonly Caster[] =>
+  [...objects].flatMap(([id, { view, shape, glows }]): Caster[] => {
+    if (glows || shape.light) return [];
+    const { box } = view;
+    const reach = shape.joints.length ? grown(box) : box;
+    return [{ object: id, meshes: view.meshes.filter(lit), box, reach }];
+  });
+
 /**
  * The scene's shadows: every object casts one but a glowing item or a placed light, which are
  * lights themselves, and a stand-in's label. They fall on every object, the ground, and a room's walls and ceiling. A room
@@ -1711,14 +1734,7 @@ function castShadows(
   quality: Quality,
   ground: boolean,
 ): Shadows | null {
-  const lit = (mesh: AbstractMesh) =>
-    mesh.material instanceof StandardMaterial && !mesh.material.disableLighting;
-  const casters = [...objects].flatMap(([id, { view, shape, glows }]): Caster[] => {
-    if (glows || shape.light) return [];
-    const { box } = view;
-    const reach = shape.joints.length ? grown(box) : box;
-    return [{ object: id, meshes: view.meshes.filter(lit), box, reach }];
-  });
+  const casters = castersOf(objects);
   if (casters.length === 0) return null;
   if (quality === 'low') return ground ? new SoftPatches(scene, casters, SHADOW) : null;
   const glowing = new Set([...objects.values()].flatMap((o) => (o.glows ? o.view.meshes : [])));
