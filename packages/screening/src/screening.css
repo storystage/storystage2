@@ -237,11 +237,26 @@
 .sr-main {
   min-width: 0;
   overflow-y: auto;
+  /* What the keyboard moves to scrolls clear of the bar below. */
+  scroll-padding-top: 76px;
 }
-/* Export film's bar: the rough cut's own sides, so the button lines up with the player. */
+/* Export film, Undo and Redo: the rough cut's own sides, so the button lines up with the player.
+   It stays at the top, so Undo is in reach from the credits, below the player. */
 .sr-tab-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
-  padding: 14px 16px 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 14px 16px 8px;
+  background: var(--ss-surface);
+}
+.sr-history {
+  display: flex;
+  flex: none;
+  gap: 4px;
 }
 .sr-side {
   --ss-surface: var(--ss-panel-1);

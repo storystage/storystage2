@@ -53,6 +53,7 @@ import { makeStage, hiddenCanvas, type ShownStage, type StageMaker } from '../st
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { decodeForExport } from './decodeSound.ts';
 import type { ExportSlot } from './exportSlot.ts';
+import { HistoryButtons, useHistory } from '../history.tsx';
 import { screenSignals } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
@@ -415,6 +416,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
   // Check the whole film (WP11c, spec 08 section 9.1), on the studio's one check run: a hidden
   // stage for the run, results saved with `annotate` (no undo step), and Keep as an undo step.
   const readOnly = studio.readOnly !== null;
+  // Undo and Redo (07-ux 6.8), for the credits and the retake notes changed here.
+  const [undone, setUndone] = useState('');
+  const history = useHistory(studio, setUndone, active);
   const check = useCheckRun({ studio, models, makeStage: make, startWorker });
   const checking = check.running && { done: check.running.done, total: check.running.total };
   const checkFailed = check.failed;
@@ -457,6 +461,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
           <Button variant="primary" icon="movie" onPress={() => setExportOpen(true)}>
             {words.t('screening.export')}
           </Button>
+          <span className="sr-history" role="group" aria-label={words.t('history.label')}>
+            <HistoryButtons history={history} />
+          </span>
+          <span role="status" className="ss-visually-hidden">
+            {undone}
+          </span>
         </div>
         <ExportDialog
           isOpen={exportOpen}
