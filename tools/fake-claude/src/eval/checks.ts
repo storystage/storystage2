@@ -226,9 +226,23 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
           ? String(o.paint ?? '').toLowerCase() === String(want).toLowerCase()
           : name === 'opacity'
             ? o.opacity === Number(want)
-            : false,
+            : // A light's own values (spec 21 section 5).
+              name === 'colour'
+              ? String(o.light?.colour ?? '').toLowerCase() === String(want).toLowerCase()
+              : name === 'brightness' || name === 'reach'
+                ? o.light?.[name] === Number(want)
+                : false,
       );
       return result(has);
+    }
+    case 'rides_on': {
+      // A new object of that class rides on an object of the other: a light on a lantern.
+      const objects = objectsOf(after, scene);
+      const classOf = (id: unknown) => objects.find((o) => o.id === id)?.class;
+      const riding = added(run).filter(
+        (o) => o.class === check.class && o.vehicle && classOf(o.vehicle) === check.on,
+      );
+      return result(riding.length > 0, `${riding.length} riding`);
     }
     case 'method_has_call': {
       // The block may be a list, any of which will do.

@@ -1,0 +1,27 @@
+{
+  "title": "Lamp",
+  "backdrop": "grass",
+  "objects": [
+    {
+      "name": "penguin",
+      "class": "Flyer",
+      "item": "example/Flyer/penguin",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "name": "lamp",
+      "class": "Light",
+      "item": "example/Light/lamplight",
+      "position": {
+        "x": 1,
+        "y": 2,
+        "z": 1
+      }
+    }
+  ],
+  "program": []
+}
