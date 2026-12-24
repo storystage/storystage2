@@ -6,7 +6,7 @@ Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
 24 December 2026. Five blocks, a detail and a value type added, so a minor version. The owner's choices of 22 and 23 December for camera looks. All five are the `Camera`'s, and change the finished picture but not its titles or captions.
 
-- `focusOn(target)`, "focus on the cat": the target stays sharp, and what's nearer and further blurs. It follows the target, and doesn't turn the camera. All of an object is sharp; a joint or a marker is sharp for about 30 cm round it. `blur` ("how blurry") goes from 0 to 1; 0.5 unless set.
+- `focusOn(target)`, "focus on the cat": the target stays sharp, and what's nearer and further blurs. It follows the target, and doesn't turn the camera. All of an object is sharp; a joint or a marker is sharp for about 30 cm round it. `blur` ("how blurry the rest is") goes from 0 to 1; 0.5 unless set.
 - `focusOnEverything()`, "focus on everything", ends the blur.
 - `setColorLook(look)`, "change the film colours to sepia": a `ColorLook`, which is `natural`, `blackAndWhite`, `sepia`, `night`, `warm` or `cool`.
 - `setDarkCorners(amount)`, "change the dark corners to 0.5", and `setSunFlare(amount)`, "change the sun flare to 0.5", from 0 to 1. The flare always shines from the picture's top left.

@@ -194,7 +194,7 @@
   "detail.effectSize": "how big",
   "detail.effectColor": "colour",
   "detail.heaviness": "how heavy",
-  "detail.blur": "how blurry",
+  "detail.blur": "how blurry the rest is",
   "detail.alongAxisOffset": "gap",
   "detail.upAsSeenBy": "which way is up",
   "detail.isVolumePreserved": "keep the same volume",

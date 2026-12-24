@@ -373,7 +373,8 @@ const CAMERA_CASES: Readonly<Record<string, Case>> = {
   focusOnEverything: { check: (s) => expect(looks(s).focus()).toBeNull() },
   setColorLook: {
     args: { look: choice('ColorLook', 'blackAndWhite') },
-    check: (s) => expect(looks(s).film().colours).not.toEqual(filmColours([])),
+    check: (s) =>
+      expect(looks(s).film().colours).toEqual(filmColours([{ look: 'blackAndWhite', amount: 1 }])),
   },
   setDarkCorners: { args: { amount: 0.4 }, check: (s) => close(looks(s).film().darkCorners, 0.4) },
   setSunFlare: { args: { amount: 0.6 }, check: (s) => close(looks(s).film().sunFlare, 0.6) },

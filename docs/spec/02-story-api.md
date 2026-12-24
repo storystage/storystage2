@@ -249,7 +249,7 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 | `effectSize` | `Number` | `1` | positive | how big |
 | `effectColor` | `Color` | the effect’s own | — | colour |
 | `heaviness` | `Number` | `0.5` | portion | how heavy |
-| `blur` | `Number` | `0.5` | portion | how blurry |
+| `blur` | `Number` | `0.5` | portion | how blurry the rest is |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /catalog:details -->

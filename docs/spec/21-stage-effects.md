@@ -121,7 +121,7 @@ Blocks on the camera, each with `duration` and `animationStyle`:
 
 | Block | On screen | What it does |
 |---|---|---|
-| `focusOn(target)` | focus on {target} | Keeps the target sharp and blurs what is nearer and farther. Detail `blur` ("how blurry"), 0 to 1 (0.5 unless set). It follows the target, and doesn't turn the camera: its tip says so, as "look at" and "point at" sit near it |
+| `focusOn(target)` | focus on {target} | Keeps the target sharp and blurs what is nearer and farther. Detail `blur` ("how blurry the rest is"), 0 to 1 (0.5 unless set). It follows the target, and doesn't turn the camera: its tip says so, as "look at" and "point at" sit near it |
 | `focusOnEverything()` | focus on everything | Ends the blur |
 | `setColorLook(look)` | change the film colours to {look} | `ColorLook`: `natural`, `blackAndWhite`, `sepia`, `night`, `warm`, `cool` |
 | `setDarkCorners(amount)` | change the dark corners to {amount} | 0 to 1 |

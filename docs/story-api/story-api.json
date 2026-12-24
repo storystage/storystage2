@@ -1372,7 +1372,7 @@
       "type": "Number",
       "default": 0.5,
       "range": "portion",
-      "words": "how blurry"
+      "words": "how blurry the rest is"
     },
     {
       "name": "setOfVisuals",
