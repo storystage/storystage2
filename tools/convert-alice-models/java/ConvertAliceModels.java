@@ -18,7 +18,9 @@
  * It writes <folder>/<Folder>/<Name>/<Name>_<VARIANT>.glb for every texture variant and
  * <folder>/conversion-report.json. Variants drawn from The Sims 2's art are never converted
  * (licence audit, WP17.7). With --list it only lists every model and variant, marking Sims 2 art,
- * for the licence audit. Which models may be published is decided by the licence audit (3.1).
+ * for the licence audit. With --sides it converts nothing and writes <folder>/both-sides.json: the
+ * looks Alice draws from both sides (`cullBackfaces` off on every mesh), as its exporter leaves
+ * that out of a .glb: `src/both-sides.json`. It stops at a look that has only some meshes so. Which models may be published is decided by the licence audit (3.1).
  */
 
 import edu.cmu.cs.dennisc.java.util.zip.DataSource;
@@ -60,6 +62,8 @@ public class ConvertAliceModels {
     out.mkdirs();
     // --list: list every model and variant, marking Sims 2 art, without converting anything.
     boolean listOnly = opts.containsKey("list");
+    boolean sidesOnly = opts.containsKey("sides");
+    List<String> sides = new ArrayList<>();
     Set<String> only = new TreeSet<>();
     if (opts.containsKey("only")) only.addAll(Arrays.asList(opts.get("only").split(",")));
 
@@ -109,6 +113,16 @@ public class ConvertAliceModels {
           JointedModelResource resource = (JointedModelResource) v;
           SkeletonVisual sv = (SkeletonVisual) ImplementationAndVisualType.ALICE.getFactory(resource).createVisualData().getSgVisuals()[0];
           nameMeshesUniquely(sv);
+          if (sidesOnly) {
+            long both = meshesOf(sv).stream().filter((mesh) -> !mesh.cullBackfaces.getValue()).count();
+            if (both == 0) continue;
+            if (both < meshesOf(sv).size()) {
+              System.err.println(key + "/" + variant + " has only some meshes drawn from both sides");
+              System.exit(1);
+            }
+            sides.add(quote(key + "/" + variant));
+            continue;
+          }
           File dir = new File(out, folder + File.separator + name);
           dir.mkdirs();
           String base = name + "_" + variant;
@@ -130,6 +144,12 @@ public class ConvertAliceModels {
         }
       }
     }
+    if (sidesOnly) {
+      Collections.sort(sides);
+      Files.writeString(new File(out, "both-sides.json").toPath(), "[\n  " + String.join(",\n  ", sides) + "\n]\n", StandardCharsets.UTF_8);
+      System.out.println(sides.size() + " looks are drawn from both sides");
+      return;
+    }
     String json = "{\n  \"tool\": \"tools/convert-alice-models/java/ConvertAliceModels.java\",\n  \"alice\": " + quote(String.valueOf(System.getProperty("org.alice.ide.rootDirectory"))) + ",\n  \"models\": [\n    " + String.join(",\n    ", report) + "\n  ]\n}\n";
     Files.writeString(new File(out, "conversion-report.json").toPath(), json, StandardCharsets.UTF_8);
     System.out.println(converted + " variants converted; report in " + new File(out, "conversion-report.json"));
@@ -142,14 +162,18 @@ public class ConvertAliceModels {
   private static void nameMeshesUniquely(SkeletonVisual sv) {
     Set<String> seen = new HashSet<>();
     int n = 0;
-    List<Mesh> meshes = new ArrayList<>();
-    for (Geometry g : sv.geometries.getValue()) if (g instanceof Mesh) meshes.add((Mesh) g);
-    meshes.addAll(Arrays.asList(sv.weightedMeshes.getValue()));
-    for (Mesh m : meshes) {
+    for (Mesh m : meshesOf(sv)) {
       String name = m.getName();
       while (name == null || name.isEmpty() || !seen.add(name)) name = "mesh" + n++;
       m.setName(name);
     }
+  }
+
+  private static List<Mesh> meshesOf(SkeletonVisual sv) {
+    List<Mesh> meshes = new ArrayList<>();
+    for (Geometry g : sv.geometries.getValue()) if (g instanceof Mesh) meshes.add((Mesh) g);
+    meshes.addAll(Arrays.asList(sv.weightedMeshes.getValue()));
+    return meshes;
   }
 
   /** A variant whose resource type is SIMS2 uses The Sims 2's art. */

@@ -27,6 +27,7 @@ const makers = (await json(join(import.meta.dirname, 'makers.json'))) as Record<
   string,
   [string, string]
 >;
+const bothSides = new Set((await json(join(import.meta.dirname, 'both-sides.json'))) as string[]);
 const taken = new Set<string>();
 for (const file of await readdir(join(to, 'sources'))) {
   if (!file.endsWith('.json') || file === 'alice.json') continue;
@@ -36,7 +37,7 @@ for (const file of await readdir(join(to, 'sources'))) {
   for (const i of list.items) taken.add(`${i.section}/${i.displayName.trim().toLowerCase()}`);
 }
 
-const { items, files, held } = planShipped(models, makers, taken);
+const { items, files, held } = planShipped(models, makers, taken, bothSides);
 await writeFile(
   join(to, 'sources/alice.json'),
   `${JSON.stringify({ source: 'alice', items }, null, 2)}\n`,
