@@ -244,17 +244,31 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     expect(turn).toContain('<storyboard_data>');
   });
 
-  it("never sends the film's credits, in any mode (spec 04, section 2.6; S2's 11.8, D's privacy notice)", async () => {
+  it("never sends the film's credits or a model's maker, in any mode (spec 04, section 2.6; S2's 11.8, D's privacy notice)", async () => {
     // Learners type real names into a film's credits (the Screening room, 11.8), saved in the
-    // manifest. The Prompter sends only the running order and the imported models from it.
+    // manifest, and an imported model's credit can name a pupil who made it (an Alice Player
+    // file names each model's maker). The Prompter sends only the running order and, of each
+    // imported model, its id, name, section, class, description and joints.
     const example = exampleProduction();
+    const maker = 'Ottoline Pembertwist';
+    const robot = {
+      id: 'class/Biped/robot',
+      section: 'cast',
+      class: 'Biped',
+      displayName: 'Robot',
+      themes: [],
+      files: { model: 'robot.glb', thumbnail: 'robot.webp' },
+      licence: 'own-work',
+      credit: `Robot by ${maker} (own work)`,
+      source: { url: 'https://example.org/ottoline-pembertwist/robot' },
+    };
     const credits = {
       above: [{ heading: 'Directed by', names: ['Zebedee Quillfeather'] }],
       below: [{ heading: 'Voices', names: ['Marigold Thistlewood', 'Ptolemy Fairweather'] }],
     };
     const production = {
       ...example,
-      manifest: { ...example.manifest, credits },
+      manifest: { ...example.manifest, credits, models: [{ folder: 'robot', item: robot }] },
     } as unknown as Production;
     const { panel, transport } = setUp(
       [say('Yes.'), say('What happens next?'), say('A scene is a part of a film.')],
@@ -276,8 +290,11 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     for (const name of [...credits.above, ...credits.below].flatMap((c) => c.names))
       expect(sent).not.toContain(name);
     expect(sent).not.toContain('Directed by');
-    // The production itself went: the names were in it, and only they were left out.
+    expect(sent).not.toContain('Pembertwist');
+    expect(sent).not.toContain('example.org');
+    // The production itself went, the imported robot with it: only the names were left out.
     expect(sent).toContain('<production_data>');
+    expect(sent).toContain('class/Biped/robot');
   });
 
   it("sends Backstage's lines for the request where models are placed, and none to the coach (2.7)", async () => {
