@@ -28,7 +28,10 @@ function setup(over: Partial<ExportDialogProps> = {}) {
   const p = exampleProduction();
   const production: Production = {
     ...p,
-    manifest: { ...p.manifest, credits: { names: ['Ana', 'Sam'] } },
+    manifest: {
+      ...p.manifest,
+      ownCredits: { above: [{ heading: 'Story and code', names: ['Ana', 'Sam'] }], below: [] },
+    },
   };
   const props: ExportDialogProps = {
     isOpen: true,

@@ -56,11 +56,11 @@ It returns `ok`, `migrated` (with the `original` bytes to keep), `readOnly` (wit
 - Microphone audio, other than lines the learner chose to record.
 - Usage figures, logs and policy settings, which belong to the device or the class.
 
-A production gets shared between pupils and schools, so anything in it should be treated as public. The learner's own words (the script, captions and names they typed) are the only personal content it should hold. That includes `manifest.credits.names` (format 1.1.0): the names learners chose to put in the end credits (WP11.4), in their own words, which may be first names, initials or nothing. Nothing fills them in from the class list.
+A production gets shared between pupils and schools, so anything in it should be treated as public. The learner's own words (the script, captions and names they typed) are the only personal content it should hold. That includes `manifest.ownCredits` (format 1.16.0): the headings and names learners add to the end credits (WP11.8), above and below StoryStage's own lines, in their own words. The names may be first names, initials or nothing. Nothing fills them in from the class list. The lines StoryStage must show (each model's credit and licence, and so on) are never saved here: they're worked out from the film each time.
 
 ### 1.2 Versions
 
-`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.15.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
+`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.16.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
 
 - **Semantic versions.** A patch changes no meaning, a minor adds something an older reader can skip, a major changes something it can't.
 - **Migrating keeps the original.** The original file stays beside the migrated one, unchanged, in the pupil's folder, until the learner deletes it (decision 0065: `openProduction` hands it back as `original`, and the first save keeps it with `PupilFolder.keepOriginal`).
@@ -74,6 +74,7 @@ A reader takes the older-is-migrated, newer-is-read-only decision on `formatVers
 
 **What each version added** (newest first; the details are in the changelog):
 
+- **1.16.0** (24 Dec 2026, the owner's choice of that day, with S2 and S5): **learners head their own credits** (WP11.8). `manifest.ownCredits` is optional, `{ above, below }`, each a list of `{ heading, names }`, for what goes above and below StoryStage's own lines. Limits: 20 headings in each place, 40 characters for a heading or a name, and 100 names in the film (`TEXT_LIMITS`). Empty text is allowed, for a line still being typed. It replaces `manifest.credits.names`, which the migration puts above, under "Story and code". It has a new name because an older build would refuse a `credits` without `names`; it skips a field it doesn't know, and opens the film to look at.
 - **1.15.0** (24 Dec 2026, with S6): it marks Story API 0.17.0's blocks, the camera looks, so an older build opens a film with them to look at, not to edit. The migration changes nothing else.
 - **1.14.0** (23 Dec 2026, with S3, S5 and S6): **lights a learner places** (spec 21 section 5): the class `Light`, and `light` on an object in the set-up, for a light's own colour, brightness, reach and cone where they differ from its Backstage item's. It also marks Story API 0.16.0's blocks. A build before it can't open a film with a light. The migration changes nothing else.
 - **1.13.0** (23 Dec 2026, with S6): it marks the blocks of Story API 0.15.0, `makeEffect` and `setWeather` (spec 21 section 8), so a build without them opens the film to look at, not to edit. The migration changes nothing else.

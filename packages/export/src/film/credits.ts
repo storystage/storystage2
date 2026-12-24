@@ -14,7 +14,7 @@ import {
   type Section,
   type ShelfSound,
 } from '@storystage/backstage';
-import type { Production, SoundClip, SoundRef } from '@storystage/production';
+import type { CreditSection, Production, SoundClip, SoundRef } from '@storystage/production';
 import { musicOf } from '@storystage/sound';
 import type { BackstageId } from '@storystage/story-api';
 import { soundUses } from '@storystage/story-api/editing';
@@ -226,6 +226,14 @@ function soundLines(
     .sort((a, b) => a.text.localeCompare(b.text, 'en'));
 }
 
+/** The learners' own headings and names, as they wrote them, without what's still blank. */
+function ownBlocks(sections: readonly CreditSection[]): CreditBlock[] {
+  return sections.flatMap((s) => {
+    const lines = s.names.flatMap((n) => (n.trim() === '' ? [] : [{ text: n.trim() }]));
+    return lines.length === 0 ? [] : [{ heading: s.heading.trim() || null, lines }];
+  });
+}
+
 /**
  * The film's credits. `find` looks up a shipped model's Backstage record; a model the class
  * imported comes from the production's own file. A model neither knows is left out.
@@ -245,11 +253,8 @@ export function filmCredits(
   }
 
   const blocks: CreditBlock[] = [];
-  const story = (production.manifest.credits?.names ?? [])
-    .map((n) => n.trim())
-    .filter((n) => n !== '');
-  if (story.length > 0)
-    blocks.push({ heading: heading('story'), lines: story.map((text) => ({ text })) });
+  const own = production.manifest.ownCredits;
+  blocks.push(...ownBlocks(own?.above ?? []));
   for (const section of creditsBySection([...items.values()]))
     blocks.push({ heading: heading(section.section), lines: grouped(section.lines, items) });
   for (const h of ['music', 'effects'] as const) {
@@ -267,6 +272,7 @@ export function filmCredits(
   }
   if (notices.size > 0)
     blocks.push({ heading: heading('notices'), lines: [...notices].map((text) => ({ text })) });
+  blocks.push(...ownBlocks(own?.below ?? []));
   blocks.push({ heading: null, lines: [{ text: MADE_WITH }] });
   return blocks;
 }

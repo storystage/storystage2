@@ -247,6 +247,7 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
       '1.12.0',
       '1.13.0',
       '1.14.0',
+      '1.15.0',
     ]) {
       const older = changed('manifest.json', (m) => ({ ...m, formatVersion: version }));
       expect(openProduction(older)).toMatchObject({ status: 'migrated', original: older });
@@ -260,26 +261,59 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
       formatVersion: '1.0.0',
       credits: { names: ['Sam'] },
     }));
-    expect(openProduction(old).status).toBe('migrated');
+    const opened = openProduction(old);
+    expect(opened.status).toBe('migrated');
+    if (opened.status === 'broken') return;
+    expect(opened.production.manifest.ownCredits?.above).toEqual([
+      { heading: 'Story and code', names: ['Sam'] },
+    ]);
+  });
+
+  it('puts the credit names of a film before 1.16.0 under a heading, as it showed them', () => {
+    const from = (credits: unknown) =>
+      openProduction(changed('manifest.json', (m) => ({ ...m, formatVersion: '1.15.0', credits })));
+    const opened = from({ names: ['Ana', 'Sam'] });
+    if (opened.status === 'broken') throw new Error(opened.problems.join(' / '));
+    expect(opened.production.manifest).toEqual({
+      ...p.manifest,
+      ownCredits: { above: [{ heading: 'Story and code', names: ['Ana', 'Sam'] }], below: [] },
+    });
+    // No names, no heading.
+    const none = from({ names: [] });
+    if (none.status === 'broken') throw new Error(none.problems.join(' / '));
+    expect(none.production.manifest).toEqual(p.manifest);
+    expect(from({ names: 'Sam' }).status).toBe('broken');
+  });
+
+  it('opens a film with headed credits to look at in a build before 1.16.0', () => {
+    const headed = {
+      ...p,
+      manifest: {
+        ...p.manifest,
+        ownCredits: { above: [], below: [{ heading: 'Thank you', names: ['Class 5'] }] },
+      },
+    };
+    const saved = saveProduction(headed);
+    expect(openProduction(saved, { formatVersion: '1.15.0' }).status).toBe('readOnly');
   });
 
   it('migrates step by step, and refuses a version with no step', () => {
     const migrations = {
-      '1.15.0': { to: '1.16.0', manifest: (m: object) => m },
-      '1.16.0': { to: '2.0.0', manifest: (m: object) => ({ ...m, title: 'Moved on' }) },
+      '1.16.0': { to: '1.17.0', manifest: (m: object) => m },
+      '1.17.0': { to: '2.0.0', manifest: (m: object) => ({ ...m, title: 'Moved on' }) },
     };
     const opened = openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations });
     expect(opened.status).toBe('migrated');
     if (opened.status === 'broken') return;
     expect(opened.production.manifest).toMatchObject({ formatVersion: '2.0.0', title: 'Moved on' });
-    const stuck = { '1.15.0': { to: '1.15.0', manifest: (m: object) => m } };
+    const stuck = { '1.16.0': { to: '1.16.0', manifest: (m: object) => m } };
     expect(
       openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations: stuck }),
     ).toMatchObject({ status: 'broken' });
-    const gap = { '1.15.0': { to: '1.16.0', manifest: (m: object) => m } };
+    const gap = { '1.16.0': { to: '1.17.0', manifest: (m: object) => m } };
     expect(
       openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations: gap }),
-    ).toMatchObject({ status: 'broken', problems: ['Nothing migrates format 1.16.0 to 2.0.0.'] });
+    ).toMatchObject({ status: 'broken', problems: ['Nothing migrates format 1.17.0 to 2.0.0.'] });
   });
 
   it('keeps a scene’s shadows off (format 1.12.0), and an older film’s on', () => {
@@ -386,10 +420,20 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
     brokenWith(withSize('big'), /size: should be an object/);
   });
 
-  it('carries credit names and retake notes (format 1.1.0), and refuses them misshapen', () => {
+  it('carries retake notes (1.1.0) and the learners’ credits (1.16.0), and refuses them misshapen', () => {
     const withExtras: Production = {
       ...p,
-      manifest: { ...p.manifest, credits: { names: ['Sam', 'Priya K.'] } },
+      manifest: {
+        ...p.manifest,
+        ownCredits: {
+          above: [
+            { heading: 'Voices', names: ['Sam', 'Priya K.'] },
+            // Still being typed: the film keeps it, the roll leaves it out.
+            { heading: '', names: [''] },
+          ],
+          below: [{ heading: 'Thank you', names: [] }],
+        },
+      },
       storyboard: {
         ...p.storyboard,
         cards: p.storyboard.cards.map((c, i) =>
@@ -401,14 +445,6 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
     if (opened.status === 'broken') throw new Error(opened.problems.join(' / '));
     expect(opened.status).toBe('ok');
     expect(opened.production).toEqual(withExtras);
-    brokenWith(
-      changed('manifest.json', (m) => ({ ...m, credits: { names: 'Sam' } })),
-      /credits.names: should be a list/,
-    );
-    brokenWith(
-      changed('manifest.json', (m) => ({ ...m, credits: { names: [], roles: [] } })),
-      /unknown field roles/,
-    );
     brokenWith(
       changed('storyboard.json', (b) => ({
         ...b,
@@ -423,13 +459,27 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
       })),
       /retakeNotes: should be at most 200 characters/,
     );
+    const credits = (above: unknown, below: unknown = [], more: object = {}) =>
+      changed('manifest.json', (m) => ({ ...m, ownCredits: { above, below, ...more } }));
+    const headed = (names: unknown, heading: unknown = 'Voices') => ({ heading, names });
+    const sams = (count: number) => headed(Array(count).fill('Sam'));
+    brokenWith(credits('Sam'), /ownCredits\.above: should be a list/);
     brokenWith(
-      changed('manifest.json', (m) => ({ ...m, credits: { names: ['y'.repeat(41)] } })),
-      /credits\.names\[0\]: should be at most 40 characters/,
+      changed('manifest.json', (m) => ({ ...m, ownCredits: { above: [] } })),
+      /ownCredits: is missing below/,
     );
+    brokenWith(credits([], [], { middle: [] }), /unknown field middle/);
+    brokenWith(credits([headed('Sam')]), /above\[0\]\.names: should be a list/);
+    brokenWith(credits([{ ...sams(1), role: 'Owl' }]), /unknown field role/);
+    brokenWith(credits([headed([], 'x'.repeat(41))]), /heading: should be at most 40 characters/);
+    brokenWith(credits([], [headed(['y'.repeat(41)])]), /names\[0\]: should be at most 40/);
+    brokenWith(credits(Array(21).fill(sams(0))), /should hold at most 20 headings/);
+    brokenWith(credits([sams(60)], [sams(41)]), /should hold at most 100 names/);
+    expect(openProduction(credits([sams(60)], [sams(40)])).status).toBe('ok');
+    // The field before 1.16.0 isn't this version's.
     brokenWith(
-      changed('manifest.json', (m) => ({ ...m, credits: { names: Array(41).fill('Sam') } })),
-      /should hold at most 40 names/,
+      changed('manifest.json', (m) => ({ ...m, credits: { names: ['Sam'] } })),
+      /unknown field credits/,
     );
   });
 
