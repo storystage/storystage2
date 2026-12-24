@@ -10,8 +10,10 @@
  */
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { sharpDecoder } from '../../backstage-sources/src/sharp-encoder.ts';
 import type { FinishedModel } from './finish.ts';
 import { NEW_ART, refuseOldArt, repaint } from './repaint.ts';
+import { settleSeeThrough } from './see-through.ts';
 import { turnGlb } from './turn.ts';
 import { planShipped } from './shipped.ts';
 
@@ -56,7 +58,8 @@ for (const [generated, file] of files) {
     ? await repaint(glb, await readFile(join(to, 'originals/alice', picture)))
     : glb;
   const turn = turns.get(generated);
-  const out = turn ? await turnGlb(painted, turn) : painted;
+  const settled = await settleSeeThrough(painted, sharpDecoder);
+  const out = turn ? await turnGlb(settled, turn) : settled;
   await refuseOldArt(generated, out);
   await writeFile(path, out);
 }
