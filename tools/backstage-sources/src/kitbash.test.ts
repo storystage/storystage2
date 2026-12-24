@@ -7,10 +7,14 @@ import {
   applyKitbash,
   kitbashProblems,
   recolour,
+  shapeGeometry,
   type Cell,
   type Kitbash,
+  type KitbashShape,
 } from './kitbash.ts';
 import { validateSources } from './sources.ts';
+
+type Vec = [number, number, number];
 
 const io = new WebIO().registerExtensions(ALL_EXTENSIONS);
 const W = 64;
@@ -393,6 +397,41 @@ describe('applyKitbash', () => {
     ).toEqual([-0.9, 1.45, 0]);
     expect(copy.getAttribute('JOINTS_0')!.getElement(0, [] as number[])).toEqual([1, 0, 0, 0]);
     expect(original.getAttribute('JOINTS_0')!.getElement(0, [] as number[])).toEqual([2, 0, 0, 0]);
+  });
+
+  it('winds every added shape to be seen from outside, and an open one from inside too', async () => {
+    const shape = { name: 's', joint: 'head', at: [0, 0, 0], radius: 0.5, cell: [0, 0] } as const;
+    const bent = { points: [[0, 0, 0], [0, 1, 0], [1, 1.5, 0]] } as const; // prettier-ignore
+    const shapes: KitbashShape[] = [
+      { ...shape, shape: 'cap' },
+      { ...shape, shape: 'tube', height: 1, top: 0.2 },
+      { ...shape, shape: 'tube', height: 1, closed: true },
+      { ...shape, shape: 'ring', thickness: 0.1 },
+      { ...shape, shape: 'snake', length: 1, radius: 0.1 },
+      { ...shape, shape: 'path', radius: 0.05, ...bent },
+      { ...shape, shape: 'cap', bands: [[0, 0], [1, 0]], stripes: 4 }, // prettier-ignore
+    ];
+    for (const s of shapes) {
+      const g = shapeGeometry(s);
+      const v = (from: number[], i: number) => from.slice(i * 3, i * 3 + 3) as Vec;
+      for (let k = 0; k < g.idx.length; k += 3) {
+        const [a, b, c] = [g.idx[k]!, g.idx[k + 1]!, g.idx[k + 2]!];
+        const [p, q, r] = [v(g.pos, a), v(g.pos, b), v(g.pos, c)];
+        const [u, w] = [q, r].map((x) => x.map((y, i) => y - p[i]!)) as [Vec, Vec];
+        const face = [
+          u[1] * w[2] - u[2] * w[1],
+          u[2] * w[0] - u[0] * w[2],
+          u[0] * w[1] - u[1] * w[0],
+        ];
+        const out = [0, 1, 2].map((i) => v(g.nor, a)[i]! + v(g.nor, b)[i]! + v(g.nor, c)[i]!);
+        const along = face.reduce((sum, x, i) => sum + x * out[i]!, 0);
+        expect(along, `${s.shape}, triangle ${k / 3}`).toBeGreaterThan(-1e-9);
+      }
+    }
+    const doc = await bake({ add: [shapes[0]!, { ...shapes[2]!, name: 'closed' }] });
+    const sides = (name: string) =>
+      node(doc, name)!.getMesh()!.listPrimitives()[0]!.getMaterial()!.getDoubleSided();
+    expect([sides('s'), sides('closed')]).toEqual([true, false]);
   });
 
   it('brings parts from another file: skinned ones bound to this skeleton, hats hung on its joint', async () => {
