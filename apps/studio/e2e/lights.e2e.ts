@@ -59,7 +59,7 @@ test('a spotlight is added, aimed and coloured, each change one step to undo', a
   await expect(box('y (m)')).toHaveValue('2');
   await expect(box('Tilt (° down)')).toHaveValue('45');
   await expect(box('Reach (m)')).toHaveValue('8');
-  await expect(box('Cone (°)')).toHaveValue('40');
+  await expect(box('Beam width (°)')).toHaveValue('40');
   await expect(box('Size')).toHaveCount(0);
 
   const undo = page.getByRole('button', { name: /^Undo/ });

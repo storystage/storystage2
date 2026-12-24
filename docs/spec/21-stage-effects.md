@@ -100,7 +100,7 @@ Each takes `duration` and `animationStyle`, and has a question block that gives 
 
 **In the set-up** (S5, built 24 Dec 2026). A light is in "Objects in this scene" and is picked, moved, turned and removed like anything else, but it has no size.
 
-- **Its values** show when it's chosen: colour, brightness, reach and, for a spotlight, its cone. They start as the item's. Only what differs is saved, so an unchanged light saves nothing. Each change is one undo step. The colour is chosen from the Story API's named ones, or the item's own, which the menu calls "Its own colour".
+- **Its values** show when it's chosen: colour, brightness, reach and, for a spotlight, its cone. They start as the item's. Only what differs is saved, so an unchanged light saves nothing. Each change is one undo step. The colour is chosen from the Story API's named ones, or the item's own, which the menu calls "Its own colour". The cone's box is called "Beam width (°)" (D's words).
 - **Tilt,** for a spotlight only: from -90° (straight up) to 90° (straight down). It's part of the object's ordinary rotation, a turn about the vertical and then the tilt, so the format needs nothing new. Turning a light keeps its tilt.
 - **Blocks on a tilted light** (S3) work as on any tilted object. "turn" and "roll" go round the light's own axes, so "turn left" swings it round its own up, not the vertical. "turn to face" goes round the vertical and keeps the tilt, and "point at" aims it afresh.
 - **A new light** is put 2 m up. A spotlight also starts tipped 45° down and shining away from the camera, so it lights the side the audience sees.

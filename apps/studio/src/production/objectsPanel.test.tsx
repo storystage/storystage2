@@ -117,12 +117,12 @@ describe('a placed light (spec 21 section 5)', () => {
       'Tilt (° down)',
       'Brightness (0 to 1)',
       'Reach (m)',
-      'Cone (°)',
+      'Beam width (°)',
     ]);
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Tilt (° down)' }).value).toBe(
       '45',
     );
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Cone (°)' }).value).toBe('30');
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Beam width (°)' }).value).toBe('30');
   });
 
   it('keeps only what differs from its item, each change one step to undo', async () => {
@@ -130,10 +130,10 @@ describe('a placed light (spec 21 section 5)', () => {
     await type('Brightness (0 to 1)', '0.5');
     expect(object('lamp').light).toEqual({ brightness: 0.5 });
     expect(studio().undoLabel).toBe('Change lamp’s brightness');
-    await type('Cone (°)', '60');
+    await type('Beam width (°)', '60');
     expect(object('lamp').light).toEqual({ brightness: 0.5, coneDegrees: 60 });
     await type('Brightness (0 to 1)', '1');
-    await type('Cone (°)', '30');
+    await type('Beam width (°)', '30');
     expect('light' in object('lamp')).toBe(false);
   });
 
