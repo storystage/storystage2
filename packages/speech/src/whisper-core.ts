@@ -34,9 +34,14 @@ export const FULL_WINDOW = 1500;
 /** Room after the take's own length, so its last word isn't cut: 2 seconds. */
 const WINDOW_MARGIN = 100;
 
-/** A window sized to a take of `samples` at 16 kHz, with a margin, at most whisper's own. */
-export function windowFor(samples: number): number {
-  return Math.min(FULL_WINDOW, Math.ceil((samples / WHISPER_RATE) * 50) + WINDOW_MARGIN);
+/**
+ * A window sized to a take of `samples` at 16 kHz, with a margin, never under `floorSeconds` and
+ * at most whisper's own. The window trial (24 Dec 2026) found the shortest windows can loop: a
+ * one-word take sometimes took 15 s or more, and its words came out wrong.
+ */
+export function windowFor(samples: number, floorSeconds = 0): number {
+  const sized = Math.ceil((samples / WHISPER_RATE) * 50) + WINDOW_MARGIN;
+  return Math.min(FULL_WINDOW, Math.max(sized, Math.ceil(floorSeconds * 50)));
 }
 
 /** Thrown with the code the main thread passes on (`DictationErrorCode`). */
@@ -57,6 +62,7 @@ export class WhisperCore {
   readonly #threads: number;
   readonly #log: (line: string) => void;
   readonly #fitWindow: boolean;
+  readonly #floorSeconds: number;
   #instance = 0;
   #lines: string[] = [];
   #done: (() => void) | null = null;
@@ -64,18 +70,21 @@ export class WhisperCore {
 
   /**
    * `log` hears what it is doing, for diagnosing a build. `fitWindow` sizes whisper's window to
-   * each take, in a build that can (the device page's trials; the apps leave it off).
+   * each take, in a build that can (the device page's trials; the apps leave it off), never
+   * under `floorSeconds`.
    */
   constructor(
     module: WhisperModule,
     threads: number,
     log: (line: string) => void = () => {},
     fitWindow = false,
+    floorSeconds = 0,
   ) {
     this.#module = module;
     this.#threads = threads;
     this.#log = log;
     this.#fitWindow = fitWindow;
+    this.#floorSeconds = floorSeconds;
   }
 
   /** whisper.cpp's printed output, from `Module.print` and `Module.printErr`. */
@@ -142,7 +151,7 @@ export class WhisperCore {
       if (this.#fitWindow) this.#log("window: this build can't size it, so whisper's 30 s");
       return;
     }
-    const frames = this.#fitWindow ? windowFor(samples) : 0;
+    const frames = this.#fitWindow ? windowFor(samples, this.#floorSeconds) : 0;
     this.#module.set_audio_ctx(frames);
     this.#log(
       frames

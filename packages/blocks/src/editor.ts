@@ -50,6 +50,7 @@ import {
 } from '@storystage/editor-contract';
 import { changeFor, detailPlace, menuFor, type MenuAction } from './blockMenu.ts';
 import { defineBlocks } from './definitions.ts';
+import { keepFocus } from './keepFocus.ts';
 import {
   askSides,
   dropFromPalette,
@@ -1031,6 +1032,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       // A switched-off block is named so for screen readers (3i.7).
       Blockly.Msg['BLOCK_LABEL_DISABLED'] = WORDS['editor.switchedOff']!;
       defineBlocks();
+      keepFocus();
       host = editorHost;
       owner = ownerIn(host.program(), view.method)?.id ?? ownerIn(host.program(), null)?.id ?? null;
       const self = typeOf(host.program(), owner);

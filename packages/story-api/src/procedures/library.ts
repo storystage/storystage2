@@ -12,6 +12,7 @@ import { DETAILS } from '../catalog/details.ts';
 import { BODY_MOVES, moveClip } from '../catalog/moves.ts';
 import type { ENUMS } from '../catalog/types.ts';
 import {
+  COLOUR_LOOKS,
   EFFECT_LINGERS,
   EFFECTS,
   WEATHERS,
@@ -727,6 +728,42 @@ export const STORY_LIBRARY: StoryLibrary = {
       ...timing(call),
     };
   }),
+  // Camera looks (spec 21, section 6). To focus doesn't turn the camera.
+  focusOn: procedure((call) => {
+    const target = thing(call.args.target, 'target');
+    if (target === CAMERA) throw new StoryFault("The camera can't focus on itself.");
+    return {
+      object: CAMERA,
+      kind: 'focus',
+      target,
+      blur: portion(detail(call, 'blur'), 'blur'),
+      ...timing(call),
+    };
+  }),
+  focusOnEverything: procedure((call) => ({
+    object: CAMERA,
+    kind: 'focus',
+    target: null,
+    blur: 0,
+    ...timing(call),
+  })),
+  setColorLook: procedure((call) => {
+    const look = choice('ColorLook', call.args.look, 'look');
+    if (!COLOUR_LOOKS.includes(look)) throw new StoryFault('look must be a ColorLook.');
+    return { object: CAMERA, kind: 'colourLook', look, ...timing(call) };
+  }),
+  setDarkCorners: procedure((call) => ({
+    object: CAMERA,
+    kind: 'darkCorners',
+    amount: portion(call.args.amount, 'amount'),
+    ...timing(call),
+  })),
+  setSunFlare: procedure((call) => ({
+    object: CAMERA,
+    kind: 'sunFlare',
+    amount: portion(call.args.amount, 'amount'),
+    ...timing(call),
+  })),
 
   // Spec 21, section 4.1: one puff from a model or a joint, as long as the stage gives it out, or,
   // kept going, a stream for that long. What it gave out drifts on (`lingers`) after the block ends.

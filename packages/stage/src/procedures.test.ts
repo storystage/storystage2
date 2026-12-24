@@ -28,8 +28,10 @@ import {
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { Stage } from './contract.ts';
+import { filmColours } from './film-looks.ts';
 import { heading, rotate } from './math.ts';
 import { FakeStage } from './testing/fake-stage.ts';
+import type { Timeline } from './timeline.ts';
 
 const it_ = objectId('it');
 const other = objectId('other');
@@ -103,6 +105,8 @@ const look = (stage: Stage) =>
   stage.answer({ kind: 'look', object: it_, at: stage.time() }).value as Look;
 const lamp = (stage: Stage) =>
   stage.answer({ kind: 'lamp', object: it_, at: stage.time() }).value as LampLook;
+/** The camera's looks have no query, so this reads what `FakeStage` keeps to itself. */
+const looks = (stage: Stage) => (stage as unknown as { timeline: Timeline }).timeline;
 const sky = (stage: Stage) =>
   stage.answer({ kind: 'sceneLook', at: stage.time() }).value as SceneLook;
 
@@ -360,6 +364,20 @@ const CAMERA_CASES: Readonly<Record<string, Case>> = {
     args: { shot: choice('ShotType', 'closeUp'), targets: [obj(other)] },
     check: (s) => expect(() => s.stateHash()).not.toThrow(),
   },
+  // Spec 21, section 6: what the picture is given at the block's end.
+  focusOn: {
+    args: { target: obj(other) },
+    details: { blur: 0.8 },
+    check: (s) => expect(looks(s).focus()?.blur).toBe(0.8),
+  },
+  focusOnEverything: { check: (s) => expect(looks(s).focus()).toBeNull() },
+  setColorLook: {
+    args: { look: choice('ColorLook', 'blackAndWhite') },
+    check: (s) =>
+      expect(looks(s).film().colours).toEqual(filmColours([{ look: 'blackAndWhite', amount: 1 }])),
+  },
+  setDarkCorners: { args: { amount: 0.4 }, check: (s) => close(looks(s).film().darkCorners, 0.4) },
+  setSunFlare: { args: { amount: 0.6 }, check: (s) => close(looks(s).film().sunFlare, 0.6) },
 };
 
 /** A light's own blocks (spec 21, section 5). It starts as `LIT`. */
@@ -448,6 +466,10 @@ describe('every Story API block, against the stage', () => {
           // A scene's getters read what the scene's setters before them in this table left.
           if (name.startsWith('get') && cls === 'Scene')
             drive(stage, 'setAtmosphereColor', SCENE, { color: choice('Color', 'black') });
+          if (name === 'focusOnEverything') {
+            drive(stage, 'focusOn', CAMERA, { target: obj(other) });
+            expect(looks(stage).focus()).not.toBeNull();
+          }
           c.check(stage, drive(stage, name, target, c.args ?? {}, c.details ?? {}));
         });
     });

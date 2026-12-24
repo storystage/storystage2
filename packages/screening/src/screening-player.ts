@@ -129,6 +129,13 @@ export class ScreeningPlayer {
   /** The film time the current driver's time 0 stands for. */
   private offset: Micros = 0;
   private busy: Promise<void> | null = null;
+  /**
+   * The driver a frame is being drawn on, if any: the page asks on every animation frame, and one
+   * still drawing when the next comes would otherwise write its older time after the newer one,
+   * as at the film's end on a slow runner (S1's M3 flake, 23 Dec 2026), and two at once on one
+   * driver lose a wait. Tied to the driver, so a seek's new one never waits for an old frame.
+   */
+  private drawing: Playback | null = null;
   private disposed = false;
   /**
    * The film's music and sounds, and its speak lines, once made (`null` without audio), with
@@ -265,13 +272,23 @@ export class ScreeningPlayer {
     return this.options.stage.picture(at - target.start, width, height);
   }
 
-  /** On every animation frame: moves the film to the clock's time and draws it. */
+  /**
+   * On every animation frame: moves the film to the clock's time and draws it. A frame still
+   * being drawn when the next is asked for is left to finish, and that one is skipped, as
+   * Rehearse does.
+   */
   async tick(): Promise<void> {
     const timeline = this.state.timeline;
     const playback = this.playback;
     if (!timeline || !playback || !this.state.playing || this.busy) return;
+    if (this.drawing === playback) return;
+    this.drawing = playback;
     const t = Math.min(this.clock.time(), timeline.length);
-    await playback.frame(t - this.offset);
+    try {
+      await playback.frame(t - this.offset);
+    } finally {
+      if (this.drawing === playback) this.drawing = null;
+    }
     if (this.disposed || this.playback !== playback) return;
     const over = playback.ended() || t >= timeline.length;
     if (over) {

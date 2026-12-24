@@ -628,6 +628,9 @@ for (const task of TASKS)
       test(`${way}${'fails' in given ? ` (known to differ: ${given.fails})` : ''}`, async ({
         page,
       }) => {
+        // Many keys, each waiting for what it does: over 30 s on a slow runner (24 Dec 2026). How
+        // fast it goes isn't what's tested, and each step has its own, shorter limit.
+        test.setTimeout(120_000);
         test.fail('fails' in given, 'fails' in given ? given.fails : '');
         await openFilm(page, task.before, editorOf(way));
         await run(page);

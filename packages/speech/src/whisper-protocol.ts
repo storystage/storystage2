@@ -11,6 +11,8 @@ export type ToWhisper =
       readonly verbose?: boolean;
       /** Size whisper's window to each take, in a build that can (the device page's trials). */
       readonly fitWindow?: boolean;
+      /** With `fitWindow`, the shortest window, in seconds. */
+      readonly windowFloor?: number;
     }
   /** The audio is transferred too, so no copy stays on the studio's side. */
   | {

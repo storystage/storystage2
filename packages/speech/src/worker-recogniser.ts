@@ -25,6 +25,8 @@ export interface WhisperWorkerOptions {
   readonly onLog?: (line: string) => void;
   /** Size whisper's window to each take, in a build that can: the device page's trials only. */
   readonly fitWindow?: boolean;
+  /** With `fitWindow`, the shortest window, in seconds. */
+  readonly windowFloor?: number;
 }
 
 const defaultWorker = (): WorkerLike =>
@@ -108,6 +110,7 @@ export function whisperRecogniser(
           threads: options.threads ?? defaultThreads(),
           ...(options.onLog ? { verbose: true } : {}),
           ...(options.fitWindow ? { fitWindow: true } : {}),
+          ...(options.fitWindow && options.windowFloor ? { windowFloor: options.windowFloor } : {}),
         },
         [model],
       );

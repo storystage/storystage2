@@ -351,6 +351,37 @@ export const ENTRIES: readonly ApiEntry[] = [
     runs: 'command:shot',
     unreal: CINE_CAMERA,
   }),
+  // Spec 21, section 6: the finished picture, but not its titles or captions.
+  proc('Camera', 'focusOn', [target], {
+    task: '26.6',
+    details: [...TIMED, 'blur'],
+    runs: 'command:focus',
+    unreal: 'CineCamera focus settings, tracking an actor',
+  }),
+  proc('Camera', 'focusOnEverything', [], {
+    task: '26.6',
+    details: TIMED,
+    runs: 'command:focus',
+    unreal: 'CineCamera focus settings, with focus off',
+  }),
+  proc('Camera', 'setColorLook', [param('look', 'ColorLook')], {
+    task: '26.6',
+    details: TIMED,
+    runs: 'command:colourLook',
+    unreal: 'Post process colour grading',
+  }),
+  proc('Camera', 'setDarkCorners', [param('amount', 'Number', 'portion')], {
+    task: '26.6',
+    details: TIMED,
+    runs: 'command:darkCorners',
+    unreal: 'Post process vignette',
+  }),
+  proc('Camera', 'setSunFlare', [param('amount', 'Number', 'portion')], {
+    task: '26.6',
+    details: TIMED,
+    runs: 'command:sunFlare',
+    unreal: 'Post process lens flare',
+  }),
 
   // Joint
   func('Joint', 'getWidth', [], 'Number', { runs: 'query:size', unreal: COMPONENT_BOUNDS }),

@@ -6,7 +6,10 @@
  * speaks four lines with Kokoro (speak line) and has whisper hear them; `&only=sound` stops
  * before whisper, reporting each line's sound (for a machine without the whisper build).
  * `?run=microphone` opens the browser's microphone (a fake device in CI) through the real
- * worklet. The result goes on `window.harnessResult`.
+ * worklet. `?run=windows` is the window trial: Kokoro speaks learners' requests in children's and
+ * adults' voices, and the trial whisper build (`trial/whisper.js`, WHISPER_AUDIO_CTX=1) hears
+ * each with whisper's 30 s window and with one sized to the take. The result goes on
+ * `window.harnessResult`.
  */
 import type { SpeechModels } from '@storystage/host';
 import { createDictation, type Microphone } from '../../src/dictation.ts';
@@ -14,7 +17,7 @@ import { browserMicrophone, defaultMicrophoneBrowser } from '../../src/microphon
 import { KokoroEngine } from '../../src/speak-line/kokoro-engine.ts';
 import { downloadKokoro, kokoroToDownload } from '../../src/speak-line/kokoro-files.ts';
 import { LineCache, lineSeconds } from '../../src/speak-line/lines.ts';
-import { castVoices, switchAccent } from '../../src/speak-line/presets.ts';
+import { castVoices, switchAccent, voiceFor } from '../../src/speak-line/presets.ts';
 import { WhisperCore, type WhisperModule } from '../../src/whisper-core.ts';
 import { whisperRecogniser } from '../../src/worker-recogniser.ts';
 
@@ -215,9 +218,124 @@ async function speak() {
   return { downloadBytes, leftBytes, loadMs, prepareMs, lines: heard };
 }
 
+/**
+ * Requests as learners say them to Talk to type: long and short, and single words. The owner's
+ * Chromebook took 15.4 s then 5.9 s for a 3.7 s request with whisper's 30 s window (23 Dec 2026);
+ * a window sized to the take was four times faster on a PC (S1), so this checks what it costs in
+ * words before anything changes in the apps.
+ */
+const REQUESTS = [
+  'Make the cat walk to the tree and then wave.',
+  'Jump.',
+  'Go left.',
+  'Make it rain.',
+  'Turn around.',
+  'Stop.',
+  'The dragon breathes fire on the castle.',
+  'Can the owl fly over the house?',
+  'Put the princess next to the horse.',
+  'Make the robot dance three times.',
+  'Zoom in on the boat.',
+  'The boy says hello to his grandma.',
+  'Move the car forward two metres.',
+  'Make it snow at night, and the fox runs into the forest.',
+];
+
+/** Children's voices first, as Talk to type mostly hears them; then a woman's and a man's. */
+const TRIAL_VOICES = [
+  voiceFor('girl', 'british', 0),
+  voiceFor('boy', 'british', 0),
+  voiceFor('woman', 'british', 0),
+  voiceFor('man', 'american', 0),
+];
+
+async function windows() {
+  const places = {
+    assets: new URL('/kokoro/', location.href).href,
+    wasm: new URL('/ort/', location.href).href,
+  };
+  await downloadKokoro(places);
+  const engine = new KokoroEngine(places, { onLog: (line) => stage(`kokoro: ${line}`) });
+  await engine.load();
+  const lines = TRIAL_VOICES.flatMap((voice) =>
+    REQUESTS.map((text) => ({ text, voice, seconds: lineSeconds(text) })),
+  );
+  const cache = new LineCache(engine);
+  const failed = await cache.prepare(lines);
+  stage(`${cache.size} lines prepared, ${failed.length} failed`);
+  const { model, decoded } = await assets();
+  const takes = [
+    ...lines.flatMap((line) => {
+      const sound = cache.get(line);
+      return sound
+        ? [
+            {
+              text: line.text,
+              voice: `${line.voice.preset} ${line.voice.accent}`,
+              sound,
+              rate: engine.sampleRate,
+            },
+          ]
+        : [];
+    }),
+    {
+      text: 'And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.',
+      voice: 'JFK, recorded',
+      sound: decoded.getChannelData(0),
+      rate: decoded.sampleRate,
+    },
+    // Nothing said: whisper should give nothing, not words it made up.
+    { text: '', voice: 'silence, 2 s', sound: new Float32Array(32_000), rate: 16_000 },
+  ];
+  engine.dispose();
+  const trial = new URL('/trial/whisper.js', location.href).href;
+  const heard: Record<string, { words: string; ms: number }[]> = {};
+  // The window sized to the take, and with a floor of 5 or 10 s (S1's suggestion): the first run
+  // found the shortest windows can loop on a one-word take.
+  const FLOORS = { full: null, sized: 0, floor5: 5, floor10: 10 } as const;
+  for (const [fit, floor] of Object.entries(FLOORS)) {
+    const recogniser = await whisperRecogniser({
+      script: trial,
+      ...(floor === null ? {} : { fitWindow: true, windowFloor: floor }),
+      onLog: (line) => {
+        if (line.startsWith('window:')) stage(`${fit}: ${line}`);
+      },
+    })(model.slice(0));
+    // One take first, so the slow first take (the optimising compile) isn't in the times.
+    await recogniser.transcribe(new Float32Array(16_000), 16_000);
+    const list: { words: string; ms: number }[] = (heard[fit] = []);
+    for (const take of takes) {
+      const started = performance.now();
+      const words = await recogniser.transcribe(take.sound.slice(), take.rate);
+      list.push({ words, ms: Math.round(performance.now() - started) });
+      stage(`${fit} ${take.voice}: ${words}`);
+    }
+    recogniser.end();
+  }
+  return {
+    takes: takes.map((take, i) => ({
+      text: take.text,
+      voice: take.voice,
+      seconds: Math.round((take.sound.length / take.rate) * 10) / 10,
+      full: heard['full']![i]!,
+      sized: heard['sized']![i]!,
+      floor5: heard['floor5']![i]!,
+      floor10: heard['floor10']![i]!,
+    })),
+  };
+}
+
 const which = params.get('run');
 const run =
-  which === 'page' ? page : which === 'microphone' ? microphone : which === 'speak' ? speak : clip;
+  which === 'page'
+    ? page
+    : which === 'microphone'
+      ? microphone
+      : which === 'speak'
+        ? speak
+        : which === 'windows'
+          ? windows
+          : clip;
 run().then(finish, (error: unknown) =>
   finish({ error: String((error as { code?: string }).code ?? error) }),
 );

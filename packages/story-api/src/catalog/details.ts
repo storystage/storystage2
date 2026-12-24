@@ -48,6 +48,8 @@ export const DETAILS: Readonly<Record<string, DetailDef>> = {
     storystage: true,
   },
   heaviness: { type: 'Number', default: 0.5, range: 'portion', storystage: true },
+  // Spec 21, section 6: how far `focusOn` blurs the rest.
+  blur: { type: 'Number', default: 0.5, range: 'portion', storystage: true },
   setOfVisuals: { type: 'Thing[]', default: null, defaultMeans: 'every object' },
   // Spec 06, 4.1: the script line a speak line came from, as the production's `LineId`.
   line: {
