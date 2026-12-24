@@ -199,6 +199,17 @@ test('About StoryStage gives the version and every shipped credit, with its link
   // A CC0 line has no licence link, but still its page.
   const effects = credits.getByRole('list', { name: 'Sound effects' });
   await expect(effects.getByRole('link')).toHaveCount(1);
+  // The browser version credits the encoder it carries (decision 0094), and its source is there.
+  const encoder = credits.getByRole('list', { name: 'Sound in exported films' });
+  const source = encoder.getByRole('link', {
+    name: 'Where it came from: FFmpeg’s AAC encoder, by the FFmpeg developers',
+  });
+  await source.scrollIntoViewIfNeeded();
+  await expect(source).toBeVisible();
+  const at = new URL((await source.getAttribute('href')) ?? '');
+  expect(at.origin).toBe('https://app.storystage.org');
+  const text = await (await page.request.get(at.pathname)).text();
+  expect(text).toContain('aac-encoder-source-v1.66.8');
   expect(await seriousIssues(page)).toEqual([]);
   await credits.getByRole('button', { name: 'Close' }).click();
   await expect(credits).toBeHidden();

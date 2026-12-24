@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { exampleProduction } from '@storystage/production';
-import { flyoutBlock, flyoutScrolledTo, paletteTab } from './parity/ways.ts';
+import { blocklyKey, flyoutBlock, flyoutScrolledTo, focusedOn, paletteTab } from './parity/ways.ts';
 
 // The Production stage's Code editor with the real Blocks editor (Blockly), in a browser
 // (docs/spec/07-ux.md section 7.3; 14-editors.md section 3i): the example production's scene 1,
@@ -555,11 +555,14 @@ test('the Blocks editor by keyboard alone: add, answer, move and delete, each sa
   // Blockly's own move works too (M, an arrow, Enter, at a person's pace). Wherever the arrow
   // takes it, a place in the method or outside it, where it goes back with the reason said,
   // focus stays on the block.
-  for (const k of ['m', wasAbove ? 'ArrowUp' : 'ArrowDown', 'Enter']) {
-    await page.keyboard.press(k);
-    await page.waitForTimeout(150);
-  }
-  await expect.poll(inWait).toBe(true);
+  const moving = page.locator('.pr-workspace .blocklyDragging');
+  await blocklyKey(page, 'm');
+  await expect(moving.first()).toBeAttached();
+  await blocklyKey(page, wasAbove ? 'ArrowUp' : 'ArrowDown');
+  await blocklyKey(page, 'Enter');
+  await expect(moving).toHaveCount(0);
+  // The words of what has focus, not only yes or no, so a failure says where it went.
+  await expect.poll(() => focusedOn(page)).toContain('ss_story_delay');
   // Delete takes it out: one step, said.
   await expect.poll(where).toBe(await wait.getAttribute('data-id'));
   await page.keyboard.press('Delete');

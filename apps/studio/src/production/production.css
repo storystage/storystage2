@@ -975,6 +975,35 @@
   background: var(--ss-panel-3);
   box-shadow: inset 0 0 0 1px var(--ss-line-1);
 }
+/* A light that gives none, said in words in its row. */
+.pr-object-dark {
+  flex-basis: 100%;
+  color: var(--ss-text-2);
+  font-size: calc(14px * var(--ss-text-size, 1));
+}
+/* How a light shines: its colour across, then its boxes. */
+.pr-light {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ss-line-1);
+}
+.pr-light > .pr-picker {
+  grid-column: 1 / -1;
+}
+.pr-light-colour {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pr-light-swatch {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--ss-line-1);
+}
 /* Pose: the joint, then its three turns. */
 .pr-pose {
   display: flex;

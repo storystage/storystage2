@@ -407,8 +407,9 @@ const LIGHT_CASES: Readonly<Record<string, Case>> = {
   getDistanceToTheLeftOf: nextTo(-2.35),
   getDistanceInFrontOf: nextTo(-0.35),
   getDistanceBehind: nextTo(-0.35),
-  // Measured as if it stood on its origin, which is a model's foot but a light's middle: 10 cm out.
-  getDistanceBelow: nextTo(-0.2),
+  // Its origin is its middle, where a stand-in's is its foot.
+  getDistanceAbove: nextTo(-1.1),
+  getDistanceBelow: nextTo(-0.1),
 };
 
 /** The blocks a class has that the stage runs. */

@@ -2,6 +2,9 @@ import { exampleProduction } from '@storystage/production';
 import { IDENTITY } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import {
+  aimedAt,
+  asNewLight,
+  tiltOf,
   fieldOf,
   inFrontOfCamera,
   rotationOf,
@@ -25,6 +28,66 @@ describe('turns', () => {
   it('reads a rotation about the vertical in turns, and back', () => {
     for (const t of [0, 0.125, 0.25, 0.5, 0.75, 0.875]) expect(turnOf(rotationOf(t))).toBe(t);
     expect(turnOf(IDENTITY.rotation)).toBe(0);
+  });
+});
+
+describe('a tilt (a spotlight’s, spec 21 section 5)', () => {
+  const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(1e-3);
+
+  it('is read back with its turn, straight up and straight down included', () => {
+    for (const turn of [0, 0.125, 0.3, 0.5, 0.875])
+      for (const tilt of [-90, -45, 0, 30, 45, 90]) {
+        const q = aimedAt(turn, tilt);
+        near(turnOf(q), turn);
+        near(tiltOf(q), tilt);
+      }
+  });
+
+  it('points down when it’s above 0', () => {
+    // Its +Z is the way it shines (S3's lamps); at 90° that's straight down.
+    const { x, y, z, w } = aimedAt(0, 90);
+    near(2 * (y * z - w * x), -1);
+  });
+
+  it('is kept by the Turn box and the [ and ] keys, and the turn by the Tilt box', () => {
+    let t = { ...IDENTITY, rotation: aimedAt(0.25, 45) };
+    t = withField(t, 'turn', 0.75);
+    near(fieldOf(t, 'turn'), 0.75);
+    near(fieldOf(t, 'tilt'), 45);
+    for (let i = 0; i < 9; i++) t = nudgeObject(t, ']', false, IDENTITY)!.transform;
+    near(fieldOf(t, 'turn'), 0.875);
+    near(fieldOf(t, 'tilt'), 45);
+    t = withField(t, 'tilt', -30);
+    near(fieldOf(t, 'turn'), 0.875);
+    near(fieldOf(t, 'tilt'), -30);
+    expect(fieldOf(withField(t, 'tilt', 200), 'tilt')).toBe(90);
+  });
+
+  it('is kept when it’s one from an Alice world, roll and all', () => {
+    const rolled = { x: 0.1, y: 0.2, z: 0.3, w: Math.sqrt(1 - 0.14) };
+    const t = withField({ ...IDENTITY, rotation: rolled }, 'turn', 0.6);
+    near(turnOf(t.rotation), 0.6);
+    const back = withField(t, 'turn', turnOf(rolled)).rotation;
+    for (const k of ['x', 'y', 'z', 'w'] as const) near(back[k], rolled[k]);
+  });
+});
+
+describe('a new light (spec 21 section 5)', () => {
+  const place = inFrontOfCamera({ ...IDENTITY, position: { x: 0, y: 1.6, z: -5 } });
+
+  it('goes 2 m up from where a model would stand', () => {
+    expect(asNewLight(place, 'point')).toEqual({
+      ...place,
+      position: { ...place.position, y: 2 },
+    });
+  });
+
+  it('points a spotlight 45° down and away from the camera', () => {
+    const spot = asNewLight(place, 'spot');
+    expect(spot.position.y).toBe(2);
+    expect(tiltOf(spot.rotation)).toBeCloseTo(45);
+    // The camera looks along +Z, and the light shines the same way.
+    expect(turnOf(spot.rotation) % 1).toBeCloseTo(0);
   });
 });
 

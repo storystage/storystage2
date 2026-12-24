@@ -246,9 +246,8 @@ interface Bounds {
 }
 
 /**
- * An object's box in another object's axes (`frame`), from its position, turn and size. The
- * stage reports a size, not where the box sits, so a model is taken to stand centred on its own
- * origin, as Backstage's models do.
+ * An object's box in another object's axes (`frame`), from its position, turn and size, and where
+ * the box sits about its origin: most models stand on theirs, and a light's is its middle.
  */
 function* boundsIn(
   id: ObjectId,
@@ -256,12 +255,16 @@ function* boundsIn(
   now: number,
 ): Generator<StoryWait, Bounds, unknown> {
   const where = (yield* ask({ kind: 'transform', object: id, at: now })).value as Transform;
-  const size = (yield* ask({ kind: 'size', object: id, at: now })).value as Vec3;
+  const { value: size, centre } = (yield* ask({
+    kind: 'size',
+    object: id,
+    at: now,
+  })) as Extract<StageQueryResult, { kind: 'size' }>;
   const corners: Vec3[] = [];
   for (const x of [-size.x / 2, size.x / 2])
-    for (const y of [0, size.y])
+    for (const y of [-size.y / 2, size.y / 2])
       for (const z of [-size.z / 2, size.z / 2]) {
-        const inScene = add(where.position, rotate(where.rotation, { x, y, z }));
+        const inScene = add(where.position, rotate(where.rotation, add(centre, { x, y, z })));
         corners.push(rotate(back(frame.rotation), sub(inScene, frame.position)));
       }
   const min = (axis: keyof Vec3) => Math.min(...corners.map((c) => c[axis]));
