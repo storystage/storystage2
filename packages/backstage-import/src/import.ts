@@ -173,7 +173,7 @@ async function reader(): Promise<WebIO> {
     .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 }
 
-/** Turns a VRM 0.x avatar to face +Z, in the file itself, under one new root node. */
+/** Turns a model that faces -Z (a VRM 0.x avatar, or one of Alice's) to face +Z, in the file itself, under one new root node. */
 function faceFront(doc: Document): void {
   const root = doc.getRoot();
   const scene = root.getDefaultScene() ?? root.listScenes()[0];
@@ -335,6 +335,8 @@ export interface ModelDetails {
    * were imported: one within budget isn't reduced again (spec 17, section 5).
    */
   readonly reduce: 'always' | 'overBudget';
+  /** True for a model that faces -Z, as Alice's do: it's turned to face +Z (spec 17, section 7). */
+  readonly facesAway?: boolean;
 }
 
 /**
@@ -349,6 +351,7 @@ export async function buildModel(
   const read = await readPicked(files);
   if (!read.ok) return fail(...read.problems);
   const { doc, vrm, leftOut } = read;
+  if (details.facesAway) faceFront(doc);
   const embedded = checkEmbeddedPictures(doc);
   if (embedded) return fail(embedded);
   // The claims in the JSON were checked in step 1; this is what the file really holds.

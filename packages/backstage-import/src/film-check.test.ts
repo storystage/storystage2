@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { box, glbFromMesh } from '@storystage/sketches/testing';
 import { checkFilmModels, isSafeSketch, type FilmModelInput } from './film-check.ts';
+import { importAliceModels } from './alice-models.ts';
 import { importModel, type ImportTools } from './import.ts';
+import { aliceModel } from './testing.ts';
 import { checkFilmInWorker, type ImportWorker } from './worker-client.ts';
 import { serveImports, type WorkerPort } from './worker.ts';
 
@@ -37,6 +39,21 @@ describe('checkFilmModels (spec 03, section 1.3)', () => {
   it('passes a packed model that an import made', async () => {
     const { models, files } = await film();
     expect(await checkFilmModels(models, files)).toEqual({ checked: ['prop-crate'], refused: [] });
+  });
+
+  it('passes one of Alice’s gallery models, unless Carnegie Mellon says no (0095)', async () => {
+    const { found } = await importAliceModels(
+      [await aliceModel({ name: 'Owl', parentClass: 'Flyer', creator: 'Laura Paoletti' })],
+      tools,
+    );
+    const { item, files: own } = found[0]!;
+    const models: FilmModelInput[] = [{ folder: 'flyer-owl', item }];
+    const files = new Map(own.map((f) => [`models/flyer-owl/${f.path}`, f.bytes]));
+    expect((await checkFilmModels(models, files)).checked).toEqual(['flyer-owl']);
+    expect(await checkFilmModels(models, files, false)).toMatchObject({
+      checked: [],
+      refused: [{ name: 'Owl', reason: expect.stringMatching(/Carnegie Mellon/) }],
+    });
   });
 
   it('refuses a sketch with a script in it, so it never reaches the studio', async () => {

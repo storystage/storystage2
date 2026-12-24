@@ -3,6 +3,8 @@ import { readArchive, writeArchive } from '@storystage/production';
 import type { TextureEncoder } from '@storystage/backstage/optimize';
 import { box, figure, glbFromMesh } from '@storystage/sketches/testing';
 import { importModel, type ImportChoices, type ImportTools } from './import.ts';
+import { importAliceModels } from './alice-models.ts';
+import { aliceModel } from './testing.ts';
 import { openModelPack } from './model-pack.ts';
 import {
   MODEL_PACK_FORMAT,
@@ -194,6 +196,20 @@ describe('the model pack (spec 17, section 5)', () => {
     expect(opened.ok && opened.leftOut).toEqual([
       { name: 'Crate', reason: "It isn't a class's imported model." },
     ]);
+  });
+
+  it('leaves out one of Alice’s gallery models: it stays in its film (0095)', async () => {
+    const { found } = await importAliceModels(
+      [await aliceModel({ name: 'Owl', parentClass: 'Flyer', creator: 'Laura Paoletti' })],
+      counting().tools,
+    );
+    const { item, files } = found[0]!;
+    const opened = await openModelPack(writeModelPack([{ item, files }]), counting().tools);
+    expect(opened).toMatchObject({
+      ok: true,
+      models: [],
+      leftOut: [{ name: 'Owl', reason: expect.stringMatching(/stays in the film/) }],
+    });
   });
 
   it('refuses what isn’t a model pack, and one from a newer StoryStage', async () => {

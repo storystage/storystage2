@@ -307,7 +307,13 @@ describe('validateManifest', () => {
   });
 
   it('ships only the licences the audit allows: CC0, CC BY, written permission and public domain', () => {
-    for (const licence of ['CC-BY-SA-4.0', 'CC-BY-NC-4.0', 'own-work', 'not-sure']) {
+    for (const licence of [
+      'CC-BY-SA-4.0',
+      'CC-BY-NC-4.0',
+      'own-work',
+      'not-sure',
+      'alice-gallery',
+    ]) {
       const r = validateManifest(manifest({ ...cat, licence }));
       expect(r.ok, licence).toBe(false);
       if (!r.ok) expect(r.errors.join('\n')).toMatch(/shipped/);
@@ -380,6 +386,11 @@ describe('mayDistribute', () => {
     expect(nc.allowed).toBe(false);
     if (!nc.allowed) expect(nc.reason).toMatch(/Dragon/);
     expect(mayDistribute({ licence: 'not-sure', displayName: 'Robot' }).allowed).toBe(false);
+    // Decision 0095: Alice's own terms, so the film stays in school.
+    expect(mayDistribute({ licence: 'alice-gallery', displayName: 'Owl' })).toMatchObject({
+      allowed: false,
+      reason: expect.stringMatching(/Alice's gallery.*academic use/),
+    });
   });
 });
 

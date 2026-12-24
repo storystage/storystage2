@@ -7,6 +7,7 @@
  */
 import {
   captureLicence,
+  type BackstageItem,
   type LicenceAnswers,
   type LicenceProblem,
   type LicenceRecord,
@@ -43,4 +44,30 @@ export function licenceRecord(
   | { readonly ok: true; readonly record: LicenceRecord }
   | { readonly ok: false; readonly problems: readonly LicenceProblem[] } {
   return captureLicence(name, answers, true);
+}
+
+/** Why a gallery model of Alice's is a stand-in, while `ALICE_GALLERY_CLEARED` is false. */
+export const ALICE_NOT_CLEARED =
+  "Carnegie Mellon University hasn't agreed to Alice's models being used in StoryStage.";
+
+/**
+ * An imported model's record with the licence somebody has now given it, for one that came in as
+ * "not sure": a model of a learner's own from an Alice file (decision 0095). The model isn't
+ * imported again. A model from Alice's gallery keeps Alice's licence, which isn't anybody's to
+ * change, so it's returned as it is.
+ */
+export function withLicence(
+  item: BackstageItem,
+  answers: LicenceAnswers,
+):
+  | { readonly ok: true; readonly item: BackstageItem }
+  | { readonly ok: false; readonly problems: readonly LicenceProblem[] } {
+  if (item.origin !== 'imported' || item.licence === 'alice-gallery') return { ok: true, item };
+  const licence = licenceRecord(item.displayName, answers);
+  if (!licence.ok) return licence;
+  const { source, ...rest } = licence.record;
+  const changed: BackstageItem = { ...item, ...rest, ...(source ? { source } : {}) };
+  // The old source goes with the old licence.
+  if (!source) delete (changed as { source?: unknown }).source;
+  return { ok: true, item: changed };
 }
