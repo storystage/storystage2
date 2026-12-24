@@ -5,6 +5,7 @@
  * pixels, and the stage's own hash of where everything is. Every second and a half, the whole
  * picture is kept too, as a PNG. So a fault in any frame shows, and the pictures say what it looks like.
  */
+import type { Stage } from '@storystage/stage';
 
 export const ACROSS = 32;
 export const DOWN = 18;
@@ -28,6 +29,8 @@ export interface DeviceRun {
   readonly commit: string;
   readonly graphics: string;
   readonly browser: string;
+  /** How much of the film was made, in seconds from its start, or null for all of it. */
+  readonly start: number | null;
   readonly width: number;
   readonly height: number;
   /** Each frame's pixel hash, its length the film's frames. */
@@ -122,6 +125,24 @@ export const toBase64 = (bytes: Uint8Array): string => {
 export const fromBase64 = (text: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
+/**
+ * Why a film can't be used, when something in it didn't load, or null. It would have a stand-in
+ * in it: on one device that looks like a graphics fault, and on both it could pass (S2's review).
+ */
+export function notLoaded(missing: ReturnType<Stage['missing']>): string | null {
+  if (missing.length === 0) return null;
+  const names = missing.map((m) =>
+    m.kind === 'model'
+      ? m.model
+      : m.kind === 'backdrop'
+        ? m.id
+        : m.kind === 'joint'
+          ? `${m.object}'s ${m.joint}`
+          : m.sound,
+  );
+  return `Some of it didn't load: ${[...new Set(names)].join(', ')}. Check the connection, load this page again and make the film again.`;
+}
+
 /** Reads a saved run, or says in plain words why it can't. */
 export function readRun(text: string): DeviceRun {
   let run: Partial<DeviceRun> | null = null;
@@ -170,6 +191,8 @@ export async function compareRuns(
     throw new Error(
       `The two films were made by different versions of this page (${a.commit} and ${b.commit}). Make both again.`,
     );
+  if (a.start !== b.start)
+    throw new Error('One file has only the start of the film. Make both the same way.');
   const frames = Math.min(a.pictures.length, b.pictures.length);
   let [sameScene, samePicture] = [0, 0];
   for (let f = 0; f < frames; f++) {
@@ -224,6 +247,9 @@ export function problems(c: Comparison): string[] {
   return found;
 }
 
+/** What a pass is about, so it isn't read as the whole MP4. */
+export const COMPARED = `This compares the stage’s pictures at 720p. It doesn’t compare captions, the title and credits, the video file each device makes of them, or a 1080p film.`;
+
 /** The kept pictures, the least alike first. */
 export const leastAlike = (kept: readonly KeptApart[]) =>
   [...kept].sort((x, y) => y.patches.many - x.patches.many || y.patches.mean - x.patches.mean);
@@ -231,11 +257,13 @@ export const leastAlike = (kept: readonly KeptApart[]) =>
 /** The report, line by line, the verdict first. */
 export function report(a: DeviceRun, b: DeviceRun, c: Comparison): string[] {
   const wrong = problems(c);
+  const films = a.start === null ? 'the two films' : `the first ${a.start} s of the two films`;
   return [
     wrong.length === 0
-      ? 'Passed: the two films look the same.'
-      : 'Failed: the two films don’t look the same.',
+      ? `Passed: ${films} look the same.`
+      : `Failed: ${films} don’t look the same.`,
     ...wrong,
+    COMPARED,
     `Everything is in the same place in ${c.sameScene} of ${c.frames[0]} frames.`,
     `Every pixel is the same in ${c.samePicture} of ${c.frames[0]} frames.`,
     `The most any part of any frame differs: ${c.worstBlock.by} of 255, at ${at(c.worstBlock.frame)}.`,

@@ -16,6 +16,7 @@ import {
   blocksOf,
   compareRuns,
   leastAlike,
+  notLoaded,
   pictureHash,
   readRun,
   report,
@@ -97,6 +98,7 @@ async function make(onProgress: (words: string) => void): Promise<Made> {
   const states: number[] = [];
   const grids: Uint8Array[] = [];
   const kept: { frame: number; png: string }[] = [];
+  let wrong: string | null = null;
   const started = performance.now();
   try {
     const film = await exportFilm({
@@ -113,6 +115,9 @@ async function make(onProgress: (words: string) => void): Promise<Made> {
         return {
           async frame(part, picture) {
             if (picture) {
+              // Per scene, so asked at every frame. Throwing stops the export at once.
+              wrong = notLoaded(stage.missing());
+              if (wrong) throw new Error(wrong);
               const frame = pictures.length;
               pictures.push(pictureHash(picture));
               states.push(stage.stateHash());
@@ -133,6 +138,7 @@ async function make(onProgress: (words: string) => void): Promise<Made> {
         commit: PAGE_COMMIT,
         graphics: graphics(),
         browser: navigator.userAgent,
+        start: START,
         width: SIZE.width,
         height: SIZE.height,
         pictures,
@@ -144,6 +150,9 @@ async function make(onProgress: (words: string) => void): Promise<Made> {
       seconds: film.seconds,
       ms: performance.now() - started,
     };
+  } catch (e) {
+    // The export gives its own words for anything thrown while it draws.
+    throw wrong ? new Error(wrong) : e;
   } finally {
     stage.dispose();
   }
@@ -181,6 +190,8 @@ const saver = (words: string, name: string, blob: Blob) => {
 async function makeHere() {
   const button = $<HTMLButtonElement>('make');
   button.disabled = true;
+  mine = null;
+  $('made').replaceChildren();
   // A dimmed screen slows the page down; where it can't be kept on, the film still gets made.
   const awake = await navigator.wakeLock?.request('screen').catch(() => null);
   try {

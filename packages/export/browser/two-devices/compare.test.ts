@@ -1,10 +1,13 @@
+import { backstageId, objectId } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import {
   GRID,
   apart,
   blocksOf,
+  COMPARED,
   compareRuns,
   fromBase64,
+  notLoaded,
   pictureHash,
   problems,
   readRun,
@@ -35,6 +38,7 @@ const run = (pictures: readonly Pixels[], over: Partial<DeviceRun> = {}): Device
   commit: 'abc1234',
   graphics: 'a card',
   browser: 'a browser',
+  start: null,
   width: 64,
   height: 36,
   pictures: pictures.map(pictureHash),
@@ -95,6 +99,7 @@ describe('two runs', () => {
     expect(c).toMatchObject({ frames: [2, 2], sameScene: 2, samePicture: 2 });
     expect(problems(c)).toEqual([]);
     expect(report(a, b, c)[0]).toBe('Passed: the two films look the same.');
+    expect(report(a, b, c)).toContain(COMPARED);
   });
 
   it('pass when every pixel is a step apart, and say no picture is quite the same', async () => {
@@ -145,6 +150,30 @@ describe('two runs', () => {
     await expect(compared(run([grey]), run([grey], { commit: 'def5678' }))).rejects.toThrow(
       /different versions of this page/,
     );
+  });
+});
+
+describe('a film with only its start made (`?seconds=`)', () => {
+  it('says so when it passes, and is never compared with a whole one', async () => {
+    const [a, b] = [run([grey], { start: 4 }), run([grey], { start: 4 })];
+    expect(report(a, b, await compared(a, b))[0]).toBe(
+      'Passed: the first 4 s of the two films look the same.',
+    );
+    await expect(compared(a, run([grey]))).rejects.toThrow(/only the start of the film/);
+  });
+});
+
+describe('something that didn’t load', () => {
+  it('is named, once each, so the film isn’t saved with a stand-in in it', () => {
+    expect(notLoaded([])).toBeNull();
+    const barn = { kind: 'model', model: backstageId('polypizza/Prop/barn') } as const;
+    expect(
+      notLoaded([
+        { ...barn, object: objectId('barn') },
+        { ...barn, object: objectId('barn2') },
+        { kind: 'backdrop', id: backstageId('storystage/Ground/grass') },
+      ]),
+    ).toMatch(/^Some of it didn't load: polypizza\/Prop\/barn, storystage\/Ground\/grass\. /);
   });
 });
 

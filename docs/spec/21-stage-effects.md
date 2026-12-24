@@ -203,7 +203,7 @@ Each PR times its effect there, at `standard` and `low`:
 
 **On two devices** (26.7). [A page on the spike pages site](https://storystage.github.io/storystage2/two-devices/) (`packages/export/browser/two-devices`) makes a 24-second film with every effect in it, through the studio's own export: the same hidden stage, on WebGL2, at 720p. It saves what it drew to a file, and compares two devices' files.
 
-- **What's compared** is the stage's own pictures, before the captions, and before the device's video encoder, which differs from device to device.
+- **What's compared** is the stage's own pictures, before the captions, and before the device's video encoder, which differs from device to device. A 1080p film isn't compared either. A film with a model or backdrop that didn't load isn't saved.
 - **In every frame:** the average colour of each of 576 blocks, which may differ by 4 of 255 at most, and the stage's hash of where everything is, which must be the same.
 - **In one frame of every 45,** the whole picture, in patches of 4 by 4 pixels: they may differ by 1 of 255 on average, and 1 in 100 of them by more than 8. Single pixels are reported but don't decide it. Each graphics card smooths the grain of a ground's picture its own way, so blades of grass differ and the grass looks the same.
 - **A new effect, weather, colour look or WP26 block** must be added to the film: a test fails until it is.
