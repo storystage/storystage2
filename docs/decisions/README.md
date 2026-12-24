@@ -74,4 +74,4 @@ Settled decisions change only by the owner. To propose a change, open an issue l
 | [0071](0071-check-package.md) | A package for the automatic check against the storyboard | 10 Nov 2026 |
 | [0068](0068-bundled-voices.md) | Bundled voices for speak line | 8 Nov 2026 |
 | [0094](0094-aac-encoder.md) | An AAC encoder for Chromebooks, in the browser version | 23 Dec 2026 |
-| [0095](0095-alice-player-exports.md) | Opening Alice Player exports (`.a3w`) | 24 Dec 2026 |
+| [0095](0095-alice-player-exports.md) | Opening Alice Player exports (`.a3w`), with StoryStage's own models in place of The Sims 2's | 24 Dec 2026 |
