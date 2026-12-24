@@ -30,6 +30,8 @@ export interface WorldOptions {
   readonly findModel?: (key: string, variant: string) => BackstageId | null;
   /** A Backstage model's height at scale 1, in metres (`defaultSize.height`). */
   readonly modelHeight?: (id: BackstageId) => number | null;
+  /** How far Backstage's model is turned about Y from the way Alice's faces, in degrees, or 0. */
+  readonly modelTurn?: (id: BackstageId) => number;
   /** Backstage's model of this id, if it's there, to take the place of one of The Sims 2's. */
   readonly swapModel?: (id: string) => { readonly name?: string } | null;
   /** Why the file's own model couldn't come in, as a sentence, or null if it had none (`.a3w`). */
@@ -63,6 +65,8 @@ export interface WorldSetUp {
   readonly fields: readonly WorldField[];
   /** Calls from Alice's set-up that the set-up can't hold, to keep as code (spec 19, 4.4). */
   readonly asCode: readonly AliceNode[];
+  /** The objects whose Backstage model faces another way from Alice's (`WorldOptions.modelTurn`). */
+  readonly turned: ReadonlySet<string>;
   /** Alice's size, in metres, for each Backstage model Backstage gives no size for. */
   readonly sizes: ReadonlyMap<string, Vec3>;
   readonly gaps: readonly ImportGap[];
@@ -105,6 +109,24 @@ export function lineage(type: AliceNode | null): readonly AliceNode[] {
 export const turnPosition = (p: Vec3): Vec3 => ({ x: negate(p.x), y: p.y, z: negate(p.z) });
 /** `h q h⁻¹` for the half turn `h`: the axis turns with the world, the angle stays. */
 export const turnRotation = (q: Quat): Quat => ({ x: negate(q.x), y: q.y, z: negate(q.z), w: q.w });
+
+/** A turn about Y, in degrees, as a rotation. */
+const aboutY = (degrees: number): Quat => {
+  const half = (degrees * Math.PI) / 360;
+  return { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) };
+};
+/** One turn, then another within it: `a · b`. */
+const times = (a: Quat, b: Quat): Quat => ({
+  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+});
+/** A position turned about Y. */
+const positionAboutY = (p: Vec3, degrees: number): Vec3 => {
+  const [s, c] = [Math.sin((degrees * Math.PI) / 180), Math.cos((degrees * Math.PI) / 180)];
+  return { x: p.x * c + p.z * s, y: p.y, z: p.z * c - p.x * s };
+};
 /** `-v`, but never `-0`, which a saved file can't keep: what's imported is what's saved. */
 function negate(v: number): number {
   return v === 0 ? 0 : -v;
@@ -493,6 +515,27 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   const paintFor = (paint: string | null, model: SceneObjectSetup['model']) =>
     paint && !(typeof model === 'string' && /^(white|#ffffff)$/.test(paint)) ? { paint } : {};
 
+  const turned = new Map<string, number>();
+  for (const [name, { model }] of objects) {
+    const turn = typeof model === 'string' ? (options.modelTurn?.(model) ?? 0) : 0;
+    if (turn) turned.set(name, turn);
+  }
+  /**
+   * An object where Alice had it, though Backstage's model faces another way (a circus poster, whose
+   * picture Alice has on its side): it's turned back, and what rides on it stays where it was.
+   */
+  const facing = (at: Transform, name: string, vehicle: string | null): Transform => {
+    const own = turned.get(name);
+    const under = vehicle ? turned.get(vehicle) : undefined;
+    let { position, rotation } = at;
+    if (under) {
+      position = positionAboutY(position, under);
+      rotation = times(aboutY(under), rotation);
+    }
+    if (own) rotation = times(rotation, aboutY(-own));
+    return { position, rotation, scale: at.scale };
+  };
+
   const objectSetups: SceneObjectSetup[] = [];
   const unsized = new Map<string, Vec3>();
   for (const [name, { field, model: found, ownSize }] of objects) {
@@ -519,7 +562,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       id: name as SceneObjectSetup['id'],
       model,
       class: field.storyClass,
-      transform: transformOf(s, scale),
+      transform: facing(transformOf(s, scale), name, vehicle),
       ...(s?.opacity !== null && s?.opacity !== undefined && s.opacity !== 1
         ? { opacity: s.opacity }
         : {}),
@@ -553,5 +596,15 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     camera: { transform: transformOf(cameraName ? state.get(cameraName) : undefined) },
     markers: [...markers].map(([id, s]) => ({ id, transform: transformOf(s) })),
   };
-  return { sceneName, sceneType, setup, fields, asCode, sizes: unsized, gaps, swaps };
+  return {
+    sceneName,
+    sceneType,
+    setup,
+    fields,
+    asCode,
+    turned: new Set(turned.keys()),
+    sizes: unsized,
+    gaps,
+    swaps,
+  };
 }

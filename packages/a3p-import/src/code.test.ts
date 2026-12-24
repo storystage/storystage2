@@ -1,5 +1,6 @@
 import { validateProgram, type Statement } from '@storystage/ast';
 import { jointFromAlice } from '@storystage/backstage';
+import { backstageId } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -130,6 +131,32 @@ describe('calls (spec 19, 5.1)', () => {
       'In Alice: cat do the fandango. StoryStage doesn’t know this Alice block.',
     );
     expect(built.gaps[0]?.kind).toBe('unknown');
+  });
+});
+
+describe('an object whose Backstage model faces another way', () => {
+  it('is reported once, and only when its code goes by its front', () => {
+    const built = (names: string[], turn: number) => {
+      const script = names.map((name) =>
+        statement(
+          name === 'say'
+            ? invoke(on(cat), javaMethod('SModel', 'say'), [text('Hello')])
+            : invoke(on(cat), javaMethod('SMovableTurnable', 'move'), [
+                constant('MoveDirection', 'FORWARD'),
+                num(1),
+              ]),
+        ),
+      );
+      const alice = world([camera, cat], [], [method('myFirstMethod', script)]);
+      const setUp = importSetUp(alice, {
+        findModel: () => backstageId('alice/Prop/poster'),
+        modelTurn: () => turn,
+      });
+      return buildProgram(alice, setUp).gaps.map((g) => g.what);
+    };
+    expect(built(['move', 'say', 'move'], 90)).toEqual(['cat, moving or turning']);
+    expect(built(['say'], 90)).toEqual([]);
+    expect(built(['move'], 0)).toEqual([]);
   });
 });
 

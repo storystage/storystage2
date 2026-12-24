@@ -106,6 +106,18 @@ const COMPARE: Readonly<
   GREATER_EQUALS: 'greaterOrEqual',
 };
 
+/** The blocks that go by which way an object faces. */
+const BY_ITS_FRONT: ReadonlySet<string> = new Set([
+  'move',
+  'turn',
+  'roll',
+  'turnToFace',
+  'pointAt',
+  'orientTo',
+  'moveAndOrientTo',
+  'isFacing',
+]);
+
 export interface BuiltProgram {
   readonly program: Program;
   /** The scene's class and its script method (`Scene.method`, `03-production-format.md`). */
@@ -566,6 +578,14 @@ export function buildProgram(
     }
   };
 
+  /** The name of the scene's field an expression is, or null. */
+  const sceneFieldNamed = (e: AliceNode | null): string | null => {
+    const field = e?.type === 'FieldAccess' ? nodeProp(e, 'field') : null;
+    return world.fields.find((f) => f.alice === field)?.name ?? null;
+  };
+  /** Turned objects already reported as moving. */
+  const told = new Set<string>();
+
   // ---- Calls ----
   /** A call, or a note saying what it was and why it couldn't come across (0069, 2). */
   const invocation = (e: AliceNode): Call | { note: string } | null => {
@@ -637,6 +657,15 @@ export function buildProgram(
           ? `In Alice: ${what}. StoryStage leaves this out. ${why}`
           : `In Alice: ${what}. StoryStage doesn’t know this Alice block.`,
       };
+    }
+    const mover = sceneFieldNamed(nodeProp(e, 'expression'));
+    if (mover && world.turned.has(mover) && BY_ITS_FRONT.has(entry.name) && !told.has(mover)) {
+      told.add(mover);
+      gap({
+        kind: 'block',
+        what: `${words(mover)}, moving or turning`,
+        why: 'Backstage’s model of it faces another way from Alice’s, so blocks that go by its front take it another way. Check them in Rehearse.',
+      });
     }
     const args: Record<string, Expression> = {};
     required.forEach((a, i) => {

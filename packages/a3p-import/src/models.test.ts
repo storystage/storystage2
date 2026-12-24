@@ -22,6 +22,18 @@ describe('aliceKeyOf (spec 19, 4.2)', () => {
 });
 
 describe('aliceModelsFrom', () => {
+  it('says how far a model is turned from the way Alice’s faces, and only for one that is', () => {
+    const poster = { key: 'Prop/CircusPoster', variant: 'ADELAIDE' };
+    const models = aliceModelsFrom({
+      items: [
+        { ...item('alice/Prop/poster', 2), alice: { ...poster, turn: 90 } },
+        { ...item('alice/Prop/tent', 5), alice: { key: 'Prop/Tent', variant: 'DEFAULT' } },
+      ],
+    });
+    expect(models.get('Prop/CircusPoster/ADELAIDE')).toMatchObject({ turn: 90 });
+    expect(models.get('Prop/Tent')).not.toHaveProperty('turn');
+  });
+
   it('keys each Alice gallery model as the import asks, with its height', () => {
     const models = aliceModelsFrom({
       items: [item('kaykit/Biped/knight'), item('Quadruped/Cat/AbyssinianCat', 0.25)],
