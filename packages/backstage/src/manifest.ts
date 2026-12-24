@@ -41,8 +41,9 @@ export type Section = (typeof SECTIONS)[number];
 
 /**
  * Licences a model may have. The short list a learner or teacher picks from on import (3.12) is
- * CC0, CC BY, CC BY-SA, CC BY-NC, made it myself and not sure; `permission` covers a licence
- * granted in writing (for example CMU for Alice's models), recorded in `docs/legal/`;
+ * CC0, CC BY, CC BY-SA, CC BY-NC, made it myself and not sure; `permission` covers what a rights
+ * holder has allowed, recorded in `docs/legal/`: in writing, but for Carnegie Mellon's Alice
+ * models, allowed by word of mouth with a letter to follow (decision 0096);
  * `public-domain` is a work with no copyright, such as a US government work (NASA's models), its
  * record in `docs/legal/` saying why and any guidelines that come with it; `VRM-PL-1.0` is the VRM
  * Public License 1.0 (vrm.dev), whose terms each VRM file's own licence settings fill in, for a
@@ -178,6 +179,17 @@ export interface AliceRef {
 /** An `AliceRef`'s key and variant, as Alice writes them. */
 export const ALICE_KEY = /^[A-Z][A-Za-z]*\/[A-Za-z0-9]+$/;
 export const ALICE_VARIANT = /^[A-Z0-9_]+$/;
+
+/** Whether an item's `alice` is a key and variant as Alice writes them. */
+export const isAliceRef = (alice: unknown): alice is AliceRef =>
+  isObject(alice) &&
+  typeof alice.key === 'string' &&
+  ALICE_KEY.test(alice.key) &&
+  typeof alice.variant === 'string' &&
+  ALICE_VARIANT.test(alice.variant);
+
+export const ALICE_REF_PROBLEM =
+  'alice must be { key: "Folder/Model", variant: "VARIANT" } as Alice writes them, or left out.';
 
 export interface BackstageItem {
   /** The Alice gallery path where there is one (`Quadruped/Cat/AbyssinianCat`), else `source/class/name`. */
@@ -372,19 +384,7 @@ export function validateManifest(json: unknown): ValidationResult {
       if (item.glows !== undefined) e('a light cannot glow, as it is not seen.');
       if (item.origin === 'imported') e('an imported model cannot be a light.');
     }
-    if (
-      item.alice !== undefined &&
-      !(
-        isObject(item.alice) &&
-        typeof item.alice.key === 'string' &&
-        ALICE_KEY.test(item.alice.key) &&
-        typeof item.alice.variant === 'string' &&
-        ALICE_VARIANT.test(item.alice.variant)
-      )
-    )
-      e(
-        'alice must be { key: "Folder/Model", variant: "VARIANT" } as Alice writes them, or left out.',
-      );
+    if (item.alice !== undefined && !isAliceRef(item.alice)) e(ALICE_REF_PROBLEM);
     else if (item.alice !== undefined) {
       const at = `${item.alice.key}/${item.alice.variant}`;
       if (aliceSeen.has(at)) e(`has the same Alice model and variant as an earlier item (${at}).`);
@@ -489,7 +489,9 @@ export function validateManifest(json: unknown): ValidationResult {
 
 /**
  * Whether a production using this model may leave the school: Export for distribution and the
- * pathway exports (3.12). Non-commercial, "not sure" and Alice gallery items are fine in class only.
+ * pathway exports (3.12). Non-commercial and "not sure" items are fine in class only. Alice's gallery
+ * models may leave, shipped or from an Alice Player export, with their credit. That is the owner's
+ * decision (24 Dec 2026; 0096), not something Carnegie Mellon has agreed to yet.
  */
 export function mayDistribute(
   item: Pick<BackstageItem, 'licence' | 'displayName'>,
@@ -498,11 +500,6 @@ export function mayDistribute(
     return {
       allowed: false,
       reason: `${item.displayName} may only be used for non-commercial work, so this film can be shown in school but not shared outside it.`,
-    };
-  if (item.licence === 'alice-gallery')
-    return {
-      allowed: false,
-      reason: `${item.displayName} comes from Alice's gallery, which is only for personal, non-commercial and academic use, so this film can be shown in school but not shared outside it.`,
     };
   if (item.licence === 'not-sure')
     return {

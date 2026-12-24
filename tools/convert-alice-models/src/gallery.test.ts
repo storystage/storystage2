@@ -79,7 +79,7 @@ describe('galleryList and renderGalleryTable', () => {
     expect(list[0]!.variants).toBeNull();
     expect(list[2]!.variants).toHaveLength(3);
     expect(list[2]!.verdict).toMatch(/Sims 2.*THICKET_DARK_GREEN/);
-    expect(list[0]!.verdict).toMatch(/CMU/);
+    expect(list[0]!.verdict).toMatch(/0096/);
   });
 
   it('renders one numbered row per model', () => {

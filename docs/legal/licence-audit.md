@@ -169,11 +169,11 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 
 | # | Key | Name in Alice | Class | Home section | Variants | Ship? |
 |---|---|---|---|---|---|---|
-| 1 | `Aircraft/Biplane` | Biplane | Transport | props | 5 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 1 | `Aircraft/Biplane` | Biplane | Transport | props | 5 | Ship, but for PLANE3, held back until the owner decides: First World War German crosses (0096) |
 | 2 | `Aircraft/HangGlider` | HangGlider | Transport | props | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 3 | `Aircraft/Helicopter` | Helicopter | Transport | props | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 4 | `Aircraft/HotAirBalloon` | HotAirBalloon | Transport | props | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 5 | `Aircraft/SpaceShip` | SpaceShip | Transport | props | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 5 | `Aircraft/SpaceShip` | SpaceShip | Transport | props | 1 | Ship, with its credit (0096) |
 | 6 | `Aircraft/UFO` | UFO | Transport | props | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 7 | `Automobile/Ambulance` | Ambulance | Transport | props | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 8 | `Automobile/BoxTruck` | BoxTruck | Transport | props | 3 (3 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
@@ -189,420 +189,420 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 18 | `Automobile/Taxi` | Taxi | Transport | props | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 19 | `Automobile/Towncar` | Towncar | Transport | props | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 20 | `Automobile/Van` | Van | Transport | props | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 21 | `Biped/Alice` | Alice | Biped | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 22 | `Biped/Alien` | Alien | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 23 | `Biped/Bat` | Bat | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 24 | `Biped/BigBadWolf` | BigBadWolf | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 25 | `Biped/BlackCat` | BlackCat | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 26 | `Biped/Bunny` | Bunny | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 27 | `Biped/CheshireCat` | CheshireCat | Biped | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 28 | `Biped/Curupira` | Curupira | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 29 | `Biped/Freya` | Freya | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 30 | `Biped/Ghost` | Ghost | Biped | cast | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 31 | `Biped/GoldenMonkey` | GoldenMonkey | Biped | cast | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 32 | `Biped/Hare` | Hare | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 33 | `Biped/IceSkater` | IceSkater | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 34 | `Biped/Loki` | Loki | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 35 | `Biped/MadHatter` | MadHatter | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 36 | `Biped/Mandril` | Mandril | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 37 | `Biped/Mapinguari` | Mapinguari | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 38 | `Biped/MarchHare` | MarchHare | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 39 | `Biped/MonkeyKing` | MonkeyKing | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 40 | `Biped/Odin` | Odin | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 41 | `Biped/Ogre` | Ogre | Biped | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 42 | `Biped/Panda` | Panda | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 43 | `Biped/Pig` | Pig | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 44 | `Biped/Pixie` | Pixie | Biped | cast | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 45 | `Biped/PlayingCard` | PlayingCard | Biped | cast | 11 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 46 | `Biped/PumpkinHead` | PumpkinHead | Biped | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 47 | `Biped/QueenOfHearts` | QueenOfHearts | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 48 | `Biped/Rakshasa` | Rakshasa | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 49 | `Biped/Skadi` | Skadi | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 50 | `Biped/Skeleton` | Skeleton | Biped | cast | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 51 | `Biped/SnowMan` | SnowMan | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 52 | `Biped/SnowWoman` | SnowWoman | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 53 | `Biped/StuffedTiger` | StuffedTiger | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 54 | `Biped/Thor` | Thor | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 55 | `Biped/Tortoise` | Tortoise | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 56 | `Biped/Troll` | Troll | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 57 | `Biped/Utahraptor` | Utahraptor | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 58 | `Biped/Valkyrie` | Valkyrie | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 59 | `Biped/WhiteRabbit` | WhiteRabbit | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 60 | `Biped/Witch` | Witch | Biped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 61 | `Biped/Yeti` | Yeti | Biped | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 62 | `Biped/YetiBaby` | YetiBaby | Biped | cast | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 63 | `Fish/Arapaima` | Arapaima | Swimmer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 64 | `Fish/BlueTang` | BlueTang | Swimmer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 65 | `Fish/Carp` | Carp | Swimmer | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 66 | `Fish/ClownFish` | ClownFish | Swimmer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 67 | `Fish/PajamaFish` | PajamaFish | Swimmer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 68 | `Fish/Piranha` | Piranha | Swimmer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 69 | `Fish/Shark` | Shark | Swimmer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 70 | `Flyer/Bluebird` | Bluebird | Flyer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 71 | `Flyer/Chicken` | Chicken | Flyer | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 72 | `Flyer/Eagle` | Eagle | Flyer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 73 | `Flyer/Falcon` | Falcon | Flyer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 74 | `Flyer/Flamingo` | Flamingo | Flyer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 75 | `Flyer/Ostrich` | Ostrich | Flyer | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 76 | `Flyer/OstrichBaby` | OstrichBaby | Flyer | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 77 | `Flyer/Owl` | Owl | Flyer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 78 | `Flyer/Peacock` | Peacock | Flyer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 79 | `Flyer/Penguin` | Penguin | Flyer | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 80 | `Flyer/Phoenix` | Phoenix | Flyer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 81 | `Flyer/Raven` | Raven | Flyer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 82 | `Flyer/Seagull` | Seagull | Flyer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 83 | `Flyer/Toucan` | Toucan | Flyer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 84 | `MarineMammal/Dolphin` | Dolphin | Swimmer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 85 | `MarineMammal/Manatee` | Manatee | Swimmer | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 86 | `MarineMammal/Orca` | Orca | Swimmer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 87 | `MarineMammal/Walrus` | Walrus | Swimmer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 88 | `MarineMammal/WalrusBaby` | WalrusBaby | Swimmer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 89 | `Prop/AcaciaTree` | AcaciaTree | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 90 | `Prop/AdelaideBust` | AdelaideBust | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 91 | `Prop/AlienHelmet` | AlienHelmet | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 92 | `Prop/AncientTempleArch` | AncientTempleArch | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 93 | `Prop/AncientTempleBlock` | AncientTempleBlock | Prop | props or set | 16 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 94 | `Prop/AncientTempleIvy` | AncientTempleIvy | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 95 | `Prop/AncientTemplePiece` | AncientTemplePiece | Prop | props or set | 28 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 96 | `Prop/AncientTemplePillar` | AncientTemplePillar | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 97 | `Prop/AncientTempleTile` | AncientTempleTile | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 98 | `Prop/AncientTempleTreeStump` | AncientTempleTreeStump | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 99 | `Prop/AncientTempleWall` | AncientTempleWall | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 100 | `Prop/AncientTempleWell` | AncientTempleWell | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 101 | `Prop/Arm` | Arm | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 21 | `Biped/Alice` | Alice | Biped | cast | 2 | Ship, with its credit (0096) |
+| 22 | `Biped/Alien` | Alien | Biped | cast | 1 | Ship, with its credit (0096) |
+| 23 | `Biped/Bat` | Bat | Biped | cast | 1 | Ship, with its credit (0096) |
+| 24 | `Biped/BigBadWolf` | BigBadWolf | Biped | cast | 1 | Ship, with its credit (0096) |
+| 25 | `Biped/BlackCat` | BlackCat | Biped | cast | 1 | Ship, with its credit (0096) |
+| 26 | `Biped/Bunny` | Bunny | Biped | cast | 1 | Ship, with its credit (0096) |
+| 27 | `Biped/CheshireCat` | CheshireCat | Biped | cast | 2 | Ship, with its credit (0096) |
+| 28 | `Biped/Curupira` | Curupira | Biped | cast | 1 | Held back until the owner decides: cultural check (0096) |
+| 29 | `Biped/Freya` | Freya | Biped | cast | 1 | Ship, with its credit (0096) |
+| 30 | `Biped/Ghost` | Ghost | Biped | cast | 3 | Ship, with its credit (0096) |
+| 31 | `Biped/GoldenMonkey` | GoldenMonkey | Biped | cast | 4 | Ship, with its credit (0096) |
+| 32 | `Biped/Hare` | Hare | Biped | cast | 1 | Ship, with its credit (0096) |
+| 33 | `Biped/IceSkater` | IceSkater | Biped | cast | 1 | Ship, with its credit (0096) |
+| 34 | `Biped/Loki` | Loki | Biped | cast | 1 | Ship, with its credit (0096) |
+| 35 | `Biped/MadHatter` | MadHatter | Biped | cast | 1 | Ship, with its credit, the owner’s decision of 24 Dec 2026: its face looks like a photograph of a real person, so the letter should say whose (0096) |
+| 36 | `Biped/Mandril` | Mandril | Biped | cast | 1 | Ship, with its credit (0096) |
+| 37 | `Biped/Mapinguari` | Mapinguari | Biped | cast | 1 | Held back until the owner decides: cultural check (0096) |
+| 38 | `Biped/MarchHare` | MarchHare | Biped | cast | 1 | Ship, with its credit (0096) |
+| 39 | `Biped/MonkeyKing` | MonkeyKing | Biped | cast | 1 | Held back until the owner decides: cultural check (0096) |
+| 40 | `Biped/Odin` | Odin | Biped | cast | 1 | Ship, with its credit (0096) |
+| 41 | `Biped/Ogre` | Ogre | Biped | cast | 2 | Ship, with its credit (0096) |
+| 42 | `Biped/Panda` | Panda | Biped | cast | 1 | Ship, with its credit (0096) |
+| 43 | `Biped/Pig` | Pig | Biped | cast | 1 | Ship, with its credit (0096) |
+| 44 | `Biped/Pixie` | Pixie | Biped | cast | 3 | Ship, with its credit (0096) |
+| 45 | `Biped/PlayingCard` | PlayingCard | Biped | cast | 11 | Ship, with its credit (0096) |
+| 46 | `Biped/PumpkinHead` | PumpkinHead | Biped | cast | 2 | Ship, with its credit (0096) |
+| 47 | `Biped/QueenOfHearts` | QueenOfHearts | Biped | cast | 1 | Ship, with its credit (0096) |
+| 48 | `Biped/Rakshasa` | Rakshasa | Biped | cast | 1 | Held back until the owner decides: cultural check (0096) |
+| 49 | `Biped/Skadi` | Skadi | Biped | cast | 1 | Ship, with its credit (0096) |
+| 50 | `Biped/Skeleton` | Skeleton | Biped | cast | 3 | Ship, with its credit (0096) |
+| 51 | `Biped/SnowMan` | SnowMan | Biped | cast | 1 | Ship, with its credit (0096) |
+| 52 | `Biped/SnowWoman` | SnowWoman | Biped | cast | 1 | Ship, with its credit (0096) |
+| 53 | `Biped/StuffedTiger` | StuffedTiger | Biped | cast | 1 | Held back until the owner decides: Alice’s name on its shirt (0096) |
+| 54 | `Biped/Thor` | Thor | Biped | cast | 1 | Ship, with its credit (0096) |
+| 55 | `Biped/Tortoise` | Tortoise | Biped | cast | 1 | Ship, with its credit (0096) |
+| 56 | `Biped/Troll` | Troll | Biped | cast | 1 | Ship, with its credit (0096) |
+| 57 | `Biped/Utahraptor` | Utahraptor | Biped | cast | 1 | Ship, with its credit (0096) |
+| 58 | `Biped/Valkyrie` | Valkyrie | Biped | cast | 1 | Ship, with its credit (0096) |
+| 59 | `Biped/WhiteRabbit` | WhiteRabbit | Biped | cast | 1 | Ship, with its credit (0096) |
+| 60 | `Biped/Witch` | Witch | Biped | cast | 1 | Ship, with its credit (0096) |
+| 61 | `Biped/Yeti` | Yeti | Biped | cast | 2 | Ship, with its credit (0096) |
+| 62 | `Biped/YetiBaby` | YetiBaby | Biped | cast | 3 | Ship, with its credit (0096) |
+| 63 | `Fish/Arapaima` | Arapaima | Swimmer | cast | 1 | Ship, with its credit (0096) |
+| 64 | `Fish/BlueTang` | BlueTang | Swimmer | cast | 1 | Ship, with its credit (0096) |
+| 65 | `Fish/Carp` | Carp | Swimmer | cast | 2 | Ship, with its credit (0096) |
+| 66 | `Fish/ClownFish` | ClownFish | Swimmer | cast | 1 | Ship, with its credit (0096) |
+| 67 | `Fish/PajamaFish` | PajamaFish | Swimmer | cast | 1 | Ship, with its credit (0096) |
+| 68 | `Fish/Piranha` | Piranha | Swimmer | cast | 1 | Ship, with its credit (0096) |
+| 69 | `Fish/Shark` | Shark | Swimmer | cast | 1 | Ship, with its credit (0096) |
+| 70 | `Flyer/Bluebird` | Bluebird | Flyer | cast | 1 | Ship, with its credit (0096) |
+| 71 | `Flyer/Chicken` | Chicken | Flyer | cast | 2 | Ship, with its credit (0096) |
+| 72 | `Flyer/Eagle` | Eagle | Flyer | cast | 1 | Ship, with its credit (0096) |
+| 73 | `Flyer/Falcon` | Falcon | Flyer | cast | 1 | Ship, with its credit (0096) |
+| 74 | `Flyer/Flamingo` | Flamingo | Flyer | cast | 1 | Ship, with its credit (0096) |
+| 75 | `Flyer/Ostrich` | Ostrich | Flyer | cast | 2 | Ship, with its credit (0096) |
+| 76 | `Flyer/OstrichBaby` | OstrichBaby | Flyer | cast | 2 | Ship, with its credit (0096) |
+| 77 | `Flyer/Owl` | Owl | Flyer | cast | 1 | Ship, with its credit (0096) |
+| 78 | `Flyer/Peacock` | Peacock | Flyer | cast | 1 | Ship, with its credit (0096) |
+| 79 | `Flyer/Penguin` | Penguin | Flyer | cast | 2 | Ship, with its credit (0096) |
+| 80 | `Flyer/Phoenix` | Phoenix | Flyer | cast | 1 | Ship, with its credit (0096) |
+| 81 | `Flyer/Raven` | Raven | Flyer | cast | 1 | Ship, with its credit (0096) |
+| 82 | `Flyer/Seagull` | Seagull | Flyer | cast | 1 | Ship, with its credit (0096) |
+| 83 | `Flyer/Toucan` | Toucan | Flyer | cast | 1 | Ship, with its credit (0096) |
+| 84 | `MarineMammal/Dolphin` | Dolphin | Swimmer | cast | 1 | Ship, with its credit (0096) |
+| 85 | `MarineMammal/Manatee` | Manatee | Swimmer | cast | 2 | Ship, with its credit (0096) |
+| 86 | `MarineMammal/Orca` | Orca | Swimmer | cast | 1 | Ship, with its credit (0096) |
+| 87 | `MarineMammal/Walrus` | Walrus | Swimmer | cast | 1 | Ship, with its credit (0096) |
+| 88 | `MarineMammal/WalrusBaby` | WalrusBaby | Swimmer | cast | 1 | Ship, with its credit (0096) |
+| 89 | `Prop/AcaciaTree` | AcaciaTree | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 90 | `Prop/AdelaideBust` | AdelaideBust | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 91 | `Prop/AlienHelmet` | AlienHelmet | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 92 | `Prop/AncientTempleArch` | AncientTempleArch | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 93 | `Prop/AncientTempleBlock` | AncientTempleBlock | Prop | props or set | 16 | Ship, with its credit (0096) |
+| 94 | `Prop/AncientTempleIvy` | AncientTempleIvy | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 95 | `Prop/AncientTemplePiece` | AncientTemplePiece | Prop | props or set | 28 | Ship, with its credit (0096) |
+| 96 | `Prop/AncientTemplePillar` | AncientTemplePillar | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 97 | `Prop/AncientTempleTile` | AncientTempleTile | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 98 | `Prop/AncientTempleTreeStump` | AncientTempleTreeStump | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 99 | `Prop/AncientTempleWall` | AncientTempleWall | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 100 | `Prop/AncientTempleWell` | AncientTempleWell | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 101 | `Prop/Arm` | Arm | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 102 | `Prop/Armoire` | Armoire | Prop | props or set | 23 (23 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 103 | `Prop/Arrow` | Arrow | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 104 | `Prop/Arrows` | Arrows | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 105 | `Prop/Bamboo` | Bamboo | Prop | props or set | 10 (2 Sims 2) | Never ship the Sims 2 variants (THICKET_DARK_GREEN, THICKET_LIGHT_GREEN; WP17.7). Others: Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 106 | `Prop/Banana` | Banana | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 107 | `Prop/BananaTree` | BananaTree | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 108 | `Prop/BaobabTree` | BaobabTree | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 103 | `Prop/Arrow` | Arrow | Prop | props or set | 1 | Never ship: a weapon (the owner's rule of 21 Nov 2026) |
+| 104 | `Prop/Arrows` | Arrows | Prop | props or set | 1 | Never ship: a weapon (the owner's rule of 21 Nov 2026) |
+| 105 | `Prop/Bamboo` | Bamboo | Prop | props or set | 10 (2 Sims 2) | Never ship the Sims 2 variants (THICKET_DARK_GREEN, THICKET_LIGHT_GREEN; WP17.7). Others: Ship, with its credit (0096) |
+| 106 | `Prop/Banana` | Banana | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 107 | `Prop/BananaTree` | BananaTree | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 108 | `Prop/BaobabTree` | BaobabTree | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 109 | `Prop/BathSink` | BathSink | Prop | props or set | 4 (4 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 110 | `Prop/Bathtub` | Bathtub | Prop | props or set | 19 (19 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 111 | `Prop/BayLaurelTree` | BayLaurelTree | Prop | props or set | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 112 | `Prop/BedDouble` | BedDouble | Prop | props or set | 61 (61 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 113 | `Prop/BedSingle` | BedSingle | Prop | props or set | 33 (33 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 114 | `Prop/Bell` | Bell | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 114 | `Prop/Bell` | Bell | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 115 | `Prop/BiotechStation` | BiotechStation | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 116 | `Prop/BirchTree` | BirchTree | Prop | props or set | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 117 | `Prop/BonePile` | BonePile | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 117 | `Prop/BonePile` | BonePile | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 118 | `Prop/BonsaiTree` | BonsaiTree | Prop | props or set | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 119 | `Prop/Bookcase` | Bookcase | Prop | props or set | 18 (18 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 120 | `Prop/Boulder` | Boulder | Prop | props or set | 15 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 121 | `Prop/Bow` | Bow | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 122 | `Prop/BowlingPin` | BowlingPin | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 120 | `Prop/Boulder` | Boulder | Prop | props or set | 15 | Ship, with its credit (0096) |
+| 121 | `Prop/Bow` | Bow | Prop | props or set | 1 | Never ship: a weapon (the owner's rule of 21 Nov 2026) |
+| 122 | `Prop/BowlingPin` | BowlingPin | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 123 | `Prop/Box` | Box | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 124 | `Prop/Bridge` | Bridge | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 125 | `Prop/Bush` | Bush | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 124 | `Prop/Bridge` | Bridge | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 125 | `Prop/Bush` | Bush | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 126 | `Prop/Cake` | Cake | Prop | props or set | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 127 | `Prop/CandyFactory` | CandyFactory | Prop | props or set | 3 (3 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 128 | `Prop/CanyonSpires` | CanyonSpires | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 129 | `Prop/CastleGate` | CastleGate | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 130 | `Prop/CastleTowerBase` | CastleTowerBase | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 131 | `Prop/CastleTowerMiddle` | CastleTowerMiddle | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 132 | `Prop/CastleTowerTop` | CastleTowerTop | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 133 | `Prop/CastleWall` | CastleWall | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 128 | `Prop/CanyonSpires` | CanyonSpires | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 129 | `Prop/CastleGate` | CastleGate | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 130 | `Prop/CastleTowerBase` | CastleTowerBase | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 131 | `Prop/CastleTowerMiddle` | CastleTowerMiddle | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 132 | `Prop/CastleTowerTop` | CastleTowerTop | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 133 | `Prop/CastleWall` | CastleWall | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 134 | `Prop/Cattails` | Cattails | Prop | props or set | 3 (3 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 135 | `Prop/Cauldron` | Cauldron | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 136 | `Prop/CauldronLid` | CauldronLid | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 137 | `Prop/Cave` | Cave | Prop | props or set | 9 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 138 | `Prop/CedarPole` | CedarPole | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 139 | `Prop/CedarTree` | CedarTree | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 140 | `Prop/CedarTreeLog` | CedarTreeLog | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 141 | `Prop/CedarTreeStump` | CedarTreeStump | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 135 | `Prop/Cauldron` | Cauldron | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 136 | `Prop/CauldronLid` | CauldronLid | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 137 | `Prop/Cave` | Cave | Prop | props or set | 9 | Ship, with its credit (0096) |
+| 138 | `Prop/CedarPole` | CedarPole | Prop | props or set | 3 | Ship, with its credit (0096) |
+| 139 | `Prop/CedarTree` | CedarTree | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 140 | `Prop/CedarTreeLog` | CedarTreeLog | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 141 | `Prop/CedarTreeStump` | CedarTreeStump | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 142 | `Prop/CenturyPlant` | CenturyPlant | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 143 | `Prop/Chair` | Chair | Prop | props or set | 73 (73 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 144 | `Prop/CircusBleachers` | CircusBleachers | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 145 | `Prop/CircusGround` | CircusGround | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 146 | `Prop/CircusPost` | CircusPost | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 147 | `Prop/CircusPoster` | CircusPoster | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 148 | `Prop/CircusRing` | CircusRing | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 149 | `Prop/CircusTent` | CircusTent | Prop | props or set | 15 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 150 | `Prop/CircusTrampoline` | CircusTrampoline | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 151 | `Prop/CircusTrapeze` | CircusTrapeze | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 152 | `Prop/CircusWagon` | CircusWagon | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 153 | `Prop/CliffWall` | CliffWall | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 144 | `Prop/CircusBleachers` | CircusBleachers | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 145 | `Prop/CircusGround` | CircusGround | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 146 | `Prop/CircusPost` | CircusPost | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 147 | `Prop/CircusPoster` | CircusPoster | Prop | props or set | 4 | Ship, with its credit (0096). Esther’s, Gideon’s and Nicholas’s have new pictures made from Alice’s own models, as their sideshow acts could offend (the owner, 24 Dec 2026) |
+| 148 | `Prop/CircusRing` | CircusRing | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 149 | `Prop/CircusTent` | CircusTent | Prop | props or set | 15 | Ship, with its credit (0096) |
+| 150 | `Prop/CircusTrampoline` | CircusTrampoline | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 151 | `Prop/CircusTrapeze` | CircusTrapeze | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 152 | `Prop/CircusWagon` | CircusWagon | Prop | props or set | 3 | Ship, with its credit (0096) |
+| 153 | `Prop/CliffWall` | CliffWall | Prop | props or set | 4 | Ship, with its credit (0096) |
 | 154 | `Prop/ClothingRack` | ClothingRack | Prop | props or set | 14 (14 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 155 | `Prop/Cloud` | Cloud | Prop | props or set | 5 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 156 | `Prop/Coal` | Coal | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 157 | `Prop/CoatRack` | CoatRack | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 158 | `Prop/Coconut` | Coconut | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 159 | `Prop/CoconutPalm` | CoconutPalm | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 155 | `Prop/Cloud` | Cloud | Prop | props or set | 5 | Ship, with its credit (0096) |
+| 156 | `Prop/Coal` | Coal | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 157 | `Prop/CoatRack` | CoatRack | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 158 | `Prop/Coconut` | Coconut | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 159 | `Prop/CoconutPalm` | CoconutPalm | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 160 | `Prop/CoffeeMaker` | CoffeeMaker | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 161 | `Prop/CoffeeTable` | CoffeeTable | Prop | props or set | 61 (61 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 162 | `Prop/CoinPile` | CoinPile | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 163 | `Prop/CoinStack` | CoinStack | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 164 | `Prop/ColaBottle` | ColaBottle | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 162 | `Prop/CoinPile` | CoinPile | Prop | props or set | 3 | Ship, with its credit (0096) |
+| 163 | `Prop/CoinStack` | CoinStack | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 164 | `Prop/ColaBottle` | ColaBottle | Prop | props or set | 1 | Held back until the owner decides: it copies a well-known cola’s lettering and bottle (0096) |
 | 165 | `Prop/Computer` | Computer | Prop | props or set | 3 (3 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 166 | `Prop/ConiferTree` | ConiferTree | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 167 | `Prop/CoralShelf` | CoralShelf | Prop | props or set | 6 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 166 | `Prop/ConiferTree` | ConiferTree | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 167 | `Prop/CoralShelf` | CoralShelf | Prop | props or set | 6 | Ship, with its credit (0096) |
 | 168 | `Prop/Crib` | Crib | Prop | props or set | 6 (6 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 169 | `Prop/CypressTree` | CypressTree | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 170 | `Prop/DaffodilVase` | DaffodilVase | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 171 | `Prop/Desk` | Desk | Prop | props or set | 15 (15 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 172 | `Prop/Diamond` | Diamond | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 172 | `Prop/Diamond` | Diamond | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 173 | `Prop/DiningTable` | DiningTable | Prop | props or set | 26 (26 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 174 | `Prop/Dishwasher` | Dishwasher | Prop | props or set | 4 (4 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 175 | `Prop/Docks` | Docks | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 175 | `Prop/Docks` | Docks | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 176 | `Prop/Dollhouse` | Dollhouse | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 177 | `Prop/Dresser` | Dresser | Prop | props or set | 17 (17 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 178 | `Prop/Easel` | Easel | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 179 | `Prop/ElephantStable` | ElephantStable | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 180 | `Prop/Emerald` | Emerald | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 179 | `Prop/ElephantStable` | ElephantStable | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 180 | `Prop/Emerald` | Emerald | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 181 | `Prop/EndTable` | EndTable | Prop | props or set | 64 (64 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 182 | `Prop/EspressoMachine` | EspressoMachine | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 183 | `Prop/EstherBust` | EstherBust | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 184 | `Prop/Femur` | Femur | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 183 | `Prop/EstherBust` | EstherBust | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 184 | `Prop/Femur` | Femur | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 185 | `Prop/Fern` | Fern | Prop | props or set | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 186 | `Prop/Ficus` | Ficus | Prop | props or set | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 187 | `Prop/FigTree` | FigTree | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 188 | `Prop/Fireplace` | Fireplace | Prop | props or set | 14 (14 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 189 | `Prop/FirTreeMountain` | FirTreeMountain | Prop | props or set | 8 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 190 | `Prop/FirTreeTrunk` | FirTreeTrunk | Prop | props or set | 8 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 191 | `Prop/FishingBasket` | FishingBasket | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 192 | `Prop/FishingBasketLid` | FishingBasketLid | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 193 | `Prop/FishingBoatCanopy` | FishingBoatCanopy | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 194 | `Prop/FishingLantern` | FishingLantern | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 195 | `Prop/FishingLanternPole` | FishingLanternPole | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 196 | `Prop/FishingNet` | FishingNet | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 197 | `Prop/FishingPole` | FishingPole | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 198 | `Prop/Flames` | Flames | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 199 | `Prop/FlatRocks` | FlatRocks | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 189 | `Prop/FirTreeMountain` | FirTreeMountain | Prop | props or set | 8 | Ship, with its credit (0096) |
+| 190 | `Prop/FirTreeTrunk` | FirTreeTrunk | Prop | props or set | 8 | Ship, with its credit (0096) |
+| 191 | `Prop/FishingBasket` | FishingBasket | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 192 | `Prop/FishingBasketLid` | FishingBasketLid | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 193 | `Prop/FishingBoatCanopy` | FishingBoatCanopy | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 194 | `Prop/FishingLantern` | FishingLantern | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 195 | `Prop/FishingLanternPole` | FishingLanternPole | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 196 | `Prop/FishingNet` | FishingNet | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 197 | `Prop/FishingPole` | FishingPole | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 198 | `Prop/Flames` | Flames | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 199 | `Prop/FlatRocks` | FlatRocks | Prop | props or set | 3 | Ship, with its credit (0096) |
 | 200 | `Prop/FoodProcessor` | FoodProcessor | Prop | props or set | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 201 | `Prop/Foot` | Foot | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 201 | `Prop/Foot` | Foot | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 202 | `Prop/GardenGnome` | GardenGnome | Prop | props or set | 4 (4 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 203 | `Prop/GideonBust` | GideonBust | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 204 | `Prop/Gong` | Gong | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 205 | `Prop/GongMallet` | GongMallet | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 206 | `Prop/GopherHole` | GopherHole | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 203 | `Prop/GideonBust` | GideonBust | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 204 | `Prop/Gong` | Gong | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 205 | `Prop/GongMallet` | GongMallet | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 206 | `Prop/GopherHole` | GopherHole | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 207 | `Prop/GrandfatherClock` | GrandfatherClock | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 208 | `Prop/Grill` | Grill | Prop | props or set | 10 (10 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 209 | `Prop/Hand` | Hand | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 210 | `Prop/HatOfSkeleton` | HatOfSkeleton | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 211 | `Prop/HauntedHouse` | HauntedHouse | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 212 | `Prop/HeadOfPumpkin` | HeadOfPumpkin | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 213 | `Prop/Hedge` | Hedge | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 209 | `Prop/Hand` | Hand | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 210 | `Prop/HatOfSkeleton` | HatOfSkeleton | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 211 | `Prop/HauntedHouse` | HauntedHouse | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 212 | `Prop/HeadOfPumpkin` | HeadOfPumpkin | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 213 | `Prop/Hedge` | Hedge | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 214 | `Prop/HibiscusTree` | HibiscusTree | Prop | props or set | 3 (3 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 215 | `Prop/Hogan` | Hogan | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 216 | `Prop/HookAndBobber` | HookAndBobber | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 215 | `Prop/Hogan` | Hogan | Prop | props or set | 1 | Held back until the owner decides: cultural check (0096) |
+| 216 | `Prop/HookAndBobber` | HookAndBobber | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 217 | `Prop/HotTub` | HotTub | Prop | props or set | 4 (4 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 218 | `Prop/Iceberg` | Iceberg | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 219 | `Prop/IceBlock` | IceBlock | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 220 | `Prop/IceBlockHalf` | IceBlockHalf | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 221 | `Prop/IceFloe` | IceFloe | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 222 | `Prop/IceMountain` | IceMountain | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 223 | `Prop/IceRamp` | IceRamp | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 224 | `Prop/IceSkate` | IceSkate | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 225 | `Prop/Island` | Island | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 218 | `Prop/Iceberg` | Iceberg | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 219 | `Prop/IceBlock` | IceBlock | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 220 | `Prop/IceBlockHalf` | IceBlockHalf | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 221 | `Prop/IceFloe` | IceFloe | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 222 | `Prop/IceMountain` | IceMountain | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 223 | `Prop/IceRamp` | IceRamp | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 224 | `Prop/IceSkate` | IceSkate | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 225 | `Prop/Island` | Island | Prop | props or set | 3 | Ship, with its credit (0096) |
 | 226 | `Prop/JadeHouseplant` | JadeHouseplant | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 227 | `Prop/JapaneseCypress` | JapaneseCypress | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 227 | `Prop/JapaneseCypress` | JapaneseCypress | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 228 | `Prop/JapaneseMapleTree` | JapaneseMapleTree | Prop | props or set | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 229 | `Prop/JoshuaTree` | JoshuaTree | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 230 | `Prop/JungleHill` | JungleHill | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 231 | `Prop/JungleLog` | JungleLog | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 232 | `Prop/JunglePlant` | JunglePlant | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 233 | `Prop/JungleTree` | JungleTree | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 230 | `Prop/JungleHill` | JungleHill | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 231 | `Prop/JungleLog` | JungleLog | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 232 | `Prop/JunglePlant` | JunglePlant | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 233 | `Prop/JungleTree` | JungleTree | Prop | props or set | 4 | Ship, with its credit (0096) |
 | 234 | `Prop/KitchenCounter` | KitchenCounter | Prop | props or set | 34 (34 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 235 | `Prop/KitchenCounterCorner` | KitchenCounterCorner | Prop | props or set | 34 (34 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 236 | `Prop/Kite` | Kite | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 237 | `Prop/KiteSpool` | KiteSpool | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 236 | `Prop/Kite` | Kite | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 237 | `Prop/KiteSpool` | KiteSpool | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 238 | `Prop/Lamp` | Lamp | Prop | props or set | 56 (56 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 239 | `Prop/LeatherBook` | LeatherBook | Prop | props or set | 38 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 240 | `Prop/Leg` | Leg | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 241 | `Prop/Lightning` | Lightning | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 239 | `Prop/LeatherBook` | LeatherBook | Prop | props or set | 38 | Ship, with its credit (0096) |
+| 240 | `Prop/Leg` | Leg | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 241 | `Prop/Lightning` | Lightning | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 242 | `Prop/LilyPads` | LilyPads | Prop | props or set | 15 (15 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 243 | `Prop/Logs` | Logs | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 244 | `Prop/LogWall` | LogWall | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 243 | `Prop/Logs` | Logs | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 244 | `Prop/LogWall` | LogWall | Prop | props or set | 3 | Ship, with its credit (0096) |
 | 245 | `Prop/Loveseat` | Loveseat | Prop | props or set | 44 (44 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 246 | `Prop/MagicSpoon` | MagicSpoon | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 247 | `Prop/MagicStaff` | MagicStaff | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 248 | `Prop/MagicStone` | MagicStone | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 249 | `Prop/MagicWand` | MagicWand | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 250 | `Prop/Mango` | Mango | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 251 | `Prop/MangoTree` | MangoTree | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 252 | `Prop/MarsOutpostBunker` | MarsOutpostBunker | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 253 | `Prop/MarsOutpostCompound` | MarsOutpostCompound | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 254 | `Prop/MarsOutpostComputer` | MarsOutpostComputer | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 255 | `Prop/MarsOutpostFloor` | MarsOutpostFloor | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 256 | `Prop/MarsOutpostSatellite` | MarsOutpostSatellite | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 257 | `Prop/MarsOutpostStage` | MarsOutpostStage | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 258 | `Prop/MarsOutpostStairs` | MarsOutpostStairs | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 259 | `Prop/MarsOutpostWall` | MarsOutpostWall | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 260 | `Prop/Mausoleum` | Mausoleum | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 261 | `Prop/MausoleumPieces` | MausoleumPieces | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 246 | `Prop/MagicSpoon` | MagicSpoon | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 247 | `Prop/MagicStaff` | MagicStaff | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 248 | `Prop/MagicStone` | MagicStone | Prop | props or set | 3 | Ship, with its credit (0096) |
+| 249 | `Prop/MagicWand` | MagicWand | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 250 | `Prop/Mango` | Mango | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 251 | `Prop/MangoTree` | MangoTree | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 252 | `Prop/MarsOutpostBunker` | MarsOutpostBunker | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 253 | `Prop/MarsOutpostCompound` | MarsOutpostCompound | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 254 | `Prop/MarsOutpostComputer` | MarsOutpostComputer | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 255 | `Prop/MarsOutpostFloor` | MarsOutpostFloor | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 256 | `Prop/MarsOutpostSatellite` | MarsOutpostSatellite | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 257 | `Prop/MarsOutpostStage` | MarsOutpostStage | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 258 | `Prop/MarsOutpostStairs` | MarsOutpostStairs | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 259 | `Prop/MarsOutpostWall` | MarsOutpostWall | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 260 | `Prop/Mausoleum` | Mausoleum | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 261 | `Prop/MausoleumPieces` | MausoleumPieces | Prop | props or set | 3 | Ship, with its credit (0096) |
 | 262 | `Prop/Microwave` | Microwave | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 263 | `Prop/Mjolnir` | Mjolnir | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 264 | `Prop/MoonFace` | MoonFace | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 265 | `Prop/Mushroom` | Mushroom | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 266 | `Prop/NavajoBlanket` | NavajoBlanket | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 267 | `Prop/NicholasBust` | NicholasBust | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 268 | `Prop/NordicHouse` | NordicHouse | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 269 | `Prop/NordicOutpost` | NordicOutpost | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 270 | `Prop/Oar` | Oar | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 271 | `Prop/OldShipWheel` | OldShipWheel | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 263 | `Prop/Mjolnir` | Mjolnir | Prop | props or set | 1 | Never ship: a weapon (the owner's rule of 21 Nov 2026) |
+| 264 | `Prop/MoonFace` | MoonFace | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 265 | `Prop/Mushroom` | Mushroom | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 266 | `Prop/NavajoBlanket` | NavajoBlanket | Prop | props or set | 4 | Held back until the owner decides: cultural check (0096) |
+| 267 | `Prop/NicholasBust` | NicholasBust | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 268 | `Prop/NordicHouse` | NordicHouse | Prop | props or set | 3 | Ship, with its credit (0096) |
+| 269 | `Prop/NordicOutpost` | NordicOutpost | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 270 | `Prop/Oar` | Oar | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 271 | `Prop/OldShipWheel` | OldShipWheel | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 272 | `Prop/Orchid` | Orchid | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 273 | `Prop/OvenMitts` | OvenMitts | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 273 | `Prop/OvenMitts` | OvenMitts | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 274 | `Prop/PaintBrush` | PaintBrush | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 275 | `Prop/PaintingCanvas` | PaintingCanvas | Prop | props or set | 12 (12 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 276 | `Prop/PaintPalette` | PaintPalette | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 277 | `Prop/PalmTree` | PalmTree | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 278 | `Prop/PaperLantern` | PaperLantern | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 279 | `Prop/PeabodyGarage` | PeabodyGarage | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 280 | `Prop/PeridexionTree` | PeridexionTree | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 278 | `Prop/PaperLantern` | PaperLantern | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 279 | `Prop/PeabodyGarage` | PeabodyGarage | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 280 | `Prop/PeridexionTree` | PeridexionTree | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 281 | `Prop/Philodendron` | Philodendron | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 282 | `Prop/Pillow` | Pillow | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 283 | `Prop/PillowSitting` | PillowSitting | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 282 | `Prop/Pillow` | Pillow | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 283 | `Prop/PillowSitting` | PillowSitting | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 284 | `Prop/PinballMachine` | PinballMachine | Prop | props or set | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 285 | `Prop/PineTree` | PineTree | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 286 | `Prop/PlankHouse` | PlankHouse | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 287 | `Prop/Plateau` | Plateau | Prop | props or set | 6 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 288 | `Prop/PocketWatch` | PocketWatch | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 289 | `Prop/Pond` | Pond | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 290 | `Prop/Potion` | Potion | Prop | props or set | 16 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 291 | `Prop/PrayerFlags` | PrayerFlags | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 292 | `Prop/PricklyPearCactus` | PricklyPearCactus | Prop | props or set | 5 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 293 | `Prop/Pumpkin` | Pumpkin | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 294 | `Prop/Quilt` | Quilt | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 295 | `Prop/Quiver` | Quiver | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 296 | `Prop/RailroadTrack` | RailroadTrack | Prop | props or set | 5 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 297 | `Prop/RattlerCottage` | RattlerCottage | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 298 | `Prop/RedRover` | RedRover | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 286 | `Prop/PlankHouse` | PlankHouse | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 287 | `Prop/Plateau` | Plateau | Prop | props or set | 6 | Ship, with its credit (0096) |
+| 288 | `Prop/PocketWatch` | PocketWatch | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 289 | `Prop/Pond` | Pond | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 290 | `Prop/Potion` | Potion | Prop | props or set | 16 | Ship, with its credit (0096) |
+| 291 | `Prop/PrayerFlags` | PrayerFlags | Prop | props or set | 1 | Held back until the owner decides: cultural check (0096) |
+| 292 | `Prop/PricklyPearCactus` | PricklyPearCactus | Prop | props or set | 5 | Ship, with its credit (0096) |
+| 293 | `Prop/Pumpkin` | Pumpkin | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 294 | `Prop/Quilt` | Quilt | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 295 | `Prop/Quiver` | Quiver | Prop | props or set | 2 | Never ship: a weapon (the owner's rule of 21 Nov 2026) |
+| 296 | `Prop/RailroadTrack` | RailroadTrack | Prop | props or set | 5 | Ship, with its credit (0096) |
+| 297 | `Prop/RattlerCottage` | RattlerCottage | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 298 | `Prop/RedRover` | RedRover | Prop | props or set | 1 | Held back until the owner decides: the Google Lunar X Prize’s and Carnegie Mellon’s logos (0096) |
 | 299 | `Prop/Refrigerator` | Refrigerator | Prop | props or set | 14 (14 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 300 | `Prop/RibCage` | RibCage | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 301 | `Prop/RingmasterCoat` | RingmasterCoat | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 302 | `Prop/RiverPiece` | RiverPiece | Prop | props or set | 24 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 303 | `Prop/RiverRock` | RiverRock | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 304 | `Prop/RockyOutcrop` | RockyOutcrop | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 305 | `Prop/Rose` | Rose | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 306 | `Prop/RoyalHotel` | RoyalHotel | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 307 | `Prop/Ruby` | Ruby | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 300 | `Prop/RibCage` | RibCage | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 301 | `Prop/RingmasterCoat` | RingmasterCoat | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 302 | `Prop/RiverPiece` | RiverPiece | Prop | props or set | 24 | Ship, with its credit (0096) |
+| 303 | `Prop/RiverRock` | RiverRock | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 304 | `Prop/RockyOutcrop` | RockyOutcrop | Prop | props or set | 3 | Ship, with its credit (0096) |
+| 305 | `Prop/Rose` | Rose | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 306 | `Prop/RoyalHotel` | RoyalHotel | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 307 | `Prop/Ruby` | Ruby | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 308 | `Prop/SaguaroCactus` | SaguaroCactus | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 309 | `Prop/Sandcastle` | Sandcastle | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 310 | `Prop/Saucer` | Saucer | Prop | props or set | 6 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 311 | `Prop/SavanaGrass` | SavanaGrass | Prop | props or set | 10 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 312 | `Prop/ScubaHelmet` | ScubaHelmet | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 313 | `Prop/Seashell` | Seashell | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 314 | `Prop/SeaSponge` | SeaSponge | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 315 | `Prop/Seaweed` | Seaweed | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 316 | `Prop/Shovel` | Shovel | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 309 | `Prop/Sandcastle` | Sandcastle | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 310 | `Prop/Saucer` | Saucer | Prop | props or set | 6 | Ship, with its credit (0096) |
+| 311 | `Prop/SavanaGrass` | SavanaGrass | Prop | props or set | 10 | Ship, with its credit (0096) |
+| 312 | `Prop/ScubaHelmet` | ScubaHelmet | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 313 | `Prop/Seashell` | Seashell | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 314 | `Prop/SeaSponge` | SeaSponge | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 315 | `Prop/Seaweed` | Seaweed | Prop | props or set | 3 | Ship, with its credit (0096) |
+| 316 | `Prop/Shovel` | Shovel | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 317 | `Prop/Shower` | Shower | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 318 | `Prop/ShowerBath` | ShowerBath | Prop | props or set | 7 (7 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 319 | `Prop/Shrine` | Shrine | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 320 | `Prop/ShrineLantern` | ShrineLantern | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 321 | `Prop/Ski` | Ski | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 322 | `Prop/Skull` | Skull | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 323 | `Prop/Sled` | Sled | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 324 | `Prop/SnailHouse` | SnailHouse | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 325 | `Prop/Snowboard` | Snowboard | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 326 | `Prop/SoccerBall` | SoccerBall | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 327 | `Prop/SoccerGoal` | SoccerGoal | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 319 | `Prop/Shrine` | Shrine | Prop | props or set | 1 | Held back until the owner decides: cultural check (0096) |
+| 320 | `Prop/ShrineLantern` | ShrineLantern | Prop | props or set | 1 | Held back until the owner decides: cultural check (0096) |
+| 321 | `Prop/Ski` | Ski | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 322 | `Prop/Skull` | Skull | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 323 | `Prop/Sled` | Sled | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 324 | `Prop/SnailHouse` | SnailHouse | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 325 | `Prop/Snowboard` | Snowboard | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 326 | `Prop/SoccerBall` | SoccerBall | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 327 | `Prop/SoccerGoal` | SoccerGoal | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 328 | `Prop/Sofa` | Sofa | Prop | props or set | 48 (48 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 329 | `Prop/SpaceStation` | SpaceStation | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 330 | `Prop/Spear` | Spear | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 331 | `Prop/SpellBook` | SpellBook | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 332 | `Prop/SpiralShell` | SpiralShell | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 333 | `Prop/Staff` | Staff | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 334 | `Prop/StaircaseDown` | StaircaseDown | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 335 | `Prop/StaircaseUp` | StaircaseUp | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 336 | `Prop/Starfish` | Starfish | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 329 | `Prop/SpaceStation` | SpaceStation | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 330 | `Prop/Spear` | Spear | Prop | props or set | 1 | Never ship: a weapon (the owner's rule of 21 Nov 2026) |
+| 331 | `Prop/SpellBook` | SpellBook | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 332 | `Prop/SpiralShell` | SpiralShell | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 333 | `Prop/Staff` | Staff | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 334 | `Prop/StaircaseDown` | StaircaseDown | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 335 | `Prop/StaircaseUp` | StaircaseUp | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 336 | `Prop/Starfish` | Starfish | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 337 | `Prop/Stereo` | Stereo | Prop | props or set | 4 (4 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 338 | `Prop/StoneBridge` | StoneBridge | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 338 | `Prop/StoneBridge` | StoneBridge | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 339 | `Prop/Stove` | Stove | Prop | props or set | 8 (8 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 340 | `Prop/Suitcase` | Suitcase | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 341 | `Prop/SunFace` | SunFace | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 341 | `Prop/SunFace` | SunFace | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 342 | `Prop/SunflowerHouseplant` | SunflowerHouseplant | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 343 | `Prop/Teacup` | Teacup | Prop | props or set | 6 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 344 | `Prop/Teapot` | Teapot | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 345 | `Prop/TeaTable` | TeaTable | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 346 | `Prop/TeaTray` | TeaTray | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 343 | `Prop/Teacup` | Teacup | Prop | props or set | 6 | Ship, with its credit (0096) |
+| 344 | `Prop/Teapot` | Teapot | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 345 | `Prop/TeaTable` | TeaTable | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 346 | `Prop/TeaTray` | TeaTray | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 347 | `Prop/Television` | Television | Prop | props or set | 3 (3 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 348 | `Prop/TelevisionRemote` | TelevisionRemote | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 349 | `Prop/Tent` | Tent | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 350 | `Prop/TermiteMound` | TermiteMound | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 351 | `Prop/Terrain` | Terrain | Prop | props or set | 120 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 349 | `Prop/Tent` | Tent | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 350 | `Prop/TermiteMound` | TermiteMound | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 351 | `Prop/Terrain` | Terrain | Prop | props or set | 120 | Ship, with its credit (0096) |
 | 352 | `Prop/ThistlePatch` | ThistlePatch | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 353 | `Prop/Toilet` | Toilet | Prop | props or set | 10 (10 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 354 | `Prop/Track` | Track | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 355 | `Prop/TrackFinish` | TrackFinish | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 356 | `Prop/TrackHurdle` | TrackHurdle | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 357 | `Prop/TrainStation` | TrainStation | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 354 | `Prop/Track` | Track | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 355 | `Prop/TrackFinish` | TrackFinish | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 356 | `Prop/TrackHurdle` | TrackHurdle | Prop | props or set | 3 | Ship, with its credit (0096) |
+| 357 | `Prop/TrainStation` | TrainStation | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 358 | `Prop/Trashcan` | Trashcan | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 359 | `Prop/TrashPile` | TrashPile | Prop | props or set | 11 (11 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 360 | `Prop/TreasureChest` | TreasureChest | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 361 | `Prop/Treehouse` | Treehouse | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 362 | `Prop/TreeTrunk` | TreeTrunk | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 363 | `Prop/Trestle` | Trestle | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 364 | `Prop/TrestleTriangle` | TrestleTriangle | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 365 | `Prop/Tumbleweed` | Tumbleweed | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 366 | `Prop/Tunnel` | Tunnel | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 367 | `Prop/UpperArm` | UpperArm | Prop | props or set | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 360 | `Prop/TreasureChest` | TreasureChest | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 361 | `Prop/Treehouse` | Treehouse | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 362 | `Prop/TreeTrunk` | TreeTrunk | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 363 | `Prop/Trestle` | Trestle | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 364 | `Prop/TrestleTriangle` | TrestleTriangle | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 365 | `Prop/Tumbleweed` | Tumbleweed | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 366 | `Prop/Tunnel` | Tunnel | Prop | props or set | 2 | Ship, with its credit (0096) |
+| 367 | `Prop/UpperArm` | UpperArm | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 368 | `Prop/Volleyball` | Volleyball | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 369 | `Prop/WackAMole` | WackAMole | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 370 | `Prop/WackAMoleHammer` | WackAMoleHammer | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 371 | `Prop/WagonBed` | WagonBed | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 372 | `Prop/WagonDesk` | WagonDesk | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 373 | `Prop/WateringHole` | WateringHole | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 374 | `Prop/WaterTank` | WaterTank | Prop | props or set | 8 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 375 | `Prop/WaterTankPillar` | WaterTankPillar | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 376 | `Prop/WaterTankShrine` | WaterTankShrine | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 377 | `Prop/WaterTankTower` | WaterTankTower | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 378 | `Prop/WaterTankWall` | WaterTankWall | Prop | props or set | 8 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 379 | `Prop/WaterTankWell` | WaterTankWell | Prop | props or set | 8 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 380 | `Prop/WaterTower` | WaterTower | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 369 | `Prop/WackAMole` | WackAMole | Prop | props or set | 1 | Held back until the owner decides: its sign is a toy maker’s trade mark (0096) |
+| 370 | `Prop/WackAMoleHammer` | WackAMoleHammer | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 371 | `Prop/WagonBed` | WagonBed | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 372 | `Prop/WagonDesk` | WagonDesk | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 373 | `Prop/WateringHole` | WateringHole | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 374 | `Prop/WaterTank` | WaterTank | Prop | props or set | 8 | Ship, with its credit (0096) |
+| 375 | `Prop/WaterTankPillar` | WaterTankPillar | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 376 | `Prop/WaterTankShrine` | WaterTankShrine | Prop | props or set | 4 | Held back until the owner decides: cultural check (0096) |
+| 377 | `Prop/WaterTankTower` | WaterTankTower | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 378 | `Prop/WaterTankWall` | WaterTankWall | Prop | props or set | 8 | Ship, with its credit (0096) |
+| 379 | `Prop/WaterTankWell` | WaterTankWell | Prop | props or set | 8 | Ship, with its credit (0096) |
+| 380 | `Prop/WaterTower` | WaterTower | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 381 | `Prop/WillowTree` | WillowTree | Prop | props or set | 3 (3 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 382 | `Prop/WonderlandBush` | WonderlandBush | Prop | props or set | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 383 | `Prop/WonderlandTree` | WonderlandTree | Prop | props or set | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 384 | `Prop/WychElm` | WychElm | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 385 | `Prop/ZumaRock` | ZumaRock | Prop | props or set | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 386 | `Quadruped/AbyssinianCat` | AbyssinianCat | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 387 | `Quadruped/AlienRobot` | AlienRobot | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 388 | `Quadruped/Bear` | Bear | Quadruped | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 389 | `Quadruped/BearCub` | BearCub | Quadruped | cast | 3 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 390 | `Quadruped/BillyGoat` | BillyGoat | Quadruped | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 391 | `Quadruped/Bison` | Bison | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 392 | `Quadruped/Caiman` | Caiman | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 393 | `Quadruped/Camel` | Camel | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 394 | `Quadruped/Cow` | Cow | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 395 | `Quadruped/Coyote` | Coyote | Quadruped | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 396 | `Quadruped/Dalmatian` | Dalmatian | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 397 | `Quadruped/DesertTortoise` | DesertTortoise | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 398 | `Quadruped/Dragon` | Dragon | Quadruped | cast | 10 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 399 | `Quadruped/DragonBaby` | DragonBaby | Quadruped | cast | 10 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 400 | `Quadruped/Elephant` | Elephant | Quadruped | cast | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 401 | `Quadruped/Elk` | Elk | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 402 | `Quadruped/Fox` | Fox | Quadruped | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 403 | `Quadruped/Gopher` | Gopher | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 404 | `Quadruped/Hippo` | Hippo | Quadruped | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 405 | `Quadruped/HornedLizard` | HornedLizard | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 406 | `Quadruped/Horse` | Horse | Quadruped | cast | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 407 | `Quadruped/Hyena` | Hyena | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 408 | `Quadruped/Jaguar` | Jaguar | Quadruped | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 409 | `Quadruped/Lioness` | Lioness | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 410 | `Quadruped/ManxCat` | ManxCat | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 411 | `Quadruped/Moose` | Moose | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 412 | `Quadruped/Peccary` | Peccary | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 413 | `Quadruped/Poodle` | Poodle | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 414 | `Quadruped/Rhino` | Rhino | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 415 | `Quadruped/RiverOtter` | RiverOtter | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 416 | `Quadruped/ScottyDog` | ScottyDog | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 417 | `Quadruped/ShortHairCat` | ShortHairCat | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 418 | `Quadruped/Skunk` | Skunk | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 419 | `Quadruped/Squirrel` | Squirrel | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 420 | `Quadruped/StuffedZombieKitten` | StuffedZombieKitten | Quadruped | cast | 15 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 421 | `Quadruped/Tiger` | Tiger | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 422 | `Quadruped/Wolf` | Wolf | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 423 | `Quadruped/Yak` | Yak | Quadruped | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 424 | `Quadruped/Yali` | Yali | Quadruped | cast | 2 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 425 | `Slitherer/HermitSnail` | HermitSnail | Slitherer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 426 | `Slitherer/LongNeckSnail` | LongNeckSnail | Slitherer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 427 | `Slitherer/Nagi` | Nagi | Slitherer | cast | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 428 | `Train/TrainCar` | TrainCar | Transport | props | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 429 | `Train/TrainCarFlat` | TrainCarFlat | Transport | props | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 430 | `Train/TrainEngine` | TrainEngine | Transport | props | 4 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 431 | `Watercraft/FishingBoat` | FishingBoat | Transport | props | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
-| 432 | `Watercraft/PirateShip` | PirateShip | Transport | props | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 382 | `Prop/WonderlandBush` | WonderlandBush | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 383 | `Prop/WonderlandTree` | WonderlandTree | Prop | props or set | 3 | Ship, with its credit (0096) |
+| 384 | `Prop/WychElm` | WychElm | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 385 | `Prop/ZumaRock` | ZumaRock | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 386 | `Quadruped/AbyssinianCat` | AbyssinianCat | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 387 | `Quadruped/AlienRobot` | AlienRobot | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 388 | `Quadruped/Bear` | Bear | Quadruped | cast | 2 | Ship, with its credit (0096) |
+| 389 | `Quadruped/BearCub` | BearCub | Quadruped | cast | 3 | Ship, with its credit (0096) |
+| 390 | `Quadruped/BillyGoat` | BillyGoat | Quadruped | cast | 2 | Ship, with its credit (0096) |
+| 391 | `Quadruped/Bison` | Bison | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 392 | `Quadruped/Caiman` | Caiman | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 393 | `Quadruped/Camel` | Camel | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 394 | `Quadruped/Cow` | Cow | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 395 | `Quadruped/Coyote` | Coyote | Quadruped | cast | 2 | Ship, with its credit (0096) |
+| 396 | `Quadruped/Dalmatian` | Dalmatian | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 397 | `Quadruped/DesertTortoise` | DesertTortoise | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 398 | `Quadruped/Dragon` | Dragon | Quadruped | cast | 10 | Ship, with its credit (0096) |
+| 399 | `Quadruped/DragonBaby` | DragonBaby | Quadruped | cast | 10 | Ship, with its credit (0096) |
+| 400 | `Quadruped/Elephant` | Elephant | Quadruped | cast | 4 | Ship, with its credit (0096) |
+| 401 | `Quadruped/Elk` | Elk | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 402 | `Quadruped/Fox` | Fox | Quadruped | cast | 2 | Ship, with its credit (0096) |
+| 403 | `Quadruped/Gopher` | Gopher | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 404 | `Quadruped/Hippo` | Hippo | Quadruped | cast | 2 | Ship, with its credit (0096) |
+| 405 | `Quadruped/HornedLizard` | HornedLizard | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 406 | `Quadruped/Horse` | Horse | Quadruped | cast | 4 | Ship, with its credit (0096) |
+| 407 | `Quadruped/Hyena` | Hyena | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 408 | `Quadruped/Jaguar` | Jaguar | Quadruped | cast | 2 | Ship, with its credit (0096) |
+| 409 | `Quadruped/Lioness` | Lioness | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 410 | `Quadruped/ManxCat` | ManxCat | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 411 | `Quadruped/Moose` | Moose | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 412 | `Quadruped/Peccary` | Peccary | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 413 | `Quadruped/Poodle` | Poodle | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 414 | `Quadruped/Rhino` | Rhino | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 415 | `Quadruped/RiverOtter` | RiverOtter | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 416 | `Quadruped/ScottyDog` | ScottyDog | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 417 | `Quadruped/ShortHairCat` | ShortHairCat | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 418 | `Quadruped/Skunk` | Skunk | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 419 | `Quadruped/Squirrel` | Squirrel | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 420 | `Quadruped/StuffedZombieKitten` | StuffedZombieKitten | Quadruped | cast | 15 | Ship, with its credit (0096) |
+| 421 | `Quadruped/Tiger` | Tiger | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 422 | `Quadruped/Wolf` | Wolf | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 423 | `Quadruped/Yak` | Yak | Quadruped | cast | 1 | Ship, with its credit (0096) |
+| 424 | `Quadruped/Yali` | Yali | Quadruped | cast | 2 | Held back until the owner decides: cultural check (0096) |
+| 425 | `Slitherer/HermitSnail` | HermitSnail | Slitherer | cast | 1 | Ship, with its credit (0096) |
+| 426 | `Slitherer/LongNeckSnail` | LongNeckSnail | Slitherer | cast | 1 | Ship, with its credit (0096) |
+| 427 | `Slitherer/Nagi` | Nagi | Slitherer | cast | 1 | Held back until the owner decides: cultural check (0096) |
+| 428 | `Train/TrainCar` | TrainCar | Transport | props | 4 | Ship, with its credit (0096) |
+| 429 | `Train/TrainCarFlat` | TrainCarFlat | Transport | props | 4 | Ship, with its credit (0096) |
+| 430 | `Train/TrainEngine` | TrainEngine | Transport | props | 4 | Ship, with its credit (0096) |
+| 431 | `Watercraft/FishingBoat` | FishingBoat | Transport | props | 1 | Ship, with its credit (0096) |
+| 432 | `Watercraft/PirateShip` | PirateShip | Transport | props | 1 | Held back until the owner decides: Alice’s emblem on its sails (0096) |
 | 433 | `Watercraft/Sailboat` | Sailboat | Transport | props | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 434 | `Watercraft/Submarine` | Submarine | Transport | props | 1 | Not yet: convert for testing only; ship only if CMU confirms (WP17.1) |
+| 434 | `Watercraft/Submarine` | Submarine | Transport | props | 1 | Ship, with its credit (0096) |
 | 435 | `Watercraft/WoodenBoat` | WoodenBoat | Transport | props | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 
 <!-- /alice-gallery -->

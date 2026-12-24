@@ -131,6 +131,25 @@ describe('validateSources', () => {
     }
   });
 
+  it('takes a permission item only with its record in docs/legal/, and Alice’s names as she writes them', () => {
+    const owl = {
+      licence: 'permission',
+      permission: 'docs/legal/permissions/cmu-alice-models.md',
+      alice: { key: 'Flyer/Owl', variant: 'DEFAULT' },
+    };
+    expect(validateSources({ source: 'alice', items: [item(owl)] }).ok).toBe(true);
+    for (const [bad, why] of [
+      [{ ...owl, permission: undefined }, /permission item must name its record/],
+      [{ ...owl, permission: '../secret.md' }, /permission item must name its record/],
+      [{ permission: owl.permission }, /only for a permission item/],
+      [{ ...owl, alice: { key: 'owl', variant: 'DEFAULT' } }, /as Alice writes them/],
+    ] as const) {
+      const r = validateSources({ source: 'alice', items: [item(bad)] });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.errors.join('\n')).toMatch(why);
+    }
+  });
+
   it("takes bones only as joints of the item's class, each once", () => {
     const butterfly = {
       id: 'styloo/Flyer/butterfly',
