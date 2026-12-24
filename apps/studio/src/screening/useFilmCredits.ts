@@ -44,7 +44,12 @@ export function useFilmCredits(options: FilmCreditsOptions): MandatoryCredits {
   const { production, timeline, models } = options;
   // Each answer is kept with what it's for, so one for an earlier film is never shown.
   const [measured, setMeasured] = useState<{ of: Timeline; is: Timeline | null } | null>(null);
-  const [voiced, setVoiced] = useState<{ of: Timeline; is: boolean } | null>(null);
+  const [voiced, setVoiced] = useState<{
+    readonly of: Timeline;
+    readonly by: FilmVoices | undefined;
+    readonly cast: Production['manifest']['voices'];
+    readonly is: boolean;
+  } | null>(null);
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
@@ -85,40 +90,51 @@ export function useFilmCredits(options: FilmCreditsOptions): MandatoryCredits {
   const film = waits ? (again?.is ?? null) : timeline;
   const failed = options.failed || (waits && again !== null && again.is === null);
 
-  const hasVoices = options.voices !== undefined;
+  const { voices } = options;
   const cast = production.manifest.voices;
   useEffect(() => {
     if (!film) return;
+    let stop: (() => void) | undefined;
+    const answer = (is: boolean) => {
+      stop?.();
+      stop = undefined;
+      setVoiced({ of: film, by: voices, cast, is });
+    };
+    const heard = () => heardIn(latest.current.production, film, voices).voiced;
+    const lines = voicedLines(film.lines);
+    if (heard()) return answer(true);
+    if (!voices || lines.length === 0) return answer(false);
+    // One line with a sound is enough, so it doesn't wait for the rest to be made. The browser
+    // version's voices can be downloaded while the section is open, too.
     let live = true;
     const ask = () => {
-      const { production: p, voices } = latest.current;
-      if (live) setVoiced({ of: film, is: heardIn(p, film, voices).voiced });
+      if (live && heard()) answer(true);
     };
-    const voices = latest.current.voices;
-    const lines = voicedLines(film.lines);
-    if (!voices || lines.length === 0) {
-      ask();
-      return;
-    }
-    // The browser version's voices can be downloaded while the section is open.
-    const stop = voices.subscribe?.(() => {
-      if (heardIn(latest.current.production, film, latest.current.voices).voiced) ask();
-    });
-    voices.prepare(lines).then(ask, ask);
+    stop = voices.subscribe?.(ask);
+    const done = () => {
+      if (!live) return;
+      if (heard()) answer(true);
+      // Still listening: they may be downloaded yet.
+      else setVoiced({ of: film, by: voices, cast, is: false });
+    };
+    voices.prepare(lines).then(done, done);
     return () => {
       live = false;
       stop?.();
     };
-  }, [film, hasVoices, cast]);
+  }, [film, voices, cast]);
+  // An answer for other voices, or another cast, isn't this film's.
+  const known =
+    voiced && voiced.of === film && voiced.by === voices && voiced.cast === cast ? voiced : null;
 
   return useMemo((): MandatoryCredits => {
     if (failed) return { kind: 'failed' };
     if (film?.end.kind === 'error') return { kind: 'stops' };
     if (film?.end.kind === 'fault') return { kind: 'failed' };
-    if (!film || voiced?.of !== film) return { kind: 'working' };
+    if (!film || !known) return { kind: 'working' };
     const facts = {
       ...heardIn(production, film),
-      voiced: voiced.is,
+      voiced: known.is,
       shelf: models.shelf,
     };
     return {
@@ -126,5 +142,5 @@ export function useFilmCredits(options: FilmCreditsOptions): MandatoryCredits {
       blocks: mandatoryCredits(production, models.item, facts),
       roll: filmCredits(production, models.item, facts),
     };
-  }, [failed, film, voiced, production, models]);
+  }, [failed, film, known, production, models]);
 }

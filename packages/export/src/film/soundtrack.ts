@@ -37,8 +37,8 @@ export interface FilmVoices {
   /** A line's samples, already fitted to its time; `undefined` if it has none. */
   sound(line: VoicedLine): Float32Array | undefined;
   /**
-   * Told when the voices change: made, or downloaded in the browser version (WP11.8). Returns a
-   * function that stops listening.
+   * Told when the voices change: a line's sound made, or the voices downloaded in the browser
+   * version (WP11.8). Returns a function that stops listening.
    */
   subscribe?(listener: () => void): () => void;
 }

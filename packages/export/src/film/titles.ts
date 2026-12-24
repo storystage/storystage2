@@ -28,6 +28,9 @@ export function titleCard(production: Production, byline: string): TitleCard {
 /** The most names a byline offers: more wouldn't fit across the title card. */
 export const BYLINE_NAMES = 4;
 
+/** The longest byline offered, in characters: a credit line's row, which fits across too. */
+export const BYLINE_LENGTH = 60;
+
 /**
  * The byline a film is offered (WP11.8): the names under the first heading of the learners' own
  * credits that has any, which come first in the roll. None when there are more than the title card
@@ -38,7 +41,8 @@ export function offeredByline(production: Production): string {
     s.names.map((n) => n.trim()).filter((n) => n !== ''),
   );
   const names = lists.find((l) => l.length > 0) ?? [];
-  return names.length > BYLINE_NAMES ? '' : bylineFor(names);
+  const byline = bylineFor(names);
+  return names.length > BYLINE_NAMES || byline.length > BYLINE_LENGTH ? '' : byline;
 }
 
 /** "A film by Ana and Sam", or nothing for no names. */

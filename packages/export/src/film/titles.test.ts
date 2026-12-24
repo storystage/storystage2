@@ -44,6 +44,10 @@ describe('offeredByline (WP11.8)', () => {
       'A film by Ana, Sam, Jo and Priya',
     );
     expect(offeredByline(credited(['Ana', 'Sam', 'Jo', 'Priya', 'Lee']))).toBe('');
+    // Few names, but long ones (S1).
+    const long = 'Maximiliana Konstantinopoulos-Featherby';
+    expect(offeredByline(credited([long]))).toBe(`A film by ${long}`);
+    expect(offeredByline(credited([long, long]))).toBe('');
     expect(offeredByline(credited())).toBe('');
     expect(offeredByline(exampleProduction())).toBe('');
   });

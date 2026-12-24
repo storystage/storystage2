@@ -6,6 +6,7 @@ import { CreditsRoll } from './CreditsRoll.tsx';
 import {
   addSection,
   moveSection,
+  namesCut,
   namesLeft,
   removeSection,
   writeHeading,
@@ -57,6 +58,8 @@ export function CreditsPanel(props: CreditsPanelProps) {
   // The heading last worked in, so an undo that takes it away doesn't lose a keyboard's place.
   const last = useRef<{ readonly place: CreditPlace; readonly element: HTMLElement } | null>(null);
   const [said, setSaid] = useState('');
+  // What the last typing or paste left out, said beside its box until the next change.
+  const [cut, setCut] = useState<{ place: CreditPlace; at: number; words: string } | null>(null);
   useEffect(() => {
     const to = focus.current;
     if (!to) {
@@ -84,14 +87,21 @@ export function CreditsPanel(props: CreditsPanelProps) {
       credits={credits}
       readOnly={readOnly}
       onDone={props.onDone}
-      onWrite={(next, step) => props.onChange(next, step)}
+      cut={cut?.place === place ? cut : null}
+      onWrite={(next, step, cutWords = '') => {
+        setSaid(cutWords);
+        setCut(cutWords === '' ? null : { place, at: step.at, words: cutWords });
+        props.onChange(next, { label: step.label, key: step.key });
+      }}
       onAdd={() => {
         focus.current = { place, at: credits[place].length, on: 'heading' };
         setSaid('');
+        setCut(null);
         props.onChange(addSection(credits, place), { label: words.t('credits.step.add') });
       }}
       onMove={(at, by) => {
         focus.current = { place, at: at + by, on: by < 0 ? 'up' : 'down' };
+        setCut(null);
         setSaid(words.t('credits.moved', { n: at + by + 1, count: credits[place].length }));
         props.onChange(moveSection(credits, place, at, by), {
           label: words.t('credits.step.move'),
@@ -100,6 +110,7 @@ export function CreditsPanel(props: CreditsPanelProps) {
       onRemove={(at) => {
         const left = credits[place].length - 1;
         focus.current = { place, at: Math.min(at, left - 1), on: 'heading' };
+        setCut(null);
         setSaid(words.t('credits.removed'));
         props.onChange(removeSection(credits, place, at), {
           label: words.t('credits.step.remove'),
@@ -184,7 +195,13 @@ interface OwnSectionsProps {
   readonly place: CreditPlace;
   readonly credits: FilmOwnCredits;
   readonly readOnly: boolean;
-  onWrite(next: FilmOwnCredits, step: { readonly label: string; readonly key: string }): void;
+  /** What was just left out of one heading's names, in words. */
+  readonly cut: { readonly at: number; readonly words: string } | null;
+  onWrite(
+    next: FilmOwnCredits,
+    step: { readonly at: number; readonly label: string; readonly key: string },
+    cutWords?: string,
+  ): void;
   onDone(): void;
   onAdd(): void;
   onMove(at: number, by: -1 | 1): void;
@@ -226,6 +243,7 @@ function OwnSections(props: OwnSectionsProps) {
                     isReadOnly={readOnly}
                     onChange={(text) =>
                       props.onWrite(writeHeading(credits, place, at, text), {
+                        at,
                         label: words.t('credits.step.heading'),
                         key: `credits:${place}:${at}:heading`,
                       })
@@ -238,18 +256,32 @@ function OwnSections(props: OwnSectionsProps) {
                   multiline
                   value={s.names.join('\n')}
                   isReadOnly={readOnly}
-                  onChange={(text) =>
-                    props.onWrite(writeNames(credits, place, at, text), {
-                      label: words.t('credits.step.names'),
-                      key: `credits:${place}:${at}:names`,
-                    })
-                  }
+                  onChange={(text) => {
+                    const { short, left } = namesCut(credits, place, at, text);
+                    props.onWrite(
+                      writeNames(credits, place, at, text),
+                      {
+                        at,
+                        label: words.t('credits.step.names'),
+                        key: `credits:${place}:${at}:names`,
+                      },
+                      [
+                        short > 0 && words.t('credits.cutShort', { n: TEXT_LIMITS.creditName }),
+                        left > 0 && words.t('credits.leftOff', { n: TEXT_LIMITS.creditNames }),
+                      ]
+                        .filter((w) => w !== false)
+                        .join(' '),
+                    );
+                  }}
                   onBlur={props.onDone}
-                  description={
-                    full
-                      ? `${words.t('credits.firstNames')} ${words.t('credits.full', { n: TEXT_LIMITS.creditNames })}`
-                      : words.t('credits.firstNames')
-                  }
+                  description={[
+                    words.t('credits.firstNames'),
+                    props.cut?.at === at
+                      ? props.cut.words
+                      : full && words.t('credits.full', { n: TEXT_LIMITS.creditNames }),
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                 />
                 {!readOnly && (
                   <div className="sr-credits-actions">

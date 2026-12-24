@@ -61,6 +61,29 @@ export const writeHeading = (
     ),
   );
 
+const linesOf = (typed: string) => (typed === '' ? [] : typed.split(/\r?\n/));
+
+/** Names a heading has room for, with the others in the film as they are. */
+const roomFor = (c: FilmOwnCredits, own: CreditSection) =>
+  Math.max(
+    0,
+    TEXT_LIMITS.creditNames - countNames(c.above) - countNames(c.below) + own.names.length,
+  );
+
+/**
+ * What `writeNames` leaves out of `typed`, so the section can say so: how many names were cut
+ * short, and how many had no room.
+ */
+export function namesCut(c: FilmOwnCredits, place: CreditPlace, at: number, typed: string) {
+  const own = c[place][at];
+  const lines = own ? linesOf(typed) : [];
+  const kept = lines.slice(0, own ? roomFor(c, own) : 0);
+  return {
+    short: kept.filter((n) => n.length > TEXT_LIMITS.creditName).length,
+    left: lines.length - kept.length,
+  };
+}
+
 /**
  * The names as typed, one on each line. A line being started is an empty name, which the film
  * leaves out. Each is cut at its limit, and the list at what's left of the film's.
@@ -73,14 +96,9 @@ export function writeNames(
 ): FilmOwnCredits {
   const own = c[place][at];
   if (!own) return c;
-  const others = countNames(c.above) + countNames(c.below) - own.names.length;
-  const names =
-    typed === ''
-      ? []
-      : typed
-          .split(/\r?\n/)
-          .slice(0, Math.max(0, TEXT_LIMITS.creditNames - others))
-          .map((n) => n.slice(0, TEXT_LIMITS.creditName));
+  const names = linesOf(typed)
+    .slice(0, roomFor(c, own))
+    .map((n) => n.slice(0, TEXT_LIMITS.creditName));
   return put(
     c,
     place,
