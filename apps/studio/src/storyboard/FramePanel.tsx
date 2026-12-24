@@ -21,6 +21,7 @@ import {
 } from 'react-aria-components';
 import { SpokenField } from '../speech/SpokenField.tsx';
 import { words } from '../strings.ts';
+import { droppedAt } from './droppedAt.ts';
 import { LIMITS, sceneNumber } from './edits.ts';
 import { FrameCanvas } from './FrameCanvas.tsx';
 import type { SketchItem } from './SketchArt.tsx';
@@ -87,9 +88,13 @@ export function FramePanel({
     onReorder: (e) => {
       const [moving] = [...e.keys] as FrameId[];
       if (!moving) return;
-      const rest = frames.filter((f) => f.id !== moving).map((f) => f.id);
-      const at = rest.indexOf(e.target.key as FrameId);
-      const to = e.target.dropPosition === 'before' ? at : at + 1;
+      const to = droppedAt(
+        frames.map((f) => f.id),
+        moving,
+        e.target.key,
+        e.target.dropPosition,
+      );
+      if (to === null) return;
       onChange(words.t('step.moveFrame', { number: numberOf(moving) }), moveFrame(p, moving, to));
     },
   });

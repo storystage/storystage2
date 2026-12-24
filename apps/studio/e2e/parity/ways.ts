@@ -14,11 +14,50 @@ export const WAYS: readonly Way[] = [
 ];
 export const editorOf = (way: Way) => (way.startsWith('Blocks') ? 'Blocks' : 'Tiles');
 
-/** Blockly's keys, paced: under software drawing, faster presses can lose focus (S5). */
+/** Where a key could have moved something: the focus, Blockly's move marker, a menu's highlight. */
+const whereNow = (page: Page) =>
+  page.evaluate(() => {
+    const seen = window as { seenByKeys?: WeakMap<Element, number>; seenCount?: number };
+    const ids = (seen.seenByKeys ??= new WeakMap());
+    const id = (e: Element | null) => {
+      if (!e) return 0;
+      if (!ids.has(e)) ids.set(e, (seen.seenCount = (seen.seenCount ?? 0) + 1));
+      return ids.get(e);
+    };
+    const marks = document.querySelectorAll('.blocklyInsertionMarker, .blocklyMenuItemHighlight');
+    return [
+      id(document.activeElement),
+      ...[...marks].map((m) => `${id(m)} ${id(m.parentElement)} ${m.getAttribute('transform')}`),
+    ].join(',');
+  });
+
+/**
+ * Presses a key and waits for what it moves, so the next look isn't at the old place: on a slow
+ * machine a fixed pause was too short, and a walk could pass its target (S1's and S3's CI runs,
+ * 23 Dec 2026). A key that rightly moves nothing waits a second. Then a pause and two drawn
+ * frames, since Blockly acts on a key's events a frame later, and faster presses can lose focus.
+ */
 export async function blocklyKey(page: Page, key: string) {
+  const before = await whereNow(page);
   await page.keyboard.press(key);
+  const until = Date.now() + 1_000;
+  while (Date.now() < until && (await whereNow(page)) === before) await page.waitForTimeout(25);
   await page.waitForTimeout(150);
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
 }
+
+/** What has keyboard focus, in words, so a failed test says where it went. */
+export const focusedOn = (page: Page) =>
+  page.evaluate(() => {
+    const a = document.activeElement;
+    const block = a?.closest('[data-id]');
+    const type = /ss_\w+/.exec(block?.getAttribute('class') ?? '')?.[0];
+    return [a?.tagName, a?.getAttribute('aria-label'), type, block?.getAttribute('data-id')]
+      .filter(Boolean)
+      .join(' | ');
+  });
 
 /** Presses `key` until `done`, at most `most` times. */
 export async function pressUntil(page: Page, key: string, done: () => Promise<boolean>, most = 30) {
@@ -26,7 +65,8 @@ export async function pressUntil(page: Page, key: string, done: () => Promise<bo
     if (await done()) return;
     await blocklyKey(page, key);
   }
-  expect(await done(), `${key} pressed ${most} times`).toBe(true);
+  const reached = await done();
+  expect(reached, `${key} pressed ${most} times; focus: ${await focusedOn(page)}`).toBe(true);
 }
 
 const isFocused = (l: Locator) => l.evaluate((e) => e === document.activeElement);
