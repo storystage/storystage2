@@ -74,7 +74,8 @@ It only darkens. The light it falls from lights nothing, so everything is lit as
 
 - `Weather`: `clear`, `rain`, `snow`, `embers`, `sparkles`, `bubbles`. One at a time. It replaces 0093's "start snow" and "stop rain": with a state there's nothing left running by mistake.
 - **Details:** `duration`, `animationStyle` and `heaviness` ("how heavy"; 0 to 1; 0.5 unless set). With a duration, one weather thins out as the next comes in. With `duration` 0 at the start of a scene, it's already falling in the first frame.
-- It falls around the camera's view, wherever the camera goes. It falls through roofs: S7's tips say to leave it out of a room.
+- It falls around the camera's view, wherever the camera goes. The ground stops it.
+- **Indoors:** `rain` and `snow` don't fall in the Room backdrop (the owner's choice, 24 Dec 2026, #1242). It has no windows, so with the camera in the room none is seen. From outside, it falls round the room. `sparkles`, `bubbles` and `embers` still appear indoors. Buildings and caves don't stop rain or snow: that's on trial (#1242).
 
 ### 4.3 How they're drawn
 

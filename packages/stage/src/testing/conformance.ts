@@ -959,6 +959,26 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
         expect(() => stage.answer({ kind: 'lamp', object: cat, at: 0 })).toThrow(StageError);
       });
 
+      it('shows a warm lamp for a `Light` with no item and no values (spec 21)', async () => {
+        const lamp = objectId('lamp');
+        const stage = await loaded({
+          ...SETUP,
+          objects: [
+            ...SETUP.objects,
+            {
+              id: lamp,
+              model: { standIn: 'lamp' },
+              class: 'Light',
+              transform: at(-1, 0.5, 0),
+            },
+          ],
+        });
+        const look = (t: number) => stage.answer({ kind: 'lamp', object: lamp, at: micros(t) });
+        expect(look(0).value).toEqual({ colour: '#ffd9a0', brightness: 1, reach: 5 });
+        stage.schedule([cmd(0, 1, { object: lamp, kind: 'lamp', reach: 7 })]);
+        expect(look(1).value).toEqual({ colour: '#ffd9a0', brightness: 1, reach: 7 });
+      });
+
       it('changes the camera’s looks over time, and refuses what they can’t be (spec 21)', async () => {
         const stage = await loaded();
         const start = stage.stateHash();

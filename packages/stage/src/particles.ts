@@ -7,6 +7,7 @@
  */
 import type { Effect, Quat, Vec3, WeatherKind } from '@storystage/story-api';
 import type { Colour } from './backdrops.ts';
+import type { Box } from './hull.ts';
 import { add, conjugate, length, rotate, scale, sub, v } from './math.ts';
 
 /** The most particles in one effect, in all a scene's effects and weather, and in its weather. */
@@ -432,6 +433,8 @@ interface WeatherLook {
   /** Which way it goes, in metres a second. */
   readonly speed: Vec3;
   readonly look: Look;
+  /** It falls from the sky, so a room keeps it out (the owner's choice, 24 Dec 2026, #1242). */
+  readonly outdoors?: boolean;
   readonly draw: (seed: number, t: number, at: Vec3, near: number, out: Particles) => void;
 }
 
@@ -456,6 +459,7 @@ const WEATHERS: Readonly<Record<WeatherOn['weather'], WeatherLook>> = {
     density: 3.2,
     speed: v(0.7, -9.5, 0.25),
     look: { shape: 'drop', shine: 0.15, lit: 0.6 },
+    outdoors: true,
     draw(seed, _t, at, near, out) {
       const k = 0.016 * (0.8 + 0.4 * chance(seed, 4));
       const { speed, look } = this;
@@ -467,6 +471,7 @@ const WEATHERS: Readonly<Record<WeatherOn['weather'], WeatherLook>> = {
     density: 4.5,
     speed: v(0.12, -0.95, 0.05),
     look: { shape: 'flake', shine: 0, lit: 0.6 },
+    outdoors: true,
     draw(seed, t, at, near, out) {
       const c = (n: number) => chance(seed, n);
       const turn = TAU * ((0.12 + 0.12 * c(4)) * t + c(5));
@@ -573,15 +578,27 @@ function weatherReach(density: number, { angle, aspect }: ParticleView): number 
   return near;
 }
 
+const inside = ({ min, max }: Box, x: number, y: number, z: number) =>
+  x > min.x && x < max.x && y > min.y && y < max.y && z > min.z && z < max.z;
+
+/** Where the weather is drawn: above the ground, and for what falls from the sky, out of a room. */
+interface Place {
+  readonly ground: number | null;
+  readonly room: Box | null;
+  readonly low: boolean;
+}
+
 function drawWeather(
   w: WeatherOn,
   t: number,
   view: ParticleView,
-  ground: number | null,
-  low: boolean,
+  { ground, room, low }: Place,
   out: Particles,
 ): void {
   const kind = WEATHERS[w.weather];
+  const dry = kind.outdoors ? room : null;
+  // A room has no windows, so nothing outdoors can be seen from in it.
+  if (dry && inside(dry, view.position.x, view.position.y, view.position.z)) return;
   const amount = clamp01(w.amount);
   if (amount <= 0) return;
   const reach = weatherReach(kind.density, view);
@@ -640,6 +657,11 @@ function drawWeather(
               clamp01((amount - (1 - COMING) * (i / each)) / COMING);
             const before = out.count;
             kind.draw(seed, t, at, near, out);
+            if (dry && out.count > before) {
+              // Where it's drawn, not where it hangs: snow sways.
+              const k = before * STRIDE;
+              if (inside(dry, out.data[k]!, out.data[k + 1]!, out.data[k + 2]!)) out.count = before;
+            }
             // One too faint to see isn't drawn.
             if (low && out.count > before) out.data[before * STRIDE + 3]! *= LOW_LARGER;
           }
@@ -654,16 +676,15 @@ export function drawParticles(
   weather: readonly WeatherOn[],
   t: number,
   view: ParticleView,
-  { ground, low }: { readonly ground: number | null; readonly low: boolean },
+  place: Place,
 ): void {
   out.count = 0;
   let taken = 0;
-  for (const e of effects) taken += drawEffect(e, low, out);
+  for (const e of effects) taken += drawEffect(e, place.low, out);
   // Weather thins out evenly to fit in what the effects leave of the scene's 2,000, with those
   // on their way in or out.
   const wanted = weather.reduce((sum, w) => sum + w.amount, 0);
-  const room = (1 - COMING) * (Math.max(0, SCENE_MOST - taken) / WEATHER_MOST);
-  const thinned = wanted > room ? room / wanted : 1;
-  for (const w of weather)
-    drawWeather({ ...w, amount: w.amount * thinned }, t, view, ground, low, out);
+  const left = (1 - COMING) * (Math.max(0, SCENE_MOST - taken) / WEATHER_MOST);
+  const thinned = wanted > left ? left / wanted : 1;
+  for (const w of weather) drawWeather({ ...w, amount: w.amount * thinned }, t, view, place, out);
 }
