@@ -399,12 +399,12 @@ action('three', async () => {
 });
 /**
  * The apps now, and what they would get, each from a fresh worker: the short clip three times,
- * then the long one (11 s, where the 10 s floor makes no difference) three times.
+ * then the long one (11 s, where the 10 s floor makes no difference) three times. Without
+ * whisper's fallback is left out: in the CI trial (#1241) a 9 s take looped for 8.7 s without it.
  */
 const TRIAL: readonly { build: Build; window: Window }[] = [
   { build: 'apps', window: 'full' },
   { build: 'sized', window: 'floor10' },
-  { build: 'sized', window: 'noFallback' },
 ];
 action('trial', async () => {
   for (const [i, { build, window: heardIn }] of TRIAL.entries()) {
