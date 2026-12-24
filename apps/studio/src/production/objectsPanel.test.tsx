@@ -16,12 +16,7 @@ const ITEMS: Record<LightKind, LightLook> = {
   spot: { kind: 'spot', colour: '#ffffff', brightness: 1, reach: 8, coneDegrees: 30 },
 };
 
-function show(
-  p: Production,
-  chosen: string,
-  takesPaint?: () => boolean,
-  isPerson?: () => boolean,
-) {
+function show(p: Production, chosen: string, takesPaint?: () => boolean, isPerson?: () => boolean) {
   const said: string[] = [];
   let latest: Studio;
   function View() {
