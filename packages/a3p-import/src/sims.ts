@@ -98,6 +98,7 @@ export function simsPerson(resource: AliceNode | null): SimsMatch | null {
   let age = made[1] as Age | undefined;
   let sex: Sex | undefined;
   let tone: Tone = 'lighter';
+  let costume: string | undefined;
   for (const argument of listProp(resource, 'requiredArguments')) {
     const value = nodeProp(argument, 'expression');
     if (!value) continue;
@@ -116,9 +117,7 @@ export function simsPerson(resource: AliceNode | null): SimsMatch | null {
       const kind = field.declaringClass.slice(field.declaringClass.lastIndexOf('.') + 1);
       if (kind === 'Gender') sex = field.name === 'MALE' ? 'MALE' : 'FEMALE';
       else if (kind === 'BaseSkinTone') tone = field.name.startsWith('DARK') ? 'darker' : 'lighter';
-      const dressed = SIMS_DRESSED.find(([ends]) => kind.endsWith(`Outfit${ends}`));
-      if (dressed)
-        return { line: dressed[0], what: dressed[1], models: dressed[2], ownSize: false };
+      costume ??= SIMS_DRESSED.find(([ends]) => kind.endsWith(`Outfit${ends}`))?.[0];
       continue;
     }
     // Alice since 3.4 says a skin tone as a colour.
@@ -131,10 +130,23 @@ export function simsPerson(resource: AliceNode | null): SimsMatch | null {
         tone = nearestTone(parts as number[]);
     }
   }
+  const young = age === 'Toddler' || age === 'Child' || age === 'Teen';
+  const dressed = SIMS_DRESSED.find(
+    ([ends, a, s, t]) =>
+      ends === costume &&
+      (a === '' ? !young : a === age) &&
+      (s === '' || s === sex) &&
+      (t === '' || t === tone),
+  );
+  if (dressed) {
+    const [ends, a, s, t, what, models] = dressed;
+    return { line: [ends, a, s, t].join(' '), what, models, ownSize: false };
+  }
   const row = SIMS_PEOPLE.find(([a, s, t]) => a === age && s === sex && t === tone);
+  const what = row?.[3] ?? 'person';
   return {
     line: `${age} ${sex} ${tone}`,
-    what: row?.[3] ?? 'person',
+    what: costume ? `${what} in ${costume.toLowerCase()} costume` : what,
     models: (row?.[4] ?? []).map((id) => PEOPLE + id),
     ownSize: false,
   };
