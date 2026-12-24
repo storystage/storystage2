@@ -295,6 +295,30 @@ function sameValue(a: Expression, b: Expression): boolean {
   return a.kind === 'this' && b.kind === 'this';
 }
 
+/**
+ * The scene object whose joints a block could be on instead of the whole of it ("penguin make
+ * smoke", "penguin’s right wrist make smoke"), whichever it's on now; else null. Only for a block
+ * that both can do, and not one that has nothing to do with where it's done (`delay`).
+ */
+export function jointedSubject(
+  node: AstNode,
+  types: Pick<ReturnType<typeof typesOf>, 'typeOf' | 'classOf'>,
+  self: TypeRef,
+): NodeId | null {
+  if (node.kind !== 'call' || node.callee.kind !== 'story') return null;
+  const { name } = node.callee;
+  const joint = findEntry('Joint', name);
+  if (!joint || joint.on === 'Thing') return null;
+  const object = isJoint(node.target) ? node.target.target : node.target;
+  if (object.kind !== 'fieldRef' || object.target.kind !== 'this') return null;
+  const cls = types.classOf(types.typeOf(object, self));
+  return cls && isKindOf(cls, 'JointedModel') && findEntry(cls, name) ? object.field : null;
+}
+
+/** Whether a value is an object's joint ("penguin’s head"). */
+export const isJoint = (e: Expression): e is Extract<Expression, { kind: 'functionCall' }> =>
+  e.kind === 'functionCall' && e.callee.kind === 'story' && e.callee.name === 'getJoint';
+
 /** The menu for one value slot. Every value in it fits the slot. */
 export function cascadeFor(
   program: Program,
@@ -303,7 +327,7 @@ export function cascadeFor(
   options: CascadeOptions = {},
 ): readonly Choice[] {
   const context = contextOf(program, place);
-  if (!context?.wanted) return [];
+  if (!context) return [];
   const { wanted, self, node, anything } = context;
   const describe = describer(program, options);
   const { types } = describe;
@@ -316,6 +340,35 @@ export function cascadeFor(
     target: thisValue(),
     field,
   });
+
+  const jointsIn = (field: NodeId): Choice[] =>
+    (options.jointsOf?.(field) ?? []).map((j) => ({
+      words: j.words,
+      value: {
+        id: mint(),
+        kind: 'functionCall',
+        target: fieldValue(field),
+        callee: { kind: 'story', name: 'getJoint' },
+        args: { joint: { id: mint(), kind: 'enum', type: 'JointId', value: j.id } },
+        details: {},
+      },
+    }));
+
+  // The object a block is on: itself, or one of its joints (the owner's choice of 24 Dec 2026).
+  if (node.kind === 'call' && place.slot === 'target') {
+    const field = jointedSubject(node, types, self);
+    const name = scene?.fields.find((f) => f.id === field)?.name;
+    if (field === null || name === undefined) return [];
+    const joints = jointsIn(field);
+    return [
+      {
+        words: name,
+        value: fieldValue(field),
+        ...(joints.length > 0 ? { choices: joints } : {}),
+      },
+    ];
+  }
+  if (!wanted) return [];
 
   // Maths and tests, as Alice's menus offer them (the owner's choice of 2 Dec 2026; 7.18): each
   // goes in with empty sides, which the editor then asks for (`emptySlots`).
@@ -454,17 +507,7 @@ export function cascadeFor(
       const fitsWhole = types.typeFits(field.type, wanted);
       const joints =
         fieldClass && isKindOf(fieldClass, 'JointedModel') && isKindOf('Joint', wantedClass)
-          ? (options.jointsOf?.(field.id) ?? []).map((j): Choice => ({
-              words: j.words,
-              value: {
-                id: mint(),
-                kind: 'functionCall',
-                target: fieldValue(field.id),
-                callee: { kind: 'story', name: 'getJoint' },
-                args: { joint: { id: mint(), kind: 'enum', type: 'JointId', value: j.id } },
-                details: {},
-              },
-            }))
+          ? jointsIn(field.id)
           : [];
       if (!fitsWhole && joints.length === 0) continue;
       objects.push({

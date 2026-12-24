@@ -19,7 +19,7 @@ import {
 } from '@storystage/story-api/editing';
 import { TEXT_STYLES, TextView, textViewWord } from '@storystage/text-view';
 import { Icon, Segmented, Toggle, useTabPanel, useThemeStyle, type IconName } from '@storystage/ui';
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Button as AriaButton,
   Label,
@@ -228,7 +228,8 @@ export function CodeEditor({
   const shelfSounds = shelf?.sounds ?? NO_SHELF;
   const filmNow = { production: p, shelf: shelfSounds, ...(modelItem ? { item: modelItem } : {}) };
   const [film] = useState(() => shownSoundWords(filmNow));
-  useEffect(() => film.show(filmNow));
+  // Before the editors' own effects, which ask for what's in it.
+  useLayoutEffect(() => film.show(filmNow));
   // From the shelf…, while the shelf has sounds: the dialog's answer goes to the editor that asked.
   // The editors are made again once when the shelf first has sounds, so they offer it.
   const [picking, setPicking] = useState<((id: string | null) => void) | null>(null);

@@ -16,6 +16,7 @@ import {
   detailsToAdd,
   methodTitleIn,
   parameterWords,
+  type CascadeOptions,
   type Describer,
   type StatementPlace,
   type ValuePlace,
@@ -131,8 +132,11 @@ export function valuePlaceAt(tree: HTMLElement, x: number, y: number): ValuePlac
 
 export interface ViewProps extends ViewHandlers {
   readonly program: Program;
-  /** The studio's words for joints and references: a sound's label for its id (7.17). */
-  readonly words?: WordsOptions;
+  /**
+   * The studio's words for joints and references: a sound's label for its id (7.17). And each
+   * object's joints, for the menu on a block's object.
+   */
+  readonly words?: WordsOptions & Pick<CascadeOptions, 'jointsOf'>;
   readonly method: NodeId | null;
   readonly focus: FocusKey | null;
   readonly highlights: Highlights;
@@ -162,8 +166,13 @@ const CONTAINERS = new Set([
 interface Shared {
   readonly program: Program;
   readonly describe: Describer;
-  /** The program's declarations, as text: a row's words depend on these beyond its own node. */
+  /**
+   * The program's declarations, as text, and which objects have joints: a row's words and menus
+   * depend on these beyond its own node.
+   */
   readonly names: string;
+  /** The scene's objects that have joints. */
+  readonly jointed: ReadonlySet<NodeId>;
 }
 
 /**
@@ -236,7 +245,7 @@ function rowParts(node: AstNode, shared: Shared): RowParts {
   if (kept && kept.names === shared.names) return kept;
   const made = {
     names: shared.names,
-    parts: partsOf(node, shared.describe),
+    parts: partsOf(node, shared.describe, shared.jointed),
     detail: node.kind === 'call' && detailsToAdd(shared.program, node.id).length > 0,
   };
   partsKept.set(node, made);
@@ -334,11 +343,13 @@ function pill(part: Part, layout: Layout): ReactNode {
   if (part.kind === 'object') return <span className="tl-object">{part.text}</span>;
   // A value's own words are drawn by its pill, below, which knows the value's place.
   if (part.kind === 'whole') return null;
-  const kind = part.empty
-    ? 'tl-pill tl-pill-empty'
-    : part.question
-      ? 'tl-pill tl-pill-question'
-      : 'tl-pill';
+  const kind = part.subject
+    ? 'tl-pill tl-pill-subject'
+    : part.empty
+      ? 'tl-pill tl-pill-empty'
+      : part.question
+        ? 'tl-pill tl-pill-question'
+        : 'tl-pill';
   // A value made of others is a pill holding its own words, which change the whole value, and
   // a pill for each value in it (spec 14, 3b.1). Only those are buttons, as a button can't hold
   // another, and the row's name is still the words it shows.
@@ -381,6 +392,7 @@ function valueButton(part: ValuePill, className: string, layout: Layout, shows: 
       data-key={key}
       data-pill=""
       data-place={valueKey(part.place)}
+      data-subject={part.subject ? '' : undefined}
       tabIndex={tab(layout, key)}
       aria-describedby={`tl-for-${key}`}
     >
@@ -746,14 +758,35 @@ interface Pending {
   readonly words: string;
 }
 
+/** The objects with joints in the scene the method is in. */
+export function jointedIn(
+  program: Program,
+  method: NodeId | null,
+  jointsOf: CascadeOptions['jointsOf'],
+): readonly NodeId[] {
+  if (!jointsOf || method === null) return [];
+  const scene = program.types.find(
+    (type) =>
+      type.methods.some((m) => m.id === method) || type.listeners.some((l) => l.id === method),
+  );
+  return (scene?.fields ?? []).filter((f) => jointsOf(f.id).length > 0).map((f) => f.id);
+}
+
 /** The open method, or a note when none is open. */
 export function TilesView(props: ViewProps) {
   const { program, method, focus, highlights, moving, hint, note } = props;
   const { words } = props;
   const describe = useMemo(() => describer(program, words), [program, words]);
+  // Asked for each time, not kept with the program: a model's joints may arrive after it opens.
+  const withJoints = jointedIn(program, method, words?.jointsOf).join(',');
   const shared = useMemo(
-    (): Shared => ({ program, describe, names: namesOf(program) }),
-    [program, describe],
+    (): Shared => ({
+      program,
+      describe,
+      names: `${namesOf(program)}|joints:${withJoints}`,
+      jointed: new Set(withJoints.split(',') as NodeId[]),
+    }),
+    [program, describe, withJoints],
   );
   const tree = useRef<HTMLUListElement>(null);
   const code = useRef<HTMLDivElement>(null);
@@ -1045,7 +1078,8 @@ export function TilesView(props: ViewProps) {
   const onPointerDown = (e: ReactPointerEvent) => {
     const el = e.target as HTMLElement;
     if (e.button === 0) startPress(e);
-    if (e.button !== 0 || el.closest('[data-pill],[data-detail]')) return;
+    // A row can still be dragged by its object, menu or not: a press that doesn't move opens it.
+    if (e.button !== 0 || el.closest('[data-pill]:not([data-subject]),[data-detail]')) return;
     // A touch drags only from the grip, so the rest of a row still scrolls (spec 14, 3c).
     if (e.pointerType === 'touch' && !('grip' in el.dataset)) return;
     const rowEl = el.closest<HTMLElement>('[data-statement]');

@@ -96,7 +96,14 @@ jobs:
         run: node apps/desktop/scripts/android-asset-pack.mjs
       - name: Sign the release bundle with the upload key (WP15.5)
         run: node apps/desktop/scripts/android-signing.mjs
+      - name: Gradle says why a build fails
+        # Without this it names only the task, as when signing failed on 24 Dec (#1254).
+        run: |
+          gradle="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gradle"
+          echo 'org.gradle.logging.stacktrace=all' >> "$gradle/gradle.properties"
       - name: Build the release app bundle, signed with Play's upload key
+        id: bundle
         timeout-minutes: 20
         working-directory: apps/desktop
         env:
@@ -110,6 +117,14 @@ jobs:
           printf '%s' "$KEYSTORE" | base64 -d > "$STORYSTAGE_UPLOAD_KEYSTORE"
           unset KEYSTORE
           NDK_HOME="$ANDROID_NDK_LATEST_HOME" pnpm tauri android build --aab --target aarch64 --target x86_64 --ci --config "$GITHUB_WORKSPACE/apps/desktop/src-tauri/android-bundle.conf.json"
+      - name: The disk and memory, when the build fails
+        if: failure() && steps.bundle.outcome == 'failure'
+        run: |
+          df -h
+          free -m
+          ls -lR apps/desktop/src-tauri/gen/android/app/build/outputs/bundle || true
+          sudo dmesg > "$RUNNER_TEMP/dmesg.txt"
+          grep -i -E 'out of memory|oom-kill|killed process' "$RUNNER_TEMP/dmesg.txt" || echo 'The system stopped no program for memory.'
       - name: The bundle is signed with Play's upload key (WP15.5)
         env:
           CERT_SHA256: ${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}

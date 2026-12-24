@@ -7,7 +7,9 @@ import type { AstNode, Expression, NodeId, TypeRef } from '@storystage/ast';
 import { DETAILS, findEntry } from '@storystage/story-api';
 import {
   arrowFor,
+  isJoint,
   isSceneScriptIn,
+  jointedSubject,
   joinPhrase,
   listenerPhrase,
   word,
@@ -40,6 +42,8 @@ export type Part =
        * each can be changed on its own (spec 14, 3b.1). Null for a value of one piece.
        */
       readonly inner: readonly Part[] | null;
+      /** The object the block is on, drawn as one: its menu has the object and its joints. */
+      readonly subject?: true;
     }
   /** A value's own words, inside its pill: the button that opens the whole value's menu. */
   | { readonly kind: 'whole'; readonly text: string; readonly node: NodeId };
@@ -187,8 +191,18 @@ function withWhole(parts: Part[], node: NodeId, lead?: string): Part[] | null {
   return parts.map((p, i) => (i === at ? { kind: 'whole', text: p.text, node } : p));
 }
 
-/** The pieces of a statement's row (and of a container's header row). */
-export function partsOf(node: AstNode, describe: Describer): readonly Part[] {
+const NONE: ReadonlySet<NodeId> = new Set();
+
+/**
+ * The pieces of a statement's row (and of a container's header row). `jointed` is the scene's
+ * objects that have joints: a block on one that a joint can do too ("penguin make smoke") has a
+ * menu on its object, to do it with a joint instead (the owner's choice of 24 Dec 2026).
+ */
+export function partsOf(
+  node: AstNode,
+  describe: Describer,
+  jointed: ReadonlySet<NodeId> = NONE,
+): readonly Part[] {
   const owner = describe.ownerOf(node.id);
   const self: TypeRef = owner ? { kind: 'user', type: owner } : { kind: 'story', name: 'Scene' };
   const { types } = describe;
@@ -228,7 +242,24 @@ export function partsOf(node: AstNode, describe: Describer): readonly Part[] {
       const parts = phraseParts(phrase, (name) =>
         value(node.args[name], at('args', name), word(`param.${name}`)),
       );
-      return [target, ...parts, ...details];
+      // One already on a joint keeps its menu, to go back to the whole object.
+      const field = jointedSubject(node, types, self);
+      const menu = field !== null && (jointed.has(field) || isJoint(node.target));
+      const subject: Part = menu
+        ? {
+            kind: 'value',
+            text: target.text,
+            arrow: '▾',
+            label: t('subject'),
+            node: node.target.id,
+            place: at('target'),
+            empty: false,
+            question: false,
+            inner: null,
+            subject: true,
+          }
+        : target;
+      return [subject, ...parts, ...details];
     }
     case 'doInOrder':
     case 'doTogether':

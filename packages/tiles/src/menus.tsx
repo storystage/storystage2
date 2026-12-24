@@ -12,6 +12,7 @@ import {
   cascadeFor,
   describer,
   detailsToAdd,
+  isJoint,
   menuFor,
   rangeAt,
   type MenuAction,
@@ -130,11 +131,18 @@ function withoutOperators(choices: readonly Choice[]): Choice[] {
  * The way to the value there now: its place in the menu, or its group's place and then its own
  * ("chop" is in "work and tools"). One outside the groups comes first. Null if it isn't there.
  */
-function wayTo(choices: readonly Choice[], words: string): readonly number[] | null {
-  const here = choices.findIndex((c) => c.value && c.words === words);
+function wayTo(
+  choices: readonly Choice[],
+  words: string,
+  wordsOf: (value: Expression) => string,
+): readonly number[] | null {
+  // A joint is "head" in its object's menu, and "cat’s head" where it's used.
+  const here = choices.findIndex(
+    (c) => c.value && (isJoint(c.value) ? wordsOf(c.value) : c.words) === words,
+  );
   if (here >= 0) return [here];
   for (const [i, c] of choices.entries()) {
-    const inside = c.choices ? wayTo(c.choices, words) : null;
+    const inside = c.choices ? wayTo(c.choices, words, wordsOf) : null;
     if (inside) return [i, ...inside];
   }
   return null;
@@ -175,7 +183,7 @@ export function ValueMenu(props: ValueMenuProps) {
   const suggested = choices.findIndex((c) => c.suggested);
   const chosen =
     props.current !== undefined
-      ? wayTo(choices, props.current)
+      ? wayTo(choices, props.current, describer(program, options))
       : suggested >= 0
         ? [suggested]
         : null;

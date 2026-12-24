@@ -19,6 +19,7 @@
   "tiles.top": "That’s already at the top.",
   "tiles.bottom": "That’s already at the bottom.",
   "tiles.partsOf": "{name}’s joints",
+  "tiles.subject": "who does it",
   "tiles.removeDetail": "Take {detail} out",
   "tiles.removeItem": "Take {item} out",
   "tiles.addItem": "add another to {detail}",

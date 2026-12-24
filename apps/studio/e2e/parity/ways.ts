@@ -80,7 +80,7 @@ export async function pressUntil(page: Page, key: string, done: () => Promise<bo
   expect(reached, `${key} pressed ${most} times; focus: ${await focusedOn(page)}`).toBe(true);
 }
 
-const isFocused = (l: Locator) => l.evaluate((e) => e === document.activeElement);
+export const isFocused = (l: Locator) => l.evaluate((e) => e === document.activeElement);
 
 // The studio's bar, which serves both editors (section 4.1).
 
