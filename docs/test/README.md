@@ -17,6 +17,7 @@ StoryStage 1's TR1 script is in `docs/carried-over/test/TR1-manual.md`. Its chec
 | M8–M11 | Pathway, AR design mode, AR for audiences, projection | one script each | after the release candidate |
 | (WP11, for the launch) | The iPad: the voices, the shelf’s longest music and the exported film’s sound, beside M6 section 3 | [ipad-sound.md](ipad-sound.md) | ready; waits for the reference iPad (#6) |
 | (WP7c, 7.8) | The code editors with a screen reader: Tiles, Blocks, the switch and a study task, with NVDA and VoiceOver on the iPad | [editors-screen-reader.md](editors-screen-reader.md) | ready; the iPad's section waits for the reference iPad (#6) |
+| (WP19.4, at the pilot) | Talk to type with children's own voices, in real classes | [pilot-talk-to-type.md](pilot-talk-to-type.md) | ready; waits for the pilot, and each school's own consent |
 | M12 Pilot complete | Pilot run, feedback triaged, editor chosen | M12-pilot.md | owner |
 
 ## Performance budgets (WP18.3)
