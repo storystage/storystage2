@@ -201,8 +201,7 @@ describe('exportFilm', () => {
       expect(workers().started).toBe(0);
       return (refused as FilmRefused).reasons;
     };
-    const id = usedModels(exampleProduction())[0]!;
-    expect((await reasons(new Set([id])))[0]).toBe(
+    expect((await reasons(new Set([PENGUIN.id])))[0]).toBe(
       "Penguin's licence isn't set yet. Choose Where the models came from in the Film menu, then export again.",
     );
     // A class model, or a read-only film: the words that were there before.
