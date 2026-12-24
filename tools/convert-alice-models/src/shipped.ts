@@ -23,7 +23,7 @@ export const CMU_PERMISSION = 'docs/legal/permissions/cmu-alice-models.md';
 
 /**
  * Left out until the owner decides (decision 0096), each with why: a gallery key, or a key and look.
- * The first six carry somebody else's mark, or Alice's own; the rest belong to living religions and
+ * The first six carry somebody else's mark, or Alice's own, and the seventh somebody's face; the rest belong to living religions and
  * cultures, and wait for a check that they're shown with respect.
  */
 export const HELD_BACK: Readonly<Record<string, string>> = {
@@ -33,6 +33,7 @@ export const HELD_BACK: Readonly<Record<string, string>> = {
   'Prop/WackAMole': 'its sign is a toy maker’s trade mark',
   'Biped/StuffedTiger': 'Alice’s name on its shirt',
   'Watercraft/PirateShip': 'Alice’s emblem on its sails',
+  'Biped/MadHatter': 'its face looks like a photograph of a real person',
   'Biped/MonkeyKing': 'cultural check',
   'Biped/Rakshasa': 'cultural check',
   'Biped/Curupira': 'cultural check',

@@ -203,7 +203,7 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 32 | `Biped/Hare` | Hare | Biped | cast | 1 | Ship, with its credit (0096) |
 | 33 | `Biped/IceSkater` | IceSkater | Biped | cast | 1 | Ship, with its credit (0096) |
 | 34 | `Biped/Loki` | Loki | Biped | cast | 1 | Ship, with its credit (0096) |
-| 35 | `Biped/MadHatter` | MadHatter | Biped | cast | 1 | Ship, with its credit (0096) |
+| 35 | `Biped/MadHatter` | MadHatter | Biped | cast | 1 | Held back until the owner decides: its face looks like a photograph of a real person (0096) |
 | 36 | `Biped/Mandril` | Mandril | Biped | cast | 1 | Ship, with its credit (0096) |
 | 37 | `Biped/Mapinguari` | Mapinguari | Biped | cast | 1 | Held back until the owner decides: cultural check (0096) |
 | 38 | `Biped/MarchHare` | MarchHare | Biped | cast | 1 | Ship, with its credit (0096) |
