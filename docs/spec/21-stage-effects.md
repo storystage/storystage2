@@ -65,7 +65,7 @@ It only darkens. The light it falls from lights nothing, so everything is lit as
 - **How long it takes.** A puff takes as long as it's giving out, about half a second (`naturalDuration`), and the next action starts then. What it gave out lingers and drifts on by itself, for a time fixed for each effect, so a scene's length never depends on the device: smoke, snow and bubbles 2 s, embers 1.5 s, sparkles 1.2 s and a splash 0.8 s. These are in the contract (`EFFECT_LINGERS`). `effectSize` makes a puff bigger, not longer.
 - **A puff still drifting when a scene would end** would be cut off, so a scene that ends by itself waits for it, even if a shorter action came after it. The `effect` command carries `lingers` beside its duration, and the player counts it (`lastCommandEnds` in `packages/production/src/player.ts`). The timeline, the export and Rehearse take a scene's length from the same player, so they agree. In a scene that waits for the viewer, the wait starts after the drift. "Go to scene", "crossfade" and "fade to black" end the scene at once, as now. Weather never lingers, or a snowy scene would never end.
 - **Music and captions during that wait** (S2, 23 Dec 2026) do as in any other wait. Music that runs to the scene's end plays on, and its fade-out or crossfade comes at the real end, after the drift. A line's caption still ends with its line.
-- **How big it is:** 1 suits the object. It goes by the middle of the object's two longest sides, so a whale's splash is a whale's size.
+- **How big it is:** 1 suits the object. It goes by the middle of the object's two longest sides, so a whale's splash is a whale's size. One on a joint is that size too, not the joint's (the owner's choice from four sizes, 24 Dec 2026).
 - **Where it starts:** the middle of the model's box, placed and turned with the model, and its foot for a splash, because a model's own origin is at its feet; embers start all over the object, or a solid thing would hide them; for a joint, the joint, as it's posed. (While a model plays a clip of its own, as an animal does, the joint is where the learner's turns alone put it.) A puff doesn't follow the object afterwards. A stream starts from wherever the object is, and leaves its particles behind, so a moving torch leaves a trail.
 
 ### 4.2 Weather
@@ -75,8 +75,8 @@ It only darkens. The light it falls from lights nothing, so everything is lit as
 - `Weather`: `clear`, `rain`, `snow`, `embers`, `sparkles`, `bubbles`. One at a time. It replaces 0093's "start snow" and "stop rain": with a state there's nothing left running by mistake.
 - **Details:** `duration`, `animationStyle` and `heaviness` ("how heavy"; 0 to 1; 0.5 unless set). With a duration, one weather thins out as the next comes in. With `duration` 0 at the start of a scene, it's already falling in the first frame.
 - It falls around the camera's view, wherever the camera goes. The ground stops it.
-- **Indoors:** `rain` and `snow` don't fall in the Room backdrop (the owner's choice, 24 Dec 2026, #1242). It has no windows, so with the camera in the room none is seen. A camera on a wall's own line counts as in, as a new scene's is (`inRoom` in `@storystage/stage`). From outside, it falls round the room. `sparkles`, `bubbles` and `embers` still appear indoors. Buildings and caves don't stop rain or snow yet: that's on trial, in the next point.
-- **Under a roof, on trial (#1242):** built, and off until the owner decides (`roofs` in `createBabylonStage`; nothing sets it but the tests and the timing page). In each frame with rain or snow, the stage draws a map of the scene from the sky, looking the way rain falls, and leaves out every drop and flake below the first solid thing. So a cave, tent or umbrella is dry inside with the rain still seen beyond it, and it keeps up with what moves. Trees keep it off too: a question for the owner. People and animals don't, to save time, and nor does a thing fainter than half. The map is the same size at `standard` and `low`.
+- **Indoors:** `rain` and `snow` don't fall in the Room backdrop (the owner's choice, 24 Dec 2026, #1242). It has no windows, so with the camera in the room none is seen. A camera on a wall's own line counts as in, as a new scene's is (`inRoom` in `@storystage/stage`). From outside, it falls round the room. `sparkles`, `bubbles` and `embers` still appear indoors.
+- **Under a roof:** `rain` and `snow` stop at whatever is over them: a building, a cave, a tent, an umbrella or a tree (the owner's choice after a trial, 24 Dec 2026, #1242). In each frame with rain or snow, the stage draws a map of the scene from the sky, looking the way rain falls, and leaves out every drop and flake below the first solid thing. So a cave is dry inside with the rain still seen beyond it, and it keeps up with what moves. People and animals don't keep it off, to save time, and nor does a thing fainter than half. The map is the same size at `standard` and `low`, so Rehearse and an exported film agree. `roofs: false` in `createBabylonStage` turns it off, only to test and time it.
 
 ### 4.3 How they're drawn
 
@@ -167,19 +167,20 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 
 ## 9. Cost and testing
 
-**On the reference Chromebook** (Acer Spin 314, Intel N100, 4 GB; 23 Dec 2026, WebGPU, at 938 by 528, the largest the studio's stage is there), every scene played at 59 to 60 frames a second, which is as fast as its screen goes. A frame has 16.7 ms at 60 a second, and 33.3 ms at 30. [All the numbers](../test/results/effects-2026-12-23.md).
+**On the reference Chromebook** (Acer Spin 314, Intel N100, 4 GB; 24 Dec 2026, WebGPU, at 938 by 528, the largest the studio's stage is there), every scene played at 60 frames a second, which is as fast as its screen goes, except the four busiest at `standard`: 41 to 53. A frame has 16.7 ms at 60 a second, and 33.3 ms at 30. The same scene can differ by about 2 ms from run to run. [All the numbers](../test/results/effects-2026-12-24.md), and [the day before's](../test/results/effects-2026-12-23.md), which have the characters.
 
 | Effect, at `standard` | Adds to a frame |
 |---|---|
-| Glow | 2.5 to 3.3 ms |
-| Shadows: 1, 5 and 10 characters | 0.5, 2.1 and 2.4 ms |
-| Particles: 418, and 1,736 with snow | 0.1 and 1.3 ms |
-| Ten characters with all of these: the whole frame | 10.9 ms (6.7 at `low`) |
-| Placed lights | not timed yet; on the page since |
-| Camera looks | not timed yet; on the page since |
-| Rain and snow stopping at roofs (on trial) | not timed yet; on the page since |
+| Glow | 2.6 to 3.5 ms |
+| Shadows: 1, 5 and 10 characters | 0.4, 0.8 and 1.9 ms (2.1 for 5 the day before) |
+| Particles: 418, and 1,736 with snow | 0.2 and 1.4 ms |
+| Ten characters with all of these: the whole frame | 11.0 ms (7.6 at `low`) |
+| Placed lights: 1 to 3 | nothing measurable with 5 characters; 3 add 0.8 ms to 10 with shadows, and 5.2 ms to the line above |
+| Camera looks | a colour look with dark corners, 0.2 ms; focus blur, 8.1 ms (1.1 at `low`) |
+| Everything at once: the whole frame | 20.9 ms, 41 frames a second (10.9 ms and 60 at `low`) |
+| Rain and snow stopping at roofs | from nothing measurable to 2.5 ms |
 
-**What this doesn't say:** how a long lesson goes, as each scene played live for 2 seconds; or how slower devices do.
+**What this doesn't say:** how a long lesson goes, as each scene played live for 2 seconds; how slower devices do; or what the studio's editor beside the stage adds.
 
 Each PR times its effect there, at `standard` and `low`:
 
@@ -190,7 +191,7 @@ Each PR times its effect there, at `standard` and `low`:
 | Particles | 500; 2,000 |
 | Placed lights | 1, 2 and 3; 3 with shadows on |
 | Camera looks | a colour look with dark corners; focus blur |
-| Roofs (on trial) | snow and a set of ten items of 5,744 triangles each, stopping at them and not; the same with everything |
+| Roofs | snow and a set of ten items of 5,744 triangles each, stopping at them and not; the same with everything |
 | All together | the reference scenes, at `low`: 30 frames a second or better |
 
 **Tests for each effect:**
