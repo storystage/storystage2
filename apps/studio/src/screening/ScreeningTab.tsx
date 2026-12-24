@@ -19,8 +19,10 @@ import type { HostInterface } from '@storystage/host';
 import {
   CheckPanel,
   Compare,
+  CreditsPanel,
   ExportDialog,
   ExportJob,
+  NO_CREDITS,
   RetakeNotes,
   RoughCut,
   ScreeningPlayer,
@@ -54,6 +56,7 @@ import type { ExportSlot } from './exportSlot.ts';
 import { screenSignals } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
+import { useFilmCredits } from './useFilmCredits.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
@@ -415,6 +418,18 @@ export function ScreeningTab(props: ScreeningTabProps) {
   const check = useCheckRun({ studio, models, makeStage: make, startWorker });
   const checking = check.running && { done: check.running.done, total: check.running.total };
   const checkFailed = check.failed;
+  // Credits (11.8): the learners' own, kept in the film, around the ones the export works out.
+  const mandatory = useFilmCredits({
+    production,
+    timeline: state.timeline,
+    failed: problem !== null,
+    models,
+    voices: props.voices,
+    makeStage: make,
+    startWorker,
+    seed: SEED,
+    busy: !active || state.playing || check.running !== null || exportState.kind === 'running',
+  });
   const runFilmCheck = () => check.run({ kind: 'film' });
   const flagged = filmFlags(production);
   const keep = (frame: FrameId, itemId: string, keepIt: boolean) =>
@@ -503,6 +518,19 @@ export function ScreeningTab(props: ScreeningTabProps) {
           onOpenProductionStage={(node, place) => props.onOpenProductionStage(node, place)}
           onStep={(step) => void studio.step(step)}
           onPlaceChange={(place: ScreeningPlace) => props.onPlaceChange(place)}
+        />
+        <CreditsPanel
+          credits={production.manifest.ownCredits ?? NO_CREDITS}
+          mandatory={mandatory}
+          onChange={(credits, { label, key }) =>
+            studio.commit(
+              label,
+              { ...production, manifest: { ...production.manifest, ownCredits: credits } },
+              key,
+            )
+          }
+          onDone={() => studio.seal()}
+          readOnly={readOnly}
         />
       </div>
       <aside className="sr-side" aria-label={words.t('screening.side')}>

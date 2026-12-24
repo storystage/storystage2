@@ -173,6 +173,21 @@ const TITLE_FONT = "'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-
 const WHITE = '#ffffff';
 const BLACK = '#000000';
 /**
+ * How far the roll has gone (`progress`) at each full screen of it, top to bottom: a still version
+ * of the credits, for a learner who has asked for less motion (WP11.8). There's always one, and a
+ * roll that fits on it is shown half-way, in the middle of the picture.
+ */
+export function creditsScreens(blocks: readonly CreditBlock[]): number[] {
+  const all = rows(blocks).length;
+  const screens = Math.ceil(all / CREDIT_ROWS_PER_SCREEN);
+  if (screens <= 1) return [0.5];
+  return Array.from(
+    { length: screens },
+    (_, i) => ((i + 1) * CREDIT_ROWS_PER_SCREEN) / (all + CREDIT_ROWS_PER_SCREEN),
+  );
+}
+
+/**
  * Loads the faces the overlay draws with, before the first frame. A canvas doesn't wait for a web
  * font: one the studio's own text hasn't used yet, such as the captions' italic for a thought,
  * would be drawn in a fallback face until it had loaded. Where there are no web fonts, or one
