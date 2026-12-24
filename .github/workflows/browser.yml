@@ -45,6 +45,8 @@ jobs:
             test -s "$dist/$f" || { echo "Missing from the build: $f"; exit 1; }
           done
           cp apps/studio/hosting/htaccess "$dist/.htaccess"
+      - name: It carries the AAC encoder in its worker file, and nowhere else (WP11.5, 0094)
+        run: node apps/studio/build/aac-encoder-check.ts present apps/studio/dist
       - name: Serve it from Apache, as Bluehost does
         run: |
           sudo apt-get update -q

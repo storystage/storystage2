@@ -650,9 +650,14 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
         ]);
         stage.seek(micros(1));
         close(stage.transform(cat).scale.x, 2);
-        const size = stage.answer({ kind: 'size', object: cat, at: micros(1) }).value as Vec3;
-        close(size.y, 2);
-        close(size.x, 1);
+        const answer = stage.answer({ kind: 'size', object: cat, at: micros(1) });
+        if (answer.kind !== 'size') throw new Error(answer.kind);
+        close(answer.value.y, 2);
+        close(answer.value.x, 1);
+        // It stands on its origin, so its middle is half its new height up.
+        expect(answer.centre.x).toBeCloseTo(0, 9);
+        close(answer.centre.y, 1);
+        expect(answer.centre.z).toBeCloseTo(0, 9);
       });
 
       it('keeps the volume, or nothing, if asked', async () => {
@@ -937,6 +942,10 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
         expect(look(2)).toEqual({ colour: '#ffffff', brightness: 1, reach: 6 });
         stage.seek(micros(1));
         expect(stage.stateHash()).not.toBe(start);
+        // It's in the middle of its box, not standing on its origin.
+        expect(stage.answer({ kind: 'size', object: lamp, at: 0 })).toMatchObject({
+          centre: { x: 0, y: 0, z: 0 },
+        });
         // Nothing bumps into light, even the cat it's inside.
         const touches = { kind: 'isColliding', a: cat, b: lamp, at: 0 } as const;
         expect(stage.answer(touches).value).toBe(false);
@@ -948,6 +957,34 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
         ])
           expect(() => stage.schedule([wrong])).toThrow(StageError);
         expect(() => stage.answer({ kind: 'lamp', object: cat, at: 0 })).toThrow(StageError);
+      });
+
+      it('changes the camera’s looks over time, and refuses what they can’t be (spec 21)', async () => {
+        const stage = await loaded();
+        const start = stage.stateHash();
+        const hash = (t: number) => {
+          stage.seek(micros(t));
+          return stage.stateHash();
+        };
+        stage.schedule([
+          cmd(0, 1, { object: CAMERA, kind: 'colourLook', look: 'sepia' }),
+          cmd(1, 1, { object: CAMERA, kind: 'darkCorners', amount: 1 }),
+          cmd(2, 1, { object: CAMERA, kind: 'sunFlare', amount: 1 }),
+          cmd(3, 1, { object: CAMERA, kind: 'focus', target: cat, blur: 0.5 }),
+        ]);
+        expect(hash(0)).toBe(start);
+        expect(new Set([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4].map(hash)).size).toBe(9);
+        expect(hash(5)).toBe(hash(4));
+        for (const wrong of [
+          cmd(0, 1, { object: cat, kind: 'colourLook', look: 'sepia' }),
+          cmd(0, 1, { object: CAMERA, kind: 'darkCorners', amount: 1.1 }),
+          cmd(0, 1, { object: CAMERA, kind: 'sunFlare', amount: -1 }),
+          cmd(0, 1, { object: CAMERA, kind: 'focus', target: cat, blur: 2 }),
+          cmd(0, 1, { object: CAMERA, kind: 'focus', target: objectId('nobody'), blur: 1 }),
+        ])
+          expect(() => stage.schedule([wrong])).toThrow(StageError);
+        stage.reset();
+        expect(hash(0)).toBe(start);
       });
 
       it('changes the sky colour and fog over time, and answers with them', async () => {

@@ -45,13 +45,17 @@ Baked into packages/stage/src/humanoid/kaykit-more-clips.ts by scripts/make-clip
 KayKit Character Animations 1.1 (50 of its animations)  CC0-1.0  Kay Lousberg
   Not required by CC0; credited as KayKit asks.
 
-== Inside the AAC encoder (spikes/11.5-aac; decision 0094; kept by hand) ==
+== Inside the AAC encoder (the browser version only; WP11.5; decision 0094; kept by hand) ==
 
+Shipped as its own file, aac-encoder/mediabunny-aac-encoder.worker.js, beside the browser
+version, which uses it only where the browser can't encode AAC itself. The apps leave it out.
 Compiled into @mediabunny/aac-encoder, which is listed below under its own MPL-2.0 licence:
 FFmpeg (libavcodec's AAC encoder and libavutil, unmodified, as WebAssembly)  LGPL-2.1-or-later
   the FFmpeg developers  https://ffmpeg.org
   Commit 60a2818f76dcd1fee3155b1791304af104a0fc1b; built without GPL or nonfree parts
   Licence: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+  Its licence, our copy of its exact source and how to replace the file:
+  aac-encoder/SOURCE.txt and aac-encoder/COPYING.LGPLv2.1.txt beside the browser version
 
 == Native layer (Rust, apps/desktop/src-tauri/Cargo.toml, direct dependencies) ==
 

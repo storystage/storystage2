@@ -104,7 +104,7 @@ scope.addEventListener('message', ({ data }) => {
       try {
         const module = await loadModule(data.script);
         heap = module as unknown as { readonly HEAPU8?: Uint8Array };
-        core = new WhisperCore(module, data.threads, log);
+        core = new WhisperCore(module, data.threads, log, data.fitWindow === true);
         core.load(new Uint8Array(data.model));
         log('model loaded');
         logMemory('after loading');

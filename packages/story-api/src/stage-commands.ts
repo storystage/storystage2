@@ -93,6 +93,10 @@ export const EFFECT_LINGERS: Readonly<Record<Effect, Micros>> = {
   bubbles: 2_000_000,
 } as Record<Effect, Micros>;
 
+/** The film's colours (spec 21, section 6). */
+export const COLOUR_LOOKS = ['natural', 'blackAndWhite', 'sepia', 'night', 'warm', 'cool'] as const;
+export type ColourLook = (typeof COLOUR_LOOKS)[number];
+
 interface Timed {
   /** Unique and increasing per run; ties at the same start time are applied in this order. */
   readonly seq: number;
@@ -250,6 +254,22 @@ export type StageCommand =
       readonly colour?: string;
       readonly reach?: number;
     })
+  /*
+   * Camera looks (spec 21, section 6): the finished picture, but not its titles or captions.
+   * `object` is the camera. Loading a scene clears them, and in a crossfade each scene keeps its
+   * own.
+   */
+  /**
+   * Keeps the target sharp, following it, and blurs what's nearer and further. `blur` is 0 to 1.
+   * `null` is everything in focus again. The camera doesn't turn.
+   */
+  | (Timed & { readonly kind: 'focus'; readonly target: Target | null; readonly blur: number })
+  /** Changes the film's colours. */
+  | (Timed & { readonly kind: 'colourLook'; readonly look: ColourLook })
+  /** Darkens the picture's corners, 0 (not at all) to 1. */
+  | (Timed & { readonly kind: 'darkCorners'; readonly amount: number })
+  /** Light flaring in the lens, 0 (none) to 1. */
+  | (Timed & { readonly kind: 'sunFlare'; readonly amount: number })
   /*
    * Character actions (WP4.5) and faces (WP4.6). Each takes its own time: the Story API asks
    * `naturalDuration` and sends that. Another duration stretches or squeezes the action. On a
@@ -414,7 +434,11 @@ export type StageQueryResult =
   | { readonly kind: 'naturalDuration'; readonly value: Micros }
   | { readonly kind: 'jointChain'; readonly value: readonly JointName[] }
   | { readonly kind: 'isColliding' | 'isVisible'; readonly value: boolean }
-  | { readonly kind: 'size'; readonly value: Vec3 }
+  /**
+   * `centre` is the middle of its box from its origin, in metres along its own axes, as it is now.
+   * Most models stand on their origin, so theirs is half their height up; a light's is 0.
+   */
+  | { readonly kind: 'size'; readonly value: Vec3; readonly centre: Vec3 }
   | { readonly kind: 'look'; readonly value: Look }
   | { readonly kind: 'vehicle'; readonly value: ObjectId | null }
   | { readonly kind: 'sceneLook'; readonly value: SceneLook }

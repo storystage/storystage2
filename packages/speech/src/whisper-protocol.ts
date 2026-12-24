@@ -9,6 +9,8 @@ export type ToWhisper =
       readonly threads: number;
       /** Post each stage and whisper's printed lines back, for diagnosing a build. */
       readonly verbose?: boolean;
+      /** Size whisper's window to each take, in a build that can (the device page's trials). */
+      readonly fitWindow?: boolean;
     }
   /** The audio is transferred too, so no copy stays on the studio's side. */
   | {

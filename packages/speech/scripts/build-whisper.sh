@@ -12,6 +12,13 @@
 #                           reads, so whisper's threads load whisper.js, not the worker's script.
 #                           The rest of the list stays as Emscripten 6.0.13 has it: a shorter list
 #                           hangs whisper's threads (CI, 8 Nov 2026)
+# Three more, for the device page's trials of the slow first take (Chromebook, 23 Dec 2026). Their
+# defaults leave the build as the apps have it, and they join VERSION.txt only when changed:
+#   WHISPER_SINGLE_FILE=0   the WebAssembly in its own file, libmain.wasm, which Chrome compiles
+#                           as it downloads and may keep compiled
+#   WHISPER_POOL=N          start N of whisper's threads while it loads, not at the first take
+#   WHISPER_AUDIO_CTX=1     add set_audio_ctx(n) to the example's functions, so a take can use
+#                           a shorter window than whisper's 30 seconds (whisper.cpp's audio_ctx)
 set -euo pipefail
 
 WHISPER_VERSION=v1.9.5
@@ -22,7 +29,13 @@ EMSDK_VERSION=6.0.13
 INITIAL_MEMORY="${WHISPER_INITIAL_MEMORY:-64MB}"
 MAXIMUM_MEMORY="${WHISPER_MAXIMUM_MEMORY:-1024MB}"
 INCOMING="${WHISPER_INCOMING:-1}"
+SINGLE_FILE="${WHISPER_SINGLE_FILE:-1}"
+POOL="${WHISPER_POOL:-0}"
+AUDIO_CTX="${WHISPER_AUDIO_CTX:-0}"
 SETTINGS="INITIAL_MEMORY=$INITIAL_MEMORY, MAXIMUM_MEMORY=$MAXIMUM_MEMORY, INCOMING=$INCOMING"
+[ "$SINGLE_FILE" = 1 ] || SETTINGS="$SETTINGS, SINGLE_FILE=$SINGLE_FILE"
+[ "$POOL" = 0 ] || SETTINGS="$SETTINGS, POOL=$POOL"
+[ "$AUDIO_CTX" = 0 ] || SETTINGS="$SETTINGS, AUDIO_CTX=$AUDIO_CTX"
 
 WORK="${1:?work dir}"
 OUT="${2:?out dir}"
@@ -55,18 +68,46 @@ if [ ! -f "$BUILT/whisper.js" ]; then
     grep -qF 'INCOMING_MODULE_JS_API=\"[ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket,mainScriptUrlOrBlob]\"' "$cmake_file"
   fi
 
+  if [ "$POOL" != 0 ]; then
+    sed -i "s/-s PTHREAD_POOL_SIZE_STRICT=0/-s PTHREAD_POOL_SIZE_STRICT=0 -s PTHREAD_POOL_SIZE=$POOL/" "$cmake_file"
+    grep -q "PTHREAD_POOL_SIZE=$POOL" "$cmake_file"
+  fi
+  binding="$WORK/whisper.cpp/examples/whisper.wasm/emscripten.cpp"
+  git -C "$WORK/whisper.cpp" checkout -q -- examples/whisper.wasm/emscripten.cpp
+  if [ "$AUDIO_CTX" = 1 ]; then
+    # The window is read where full_default makes its parameters, before whisper's thread starts.
+    sed -i 's/^std::thread g_worker;$/std::thread g_worker;\nstatic int g_audio_ctx = 0;/' "$binding"
+    sed -i 's/^\(\s*\)params.offset_ms        = 0;$/\1params.offset_ms        = 0;\n\1params.audio_ctx        = g_audio_ctx;/' "$binding"
+    sed -i 's/^\(\s*\)emscripten::function("full_default",/\1emscripten::function("set_audio_ctx", emscripten::optional_override([](int n) { g_audio_ctx = n; }));\n\n&/' "$binding"
+    grep -q '^static int g_audio_ctx = 0;$' "$binding"
+    grep -q 'params.audio_ctx        = g_audio_ctx;' "$binding"
+    grep -q 'emscripten::function("set_audio_ctx"' "$binding"
+  fi
+  if [ "$SINGLE_FILE" = 1 ]; then SINGLE=ON; else SINGLE=OFF; fi
+
   rm -rf "$WORK/whisper.cpp/build-em"
   (cd "$WORK/whisper.cpp" &&
-    emcmake cmake -B build-em -DCMAKE_BUILD_TYPE=Release -DWHISPER_WASM_SINGLE_FILE=ON > /dev/null &&
+    emcmake cmake -B build-em -DCMAKE_BUILD_TYPE=Release -DWHISPER_WASM_SINGLE_FILE=$SINGLE > /dev/null &&
     cmake --build build-em -j"$(nproc)" --target libmain > /dev/null)
 
   mkdir -p "$BUILT"
-  cp "$WORK/whisper.cpp/build-em/bin/whisper.wasm/main.js" "$BUILT/whisper.js"
+  if [ "$SINGLE_FILE" = 1 ]; then
+    cp "$WORK/whisper.cpp/build-em/bin/whisper.wasm/main.js" "$BUILT/whisper.js"
+  else
+    # whisper.js asks for libmain.wasm beside itself (the worker's locateFile).
+    cp "$WORK/whisper.cpp/build-em/bin/libmain.js" "$BUILT/whisper.js"
+    cp "$WORK/whisper.cpp/build-em/bin/libmain.wasm" "$BUILT/libmain.wasm"
+  fi
   cp "$WORK/whisper.cpp/LICENSE" "$BUILT/LICENSE-whisper.cpp.txt"
   cp "$WORK/whisper.cpp/samples/jfk.wav" "$WORK/jfk.wav"
   echo "whisper.cpp $WHISPER_VERSION ($WHISPER_COMMIT), Emscripten $EMSDK_VERSION, $SETTINGS" > "$BUILT/VERSION.txt"
 fi
 
 cp "$BUILT/whisper.js" "$BUILT/LICENSE-whisper.cpp.txt" "$BUILT/VERSION.txt" "$OUT/"
-(cd "$OUT" && sha256sum whisper.js > SHA256SUMS)
+if [ "$SINGLE_FILE" = 1 ]; then
+  (cd "$OUT" && sha256sum whisper.js > SHA256SUMS)
+else
+  cp "$BUILT/libmain.wasm" "$OUT/"
+  (cd "$OUT" && sha256sum whisper.js libmain.wasm > SHA256SUMS)
+fi
 cat "$OUT/VERSION.txt" "$OUT/SHA256SUMS"

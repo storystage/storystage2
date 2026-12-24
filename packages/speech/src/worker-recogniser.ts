@@ -23,6 +23,8 @@ export interface WhisperWorkerOptions {
   readonly threads?: number;
   /** Hears each stage and whisper's printed lines, for diagnosing a build. */
   readonly onLog?: (line: string) => void;
+  /** Size whisper's window to each take, in a build that can: the device page's trials only. */
+  readonly fitWindow?: boolean;
 }
 
 const defaultWorker = (): WorkerLike =>
@@ -105,6 +107,7 @@ export function whisperRecogniser(
           model,
           threads: options.threads ?? defaultThreads(),
           ...(options.onLog ? { verbose: true } : {}),
+          ...(options.fitWindow ? { fitWindow: true } : {}),
         },
         [model],
       );

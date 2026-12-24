@@ -22,6 +22,21 @@ export interface WhisperModule {
     threads: number,
     translate: boolean,
   ): number;
+  /**
+   * Only in the device page's trial builds (`scripts/build-whisper.sh`, WHISPER_AUDIO_CTX=1):
+   * whisper.cpp's `audio_ctx`, the window it hears in, in 20 ms steps; 0 is its whole 30 seconds.
+   */
+  set_audio_ctx?(frames: number): void;
+}
+
+/** whisper's whole window: 30 seconds in 20 ms steps. */
+export const FULL_WINDOW = 1500;
+/** Room after the take's own length, so its last word isn't cut: 2 seconds. */
+const WINDOW_MARGIN = 100;
+
+/** A window sized to a take of `samples` at 16 kHz, with a margin, at most whisper's own. */
+export function windowFor(samples: number): number {
+  return Math.min(FULL_WINDOW, Math.ceil((samples / WHISPER_RATE) * 50) + WINDOW_MARGIN);
 }
 
 /** Thrown with the code the main thread passes on (`DictationErrorCode`). */
@@ -41,16 +56,26 @@ export class WhisperCore {
   readonly #module: WhisperModule;
   readonly #threads: number;
   readonly #log: (line: string) => void;
+  readonly #fitWindow: boolean;
   #instance = 0;
   #lines: string[] = [];
   #done: (() => void) | null = null;
   #busy = false;
 
-  /** `log` hears what it is doing, for diagnosing a build. */
-  constructor(module: WhisperModule, threads: number, log: (line: string) => void = () => {}) {
+  /**
+   * `log` hears what it is doing, for diagnosing a build. `fitWindow` sizes whisper's window to
+   * each take, in a build that can (the device page's trials; the apps leave it off).
+   */
+  constructor(
+    module: WhisperModule,
+    threads: number,
+    log: (line: string) => void = () => {},
+    fitWindow = false,
+  ) {
     this.#module = module;
     this.#threads = threads;
     this.#log = log;
+    this.#fitWindow = fitWindow;
   }
 
   /** whisper.cpp's printed output, from `Module.print` and `Module.printErr`. */
@@ -93,6 +118,7 @@ export class WhisperCore {
       10_000,
     );
     try {
+      this.#setWindow(heard.length);
       const done = new Promise<void>((resolve) => (this.#done = resolve));
       const rc = this.#module.full_default(this.#instance, heard, 'en', this.#threads, false);
       this.#log(`full_default returned ${rc}`);
@@ -109,6 +135,20 @@ export class WhisperCore {
       this.#done = null;
       this.#busy = false;
     }
+  }
+
+  #setWindow(samples: number): void {
+    if (!this.#module.set_audio_ctx) {
+      if (this.#fitWindow) this.#log("window: this build can't size it, so whisper's 30 s");
+      return;
+    }
+    const frames = this.#fitWindow ? windowFor(samples) : 0;
+    this.#module.set_audio_ctx(frames);
+    this.#log(
+      frames
+        ? `window: ${frames} of ${FULL_WINDOW} (${(frames / 50).toFixed(1)} s)`
+        : "window: whisper's 30 s",
+    );
   }
 }
 

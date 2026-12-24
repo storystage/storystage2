@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { DictationError } from './dictation.ts';
 import { WHISPER_RATE } from './resample.ts';
-import { ownScript, WhisperCore, WhisperError, type WhisperModule } from './whisper-core.ts';
+import {
+  FULL_WINDOW,
+  ownScript,
+  WhisperCore,
+  WhisperError,
+  windowFor,
+  type WhisperModule,
+} from './whisper-core.ts';
 import type { FromWhisper, ToWhisper } from './whisper-protocol.ts';
 import { whisperRecogniser, type WorkerLike } from './worker-recogniser.ts';
 
@@ -62,6 +69,51 @@ describe('WhisperCore (spec 06, section 1.2)', () => {
     expect(audio.every((s) => s === 0)).toBe(true);
   });
 
+  it("sizes whisper's window to the take when asked, in a build that can", async () => {
+    const { module, attach } = fakeWhisper();
+    const windows: number[] = [];
+    const lines: string[] = [];
+    const core = new WhisperCore(
+      { ...module, set_audio_ctx: (frames) => windows.push(frames) },
+      4,
+      (line) => lines.push(line),
+      true,
+    );
+    attach(core);
+    core.load(Uint8Array.of(1));
+    await core.transcribe(new Float32Array(WHISPER_RATE * 4), WHISPER_RATE);
+    await core.transcribe(new Float32Array(WHISPER_RATE * 60), WHISPER_RATE);
+    // 4 s is 200 steps of 20 ms, and 2 s of margin; a minute is capped at whisper's own 30 s.
+    expect(windows).toEqual([300, FULL_WINDOW]);
+    expect(lines).toContain('window: 300 of 1500 (6.0 s)');
+  });
+
+  it("keeps whisper's own window when not asked, and in the apps' build", async () => {
+    const trial = fakeWhisper();
+    const windows: number[] = [];
+    const core = new WhisperCore({ ...trial.module, set_audio_ctx: (f) => windows.push(f) }, 4);
+    trial.attach(core);
+    core.load(Uint8Array.of(1));
+    await core.transcribe(new Float32Array(WHISPER_RATE), WHISPER_RATE);
+    expect(windows).toEqual([0]);
+
+    const apps = fakeWhisper();
+    const lines: string[] = [];
+    const fitting = new WhisperCore(apps.module, 4, (line) => lines.push(line), true);
+    apps.attach(fitting);
+    fitting.load(Uint8Array.of(1));
+    expect(await fitting.transcribe(new Float32Array(WHISPER_RATE), WHISPER_RATE)).toBe(
+      'Make the owl fly.',
+    );
+    expect(lines).toContain("window: this build can't size it, so whisper's 30 s");
+  });
+
+  it('sizes a window from the samples at 16 kHz', () => {
+    expect(windowFor(0)).toBe(100);
+    expect(windowFor(WHISPER_RATE * 3.7)).toBe(285);
+    expect(windowFor(WHISPER_RATE * 28)).toBe(FULL_WINDOW);
+  });
+
   it('refuses to hear before a model is loaded', async () => {
     const { module } = fakeWhisper();
     await expect(
@@ -109,6 +161,8 @@ describe('whisperRecogniser (spec 06, sections 1.2, 1.8)', () => {
       threads: 2,
     });
     expect(sent[0]!.transfer).toHaveLength(1);
+    // The apps never size whisper's window; only the device page's trials ask.
+    expect(sent[0]!.message).not.toHaveProperty('fitWindow');
     const audio = new Float32Array(8);
     expect(await recogniser.transcribe(audio, 48_000)).toBe('Hello there.');
     expect(sent[1]!.transfer).toEqual([audio.buffer]);

@@ -23,7 +23,7 @@
 5. **An effect not in the scene costs nothing.** Its layer, map or pass is made when the first one is needed.
 6. **Loading a scene clears every effect** the last one left: weather, looks, dark corners, focus and flare. A fade works the same way now.
 7. **Past a limit, the earliest stay.** The editors say so where the learner adds one too many. Playing never fails.
-8. **Nothing flashes.** No light or look may flash the picture more than three times a second (WCAG 2.3.1). One count covers the scene's own light, sky, fog and fade blocks, and the brightness, colour and reach of its placed lights (the owner's choice of 23 Dec, #1172; `packages/stage/src/flashes.ts`), so lights taking turns count together. It counts the picture as a whole too: two lights stepping opposite ways, one up and one down, flash a wall they both light. When something brightens and something else darkens at the same moment, that's a swing whichever way things were going, as some walls get darker and others brighter. Changes that take a third of a second or longer never wait for the rest of the picture, so several overlapping can reach seven swings in a second. One sudden change on its own is shown as it is, up to three flashes in any second are shown, and changes past that wait, with the picture held, until there's room. Then the latest one asked for is shown. Changes made at the same moment, or over the same time, count as one. Moving or turning a light quickly isn't counted, nor is an object moving in front of the camera. Camera looks join the count in 26.6.
+8. **Nothing flashes.** No light or look may flash the picture more than three times a second (WCAG 2.3.1). One count covers the scene's own light, sky, fog and fade blocks, the brightness, colour and reach of its placed lights, and the camera's colour looks, dark corners and flare (the owner's choice of 23 Dec, #1172; `packages/stage/src/flashes.ts`), so lights taking turns count together. It counts the picture as a whole too: two lights stepping opposite ways, one up and one down, flash a wall they both light. When something brightens and something else darkens at the same moment, that's a swing whichever way things were going, as some walls get darker and others brighter. Changes that take a third of a second or longer never wait for the rest of the picture, so several overlapping can reach seven swings in a second. One sudden change on its own is shown as it is, up to three flashes in any second are shown, and changes past that wait, with the picture held, until there's room. Then the latest one asked for is shown. Changes made at the same moment, or over the same time, count as one. Moving or turning a light quickly isn't counted, nor is an object moving in front of the camera. A colour look is judged by what it does to white, grey, red, green and blue. Focus isn't counted either: it changes how sharp things are, not how bright.
 
 ## 2. Glow (26.2, built)
 
@@ -127,9 +127,13 @@ Blocks on the camera, each with `duration` and `animationStyle`:
 | `setSunFlare(amount)` | change the sun flare to {amount} | 0 to 1 |
 
 - **Colour looks and dark corners** are one pass over the finished picture, after the glow, because the sky's plain colour isn't on any surface. Titles and captions go on top, uncoloured.
-- **In a crossfade,** a look colours only its own scene. As the stage is now, the leaving scene is laid over the new one before a look is applied, so a black-and-white scene would turn the other one grey too. S3 solves this in 26.6.
-- **Sun flare** isn't settled. Babylon.js's own flare failed in S3's trial. S3 tries drawing one; if it can't be the same live and in export, it's left out, and this spec and 0093 say so.
-- **Low:** the colour look and dark corners stay. Focus blur is smaller or off, and sun flare is off.
+- **In a crossfade,** a look colours only its own scene: the leaving scene is laid over the new one after the new one's look.
+- **What's in focus.** All of the target is sharp, from its nearest point to its furthest. A joint is sharp for about 30 cm round it, so "focus on the cat's head" may blur the cat's tail. The rest blurs by how many times nearer or further it is than the target, so a model village and a real one look alike. Half as far away, or endlessly far, is as blurred as it gets. The sky blurs as the furthest thing.
+- **Changing focus.** From one target to another, the focus travels between them. From everything sharp, it's on the target at once and the blur grows. A target behind the camera leaves nothing sharp.
+- **Sun flare** always shines from the picture's top left, however the camera turns: the stage's own light comes from behind the camera, so a flare from it would never be in view. Babylon.js's own flare failed in S3's trial, so the stage draws one: a glow, and four rings on the line from it through the picture's middle. It's the same live, in `picture()` and in export.
+- **How strong they are** (the owner's choices, 23 Dec 2026, from two sheets): the five colour looks as they're built. At 1, the blur spreads by 2% of the picture's height, the very corners lose 85% of their light, and the flare is a bright sun.
+- **Order.** Focus, then the flare, the colours and the dark corners. So a black-and-white film's flare is white, and a fade to black is black under any look.
+- **Low:** the colour look and dark corners stay. Focus blur stays, worked out on fewer rows. The sun flare is off.
 
 ## 7. The Story API and the contract
 
@@ -138,7 +142,7 @@ Blocks on the camera, each with `duration` and `animationStyle`:
 | none | Shadows |
 | 0.15.0 | `makeEffect`, `setWeather`, `ParticleEffect`, `Weather`, and the details `effectSize`, `effectColor` and `heaviness` |
 | 0.16.0 | `Light`, with its three setters and three getters |
-| 0.17.0 | The camera's five blocks (four, if the sun flare is left out), `ColorLook`, and the detail `blur` |
+| 0.17.0 | The camera's five blocks, `ColorLook`, and the detail `blur` |
 
 If 1.0 comes first (after the pilot), they're minor releases of it.
 
@@ -168,7 +172,7 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 | Particles: 418, and 1,736 with snow | 0.1 and 1.3 ms |
 | Ten characters with all of these: the whole frame | 10.9 ms (6.7 at `low`) |
 | Placed lights | not timed yet; on the page since |
-| Camera looks | not built yet |
+| Camera looks | not timed yet; on the page since |
 
 **What this doesn't say:** how a long lesson goes, as each scene played live for 2 seconds; or how slower devices do.
 
@@ -196,8 +200,6 @@ Each PR times its effect there, at `standard` and `low`:
 
 | Question | Who |
 |---|---|
-| Camera looks in the same count of flashes (section 1, rule 8) | S3, in 26.6 |
 | The storyboard's check of who is in a shot: a light is never seen, so it's never missing from one | S2, S5 |
 | Which `low` versions the Chromebook needs | None so far (section 9); placed lights and camera looks once timed |
-| Whether a sun flare can be done | S3 |
 | Learn's tips | D |

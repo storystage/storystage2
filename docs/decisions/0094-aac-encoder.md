@@ -27,4 +27,5 @@ The reference Chromebook can't encode AAC, so films exported there are silent, a
 
 - `CLAUDE.md` rule 8 and workplan constraint 5 name the exception. The licence checker needs no change: the package declares only MPL-2.0, which is why its `NOTICE` entry is written by hand.
 - WP11.5: S2 builds it, to section 6 of the licence check, and measures it on the reference Chromebook first. S2 updates spec 08 in the same pull request.
+- No other exception is needed. The file that passes sound to the encoder, `packages/export/src/encoder/aac-fallback.ts`, was first adapted from the package's own MPL-2.0 code. The owner allowed that on 23 Dec, then chose our own code instead once S2 had written it. MPL-2.0 code is still used only unmodified.
 - [Spike 1.8's record](spike-1.8-mp4.md): the choice it left open is made.

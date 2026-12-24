@@ -539,7 +539,8 @@ describe('functions', () => {
   it('measure above and to the left by the gap between their boxes', () => {
     // Both are a metre cube standing on its origin; the cat is 3 m up and 2 m to the left.
     const answer = (q: StageQuery): StageQueryResult => {
-      if (q.kind === 'size') return { kind: 'size', value: { x: 1, y: 1, z: 1 } };
+      if (q.kind === 'size')
+        return { kind: 'size', value: { x: 1, y: 1, z: 1 }, centre: { x: 0, y: 0.5, z: 0 } };
       if (q.kind !== 'transform') throw new Error(q.kind);
       return { kind: 'transform', value: q.object === 'cat' ? at(2, 3, 0) : at(0, 0, 0) };
     };

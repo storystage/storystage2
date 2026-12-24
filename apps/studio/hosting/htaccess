@@ -54,14 +54,15 @@ AddType font/woff2 .woff2
   Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
 
   # The page is checked for a new version every time; the files Vite names by their content
-  # never change, so they're kept for a year; the Backstage and the voices for an hour.
+  # never change, so they're kept for a year; the Backstage, the voices and the AAC encoder (whose
+  # worker can be replaced, under its LGPL) for an hour.
   <FilesMatch "\.html$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
   <If "%{REQUEST_URI} =~ m#^/assets/#">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </If>
-  <If "%{REQUEST_URI} =~ m#^/(backstage|speech)/#">
+  <If "%{REQUEST_URI} =~ m#^/(backstage|speech|aac-encoder)/#">
     Header set Cache-Control "public, max-age=3600"
   </If>
 </IfModule>
