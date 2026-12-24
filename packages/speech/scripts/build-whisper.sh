@@ -76,12 +76,17 @@ if [ ! -f "$BUILT/whisper.js" ]; then
   git -C "$WORK/whisper.cpp" checkout -q -- examples/whisper.wasm/emscripten.cpp
   if [ "$AUDIO_CTX" = 1 ]; then
     # The window is read where full_default makes its parameters, before whisper's thread starts.
-    sed -i 's/^std::thread g_worker;$/std::thread g_worker;\nstatic int g_audio_ctx = 0;/' "$binding"
-    sed -i 's/^\(\s*\)params.offset_ms        = 0;$/\1params.offset_ms        = 0;\n\1params.audio_ctx        = g_audio_ctx;/' "$binding"
-    sed -i 's/^\(\s*\)emscripten::function("full_default",/\1emscripten::function("set_audio_ctx", emscripten::optional_override([](int n) { g_audio_ctx = n; }));\n\n&/' "$binding"
+    # So is whether whisper decodes a take again when its words look wrong (its temperature
+    # fallback): with 0 for the step, whisper.cpp decodes once (src/whisper.cpp, whisper_full).
+    sed -i 's/^std::thread g_worker;$/std::thread g_worker;\nstatic int g_audio_ctx = 0;\nstatic bool g_fallback = true;/' "$binding"
+    sed -i 's/^\(\s*\)params.offset_ms        = 0;$/\1params.offset_ms        = 0;\n\1params.audio_ctx        = g_audio_ctx;\n\1if (!g_fallback) params.temperature_inc = 0.0f;/' "$binding"
+    sed -i 's/^\(\s*\)emscripten::function("full_default",/\1emscripten::function("set_audio_ctx", emscripten::optional_override([](int n) { g_audio_ctx = n; }));\n\1emscripten::function("set_fallback", emscripten::optional_override([](bool on) { g_fallback = on; }));\n\n&/' "$binding"
     grep -q '^static int g_audio_ctx = 0;$' "$binding"
+    grep -q '^static bool g_fallback = true;$' "$binding"
     grep -q 'params.audio_ctx        = g_audio_ctx;' "$binding"
+    grep -q 'if (!g_fallback) params.temperature_inc = 0.0f;' "$binding"
     grep -q 'emscripten::function("set_audio_ctx"' "$binding"
+    grep -q 'emscripten::function("set_fallback"' "$binding"
   fi
   if [ "$SINGLE_FILE" = 1 ]; then SINGLE=ON; else SINGLE=OFF; fi
 

@@ -77,7 +77,7 @@ describe('WhisperCore (spec 06, section 1.2)', () => {
       { ...module, set_audio_ctx: (frames) => windows.push(frames) },
       4,
       (line) => lines.push(line),
-      true,
+      { fitWindow: true },
     );
     attach(core);
     core.load(Uint8Array.of(1));
@@ -99,13 +99,40 @@ describe('WhisperCore (spec 06, section 1.2)', () => {
 
     const apps = fakeWhisper();
     const lines: string[] = [];
-    const fitting = new WhisperCore(apps.module, 4, (line) => lines.push(line), true);
+    const fitting = new WhisperCore(apps.module, 4, (line) => lines.push(line), {
+      fitWindow: true,
+      fallback: false,
+    });
     apps.attach(fitting);
     fitting.load(Uint8Array.of(1));
     expect(await fitting.transcribe(new Float32Array(WHISPER_RATE), WHISPER_RATE)).toBe(
       'Make the owl fly.',
     );
     expect(lines).toContain("window: this build can't size it, so whisper's 30 s");
+    expect(lines).toContain("fallback: this build can't turn it off");
+  });
+
+  it("turns whisper's fallback off for each take only when asked", async () => {
+    const trial = fakeWhisper();
+    const set: boolean[] = [];
+    const module = {
+      ...trial.module,
+      set_audio_ctx: () => {},
+      set_fallback: (on: boolean) => set.push(on),
+    };
+    const keeping = new WhisperCore(module, 4);
+    trial.attach(keeping);
+    keeping.load(Uint8Array.of(1));
+    await keeping.transcribe(new Float32Array(WHISPER_RATE), WHISPER_RATE);
+    const once = new WhisperCore(module, 4, () => {}, {
+      fitWindow: true,
+      floorSeconds: 10,
+      fallback: false,
+    });
+    trial.attach(once);
+    once.load(Uint8Array.of(1));
+    await once.transcribe(new Float32Array(WHISPER_RATE), WHISPER_RATE);
+    expect(set).toEqual([true, false]);
   });
 
   it('sizes a window from the samples at 16 kHz', () => {

@@ -239,6 +239,16 @@ const REQUESTS = [
   'The boy says hello to his grandma.',
   'Move the car forward two metres.',
   'Make it snow at night, and the fox runs into the forest.',
+  // Longer ones, of about 8 to 25 s, where a 10 s floor makes no difference (S1, 24 Dec).
+  'First the dragon flies over the castle, then it lands on the tower and breathes fire, and the princess runs away into the woods.',
+  'Make the cat walk slowly to the tree, then climb up it, sit on a branch and look down at the dog, who barks three times.',
+  'Can you make it rain in the second scene, and then make the sun come out, and a rainbow, and the frog jumps into the pond?',
+  'I want the robot to say hello to the girl, and then she says hello back, and they both dance together in the middle of the stage until the music stops.',
+  'Put the boat on the water near the island, and make the pirate stand at the front, and then the camera zooms in on his face when he shouts land ahoy.',
+  'When the owl hoots, the fox should hide behind the big rock, and the rabbit runs back to its home under the tree, and then it gets dark and the stars come out.',
+  'Make the knight ride the horse across the bridge and stop at the gate, then he knocks on the door twice and waits, and the old man opens it and says who is there.',
+  'Um, can you, um, make the bird fly up really high and then come back down and land on the roof of the house, and then, um, make it sing a song.',
+  'Okay so in my story the boy finds a key in the garden, and he goes inside the house and up the stairs, and he opens the old box in the attic, and inside there is a map, and then he shows the map to his grandma, and she says that she has seen it before, a long time ago, when she was a girl.',
 ];
 
 /** Children's voices first, as Talk to type mostly hears them; then a woman's and a man's. */
@@ -289,26 +299,44 @@ async function windows() {
   ];
   engine.dispose();
   const trial = new URL('/trial/whisper.js', location.href).href;
-  const heard: Record<string, { words: string; ms: number }[]> = {};
-  // The window sized to the take, and with a floor of 5 or 10 s (S1's suggestion): the first run
-  // found the shortest windows can loop on a one-word take.
-  const FLOORS = { full: null, sized: 0, floor5: 5, floor10: 10 } as const;
-  for (const [fit, floor] of Object.entries(FLOORS)) {
+  type Heard = { words: string; ms: number; fallbacks: number; passes: number | null };
+  const heard: Record<string, Heard[]> = {};
+  // Whisper's 30 s window; one sized to the take with a 10 s floor (the owner's choice, from the
+  // first runs, where windows under 10 s sometimes took 30 to 51 s); and that with whisper's
+  // temperature fallback off (one temperature for each pass), as a guard against runaway decoding.
+  const WINDOWS = {
+    full: {},
+    floor10: { fitWindow: true, windowFloor: 10 },
+    noFallback: { fitWindow: true, windowFloor: 10, fallback: false },
+  } as const;
+  for (const [name, hearing] of Object.entries(WINDOWS)) {
+    // whisper_reset_timings leaves the fallbacks, so they count from the worker's start; the
+    // encoder's runs are reset for each take, and count its passes.
+    let fallbacks = 0;
+    let passes: number | null;
     const recogniser = await whisperRecogniser({
       script: trial,
-      ...(floor === null ? {} : { fitWindow: true, windowFloor: floor }),
+      ...hearing,
       onLog: (line) => {
-        if (line.startsWith('window:')) stage(`${fit}: ${line}`);
+        if (line.startsWith('window:') || line.startsWith('fallback:')) stage(`${name}: ${line}`);
+        // whisper_print_timings: "fallbacks =   0 p /   0 h" (logprob and entropy failures).
+        const failed = /fallbacks =\s*(\d+) p \/\s*(\d+) h/.exec(line);
+        if (failed) fallbacks = Number(failed[1]) + Number(failed[2]);
+        const encoded = /encode time =\s*[\d.]+ ms \/\s*(\d+) runs/.exec(line);
+        if (encoded) passes = Number(encoded[1]);
       },
     })(model.slice(0));
     // One take first, so the slow first take (the optimising compile) isn't in the times.
     await recogniser.transcribe(new Float32Array(16_000), 16_000);
-    const list: { words: string; ms: number }[] = (heard[fit] = []);
+    const list: Heard[] = (heard[name] = []);
     for (const take of takes) {
+      const before = fallbacks;
+      passes = null;
       const started = performance.now();
       const words = await recogniser.transcribe(take.sound.slice(), take.rate);
-      list.push({ words, ms: Math.round(performance.now() - started) });
-      stage(`${fit} ${take.voice}: ${words}`);
+      const ms = Math.round(performance.now() - started);
+      list.push({ words, ms, fallbacks: fallbacks - before, passes });
+      stage(`${name} ${take.voice} (${Math.round(performance.now() - started)} ms): ${words}`);
     }
     recogniser.end();
   }
@@ -318,9 +346,8 @@ async function windows() {
       voice: take.voice,
       seconds: Math.round((take.sound.length / take.rate) * 10) / 10,
       full: heard['full']![i]!,
-      sized: heard['sized']![i]!,
-      floor5: heard['floor5']![i]!,
       floor10: heard['floor10']![i]!,
+      noFallback: heard['noFallback']![i]!,
     })),
   };
 }

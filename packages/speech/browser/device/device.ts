@@ -10,11 +10,13 @@
  * Nothing is sent anywhere; the audio is zeroed once heard, as in the app.
  *
  * The owner's run (23 Dec 2026, the apps' build, a 3.7 s clip) took 15.4 s for the first take and
- * 5.9 s for the next, nearly all in whisper's encoder. So the page also offers trial builds
- * (`scripts/build-whisper.sh`): the WebAssembly in its own file, which Chrome may keep compiled;
- * the same with whisper's threads started while it loads; the apps' single file with whisper.cpp's
- * own memory settings, as spike 1.3 has them (its warm takes were twice as fast); and, in all three,
- * a window sized to the take instead of whisper's 30 seconds. The apps change only after the owner chooses on these numbers.
+ * 5.9 s for the next, nearly all in whisper's encoder. S1's PC run of the trial builds (#1216)
+ * found only a window sized to the take made a clear difference, and the window trial (#1231)
+ * found windows under 10 s can run away. So the page offers the apps' build and the one the apps
+ * would get (`scripts/build-whisper.sh`, WHISPER_AUDIO_CTX=1: the same single file, which can size
+ * whisper's window and turn off its temperature fallback), with whisper's 30 s window, a window
+ * sized to the take but never under 10 s (the owner's choice, 24 Dec 2026), and that without
+ * whisper's temperature fallback. The apps change only once the owner's Chromebook confirms it.
  */
 import { DictationError, type Recogniser } from '../../src/dictation.ts';
 import { browserMicrophone, defaultMicrophoneBrowser } from '../../src/microphone.ts';
@@ -34,20 +36,26 @@ const BUILDS = {
     label: "The apps' build (its WebAssembly inside whisper.js)",
     script: here('whisper.js'),
   },
-  separate: {
-    label: 'Trial: the WebAssembly in its own file',
-    script: here('builds/separate/whisper.js'),
-  },
-  pool: {
-    label: "Trial: its own file, and whisper's threads started while it loads",
-    script: here('builds/pool/whisper.js'),
-  },
-  memory: {
-    label: "Trial: the apps' single file, with 512 MB at the start and 2,000 MB at most",
-    script: here('builds/memory/whisper.js'),
+  sized: {
+    label: "Trial: the apps' build, able to size whisper's window",
+    script: here('builds/sized/whisper.js'),
   },
 } as const;
 type Build = keyof typeof BUILDS;
+
+/** How whisper hears each take: its own window, or one sized to the take (the trial build). */
+const WINDOWS = {
+  full: { label: "whisper's 30 s (as the apps)", hearing: {} },
+  floor10: {
+    label: 'sized to the take, at least 10 s (trial build)',
+    hearing: { fitWindow: true, windowFloor: 10 },
+  },
+  noFallback: {
+    label: "sized, at least 10 s, without whisper's fallback (trial build)",
+    hearing: { fitWindow: true, windowFloor: 10, fallback: false },
+  },
+} as const;
+type Window = keyof typeof WINDOWS;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const started = performance.now();
@@ -57,8 +65,12 @@ interface Take {
   n: number;
   what: string;
   build: Build;
-  /** Whether whisper's window was sized to the take (the trial builds only). */
-  fitWindow: boolean;
+  /** How whisper heard it: its 30 s window, or one sized to the take (the trial build only). */
+  window: Window;
+  /** whisper's temperature fallbacks in this take: each one decodes again, hotter. */
+  fallbacks: number | null;
+  /** whisper's passes over the take: its encoder's runs. More than one, it went back to decode the rest. */
+  passes: number | null;
   audioSeconds: number;
   threads: number;
   /** From handing whisper the audio to getting its words. */
@@ -81,7 +93,7 @@ const results = {
   whisperJs: null as unknown,
   loads: [] as {
     build: Build;
-    fitWindow: boolean;
+    window: Window;
     threads: number;
     modelBytes: number;
     fetchMs: number;
@@ -94,6 +106,9 @@ const results = {
 
 let whisperMemoryMb: number | null = null;
 let whisperTimes: Record<string, number> = {};
+/** whisper's fallbacks since the worker started: whisper_reset_timings leaves them. */
+let whisperFallbacks = 0;
+let whisperPasses: number | null = null;
 
 function step(line: string): void {
   results.steps.push(`${seconds()} s: ${line}`);
@@ -104,6 +119,10 @@ function step(line: string): void {
   if (memory) whisperMemoryMb = Number(memory[1]);
   const timed = /whisper_print_timings:\s+(\w+) time =\s+([\d.]+) ms/.exec(line);
   if (timed) whisperTimes[timed[1]!] = Math.round(Number(timed[2]));
+  const failed = /fallbacks =\s*(\d+) p \/\s*(\d+) h/.exec(line);
+  if (failed) whisperFallbacks = Number(failed[1]) + Number(failed[2]);
+  const encoded = /encode time =\s*[\d.]+ ms \/\s*(\d+) runs/.exec(line);
+  if (encoded) whisperPasses = Number(encoded[1]);
 }
 
 function status(text: string): void {
@@ -148,16 +167,16 @@ let busy = false;
 
 const threadsChosen = () => Number(($('threads') as HTMLSelectElement).value);
 const buildChosen = () => ($('build') as HTMLSelectElement).value as Build;
-const fitChosen = () => ($('window') as HTMLSelectElement).value === 'take';
+const windowChosen = () => ($('window') as HTMLSelectElement).value as Window;
 
 function load(): Promise<Recogniser> {
   if (recogniser) return Promise.resolve(recogniser);
   loading ??= (async () => {
     const threads = threadsChosen();
     const build = buildChosen();
-    const fitWindow = fitChosen();
+    const heardIn = windowChosen();
     status(`Loading whisper (${build}) with ${threads} threads…`);
-    step(`build: ${BUILDS[build].label}; window: ${fitWindow ? 'sized to the take' : '30 s'}`);
+    step(`build: ${BUILDS[build].label}; window: ${WINDOWS[heardIn].label}`);
     step(`fetching the model`);
     const fetchStart = performance.now();
     const reply = await fetch(MODEL);
@@ -169,16 +188,18 @@ function load(): Promise<Recogniser> {
     const fetchMs = Math.round(performance.now() - fetchStart);
     step(`model fetched: ${model.byteLength} bytes in ${fetchMs} ms`);
     const modelBytes = model.byteLength;
+    // A new worker's whisper counts its fallbacks from 0 again.
+    whisperFallbacks = 0;
     const loadStart = performance.now();
     const made = await whisperRecogniser({
       script: BUILDS[build].script,
       threads,
       onLog: step,
-      ...(fitWindow ? { fitWindow } : {}),
+      ...WINDOWS[heardIn].hearing,
     })(model);
     const loadMs = Math.round(performance.now() - loadStart);
     step(`whisper ready in ${loadMs} ms`);
-    results.loads.push({ build, fitWindow, threads, modelBytes, fetchMs, loadMs });
+    results.loads.push({ build, window: heardIn, threads, modelBytes, fetchMs, loadMs });
     recogniser = made;
     status(`Loaded: the model took ${fetchMs} ms to fetch, whisper ${loadMs} ms to load.`);
     return made;
@@ -201,7 +222,9 @@ async function hear(what: string, audio: Float32Array, rate: number): Promise<vo
     n: results.takes.length + 1,
     what,
     build: buildChosen(),
-    fitWindow: fitChosen(),
+    window: windowChosen(),
+    fallbacks: null,
+    passes: null,
     audioSeconds: Math.round((audio.length / rate) * 10) / 10,
     threads: threadsChosen(),
     heardMs: null,
@@ -215,13 +238,17 @@ async function hear(what: string, audio: Float32Array, rate: number): Promise<vo
     const loaded = results.loads.at(-1);
     take.threads = loaded?.threads ?? take.threads;
     take.build = loaded?.build ?? take.build;
-    take.fitWindow = loaded?.fitWindow ?? take.fitWindow;
+    take.window = loaded?.window ?? take.window;
     status(`Take ${take.n}: hearing ${take.audioSeconds} s…`);
     whisperTimes = {};
+    const fallbacksBefore = whisperFallbacks;
+    whisperPasses = null;
     const heard = await timedTake(r, audio, rate);
     take.words = heard.words;
     take.heardMs = heard.heardMs;
     take.whisper = whisperTimes;
+    take.fallbacks = whisperFallbacks - fallbacksBefore;
+    take.passes = whisperPasses;
     take.memoryMb = whisperMemoryMb;
     step(`take ${take.n} heard in ${take.heardMs} ms`);
     status(`Take ${take.n} heard in ${take.heardMs} ms.`);
@@ -252,7 +279,7 @@ function showTake(take: Take): HTMLTableRowElement {
     .join(', ');
   for (const text of [
     String(take.n),
-    `${take.what} (${take.build}, ${take.fitWindow ? 'sized window' : '30 s window'}, ${take.threads} threads)`,
+    `${take.what} (${take.build}, ${take.window === 'full' ? '30 s window' : take.window === 'noFallback' ? 'window at least 10 s, no fallback' : 'window at least 10 s'}, ${take.threads} threads)`,
     `${take.audioSeconds} s`,
     take.heardMs === null ? 'failed' : `${take.heardMs} ms`,
     times ? `${times} ms` : '',
@@ -354,6 +381,8 @@ for (let n = 1; n <= Math.max(4, appThreads); n++)
 select.value = String(appThreads);
 const builds = $('build') as HTMLSelectElement;
 for (const [id, { label }] of Object.entries(BUILDS)) builds.add(new Option(label, id));
+const windows = $('window') as HTMLSelectElement;
+for (const [id, { label }] of Object.entries(WINDOWS)) windows.add(new Option(label, id));
 // A change of threads, build or window needs a fresh worker.
 for (const chosen of [select, builds, $('window')])
   chosen.addEventListener('change', () => {
@@ -368,23 +397,25 @@ action('long', () => clip('long', 'long test clip'));
 action('three', async () => {
   for (let i = 0; i < 3; i++) await clip('short', `short test clip, run ${i + 1} of 3`);
 });
-/** Each build and window in turn, from a fresh worker, with the short clip three times. */
-const TRIAL: readonly { build: Build; window: 'full' | 'take' }[] = [
+/**
+ * The apps now, and what they would get, each from a fresh worker: the short clip three times,
+ * then the long one (11 s, where the 10 s floor makes no difference) three times.
+ */
+const TRIAL: readonly { build: Build; window: Window }[] = [
   { build: 'apps', window: 'full' },
-  { build: 'memory', window: 'full' },
-  { build: 'separate', window: 'full' },
-  { build: 'separate', window: 'take' },
-  { build: 'pool', window: 'full' },
-  { build: 'pool', window: 'take' },
+  { build: 'sized', window: 'floor10' },
+  { build: 'sized', window: 'noFallback' },
 ];
 action('trial', async () => {
-  for (const [i, { build, window }] of TRIAL.entries()) {
+  for (const [i, { build, window: heardIn }] of TRIAL.entries()) {
     if (recogniser) endWorker();
     builds.value = build;
-    ($('window') as HTMLSelectElement).value = window;
-    step(`trial ${i + 1} of ${TRIAL.length}: ${build}, window ${window}`);
+    windows.value = heardIn;
+    step(`trial ${i + 1} of ${TRIAL.length}: ${build}, window ${heardIn}`);
     for (let n = 1; n <= 3; n++)
       await clip('short', `trial ${i + 1}: short test clip, run ${n} of 3`);
+    for (let n = 1; n <= 3; n++)
+      await clip('long', `trial ${i + 1}: long test clip, run ${n} of 3`);
   }
   status('The trial is done. Copy the results, then reload the page and run it once more.');
 });

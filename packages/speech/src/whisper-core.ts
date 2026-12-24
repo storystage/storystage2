@@ -27,6 +27,22 @@ export interface WhisperModule {
    * whisper.cpp's `audio_ctx`, the window it hears in, in 20 ms steps; 0 is its whole 30 seconds.
    */
   set_audio_ctx?(frames: number): void;
+  /**
+   * Also only with WHISPER_AUDIO_CTX=1: whether whisper decodes a take again, hotter, when its words
+   * look unlikely or repeat (its temperature fallback, up to five more times with five decoders).
+   * Off, whisper tries one temperature for each pass over the take.
+   */
+  set_fallback?(on: boolean): void;
+}
+
+/** How whisper hears each take, in a build that can (the trial builds; the apps set none). */
+export interface Hearing {
+  /** Size whisper's window to each take. */
+  readonly fitWindow?: boolean;
+  /** With `fitWindow`, the shortest window, in seconds. */
+  readonly floorSeconds?: number;
+  /** false: without whisper's temperature fallback, one temperature for each pass. */
+  readonly fallback?: boolean;
 }
 
 /** whisper's whole window: 30 seconds in 20 ms steps. */
@@ -36,8 +52,9 @@ const WINDOW_MARGIN = 100;
 
 /**
  * A window sized to a take of `samples` at 16 kHz, with a margin, never under `floorSeconds` and
- * at most whisper's own. The window trial (24 Dec 2026) found the shortest windows can loop: a
- * one-word take sometimes took 15 s or more, and its words came out wrong.
+ * at most whisper's own. In the window trial (#1231, 24 Dec 2026), windows under 10 s sometimes
+ * took 30 to 51 s, for one-word takes and ordinary 2 to 3 s sentences alike ("Zoom in on the
+ * boat."), mostly with the right words: whisper decoding the take again and again.
  */
 export function windowFor(samples: number, floorSeconds = 0): number {
   const sized = Math.ceil((samples / WHISPER_RATE) * 50) + WINDOW_MARGIN;
@@ -61,30 +78,26 @@ export class WhisperCore {
   readonly #module: WhisperModule;
   readonly #threads: number;
   readonly #log: (line: string) => void;
-  readonly #fitWindow: boolean;
-  readonly #floorSeconds: number;
+  readonly #hearing: Hearing;
   #instance = 0;
   #lines: string[] = [];
   #done: (() => void) | null = null;
   #busy = false;
 
   /**
-   * `log` hears what it is doing, for diagnosing a build. `fitWindow` sizes whisper's window to
-   * each take, in a build that can (the device page's trials; the apps leave it off), never
-   * under `floorSeconds`.
+   * `log` hears what it is doing, for diagnosing a build. `hearing` changes how whisper hears
+   * each take, in a build that can (the trials; the apps leave it out).
    */
   constructor(
     module: WhisperModule,
     threads: number,
     log: (line: string) => void = () => {},
-    fitWindow = false,
-    floorSeconds = 0,
+    hearing: Hearing = {},
   ) {
     this.#module = module;
     this.#threads = threads;
     this.#log = log;
-    this.#fitWindow = fitWindow;
-    this.#floorSeconds = floorSeconds;
+    this.#hearing = hearing;
   }
 
   /** whisper.cpp's printed output, from `Module.print` and `Module.printErr`. */
@@ -147,11 +160,15 @@ export class WhisperCore {
   }
 
   #setWindow(samples: number): void {
+    const { fitWindow = false, floorSeconds = 0, fallback = true } = this.#hearing;
+    if (this.#module.set_fallback) this.#module.set_fallback(fallback);
+    else if (!fallback) this.#log("fallback: this build can't turn it off");
+    if (!fallback) this.#log('fallback: off, one temperature for each pass');
     if (!this.#module.set_audio_ctx) {
-      if (this.#fitWindow) this.#log("window: this build can't size it, so whisper's 30 s");
+      if (fitWindow) this.#log("window: this build can't size it, so whisper's 30 s");
       return;
     }
-    const frames = this.#fitWindow ? windowFor(samples, this.#floorSeconds) : 0;
+    const frames = fitWindow ? windowFor(samples, floorSeconds) : 0;
     this.#module.set_audio_ctx(frames);
     this.#log(
       frames

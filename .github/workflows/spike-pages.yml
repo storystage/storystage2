@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Building the device page's two trial whisper builds takes longer when they aren't cached.
+    # Building the device page's trial whisper build takes longer when it isn't cached.
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,23 +76,15 @@ jobs:
           # whole work folder is about 500 MB (the repository's caches are near GitHub's 10 GB).
           path: ${{ runner.temp }}/whisper-trials/whisper-build-*
           key: whisper-trials-${{ hashFiles('packages/speech/scripts/build-whisper.sh') }}
-      - name: The device page's trial whisper builds (S7), for the slow first take
-        # Built from the same pinned sources as the apps' build, with the WebAssembly in its own
-        # file, then also with whisper's threads started while it loads, and the apps' single file
-        # with whisper.cpp's own memory settings; all three can size the window.
+      - name: The device page's trial whisper build (S7), for the slow first take
+        # The apps' build from the same pinned sources, able to size whisper's window to each take
+        # and to turn off its temperature fallback (WHISPER_AUDIO_CTX=1): what the apps would get.
         # A failed trial build leaves the rest of the site to deploy; the page then says it's missing.
         continue-on-error: true
         run: |
           site="$GITHUB_WORKSPACE/_site/talk-to-type/builds"
-          WHISPER_SINGLE_FILE=0 WHISPER_AUDIO_CTX=1 \
-            bash packages/speech/scripts/build-whisper.sh "$RUNNER_TEMP/whisper-trials" "$site/separate"
-          WHISPER_SINGLE_FILE=0 WHISPER_AUDIO_CTX=1 WHISPER_POOL=4 \
-            bash packages/speech/scripts/build-whisper.sh "$RUNNER_TEMP/whisper-trials" "$site/pool"
-          # The apps' build with whisper.cpp's own memory settings, as spike 1.3 has them: its warm
-          # takes were about twice as fast as the apps' build on the Chromebook (S1, 23 Dec 2026).
-          WHISPER_INITIAL_MEMORY=512MB WHISPER_MAXIMUM_MEMORY=2000MB WHISPER_AUDIO_CTX=1 \
-            bash packages/speech/scripts/build-whisper.sh "$RUNNER_TEMP/whisper-trials" "$site/memory"
-          ls -l "$site/separate" "$site/pool" "$site/memory"
+          WHISPER_AUDIO_CTX=1 bash packages/speech/scripts/build-whisper.sh "$RUNNER_TEMP/whisper-trials" "$site/sized"
+          ls -l "$site/sized"
       - name: The real stage's device page (5.6, 5.8), with some of Backstage's models at the pinned commit
         run: |
           site="$GITHUB_WORKSPACE/_site/stage"
