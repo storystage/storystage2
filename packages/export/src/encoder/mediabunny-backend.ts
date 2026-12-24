@@ -14,13 +14,19 @@ import {
   canEncodeAudio,
   canEncodeVideo,
 } from 'mediabunny';
+import { aacFallbackReady } from './aac-fallback.ts';
 import type { EncoderBackend, EncoderSession, SessionConfig } from './backend.ts';
 
 export const mediabunnyBackend: EncoderBackend = {
   canEncodeVideo: (codec, width, height) =>
     canEncodeVideo(codec, { width, height, bitrate: QUALITY_HIGH }),
-  canEncodeAudio: (codec, numberOfChannels, sampleRate) =>
-    canEncodeAudio(codec, { numberOfChannels, sampleRate, bitrate: QUALITY_HIGH }),
+  // The browser's own encoder first; for AAC, where it has none, the browser version's fallback
+  // (11.5, decision 0094), once its worker has loaded.
+  async canEncodeAudio(codec, numberOfChannels, sampleRate) {
+    const config = { numberOfChannels, sampleRate, bitrate: QUALITY_HIGH };
+    if (await canEncodeAudio(codec, config)) return true;
+    return codec === 'aac' && (await aacFallbackReady()) && canEncodeAudio(codec, config);
+  },
 
   async open(config: SessionConfig): Promise<EncoderSession> {
     const output = new Output({

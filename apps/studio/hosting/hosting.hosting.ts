@@ -86,6 +86,54 @@ test('speak line’s engine is beside the app, its WebAssembly as WebAssembly', 
   expect(model.headers['content-type']).toBe('application/octet-stream');
 });
 
+test('the AAC encoder is beside the app, with its licences and its source (11.5, 0094)', async ({
+  request,
+}) => {
+  const worker = await head('/aac-encoder/mediabunny-aac-encoder.worker.js');
+  expect(worker.status).toBe(200);
+  expect(worker.headers['content-type']).toMatch(/^text\/javascript/);
+  expect(String(worker.headers['cache-control'])).toBe('public, max-age=3600');
+  const licence = await request.get('/aac-encoder/COPYING.LGPLv2.1.txt');
+  expect(licence.status()).toBe(200);
+  expect(licence.headers()['content-type']).toMatch(/^text\/plain/);
+  expect(await licence.text()).toContain('GNU LESSER GENERAL PUBLIC LICENSE');
+  expect((await request.get('/aac-encoder/LICENSE-MPL-2.0.txt')).status()).toBe(200);
+  expect(await (await request.get('/aac-encoder/SOURCE.txt')).text()).toContain(
+    'github.com/FFmpeg/FFmpeg/tree/60a2818f76dcd1fee3155b1791304af104a0fc1b',
+  );
+});
+
+test('the AAC encoder starts in the page, under its security policy (11.5, 0094)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  expect(await page.evaluate(() => window.crossOriginIsolated)).toBe(true);
+  // As the export does: a worker from the file, asked to start one encoder (mono, 48 kHz).
+  const reply = await page.evaluate(
+    () =>
+      new Promise<unknown>((resolve) => {
+        const worker = new Worker('/aac-encoder/mediabunny-aac-encoder.worker.js');
+        const done = (answer: unknown) => {
+          worker.terminate();
+          resolve(answer);
+        };
+        worker.addEventListener('message', (e: MessageEvent<{ id: number; success: boolean }>) =>
+          done(e.data.id === 0 ? { success: e.data.success } : { stray: true }),
+        );
+        worker.addEventListener('error', (e) => done({ error: e.message || 'failed to load' }));
+        setTimeout(() => done({ error: 'no answer in 30 s' }), 30_000);
+        worker.postMessage({
+          id: 0,
+          command: {
+            type: 'init',
+            data: { numberOfChannels: 1, sampleRate: 48_000, bitrate: 128_000 },
+          },
+        });
+      }),
+  );
+  expect(reply).toEqual({ success: true });
+});
+
 test('the files Vite names by their content are kept for a year', async ({ request }) => {
   const page = await (await request.get('/')).text();
   const script = /src="(\/assets\/[^"]+\.js)"/.exec(page)?.[1];

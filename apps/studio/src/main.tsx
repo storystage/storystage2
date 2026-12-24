@@ -13,9 +13,12 @@ import { demoProduction } from '@storystage/production';
 import { App } from './App.tsx';
 import { startHost } from './startHost.ts';
 import { startProblemLog } from '@storystage/diagnostics';
+import { startAacFallback } from './aacFallback.ts';
 
 // Report a problem's recent problems, kept in memory from the start (WP18.5).
 startProblemLog();
+// Sound in films on a browser without AAC, in the browser version only (WP11.5, decision 0094).
+startAacFallback();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('StoryStage could not find its page.');

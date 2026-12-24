@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@mediabunny/aac-encoder": "1.66.8",
     "@storystage/a3p-import": "workspace:*",
     "@storystage/ast": "workspace:*",
     "@storystage/backstage": "workspace:*",

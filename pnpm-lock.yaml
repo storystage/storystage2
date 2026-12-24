@@ -53,6 +53,9 @@ importers:
 
   apps/studio:
     dependencies:
+      '@mediabunny/aac-encoder':
+        specifier: 1.66.8
+        version: 1.66.8(mediabunny@1.66.8)
       '@storystage/a3p-import':
         specifier: workspace:*
         version: link:../../packages/a3p-import
@@ -343,6 +346,9 @@ importers:
         specifier: 1.66.8
         version: 1.66.8
     devDependencies:
+      '@mediabunny/aac-encoder':
+        specifier: 1.66.8
+        version: 1.66.8(mediabunny@1.66.8)
       '@storystage/ast':
         specifier: workspace:*
         version: link:../ast

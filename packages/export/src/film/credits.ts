@@ -93,6 +93,9 @@ export const VOICE_TRAINING_CREDITS: readonly FilmCreditLine[] = [
 /** Every line under Voices: the engine, then what it was trained on. */
 export const VOICES_CREDITS: readonly FilmCreditLine[] = [VOICES_CREDIT, ...VOICE_TRAINING_CREDITS];
 
+// The browser version's AAC encoder, in a file of its own (see there).
+export { AAC_ENCODER_CREDITS } from './aac-credits.ts';
+
 /** What a film needs of a shelf sound (`Backstage.sounds`): its length, and its credit. */
 export type FilmShelfSound = Pick<ShelfSound, 'id' | 'length' | 'licence' | 'credit'>;
 

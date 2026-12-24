@@ -10,7 +10,13 @@ import {
 } from '@storystage/production';
 import type { BackstageId } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { filmCredits, usedModels, usedSounds, type FilmCreditable } from './credits.ts';
+import {
+  AAC_ENCODER_CREDITS,
+  filmCredits,
+  usedModels,
+  usedSounds,
+  type FilmCreditable,
+} from './credits.ts';
 
 const item = (over: Partial<FilmCreditable> & Pick<FilmCreditable, 'id'>): FilmCreditable => ({
   section: 'cast',
@@ -387,5 +393,23 @@ describe('filmCredits: shelf sounds (spec 17 section 2b, rule 7)', () => {
       { text: 'Door creak by Kenney (CC0)' },
       { text: 'Door, made for this film', imported: true },
     ]);
+  });
+});
+
+describe('AAC_ENCODER_CREDITS (11.5, decision 0094)', () => {
+  it('credits FFmpeg under the LGPL, with our copy of its source, as NOTICE does', () => {
+    const ffmpeg = AAC_ENCODER_CREDITS[0]!;
+    expect(ffmpeg.text).toContain('FFmpeg');
+    expect(ffmpeg.licence?.url).toContain('lgpl-2.1');
+    expect(ffmpeg.source).toBe('https://app.storystage.org/aac-encoder/SOURCE.txt');
+    expect(AAC_ENCODER_CREDITS[1]!.licence?.name).toBe('MPL 2.0');
+  });
+
+  it('is never on a film’s roll, which credits what the film shows and plays', () => {
+    const roll = JSON.stringify(
+      filmCredits(exampleProduction(), () => undefined, { voiced: true }),
+    );
+    expect(roll).not.toContain('FFmpeg');
+    expect(roll).not.toContain('Mediabunny');
   });
 });
