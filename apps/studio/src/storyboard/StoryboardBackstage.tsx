@@ -4,12 +4,13 @@
  * class's), its panel opening over the sketch library. Choosing a model adds it to the scene's
  * cast, so its sketch joins the library; a backdrop puts its sketch on the frame. "Can't find
  * it?" stands one in: a labelled outline with a name, which keeps that name in code when a real
- * model replaces it, and says where importing is, when the school allows it.
+ * model replaces it, and says where importing is, when the school allows it. The lights (WP26.5)
+ * are left out: a light is never seen in a shot, so it's added on the Production stage.
  */
 import type { BackstageItem } from '@storystage/backstage';
 import type { BackstageImport } from '@storystage/host';
 import { Button } from '@storystage/ui';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Input, Label, TextField } from 'react-aria-components';
 import { BackstageRail } from '../production/BackstageRail.tsx';
 import { words } from '../strings.ts';
@@ -45,6 +46,7 @@ export function StoryboardBackstage({
   const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const canAdd = !readOnly && scene !== null;
+  const seen = useMemo(() => catalogue.filter((i) => i.class !== 'Light'), [catalogue]);
   const standIn = () => {
     const name = standInName(typed);
     if (!name)
@@ -109,7 +111,7 @@ export function StoryboardBackstage({
   );
   return (
     <BackstageRail
-      catalogue={catalogue}
+      catalogue={seen}
       thumbnail={thumbnail}
       canAdd={canAdd}
       draggable={false}
