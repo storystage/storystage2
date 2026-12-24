@@ -61,19 +61,14 @@ describe('painting plain colours', () => {
     expect(shaded(red, white, 1)).toEqual(red);
   });
 
-  it('takes the largest colour as the main one, or the lightest of those nearly as large', () => {
-    // The black and white cat is black; the rocket is white, though its fins have more surface.
-    expect(
-      mainLightness([
-        { lightness: 0.02, area: 63 },
-        { lightness: 0.64, area: 30 },
-      ]),
-    ).toBe(0.02);
-    expect(
-      mainLightness([
-        { lightness: 0.23, area: 41 },
-        { lightness: 1, area: 33 },
-      ]),
-    ).toBe(1);
+  it('takes the colour covering over half as the main one, or the lightest of the largest', () => {
+    const of = (...parts: [number, number][]) =>
+      mainLightness(parts.map(([light, area]) => ({ lightness: light, area })));
+    // The black and white cat is black.
+    expect(of([0.02, 63], [0.64, 30], [0.1, 7])).toBe(0.02);
+    // The rocket is white, though its red fins have more surface.
+    expect(of([0.23, 41], [1, 33], [0.8, 12], [0.45, 12], [0.3, 2])).toBe(1);
+    // The toy block is red: red covers over half, though its pale edges are nearly as large.
+    expect(of([0.39, 54], [0.91, 46])).toBe(0.39);
   });
 });

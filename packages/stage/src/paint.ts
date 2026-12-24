@@ -40,10 +40,15 @@ export interface Patch {
  */
 const NEARLY_AS_LARGE = 0.75;
 
-/** How light a model's main colour is: its largest, or the lightest of those nearly as large. */
+/**
+ * How light a model's main colour is: the one covering over half of it, or else the lightest of
+ * the largest and those nearly as large.
+ */
 export function mainLightness(patches: readonly Patch[]): number {
-  const largest = Math.max(...patches.map((p) => p.area));
-  const large = patches.filter((p) => p.area >= NEARLY_AS_LARGE * largest);
+  const all = patches.reduce((sum, p) => sum + p.area, 0);
+  const largest = patches.reduce((a, b) => (b.area > a.area ? b : a));
+  if (largest.area > all / 2) return largest.lightness;
+  const large = patches.filter((p) => p.area >= NEARLY_AS_LARGE * largest.area);
   return Math.max(...large.map((p) => p.lightness));
 }
 
