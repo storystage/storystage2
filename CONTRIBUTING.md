@@ -61,7 +61,7 @@ Backstage, StoryStage's library of models and sounds, lives in [storystage/backs
 
 - **Every asset needs a licence, a credit line and its source,** in that repository's `backstage.json`. CC0 or CC BY 4.0 are best. "Not sure" isn't enough to ship.
 - **Suitable for ages 6 to 13:** no weapons (no swords or shields, even museum pieces), no blood, nothing frightening beyond a storybook villain.
-- **Alice 3's models** are for testing only until Carnegie Mellon University agrees in writing. **The Sims 2's art** is never used.
+- **Alice 3's models** ship with Carnegie Mellon University's permission, given to StoryStage ([the record](docs/legal/permissions/cmu-alice-models.md)). They aren't under an open licence, so don't add or reuse them elsewhere. **The Sims 2's art** is never used.
 
 ## Lessons, curriculum and translation
 
