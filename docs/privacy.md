@@ -59,7 +59,7 @@ The Prompter is an AI helper in the apps (not the browser version). It explains,
 - what the Prompter needs to answer it, as text: the storyboard, the script and the code of the production that's open;
 - the conversation so far, while that production is open.
 
-**What is never sent:** pictures of the scene, camera images, recordings of anyone's voice, other files, or the key to anyone but Anthropic. ✔ (The app's own checks refuse any request containing an image.)
+**What is never sent:** pictures of the scene, camera images, recordings of anyone's voice, the headings and names learners add to a film's credits, other files, or the key to anyone but Anthropic. ✔ (The app's own checks refuse any request containing an image.) A name typed anywhere else, such as in the storyboard, the script or a question to the Prompter, is sent with the rest of that text.
 
 **What Anthropic does with it:** Anthropic processes it to answer the request, under the key holder's agreement with Anthropic ([Commercial Terms](https://www.anthropic.com/legal/commercial-terms), [Privacy Policy](https://www.anthropic.com/legal/privacy)). Anthropic's Commercial Terms say it doesn't train its models on this content. Anthropic is in the United States. **[To complete from the DPIA's Q7: how long Anthropic keeps it, and the transfer safeguard.]**
 
