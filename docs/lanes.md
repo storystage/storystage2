@@ -745,7 +745,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 ## S6 Story API spec, Tile editor and Alice import
 
 - In review:
-  - 24 Dec (#PR; asked by S4): **Alice's 34 starters find Alice's own models** in S4's list for Backstage (0096; spec 19, 4.3): every object but those of The Sims 2's and of the models held back. Two boats older Alice kept with its props are found too, and the report no longer says a weapon will come.
+  - 24 Dec (#1295; asked by S4): **Alice's 34 starters find Alice's own models** in S4's list for Backstage (0096; spec 19, 4.3): every object but those of The Sims 2's and of the models held back. Two boats older Alice kept with its props are found too, and the report no longer says a weapon will come.
 - Merged:
   - 24 Dec (#1283, approved by S4, merged by the owner; the owner's choice of 24 Dec; **S4:** child pirates, a girl and a boy in two skin tones, each one line of `SIMS_DRESSED`): **a child dressed as a pirate in an Alice world is a child** (spec 19 section 11), of the same age, sex and nearest skin tone. They came in as Pirate Rose. Until Backstage has child pirates they wear everyday clothes, and the report says "girl in pirate costume". Grown-up pirates go by sex, ready for S4's second one.
   - 24 Dec (#1273, approved by S1, S4 and S5, merged by the owner; **S5:** `report.swaps` is there for your list; **S4:** a better model is one line of `sims-swaps.ts`): **The Sims 2's models in an Alice world become Backstage's closest** (9.5; decision 0095, point 3; spec 19 section 11), in `.a3w` and `.a3p`, from the owner's table, at Alice's size, with a labelled stand-in where nothing is close. The refusal and its notice are gone.
