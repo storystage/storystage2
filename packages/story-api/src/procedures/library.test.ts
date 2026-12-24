@@ -7,7 +7,7 @@ import {
   type StageQuery,
   type StageQueryResult,
 } from '../stage-commands.ts';
-import { CAMERA, IDENTITY, SCENE, micros, type Transform } from '../vocabulary.ts';
+import { CAMERA, IDENTITY, SCENE, micros, type Quat, type Transform } from '../vocabulary.ts';
 import { STORY_LIBRARY } from './library.ts';
 import { StoryFault, type StoryCall, type StoryWait, type Value } from './types.ts';
 
@@ -550,5 +550,27 @@ describe('functions', () => {
     expect(run('getDistanceToTheLeftOf', other, answer).value).toBeCloseTo(1, 6);
     expect(run('isToTheRightOf', other, answer).value).toBe(false);
     expect(run('getDistanceInFrontOf', other, answer).value).toBe(-1);
+  });
+
+  it('measure from where a box sits about its origin, turned with it', () => {
+    // The dog is a metre cube standing on its origin. The cat's is 20 cm across, 3 m up, and its
+    // middle is 0.5 m along the cat's own X.
+    const measured = (rotation: Quat) => {
+      const answer = (q: StageQuery): StageQueryResult => {
+        if (q.kind !== 'size' && q.kind !== 'transform') throw new Error(q.kind);
+        const cat = q.object === 'cat';
+        if (q.kind === 'size')
+          return cat
+            ? { kind: 'size', value: { x: 0.2, y: 0.2, z: 0.2 }, centre: { x: 0.5, y: 0, z: 0 } }
+            : { kind: 'size', value: { x: 1, y: 1, z: 1 }, centre: { x: 0, y: 0.5, z: 0 } };
+        const place = cat ? at(0, 3, 0) : at(0, 0, 0);
+        return { kind: 'transform', value: cat ? { ...place, rotation } : place };
+      };
+      return run('getDistanceAbove', { args: { other: obj('dog') } }, answer).value;
+    };
+    expect(measured({ x: 0, y: 0, z: 0, w: 1 })).toBeCloseTo(1.9, 6);
+    // Rolled a quarter turn, its own X is up.
+    const quarter = Math.SQRT1_2;
+    expect(measured({ x: 0, y: 0, z: quarter, w: quarter })).toBeCloseTo(2.4, 6);
   });
 });
