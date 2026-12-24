@@ -13,9 +13,10 @@ describe("Alice's gallery (decision 0095)", () => {
     expect(isAliceGallery('Biped/Alice', 'Laura Paoletti')).toBe(true);
     // Somebody's own model that shares a name.
     expect(isAliceGallery('Biped/Alice', 'Pip')).toBe(false);
-    expect(isAliceGallery('Biped/Alice', '')).toBe(false);
-    // The one whose file names nobody.
+    // Tiger's file names nobody; and a blanked maker doesn't make a gallery model anybody's own.
     expect(isAliceGallery('Quadruped/Tiger', '')).toBe(true);
+    expect(isAliceGallery('Biped/Alice', '')).toBe(true);
+    expect(isAliceGallery('Biped/MyRobot', '')).toBe(false);
     expect(isAliceGallery('Biped/MyRobot', 'Laura Paoletti')).toBe(false);
   });
 

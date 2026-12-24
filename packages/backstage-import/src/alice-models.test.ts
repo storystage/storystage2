@@ -213,6 +213,24 @@ describe('importAliceModels: what’s left out, and why', () => {
     ]);
   });
 
+  it('isn’t got round by blanking or changing a gallery model’s maker (S1’s review)', async () => {
+    const { found, leftOut } = await importAliceModels(
+      [
+        await aliceModel({ name: 'Bow', parentClass: 'Prop', creator: null }),
+        await aliceModel({ name: 'Arrow', parentClass: 'Prop', creator: 'Pip' }),
+        await aliceModel({ name: 'Alice', parentClass: 'Biped', creator: '  ' }),
+      ],
+      tools,
+      { galleryCleared: false },
+    );
+    expect(found).toEqual([]);
+    expect(leftOut.map((l) => l.reason)).toEqual([
+      expect.stringMatching(/weapon/),
+      expect.stringMatching(/weapon/),
+      ALICE_NOT_CLEARED,
+    ]);
+  });
+
   it('leaves out one bad model and brings in the rest', async () => {
     const broken = await aliceModel({ name: 'Owl', parentClass: 'Flyer', creator: 'Pip' });
     const bad = {

@@ -110,15 +110,14 @@ const ALICE_MAKERS: ReadonlySet<string> = new Set([
   'Yi-Yi',
 ]);
 
-/** The one gallery model whose file names no maker. */
-const NO_MAKER = 'Quadruped/Tiger';
-
 /**
- * Whether a model is Alice's own: its key is in the gallery, and its maker is one Alice names. A
- * model somebody added to Alice can share a gallery model's name, but not its maker.
+ * Whether a model is Alice's own: its key is in the gallery, and its maker is one Alice names, or
+ * is blank, as `Quadruped/Tiger`'s is. A blank maker counts as Alice's for every key, so taking the
+ * name out of a file can't turn a gallery model into somebody's own (S1's review). A model somebody
+ * added to Alice can share a gallery model's name, and has their own as its maker.
  */
 export const isAliceGallery = (key: string, maker: string): boolean =>
-  ALICE_GALLERY.has(key) && (ALICE_MAKERS.has(maker) || (maker === '' && key === NO_MAKER));
+  ALICE_GALLERY.has(key) && (maker === '' || ALICE_MAKERS.has(maker));
 
 /** No weapons in StoryStage (the owner, 21 Nov 2026): the gallery's, by name. */
 const WEAPONS: ReadonlySet<string> = new Set([
@@ -130,7 +129,7 @@ const WEAPONS: ReadonlySet<string> = new Set([
   'Mjolnir',
 ]);
 
-/** Whether a gallery key is a weapon. */
+/** Whether a gallery key is a weapon, whoever the file says made it. */
 export const isAliceWeapon = (key: string): boolean =>
   ALICE_GALLERY.has(key) && WEAPONS.has(key.split('/')[1]!);
 

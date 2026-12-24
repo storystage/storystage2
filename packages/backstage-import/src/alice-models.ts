@@ -11,7 +11,7 @@
  *   reduction to its section's budget, the skeleton, new sketches and a new thumbnail. Alice's own
  *   thumbnails are never used.
  * - **Turned to face +Z:** everything in Alice faces -Z. Its size is Alice's, in metres.
- * - **A gallery model** is one of Alice's 340 by its key, whose maker is one Alice names. It has
+ * - **A gallery model** is one of Alice's 340 by its key, whose maker is one Alice names or blank. It has
  *   the licence `alice-gallery`, a credit naming its maker, and `alice`, saying which it is.
  * - **Any other model is somebody's own,** added to Alice by the person who made the world. Alice
  *   records who made it but no licence, so it starts as "not sure", which keeps the film in school,
@@ -200,7 +200,8 @@ export async function importAliceModels(
         leave(SIMS);
         continue;
       }
-      if (gallery && isAliceWeapon(key)) {
+      // Whoever the file says made it, so a changed maker doesn't bring a weapon in.
+      if (isAliceWeapon(key)) {
         leave(WEAPON);
         continue;
       }
