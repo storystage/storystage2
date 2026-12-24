@@ -51,6 +51,12 @@ export interface CatalogueItem {
   readonly line: string;
   /** The index line: `id: Name (J2)` or `id: Name (no joints)`; a backdrop's is `id: Name`. */
   readonly short: string;
+  /**
+   * Left out of the index: Alice 3's gallery models (decision 0096), which would take more than the
+   * index's whole budget. `searchCatalogue` finds them, so find_models does, and one that's in the
+   * film comes with its full line as any model does.
+   */
+  readonly unlisted?: true;
   /** Its name, description, themes and class in lower-case words, each once, for searching. */
   readonly words: readonly string[];
 }
@@ -77,6 +83,13 @@ const INDEX_HEADER = [
   'A model with no joints can move and turn, but not walk or gesture. Use only the joints in its set.',
 ];
 
+/** Said after the header, once Backstage has models the index leaves out. */
+const UNLISTED_HEADER =
+  "Alice 3's own models, many in several looks, are in Backstage too but aren't listed here: find_models finds them.";
+
+/** One of Alice 3's gallery models: shipped, but left out of the index. */
+const unlisted = (i: BackstageItem) => i.alice !== undefined;
+
 /** Words too common to tell models apart. */
 const STOP = new Set(
   'a an and the of in on with to for at by or as is are be it its his her their from into this that'.split(
@@ -102,11 +115,15 @@ const fold = (w: string): string => {
 function prepare(manifest: BackstageManifest) {
   const sorted = manifest.items
     .filter((i) => i.origin === 'shipped')
-    .sort((a, b) => byText(a.class, b.class) || byText(a.id, b.id));
+    .sort(
+      (a, b) =>
+        byText(a.class, b.class) || Number(unlisted(a)) - Number(unlisted(b)) || byText(a.id, b.id),
+    );
   const items = SECTIONS.flatMap((s) => sorted.filter((i) => i.section === s));
-  // Joint sets, numbered in the order the catalogue first uses them.
+  // Joint sets, numbered in the order the catalogue first uses them: the index's models first, so
+  // an unlisted model never changes the numbers the index gives.
   const sets = new Map<string, string>();
-  for (const i of items) {
+  for (const i of [...items.filter((i) => !unlisted(i)), ...items.filter(unlisted)]) {
     if (i.joints === 'prop-only') continue;
     const key = i.joints.join(', ');
     if (!sets.has(key)) sets.set(key, `J${sets.size + 1}`);
@@ -171,7 +188,7 @@ export function catalogueText(manifest: BackstageManifest): string {
 export function catalogueData(manifest: BackstageManifest): Catalogue {
   const { items, sets, setOf } = prepare(manifest);
   return {
-    header: INDEX_HEADER.join('\n'),
+    header: [...INDEX_HEADER, ...(items.some(unlisted) ? [UNLISTED_HEADER] : [])].join('\n'),
     joints: Object.fromEntries([...sets].map(([joints, name]) => [name, joints.split(', ')])),
     items: items.map((i) => {
       const set = setOf(i);
@@ -183,6 +200,7 @@ export function catalogueData(manifest: BackstageManifest): Catalogue {
         joints: set,
         line: fullLine(i, set),
         short: shortLine(i, set),
+        ...(unlisted(i) ? { unlisted: true as const } : {}),
         words: [
           ...new Set(
             termsOf(`${i.displayName} ${i.description ?? ''} ${i.themes.join(' ')} ${i.class}`),
@@ -203,8 +221,10 @@ export const catalogueJson = (manifest: BackstageManifest): string =>
  * 21 Nov 2026, 55 sets were more than half the catalogue): Claude needs a set's joints only to
  * pose a model, and they come with the model's full line (`catalogue.joints`).
  */
-export const renderIndex = (catalogue: Catalogue): string =>
-  render(catalogue.header.split('\n'), null, catalogue.items, (n) => catalogue.items[n]!.short);
+export function renderIndex(catalogue: Catalogue): string {
+  const listed = catalogue.items.filter((i) => !i.unlisted);
+  return render(catalogue.header.split('\n'), null, listed, (n) => listed[n]!.short);
+}
 
 /**
  * The joints of each set some items name, J name to joint list, in the catalogue's order: what
@@ -222,7 +242,8 @@ export function jointsFor(
  * The models that match some words, best first (spec 04, section 2.7): for the full lines a
  * request carries, and for find_models. Each word scores 3 when it is in a model's name and 1
  * when it is only in its description, themes or class, with plain plurals folded; a model no word
- * matches is left out. Ties go by section (cast, props, set, backdrops), then id, so the same
+ * matches is left out. Ties go to a model the index lists, then by section (cast, props, set,
+ * backdrops), then id, so the same
  * words always give the same list. The words only choose models: nothing of them is returned.
  */
 export function searchCatalogue(
@@ -246,6 +267,7 @@ export function searchCatalogue(
   scored.sort(
     (a, b) =>
       b.score - a.score ||
+      Number(a.item.unlisted ?? false) - Number(b.item.unlisted ?? false) ||
       SECTIONS.indexOf(a.item.section) - SECTIONS.indexOf(b.item.section) ||
       byText(a.item.id, b.item.id),
   );

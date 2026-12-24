@@ -10,13 +10,13 @@ import type { StoryClass } from '@storystage/story-api';
 import type { Section } from './manifest.ts';
 
 /**
- * **The one switch for bringing in Alice's own models (decision 0095).** `true` on the owner's
- * assumption that Carnegie Mellon University (CMU) will clear them for use; it hasn't yet, in
- * writing (WP17.1). If it says no, make this `false`: the gallery models in a world opened after
- * that become labelled stand-ins. A learner's own models aren't affected.
+ * **The one switch for bringing in Alice's own models from a world's file (decision 0095).** `true`:
+ * Carnegie Mellon University (CMU) has agreed, by word of mouth, and its letter is to follow
+ * (decision 0096). If the letter says no, make this `false`: the gallery models in a world opened
+ * after that become labelled stand-ins. A learner's own models aren't affected.
  *
- * It covers only reading models from a file somebody already has. Alice's models still aren't
- * shipped, committed, released or used as test files until CMU agrees in writing.
+ * It covers only a file's own copies. The ones Backstage ships are in its source list, which
+ * `tools/convert-alice-models` writes (`shipped.ts`).
  */
 export const ALICE_GALLERY_CLEARED: boolean = true;
 

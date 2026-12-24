@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit -p .",
     "list-gallery": "node src/list-gallery-cli.ts",
     "finish": "node src/finish-cli.ts",
+    "shipped": "node src/shipped-cli.ts",
     "test-packs": "node src/test-packs-cli.ts"
   },
   "dependencies": {

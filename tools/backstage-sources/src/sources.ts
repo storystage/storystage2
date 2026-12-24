@@ -6,9 +6,12 @@
  * means a build fetches exactly what was reviewed.
  */
 import {
+  ALICE_REF_PROBLEM,
+  type AliceRef,
   descriptionProblem,
   type Gait,
   GAITS,
+  isAliceRef,
   jointsOf,
   lightProblems,
   type Section,
@@ -32,6 +35,7 @@ export const SHIPPABLE_LICENCES = [
   'CC0-1.0',
   'CC-BY-3.0',
   'CC-BY-4.0',
+  'permission',
   'public-domain',
   'VRM-PL-1.0',
 ] as const;
@@ -88,6 +92,14 @@ export interface SourceItem {
    * `docs/legal/public-domain/nasa.md`), which says why and keeps the guidelines that come with it.
    */
   readonly publicDomain?: string;
+  /**
+   * For `permission`, and only there: the record in `docs/legal/` of who allowed it and what they
+   * allowed (for Carnegie Mellon's Alice models, `docs/legal/permissions/cmu-alice-models.md`;
+   * decision 0096).
+   */
+  readonly permission?: string;
+  /** Which of Alice's gallery models and looks it is, copied to the manifest (spec 17, section 1). */
+  readonly alice?: AliceRef;
   readonly credit: string;
   /** The item's own page: the manifest's `source.url`. */
   readonly page: string;
@@ -302,6 +314,14 @@ export function validateSources(json: unknown): Result {
       e('the VRM Public License is for a VRM file.');
     if (item.licence !== 'public-domain' && item.publicDomain !== undefined)
       e('publicDomain is only for a public-domain item.');
+    if (
+      item.licence === 'permission' &&
+      !/^docs\/legal\/[\w./-]+\.md$/.test(String(item.permission ?? ''))
+    )
+      e('a permission item must name its record, as a path under docs/legal/ ending .md.');
+    if (item.licence !== 'permission' && item.permission !== undefined)
+      e('permission is only for a permission item.');
+    if (item.alice !== undefined && !isAliceRef(item.alice)) e(ALICE_REF_PROBLEM);
     if (!isText(item.credit)) e('needs a credit line.');
     if (!isUrl(item.page)) e("page must be the https address of the item's own page.");
     if (badExclude(item.exclude)) e(EXCLUDE);

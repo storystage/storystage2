@@ -40,8 +40,7 @@ export function classModel(stored: StoredModel): ClassModel {
     kind: kind ? words.t(`models.kind.${kind.id}` as WordKey) : null,
     credit: text(r.credit),
     thumbnail: text(files.thumbnail) || null,
-    staysInClass:
-      licence === 'CC-BY-NC-4.0' || licence === 'not-sure' || licence === 'alice-gallery',
+    staysInClass: licence === 'CC-BY-NC-4.0' || licence === 'not-sure',
   };
 }
 
