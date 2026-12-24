@@ -40,12 +40,23 @@ const items = [
   })),
 ];
 
-async function openProps(page: Page, size = { width: 1366, height: 768 }) {
+// Carnegie Mellon's models come in looks, up to this many (0096).
+const LOOKS = Array.from({ length: 120 }, (_, i) => ({
+  ...items[0]!,
+  id: `alice/Prop/terrain-${i + 1}`,
+  displayName: `Terrain, ${i === 90 ? 'beach' : `hill ${i + 1}`}`,
+  licence: 'permission',
+  permission: 'docs/legal/permissions/cmu-alice-models.md',
+  credit: 'Terrain by the Alice Project, Carnegie Mellon University (used with permission)',
+  alice: { key: 'Prop/Terrain', variant: `T${i + 1}` },
+}));
+
+async function openProps(page: Page, size = { width: 1366, height: 768 }, models = items) {
   await page.route(
     (url) => url.pathname.startsWith('/backstage/'),
     (route) =>
       route.request().url().endsWith('/backstage/backstage.json')
-        ? route.fulfill({ json: { manifestVersion: '2.5.0', items, sounds: [] } })
+        ? route.fulfill({ json: { manifestVersion: '2.5.0', items: models, sounds: [] } })
         : route.fulfill({ status: 404 }),
   );
   await page.setViewportSize(size);
@@ -243,4 +254,50 @@ test('a line before the list says how many there are, and how to find one', asyn
   await expect(line).toHaveCount(0);
   await page.getByRole('button', { name: 'Backdrops', exact: true }).click();
   await expect(line).toHaveText('2 backdrops. To find one, use Search Backstage.');
+});
+
+test('a model’s looks open by keys, are found, added, and give focus back', async ({ page }) => {
+  const size = { width: 1024, height: 600 };
+  const list = await openProps(page, size, [...items, ...LOOKS]);
+  await expect(list).toHaveAttribute('aria-rowcount', '301');
+  await list.getByRole('row').first().focus();
+  await page.keyboard.press('End');
+  await expect.poll(() => focused(page)).toEqual({ name: 'Terrain', inView: true });
+  const button = page.getByRole('button', { name: '120 looks for Terrain' });
+  for (let i = 0; i < 4 && !(await button.evaluate((b) => b === document.activeElement)); i++)
+    await page.keyboard.press('Tab');
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
+  const looks = page.getByRole('dialog', { name: 'Terrain: 120 looks' });
+  const grid = looks.getByRole('grid');
+  await expect(grid).toHaveAttribute('aria-rowcount', '120');
+  expect(await grid.getByRole('row').count()).toBeLessThan(40);
+  await expect(grid).toHaveAccessibleDescription('120 looks. To find one, use Find a look.');
+  const { violations } = await new AxeBuilder({ page })
+    .include('.ss-dialog')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  // Close, then Find, then the pictures.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(looks.getByRole('searchbox', { name: 'Find a look' })).toBeFocused();
+  await page.keyboard.type('1');
+  await expect(grid).toHaveAccessibleDescription(/^\d+ looks match\. Type more to find fewer\.$/);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('hill 10');
+  await expect(grid).toHaveAccessibleDescription('11 looks match.');
+  await expect(grid.getByRole('row')).toHaveCount(11);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('beach');
+  await expect(grid.getByRole('row')).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  await expect(looks.getByRole('row', { name: 'Add Terrain, beach to the scene' })).toBeFocused();
+  // The panel behind is scrolled away meanwhile: focus still comes back to the card, in view.
+  await page.locator('.pr-backstage .pr-backstage-items').evaluate((l) => l.scrollTo(0, 0));
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Enter');
+  await expect(looks).toBeHidden();
+  await expect(page.getByRole('button', { name: /^Undo/ })).toHaveText(/^Undo: Add terrain/);
+  await expect.poll(() => focused(page)).toEqual({ name: 'Terrain', inView: true });
 });
