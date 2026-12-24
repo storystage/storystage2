@@ -5,7 +5,7 @@ What only you can do, when, and how to keep eight sessions moving.
 ## In the first two weeks
 
 1. **Create the repository** `storystage/storystage2`, commit this pack as laid out in `handover/README.md`, and start S1 with its kickoff prompt (it includes the first-session instructions in workplan section 11).
-2. **Send the CMU and EA letters** (WP17.1, 17.7). Session D drafts them on day one; the commissioned cast and the shipped Alice models wait on the answers.
+2. **Send the CMU and EA letters** (WP17.1, 17.7). Session D drafts them on day one; the shipped Alice models wait on the answers.
 3. **Choose the reference Chromebook and iPad** (WP1.1). It has only half a week of slack: the spikes can't run on devices without it.
 4. **Approve the interface mock-ups** (WP12.1) when S5 sends them.
 5. **Book two or three TR1 lessons and two school IT managers** (WP1.11), and five teacher interviews (WP16.7).
@@ -31,7 +31,7 @@ From the schedule with the session roster in `handover/README.md`. "Owner only" 
 | WP1 | Spikes 1.2–1.9, go/no-go per spike (1.10) | S1 | wk 1.5 (29 Oct 2026) | **critical path** |
 | WP4d | Publish Story API open specification (4.8) | S6 | wk 3.5 (12 Nov 2026) | 20 weeks of slack |
 | WP16b | Curriculum templates and use cases (16.6) | D | wk 8 (14 Dec 2026) | 10.5 weeks of slack |
-| WP3d | Storybook cast commissioned and delivered (3.6) | owner only | wk 8 (14 Dec 2026) | 9.5 weeks of slack |
+| WP3d | Storybook cast, from open models: nothing commissioned (3.6) | owner only | wk 8 (14 Dec 2026) | done 30 Nov 2026 |
 | WP24a | Teacher journey, Prompter access model, relay spike (24.1–24.3) | S8 | wk 8 (14 Dec 2026) | 5.5 weeks of slack |
 | WP15b | Signing, stores, browser hosting (15.4–15.6) | S8 | wk 10 (28 Dec 2026) | 10 weeks of slack |
 | WP23a | Projection spike: surface bake renderer, Pixera build script (23.1, 23.2) | S1 | wk 10 (28 Dec 2026) | after the release candidate |
@@ -51,7 +51,7 @@ From the schedule with the session roster in `handover/README.md`. "Owner only" 
 |---|---|---|
 | M0 | Approve the new repository and organisation settings; send the CMU email, including the EA question (WP17.1, 17.7) | Accounts; correspondence in the owner's name |
 | M1 | Choose reference devices; run spikes on them; go/no-go decisions | Devices; product decisions |
-| M2–M4 | Approve the interface mock-ups (WP12.1); review the curriculum mapping with teachers (WP16.6); review the MakeHuman people (WP3.5); budget and commission the storybook cast (WP3.6, 17.8, 17.9) | Product and teaching judgement |
+| M2–M4 | Approve the interface mock-ups (WP12.1); review the curriculum mapping with teachers (WP16.6); review the MakeHuman people (WP3.5); choose the storybook cast (WP3.6, 17.8), done in November with nothing to commission | Product and teaching judgement |
 | M5 | Live Prompter runs with the owner's key | Costs and key stay with the owner |
 | M6 | Code-signing certificate; Apple developer account; Google Play account; hosting the browser version | Purchases and accounts |
 | M7 | Approve the DPIA and privacy notice; recruit pilot schools | Legal responsibility and relationships |

@@ -20,7 +20,7 @@ week0: 2026-10-19
 
 # The date the actual dates below were last brought up to date. The forecast in workplan 5a
 # starts from it (WP1.12).
-as_of: 2026-12-18
+as_of: 2026-12-24
 
 # Lanes for strands that start only after the release candidate; their slack is measured to the
 # end of the whole plan rather than the end of the pilot.
@@ -286,12 +286,14 @@ items:
     after: [WP16c]
     started: 2026-12-21
   - id: WP3d
-    label: Storybook cast commissioned and delivered (3.6)
+    label: 'Storybook cast, from open models: nothing commissioned (3.6)'
     lane: Backstage
     who: U
     weeks: 10
     basis: first plan
     after: [WP16a, WP17a]
+    started: 2026-11-14
+    finished: 2026-11-30
   - id: WP4d
     label: Publish Story API open specification (4.8)
     lane: Language
@@ -843,6 +845,8 @@ items:
     weeks: 1.5
     basis: stage effects
     after: [LAUNCH]
+    started: 2026-12-22
+    finished: 2026-12-23
   - id: WP26b
     label: Shadows, with a low version (26.3)
     lane: Stage effects
@@ -850,6 +854,8 @@ items:
     weeks: 2
     basis: stage effects
     after: [WP26a]
+    started: 2026-12-23
+    finished: 2026-12-23
   - id: WP26c
     label: 'Particle effects: smoke, sparkles, snow, rain, embers, splash, bubbles (26.4)'
     lane: Stage effects
@@ -857,6 +863,8 @@ items:
     weeks: 4
     basis: stage effects
     after: [WP26b]
+    started: 2026-12-23
+    finished: 2026-12-24
   - id: WP26d
     label: Lights you can place (26.5)
     lane: Stage effects
@@ -864,6 +872,8 @@ items:
     weeks: 3
     basis: stage effects
     after: [WP26c]
+    started: 2026-12-23
+    finished: 2026-12-24
   - id: WP26e
     label: 'Camera looks: focus blur, colour looks, darkened corners, sun flare (26.6, 26.7)'
     lane: Stage effects
@@ -871,6 +881,7 @@ items:
     weeks: 2
     basis: stage effects
     after: [WP26d]
+    started: 2026-12-23
 
 # The session roster (handover/README.md): each session works its items one at a time, in this
 # order; `later` items start after the release candidate.
