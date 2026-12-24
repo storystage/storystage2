@@ -2,7 +2,7 @@ import { importAliceWorld, type ImportResult } from '@storystage/a3p-import';
 import { importModel } from '@storystage/backstage-import';
 import type { ImportWorker } from '@storystage/a3p-import/worker-client';
 import { browserHost, type HostInterface } from '@storystage/host';
-import { memoryClassFolders, memoryFilePicker } from '@storystage/host/testing';
+import { memoryClassFolders, memoryFilePicker, memoryStore } from '@storystage/host/testing';
 import { exampleProduction, openProduction } from '@storystage/production';
 import { box, glbFromMesh } from '@storystage/sketches/testing';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -97,7 +97,8 @@ async function withRocket(): Promise<ImportResult> {
 }
 
 async function inStudio(startAlice: () => ImportWorker) {
-  const classes = memoryClassFolders();
+  const store = memoryStore();
+  const classes = memoryClassFolders(undefined, undefined, store);
   const sam = await classes.addPupil('Sam');
   const host: HostInterface = {
     ...browserHost,
@@ -111,7 +112,7 @@ async function inStudio(startAlice: () => ImportWorker) {
   await screen.findByRole('textbox', { name: 'Title' });
   await userEvent.click(screen.getByRole('button', { name: /^Film:/ }));
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Open an Alice world…' }));
-  return { folder: await classes.folder(sam.id) };
+  return { folder: await classes.folder(sam.id), store };
 }
 
 const pick = (name: string, bytes: Uint8Array | string) =>
@@ -207,6 +208,46 @@ describe('Open an Alice world (spec 19)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeTruthy();
     expect((await folder.list()).map((f) => f.name)).not.toContain('Moon walk');
+  });
+
+  it.each([
+    ['with nothing to ask about', async () => moonWalk(false)],
+    ['once its questions are answered', withRocket],
+  ])('covers the studio until the new film is saved and open, %s', async (_, world) => {
+    const { store } = await inStudio(aliceWorker(await world()));
+    // A slow device: the new film's save waits here.
+    let finish: () => void = () => {};
+    const held = new Promise<void>((done) => (finish = done));
+    const { write } = store;
+    const writing = vi.spyOn(store, 'write').mockImplementation(async (...given) => {
+      await held;
+      return write(...given);
+    });
+    await pick('moon walk.a3w', 'a world');
+    if (world === withRocket) {
+      const asks = await screen.findByRole('dialog', { name: 'Where did this come from?' });
+      await userEvent.click(within(asks).getByRole('radio', { name: /Made it myself/ }));
+      await userEvent.click(within(asks).getByRole('button', { name: 'Open the film' }));
+    }
+    await waitFor(() => expect(writing).toHaveBeenCalled());
+    const opening = screen.getByRole('dialog', { name: 'Opening the Alice world…' });
+    // Part-way through a save there's nothing to cancel, and no pupil or film to change to.
+    expect(within(opening).queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Film:/ }).closest('[inert]')).not.toBeNull();
+    finish();
+    await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
+    expect(screen.getByRole('button', { name: 'Film: Moon walk · Sam' })).toBeTruthy();
+  });
+
+  it('gives the studio back when the film open now can’t be saved', async () => {
+    const { store } = await inStudio(aliceWorker(moonWalk(false)));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Kite');
+    const writing = vi.spyOn(store, 'write').mockRejectedValue(new Error('no room'));
+    await pick('moon walk.a3p', 'a world');
+    await waitFor(() => expect(writing).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: /Moon walk/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Film:/ }).closest('[inert]')).toBeNull();
   });
 
   it('says why a file isn’t an Alice world, in S6’s words, and stays on the film', async () => {

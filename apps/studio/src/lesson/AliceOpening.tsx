@@ -1,7 +1,8 @@
 /**
  * **Opening the Alice world…** (`07-ux.md` section 9.3): up from the moment a file is picked, since
  * a big `.a3w` takes a while to read and then to check, model by model. A dialog, so nobody can
- * change film or pupil while the world is on its way in. Cancel stops it, and nothing has changed.
+ * change film or pupil while the world is on its way in. Cancel stops it, and nothing has changed;
+ * it goes once the world is being saved as a film, and the dialog stays until that film is open.
  * A screen reader hears the first line, then the count about five times in all, however many models
  * there are (D's rule), while the count on screen follows every one.
  */
@@ -17,7 +18,8 @@ export function AliceOpening({
   onCancel,
 }: {
   readonly progress: AliceProgress;
-  readonly onCancel: () => void;
+  /** Not there once the world is being saved as a film, which can't be stopped part-way. */
+  readonly onCancel?: () => void;
 }) {
   const text = progress ? words.t('alice.checking', progress) : words.t('alice.wait');
   const quarter = progress ? Math.floor((progress.n * 4) / progress.total) : -1;
@@ -33,7 +35,7 @@ export function AliceOpening({
     <Dialog
       isOpen
       isDismissable={false}
-      onOpenChange={(isOpen) => !isOpen && onCancel()}
+      onOpenChange={(isOpen) => !isOpen && onCancel?.()}
       title={words.t('alice.opening')}
       icon="hourglass_empty"
       width={520}
@@ -42,11 +44,13 @@ export function AliceOpening({
       <p className="ss-visually-hidden" role="status">
         {said}
       </p>
-      <div className="al-actions">
-        <Button variant="secondary" onPress={onCancel}>
-          {words.t('alice.ask.cancel')}
-        </Button>
-      </div>
+      {onCancel && (
+        <div className="al-actions">
+          <Button variant="secondary" onPress={onCancel}>
+            {words.t('alice.ask.cancel')}
+          </Button>
+        </div>
+      )}
     </Dialog>
   );
 }

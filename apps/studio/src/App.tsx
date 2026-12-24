@@ -169,7 +169,6 @@ const codeOf = (error: unknown) => (error as { code?: unknown } | null)?.code;
 const folderProblem = (error: unknown) =>
   codeOf(error) === 'full' ? words.t('lesson.folderFull') : words.t('lesson.folderProblem');
 
-/** A film as opened, with its kept sounds' names when the folder gave them (S4's #711). */
 /** An Alice world as it came in, ready to open as a film. */
 interface AliceWorld {
   readonly production: Production;
@@ -181,7 +180,8 @@ interface AliceWorld {
 
 /** Opening an Alice world, one dialog at a time: it's coming in, then the licences, then the report. */
 type AliceStep =
-  | { readonly kind: 'opening'; readonly progress: AliceProgress; readonly stop: () => void }
+  // No `stop` once it's being saved as a film: that can't be cancelled part-way.
+  | { readonly kind: 'opening'; readonly progress: AliceProgress; readonly stop?: () => void }
   | { readonly kind: 'asking'; readonly world: AliceWorld; readonly asks: readonly AliceAsk[] }
   | {
       readonly kind: 'report';
@@ -191,6 +191,7 @@ type AliceStep =
       readonly sounds: readonly string[];
     };
 
+/** A film as opened, with its kept sounds' names when the folder gave them (S4's #711). */
 type OpenedFilm = OpenedProduction & { readonly soundNames?: ReadonlyMap<string, string> };
 
 /** A film the folder couldn't read opens as broken, with S4's words for why. */
@@ -626,17 +627,29 @@ export function App({
     }
   };
 
-  /** An Alice world, all there: this film is saved, then the world opens as a new one. */
+  /**
+   * An Alice world, all there: this film is saved, then the world opens as a new one. A dialog stays
+   * up through both saves, so nobody can change film or pupil until the new film is open.
+   */
   const openWorld = async ({ production, files, report, models }: AliceWorld) => {
-    setAliceStep(null);
-    // This film's save failed: it stays open, and the failure's words show.
-    if (!folder || !(await saving.save('auto'))) return;
-    await opened(
-      folder,
-      { status: 'ok', production, files, message: null, original: null },
-      null,
-      true,
-    );
+    if (!folder) return setAliceStep(null);
+    setAliceStep((step) => ({
+      kind: 'opening',
+      progress: step?.kind === 'opening' ? step.progress : null,
+    }));
+    try {
+      // This film's save failed: it stays open, and the failure's words show.
+      if (!(await saving.save('auto'))) return setAliceStep(null);
+      await opened(
+        folder,
+        { status: 'ok', production, files, message: null, original: null },
+        null,
+        true,
+      );
+    } catch (error) {
+      setAliceStep(null);
+      throw error;
+    }
     setAliceStep({
       kind: 'report',
       title: production.manifest.title,
@@ -787,7 +800,10 @@ export function App({
       )}
       <QuestionsDialog tasks={tasks} />
       {aliceStep?.kind === 'opening' && (
-        <AliceOpening progress={aliceStep.progress} onCancel={aliceStep.stop} />
+        <AliceOpening
+          progress={aliceStep.progress}
+          {...(aliceStep.stop ? { onCancel: aliceStep.stop } : {})}
+        />
       )}
       {aliceStep?.kind === 'asking' && (
         <AliceLicences
