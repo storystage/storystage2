@@ -562,6 +562,7 @@
   "value.ColorLook.night": "night",
   "value.ColorLook.warm": "warm",
   "value.ColorLook.cool": "cool",
+  "value.ModelPaint.original": "original colours",
   "value.Gesture.wave": "wave",
   "value.Gesture.nod": "nod",
   "value.Gesture.shrug": "shrug",

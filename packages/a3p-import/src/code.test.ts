@@ -1,5 +1,6 @@
 import { validateProgram, type Statement } from '@storystage/ast';
 import { jointFromAlice } from '@storystage/backstage';
+import { backstageId } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -34,13 +35,17 @@ const catType = userType('Cat', javaType('SBiped'));
 const cat = field('cat', catType, create(resource('biped', 'Alice')));
 const camera = field('camera', javaType('SCamera'));
 
-function build(script: AliceNode[], more: { methods?: AliceNode[]; fields?: AliceNode[] } = {}) {
+function build(
+  script: AliceNode[],
+  more: { methods?: AliceNode[]; fields?: AliceNode[]; found?: boolean } = {},
+) {
   const alice = world(
     [camera, cat, ...(more.fields ?? [])],
     [],
     [method('myFirstMethod', script), ...(more.methods ?? [])],
   );
-  const built = buildProgram(alice, importSetUp(alice));
+  const findModel = () => (more.found ? backstageId('alice/Biped/alice') : null);
+  const built = buildProgram(alice, importSetUp(alice, { findModel }));
   const scene = built.program.types[0]!;
   return { built, scene, body: scene.methods.find((m) => m.id === built.sceneMethod)!.body };
 }
@@ -239,6 +244,48 @@ describe('values (spec 19, 5.3)', () => {
       // In the words learners see in the blocks: en-GB.
       expect.objectContaining({ kind: 'value', why: expect.stringMatching(/nearest, grey,/) }),
     ]);
+  });
+
+  it('takes the paint off a model Alice paints white, and leaves a stand-in white', () => {
+    const paint = (c: AliceNode) =>
+      statement(invoke(on(cat), javaMethod('SModel', 'setPaint'), [c]));
+    const isWhite = n('RelationalInfixExpression', {
+      leftOperand: invoke(on(cat), javaMethod('SModel', 'getPaint')),
+      operator: 'EQUALS',
+      rightOperand: constant('Color', 'WHITE'),
+    });
+    const script = [
+      paint(constant('Color', 'WHITE')),
+      paint(color(1, 1, 1)),
+      paint(constant('Color', 'RED')),
+      n('ConditionalStatement', {
+        isEnabled: true,
+        booleanExpressionBodyPairs: [
+          n('BooleanExpressionBodyPair', {
+            expression: isWhite,
+            body: n('BlockStatement', { statements: [] }),
+          }),
+        ],
+        elseBody: n('BlockStatement', { statements: [] }),
+      }),
+    ];
+    const paints = (found: boolean) => {
+      const { built, body } = build(script, { found });
+      expect(valid(built)).toEqual([]);
+      return body.map((s) => {
+        const at = s as unknown as Record<'args' | 'condition', Record<string, unknown>>;
+        const v = (at.args?.['paint'] ?? at.condition['right']) as { type: string; value: string };
+        return `${v.type}.${v.value}`;
+      });
+    };
+    const original = 'ModelPaint.original';
+    expect(paints(true)).toEqual([original, original, 'Color.red', original]);
+    expect(paints(false)).toEqual(['Color.white', 'Color.white', 'Color.red', 'Color.white']);
+  });
+
+  it('keeps white where it is a colour: the sky', () => {
+    const { body } = build([sky(constant('Color', 'WHITE'))], { found: true });
+    expect(body[0]).toMatchObject({ args: { color: { type: 'Color', value: 'white' } } });
   });
 
   it('keeps a remainder, and a whole number given where any number goes', () => {

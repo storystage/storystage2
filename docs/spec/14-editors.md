@@ -86,7 +86,7 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
 | `Number`, `WholeNumber` | Alice's common values (0.25, 0.5, 1, 2, 5, 10 for a number; 1, 2, 3, 5, 10 for a whole number), then "Other number…". Variables and parameters of that type in scope come after, then **maths** (item 6) |
 | `Text` | "Other words…", then text variables in scope, then "??? joined to ???" (item 6) |
 | `Boolean` | true, false, then the questions that give true or false, then **compare** and **and, or, not** (item 6) |
-| `Paint` | The colours, then Backstage surfaces |
+| `Paint` | The colours, then "original colours", then Backstage surfaces. The original colours don't come first, as a new paint block would then seem to do nothing |
 | A list | The lists of that type in scope, then "a new list…" |
 | A listener's list detail (which keys, which objects) | Each key or object, making a list of one, then the lists of that type in scope; no empty list |
 

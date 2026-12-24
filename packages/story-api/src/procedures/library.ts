@@ -102,9 +102,13 @@ function choice<K extends EnumName>(type: K, v: Value | undefined, what: string)
     throw new StoryFault(`${what} must be a ${type}.`);
   return v.value as EnumOf<K>;
 }
-/** A `Color`, or a paint given as words (`#rrggbb`, or a Backstage surface); the stage checks it. */
-function paint(v: Value | undefined, what: string): string {
+/**
+ * A `Color`, or a paint given as words (`#rrggbb`, or a Backstage surface); the stage checks it.
+ * `ModelPaint.original` is null, which takes the paint off.
+ */
+function paint(v: Value | undefined, what: string): string | null {
   if (typeof v === 'string') return v;
+  if (v !== undefined && isEnum(v) && v.type === 'ModelPaint') return null;
   return choice('Color', v, what);
 }
 
@@ -169,9 +173,9 @@ function colourValue(rrggbb: string): Value {
   return name ? enumValue('Color', name) : rrggbb;
 }
 
-/** A paint as a program has it. A model's own paint is white, as in Alice. */
+/** A paint as a program has it. Something nobody has painted has its original colours. */
 function paintValue(paint: string | null): Value {
-  if (paint === null) return enumValue('Color', 'white');
+  if (paint === null) return enumValue('ModelPaint', 'original');
   if (paint in COLOR_BYTES) return enumValue('Color', paint);
   return paint.startsWith('#') ? colourValue(paint) : paint;
 }
