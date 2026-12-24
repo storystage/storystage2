@@ -6,6 +6,7 @@ import {
   CREDIT_LINE_CHARS,
   CREDIT_SCREEN_SECONDS,
   creditsLength,
+  creditsScreens,
   drawPart,
   filmPlan,
   loadOverlayFonts,
@@ -85,6 +86,34 @@ describe('creditsLength', () => {
       { heading: 'Cast', lines: Array.from({ length: 48 }, (_, i) => ({ text: `${i}` })) },
     ];
     expect(creditsLength(many)).toBeGreaterThan(creditsLength(blocks));
+  });
+});
+
+describe('creditsScreens (WP11.8)', () => {
+  const size = { width: 1280, height: 720 };
+  /** The words wholly on the picture with the roll at `progress`. */
+  const seen = (all: readonly CreditBlock[], progress: number) => {
+    const r = recorder();
+    drawPart(r.ctx, { kind: 'credits', blocks: all, progress }, size);
+    return r.text.filter((t) => t.y > 0 && t.y < size.height).map((t) => t.text);
+  };
+
+  it('shows every line once, a full screen at a time, in order', () => {
+    const names = Array.from({ length: 30 }, (_, i) => `Name ${i + 1}`);
+    const many: CreditBlock[] = [{ heading: 'Class 5', lines: names.map((text) => ({ text })) }];
+    const screens = creditsScreens(many);
+    expect(screens).toHaveLength(3);
+    expect(screens.flatMap((s) => seen(many, s))).toEqual(['Class 5', ...names]);
+  });
+
+  it('is one screen for a short roll, in the middle of the picture', () => {
+    expect(creditsScreens(blocks)).toEqual([0.5]);
+    expect(seen(blocks, creditsScreens(blocks)[0]!)).toEqual([
+      'Story and code',
+      'Ana',
+      'Sam',
+      'Made with StoryStage 2',
+    ]);
   });
 });
 

@@ -194,15 +194,36 @@ It's written as "OWL: Here is the key." in capitals, as a script writes names, a
 
 The credits roll after the last scene, upwards at a steady pace, about 3 seconds a screenful, with lines in this order:
 
-1. **Story and code:** the headings and names the learners added above, from the production's manifest (`manifest.ownCredits`, spec 03; format 1.16.0). Left out if there are none. The title card's byline is written from the first heading's names. What they added below comes last, before "Made with StoryStage 2".
+1. **The learners' own credits, first** (11.8, section 7a): the headings and names they wrote to come before the rest (`manifest.ownCredits.above`, spec 03; format 1.16.0), in their order. An empty name is left out, and so is a heading with nothing in it or under it.
 2. **Cast, Props, Set and Backdrops:** each model the production uses, its credit line from Backstage, grouped by S4's `creditsBySection`. A packed model (decision 0049) is marked "Imported". Shipped models from one source are grouped, as "Cat, Owl and Robot from the StoryStage Cast": the lines whose words after "by" or "from" are the same. A CC BY model's line gives its licence's name and deed, and a VRM model's (Seed-san) the VRM Public License 1.0's name and address. A CC0 line gives none.
 3. **Music** and **Sound effects:** each sound the export mixes (`playedSounds`, from the measuring run), once: under Music if a played scene's cue plays it, and otherwise under Sound effects. Each is its imported clip's own credit line, marked "Imported", A to Z; a CC BY sound's line gives its licence's name and deed, as a model's does. A heading with none is left out. A shelf sound the film plays is credited by its own Backstage line (`Backstage.sounds`, `exportFilm`'s `shelf`; spec 17 section 2b, rule 7), A to Z with the imported ones, not marked "Imported"; its CC BY line links its deed in the same way.
 4. **Sound:** each recording's label, if there are any.
 5. **Voices:** when the film's speak lines are voiced by StoryStage's bundled engine (a film with speak lines, exported with the studio's voices, at least one of which has a sound: not in the browser version before the voices are downloaded), "Kokoro-82M by hexgrad" with the Apache License 2.0's name and address, as `NOTICE` credits it (spec 06 section 4.6; the owner's choice of 2 Dec 2026, closing 14.3). Then the CC BY recordings it was trained on in part, each with its licence's address (decision 0083): "Trained in part on readings by TV Nishi-Nippon’s announcers, from Koniwa" (CC BY 3.0) and "Trained in part on the SIWIS French Speech Synthesis Database by Junichi Yamagishi, Pierre-Edouard Honnet, Philip Garner and Alexandros Lazaridis" (CC BY 4.0). The lines are `VOICES_CREDITS`, which the About screen's credits use too; each recording's line also has its `source` (Koniwa's repository, SIWIS's DOI), which About shows as **Where it came from** and the roll doesn't (decision 0083). Left out otherwise.
 6. **Notices** a licence requires, such as Carnegie Mellon University's acknowledgement for models made from Alice's, each once. Each model's record will say which notice it needs (spec 17, section 3a, rule 5); until it does, the caller passes `notices`.
-7. **Made with StoryStage 2.**
+7. **The learners' own credits, after those** (`manifest.ownCredits.below`), as item 1.
+8. **Made with StoryStage 2,** always last.
+
+Items 2 to 6 are the ones a film must have (`mandatoryCredits`), and `filmCredits` is all eight.
 
 The credits are the same whatever language the interface is in, apart from the headings.
+
+## 7a. The Credits section (11.8)
+
+Under the rough cut, the Screening room has a **Credits** section (the owner, 24 Dec 2026), so learners see what their film credits and add their own. From the top, in the order they roll:
+
+1. **Above StoryStage’s credits:** any number of headings of the learners’ own, each with its names, one on each line. **Add a heading** adds one and puts focus on it. Each can move up or down, or be removed, with buttons, so the keyboard, touch and a screen reader all have the same way; focus stays with a heading that moves, and where it went is said.
+2. **StoryStage’s credits,** the ones the film must have ("mandatory" isn't a word for this age group, D): read-only, with a line saying why. They're `mandatoryCredits`, the export's own code, so they're the lines the film will roll and never a second list, and they change as the film does.
+3. **Below StoryStage’s credits:** as the first.
+4. **Preview the credits:** the whole roll, drawn by the export's `drawPart` at its own pace, without exporting. It rests on a still screen at a time (`creditsScreens`), turned with arrows, and **Play the credits** rolls it. Where the device asks for less motion there are only the still screens.
+
+Rules:
+
+- **First names:** a reminder to use first names only, unless a teacher, parent or carer says full names are fine, is always beside each list of names and read out with it. It blocks nothing.
+- **Nothing is filled in** from the class list or anywhere else, and the Prompter is never sent the credits.
+- **Saved in the film** (`manifest.ownCredits`, spec 03), one undo step for the typing in a field and one for each heading added, moved or removed. Changing them doesn't measure the film again. Limits: spec 07 section 6.9.
+- **The byline** the Export film dialog offers comes from the names under the first heading that has any, when there are four or fewer (`offeredByline`): more don't fit across the title card. It follows them until the learner types their own.
+- **What the film plays** decides its music, sound effects and voices, so the section needs the measuring run. The rough cut's does, except for a film with a scene that waits on the viewer: the export gives that scene 5 more seconds and may reach music the rough cut's run doesn't, so the section measures that film again as the export does (`measureForExport`). That gives way while the film plays, is checked or is exported, or the tab is out of sight, and starts again after (S1). Voices are credited if one has a sound for a line, asked of the same line cache as the export's; downloading the voices adds them.
+- While it isn't known, the section says so: still finding out, or the film stops with an error, which has to be fixed first. The learners' own can be written meanwhile.
 
 ## 8. Tests
 
@@ -216,6 +237,9 @@ The credits are the same whatever language the interface is in, apart from the h
 | Captions: who says it, timing, stacking, WebVTT and SRT, escaping (section 6) | `packages/export` | Unit |
 | Sound: each speak line at its caption's start after the title card, cut by the next line and the scene's end with a fade, silent lines counted, no track with no voiced line, silent with a note when AAC can't be encoded (section 4) | `packages/export`, with a fake line source and encoder | Unit |
 | Credits: order, grouping, imported models, notices (section 7) | `packages/export` | Unit |
+| Credits: the learners' own above and below, empty ones left out, the byline offered (sections 7, 7a) | `packages/export` | Unit |
+| The Credits section: add, move and remove by keyboard with focus kept, the reminder beside every list, read-only film, still screens and less motion (section 7a) | `packages/screening` | Unit |
+| The section lists exactly what an exported film rolls, with voices and without, and with music only the export reaches (section 7a) | `apps/studio` | Unit |
 | Credits for the sounds played; refusing a sound that may not leave school (sections 4, 7) | `packages/export` | Unit |
 | A three-scene production exports to an MP4 that plays, with captions and credits (WP11 done-when) | Playwright in CI, then the owner's device run on Windows, macOS, iPad and ChromeOS | End to end, device |
 | Keyboard path through the Screening room, axe clean, at the three sizes | Playwright | End to end |

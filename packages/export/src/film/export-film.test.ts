@@ -1,4 +1,4 @@
-import { nodeId, type Statement } from '@storystage/ast';
+import { nodeId, type ListenerDecl, type Statement } from '@storystage/ast';
 import {
   exampleProduction,
   withSceneMusic,
@@ -14,6 +14,7 @@ import {
   type ToRuntime,
 } from '@storystage/runtime';
 import { FakeStage } from '@storystage/stage/testing';
+import { measure } from '@storystage/playback';
 import { STORY_LIBRARY, micros, type BackstageId } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { AudioChunk, EncoderBackend, Frame, SessionConfig } from '../encoder/backend.ts';
@@ -23,6 +24,8 @@ import {
   FilmRefused,
   distributionProblems,
   exportFilm,
+  heardIn,
+  measureForExport,
   type ExportFilmOptions,
   type ExportProgress,
   type FilmModel,
@@ -507,6 +510,64 @@ describe('exportFilm: Sound FX and music (decision 0076)', () => {
       { text: 'Knock, made for this film', imported: true },
     ]);
     expect(blocks.some((b) => b.heading === 'Sound effects')).toBe(false);
+  });
+
+  it('credits what heardIn finds in the export’s own measuring run (WP11.8)', async () => {
+    await settle();
+    // Scene 1 waits for a click, and its music starts just after its last block ends: the export
+    // goes on for 5 more seconds, so it plays it; the rough cut's run ends before it.
+    const p = playing();
+    const [type1, ...types] = p.program.types;
+    const click: ListenerDecl = {
+      id: nodeId('clickexa'),
+      kind: 'listener',
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    const waiting: Production = {
+      ...p,
+      program: { ...p.program, types: [{ ...type1!, listeners: [click] }, ...types] },
+    };
+    const { options: first } = setup({ production: waiting });
+    const worker = first.startWorker();
+    const rough = await measure({ production: waiting, stage: first.stage, seed: 1, ...worker });
+    const scene = rough.scenes[0]!;
+    expect(scene.waits).toBe(true);
+    const late = withSceneMusic(waiting, scene.scene, [
+      { ...waiting.scenes[0]!.music![0]!, start: scene.length / 1_000_000 + 1 },
+    ]);
+    const theme: Production = {
+      ...late,
+      // Only the music plays it: the knock block goes.
+      program: {
+        ...late.program,
+        types: late.program.types.map((t, i) =>
+          i === 0
+            ? {
+                ...t,
+                methods: t.methods.map((m, j) => (j === 0 ? { ...m, body: m.body.slice(1) } : m)),
+              }
+            : t,
+        ),
+      },
+    };
+    expect(heardIn(theme, { ...rough, sounds: [] }).played.music).toEqual([]);
+    const { options, parts, workers } = setup({ production: theme });
+    const timeline = await measureForExport(options);
+    expect(workers()).toEqual({ started: 1, ended: 1 });
+    expect(heardIn(theme, timeline)).toEqual({
+      played: { music: ['sn1'], effects: [] },
+      voiced: false,
+    });
+    await exportFilm(options);
+    const credits = parts.find((c) => c.kind === 'credits');
+    const blocks = credits?.kind === 'credits' ? credits.blocks : [];
+    expect(blocks.find((b) => b.heading === 'Music')?.lines).toEqual([
+      { text: 'Knock, made for this film', imported: true },
+    ]);
   });
 
   it('refuses a sound that may not leave the school, naming it, before it starts', async () => {

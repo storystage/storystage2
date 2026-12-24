@@ -25,7 +25,23 @@ export function titleCard(production: Production, byline: string): TitleCard {
   };
 }
 
-/** The byline the dialog starts with, from the names for the credits: "A film by Ana and Sam". */
+/** The most names a byline offers: more wouldn't fit across the title card. */
+export const BYLINE_NAMES = 4;
+
+/**
+ * The byline a film is offered (WP11.8): the names under the first heading of the learners' own
+ * credits that has any, which come first in the roll. None when there are more than the title card
+ * has room for, such as a whole class, or when there are none: the learner can type one.
+ */
+export function offeredByline(production: Production): string {
+  const lists = (production.manifest.ownCredits?.above ?? []).map((s) =>
+    s.names.map((n) => n.trim()).filter((n) => n !== ''),
+  );
+  const names = lists.find((l) => l.length > 0) ?? [];
+  return names.length > BYLINE_NAMES ? '' : bylineFor(names);
+}
+
+/** "A film by Ana and Sam", or nothing for no names. */
 export function bylineFor(names: readonly string[]): string {
   const kept = names.map((n) => n.trim()).filter((n) => n !== '');
   if (kept.length === 0) return '';

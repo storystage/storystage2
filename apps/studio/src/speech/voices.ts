@@ -374,6 +374,7 @@ ull where they're bundled. */
         const voice = p ? voiceOf(p, this.#voices, l.scene, l.object) : null;
         return voice ? this.#cache?.get({ text: l.text, voice, seconds: l.seconds }) : undefined;
       },
+      subscribe: (listener: () => void) => this.subscribe(listener),
     };
   }
 

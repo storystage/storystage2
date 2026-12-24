@@ -1,4 +1,4 @@
-import { bylineFor, estimateBytes, type Resolution } from '@storystage/export';
+import { estimateBytes, offeredByline, type Resolution } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
 import type { Production } from '@storystage/production';
 import { Button, Dialog, NeutralNote, Segmented, TextField, Toggle } from '@storystage/ui';
@@ -77,9 +77,9 @@ function timeLeft(seconds: number): string {
 export function ExportDialog(props: ExportDialogProps) {
   const { production: p, timeline, job } = props;
   const [titleCard, setTitleCard] = useState(true);
-  const [byline, setByline] = useState(() =>
-    bylineFor(p.manifest.ownCredits?.above[0]?.names ?? []),
-  );
+  // The byline follows the names in the Credits section until the learner types one of their own.
+  const [typed, setByline] = useState<string | null>(null);
+  const byline = typed ?? offeredByline(p);
   const [captionsOnPicture, setCaptions] = useState(true);
   const [resolution, setResolution] = useState<Resolution>('720p');
   const running = job.kind === 'running';
