@@ -5,6 +5,7 @@
  */
 import type { Expression, ListenerDecl, NodeId, Statement, TypeDecl } from '@storystage/ast';
 import type { SceneObjectSetup } from '@storystage/story-api';
+import { turnOf } from '@storystage/production';
 import { classOfType, findEntry, type ApiClass } from '@storystage/story-api';
 import { defaultText, onlyInput, type OwnMove } from './own-moves.ts';
 import { targetOf, type PlanStep } from './plans.ts';
@@ -220,6 +221,11 @@ function matches(
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+/** Two turns the same, round the circle: 0 and just under 1 are the same way. */
+const sameTurn = (a: number, b: number) => {
+  const d = (((a - b) % 1) + 1) % 1;
+  return Math.min(d, 1 - d) < 1e-5;
+};
 
 /** Whether an object starts as a `change` step says. */
 function starts(step: PlanStep, world: ProgressWorld): boolean {
@@ -233,11 +239,9 @@ function starts(step: PlanStep, world: ProgressWorld): boolean {
       const at = o.transform.position;
       return [x, y, z].every(Number.isFinite) && near(at.x, x!) && near(at.y, y!) && near(at.z, z!);
     }
-    case 'turn_degrees': {
-      const half = (n * Math.PI) / 360;
-      const r = o.transform.rotation;
-      return Number.isFinite(n) && near(r.y, Math.sin(half)) && near(r.w, Math.cos(half));
-    }
+    case 'turn_degrees':
+      // Its turn about the vertical, whatever its tilt (a spotlight's, or one from an Alice world).
+      return Number.isFinite(n) && sameTurn(turnOf(o.transform.rotation), n / 360);
     case 'scale':
       return Number.isFinite(n) && near(o.transform.scale.x, n);
     case 'paint':
@@ -246,6 +250,12 @@ function starts(step: PlanStep, world: ProgressWorld): boolean {
       return Number.isFinite(n) && near(o.opacity ?? 1, n);
     case 'vehicle':
       return (o.vehicle ?? null) === (value === 'scene' ? null : value);
+    // A light's own values: only one its item doesn't have is kept, so that's all this can see.
+    case 'brightness':
+    case 'reach':
+      return Number.isFinite(n) && near(o.light?.[step.action] ?? NaN, n);
+    case 'colour':
+      return o.light?.colour === value;
     default:
       return false;
   }

@@ -140,6 +140,8 @@ export function usePrompter({
       level: () => (held.current ? 'off' : currentLevel.current),
       scene: () => (sceneNow.current ?? firstScene()) as SceneId,
       backstageClass: (id) => modelsNow.current.item(id as BackstageId)?.class ?? null,
+      // Where a new spotlight points, and its light's values (spec 21 section 5).
+      backstageLight: (id) => modelsNow.current.item(id as BackstageId)?.light ?? null,
       // An object it adds has its character's own moves, as Backstage's Add gives it (0074).
       objectType: (p, object) =>
         addedObjectType(p, object, (id) => modelsNow.current.item(id)?.displayName ?? null),

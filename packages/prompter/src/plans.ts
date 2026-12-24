@@ -99,6 +99,10 @@ export const SETTABLE_PROPERTIES = [
   'paint',
   'opacity',
   'vehicle',
+  // A light's own (spec 21 section 5).
+  'brightness',
+  'colour',
+  'reach',
 ] as const;
 
 /**

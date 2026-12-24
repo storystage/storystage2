@@ -13,6 +13,7 @@ import {
 import type { Frame, PlacedSketch, Production, SceneId, ScriptLine } from '@storystage/production';
 import type { SceneObjectSetup, SceneSetup, Transform } from '@storystage/story-api';
 import type { Json, JsonObject } from './transport.ts';
+import { darkLights } from './lights.ts';
 import { pictureSide } from './picture.ts';
 
 /** Section 2.1. Tokens are estimated at three characters each, which overcounts on purpose. */
@@ -110,7 +111,11 @@ function placement(t: Transform): JsonObject {
   };
 }
 
-function object(o: SceneObjectSetup, camera: SceneSetup['camera']): JsonObject {
+function object(
+  o: SceneObjectSetup,
+  camera: SceneSetup['camera'],
+  dark: ReadonlySet<string>,
+): JsonObject {
   return {
     id: o.id,
     model: o.model as Json,
@@ -120,14 +125,18 @@ function object(o: SceneObjectSetup, camera: SceneSetup['camera']): JsonObject {
     ...(o.opacity !== undefined && o.opacity !== 1 ? { opacity: round(o.opacity) } : {}),
     ...(o.paint !== undefined ? { paint: o.paint } : {}),
     ...(o.vehicle ? { vehicle: o.vehicle } : {}),
+    // A light's own values, where its set-up changes its item's; and whether it gives any light.
+    ...(o.light && Object.keys(o.light).length > 0 ? { light: o.light as JsonObject } : {}),
+    ...(dark.has(String(o.id)) ? { shines: false } : {}),
   };
 }
 
 function setupData(setup: SceneSetup): JsonObject {
   const { camera } = setup;
+  const dark = darkLights(setup.objects);
   return {
     backdrop: setup.backdrop as JsonObject,
-    objects: setup.objects.map((o) => object(o, camera)),
+    objects: setup.objects.map((o) => object(o, camera, dark)),
     camera: {
       ...placement(camera.transform),
       ...(camera.fieldOfViewDegrees !== undefined
