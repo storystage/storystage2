@@ -21,10 +21,13 @@ import type { FinishedModel } from './finish.ts';
 /** The record of what Carnegie Mellon allowed, which every one of its models names. */
 export const CMU_PERMISSION = 'docs/legal/permissions/cmu-alice-models.md';
 
+const NEW_POSTER = 'its sideshow act waits for new artwork';
+
 /**
  * Left out until the owner decides (decision 0096), each with why: a gallery key, or a key and look.
- * The first six carry somebody else's mark, or Alice's own, and the seventh somebody's face; the rest belong to living religions and
- * cultures, and wait for a check that they're shown with respect.
+ * The first six carry somebody else's mark, or Alice's own. The three posters wait for new artwork
+ * (the owner, 24 Dec 2026). The rest belong to living religions and cultures, and wait for a check
+ * that they're shown with respect.
  */
 export const HELD_BACK: Readonly<Record<string, string>> = {
   'Aircraft/Biplane/PLANE3': 'First World War German crosses',
@@ -33,7 +36,9 @@ export const HELD_BACK: Readonly<Record<string, string>> = {
   'Prop/WackAMole': 'its sign is a toy maker’s trade mark',
   'Biped/StuffedTiger': 'Alice’s name on its shirt',
   'Watercraft/PirateShip': 'Alice’s emblem on its sails',
-  'Biped/MadHatter': 'its face looks like a photograph of a real person',
+  'Prop/CircusPoster/ESTHER': NEW_POSTER,
+  'Prop/CircusPoster/GIDEON': NEW_POSTER,
+  'Prop/CircusPoster/NICHOLAS': NEW_POSTER,
   'Biped/MonkeyKing': 'cultural check',
   'Biped/Rakshasa': 'cultural check',
   'Biped/Curupira': 'cultural check',
@@ -48,13 +53,22 @@ export const HELD_BACK: Readonly<Record<string, string>> = {
   'Prop/Hogan': 'cultural check',
 };
 
+/** The two looks of Alice's own bamboo that are The Sims 2's, which are never shipped. */
+const SIMS_LOOKS: ReadonlySet<string> = new Set([
+  'Prop/Bamboo/THICKET_DARK_GREEN',
+  'Prop/Bamboo/THICKET_LIGHT_GREEN',
+]);
+
 /** Why a look isn't shipped, or null if it is. */
 export function heldBack({ key, variant }: AliceRef): string | null {
   if (isAliceWeapon(key)) return 'a weapon';
   return HELD_BACK[key] ?? HELD_BACK[`${key}/${variant}`] ?? null;
 }
 
-/** Names Alice gives that a learner here would read as something else, or as a trade mark. */
+/**
+ * Names Alice gives that a learner here would read as something else, or as a trade mark. The rest
+ * stay as Alice has them (the owner, 24 Dec 2026), odd words and all.
+ */
 const NAMES: Readonly<Record<string, string>> = {
   'Biped/Mandril': 'Mandrill',
   'Fish/PajamaFish': 'Pyjama fish',
@@ -139,6 +153,8 @@ export function planShipped(
   const ship: (typeof converted)[number][] = [];
   for (const m of converted) {
     if (!ALICE_GALLERY.has(m.key)) throw new Error(`${m.key} isn't one of Alice's own models.`);
+    if (SIMS_LOOKS.has(`${m.key}/${m.variant}`))
+      throw new Error(`${m.key}/${m.variant} is one of The Sims 2's.`);
     const alice = { key: m.key, variant: m.variant };
     const why = heldBack(alice);
     if (why) held.push({ alice, why });

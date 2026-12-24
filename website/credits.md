@@ -14,7 +14,7 @@ StoryStage 2 is free and open source, under the Apache License 2.0. The code is 
 
 StoryStage grew out of **Alice**, the 3D programming environment from Carnegie Mellon University ([alice.org](https://www.alice.org)). StoryStage 1 was a fork of Alice 3. StoryStage 2 is written from scratch and contains no Alice code, but it keeps Alice's ideas: the names of its actions, "do in order" and "do together", and the design of its tile editor. It can also open worlds made in Alice 3.
 
-**[Open: the credit wording, and any Alice models in Backstage with their credit, follow Carnegie Mellon's reply (WP17.1). The wording proposed to CMU is "StoryStage is inspired by Alice (alice.org)".]**
+**[Open: add this when Alice's models are in a released StoryStage, and the owner agrees; Carnegie Mellon's letter may change the wording (WP17.1): "Backstage includes models from Alice 3, by the Alice Project at Carnegie Mellon University, used with permission. StoryStage isn't part of the Alice Project, or endorsed by it."]**
 
 ## The Prompter
 

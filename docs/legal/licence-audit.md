@@ -17,7 +17,7 @@ Verdicts:
 
 | Source | Licence (as checked) | What we'd take | Credit line in the manifest | Verdict | Conditions |
 |---|---|---|---|---|---|
-| **Alice's gallery**: 340 Alice models of the 435 in appendix A (the other 95 are Sims 2 art, next row) | Alice 3 EULA, clause 5: the gallery "is contributed by Electronic Arts Inc." and is for personal, non-commercial and academic use only. CMU has not said which models CMU made or on what terms | Animals, storybook characters, props, scenery, a few vehicles; the joint vocabulary (which is not an asset, and is used regardless) | Set when CMU replies, for example "Abyssinian cat from Alice 3, Carnegie Mellon University" | **Not yet** | Ship only the models CMU confirms in writing, recorded in `docs/legal/` and given the manifest licence `permission` (WP17.1). Converting for testing and for spike 1.2 is allowed (workplan WP3, "Depends on"). Bamboo's two Sims 2 variants never ship (next row). **16 Nov:** CMU replied on 27 Oct and is consulting the University's legal counsel (`correspondence.md`). Some Alice 3 characters are converted for internal testing only, in a private model pack kept outside every repository, licence "not sure"; none ships |
+| **Alice's gallery**: 340 Alice models of the 435 in appendix A (the other 95 are Sims 2 art, next row) | Alice 3 EULA, clause 5: the gallery "is contributed by Electronic Arts Inc." and is for personal, non-commercial and academic use only. CMU has not said which models CMU made or on what terms | Animals, storybook characters, props, scenery, a few vehicles; the joint vocabulary (which is not an asset, and is used regardless) | "<model> by <maker>, <year>, from Alice 3, Carnegie Mellon University, changed for StoryStage" (0095) | **Yes, on a verbal agreement** | **24 Dec:** the owner reported that CMU agreed on 17 Dec 2026, verbally, that its models can be included if Alice and CMU are credited. A letter is to follow. They ship before it, on the owner's decision (0096), with the manifest licence `permission` and [the record](permissions/cmu-alice-models.md), which lists what the letter should cover. Weapons, Bamboo's two Sims 2 variants, and models the owner hasn't cleared yet (such as those with logos, or needing a cultural review) stay out |
 | **The Sims 2 art**: the Alice 3 people; **95 whole gallery models** (all the cars and most household furniture, appliances and house plants, and some trees, aircraft and boats); and two Bamboo variants. 862 of the gallery's 1,772 texture variants in all | Alice 3.0 Art Gallery Licence: use only "without modification" and only with programs written with Alice 3.0 | Nothing | — | **Don't ship** | StoryStage 2 meets neither condition. Only EA's written permission would change this (WP17.7, decision 0008). Alice's own jars mark these variants `SIMS2`; the converter never converts them. Kenney, KayKit, Poly Pizza and the museum scans cover vehicles, furniture and plants instead |
 | **[MakeHuman](https://static.makehumancommunity.org/oldsite/faq/can_i_sell_models_created_with_makehuman.html)** | Exported models are CC0. Some assets inside MakeHuman (community add-ons) are CC-BY | Diverse rigged everyday people (3.5) | "<Name>, made with MakeHuman (CC0)" | **Ship** | The export pipeline (3.5) uses only assets that are themselves CC0, and records which assets each person uses. A CC-BY asset is left out of the shipped set unless it has its own row here (the wizard's robe and hat). The owner reviews the first set for respectful, varied representation. **16 Nov:** headwear (hijab, turban, patka, kippah) and hearing aids, which no pack has, are made by the pipeline itself: our own work, CC0, under the person's credit. The owner reviewed the religious items (17.8) on 16 Nov: all four ship |
 | **[MakeHuman community: Glasses 01](https://static.makehumancommunity.org/assets/assetpacks/glasses01.html)** | CC0, every asset in the pack (`glasses01_cc0.zip`) | Glasses worn by MakeHuman people (3.5) | None needed: the person's own credit, "<Name>, made with MakeHuman (CC0)", stands | **Ship** | Only the plain frames (`GLASSES` in `tools/makehuman-export/src/people.ts`); the costume and tinted ones aren't offered. The pipeline fetches the pack pinned by SHA-256 |
@@ -93,7 +93,7 @@ Since then:
 
 Still to do:
 
-- **CMU:** the letter was sent on 25 Oct; CMU replied on 27 Oct and is consulting legal counsel. Add its answer to `docs/legal/`, then update the verdict on Alice's gallery (WP17.1).
+- **CMU:** the letter was sent on 25 Oct; CMU replied on 27 Oct, and agreed verbally on 17 Dec. When the letter comes, check it against [the record](permissions/cmu-alice-models.md) and decision 0096 (WP17.1).
 - **Quaternius:** the letter is drafted, not yet sent (`correspondence.md`). Quaternius stays out until it answers.
 
 ## 4. What ships
@@ -137,7 +137,7 @@ Generated from `backstage.json` at storystage/backstage-assets 0b705d6 (the comm
 
 ## Appendix A: Alice's gallery
 
-All 435 models in Alice 3.9's installed gallery: **340 Alice models**, which wait for CMU, and **95 drawn wholly from The Sims 2's art**, which never ship. Generated in two steps:
+All 435 models in Alice 3.9's installed gallery: **340 Alice models**, which may ship on CMU's verbal agreement (0096; the "Not yet" in each row below dates from before it, until S4 updates the table with the build), and **95 drawn wholly from The Sims 2's art**, which never ship. Generated in two steps:
 
 1. `java/ConvertAliceModels.java --list` (in `tools/convert-alice-models`) reads every model's texture variants from Alice's own jars and marks those Alice tags `SIMS2`.
 2. `node tools/convert-alice-models/src/list-gallery-cli.ts <storystage1> --jars <its report> --write docs/legal/licence-audit.md` writes this table, naming the models from StoryStage 1's `GalleryNames.properties`.
@@ -205,7 +205,7 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 32 | `Biped/Hare` | Hare | Biped | cast | 1 | Ship, with its credit (0096) |
 | 33 | `Biped/IceSkater` | IceSkater | Biped | cast | 1 | Ship, with its credit (0096) |
 | 34 | `Biped/Loki` | Loki | Biped | cast | 1 | Ship, with its credit (0096) |
-| 35 | `Biped/MadHatter` | MadHatter | Biped | cast | 1 | Held back until the owner decides: its face looks like a photograph of a real person (0096) |
+| 35 | `Biped/MadHatter` | MadHatter | Biped | cast | 1 | Ship, with its credit, the owner’s decision of 24 Dec 2026: its face looks like a photograph of a real person, so the letter should say whose (0096) |
 | 36 | `Biped/Mandril` | Mandril | Biped | cast | 1 | Ship, with its credit (0096) |
 | 37 | `Biped/Mapinguari` | Mapinguari | Biped | cast | 1 | Held back until the owner decides: cultural check (0096) |
 | 38 | `Biped/MarchHare` | MarchHare | Biped | cast | 1 | Ship, with its credit (0096) |
@@ -317,7 +317,7 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 144 | `Prop/CircusBleachers` | CircusBleachers | Prop | props or set | 4 | Ship, with its credit (0096) |
 | 145 | `Prop/CircusGround` | CircusGround | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 146 | `Prop/CircusPost` | CircusPost | Prop | props or set | 1 | Ship, with its credit (0096) |
-| 147 | `Prop/CircusPoster` | CircusPoster | Prop | props or set | 4 | Ship, with its credit (0096) |
+| 147 | `Prop/CircusPoster` | CircusPoster | Prop | props or set | 4 | Ship Adelaide’s. Esther’s, Gideon’s and Nicholas’s are held back until they have new artwork, as their sideshow acts could offend (the owner, 24 Dec 2026; 0096) |
 | 148 | `Prop/CircusRing` | CircusRing | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 149 | `Prop/CircusTent` | CircusTent | Prop | props or set | 15 | Ship, with its credit (0096) |
 | 150 | `Prop/CircusTrampoline` | CircusTrampoline | Prop | props or set | 1 | Ship, with its credit (0096) |
