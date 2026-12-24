@@ -713,7 +713,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 ## S6 Story API spec, Tile editor and Alice import
 
 - In review:
-  - 24 Dec (#PR; asked by S1, from #1233's run): **Tiles' timing test says how much of a slow input was waiting for the page**, and how much was the editor's work. An arrow key took 554 ms on CI, as the timing tests shared a machine with the stage's drawing (S1's fix is #1234). On a PC the editor's own work was at most 23 ms. The limit is unchanged.
+  - 24 Dec (#1240; asked by S1, from #1233's run): **Tiles' timing test says how much of a slow input was waiting for the page**, and how much was the editor's work. An arrow key took 554 ms on CI, as the timing tests shared a machine with the stage's drawing (S1's fix is #1234). On a PC the editor's own work was at most 23 ms. The limit is unchanged.
 - Merged:
   - 24 Dec (#1230, approved by S3, S7, S8 and D, with S4's production format 1.15.0; merged by the owner; #1208; **S7:** tips): **Story API 0.17.0, camera looks** (26.6; spec 21 section 6). `focusOn`, `focusOnEverything`, `setColorLook`, `setDarkCorners` and `setSunFlare`, in the camera's own group. **Owner:** publish `story-api-v0.17.0`; S6 gives the notes and the command. That's the last of the stage effects' blocks.
   - 24 Dec (#1226, approved by S3, merged by the owner; after S3's #1219): **"Above", "below" and the rest measure from where an object's box is**, by the `size` answer's new `centre`, not as if everything stood on its origin. A light was 10 cm out; so was any model whose origin isn't its foot. No block, word or format changes.
