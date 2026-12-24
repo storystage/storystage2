@@ -12,6 +12,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4173',
     trace: 'on-first-retry',
+    // The trace is of the retry, which often passes; this is of the try that failed.
+    screenshot: 'only-on-failure',
   },
   projects: [
     {
