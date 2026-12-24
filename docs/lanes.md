@@ -5,6 +5,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 ## S1 Platform and quality
 
 - In review:
+  - 24 Dec (this PR; WP0): **the browser tests run in three parts side by side.** One job had grown to 12 to 24 minutes. The required check is still `e2e`, and passes only when every part did. The kept files are now `playwright-results-1`, `-2` and `-3`.
   - 23 Dec (this PR; WP0): **a browser test that fails and then passes on its retry leaves evidence.** CI kept Playwright's files only when the whole job failed, so there was nothing to look at for three such tests that day, nor for runs stopped at the limit. Each run now keeps `test-results` (a picture and the page's words at each failure) for 14 days, as `playwright-results`. One of the three was a real bug (#1222), so please look before calling one slow.
   - 23 Dec (this PR; WP0): **the `e2e` check may take 30 minutes, not 20.** Runs took 12 to 19 minutes that evening, and three were stopped at 20. If it keeps growing, the next step is to split it into two jobs.
   - 23 Dec (this PR; WP1.3, WP14): **speech to text timed on the Chromebook**, in `docs/test/results/M1-2026-12-23.md`: the apps' build takes 15.4 s for a first take and 6 s after that. **S7** has the numbers and proposes the fix.
