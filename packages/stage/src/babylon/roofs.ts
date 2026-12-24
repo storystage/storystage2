@@ -1,7 +1,8 @@
 /**
- * The trial of #1242, step 2: rain and snow stop at whatever is over them. The scene is looked at
- * from the sky, along the way they fall, and how far down the first solid thing is at each spot is
- * kept as a map. `ParticleCloud` leaves out what would fall below it.
+ * Rain and snow stop at whatever is over them: a building, a cave, an umbrella or a tree (the
+ * owner's choice, 24 Dec 2026, #1242). The scene is looked at from the sky, along the way they
+ * fall, and how far down the first solid thing is at each spot is kept as a map. `ParticleCloud`
+ * leaves out what would fall below it.
  *
  * The map is drawn again for each frame with rain or snow in it, so it keeps up with what moves
  * and depends on that frame alone. People and animals aren't in it: they'd cost the most to draw,

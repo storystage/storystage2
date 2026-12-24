@@ -137,7 +137,7 @@ export interface BabylonStageParts {
   readonly quality?: Quality;
   /** Drawing an export, frame by frame: a crossfade's old scene always moves. */
   readonly offscreen?: boolean;
-  /** On trial (#1242): rain and snow stop at whatever is over them. */
+  /** Rain and snow stop at whatever is over them (#1242). Off only to test and time it. */
   readonly roofs?: boolean;
 }
 
@@ -238,7 +238,7 @@ export class BabylonStage implements EditableStage {
   private leaving: Leaving | null = null;
   private readonly offscreen: boolean;
   private readonly roofs: boolean;
-  /** What can keep rain and snow off, while that's on trial. */
+  /** What can keep rain and snow off. */
   private overhead: readonly Caster[] = [];
   /** Each object's shape as placed, so a load that changes only places can keep the scene. */
   private shapes = new Map<ObjectId, PlacedModel['shape']>();
@@ -272,7 +272,7 @@ export class BabylonStage implements EditableStage {
       renderer = 'webgl2',
       quality = 'standard',
       offscreen = false,
-      roofs = false,
+      roofs = true,
     }: BabylonStageParts = {},
   ) {
     this.roofs = roofs;
