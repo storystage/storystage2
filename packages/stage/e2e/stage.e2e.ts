@@ -413,6 +413,55 @@ test('draws effects and weather, alike in every picture and on both renderers (2
   expect(problems).toEqual([]);
 });
 
+test('draws camera looks, each scene with its own, alike in every picture and on both renderers (26.6)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const problems = await open(page);
+  interface Looks {
+    used: string;
+    colours: { none: number; grey: number };
+    corners: { corner: number; middle: number };
+    flare: number;
+    focus: { near: number; far: number };
+    black: number;
+    ended: number;
+    picture: number;
+    away: number;
+    leaving: number;
+    mixed: number;
+    low: { flare: number; grey: number; near: number };
+  }
+  const r = await call<{ webgl2: Looks; auto: Looks; apart: number }>(page, 'lookCheck');
+  console.log(JSON.stringify(r));
+  for (const on of [r.webgl2, r.auto]) {
+    // Black and white has no colour left, sky and all.
+    expect(on.colours.none).toBeGreaterThan(50);
+    expect(on.colours.grey).toBeLessThanOrEqual(2);
+    // Dark in the corners and not in the middle, and light in the flare's corner.
+    expect(on.corners.corner).toBeLessThan(0.6);
+    expect(on.corners.middle).toBeGreaterThan(0.98);
+    expect(on.flare).toBeGreaterThan(20);
+    // The crate in focus is as crisp as it was, and the near one isn't.
+    expect(on.focus.far).toBeGreaterThan(0.95);
+    expect(on.focus.near).toBeLessThan(0.7);
+    // A scene faded to black is black, flare and all.
+    expect(on.black).toBe(0);
+    // Once every look has ended, the picture is as it was.
+    expect(on.ended).toBeLessThanOrEqual(1);
+    // The same after going away and back, in a picture, and as a crossfade begins.
+    for (const differ of [on.picture, on.away, on.leaving]) expect(differ).toBeLessThanOrEqual(3);
+    // In a crossfade each scene keeps its own look.
+    expect(on.mixed).toBeLessThanOrEqual(3);
+    // At low there's no flare; the colours stay, and so does some blur.
+    expect(on.low.flare).toBeLessThanOrEqual(1);
+    expect(on.low.grey).toBeLessThanOrEqual(2);
+    expect(on.low.near).toBeLessThan(0.8);
+  }
+  expect(r.apart).toBeLessThanOrEqual(12);
+  expect(problems).toEqual([]);
+});
+
 test('measures what particles cost each frame (26.4)', async ({ page }) => {
   await open(page);
   const r = await call<Record<'none' | 'some' | 'full' | 'again', number>>(
@@ -437,7 +486,14 @@ test('measures what the stage’s effects cost each frame (spec 21, section 9)',
   const cost = (scene: object) =>
     call<Cost>(page, 'effectCost', scene, 'standard', [320, 180], 10, 0.5);
   const plain = await cost({ people: 2 });
-  const full = await cost({ people: 2, shadows: true, lights: 3, splashes: 3, snow: 1 });
+  const full = await cost({
+    people: 2,
+    shadows: true,
+    lights: 3,
+    splashes: 3,
+    snow: 1,
+    looks: 'focus',
+  });
   // This run is only a check that it works: the numbers that count are the reference devices'.
   console.log(JSON.stringify([plain, full]));
   for (const { frame, cpu, fps } of [plain, full]) {

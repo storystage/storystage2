@@ -950,6 +950,34 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
         expect(() => stage.answer({ kind: 'lamp', object: cat, at: 0 })).toThrow(StageError);
       });
 
+      it('changes the camera’s looks over time, and refuses what they can’t be (spec 21)', async () => {
+        const stage = await loaded();
+        const start = stage.stateHash();
+        const hash = (t: number) => {
+          stage.seek(micros(t));
+          return stage.stateHash();
+        };
+        stage.schedule([
+          cmd(0, 1, { object: CAMERA, kind: 'colourLook', look: 'sepia' }),
+          cmd(1, 1, { object: CAMERA, kind: 'darkCorners', amount: 1 }),
+          cmd(2, 1, { object: CAMERA, kind: 'sunFlare', amount: 1 }),
+          cmd(3, 1, { object: CAMERA, kind: 'focus', target: cat, blur: 0.5 }),
+        ]);
+        expect(hash(0)).toBe(start);
+        expect(new Set([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4].map(hash)).size).toBe(9);
+        expect(hash(5)).toBe(hash(4));
+        for (const wrong of [
+          cmd(0, 1, { object: cat, kind: 'colourLook', look: 'sepia' }),
+          cmd(0, 1, { object: CAMERA, kind: 'darkCorners', amount: 1.1 }),
+          cmd(0, 1, { object: CAMERA, kind: 'sunFlare', amount: -1 }),
+          cmd(0, 1, { object: CAMERA, kind: 'focus', target: cat, blur: 2 }),
+          cmd(0, 1, { object: CAMERA, kind: 'focus', target: objectId('nobody'), blur: 1 }),
+        ])
+          expect(() => stage.schedule([wrong])).toThrow(StageError);
+        stage.reset();
+        expect(hash(0)).toBe(start);
+      });
+
       it('changes the sky colour and fog over time, and answers with them', async () => {
         const stage = await loaded({ ...SETUP, backdrop: { fog: 0 } });
         const sky = (t: number) =>

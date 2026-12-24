@@ -16,9 +16,13 @@
  */
 import type { Micros } from '@storystage/story-api';
 import type { Colour } from './backdrops.ts';
+import { filmed, type FilmColours } from './film-looks.ts';
 
-/** Something that can flash the picture: a colour, an amount from 0 to 1, or how far a light reaches. */
-export type Look = Colour | number | { readonly metres: number };
+/**
+ * Something that can flash the picture: a colour, an amount from 0 to 1, how far a light reaches,
+ * or what the film does to every colour.
+ */
+export type Look = Colour | number | { readonly metres: number } | { readonly film: FilmColours };
 /** All of them in a scene, by name: its sky, light, fog and fade, and its placed lights. */
 export type Looks = Readonly<Record<string, Look>>;
 
@@ -69,6 +73,8 @@ const brightness = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g 
 function measures(look: Look): readonly number[] {
   if (typeof look === 'number') return [look];
   if ('metres' in look) return [look.metres / (look.metres + ROOMFUL)];
+  // What it does to a picture depends on the picture, so it's looked at on a few colours.
+  if ('film' in look) return FILMED.flatMap((c) => measures(filmed(look.film, c)));
   const { r, g, b } = look;
   const red = Math.max(0, r - g - b);
   // WCAG counts red from where it's four-fifths of the colour.
@@ -81,6 +87,20 @@ function measures(look: Look): readonly number[] {
 }
 /** Which of a colour's measures are of how bright it is, rather than how red. */
 const LIGHTS = [0, 1, 4];
+/** How many there are. */
+const MEASURES = 5;
+
+/** The colours a film's look is judged on: white, grey, and red, green and blue. */
+const FILMED: readonly Colour[] = [
+  { r: 1, g: 1, b: 1 },
+  { r: 0.5, g: 0.5, b: 0.5 },
+  { r: 1, g: 0, b: 0 },
+  { r: 0, g: 1, b: 0 },
+  { r: 0, g: 0, b: 1 },
+];
+const WHITE = FILMED[0]!;
+/** The amounts that darken the picture. */
+const DARKENS = ['fade', 'darkCorners'];
 
 /**
  * A swing: the moment it began, and a fraction that tells apart those that began together. Looks
@@ -92,7 +112,11 @@ const TOGETHER = 1 / 1024;
 
 /** How bright a look makes the picture, in `placesOf`: a fade darkens it. */
 function lightOf(part: string, look: Look): number {
-  if (part === 'fade') return -(look as number);
+  if (DARKENS.includes(part)) return -(look as number);
+  if (typeof look === 'object' && 'film' in look) {
+    const { r, g, b } = filmed(look.film, WHITE);
+    return brightness(r, g, b);
+  }
   if (typeof look === 'object' && !('metres' in look)) return brightness(look.r, look.g, look.b);
   return measures(look)[0]!;
 }
@@ -176,10 +200,12 @@ interface Place {
 function waysOf(part: string, from: Look, to: Look): { up: boolean; down: boolean } {
   const [was, now] = [measures(from), measures(to)];
   // A colour can be brighter in one of its measures and darker in another.
-  const by = now.length === 1 ? [now[0]! - was[0]!] : LIGHTS.map((i) => now[i]! - was[i]!);
+  const by = now.flatMap((x, i) =>
+    now.length === 1 || LIGHTS.includes(i % MEASURES) ? [x - was[i]!] : [],
+  );
   const [more, less] = [by.some((x) => x > 0), by.some((x) => x < 0)];
   if (part === 'fog') return { up: more || less, down: more || less };
-  return part === 'fade' ? { up: less, down: more } : { up: more, down: less };
+  return DARKENS.includes(part) ? { up: less, down: more } : { up: more, down: less };
 }
 
 /**

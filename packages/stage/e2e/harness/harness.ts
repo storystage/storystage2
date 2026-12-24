@@ -4,6 +4,8 @@
  * can't affect each other.
  */
 import {
+  CAMERA,
+  type Micros,
   EFFECT_LINGERS,
   IDENTITY,
   SCENE,
@@ -1384,6 +1386,183 @@ async function lampCheck() {
   };
 }
 
+/**
+ * Camera looks (26.6): each look on its own, then all of them at once in a picture, after going
+ * away and back and as a crossfade begins; a crossfade in which each scene keeps its own look;
+ * and all of it on both renderers. A crate near the camera is on the left, and one further off is on the right.
+ */
+async function lookCheck() {
+  const DRAWN_AT = micros(1);
+  const crate = (name: string, x: number, z: number) => ({
+    id: objectId(name),
+    model: { standIn: 'crate' },
+    class: 'Prop' as const,
+    transform: { ...IDENTITY, position: { x, y: 0, z } },
+  });
+  const setup: SceneSetup = {
+    backdrop: BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop,
+    objects: [crate('near', 1, 0), crate('far', -3, 8)],
+    camera: { transform: { ...IDENTITY, position: { x: 0, y: 1, z: -4 } } },
+    markers: [],
+  };
+  const other: SceneSetup = { ...setup, objects: [crate('near', -1, 0)] };
+  type Look = { kind: StageCommand['kind'] } & Record<string, unknown>;
+  const grey: Look = { kind: 'colourLook', look: 'blackAndWhite' };
+  const corners: Look = { kind: 'darkCorners', amount: 1 };
+  const flare: Look = { kind: 'sunFlare', amount: 1 };
+  const focus: Look = { kind: 'focus', target: objectId('far'), blur: 1 };
+  const every = [{ ...grey, look: 'sepia' }, corners, flare, focus];
+  const commands = (looks: readonly Look[], start: Micros) =>
+    looks.map(
+      (look, seq) =>
+        ({
+          seq,
+          object: CAMERA,
+          start,
+          duration: micros(0),
+          style: 'beginAndEndAbruptly',
+          ...look,
+        }) as unknown as StageCommand,
+    );
+  const draw = async (
+    renderer: 'auto' | 'webgl2',
+    looks: readonly Look[],
+    how: {
+      low?: boolean;
+      picture?: boolean;
+      away?: boolean;
+      ended?: boolean;
+      /** Crossfades to the other scene, with these looks, and draws this far into it. */
+      to?: { looks: readonly Look[]; at: number };
+      only?: boolean;
+      faded?: boolean;
+    } = {},
+  ) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({
+      canvas,
+      renderer,
+      models: { find: () => null },
+      ...(how.low ? { quality: 'low' as const } : { offscreen: true }),
+    });
+    await stage.load(how.only ? other : setup);
+    stage.schedule(commands(looks, micros(0)));
+    if (how.ended)
+      stage.schedule(
+        commands(
+          [
+            { ...grey, look: 'natural' },
+            { ...corners, amount: 0 },
+            { ...flare, amount: 0 },
+            { ...focus, target: null },
+          ],
+          micros(0.5),
+        ).map((c) => ({ ...c, seq: c.seq + 10 })),
+      );
+    if (how.faded)
+      stage.schedule(commands([{ kind: 'fade', object: SCENE, to: 1, seq: 20 }], micros(0.2)));
+    stage.seek(DRAWN_AT);
+    if (how.away) {
+      await stage.renderFrame();
+      stage.seek(micros(3));
+      await stage.renderFrame();
+      stage.seek(DRAWN_AT);
+    }
+    if (how.to) {
+      await stage.load(other, { crossfade: micros(1) });
+      stage.schedule(commands(how.to.looks, micros(0)));
+      stage.seek(micros(how.to.at));
+    }
+    const frame =
+      how.picture || how.low ? await stage.picture(DRAWN_AT, W, H) : await stage.renderFrame();
+    const used = stage.renderer;
+    stage.dispose();
+    return { ...frame, used };
+  };
+  type Frame = Awaited<ReturnType<typeof draw>>;
+  const most = (a: { data: Uint8ClampedArray }, b: { data: Uint8ClampedArray }) => {
+    let n = 0;
+    for (let i = 0; i < a.data.length; i++) n = Math.max(n, Math.abs(a.data[i]! - b.data[i]!));
+    return n;
+  };
+  /** How bright a tenth of the picture is on average, from its top left at these shares. */
+  const bright = ({ data }: Frame, x: number, y: number) => {
+    let [sum, count] = [0, 0];
+    for (let row = Math.floor(y * H); row < Math.floor((y + 0.1) * H); row++)
+      for (let col = Math.floor(x * W); col < Math.floor((x + 0.1) * W); col++) {
+        const at = 4 * (row * W + col);
+        sum += (data[at]! + data[at + 1]! + data[at + 2]!) / 3;
+        count++;
+      }
+    return sum / count;
+  };
+  /** How crisp a side of the picture is: the most two neighbours differ by, in its sharpest row. */
+  const crisp = ({ data }: Frame, side: 'left' | 'right') => {
+    const [from, to] = side === 'left' ? [0, W / 2 - 1] : [W / 2, W - 1];
+    let n = 0;
+    for (let y = 0; y < H; y++)
+      for (let x = from; x < to; x++) {
+        const at = 4 * (y * W + x);
+        n = Math.max(n, Math.abs(data[at]! - data[at + 4]!));
+      }
+    return n;
+  };
+  const brightest = ({ data }: Frame) =>
+    data.reduce((n, x, i) => (i % 4 < 3 ? Math.max(n, x) : n), 0);
+  const colourful = ({ data }: Frame) => {
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4)
+      n = Math.max(n, Math.abs(data[i]! - data[i + 1]!), Math.abs(data[i + 1]! - data[i + 2]!));
+    return n;
+  };
+  const all: Partial<Record<'webgl2' | 'auto', Frame>> = {};
+  const of = async (renderer: 'webgl2' | 'auto') => {
+    const none = await draw(renderer, []);
+    const everything = (all[renderer] = await draw(renderer, every));
+    const cornered = await draw(renderer, [corners]);
+    const flared = await draw(renderer, [flare]);
+    const focused = await draw(renderer, [focus]);
+    // Half way from a grey scene to one in its own colours, against each drawn alone and mixed.
+    const mixed = await draw(renderer, [grey], { to: { looks: [], at: 0.5 } });
+    const [before, after] = [
+      await draw(renderer, [grey]),
+      await draw(renderer, [], { only: true }),
+    ];
+    const byHand = {
+      data: before.data.map((x, i) => (x + after.data[i]!) / 2),
+    };
+    const lowNone = await draw(renderer, [], { low: true });
+    return {
+      used: none.used,
+      colours: { none: colourful(none), grey: colourful(before) },
+      corners: {
+        corner: bright(cornered, 0.9, 0.9) / bright(none, 0.9, 0.9),
+        middle: bright(cornered, 0.45, 0.45) / bright(none, 0.45, 0.45),
+      },
+      flare: bright(flared, 0.05, 0) - bright(none, 0.05, 0),
+      focus: {
+        near: crisp(focused, 'left') / crisp(none, 'left'),
+        far: crisp(focused, 'right') / crisp(none, 'right'),
+      },
+      black: brightest(await draw(renderer, every, { faded: true })),
+      ended: most(none, await draw(renderer, every, { ended: true })),
+      picture: most(everything, await draw(renderer, every, { picture: true })),
+      away: most(everything, await draw(renderer, every, { away: true })),
+      leaving: most(everything, await draw(renderer, every, { to: { looks: [], at: 0 } })),
+      mixed: most(mixed, byHand),
+      low: {
+        flare: most(lowNone, await draw(renderer, [flare], { low: true })),
+        grey: colourful(await draw(renderer, [grey], { low: true })),
+        near: crisp(await draw(renderer, [focus], { low: true }), 'left') / crisp(lowNone, 'left'),
+      },
+    };
+  };
+  const [webgl2, auto] = [await of('webgl2'), await of('auto')];
+  return { webgl2, auto, apart: most(all.webgl2!, all.auto!) };
+}
+
 async function glowCheck(renderer: 'auto' | 'webgl2') {
   const url = tinySunUrl(await png(8, 4, () => 'rgb(255, 120, 20)'));
   const wall = { id: objectId('wall'), model: { standIn: 'wall', size: { x: 6, y: 6, z: 0.2 } } };
@@ -1700,6 +1879,9 @@ async function timeFrames(
       readPixels(x: number, y: number, w: number, h: number): Promise<unknown>;
     };
   };
+  // Camera looks get ready first: until then a live frame draws nothing, and would time as nothing.
+  stage.seek(micros(from));
+  await stage.renderFrame();
   const seek: number[] = [];
   const whole: number[] = [];
   let at = from;
@@ -1875,6 +2057,8 @@ interface EffectScene {
   /** Splashes that keep going, one to a person or a box, and how heavily it snows, 0 to 1. */
   readonly splashes?: number;
   readonly snow?: number;
+  /** Camera looks: a colour look with dark corners, or those with focus blur too. */
+  readonly looks?: 'colours' | 'focus';
 }
 
 /**
@@ -1883,7 +2067,7 @@ interface EffectScene {
  * it on the reference devices (spec 21, section 9).
  */
 async function effectCost(
-  { people = 0, item, shadows = false, lights = 0, splashes = 0, snow = 0 }: EffectScene,
+  { people = 0, item, shadows = false, lights = 0, splashes = 0, snow = 0, looks }: EffectScene,
   quality: 'low' | 'standard' = 'standard',
   [width, height]: readonly [number, number] = [W, H],
   frames = 30,
@@ -1990,6 +2174,24 @@ async function effectCost(
             } as StageCommand,
           ]
         : []),
+      ...[
+        ...(looks
+          ? [
+              { kind: 'colourLook', look: 'sepia' },
+              { kind: 'darkCorners', amount: 1 },
+            ]
+          : []),
+        ...(looks === 'focus' ? [{ kind: 'focus', target: ids[0], blur: 1 }] : []),
+      ].map(
+        (look, i) =>
+          ({
+            ...line,
+            seq: 300 + i,
+            duration: micros(0),
+            object: CAMERA,
+            ...look,
+          }) as StageCommand,
+      ),
     ]);
     noneMissing(stage);
     // From when a splash has all its drops in the air.
@@ -2095,6 +2297,7 @@ Object.assign(window, {
     eventCost,
     characterCost,
     effectCost,
+    lookCheck,
     renderersAgree,
     picture,
     humanPicture,
