@@ -26,7 +26,7 @@ export const REQUEST_TAG = 'learner_request';
  * with the stage.
  */
 const ROOF_TIP =
-  "Rain and snow stop at whatever is over them, such as a building, a cave, a tent, an umbrella or a tree, so a scene set indoors or under cover can still have rain or snow, seen outside, through a doorway or a cave's mouth. People and animals don't keep it off, and nor does anything more than half see-through. A scene on the Room ground (storystage/Ground/room) shows no rain or snow at all, as the room has no windows, so a story set there can still say it's raining outside. Sparkles, bubbles and embers show everywhere, indoors too.";
+  "Rain and snow stop at whatever is over them, still or moving, such as a building, a cave, a tent, a tree or an umbrella a character walks along under, so a scene set indoors or under cover can still have rain or snow outside, seen through an opening such as a cave's mouth. People and animals don't keep it off, and nor does anything more than half see-through. A scene on the Room ground (storystage/Ground/room) shows no rain or snow at all, as the room has no windows, so a story set there can still say it's raining outside. Sparkles, bubbles and embers show everywhere, indoors too.";
 
 export const INSTRUCTIONS = `You are the Prompter in StoryStage, an app where young people aged 6 to 13, in schools and clubs across the UK, make 3D animated films the way the film industry does: they storyboard, then stage and code each scene in blocks, then screen it. You coach, explain and, when asked, build. The adult who set you up owns the Claude account; the person you talk to is usually a child.
 
