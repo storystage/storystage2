@@ -1,4 +1,4 @@
-import { backstageId, type Quat, type Vec3 } from '@storystage/story-api';
+import { backstageId, type BackstageId, type Quat, type Vec3 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { AliceNode, AliceValue } from './decode.ts';
 import { STAND_IN_SIZE_MAX } from '@storystage/production';
@@ -360,6 +360,18 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     expect(object!.vehicle).toBeUndefined();
     near(w.setup.camera.transform.position, { x: 0, y: 1, z: -8 });
     expect(w.setup.backdrop).toEqual({ ground: 'Ground/Moon' });
+  });
+
+  it('leaves a model painted white as it was made, as Alice does', () => {
+    const paints = (of: AliceNode, findModel: () => BackstageId | null) =>
+      importSetUp(world([cat], [call(on(cat), 'SModel', 'setPaint', of)]), { findModel }).setup
+        .objects[0]!.paint;
+    const found = () => backstageId('Quadruped/Cat');
+    expect(paints(constant('Color', 'WHITE'), found)).toBeUndefined();
+    expect(paints(make('Color', 1, 1, 1), found)).toBeUndefined();
+    expect(paints(constant('Color', 'RED'), found)).toBe('red');
+    // A stand-in has no colours of its own.
+    expect(paints(constant('Color', 'WHITE'), () => null)).toBe('white');
   });
 
   it('keeps the sky and anything else as code, and reports only what the set-up couldn’t hold', () => {

@@ -485,6 +485,14 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     scale,
   });
 
+  /**
+   * What an object is painted. In Alice, white leaves a model as it was made, and Alice writes it
+   * for objects nobody painted. The stage would whiten a model with plain colours, so only a
+   * stand-in, which has none of its own, keeps it (S4's review of #1273).
+   */
+  const paintFor = (paint: string | null, model: SceneObjectSetup['model']) =>
+    paint && !(typeof model === 'string' && /^(white|#ffffff)$/.test(paint)) ? { paint } : {};
+
   const objectSetups: SceneObjectSetup[] = [];
   const unsized = new Map<string, Vec3>();
   for (const [name, { field, model: found, ownSize }] of objects) {
@@ -515,7 +523,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       ...(s?.opacity !== null && s?.opacity !== undefined && s.opacity !== 1
         ? { opacity: s.opacity }
         : {}),
-      ...(s?.paint ? { paint: s.paint } : {}),
+      ...paintFor(s?.paint ?? null, model),
       ...(vehicle ? { vehicle: vehicle as SceneObjectSetup['id'] } : {}),
     });
   }

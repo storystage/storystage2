@@ -91,6 +91,17 @@ describe('readA3w', () => {
       expect(() => readA3w(playerArchive({ scene: { code } })), code).not.toThrow();
   });
 
+  it('takes a model’s file for its shape, not a picture of the same name', async () => {
+    const boulder = await entries({ name: 'Boulder', parentClass: 'Prop' });
+    const at = [...boulder.keys()].find((name) => name.endsWith('.json'))!;
+    const manifest = JSON.parse(new TextDecoder().decode(boulder.get(at)));
+    const [shape] = manifest.resources;
+    manifest.resources.push({ name: shape.name, file: 'icon.png', type: 'image' });
+    boulder.set(at, new TextEncoder().encode(JSON.stringify(manifest)));
+    const r = readA3w(playerArchive({ entries: boulder }));
+    expect(r.ok && [...r.file.models[0]!.files.values()]).toEqual([shape.file]);
+  });
+
   it('unpacks only the models and sounds it’s asked for', async () => {
     const bytes = playerArchive({
       entries: new Map([

@@ -95,7 +95,9 @@ function modelOf(folder: string, manifest: unknown): A3wModel {
   const m = isObject(manifest) ? manifest : {};
   // A variant names its structure, whose resource names the file (S4's import reads it so too).
   const structures = new Map(
-    objects(m['resources']).map((r) => [text(r['name']), text(r['file'])]),
+    objects(m['resources'])
+      .filter((r) => r['type'] === 'skeletonMesh' || r['contentType'] === 'skeletonMesh')
+      .map((r) => [text(r['name']), text(r['file'])]),
   );
   const inFolder = folder.slice('models/'.length, -1);
   return {
