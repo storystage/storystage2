@@ -102,6 +102,8 @@ async function inStudio(startAlice: () => ImportWorker) {
   const sam = await classes.addPupil('Sam');
   const host: HostInterface = {
     ...browserHost,
+    // None to fetch: looking for one that isn't there can take longer than a test waits.
+    backstageFolder: '',
     version: '1.0.0',
     classes,
     picker: memoryFilePicker(),
@@ -162,7 +164,8 @@ describe('Open an Alice world (spec 19)', () => {
     const before = (await folder.list()).length;
     await pick('big.a3w', 'a big world');
     const opening = await screen.findByRole('dialog', { name: 'Opening the Alice world…' });
-    expect(within(opening).getByText(/^This can take a minute/)).toBeTruthy();
+    // Twice, a moment later: a screen reader's own copy of it comes after the one on screen.
+    expect(within(opening).getAllByText(/^This can take a minute/)[0]).toBeTruthy();
     // No film menu to change film or pupil with, while it's on its way.
     expect(screen.getByRole('button', { name: /^Film:/ }).closest('[inert]')).not.toBeNull();
     await waitFor(() => {
