@@ -1,4 +1,4 @@
-import { applyAll, serializeProgram } from '@storystage/ast';
+import { applyAll, nodeId, serializeProgram } from '@storystage/ast';
 import { exampleProduction, type Production } from '@storystage/production';
 import { backstageId } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
@@ -13,7 +13,7 @@ import {
   modelOfClass,
   sceneType,
 } from './characters.ts';
-import { newCharacterMethod, newMethodWithInputs } from './newMethodEdits.ts';
+import { nameProblem, newCharacterMethod, newMethodWithInputs } from './newMethodEdits.ts';
 
 // A character's own moves (decision 0074, workplan 7.14): the example's three scenes each have a
 // penguin (a Backstage model) and a fox (a stand-in).
@@ -138,6 +138,79 @@ describe('a character in the Code editor (0074)', () => {
     // The scene's own methods aren't a character's.
     const own = newMethodWithInputs(p.program, sceneType(p, s1)!.id, 'w', null, [], '')!;
     expect(classMethods(after(own.edits), s1)).toEqual([]);
+  });
+});
+
+describe('classes that extend another of the learner’s, as an Alice world has them (spec 19)', () => {
+  /** The penguin's class extends "Bird", which has the only move, "flap". */
+  const flock = () => {
+    const penguin = characterOf(p, s1, fieldNamed(p, s1, 'penguin').id, named)!;
+    const made = newCharacterMethod(
+      p.program,
+      penguin.model,
+      penguin.fields,
+      'flap',
+      null,
+      [],
+      '',
+    )!;
+    const q = after(made.edits);
+    const cls = q.program.types.find((t) => t.id === made.type)!;
+    const bird = { ...cls, id: nodeId('bird'), name: 'Bird' };
+    const own = { ...cls, extends: { kind: 'user' as const, type: bird.id }, methods: [] };
+    const film: Production = {
+      ...q,
+      program: {
+        ...q.program,
+        types: [...q.program.types.filter((t) => t.id !== cls.id), bird, own],
+      },
+    };
+    return { film, bird, own };
+  };
+
+  it('gives the moves a character has from the class it extends, under that class’s name', () => {
+    const { film, bird } = flock();
+    expect(classMethods(film, s1).map((c) => [c.method.name, c.type.id])).toEqual([
+      ['flap', bird.id],
+    ]);
+  });
+
+  it('gives them once when two characters share that class, and stops at a class that extends itself', () => {
+    const { film, bird, own } = flock();
+    const fox = fieldNamed(film, s1, 'fox').id;
+    const types = film.program.types.map((t) => ({
+      ...t,
+      fields: t.fields.map((f) =>
+        f.id === fox ? { ...f, type: { kind: 'user' as const, type: bird.id } } : f,
+      ),
+    }));
+    const withTypes = (all: typeof types): Production => ({
+      ...film,
+      program: { ...film.program, types: all },
+    });
+    expect(classMethods(withTypes(types), s1).map((c) => c.method.name)).toEqual(['flap']);
+    // A damaged program: each extends the other.
+    const loop = types.map((t) =>
+      t.id === bird.id ? { ...t, extends: { kind: 'user' as const, type: own.id } } : t,
+    );
+    expect(classMethods(withTypes(loop), s1).map((c) => c.method.name)).toEqual(['flap']);
+  });
+
+  it('keeps a new move from taking the name of one the character has already', () => {
+    const { film, own } = flock();
+    expect(nameProblem(film.program, own.id, 'flap')).toBe('taken');
+    expect(nameProblem(film.program, own.id, 'glide')).toBeNull();
+  });
+
+  it('knows the Story API class of one with no object of its own, for a new move in it', () => {
+    const { film, bird, own } = flock();
+    expect(characterOfClass(film, bird, named)).toEqual({
+      model: { name: 'bird', storyClass: 'Flyer' },
+      fields: [],
+      type: bird.id,
+    });
+    const none = { ...own, id: nodeId('none') };
+    expect(characterOfClass(film, none, named).model.storyClass).toBe('Flyer');
   });
 });
 

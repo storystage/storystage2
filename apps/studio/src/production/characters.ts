@@ -5,7 +5,7 @@
  * Alice world's characters come in as stand-ins until Backstage has them. The program doesn't
  * know models, so these read the set-ups; S6's `classFor` makes the class.
  */
-import type { MethodDecl, NodeId, TypeDecl } from '@storystage/ast';
+import type { MethodDecl, NodeId, Program, TypeDecl } from '@storystage/ast';
 import type { Production, SceneId } from '@storystage/production';
 import { modelFields, newObjectType, sceneType } from '@storystage/staging';
 import type { BackstageId, SceneObjectSetup, StoryClass } from '@storystage/story-api';
@@ -127,17 +127,35 @@ export interface ClassMethod {
 }
 
 /**
+ * A learner's class and each class of theirs it extends, itself first: an Alice world's "Alice",
+ * then its "Biped" (spec 19 section 3). A class that extends itself, in a damaged program, ends it.
+ */
+export function classChain(program: Program, type: NodeId): TypeDecl[] {
+  const chain: TypeDecl[] = [];
+  let at = program.types.find((t) => t.id === type);
+  while (at && !chain.includes(at)) {
+    chain.push(at);
+    const up: TypeDecl['extends'] = at.extends;
+    at = up.kind === 'user' ? program.types.find((t) => t.id === up.type) : undefined;
+  }
+  return chain;
+}
+
+/**
  * The moves of the learner's classes the scene's objects are of, a class once however many of
- * its objects the scene has, in the order the objects come.
+ * its objects the scene has, in the order the objects come. A class that extends another of the
+ * learner's is followed by it, as an Alice world's "Alice" has the moves its "Biped" was given.
  */
 export function classMethods(p: Production, scene: SceneId): ClassMethod[] {
   const seen = new Set<NodeId>();
   const out: ClassMethod[] = [];
   for (const f of sceneType(p, scene)?.fields ?? []) {
-    if (f.type.kind !== 'user' || seen.has(f.type.type)) continue;
-    seen.add(f.type.type);
-    const type = p.program.types.find((t) => t.id === (f.type as { type: NodeId }).type);
-    if (type) out.push(...type.methods.map((method) => ({ method, type })));
+    if (f.type.kind !== 'user') continue;
+    for (const type of classChain(p.program, f.type.type)) {
+      if (seen.has(type.id)) continue;
+      seen.add(type.id);
+      out.push(...type.methods.map((method) => ({ method, type })));
+    }
   }
   return out;
 }
