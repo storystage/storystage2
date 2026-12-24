@@ -52,8 +52,7 @@ for (const [generated, file] of files) {
   const out = picture
     ? await repaint(glb, await readFile(join(to, 'originals/alice', picture)))
     : glb;
-  // Only the posters, by their folder: reading all 878 again would be slow.
-  if (generated.includes('circus-poster')) await refuseOldArt(generated, out);
+  await refuseOldArt(generated, out);
   await writeFile(path, out);
 }
 console.log(`${items.length} looks of ${new Set(items.map((i) => i.alice.key)).size} models.`);
