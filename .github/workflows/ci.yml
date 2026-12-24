@@ -45,30 +45,52 @@ jobs:
           ALICE_STARTERS: ${{ runner.temp }}/alice-starters
           BACKSTAGE_DIR: ${{ github.workspace }}/.backstage
 
-  e2e:
-    name: e2e
+  # The browser tests, in three parts side by side: in one job they took 12 to 24 minutes on
+  # 23 and 24 Dec 2026, and three runs were stopped at the limit. Playwright shares out whole files.
+  e2e-parts:
+    name: browser tests (part ${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
-    # Runs took 12 to 19 minutes on 23 Dec 2026, and three were stopped at 20.
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      # Every part runs to its end, so one failure doesn't hide another.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - name: Install Chromium for Playwright
         run: pnpm exec playwright install --with-deps chromium
       - name: Playwright on Chromium with software rendering
-        run: pnpm test:e2e
+        run: pnpm test:e2e --shard=${{ matrix.part }}/3
       # Also when the run passes or is stopped at the limit: a test that failed and then passed on
       # its retry leaves a picture and the page's words here, and they were lost before.
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.part }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 14
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: playwright-report/
           retention-days: 14
+
+  # The required check. It always runs, as GitHub counts a skipped required check as passed, and it
+  # passes only when every part did: a part that failed, was stopped or was skipped fails it.
+  e2e:
+    name: e2e
+    needs: e2e-parts
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part of the browser tests passed
+        env:
+          PARTS: ${{ needs.e2e-parts.result }}
+        run: |
+          echo "The browser tests: $PARTS"
+          test "$PARTS" = success
