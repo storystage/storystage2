@@ -1,0 +1,46 @@
+# Permission: Alice 3's own models, from Carnegie Mellon University
+
+- **Status:** verbal, with a written agreement to follow. This record is replaced by one written from the letter when it arrives.
+- **Given by:** Carnegie Mellon University (CMU). The role of the person who gave it isn't recorded yet.
+- **Date:** 17 December 2026, as the owner reported it on 24 December 2026.
+- **Asked for in:** the owner's email of 25 October 2026 ([correspondence.md](../correspondence.md)).
+
+## What was agreed
+
+In the owner's words, on 24 December 2026:
+
+> I have verbal agreement, that as long as Alice/ Carnegie Mellon University is suitably credited, we can include their models. This agreement will follow in writing.
+
+- **It covers** CMU's own models from Alice 3's gallery, included in StoryStage. The email asked about the 340 in [letters/cmu-models.csv](../letters/cmu-models.csv).
+- **The condition** is that Alice and CMU are suitably credited.
+- **It leaves out** every model drawn from The Sims 2's art, which is Electronic Arts' and never ships.
+
+## What wasn't discussed
+
+The owner confirmed on 24 December 2026 that none of these came up. StoryStage goes ahead on the owner's decision ([0096](../../decisions/0096-alice-models-ship.md)), and nothing here should be read as CMU's agreement to them.
+
+| Point | What StoryStage does until the letter answers it |
+|---|---|
+| Converting the models to glTF and making them smaller | Goes ahead. CMU was told of it in the email of 25 October, and the credit says each model was changed |
+| Keeping the files in a public repository, where anyone can download them | Goes ahead. The owner was told that copies can't be fully taken back if the letter is narrower |
+| Learners sharing work with these models outside school: films, AR, and the exports to Unreal, Unity and Godot | Goes ahead, at the owner's own risk. The email of 25 October asked about films and simple AR scenes, but not the exports |
+
+The letter also needs to say:
+
+- **Which of the 340 are CMU's to license.** Alice 3's own licence (clause 5) says its gallery "is contributed by Electronic Arts Inc."
+- **Whether use stays personal, non-commercial and academic only,** as that clause says.
+- **Whether Alice's sounds and starter-world textures can be used.** They weren't in the email, and StoryStage doesn't ship them.
+- **How long the permission lasts,** and what happens to films already made if it ends.
+
+## The credit
+
+CMU hasn't seen this wording. If the letter gives its own, that replaces it.
+
+- **Each model,** in Backstage and in the credits of every film that uses it: "<model> by <maker>, <year>, from Alice 3, Carnegie Mellon University, changed for StoryStage", without a maker or year that Alice's file doesn't give (decision 0095).
+- **Once for the whole,** on the About screen: "The models from Alice 3 are by the Alice Project at Carnegie Mellon University (alice.org), and are used with permission. StoryStage isn't part of the Alice Project, or endorsed by it." A film's credits don't need this unless the letter asks for it.
+
+The models aren't under the Apache License or any open licence. This permission is to StoryStage, and nobody else gets one from it.
+
+## Where the original is kept
+
+There's no written original yet. The owner will keep the letter.
