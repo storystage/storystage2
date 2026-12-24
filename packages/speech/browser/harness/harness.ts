@@ -19,7 +19,7 @@ import { downloadKokoro, kokoroToDownload } from '../../src/speak-line/kokoro-fi
 import { LineCache, lineSeconds } from '../../src/speak-line/lines.ts';
 import { castVoices, switchAccent, voiceFor } from '../../src/speak-line/presets.ts';
 import { WhisperCore, type WhisperModule } from '../../src/whisper-core.ts';
-import { whisperRecogniser } from '../../src/worker-recogniser.ts';
+import { APP_HEARING, whisperRecogniser } from '../../src/worker-recogniser.ts';
 
 const params = new URLSearchParams(location.search);
 const out = document.getElementById('out')!;
@@ -65,8 +65,10 @@ async function clip() {
   const speech = { load: async () => model.slice(0) } as unknown as SpeechModels;
   const dictation = createDictation(speech, {
     microphone,
+    // As the apps hear (APP_HEARING), so CI dictates with what ships.
     recogniser: whisperRecogniser({
       script,
+      ...APP_HEARING,
       ...(threads ? { threads } : {}),
       onLog: (line) => stage(`worker: ${line}`),
     }),

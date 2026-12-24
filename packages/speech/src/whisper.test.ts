@@ -10,7 +10,7 @@ import {
   type WhisperModule,
 } from './whisper-core.ts';
 import type { FromWhisper, ToWhisper } from './whisper-protocol.ts';
-import { whisperRecogniser, type WorkerLike } from './worker-recogniser.ts';
+import { APP_HEARING, whisperRecogniser, type WorkerLike } from './worker-recogniser.ts';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -191,11 +191,26 @@ describe('whisperRecogniser (spec 06, sections 1.2, 1.8)', () => {
       threads: 2,
     });
     expect(sent[0]!.transfer).toHaveLength(1);
-    // The apps never size whisper's window; only the device page's trials ask.
+    // Asked for nothing, it sends nothing: the apps ask with APP_HEARING.
     expect(sent[0]!.message).not.toHaveProperty('fitWindow');
     const audio = new Float32Array(8);
     expect(await recogniser.transcribe(audio, 48_000)).toBe('Hello there.');
     expect(sent[1]!.transfer).toEqual([audio.buffer]);
+  });
+
+  it("asks the worker for the apps' hearing: a window sized to the take, at least 10 s", async () => {
+    const sent: { message: unknown }[] = [];
+    const { worker } = fakeWorker((message, post) => {
+      sent.push({ message });
+      if ((message as { type: string }).type === 'load') post({ type: 'ready' });
+    });
+    await whisperRecogniser({ script: 's', makeWorker: () => worker, ...APP_HEARING })(
+      new ArrayBuffer(1),
+    );
+    expect(APP_HEARING).toEqual({ fitWindow: true, windowFloor: 10 });
+    expect(sent[0]!.message).toMatchObject({ type: 'load', fitWindow: true, windowFloor: 10 });
+    // whisper's fallback stays on: without it a 9 s take looped (#1241).
+    expect(sent[0]!.message).not.toHaveProperty('fallback');
   });
 
   it('says the model failed when the worker could not load it', async () => {
