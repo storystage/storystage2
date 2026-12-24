@@ -12,16 +12,16 @@
  * The owner's run (23 Dec 2026, the apps' build, a 3.7 s clip) took 15.4 s for the first take and
  * 5.9 s for the next, nearly all in whisper's encoder. S1's PC run of the trial builds (#1216)
  * found only a window sized to the take made a clear difference, and the window trial (#1231)
- * found windows under 10 s can run away. So the page offers the apps' build and the one the apps
- * would get (`scripts/build-whisper.sh`, WHISPER_AUDIO_CTX=1: the same single file, which can size
- * whisper's window and turn off its temperature fallback), with whisper's 30 s window, a window
- * sized to the take but never under 10 s (the owner's choice, 24 Dec 2026), and that without
- * whisper's temperature fallback. The apps change only once the owner's Chromebook confirms it.
+ * found windows under 10 s can run away. The owner chose a window sized to the take but never
+ * under 10 s (24 Dec 2026), the Chromebook confirmed it on this page, and the apps have heard that
+ * way since #1251 and #1254: their whisper.js (`whisper-js-v1.9.5-audio-ctx`, built with
+ * WHISPER_AUDIO_CTX=1) can size its window. So the page hears as the apps do, and can still hear
+ * with whisper's 30 s window, or without its temperature fallback, to compare.
  */
 import { DictationError, type Recogniser } from '../../src/dictation.ts';
 import { browserMicrophone, defaultMicrophoneBrowser } from '../../src/microphone.ts';
 import { toMono } from '../../src/resample.ts';
-import { whisperRecogniser } from '../../src/worker-recogniser.ts';
+import { APP_HEARING, whisperRecogniser } from '../../src/worker-recogniser.ts';
 import { timedTake, wipe } from './take.ts';
 
 const here = (path: string) => new URL(path, location.href).href;
@@ -30,29 +30,22 @@ const CLIPS = {
   short: here('../1.3-whisper/clips/request.wav'),
   long: here('../1.3-whisper/clips/jfk.wav'),
 };
-/** The apps' published build, and the trial builds the site builds beside it. */
+/** The apps' published build, as pinned. */
 const BUILDS = {
   apps: {
-    label: "The apps' build (its WebAssembly inside whisper.js)",
+    label: "The apps' build (its WebAssembly inside whisper.js; it can size whisper's window)",
     script: here('whisper.js'),
-  },
-  sized: {
-    label: "Trial: the apps' build, able to size whisper's window",
-    script: here('builds/sized/whisper.js'),
   },
 } as const;
 type Build = keyof typeof BUILDS;
 
-/** How whisper hears each take: its own window, or one sized to the take (the trial build). */
+/** How whisper hears each take: as the apps do, first, or as they did before, or a trial. */
 const WINDOWS = {
-  full: { label: "whisper's 30 s (as the apps)", hearing: {} },
-  floor10: {
-    label: 'sized to the take, at least 10 s (trial build)',
-    hearing: { fitWindow: true, windowFloor: 10 },
-  },
+  floor10: { label: 'sized to the take, at least 10 s (as the apps)', hearing: APP_HEARING },
+  full: { label: "whisper's 30 s (as the apps before 24 Dec)", hearing: {} },
   noFallback: {
-    label: "sized, at least 10 s, without whisper's fallback (trial build)",
-    hearing: { fitWindow: true, windowFloor: 10, fallback: false },
+    label: "sized, at least 10 s, without whisper's fallback (a trial; it can loop)",
+    hearing: { ...APP_HEARING, fallback: false },
   },
 } as const;
 type Window = keyof typeof WINDOWS;
@@ -65,7 +58,7 @@ interface Take {
   n: number;
   what: string;
   build: Build;
-  /** How whisper heard it: its 30 s window, or one sized to the take (the trial build only). */
+  /** How whisper heard it: as the apps do, its 30 s window, or without its fallback. */
   window: Window;
   /** whisper's temperature fallbacks in this take: each one decodes again, hotter. */
   fallbacks: number | null;
@@ -398,13 +391,14 @@ action('three', async () => {
   for (let i = 0; i < 3; i++) await clip('short', `short test clip, run ${i + 1} of 3`);
 });
 /**
- * The apps now, and what they would get, each from a fresh worker: the short clip three times,
- * then the long one (11 s, where the 10 s floor makes no difference) three times. Without
- * whisper's fallback is left out: in the CI trial (#1241) a 9 s take looped for 8.7 s without it.
+ * The apps as they hear now, then as they heard before 24 Dec, each from a fresh worker: the short
+ * clip three times, then the long one (11 s) three times. The apps' way runs first, so its first
+ * take is the one a learner waits for. Without whisper's fallback is left out: in the CI trial
+ * (#1241) a 9 s take looped for 8.7 s without it.
  */
 const TRIAL: readonly { build: Build; window: Window }[] = [
+  { build: 'apps', window: 'floor10' },
   { build: 'apps', window: 'full' },
-  { build: 'sized', window: 'floor10' },
 ];
 action('trial', async () => {
   for (const [i, { build, window: heardIn }] of TRIAL.entries()) {
