@@ -203,6 +203,29 @@ describe('Open an Alice world (spec 19)', () => {
     );
   });
 
+  // A film's own models can only be told from the class's when the class's can be read.
+  it.each([
+    ['offers', true],
+    ['doesn’t offer, when the class’s models can’t be read,', false],
+  ])('%s to change where the film’s models came from', async (_, readable) => {
+    const { store } = await inStudio(aliceWorker(await withRocket()));
+    const { list } = store;
+    vi.spyOn(store, 'list').mockImplementation(async (path) => {
+      if (!readable && path[0] === 'backstage') throw new Error('unreadable');
+      return list(path);
+    });
+    await pick('moon walk.a3w', 'a world');
+    const asks = await screen.findByRole('dialog', { name: 'Where did this come from?' });
+    await userEvent.click(within(asks).getByRole('radio', { name: /Made it myself/ }));
+    await userEvent.click(within(asks).getByRole('button', { name: 'Open the film' }));
+    const report = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
+    await userEvent.click(within(report).getByRole('button', { name: 'Start working' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Film: Moon walk · Sam' }));
+    await screen.findByRole('menuitem', { name: 'Open an Alice world…' });
+    const item = screen.queryByRole('menuitem', { name: 'Where the models came from…' });
+    expect(item !== null).toBe(readable);
+  });
+
   it('opens nothing when the questions are cancelled', async () => {
     const { folder } = await inStudio(aliceWorker(await withRocket()));
     await pick('moon walk.a3w', 'a world');

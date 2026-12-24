@@ -370,13 +370,14 @@ export function App({
   const saving = useSaving(studio.production, studio.inTask ? null : film, studio.readOnly, pack);
   const storageKept = useStorageKept(host);
   const p = studio.production;
-  // The film's own models, for **Where the models came from…**: all but the class's.
+  // The film's own models, for **Where the models came from…**: all but the class's, and none
+  // while the class's can't be read.
   const hasModels = p.manifest.models.length > 0;
   const [classIds, setClassIds] = useState<ReadonlySet<string> | null>(null);
   useEffect(() => {
     if (!hasModels) return;
     let live = true;
-    void usedModelIds(host).then((ids) => live && setClassIds(new Set(ids)));
+    void usedModelIds(host).then((ids) => live && setClassIds(ids && new Set(ids)));
     return () => {
       live = false;
     };
@@ -617,7 +618,7 @@ export function App({
       const [models, taken] = await Promise.all([aliceModels(), usedModelIds(host)]);
       if (stopped) return;
       const result = await importAliceInWorker(start, bytes, file.name, models, {
-        taken,
+        taken: taken ?? [],
         onModel: (n, total) => !stopped && show({ n, total }),
       });
       if (stopped) return;
