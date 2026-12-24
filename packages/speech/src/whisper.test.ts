@@ -110,6 +110,9 @@ describe('WhisperCore (spec 06, section 1.2)', () => {
 
   it('sizes a window from the samples at 16 kHz', () => {
     expect(windowFor(0)).toBe(100);
+    // A floor keeps a one-word take's window from being the shortest.
+    expect(windowFor(WHISPER_RATE, 5)).toBe(250);
+    expect(windowFor(WHISPER_RATE * 8, 5)).toBe(500);
     expect(windowFor(WHISPER_RATE * 3.7)).toBe(285);
     expect(windowFor(WHISPER_RATE * 28)).toBe(FULL_WINDOW);
   });
