@@ -47,7 +47,8 @@ bases:
   native AR: S1's estimate (13 Dec 2026) for decision 0092, a native ARCore plugin on Android as well as the ARKit plugin on iPad, from the size of the apps' other native plugins; not yet checked against anything built.
   trails plan: The owner's planning chat in Claude, 13 Dec 2026 (decisions 0087 to 0091), estimates in weeks for one lane; not yet checked against anything built.
   Play asset pack: S1's estimate (25 Nov 2026) for decision 0062's update of 23 Nov, before S8 has checked that Tauri can build a Play asset pack.
-  Alice exports: S1's estimate (24 Dec 2026) for decision 0095 (9.4), a Tweedle reader onto WP9b's mapping, the world's glTF models through WP3i's checks, and the refusal of Sims 2 models; WP9a and WP9b took three days together, but Tweedle has no reader to follow and the models are new. S6 and S4 are to confirm it.
+  Alice exports: S1's estimate (24 Dec 2026) for decision 0095 (9.4), a Tweedle reader onto WP9b's mapping and the world's glTF models and sounds through WP3i's checks. Half a week, not the first 1.5, from S6 (a day), S4 (a day) and S5 (an hour once theirs are merged), all on 24 Dec.
+  Sims 2 swaps: S1's estimate (24 Dec 2026) for the change to decision 0095 (9.5, 3.13), a table the owner has approved applied in both importers, half a week with its review; and S4's models, about a day for the first 35 once the owner has downloaded the files, and the rest of a week for the 42 the owner added. S4 and S6 are to confirm it.
   textbook: S1's estimate (21 Dec 2026) for the owner's request of 21 Dec (16.11), covering D's brief from the two Alice 3 textbooks' contents pages, the owner's answers, an outline and one sample chapter, from how long the teacher guide and pack took; the full book is estimated once the outline is agreed.
 
 items:
@@ -356,6 +357,14 @@ items:
     basis: first plan
     after: [WP3c, WP10s, WP8]
     started: 2026-11-08
+  - id: WP3s
+    label: Models for the objects Alice took from The Sims 2 (3.13)
+    lane: Backstage
+    who: C+U
+    weeks: 1
+    basis: Sims 2 swaps
+    after: [WP3c]
+    started: 2026-12-24
   - id: WP11a
     label: MP4 encoder module (11.3, 11.5)
     lane: Screening room
@@ -422,10 +431,17 @@ items:
     label: Open Alice Player exports, .a3w, with their models (9.4)
     lane: Productions
     who: C
-    weeks: 1.5
+    weeks: 0.5
     basis: Alice exports
     after: [WP9b, WP3i]
     started: 2026-12-24
+  - id: WP9d
+    label: Sims 2 objects become Backstage's closest models (9.5)
+    lane: Productions
+    who: C
+    weeks: 0.5
+    basis: Sims 2 swaps
+    after: [WP9c]
   - id: WP4b
     label: Story API procedures, new blocks, shot types (4.3, 4.4, 4.10)
     lane: Language

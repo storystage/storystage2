@@ -182,7 +182,7 @@ The same dependencies, scheduled with a cap on parallel Claude Code sessions. Ow
 | 8 | week 21 | week 29 |
 | 6 | week 27.5 | week 33.5 |
 | 5 | week 31.5 | week 39 |
-| 4 | week 40 | week 46 |
+| 4 | week 39.5 | week 45.5 |
 
 <!-- /schedule:lanes -->
 
@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 24 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 57 of 95 items finished and 19 more started:
+**As of 24 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 57 of 97 items finished and 20 more started:
 
 - **Release candidate:** week 10 (28 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -279,6 +279,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP24a | Teacher journey, Prompter access model, relay spike (24.1–24.3) | Apps | WP1g, WP15a, WP8f | 2 | wk 6 (30 Nov 2026) | 5.5 | started 8 Nov; ends about 28 Dec |
 | WP10a | Storyboard: script, arcs, cards, frame canvas, PDF | Interface | WP8f, WP12b, WP10s | 4 | wk 6 (30 Nov 2026) | 4.5 | 1.3 (7–15 Nov) |
 | WP15c | The Android app as a Play app bundle, with the Backstage in an install-time pack (15.8) | Apps | WP15a, WP3c | 1.5 | wk 7.5 (10 Dec 2026) | 9.5 | 0.6 (25–28 Nov) |
+| WP3s | Models for the objects Alice took from The Sims 2 (3.13) | Backstage | WP3c | 1 | wk 7.5 (10 Dec 2026) | 16 | started 24 Dec; ends about 1 Jan |
 | WP4b | Story API procedures, new blocks, shot types (4.3, 4.4, 4.10) | Language | WP4a, WP5a | 3 | wk 7.5 (10 Dec 2026) | **0 (critical)** | 1.3 (7–15 Nov) |
 | WP9b | Map Alice worlds onto the AST (9.2, 9.3) | Productions | WP9a, WP2, WP4a, WP3c | 2 | wk 7.5 (10 Dec 2026) | 7 | 0.3 (8–9 Nov) |
 | WP13b | Prompter core: transport, context, AST tools, modes, plan before change, wizard | Prompter and speech | WP13a, WP2, WP4a, WP15k | 4.5 | wk 7.5 (10 Dec 2026) | 1.5 | 2 (8–21 Nov) |
@@ -305,11 +306,12 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP7p | Parameters and a character's own moves (7.14) | Interface | WP7, WP7c, WP6 | 1 | wk 14.5 (29 Jan 2027) | 3 | 0.3 (21–22 Nov) |
 | WP7s | Sound in the studio: the Sound view, the trim dialog, choosing a sound (7.17) | Interface | WP11s, WP7, WP7c | 2 | wk 14.5 (29 Jan 2027) | 2 | 1.3 (21–29 Nov) |
 | WP7v | Copy and paste of blocks (7.15) | Interface | WP7, WP7c | 0.5 | wk 14.5 (29 Jan 2027) | 3.5 | 0.3 (21–22 Nov) |
-| WP9c | Open Alice Player exports, .a3w, with their models (9.4) | Productions | WP9b, WP3i | 1.5 | wk 14.5 (29 Jan 2027) | 8.5 | started 24 Dec; ends about 4 Jan |
+| WP9c | Open Alice Player exports, .a3w, with their models (9.4) | Productions | WP9b, WP3i | 0.5 | wk 14.5 (29 Jan 2027) | 9 | started 24 Dec; ends about 28 Dec |
 | WP13c | Prompter panel, storyboard tools, story coach, live eval | Prompter and speech | WP13b, WP10a, WP7 | 2 | wk 14.5 (29 Jan 2027) | **0 (critical)** | 2.9 (17 Nov–6 Dec) |
 | WP11m | Sound: three tracks, playing, and the export's mix (11.7) | Screening room | WP11s, WP11b, WP6 | 2 | wk 14.5 (29 Jan 2027) | 2 | started 27 Nov; ends about 28 Dec |
 | WP5d | Drag posing: hand and foot handles, by inverse kinematics (5.9) | Stage | WP4c | 1 | wk 14.5 (29 Jan 2027) | 2.5 | 0.1 (26 Nov) |
 | WP7t | Editor switch, parity tests, study build (7.11–7.13) | Tile editor | WP7, WP7c | 1.5 | wk 14.5 (29 Jan 2027) | 0.5 | 0.1 (17 Nov) |
+| WP9d | Sims 2 objects become Backstage's closest models (9.5) | Productions | WP9c | 0.5 | wk 15 (1 Feb 2027) | 9 | forecast: 28 Dec to 1 Jan |
 | WP7d | The Pose panel's drag (7.16) | Interface | WP5d, WP7 | 0.5 | wk 15.5 (4 Feb 2027) | 2.5 | 0.1 (26 Nov) |
 | WP18b | Milestone gate tests and device runs (18.2, 18.3) | Foundations | WP7, WP7t, WP8, WP9b, WP10b, WP11b, WP13c, WP14b, WP4c, WP5b, WP15k, WP15w, WP15b, WP24b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | started 12 Nov; ends about 28 Dec |
 | WP11c | Automatic check against the storyboard (11.6) | Screening room | WP10b, WP11b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | 1.9 (10–22 Nov) |
@@ -357,6 +359,7 @@ gantt
     WP3b Model pipelines - Alice converter, MakeHuman, Kenney, museum :WP3b, 2026-10-29, 28d
     WP3d Storybook cast, from open models - nothing commissioned :WP3d, 2026-11-23, 70d
     WP3c Manifest, budgets, lazy loading :WP3c, 2026-11-26, 14d
+    WP3s Models for the objects Alice took from The Sims 2 :WP3s, 2026-12-10, 7d
     WP11s Sound - the Backstage shelf and importing sound files :WP11s, 2027-01-07, 14d
     WP3i Import into Backstage, in-app sketches, licence capture :WP3i, 2027-01-07, 21d
     section Curriculum and legal
@@ -422,7 +425,8 @@ gantt
     WP8f Production format spec and data model :WP8f, 2026-11-20, 10d
     WP9b Map Alice worlds onto the AST :WP9b, 2026-12-10, 14d
     WP8 Scenes, running order, save and open :WP8, 2026-12-18, 21d
-    WP9c Open Alice Player exports, .a3w, with their models :WP9c, 2027-01-29, 10d
+    WP9c Open Alice Player exports, .a3w, with their models :WP9c, 2027-01-29, 4d
+    WP9d Sims 2 objects become Backstage's closest models :WP9d, 2027-02-01, 4d
     section Screening room
     WP11a MP4 encoder module :WP11a, 2026-11-20, 14d
     WP11b Screening room - rough cut, compare, titles, credits, captions :WP11b, 2027-01-07, 21d
@@ -551,7 +555,7 @@ Each WP lists its objective, dependencies, tasks (C or U), deliverables and the 
 **Objective:** Backstage, a glTF model library in four sections (Cast, Props, Set, Backdrops) with named joints, every asset licence-checked, that the Story API, the sketch library and the Prompter can rely on. It replaces the Sims 2 cast's job (diverse everyday people) and adds culturally recognisable characters.
 **Depends on:** WP0 and 3.1/3.3 for the pipelines (3.2, 3.5, 3.7), which can start before the spikes finish; WP1.2 (go) for the budgets (3.9); WP17.1 and WP17.7 (licence answers) only before *shipping* Alice models or any Sims content, not before converting them for testing.
 <!-- schedule:wp3 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP3a needs nothing first; WP3b after WP0, WP3a; WP3d after WP16a, WP17a; WP3c after WP1, WP3b; WP3i after WP3c, WP10s, WP8.
+**Schedule items** (`tools/plan/schedule.yaml`): WP3a needs nothing first; WP3b after WP0, WP3a; WP3d after WP16a, WP17a; WP3c after WP1, WP3b; WP3i after WP3c, WP10s, WP8; WP3s after WP3c.
 <!-- /schedule:wp3 -->
 
 **Backstage's sections:**
@@ -624,6 +628,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
     Licensing and credits become part of what learners learn, as they are in industry. (C; U decides the default for `backstage.search`)
 - [x] 3.10 **Sections:** assign every model a home section (rules in the table above), with the owner reviewing borderline items (the owner approved the placements so far on 12 Nov 2026: the big museum vehicles in Set, ordinary vehicles and small boats in Props). Each section has its own browse view (by class, theme and source) and its own thumbnail style. (C; U reviews) Done 17 Nov 2026: every model placed and approved (nothing but Cast added since 12 Nov); each section's thumbnail view is its own (the owner's choice of 17 Nov: Cast front on, Props and Set from three-quarters and above; spec 17 section 7a). The browse views by class, theme and source are S5's Backstage rail. Checked again 30 Nov 2026 for the 392 models added since 12 Nov: the owner moved 18 borderline ones (the log boat to Props; big rocks, rooted plants and two life-size busts to Set; Poly Haven's rat to Cast), shipped in backstage-assets#46.
+- [ ] 3.13 **Models for the objects Alice took from The Sims 2** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md)): Backstage's own, for the 30 with nothing close (helicopter, bath, fireplace, easel and others), a dining chair, an armchair and three toddlers, then 42 closer matches (saloon car, taxi, sailing boat, double bed, willow and others). CC0 or CC BY, with nothing from The Sims 2 used, even as a reference. The owner agrees each download and picks from contact sheets. The added size is given for decision 0062. (C; U chooses)
 
 **Done when:** every shipped model loads in Babylon.js with its mapped joints, `backstage.json` validates with a section, a licence and a credit for every item, and the owner has signed off the licence audit and the first MakeHuman set; and on a 4 GB Chromebook a 50 MB, 4K-textured glTF character imports in under a minute, fits the budget, animates with its mapped joints, appears in the Storyboard with its sketches, and its CC-BY credit appears in an exported film.
 
@@ -776,14 +781,15 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** open existing Alice worlds as one-scene productions, so Alice's lessons and teachers still have a route in.
 **Depends on:** WP0 and the threat model (0.9) for the reader (9.1); WP2, WP4.1–4.2 and WP3.4 for the mapping (9.2, 9.3).
 <!-- schedule:wp9 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP9a after WP0, WP0s; WP9b after WP9a, WP2, WP4a, WP3c; WP9c after WP9b, WP3i.
+**Schedule items** (`tools/plan/schedule.yaml`): WP9a after WP0, WP0s; WP9b after WP9a, WP2, WP4a, WP3c; WP9c after WP9b, WP3i; WP9d after WP9c.
 <!-- /schedule:wp9 -->
 - [x] 9.1 Read `.a3p` (zip, `programType.xml`, `type.xml`, `resources.xml`, `version.txt`; XML encoded UTF-8 before 3.7, UTF-16 from 3.7), with the same import hardening as 8.4. (C)
 - [x] 9.2 Map Alice types, fields, methods, statements and events onto the StoryStage 2 AST. Map Alice gallery fields onto the converted models in Backstage. Report anything that can't be mapped (for example Sims models) in plain words. (C)
 - [x] 9.3 Imported worlds are marked "imported", so the teacher's switch can relax the storyboard rule for them (WP10.8). (C)
-- [ ] 9.4 **Open Alice Player exports (`.a3w`)** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md)): read the Tweedle code and `manifest.json`, map them as 9.2 does, and bring in the world's own glTF models and sounds through the import's checks, with their licences and credits. A world with Sims 2 models is refused, with the owner's notice. S6 leads, with S4 for the models and S5 for the picker and report. The release candidate doesn't wait for it. (C)
+- [ ] 9.4 **Open Alice Player exports (`.a3w`)** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md)): read the Tweedle code and `manifest.json`, map them as 9.2 does, and bring in the world's own glTF models and sounds through the import's checks, with their licences and credits. Until 9.5, a world with Sims 2 models is refused, with the owner's notice. S6 leads, with S4 for the models and S5 for the picker and report. The release candidate doesn't wait for it. (C)
+- [ ] 9.5 **Sims 2 objects become Backstage's closest models** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md), point 3): from the owner's approved table, in `.a3w` and `.a3p` worlds alike, at the size they had in Alice, with a labelled stand-in where nothing is close. People go by age, sex and nearest skin tone. Electronic Arts' files are never unpacked, and the report names every swap. This replaces the refusal. S6 leads, with S5 for the report; new matches join the table as 3.13 delivers them. (C)
 
-**Done when:** Alice's 34 starter projects import with no errors, or with every gap reported. For 9.4: the same projects, exported from Alice as `.a3w`, import the same way with their models, and those with Sims 2 models are refused. (The owner dropped the TR1 evaluation worlds on 9 Nov 2026: no Alice copies of them exist, they are four small worlds the starters already cover, and the evaluation set is now StoryStage 2 productions in `docs/eval/productions/`.)
+**Done when:** Alice's 34 starter projects import with no errors, or with every gap reported. For 9.4: the same projects, exported from Alice as `.a3w`, import the same way with their models. For 9.5: the ten starters with Sims 2 models open too, with every swap in the report and nothing of Electronic Arts' in the film. (The owner dropped the TR1 evaluation worlds on 9 Nov 2026: no Alice copies of them exist, they are four small worlds the starters already cover, and the evaluation set is now StoryStage 2 productions in `docs/eval/productions/`.)
 
 ### WP10: Storyboard
 **Objective:** the first tab: plan the film, write the script and draw the frames.
