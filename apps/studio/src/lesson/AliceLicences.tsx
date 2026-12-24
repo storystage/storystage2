@@ -1,0 +1,143 @@
+/**
+ * **Where did these come from?** (decision 0095; `07-ux.md` section 9.3): the licence questions
+ * for the sounds and models an Alice file brought in, all in one dialog before its film opens. Each
+ * is a row that unfolds to the questions a sound's or a model's own import asks, one at a time.
+ * "Not sure about the rest" answers every row nobody has answered. Cancel opens nothing.
+ */
+import type { Production } from '@storystage/production';
+import { Button, Dialog, Icon } from '@storystage/ui';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Button as AriaButton } from 'react-aria-components';
+import {
+  LicenceProblems,
+  LicenceStep,
+  licenceWord,
+  NO_LICENCE,
+  type LicenceFields,
+} from '../sound/SoundLicence.tsx';
+import '../sound/sound.css';
+import { words } from '../strings.ts';
+import { withAnswers, type AliceAsk } from './aliceAsk.ts';
+
+export function AliceLicences({
+  production,
+  asks,
+  onDone,
+  onCancel,
+}: {
+  readonly production: Production;
+  /** What to ask about (`asksOf`): never empty, as a film with nothing to ask opens at once. */
+  readonly asks: readonly AliceAsk[];
+  /** The film with every answer in it. */
+  readonly onDone: (production: Production) => void;
+  readonly onCancel: () => void;
+}) {
+  const [fields, setFields] = useState<readonly LicenceFields[]>(() => asks.map(() => NO_LICENCE));
+  const [open, setOpen] = useState<number | null>(0);
+  const [missing, setMissing] = useState<{ at: number; problems: readonly string[] } | null>(null);
+  const rows = useRef<(HTMLButtonElement | null)[]>([]);
+  const list = useRef<HTMLUListElement>(null);
+  // The row that was open closes above this one, which would carry it out of sight.
+  useLayoutEffect(() => {
+    const item = open === null ? null : rows.current[open]?.closest('li');
+    if (!list.current || !item) return;
+    list.current.scrollTop +=
+      item.getBoundingClientRect().top - list.current.getBoundingClientRect().top;
+  }, [open, missing]);
+  const left = fields.filter((f) => f.choice === '').length;
+
+  const change = (at: number, next: LicenceFields) => {
+    setFields((all) => all.map((f, i) => (i === at ? next : f)));
+    setMissing(null);
+  };
+  const finish = () => {
+    const made = withAnswers(production, asks, fields);
+    if (made.ok) return onDone(made.production);
+    setMissing(made);
+    setOpen(made.at);
+    rows.current[made.at]?.focus({ preventScroll: true });
+  };
+
+  return (
+    <Dialog
+      isOpen
+      // Not by a stray click or Escape, which would lose every answer: Cancel does it.
+      isDismissable={false}
+      onOpenChange={(isOpen) => !isOpen && onCancel()}
+      title={words.t('alice.ask.title')}
+      icon="edit_note"
+      width={680}
+    >
+      <p className="al-summary">{words.t('alice.ask.intro')}</p>
+      <ul className="al-asks" ref={list}>
+        {asks.map((ask, at) => {
+          const value = fields[at] ?? NO_LICENCE;
+          const isOpen = open === at;
+          return (
+            <li key={`${ask.kind}-${ask.id}`}>
+              <h3 className="al-ask-head">
+                <AriaButton
+                  ref={(el) => {
+                    rows.current[at] = el;
+                  }}
+                  className="al-ask-row"
+                  aria-expanded={isOpen}
+                  onPress={() => setOpen(isOpen ? null : at)}
+                >
+                  <Icon name={ask.kind === 'sound' ? 'music_note' : 'view_in_ar'} />
+                  <span className="al-ask-name">
+                    <span className="al-what">{ask.name}</span>{' '}
+                    <span className="al-where">{words.t(`alice.ask.${ask.kind}`)}</span>
+                  </span>{' '}
+                  <span className="al-ask-answer">
+                    {value.choice === ''
+                      ? words.t('alice.ask.unanswered')
+                      : licenceWord(value.choice)}
+                  </span>
+                  <Icon name={isOpen ? 'expand_circle_up' : 'expand_circle_down'} />
+                </AriaButton>
+              </h3>
+              {isOpen && (
+                <div className="al-ask-body">
+                  {missing?.at === at && <LicenceProblems problems={missing.problems} />}
+                  {ask.maker && (
+                    <p className="al-summary">
+                      {words.t('alice.ask.saidMaker', { maker: ask.maker })}
+                    </p>
+                  )}
+                  <LicenceStep
+                    of={ask.kind}
+                    value={value}
+                    onChange={(next) => change(at, next)}
+                    {...(ask.maker ? { suggestedMaker: ask.maker } : {})}
+                  />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="sd-actions">
+        <Button variant="primary" icon="check" onPress={finish}>
+          {words.t('alice.ask.open')}
+        </Button>
+        {left > 0 && (
+          <Button
+            variant="secondary"
+            onPress={() => {
+              setFields((all) =>
+                all.map((f) => (f.choice === '' ? { ...f, choice: 'not-sure' } : f)),
+              );
+              setMissing(null);
+            }}
+          >
+            {words.t('alice.ask.rest')}
+          </Button>
+        )}
+        <Button variant="secondary" onPress={onCancel}>
+          {words.t('alice.ask.cancel')}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

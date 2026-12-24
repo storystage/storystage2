@@ -1,7 +1,8 @@
 /**
  * What came across from an Alice world (spec 19, section 7): after the import, a list grouped by
  * kind (models, set-up, blocks…) with the count of each, every gap with what it was in Alice,
- * where, and why. A world with no gaps says so in one line.
+ * where, and why. A world with no gaps says so in one line. An `.a3w` brings its models and sounds
+ * with it (decision 0095), so what came in is listed too, after the gaps.
  */
 import type { GapKind, ImportReport } from '@storystage/a3p-import';
 import { Button, Dialog } from '@storystage/ui';
@@ -13,10 +14,16 @@ const KINDS: readonly GapKind[] = ['model', 'setUp', 'class', 'block', 'value', 
 export function AliceReport({
   title,
   report,
+  models = [],
+  sounds = [],
   onClose,
 }: {
   title: string;
   report: ImportReport;
+  /** The names of the models that came in with the world. */
+  models?: readonly string[];
+  /** The names of its sounds that came in. */
+  sounds?: readonly string[];
   onClose: () => void;
 }) {
   const kinds = KINDS.filter((k) => report.counts[k] > 0);
@@ -54,6 +61,8 @@ export function AliceReport({
             ))}
           </>
         )}
+        <CameIn heading="alice.came.models" id="al-came-models" names={models} />
+        <CameIn heading="alice.came.sounds" id="al-came-sounds" names={sounds} />
         <div className="al-actions">
           <Button variant="primary" onPress={onClose}>
             {words.t('alice.close')}
@@ -61,5 +70,30 @@ export function AliceReport({
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** What came in with the world, by name: nothing at all when nothing did, as for an `.a3p`. */
+function CameIn({
+  heading,
+  id,
+  names,
+}: {
+  heading: 'alice.came.models' | 'alice.came.sounds';
+  id: string;
+  names: readonly string[];
+}) {
+  if (names.length === 0) return null;
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id} className="al-kind">
+        {words.t(heading, { count: String(names.length) })}
+      </h3>
+      <ul className="al-came">
+        {names.map((name, i) => (
+          <li key={i}>{name}</li>
+        ))}
+      </ul>
+    </section>
   );
 }

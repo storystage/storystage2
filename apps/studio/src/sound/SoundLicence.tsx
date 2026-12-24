@@ -95,11 +95,19 @@ export function licenceFor(
 /** "Not sure" and CC BY-NC keep a film in school (`mayDistribute`). */
 const STAYS_IN_SCHOOL: readonly LicenceChoice[] = ['not-sure', 'CC BY-NC'];
 
-/** The licence, its version for CC BY, the page and, where asked, who made it. */
+/**
+ * The licence, its version for CC BY, the page and, where asked, who made it. `of` words it for a
+ * model, as an Alice file can bring in (`AliceLicences`). `suggestedMaker` is a name the file gives:
+ * a button puts it in, never the dialog itself, as it's often a pupil's own.
+ */
 export function LicenceStep({
+  of = 'sound',
+  suggestedMaker,
   value,
   onChange,
 }: {
+  readonly of?: 'sound' | 'model';
+  readonly suggestedMaker?: string;
   readonly value: LicenceFields;
   readonly onChange: (next: LicenceFields) => void;
 }) {
@@ -134,7 +142,9 @@ export function LicenceStep({
       <TextField
         label={words.t('models.source')}
         description={
-          pageNeeded ? words.t('sound.licence.sourceHelp') : words.t('models.sourceOptional')
+          pageNeeded
+            ? words.t(of === 'sound' ? 'sound.licence.sourceHelp' : 'models.sourceHelp')
+            : words.t('models.sourceOptional')
         }
         value={value.source}
         onChange={(source) => set({ source })}
@@ -145,15 +155,26 @@ export function LicenceStep({
         <TextField
           label={words.t('models.maker')}
           description={
-            byLicence ? words.t('sound.licence.makerHelp') : words.t('models.makerOptional')
+            byLicence
+              ? words.t(of === 'sound' ? 'sound.licence.makerHelp' : 'models.makerHelp')
+              : words.t('models.makerOptional')
           }
           value={value.maker}
           onChange={(maker) => set({ maker })}
           maxLength={MAKER_MAX}
         />
       )}
+      {(byLicence || choice === 'CC0') && suggestedMaker && value.maker !== suggestedMaker && (
+        <div>
+          <Button variant="secondary" onPress={() => set({ maker: suggestedMaker })}>
+            {words.t('alice.ask.useMaker', { maker: suggestedMaker })}
+          </Button>
+        </div>
+      )}
       {choice !== '' && STAYS_IN_SCHOOL.includes(choice) && (
-        <NeutralNote>{words.t('sound.licence.inSchool')}</NeutralNote>
+        <NeutralNote>
+          {words.t(of === 'sound' ? 'sound.licence.inSchool' : 'models.licence.inSchool')}
+        </NeutralNote>
       )}
     </>
   );

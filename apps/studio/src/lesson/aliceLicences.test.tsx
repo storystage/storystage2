@@ -1,0 +1,152 @@
+import type { BackstageItem } from '@storystage/backstage';
+import { exampleProduction, type Production } from '@storystage/production';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { RAIN } from '../sound/testing.ts';
+import { AliceLicences } from './AliceLicences.tsx';
+import { AliceReport } from './AliceReport.tsx';
+import { asksOf, type AliceModelIn } from './aliceAsk.ts';
+
+// The licence questions for what an Alice file brought in (decision 0095), and the report's lists.
+
+const ROCKET = 'class/Prop/rocket';
+const CAT = 'class/Quadruped/cat';
+
+const item = (id: string, displayName: string, licence: string) =>
+  ({
+    id,
+    displayName,
+    licence,
+    credit: `${displayName}, source not checked`,
+    origin: 'imported',
+  }) as unknown as BackstageItem;
+
+/** A film as the import leaves it: a learner's own model, a gallery model and a sound. */
+function world(): Production {
+  const p = exampleProduction();
+  return {
+    ...p,
+    manifest: {
+      ...p.manifest,
+      models: [
+        { folder: 'm-0', item: item(ROCKET, 'Rocket', 'not-sure') },
+        { folder: 'm-1', item: item(CAT, 'Cat', 'alice-gallery') },
+      ],
+      sounds: [RAIN],
+    },
+  };
+}
+const CAME: readonly AliceModelIn[] = [
+  { id: ROCKET, name: 'Rocket', origin: 'own', maker: 'Pip' },
+  { id: CAT, name: 'Cat', origin: 'gallery' },
+];
+
+function ask() {
+  const onDone = vi.fn<(p: Production) => void>();
+  const onCancel = vi.fn();
+  const p = world();
+  render(
+    <AliceLicences production={p} asks={asksOf(p, CAME)} onDone={onDone} onCancel={onCancel} />,
+  );
+  return { onDone, onCancel, dialog: screen.getByRole('dialog') };
+}
+const row = (name: RegExp) => screen.getByRole('button', { name });
+const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const film = (onDone: ReturnType<typeof ask>['onDone']) => onDone.mock.calls[0]![0].manifest;
+
+describe('Where did these come from? (decision 0095)', () => {
+  it('asks about the learner’s own models and the sounds, never a gallery model', () => {
+    ask();
+    expect(row(/^Rocket Model Not answered yet$/).getAttribute('aria-expanded')).toBe('true');
+    expect(row(/^Rain Sound Not answered yet$/).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('Cat')).toBeNull();
+  });
+
+  it('answers everything left with one press, and keeps what was answered', async () => {
+    const { onDone } = ask();
+    await userEvent.click(screen.getByRole('radio', { name: /Made it myself/ }));
+    await press('Not sure about the rest');
+    expect(row(/^Rocket Model Made it myself$/)).toBeTruthy();
+    expect(row(/^Rain Sound Not sure$/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Not sure about the rest' })).toBeNull();
+    await press('Open the film');
+    expect(film(onDone).models.map((m) => m.item.licence)).toEqual(['own-work', 'alice-gallery']);
+    expect(film(onDone).sounds!.map((s) => s.licence)).toEqual(['not-sure']);
+  });
+
+  it('opens the first one that still needs something, says what, and focuses it', async () => {
+    const { onDone } = ask();
+    await userEvent.click(screen.getByRole('radio', { name: /Made it myself/ }));
+    await press('Open the film');
+    expect(onDone).not.toHaveBeenCalled();
+    const rain = row(/^Rain Sound/);
+    expect(rain.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(rain);
+    expect(screen.getByRole('alert').textContent).toBe('Choose where the sound came from.');
+    // CC0 without its page: the sound's own words for what's missing.
+    await userEvent.click(screen.getByRole('radio', { name: /CC0/ }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await press('Open the film');
+    expect(screen.getByRole('alert').textContent).toContain('the sound');
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /Where is it from/ }),
+      'https://example.org/rain',
+    );
+    await press('Open the film');
+    expect(film(onDone).sounds![0]).toMatchObject({
+      licence: 'CC0-1.0',
+      source: { url: 'https://example.org/rain' },
+    });
+  });
+
+  it('shows who Alice says made a model, and puts the name in only when pressed', async () => {
+    const { onDone } = ask();
+    expect(screen.getByText('Alice says it was made by Pip.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('radio', { name: /^CC BY Free/ }));
+    const maker = screen.getByRole<HTMLInputElement>('textbox', { name: /Who made it/ });
+    expect(maker.value).toBe('');
+    await press('Use the name Pip');
+    expect(maker.value).toBe('Pip');
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /Where is it from/ }),
+      'https://example.org/rocket',
+    );
+    await press('Not sure about the rest');
+    await press('Open the film');
+    expect(film(onDone).models[0]!.item.credit).toContain('Rocket by Pip, CC BY 4.0');
+  });
+
+  it('isn’t closed by Escape, which would lose the answers; Cancel closes it', async () => {
+    const { onCancel, dialog } = ask();
+    await userEvent.keyboard('{Escape}');
+    expect(onCancel).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the report’s lists of what came in (decision 0095)', () => {
+  const counts = { model: 0, setUp: 0, class: 0, block: 0, value: 0, event: 0, unknown: 0 };
+  it('names each model and sound, and says nothing when there are none', () => {
+    const report = { gaps: [], counts };
+    const { rerender } = render(
+      <AliceReport
+        title="Moon walk"
+        report={report}
+        models={['Rocket', 'Cat']}
+        sounds={['Rain']}
+        onClose={() => {}}
+      />,
+    );
+    const models = screen.getByRole('region', { name: 'Models that came in (2)' });
+    expect(
+      within(models)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Rocket', 'Cat']);
+    expect(screen.getByRole('region', { name: 'Sounds that came in (1)' })).toBeTruthy();
+    rerender(<AliceReport title="Moon walk" report={report} onClose={() => {}} />);
+    expect(screen.queryByText(/came in/)).toBeNull();
+  });
+});
