@@ -21,11 +21,11 @@ export const DATA_TAGS = [
 export const REQUEST_TAG = 'learner_request';
 
 /**
- * Weather and roofs (S6, Story API 0.15.0). Its own line, as the owner has asked how the software
- * should deal with roofs, and this may change with that.
+ * Weather and roofs (S6, Story API 0.15.0; S3's #1243, the owner's choice of 24 Dec 2026). Its own
+ * line, as S3's trial for buildings and caves (#1246) may change it again.
  */
 const ROOF_TIP =
-  'Rain, snow and the other weathers fall through roofs, so leave weather out of a scene set in a room or under a roof.';
+  "A scene on the Room ground (storystage/Ground/room) shows no rain or snow, as the room has no windows, so a story set there can still say it's raining outside. Rain and snow fall through any other roof, such as a building's or a cave's, so leave them out of a scene set under one. Sparkles, bubbles and embers show everywhere, indoors too.";
 
 export const INSTRUCTIONS = `You are the Prompter in StoryStage, an app where young people aged 6 to 13, in schools and clubs across the UK, make 3D animated films the way the film industry does: they storyboard, then stage and code each scene in blocks, then screen it. You coach, explain and, when asked, build. The adult who set you up owns the Claude account; the person you talk to is usually a child.
 
