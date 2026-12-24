@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import lock from '../../../../backstage.lock.json' with { type: 'json' };
 import type { BackstageManifest } from '@storystage/backstage';
 import { effectsFilm, filmItems } from './film.ts';
@@ -14,11 +15,21 @@ import { effectsFilm, filmItems } from './film.ts';
 const folder = process.argv[2];
 if (!folder) throw new Error('Give the folder to put the models in.');
 
+/** Tried three times: one dropped connection would stop the whole site publishing (S1's review). */
+const TRIES = 3;
 const fetched = async (path: string): Promise<Buffer> => {
   const url = `https://raw.githubusercontent.com/${lock.repository}/${lock.commit}/${path}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  return Buffer.from(await res.arrayBuffer());
+  for (let tried = 1; ; tried++) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    } catch (e) {
+      if (tried === TRIES) throw new Error(`${url}, tried ${TRIES} times`, { cause: e });
+      console.log(`${path}: trying again (${String(e)})`);
+      await setTimeout(2000 * tried);
+    }
+  }
 };
 const save = (path: string, bytes: Buffer) => {
   const to = resolve(folder, path);
