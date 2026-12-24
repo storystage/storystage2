@@ -23,8 +23,8 @@ export interface WhisperModule {
     translate: boolean,
   ): number;
   /**
-   * Only in builds made with WHISPER_AUDIO_CTX=1 (`scripts/build-whisper.sh`): the apps' since
-   * `whisper-js-v1.9.5-audio-ctx`, and the device page's trial build. whisper.cpp's `audio_ctx`, the window it hears in, in 20 ms steps; 0 is its whole 30 seconds.
+   * Only in builds made with WHISPER_AUDIO_CTX=1 (`scripts/build-whisper.sh`), as the apps' has been
+   * since `whisper-js-v1.9.5-audio-ctx` (24 Dec 2026). whisper.cpp's `audio_ctx`, the window it hears in, in 20 ms steps; 0 is its whole 30 seconds.
    */
   set_audio_ctx?(frames: number): void;
   /**
