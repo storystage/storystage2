@@ -10,11 +10,11 @@ import { fixture, IDS } from './fixture.ts';
 let editor: TileEditor | null = null;
 let element: HTMLElement | null = null;
 
-function setup() {
+function setup(options: ConstructorParameters<typeof TileEditor>[0] = {}) {
   const host = new TestHost(fixture(), { apply: (p, edits) => applyEdits(p, edits) });
   element = document.createElement('div');
   document.body.append(element);
-  editor = new TileEditor();
+  editor = new TileEditor(options);
   act(() => editor!.mount(element!, host, { method: IDS.main, selection: [], focus: null }));
   return { host, user: userEvent.setup() };
 }
@@ -63,6 +63,18 @@ describe('a question dragged where it can go (the owner’s choice of 30 Nov)', 
     expect(pill(`${IDS.say}/args/text`).classList).not.toContain('tl-drop-fits');
     fireEvent.pointerUp(window);
     expect(marked()).toEqual([]);
+  });
+
+  // The object a block is on is a place only where it has a menu (24 Dec 2026).
+  it('a joint marks the object of a block a joint can do', async () => {
+    const { user } = setup({
+      jointsOf: (f) => (f === IDS.cat ? [{ id: 'head', words: 'head' }] : []),
+    });
+    await questions(user);
+    await pickUp('cat’s ???');
+    expect(marked()).toContain(`${IDS.turn}/target/`);
+    expect(pill(`${IDS.move}/target/`)).toBeNull();
+    fireEvent.pointerCancel(window);
   });
 
   it('a true-or-false question marks the if’s condition', async () => {
