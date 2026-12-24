@@ -48,8 +48,7 @@ export function licenceRecord(
 }
 
 /** Why a gallery model of Alice's is a stand-in, while `ALICE_GALLERY_CLEARED` is false. */
-export const ALICE_NOT_CLEARED =
-  "StoryStage isn't allowed to use Alice's models at the moment.";
+export const ALICE_NOT_CLEARED = "StoryStage isn't allowed to use Alice's models at the moment.";
 
 /**
  * An imported model's record with the licence somebody has now given it, for one that came in as
