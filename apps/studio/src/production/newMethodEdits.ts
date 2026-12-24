@@ -26,6 +26,7 @@ import {
   type CharacterModel,
   type ParameterProblem,
 } from '@storystage/story-api/editing';
+import { classChain } from './characters.ts';
 
 /** What a new function can give back, with the value its first `return` starts with. */
 export const GIVES = ['Number', 'WholeNumber', 'Text', 'Boolean'] as const;
@@ -49,10 +50,15 @@ function typeOf(program: Program, type: NodeId) {
   return program.types.find((t) => t.id === type);
 }
 
-/** The names a new method on `type` mustn't take: its methods' and fields'. */
+/**
+ * The names a new method on `type` mustn't take: its methods' and fields', and those of any class
+ * of the learner's it extends, as the editors would show two blocks of that name.
+ */
 function takenOn(program: Program, type: NodeId): string[] {
-  const decl = typeOf(program, type);
-  return decl ? [...decl.methods.map((m) => m.name), ...decl.fields.map((f) => f.name)] : [];
+  return classChain(program, type).flatMap((t) => [
+    ...t.methods.map((m) => m.name),
+    ...t.fields.map((f) => f.name),
+  ]);
 }
 
 /** A name not yet taken on `type`: `newProcedure`, then `newProcedure2`. */
