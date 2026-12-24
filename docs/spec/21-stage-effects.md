@@ -157,7 +157,8 @@ If 1.0 comes first (after the pilot), they're minor releases of it.
 
 - 1.12.0 (built): the scene's `shadows`.
 - 1.13.0 (built): 0.15.0's blocks.
-- 1.14.0 (built): the class `Light` and its blocks (0.16.0), and `light` in the set-up. Then one version for each later release in section 7.
+- 1.14.0 (built): the class `Light` and its blocks (0.16.0), and `light` in the set-up.
+- 1.15.0 (built): 0.17.0's blocks. Then one version for each later release that adds blocks.
 - No film needs its contents changed.
 - A film with a `Light` can't be opened by an older build at all, because the build doesn't know the class. The owner accepted this on 23 Dec.
 
