@@ -573,7 +573,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
 | Source | Licence | What it gives | Notes |
 |---|---|---|---|
-| Alice's own models (about 340) | Alice 3 EULA; CMU to confirm (WP17.1) | Animals, props, scenery, some characters; the joint vocabulary | Converted from `.a3r`/`.a3t`; ship only what CMU confirms |
+| Alice's own models (about 340) | CMU, agreed verbally on or before 24 Dec 2026, with a credit; the letter is to follow (0096, WP17.1) | Animals, props, scenery, some characters; the joint vocabulary | Converted from `.a3r`/`.a3t`; they ship, except weapons and what 0096 holds back |
 | [MakeHuman](https://static.makehumancommunity.org/oldsite/faq/can_i_sell_models_created_with_makehuman.html) | Exported models CC0 | Diverse, rigged everyday people (ages, body types, skin tones, clothes, hair): the Sims 2 cast's role | Use only CC0 assets inside MakeHuman; some add-ons are CC-BY |
 | Commissioned storybook cast | Ours (commissioned, assigned to the project) | Recognisable characters from public-domain stories | Designs drawn from the public-domain text and illustrations only; trade-mark checks (WP17.8) |
 | Kenney | CC0 | Rigged stylised characters, props, scenery, in glTF | Flat, blocky style; the Blocky and Mini character packs have no skeleton |
@@ -588,7 +588,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 | The Sims 2 (only with EA's written permission) | Alice 3.0 Art Gallery Licence | The Alice 3 people | The licence allows use only "without modification" and "solely with programs written with Alice 3.0"; StoryStage 2 meets neither (WP17.7) |
 
 - [ ] 3.1 **Licence audit:** list every candidate asset with its source, licence, credit line and ship / don't ship. For Alice's own models (about 340), the Alice 3 EULA, clause 5, says the gallery "is contributed by Electronic Arts Inc. and may be used for personal, non-commercial, and academic use only"; confirm with CMU which models CMU made and on what terms (WP17.1). (C drafts; U confirms with CMU)
-- [ ] 3.2 `tools/convert-alice-models`: a Java CLI that reuses StoryStage 1's model-loading code to read `.a3r` and `.a3t` files and write glTF 2.0. It keeps meshes, textures, skeleton and joint names, and the default pose. It runs once, on StoryStage 1's checkout, never ships, and writes a conversion report; the glTF files and report are committed with their provenance to an assets repository and the tool is archived, so StoryStage 1 need not stay buildable. Only models cleared in 3.1 are published. (C)
+- [ ] 3.2 `tools/convert-alice-models`: a Java CLI that reuses StoryStage 1's model-loading code to read `.a3r` and `.a3t` files and write glTF 2.0. It keeps meshes, textures, skeleton and joint names, and the default pose. It runs once, on StoryStage 1's checkout, never ships, and writes a conversion report; the glTF files and report are committed with their provenance to an assets repository and the tool is archived, so StoryStage 1 need not stay buildable. Only models cleared in 3.1 are published; Alice's own are, by 0096 (24 Dec 2026). (C)
 - [x] 3.3 **Joint map** (see `docs/spec/10-crosswalk.md`):
     - humanoids use **VRM 1.0 bone names** as internal ids, with an **H-Anim (ISO/IEC 19774)** mapping;
     - Alice's friendly words (for example "mouth", "left elbow") are display names on the blocks;
@@ -992,7 +992,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 <!-- schedule:wp17 -->
 **Schedule items** (`tools/plan/schedule.yaml`): WP17a needs nothing first; WP17b after WP13b, WP14a.
 <!-- /schedule:wp17 -->
-- [ ] 17.1 **CMU:** confirm whether Alice's own gallery models (not the Sims models) may be converted to glTF and shipped in StoryStage 2. The Alice 3 EULA, clause 5, describes the gallery as EA-contributed and limited to non-commercial use. Also confirm the credit wording. (C drafts; U sends)
+- [ ] 17.1 **CMU:** confirm whether Alice's own gallery models (not the Sims models) may be converted to glTF and shipped in StoryStage 2. The Alice 3 EULA, clause 5, describes the gallery as EA-contributed and limited to non-commercial use. Also confirm the credit wording. **24 Dec 2026:** agreed verbally, with credit (the owner; 0096); ticked when the letter is filed. (C drafts; U sends)
 - [ ] 17.2 Licence register for every dependency and asset (NOTICE), checked in CI (WP0.6). (C)
 - [ ] 17.3 **Data protection impact assessment (DPIA)** and a review against the ICO Children's code's 15 standards. Covers the Prompter's data flow to Anthropic under the user's account, scene pictures, speech (on device), shared devices and the Prompter route (WP24.2, 24.3), the AR camera (WP21.5), AR packs and mixed-reality films (WP22.8, 22.9), the editor study (WP7.13, 19.5–19.6), Drive/OneDrive and app-store privacy labels. (C drafts; U approves)
 - [ ] 17.4 Privacy notice and the set-up wizard's consent text, updated from StoryStage 1. (C drafts; U approves)
@@ -1423,7 +1423,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 
 | Risk | Effect | Response |
 |---|---|---|
-| CMU or the EULA rules out shipping Alice's models | Gaps in Backstage; joint vocabulary still usable | MakeHuman people, the commissioned storybook cast, Kenney and museum scans (WP3.5–3.7); keep the converter for users' own Alice worlds only if allowed |
+| CMU's letter turns out narrower than its verbal agreement (0096) | Alice's models come out of Backstage; copies already made can't be called back | MakeHuman people, the commissioned storybook cast, Kenney and museum scans (WP3.5–3.7); keep the converter for users' own Alice worlds only if allowed |
 | No Sims 2 models (EA permission unlikely) | Loss of the familiar Alice 3 people | MakeHuman for everyday people (WP3.5); the storybook cast as the recognisable hook (WP3.6) |
 | A storybook character still has trade-mark or illustration rights | Character dropped or renamed | Rights check before commissioning (WP17.8); designs from public-domain sources only |
 | Low-end Chromebooks or iPads too slow for Babylon.js or whisper | Poor experience on the devices schools have most | WP1 measures first; quality settings; smaller models; desktop-only voice input if needed |
