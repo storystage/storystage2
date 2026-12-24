@@ -725,7 +725,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 ## S6 Story API spec, Tile editor and Alice import
 
 - In review:
-  - 24 Dec (#PR; D's and S5's reviews of #1256): **the menu on a tile's object is named "who or what does it"**, as a wing or a chair isn't a who, and has a step in the screen-reader script. A row dragged by its object and put back where it was no longer opens the menu.
+  - 24 Dec (#1260; D's and S5's reviews of #1256): **the menu on a tile's object is named "who or what does it"**, as a wing or a chair isn't a who, and has a step in the screen-reader script. A row dragged by its object and put back where it was no longer opens the menu.
 - Merged:
   - 24 Dec (#1256, approved by S5, merged by the owner; **D:** one new phrase, "who or what does it"; the owner's choice of 24 Dec, on S6's card, after S5's check of #1206): **a block on a joint, in Tiles** (spec 14 section 2). The object at the start of a tile has a menu, "penguin ▾", with the penguin and "penguin's joints", where a joint can do the block too. Only Blocks could make "penguin's right wing wrist make smoke" before. **Later:** the object of a question ("penguin distance to fox") has no such menu yet.
   - 24 Dec (#1240, merged by the owner; asked by S1, from #1233's run): **Tiles' timing test says how much of a slow input was waiting for the page**, and how much was the editor's work. An arrow key took 554 ms on CI, as the timing tests shared a machine with the stage's drawing (S1's fix is #1234). On a PC the editor's own work was at most 23 ms. The limit is unchanged.
