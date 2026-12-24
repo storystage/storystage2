@@ -13,6 +13,8 @@ export type ToWhisper =
       readonly fitWindow?: boolean;
       /** With `fitWindow`, the shortest window, in seconds. */
       readonly windowFloor?: number;
+      /** false: decode each take once, without whisper's temperature fallback (trials only). */
+      readonly fallback?: false;
     }
   /** The audio is transferred too, so no copy stays on the studio's side. */
   | {

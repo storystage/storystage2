@@ -68,7 +68,7 @@
       <em>Talk</em>. Then press <em>Copy the results</em> and paste them to S7 or S8.
     </p>
     <p>
-      <strong>To compare the builds:</strong> press <em>Run the trial</em> (about 4 minutes; keep
+      <strong>To compare the builds:</strong> press <em>Run the trial</em> (about 5 minutes; keep
       the page in front), then <em>Copy the results</em>. Then reload the page, run it once more and
       copy again, since Chrome may keep a build compiled between visits.
     </p>
@@ -80,10 +80,7 @@
       </label>
       <label
         >Window
-        <select id="window">
-          <option value="full">whisper's 30 s (as the apps)</option>
-          <option value="take">sized to the take (trial builds only)</option>
-        </select>
+        <select id="window"></select>
       </label>
       <label
         >Threads
@@ -96,7 +93,9 @@
       <button id="three">Run the clip three times</button>
     </p>
     <p>
-      <button id="trial">Run the trial: each build and window, three clips each</button>
+      <button id="trial">
+        Run the trial: each window, the short clip and the long one three times each
+      </button>
       <button id="warm">Silent warm-up take (1 s)</button>
       <button id="end">End the worker (as after 30 s idle)</button>
       <button id="copy">Copy the results</button>

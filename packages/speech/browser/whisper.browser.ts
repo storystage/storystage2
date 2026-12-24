@@ -117,13 +117,13 @@ test('speak line: Kokoro speaks in the real worker, British and American, and wh
   expect(wer.reduce((a, b) => a + b, 0) / wer.length).toBeLessThan(0.2);
 });
 
-/** The windows the trial compares: whisper's own, sized to the take, and sized with a floor. */
-const WINDOWS = ['full', 'sized', 'floor5', 'floor10'] as const;
+/** What the trial compares: whisper's own window, one sized with a 10 s floor, and that decoded once. */
+const WINDOWS = ['full', 'floor10', 'once'] as const;
 type WindowName = (typeof WINDOWS)[number];
 
 type WindowTake = { text: string; voice: string; seconds: number } & Record<
   WindowName,
-  { words: string; ms: number }
+  { words: string; ms: number; fallbacks: number | null }
 >;
 
 /** A word or phrase said again straight after itself, as in "Jump it. Jump it.": whisper looping. */
@@ -132,16 +132,16 @@ const repeats = (heard: string) => /\b(\w[\w ']*?)\b[\s.,!?]+\1\b/i.test(heard);
 const mean = (xs: number[]) =>
   Math.round((xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length)) * 1000) / 1000;
 
-// The window trial (S7, 24 Dec 2026): whisper's 30 s window against one sized to the take, with
-// and without a floor, on the same trial build, in children's and adults' voices. Only when the
-// workflow is started by hand (WINDOW_TRIAL=1), as it takes about fifteen minutes; it measures,
-// and fails only on an error.
+// The window trial (S7, 24 Dec 2026): whisper's 30 s window against one sized to the take with a
+// 10 s floor, with and without whisper's temperature fallback, on the same trial build, in
+// children's and adults' voices, short takes and long. Only when the workflow is started by hand
+// (WINDOW_TRIAL=1), as it takes about half an hour; it measures, and fails only on an error.
 test('window trial: the words with a window sized to the take, against whisperâ€™s 30 s', async ({
   page,
 }) => {
   test.skip(!process.env['WINDOW_TRIAL'], 'only when the speech workflow is started by hand');
-  test.setTimeout(2_700_000);
-  const r = await resultOf(page, 'windows', 2_680_000);
+  test.setTimeout(4_500_000);
+  const r = await resultOf(page, 'windows', 4_480_000);
   mkdirSync('test-results', { recursive: true });
   writeFileSync('test-results/window-trial.json', JSON.stringify(r, null, 2));
   expect(r.error).toBeUndefined();
@@ -158,6 +158,8 @@ test('window trial: the words with a window sized to the take, against whisperâ€
           slowestMs: Math.max(...list.map((t) => t[w].ms)),
           worseThanFull: list.filter((t) => wer(t, w) > wer(t, 'full')).length,
           repeats: list.filter((t) => repeats(t[w].words)).length,
+          over8s: list.filter((t) => t[w].ms > 8000).length,
+          fallbacks: list.reduce((n, t) => n + (t[w].fallbacks ?? 0), 0),
         },
       ]),
     );
@@ -166,6 +168,8 @@ test('window trial: the words with a window sized to the take, against whisperâ€
     all: of(spoken),
     // One- and two-word takes, where the first run found the trouble.
     short: of(spoken.filter((t) => t.seconds < 2)),
+    // Takes over 8 s, where the 10 s floor makes no difference.
+    long: of(spoken.filter((t) => t.seconds > 8)),
     byVoice: Object.fromEntries(
       [...new Set(spoken.map((t) => t.voice))].map((v) => [
         v,
