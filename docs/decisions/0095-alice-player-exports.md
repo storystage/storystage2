@@ -4,6 +4,7 @@
 - **Decided:** 24 Dec 2026, by the owner
 - **Source:** the owner's question, answer and cards in the S1 session, after S1's check of Alice's source and of the Sims 2 art licence
 - **Point 3 changed the same day:** the owner's answers in the S6 session, on S6's sheet of matches ("The change to point 3", below)
+- **Changed by 0096 the same day:** Carnegie Mellon University has agreed verbally, so its models may ship and work with them may be shared. Where this page says they wait for an answer in writing, 0096 applies
 
 ## Decision
 
