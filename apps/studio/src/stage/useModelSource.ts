@@ -105,6 +105,15 @@ const NOTHING_REFUSED: readonly RefusedModel[] = [];
 const NO_ITEMS: readonly BackstageItem[] = [];
 const NO_SOUNDS: readonly ShelfSound[] = [];
 
+/**
+ * Whether two lists hold the same models. A new licence for one of them isn't a new model, so what
+ * was checked stays, and nothing on the stage goes.
+ */
+const sameModels = (a: Production['manifest']['models'], b: typeof a) =>
+  a === b ||
+  (a.length === b.length &&
+    a.every((m, i) => m.folder === b[i]!.folder && m.item.id === b[i]!.item.id));
+
 export function useModelSource(
   host: HostInterface,
   production: Production,
@@ -197,7 +206,7 @@ export function useModelSource(
     latest.current = { models, packed, startWorker };
     // Another film: its models are checked when a stage next asks.
     const was = filmFor.current;
-    if (was && (was.models !== models || was.packed !== packed)) {
+    if (was && (!sameModels(was.models, models) || was.packed !== packed)) {
       was.live = false;
       was.made?.dispose();
       filmFor.current = null;
@@ -218,7 +227,7 @@ export function useModelSource(
   const checkFilm = useCallback((): Promise<void> => {
     const now = latest.current;
     const was = filmFor.current;
-    if (was && was.models === now.models && was.packed === now.packed) return was.ready;
+    if (was && sameModels(was.models, now.models) && was.packed === now.packed) return was.ready;
     const entry = {
       models: now.models,
       packed: now.packed,

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RAIN } from '../sound/testing.ts';
 import { AliceLicences } from './AliceLicences.tsx';
 import { AliceReport } from './AliceReport.tsx';
-import { asksOf, withAnswers } from './aliceAsk.ts';
+import { asksOf, filmModelAsks, withAnswers } from './aliceAsk.ts';
 
 // The licence questions for what an Alice file brought in (decision 0095), and the report's lists.
 
@@ -175,6 +175,78 @@ describe('a world that plays many parts of one sound file', () => {
       'own-work',
       'not-sure',
     ]);
+  });
+});
+
+describe('Where the models came from… for a film that’s open', () => {
+  const item = (name: string, more: object) => ({
+    folder: name.toLowerCase(),
+    item: {
+      id: `class/Prop/${name.toLowerCase()}`,
+      displayName: name,
+      origin: 'imported',
+      licence: 'not-sure',
+      credit: name,
+      ...more,
+    },
+  });
+  const film = () => {
+    const p = world();
+    const models = [
+      item('Kite', { licence: 'CC-BY-4.0', source: { url: 'https://example.org/kite' } }),
+      item('Rocket', {}),
+      item('Tiger', { licence: 'alice-gallery' }),
+      item('Bench', {}),
+    ] as never;
+    return { ...p, manifest: { ...p.manifest, models } };
+  };
+  const setUp = () => {
+    const p = film();
+    const { asks, fields } = filmModelAsks(p, new Set(['class/Prop/bench']));
+    const onDone = vi.fn();
+    render(
+      <AliceLicences
+        production={p}
+        asks={asks}
+        before={fields}
+        onDone={onDone}
+        onCancel={() => {}}
+      />,
+    );
+    return {
+      p,
+      asks,
+      onDone,
+      dialog: screen.getByRole('dialog', { name: 'Where the models came from' }),
+    };
+  };
+
+  it('lists the film’s own models with their answers, not Alice’s gallery’s or the class’s', () => {
+    const { asks, dialog } = setUp();
+    expect(asks.map((a) => a.name)).toEqual(['Kite', 'Rocket']);
+    expect(within(dialog).getByText(/^These models were added to this film\./)).toBeTruthy();
+    // Every one has an answer, and the first "Not sure" is open.
+    expect(within(dialog).queryByRole('button', { name: 'Not sure about the rest' })).toBeNull();
+    expect(
+      within(dialog)
+        .getByRole('button', { name: /Rocket/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
+  });
+
+  it('saves only what’s changed: a credited model isn’t asked for its maker again', async () => {
+    const { p, dialog, onDone } = setUp();
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Made it myself/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const [kite, rocket] = onDone.mock.calls[0]![0].manifest.models;
+    expect(kite).toBe(p.manifest.models[0]);
+    expect(rocket.item.licence).toBe('own-work');
+  });
+
+  it('gives back the very same film when nothing changed, so there’s nothing to undo', async () => {
+    const { p, dialog, onDone } = setUp();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(onDone).toHaveBeenCalledWith(p);
   });
 });
 

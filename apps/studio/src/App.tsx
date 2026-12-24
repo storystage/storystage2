@@ -23,7 +23,7 @@ import { Button, NeutralNote, ThemeRoot, type Mode } from '@storystage/ui';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
 import type { ImportReport } from '@storystage/a3p-import';
-import { asksOf, soundsOf, type AliceAsk } from './lesson/aliceAsk.ts';
+import { asksOf, filmModelAsks, soundsOf, type AliceAsk } from './lesson/aliceAsk.ts';
 import { AliceLicences } from './lesson/AliceLicences.tsx';
 import { AliceOpening, type AliceProgress } from './lesson/AliceOpening.tsx';
 import { AliceReport } from './lesson/AliceReport.tsx';
@@ -370,6 +370,22 @@ export function App({
   const saving = useSaving(studio.production, studio.inTask ? null : film, studio.readOnly, pack);
   const storageKept = useStorageKept(host);
   const p = studio.production;
+  // The film's own models, for **Where the models came from…**: all but the class's.
+  const hasModels = p.manifest.models.length > 0;
+  const [classIds, setClassIds] = useState<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    if (!hasModels) return;
+    let live = true;
+    void usedModelIds(host).then((ids) => live && setClassIds(new Set(ids)));
+    return () => {
+      live = false;
+    };
+  }, [host, film, hasModels]);
+  const own = useMemo(
+    () => (classIds && studio.readOnly === null ? filmModelAsks(p, classIds) : null),
+    [p, classIds, studio.readOnly],
+  );
+  const [askingModels, setAskingModels] = useState(false);
   // Study mode (spec 14 section 6): a session while a taking-part learner's folder is open.
   const study = useStudy({ host, folder, hasClass, inStudio: phase.kind === 'studio', studio });
   // Learn's guided film under way (decision 0077): its step card, over the studio.
@@ -549,6 +565,7 @@ export function App({
       if (!copied.ok && copied.problem.code !== 'cancelled') setNote(copied.problem.message);
       return;
     }
+    if (action === 'whereModels') return setAskingModels(true);
     if (action === 'openAlice') {
       // The file is picked first; the film open now is saved once the world has come in.
       aliceInput.current?.click();
@@ -799,6 +816,18 @@ export function App({
         />
       )}
       <QuestionsDialog tasks={tasks} />
+      {askingModels && own && (
+        <AliceLicences
+          production={p}
+          asks={own.asks}
+          before={own.fields}
+          onDone={(production) => {
+            if (production !== p) studio.commit(words.t('film.models.step'), production);
+            setAskingModels(false);
+          }}
+          onCancel={() => setAskingModels(false)}
+        />
+      )}
       {aliceStep?.kind === 'opening' && (
         <AliceOpening
           progress={aliceStep.progress}
@@ -866,6 +895,7 @@ export function App({
                   title={title}
                   pupilName={folder.pupil.name || null}
                   canSwitch={hasClass}
+                  ownModels={(own?.asks.length ?? 0) > 0}
                   onAction={(action) =>
                     void onFilmAction(action).catch((error: unknown) =>
                       setNote(folderProblem(error)),
