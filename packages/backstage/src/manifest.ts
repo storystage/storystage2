@@ -48,6 +48,11 @@ export type Section = (typeof SECTIONS)[number];
  * Public License 1.0 (vrm.dev), whose terms each VRM file's own licence settings fill in, for a
  * VRM file (Seed-san), whose credit says it was changed if the build shrank its pictures. These three are for shipped models only
  * (`SHIPPED_ONLY_LICENCES`): a learner's import picks from the short list.
+ *
+ * `alice-gallery` (decision 0095) is a model from Alice 3's gallery that came in with a world
+ * somebody exported from Alice. Alice's licence (clause 5) allows personal, non-commercial and
+ * academic use only. Nobody picks it, and a shipped model never has it. No manifest version of its
+ * own: an older build shows such a model in a film as a stand-in.
  */
 export const LICENCES = [
   'CC0-1.0',
@@ -60,6 +65,7 @@ export const LICENCES = [
   'permission',
   'public-domain',
   'VRM-PL-1.0',
+  'alice-gallery',
 ] as const;
 export type Licence = (typeof LICENCES)[number];
 
@@ -483,7 +489,7 @@ export function validateManifest(json: unknown): ValidationResult {
 
 /**
  * Whether a production using this model may leave the school: Export for distribution and the
- * pathway exports (3.12). Non-commercial and "not sure" items are fine in class only.
+ * pathway exports (3.12). Non-commercial, "not sure" and Alice gallery items are fine in class only.
  */
 export function mayDistribute(
   item: Pick<BackstageItem, 'licence' | 'displayName'>,
@@ -492,6 +498,11 @@ export function mayDistribute(
     return {
       allowed: false,
       reason: `${item.displayName} may only be used for non-commercial work, so this film can be shown in school but not shared outside it.`,
+    };
+  if (item.licence === 'alice-gallery')
+    return {
+      allowed: false,
+      reason: `${item.displayName} comes from Alice's gallery, which is only for personal, non-commercial and academic use, so this film can be shown in school but not shared outside it.`,
     };
   if (item.licence === 'not-sure')
     return {

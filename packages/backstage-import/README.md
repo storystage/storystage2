@@ -15,6 +15,9 @@ Bringing a model into the class Backstage (WP3i; decision 0066; spec 17, section
 
 - `model-pack.ts`: the model pack, a class's models in one file for another device. `writeModelPack` and `modelPackFromClass` (the class's own models, not pupils') write it; `openModelPack` checks every model as an import (`buildModel`), reducing only one over its budget and drawing new sketches and a new thumbnail, and leaves out, with the reason, any that fail or that the class Backstage already has.
 
+- `alice-models.ts` (`@storystage/backstage-import/alice-models`): `importAliceModels`, the models inside an Alice Player export, for the film that was opened (decision 0095; spec 17, section 5). It loads glTF Transform, so only the worker uses it. `withModelLicence` (`licence.ts`, also from `./worker-client`) sets the licence of a learner's own model in the film afterwards.
+- `testing.ts` (`@storystage/backstage-import/testing`): made-up Alice models for tests, `aliceModel` and `aliceModelEntries`. Alice's real ones are never committed.
+
 That's all of WP3i's code. The studio's screens (S5) call it: `importInWorker` to import, `packModels` before each save, and the model pack from Settings.
 
 Everything here is pure and runs in the import worker. The caller saves into the class Backstage (`ClassFolders.backstage()`, `@storystage/host`).

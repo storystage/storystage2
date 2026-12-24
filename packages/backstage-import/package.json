@@ -6,8 +6,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./alice-models": "./src/alice-models.ts",
     "./kinds": "./src/model-kinds.ts",
     "./pack": "./src/light-pack.ts",
+    "./testing": "./src/testing.ts",
     "./worker": "./src/import-worker.ts",
     "./worker-client": "./src/worker-client.ts"
   },

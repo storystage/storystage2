@@ -142,6 +142,26 @@ All 435 models in Alice 3.9's installed gallery: **340 Alice models**, which wai
 
 An earlier draft read the variants only from StoryStage 1's source. That source has 340 of the models, so the draft missed that the other 95 are Sims 2 art.
 
+**Who made the 340.** Alice's own files name a maker for each model but one. CMU's reply on which models it made can be checked against this list (read on 24 Dec 2026 from the models Alice 3.9.1 exports):
+
+| Maker, as Alice names them | Models |
+|---|---|
+| Laura Paoletti | 164 |
+| Matt Kline | 68 |
+| Pei Hong Tan | 48 |
+| Matt Gillmeister | 15 |
+| Gregory Mirles | 11 |
+| Ethan Gagorik | 10 |
+| Greg Mirles | 10 |
+| John DeRiggi | 5 |
+| Sahana Vijai | 4 |
+| Mathew Kline | 2 |
+| Megan Johns | 1 |
+| Yi-Yi | 1 |
+| Nobody named (`Quadruped/Tiger`) | 1 |
+
+Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Mathew Kline). `ALICE_MAKERS` (`packages/backstage/src/alice-gallery.ts`) holds the names for the Alice Player import (decision 0095).
+
 - **Key** is provisional (`<class folder>/<name>`). The manifest id adds the gallery's theme folder (`Quadruped/Cat/AbyssinianCat`) when the converter reads the gallery tree (3.2).
 - **Home section** follows the rules in workplan WP3: Alice's props are split between Props and Set item by item, with the owner reviewing borderline items (3.10).
 

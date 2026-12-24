@@ -131,6 +131,11 @@ export async function openModelPack(
       leave("It isn't a class's imported model.");
       continue;
     }
+    // A gallery model stays in the film it came with (decision 0095).
+    if (item.licence === 'alice-gallery') {
+      leave("It's from Alice's gallery, so it stays in the film it came with.");
+      continue;
+    }
     if (taken.has(item.id) || seen.has(item.id)) {
       leave("This class's Backstage already has it.");
       continue;

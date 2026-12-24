@@ -24,9 +24,11 @@ import {
   SHIPPED_ONLY_LICENCES,
   validateManifest,
 } from '@storystage/backstage';
+import { ALICE_GALLERY_IN_FILMS } from '@storystage/backstage/alice-gallery';
 import { countTriangles, largestTexture } from '@storystage/backstage/optimize';
 import { checkPicture } from './checks.ts';
 import { checkEmbeddedPictures, readPicked } from './import.ts';
+import { ALICE_NOT_CLEARED } from './licence.ts';
 
 /** A film's packed model, as `manifest.models` lists it. */
 export interface FilmModelInput {
@@ -143,10 +145,15 @@ export function isSafeSketch(text: string): boolean {
 
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
-/** Checks every packed model of a film. Never throws: a model that can't be checked is refused. */
+/**
+ * Checks every packed model of a film. Never throws: a model that can't be checked is refused.
+ * `galleryShown` is `ALICE_GALLERY_IN_FILMS`, except in tests: without it, a model from Alice's
+ * gallery that came in with an Alice file is refused, so it shows as an outline (decision 0095).
+ */
 export async function checkFilmModels(
   models: readonly FilmModelInput[],
   files: ReadonlyMap<string, Uint8Array>,
+  galleryShown: boolean = ALICE_GALLERY_IN_FILMS,
 ): Promise<FilmCheckResult> {
   const checked: string[] = [];
   const refused: { folder: string; name: string; reason: string }[] = [];
@@ -176,6 +183,10 @@ export async function checkFilmModels(
       SHIPPED_ONLY_LICENCES.includes(item.licence)
     ) {
       refuse("It isn't a class's imported model.");
+      continue;
+    }
+    if (item.licence === 'alice-gallery' && !galleryShown) {
+      refuse(ALICE_NOT_CLEARED);
       continue;
     }
     const file = (path: string) => files.get(`models/${folder}/${path}`);

@@ -14,7 +14,14 @@ import type { FilmCheckResult, FilmModelInput } from './film-check.ts';
 import type { OpenedModelPack } from './model-pack.ts';
 
 // What the import screen shows: the licence step's choices and words, and the result's types.
-export { LICENCE_CHOICES, LICENCE_PROBLEMS, MAKER_MAX, SOURCE_MAX } from './licence.ts';
+export {
+  LICENCE_CHOICES,
+  LICENCE_PROBLEMS,
+  MAKER_MAX,
+  SOURCE_MAX,
+  withLicence,
+  withModelLicence,
+} from './licence.ts';
 export type { LicenceAnswers, LicenceChoice, LicenceProblem, LicenceRecord } from './licence.ts';
 export type { ImportProblem, ImportProblemCode } from './checks.ts';
 export type { ImportChoices, ImportReport, ImportResult, ImportedFile } from './import.ts';

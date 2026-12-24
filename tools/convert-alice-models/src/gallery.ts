@@ -8,6 +8,7 @@
  * - the converter's `--list` report (`java/ConvertAliceModels.java`) gives the same for every
  *   model, from Alice's own jars, including the 95 StoryStage 1 has no source for.
  */
+import { aliceStoryClass } from '@storystage/backstage/alice-gallery';
 
 export interface GalleryName {
   /** Alice's class folder, as the gallery shows it (`MarineMammal`). */
@@ -66,22 +67,8 @@ export function parseResource(java: string): Variant[] | null {
     .map((s) => ({ name: s.replace(/\(.*$/s, '').trim(), sims2: /SIMS2/.test(s) }));
 }
 
-const CLASS_OF: Record<string, string> = {
-  biped: 'Biped',
-  quadruped: 'Quadruped',
-  flyer: 'Flyer',
-  fish: 'Swimmer',
-  marinemammal: 'Swimmer',
-  slitherer: 'Slitherer',
-  prop: 'Prop',
-  aircraft: 'Transport',
-  automobile: 'Transport',
-  train: 'Transport',
-  watercraft: 'Transport',
-};
-
 /** The Story API class for one of Alice's model packages. */
-export const storyClassOf = (pkg: string): string => CLASS_OF[pkg] ?? 'Prop';
+export const storyClassOf = (pkg: string): string => aliceStoryClass(pkg);
 
 /**
  * The home section by the rules in workplan WP3: anything that can act is Cast, vehicles are

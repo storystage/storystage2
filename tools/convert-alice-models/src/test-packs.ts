@@ -11,6 +11,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { AliceRef } from '@storystage/backstage';
+import { aliceSection, aliceWords, isAliceWeapon } from '@storystage/backstage/alice-gallery';
 import type { FinishedModel } from './finish.ts';
 
 /**
@@ -33,28 +34,9 @@ export const TEST_PACK_NOTE =
 export const testPackFile = (slug: string) =>
   `Alice 3 TEST ONLY - needs CMU permission - ${slug}.storystage-models`;
 
-/**
- * No weapons in the Backstage (the owner, 21 Nov 2026): packed apart, to leave unopened. The owner
- * allowed an exception on 6 Dec 2026 for the private Alice test packs only: that pack is still
- * written, held back, so older Alice worlds with one keep working.
- */
-const WEAPONS = new Set(['Arrow', 'Arrows', 'Bow', 'Quiver', 'Spear', 'Mjolnir']);
-/** Alice doesn't say which props are scenery: these words do (not reviewed, WP3.10). */
-const SET =
-  /Tree|Temple|Arch$|Bamboo|Boulder|Bridge|Bush|Canyon|Castle(?!$)|Cave$|Cedar(Tree|Pole)|Bleachers|CircusGround|CircusPost$|CircusRing|CircusTent|Trapeze|CliffWall|Cloud|CoralShelf|Docks|Stable|Mountain|FlatRocks|GopherHole|HauntedHouse|Hedge|Hogan|Iceberg|IceFloe|IceRamp|Island|Cypress|Jungle|LogWall|MarsOutpost(Bunker|Compound|Floor|Satellite|Stage|Stairs|Wall)|Mausoleum|MoonFace|Nordic|Garage|Plateau|PlankHouse|Pond|RailroadTrack|Cottage|RiverPiece|RiverRock|RockyOutcrop|Hotel|SavanaGrass|Seaweed|SeaSponge|Shrine$|SpaceStation|Staircase|SunFace|Tent$|TermiteMound|Terrain|Track$|TrackFinish|TrainStation|Trestle|Tunnel|WateringHole|WaterTank|WaterTower|WychElm|ZumaRock|CoconutPalm|Cactus/;
-/** Two that only look like scenery by those words. */
-const NOT_SET = new Set(['SoccerGoal', 'Treasure']);
 /** A pack of props or set holds at most this many, so each opens in a few minutes. */
 const PER_PACK = 120;
 
-const words = (s: string) =>
-  s
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/_/g, ' ')
-    .replace(/([a-z])(\d)/gi, '$1 $2')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
 const sentence = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 /** One converted variant, as a pack item will be made from it. */
@@ -101,16 +83,11 @@ export function planTestPacks(
       seen.add(at);
       const model = m.key.split('/')[1]!;
       const variant =
-        variants.get(m.key)! > 1 ? words(m.variant).replace(/^default ?/, '') || 'plain' : '';
-      const name = `${sentence(words(model))}${variant ? `, ${variant}` : ''}`.slice(0, 80);
+        variants.get(m.key)! > 1 ? aliceWords(m.variant).replace(/^default ?/, '') || 'plain' : '';
+      const name = `${sentence(aliceWords(model))}${variant ? `, ${variant}` : ''}`.slice(0, 80);
       const id = idFor(m.storyClass, name, taken);
       taken.add(id);
-      const section =
-        m.section === 'props or set'
-          ? SET.test(model) && !NOT_SET.has(model)
-            ? 'set'
-            : 'props'
-          : m.section;
+      const section = m.section === 'props or set' ? aliceSection('Prop', model) : m.section;
       return {
         file: m.file,
         storyClass: m.storyClass,
@@ -122,7 +99,12 @@ export function planTestPacks(
     });
 
   const folder = (e: TestPackEntry) => e.alice.key.split('/')[0]!;
-  const armed = (e: TestPackEntry) => WEAPONS.has(e.alice.key.split('/')[1]!);
+  /**
+   * No weapons in the Backstage (the owner, 21 Nov 2026): packed apart, to leave unopened. The owner
+   * allowed an exception on 6 Dec 2026 for the private Alice test packs only: that pack is still
+   * written, held back, so older Alice worlds with one keep working.
+   */
+  const armed = (e: TestPackEntry) => isAliceWeapon(e.alice.key);
   const inFolders = (...f: string[]) => all.filter((e) => f.includes(folder(e)) && !armed(e));
   const packs: TestPack[] = [
     { slug: '01-bipeds', title: 'Two-legged characters', entries: inFolders('Biped') },

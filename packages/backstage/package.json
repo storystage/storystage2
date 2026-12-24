@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./alice-gallery": "./src/alice-gallery.ts",
     "./optimize": "./src/optimize.ts"
   },
   "scripts": {

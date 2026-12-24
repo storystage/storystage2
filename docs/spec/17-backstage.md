@@ -38,7 +38,7 @@
 ### Rules
 
 1. **Every item has a section, a licence, a credit line, a budget and its sketches.** Every item but `own-work` and `not-sure` has a source URL; a `permission` licence names its record in `docs/legal/`, and so does a `public-domain` one (`publicDomain`, for example `docs/legal/public-domain/nasa.md`).
-2. **Shipped items carry only CC0, CC BY 3.0 or 4.0, `permission`, `public-domain`, or `VRM-PL-1.0`** (`SHIPPED_LICENCES`; licence audit, section 2, rule 1). A class may import share-alike, non-commercial, own-work or "not sure" models (3.12); `mayDistribute` then keeps films that use them in school.
+2. **Shipped items carry only CC0, CC BY 3.0 or 4.0, `permission`, `public-domain`, or `VRM-PL-1.0`** (`SHIPPED_LICENCES`; licence audit, section 2, rule 1). A class may import share-alike, non-commercial, own-work or "not sure" models (3.12); `mayDistribute` then keeps films that use them in school. So it does for `alice-gallery`, the licence of a gallery model from an Alice Player export (section 5).
 3. **Every model faces +Z.** The pipelines turn models that don't (Alice's, section 3), except VRM files, which are kept byte for byte: **a VRM 0.x avatar faces -Z, and whatever shows it (the stage, sketches, the AR baker) turns it half a turn.** `vrm` says which files need it.
 4. **The manifest is generated,** by `tools/backstage-sources` for the shipped catalogue and by the import pipeline for a class. Its `manifestVersion` must match the code's exactly; an older manifest is rebuilt, not read. Version 2.0.0 (WP3c) added `budget` as required, `vrm`, and the shipped-licence rule; 2.1.0 added `description`; 2.2.0 (owner, 18 Nov 2026) added the `public-domain` licence and `publicDomain`; 2.3.0 (owner, 19 Nov 2026) added `VRM-PL-1.0`, the VRM Public License 1.0, for a VRM file; 2.4.0 (owner, 20 Nov 2026, agreed with S3) added an animal's `gait`, `hop`, for the frog. `permission`, `public-domain` and `VRM-PL-1.0` (`SHIPPED_ONLY_LICENCES`) are for shipped items only: an imported item with either is refused, since a class picks from the short list (section 6).
 5. **Descriptions say what a learner would see.** A person is described by age, hair, glasses, clothes and anything they use, such as a wheelchair: "a child of 7 with an afro, in a mustard suit". **Never by skin colour or ancestry** (owner, 8 Nov 2026). A shipped item's description comes from its source list and is reviewed with it. An imported item's is typed by the learner or teacher, so the Prompter reads it as data in the user turn, never in `system` (spec 04, section 2.1).
@@ -426,6 +426,17 @@ The teacher saves the class's models to one file, and opens it on another device
 - **Opening a pack checks every model as an import** (`openModelPack`, through `buildModel`): the steps in section 5, except that a model already within budget isn't reduced again. Its sketches and thumbnail are drawn again from the model, never taken from the pack: a pack is a file anyone could have made, and the studio shows sketches. Each record keeps its id, name, section, class, licence, credit and source.
 - **A model is left out, with the reason in plain words,** if it fails a check, if its record isn't a class's imported model, or if the class Backstage already has its id (ids are never reused, and it's most likely the same model).
 
+### Models from an Alice Player export (decision 0095)
+
+An `.a3w` holds the world's own models. S6's reader (spec 19) opens the file, refuses one with Sims 2 models, and passes each model's manifest and files to `importAliceModels` (`@storystage/backstage-import/alice-models`), in the import's worker.
+- **They belong to the film,** as packed models do (decision 0049). They're never added to the class Backstage, and a model pack leaves a gallery model out.
+- **Each is checked as an import** (`buildModel`, the steps above), turned to face +Z, at Alice's size, with its joints mapped. The time limit is per model, as for a model pack. Only the variants the world uses come in.
+- **A gallery model** has a key in the licence audit's list and a maker Alice names, or a blank one (`isAliceGallery`). Its licence is `alice-gallery`: Alice's licence, clause 5, allows personal, non-commercial and academic use only, so its films stay in school. It's treated as CC BY-NC is. Its credit is "<Name> by <maker>, <year>, from Alice 3, Carnegie Mellon University, changed for StoryStage", without a maker or year the file doesn't give, and `alice` says which model it is.
+- **Any other model is somebody's own.** Alice records its maker but no licence, so it starts as "not sure". The studio asks for its licence, by section 6's rules, and `withModelLicence` changes it in the film's list of models. "Not sure" keeps the film in school. The maker's name is shown with that question and never put in the credit by itself, as it's often a pupil's.
+- **Left out, with the reason, for a labelled stand-in:** a model that fails a check, the gallery's six weapons (whoever the file says made them), and any whose maker is Electronic Arts (a second check after S6's).
+- **If Carnegie Mellon says no:** making `ALICE_GALLERY_CLEARED` (`@storystage/backstage/alice-gallery`) `false` turns the gallery models of worlds opened after that into stand-ins. Films already saved are the owner's choice then: `ALICE_GALLERY_IN_FILMS` keeps their models, or shows outlines. Nothing is deleted from a film. Learners' own models aren't affected.
+- **Alice's models are still never shipped,** committed or used as test files. A shipped item can't have the licence `alice-gallery`, and the tests use made-up models (`@storystage/backstage-import/testing`).
+
 ## 6. Licence capture
 
 Workplan 3.12. Licences and credits are part of what learners learn, as they are in industry. An imported sound asks the same, by these rules (spec 03, section 1.7; the owner's choice of 28 Nov 2026).
@@ -438,7 +449,7 @@ Workplan 3.12. Licences and credits are part of what learners learn, as they are
     - I made it;
     - not sure.
 
-   These are the manifest's `LICENCES`, but for `permission` and `public-domain`, which only shipped items have.
+   These are the manifest's `LICENCES`, but for `permission`, `public-domain` and `VRM-PL-1.0`, which only shipped items have, and `alice-gallery`, which only a model from an Alice Player export has (section 5).
 2. **They give where it came from:** the model's own page (`source.url`), required except for "I made it" and "not sure". A learner who isn't sure often has no page to give, and shouldn't be pushed to make one up (the owner's choice of 28 Nov 2026, so models and imported sounds have one rule: spec 03, section 1.7). A page given for either is kept if it's a web page. For any CC BY licence, they also give **who made it**, for the credit.
 3. **The credit line is made from these.**
     - CC0: "<Name> by <maker> (CC0)", or "<Name> (CC0)" with no maker.
@@ -545,4 +556,7 @@ How each rule in this spec is tested, and at which level (`09-testing.md`).
 | Reading glTF: placed meshes, rigged models in their rest pose, binary glTF | `packages/sketches/src/gltf.test.ts` | Unit (Vitest) |
 | 7.4, 7.7 and the tool: sketches written and recorded in a manifest that still validates; touch-up list; hand-drawn replacements; simplified sketches and sketches kept, and a name matching no sketch refused; dry run | `tools/make-sketches/src/make-sketches.test.ts` | Unit (Vitest) |
 | 7.9: 16 sketches in under 10 s on the reference Chromebook | Device run with the first imported character (WP3i) | Device |
+| 5, Alice Player exports: faced +Z at Alice's size with joints mapped; terms, maker and `alice` on a gallery model; somebody's own as not sure, its maker out of the credit, and its licence changed in the film; only the variants used; weapons, Electronic Arts' art and bad models left out with a reason; both switches; a film's models checked again | `packages/backstage-import/src/alice-models.test.ts`, `film-check.test.ts`, `model-pack.test.ts` | Unit (Vitest) |
+| 5: the gallery list is the licence audit's 340, with none of its 95 Sims 2 models | `tools/convert-alice-models/src/gallery-list.test.ts` | Unit (Vitest) |
+| 5: Alice's real models come in | Run by hand on 24 Dec 2026, privately: a variant of each of the 340, and 19 starter worlds exported from Alice | Manual |
 | Every shipped model loads in Babylon.js with its mapped joints (WP3 done-when) | `packages/stage/src/babylon/shipped.test.ts`, over the Backstage `backstage.lock.json` pins (`BACKSTAGE_DIR`); its known faults are listed there and must match exactly | Integration, in CI's `check` |
