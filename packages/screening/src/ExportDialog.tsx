@@ -77,7 +77,9 @@ function timeLeft(seconds: number): string {
 export function ExportDialog(props: ExportDialogProps) {
   const { production: p, timeline, job } = props;
   const [titleCard, setTitleCard] = useState(true);
-  const [byline, setByline] = useState(() => bylineFor(p.manifest.credits?.names ?? []));
+  const [byline, setByline] = useState(() =>
+    bylineFor(p.manifest.ownCredits?.above[0]?.names ?? []),
+  );
   const [captionsOnPicture, setCaptions] = useState(true);
   const [resolution, setResolution] = useState<Resolution>('720p');
   const running = job.kind === 'running';

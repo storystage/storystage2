@@ -179,6 +179,28 @@ test('an Alice Player export opens with its own models and sounds (decision 0095
   for (const name of ['Tiger', 'Robot'])
     await expect(cast.getByRole('row', { name })).toBeVisible();
   await expect(page.getByText(/shown as outlines|Missing sound/)).toHaveCount(0);
+
+  // Where the learner's own models came from can still be changed, not Alice's, and it's saved.
+  const whereModels = async () => {
+    await page.getByRole('button', { name: /^Film:/ }).click();
+    await page.getByRole('menuitem', { name: 'Where the models came from…' }).click();
+    return page.getByRole('dialog', { name: 'Where the models came from' });
+  };
+  let list = await whereModels();
+  await expect(list.getByRole('button', { name: /Tiger/ })).toHaveCount(0);
+  await expect(list.getByRole('button', { name: /Robot/ })).toContainText('Not sure');
+  await list.getByText('Made it myself').click();
+  expect(await seriousIssues(page)).toEqual([]);
+  await list.getByRole('button', { name: 'Save' }).click();
+  await expect(list).toBeHidden();
+  await expect(page.getByRole('button', { name: /^Undo/ })).toBeEnabled();
+  await page.keyboard.press('Control+s');
+  await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
+  await page.reload();
+  await page.getByRole('row', { name: 'Sam' }).click();
+  await page.getByRole('row', { name: /player/ }).click();
+  list = await whereModels();
+  await expect(list.getByRole('button', { name: /Robot/ })).toContainText('Made it myself');
 });
 
 test('an Alice Player export with The Sims 2’s models opens with others in their place', async ({

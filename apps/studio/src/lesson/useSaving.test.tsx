@@ -201,6 +201,28 @@ describe('useSaving with packing', () => {
     expect(result.current.status).toMatchObject({ kind: 'saved', missing: [] });
   });
 
+  it('writes a model’s new licence, though the model itself was packed at an earlier save', async () => {
+    const { saver, save } = fakeSaver();
+    const film: OpenFilm = { saver, files: OPENED };
+    const robot = (licence: string) =>
+      ({ folder: 'robot', item: { id: 'class/Prop/robot', licence } }) as never;
+    const p = titled('Robot film');
+    const withRobot = (licence: string): Production => ({
+      ...p,
+      manifest: { ...p.manifest, models: [robot(licence)] },
+    });
+    const { result, rerender } = renderHook(({ production }) => useSaving(production, film, null), {
+      initialProps: { production: withRobot('not-sure') },
+    });
+    await act(() => result.current.save('asked'));
+    rerender({ production: withRobot('own-work') });
+    await act(() => result.current.save('asked'));
+    expect(save.mock.calls[1]![0].manifest.models[0]!.item.licence).toBe('own-work');
+    expect((await result.current.packed()).production.manifest.models[0]!.item.licence).toBe(
+      'own-work',
+    );
+  });
+
   it('gives Save a copy the packed film', async () => {
     const { saver } = fakeSaver();
     const film: OpenFilm = { saver, files: OPENED };

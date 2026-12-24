@@ -115,8 +115,16 @@ export function useSaving(
     const latestNow = latest.current;
     // The studio's production, with the models packed so far: a model packed on an earlier save
     // stays packed, even where the class Backstage has since lost it.
+    // A model the studio has too is as the studio has it: its licence can change (the Film menu).
+    const studios = new Map(latestNow.manifest.models.map((m) => [m.item.id as string, m]));
     const now = models.current
-      ? { ...latestNow, manifest: { ...latestNow.manifest, models: models.current } }
+      ? {
+          ...latestNow,
+          manifest: {
+            ...latestNow.manifest,
+            models: models.current.map((m) => studios.get(m.item.id) ?? m),
+          },
+        }
       : latestNow;
     const current = files.current ?? film?.files ?? { audio: new Map(), models: new Map() };
     try {
