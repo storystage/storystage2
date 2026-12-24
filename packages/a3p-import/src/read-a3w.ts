@@ -122,6 +122,14 @@ const TOO_DEEP: ReadA3wResult = {
   },
 };
 
+/**
+ * The most code and lists an export may hold, unpacked: 4 MB. The largest of Alice's 34 starters
+ * has 292 KB. Reading code takes some 45 times its size in memory, and the archive's own check on
+ * how far a file unpacks starts at 1 MB each, so many files just under that would use up a tab's
+ * memory (S1's review of #1270).
+ */
+export const A3W_CODE_BYTES = 4 * 1024 * 1024;
+
 /** Reads an Alice Player export's world, without its models, or says in plain words why it can't. */
 export function readA3w(bytes: Uint8Array, options: ReadA3pOptions = {}): ReadA3wResult {
   const limits: ArchiveLimits = { ...ARCHIVE_LIMITS, ...options.limits };
@@ -132,7 +140,7 @@ export function readA3w(bytes: Uint8Array, options: ReadA3pOptions = {}): ReadA3
       SOURCE.test(name) ||
       MODEL_MANIFEST.test(name),
     isText: () => true,
-    limits: options.limits ?? {},
+    limits: { unpackedBytes: A3W_CODE_BYTES, ...options.limits },
   });
   if (!archive.ok) return { ok: false, problem: archive.problem };
   const { entries, names } = archive;

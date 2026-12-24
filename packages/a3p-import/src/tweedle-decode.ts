@@ -94,6 +94,10 @@ const MODULES: Readonly<Record<string, string>> = {
   $Angle: 'java.lang.Math',
 };
 
+/** A name the file gives, in one of the lists above, and never JavaScript's own `constructor`. */
+const listed = (list: Readonly<Record<string, string>>, name: string): string | undefined =>
+  Object.hasOwn(list, name) ? list[name] : undefined;
+
 /** `u_mushroom` is the learner's `mushroom`; `camera` and `event` are Alice's. */
 const named = (name: string) => (name.startsWith('u_') ? name.slice(2) : name);
 
@@ -473,7 +477,7 @@ export function decodeTweedle(world: TweedleWorld): DecodedTweedle {
       };
     // `Double.NaN` and infinity: no block can hold them.
     if (owner === 'Double' || owner === 'Float') return unknown('NotANumber');
-    const declaringClass = MODULES[owner] ?? fullName(owner);
+    const declaringClass = listed(MODULES, owner) ?? fullName(owner);
     const java: JavaRef = {
       kind: 'field',
       name: owner === 'OverlappingEventPolicy' && name === 'OVERLAP' ? 'COMBINE' : name,
@@ -533,8 +537,8 @@ export function decodeTweedle(world: TweedleWorld): DecodedTweedle {
             {},
             {
               kind: 'method',
-              name: MEMBERS[e.name] ?? e.name,
-              declaringClass: MODULES[owner] ?? fullName(owner),
+              name: listed(MEMBERS, e.name) ?? e.name,
+              declaringClass: listed(MODULES, owner) ?? fullName(owner),
               parameters: [],
             },
           ),
@@ -590,7 +594,7 @@ export function decodeTweedle(world: TweedleWorld): DecodedTweedle {
       const isDetail =
         asked !== undefined &&
         label !== null &&
-        (i >= asked.length || (label in DETAILS && !asked.includes(label)));
+        (i >= asked.length || (Object.hasOwn(DETAILS, label) && !asked.includes(label)));
       if (!isDetail) {
         required.push(simple(value));
         return;

@@ -1,7 +1,7 @@
 import { aliceModel, aliceModelEntries } from '@storystage/backstage-import/testing';
 import { describe, expect, it } from 'vitest';
 import { importAliceWorld } from './import.ts';
-import { isA3wFile, readA3w, readA3wParts } from './read-a3w.ts';
+import { A3W_CODE_BYTES, isA3wFile, readA3w, readA3wParts } from './read-a3w.ts';
 import { smallAliceWorld } from './testing.ts';
 import { playerArchive, type PlayerWorld } from './testing-a3w.ts';
 
@@ -68,6 +68,27 @@ describe('readA3w', () => {
         classes: { A: 'class A extends B models A { }', B: 'class B extends A models B { }' },
       }),
     ).toBe('badXml');
+  });
+
+  it('refuses more code than any world has, however many files it’s in', () => {
+    // Each just under the size at which the archive looks at how far a file unpacks.
+    const padded = (name: string) =>
+      `class ${name} extends SProp models Prop { }`.padEnd(1_000_000, ' ');
+    const names = Array.from({ length: 5 }, (_, i) => `C${i}`);
+    expect(5 * 1_000_000).toBeGreaterThan(A3W_CODE_BYTES);
+    expect(codeOf({ classes: Object.fromEntries(names.map((n) => [n, padded(n)])) })).toBe(
+      'tooMuchUnpacked',
+    );
+  });
+
+  it('never takes JavaScript’s own names for Alice’s', () => {
+    for (const code of [
+      '$Random.constructor(a: 1);',
+      'toString.LEFT;',
+      'this.camera.move(direction: MoveDirection.LEFT, amount: 1.0, toString: 2.0);',
+      'this.camera.constructor(valueOf: 1.0);',
+    ])
+      expect(() => readA3w(playerArchive({ scene: { code } })), code).not.toThrow();
   });
 
   it('unpacks only the models and sounds it’s asked for', async () => {

@@ -141,6 +141,11 @@ describe('simsPerson', () => {
     expect(simsPerson(null)).toBeNull();
     expect(simsPerson(make('Size', 1, 2, 3))).toBeNull();
     expect(simsPerson(resource('prop', 'Chair'))).toBeNull();
+    // A learner's own model, whose name ends as theirs do (S1's review of #1270).
+    expect(simsPerson(person('Snow', part('Gender', 'MALE')))).toBeNull();
+    expect(isSims2Model({ name: 'SnowPerson', maker: '', folder: 'models/SnowPerson/' }, '')).toBe(
+      false,
+    );
   });
 });
 

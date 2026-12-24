@@ -27,15 +27,25 @@ export async function addAliceSounds(
   const files = new Map<string, Uint8Array>();
   const gaps: ImportGap[] = [];
   const failed = new Set<string>();
+  const told = new Set<string>();
+  // A world can play thousands of parts of one file: it's decoded once, whether or not it can be.
+  const lengths = new Map<Uint8Array, Promise<number>>();
   const labels = new Set<string>();
   for (const sound of sounds) {
     const made = await importSound(
       p,
       { name: sound.name, size: sound.bytes.length, read: () => Promise.resolve(sound.bytes) },
-      measure,
+      (bytes, type) => {
+        const length = lengths.get(sound.bytes) ?? measure(bytes, type);
+        lengths.set(sound.bytes, length);
+        return length;
+      },
     );
     if (!made.ok) {
       failed.add(sound.id);
+      const once = `${sound.name}|${made.message}`;
+      if (told.has(once)) continue;
+      told.add(once);
       gaps.push({
         kind: 'value',
         what: `the sound ${sound.name}`,
