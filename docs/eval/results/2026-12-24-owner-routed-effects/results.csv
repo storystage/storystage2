@@ -1,0 +1,25 @@
+id,check,pass,notes
+effects-01,argument,false,
+effects-01,no_errors,true,
+effects-02,argument,true,
+effects-02,argument,true,
+effects-02,no_errors,true,
+effects-03,has_object,false,0 new Light
+effects-03,explain_mentions,true,"Here's my plan: four tall floor lamps in a square around the penguin. The two at the front stand out to the sides, so the camera can still see the penguin. The lamps are just models, so they won't give off light. If you want them to glow, you can ask, but only three lights in a scene can shine. You can change the plan, then press Build these steps.
+I've added all four lamps, lamp1 to lamp4. They stand in a square around your penguin, with two at the back and two at the front. The front two are off to the sides, so the camera can still see the penguin."
+effects-03,no_errors,true,
+effects-04,has_object,true,1 new Light
+effects-04,rides_on,true,1 riding
+effects-04,no_errors,true,
+effects-05,property,true,
+effects-05,uses_tool,true,
+effects-05,no_errors,true,
+effects-06,method_has_call,true,1 found
+effects-06,no_errors,true,
+effects-07,argument,true,
+effects-07,no_errors,true,
+effects-08,argument,true,
+effects-08,argument,true,
+effects-08,no_errors,true,
+effects-09,explain_mentions,true,"The sun flare always shines from the top left corner of the picture, so it can't be moved to the bottom right. You can still make the sun flare brighter or softer, using the set sun flare block in the camera's blocks. If you want a bright spot in the bottom right, you could try a light there instead, using a spotlight or lamplight. Would you like to know more about either one?"
+effects-09,no_change,true,
