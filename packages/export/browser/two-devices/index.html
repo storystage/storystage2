@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The same film on two devices</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 60rem;
+        margin: 1.5rem auto;
+        padding: 0 1rem;
+        line-height: 1.45;
+      }
+      button,
+      .button {
+        display: inline-block;
+        font: inherit;
+        min-height: 44px;
+        padding: 0.4rem 0.9rem;
+        margin: 0.25rem 0.4rem 0.25rem 0;
+      }
+      section {
+        border-top: 1px solid #999;
+        margin-top: 1rem;
+        padding-top: 0.5rem;
+      }
+      video,
+      canvas {
+        display: block;
+        width: 100%;
+        max-width: 40rem;
+        margin: 0.5rem 0;
+      }
+      figure {
+        margin: 0;
+      }
+      .three {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>The same film on two devices</h1>
+    <p>
+      An exported film should look the same whichever device made it. This page makes a short test
+      film with every one of the stage's effects in it, the way StoryStage exports a film, and keeps
+      its pictures in a file. Do that on two devices, then compare the two files here. Not part of
+      the app; nothing is sent anywhere.
+    </p>
+    <p>
+      It compares the stage's pictures at 720p. It doesn't compare captions, the title and credits,
+      the video file each device makes of them, or a 1080p film.
+    </p>
+
+    <section>
+      <h2>1. Make the film on this device</h2>
+      <p>It takes a few minutes. Keep this page in front until it's done.</p>
+      <button id="make" disabled>Make the film</button>
+      <p id="status" role="status"></p>
+      <div id="made"></div>
+    </section>
+
+    <section>
+      <h2>2. Compare two devices</h2>
+      <p>
+        Bring one device's file to the other, by a USB stick or your own cloud folder. Then choose
+        both files, or only the other device's if you've just made the film here.
+      </p>
+      <p>
+        <label for="files">The saved files:</label>
+        <input class="button" id="files" type="file" accept=".json,application/json" multiple />
+      </p>
+      <p id="comparing" role="status"></p>
+      <div id="compared"></div>
+    </section>
+    <script type="module" src="./two-devices.ts"></script>
+  </body>
+</html>
