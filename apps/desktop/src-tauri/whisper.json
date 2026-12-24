@@ -1,11 +1,11 @@
 {
-  "source": "https://github.com/storystage/storystage2/releases/download/whisper-js-v1.9.5/",
-  "version": "whisper.cpp v1.9.5 (d1be6fde11ac6e0407606b4e42fe72d34add8037), Emscripten 6.0.13, INITIAL_MEMORY=64MB, MAXIMUM_MEMORY=1024MB, INCOMING=1",
+  "source": "https://github.com/storystage/storystage2/releases/download/whisper-js-v1.9.5-audio-ctx/",
+  "version": "whisper.cpp v1.9.5 (d1be6fde11ac6e0407606b4e42fe72d34add8037), Emscripten 6.0.13, INITIAL_MEMORY=64MB, MAXIMUM_MEMORY=1024MB, INCOMING=1, AUDIO_CTX=1",
   "files": [
     {
       "file": "whisper.js",
-      "bytes": 1771953,
-      "sha256": "4d45a408871f90d049d349cf163dd944f91e19faad3aa8b543151f1e9e5b8839"
+      "bytes": 1772416,
+      "sha256": "d4c1537672134ffb0d1f16c51d38457b43ab0fe97c47d17d725ebe6f69a93ef9"
     },
     {
       "file": "LICENSE-whisper.cpp.txt",

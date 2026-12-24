@@ -13,6 +13,13 @@ const pins = JSON.parse(
   readFileSync(new URL('../src-tauri/speech-models.json', import.meta.url), 'utf8'),
 );
 const bundled = pins.models.find((model) => model.bundled);
+// The whisper.js this build bundles, as pinned: a new release changes only the pin.
+const pinnedWhisper = JSON.parse(
+  readFileSync(new URL('../src-tauri/whisper.json', import.meta.url), 'utf8'),
+).files.find((f) => f.file === 'whisper.js');
+if (!Number.isInteger(pinnedWhisper?.bytes)) {
+  throw new Error('src-tauri/whisper.json has no size for whisper.js, so the scan can’t check it.');
+}
 
 // Every wait has a limit, so a page or DevTools that stops answering fails the scan in minutes,
 // saying what it was waiting for, instead of holding the job to its 45 minutes (as on 4 Dec, #1034).
@@ -148,7 +155,7 @@ const checks = [
     'whisper.js is served from the app, for Talk to type',
     report.whisper?.status === 200 &&
       /javascript/.test(report.whisper.type ?? '') &&
-      report.whisper.bytes === 1_771_953,
+      report.whisper.bytes === pinnedWhisper.bytes,
   ],
   ['nothing outside the Backstage is served', report.backstage?.outside === 404],
   [
