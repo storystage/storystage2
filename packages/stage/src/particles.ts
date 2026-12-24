@@ -6,7 +6,7 @@
  * stepping: a frame is the same when it's gone straight to, gone back to, or exported.
  */
 import type { Effect, Quat, Vec3, WeatherKind } from '@storystage/story-api';
-import type { Colour } from './backdrops.ts';
+import { seesFromInside, type Colour } from './backdrops.ts';
 import type { Box } from './hull.ts';
 import { add, conjugate, length, rotate, scale, sub, v } from './math.ts';
 
@@ -598,7 +598,7 @@ function drawWeather(
   const kind = WEATHERS[w.weather];
   const dry = kind.outdoors ? room : null;
   // A room has no windows, so nothing outdoors can be seen from in it.
-  if (dry && inside(dry, view.position.x, view.position.y, view.position.z)) return;
+  if (dry && seesFromInside(dry, view.position)) return;
   const amount = clamp01(w.amount);
   if (amount <= 0) return;
   const reach = weatherReach(kind.density, view);

@@ -310,7 +310,8 @@ describe('the weather', () => {
 
     it.each(['rain', 'snow'] as const)('%s: isn’t seen from in it, low or not', (w) => {
       const t = inRoom(weather(w, 1));
-      for (const position of [v(0, 1.5, -4.9), v(4.9, 2.9, 4.9), v(0, 0.1, 0)])
+      // A new scene's camera is at z = -5, on the front wall's own line.
+      for (const position of [v(0, 1.6, -5), v(0, 1.5, -5.0000001), v(4.9, 2.9, 4.9), v(0, 0.1, 0)])
         for (const low of [false, true])
           expect(seen(t, 3, { low, view: { ...VIEW, position } })).toEqual([]);
     });

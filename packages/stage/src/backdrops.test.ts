@@ -6,6 +6,7 @@ import {
   PICTURE_SKY_TYPES,
   fogDensity,
   groundLook,
+  inRoom,
   isRoom,
   resolveBackdrop,
 } from './backdrops.ts';
@@ -67,6 +68,17 @@ describe('backdrops', () => {
     expect(rooms).toEqual(['room']);
     for (const backdrop of [{}, { ground: backstageId('storystage/Ground/nonesuch') }])
       expect(isRoom(backdrop)).toBe(false);
+  });
+
+  it('says whether a camera is in the room, a new scene’s included (#1242)', () => {
+    const room = BACKDROP_TEMPLATES.find((t) => t.id === 'room')!.backdrop;
+    const grass = BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop;
+    const start = { x: 0, y: 1.6, z: -5 };
+    expect(inRoom(room, start)).toBe(true);
+    expect(inRoom(room, { x: 4, y: 2.9, z: 4 })).toBe(true);
+    expect(inRoom(grass, start)).toBe(false);
+    for (const out of [{ z: -5.1 }, { z: 5.1 }, { x: 5.1 }, { x: -5.1 }, { y: 3.1 }])
+      expect(inRoom(room, { ...start, z: 0, ...out })).toBe(false);
   });
 
   it('has a sky, white light from above and none from below when a scene sets nothing', () => {
