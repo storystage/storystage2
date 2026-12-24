@@ -290,10 +290,13 @@ async function windows() {
   engine.dispose();
   const trial = new URL('/trial/whisper.js', location.href).href;
   const heard: Record<string, { words: string; ms: number }[]> = {};
-  for (const fit of ['full', 'sized'] as const) {
+  // The window sized to the take, and with a floor of 5 or 10 s (S1's suggestion): the first run
+  // found the shortest windows can loop on a one-word take.
+  const FLOORS = { full: null, sized: 0, floor5: 5, floor10: 10 } as const;
+  for (const [fit, floor] of Object.entries(FLOORS)) {
     const recogniser = await whisperRecogniser({
       script: trial,
-      ...(fit === 'sized' ? { fitWindow: true } : {}),
+      ...(floor === null ? {} : { fitWindow: true, windowFloor: floor }),
       onLog: (line) => {
         if (line.startsWith('window:')) stage(`${fit}: ${line}`);
       },
@@ -316,6 +319,8 @@ async function windows() {
       seconds: Math.round((take.sound.length / take.rate) * 10) / 10,
       full: heard['full']![i]!,
       sized: heard['sized']![i]!,
+      floor5: heard['floor5']![i]!,
+      floor10: heard['floor10']![i]!,
     })),
   };
 }

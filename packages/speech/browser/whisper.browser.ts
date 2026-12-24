@@ -117,70 +117,64 @@ test('speak line: Kokoro speaks in the real worker, British and American, and wh
   expect(wer.reduce((a, b) => a + b, 0) / wer.length).toBeLessThan(0.2);
 });
 
-interface WindowTake {
-  text: string;
-  voice: string;
-  seconds: number;
-  full: { words: string; ms: number };
-  sized: { words: string; ms: number };
-}
+/** The windows the trial compares: whisper's own, sized to the take, and sized with a floor. */
+const WINDOWS = ['full', 'sized', 'floor5', 'floor10'] as const;
+type WindowName = (typeof WINDOWS)[number];
 
-/** Words said more than twice in a row: whisper repeating itself. */
-const repeats = (heard: string) => /\b(\w+)\b(?:\W+\1\b){2,}/i.test(heard);
+type WindowTake = { text: string; voice: string; seconds: number } & Record<
+  WindowName,
+  { words: string; ms: number }
+>;
 
-// The window trial (S7, 24 Dec 2026): whisper's 30 s window against one sized to the take, on
-// the same trial build, in children's and adults' voices. Only when the workflow is started by
-// hand (WINDOW_TRIAL=1), as it takes about ten minutes; it measures, and fails only on an error.
+/** A word or phrase said again straight after itself, as in "Jump it. Jump it.": whisper looping. */
+const repeats = (heard: string) => /\b(\w[\w ']*?)\b[\s.,!?]+\1\b/i.test(heard);
+
+const mean = (xs: number[]) =>
+  Math.round((xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length)) * 1000) / 1000;
+
+// The window trial (S7, 24 Dec 2026): whisper's 30 s window against one sized to the take, with
+// and without a floor, on the same trial build, in children's and adults' voices. Only when the
+// workflow is started by hand (WINDOW_TRIAL=1), as it takes about fifteen minutes; it measures,
+// and fails only on an error.
 test('window trial: the words with a window sized to the take, against whisper’s 30 s', async ({
   page,
 }) => {
   test.skip(!process.env['WINDOW_TRIAL'], 'only when the speech workflow is started by hand');
-  test.setTimeout(1_800_000);
-  const r = await resultOf(page, 'windows', 1_780_000);
+  test.setTimeout(2_700_000);
+  const r = await resultOf(page, 'windows', 2_680_000);
   mkdirSync('test-results', { recursive: true });
   writeFileSync('test-results/window-trial.json', JSON.stringify(r, null, 2));
   expect(r.error).toBeUndefined();
   const takes = r.takes as WindowTake[];
-  const rows = takes.map((t) => ({
-    voice: t.voice,
-    seconds: t.seconds,
-    said: t.text,
-    fullWer: Math.round(wordErrorRate(t.text, t.full.words) * 100) / 100,
-    sizedWer: Math.round(wordErrorRate(t.text, t.sized.words) * 100) / 100,
-    fullMs: t.full.ms,
-    sizedMs: t.sized.ms,
-    full: t.full.words,
-    sized: t.sized.words,
-    sizedRepeats: repeats(t.sized.words),
-  }));
-  console.log(JSON.stringify(rows, null, 1));
-  const spoken = rows.filter((row) => row.said !== '');
-  const mean = (xs: number[]) =>
-    Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 1000) / 1000;
-  const byVoice = [...new Set(spoken.map((row) => row.voice))].map((voice) => {
-    const mine = spoken.filter((row) => row.voice === voice);
-    return {
-      voice,
-      takes: mine.length,
-      fullWer: mean(mine.map((row) => row.fullWer)),
-      sizedWer: mean(mine.map((row) => row.sizedWer)),
-      fullMs: mean(mine.map((row) => row.fullMs)),
-      sizedMs: mean(mine.map((row) => row.sizedMs)),
-      worseSized: mine.filter((row) => row.sizedWer > row.fullWer).length,
-      betterSized: mine.filter((row) => row.sizedWer < row.fullWer).length,
-    };
-  });
+  const spoken = takes.filter((t) => t.text !== '');
+  const wer = (t: WindowTake, w: WindowName) => wordErrorRate(t.text, t[w].words);
+  const of = (list: WindowTake[]) =>
+    Object.fromEntries(
+      WINDOWS.map((w) => [
+        w,
+        {
+          wer: mean(list.map((t) => wer(t, w))),
+          ms: mean(list.map((t) => t[w].ms)),
+          slowestMs: Math.max(...list.map((t) => t[w].ms)),
+          worseThanFull: list.filter((t) => wer(t, w) > wer(t, 'full')).length,
+          repeats: list.filter((t) => repeats(t[w].words)).length,
+        },
+      ]),
+    );
   const summary = {
     takes: spoken.length,
-    fullWer: mean(spoken.map((row) => row.fullWer)),
-    sizedWer: mean(spoken.map((row) => row.sizedWer)),
-    fullMs: mean(spoken.map((row) => row.fullMs)),
-    sizedMs: mean(spoken.map((row) => row.sizedMs)),
-    sizedRepeats: spoken.filter((row) => row.sizedRepeats).length,
-    silence: rows
-      .filter((row) => row.said === '')
-      .map((row) => ({ full: row.full, sized: row.sized })),
-    byVoice,
+    all: of(spoken),
+    // One- and two-word takes, where the first run found the trouble.
+    short: of(spoken.filter((t) => t.seconds < 2)),
+    byVoice: Object.fromEntries(
+      [...new Set(spoken.map((t) => t.voice))].map((v) => [
+        v,
+        of(spoken.filter((t) => t.voice === v)),
+      ]),
+    ),
+    silence: takes
+      .filter((t) => t.text === '')
+      .map((t) => Object.fromEntries(WINDOWS.map((w) => [w, t[w].words]))),
   };
   writeFileSync('test-results/window-trial-summary.json', JSON.stringify(summary, null, 2));
   console.log('window trial summary:', JSON.stringify(summary, null, 2));
