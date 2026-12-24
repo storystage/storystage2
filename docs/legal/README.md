@@ -34,6 +34,6 @@ The Backstage manifest (WP0.8, `packages/backstage/src/manifest.ts`) lets a mode
 
 ## Rules
 
-- **Plan without it until it's in writing.** Alice's own models and anything from the Sims 2 set may be converted for testing (WP3.2) but don't ship until a permission record exists (WP3 depends-on).
+- **Plan without it until it's in writing.** Alice's own models and anything from the Sims 2 set may be converted for testing (WP3.2) but don't ship until a permission record exists (WP3 depends-on). **One exception, the owner's ([0096](../decisions/0096-alice-models-ship.md), 24 Dec 2026):** CMU's own models may ship on its verbal agreement, with the letter to follow ([the record](permissions/cmu-alice-models.md)). Anything from the Sims 2 set never ships.
 - **Leave out anything doubtful.** A character or asset with an open rights question is left out of the shipped catalogue, not shipped and fixed later (17.8).
 - **Personal data.** This folder is in a public repository. No home addresses, phone numbers or signatures; work email addresses only where the person publishes them for this purpose.
