@@ -10,6 +10,7 @@ const material = (over: Partial<SketchMaterial> = {}): SketchMaterial => ({
   alpha: 'OPAQUE',
   cutoff: 0.5,
   unlit: true,
+  doubleSided: false,
   ...over,
 });
 
@@ -112,10 +113,38 @@ describe('renderThumbnail', () => {
     const clear = solid([255, 255, 255, 0]);
     const masked = dressed(cube, material({ image: 0, alpha: 'MASK' }));
     expect(centre(await renderThumbnail(masked, { decodeImage: clear }))[3]).toBe(0);
-    const half = dressed(cube, material({ colour: [1, 1, 1, 0.5], alpha: 'BLEND' }));
+    const glass = { colour: [1, 1, 1, 0.5], alpha: 'BLEND', doubleSided: true } as const;
+    const half = dressed(cube, material(glass));
     const [, , , a] = centre(await renderThumbnail(half));
     // Two faces of the cube, front and back, each half see-through: 1 - 0.5 x 0.5.
     expect(a).toBe(191);
+  });
+
+  // The stage draws a face only from the side it's wound for; hats once shipped inside out (S3, 24 Dec 2026).
+  it('leaves out faces that point away, unless their material shows both sides', async () => {
+    const card = {
+      positions: new Float32Array([-1, 0, 0, 1, 0, 0, 1, 2, 0, -1, 2, 0]),
+      indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+    };
+    const drawn = async (over: Partial<SketchMaterial>, facing: 'front' | 'back') =>
+      centre(await renderThumbnail(dressed(card, material(over)), { facing }))[3];
+    expect(await drawn({}, 'front')).toBe(255);
+    expect(await drawn({}, 'back')).toBe(0);
+    expect(await drawn({ doubleSided: true }, 'back')).toBe(255);
+    // A cube still shows from every side.
+    expect(centre(await renderThumbnail(dressed(cube, material()), { facing: 'back' }))[3]).toBe(
+      255,
+    );
+  });
+
+  it('turns a mirrored part’s faces the right way out again', async () => {
+    const doc = documentFromMesh(cube);
+    for (const mesh of doc.getRoot().listMeshes())
+      for (const p of mesh.listPrimitives()) p.setMaterial(doc.createMaterial('one side'));
+    const straight = await renderThumbnail(meshFromDocument(doc), { elevation: 30 });
+    doc.getRoot().listNodes()[0]!.setScale([-1, 1, 1]);
+    const mirrored = await renderThumbnail(meshFromDocument(doc), { elevation: 30 });
+    expect([...mirrored.data]).toEqual([...straight.data]);
   });
 
   it('stands a character in the standing pose, fitted to its height', async () => {
@@ -160,6 +189,7 @@ describe('meshFromDocument surfaces', () => {
       image: 0,
       alpha: 'BLEND',
       unlit: false,
+      doubleSided: false,
     });
     expect([...surface!.triangleMaterial].every((i) => i === 1)).toBe(true);
     expect(surface!.images).toEqual([{ bytes: png, mimeType: 'image/png' }]);
