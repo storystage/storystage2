@@ -181,7 +181,7 @@ describe('a world that plays many parts of one sound file', () => {
 describe('the report’s lists of what came in (decision 0095)', () => {
   const counts = { model: 0, setUp: 0, class: 0, block: 0, value: 0, event: 0, unknown: 0 };
   it('names each model and sound, and says nothing when there are none', () => {
-    const report = { gaps: [], counts };
+    const report = { gaps: [], counts, swaps: [] };
     const { rerender } = render(
       <AliceReport
         title="Moon walk"
