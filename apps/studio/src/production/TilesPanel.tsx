@@ -105,6 +105,12 @@ export default function TilesPanel({
     editor.current?.highlight(built, 'prompter');
   }, [built, ready]);
 
+  // A block's object has a menu once its model's joints are known (S6, 24 Dec 2026): looked at
+  // whenever the film or Backstage changes, and drawn only if an object gained or lost them.
+  useEffect(() => {
+    editor.current?.refreshJoints();
+  });
+
   // Learn's Show me where: where the step's block goes (`dropHints`), drawn by the editor.
   const hint = useDropHint();
   useEffect(() => {

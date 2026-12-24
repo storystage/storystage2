@@ -1,4 +1,4 @@
-import type { Statement } from '@storystage/ast';
+import type { Expression, Statement } from '@storystage/ast';
 import { describe, expect, it } from 'vitest';
 import { newCall, newControl } from './build.ts';
 import {
@@ -202,6 +202,52 @@ describe('cascadeFor', () => {
     ]);
     for (const c of all.filter((x) => x.value))
       expect(canDrop(program, place, c.value!).ok, c.words).toBe(true);
+  });
+});
+
+// The owner's choice of 24 Dec 2026, after S5 found no way in Tiles to put a block on a joint.
+describe('the object a block is on', () => {
+  const on = (target: Expression, name: string) =>
+    withBlock(
+      newCall(scene(), target, { kind: 'story', name }, false, mint) as Statement,
+      'target',
+    );
+  const joint = (f = ID.cat): Expression => ({
+    id: mint(),
+    kind: 'functionCall',
+    target: field(f),
+    callee: { kind: 'story', name: 'getJoint' },
+    args: { joint: { id: mint(), kind: 'enum', type: 'JointId', value: 'head' } },
+    details: {},
+  });
+  const menu = ({ program, place }: ReturnType<typeof on>) =>
+    cascadeFor(program, place, mint, { jointsOf: catJoints });
+
+  it('is itself, or one of its joints, whichever it’s on now', () => {
+    for (const target of [field(ID.cat), joint()]) {
+      const [cat, ...others] = menu(on(target, 'turn'));
+      expect(others).toEqual([]);
+      expect(cat).toMatchObject({ words: 'cat', value: { kind: 'fieldRef', field: ID.cat } });
+      expect(words(cat!.choices ?? [])).toEqual(['head', 'left elbow']);
+    }
+  });
+
+  it('can be changed to any it offers, as one step', () => {
+    const at = on(field(ID.cat), 'makeEffect');
+    const [cat] = menu(at);
+    for (const c of [cat!, ...cat!.choices!])
+      expect(canDrop(at.program, at.place, c.value!).ok, c.words).toBe(true);
+    const elbow = canDrop(at.program, at.place, cat!.choices![1]!.value!, {
+      jointWord: (j) => (j === 'leftLowerArm' ? 'left elbow' : j),
+    });
+    expect(elbow.ok && elbow.label).toBe('Change cat to cat’s left elbow in cat make');
+  });
+
+  it('is no choice for a block a joint can’t do, an object with none, or waiting', () => {
+    expect(menu(on(field(ID.cat), 'move'))).toEqual([]);
+    expect(menu(on(field(ID.cat), 'delay'))).toEqual([]);
+    expect(menu(on(field(ID.camera), 'turn'))).toEqual([]);
+    expect(words(menu(on(field(ID.chair), 'turn')))).toEqual(['chair']);
   });
 });
 

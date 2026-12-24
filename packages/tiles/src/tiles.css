@@ -187,6 +187,11 @@
   cursor: pointer;
 }
 
+/* A block's object with a menu: the object's own shape, so the row still reads as it did. */
+.tl-pill-subject {
+  border-radius: 14px 6px 6px 14px;
+}
+
 .tl-add-detail {
   display: inline-flex;
   align-items: center;

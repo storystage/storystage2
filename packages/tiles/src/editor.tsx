@@ -95,6 +95,7 @@ import { MethodTabs } from './tabs.tsx';
 import { indexOf, isWhereItIs, place, placeKey, placesIn, whereIs } from './places.ts';
 import { tileVariables } from './tokens.ts';
 import {
+  jointedIn,
   placeAt,
   TilesView,
   valueKey,
@@ -236,6 +237,8 @@ export class TileEditor implements CodeEditor {
   /** Why a question went back, shown over the code until `NOTE_MS` pass or something is moved. */
   private note: string | null = null;
   private noteTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The objects that had joints when the rows were last drawn (`refreshJoints`). */
+  private shownJoints = '';
 
   private readonly options: TileEditorOptions;
 
@@ -266,6 +269,19 @@ export class TileEditor implements CodeEditor {
     if (lines === this.lines) return;
     this.lines = lines;
     this.render();
+  }
+
+  /**
+   * The studio's film or models have changed. A model's joints can come after its object does, so
+   * the rows are drawn again if an object has gained or lost them; otherwise this does nothing.
+   */
+  refreshJoints(): void {
+    if (this.host && this.jointed() !== this.shownJoints) this.render();
+  }
+
+  /** The objects here that have joints now, as one string. */
+  private jointed(): string {
+    return jointedIn(this.host!.program(), this.method, this.options.jointsOf).join(',');
   }
 
   mount(element: HTMLElement, host: EditorHost, view: ViewState = EMPTY_VIEW): void {
@@ -1080,6 +1096,7 @@ export class TileEditor implements CodeEditor {
     const host = this.host;
     if (!host || !this.root) return;
     const program = host.program();
+    this.shownJoints = this.jointed();
     const type = this.ownerType(program);
     const shown = this.pending?.preview ?? program;
     const { panel, bar } = this.handlers;

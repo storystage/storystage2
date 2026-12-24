@@ -97,7 +97,8 @@ describe('a joint (S5’s ask, 29 Nov 2026)', () => {
     ];
     const withTurn = { ...program, types };
     const parts = partsOf(turn, describer(withTurn));
-    expect(parts[0]).toMatchObject({ kind: 'object', text: 'cat’s head' });
+    // With its menu, to go back to the whole cat (24 Dec 2026).
+    expect(parts[0]).toMatchObject({ kind: 'value', subject: true, text: 'cat’s head' });
     expect(describer(withTurn)(turn)).toBe('cat’s head turn left 0.25');
 
     // As a value: "cat point at" a pill of "cat’s", then the joint's own pill.
