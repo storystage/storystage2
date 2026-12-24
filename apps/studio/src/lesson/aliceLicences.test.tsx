@@ -200,5 +200,40 @@ describe('the report’s lists of what came in (decision 0095)', () => {
     expect(screen.getByRole('region', { name: 'Sounds that came across (1)' })).toBeTruthy();
     rerender(<AliceReport title="Moon walk" report={report} onClose={() => {}} />);
     expect(screen.queryByText(/that came across/)).toBeNull();
+    expect(screen.queryByText(/swapped/)).toBeNull();
+  });
+
+  it('names every model swapped for StoryStage’s own, the same ones together (0095, point 3)', () => {
+    const orchid = { what: 'orchid in a pot', model: 'Orchid' };
+    const boat = { what: 'sailing boat', model: 'White rowing boat' };
+    const swaps = [orchid, boat, orchid, { ...orchid, model: 'Fern' }, orchid];
+    const { rerender } = render(
+      <AliceReport title="Garden" report={{ gaps: [], counts, swaps }} onClose={() => {}} />,
+    );
+    const list = screen.getByRole('region', {
+      name: 'Models swapped for StoryStage’s own (5)',
+    });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      'orchid in a pot in Alice: Orchid here (3 of them)',
+      'sailing boat in Alice: White rowing boat here',
+      'orchid in a pot in Alice: Fern here',
+    ]);
+    expect(within(list).getByText(/^StoryStage can’t use some of Alice’s models/)).toBeTruthy();
+    // Not everything came across as it was, so it doesn't say so.
+    expect(screen.queryByText('Everything in this world came across.')).toBeNull();
+    expect(screen.getByText('Everything else in this world came across.')).toBeTruthy();
+    // With gaps as well, there's no "everything else" to say.
+    const gap = { kind: 'model' as const, what: 'the gnome', where: 'Scene', why: 'Not here yet.' };
+    const both = { gaps: [gap], counts: { ...counts, model: 1 }, swaps };
+    rerender(<AliceReport title="Garden" report={both} onClose={() => {}} />);
+    expect(screen.queryByText(/^Everything/)).toBeNull();
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Models (1)',
+      'Models swapped for StoryStage’s own (5)',
+    ]);
   });
 });
