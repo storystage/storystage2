@@ -27,6 +27,7 @@ The owner confirmed on 24 December 2026 that none of these came up. StoryStage g
 
 The letter also needs to say:
 
+- **The credit's exact words.** Suitable credit is the agreement's only condition, and CMU hasn't seen ours (below).
 - **Which of the 340 are CMU's to license.** Alice 3's own licence (clause 5) says its gallery "is contributed by Electronic Arts Inc."
 - **Whether use stays personal, non-commercial and academic only,** as that clause says.
 - **Whether Alice's sounds and starter-world textures can be used.** They weren't in the email, and StoryStage doesn't ship them.
