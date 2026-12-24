@@ -367,7 +367,7 @@ export class ParticleCloud {
         angle: camera.fov,
         aspect: width / height,
       },
-      { ground: timeline.ground(), low: this.low },
+      { ground: timeline.ground(), room: timeline.room(), low: this.low },
     );
     this.sort(x, y, z);
     this.count(this.found.count);

@@ -1088,6 +1088,7 @@ async function particleCheck() {
       away?: boolean;
       leaving?: boolean;
       live?: boolean;
+      room?: boolean;
     } = {},
   ) => {
     const canvas = document.createElement('canvas');
@@ -1100,12 +1101,12 @@ async function particleCheck() {
     });
     const down = Math.PI / 40;
     const setup: SceneSetup = {
-      backdrop: BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop,
+      backdrop: BACKDROP_TEMPLATES.find((t) => t.id === (how.room ? 'room' : 'grass'))!.backdrop,
       objects: [{ id: box, model: { standIn: 'box' }, class: 'Prop', transform: IDENTITY }],
       camera: {
         transform: {
           ...IDENTITY,
-          position: { x: 0, y: 1.6, z: -5 },
+          position: { x: 0, y: 1.6, z: how.room ? -4.5 : -5 },
           rotation: { x: Math.sin(down), y: 0, z: 0, w: Math.cos(down) },
         },
       },
@@ -1159,6 +1160,13 @@ async function particleCheck() {
         picture: apart(await draw(renderer, both, { picture: true }), on).most,
         leaving: apart(await draw(renderer, both, { leaving: true }), on).most,
         low: apart(await draw(renderer, both, { low: true }), lowPlain),
+        // A room keeps rain out, in the frame, in a picture and at low quality (#1242).
+        room: await Promise.all(
+          [{}, { picture: true }, { low: true }].map(async (how) => {
+            const dry = await draw(renderer, [], { ...how, room: true });
+            return apart(await draw(renderer, [sky('rain')], { ...how, room: true }), dry).most;
+          }),
+        ),
       },
     };
   };
