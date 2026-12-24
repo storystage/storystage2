@@ -43,6 +43,8 @@ node tools/backstage-sources/src/cli.ts <backstage folder> --only alice
 - **Never commit `generated/`.** Stage `sources/`, `models/`, `thumbnails/`, `sketches/` and the build's records by name.
 - **Makers:** `src/makers.json` gives each model's maker and year as Alice's own files do, read from the models Alice 3.9.1 exports.
 
+- **Both sides:** `src/both-sides.json` lists the looks Alice draws from both sides, such as a net, leaves or a coat, as its exporter leaves that out of a `.glb` and the stage would then draw one side only. `ConvertAliceModels.java --sides` writes the list, from Alice's own models.
+
 ## The private test packs
 
 ```
