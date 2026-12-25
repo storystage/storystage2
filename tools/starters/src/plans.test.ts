@@ -84,7 +84,9 @@ describe.each(SPECS.filter((s) => s.code !== 'none').map((s) => [s.id, s] as con
       };
       // From the start with no viewer, as an exported film plays, then from each scene only a
       // viewer's click or key reaches.
-      const { scenes, blocks } = await run(film);
+      const whole = await run(film);
+      const scenes = [...whole.scenes];
+      const blocks = [...whole.blocks];
       expect(scenes[0]!.scene).toBe(film.scenes[0]!.id);
       for (const scene of film.scenes) {
         if (scenes.some((s) => s.scene === scene.id)) continue;
