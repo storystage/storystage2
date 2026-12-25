@@ -291,12 +291,15 @@ async function riverBank(name: string, pictures: Pictures, bend: 0 | 1 | -1): Pr
   for (const c of [0, columns]) {
     const outline = [...face, ...top].map((r) => r[c]!.p);
     const edge = outline[0]!;
+    // Which way is out of this end, so its face is seen from there and not from inside the bank.
+    const out = sub(edge, face[0]![c === 0 ? 1 : columns - 1]!.p);
+    const across = cross([0, 1, 0], sub(outline.at(-1)!, edge));
     earth.sheet(
       [
         outline.map((p) => ({ p, uv: endUv(p, edge) })),
         outline.map((p) => ({ p: [p[0], 0, p[2]] as V, uv: endUv([p[0], 0, p[2]], edge) })),
       ],
-      c === 0,
+      across[0] * out[0] + across[1] * out[1] + across[2] * out[2] < 0,
     );
   }
   return finish(doc, name, [earth, grass]);
