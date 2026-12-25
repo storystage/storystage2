@@ -42,7 +42,7 @@ Apple says an app outside the Kids category **must not suggest in its name, subt
 | **Name** | 30 | StoryStage |
 | **Subtitle** | 30 | Storyboard, code and screen |
 | **Category** | | Education. Secondary: Photo & Video |
-| **Promotional text** | 170 | Plan a film on the storyboard, bring each scene to life with code in 3D, and screen it. Free, with no accounts and no adverts. Six story starters to begin with. |
+| **Promotional text** | 170 | Plan a film on the storyboard, bring it to life with code in 3D, and screen it. Or make a story your viewers can play. Free, with no accounts and no adverts. |
 | **Keywords** | 100 bytes | storyboard,animation,coding,blocks,film,movie,3D,computing,classroom,teacher,lesson,scene,camera |
 | **Support URL** | | The site's Contact page (from `website/feedback.md`), which gives feedback@storystage.org. Use its live address |
 | **Marketing URL** | | https://storystage.org |
@@ -64,8 +64,11 @@ Apple says an app outside the Kids category **must not suggest in its name, subt
 > SCREEN IT
 > In the Screening room, watch the rough cut, and run the automatic check: it compares each frame with the storyboard, and says in plain words where they differ. When it's ready, export the film as an MP4, with captions, voices, music, sound effects and end credits.
 >
-> SIX STORY STARTERS
-> Open a finished film, see how it was made, then change it: The Owl and the Key, Who Took the Apple?, Granny’s Visitor, The Longship Comes Home, Splashdown and Under the Waves.
+> STORIES YOU CAN PLAY
+> Make a film that plays straight through, or one that waits for its viewer and answers: a choose-your-path story, a click-and-find mystery, a quiz or a game.
+>
+> SEVEN STORY STARTERS
+> Open a finished film, see how it was made, then change it: The Owl and the Key, The Balloon or the Boat?, Who Took the Apple?, Granny’s Visitor, The Longship Comes Home, Splashdown and Under the Waves.
 >
 > MADE FOR CLASSROOMS
 > • No accounts, no adverts, no in-app purchases, and no tracking.
@@ -83,8 +86,8 @@ Apple says an app outside the Kids category **must not suggest in its name, subt
 > Help and guides: https://storystage.org/teacher-guide/
 
 **Check before pasting:**
-- **The feature list matches the submitted build.** For example: read aloud, voices and music, and the six starters, five now with the Longship due about 11 Dec.
-- **The Longship:** if it isn't in the build, take it out of the starters' list.
+- **The feature list matches the submitted build.** For example: read aloud, voices and music, and the seven starters.
+- **The Balloon or the Boat?** and **A blank interactive film:** if they aren't in the build, take out what the listing says about them.
 
 ### Age rating (App Store Connect › App Information › Age Ratings)
 
@@ -158,7 +161,7 @@ From the DPIA's section 6.3, checked against Apple's definitions:
   3. Tiles, with the same code.
   4. Rehearse, a block lit as it runs.
   5. The Screening room, with the automatic check's "Every frame matches its storyboard".
-  6. New film, with the six starters.
+  6. New film, with the seven starters and the two blank films.
 - **No faces or names of real children,** and no text that calls the app "for kids".
 
 ## 4. Google Play

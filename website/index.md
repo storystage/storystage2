@@ -18,6 +18,18 @@ StoryStage is a free film studio for learners aged 6 to 13. They plan a film on 
 
 A scene's code opens only once it has been storyboarded: plan first, then build.
 
+## Stories you can play
+
+Most films play straight through. In StoryStage, learners can also make films that wait for their viewer, then answer:
+
+- **A choose-your-path story.** Which way will you go? In **The Balloon or the Boat?**, the viewer clicks to choose how Rabbit crosses the sea to a birthday party.
+- **A click-and-find mystery.** Who did it? In **Who Took the Apple?**, the viewer clicks each suspect for a clue.
+- **A game or a quiz.** Guess a number, and a character says "Higher!", "Lower!" or "Right!".
+
+**The Balloon or the Boat?** and **Who Took the Apple?** come with StoryStage, ready to play, take apart and change. To start one of your own, choose **A blank interactive film**. These films are played in StoryStage itself: an exported film is an ordinary video, so nobody can click in it.
+
+[How learners make one](teacher-guide/02-storyboard-first.md#linear-or-interactive)
+
 ## Made for classrooms
 
 - **Free,** with no accounts, no adverts and no tracking. StoryStage has no server, and nothing a learner makes is sent to us.
