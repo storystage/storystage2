@@ -1,0 +1,27 @@
+/* Linear or interactive, in the Arc's row; it wraps under the Arc where there's no room. */
+.fk-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.fk-choice > .fk-label {
+  width: auto;
+}
+/* The menu's button to switch: what it does, over why it's there. */
+.sb-menu-item.fk-switch {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.fk-switch-name {
+  font-weight: 700;
+}
+/* Over an event's blocks that do nothing in a linear film. */
+.fk-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}

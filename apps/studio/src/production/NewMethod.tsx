@@ -16,7 +16,10 @@ import {
   MenuSection,
   MenuTrigger,
   Popover,
+  Text,
 } from 'react-aria-components';
+import { isViewerEvent } from '../filmKind/filmKind.ts';
+import '../filmKind/filmKind.css';
 import { SpokenField } from '../speech/SpokenField.tsx';
 import { words, type WordKey } from '../strings.ts';
 import { parameterProblemWords, word as storyWord } from '@storystage/story-api/editing';
@@ -51,6 +54,11 @@ export interface NewMethodProps {
   source?: EditorId;
   /** Opens the dialog for a new scene variable (7.18), offered when given. */
   onNewSceneVariable?: () => void;
+  /**
+   * Makes the film interactive, given in a linear film (0097): the events that wait for its viewer
+   * aren't offered, and this is where they'd be.
+   */
+  onInteractive?: (() => void) | undefined;
 }
 
 type Making = 'procedure' | 'function' | 'move' | 'question';
@@ -77,6 +85,7 @@ export function NewMethod({
   character = null,
   source = 'blocks',
   onNewSceneVariable,
+  onInteractive,
 }: NewMethodProps) {
   const themeStyle = useThemeStyle();
   const [making, setMaking] = useState<Making | null>(null);
@@ -207,6 +216,7 @@ export function NewMethod({
               const k = String(key);
               if ((MAKING as readonly string[]).includes(k)) start(k as Making);
               else if (k === 'sceneVariable') onNewSceneVariable?.();
+              else if (k === 'interactive') onInteractive?.();
               else listen(k.slice('event:'.length));
             }}
           >
@@ -235,12 +245,29 @@ export function NewMethod({
             ) : null}
             <MenuSection>
               <Header className="pr-new-heading">{words.t('production.newListener')}</Header>
-              {NEW_EVENTS.map((event) => (
+              {NEW_EVENTS.filter((e) => !onInteractive || !isViewerEvent(e)).map((event) => (
                 <MenuItem key={event} id={`event:${event}`} className="sb-menu-item">
                   {eventWords(event)}
                 </MenuItem>
               ))}
             </MenuSection>
+            {onInteractive ? (
+              <MenuSection>
+                <Header className="pr-new-heading">{words.t('filmKind.menu.heading')}</Header>
+                {/* The menu stays open, with the events now in it. */}
+                <MenuItem
+                  id="interactive"
+                  className="sb-menu-item fk-switch"
+                  textValue={words.t('filmKind.makeInteractive')}
+                  shouldCloseOnSelect={false}
+                >
+                  <Text slot="label" className="fk-switch-name">
+                    {words.t('filmKind.makeInteractive')}
+                  </Text>
+                  <Text slot="description">{words.t('filmKind.menu.what')}</Text>
+                </MenuItem>
+              </MenuSection>
+            ) : null}
           </Menu>
         </Popover>
       </MenuTrigger>

@@ -18,7 +18,18 @@ import {
   type PaletteTab,
 } from '@storystage/story-api/editing';
 import { TEXT_STYLES, TextView, textViewWord } from '@storystage/text-view';
-import { Icon, Segmented, Toggle, useTabPanel, useThemeStyle, type IconName } from '@storystage/ui';
+import {
+  Button,
+  Icon,
+  NeutralNote,
+  Segmented,
+  Toggle,
+  useTabPanel,
+  useThemeStyle,
+  type IconName,
+} from '@storystage/ui';
+import { filmKind, isViewerEvent } from '../filmKind/filmKind.ts';
+import '../filmKind/filmKind.css';
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Button as AriaButton,
@@ -64,6 +75,8 @@ export interface CodeEditorProps {
   production: Production;
   scene: SceneId;
   host: EditorHost;
+  /** Makes a linear film interactive (0097), where the learner can change the film. */
+  onInteractive?: (() => void) | undefined;
   /** A block to open at: its method's tab, with keyboard focus on it (Screening's Fix). */
   reveal?: NodeId | null;
   /** Rehearse's marks (section 7.4). An error's block has its method's tab opened. */
@@ -204,6 +217,7 @@ export function CodeEditor({
   production: p,
   scene,
   host,
+  onInteractive,
   reveal = null,
   highlights,
   editorRef,
@@ -325,6 +339,7 @@ export function CodeEditor({
   const { tabRef, panelRef } = useTabPanel();
   if (open === null) return null;
   const m = methods.find((x) => x.id === open)!;
+  const linear = filmKind(p) === 'linear';
   return (
     <section
       className="pr-code"
@@ -437,6 +452,7 @@ export function CodeEditor({
                 character={character}
                 source={shown}
                 onNewSceneVariable={() => setVariableDialog(NEW_VARIABLE)}
+                onInteractive={linear ? onInteractive : undefined}
               />
             )}
           </div>
@@ -464,6 +480,16 @@ export function CodeEditor({
           className="pr-tab-panel"
           data-text={text.shown || undefined}
         >
+          {linear && m.kind === 'listener' && isViewerEvent(m.event) && (
+            <div className="fk-note">
+              <NeutralNote>{words.t('filmKind.eventOff')}</NeutralNote>
+              {onInteractive && (
+                <Button variant="secondary" onPress={onInteractive}>
+                  {words.t('filmKind.makeInteractive')}
+                </Button>
+              )}
+            </div>
+          )}
           <Suspense fallback={<p className="pr-loading">{words.t('production.loading')}</p>}>
             {shown === 'tiles' ? (
               <TilesPanel

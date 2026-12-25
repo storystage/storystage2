@@ -13,6 +13,7 @@ import {
 } from 'react-aria-components';
 import { useFieldSpeech } from '../speech/talkToType.tsx';
 import { hasWord, words } from '../strings.ts';
+import { FilmKindChoice } from '../filmKind/FilmKindChoice.tsx';
 import { ARC_TEMPLATES, arcKey, isBuiltIn, type ArcTemplateDef } from './arc.ts';
 import { FoldButton, useFold } from './folds.tsx';
 import { LIMITS, planLength, setArc, setLogline, setSynopsis, setTitle } from './edits.ts';
@@ -177,6 +178,7 @@ export function ScriptHeader({ production: p, onChange, onLeave }: ScriptHeaderP
                 ? words.t('storyboard.arc.freeHint')
                 : arc.parts.map(partName).join(' · ')}
             </span>
+            <FilmKindChoice production={p} onChange={onChange} />
           </div>
         </>
       )}

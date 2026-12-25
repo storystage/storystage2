@@ -25,6 +25,7 @@ import type { Highlights } from './BlocksPanel.tsx';
 import { CodeEditor } from './CodeEditor.tsx';
 import type { RehearsalState } from './rehearsal.ts';
 import { NONE_REHEARSED, framesReached, withRehearsed, type Rehearsed } from './frameProgress.ts';
+import { setFilmKind } from '../filmKind/filmKind.ts';
 import { SceneLength } from '../lengths/SceneLength.tsx';
 import {
   NO_LENGTHS,
@@ -973,6 +974,17 @@ export function ProductionStage({
                     production={p}
                     scene={scene}
                     host={host}
+                    {...(studio && studio.readOnly === null
+                      ? {
+                          onInteractive: () => {
+                            studio.commit(
+                              words.t('step.filmKind.interactive'),
+                              setFilmKind(p, 'interactive'),
+                            );
+                            onAnnounce(words.t('filmKind.nowInteractive'));
+                          },
+                        }
+                      : {})}
                     key={reveal ? `reveal-${reveal.n}` : 'code'}
                     reveal={reveal?.node ?? null}
                     highlights={highlights}
