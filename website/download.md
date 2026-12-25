@@ -12,39 +12,29 @@ StoryStage is free on every device. The apps include the optional Prompter and t
 
 | Device | How to get it | The Prompter | Talk to type |
 |---|---|---|---|
-| **Windows** 10 or 11 | **[Download for Windows: link, version and size, from S8]** Then see [Installing it on Windows](#installing-it-on-windows). For many school computers, IT staff use the MSI: see [IT requirements](it-requirements.md#installing-and-locking-it) | Yes | Yes |
+| **Windows** 10 or 11 | **[Open: the Download for Windows link, with the version and size, once S8 confirms them.]** Then see [Installing it on Windows](#installing-it-on-windows). For many school computers, IT staff use the MSI: see [IT requirements](it-requirements.md#installing-and-locking-it) | Yes | Yes |
 | **iPad** (iPadOS **[version]** or later) | Coming soon, in the App Store **[link, once it's live]** | Yes | Yes |
 | **Chromebook** that can run Android apps | Coming soon, in Google Play **[link, once it's live]**; schools will be able to use managed Google Play | Yes | Yes |
 | **Any other device**, including a Mac, or a Chromebook where Android apps are blocked | The browser version at **[app.storystage.org](https://app.storystage.org/)** in an up-to-date Chrome, Edge, Safari or Firefox | No | No |
 
 ## Installing it on Windows
 
-1. Choose **Download for Windows** on this page.
+1. Choose **Download for Windows** on this page. The file is large (about **[Open: 615]** MB), and it comes from StoryStage's own page on GitHub, `github.com/storystage`.
 2. Open the file when it has downloaded. Its name starts with **StoryStage-2** and ends with **setup.exe**.
 3. Follow the steps on the screen. You don't need to be an administrator.
 
 **On a school computer, ask your IT staff first.** Schools often stop people installing apps themselves.
 
-**[Open: keep one of these two sections, whichever fits the installer (decision 0085; S8 says whether it's signed).]**
-
-### If Windows shows a warning (the installer isn't signed)
+### If Windows shows a warning
 
 Windows will probably say **"Windows protected your PC"**. It says this about new apps that it doesn't recognise. It doesn't mean that Windows has found something wrong.
 
-Windows recognises an app more easily when it's signed, which means that Microsoft has checked who made it. Microsoft is still checking our details, so this version isn't signed yet.
+Windows recognises an app more easily when it's signed, which means that Microsoft has checked who made it. Microsoft is still checking our company's details, so this version isn't signed.
 
-- **First, check where the file came from.** If you got it anywhere but this page, delete it and download it again from here.
+- **First, check where the file came from.** If you didn't get it with the button on this page, delete it and download it again from here.
 - **To carry on,** choose **More info**, then **Run anyway**. Windows says that the publisher is unknown, because the app isn't signed.
 - **If there's no Run anyway,** the computer's settings don't allow it. Don't turn off any of Windows' security to get round this. Use the [browser version](https://app.storystage.org/), or ask your IT staff.
-- **If you'd rather wait for a signed version,** the browser version works now, with nothing to install.
-
-### If Windows shows a warning (the installer is signed)
-
-StoryStage for Windows is signed by **Sensonido Limited**, the company that provides it. Windows may still say **"Windows protected your PC"** at first, because the app is new and not many people have installed it yet.
-
-- **Choose More info, and look at the publisher.** It should be **Sensonido Limited**. If it is, choose **Run anyway**.
-- **If it names anyone else, or says the publisher is unknown,** don't run the file. Delete it, download it again from this page, and [tell us](feedback.md) if it happens again.
-- **If there's no Run anyway,** the computer's settings don't allow it. Don't turn off any of Windows' security to get round this. Use the [browser version](https://app.storystage.org/), or ask your IT staff.
+- **If you'd rather not carry on,** use the browser version. There's nothing to install.
 
 ## What you need
 
