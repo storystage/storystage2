@@ -16,7 +16,7 @@ StoryStage is made for children aged 6 to 13, in schools, clubs and at home. Kee
 - **Work stays on the device.** Films and storyboards are saved on the school's or family's own device and storage. No StoryStage server holds them.
 - **The Prompter, the AI helper, is off unless an adult switches it on,** and a school can lock it off. It helps with how to build a scene, as a plan the learner can change. It never writes the story, and tells children not to type their name, address or other personal details. Learners see an "AI" badge whenever it is the Prompter talking. It runs on Anthropic's Claude, which has its own safety measures, under a key that the school holds.
 - **Voice stays on the device.** Talk to type turns speech into text on the device. Audio is never sent anywhere.
-- **The models are chosen for children.** Backstage has no weapons, and teachers' model search screens out models about guns. A teacher who imports a model records where it came from and its licence.
+- **The models are chosen for children.** Backstage has no guns. It has a few other weapons that came with Alice 3, such as a bow and a spear, so that older Alice worlds open as they were made. Teachers' model search screens out models about guns. A teacher who imports a model records where it came from and its licence.
 - **Names in films.** Film credits use first names or initials, as the school's policy allows.
 
 ## What adults decide

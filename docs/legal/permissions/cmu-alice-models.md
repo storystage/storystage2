@@ -30,7 +30,7 @@ The letter also needs to say:
 - **The credit's exact words.** Suitable credit is the agreement's only condition, and CMU hasn't seen ours (below).
 - **Which of the 340 are CMU's to license.** Alice 3's own licence (clause 5) says its gallery "is contributed by Electronic Arts Inc."
 - **The Mad Hatter's face,** which looks like a photograph of a real person: whose it is, and whether they, or their family, agree to learners using and sharing the model. He ships meanwhile, on the owner's decision of 24 December 2026.
-- **Replacing a model's pictures,** beyond converting it. All four circus posters ship with new pictures that the owner approved: three of the originals show Black performers as a sideshow's acts, and the fourth was repainted so that the four match.
+- **Replacing a model's pictures,** beyond converting it. All four circus posters ship with new pictures that the owner approved: three of the originals show Black performers as a sideshow's acts, and the fourth was repainted so that the four match. Other people's marks are painted out too: the First World War German crosses on the red biplane, and the Google Lunar X Prize's logo on Red Rover, with Carnegie Mellon's own beside it (decision 0102). The letter should say whether CMU is content for its logo to come off.
 - **Whether use stays personal, non-commercial and academic only,** as that clause says.
 - **Whether Alice's sounds and starter-world textures can be used.** They weren't in the email, and StoryStage doesn't ship them.
 - **How long the permission lasts,** and what happens to films already made if it ends.
