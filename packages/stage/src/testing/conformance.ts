@@ -698,6 +698,29 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
         expect(look).toEqual({ paint: 'red', opacity: 1, backPaint: null, text: null });
       });
 
+      it('takes a paint off over its duration, whether the set-up or the code painted it', async () => {
+        const [first, ...others] = SETUP.objects;
+        const stage = await make();
+        await stage.load({ ...SETUP, objects: [{ ...first!, id: cat, paint: 'red' }, ...others] });
+        const paintAt = (t: number) =>
+          (stage.answer({ kind: 'look', object: cat, at: micros(t) }).value as Look).paint;
+        stage.schedule([
+          cmd(1, 1, { object: cat, kind: 'paint', paint: null }),
+          cmd(3, 0, { object: cat, kind: 'paint', paint: 'blue' }),
+          cmd(4, 0, { object: cat, kind: 'paint', paint: null }),
+        ]);
+        expect([0, 2, 3, 4].map(paintAt)).toEqual(['red', null, 'blue', null]);
+        stage.seek(micros(1.5));
+        const half = stage.stateHash();
+        stage.seek(micros(2));
+        const own = stage.stateHash();
+        expect(own).not.toBe(half);
+        stage.seek(micros(3));
+        expect(stage.stateHash()).not.toBe(own);
+        stage.seek(micros(4));
+        expect(stage.stateHash()).toBe(own);
+      });
+
       it('straightens every joint', async () => {
         const stage = await loaded();
         const start = stage.stateHash();
@@ -727,6 +750,23 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
         stage.schedule([cmd(1, 0, { object: cat, kind: 'vehicle', vehicle: dog })]);
         expect(stage.answer({ kind: 'vehicle', object: cat, at: 0 }).value).toBeNull();
         expect(stage.answer({ kind: 'vehicle', object: cat, at: micros(1) }).value).toBe(dog);
+      });
+
+      it('gives only a billboard a back paint, and takes it off again', async () => {
+        const [first, ...others] = SETUP.objects;
+        const stage = await make();
+        await stage.load({ ...SETUP, objects: [{ ...first!, class: 'Billboard' }, ...others] });
+        const sign = first!.id;
+        stage.schedule([
+          cmd(1, 0, { object: sign, kind: 'backPaint', paint: 'red' }),
+          cmd(2, 1, { object: sign, kind: 'backPaint', paint: null }),
+        ]);
+        const backAt = (t: number) =>
+          (stage.answer({ kind: 'look', object: sign, at: micros(t) }).value as Look).backPaint;
+        expect([0, 1, 3].map(backAt)).toEqual([null, 'red', null]);
+        expect(() =>
+          stage.schedule([cmd(4, 0, { object: dog, kind: 'backPaint', paint: null })]),
+        ).toThrow(StageError);
       });
 
       it('gives only a billboard a back paint, and only 3D text words', async () => {

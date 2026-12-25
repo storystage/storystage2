@@ -179,6 +179,53 @@ describe('Voices', () => {
     expect(film.sound({ ...line, object: 'nobody' })).toBeUndefined();
   });
 
+  it('tells as each line’s sound is made, and gives the export one object (WP11.8)', async () => {
+    const f = fakes();
+    const voices = new Voices({ engine: () => f.engine, out: () => f.out, settle: 1e6 });
+    voices.update(withLines(one, two));
+    const film = voices.forFilm();
+    expect(voices.forFilm()).toBe(film);
+    let finish!: () => void;
+    f.engine.speak.mockImplementationOnce(async () => new Float32Array(2400));
+    f.engine.speak.mockImplementationOnce(
+      () => new Promise((r) => (finish = () => r(new Float32Array(2400)))),
+    );
+    const line = { scene: s1.id, object: 'penguin', text: 'Oh no, the ice is moving!', seconds: 2 };
+    const heard: boolean[] = [];
+    film.subscribe(() => heard.push(film.sound(line) !== undefined));
+    const preparing = film.prepare([]);
+    await settle();
+    // The first is made and told, with the second still being made.
+    expect(heard.at(-1)).toBe(true);
+    finish();
+    await preparing;
+  });
+
+  it('makes a film wait for the making that takes over from its own (WP11.8)', async () => {
+    const f = fakes();
+    const voices = new Voices({ engine: () => f.engine, out: () => f.out, settle: 0 });
+    const holds: (() => void)[] = [];
+    f.engine.speak.mockImplementation(
+      () => new Promise((r) => holds.push(() => r(new Float32Array(2400)))),
+    );
+    voices.update(withLines(one, two));
+    const film = voices.forFilm();
+    let prepared = false;
+    const preparing = film.prepare([]).then(() => (prepared = true));
+    // The film's own making, 0 ms after the change, takes over while the first line is made.
+    await settle();
+    holds.shift()!();
+    await settle();
+    expect(prepared).toBe(false);
+    while (!prepared) {
+      holds.shift()?.();
+      await settle();
+    }
+    await preparing;
+    const line = { scene: s1.id, object: 'penguin', text: 'Oh no, the ice is moving!', seconds: 2 };
+    expect(film.sound(line)).toBeInstanceOf(Float32Array);
+  });
+
   it('says which blocks’ lines have a sound now, for the music to go down under (S3’s #740)', async () => {
     const f = fakes();
     const voices = new Voices({ engine: () => f.engine, out: () => f.out, settle: 0 });

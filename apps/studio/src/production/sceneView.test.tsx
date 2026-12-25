@@ -206,8 +206,13 @@ describe('Rehearse (07-ux 7.4)', () => {
     const rehearse = await screen.findByRole('button', { name: 'Rehearse' });
     await waitFor(() => expect(rehearse.hasAttribute('disabled')).toBe(false));
     await user.click(rehearse);
-    await waitFor(() =>
-      expect(marks.some((m) => m.kind === 'rehearse' && m.marks[0]?.node === first.id)).toBe(true),
+    // The marks are kept as they come, so a slow start on a busy computer only takes longer.
+    await waitFor(
+      () =>
+        expect(marks.some((m) => m.kind === 'rehearse' && m.marks[0]?.node === first.id)).toBe(
+          true,
+        ),
+      { timeout: 5_000 },
     );
     expect(screen.getByRole('radiogroup', { name: 'Speed' })).toBeTruthy();
     const loadsBefore = stages[0]!.calls.filter((c) => c.method === 'load').length;

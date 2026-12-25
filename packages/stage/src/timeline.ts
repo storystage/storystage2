@@ -263,8 +263,8 @@ type Resolved =
   | { kind: 'resize'; factor: Vec3 }
   | { kind: 'joints'; turns: readonly { joint: JointName; axis: Vec3; turns: number }[] }
   | { kind: 'opacity'; from: number; to: number }
-  | { kind: 'paint'; from: string | null; to: string }
-  | { kind: 'backPaint'; from: string | null; to: string }
+  | { kind: 'paint'; from: string | null; to: string | null }
+  | { kind: 'backPaint'; from: string | null; to: string | null }
   | { kind: 'text'; text: string }
   | { kind: 'say'; speech: Speech }
   | { kind: 'vehicle'; vehicle: ObjectId | null; shift: Vec3; turn: Quat }
@@ -1725,11 +1725,11 @@ export class Timeline {
         break;
       }
       case 'paint':
-        colour(c.paint);
+        if (c.paint !== null) colour(c.paint);
         break;
       case 'backPaint':
         classIs('Billboard', 'a billboard');
-        colour(c.paint);
+        if (c.paint !== null) colour(c.paint);
         break;
       case 'text':
         classIs('Text', '3D text');

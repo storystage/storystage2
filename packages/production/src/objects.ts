@@ -223,8 +223,11 @@ export interface ObjectChange {
   readonly transform?: Transform;
   /** 0 (invisible) to 1. */
   readonly opacity?: number;
-  /** A paint name from the Story API's list, or a `#rrggbb` colour. */
-  readonly paint?: string;
+  /**
+   * A paint name from the Story API's list, or a `#rrggbb` colour. `null` takes the paint off, back
+   * to the model's own colours, and leaves nothing in the file.
+   */
+  readonly paint?: string | null;
   /**
    * The whole pose (spec 03 section 2.2), which replaces the set-up's: each joint's turn from
    * rest, by its name, as a unit quaternion. `{}` puts every joint back at rest. Refused, changing
@@ -274,7 +277,8 @@ export function withObject(
     const [problem] = lightChangeProblems(change.light);
     if (problem) return { code: 'refused', reason: problem };
   }
-  let changed: ObjectChange = change;
+  const { paint, ...rest } = change;
+  let changed: Omit<ObjectChange, 'paint'> = rest;
   let atRest = false;
   // `{}` is every joint at rest, which any object may be, a stand-in included.
   if (change.joints !== undefined && Object.keys(change.joints).length === 0) atRest = true;
@@ -291,13 +295,15 @@ export function withObject(
               : 'A pose turns joints by their names, each by a unit quaternion.',
       };
     atRest = kept.joints === undefined;
-    changed = { ...change, joints: kept.joints };
+    changed = { ...rest, joints: kept.joints };
   }
   const apply = (o: SceneObjectSetup): SceneObjectSetup => {
     const next: { -readonly [K in keyof SceneObjectSetup]?: SceneObjectSetup[K] } = {
       ...o,
       ...changed,
+      ...(paint != null ? { paint } : {}),
     };
+    if (paint === null) delete next.paint;
     // An empty pose is every joint at rest: the field goes, so a file never holds `joints: {}`.
     if (atRest) delete next.joints;
     // Nor `light: {}`: a light with its item's own values says nothing.
