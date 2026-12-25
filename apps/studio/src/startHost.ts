@@ -24,6 +24,12 @@ export interface TauriCore {
 /** Whether the page runs inside a Tauri app: Tauri 2 puts its internals on the window. */
 export const inTauri = (window: object = globalThis): boolean => '__TAURI_INTERNALS__' in window;
 
+/** Whether the studio is running in the Windows app, by the web view's own name for its system. */
+export const inWindowsApp = (
+  window: object = globalThis,
+  userAgent: string = navigator.userAgent,
+): boolean => inTauri(window) && /\bWindows NT\b/.test(userAgent);
+
 const loadTauri = async (): Promise<TauriCore> => {
   const core = await import('@tauri-apps/api/core');
   return { invoke: core.invoke as Invoke, Channel: core.Channel as unknown as ChannelClass };

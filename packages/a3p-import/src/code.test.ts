@@ -569,7 +569,8 @@ describe('an event’s options (spec 19, 6)', () => {
         }),
       }),
     });
-    const takes = name === 'addObjectMoverFor' ? required : [lambda, ...required];
+    const bare = ['addObjectMoverFor', 'addDefaultModelManipulation'].includes(name);
+    const takes = bare ? required : [lambda, ...required];
     const adding = invoke(self(), javaMethod('SScene', name), takes, keyed);
     if (oneByOne.length > 0) {
       const objects = invoke(self(), javaMethod('AddMouseClickOnObjectListener', 'setOfVisuals'));
@@ -585,7 +586,11 @@ describe('an event’s options (spec 19, 6)', () => {
     const alice = world([camera, cat], [], [method('myFirstMethod', []), init]);
     const built = buildProgram(alice, importSetUp(alice));
     expect(valid(built)).toEqual([]);
-    return { listeners: built.program.types[0]!.listeners, gaps: built.gaps };
+    return {
+      listeners: built.program.types[0]!.listeners,
+      gaps: built.gaps,
+      dragged: built.dragged,
+    };
   };
 
   it('keeps which objects a click is for, however Alice lists them', () => {
@@ -663,6 +668,18 @@ describe('an event’s options (spec 19, 6)', () => {
     expect(listeners).toMatchObject([
       { event: 'moveWithArrowKeys', args: { object: { kind: 'fieldRef' } }, body: [] },
     ]);
+  });
+
+  it('says when the viewer could drag things with the mouse, which is left out', () => {
+    const { listeners, gaps, dragged } = event('addDefaultModelManipulation', []);
+    expect(listeners).toEqual([]);
+    expect(gaps).toMatchObject([{ kind: 'event', what: 'dragging things with the mouse' }]);
+    expect(dragged).toBe(true);
+    // Another event with nothing like it here isn't dragging.
+    const other = event('addPointOfViewChangeListener', []);
+    expect(other.gaps).toMatchObject([{ kind: 'event' }]);
+    expect(other.dragged).toBe(false);
+    expect(event('addMouseClickOnScreenListener', []).dragged).toBe(false);
   });
 });
 

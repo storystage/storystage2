@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WebIO } from '@gltf-transform/core';
+import { EXTTextureWebP } from '@gltf-transform/extensions';
 import { MANIFEST_VERSION, mayDistribute, validateManifest } from '@storystage/backstage';
 import { meshFromDocument } from '@storystage/sketches';
 import { importAliceModels } from './alice-models.ts';
@@ -12,6 +13,12 @@ const tools: ImportTools = {
   encodeTexture: async (image) => image,
   encodeThumbnail: async () => ({ bytes: new Uint8Array([1]), mimeType: 'image/webp' }),
 };
+
+/** The start of a PNG, 4 by 4 pixels: its size is read, and the test says what's in it. */
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 4,
+  0, 0, 0, 4, 8, 6, 0, 0, 0,
+]);
 
 const alice = () => aliceModel({ name: 'Alice', parentClass: 'Biped', creator: 'Laura Paoletti' });
 
@@ -116,6 +123,41 @@ describe('importAliceModels: a gallery model (decision 0095)', () => {
       x = name === 'storystage-face-plus-z' ? -x : x + local[12]!;
     }
     expect(x).toBeCloseTo(0.74, 2);
+  });
+
+  it('is solid if its picture has nothing clear, though Alice marks it see-through', async () => {
+    const robot = await aliceModel({ name: 'MyRobot', parentClass: 'Prop', creator: 'Sam' });
+    const io = new WebIO().registerExtensions([EXTTextureWebP]);
+    const [file, bytes] = [...robot.files][0]!;
+    const doc = await io.readBinary(bytes);
+    const { width, height, data } = { width: 4, height: 4, data: new Uint8Array(64).fill(255) };
+    const picture = doc.createTexture().setImage(PNG).setMimeType('image/png');
+    const buffer = doc.getRoot().listBuffers()[0]!;
+    const looks = doc.createMaterial('looks').setAlphaMode('BLEND').setBaseColorTexture(picture);
+    for (const mesh of doc.getRoot().listMeshes())
+      for (const prim of mesh.listPrimitives()) {
+        const uv = new Float32Array(prim.getAttribute('POSITION')!.getCount() * 2).fill(0.5);
+        prim
+          .setMaterial(looks)
+          .setAttribute(
+            'TEXCOORD_0',
+            doc.createAccessor().setType('VEC2').setArray(uv).setBuffer(buffer),
+          );
+      }
+    const files = new Map([[file, await io.writeBinary(doc)]]);
+    const mode = async (decodeImage?: ImportTools['decodeImage']) => {
+      const { found } = await importAliceModels(
+        [{ ...robot, files }],
+        decodeImage ? { ...tools, decodeImage } : tools,
+      );
+      const { item, files: written } = found[0]!;
+      const made = await io.readBinary(written.find((f) => f.path === item.files.model)!.bytes);
+      return made.getRoot().listMaterials()[0]!.getAlphaMode();
+    };
+    expect(await mode(async () => ({ width, height, data }))).toBe('OPAQUE');
+    // A picture that can't be read doesn't keep the model out.
+    expect(await mode(() => Promise.reject(new Error('damaged')))).toBe('BLEND');
+    expect(await mode()).toBe('BLEND');
   });
 
   it('brings in only the variants the world uses, each with its own name and id', async () => {

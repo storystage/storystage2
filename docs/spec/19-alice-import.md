@@ -115,7 +115,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 `importAliceWorld` returns the production and a report: each gap with what it was in Alice (in words, from the Story API's and the gallery's names), where it was (class, method, and the statement's place), and why it couldn't come across. Every message is in plain words and never quotes the file's text beyond names the import has already shown. An import with no gaps has an empty report. WP9's done-when holds the starter projects to that: no errors, or every gap reported.
 
-The report is a list the studio shows after an import, grouped by kind (models, blocks, set-up), with the count of each. A model swapped for one of The Sims 2's, or for one that copies a brand, isn't a gap: `swaps` lists those (section 11).
+The report is a list the studio shows after an import, grouped by kind (models, blocks, set-up), with the count of each. A model swapped for one of The Sims 2's, or for one that copies a brand, isn't a gap: `swaps` lists those (section 11). `dragged` says whether the viewer could drag things with the mouse (`addDefaultModelManipulation`), which StoryStage can't do yet: it's a gap, and where the film came in linear it was all the viewer could do, so the studio can say so (25 Dec 2026).
 
 ## 8. Marking (9.3)
 

@@ -36,6 +36,10 @@ export interface ExportOptions {
     readonly fraction: number;
   }) => void;
   readonly signal?: AbortSignal;
+  /** Keeps to the bitrate for the picture's size (`SessionConfig.steadyBitrate`). */
+  readonly steadyBitrate?: boolean;
+  /** Stops with `too_big` as soon as the file has grown past this, not once it's all made. */
+  readonly maxBytes?: number;
   /** For tests and other platforms (an FFmpeg sidecar, WP11.5). Default: WebCodecs and Mediabunny. */
   readonly backend?: EncoderBackend;
 }
@@ -56,6 +60,7 @@ export const EXPORT_ERROR_CODES = [
   'bad_frame',
   'cancelled',
   'encode_failed',
+  'too_big',
 ] as const;
 export type ExportErrorCode = (typeof EXPORT_ERROR_CODES)[number];
 
@@ -68,14 +73,17 @@ const MESSAGES: Record<ExportErrorCode, string> = {
   bad_frame: 'Something went wrong drawing the film, so it was not saved. Try again.',
   cancelled: 'Export stopped. Nothing was saved.',
   encode_failed: 'Something went wrong making the video file, so it was not saved. Try again.',
+  too_big:
+    'So much is moving in this film that its file grew too big to save, so the export stopped. Choose a smaller picture size, then export again.',
 };
 
 export class ExportError extends Error {
   readonly code: ExportErrorCode;
   /** For developers and logs, never shown to learners. */
   readonly detail: string | null;
-  constructor(code: ExportErrorCode, detail: string | null = null) {
-    super(MESSAGES[code]);
+  /** `message`: words of its own, where the code's don't say what to do. */
+  constructor(code: ExportErrorCode, detail: string | null = null, message?: string) {
+    super(message ?? MESSAGES[code]);
     this.name = 'ExportError';
     this.code = code;
     this.detail = detail;
@@ -102,6 +110,8 @@ export async function probeExport(
 }
 
 const AUDIO_CHUNK_SECONDS = 1;
+/** Room for the MP4's own tables, beside the picture and sound: about 1 MB for 10 minutes. */
+const TABLES = 2 * 1024 * 1024;
 
 export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
   const started = performance.now();
@@ -136,6 +146,7 @@ export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
       height,
       fps,
       keyFrameSeconds: 2,
+      ...(options.steadyBitrate ? { steadyBitrate: true } : {}),
       audio:
         audio && probe.audioCodec
           ? {
@@ -149,10 +160,15 @@ export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
     throw new ExportError('encode_failed', String(e));
   }
 
+  let ended = false;
   const stop = async (error: ExportError): Promise<never> => {
+    ended = true;
     await session.cancel().catch(() => undefined);
     throw error;
   };
+
+  const most = options.maxBytes ?? Infinity;
+  const tooBig = () => (session.bytes?.() ?? 0) + TABLES > most;
 
   try {
     if (audio) {
@@ -184,10 +200,14 @@ export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
           ),
         );
       await session.addFrame(frame, i);
+      if (tooBig()) return await stop(new ExportError('too_big', `after ${i + 1} of ${frames}`));
       options.onProgress?.({ frame: i + 1, frames, fraction: (i + 1) / frames });
     }
     if (cancelled()) return await stop(new ExportError('cancelled'));
     const bytes = await session.finish();
+    ended = true;
+    // The last frames, which the encoder was still holding.
+    if (bytes.byteLength > most) throw new ExportError('too_big', `${bytes.byteLength} bytes`);
     return {
       bytes,
       videoCodec: 'avc',
@@ -197,7 +217,8 @@ export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
       ms: Math.round(performance.now() - started),
     };
   } catch (e) {
-    if (e instanceof ExportError) throw e;
+    // One of its own has let the encoder go already; one from `renderFrame` hasn't.
+    if (e instanceof ExportError) return ended ? Promise.reject(e) : await stop(e);
     return await stop(new ExportError('encode_failed', e instanceof Error ? e.message : String(e)));
   }
 }
