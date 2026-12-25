@@ -64,6 +64,7 @@ In the game's frames, sketch the replies: "Higher!", "Lower!", "Right!"
 > Answer (the class film's plan): scene 1, The castle gate, morning: 1.1 "A traveller comes to the castle gate." 1.2 "The gatekeeper stops her." Lines: Gatekeeper: "Halt! Only someone who guesses my number may pass." Traveller: "I'll try!"
 > Answer (scene 2, the game): 2.1 "The gatekeeper thinks of a number. Click the gatekeeper for the rules." 2.2 "Press a number key to guess. The gatekeeper says "Higher!", "Lower!" or "Right!"." It has no script lines, only an action line: "The viewer guesses with the number keys."
 > Answer (scene 3, Inside the castle): 3.1 "The gate opens." 3.2 "The traveller goes into the castle." Lines: Gatekeeper: "Well guessed. You may pass." Traveller: "Thank you!"
+> Watch for: a pair who can't see the choice. The film's details are rolled up: press Unfold.
 > Watch for: a pair who can't find the click event in the next step. Their film is still linear.
 > Watch for: script lines for the game's replies. The replies depend on the viewer, so they go in the frames' sketches and captions, not in the script.
 

@@ -44,6 +44,8 @@ Under the Arc, learners choose the **Kind of film**:
 - **Linear:** it plays straight through, like a film at the cinema. New films start as linear.
 - **Interactive:** it waits for its viewer to click or press a key, then answers. Quizzes, games and stories with choices are interactive.
 
+If the film's details at the top are rolled up, press **Unfold** to see the choice. Each device remembers this, so on a shared one somebody else may have rolled them up.
+
 Learners can change their minds at any time:
 
 - **In a linear film,** the **New** menu doesn't offer the click and key events. It says that these are for interactive films, with a button, **Make this film interactive**.
