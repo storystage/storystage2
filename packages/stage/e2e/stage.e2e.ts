@@ -813,6 +813,19 @@ test("a part-faded object's see-through surfaces still show what's behind them",
   expect(problems).toEqual([]);
 });
 
+test('the back of a two-sided surface is lit as its front would be there', async ({ page }) => {
+  const problems = await open(page);
+  type Sides = { front: number[]; back: number[] };
+  const apart = ({ front, back }: Sides) =>
+    Math.max(...front.map((c, i) => Math.abs(c - back[i]!)));
+  // A shell or a skirt whose faces turn inwards was lit from the wrong side (S4's crab, #1298).
+  expect(apart(await call<Sides>(page, 'twoSidedPanel', false))).toBeLessThan(3);
+  // A see-through one, such as Saturn's rings, lets light through: its back is lit as its front is,
+  // which is turned from the light here.
+  expect(apart(await call<Sides>(page, 'twoSidedPanel', true))).toBeGreaterThan(10);
+  expect(problems).toEqual([]);
+});
+
 test("a cut-out's first faded draws in the live loop are already blended", async ({ page }) => {
   const problems = await open(page);
   // Pixels apart from the settled draw, in each of the first four (S4's review of #649). Only a

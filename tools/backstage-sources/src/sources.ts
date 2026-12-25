@@ -163,6 +163,11 @@ export interface SourceItem {
   /** One matt colour for the whole model, `rrggbb`, in place of its own (`scenery.ts`). */
   readonly colour?: string;
   /**
+   * Draws the model's faces from both sides: for one whose maker left some facing inwards, which
+   * the stage wouldn't draw from outside (the crab's shell, the toy block's panels). glTF only.
+   */
+  readonly bothSides?: true;
+  /**
    * What to make of a fetched flame (`flames.ts`; the owner's choices of 22 Dec 2026): `light`, the
    * flame lit in its own colours, or `dragon`, a dragon built from its tongues. With `glows`.
    */
@@ -359,6 +364,8 @@ export function validateSources(json: unknown): Result {
       e('texture must be 256 or 512, or left out.');
     if (item.colour !== undefined && !(isText(item.colour) && /^[0-9a-f]{6}$/.test(item.colour)))
       e('colour must be rrggbb.');
+    if (item.bothSides !== undefined && item.bothSides !== true)
+      e('bothSides is true, or left out.');
     if (item.glows !== undefined) {
       if (item.glows !== true) e('glows must be true, or left out.');
       if (backdrop) e('a backdrop cannot glow.');

@@ -10,7 +10,7 @@
  */
 import type { AssetContainer, InstantiatedEntries } from '@babylonjs/core/assetContainer.js';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader.js';
-import type { Material } from '@babylonjs/core/Materials/material.js';
+import { Material } from '@babylonjs/core/Materials/material.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
@@ -661,6 +661,10 @@ function plainSurfaces(
       plain.useAlphaFromDiffuseTexture = source.useAlphaFromAlbedoTexture;
       plain.backFaceCulling = source.backFaceCulling;
       plain.transparencyMode = source.transparencyMode;
+      // The back of a two-sided surface is lit as facing back, as glTF has it. A see-through one
+      // (Saturn's rings) lets the light through, so both its sides are lit as its front is.
+      plain.twoSidedLighting =
+        !source.backFaceCulling && source.transparencyMode !== Material.MATERIAL_ALPHABLEND;
       glow(plain, source);
       made.set(source, plain);
     }

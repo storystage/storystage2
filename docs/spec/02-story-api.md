@@ -302,6 +302,8 @@ An event kind is the `event` of a `listener` in the AST.
 4. **`multipleEventPolicy`** says what happens if the event fires again while its handler is running. The default, as in Alice, is to ignore it.
 5. **`viewEnter` and `viewExit`** fire when a model comes into or leaves the camera's view. They're additions to workplan 6.2 (decision 0051). Like `isVisible`, they use the stage's view test, and their cost isn't measured yet, so rule 6 applies.
 
+**Planned for release 1.1 (WP27, [spec 22](22-games-and-rides.md)), not built:** one set of control events for keyboard, touch and gamepad; a "follow the track" block; and the four "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
+
 ### 6a. Which keys (approved, 23 Nov 2026)
 
 **The owner approved this in #659. The Story API's part is built (Story API 0.12.0):** the detail, each event's own keys (`EventDef.keys`), the check, the words, and Tiles' pills and choices. **The runtime is built (S2, 26 Nov 2026):** a key listener runs only for a key in its list, and never for an empty one. Blocks is built (S5, #672 and #675), and the Prompter (S7, #703): "When I press space" builds a listener for space only. Nothing in this section is still to build. The owner asked for this spec on 22 Nov 2026, after S7 found that a plan step "When I press space" builds a listener that runs for every key. `keyPress`, `arrowKeyPress` and `numberKeyPress` have nothing that says which key. Today only an `if` on the handler's `key` narrows one, as in Alice (`if event.isKey(Key.SPACE)`), and a plan can't build that.
