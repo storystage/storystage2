@@ -199,7 +199,7 @@ export class ProductionPlayer {
           this.pending = { ...this.pending, at: this.waitedOut(this.pending.at) };
         return [];
       case 'finished':
-        this.own ??= Math.max(message.at, this.lastCommandEnds);
+        this.own ??= Math.max(message.done, this.lastCommandEnds);
         // A scene that waits on the viewer carries on until a block ends it, or Stop; in an
         // export, until `viewerWait` after its last stage command, or its length if that's sooner.
         if (waitsForViewer(this.production.program, this.production, this.scene!)) {

@@ -778,6 +778,21 @@ describe('measure', () => {
     expect(none[0]!.length - none[0]!.own).toBeLessThan(micros(0.05));
   });
 
+  it('gives the same time whatever the picture rate, as Rehearse runs at the screen’s (S5)', async () => {
+    const hello = withSceneOne([say('Hello')]);
+    for (const fps of [30, 59, 24]) {
+      await settle();
+      const timeline = await measure({
+        production: hello,
+        stage: new FakeStage(),
+        port: runtime(),
+        seed: 1,
+        fps,
+      });
+      expect(timeline.scenes[0]!.own).toBe(micros(1));
+    }
+  });
+
   it('gives a scene that never finishes its own blocks its whole length', async () => {
     const forever = withSceneOne([
       {

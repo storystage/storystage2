@@ -47,7 +47,7 @@ Agreed with S4 on 8 Nov 2026. The player's side, which decides what plays next a
 - **The worker** sends the commands so far, then `sceneChange` with the scene time and a `RuntimeSceneEnding`. Nothing follows it: no `finished`, no `stopped`. `RuntimeSceneEnding` is the production's `SceneEnding` without `finished`, declared here because the runtime can't depend on `production`.
 - **Defaults and faults.** `duration` defaults to 1 second. An unknown scene, a scene that isn't text, or a negative duration is a `bad_value` fault at that block.
 - **The next scene** comes in a new `load`, which the same worker accepts after a scene change, a stop or a fault. It starts afresh, at scene time 0. Nothing carries over between scenes: each is its own type.
-- **A scene that ends by itself** is the player's to see, from `finished`. The runtime sends nothing more.
+- **A scene that ends by itself** is the player's to see, from `finished`. The runtime sends nothing more. `finished` has two times: `at`, the end of the step the scene's script finished in, which the scene's ending goes by, and `done`, the exact moment, for how long the scene is (spec 03, rule 11).
 
 The catalog still marks the three blocks `runs: 'needs:sceneChange'`. They're the runtime's now, so S6 can mark them `runs: 'runtime'`.
 
