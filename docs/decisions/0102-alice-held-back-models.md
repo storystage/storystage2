@@ -2,7 +2,7 @@
 
 - **Status:** settled
 - **Decided:** 25 Dec 2026, by the owner
-- **Source:** the owner's answers to S4's tick sheet of 24 Dec, and their message the same day about the cola bottle
+- **Source:** the owner's answers to S4's tick sheet of 24 Dec, their message the same day about the cola bottle, and their answer to S1's card on age ratings
 - **Changes:** 0096 (what's held back, and its line on weapons), 0095 (weapons in an Alice Player export) and the no-weapons rule of 21 Nov 2026, which gets one exception
 
 ## Decision
@@ -27,7 +27,7 @@ Old Alice worlds should open as their makers left them. With Backstage as it was
 
 ## The risk
 
-- **Age ratings.** The app stores ask about weapons. Our answers were written for a Backstage with none, so they're checked again, and the owner approves them, before any store release.
+- **Age ratings.** Apple counts showing a weapon, not only using one, so the iPad app's rating becomes 9+ or higher, while StoryStage is for ages 6 to 13. An iPad set up with limits for under-9s may then block it until an adult allows it. The owner was told this the same day, and that none of the 34 starter worlds has a weapon in it, and chose "Keep them in, rated 9+". Every store's form is answered truthfully before a build with the six goes to it. Google's answers are to be checked. The browser and Windows versions have no Apple rating.
 - **Marks that aren't Carnegie Mellon's.** Its agreement can't clear somebody else's. The marks on the biplane and the rover are painted out. The mole game keeps its sign, as the owner chose. StoryStage calls the model "Mole game".
 - **Living religions and cultures.** The sheet offered to have someone check these models first, and the owner chose to include them without. S4 couldn't read what's written on the prayer flags. If somebody tells us that a model is disrespectful, it can come out of the next Backstage. Copies in films already made stay.
 
