@@ -27,7 +27,7 @@ import {
   type RuntimeWorker,
   type Timeline,
 } from '@storystage/playback';
-import type { Production } from '@storystage/production';
+import type { Production, SceneId } from '@storystage/production';
 import type { LiveSounds } from '@storystage/sound';
 import type { FrameImage, Stage } from '@storystage/stage';
 import type { Micros } from '@storystage/story-api';
@@ -57,6 +57,11 @@ export interface ScreeningPlayerOptions {
   /** Starts a runtime worker (`startRuntimeWorker`). The player ends every one it starts. */
   readonly startWorker: () => RuntimeWorker;
   readonly seed: number;
+  /**
+   * Keeps the picture as it is while the film runs ahead to a moment (`true`), then lets it draw
+   * again (`false`): drawn at that speed, a light or sky change could flash.
+   */
+  readonly hold?: (held: boolean) => void;
   /** Milliseconds, for the clock: `performance.now()` unless a test gives another. */
   readonly wall?: () => number;
   /** Backstage's sound shelf (`Backstage.sounds`): how long each shelf sound lasts. */
@@ -235,16 +240,16 @@ export class ScreeningPlayer {
     }
   }
 
-  /** Plays from where the film is; from the start again if it had ended. */
-  async play(): Promise<void> {
+  /** Plays from `from`, or else from where the film is; from the start again if it had ended. */
+  async play(from?: Micros): Promise<void> {
     const timeline = this.state.timeline;
     if (!timeline || this.disposed) return;
     // In the press itself, before anything waits, so the audio may start.
     this.options.wake?.();
     const sounds = this.soundsFor(timeline);
     const atEnd = this.state.time >= timeline.length;
-    if (!this.playback || this.playback.ended() || atEnd)
-      await this.seek(atEnd ? 0 : this.state.time);
+    if (from !== undefined || !this.playback || this.playback.ended() || atEnd)
+      await this.seek(from ?? (atEnd ? 0 : this.state.time));
     await sounds.ready;
     if (this.disposed || this.state.timeline !== timeline) return;
     this.clock.play();
@@ -278,6 +283,7 @@ export class ScreeningPlayer {
     const segment = sceneAt(all, t);
     if (!segment) return;
     const waits = all.some((s) => s.waits);
+    this.options.hold?.(true);
     this.busy = (async () => {
       this.playback?.dispose();
       const worker = this.options.startWorker();
@@ -305,15 +311,16 @@ export class ScreeningPlayer {
       this.clock.setTime(t);
       this.set({ time: t, error: null, ...this.liveState(t), captions: this.captionsAt(t) });
       if (this.state.playing) this.sound();
-    })();
+    })().finally(() => this.options.hold?.(false));
     await this.busy;
     this.busy = null;
   }
 
   /**
    * A still of the film at `at` (Compare, spec 08 section 3), `width` × `height`, drawn on the
-   * device and never sent anywhere. In the scene on the stage now, it's drawn without moving the
-   * film; in another scene, the film moves there first. `null` before the film is measured.
+   * device and never sent anywhere. Where the scene on the stage has already played past it, it's
+   * drawn without moving the film. Anywhere else the film moves there first: the stage knows only
+   * what the blocks have done so far. `null` before the film is measured.
    */
   async still(at: Micros, width: number, height: number): Promise<FrameImage | null> {
     const timeline = this.state.timeline;
@@ -324,10 +331,83 @@ export class ScreeningPlayer {
     const now = sceneAt(all, this.state.time);
     // After a click the scene isn't as it was measured, so it's played again without one.
     const other =
-      now !== target || this.live?.touched === true || this.live?.scene.segment === null;
+      now !== target ||
+      at > this.state.time ||
+      this.live?.touched === true ||
+      this.live?.scene.segment === null;
     if (!this.playback || other) await this.seek(at);
     else await this.busy;
     return this.options.stage.picture(at - target.start, width, height);
+  }
+
+  /**
+   * A still of `scene` for Compare as it follows the film, which it never moves: as the scene is
+   * at `at`, from the stage where the film has got there, or else from a hidden stage that plays
+   * up to it; or as it is now, where a click has made the scene its own. `null` unless that scene
+   * is the one on the stage, or once `signal` says it isn't wanted any more, as when the learner
+   * has moved on along the film or pressed Play.
+   */
+  async stillHere(
+    scene: SceneId,
+    at: Micros | null,
+    width: number,
+    height: number,
+    signal?: AbortSignal,
+  ): Promise<{ readonly at: Micros; readonly image: FrameImage } | null> {
+    await this.busy;
+    if (signal?.aborted) return null;
+    const { timeline, time } = this.state;
+    if (!timeline || !this.playback || this.disposed) return null;
+    const { live } = this;
+    const segment = live
+      ? live.scene.segment
+      : sceneAt(segments(this.options.production, timeline), time);
+    if ((live ? live.scene.scene : segment?.scene) !== scene) return null;
+    const now = live ? this.clock.time() - live.scene.start : time - segment!.start;
+    const then = at === null || !segment || live?.touched ? null : at - segment.start;
+    if (then === null || then < 0)
+      return { at: time, image: await this.options.stage.picture(now, width, height) };
+    const image =
+      then <= now
+        ? await this.options.stage.picture(then, width, height)
+        : await this.stillAside(scene, then, width, height, signal);
+    return image && { at: at!, image };
+  }
+
+  /** The scene at its time `t`, played up to there on a hidden stage, which is then let go. */
+  private async stillAside(
+    scene: SceneId,
+    t: Micros,
+    width: number,
+    height: number,
+    signal?: AbortSignal,
+  ): Promise<FrameImage | null> {
+    const stage = await this.options.measureStage();
+    let playback: Playback | null = null;
+    const stop = () => playback?.dispose();
+    signal?.addEventListener('abort', stop);
+    try {
+      if (signal?.aborted || this.disposed) return null;
+      const worker = this.options.startWorker();
+      playback = new Playback({
+        production: this.options.production,
+        stage,
+        port: worker.port,
+        terminate: worker.terminate,
+        mode: 'production',
+        seed: this.options.seed,
+        from: scene,
+        ...(this.options.shelf ? { shelf: this.options.shelf } : {}),
+      });
+      await playback.start();
+      await fastForward(playback, 0, t);
+      if (signal?.aborted) return null;
+      return await stage.picture(t, width, height);
+    } finally {
+      signal?.removeEventListener('abort', stop);
+      stop();
+      stage.dispose();
+    }
   }
 
   /**

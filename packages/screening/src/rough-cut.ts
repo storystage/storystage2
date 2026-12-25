@@ -4,6 +4,7 @@
  * film still shows (11.2, section 3). Pure, so the screen only draws what these give.
  */
 import type { NodeId } from '@storystage/ast';
+import { frameSpans, type FrameSpan } from '@storystage/check';
 import type { MeasuredScene, Timeline } from '@storystage/playback';
 import type { Frame, Production, SceneId } from '@storystage/production';
 import { MICROS_PER_SECOND, micros, type Micros } from '@storystage/story-api';
@@ -111,29 +112,32 @@ export function frameLabel(
 }
 
 /**
- * The moment Compare's film still shows for a frame: when its linked blocks first ran in the
- * scene's first play, or else the end of its planned span, inside the scene. `null` if the
- * scene never played.
+ * The moment Compare's film still shows for a frame: just before the frame ends, in the scene's
+ * first play (the owner, 25 Dec 2026). It's the moment the automatic check compares with the
+ * sketch, from the same spans, so the sketch, the still and the check agree: by then a camera move
+ * the frame starts with has arrived. `null` if the scene never played.
  */
 export function stillMoment(
   production: Production,
   timeline: Timeline,
   frame: Frame,
 ): Micros | null {
+  const span = spanOf(production, timeline, frame);
+  return span ? Math.max(span.start, span.end - 1) : null;
+}
+
+/** When a frame starts, in the scene's first play. `null` if the scene never played. */
+export const frameStart = (
+  production: Production,
+  timeline: Timeline,
+  frame: Frame,
+): Micros | null => spanOf(production, timeline, frame)?.start ?? null;
+
+function spanOf(production: Production, timeline: Timeline, frame: Frame): FrameSpan | null {
   const scene = timeline.scenes.find((s) => s.scene === frame.scene);
   if (!scene) return null;
-  const end = scene.start + scene.length;
-  const ran = timeline.blocks.find(
-    (b) =>
-      b.scene === frame.scene && b.at >= scene.start && b.at < end && frame.links.includes(b.node),
-  );
-  if (ran) return ran.at;
-  let planned = scene.start;
-  for (const f of framesOf(production, frame.scene)) {
-    planned += micros(f.lengthSeconds);
-    if (f.id === frame.id) break;
-  }
-  return Math.min(planned, end - 1);
+  const spans = frameSpans(scene, framesOf(production, frame.scene), timeline.blocks);
+  return spans.get(frame.id) ?? null;
 }
 
 /** The bar's keys: the arrows move 5 seconds, Home and End go to the ends. */

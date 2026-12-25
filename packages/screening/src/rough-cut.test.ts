@@ -200,15 +200,26 @@ describe('stillMoment', () => {
   const p = production();
   const f = (id: string) => p.frames.find((x) => x.id === id)!;
 
-  it('is when its linked blocks first ran', () => {
-    expect(stillMoment(p, timeline(), f('f2a'))).toBe(micros(4));
-    expect(stillMoment(p, timeline(), f('f2b'))).toBe(micros(6));
+  it('is just before the next frame’s blocks first run', () => {
+    // A runs at 4 s and B at 6 s.
+    expect(stillMoment(p, timeline(), f('f2a'))).toBe(micros(6) - 1);
   });
 
-  it('otherwise is the end of its planned span, inside the scene', () => {
-    // C never ran: frames 2.1 and 2.2 plan 5 seconds, 2.3 two more, from 4 s.
-    expect(stillMoment(p, timeline(), f('f2c'))).toBe(micros(11));
-    expect(stillMoment(p, timeline(), f('f1'))).toBe(micros(3));
+  it('is where the next frame was planned to start, when its blocks never ran', () => {
+    // C never ran: 2.2 starts at 6 s and plans 3 seconds.
+    expect(stillMoment(p, timeline(), f('f2b'))).toBe(micros(9) - 1);
+  });
+
+  it('is the scene’s last moment for its last frame, as the check has it', () => {
+    const t = timeline();
+    for (const [id, scene] of [
+      ['f1', S1],
+      ['f2c', S2],
+      ['f3', S3],
+    ] as const) {
+      const s = t.scenes.find((x) => x.scene === scene)!;
+      expect(stillMoment(p, t, f(id))).toBe(s.start + s.length - 1);
+    }
     // Scene 1 is 4 s long: a longer plan stops at its last moment.
     const long = { ...p, frames: [frame('f1', S1, 0, 9)] };
     expect(stillMoment(long, timeline(), long.frames[0]!)).toBe(micros(4) - 1);

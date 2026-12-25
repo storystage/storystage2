@@ -84,8 +84,9 @@ export const longship: StarterSpec = {
           name: 'logboat',
           model: LOG_BOAT,
           class: 'Transport',
-          at: [-6, 0, 28],
-          turn: 180,
+          // Off the longship's side as it lands: clear of its oars, not through its hull.
+          at: [-22, 0, 13],
+          turn: 30,
           scale: 1.5,
         },
         {
@@ -123,7 +124,7 @@ export const longship: StarterSpec = {
           seconds: 6,
           sketches: [
             { object: 'longship', x: 0.5, y: 0.6, facing: 'back' },
-            { object: 'logboat', x: 0.4, y: 0.45, scale: 0.6, facing: 'side', flipped: true },
+            { object: 'logboat', x: 0.8, y: 0.6, scale: 0.2, facing: 'side' },
           ],
         },
       ],

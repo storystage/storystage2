@@ -41,8 +41,8 @@ The first time a scene is opened on the Production stage, StoryStage offers to *
 
 Under the Arc, learners choose the **Kind of production**:
 
-- **Linear:** it plays straight through, like a film at the cinema. New films start as linear.
-- **Interactive:** it waits for its viewer to click or press a key, then answers. Quizzes, games and stories with choices are interactive. The guided film **Make your film interactive**, in **Learn**, shows learners how.
+- **Linear:** it plays straight through, like a film at the cinema. **A blank linear film** starts this way.
+- **Interactive:** it waits for its viewer to click or press a key, then answers. Quizzes, games, choose-your-path stories and click-and-find mysteries are interactive. **A blank interactive film** starts this way. The guided film **Make your film interactive**, in **Learn**, shows learners how.
 
 If the film's details at the top are rolled up, press **Unfold** to see the choice. Each device remembers this, so on a shared one somebody else may have rolled them up.
 
