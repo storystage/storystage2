@@ -62,6 +62,9 @@ for (const event of EVENTS) {
     for (const member of value.alice ?? []) GIVEN_BY_ALICE.set(member, value.name);
 }
 
+/** Java's ways to ask whether two texts are the same. */
+const SAME_WORDS: ReadonlySet<string> = new Set(['contentEquals', 'equals', 'equalsIgnoreCase']);
+
 /** The direction an arrow key's event gives for each arrow (`runtime`'s `ARROWS`). */
 const ARROWS: ReadonlyMap<string, string> = new Map([
   ['up', 'forward'],
@@ -623,6 +626,20 @@ export function buildProgram(
           /\.RandomUtilities$/.test(method.java.declaringClass)
         )
           return randomNumber(method.java.name, listProp(e, 'requiredArguments'));
+        if (method?.java?.kind === 'method' && SAME_WORDS.has(method.java.name)) {
+          const left = expression(target);
+          const right = expression(
+            nodeProp(listProp(e, 'requiredArguments')[0] ?? e, 'expression'),
+          );
+          if (!left || !right) return null;
+          if (method.java.name === 'equalsIgnoreCase')
+            gap({
+              kind: 'value',
+              what: `${describe(target)}, whether it’s the same words`,
+              why: 'Alice took capital and small letters as the same here. StoryStage doesn’t, so “Yes” isn’t “yes”.',
+            });
+          return { id: mint(), kind: 'compare', op: 'equal', left, right };
+        }
         // Joints (spec 19, 5.2): `getJoint(LEFT_ELBOW)`, `getJointArray(TAIL)`, and Alice's
         // generated getters such as `getHandle`, all through the joint map.
         const on = expression(target);

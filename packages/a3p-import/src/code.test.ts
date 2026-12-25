@@ -690,6 +690,58 @@ describe('random numbers (spec 19, 5.3)', () => {
   });
 });
 
+describe('comparing words (spec 19, 5.3)', () => {
+  const asking = (name: string) => {
+    const local = n('UserLocal', {
+      name: 'answer',
+      valueType: javaType('java.lang.String'),
+      isFinal: false,
+    });
+    const same = invoke(
+      n('LocalAccess', { local }),
+      n(
+        'JavaMethod',
+        {},
+        {
+          java: { kind: 'method', name, declaringClass: 'java.lang.String', parameters: [] },
+        },
+      ),
+      [text('red')],
+    );
+    return build([
+      n('LocalDeclarationStatement', { local, initializer: text('blue'), isEnabled: true }),
+      n('WhileLoop', {
+        conditional: same,
+        body: n('BlockStatement', { statements: [] }),
+        isEnabled: true,
+      }),
+    ]);
+  };
+  const compared = {
+    kind: 'while',
+    condition: {
+      kind: 'compare',
+      op: 'equal',
+      left: { kind: 'variableRef' },
+      right: { value: 'red' },
+    },
+  };
+
+  it('is “is equal to”', () => {
+    const { built, body } = asking('contentEquals');
+    expect(body[1]).toMatchObject(compared);
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('says so where Alice took capital and small letters as the same', () => {
+    const { built, body } = asking('equalsIgnoreCase');
+    expect(body[1]).toMatchObject(compared);
+    expect(built.gaps).toHaveLength(1);
+    expect(built.gaps[0]).toMatchObject({ kind: 'value', where: 'Scene.myFirstMethod' });
+  });
+});
+
 describe('which key it was (spec 19, 6)', () => {
   /** `if (event.isKey(KEY)) say "Go"` in a listener of Alice's, and what it becomes. */
   const asking = (adding: string, key: string) => {

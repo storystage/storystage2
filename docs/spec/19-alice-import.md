@@ -109,6 +109,8 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 4. **Random numbers,** which are on no object in Alice, are the scene's `getRandomWholeNumber`. Its ends are both included, so one Alice leaves the end out of stops one sooner. A random true or false is "a random whole number from 0 to 1 is equal to 1". One that isn't whole is reported, and so is one in an object's own procedure, as only the scene has the block.
 
+5. **Comparing words** (`contentEquals`, `equalsIgnoreCase`) is "is equal to". Where Alice took capital and small letters as the same, the report says StoryStage doesn't.
+
 ### 5.4 The last check
 
 Everything above can still miss something, and one statement mustn't lose the learner's whole world. So the finished program is checked once more (`fitProgram`, `src/fit.ts`; 25 December 2026):
