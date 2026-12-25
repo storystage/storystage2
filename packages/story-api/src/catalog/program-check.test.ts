@@ -188,7 +188,14 @@ describe('blocks', () => {
         }),
       ]),
     ).toEqual([]);
-    expect(check([call(field(PET_FIELD), 'walkTo', { target: cat() })])).toHaveLength(1);
+    expect(check([call(field(PET_FIELD), 'sitOn', { target: cat() })])).toHaveLength(1);
+  });
+
+  it('lets an animal walk, but only the way it usually does (25 Dec 2026)', () => {
+    const walk = call(field(PET_FIELD), 'walkTo', { target: cat() });
+    expect(check([walk])).toEqual([]);
+    const sneak = { ...walk, details: { way: choice('Way', 'sneaking') } };
+    expect(check([sneak])).toHaveLength(1);
   });
 
   it('keeps joints to turning', () => {

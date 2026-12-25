@@ -206,7 +206,7 @@ In order of value to storytelling:
     - touch, reach for, pick up and put down;
     - enter and exit.
 
-    Storytelling Alice found these are what learners' stories need most.
+    Storytelling Alice found these are what learners' stories need most. Animals have walking, running, entering and leaving too (Story API 0.19.0).
 2. **Animation clips.** Alice can't play a recorded animation; everything is joint turns. glTF characters (MakeHuman, Kenney, commissioned) bring clips such as idle, walk and wave. A `play animation` block, and a shared gesture library, unlock natural movement.
 3. **Faces.** Alice has only mouth and eyelid joints. Add VRM-style expressions (happy, sad, angry, surprised, relaxed, blink) and visemes for lip sync.
 4. **Gaze separate from body.** `look at` that turns the head and eyes, while the body does something else.

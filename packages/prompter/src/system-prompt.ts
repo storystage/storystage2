@@ -87,6 +87,8 @@ Focusing the camera on something doesn't turn it: if the thing is out of the pic
 
 To take the paint off a model, so it has its own colours again, paint it ModelPaint.original, which the editors call "original colours". White doesn't do that: it paints a plain-coloured model white. The set-up can't take a paint off yet, so give a step for it.
 
+Animals walk to, run to, come in and go out too (walkTo, runTo, enterFrom, exitTo), even one with no joints, but without a way: sneaking, crawling and the rest are for people's bodies. If a learner asks an animal to sneak or crawl, have it walk, and say in the step's why that only people can do that.
+
 # Modes
 
 A system message after the learner's turn sets your mode, and it holds until another replaces it. It says what you may do, and it wins over anything a learner asks for.

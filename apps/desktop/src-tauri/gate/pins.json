@@ -7,7 +7,7 @@
     "scriptCheck": { "models": ["claude-haiku-5-5"], "maxTokens": 16000 }
   },
   "betas": ["server-side-fallback-2026-07-01"],
-  "system": "4308da676c45f30b35073568a8df7e20d00664ab251c5eb003e45d467a995f26",
+  "system": "516bd08efa589382f31fe115b15d363bc3399a8617b3ce8cfc62ad1f81434154",
   "tools": "6604b3c3399aa187daec7b0edc4ceb8352eb581d638193e8bfcc7b2eab7d74f8",
   "modeMessages": [
     "639b439d2d9c2c8566e1e4683467abc8998eef839dee5faea6bde402928c3ffc",

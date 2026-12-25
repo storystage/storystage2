@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.18.0, a draft for comment.** 115 blocks, 14 events, 26 details and 25 value types.
+**Version 0.19.0, a draft for comment.** 131 blocks, 14 events, 26 details and 25 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
@@ -282,6 +282,22 @@ StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser
 | `Biped` | `gesture` | procedure | `gesture: Gesture` | — | — | gesture {gesture} |
 | `Biped` | `showExpression` | procedure | `expression: Expression` | — | — | look {expression} |
 | `Biped` | `lookAt` | procedure | `target: Thing` | — | — | look at {target} |
+| `Quadruped` | `walkTo` | procedure | `target: Thing` | — | — | walk to {target} |
+| `Quadruped` | `runTo` | procedure | `target: Thing` | — | — | run to {target} |
+| `Quadruped` | `enterFrom` | procedure | `edge: SceneEdge` | — | — | enter from {edge} |
+| `Quadruped` | `exitTo` | procedure | `edge: SceneEdge` | — | — | exit to {edge} |
+| `Flyer` | `walkTo` | procedure | `target: Thing` | — | — | go to {target} |
+| `Flyer` | `runTo` | procedure | `target: Thing` | — | — | go fast to {target} |
+| `Flyer` | `enterFrom` | procedure | `edge: SceneEdge` | — | — | enter from {edge} |
+| `Flyer` | `exitTo` | procedure | `edge: SceneEdge` | — | — | exit to {edge} |
+| `Swimmer` | `walkTo` | procedure | `target: Thing` | — | — | swim to {target} |
+| `Swimmer` | `runTo` | procedure | `target: Thing` | — | — | swim fast to {target} |
+| `Swimmer` | `enterFrom` | procedure | `edge: SceneEdge` | — | — | enter from {edge} |
+| `Swimmer` | `exitTo` | procedure | `edge: SceneEdge` | — | — | exit to {edge} |
+| `Slitherer` | `walkTo` | procedure | `target: Thing` | — | — | slither to {target} |
+| `Slitherer` | `runTo` | procedure | `target: Thing` | — | — | slither fast to {target} |
+| `Slitherer` | `enterFrom` | procedure | `edge: SceneEdge` | — | — | enter from {edge} |
+| `Slitherer` | `exitTo` | procedure | `edge: SceneEdge` | — | — | exit to {edge} |
 <!-- /reference:new-blocks -->
 
 ### 6.3 Joints

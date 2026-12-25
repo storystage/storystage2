@@ -309,6 +309,16 @@ describe('classes', () => {
     const biped = entriesOf('Biped').map((e) => e.name);
     expect(biped).toEqual(expect.arrayContaining(['walkTo', 'getJoint', 'say', 'move', 'delay']));
     expect(entriesOf('Prop').map((e) => e.name)).not.toContain('walkTo');
+    // Every animal gets about and comes and goes (the owner, 25 Dec 2026), with no `way`.
+    for (const cls of ['Quadruped', 'Flyer', 'Swimmer', 'Slitherer'] as const)
+      for (const name of ['walkTo', 'runTo', 'enterFrom', 'exitTo'])
+        expect(findEntry(cls, name), `${cls}.${name}`).toMatchObject({
+          on: cls,
+          details: [],
+          runs: findEntry('Biped', name)!.runs,
+        });
+    expect(findEntry('Quadruped', 'sitOn')).toBeUndefined();
+    expect(findEntry('Transport', 'walkTo')).toBeUndefined();
     expect(findEntry('Flyer', 'spreadWings')).toBeDefined();
     expect(findEntry('Biped', 'spreadWings')).toBeUndefined();
   });
