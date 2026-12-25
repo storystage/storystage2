@@ -99,7 +99,7 @@ Apple's ratings are now 4+, 9+, 13+, 16+ and 18+. Answer:
 | **Violence:** Guns or Other Weapons | **Infrequent.** Backstage has six weapons from Alice 3 (a bow, an arrow, a bunch of arrows, a quiver, a spear and Thor's hammer) and the Good Knight, who wears a sword and a shield (decision 0102). It also has a cartoon bomb with a face, arms and legs. Apple counts showing a weapon, not only using one, so "None" would be untrue |
 | **Violence:** the other three (cartoon or fantasy; realistic; graphic) | **None.** Nothing in StoryStage's own films or models shows anyone being hurt |
 | **Mature themes:** Horror/Fear Themes | **Infrequent.** Backstage has cartoon ghosts, skeletons, a skull and a witch, and some story villains. It's a cautious answer, and doesn't change the rating once the weapons are declared |
-| **Mature themes:** Alcohol, Tobacco, or Drug Use or References | **None, once Alice's snowman (`alice/Biped/snow-man`) has no pipe.** With the pipe in his mouth the truthful answer is "Infrequent", and Apple puts that at **13+**. **[Open: the owner to decide on the pipe.]** |
+| **Mature themes:** Alcohol, Tobacco, or Drug Use or References | **None.** Alice's snowman (`alice/Biped/snow-man`) had a pipe in his mouth, and Apple puts even "Infrequent" at **13+**, so the owner chose on 25 Dec 2026 to take it off. Before sending a build, check that its snowman has no pipe |
 | **The other mature themes; medical or wellness; sexuality or nudity; gambling, contests** | **None** |
 | **Shared Location; Dating and Relationships** (new questions, Nov 2026) | **No** |
 | **"Made for Kids"** | **Don't tick it.** It puts the app in the Kids category, and Apple won't undo it once it's approved |
@@ -216,7 +216,7 @@ On Android it runs on **10-inch tablets or larger, and Chromebooks** that can ru
 - **Weapons:** if the form asks whether the app shows weapons, answer **Yes**, for a few models among about 1,600: a bow, an arrow, a bunch of arrows, a quiver, a spear, Thor's hammer, a knight who wears a sword and a shield, and a cartoon bomb with a face. If the words would cover history models too, add the Viking longship's shields and the Stone Age hand axe and axehead. None of them does anything by itself, and nothing in StoryStage's own films uses them.
 - **Violence:** none in StoryStage's own films or models. If a question asks what users can make, say that learners make their own films, which stay on the device.
 - **Fear:** if it's asked about, say that there are cartoon ghosts, skeletons and a witch, and nothing meant to frighten.
-- **Tobacco:** none, once Alice's snowman has no pipe. If he keeps it, answer Yes to any question about showing tobacco.
+- **Tobacco:** none, as long as the snowman in the build has no pipe (section 3).
 - **Sexuality, language, alcohol and drugs, gambling:** none.
 - **The questions can be read only inside the Console,** so these answers may not fit their exact words. If one doesn't, stop and check rather than guess.
 - **Users interact or share content:** No. There's no chat, and nothing is shared through the app.
