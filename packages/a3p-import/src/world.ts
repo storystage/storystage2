@@ -451,6 +451,33 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
           where,
           why: 'The scene’s set-up can only have it ride on the whole of something, so it does, and it needs putting in its place again.',
         });
+      const what = `${words(onField!)}, riding on ${words(s.vehicle ?? '')}`;
+      // A set-up has no vehicle for the camera, nor the camera for a vehicle, but a block does, and
+      // boarding moves nothing (S3's review of #1304).
+      if (
+        s.vehicle &&
+        ((onField === cameraName && s.vehicle !== groundName && !markerNames.has(s.vehicle)) ||
+          (s.vehicle === cameraName && !isMarker))
+      ) {
+        if (whole === v) {
+          asCode.push(statement);
+          gap({
+            kind: 'setUp',
+            what,
+            where,
+            why: 'The scene’s set-up can’t hold it, so it’s a block at the start of the scene instead.',
+          });
+        }
+      } else if (
+        (isMarker && s.vehicle && s.vehicle !== groundName) ||
+        markerNames.has(s.vehicle ?? '')
+      )
+        gap({
+          kind: 'setUp',
+          what,
+          where,
+          why: 'Markers stay where they are in StoryStage, so it starts in its place and doesn’t ride.',
+        });
       continue;
     }
     if (s && name === 'setPositionRelativeToVehicle') {
@@ -568,6 +595,16 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     return turn ? { ...at, rotation: times(at.rotation, aboutY(-turn)) } : at;
   };
 
+  /** Whether following what something rides on comes back to it. */
+  const comesRound = (name: string): boolean => {
+    const met = new Set<string>();
+    for (let on = state.get(name)?.vehicle; on && !met.has(on); on = state.get(on)?.vehicle) {
+      if (on === name) return true;
+      met.add(on);
+    }
+    return false;
+  };
+
   const objectSetups: SceneObjectSetup[] = [];
   const unsized = new Map<string, Vec3>();
   for (const [name, { field, model: found, ownSize }] of objects) {
@@ -588,8 +625,19 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         unsized.set(name, s.size);
       }
     }
-    const vehicle =
+    let vehicle =
       s?.vehicle && s.vehicle !== groundName && objects.has(s.vehicle) ? s.vehicle : null;
+    // The stage refuses a scene where a ride comes round to its rider, as a damaged file's may.
+    if (vehicle && comesRound(name)) {
+      gap({
+        kind: 'setUp',
+        what: `${words(name)}, riding on ${words(vehicle)}`,
+        where,
+        why: 'They ride on each other, which can’t be, so this one doesn’t ride.',
+      });
+      state.get(name)!.vehicle = null;
+      vehicle = null;
+    }
     objectSetups.push({
       id: name as SceneObjectSetup['id'],
       model,

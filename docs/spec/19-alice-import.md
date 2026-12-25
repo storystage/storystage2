@@ -69,18 +69,18 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
     | Alice | Set-up |
     |---|---|
-    | `setVehicle` | `vehicle`: the scene (`null`) or another object. For a part of an object, the whole of it, reported |
+    | `setVehicle` | `vehicle`: the scene (`null`) or another object. For a part of an object, the whole of it, reported. A ride that comes round to its rider is left out, reported, as the stage refuses it |
     | `setPositionRelativeToVehicle` | `transform.position`, worked out **in the scene's space**, through everything it rides on, as the stage reads a rider's place too |
     | `setOrientationRelativeToVehicle` | `transform.rotation`, likewise |
     | `setSize` | `transform.scale`: the size over the model's own size from Backstage. For a stand-in, the size itself (see "Needs") |
     | `setPaint` (a `Color`) | `paint`: the colour's name in the Story API's list, else `#rrggbb`. White is left out for a model, as Alice's white leaves it as it was made, and kept for a stand-in |
     | `setOpacity` | `opacity` |
     | `setName` | Nothing: the field's name is the object's id |
-    | The camera's vehicle, position and orientation | `camera.transform`, in the scene's space |
+    | The camera's vehicle, position and orientation | `camera.transform`, in the scene's space. A ride with the camera, either way round, is a `setVehicle` block at the start of the script method, reported, as a set-up has no place for it |
     | `SGround.setPaint` (a `SurfaceAppearance`) | `backdrop.ground`, if Backstage has a ground for it; else the default ground, reported |
     | `SGround.setOpacity`, `SGround.setVehicle` | Nothing, at their defaults; reported otherwise |
     | `SScene.setAtmosphereColor`, `setFromAboveLightColor`, `setFromBelowLightColor`, `setFogDensity` | Statements at the start of the script method, using the Story API's blocks (`setAtmosphereColor` and the rest), since the backdrop names Backstage items rather than colours. Not reported: nothing is lost |
-    | `SMarker.setVehicle`, its position and orientation, `setColorId` | A marker in `markers`, named as the field |
+    | `SMarker.setVehicle`, its position and orientation, `setColorId` | A marker in `markers`, named as the field. Its ride, or one on it, is left out, reported: markers stay where they are |
     | Any other call | Kept as a statement at the start of the script method, and reported (0069) |
 
 5. **Axes.** Alice's forward is -Z and StoryStage's is +Z (`02-story-api.md` section 1). The whole world turns half a turn about Y: a position `(x, y, z)` becomes `(-x, y, -z)`, and an orientation `q` becomes `h q h⁻¹`, where `h` is the half turn. Each model is already turned to face +Z (`17-backstage.md`, rule 3), so an object that faced the camera in Alice faces it in StoryStage. A test checks it with a known world.
