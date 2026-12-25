@@ -144,6 +144,34 @@ describe('Open an Alice world (spec 19)', () => {
     expect(opened.status === 'ok' && opened.production.manifest.origin).toBe('alice');
   });
 
+  it('opens the same world again as another film, and leaves the first as it was', async () => {
+    // The world has moved its camera by the second time, so one film can't pass for the other.
+    const world = moonWalk(false);
+    if (!world.ok) throw new Error('The world should open.');
+    const [scene, ...others] = world.production.scenes;
+    const { camera } = scene!.setup;
+    const position = { x: 7, y: 7, z: 7 };
+    const moved = { ...camera, transform: { ...camera.transform, position } };
+    const setup = { ...scene!.setup, camera: moved };
+    const scenes = [{ ...scene!, setup }, ...others];
+    const answers = [world, { ...world, production: { ...world.production, scenes } }];
+    const { folder } = await inStudio(() => aliceWorker(answers.shift())());
+    const openIt = async () => {
+      await pick('moon walk.a3p', 'a world');
+      const report = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
+      await userEvent.click(within(report).getByRole('button', { name: 'Start working' }));
+    };
+    await openIt();
+    await waitFor(async () => expect(await folder.list()).toHaveLength(1));
+    const [first] = await folder.list();
+    const before = await folder.read(first!.key);
+    await openIt();
+    await waitFor(async () => expect(await folder.list()).toHaveLength(2));
+    const again = (await folder.list()).find((film) => film.key !== first!.key);
+    expect(await folder.read(first!.key)).toEqual(before);
+    expect(await folder.read(again!.key)).not.toEqual(before);
+  });
+
   it('says so in one line when everything came across', async () => {
     await inStudio(aliceWorker(moonWalk(false)));
     await pick('moon walk.a3p', 'a world');

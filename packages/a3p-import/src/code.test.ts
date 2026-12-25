@@ -1,5 +1,6 @@
 import { validateProgram, type Statement } from '@storystage/ast';
 import { jointFromAlice } from '@storystage/backstage';
+import { backstageId } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -130,6 +131,75 @@ describe('calls (spec 19, 5.1)', () => {
       'In Alice: cat do the fandango. StoryStage doesn’t know this Alice block.',
     );
     expect(built.gaps[0]?.kind).toBe('unknown');
+  });
+});
+
+describe('an object whose Backstage model faces another way', () => {
+  const poster = field(
+    'poster',
+    userType('Poster', javaType('SProp')),
+    create(resource('prop', 'CircusPoster')),
+  );
+  const thing = (name: string, args: AliceNode[] = [], keyed: Parameters<typeof invoke>[3] = []) =>
+    [name, args, keyed] as const;
+  const does = (who: AliceNode, [name, args, keyed]: ReturnType<typeof thing>) => {
+    const cls = /Width|say/.test(name)
+      ? 'SModel'
+      : /^(is|turn|orient)/.test(name)
+        ? 'STurnable'
+        : 'SMovableTurnable';
+    return statement(invoke(on(who), javaMethod(cls, name), args, keyed));
+  };
+  const reported = (script: AliceNode[], turn = 90, events: AliceNode[] = []) => {
+    const init = method('initializeEventListeners', events, { level: 'MANAGED' });
+    const alice = world([camera, cat, poster], [], [method('myFirstMethod', script), init]);
+    const setUp = importSetUp(alice, {
+      findModel: (key) =>
+        backstageId(key === 'Prop/CircusPoster' ? 'alice/Prop/poster' : 'alice/Biped/alice'),
+      modelTurn: (id) => (id === 'alice/Prop/poster' ? turn : 0),
+    });
+    return buildProgram(alice, setUp).gaps.map((g) => g.what);
+  };
+  const forward = [constant('MoveDirection', 'FORWARD'), num(1)];
+  const LINE = 'poster, in a block that goes by its front or its sides';
+
+  it('is reported when the arrow keys move it', () => {
+    const moves = (who: AliceNode) =>
+      statement(invoke(self(), javaMethod('SScene', 'addObjectMoverFor'), [on(who)]));
+    expect(reported([], 90, [moves(poster)])).toEqual([LINE]);
+    expect(reported([], 90, [moves(cat)])).toEqual([]);
+  });
+
+  it('is reported once, and only when a block goes by its front', () => {
+    const move = does(poster, thing('move', forward));
+    expect(reported([move, does(poster, thing('say', [text('Hello')])), move])).toEqual([LINE]);
+    expect(reported([does(poster, thing('say', [text('Hello')]))])).toEqual([]);
+    expect(reported([does(cat, thing('move', forward))])).toEqual([]);
+    expect(reported([move], 0)).toEqual([]);
+  });
+
+  it('is reported when the block is on something else, and for its width (S1’s review)', () => {
+    const near = [constant('SpatialRelation', 'IN_FRONT_OF'), on(poster)];
+    expect(reported([does(cat, thing('place', near))])).toEqual([LINE]);
+    expect(reported([does(cat, thing('orientTo', [on(poster)]))])).toEqual([LINE]);
+    const seenBy = does(cat, thing('move', forward, [['Move', 'asSeenBy', on(poster)]]));
+    expect(reported([seenBy])).toEqual([LINE]);
+    const isInFront = invoke(on(cat), javaMethod('STurnable', 'isInFrontOf'), [on(poster)]);
+    const test = n('ConditionalStatement', {
+      isEnabled: true,
+      booleanExpressionBodyPairs: [
+        n('BooleanExpressionBodyPair', {
+          expression: isInFront,
+          body: n('BlockStatement', { statements: [] }),
+        }),
+      ],
+      elseBody: n('BlockStatement', { statements: [] }),
+    });
+    expect(reported([test])).toEqual([LINE]);
+    expect(reported([does(poster, thing('setWidth', [num(2)]))])).toEqual([LINE]);
+    // Which way the poster faces makes no difference to these.
+    expect(reported([does(cat, thing('turnToFace', [on(poster)]))])).toEqual([]);
+    expect(reported([does(cat, thing('moveTo', [on(poster)]))])).toEqual([]);
   });
 });
 

@@ -65,22 +65,23 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
    - **With Alice's own models in Backstage (24 Dec 2026, decision 0096),** from S4's finished list before it was pinned (878 looks), all 34 starters as `.a3p` and as `.a3w`: of 2,282 objects, 2,201 have their own Alice model, in the look the world names, and 58 of The Sims 2's get the swap (section 11). The other 23 are stand-ins, all of models held back until the owner decides (0096): shrines, shrine lanterns, a water tank shrine, hogans, a Navajo blanket, two pirate ships, a cola bottle and two mole games. The `.a3w` files use Backstage's copy and bring in only those they alone have, so none has a stand-in. For all 304 looks used, Backstage's copy is as tall as the file's and has every joint.
    - **A sweep of the 34 starters (4 Dec 2026),** against all 910 variants of Alice's own 340 models (S4's conversion of 22 Nov) as pack items with `alice`: 2,223 of 2,282 objects find their model. The rest are 58 objects of the Sims 2 models, which StoryStage will never have, and the pirate ship in `iceFull`, which older Alice called `prop.PirateShipPropResource` and Alice 3.9 calls `Watercraft/PirateShip`; that one is found since (`ALICE_RENAMED`).
    - **Again with S4's rebuilt test packs (6 Dec 2026),** the 12 packs opened as Settings opens a pack: all 910 items say which Alice model they are, none is left out, and 2,224 of the 2,282 objects find their model. The 58 that don't are the Sims 2 models' (cypress and fig trees, a Joshua tree, a saguaro, vases, chairs and a loveseat).
+   - **A model that faces another way** (24 Dec 2026, with S4). Alice's circus posters have their picture on the side, so Backstage turns its copies to the front, and their `alice` says by how much (`turn`, spec 17). The set-up turns such an object back, so it stands as it did in Alice, and keeps what rides on it where it was. Blocks that go by its front or its sides aren't rewritten, whether they're on it (move, turn, turn to face, its width) or on something else (place, orient to, is in front of, as seen by): the report says so once for each such object. None of the 34 starters has a poster.
 4. **`performGeneratedSetUp`'s calls become the set-up,** object by object:
 
     | Alice | Set-up |
     |---|---|
-    | `setVehicle` | `vehicle`: the scene (`null`) or another object |
-    | `setPositionRelativeToVehicle` | `transform.position`, in the vehicle's space |
-    | `setOrientationRelativeToVehicle` | `transform.rotation`, in the vehicle's space |
+    | `setVehicle` | `vehicle`: the scene (`null`) or another object. For a part of an object, the whole of it, reported. A ride that comes round to its rider is left out, reported, as the stage refuses it |
+    | `setPositionRelativeToVehicle` | `transform.position`, worked out **in the scene's space**, through everything it rides on, as the stage reads a rider's place too |
+    | `setOrientationRelativeToVehicle` | `transform.rotation`, likewise |
     | `setSize` | `transform.scale`: the size over the model's own size from Backstage. For a stand-in, the size itself (see "Needs") |
     | `setPaint` (a `Color`) | `paint`: the colour's name in the Story API's list, else `#rrggbb`. White is left out for a model, as Alice's white leaves it as it was made, and kept for a stand-in |
     | `setOpacity` | `opacity` |
     | `setName` | Nothing: the field's name is the object's id |
-    | The camera's vehicle, position and orientation | `camera.transform` |
+    | The camera's vehicle, position and orientation | `camera.transform`, in the scene's space. A ride with the camera, either way round, is a `setVehicle` block at the start of the script method, reported, as a set-up has no place for it |
     | `SGround.setPaint` (a `SurfaceAppearance`) | `backdrop.ground`, if Backstage has a ground for it; else the default ground, reported |
     | `SGround.setOpacity`, `SGround.setVehicle` | Nothing, at their defaults; reported otherwise |
     | `SScene.setAtmosphereColor`, `setFromAboveLightColor`, `setFromBelowLightColor`, `setFogDensity` | Statements at the start of the script method, using the Story API's blocks (`setAtmosphereColor` and the rest), since the backdrop names Backstage items rather than colours. Not reported: nothing is lost |
-    | `SMarker.setVehicle`, its position and orientation, `setColorId` | A marker in `markers`, named as the field |
+    | `SMarker.setVehicle`, its position and orientation, `setColorId` | A marker in `markers`, named as the field. Its ride, or one on it, is left out, reported: markers stay where they are |
     | Any other call | Kept as a statement at the start of the script method, and reported (0069) |
 
 5. **Axes.** Alice's forward is -Z and StoryStage's is +Z (`02-story-api.md` section 1). The whole world turns half a turn about Y: a position `(x, y, z)` becomes `(-x, y, -z)`, and an orientation `q` becomes `h q h⁻¹`, where `h` is the half turn. Each model is already turned to face +Z (`17-backstage.md`, rule 3), so an object that faced the camera in Alice faces it in StoryStage. A test checks it with a known world.

@@ -7,7 +7,7 @@
  * The converted files themselves aren't published. The build reads them once from the Backstage
  * folder's `generated/`, which isn't committed, and a later build uses the model it shipped.
  */
-import type { AliceRef, Section } from '@storystage/backstage';
+import type { AliceRef, AliceTurn, Section } from '@storystage/backstage';
 import {
   ALICE_GALLERY,
   ALICE_PAGE,
@@ -76,6 +76,31 @@ const NAMES: Readonly<Record<string, string>> = {
   'Biped/SnowMan': 'Snowman',
   'Fish/ClownFish': 'Clownfish',
 };
+
+/**
+ * Models Alice has facing sideways, turned so that a learner sees their front, in degrees about Y.
+ * `shipped-cli.ts` turns the file (`turn.ts`) and the list says so, for the Alice import. The
+ * posters' picture is on Alice's right-hand side of them: from the front there's only an edge,
+ * and from the usual view the blank back.
+ */
+export const TURNS: Readonly<Record<string, AliceTurn>> = { 'Prop/CircusPoster': 90 };
+
+/** The people, who say so in their themes: the object panel tells them by it (S5, 24 Dec 2026). */
+export const PEOPLE: ReadonlySet<string> = new Set(
+  [
+    'Alice',
+    'Freya',
+    'IceSkater',
+    'Loki',
+    'MadHatter',
+    'Odin',
+    'QueenOfHearts',
+    'Skadi',
+    'Thor',
+    'Valkyrie',
+    'Witch',
+  ].map((name) => `Biped/${name}`),
+);
 
 /** Names inside a look that take a capital letter. */
 const PROPER =
@@ -187,15 +212,16 @@ export function planShipped(
     // The year alone: a model with none gives the day it was exported.
     const year = /^\d{4}$/.test(maker[1]) ? maker[1] : '';
     const by = [`${own}${maker[0] ? ` by ${maker[0]}` : ''}`, ...(year ? [year] : [])].join(', ');
+    const turn = TURNS[m.key];
     return {
       id,
       displayName: name,
       class: storyClass,
       section,
-      themes: ['alice'],
+      themes: PEOPLE.has(m.key) ? ['alice', 'people'] : ['alice'],
       licence: 'permission',
       permission: CMU_PERMISSION,
-      alice: { key: m.key, variant: m.variant },
+      alice: { key: m.key, variant: m.variant, ...(turn ? { turn } : {}) },
       credit: `${by}, from Alice 3, Carnegie Mellon University, changed for StoryStage`,
       page: ALICE_PAGE,
       fetch: { generated },
