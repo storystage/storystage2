@@ -101,15 +101,16 @@ The fox moves to the bush. The fox turns to face the rabbit…
 
 ## steps | Check against the storyboard
 
-1. Press Check against the storyboard.
+1. Unfold Automatic check, and press Check this scene.
 2. Read its report together.
 3. Fix what it finds.
 
-picture: automatic-check.png
+picture: check-scene.png
 
 "Fox faces left; your sketch has it facing right."
 
 > Timing: 10 minutes.
+> Do: on the Production stage, in Automatic check, press Unfold, then Check this scene. It checks every frame in the scene. Choose a frame at the top to see what it found there.
 > The check is the test: it compares the stage with each frame. It looks at who is there, where they are and which way they face, and checks each spoken line against the script.
 > Say: "The storyboard is the plan. The check tells us, frame by frame, where our film doesn't match the plan."
 > The check's own words are a little different from the slide: "Fox faces left; your sketch has it facing right".

@@ -129,12 +129,13 @@ picture: production-stage.png
 
 ## steps | Check against the storyboard
 
-1. Press Check against the storyboard.
+1. Unfold Automatic check, and press Check this scene.
 2. Fix one thing it finds.
 
-picture: automatic-check.png
+picture: check-scene.png
 
 > Timing: 10 minutes.
+> Do: on the Production stage, in Automatic check, press Unfold, then Check this scene. It checks every frame in the scene. Choose a frame at the top to see what it found there.
 > The check compares the stage with each frame: who is there, where they stand and which way they face. It also checks that each spoken line matches the script.
 > Say: "StoryStage checks our scene against our plan. A tick means it matches. Anything else tells us what to fix."
 > Answers (what the check might say, and the fix):

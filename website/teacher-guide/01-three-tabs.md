@@ -10,7 +10,7 @@ StoryStage has three tabs, always in the same order along the top. They follow h
 
 ## Storyboard: plan the film
 
-![The Storyboard for The Owl and the Key: the title, logline and arc, scene cards with their frames, the sketches to draw with, and the script](../screenshots/storyboard.png)
+![The Storyboard for The Owl and the Key: the title, logline, kind of production and arc, scene cards with their frames, the sketches to draw with, and the script](../screenshots/storyboard.png)
 
 Learners:
 
@@ -24,7 +24,7 @@ Backstage sits on the left, so learners can find the characters, props and scene
 
 ## Production stage: build and code each frame
 
-![The Production stage: the owl in her forest on the stage, the camera controls, and the objects in the scene](../screenshots/production-stage.png)
+![The Production stage: the owl in her forest on the stage, the camera controls, and the cards beside the stage, with Objects in this scene and Automatic check rolled up](../screenshots/production-stage.png)
 
 Learners:
 
