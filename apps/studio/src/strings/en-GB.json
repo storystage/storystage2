@@ -828,6 +828,7 @@
   "alice.reportTitle": "From Alice: {title}",
   "alice.interactive": "This is an interactive experience: some of its blocks wait for the viewer to click, press a key or answer a question.",
   "alice.linear": "This film is linear: it plays straight through, and nothing in it waits for the viewer.",
+  "alice.onlyDragged": "In Alice, this film was interactive: the viewer could drag things with the mouse. StoryStage can’t do that, so it has come in as a linear film. To let the viewer move something, choose Interactive under the Arc in the Storyboard, then use move … with the arrow keys.",
   "alice.changeKind": "To change this, use Kind of production, under the Arc in the Storyboard.",
   "alice.allCame": "Everything in this world came across.",
   "alice.restCame": "Everything else in this world came across.",

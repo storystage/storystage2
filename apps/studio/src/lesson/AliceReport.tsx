@@ -43,7 +43,9 @@ export function AliceReport({
     >
       <div className="al-report">
         <p className="al-summary">
-          {words.t(`alice.${filmKind}`)} {words.t('alice.changeKind')}
+          {report.dragged && filmKind === 'linear'
+            ? words.t('alice.onlyDragged')
+            : `${words.t(`alice.${filmKind}`)} ${words.t('alice.changeKind')}`}
         </p>
         {kinds.length === 0 ? (
           report.swaps.length === 0 && <p className="al-summary">{words.t('alice.allCame')}</p>
