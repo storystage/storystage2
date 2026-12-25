@@ -39,6 +39,7 @@ import {
   type BackstageItem,
   type BackstageManifest,
   type Budget,
+  shownHeight,
 } from '@storystage/backstage';
 import {
   countTriangles,
@@ -678,7 +679,7 @@ function report(
     .filter((i) => built.has(i.id))
     .map((i) => {
       const p = provenance[i.id]!;
-      return `| \`${i.id}\` | ${i.displayName} | ${i.licence} | ${i.section} | ${sizeText(p.fetchedSize.triangles, p.triangles)} | ${sizeText(p.fetchedSize.textureMaxPx, p.textureMaxPx) || '—'} | ${p.fitsBudget ? 'yes' : '**no**'} | ${p.skeleton}${p.missingJoints.length ? ` (missing ${p.missingJoints.join(', ')})` : ''} | ${i.defaultSize.height} m | ${p.vrm ? `VRM ${p.vrm}` : 'glTF'} | ${removedText(p)} | ${i.sketches.length} |`;
+      return `| \`${i.id}\` | ${i.displayName} | ${i.licence} | ${i.section} | ${sizeText(p.fetchedSize.triangles, p.triangles)} | ${sizeText(p.fetchedSize.textureMaxPx, p.textureMaxPx) || '—'} | ${p.fitsBudget ? 'yes' : '**no**'} | ${p.skeleton}${p.missingJoints.length ? ` (missing ${p.missingJoints.join(', ')})` : ''} | ${shownHeight(i)} m | ${p.vrm ? `VRM ${p.vrm}` : 'glTF'} | ${removedText(p)} | ${i.sketches.length} |`;
     });
   return [
     '# Backstage sources: build report',
