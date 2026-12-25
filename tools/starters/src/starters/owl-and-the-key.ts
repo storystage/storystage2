@@ -117,8 +117,9 @@ export const owlAndTheKey: StarterSpec = {
           shot: 'wide',
           seconds: 6,
           sketches: [
-            { object: 'tree', x: 0.55, y: 0.55, scale: 1.6 },
-            { object: 'owl', x: 0.25, y: 0.75 },
+            // Where the frame ends: up in the tree, at its fork.
+            { object: 'tree', x: 0.5, y: 0.5, scale: 2.7 },
+            { object: 'owl', x: 0.5, y: 0.5 },
           ],
         },
         {
