@@ -1,6 +1,12 @@
 import type { NodeId } from '@storystage/ast';
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
-import type { CheckItem, FrameId, Production, SceneId } from '@storystage/production';
+import {
+  withFilmKind,
+  type CheckItem,
+  type FrameId,
+  type Production,
+  type SceneId,
+} from '@storystage/production';
 import type { RuntimeWorker } from '@storystage/playback';
 import { Button, Icon, NeutralNote, Segmented, messages as uiMessages } from '@storystage/ui';
 import {
@@ -973,6 +979,17 @@ export function ProductionStage({
                     production={p}
                     scene={scene}
                     host={host}
+                    {...(studio && studio.readOnly === null
+                      ? {
+                          onInteractive: () => {
+                            studio.commit(
+                              words.t('step.filmKind.interactive'),
+                              withFilmKind(p, 'interactive'),
+                            );
+                            onAnnounce(words.t('filmKind.nowInteractive'));
+                          },
+                        }
+                      : {})}
                     key={reveal ? `reveal-${reveal.n}` : 'code'}
                     reveal={reveal?.node ?? null}
                     highlights={highlights}

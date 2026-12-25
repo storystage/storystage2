@@ -1,0 +1,95 @@
+import { AxeBuilder } from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { openFilm } from './parity/film.ts';
+import { twoWays } from './two-ways.ts';
+
+// Linear or interactive (10.12; decision 0097): the choice under the Arc, and the events that
+// wait for the viewer, which a linear film's New menu offers only after a switch.
+
+const film = (page: Page) => page.getByRole('radiogroup', { name: 'Kind of production' });
+const none = async (page: Page) =>
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+test('a film is linear until the learner makes it interactive, from the menu', async ({ page }) => {
+  await page.goto('/?example');
+  await expect(film(page).getByRole('radio', { name: 'Linear' })).toBeChecked();
+  await none(page);
+
+  await page.getByRole('tab', { name: 'Production stage' }).click();
+  const New = page.getByRole('button', { name: /^New/ });
+  await New.press('Enter');
+  const clicked = page.getByRole('menuitem', { name: 'when the screen is clicked' });
+  const makeIt = page.getByRole('menuitem', { name: 'Make this film interactive' });
+  await expect(makeIt).toBeVisible();
+  await expect(clicked).toHaveCount(0);
+  await none(page);
+  // By keyboard: End reaches it, and then the menu goes to the first event that joined it.
+  await page.keyboard.press('End');
+  await expect(makeIt).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(clicked).toBeVisible();
+  await expect(makeIt).toHaveCount(0);
+  await expect(clicked).toBeFocused();
+  await expect(clicked).toBeInViewport();
+  await page.keyboard.press('Enter');
+  const tab = page.getByRole('tab', { name: 'when the screen is clicked' });
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+
+  // Back to linear: its blocks are kept, and say that they do nothing.
+  await page.getByRole('tab', { name: 'Storyboard' }).click();
+  await film(page).getByText('Linear').click();
+  await expect(page.getByRole('button', { name: /^Undo/ })).toHaveText(/Make the film linear/);
+  await page.getByRole('tab', { name: 'Production stage' }).click();
+  await tab.click();
+  await expect(page.getByText('Does nothing in a linear film')).toBeVisible();
+  await none(page);
+});
+
+test('a switch to linear first names a scene that may never play', async ({ page }) => {
+  await openFilm(page, twoWays(), 'Blocks');
+  await page.getByRole('tab', { name: 'Storyboard' }).click();
+  await expect(film(page).getByRole('radio', { name: 'Interactive' })).toBeChecked();
+  await film(page).getByText('Linear').click();
+  const asked = page.getByRole('dialog', { name: 'Make this film linear?' });
+  await expect(asked).toContainText('this may never play: scene 2');
+  await none(page);
+  await asked.getByRole('button', { name: 'Keep it interactive' }).click();
+  await expect(film(page).getByRole('radio', { name: 'Interactive' })).toBeChecked();
+  await film(page).getByText('Linear').click();
+  await asked.getByRole('button', { name: 'Make it linear' }).click();
+  await expect(film(page).getByRole('radio', { name: 'Linear', exact: true })).toBeChecked();
+  await expect(page.getByText(/those scenes may now play one after another/)).toBeVisible();
+});
+
+test('Kind of production has a row under the Arc, wide or narrow, and fits the largest text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/?example');
+  const under = async () => {
+    const arc = await page.locator('.sb-header .sb-arc-button').boundingBox();
+    const kind = await film(page).boundingBox();
+    expect(kind!.y).toBeGreaterThan(arc!.y + arc!.height);
+  };
+  await under();
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.evaluate(() =>
+    localStorage.setItem('storystage.appearance', JSON.stringify({ theme: 'dark', textSize: 1.5 })),
+  );
+  await page.reload();
+  await expect(film(page)).toBeVisible();
+  await under();
+  // Other devices draw the letters a little wider (GitHub's went past the edge, and this PC's not).
+  await page.addStyleTag({ content: '.fk-choice { letter-spacing: 0.4px; }' });
+  const spills = await page.evaluate(() => {
+    const card = document.querySelector('.sb-header')!;
+    const style = getComputedStyle(card);
+    const edge = card.getBoundingClientRect().right - parseFloat(style.paddingRight);
+    return [...card.querySelectorAll('.fk-choice *')]
+      .filter((el) => el.getBoundingClientRect().right > edge + 0.5)
+      .map((el) => el.className);
+  });
+  expect(spills).toEqual([]);
+  await none(page);
+});

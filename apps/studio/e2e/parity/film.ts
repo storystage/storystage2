@@ -1,5 +1,11 @@
 import { programText, type Program } from '@storystage/ast';
-import { demoProduction, openProduction, saveProduction } from '@storystage/production';
+import {
+  demoProduction,
+  hasInteractiveBlocks,
+  openProduction,
+  saveProduction,
+  type FilmKind,
+} from '@storystage/production';
 import { expect, type Page } from '@playwright/test';
 
 // The film in and out of the studio as a learner keeps it (spec 14, section 5.1 and 5.3): Open a
@@ -32,9 +38,15 @@ async function standInPickers(page: Page) {
   });
 }
 
+/** A film whose code waits for the viewer is interactive, as an older film opens (10.12). */
+const kindOf = (program: Program): FilmKind =>
+  hasInteractiveBlocks(program) ? 'interactive' : 'linear';
+
 /** The demo film with `program` as its code, as a file. */
 export function filmWith(program: Program): Uint8Array {
-  return saveProduction({ ...demoProduction(), program });
+  const demo = demoProduction();
+  const manifest = { ...demo.manifest, filmKind: kindOf(program) };
+  return saveProduction({ ...demo, manifest, program });
 }
 
 const filmMenu = (page: Page) => page.getByRole('button', { name: /^Film: / });
@@ -209,7 +221,11 @@ export function oneSceneFilm(
   return saveProduction({
     ...demo,
     program,
-    manifest: { ...demo.manifest, runningOrder: [demo.manifest.runningOrder[0]!] },
+    manifest: {
+      ...demo.manifest,
+      filmKind: kindOf(program),
+      runningOrder: [demo.manifest.runningOrder[0]!],
+    },
     scenes: [
       {
         ...first,

@@ -3,6 +3,7 @@ import { browserHost, type HostInterface } from '@storystage/host';
 import {
   SOUND_MIX_DEFAULT,
   exampleProduction,
+  withFilmKind,
   withSceneMusic,
   withSound,
   type Production,
@@ -404,6 +405,31 @@ describe('ScreeningTab', () => {
     expect(card?.retakeNotes).toBe('Pip slower');
     expect(studio().undoLabel).toBe('Retake notes for scene 1');
     expect(made.filter((m) => m.hidden).length).toBe(measured);
+  });
+
+  it('measures the film again when a switch changes what plays (S2, 10.12)', async () => {
+    const base = withFilmKind(exampleProduction(), 'interactive');
+    const [first, ...types] = base.program.types;
+    const click = {
+      id: nodeId('kindswitch'),
+      kind: 'listener' as const,
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    const production = {
+      ...base,
+      program: { ...base.program, types: [{ ...first!, listeners: [click] }, ...types] },
+    };
+    const { studio, made } = harness({ production });
+    await screen.findByRole('button', { name: 'Play' }, { timeout: 10_000 });
+    const measured = made.filter((m) => m.hidden).length;
+    act(() => studio().commit('Switch', withFilmKind(studio().production, 'linear')));
+    await waitFor(() => expect(made.filter((m) => m.hidden).length).toBeGreaterThan(measured), {
+      timeout: 10_000,
+    });
   });
 
   it("compares a frame's sketch with a still drawn on the shown stage", async () => {

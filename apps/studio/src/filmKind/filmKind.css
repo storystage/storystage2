@@ -1,0 +1,36 @@
+/* Linear or interactive: a row of its own under the Arc at every width, as the guides say (S1). */
+.fk-choice {
+  display: flex;
+  flex: 1 0 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.fk-choice > .fk-label {
+  width: auto;
+}
+/* In the narrowest card at the largest text, the two choices stay inside it, whatever the font. */
+.fk-choice .ss-segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.fk-choice .ss-segment {
+  padding: 0 10px;
+}
+.fk-scenes {
+  margin: 0;
+  padding-inline-start: 24px;
+}
+/* The menu's button to switch, under why it's there. */
+.fk-switch {
+  font-weight: 700;
+}
+/* Over an event's blocks that do nothing in a linear film. */
+.fk-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
