@@ -1005,17 +1005,30 @@
 .pr-light > .pr-picker {
   grid-column: 1 / -1;
 }
-.pr-light-colour {
+.pr-colour {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.pr-light-swatch {
+.pr-colour-swatch {
   flex: none;
   width: 18px;
   height: 18px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px var(--ss-line-1);
+}
+/* A model's own colours: no single one to show. */
+.pr-colour-swatch[data-own] {
+  box-sizing: border-box;
+  border: 2px dashed var(--ss-line-1);
+  box-shadow: none;
+}
+.pr-colour-hint {
+  color: var(--ss-text-2);
+  font-size: calc(14px * var(--ss-text-size, 1));
+}
+.pr-object-fields > .pr-picker {
+  grid-column: 1 / -1;
 }
 /* Pose: the joint, then its three turns. */
 .pr-pose {

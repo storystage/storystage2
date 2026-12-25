@@ -1052,6 +1052,8 @@
   "production.objects.turn": "Turn (turns)",
   "production.objects.tilt": "Tilt (° down)",
   "production.objects.size": "Size",
+  "production.objects.ownColours": "Original colours",
+  "production.objects.colourPerson": "This colours all of {name}: skin, hair and clothes.",
   "production.objects.moveStep": "Move {name}",
   "production.objects.turnStep": "Turn {name}",
   "production.objects.tiltStep": "Tilt {name}",
