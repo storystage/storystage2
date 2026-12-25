@@ -7,8 +7,10 @@ Builds a Backstage folder from its source lists. Not shipped.
 - **Spec:** `docs/spec/17-backstage.md`, section 3 (pipelines)
 
 ```
-node tools/backstage-sources/src/cli.ts <backstage folder>
+node tools/backstage-sources/src/cli.ts <backstage folder> [--only <source or ids>] [--all]
 ```
+
+**Changing a few models?** Name them, and only they are built, from whichever lists they're in: `--only kaykit/Prop/mug,osa/Biped/mr`. `--only kaykit` builds that whole list. Sketches are drawn only for what changed since the last build on this computer; `--all` draws every one ([tools/make-sketches](../make-sketches/README.md)). A model taken off a list leaves Backstage only when its whole list is built.
 
 The folder is normally the [storystage/backstage-assets](https://github.com/storystage/backstage-assets) repository, built by its **Build Backstage** workflow so nothing large is downloaded locally. For each item in `sources/*.json`, the tool:
 
@@ -52,7 +54,7 @@ Run `animals.py` first: `moves.py` adds clips to the files it writes. The top of
 
 ## Skin under clothes (`src/hidden-skin.ts`)
 
-The build paints plain the parts of a MakeHuman person's skin picture that no triangle uses. For people already built, run it once over the files:
+The build paints plain the parts of a MakeHuman person's skin picture that no triangle uses. It leaves a picture alone if that's done already. For people already built, run it over the files:
 
 ```
 node tools/backstage-sources/src/hidden-skin-cli.ts <assets>/models/makehuman/Biped/*.glb

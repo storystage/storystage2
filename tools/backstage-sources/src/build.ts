@@ -139,7 +139,10 @@ export async function buildSources(
   options: {
     readonly fetcher?: Fetcher;
     readonly today?: string;
+    /** Build only this source list, or these items (ids, with commas between), leaving the rest. */
     readonly only?: string;
+    /** How to draw the sketches: a memory of what was drawn, and how many threads. */
+    readonly drawing?: { readonly memory?: string; readonly threads?: number };
     readonly encodeTexture?: TextureEncoder;
     /** Fits a VRM's pictures to the budget, as WebP where smaller (sharp by default). */
     readonly packPicture?: PicturePacker;
@@ -156,15 +159,22 @@ export async function buildSources(
   const items: { item: SourceItem; source: string; exclude: Exclude }[] = [];
   const read = new Set<string>();
   const listed: SourceItem[] = [];
+  // Ids have slashes in them, and a source's name has none.
+  const wanted = options.only?.includes('/') ? new Set(options.only.split(',')) : null;
   for (const file of lists) {
     const checked = validateSources(JSON.parse(await readFile(join(dir, 'sources', file), 'utf8')));
     if (!checked.ok) throw new Error(`sources/${file} is not valid:\n${checked.errors.join('\n')}`);
     listed.push(...checked.list.items);
-    if (options.only && checked.list.source !== options.only) continue;
-    read.add(checked.list.source);
-    for (const item of checked.list.items)
+    if (options.only && !wanted && checked.list.source !== options.only) continue;
+    // Only a list built whole says which of its old items are gone.
+    if (!wanted) read.add(checked.list.source);
+    for (const item of checked.list.items.filter((i) => !wanted || wanted.has(i.id)))
       items.push({ item, source: checked.list.source, exclude: excludesFor(checked.list, item) });
   }
+
+  const missing = [...(wanted ?? [])].filter((id) => !items.some((i) => i.item.id === id));
+  if (missing.length) throw new Error(`No source list has: ${missing.join(', ')}`);
+  if (options.only && !items.length) throw new Error(`No source list is called ${options.only}.`);
 
   const shared = sharedNames(listed);
   if (shared.length) throw new Error(`Items that share a name:\n${shared.join('\n')}`);
@@ -404,7 +414,7 @@ export async function buildSources(
   );
   await writeFile(provenancePath, `${JSON.stringify(ordered, null, 2)}\n`);
 
-  const sketches = await makeSketches(dir);
+  const sketches = await makeSketches(dir, options.drawing);
   await writeFile(
     join(dir, 'sources-report.md'),
     report(

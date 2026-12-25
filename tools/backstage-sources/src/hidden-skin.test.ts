@@ -17,15 +17,27 @@ const at = (p: { data: ArrayLike<number> }, x: number, y: number) =>
 
 describe('skin hidden under clothes (25 Dec 2026)', () => {
   it('is painted in the colour of the skin that shows', () => {
-    const got = coverUnused(picture(), [quarter]);
+    const got = coverUnused(picture(), [quarter])!;
     expect(at(got, 5, 5)).toEqual([200, 0, 0, 255]);
     expect(at(got, 50, 5)).toEqual([200, 0, 0, 255]);
     expect(at(got, 50, 50)).toEqual([200, 0, 0, 255]);
   });
 
+  it("isn't painted again, so a rebuild doesn't save the picture over and over", () => {
+    const covered = coverUnused(picture(), [quarter])!;
+    expect(coverUnused(covered, [quarter])).toBeNull();
+    // WebP takes a plain colour a little way off, and rather more in a pixel here and there.
+    const saved = {
+      ...covered,
+      data: Uint8Array.from(covered.data, (v, i) => (i % 4 ? v : v - 9)),
+    };
+    saved.data[(50 * SIZE + 50) * 4] = 90;
+    expect(coverUnused(saved, [quarter])).toBeNull();
+  });
+
   it('is left alone where a triangle uses it, however thin', () => {
     const line = { uv: [0.75, 0.5, 0.75, 0.9, 0.7501, 0.7], index: [0, 1, 2] };
-    const got = coverUnused(picture(), [quarter, line]);
+    const got = coverUnused(picture(), [quarter, line])!;
     expect(at(got, 48, 40)).toEqual([0, 0, 200, 255]);
     expect(at(got, 60, 10)).not.toEqual([0, 0, 200, 255]);
   });

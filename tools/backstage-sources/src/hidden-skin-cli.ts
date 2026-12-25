@@ -5,7 +5,7 @@
  *
  *   node tools/backstage-sources/src/hidden-skin-cli.ts <model.glb> ...
  *
- * Run it once: each run saves the picture again. Nothing but the picture changes.
+ * Nothing but the picture changes, and a model already covered is left as it is.
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { WebIO } from '@gltf-transform/core';
@@ -23,7 +23,10 @@ for (const file of files) {
   const before = new Uint8Array(await readFile(file));
   const doc = await io.readBinary(before);
   const pictures = await coverHiddenSkin(doc, sharpPictureCoder);
-  if (!pictures) throw new Error(`${file}: no MakeHuman skin in it.`);
+  if (!pictures) {
+    console.log(`${file}: nothing to cover`);
+    continue;
+  }
   const after = await io.writeBinary(doc);
   await writeFile(file, after);
   console.log(`${file}: ${before.length} to ${after.length} bytes`);

@@ -16,13 +16,20 @@ const SKIN = /^p\d+\.body$/;
  * person is drawn from the picture shrunk, which mixes in what's beside it. */
 const KEPT = 8;
 
+/** How far from the plain colour WebP may take a pixel, of 255, and how many may be further. */
+const PLAIN = 12;
+const STRAY = 0.01;
+
 /** Reads and writes a texture's picture. */
 export interface PictureCoder {
   decode(image: Uint8Array): Promise<Picture>;
   encode(picture: Picture): Promise<{ image: Uint8Array; mimeType: string }>;
 }
 
-/** Paints the skin no triangle uses, in every MakeHuman person in the model. Says how many pictures. */
+/**
+ * Paints the skin no triangle uses, in every MakeHuman person in the model. Says how many pictures
+ * it painted: one already plain is left as it is, as saving it again would only lose detail.
+ */
 export async function coverHiddenSkin(doc: Document, coder: PictureCoder): Promise<number> {
   const uses = new Map<Texture, { uv: ArrayLike<number>; index: ArrayLike<number> }[]>();
   for (const mesh of doc.getRoot().listMeshes())
@@ -40,19 +47,26 @@ export async function coverHiddenSkin(doc: Document, coder: PictureCoder): Promi
       for (let i = 0; i < uv.getCount(); i++) at.set(uv.getElement(i, []).slice(0, 2), i * 2);
       uses.set(texture, [...(uses.get(texture) ?? []), { uv: at, index: index.getArray()! }]);
     }
+  let painted = 0;
   for (const [texture, parts] of uses) {
     const picture = await coder.decode(texture.getImage()!);
-    const { image, mimeType } = await coder.encode(coverUnused(picture, parts));
+    const covered = coverUnused(picture, parts);
+    if (!covered) continue;
+    const { image, mimeType } = await coder.encode(covered);
     texture.setImage(image).setMimeType(mimeType);
+    painted++;
   }
-  return uses.size;
+  return painted;
 }
 
-/** The picture with every pixel no triangle comes near in the average colour of those that are used. */
+/**
+ * The picture with every pixel no triangle comes near in the average colour of those that are used,
+ * or null if they're that colour already, near enough for a picture saved as WebP.
+ */
 export function coverUnused(
   picture: Picture,
   parts: readonly { uv: ArrayLike<number>; index: ArrayLike<number> }[],
-): Picture {
+): Picture | null {
   const { width: W, height: H } = picture;
   const used = new Uint8Array(W * H);
   for (const { uv, index } of parts)
@@ -91,8 +105,14 @@ export function coverUnused(
   if (!count) throw new Error('No triangle uses the skin picture.');
   const plain = sum.map((s) => Math.round(s / count));
   const data = new Uint8Array(picture.data);
+  let [unused, off] = [0, 0];
   for (let i = 0; i < near.length; i++)
-    if (!near[i]) for (let c = 0; c < 3; c++) data[i * 4 + c] = plain[c]!;
+    if (!near[i]) {
+      unused++;
+      if (plain.some((p, c) => Math.abs(p - data[i * 4 + c]!) > PLAIN)) off++;
+      for (let c = 0; c < 3; c++) data[i * 4 + c] = plain[c]!;
+    }
+  if (off <= unused * STRAY) return null;
   return { width: W, height: H, data };
 }
 

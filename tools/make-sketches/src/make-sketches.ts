@@ -15,6 +15,8 @@
  * `simplified` draws a sketch as its outer edge and only its long, deep inner lines, for a scan
  * whose surface tangles into small lines; `kept` names sketches a person looked at and found
  * fine, so the checks stop listing them (owner, 17 Nov 2026).
+ *
+ * With `memory`, only what changed is drawn (`drawn.ts`).
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -24,13 +26,12 @@ import {
   type BackstageItem,
   type BackstageManifest,
 } from '@storystage/backstage';
-import {
-  BACKDROP_SKETCHES,
-  canPose,
-  makeItemSketches,
-  meshFromModel,
-  type SketchFlag,
-} from '@storystage/sketches';
+import { BACKDROP_SKETCHES, makeItemSketches, type SketchFlag } from '@storystage/sketches';
+import type { DrawJob } from './draw.ts';
+import { Memory, svgHash, type Remembered } from './drawn.ts';
+import { drawAll } from './pool.ts';
+
+export { MEMORY_FILE } from './drawn.ts';
 
 export interface TouchUp {
   /** Sketch file → hand-drawn SVG to use instead, both relative to the Backstage folder. */
@@ -46,6 +47,8 @@ export interface TouchUp {
 export interface MakeReport {
   readonly manifest: BackstageManifest;
   readonly written: number;
+  /** How many items were drawn, not remembered. */
+  readonly drawn: number;
   readonly overridden: readonly string[];
   readonly flagged: readonly { readonly file: string; readonly flags: readonly SketchFlag[] }[];
   /** Sketches drawn simplified, and sketches looked at and kept, from touch-up.json. */
@@ -57,7 +60,13 @@ export interface MakeReport {
 
 export async function makeSketches(
   dir: string,
-  options: { readonly write?: boolean } = {},
+  options: {
+    readonly write?: boolean;
+    /** A file that remembers what was drawn (`MEMORY_FILE`). Without it, everything is drawn. */
+    readonly memory?: string;
+    /** How many threads draw at once. */
+    readonly threads?: number;
+  } = {},
 ): Promise<MakeReport> {
   const write = options.write ?? true;
   const checked = validateManifest(JSON.parse(await readFile(join(dir, 'backstage.json'), 'utf8')));
@@ -76,34 +85,66 @@ export async function makeSketches(
   const unposed: string[] = [];
   const items: BackstageItem[] = [];
 
+  const memory = options.memory ? await Memory.open(options.memory) : null;
+  const save = async (file: string, svg: string) => {
+    if (!write) return;
+    const out = join(dir, file);
+    await mkdir(dirname(out), { recursive: true });
+    await writeFile(out, svg);
+  };
+  // What's as it was needs no drawing: the same model, name and code, and its drawings on disk.
+  const done = new Map<string, Remembered>();
+  const jobs: DrawJob[] = [];
+  const keys = new Map<string, string>();
   for (const item of checked.manifest.items) {
-    const mesh =
-      item.section === 'backdrops'
-        ? null
-        : await meshFromModel(await readFile(join(dir, item.files.model)));
-    if (mesh && item.section === 'cast' && !canPose(mesh)) unposed.push(item.id);
-    const made = makeItemSketches(item, mesh, { simplified: toSimplify });
+    if (item.section === 'backdrops') continue;
+    const job: DrawJob = {
+      item: {
+        id: item.id,
+        section: item.section,
+        displayName: item.displayName,
+        themes: item.themes,
+      },
+      model: join(dir, item.files.model),
+      simplified: [...toSimplify].filter((f) => f.startsWith(`sketches/${item.id}/`)),
+    };
+    const key = await memory?.key(job);
+    const before = key ? memory!.find(key) : null;
+    if (key) keys.set(item.id, key);
+    if (before && (await asDrawn(dir, before, touchUp.overrides))) done.set(item.id, before);
+    else jobs.push(job);
+  }
+  await drawAll(jobs, options.threads ?? 1, async ({ item }, { posed, sketches }) => {
+    for (const s of sketches) if (!touchUp.overrides?.[s.file]) await save(s.file, s.svg);
+    done.set(item.id, {
+      posed,
+      sketches: sketches.map((s) => ({ ...s, svg: svgHash(s.svg) })),
+    });
+  });
+
+  for (const item of checked.manifest.items) {
+    const before = done.get(item.id);
+    const key = keys.get(item.id);
+    if (before && key) memory!.keep(key, before);
+    if (before && !before.posed) unposed.push(item.id);
+    // A backdrop's sketch is made by hand, and only named after it.
+    const made = before?.sketches ?? makeItemSketches(item, null);
     for (const sketch of made) {
-      let svg = sketch.svg;
       const override = touchUp.overrides?.[sketch.file];
       const backdrop = touchUp.backdrops?.[item.id];
       if (override) {
-        svg = await readFile(join(dir, override), 'utf8');
+        await save(sketch.file, await readFile(join(dir, override), 'utf8'));
         overridden.push(sketch.file);
       } else if (backdrop && item.section === 'backdrops') {
         const hand = BACKDROP_SKETCHES.find((s) => s.id === backdrop);
         if (!hand) throw new Error(`touch-up.json: no backdrop sketch called "${backdrop}".`);
-        svg = hand.svg.replace('<svg ', `<svg data-backstage-id="${item.id}" `);
+        await save(sketch.file, hand.svg.replace('<svg ', `<svg data-backstage-id="${item.id}" `));
         overridden.push(sketch.file);
       } else {
+        if (!before) await save(sketch.file, sketch.svg);
         if (toSimplify.has(sketch.file)) simplified.push(sketch.file);
         if (keptFiles.has(sketch.file)) kept.push(sketch.file);
         else if (sketch.flags.length) flagged.push({ file: sketch.file, flags: sketch.flags });
-      }
-      if (write) {
-        const out = join(dir, sketch.file);
-        await mkdir(dirname(out), { recursive: true });
-        await writeFile(out, svg);
       }
       written++;
     }
@@ -122,17 +163,33 @@ export async function makeSketches(
   const all = new Set(items.flatMap((i) => i.sketches.map((s) => s.file)));
   const unknown = [...toSimplify, ...keptFiles].filter((f) => !all.has(f));
   if (unknown.length) throw new Error(`touch-up.json names no such sketch: ${unknown.join(', ')}`);
-  const report = { manifest, written, overridden, flagged, unposed, simplified, kept };
+  const drawn = jobs.length;
+  const report = { manifest, written, drawn, overridden, flagged, unposed, simplified, kept };
   if (write) {
     await writeFile(join(dir, 'backstage.json'), `${JSON.stringify(manifest, null, 2)}\n`);
     await mkdir(join(dir, 'sketches'), { recursive: true });
     await writeFile(join(dir, 'sketches', 'touch-up.md'), touchUpList(report));
+    await memory?.save();
   }
   return report;
 }
 
+/** Whether every drawing of an item is on disk as it was drawn. One replaced by hand is written anyway. */
+async function asDrawn(
+  dir: string,
+  item: Remembered,
+  overrides: TouchUp['overrides'],
+): Promise<boolean> {
+  for (const { file, svg } of item.sketches) {
+    if (overrides?.[file]) continue;
+    const now = await readFile(join(dir, file), 'utf8').catch(() => null);
+    if (now === null || svgHash(now) !== svg) return false;
+  }
+  return true;
+}
+
 /** The touch-up list: what a person should look at, and how to replace a sketch. */
-export function touchUpList(report: Omit<MakeReport, 'manifest'>): string {
+export function touchUpList(report: Omit<MakeReport, 'manifest' | 'drawn'>): string {
   const lines = [
     '# Sketches to touch up',
     '',

@@ -524,10 +524,10 @@ The Storyboard's frames use sketches only (decision 0014). Every sketch is gener
 ### How the tool is run
 
 ```
-node tools/make-sketches/src/cli.ts <backstage folder> [--dry-run]
+node tools/make-sketches/src/cli.ts <backstage folder> [--dry-run] [--all]
 ```
 
-It reads `backstage.json`, which must validate, and every model it names. It writes the sketches, each item's `sketches` list and the touch-up list. It is re-run whenever WP3b adds models.
+It reads `backstage.json`, which must validate, and every model it names. It writes the sketches, each item's `sketches` list and the touch-up list. It is re-run whenever WP3b adds models. It draws only what changed since its last run on that computer (25 Dec 2026), by the model's bytes, its name and themes, the code that draws, and the drawings on disk; `--all` draws everything, and so does GitHub's build, which remembers nothing.
 
 ## 7a. Colour thumbnails
 
