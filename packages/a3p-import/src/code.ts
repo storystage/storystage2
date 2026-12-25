@@ -160,6 +160,15 @@ export interface BuiltProgram {
   readonly dragged: boolean;
 }
 
+/** The inputs that are sizes, or that a size is multiplied by. */
+const SIZES: ReadonlySet<string> = new Set(['factor', 'width', 'height', 'depth']);
+
+/** What one of `SIZES` is given where Alice's is 0: a centimetre, or a hundredth of the size. */
+const SMALLEST_SIZE = 0.01;
+
+/** The shortest time a timer is given, in seconds, where Alice's has none. */
+const SHORTEST_TIMER = 0.1;
+
 export interface BuildOptions {
   /**
    * The film's id for one of the world's own sounds, by its name in Alice and the part played, in
@@ -359,8 +368,14 @@ export function buildProgram(
     if (e.type === 'MethodInvocation') {
       // A joint: "the sled's handle".
       const m = nodeProp(e, 'method');
+      const owner = describe(nodeProp(e, 'expression'));
+      const whose = owner === 'this' ? 'its' : `${owner}’s`;
       const name = m?.java?.kind === 'method' ? m.java.name : (textProp(m ?? e, 'name') ?? '');
-      return `${describe(nodeProp(e, 'expression'))}’s ${words(name.replace(/^get/, ''))}`;
+      // `getJoint(LEFT_ELBOW)`: "the cat's left elbow".
+      const asked = nodeProp(listProp(e, 'requiredArguments')[0] ?? e, 'expression');
+      const joint = name === 'getJoint' && asked ? nodeProp(asked, 'field')?.java : undefined;
+      if (joint?.kind === 'field') return `${whose} ${words(joint.name.toLowerCase())}`;
+      return `${whose} ${words(name.replace(/^get/, ''))}`;
     }
     return 'something';
   };
@@ -372,17 +387,42 @@ export function buildProgram(
     return (cls && skeletonOf(cls)) ?? 'biped';
   };
 
-  /** `getJoint` with a joint from the joint map, on `target` (spec 19, 5.2). */
-  const jointCall = (target: Expression, alice: string, skeleton: Skeleton): Expression => ({
-    id: mint(),
-    kind: 'functionCall',
-    target,
-    callee: { kind: 'story', name: 'getJoint' },
-    args: {
-      joint: { id: mint(), kind: 'enum', type: 'JointId', value: jointFromAlice(skeleton, alice) },
-    },
-    details: {},
-  });
+  /** The learner's class whose code is being read, for what `this` is in it. */
+  let inClass: AliceNode | null = null;
+  /** The parts of a model that Backstage's hasn't got, by Alice's call for each. */
+  const noPart = new Set<AliceNode>();
+  /** Whether no object that `e` can be has this joint, where Backstage says which each has. */
+  const partMissing = (e: AliceNode | null, joint: string): boolean => {
+    const on =
+      e?.type === 'ThisExpression' && inClass
+        ? world.fields.filter((f) => f.keptClass && lineage(f.keptClass).includes(inClass!))
+        : world.fields.filter((f) => e?.type === 'FieldAccess' && f.alice === nodeProp(e, 'field'));
+    return on.length > 0 && on.every((f) => world.joints.get(f.name)?.includes(joint) === false);
+  };
+  /**
+   * `getJoint` with a joint from the joint map, on `target` (spec 19, 5.2), for Alice's call `e`.
+   * Null where the model hasn't got it, as the film would stop at the block.
+   */
+  const jointCall = (
+    e: AliceNode,
+    target: Expression,
+    alice: string,
+    skeleton: Skeleton,
+  ): Expression | null => {
+    const value = jointFromAlice(skeleton, alice);
+    if (partMissing(nodeProp(e, 'expression'), value)) {
+      noPart.add(e);
+      return null;
+    }
+    return {
+      id: mint(),
+      kind: 'functionCall',
+      target,
+      callee: { kind: 'story', name: 'getJoint' },
+      args: { joint: { id: mint(), kind: 'enum', type: 'JointId', value } },
+      details: {},
+    };
+  };
 
   const isJoint = (e: Expression) =>
     e.kind === 'functionCall' && e.callee.kind === 'story' && e.callee.name === 'getJoint';
@@ -648,17 +688,17 @@ export function buildProgram(
           const id =
             argument?.type === 'FieldAccess' ? nodeProp(argument, 'field')?.java : undefined;
           if (id?.kind === 'field' && method.java.name === 'getJoint')
-            return jointCall(on, id.name, skeletonFor(target));
+            return jointCall(e, on, id.name, skeletonFor(target));
           const chain = id?.kind === 'field' ? /TAIL|NECK/.exec(id.name)?.[0] : undefined;
           if (chain) return chainCall(on, chain.toLowerCase());
           const named = method.java.name === 'getJoint' ? jointNamed(argument) : null;
-          if (named) return jointCall(on, named, skeletonFor(target));
+          if (named) return jointCall(e, on, named, skeletonFor(target));
         }
         // Alice's own: `getRightShoulder` is a method of its `SBiped`.
         if (on && method?.java?.kind === 'method') {
           const { declaringClass, name } = method.java;
           const joint = jointGetter(declaringClass.replace(/^.*\./, ''), name);
-          if (joint?.kind === 'joint') return jointCall(on, joint.alice, joint.skeleton);
+          if (joint?.kind === 'joint') return jointCall(e, on, joint.alice, joint.skeleton);
           if (joint) return chainCall(on, joint.chain);
         }
         if (on && method?.type === 'UserMethod' && !ids.has(method)) {
@@ -669,7 +709,7 @@ export function buildProgram(
             returns?.kind === 'type' &&
             returns.name.endsWith('.SJoint')
           )
-            return jointCall(on, upperSnake(name.slice(3)), skeletonFor(target));
+            return jointCall(e, on, upperSnake(name.slice(3)), skeletonFor(target));
         }
         const call = invocation(e);
         return call && !('note' in call) ? { ...call, kind: 'functionCall' } : null;
@@ -839,12 +879,11 @@ export function buildProgram(
     const target = expression(nodeProp(e, 'expression'));
     const what = `${describe(nodeProp(e, 'expression'))} ${words(method?.java?.kind === 'method' ? method.java.name : (textProp(method ?? e, 'name') ?? 'block'))}`;
     if (!target) {
-      gap({
-        kind: 'block',
-        what,
-        why: 'What it acted on isn’t in StoryStage, so a note takes its place.',
-      });
-      return { note: `In Alice: ${what}. What it acted on isn’t in StoryStage.` };
+      const why = noPart.has(nodeProp(e, 'expression') ?? e)
+        ? 'Backstage’s model hasn’t got this part'
+        : 'What it acted on isn’t in StoryStage';
+      gap({ kind: 'block', what, why: `${why}, so a note takes its place.` });
+      return { note: `In Alice: ${what}. ${why}.` };
     }
     const required = listProp(e, 'requiredArguments');
     const keyed = listProp(e, 'keyedArguments');
@@ -936,14 +975,24 @@ export function buildProgram(
           ? originalColours()
           : expression(given);
       const marker = markerNamed(given);
-      if (def && value) args[def.name] = value;
+      // Alice hides a thing by making it 0 high. The film stops at a size of 0.
+      if (def && SIZES.has(def.name) && value?.kind === 'number' && value.value <= 0) {
+        args[def.name] = { ...value, value: SMALLEST_SIZE };
+        gap({
+          kind: 'value',
+          what: `${what}, ${words(def.name)}`,
+          why: `It was ${value.value} in Alice. A size in StoryStage is more than 0, so it’s ${SMALLEST_SIZE}, too small to see.`,
+        });
+      } else if (def && value) args[def.name] = value;
       else if (def)
         gap({
           kind: 'value',
           what: `${what}, ${words(def.name)}`,
           why: marker
             ? `It was the marker ${marker}. The marker is in the scene, but StoryStage’s blocks can’t use one yet. Choose an object there instead.`
-            : 'Its value couldn’t come across, so it needs choosing again.',
+            : given && noPart.has(given)
+              ? `It was ${describe(given)}. Backstage’s model hasn’t got this part, so choose something else there.`
+              : 'Its value couldn’t come across, so it needs choosing again.',
         });
       else
         gap({
@@ -1214,7 +1263,16 @@ export function buildProgram(
       .forEach((x, i) => {
         const def = event.args[i];
         const value = expression(x);
-        if (def && value) args[def.name] = value;
+        // Alice's 0 seconds is "as often as possible". The film stops at a timer that has no time.
+        const tooOften =
+          event.name === 'timer' && value?.kind === 'number' && value.value < SHORTEST_TIMER;
+        if (tooOften)
+          gap({
+            kind: 'value',
+            what: `${words(added)}, ${words(def?.name ?? 'seconds')}`,
+            why: `Alice’s timer went off as often as it could. StoryStage’s needs a time, so it goes off every ${SHORTEST_TIMER} seconds.`,
+          });
+        if (def && value) args[def.name] = tooOften ? { ...value, value: SHORTEST_TIMER } : value;
         else if (def)
           gap({
             kind: 'value',
@@ -1262,6 +1320,7 @@ export function buildProgram(
   onScene = false;
   const keptTypes: TypeDecl[] = [...kept].map((t) => {
     where = textProp(t, 'name') ?? 'a class';
+    inClass = t;
     const fields: FieldDecl[] = listProp(t, 'fields')
       .filter((f) => textProp(f, 'managementLevel') === 'NONE')
       .map((f) => {

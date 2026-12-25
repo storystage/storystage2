@@ -24,7 +24,7 @@ export function aliceKeyOf(id: string): string | null {
  * model and variant it is, where it says (`alice`; the owner, 4 Dec 2026).
  */
 export type AliceItem = Pick<BackstageItem, 'id' | 'defaultSize' | 'alice'> &
-  Partial<Pick<BackstageItem, 'displayName'>>;
+  Partial<Pick<BackstageItem, 'displayName' | 'joints'>>;
 
 /**
  * Every Backstage item that is an Alice gallery model, by the keys the import asks for, with its
@@ -53,6 +53,7 @@ export function aliceModelsFrom(backstage: {
     return {
       id: item.id,
       height: Number.isFinite(height) && height > 0 ? height : null,
+      ...(item.joints ? { joints: item.joints === 'prop-only' ? [] : item.joints } : {}),
       ...(turn ? { turn } : {}),
       ...(shift ? { shift } : {}),
     };

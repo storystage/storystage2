@@ -31,6 +31,8 @@ export interface WorldOptions {
   readonly findModel?: (key: string, variant: string) => BackstageId | null;
   /** A Backstage model's height at scale 1, in metres (`defaultSize.height`). */
   readonly modelHeight?: (id: BackstageId) => number | null;
+  /** The joints a Backstage model has, or null where they aren't known. */
+  readonly modelJoints?: (id: BackstageId) => readonly string[] | null;
   /** How far Backstage's model is turned about Y from the way Alice's faces, in degrees, or 0. */
   readonly modelTurn?: (id: BackstageId) => number;
   /** How far Backstage's model was moved from where Alice has it about its origin, at scale 1. */
@@ -70,6 +72,8 @@ export interface WorldSetUp {
   readonly asCode: readonly AliceNode[];
   /** The objects whose Backstage model faces another way from Alice's (`WorldOptions.modelTurn`). */
   readonly turned: ReadonlySet<string>;
+  /** The joints each object's Backstage model has, where they're known (`WorldOptions.modelJoints`). */
+  readonly joints: ReadonlyMap<string, readonly string[]>;
   /** Alice's size, in metres, for each Backstage model Backstage gives no size for. */
   readonly sizes: ReadonlyMap<string, Vec3>;
   readonly gaps: readonly ImportGap[];
@@ -632,12 +636,15 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     return false;
   };
 
+  const joints = new Map<string, readonly string[]>();
   const objectSetups: SceneObjectSetup[] = [];
   const unsized = new Map<string, Vec3>();
   for (const [name, { field, model: found, flat }] of objects) {
     const s = state.get(name);
     let scale: Vec3 = IDENTITY.scale;
     let model = found;
+    const has = typeof found === 'string' ? options.modelJoints?.(found) : null;
+    if (has) joints.set(name, has);
     if (s?.size) {
       const height = typeof model === 'string' ? (options.modelHeight?.(model) ?? null) : null;
       const k =
@@ -717,6 +724,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     fields,
     asCode,
     turned: new Set(turned.keys()),
+    joints,
     sizes: unsized,
     gaps,
     swaps,
