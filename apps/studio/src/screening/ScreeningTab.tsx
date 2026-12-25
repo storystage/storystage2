@@ -111,6 +111,11 @@ export interface ScreeningTabProps {
    * cut's music and sounds as the export mixes them (decision 0076). Without it, they're silent.
    */
   readonly soundOut?: StudioSoundOut;
+  /**
+   * The film's own models, whose licence **Where the models came from…** can change, so an export
+   * that's refused for one says where (#1292). Without them, as for a read-only film, it doesn't.
+   */
+  readonly settableModels?: ReadonlySet<string>;
   /** For tests: how a sound file is decoded. Default: the browser's, at 48 kHz. */
   readonly decodeSound?: DecodeSound;
   /** For tests: how stages and runtime workers are made, and Backstage fetched. */
@@ -386,6 +391,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
         return await exportFilm({
           production,
           find: models.item,
+          ...(props.settableModels ? { settableModels: props.settableModels } : {}),
           stage: hidden,
           startWorker,
           seed: SEED,
@@ -473,7 +479,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
           onOpenChange={setExportOpen}
           production={production}
           timeline={state.timeline}
-          refusals={exportOpen ? distributionProblems(production, models.item) : []}
+          refusals={
+            exportOpen ? distributionProblems(production, models.item, props.settableModels) : []
+          }
           check={
             checking
               ? { kind: 'checking' }

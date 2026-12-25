@@ -242,6 +242,12 @@ describe('procedures', () => {
     });
   });
 
+  it('take a paint off, front or back, with the original colours', () => {
+    const original = { args: { paint: choice('ModelPaint', 'original') } };
+    expect(run('setPaint', original).sent[0]).toMatchObject({ kind: 'paint', paint: null });
+    expect(run('setBackPaint', original).sent[0]).toMatchObject({ kind: 'backPaint', paint: null });
+  });
+
   it('ride on the scene again', () => {
     const { sent, waits } = run('setVehicle', { args: { vehicle: obj(SCENE) } });
     expect(sent[0]).toMatchObject({ kind: 'vehicle', vehicle: null, duration: 0 });
@@ -520,10 +526,11 @@ describe('functions', () => {
     ]);
   });
 
-  it('give a model’s own paint as white, and a colour by name where they can', () => {
+  it('give a model’s own paint as its original colours, and a colour by name where they can', () => {
     const look = (paint: string | null) => () =>
       ({ kind: 'look', value: { paint, opacity: 1, backPaint: null, text: null } }) as const;
-    expect(run('getPaint', {}, look(null)).value).toEqual(choice('Color', 'white'));
+    // So painting another thing with it leaves that in its own colours too, not white.
+    expect(run('getPaint', {}, look(null)).value).toEqual(choice('ModelPaint', 'original'));
     expect(run('getPaint', {}, look('red')).value).toEqual(choice('Color', 'red'));
     expect(run('getPaint', {}, look('#ff0000')).value).toEqual(choice('Color', 'red'));
     expect(run('getPaint', {}, look('#123456')).value).toBe('#123456');

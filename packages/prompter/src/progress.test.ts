@@ -92,6 +92,21 @@ describe('stepsDone (spec 04, section 6.6)', () => {
     expect(stepsDone([step({})], world([move(2)]))).toEqual([false]);
   });
 
+  it('ticks a paint written with or without its type (ModelPaint.original is original)', () => {
+    const paints = (type: 'Color' | 'ModelPaint', value: string): Statement => ({
+      ...(move(1) as Extract<Statement, { kind: 'call' }>),
+      callee: { kind: 'story', name: 'setPaint' },
+      args: { paint: { id: id(), kind: 'enum', type, value } },
+    });
+    const planned = (value: string) =>
+      step({ action: 'setPaint', details: [{ name: 'paint', value }] });
+    const original = world([paints('ModelPaint', 'original')]);
+    expect(stepsDone([planned('ModelPaint.original')], original)).toEqual([true]);
+    expect(stepsDone([planned('original')], original)).toEqual([true]);
+    expect(stepsDone([planned('Color.white')], original)).toEqual([false]);
+    expect(stepsDone([planned('Color.red')], world([paints('Color', 'red')]))).toEqual([true]);
+  });
+
   it('reads a list by its items, however it is spaced', () => {
     const ref = (name: string) => ({
       id: id(),

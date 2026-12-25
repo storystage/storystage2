@@ -3,7 +3,7 @@ import { importModel } from '@storystage/backstage-import';
 import type { ImportWorker } from '@storystage/a3p-import/worker-client';
 import { browserHost, type HostInterface } from '@storystage/host';
 import { memoryClassFolders, memoryFilePicker, memoryStore } from '@storystage/host/testing';
-import { exampleProduction, openProduction } from '@storystage/production';
+import { addObject, exampleProduction, openProduction } from '@storystage/production';
 import { box, glbFromMesh } from '@storystage/sketches/testing';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -73,7 +73,7 @@ function moonWalk(gaps: boolean): ImportResult {
 }
 
 /** Moon walk with a model of a learner's own, really imported, as an .a3w brings one. */
-async function withRocket(): Promise<ImportResult> {
+async function withRocket(inScene = false): Promise<ImportResult> {
   const result = moonWalk(false);
   const made = await importModel(
     new Map([['rocket.glb', await glbFromMesh(box([0, 0, 0], [1, 1, 1]))]]),
@@ -84,7 +84,22 @@ async function withRocket(): Promise<ImportResult> {
     },
   );
   if (!result.ok || !made.ok) throw new Error('the rocket wasn’t made');
-  const { production } = result;
+  let { production } = result;
+  if (inScene) {
+    const added = addObject(
+      production,
+      production.scenes[0]!.id,
+      {
+        name: 'rocket',
+        class: 'Prop',
+        model: made.item.id,
+        transform: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: 1 },
+      } as never,
+      'Add rocket',
+    );
+    if (!added.ok) throw new Error('the rocket wasn’t added');
+    production = added.step.production;
+  }
   const models = [{ folder: 'rocket', item: made.item }];
   return {
     ...result,
@@ -252,6 +267,33 @@ describe('Open an Alice world (spec 19)', () => {
     await screen.findByRole('menuitem', { name: 'Open an Alice world…' });
     const item = screen.queryByRole('menuitem', { name: 'Where the models came from…' });
     expect(item !== null).toBe(readable);
+  });
+
+  it.each([
+    ['says where to set', true],
+    ['doesn’t point to a menu item that isn’t there for', false],
+  ])('an export %s a model’s licence', async (_, readable) => {
+    // The export's own words are S4's (#1292); the studio says which models the Film menu offers.
+    const { store } = await inStudio(aliceWorker(await withRocket(true)));
+    const { list } = store;
+    vi.spyOn(store, 'list').mockImplementation(async (path) => {
+      if (!readable && path[0] === 'backstage') throw new Error('unreadable');
+      return list(path);
+    });
+    await pick('moon walk.a3w', 'a world');
+    const asks = await screen.findByRole('dialog', { name: 'Where did this come from?' });
+    await userEvent.click(within(asks).getByRole('radio', { name: /Not sure/ }));
+    await userEvent.click(within(asks).getByRole('button', { name: 'Open the film' }));
+    const report = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
+    await userEvent.click(within(report).getByRole('button', { name: 'Start working' }));
+    await userEvent.click(screen.getByRole('tab', { name: /Screening room/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Export film' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+    await within(dialog).findByText(
+      readable
+        ? /Rocket .*choose Where the models came from in the Film menu/
+        : /^Nobody has checked who made Rocket/,
+    );
   });
 
   it('opens nothing when the questions are cancelled', async () => {

@@ -64,8 +64,8 @@ export const BASIC_TYPES = ['Number', 'WholeNumber', 'Text', 'Boolean'] as const
 export type BasicType = (typeof BASIC_TYPES)[number];
 
 /**
- * Values that name something outside the program. `Paint` is a `Color`, a `#rrggbb` colour or a
- * Backstage surface; `JointId` is a joint from the joint map; `SceneId` is a production's scene;
+ * Values that name something outside the program. `Paint` is a `Color`, a `#rrggbb` colour, a
+ * Backstage surface or `ModelPaint.original`; `JointId` is a joint from the joint map; `SceneId` is a production's scene;
  * `Audio` and `AnimationClip` are a production's sound or a model's clip.
  */
 export const REFERENCE_TYPES = [
@@ -203,6 +203,9 @@ export const ENUMS = {
   ParticleEffect: EFFECTS,
   Weather: WEATHERS,
   ColorLook: COLOUR_LOOKS,
+  // The colours a model was made with, which takes its paint off (the owner, 24 Dec 2026). Its own
+  // type, so that only paint offers it, not the sky, a light or a bubble.
+  ModelPaint: ['original'],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 export type EnumName = keyof typeof ENUMS;
 
@@ -218,6 +221,7 @@ export const ADDED_ENUMS: readonly EnumName[] = [
   'ParticleEffect',
   'Weather',
   'ColorLook',
+  'ModelPaint',
 ];
 
 /**

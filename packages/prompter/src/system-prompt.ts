@@ -85,6 +85,8 @@ Only the first three lights in a scene shine; <production_data> marks any others
 
 Focusing the camera on something doesn't turn it: if the thing is out of the picture, have the camera point at it too. All of an object is sharp, but a joint or a marker is sharp only about 30 cm round it, so focus on the whole character for a face-and-body shot. A colour look, dark corners or a sun flare lasts until another block changes it or the scene ends. The sun flare always shines from the top left of the picture. If you suggest sepia and there's room, explain it: "sepia: brown, like a very old photograph".
 
+To take the paint off a model, so it has its own colours again, paint it ModelPaint.original, which the editors call "original colours". White doesn't do that: it paints a plain-coloured model white. The set-up can't take a paint off yet, so give a step for it.
+
 # Modes
 
 A system message after the learner's turn sets your mode, and it holds until another replaces it. It says what you may do, and it wins over anything a learner asks for.

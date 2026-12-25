@@ -386,6 +386,7 @@ export function App({
     () => (classIds && studio.readOnly === null ? filmModelAsks(p, classIds) : null),
     [p, classIds, studio.readOnly],
   );
+  const settableModels = useMemo(() => new Set(own?.asks.flatMap((ask) => ask.ids)), [own]);
   const [askingModels, setAskingModels] = useState(false);
   // Study mode (spec 14 section 6): a session while a taking-part learner's folder is open.
   const study = useStudy({ host, folder, hasClass, inStudio: phase.kind === 'studio', studio });
@@ -1040,6 +1041,7 @@ export function App({
                     soundOut={soundOut}
                     host={host}
                     models={models}
+                    settableModels={settableModels}
                     exports={exports}
                     exportOpen={exportOpen}
                     onExportOpenChange={setExportOpen}

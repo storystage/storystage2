@@ -52,6 +52,37 @@ describe('toValue: lists (spec 04, section 3)', () => {
   });
 });
 
+describe('toValue: paints (spec 02, ModelPaint in 0.18.0)', () => {
+  it('builds a colour or the original colours as the menus do, and keeps other paints as words', () => {
+    const paint = (value: string) => {
+      const made = toValue(value, 'Paint', scene, mint);
+      return made.ok ? made.expression : made.message;
+    };
+    expect(paint('red')).toMatchObject({ kind: 'enum', type: 'Color', value: 'red' });
+    expect(paint('Color.red')).toMatchObject({ kind: 'enum', type: 'Color', value: 'red' });
+    expect(paint('original')).toMatchObject({
+      kind: 'enum',
+      type: 'ModelPaint',
+      value: 'original',
+    });
+    expect(paint('ModelPaint.original')).toMatchObject({
+      kind: 'enum',
+      type: 'ModelPaint',
+      value: 'original',
+    });
+    expect(paint('#ff8800')).toMatchObject({ kind: 'text', value: '#ff8800' });
+    expect(paint('storystage/Ground/grass')).toMatchObject({
+      kind: 'text',
+      value: 'storystage/Ground/grass',
+    });
+  });
+
+  it('reads the built paint back as the step wrote it, without its type', () => {
+    const made = toValue('ModelPaint.original', 'Paint', scene, mint);
+    expect(made.ok && plainText(made.expression, new Map())).toBe('original');
+  });
+});
+
 describe('a joint as object.joint (spec 04, section 6.11)', () => {
   const head = ['spineBase', 'neck', 'head'];
   const joints = (object: string) =>

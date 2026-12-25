@@ -25,6 +25,13 @@ export interface SceneObjects {
   readonly classOf: (field: FieldDecl) => ApiClass | null;
 }
 
+/**
+ * A paint as the catalog names it, without `Color.` or `ModelPaint.` before it: Claude may write
+ * either, as the system prompt names the original colours `ModelPaint.original`.
+ */
+export const paintName = (value: string): string =>
+  value.trim().replace(/^(Color|ModelPaint)\./, '');
+
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const WHOLE = /^-?\d+$/;
 
@@ -198,6 +205,15 @@ export function toValue(
       return /^[a-z][a-zA-Z0-9]*$/.test(value)
         ? ok({ id: mint(), kind: 'enum', type: 'JointId', value })
         : no(`"${value}" isn't a joint name.`);
+  }
+  if (type === 'Paint') {
+    // A colour from the catalog, or the original colours, as the editors' menus build them
+    // (spec 02: `Color` and `ModelPaint` fit a Paint). A #rrggbb or a surface stays words.
+    const name = paintName(value);
+    for (const of of ['Color', 'ModelPaint'] as const)
+      if (enumValues(of).includes(name))
+        return ok({ id: mint(), kind: 'enum', type: of, value: name });
+    return ok({ id: mint(), kind: 'text', value });
   }
   if (TEXT_REFERENCES.includes(type)) return ok({ id: mint(), kind: 'text', value });
   if (isEnumName(type))
