@@ -37,6 +37,27 @@ blender -b --python-exit-code 1 --python tools/backstage-sources/blender/autorig
 
 Spec 17, section 3, has the rules.
 
+### Animals (`blender/animals.py`) and another model's moves (`blender/moves.py`)
+
+The same workflow gives four-legged animals their joints, and then copies one animal's moves to another:
+
+```
+blender -b --python-exit-code 1 --python tools/backstage-sources/blender/animals.py -- \
+  <assets>/originals/autorig/animals.json <assets>/generated/autorig [names]
+blender -b --python-exit-code 1 --python tools/backstage-sources/blender/moves.py -- \
+  <assets>/originals/autorig/moves.json <assets>/generated/autorig [names]
+```
+
+Run `animals.py` first: `moves.py` adds clips to the files it writes. The top of each script explains what its list can say.
+
+## Skin under clothes (`src/hidden-skin.ts`)
+
+The build paints plain the parts of a MakeHuman person's skin picture that no triangle uses. For people already built, run it once over the files:
+
+```
+node tools/backstage-sources/src/hidden-skin-cli.ts <assets>/models/makehuman/Biped/*.glb
+```
+
 ## Characters made from parts (`src/kitbash.ts`)
 
 A source-list item with a `kitbash` recipe is made from its fetched KayKit character (CC0) in the build itself, before its excludes, so no other tool runs:

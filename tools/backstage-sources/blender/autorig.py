@@ -622,4 +622,5 @@ def main():
         raise SystemExit(f"Could not rig: {', '.join(failed)}")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -73,6 +73,7 @@ import {
   sharpDecoder,
   sharpEncoder,
   sharpPainter,
+  sharpPictureCoder,
   sharpPicturePacker,
   thumbnailWebp,
 } from './sharp-encoder.ts';
@@ -80,6 +81,7 @@ import { undraco } from './draco.ts';
 import { coverTextures } from './cover.ts';
 import { dragonOf, lightFlame } from './flames.ts';
 import { glowProblem, isGlowing } from './glow.ts';
+import { coverHiddenSkin } from './hidden-skin.ts';
 import { makeGlobe } from './globe.ts';
 import { packVrmTextures, type PicturePacker } from './vrm-textures.ts';
 import {
@@ -238,6 +240,7 @@ export async function buildSources(
       // So does one of Alice's that would lose a joint its class needs (`skin.ts`).
       const kind = skeletonOf(item.class);
       settleWeights(doc);
+      await coverHiddenSkin(doc, sharpPictureCoder);
       const reduced = await reduceModel(doc, budget, {
         encodeTexture,
         keepLeaves:
