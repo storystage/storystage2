@@ -357,6 +357,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
       held.current = false;
       if (slot.get() === next) slot.set(null);
       setReady(null);
+      setStill(null);
       next.dispose();
     };
     // `make`, `startWorker` and the model source last as long as the tab.
@@ -408,21 +409,26 @@ export function ScreeningTab(props: ScreeningTabProps) {
         : null) ??
     framesInOrder(production)[0]?.id ??
     null;
-  // The frame whose still was asked for last: a slower answer for an earlier frame is dropped,
-  // so the still always belongs to the sketch beside it (S5's review).
-  const askedFor = useRef<FrameId | null>(null);
+  // Whether the learner has moved along the film since choosing the frame.
+  const movedSince = useRef(false);
   const showFrame = (id: FrameId) => {
-    const player = slot.get();
     setChosen(id);
-    askedFor.current = id;
-    if (!player) return;
+    movedSince.current = false;
     // A still moves the film to its frame, so the film stops there rather than jumping on.
-    if (state.playing) player.pause();
-    setStill(null);
-    void stillFor(player, production, id).then((still) => {
-      if (askedFor.current === id) setStill({ frame: id, still });
-    });
+    if (state.playing) slot.get()?.pause();
   };
+  // The chosen frame's still, once the film is ready: chosen before then, or before the film
+  // changed, it's drawn when the new one is (S5's find). A slower answer for an earlier frame is
+  // dropped, so the still always belongs to the sketch beside it (S5's review).
+  useEffect(() => {
+    if (!ready || picked === null) return;
+    const stop = new AbortController();
+    stillFor(ready, latest.current, picked).then(
+      (still) => !stop.signal.aborted && setStill({ frame: picked, still }),
+      (e: unknown) => stillFailed(e, stop.signal),
+    );
+    return () => stop.abort();
+  }, [ready, picked]);
   // With no frame chosen, Compare follows the film: a still of the frame on the stage each time
   // the film stops. While it plays, the film itself is there to look at.
   const following = picked === null && ready !== null;
@@ -662,20 +668,23 @@ export function ScreeningTab(props: ScreeningTabProps) {
             const player = slot.get();
             if (state.playing) player?.pause();
             else {
-              // Playing again: Compare follows the film rather than the frame chosen. Its still
-              // left the film at the frame's end, so it plays from the frame's start.
+              // Playing again: Compare follows the film rather than the frame chosen. The film
+              // plays from that frame's start, not its end, where its still left the film.
               const frame = production.frames.find((f) => f.id === picked);
               const { timeline } = state;
-              const atStill =
-                frame && timeline && state.time === stillMoment(production, timeline, frame);
-              const from = atStill ? frameStart(production, timeline, frame) : null;
+              const from =
+                frame && timeline && !movedSince.current
+                  ? frameStart(production, timeline, frame)
+                  : null;
               setChosen(null);
-              askedFor.current = null;
               screenSignals.played();
               void player?.play(from ?? undefined);
             }
           }}
-          onSeek={(t) => void slot.get()?.seek(t)}
+          onSeek={(t) => {
+            movedSince.current = true;
+            void slot.get()?.seek(t);
+          }}
           player={<div ref={canvasRef} className="sr-canvas" />}
           captions={state.captions}
           error={state.error}

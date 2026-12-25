@@ -220,6 +220,16 @@ describe('stillMoment', () => {
       const s = t.scenes.find((x) => x.scene === scene)!;
       expect(stillMoment(p, t, f(id))).toBe(s.start + s.length - 1);
     }
+  });
+
+  it('is before a fade at the end of its scene, and before the next scene (S4)', () => {
+    const t = timeline();
+    // Scene 2's own blocks end part-way between two pictures, then it fades for a second.
+    const own = micros(6.99);
+    const scenes = t.scenes.map((s) => (s.scene === S2 ? { ...s, own } : s));
+    expect(stillMoment(p, { ...t, scenes }, f('f2c'))).toBe(micros(4) + own - 1);
+    // Its other frames end where the next one starts, exactly as the check has them.
+    expect(stillMoment(p, { ...t, scenes }, f('f2a'))).toBe(micros(6) - 1);
     // Scene 1 is 4 s long: a longer plan stops at its last moment.
     const long = { ...p, frames: [frame('f1', S1, 0, 9)] };
     expect(stillMoment(long, timeline(), long.frames[0]!)).toBe(micros(4) - 1);

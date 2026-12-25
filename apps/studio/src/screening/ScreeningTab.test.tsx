@@ -590,6 +590,40 @@ describe('ScreeningTab', () => {
     expect(stills[0]!.args[0]).toBeGreaterThan(500_000);
   });
 
+  it('draws a frame’s still though it was chosen before the film was ready, and plays from it (S5)', async () => {
+    let measure = () => {};
+    const waiting = new Promise<void>((r) => (measure = r));
+    harness({
+      stage: async (_canvas, { hidden }) => {
+        if (hidden) await waiting;
+        return new FakeStage() as Stage;
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Next frame' }));
+    expect(screen.getByText('Frame 2.1')).toBeTruthy();
+    await act(async () => measure());
+    expect(await screen.findByRole('img', { name: /for frame 2.1$/ })).toBeTruthy();
+    const bar = screen.getByRole('slider', { name: 'Where the film is' });
+    const end = Number(bar.getAttribute('aria-valuenow'));
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    const from = Number(bar.getAttribute('aria-valuenow'));
+    expect(from).toBeGreaterThan(0);
+    expect(from).toBeLessThan(end - 200);
+  });
+
+  it('draws the chosen frame’s still again when the film changes, never the old film’s (S5)', async () => {
+    const { studio } = harness();
+    await screen.findByRole('button', { name: 'Play' });
+    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+    const old = await screen.findByRole('img', { name: /for frame 2.1$/ });
+    const p = studio().production;
+    act(() => studio().commit('Edit', { ...p, scenes: p.scenes.map((s) => ({ ...s })) }));
+    expect(old.isConnected).toBe(false);
+    expect(await screen.findByRole('img', { name: /for frame 2.1$/ })).toBeTruthy();
+    expect(screen.getByText('Frame 2.1')).toBeTruthy();
+  });
+
   it('draws nothing and makes no audio while the film runs ahead, on opening and for an arrow (S1)', async () => {
     let drawing = true;
     let audio = 0;
