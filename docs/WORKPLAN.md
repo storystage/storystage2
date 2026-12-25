@@ -182,7 +182,7 @@ The same dependencies, scheduled with a cap on parallel Claude Code sessions. Ow
 | 8 | week 21 | week 29 |
 | 6 | week 27.5 | week 33.5 |
 | 5 | week 31.5 | week 39 |
-| 4 | week 40 | week 48 |
+| 4 | week 40.5 | week 47.5 |
 
 <!-- /schedule:lanes -->
 
@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 25 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 62 of 117 items finished and 22 more started:
+**As of 25 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 62 of 119 items finished and 22 more started:
 
 - **Release candidate:** week 10 (28 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -309,17 +309,17 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP9c | Open Alice Player exports, .a3w, with their models (9.4) | Productions | WP9b, WP3i | 0.5 | wk 14.5 (29 Jan 2027) | 9 | 0.1 (24 Dec) |
 | WP13c | Prompter panel, storyboard tools, story coach, live eval | Prompter and speech | WP13b, WP10a, WP7 | 2 | wk 14.5 (29 Jan 2027) | **0 (critical)** | 2.9 (17 Nov–6 Dec) |
 | WP11d | Credits in the Screening room: your own headings and names, saved in the film (11.8) | Screening room | WP11b, WP8 | 0.5 | wk 14.5 (29 Jan 2027) | 9.5 | 0.3 (24–25 Dec) |
-| WP11e | A scene that waits for a click ends at its own length in an exported film (11.9) | Screening room | WP11b, WP8 | 0.3 | wk 14.5 (29 Jan 2027) | 7.4 | 0.1 (25 Dec) |
-| WP11f | 4K films, from the Windows app (11.10) | Screening room | WP11b, WP15w | 0.2 | wk 14.5 (29 Jan 2027) | 9.8 | started 25 Dec; ends about 28 Dec |
+| WP11e | A scene that waits for a click ends at its own length in an exported film (11.9) | Screening room | WP11b, WP8 | 0.3 | wk 14.5 (29 Jan 2027) | 6.2 | 0.1 (25 Dec) |
+| WP11f | 4K films, from the Windows app (11.10) | Screening room | WP11b, WP15w | 0.2 | wk 14.5 (29 Jan 2027) | 9.4 | started 25 Dec; ends about 28 Dec |
 | WP11m | Sound: three tracks, playing, and the export's mix (11.7) | Screening room | WP11s, WP11b, WP6 | 2 | wk 14.5 (29 Jan 2027) | 2 | started 27 Nov; ends about 28 Dec |
 | WP5d | Drag posing: hand and foot handles, by inverse kinematics (5.9) | Stage | WP4c | 1 | wk 14.5 (29 Jan 2027) | 2.5 | 0.1 (26 Nov) |
 | WP7t | Editor switch, parity tests, study build (7.11–7.13) | Tile editor | WP7, WP7c | 1.5 | wk 14.5 (29 Jan 2027) | 0.5 | 0.1 (17 Nov) |
 | WP9d | Sims 2 objects become Backstage's closest models (9.5) | Productions | WP9c | 0.5 | wk 15 (1 Feb 2027) | 9 | 0.1 (24 Dec) |
 | WP7d | The Pose panel's drag (7.16) | Interface | WP5d, WP7 | 0.5 | wk 15.5 (4 Feb 2027) | 2.5 | 0.1 (26 Nov) |
 | WP18b | Milestone gate tests and device runs (18.2, 18.3) | Foundations | WP7, WP7t, WP8, WP9b, WP10b, WP11b, WP13c, WP14b, WP4c, WP5b, WP15k, WP15w, WP15b, WP24b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | started 12 Nov; ends about 28 Dec |
-| WP10d | Scene lengths: planned and now, in the Storyboard and the Production stage (10.11) | Interface | WP10b, WP11e | 0.5 | wk 16.5 (12 Feb 2027) | 5.7 | 0.1 (25 Dec) |
+| WP10d | Scene lengths: planned and now, in the Storyboard and the Production stage (10.11) | Interface | WP10b, WP11e | 0.5 | wk 16.5 (12 Feb 2027) | 4.5 | 0.1 (25 Dec) |
 | WP11c | Automatic check against the storyboard (11.6) | Screening room | WP10b, WP11b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | 1.9 (10–22 Nov) |
-| WP10e | Linear film or interactive: a choice under the Arc (10.12) | Interface | WP10d, WP7t, WP8 | 1.5 | wk 17 (15 Feb 2027) | 5.7 | started 25 Dec; ends about 4 Jan |
+| WP10e | Linear film or interactive: a choice under the Arc (10.12) | Interface | WP10d, WP7t, WP8 | 1.5 | wk 17 (15 Feb 2027) | 4.5 | started 25 Dec; ends about 4 Jan |
 | WP21s | AR spike 1.9: the AR contract, ARKit and ARCore prototypes, markers, recording | AR and trails | WP1, WP5a, LAUNCH | 3 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 28 Dec to 18 Jan |
 | WP22a | AR baker and AR pack export: GLB, USDZ, page, QR (22.1–22.4) | AR and trails | WP6, WP8, WP11a, RC | 4 | wk 18.5 (26 Feb 2027) | 5 | forecast: 28 Dec to 25 Jan |
 | WP25s | AR trails spike: markers, GPS zones, App Clip (25.1, 25.3) | AR and trails | RC | 2 | wk 18.5 (26 Feb 2027) | 7 | forecast: 28 Dec to 11 Jan |
@@ -331,8 +331,10 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP27d | On-screen and gamepad controls (27.4) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e | 2.5 | wk 18.5 (26 Feb 2027) | 14.5 | forecast: 4 Jan to 21 Jan |
 | WP27h | DPIA, privacy wording and store answers for saved progress (27.2, 17.3) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 0.2 | wk 18.5 (26 Feb 2027) | 14.8 | forecast: 28 Dec to 29 Dec |
 | WP10f | Stories to play, easier to find: New film and the starters (10.13) | Interface | WP10e | 0.2 | wk 18.5 (26 Feb 2027) | 5.8 | forecast: 4 Jan to 5 Jan |
+| WP7g | Dragging while a film plays, by mouse, touch and keyboard (7.19) | Interface | WP10e, RC | 1.5 | wk 18.5 (26 Feb 2027) | 4.5 | forecast: 4 Jan to 15 Jan |
 | WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 13 | forecast: 28 Dec to 18 Jan |
 | WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 14.5 | forecast: 28 Dec to 18 Jan |
+| WP11g | 4K films up to 15 minutes, in the Windows app (11.11) | Screening room | WP11f, RC | 0.4 | wk 18.5 (26 Feb 2027) | 5.6 | forecast: 28 Dec to 31 Dec |
 | WP26a | Stage effects spec 21, and the glow on marked items (26.1, 26.2) | Stage effects | LAUNCH | 1.5 | wk 18.5 (26 Feb 2027) | 6.5 | 0.3 (22–23 Dec) |
 | WP27c | Progress saved on the device, with a switch for schools (27.2) | Games and rides | WP27b, WP27h | 2 | wk 19.5 (4 Mar 2027) | 14 | forecast: 11 Jan to 25 Jan |
 | WP27f | The question blocks, built properly (27.6) | Games and rides | WP27b | 1 | wk 19.5 (4 Mar 2027) | 15 | forecast: 11 Jan to 18 Jan |
@@ -420,6 +422,7 @@ gantt
     WP10d Scene lengths - planned and now, in the Storyboard and the Production stage :WP10d, 2027-02-12, 4d
     WP10e Linear film or interactive - a choice under the Arc :WP10e, 2027-02-15, 10d
     WP10f Stories to play, easier to find - New film and the starters :WP10f, 2027-02-26, 1d
+    WP7g Dragging while a film plays, by mouse, touch and keyboard :WP7g, 2027-02-26, 10d
     section Spikes
     WP1.1 Choose reference devices :WP1_1, 2026-10-19, 7d
     WP1g Classroom ground truth - TR1 lessons, school IT managers :WP1g, 2026-10-19, 14d
@@ -459,6 +462,7 @@ gantt
     WP11f 4K films, from the Windows app :WP11f, 2027-01-29, 1d
     WP11m Sound - three tracks, playing, and the export's mix :WP11m, 2027-01-29, 14d
     WP11c Automatic check against the storyboard :crit, WP11c, 2027-02-12, 14d
+    WP11g 4K films up to 15 minutes, in the Windows app :WP11g, 2027-02-26, 3d
     section Stage
     WP5a Stage core - scene, models, camera, picking, offscreen :crit, WP5a, 2026-11-20, 21d
     WP5b Stage extras - WebGPU, quality, scene picture, character machinery :WP5b, 2026-12-10, 14d
@@ -753,7 +757,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** the second tab: set the scene and code it.
 **Depends on:** WP2, WP5, WP6; WP12.1 for the visual design.
 <!-- schedule:wp7 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP7c after WP2, WP4a, WP12b; WP7t after WP7, WP7c; WP7 after WP5a, WP6, WP12b, WP4b; WP7p after WP7, WP7c, WP6; WP7v after WP7, WP7c; WP7d after WP5d, WP7; WP7s after WP11s, WP7, WP7c; WP7m after WP7, WP7c.
+**Schedule items** (`tools/plan/schedule.yaml`): WP7c after WP2, WP4a, WP12b; WP7t after WP7, WP7c; WP7 after WP5a, WP6, WP12b, WP4b; WP7p after WP7, WP7c, WP6; WP7v after WP7, WP7c; WP7d after WP5d, WP7; WP7s after WP11s, WP7, WP7c; WP7m after WP7, WP7c; WP7g after WP10e, RC.
 <!-- /schedule:wp7 -->
 - [x] 7.1 Scene view: the **Backstage** panel with Cast, Props, Set and Backdrops tabs (searchable across all four by class, theme and name; drag onto the stage), add, move, rotate and resize handles, x/y/z entry, joint posing, camera and markers. (C)
 - [x] 7.2 Code editor, **option B**: Blockly with typed StoryStage blocks generated from the Story API metadata. One method per tab, procedures and functions, events, the read-only text view beside it, and block highlighting during Rehearse. **New adds a procedure, a function or a listener to the scene (16 Nov); parameters, and adding to a class of the learner's own, are still to come.** (C)
@@ -783,6 +787,8 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - **Done 2 Dec, in both code editors:** maths and tests in a value's menu (#910, #913, with S5's Blocks side), scene variables (#912, and S5's Scene variable… dialog and menu in #916), and the random whole number (#908). Use case 9 no longer waits on them (#918).
 
     (C)
+
+- [ ] 7.19 **Dragging while a film plays** (the owner, 25 Dec 2026; [0051](decisions/0051-joints-and-optional-events.md), changed), **in the first update after this release:** in an interactive film the viewer can move the objects its maker chooses, by mouse, by touch and **by keyboard**, as Alice's `addDefaultModelManipulation` lets them. The design comes first, agreed by S3, S5, S6, S2 and S7: a sign of what can be moved, not by colour alone; no clash with clicks, Look around, the scene view's handles or Rehearse's controls; whether a "when … is dropped" event comes with it; what the Alice import does; and what stays safe and easy to undo. S3 leads (the stage), with S6 (the Story API and Tiles), S5 (Blocks and the screen), S2 (playing), S4 (the format), S7 (the Prompter) and D (the words, a class activity). (C)
 
 **Done when:** milestone M2's gate passes, with a manual test script for M2 in `docs/test/`.
 
@@ -870,7 +876,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** the third tab: watch the rough cut and export the finished film.
 **Depends on:** WP1.8 (go) for the encoder (11.3, 11.5), tested with synthetic frames first; WP5.5, WP6.5, WP8 and WP12 for the Screening room (11.1, 11.2, 11.4); WP10.8 (frame-to-block links) for the automatic check (11.6).
 <!-- schedule:wp11 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6; WP11d after WP11b, WP8; WP11e after WP11b, WP8; WP11f after WP11b, WP15w.
+**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6; WP11d after WP11b, WP8; WP11e after WP11b, WP8; WP11f after WP11b, WP15w; WP11g after WP11f, RC.
 <!-- /schedule:wp11 -->
 - [x] 11.1 Rough-cut playback of the whole running order with transitions; jump between scenes; frame strip alongside showing the current frame. (C)
 - [x] 11.2 **Compare:** a frame's sketch layout beside a still from the rough cut; notes per scene for retakes. (C)
@@ -905,6 +911,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     (C) Done 25 Dec: the format (#1288), the panel and the roll (#1284), and the privacy pages and the guide (#1280). Not tried on the Chromebook yet.
 - [x] 11.9 **A scene that waits for a click ends at its own length in an exported film** (issue 1293; the owner, 24 Dec 2026; [0097](decisions/0097-scene-lengths-and-film-kind.md)): today a short repeating timer in such a scene stops the export at 10 minutes, with the later scenes missing. The scene ends at its planned length, or when its own blocks finish if that's later. One rule serves the export, the credits' measuring and the check, and the export dialog says so beforehand. S2 builds it and S4 reviews `player.ts`. Before the next release. (C)
 - [ ] 11.10 **4K films, from the Windows app** (the owner, 25 Dec 2026; [0103](decisions/0103-4k-films-and-stories-to-play.md)): Export film offers 3840 × 2160 beside 720p and 1080p, only in the Windows app and only where the computer can encode it. A film too long for the apps' 512 MB limit is told so before the export starts. Captions, title, credits and film looks are checked at that size. S2 builds it; S1 times it. In this release, before the Windows installer. (C)
+- [ ] 11.11 **4K films up to 15 minutes, in the Windows app** (the owner, 25 Dec 2026; [0103](decisions/0103-4k-films-and-stories-to-play.md), point 7), **in the first update after this release.** The film is written to disk as it's made, not held in memory (S2 leads). S8 adds the app's part-file, with its own limit, a check for free space, tidying after a crash, and keeping the PC awake; S1 gives its security a second read. S5 moves the save dialog to before the export. The 10-minute stop rises to 15, for every size, only there. The sound is mixed in pieces. A real 15-minute export, one to two hours long, passes before it ships. (C)
 
 **Done when:** a three-scene production exports to an MP4 that plays in the default player on Windows, macOS, iPad and ChromeOS, with captions and credits; and the automatic check flags each of five planted differences (a missing character, a mirrored position, an unsaid line, a frame twice its planned length, a character off camera) with no false flags on a matching frame.
 
