@@ -301,6 +301,7 @@ items:
     basis: 4K and stories to play
     after: [WP16d, WP16f, WP10e]
     started: 2026-12-25
+    finished: 2026-12-25
   - id: WP3d
     label: 'Storybook cast, from open models: nothing commissioned (3.6)'
     lane: Backstage
@@ -645,6 +646,7 @@ items:
     basis: 4K and stories to play
     after: [WP11b, WP15w]
     started: 2026-12-25
+    finished: 2026-12-25
   - id: WP7g
     label: 'Dragging while a film plays, by mouse, touch and keyboard (7.19)'
     lane: Interface
@@ -702,6 +704,7 @@ items:
     basis: Scene lengths
     after: [WP10d, WP7t, WP8]
     started: 2026-12-25
+    finished: 2026-12-25
   - id: WP10f
     label: 'Stories to play, easier to find: New film and the starters (10.13)'
     lane: Interface
@@ -709,6 +712,8 @@ items:
     weeks: 0.2
     basis: 4K and stories to play
     after: [WP10e]
+    started: 2026-12-25
+    finished: 2026-12-25
   - id: WP13c
     label: Prompter panel, storyboard tools, story coach, live eval
     lane: Prompter and speech
