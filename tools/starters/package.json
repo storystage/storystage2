@@ -18,6 +18,10 @@
     "@storystage/story-api": "workspace:*"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.1"
+    "@playwright/test": "^1.64.1",
+    "@storystage/check": "workspace:*",
+    "@storystage/playback": "workspace:*",
+    "@storystage/runtime": "workspace:*",
+    "@storystage/stage": "workspace:*"
   }
 }
