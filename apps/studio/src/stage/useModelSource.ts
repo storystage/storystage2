@@ -90,6 +90,10 @@ export interface ModelSourceHandle {
 export interface ShippedCredits {
   readonly models: readonly CreditSection[];
   readonly sounds: readonly SoundCreditSection[];
+  /** Carnegie Mellon's Alice models are among them, so About credits them as a whole (0096). */
+  readonly alice?: boolean;
+  /** The models used with their maker's permission, which have no open licence to link to. */
+  readonly permitted?: ReadonlySet<string>;
 }
 
 const NO_CREDITS: ShippedCredits = { models: [], sounds: [] };
@@ -168,7 +172,15 @@ export function useModelSource(
         shipped.current = b;
         listCatalogue();
         setShelf(b.sounds.length > 0 ? b.sounds : NO_SOUNDS);
-        setCredits({ models: b.credits(), sounds: b.soundCredits() });
+        const permitted = b.items.filter((i) => i.licence === 'permission');
+        setCredits({
+          models: b.credits(),
+          sounds: b.soundCredits(),
+          ...(permitted.length > 0 && {
+            permitted: new Set(permitted.map((i) => i.id)),
+            alice: permitted.some((i) => i.alice),
+          }),
+        });
         setShippedOpening(false);
       },
       // Missing or damaged: stand-ins show, and the rough cut still plays.
