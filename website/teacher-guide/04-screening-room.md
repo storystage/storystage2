@@ -50,12 +50,14 @@ A film doesn't need any names. A class or group name, such as "Willow Class", wo
 
 ## Export
 
-**Export film** makes an MP4, 720p or 1080p, with:
+**Export film** makes an MP4, 720p or 1080p (or 4K in the Windows app), with:
 
 - a **title card** ("A film by Willow Class");
 - **captions** from the script;
 - the **soundtrack**: voices, music and sound effects, at the film's three volumes, with music quieter under speech ([Sound and voices](11-sound-and-voices.md));
 - **credits**: any headings and names the learners added, and the makers of every model and sound that needs crediting, which StoryStage fills in.
+
+**4K** is for showing a film on a big screen. It's only in the Windows app, on computers powerful enough to make it, and only for films of up to 2 and a half minutes, with their title and credits. It takes several times the film's length to make, so for most lessons 720p, the size already chosen, is best.
 
 **A scene that waits for a click or a key** really waits in the Screening room, until you click something in the picture or press a key. It can't wait in an exported film, because nobody can press anything. It goes on for 5 seconds after the last thing that happens, or stops at its planned length if that comes first, and then the film moves on. It never stops before its blocks finish. The export window says which scenes this affects. A film stops at 10 minutes, and the window warns about that too.
 
