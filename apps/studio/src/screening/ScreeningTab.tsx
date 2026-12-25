@@ -62,6 +62,7 @@ import { useFilmCredits } from './useFilmCredits.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
+import { useViewerKeys } from '../viewerKeys.ts';
 
 /** Every run of a film plays the same way (WP6.5). */
 const SEED = 1;
@@ -340,6 +341,13 @@ export function ScreeningTab(props: ScreeningTabProps) {
   }, [active, stage, slot]);
 
   const state = useSyncExternalStore(slot.subscribe, slot.state);
+
+  useViewerKeys({
+    host: canvasRef,
+    production,
+    scene: state.showing?.scene ?? null,
+    playing: state.playing,
+  });
 
   // Compare (11.2): the frame chosen with its arrows, or else the frame playing now.
   const drawFrame = useMemo(() => frameDrawer(production), [production]);

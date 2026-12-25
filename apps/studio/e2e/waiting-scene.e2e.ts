@@ -76,14 +76,26 @@ test('a scene that waits holds the whole Screening room until the viewer acts', 
   await expect(room.getByRole('button', { name: 'Pause' })).toBeVisible();
   expect(await time()).toBe(held);
 
-  // What a click makes them say is captioned.
+  // Paused, a click does nothing, then or on Play. The keyboard is on the button all along.
   const picture = room.locator('canvas');
+  const button = (name: string) => room.getByRole('button', { name, exact: true });
+  await button('Pause').click();
+  await picture.click({ position: { x: 40, y: 40 } });
+  await button('Play').click();
+  await page.waitForTimeout(1_000);
+  await expect(captions).toHaveCount(0);
+
+  // What a click makes them say is captioned.
   await picture.click({ position: { x: 40, y: 40 } });
   await expect(captions).toContainText('You found me!');
   await expect(label).toHaveText(/^Scene 1/);
 
-  // A key goes to scene 3, and the label, note and bar go too.
-  await picture.press('g');
+  // A key goes to scene 3, and the label, note and bar go too. It needs no click on the picture:
+  // the button has the focus.
+  await button('Pause').click();
+  await button('Play').click();
+  await expect(picture).not.toBeFocused();
+  await page.keyboard.press('g');
   await expect(label).toHaveText(/^Scene 3/, { timeout: 30_000 });
   await expect(note).toHaveCount(0);
   await expect.poll(time).toBeGreaterThan(held);

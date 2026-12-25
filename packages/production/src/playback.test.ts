@@ -7,6 +7,7 @@ import {
   SCENE_START_LIMIT,
   firstScene,
   nextScene,
+  viewerActs,
   waitsForViewer,
   type NextScene,
 } from './playback.ts';
@@ -129,6 +130,17 @@ describe('waitsForViewer', () => {
       const q = withListener(event);
       expect(waitsForViewer(q.program, q, s1)).toBe(true);
       expect(waitsForViewer(q.program, q, s2)).toBe(false);
+    }
+  });
+
+  it('says whether it waits for clicks or keys, for the note on screen', () => {
+    for (const event of VIEWER_EVENTS) {
+      const q = withListener(event);
+      const clicks = ['clickOnScreen', 'clickOnObject'].includes(event);
+      expect(viewerActs(q.program, q, s1), event).toEqual({ clicks, keys: !clicks });
+      expect(viewerActs(q.program, q, s2)).toEqual({ clicks: false, keys: false });
+      const linear = withFilmKind(q, 'linear');
+      expect(viewerActs(linear.program, linear, s1)).toEqual({ clicks: false, keys: false });
     }
   });
 

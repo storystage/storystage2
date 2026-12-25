@@ -1,6 +1,6 @@
 import { nodeId } from '@storystage/ast';
 import type { Timeline } from '@storystage/playback';
-import { exampleProduction, sceneId, type SceneStep } from '@storystage/production';
+import { exampleProduction, sceneId, withFilmKind, type SceneStep } from '@storystage/production';
 import { micros, type Micros } from '@storystage/story-api';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -135,11 +135,32 @@ describe('RoughCut', () => {
   it('says the scene is waiting for the viewer, only while it is', () => {
     setup();
     expect(screen.queryByText(/waiting for the viewer/)).toBeNull();
-    cleanup();
-    setup({ waiting: true });
-    expect(screen.getByRole('status').textContent).toBe(
-      'This scene is waiting for the viewer. Click the picture, or click it and then press a key.',
-    );
+    for (const [events, note] of [
+      [['clickOnObject'], 'Click or tap something in the picture.'],
+      [['numberKeyPress'], 'Press a key.'],
+      [['clickOnScreen', 'keyPress'], 'Click or tap something in the picture. Or press a key.'],
+    ] as const) {
+      cleanup();
+      const p = exampleProduction();
+      const second = p.scenes.find((s) => s.id === 's2')!.method;
+      const listeners = events.map((event, i) => ({
+        id: nodeId(`waiting${i}`),
+        kind: 'listener' as const,
+        event,
+        args: {},
+        details: {},
+        params: [],
+        body: [],
+      }));
+      const types = p.program.types.map((t) =>
+        t.methods.some((m) => m.id === second) ? { ...t, listeners } : t,
+      );
+      const production = withFilmKind({ ...p, program: { ...p.program, types } }, 'interactive');
+      setup({ production, waiting: true });
+      expect(screen.getByRole('status').textContent).toBe(
+        `This scene is waiting for the viewer. ${note}`,
+      );
+    }
   });
 
   it('names the scene on the stage when a click has led off the bar', () => {
