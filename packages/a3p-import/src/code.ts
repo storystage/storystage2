@@ -40,7 +40,7 @@ import {
 import { word } from '@storystage/story-api/editing';
 import { colourNamed } from './colour-name.ts';
 import { listProp, nodeProp, nodesOf, textProp, type AliceNode } from './decode.ts';
-import { fitProgram } from './fit.ts';
+import { fitProgram, keepInside, type Inside } from './fit.ts';
 import { words, type ImportGap } from './gaps.ts';
 import { jointGetter, upperSnake } from './joints.ts';
 import { aliceClassOf, isLearnerMade, lineage, type WorldSetUp } from './world.ts';
@@ -975,7 +975,14 @@ export function buildProgram(
     };
   };
 
-  const statement = (s: AliceNode): Statement | null => {
+  /** A note for a statement that holds others, which come after it, switched off. */
+  const lost = (what: string, why: string, parts: readonly Inside[], enabled: boolean) => {
+    const inside = keepInside(parts, mint);
+    gap({ kind: 'block', what, why: `${why}, so a note takes its place.${inside.why}` });
+    return [note(`In Alice: ${what}. ${why}.${inside.note}`, enabled), ...inside.statements];
+  };
+
+  const statement = (s: AliceNode): Statement | readonly Statement[] | null => {
     const enabled = s.props['isEnabled'] !== false;
     const on = <T extends Statement>(x: T): T => (enabled ? x : { ...x, enabled: false });
     switch (s.type) {
@@ -1013,39 +1020,38 @@ export function buildProgram(
         break;
       }
       case 'ConditionalStatement': {
-        const pairs = listProp(s, 'booleanExpressionBodyPairs');
+        const parts = listProp(s, 'booleanExpressionBodyPairs').map((pair) => ({
+          condition: expression(nodeProp(pair, 'expression')),
+          body: body(nodeProp(pair, 'body')),
+        }));
         let otherwise = body(nodeProp(s, 'elseBody'));
-        for (let i = pairs.length - 1; i >= 0; i--) {
-          const condition = expression(nodeProp(pairs[i]!, 'expression'));
-          if (!condition) {
-            gap({
-              kind: 'block',
-              what: 'an if',
-              why: 'StoryStage can’t read its test, so a note takes its place.',
-            });
-            return note('In Alice: an if whose test StoryStage can’t read.', enabled);
-          }
-          const branch: Statement = {
-            id: mint(),
-            kind: 'if',
-            condition,
-            then: body(nodeProp(pairs[i]!, 'body')),
-            else: otherwise,
-          };
-          otherwise = [branch];
-        }
+        if (parts.some((p) => !p.condition))
+          return lost(
+            'an if',
+            'StoryStage can’t read its test',
+            [...parts, { body: otherwise, says: 'Otherwise:' }],
+            enabled,
+          );
+        for (const { condition, body: then } of parts.reverse())
+          otherwise = [{ id: mint(), kind: 'if', condition: condition!, then, else: otherwise }];
         return otherwise.length === 1 ? on(otherwise[0]!) : null;
       }
       case 'CountLoop': {
         const times = expression(nodeProp(s, 'count'));
-        if (times) return on({ id: mint(), kind: 'count', times, body: body(nodeProp(s, 'body')) });
-        break;
+        const inside = body(nodeProp(s, 'body'));
+        if (times) return on({ id: mint(), kind: 'count', times, body: inside });
+        return lost(
+          'a count loop',
+          'StoryStage can’t read how many times it goes round',
+          [{ body: inside }],
+          enabled,
+        );
       }
       case 'WhileLoop': {
         const condition = expression(nodeProp(s, 'conditional'));
-        if (condition)
-          return on({ id: mint(), kind: 'while', condition, body: body(nodeProp(s, 'body')) });
-        break;
+        const inside = body(nodeProp(s, 'body'));
+        if (condition) return on({ id: mint(), kind: 'while', condition, body: inside });
+        return lost('a while loop', 'StoryStage can’t read its test', [{ body: inside }], enabled);
       }
       case 'ForEachInArrayLoop':
       case 'EachInArrayTogether': {
@@ -1060,7 +1066,12 @@ export function buildProgram(
             body: body(nodeProp(s, 'body')),
           });
         }
-        break;
+        return lost(
+          'a loop through a list',
+          'StoryStage can’t read its list',
+          [{ body: body(nodeProp(s, 'body')) }],
+          enabled,
+        );
       }
       case 'DoTogether':
       case 'DoInOrder':
@@ -1095,7 +1106,7 @@ export function buildProgram(
   };
 
   const statements = (list: readonly AliceNode[]): Statement[] =>
-    list.map(statement).filter((s): s is Statement => s !== null);
+    list.flatMap((s) => statement(s) ?? []);
 
   // ---- Methods ----
   const parameters = (m: AliceNode): ParameterDecl[] => paramsOf.get(m) ?? makeParams(m);

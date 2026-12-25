@@ -118,7 +118,9 @@ Everything above can still miss something, and one statement mustn't lose the le
 1. **A statement that names something that isn't there,** or that the Story API says doesn't fit, becomes a note and is reported. Before this, the first kind had the whole world refused as damaged, and the second stopped Blocks from opening.
 2. **A variable that can't come across takes every statement that uses it with it,** each with its own note. The check runs again until nothing is left.
 3. **A block with a value still to choose stays.** The learner chooses one.
-4. **An `if` whose test can't be read** becomes a note, and is reported.
+4. **An `if` whose test can't be read** becomes a note, and is reported. So does a loop whose number, test or list can't be.
+5. **What was inside a statement that becomes a note is kept** after it, switched off, so the learner can use it again. The note and the report say how many blocks there are.
+6. **A variable whose name is taken** gets a number after it (`score2`), reported. Alice's `performCustomSetup` and `myFirstMethod` become one script here, and an event's values have names of their own.
 
 ## 6. Events
 

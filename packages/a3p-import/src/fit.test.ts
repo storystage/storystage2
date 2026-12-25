@@ -64,7 +64,7 @@ describe('the last check on an imported program', () => {
             id: id('count001'),
             kind: 'count',
             times: { id: id('three001'), kind: 'number', value: 3 },
-            body: [],
+            body: [say('sayhop01', 'Hop')],
             enabled: false,
           },
           say('sayhello', 'Hello'),
@@ -77,9 +77,10 @@ describe('the last check on an imported program', () => {
         body: [
           {
             kind: 'comment',
-            text: 'In Alice: a count loop. StoryStage’s block can’t hold what’s in it.',
+            text: 'In Alice: a count loop. StoryStage’s block can’t hold what’s in it. The block inside it comes next, switched off.',
             enabled: false,
           },
+          { kind: 'doInOrder', enabled: false, body: [{ kind: 'call', id: 'sayhop01' }] },
           { kind: 'call' },
         ],
       },
@@ -89,7 +90,7 @@ describe('the last check on an imported program', () => {
         kind: 'block',
         what: 'a count loop',
         where: 'Scene1.myFirstMethod',
-        why: 'StoryStage’s block can’t hold what’s in it, so a note takes its place.',
+        why: 'StoryStage’s block can’t hold what’s in it, so a note takes its place. The block inside it comes after the note, switched off.',
       },
     ]);
     expect(checkProgram(fitted)).toEqual([]);

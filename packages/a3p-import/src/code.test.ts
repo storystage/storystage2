@@ -342,9 +342,87 @@ describe('statements (spec 19, section 2)', () => {
       }),
       say('still here'),
     ]);
-    expect(body.map((s) => s.kind)).toEqual(['comment', 'comment', 'comment', 'call']);
+    // The `if`'s own block is kept, switched off.
+    expect(body.map((s) => s.kind)).toEqual(['comment', 'comment', 'comment', 'doInOrder', 'call']);
     expect(valid(built)).toEqual([]);
     expect(built.gaps.map((g) => g.what)).toContain('an if');
+  });
+
+  it('keep what was inside an if or a loop that can’t come across, switched off', () => {
+    const unknown = () => invoke(self(), javaMethod('SThing', 'somethingNew'), []);
+    const block = (...statements: AliceNode[]) => n('BlockStatement', { statements });
+    const { built, body } = build([
+      n('ConditionalStatement', {
+        booleanExpressionBodyPairs: [
+          n('BooleanExpressionBodyPair', {
+            expression: n('BooleanLiteral', { value: true }),
+            body: block(say('one')),
+          }),
+          n('BooleanExpressionBodyPair', { expression: unknown(), body: block(say('two')) }),
+        ],
+        elseBody: block(say('three')),
+        isEnabled: true,
+      }),
+      n('CountLoop', { count: unknown(), body: block(say('hop')), isEnabled: true }),
+      n('WhileLoop', { conditional: unknown(), body: block(), isEnabled: true }),
+    ]);
+    expect(body).toMatchObject([
+      {
+        kind: 'comment',
+        text: 'In Alice: an if. StoryStage can’t read its test. The 3 blocks inside it come next, switched off.',
+      },
+      // The test that can be read stays with its blocks.
+      { kind: 'if', enabled: false, condition: { value: true }, then: [{ kind: 'call' }] },
+      { kind: 'doInOrder', enabled: false, body: [{ kind: 'call' }] },
+      {
+        kind: 'doInOrder',
+        enabled: false,
+        body: [{ kind: 'comment', text: 'Otherwise:' }, { kind: 'call' }],
+      },
+      {
+        kind: 'comment',
+        text: 'In Alice: a count loop. StoryStage can’t read how many times it goes round. The block inside it comes next, switched off.',
+      },
+      { kind: 'doInOrder', enabled: false, body: [{ kind: 'call' }] },
+      { kind: 'comment', text: 'In Alice: a while loop. StoryStage can’t read its test.' },
+    ]);
+    expect(built.gaps).toContainEqual({
+      kind: 'block',
+      what: 'an if',
+      where: 'Scene.myFirstMethod',
+      why: 'StoryStage can’t read its test, so a note takes its place. The 3 blocks inside it come after the note, switched off.',
+    });
+    expect(valid(built)).toEqual([]);
+  });
+
+  // `performCustomSetup` and `myFirstMethod` become one script here.
+  it('give a variable a number where the script has one of its name already', () => {
+    const declare = () =>
+      n('LocalDeclarationStatement', {
+        local: n('UserLocal', {
+          name: 'n',
+          valueType: javaType('java.lang.Integer'),
+          isFinal: false,
+        }),
+        initializer: whole(1),
+        isEnabled: true,
+      });
+    const { built, body } = build([declare()], {
+      methods: [method('performCustomSetup', [declare()], { level: 'MANAGED' })],
+    });
+    expect(body).toMatchObject([
+      { kind: 'local', name: 'n' },
+      { kind: 'local', name: 'n2' },
+    ]);
+    expect(built.gaps).toEqual([
+      {
+        kind: 'block',
+        what: 'the variable n',
+        where: 'Scene.myFirstMethod',
+        why: 'Something else here has the same name, so this one is called n2.',
+      },
+    ]);
+    expect(valid(built)).toEqual([]);
   });
 });
 

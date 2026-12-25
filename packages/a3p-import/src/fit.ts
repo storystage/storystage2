@@ -9,7 +9,9 @@
  */
 import {
   validateProgram,
+  walkProgram,
   type AstNode,
+  type Expression,
   type NodeId,
   type Program,
   type Statement,
@@ -17,11 +19,22 @@ import {
 import { checkProgram } from '@storystage/story-api/program-check';
 import { words, type ImportGap } from './gaps.ts';
 
-/** `validateProgram`'s problems that one statement can cause: it names something that isn't there. */
-const NOT_THERE: ReadonlySet<string> = new Set(['missing_reference', 'out_of_scope', 'bad_call']);
+/** `validateProgram`'s problems that one statement can cause, such as naming what isn't there. */
+const IN_A_STATEMENT: ReadonlySet<string> = new Set([
+  'missing_reference',
+  'out_of_scope',
+  'bad_call',
+  'bad_assign',
+  'bad_return',
+]);
 
 /** `checkProgram`'s problems the learner puts right in the block: a value to choose, or its keys. */
-const LEFT_TO_CHOOSE = /: missing_value\.$|, so it never runs\.$| isn't for \w+\.$/;
+const LEFT_TO_CHOOSE: ReadonlySet<string> = new Set([
+  'missingValue',
+  'noKeysChosen',
+  'noObjectsChosen',
+  'notThisEventsKey',
+]);
 
 /** Where a statement holds others, which are looked at by themselves. */
 const BODIES: ReadonlySet<string> = new Set(['body', 'then', 'else']);
@@ -36,6 +49,56 @@ function holds(value: unknown, bad: ReadonlySet<NodeId>): boolean {
   if (isNode(value) && bad.has(value.id)) return true;
   return Object.entries(value).some(([slot, x]) => !BODIES.has(slot) && holds(x, bad));
 }
+
+/** One list of blocks inside a statement, and the test they were under, if it can be read. */
+export interface Inside {
+  readonly body: readonly Statement[];
+  readonly condition?: Expression | null;
+  /** Said first in it, where the learner couldn't tell what it was for. */
+  readonly says?: string;
+}
+
+const countOf = (list: readonly Statement[]): number =>
+  list.reduce((n, s) => {
+    const inner = s.kind === 'if' ? [...s.then, ...s.else] : 'body' in s ? s.body : [];
+    return n + (s.kind === 'comment' ? 0 : 1) + countOf(inner);
+  }, 0);
+
+/**
+ * What was inside a statement that becomes a note: kept after the note, switched off, so the
+ * learner can use it again. With the words for the note and for the report.
+ */
+export function keepInside(parts: readonly Inside[], mint: () => NodeId) {
+  const kept = parts.filter((p) => p.body.length > 0);
+  const n = countOf(kept.flatMap((p) => p.body));
+  const statements = kept.map(({ body, condition, says }): Statement => {
+    if (condition)
+      return { id: mint(), kind: 'if', condition, then: [...body], else: [], enabled: false };
+    const first: Statement[] = says ? [{ id: mint(), kind: 'comment', text: says }] : [];
+    return { id: mint(), kind: 'doInOrder', body: [...first, ...body], enabled: false };
+  });
+  const [note, why] =
+    n === 0
+      ? ['', '']
+      : n === 1
+        ? [
+            ' The block inside it comes next, switched off.',
+            ' The block inside it comes after the note, switched off.',
+          ]
+        : [
+            ` The ${n} blocks inside it come next, switched off.`,
+            ` The ${n} blocks inside it come after the note, switched off.`,
+          ];
+  return { statements, note, why };
+}
+
+/** The lists of blocks inside a statement of ours. */
+const insideOf = (s: Statement): Inside[] =>
+  s.kind === 'if'
+    ? [{ body: s.then }, { body: s.else, says: 'Otherwise:' }]
+    : 'body' in s
+      ? [{ body: s.body }]
+      : [];
 
 /** What a statement was, in words: "cat move", "the variable score". */
 function describe(s: Statement, names: ReadonlyMap<NodeId, string>): string {
@@ -66,7 +129,10 @@ function describe(s: Statement, names: ReadonlyMap<NodeId, string>): string {
   }
 }
 
-/** The program with a note in place of each statement it can't hold, each one in `gap`. */
+/**
+ * The program with a note in place of each statement it can't hold, each one in `gap`. What was
+ * inside one is kept after its note, switched off.
+ */
 export function fitProgram(
   program: Program,
   mint: () => NodeId,
@@ -76,36 +142,73 @@ export function fitProgram(
   for (const t of program.types)
     for (const named of [...t.fields, ...t.methods]) names.set(named.id, named.name);
 
+  /** Every variable's name, so that a new one is nobody's. */
+  const variables = new Set<string>();
+  walkProgram(program, (node) => {
+    if (node.kind === 'local' || node.kind === 'parameter' || node.kind === 'loopItem')
+      variables.add(node.name);
+  });
+
   let fitted = program;
   // A variable that goes takes the statements that use it with it, so it looks again until none do.
   for (;;) {
     const bad = new Set<NodeId>();
-    for (const p of validateProgram(fitted)) if (p.node && NOT_THERE.has(p.code)) bad.add(p.node);
-    for (const p of checkProgram(fitted))
-      if (p.node && !LEFT_TO_CHOOSE.test(p.message)) bad.add(p.node);
-    if (bad.size === 0) return fitted;
+    const sameName = new Set<NodeId>();
+    for (const p of validateProgram(fitted)) {
+      if (p.node && IN_A_STATEMENT.has(p.code)) bad.add(p.node);
+      if (p.node && p.code === 'duplicate_name') sameName.add(p.node);
+    }
+    for (const p of checkProgram(fitted)) if (p.node && !LEFT_TO_CHOOSE.has(p.key)) bad.add(p.node);
+    if (bad.size === 0 && sameName.size === 0) return fitted;
 
     let changed = false;
+    // Two scripts of Alice's can become one here, and an event's values have names of their own.
+    const renamed = <T extends { readonly id: NodeId; readonly name: string }>(
+      named: T,
+      where: string,
+    ): T => {
+      if (!sameName.has(named.id)) return named;
+      changed = true;
+      let n = 2;
+      while (variables.has(`${named.name}${n}`)) n++;
+      const name = `${named.name}${n}`;
+      variables.add(name);
+      gap({
+        kind: 'block',
+        what: `the variable ${words(named.name)}`,
+        where,
+        why: `Something else here has the same name, so this one is called ${name}.`,
+      });
+      return { ...named, name };
+    };
     const list = (statements: readonly Statement[], where: string): Statement[] =>
-      statements.map((s) => {
+      statements.flatMap((s): Statement[] => {
         if (s.kind !== 'comment' && holds(s, bad)) {
           changed = true;
           const what = describe(s, names);
+          const inside = keepInside(insideOf(s), mint);
           gap({
             kind: 'block',
             what,
             where,
-            why: 'StoryStage’s block can’t hold what’s in it, so a note takes its place.',
+            why: `StoryStage’s block can’t hold what’s in it, so a note takes its place.${inside.why}`,
           });
-          return {
-            id: mint(),
-            kind: 'comment',
-            text: `In Alice: ${what}. StoryStage’s block can’t hold what’s in it.`,
-            ...(s.enabled === false ? { enabled: false as const } : {}),
-          };
+          return [
+            {
+              id: mint(),
+              kind: 'comment',
+              text: `In Alice: ${what}. StoryStage’s block can’t hold what’s in it.${inside.note}`,
+              ...(s.enabled === false ? { enabled: false as const } : {}),
+            },
+            ...inside.statements,
+          ];
         }
-        if (s.kind === 'if') return { ...s, then: list(s.then, where), else: list(s.else, where) };
-        return 'body' in s ? { ...s, body: list(s.body, where) } : s;
+        if (s.kind === 'if')
+          return [{ ...s, then: list(s.then, where), else: list(s.else, where) }];
+        if (s.kind === 'local') return [renamed(s, where)];
+        if (s.kind === 'forEach' || s.kind === 'eachTogether')
+          return [{ ...s, item: renamed(s.item, where), body: list(s.body, where) }];
+        return ['body' in s ? { ...s, body: list(s.body, where) } : s];
       });
     const types = fitted.types.map((t) => ({
       ...t,
