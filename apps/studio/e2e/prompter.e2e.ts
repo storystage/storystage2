@@ -126,6 +126,88 @@ test('a plan is shown with nothing built, then built as one step, marked, and un
   await expect(prompter.getByRole('button', { name: 'Undo this request' })).toHaveCount(0);
 });
 
+for (const theme of ['dark', 'light'] as const)
+  test(`a note the Prompter adds reads whole in Blocks, with its AI mark, in the ${theme} theme`, async ({
+    page,
+  }) => {
+    // Longer than the 50 characters Blockly's own field shows (the owner's find, 25 Dec 2026).
+    const note =
+      'The penguin waddles forward over the cold blue ice, one small step after another, humming.';
+    await page.addInitScript(
+      (theme) =>
+        window.localStorage.setItem(
+          'storystage.appearance',
+          JSON.stringify({ theme, textSize: 1 }),
+        ),
+      theme,
+    );
+    await openStage(page, undefined, [
+      testReply([toolUse('t1', 'propose_plan', { steps: [{ ...walks, words: note }] })]),
+      ...REPLIES.slice(1),
+    ]);
+    const prompter = panel(page);
+    await prompter.getByRole('radio', { name: 'Show me how' }).check();
+    await prompter.getByRole('textbox', { name: 'Ask the Prompter' }).fill('Move the penguin.');
+    await page.keyboard.press('Enter');
+    await prompter.getByRole('button', { name: 'Build these steps' }).click();
+
+    const block = page.locator('.pr-workspace .ss_comment.ss-highlight-prompter');
+    await expect(block).toHaveCount(1);
+    const words = block.locator(':scope > .blocklyTextInputField > text');
+    await expect(words).toHaveText(note);
+    expect(await words.locator('tspan').count()).toBeGreaterThan(1);
+    const drawn = await block.evaluate((g) => {
+      const box = g.querySelector(':scope > .blocklyTextInputField > rect')!;
+      const [b, w] = [box, box.parentElement!.querySelector('text')!].map((e) =>
+        e.getBoundingClientRect(),
+      );
+      const path = getComputedStyle(g.querySelector(':scope > .blocklyPath')!);
+      return {
+        inside:
+          w!.left >= b!.left && w!.right <= b!.right && w!.top >= b!.top && w!.bottom <= b!.bottom,
+        words: getComputedStyle(box.parentElement!.querySelector('text')!).fill,
+        box: getComputedStyle(box).fill,
+        outline: [path.stroke, path.strokeWidth],
+      };
+    });
+    expect(drawn).toEqual({
+      inside: true,
+      words: 'rgb(31, 26, 23)',
+      box: 'rgb(255, 255, 255)',
+      outline: [theme === 'dark' ? 'rgb(111, 211, 199)' : 'rgb(14, 124, 112)', '4px'],
+    });
+    // The note and the block under it wear the mark, and are named by it once the learner is on
+    // them; the values in them don't.
+    const marks = page.locator('.pr-workspace .blocklyBlockCanvas .ss-ai-mark');
+    await expect(marks).toHaveText(['AI', 'AI']);
+    await expect(marked(page)).toHaveCount(2);
+
+    // Chosen, a block has a second outline over its own.
+    const path = block.locator(':scope > .blocklyPath').first();
+    await block.locator(':scope > .ss-ai-mark').click();
+    await expect(path).toHaveAttribute('aria-label', /^AI, The penguin/);
+
+    // Typed into a box of the same lines; Enter finishes, and it's one step.
+    await words.click();
+    const box = page.getByRole('textbox').and(page.locator('.ss-note-input'));
+    await expect(box).toHaveValue(note);
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' Then she stops.');
+    await page.keyboard.press('Enter');
+    await expect(box).toHaveCount(0);
+    await expect(
+      page.locator(
+        '.pr-workspace .ss_comment:not(.blocklyFlyout *) > .blocklyTextInputField > text',
+      ),
+    ).toHaveText(`${note} Then she stops.`);
+
+    await page
+      .getByRole('toolbar', { name: 'Undo and redo' })
+      .getByRole('button', { name: /^Undo/ })
+      .click();
+    await expect(words).toHaveText(note);
+  });
+
 test('at Plan only, a step already built is ticked, and the panel counts what is built (6.6)', async ({
   page,
 }) => {
