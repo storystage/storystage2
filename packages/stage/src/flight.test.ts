@@ -33,11 +33,16 @@ const shape = (gaits: Gaits = {}): Shape => ({
   wings: { spread: wings(0.2), folded: wings(-0.1) },
   gaits,
 });
-const timeline = (height: number, gaits: Gaits = {}) => {
+const timeline = (
+  height: number,
+  gaits: Gaits = {},
+  cls: 'Flyer' | 'Quadruped' = 'Flyer',
+  its: Shape = shape(gaits),
+) => {
   const at = (x: number) => ({ ...IDENTITY, position: v(x, height, 0) });
   const setup: SceneSetup = {
     backdrop: {},
-    objects: [{ id: bird, model: { standIn: 'bird' }, class: 'Flyer', transform: at(0) }],
+    objects: [{ id: bird, model: { standIn: 'bird' }, class: cls, transform: at(0) }],
     camera: { transform: { ...IDENTITY, position: v(0, 1.5, -8) } },
     markers: [
       { id: near, transform: at(2) },
@@ -45,7 +50,7 @@ const timeline = (height: number, gaits: Gaits = {}) => {
     ],
   };
   const t = new Timeline();
-  t.load(setup, () => shape(gaits));
+  t.load(setup, () => its);
   return t;
 };
 const go = (to = near) => ({ object: bird, kind: 'walk', to, gait: 'walk' }) as const;
@@ -94,6 +99,36 @@ describe('a bird that walks on the ground', () => {
       t.schedule([cmd(0, 3, c)]);
       expect(weight(t, 1.5, 'fly')).toBe(1);
     }
+  });
+
+  it('does so with four legs too, its raised wings coming down first (a dragon, 25 Dec)', () => {
+    const legs = (['front', 'back'] as const).flatMap((end) =>
+      (['Left', 'Right'] as const).flatMap((side) => {
+        const x = side === 'Left' ? 0.1 : -0.1;
+        const z = end === 'front' ? 0.3 : -0.3;
+        const top = jointName(`${end}${side}${end === 'front' ? 'Shoulder' : 'Hip'}`);
+        return [
+          [top, v(x, 0.3, z)] as const,
+          [jointName(`${end}${side}Knee`), v(x, 0.15, z)] as const,
+        ];
+      }),
+    );
+    const jointPlaces = new Map([...legs, [left, v(0.1, 0.5, 0)], [right, v(-0.1, 0.5, 0)]]);
+    const dragon: Shape = {
+      ...shape(),
+      joints: [...jointPlaces.keys()],
+      jointPlaces,
+      wings: { spread: wings(0), folded: wings(-0.3), flying: wings(-0.1) },
+    };
+    const t = timeline(3, {}, 'Quadruped', dragon);
+    t.schedule([cmd(0, 3, go())]);
+    expect(weight(t, 1.5, 'fly')).toBe(1);
+    expect(roll(t.shown(bird).joints!.get(left))).toBeCloseTo(-0.1, 5);
+    for (const [hip] of legs.filter(([joint]) => !joint.endsWith('Knee')))
+      expect(Math.abs(t.shown(bird).turns!.get(hip)!.x)).toBeGreaterThan(0.4);
+    const grounded = timeline(0, {}, 'Quadruped', dragon);
+    grounded.schedule([cmd(0, 3, go())]);
+    expect(weight(grounded, 1.5, 'fly')).toBe(0);
   });
 
   it('walks on the ground, and on anything lower than its legs are long', () => {

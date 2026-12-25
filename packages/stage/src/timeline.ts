@@ -101,6 +101,11 @@ import { LAMPS_MOST, LAMP_BOX, checkLamp, lampOf, type LampOn, type LampState } 
  */
 export interface Wings {
   readonly spread: ReadonlyMap<JointName, Quat>;
+  /**
+   * Where they beat from as it flies in code, where that isn't `spread`: wings that rest raised
+   * higher than a spread (Alice's dragons', GobKit's seagull's) come down to one.
+   */
+  readonly flying?: ReadonlyMap<JointName, Quat>;
   readonly folded: ReadonlyMap<JointName, Quat>;
 }
 
@@ -1957,18 +1962,18 @@ function poseTurn(q: Quat): Quat {
 }
 
 /**
- * How a flyer that walks on the ground flies when it's up in the air: with its own `fly`, or in
- * code. Null without wings to spread, and for one whose wings beat wherever it goes: it walks
+ * How a flyer that walks on the ground, or a four-legged animal with wings (Alice's dragons),
+ * flies when it's up in the air: with its own `fly`, or in code. Null without wings to spread, and for one whose wings beat wherever it goes: it walks
  * with its `fly`, or has neither legs nor a walk of its own.
  */
 function flightOf(shape: Shape, cls: StoryClass): Flight | null {
-  if (cls !== 'Flyer') return null;
+  if (cls !== 'Flyer' && cls !== 'Quadruped') return null;
   const { walk, move } = shape.gaits ?? {};
   const gait = codedGait(shape.joints, shape.jointPlaces, shape.box);
   // Legs that can't be found are taken to be half its height, as for its pace.
   const legLength = gait?.legLength || (shape.box.max.y - shape.box.min.y) * LEG_SHARE;
   if (move) return walk && walk.clip !== move.clip ? { own: move, legLength } : null;
-  const spread = shape.wings?.spread;
+  const spread = shape.wings?.flying ?? shape.wings?.spread;
   if (!gait || gait.wings.length < 2 || !spread?.size) return null;
   return walk || gait.legs.length > 0 ? { own: null, legLength, gait, spread } : null;
 }
