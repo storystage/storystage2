@@ -369,9 +369,9 @@ describe('buildSources reduces every glTF model to its budget', () => {
 
 describe('an Alice model in the manifest', () => {
   it('says how far it was moved to stand on the ground, and one that wasn’t says nothing', async () => {
-    const slab = async (y: number) => {
+    const slab = async (y: number, height = 1) => {
       const doc = new Document();
-      const positions = new Float32Array([-1, y, -1, 1, y, -1, 0, y + 1, 1]);
+      const positions = new Float32Array([-1, y, -1, 1, y, -1, 0, y + height, 1]);
       const at = doc.createAccessor().setType('VEC3').setArray(positions);
       const prim = doc.createPrimitive().setAttribute('POSITION', at.setBuffer(doc.createBuffer()));
       const node = doc.createNode('slab').setMesh(doc.createMesh().addPrimitive(prim));
@@ -380,7 +380,7 @@ describe('an Alice model in the manifest', () => {
     };
     const files: Record<string, Uint8Array> = {
       'floe.glb': await slab(-0.68),
-      'tile.glb': await slab(0),
+      'tile.glb': await slab(0, 0.0228125),
     };
     const folder = await mkdtemp(join(tmpdir(), 'backstage-alice-'));
     try {
@@ -413,6 +413,11 @@ describe('an Alice model in the manifest', () => {
       expect(manifest.items.map((i: { alice: unknown }) => i.alice)).toEqual([
         { key: 'Prop/IceFloe', variant: 'DEFAULT', shift: [0, 0.68, 0] },
         { key: 'Prop/Tile', variant: 'DEFAULT' },
+      ]);
+      // To a thousandth of a millimetre, as the import sizes an object by it.
+      expect(manifest.items.map((i: { defaultSize: unknown }) => i.defaultSize)).toEqual([
+        { height: 1 },
+        { height: 0.022813 },
       ]);
     } finally {
       await rm(folder, { recursive: true, force: true });

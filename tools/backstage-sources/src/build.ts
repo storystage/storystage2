@@ -324,7 +324,7 @@ export async function buildSources(
       joints:
         worn ??
         (mapping && mapping.status === 'mapped' ? (mapping.joints as JointName[]) : 'prop-only'),
-      defaultSize: { height: height(mesh.positions) },
+      defaultSize: { height: height(mesh.positions, item.alice !== undefined) },
       budget: { triangles, textureMaxPx },
       licence: item.licence,
       ...(item.publicDomain ? { publicDomain: item.publicDomain } : {}),
@@ -533,10 +533,16 @@ function span(positions: Float32Array): number {
   return hi > lo ? hi - lo : 0;
 }
 
-/** The manifest's height: the span to the centimetre, at least 1 cm, or 1 m for a flat model. */
-function height(positions: Float32Array): number {
+/**
+ * The manifest's height: the span to the centimetre, at least 1 cm, or 1 m for a flat model. An
+ * Alice model's is to the thousandth of a millimetre, as the Alice import sizes an object by it: to
+ * the centimetre, a railway track 2.28 cm high came in 14% too big (25 Dec 2026). Much finer than
+ * it needs, so that the Prompter's catalogue, rounding it to the centimetre, gives what it did.
+ */
+function height(positions: Float32Array, fine: boolean): number {
   const h = span(positions);
-  return h > 0 ? Math.max(0.01, Math.round(h * 100) / 100) : 1;
+  const steps = fine ? 1e6 : 100;
+  return h > 0 ? Math.max(1 / steps, Math.round(h * steps) / steps) : 1;
 }
 
 const MIME: Readonly<Record<string, string>> = {

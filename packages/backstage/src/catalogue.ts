@@ -146,7 +146,9 @@ function fullLine(i: BackstageItem, set: string): string {
   // A ground or sky has no size on the stage and no joints (spec 17 section 2).
   if (i.section === 'backdrops') return `${i.id}: ${name}${themes}`;
   const joints = set === 'none' ? 'no joints' : `joints ${set}`;
-  return `${i.id}: ${name}${themes} ${i.defaultSize.height} m, ${joints}`;
+  // To the centimetre: an Alice model's height is finer, for the Alice import.
+  const height = Math.max(0.01, Math.round(i.defaultSize.height * 100) / 100);
+  return `${i.id}: ${name}${themes} ${height} m, ${joints}`;
 }
 
 function shortLine(i: BackstageItem, set: string): string {
