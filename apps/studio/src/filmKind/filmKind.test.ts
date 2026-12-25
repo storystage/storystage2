@@ -131,6 +131,30 @@ describe('scenes only a click or a key reaches', () => {
     expect(cut(film({ 1: { listeners: [timer] }, 2: onward }))).toEqual([]);
   });
 
+  it('ignores blocks below a jump, which never run (S2)', () => {
+    const clicks = [listener('clickOnScreen', goTo(3))];
+    const left = (...script: Statement[]) => cut(film({ 2: { script, listeners: clicks } }));
+    expect(left(goTo(1), goTo(4))).toEqual([3, 4]);
+    expect(left(goTo(1), call('fadeToBlack'))).toEqual([3, 4]);
+    // Inside another block too, but not beside the jump in a "do together".
+    const inside = (kind: 'doInOrder' | 'doTogether'): Statement => ({
+      id: id(),
+      kind,
+      body: [goTo(1), goTo(4)],
+    });
+    expect(left(inside('doInOrder'))).toEqual([3, 4]);
+    expect(left(inside('doTogether'))).toEqual([3]);
+  });
+
+  it('knows that a scene waiting for its viewer never moves on by itself (S2)', () => {
+    // Nobody could get past scene 1 before the switch, so it cuts nothing off.
+    const p = film({
+      1: { listeners: [listener('clickOnScreen', goTo(1))] },
+      3: { script: [goTo(2)], listeners: [listener('clickOnScreen', goTo(4))] },
+    });
+    expect(cut(p)).toEqual([]);
+  });
+
   it('takes a jump to a scene worked out as it plays to go anywhere', () => {
     const somewhere = {
       ...(goTo(4) as Extract<Statement, { kind: 'call' }>),

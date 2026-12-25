@@ -10,8 +10,21 @@ import { isViewerEvent } from '@storystage/story-api';
 const methodsOf = (p: Production) =>
   new Map<NodeId, MethodDecl>(p.program.types.flatMap((t) => t.methods.map((m) => [m.id, m])));
 
-/** The scenes `body` can jump to, and whether it can fade to the next, through what it calls. */
-function exitsOf(p: Production, body: readonly Statement[]) {
+/**
+ * The scenes `body` can jump to, and whether it can fade to the next, through what it calls. With
+ * `flowOf`, blocks below one that never goes on, such as a jump, don't count: they never run (S2).
+ */
+function exitsOf(
+  p: Production,
+  body: readonly Statement[],
+  flowOf: (s: Statement) => Flow = () => 'through',
+) {
+  const visitAll = (list: readonly Statement[]) => {
+    for (const s of list) {
+      visit(s);
+      if (flowOf(s) !== 'through') return;
+    }
+  };
   const methods = methodsOf(p);
   const jumps = new Set<string>();
   let fades = false;
@@ -26,7 +39,7 @@ function exitsOf(p: Production, body: readonly Statement[]) {
         const m = methods.get(callee.method);
         if (m && !seen.has(m.id)) {
           seen.add(m.id);
-          m.body.forEach(visit);
+          visitAll(m.body);
         }
       } else if (callee.name === 'fadeToBlack') fades = true;
       else if (callee.name === 'goToScene' || callee.name === 'crossfade') {
@@ -35,9 +48,19 @@ function exitsOf(p: Production, body: readonly Statement[]) {
         else anywhere = true;
       }
     }
-    for (const c of childrenOf(node)) visit(c.node as Statement | Expression);
+    if (node.kind === 'if') {
+      visit(node.condition);
+      visitAll(node.then);
+      visitAll(node.else);
+      return;
+    }
+    // Blocks that run in order stop at the first that doesn't go on; "do together" starts them all.
+    const own = 'body' in node && node.kind !== 'doTogether' ? node.body : [];
+    for (const c of childrenOf(node))
+      if (!(own as readonly unknown[]).includes(c.node)) visit(c.node as Statement | Expression);
+    visitAll(own);
   };
-  body.forEach(visit);
+  visitAll(body);
   return {
     jumps: anywhere ? new Set<string>(p.manifest.runningOrder.map((r) => r.scene)) : jumps,
     fades,
@@ -66,7 +89,7 @@ export function viewerOnlyScenes(p: Production): SceneId[] {
   const order = p.manifest.runningOrder.map((r) => r.scene);
   if (order.length === 0) return [];
   const methods = methodsOf(p);
-  const exits = (body: readonly Statement[]) => exitsOf(p, body);
+  const exits = (body: readonly Statement[]) => exitsOf(p, body, flowOf);
 
   const calling = new Set<NodeId>();
   const flowOf = (s: Statement): Flow => {
@@ -130,7 +153,8 @@ export function viewerOnlyScenes(p: Production): SceneId[] {
       ...type.listeners.filter((l) => viewer || (!isViewerEvent(l.event) && (stuck || !waited))),
     ];
     const out = running.map((m) => exits(m.body));
-    const goesOn = !stuck || out.some((o) => o.fades);
+    // One that waits for its viewer never moves on by itself (spec 03 section 3.1, rule 2).
+    const goesOn = !(stuck || (viewer && waited)) || out.some((o) => o.fades);
     return [...out.flatMap((o) => [...o.jumps]), ...(goesOn && next ? [next] : [])];
   };
   const reached = (viewer: boolean) => {
