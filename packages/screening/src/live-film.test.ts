@@ -168,6 +168,27 @@ describe('a film with a scene that waits for the viewer', () => {
     expect(r.captions()).toEqual(["FOX: Don't be scared. I'm lost too."]);
   });
 
+  it('takes no click while it’s paused, then or on Play (S6’s find)', async () => {
+    const r = await room(waiting([goTo('s2')]));
+    await r.player.play();
+    await r.pass(3);
+    r.player.pause();
+    r.click();
+    await r.player.play();
+    await r.pass(1);
+    expect(r.picture()).toBe('s1');
+    r.click();
+    await r.pass(0.2);
+    expect(r.picture()).toBe('s2');
+    // Jumped to while paused, it takes none either.
+    r.player.pause();
+    await r.player.seek(micros(0.5));
+    r.click();
+    await r.player.play();
+    await r.pass(2);
+    expect(r.picture()).toBe('s1');
+  });
+
   it('jumps past the waiting scene from the bar', async () => {
     const r = await room(waiting([goTo('s2')]));
     await r.player.play();
