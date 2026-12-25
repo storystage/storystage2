@@ -193,7 +193,7 @@ The owner's choice of 2 Dec 2026, on S6's cards, from D's use case 9 "A scene th
 2. **The drop line is an overlay,** with a "Drops here" pill. It never resizes the program while dragging, so nothing shifts under the pointer or finger (spike finding 5).
 3. **A ghost** of the tile at 60% opacity follows the pointer.
 4. **A place that refuses the tile never lights up** (section 2.2).
-5. **Dropping anywhere else** cancels, and the tile goes back.
+5. **A statement goes to the nearest place** when it's let go in the method's panel but on no row: between two rows, on a box's edge (inside it), under the last row or on the title. The drop line shows where, as ever. The gaps between rows used to lose the tile (S5's find, 25 Dec 2026). **Dropping outside the panel** cancels, and the tile goes back.
 6. **Every target is at least 44 × 44 px,** for iPad and for young hands. A touch drags from a tile's grip, so the rest of a row still scrolls the program.
 7. **A row's menu** (section 2.6) opens on a right-click, or a long press by touch or pen: held for half a second and moved no more than 10 px, as Blockly's is (the owner's choice, 17 Nov, over a ⋯ button on each row). A press that moves is a scroll or a drag, not a menu. The menu is named for its statement ("Menu for penguin move"), and Escape or a click outside closes it with nothing changed.
 
