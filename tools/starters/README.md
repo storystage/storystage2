@@ -1,18 +1,19 @@
 # Story starters
 
-The six story starters (workplan 16.10, decisions 0080 and 0081), built from Backstage with the production's own steps and the Story API's real blocks. New film offers them, bundled with the app (S5, WP16e). storystage.org's Resources page describes them, but doesn't offer the files (0081, changed 23 Dec 2026).
+The seven story starters (workplan 16.10, decisions 0080, 0081 and 0103), built from Backstage with the production's own steps and the Story API's real blocks. New film offers them, bundled with the app (S5, WP16e). storystage.org's Resources page describes them, but doesn't offer the files (0081, changed 23 Dec 2026).
 
 | Starter | Who builds it |
 |---|---|
 | The Owl and the Key, Granny's Visitor, The Longship Comes Home | S1 (WP16d) |
 | Who Took the Apple?, Splashdown, Under the Waves | S3 (WP16f) |
+| The Balloon or the Boat? | S4, to D's plan (0103) |
 
 The same builder makes the teacher pack's **class films** (16.9, decision 0077; S4 builds them, D specifies and checks them in `docs/curriculum/teacher-pack/class-films.md`). A teacher opens one with Open a film… and shares it with the class; New film doesn't offer them. They are in `src/class-films.ts`, with the films in `src/class-films/`. `src/lists.ts` pairs each list with its folder, and says whether New film offers it.
 
 ## Commands
 
 - `pnpm starters:build` writes every list:
-  - each starter to `apps/studio/public/starters/<id>.storystage`, with `starters.json`, the list New film shows. Commit both, with each `<id>.webp`;
+  - each starter to `apps/studio/public/starters/<id>.storystage`, with `starters.json`, the list New film shows, which says whether each is linear or interactive. Commit both, with each `<id>.webp`;
   - each class film to `docs/curriculum/teacher-pack/class-films/<id>.storystage`, with no list and no picture.
 - `pnpm starters:films [id…]` exports each film through the studio, as a learner would. It drives a running studio at `STARTERS_URL` (default `http://localhost:4173`):
   - Build the studio, then serve it with `vite preview`. The dev server is too slow with real models.

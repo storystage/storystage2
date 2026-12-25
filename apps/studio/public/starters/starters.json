@@ -4,41 +4,55 @@
     "title": "The Owl and the Key",
     "ages": [6, 8],
     "logline": "An owl finds a key in a tree and must decide whether to give it to the cat.",
-    "picture": "owl-and-the-key.webp"
+    "picture": "owl-and-the-key.webp",
+    "filmKind": "linear"
+  },
+  {
+    "id": "balloon-or-boat",
+    "title": "The Balloon or the Boat?",
+    "ages": [6, 9],
+    "logline": "Rabbit must cross the sea to a birthday party, by balloon or by boat. The viewer chooses.",
+    "picture": "balloon-or-boat.webp",
+    "filmKind": "interactive"
   },
   {
     "id": "grannys-visitor",
     "title": "Granny’s Visitor",
     "ages": [7, 10],
     "logline": "Red Riding Hood retold, with an ending the class writes.",
-    "picture": "grannys-visitor.webp"
+    "picture": "grannys-visitor.webp",
+    "filmKind": "linear"
   },
   {
     "id": "who-took-the-apple",
     "title": "Who Took the Apple?",
     "ages": [6, 9],
     "logline": "An apple vanishes from the kitchen and Autumn the dog investigates three suspects.",
-    "picture": "who-took-the-apple.webp"
+    "picture": "who-took-the-apple.webp",
+    "filmKind": "interactive"
   },
   {
     "id": "splashdown",
     "title": "Splashdown",
     "ages": [9, 13],
     "logline": "An astronaut’s capsule comes home from the Moon and splashes down on Earth.",
-    "picture": "splashdown.webp"
+    "picture": "splashdown.webp",
+    "filmKind": "linear"
   },
   {
     "id": "under-the-waves",
     "title": "Under the Waves",
     "ages": [7, 11],
     "logline": "A narwhal guides a lost shark home through a kelp forest.",
-    "picture": "under-the-waves.webp"
+    "picture": "under-the-waves.webp",
+    "filmKind": "linear"
   },
   {
     "id": "longship",
     "title": "The Longship Comes Home",
     "ages": [8, 11],
     "logline": "A Viking crew rows home with news of a new land.",
-    "picture": "longship.webp"
+    "picture": "longship.webp",
+    "filmKind": "linear"
   }
 ]

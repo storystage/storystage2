@@ -19,11 +19,12 @@ describe('the lists', () => {
 });
 
 describe('linear or interactive (decision 0097)', () => {
-  it('is interactive for the four films with a click or a key, and linear for the rest', () => {
+  it('is interactive for the five films with a click or a key, and linear for the rest', () => {
     const films = FILMS.map(([id, spec]) => ({ id, film: buildStarter(spec) }));
-    expect(films).toHaveLength(15);
+    expect(films).toHaveLength(16);
     const of = (kind: string) => films.filter(({ film }) => film.manifest.filmKind === kind);
     expect(of('interactive').map(({ id }) => id)).toEqual([
+      'balloon-or-boat',
       'who-took-the-apple',
       'answer-back-demo',
       'the-gate-local-count',
