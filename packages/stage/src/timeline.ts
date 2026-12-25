@@ -1963,8 +1963,9 @@ function poseTurn(q: Quat): Quat {
 
 /**
  * How a flyer that walks on the ground, or a four-legged animal with wings (Alice's dragons),
- * flies when it's up in the air: with its own `fly`, or in code. Null without wings to spread, and for one whose wings beat wherever it goes: it walks
- * with its `fly`, or has neither legs nor a walk of its own.
+ * flies when it's up in the air: with its own `fly`, or in code. Null without wings to spread, and
+ * for one whose wings beat wherever it goes: it walks with its `fly`, or has neither legs nor a
+ * walk of its own.
  */
 function flightOf(shape: Shape, cls: StoryClass): Flight | null {
   if (cls !== 'Flyer' && cls !== 'Quadruped') return null;
