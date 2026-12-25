@@ -115,7 +115,7 @@ export const owlAndTheKey: StarterSpec = {
           name: 'f1-1',
           caption: 'The owl flies up into her tree.',
           shot: 'wide',
-          seconds: 4,
+          seconds: 6,
           sketches: [
             { object: 'tree', x: 0.55, y: 0.55, scale: 1.6 },
             { object: 'owl', x: 0.25, y: 0.75 },
@@ -125,7 +125,7 @@ export const owlAndTheKey: StarterSpec = {
           name: 'f1-2',
           caption: 'She finds a key in the branches.',
           shot: 'wide',
-          seconds: 3,
+          seconds: 4,
           sketches: [
             { object: 'owl', x: 0.42, y: 0.5, scale: 1.3 },
             // The key's sketch is drawn lying flat, long and thin: a third of standard size.
@@ -163,7 +163,7 @@ export const owlAndTheKey: StarterSpec = {
           name: 'f2-1',
           caption: 'A cat comes looking for her key.',
           shot: 'wide',
-          seconds: 3,
+          seconds: 5,
           sketches: [
             { object: 'cat', x: 0.2, y: 0.8, facing: 'side', flipped: true },
             { object: 'tree', x: 0.55, y: 0.55, scale: 1.6 },
@@ -228,7 +228,7 @@ export const owlAndTheKey: StarterSpec = {
           name: 'f3-1',
           caption: 'The owl flies down to the cat.',
           shot: 'medium',
-          seconds: 5,
+          seconds: 9,
           sketches: [
             { object: 'cat', x: 0.3, y: 0.7, facing: 'side', flipped: true },
             { object: 'owl', x: 0.65, y: 0.5, facing: 'side' },

@@ -1,0 +1,120 @@
+/**
+ * The examples' plans match their films (decision 0097, workplan 10.11): the Storyboard shows
+ * "Planned 7 s, now 9 s" where they differ, and a first-time learner would take that for a mistake
+ * in an example. When this fails, correct the frames' `seconds` in the film's spec, to the ones the
+ * test gives, and run `pnpm starters:build`. The blocks stay as they are.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { planFromRun } from '@storystage/check';
+import { measure } from '@storystage/playback';
+import type { Production } from '@storystage/production';
+import { inMemoryPorts, serve } from '@storystage/runtime';
+import { FakeStage } from '@storystage/stage/testing';
+import { STORY_LIBRARY } from '@storystage/story-api';
+import { describe, expect, it } from 'vitest';
+import { buildStarter } from './build.ts';
+import { LISTS } from './lists.ts';
+
+/** How long each shelf sound the films' blocks play lasts, as Backstage measured it (seconds). */
+const SOUNDS: Readonly<Record<string, number>> = {
+  'freesound/Effect/wolf-howling': 8.057,
+  'kenney/Effect/a-force-field-1': 0.954,
+  'kenney/Effect/a-right-answer': 0.29,
+  'kenney/Effect/a-soft-thump-a-fall-a-landing-1': 0.527,
+  'kenney/Effect/a-wooden-thud-1': 0.31,
+  'kenney/Effect/a-wrong-answer': 0.162,
+};
+const shelf = Object.entries(SOUNDS).map(([id, length]) => ({ id, length }));
+
+/**
+ * Scenes where somebody walks ("walk to"), as the studio plays them with the real models: a walk's
+ * pace comes from the model's own legs, which the stand-in stage here hasn't. To read them again,
+ * open the starter in the studio, press Rehearse, and look at the scene's Plan button.
+ */
+const WALKS: Readonly<Record<string, readonly number[]>> = {
+  'grannys-visitor path': [4, 12, 6],
+  'grannys-visitor door': [15, 10],
+};
+/** The blocks whose pace is the model's own. */
+const WALKING = new Set(['walkTo', 'runTo', 'enterFrom', 'exitTo']);
+
+const SPECS = LISTS.flatMap((list) => list.specs);
+const planned = (film: Production) =>
+  film.scenes.map((s) =>
+    film.frames
+      .filter((f) => f.scene === s.id)
+      .sort((a, b) => a.order - b.order)
+      .map((f) => f.lengthSeconds),
+  );
+
+/** Each block's name, by its id. */
+function blockNames(node: unknown, names = new Map<string, string>()): Map<string, string> {
+  if (node && typeof node === 'object') {
+    const { id, callee } = node as { id?: string; callee?: { name?: string } };
+    if (id && callee?.name) names.set(id, callee.name);
+    for (const part of Object.values(node)) blockNames(part, names);
+  }
+  return names;
+}
+
+describe.each(SPECS.filter((s) => s.code !== 'none').map((s) => [s.id, s] as const))(
+  "%s's plan",
+  (_, spec) => {
+    it('is as long as each frame lasts', async () => {
+      const film = buildStarter(spec);
+      const played = JSON.stringify(film.program).match(/[a-z-]+\/Effect\/[a-z0-9-]+/g) ?? [];
+      expect(Object.keys(SOUNDS)).toEqual(expect.arrayContaining(played));
+
+      const { main, worker } = inMemoryPorts();
+      serve(worker, STORY_LIBRARY, { now: () => 0, every: () => () => undefined });
+      const stage = new FakeStage();
+      const { scenes, blocks, end } = await measure({
+        production: film,
+        stage,
+        port: main,
+        seed: 1,
+        shelf,
+      });
+      expect(end).toEqual({ kind: 'ended' });
+      expect(scenes.map((s) => s.scene)).toEqual(film.scenes.map((s) => s.id));
+
+      const names = blockNames(film.program);
+      const walking = new Set(
+        blocks.filter((b) => WALKING.has(names.get(b.node) ?? '')).map((b) => b.scene),
+      );
+      const now = scenes.map((scene, i) => {
+        if (walking.has(scene.scene)) return WALKS[`${spec.id} ${spec.scenes[i]!.name}`];
+        const frames = film.frames.filter((f) => f.scene === scene.scene);
+        const lasts = [...planFromRun(scene, frames, blocks).frames.values()];
+        // A scene that waits for its viewer ends at its plan in an exported film, so its last
+        // frame may be planned longer, for the viewer's turn.
+        const last = planned(film)[i]!.at(-1)!;
+        return scene.waits ? [...lasts.slice(0, -1), Math.max(last, lasts.at(-1)!)] : lasts;
+      });
+      expect(planned(film)).toEqual(now);
+    });
+  },
+);
+
+it.each(SPECS.filter((s) => s.code === 'none').map((s) => [s.id, s] as const))(
+  '%s keeps the plan of the finished film, which the class codes towards',
+  (id, spec) => {
+    const finished = SPECS.find((s) => s.id === id.replace(/-to-code$/, ''))!;
+    expect(finished.code).not.toBe('none');
+    expect(planned(buildStarter(spec))).toEqual(planned(buildStarter(finished)));
+  },
+);
+
+const BACKSTAGE = process.env.BACKSTAGE_DIR;
+it.runIf(BACKSTAGE && existsSync(join(BACKSTAGE, 'backstage.json')))(
+  "has the shelf's own lengths for the sounds the films play",
+  () => {
+    const { sounds } = JSON.parse(readFileSync(join(BACKSTAGE!, 'backstage.json'), 'utf8')) as {
+      sounds: { id: string; length: number }[];
+    };
+    expect(
+      Object.fromEntries(sounds.filter((s) => s.id in SOUNDS).map((s) => [s.id, s.length])),
+    ).toEqual(SOUNDS);
+  },
+);

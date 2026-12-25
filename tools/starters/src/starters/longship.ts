@@ -112,7 +112,7 @@ export const longship: StarterSpec = {
           name: 'f1-1',
           caption: 'The longship rows home: one, two, three strokes.',
           shot: 'wide',
-          seconds: 5,
+          seconds: 7,
           // A wide shot looks at the longship's front: it rows towards us.
           sketches: [{ object: 'longship', x: 0.5, y: 0.55 }],
         },
@@ -120,7 +120,7 @@ export const longship: StarterSpec = {
           name: 'f1-2',
           caption: 'It turns for the shore, and a log boat comes out to meet it.',
           shot: 'follow',
-          seconds: 5,
+          seconds: 6,
           sketches: [
             { object: 'longship', x: 0.5, y: 0.6, facing: 'back' },
             { object: 'logboat', x: 0.4, y: 0.45, scale: 0.6, facing: 'side', flipped: true },
@@ -180,7 +180,7 @@ export const longship: StarterSpec = {
           name: 'f2-1',
           caption: 'Home by the longhouse, the crew have news.',
           shot: 'wide',
-          seconds: 4,
+          seconds: 7,
           sketches: [
             { object: 'longhouse', x: 0.45, y: 0.45, scale: 1.4 },
             { object: 'longship', x: 0.2, y: 0.7, facing: 'side' },
@@ -190,7 +190,7 @@ export const longship: StarterSpec = {
           name: 'f2-2',
           caption: 'They tell of a new land across the sea.',
           shot: 'wide',
-          seconds: 6,
+          seconds: 9,
           sketches: [
             { object: 'longhouse', x: 0.45, y: 0.45, scale: 1.4 },
             { object: 'longship', x: 0.2, y: 0.7, facing: 'side' },
@@ -247,14 +247,14 @@ export const longship: StarterSpec = {
           name: 'f3-1',
           caption: 'A gift for the chief, by the rune stone.',
           shot: 'medium',
-          seconds: 4,
+          seconds: 7,
           sketches: [{ object: 'runestone', x: 0.5, y: 0.5, scale: 1.6 }],
         },
         {
           name: 'f3-2',
           caption: 'A tortoise brooch, to fasten a cloak.',
           shot: 'medium',
-          seconds: 3,
+          seconds: 4,
           sketches: [{ object: 'brooch', x: 0.5, y: 0.5, scale: 2 }],
         },
       ],
