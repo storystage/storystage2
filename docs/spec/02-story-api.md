@@ -423,7 +423,7 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 1. **Alice's hidden blocks return.** `walkTo`, `touch` and `reachFor` exist in Alice, hidden and unfinished, and aren't on her palette. They're added here as new blocks, so they aren't listed as Alice's.
 2. **`Biped` first, then every animal gets about** (the owner, 25 Dec 2026).
    - The character actions need a walk cycle, IK and the shared animation library, which are authored against humanoid bones (4.6). So sitting, reaching, moves, gestures and faces stay with `Biped`.
-   - `walkTo`, `runTo`, `enterFrom` and `exitTo` are also on `Quadruped`, `Flyer`, `Swimmer` and `Slitherer`. They send the same stage commands. The stage uses the model's own walk, or works out its steps from its joints. A bee flies and a fish swims, at the height it started from. A model with neither glides.
+   - `walkTo`, `runTo`, `enterFrom` and `exitTo` are also on `Quadruped`, `Flyer`, `Swimmer` and `Slitherer`. They send the same stage commands. The stage uses the model's own walk, or works out its steps from its joints. A bee flies and a fish swims, at the height it started from. The frog hops. A model with none of these glides.
    - Animals have no `way`, because sneaking, crawling and the others are clips for a person's body.
    - `Transport` has none of them: a car doesn't walk.
    - The names are the same in code for every class. The words fit the animal: a fish's `walkTo` reads "swim to", a snake's "slither to", and a flyer's "go to", because a duck walks and a butterfly flies (the owner, 25 Dec 2026).
