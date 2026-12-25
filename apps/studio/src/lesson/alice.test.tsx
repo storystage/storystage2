@@ -217,7 +217,7 @@ describe('Open an Alice world (spec 19)', () => {
     if (!world.ok) throw new Error('no world');
     const report = { ...world.report, dragged: true };
     const line =
-      'In Alice, this film was interactive: the viewer could drag things with the mouse. StoryStage can’t do that, so it has come in as a linear film. To let the viewer move something, choose Interactive under the Arc in the Storyboard, then use move … with the arrow keys.';
+      'In Alice, this film was interactive: the viewer could drag things with the mouse. StoryStage can’t do that, so it has come in as a linear film. To let the viewer move something, choose Interactive, next to the Arc in the Storyboard, then use move … with the arrow keys.';
     const linear = withFilmKind(world.production, 'linear');
     await inStudio(aliceWorker({ ...world, report, production: linear }));
     await pick('moon walk.a3p', 'a world');
