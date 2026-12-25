@@ -18,6 +18,7 @@ import {
   segments,
   sliderText,
   stillMoment,
+  stillPlace,
   timeLabel,
 } from './rough-cut.ts';
 
@@ -193,6 +194,45 @@ describe('frameLabel', () => {
     const f = p.frames.find((f) => f.id === 'f2c')!;
     expect(frameLabel(seg, f)).toEqual({ scene: 2, frame: '2.3' });
     expect(frameLabel(seg, null)).toEqual({ scene: 2, frame: null });
+  });
+});
+
+describe('stillPlace', () => {
+  const p = production();
+  const f = (id: string) => p.frames.find((x) => x.id === id)!;
+  const place = (id: string, seconds: number, film = {}) =>
+    stillPlace(
+      p,
+      timeline(),
+      { time: micros(seconds), showing: null, changed: false, ...film },
+      f(id),
+    );
+
+  it('says whether the film has got to the frame’s moment', () => {
+    expect(place('f2a', 5)).toBe('ahead');
+    expect(place('f2a', 6)).toBe('passed');
+    // Another scene is on the stage.
+    expect(place('f1', 5)).toBe('ahead');
+  });
+
+  it('knows a scene a click has changed, though only the one on the stage', () => {
+    expect(place('f2a', 5, { showing: { scene: S2 }, changed: true })).toBe('changed');
+    expect(place('f1', 5, { showing: { scene: S2 }, changed: true })).toBe('ahead');
+  });
+
+  it('knows a scene that never plays, unless a click has led there', () => {
+    const t = { ...timeline(), scenes: timeline().scenes.filter((s) => s.scene !== S3) };
+    const film = { time: micros(5), showing: { scene: S2 }, changed: false };
+    expect(stillPlace(p, t, film, f('f3'))).toBe('never');
+    expect(stillPlace(p, t, { ...film, showing: { scene: S3 } }, f('f3'))).toBe('changed');
+  });
+
+  it('goes back for a frame of a scene played a second time', () => {
+    const t = timeline();
+    const again = { ...t.scenes[0]!, start: t.length };
+    const film = { time: t.length + micros(1), showing: null, changed: false };
+    const twice = { ...t, scenes: [...t.scenes, again], length: t.length + again.length };
+    expect(stillPlace(p, twice, film, f('f1'))).toBe('ahead');
   });
 });
 
