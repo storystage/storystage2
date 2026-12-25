@@ -207,8 +207,8 @@ export async function importAliceModels(
         leave(SIMS);
         continue;
       }
-      // Whoever the file says made it, so a changed maker doesn't bring one in.
-      if (Object.hasOwn(ALICE_REPLACED, key)) {
+      // Alice's own, or one with no maker. A learner's own of the same name is theirs.
+      if (gallery && Object.hasOwn(ALICE_REPLACED, key)) {
         leave(REPLACED);
         continue;
       }

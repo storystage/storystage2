@@ -7,7 +7,6 @@
  * handed back to be kept as code (`asCode`). Alice's world turns half a turn about Y on the way
  * in, so its forward (-Z) is StoryStage's (+Z).
  */
-import { isAliceWeapon } from '@storystage/backstage/alice-gallery';
 import {
   CLASS_MAP,
   ENUMS,
@@ -386,8 +385,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const key = resource?.key ?? (shape ? `Prop/${shape}` : null);
     const known = key ? (options.findModel?.(key, variant) ?? null) : null;
     const why = known || !key ? null : (options.whyNoModel?.(key, variant) ?? null);
-    // One of The Sims 2's gets Backstage's closest (decision 0095, point 3). A learner's own model
-    // of the same name isn't one: it's `known`, or there's a reason it couldn't come in.
+    // One of The Sims 2's gets Backstage's closest (decision 0095, point 3), and so does one of
+    // Alice's own that copies a real brand. A learner's own model of the same name isn't one: it's `known`, or there's a reason it couldn't come in.
     const sims =
       known || why
         ? null
@@ -405,10 +404,10 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         where,
         why: why
           ? `${why} A labelled stand-in takes its place.`
-          : sims
-            ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
-            : key && isAliceWeapon(key)
-              ? 'It’s a weapon, and StoryStage has none. A labelled stand-in takes its place.'
+          : sims?.brand
+            ? 'StoryStage can’t use this one, as it copies a real brand, and has nothing close to it yet, so a labelled stand-in takes its place.'
+            : sims
+              ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
               : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
       });
     }

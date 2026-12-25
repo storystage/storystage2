@@ -4,7 +4,7 @@
  * people: Electronic Arts' art, which StoryStage never opens, shows or saves. Each object gets
  * Backstage's closest model from `sims-swaps.ts`, or a labelled stand-in where nothing is close.
  */
-import { isAliceMaker } from '@storystage/backstage/alice-gallery';
+import { ALICE_REPLACED, isAliceMaker } from '@storystage/backstage/alice-gallery';
 import { listProp, nodeProp, textProp, type AliceNode } from './decode.ts';
 import {
   PEOPLE,
@@ -24,16 +24,27 @@ export interface SimsMatch {
   readonly what: string;
   /** Backstage's models for it, in the order they're used; none for a labelled stand-in. */
   readonly models: readonly string[];
+  /** Set for one of Alice's own that copies a real brand: it isn't The Sims 2's. */
+  readonly brand?: true;
 }
 
-/** The 95 Sims 2 models, as `<class folder>/<name>` keys. Bamboo is Alice's own, bar two looks. */
+/** Alice's own that copy a brand: S4's list, which the table has a line for each of. */
+const BRANDED: ReadonlySet<string> = new Set(Object.keys(ALICE_REPLACED));
+
+/**
+ * The 95 Sims 2 models, as `<class folder>/<name>` keys. Bamboo is Alice's own, bar two looks, and
+ * so are those that copy a brand.
+ */
 export const SIMS2_MODELS: ReadonlySet<string> = new Set(
-  SIMS_THINGS.map(([key]) => key).filter((key) => key !== 'Prop/Bamboo'),
+  SIMS_THINGS.map(([key]) => key).filter((key) => key !== 'Prop/Bamboo' && !BRANDED.has(key)),
 );
 
-/** The names alone. No other gallery model shares one, so a renamed folder doesn't hide them. */
-const SIMS2_NAMES: ReadonlySet<string> = new Set([
-  ...[...SIMS2_MODELS].map((k) => k.split('/')[1]!),
+/**
+ * The names alone, and the branded ones'. No other gallery model shares one, so a renamed folder
+ * doesn't hide them.
+ */
+const SWAPPED_NAMES: ReadonlySet<string> = new Set([
+  ...[...SIMS2_MODELS, ...BRANDED].map((k) => k.split('/')[1]!),
   // Older Alice's names for two of them, whose classes Alice still has.
   'HelicopterProp',
   'UFOProp',
@@ -41,7 +52,7 @@ const SIMS2_NAMES: ReadonlySet<string> = new Set([
   ...['', 'Toddler', 'Child', 'Teen', 'Adult', 'Elder'].map((age) => `${age}Person`),
 ]);
 
-/** The line for a gallery model and look, or null if it isn't one of The Sims 2's. */
+/** The line for a gallery model and look, or null if it has none and is used as it is. */
 export function simsThing(key: string, variant: string): SimsMatch | null {
   const row = SIMS_THINGS.find(
     ([k, looks]) =>
@@ -53,6 +64,7 @@ export function simsThing(key: string, variant: string): SimsMatch | null {
     line: `${key} ${looks}`,
     what,
     models: model === null ? [] : [model],
+    ...(BRANDED.has(key) ? { brand: true } : {}),
   };
 }
 
@@ -152,14 +164,15 @@ export function simsPerson(resource: AliceNode | null): SimsMatch | null {
 const isElectronicArts = (maker: string) => /^(ea|electronic arts\b.*)$/i.test(maker);
 
 /**
- * Whether one of an `.a3w`'s models, or one look of it, is The Sims 2's, so its files are never
- * unpacked. Its maker, its name and its folder are all looked at, so changing one isn't enough.
+ * Whether one of an `.a3w`'s models, or one look of it, is The Sims 2's, or Alice's own that copies a
+ * brand, so its files are never unpacked. Its maker, its name and its folder are all looked at, so
+ * changing one isn't enough.
  *
  * A model a learner brought into Alice and called "Chair" isn't one: its maker is somebody else.
  * Alice's 95 records name EA for 94 and nobody for the bookcase, so a blank says nothing, and a
  * maker of Alice's own gallery is a changed record (S1's review, 24 Dec 2026).
  */
-export function isSims2Model(
+export function isSwappedModel(
   model: { readonly name: string; readonly folder: string; readonly maker: string },
   look: string,
 ): boolean {
@@ -167,5 +180,5 @@ export function isSims2Model(
   if (isElectronicArts(maker)) return true;
   if (model.name === 'Bamboo') return simsThing('Prop/Bamboo', look) !== null;
   if (maker !== '' && !isAliceMaker(maker)) return false;
-  return [model.name, model.folder.split('/')[1] ?? ''].some((name) => SIMS2_NAMES.has(name));
+  return [model.name, model.folder.split('/')[1] ?? ''].some((name) => SWAPPED_NAMES.has(name));
 }

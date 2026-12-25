@@ -213,11 +213,26 @@ describe('importAliceModels: what’s left out, and why', () => {
     ]);
   });
 
+  it('lets in Alice’s weapons, and a learner’s own cola bottle', async () => {
+    const { found, leftOut } = await importAliceModels(
+      [
+        await aliceModel({ name: 'Spear', parentClass: 'Prop', creator: 'Matt Kline' }),
+        await aliceModel({ name: 'ColaBottle', parentClass: 'Prop', creator: 'Pip' }),
+      ],
+      tools,
+    );
+    expect(leftOut).toEqual([]);
+    expect(found.map((f) => [f.item.displayName, f.origin])).toEqual([
+      ['Spear', 'gallery'],
+      ['Cola bottle', 'own'],
+    ]);
+  });
+
   it('isn’t got round by blanking or changing a gallery model’s maker (S1’s review)', async () => {
     const { found, leftOut } = await importAliceModels(
       [
         await aliceModel({ name: 'ColaBottle', parentClass: 'Prop', creator: null }),
-        await aliceModel({ name: 'ColaBottle', parentClass: 'Prop', creator: 'Pip' }),
+        await aliceModel({ name: 'ColaBottle', parentClass: 'Prop', creator: 'Laura Paoletti' }),
         await aliceModel({ name: 'Alice', parentClass: 'Biped', creator: '  ' }),
       ],
       tools,
