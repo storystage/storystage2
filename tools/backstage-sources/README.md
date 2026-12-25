@@ -31,6 +31,7 @@ blender -b --python-exit-code 1 --python tools/backstage-sources/blender/autorig
 ```
 
 - **What it does:** it finds the joints from the model's shape, as a person standing in a T-pose. It makes a skeleton with our joint names, binds the mesh with automatic weights, and renders the model at rest and posed.
+- **What `rigs.json` can say:** each model's `name` and `file`, and only where the finder needs help, its `landmarks` (`hips`, `shoulders`, `knees` and `hand` among them, as fractions), `turn`, `still`, `whole` and `rigid`. The top of the script explains each.
 - **What it writes:** `rig-report.json`, giving each joint found and how it was found.
 - **Using the result:** the item's source list fetches it as `generated: "autorig/<name>.glb"`.
 

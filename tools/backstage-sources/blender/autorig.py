@@ -21,13 +21,18 @@ For each model it:
 2. finds the joints from the shape, as a person standing in a T-pose facing the front: the arms
    are the widest part, the legs the two columns at the bottom, and the rest is in proportion.
    `landmarks` overrides any of them as a fraction of the height (`hips`, `shoulders`, `knees`)
-   or of the half-width (`shoulderWidth`, `legWidth`);
+   or of the half-width (`shoulderWidth`, `legWidth`). `hand`, `[how far out, height]`, says where
+   the fingertips are when the arms are held out at an angle but can't be followed: a backpack
+   behind them, say. The arm runs straight there from the shoulder;
 3. makes a skeleton with our joint names (spec 17, section 2a: VRM's humanoid bones), so the joint
    map reads it as it is, and the stage poses it as any humanoid resting in a T-pose;
 4. binds the mesh to it with Blender's automatic weights. Those miss a surface cut into loose
    pieces, as a glTF's often is, so any corner they leave out takes the weights of the same model
    joined up, or else goes to its nearest bone. A part in `still` (`arms`, `legs`, `head`) keeps its bones but moves no mesh:
-   a cloak that hides its arms shouldn't be pulled about by them;
+   a cloak that hides its arms shouldn't be pulled about by them. `whole` takes every corner's
+   weights from the joined-up model: for a model made of loose flat pieces, which would come apart.
+   `rigid` moves each loose part but the biggest (a backpack, a hose, an eye) with one bone of the
+   middle, by its height, so it doesn't bend or follow an arm;
 5. exports a binary glTF, and renders it at rest and posed (arms down, a step, the head turned),
    so a reviewer can see how the skin bends.
 
@@ -191,6 +196,22 @@ def slanted_arms(points):
     return np.column_stack([x, np.interp(x, a[::-1, 0], a[::-1, 1]), slope * x + start])
 
 
+def arm_to(points, out, up, hand):
+    """An arm from a shoulder `out` from the middle and `up` high to a hand at `hand` (how far out,
+    height), in the form `slanted_arms` gives: straight, and as deep as the model is along it."""
+    x = np.linspace(out, hand[0], 12)
+    z = np.interp(x, [out, hand[0]], [up, hand[1]])
+    near = 0.04 * points[:, 2].max()
+    depth = []
+    for ax, az in zip(x, z):
+        s = points[(np.abs(np.abs(points[:, 0]) - ax) < near) & (np.abs(points[:, 2] - az) < near)]
+        depth.append(float((s[:, 1].min() + s[:, 1].max()) / 2) if len(s) else np.nan)
+    known = ~np.isnan(depth)
+    if not known.any():
+        raise ValueError("hand: the model has nothing between the shoulder and there")
+    return np.column_stack([x, np.interp(x, x[known], np.array(depth)[known]), z])
+
+
 def landmarks(v, overrides, arms=None):
     """The joints of a person standing in a T-pose, facing -Y (glTF's +Z), from the shape. `arms`
     is where they are if they aren't level."""
@@ -226,7 +247,7 @@ def landmarks(v, overrides, arms=None):
     tip = half if arms_out else max(half, 2.5 * shoulder_x)
     if arms is not None:
         how["arms"] = "held out at an angle"
-        torso, tip = arms[0][0], half
+        torso, tip = arms[0][0], float(arms[-1][0])
         shoulder_x = overrides.get("shoulderWidth", torso / half) * half
 
     # The legs: two columns at the bottom, joined at the crotch.
@@ -382,11 +403,14 @@ def welded_weights(body, rig, missed):
             group.add([i], weight, "REPLACE")
 
 
-def bind(body, rig):
-    """Blender's automatic weights; then, for the corners they missed, those of the joined-up model;
+def bind(body, rig, whole=False):
+    """Blender's automatic weights (or, for a `whole` model, none of them); then, for the corners they missed, those of the joined-up model;
     then the nearest moving bone. Says how many each of the last two gave."""
     select_only([body, rig], active=rig)
     bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    if whole:
+        for group in body.vertex_groups:
+            group.remove(range(len(body.data.vertices)))
     split = unweighted(body)
     if split:
         welded_weights(body, rig, split)
@@ -403,6 +427,48 @@ def bind(body, rig):
             group = body.vertex_groups.get(moving[b].name) or body.vertex_groups.new(name=moving[b].name)
             group.add([i], 1.0, "REPLACE")
     return len(split) - len(missed), len(missed)
+
+
+def hold_parts(body, rig):
+    """Each loose part but the biggest moves with one bone: the head, chest, spine or hips, whichever
+    its middle is level with. Says how many parts that was."""
+    mesh = bmesh.new()
+    mesh.from_mesh(body.data)
+    mesh.verts.ensure_lookup_table()
+    size = max(v.co.z for v in mesh.verts) - min(v.co.z for v in mesh.verts)
+    # Split corners at one place are one corner, so a part is what's joined there or by an edge.
+    root = list(range(len(mesh.verts)))
+
+    def top(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+
+    tree = KDTree(len(mesh.verts))
+    for v in mesh.verts:
+        tree.insert(v.co, v.index)
+    tree.balance()
+    for v in mesh.verts:
+        for _, other, _ in tree.find_range(v.co, size * 1e-4):
+            root[top(other)] = top(v.index)
+    for e in mesh.edges:
+        root[top(e.verts[0].index)] = top(e.verts[1].index)
+    parts = {}
+    for v in mesh.verts:
+        parts.setdefault(top(v.index), []).append((v.index, v.co.z))
+    mesh.free()
+    loose = sorted(parts.values(), key=len)[:-1]
+    middle = [rig.data.bones[n] for n in ("hips", "spine", "chest", "head")]
+    for part in loose:
+        z = (min(z for _, z in part) + max(z for _, z in part)) / 2
+        bone = [b for b in middle if b.head_local.z <= z][-1:] or middle[:1]
+        corners_of = [i for i, _ in part]
+        for group in body.vertex_groups:
+            group.remove(corners_of)
+        group = body.vertex_groups.get(bone[0].name) or body.vertex_groups.new(name=bone[0].name)
+        group.add(corners_of, 1.0, "REPLACE")
+    return len(loose)
 
 
 def export(body, rig, path):
@@ -496,13 +562,26 @@ def main():
             if not isinstance(turn, (int, float)) or isinstance(turn, bool) or not -180 <= turn <= 180:
                 raise ValueError("turn is degrees about the vertical, from -180 to 180")
             body, removed = one_mesh(turn)
-            points, fractions, how = landmarks(
-                corners(body),
-                spec.get("landmarks", {}),
-                None if "arms" in spec.get("still", []) else slanted_arms(surface(body)),
-            )
+            given = spec.get("landmarks", {})
+            arms = None
+            if "hand" in given:
+                if "shoulders" not in given or "shoulderWidth" not in given:
+                    raise ValueError("hand needs shoulders and shoulderWidth too")
+                points = surface(body)
+                height, half = points[:, 2].max(), np.abs(points[:, 0]).max()
+                out, up = given["hand"]
+                arms = arm_to(
+                    points,
+                    given["shoulderWidth"] * half,
+                    given["shoulders"] * height,
+                    (out * half, up * height),
+                )
+            elif "arms" not in spec.get("still", []):
+                arms = slanted_arms(surface(body))
+            points, fractions, how = landmarks(corners(body), given, arms)
             rig = make_skeleton(points, spec.get("still", []))
-            joined, missed = bind(body, rig)
+            joined, missed = bind(body, rig, spec.get("whole", False))
+            held = hold_parts(body, rig) if spec.get("rigid") else 0
             glb = os.path.join(models, f"{name}.glb")
             export(body, rig, glb)
             if draw:
@@ -516,6 +595,8 @@ def main():
                 "landmarks": {k: round(v, 3) for k, v in fractions.items()},
                 "how": how,
                 "still": spec.get("still", []),
+                **({"whole": True} if spec.get("whole") else {}),
+                **({"rigidParts": held} if held else {}),
                 "cornersJoined": joined,
                 "cornersNearestBone": missed,
                 "bytes": os.path.getsize(glb),
