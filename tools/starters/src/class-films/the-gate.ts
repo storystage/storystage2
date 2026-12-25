@@ -133,7 +133,7 @@ const arrival: SceneSpec = {
       name: 'f1-2',
       caption: 'The gatekeeper stops her.',
       shot: 'medium',
-      seconds: 5,
+      seconds: 6,
       sketches: [
         { object: 'gate', x: 0.4, y: 0.75, scale: 1.4 },
         { object: 'gatekeeper', x: 0.65, y: 0.6, facing: 'side', scale: 1.5 },
@@ -207,7 +207,7 @@ const inside: SceneSpec = {
       name: 'f3-1',
       caption: 'The gate opens.',
       shot: 'wide',
-      seconds: 4,
+      seconds: 6,
       sketches: [
         { object: 'gate', x: 0.52, y: 0.72, facing: 'side', scale: 1.3 },
         { object: 'traveller', x: 0.38, y: 0.68, facing: 'side', flipped: true },
@@ -217,7 +217,7 @@ const inside: SceneSpec = {
       name: 'f3-2',
       caption: 'The traveller goes into the castle.',
       shot: 'wide',
-      seconds: 4,
+      seconds: 5,
       sketches: [{ object: 'traveller', x: 0.5, y: 0.6, facing: 'back', scale: 0.8 }],
     },
   ],
