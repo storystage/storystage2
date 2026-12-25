@@ -3,7 +3,8 @@
  * channel, whether or not any of it is clear: the dragon, the cow and the ground among them. The
  * stage then draws a solid model as if it were glass, in no sure order. This looks at the part of
  * the picture the model uses: with nothing clear in it the surface is solid (`OPAQUE`), and with
- * hard edges, such as leaves and nets, it's cut out (`MASK`). Anything softer stays as it is.
+ * hard edges, such as leaves and nets, it's cut out (`MASK`). Anything softer stays as it is, and so
+ * do thin strands, such as grass and lightning: cut out, they'd vanish in the distance.
  */
 import { WebIO, type Primitive } from '@gltf-transform/core';
 import type { ImageDecoder, Picture } from '@storystage/sketches';
@@ -15,6 +16,14 @@ const SOLID = 229;
 const STRAY = 0.001;
 /** Of the picture used: more than this half clear is soft, such as smoke or glass. */
 const SOFT = 0.25;
+/**
+ * Far away, a model is drawn from a smaller copy of its picture, where a strand is averaged with the
+ * clear around it and falls below the cut. Of what can be seen, more than this lost at a copy
+ * `SMALLER` times smaller is thin. Alice's fall well either side: grasses, tumbleweeds, the acacia
+ * and lightning lose 29% or more, and bushes, nets and other trees 21% or less.
+ */
+const THIN = 0.25;
+const SMALLER = 8;
 
 export async function settleSeeThrough(glb: Uint8Array, decode: ImageDecoder): Promise<Uint8Array> {
   const io = new WebIO();
@@ -42,10 +51,31 @@ export async function settleSeeThrough(glb: Uint8Array, decode: ImageDecoder): P
       else if (alpha <= SOLID) half++;
     });
     if (all === 0 || half > all * SOFT) continue;
-    material.setAlphaMode(clear + half > all * STRAY ? 'MASK' : 'OPAQUE');
+    const cut = clear + half > all * STRAY;
+    if (cut && lostFarAway(decoded, used) > THIN) continue;
+    material.setAlphaMode(cut ? 'MASK' : 'OPAQUE');
     changed = true;
   }
   return changed ? io.writeBinary(doc) : glb;
+}
+
+/** How much of what can be seen would be cut away in a copy of the picture `SMALLER` times smaller. */
+function lostFarAway({ width, height, data }: Picture, used: Uint8Array): number {
+  let [lost, all] = [0, 0];
+  for (let top = 0; top < height; top += SMALLER)
+    for (let left = 0; left < width; left += SMALLER) {
+      let [sum, pixels, seen] = [0, 0, 0];
+      for (let y = top; y < Math.min(height, top + SMALLER); y++)
+        for (let x = left; x < Math.min(width, left + SMALLER); x++) {
+          const alpha = data[(y * width + x) * 4 + 3]!;
+          sum += alpha;
+          pixels++;
+          if (used[y * width + x]) seen += alpha;
+        }
+      all += seen;
+      if (sum / pixels < 128) lost += seen;
+    }
+  return all > 0 ? lost / all : 0;
 }
 
 /** Marks the pixels whose centres are inside the primitive's triangles, and those at the corners. */

@@ -62,6 +62,16 @@ describe('settleSeeThrough', () => {
     expect(await modeOf(await settleSeeThrough(await square(), leaf))).toBe('MASK');
   });
 
+  it('leaves thin strands as they are, as cut out they’d vanish in the distance', async () => {
+    const grass = await square();
+    expect(
+      await settleSeeThrough(
+        grass,
+        picture((x) => (x % 5 === 2 ? 255 : 0)),
+      ),
+    ).toBe(grass);
+  });
+
   it('leaves a soft surface, or one that’s faint all over, as it is', async () => {
     const smoke = await square();
     expect(
