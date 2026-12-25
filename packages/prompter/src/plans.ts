@@ -82,7 +82,7 @@ export interface PlanWorld {
 
 /** Why a click or a key isn't offered in a linear film (decision 0097; spec 04, section 2.6). */
 export const LINEAR_FILM =
-  'This film is linear, so nothing in it waits for a click or a key. The learner can press "Make this film interactive" in the New menu, or choose Interactive next to the Arc, in the Storyboard; don\'t change it yourself.';
+  'This film is linear, so nothing in it waits for a click or a key. The learner can press "Make this film interactive" in the New menu, or choose Interactive, next to the Arc in the Storyboard; don\'t change it yourself.';
 
 /**
  * The blocks whose `text` is words in the film, held to the script or the learner's own words

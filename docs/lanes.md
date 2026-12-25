@@ -957,7 +957,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 ## S7 Prompter and speech
 
 - Open:
-  - 25 Dec (this pull request; S5's #1389, the owner's ask): **"Next to the Arc", not under it**, in the linear refusal, the system prompt, two tests, spec 04 and the eval README, as Kind of production moves before the Arc on the same row (D's words). The system pin moves, so S8 checks it. It merges with #1389, for the same release.
+  - 25 Dec (this pull request; S5's #1389, the owner's ask): **"Next to the Arc", not under it**, in the linear refusal, the system prompt, two tests, spec 04 and the eval README, as Kind of production moves before the Arc on the same row (D's words). The system pin moves, so S8 checks it. It merges after #1389, before the second Windows installer (S1).
 - Merged:
   - 25 Dec (#1365, merged by the owner; S1 approved and replayed it; the owner's cards of 25 Dec): **The Alice, animal and linear-film rows, live, kept** (docs/eval/results/2026-12-25-owner-routed): 20 rows on `c7abbfd0`, with #1349, #1350 and S4's #1353, routed. **59 of 60 checks, bar met**, after the owner confirmed both reply grades. The one fail, scene-04, was a right choice: the saloon car is red already, so Claude didn't paint it; the owner kept the StoryStage 1 check and had it noted. About US$2.98.
   - 25 Dec (#1350, merged by the owner; S1 approved, S8 checked the pins): **"Under the Arc", not beside it**, in the linear refusal, the system prompt, two tests, spec 04 and the eval README, as S5 built the Kind of production choice and D wrote the lessons.
