@@ -33,6 +33,7 @@ import {
   jointsOf,
   mapSkeleton,
   mayDistribute,
+  shownHeight,
   skeletonOf,
   validateManifest,
   vrmBoneTable,
@@ -187,7 +188,11 @@ function faceFront(doc: Document): void {
   scene.addChild(turn);
 }
 
-/** Height in metres at scale 1: the model's extent along Y, as the shipped build measures it. */
+/**
+ * Height in metres at scale 1: the model's extent along Y, to the thousandth of a millimetre, as the
+ * shipped build gives an Alice model's. An Alice world's import sizes its objects by it: to the
+ * centimetre, a model 2.28 cm high came in 14% too big. People read it as `shownHeight` says.
+ */
 function heightOf(positions: Float32Array): number {
   let lo = Infinity;
   let hi = -Infinity;
@@ -195,7 +200,7 @@ function heightOf(positions: Float32Array): number {
     lo = Math.min(lo, positions[i]!);
     hi = Math.max(hi, positions[i]!);
   }
-  return hi > lo ? Math.max(0.01, Math.round((hi - lo) * 100) / 100) : 1;
+  return hi > lo ? Math.max(1e-6, Math.round((hi - lo) * 1e6) / 1e6) : 1;
 }
 
 /** Every accessor's data, checked to be whole: a count the JSON claims falsely is caught here. */
@@ -490,7 +495,7 @@ export async function buildModel(
       );
     }
   }
-  const height = item.defaultSize.height;
+  const height = shownHeight(item);
   lines.push(`It's ${height} ${height === 1 ? 'metre' : 'metres'} tall.`);
   if (leftOut.length > 0) lines.push(`Left out of the file: ${leftOut.join(', ')}.`);
   lines.push(`Credit: "${item.credit}".`);
