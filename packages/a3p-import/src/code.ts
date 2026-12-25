@@ -106,6 +106,33 @@ const COMPARE: Readonly<
   GREATER_EQUALS: 'greaterOrEqual',
 };
 
+/**
+ * The blocks that go by which way the object they're on faces, or by its sides: a model turned a
+ * quarter has its width where Alice's has its depth.
+ */
+const BY_ITS_FRONT: ReadonlySet<string> = new Set([
+  'move',
+  'turn',
+  'roll',
+  'turnToFace',
+  'pointAt',
+  'orientTo',
+  'moveAndOrientTo',
+  'isFacing',
+  ...['Width', 'Depth'].flatMap((side) => [`get${side}`, `set${side}`, `resize${side}`]),
+]);
+
+/** The blocks that go by which way the other object faces. `asSeenBy` does on any block. */
+const BY_THE_OTHERS_FRONT: ReadonlySet<string> = new Set([
+  'place',
+  'orientTo',
+  'moveAndOrientTo',
+  ...['ToTheLeftOf', 'ToTheRightOf', 'InFrontOf', 'Behind'].flatMap((side) => [
+    `is${side}`,
+    `getDistance${side}`,
+  ]),
+]);
+
 export interface BuiltProgram {
   readonly program: Program;
   /** The scene's class and its script method (`Scene.method`, `03-production-format.md`). */
@@ -566,6 +593,25 @@ export function buildProgram(
     }
   };
 
+  /** The name of the scene's field an expression is, or null. */
+  const sceneFieldNamed = (e: AliceNode | null): string | null => {
+    const field = e?.type === 'FieldAccess' ? nodeProp(e, 'field') : null;
+    return world.fields.find((f) => f.alice === field)?.name ?? null;
+  };
+  /** Turned objects already reported. */
+  const told = new Set<string>();
+  /** Reports, once, an object a block goes by the front of, if its model faces another way. */
+  const goesByFrontOf = (e: AliceNode | null) => {
+    const name = sceneFieldNamed(e);
+    if (!name || !world.turned.has(name) || told.has(name)) return;
+    told.add(name);
+    gap({
+      kind: 'block',
+      what: `${words(name)}, in a block that goes by its front or its sides`,
+      why: 'Backstage’s model of it faces another way from Alice’s, so a block that goes by which way it faces, on it or on something else, can do something different. Play the scene and check.',
+    });
+  };
+
   // ---- Calls ----
   /** A call, or a note saying what it was and why it couldn't come across (0069, 2). */
   const invocation = (e: AliceNode): Call | { note: string } | null => {
@@ -638,6 +684,9 @@ export function buildProgram(
           : `In Alice: ${what}. StoryStage doesn’t know this Alice block.`,
       };
     }
+    if (BY_ITS_FRONT.has(entry.name)) goesByFrontOf(nodeProp(e, 'expression'));
+    if (BY_THE_OTHERS_FRONT.has(entry.name))
+      for (const a of required) goesByFrontOf(nodeProp(a, 'expression'));
     const args: Record<string, Expression> = {};
     required.forEach((a, i) => {
       const param = nodeProp(a, 'parameter');
@@ -664,9 +713,9 @@ export function buildProgram(
       const factory = nodeProp(k, 'expression');
       const name = nodeProp(factory ?? k, 'method')?.java;
       const detail = name?.kind === 'method' ? name.name : '';
-      const value = expression(
-        nodeProp(listProp(factory ?? k, 'requiredArguments')[0] ?? k, 'expression'),
-      );
+      const given = nodeProp(listProp(factory ?? k, 'requiredArguments')[0] ?? k, 'expression');
+      if (detail === 'asSeenBy') goesByFrontOf(given);
+      const value = expression(given);
       if (entry.details.includes(detail) && detail in DETAILS && value) details[detail] = value;
       else
         gap({
