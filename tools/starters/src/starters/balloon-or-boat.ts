@@ -138,9 +138,9 @@ export const balloonOrBoat: StarterSpec = {
           shot: 'twoShot',
           seconds: 12,
           sketches: [
-            { object: 'balloon', x: 0.25, y: 0.45, scale: 1.4 },
-            { object: 'boat', x: 0.75, y: 0.5, scale: 1.3 },
-            { object: 'rabbit', x: 0.5, y: 0.75, scale: 0.7 },
+            { object: 'balloon', x: 0.25, y: 0.48, scale: 1.7 },
+            { object: 'boat', x: 0.74, y: 0.52, scale: 1.6, facing: 'threeQuarter' },
+            { object: 'rabbit', x: 0.49, y: 0.72, scale: 0.6 },
           ],
         },
       ],
@@ -188,7 +188,10 @@ export const balloonOrBoat: StarterSpec = {
           caption: 'The balloon floats up over the sea.',
           shot: 'follow',
           seconds: 4,
-          sketches: [{ object: 'balloon', x: 0.5, y: 0.5, scale: 1.6, facing: 'back' }],
+          sketches: [
+            { object: 'island', x: 0.42, y: 0.25, scale: 1.4 },
+            { object: 'balloon', x: 0.5, y: 0.6, scale: 1.5, facing: 'back' },
+          ],
         },
         {
           name: 'f2-2',
@@ -196,8 +199,8 @@ export const balloonOrBoat: StarterSpec = {
           shot: 'twoShot',
           seconds: 5,
           sketches: [
-            { object: 'balloon', x: 0.6, y: 0.5, scale: 1.6, facing: 'side' },
-            { object: 'seagull', x: 0.25, y: 0.45, scale: 1, facing: 'side' },
+            { object: 'balloon', x: 0.28, y: 0.42, scale: 1.9 },
+            { object: 'seagull', x: 0.66, y: 0.5, scale: 1.1 },
           ],
         },
       ],
@@ -236,7 +239,10 @@ export const balloonOrBoat: StarterSpec = {
           caption: 'The boat sails over the waves.',
           shot: 'follow',
           seconds: 4,
-          sketches: [{ object: 'boat', x: 0.5, y: 0.5, scale: 1.6, facing: 'back' }],
+          sketches: [
+            { object: 'island', x: 0.42, y: 0.25, scale: 1.4 },
+            { object: 'boat', x: 0.5, y: 0.65, scale: 1.5, facing: 'back' },
+          ],
         },
         {
           name: 'f3-2',
@@ -244,8 +250,8 @@ export const balloonOrBoat: StarterSpec = {
           shot: 'twoShot',
           seconds: 7,
           sketches: [
-            { object: 'boat', x: 0.68, y: 0.45, scale: 1.4, facing: 'side' },
-            { object: 'whale', x: 0.28, y: 0.6, scale: 1.4, facing: 'side' },
+            { object: 'boat', x: 0.2, y: 0.45, scale: 1.5, facing: 'threeQuarter' },
+            { object: 'whale', x: 0.6, y: 0.6, scale: 1.5, facing: 'side' },
           ],
         },
       ],
@@ -313,9 +319,10 @@ export const balloonOrBoat: StarterSpec = {
           shot: 'wide',
           seconds: 2,
           sketches: [
-            { object: 'table', x: 0.5, y: 0.65, scale: 1.4 },
-            { object: 'cake', x: 0.5, y: 0.4, scale: 0.8 },
-            { object: 'hedgehog', x: 0.3, y: 0.6 },
+            { object: 'table', x: 0.52, y: 0.62, scale: 1.2 },
+            { object: 'cake', x: 0.52, y: 0.36, scale: 0.7 },
+            { object: 'hedgehog', x: 0.24, y: 0.64, scale: 0.9 },
+            { object: 'rabbit', x: 0.82, y: 0.6, scale: 1 },
           ],
         },
         {
@@ -324,8 +331,8 @@ export const balloonOrBoat: StarterSpec = {
           shot: 'twoShot',
           seconds: 7,
           sketches: [
-            { object: 'hedgehog', x: 0.3, y: 0.6, scale: 1.4 },
-            { object: 'rabbit', x: 0.68, y: 0.55, scale: 1.5, facing: 'side', flipped: true },
+            { object: 'hedgehog', x: 0.24, y: 0.6, scale: 1.3 },
+            { object: 'rabbit', x: 0.74, y: 0.55, scale: 1.4, facing: 'side' },
           ],
         },
       ],
