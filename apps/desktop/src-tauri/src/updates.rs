@@ -1,10 +1,10 @@
 //! Updates on Windows and macOS (WP15.7, spec 05 section 4). The decisions are in
-//! `storystage_policy::update`. This module fetches, keeps the download on disk rather than in
-//! memory, and installs when the app closes, never during a lesson. Learners see no prompt, and
-//! a failure is quiet: the next start tries again.
+//! `storystage_policy::update`, and the download is `storystage_updates`, which keeps it on disk
+//! rather than in memory. This module joins them to Tauri's updater, and installs when the app
+//! closes, never during a lesson. Learners see no prompt, and a failure is quiet: a later start
+//! tries again.
 
 use std::collections::hash_map::RandomState;
-use std::error::Error;
 use std::fs;
 use std::hash::{BuildHasher, Hasher};
 use std::path::{Path, PathBuf};
@@ -13,10 +13,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use storystage_policy::update::{check_is_due, manifest_url, should_move, Rollout};
 use storystage_policy::{PolicyInForce, UpdatePolicy};
+use storystage_updates::{clear, download, Addresses, Failure, Package, LARGEST};
 use tauri::{AppHandle, Manager, Url};
 use tauri_plugin_updater::{Update, UpdaterExt};
-
-type Failure = Box<dyn Error + Send + Sync>;
 
 /// The updater's public key (4.5), set by the release workflow. A build without one, which
 /// means every development build, never checks.
@@ -73,6 +72,8 @@ async fn check(app: AppHandle, key: &str, policy: UpdatePolicy, url: String) -> 
         // Offer everything that differs: `should_move` is what decides, because this closure
         // can't see `rollout` or `withdrawn`.
         .version_comparator(|current, remote| remote.version != current)
+        // It installs as the app closes, so on Windows the app mustn't open again by itself.
+        .restart_after_install(false)
         .build()?;
     let found = updater.check().await?;
     fs::write(&stamp_path, format!("{now} {installed}"))?;
@@ -86,8 +87,17 @@ async fn check(app: AppHandle, key: &str, policy: UpdatePolicy, url: String) -> 
         return Ok(());
     }
 
-    let bytes = update.download(|_, _| {}, || {}).await?;
-    fs::write(download_path(&folder), bytes)?;
+    // Not the updater's own `download`, which holds the whole build in memory.
+    let path = download_path(&folder);
+    download(update.download_url.as_str(), &path, LARGEST, Addresses::HttpsOnly).await?;
+    // `install` checks the signature again. This drops a bad build now, not as the app closes.
+    let checked = Package::open(&path)
+        .map_err(Failure::from)
+        .and_then(|package| Ok(update.verify(package.as_ref())?));
+    if let Err(error) = checked {
+        clear(&path);
+        return Err(error);
+    }
     if let Ok(mut pending) = app.state::<Pending>().0.lock() {
         *pending = Some(update);
     }
@@ -96,6 +106,9 @@ async fn check(app: AppHandle, key: &str, policy: UpdatePolicy, url: String) -> 
 
 /// Starts the once-a-day check in the background, if this device should check at all.
 pub fn start(app: &AppHandle) {
+    if let Ok(folder) = app.path().app_local_data_dir() {
+        clear(&download_path(&folder));
+    }
     let Some(key) = PUBLIC_KEY else {
         return;
     };
@@ -122,9 +135,10 @@ pub fn install_pending(app: &AppHandle) {
         return;
     };
     let path = download_path(&folder);
-    if let Ok(bytes) = fs::read(&path) {
-        let _ = fs::remove_file(&path);
-        // `install` checks the signature. A build that fails it is dropped.
-        let _ = update.install(bytes);
+    if let Ok(package) = Package::open(&path) {
+        // `install` checks the signature. A build that fails it is dropped. On Windows a good one
+        // ends the process here, and the next start clears the file.
+        let _ = update.install(&package);
     }
+    clear(&path);
 }

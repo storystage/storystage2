@@ -25,6 +25,7 @@ import {
   applyProgramEdits,
   frameId,
   lineId,
+  withFilmKind,
   type Frame,
   type PackedModel,
   type Production,
@@ -281,6 +282,7 @@ function sceneFor(start: EvalProduction, request: string): string | undefined {
 export function openStart(start: EvalProduction, request = ''): OpenedStart {
   const random = seeded();
   let p = emptyFilm(start.title, random);
+  if (start.filmKind === 'interactive') p = withFilmKind(p, 'interactive');
   const story = start.storyboard as
     (EvalProduction['storyboard'] & { arc?: Production['storyboard']['arc'] }) | undefined;
 
