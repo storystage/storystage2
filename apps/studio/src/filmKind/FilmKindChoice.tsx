@@ -5,9 +5,15 @@
 import type { Production } from '@storystage/production';
 import { Button, Dialog, Segmented } from '@storystage/ui';
 import { useState } from 'react';
-import { listWords } from '../production/inputWords.ts';
 import { words } from '../strings.ts';
-import { filmKind, setFilmKind, viewerOnlyScenes, type FilmKind } from './filmKind.ts';
+import {
+  filmKind,
+  isViewerEvent,
+  setFilmKind,
+  viewerChoosesScene,
+  viewerOnlyScenes,
+  type FilmKind,
+} from './filmKind.ts';
 import './filmKind.css';
 
 export interface FilmKindChoiceProps {
@@ -18,10 +24,16 @@ export interface FilmKindChoiceProps {
 
 export function FilmKindChoice({ production: p, onChange }: FilmKindChoiceProps) {
   const kind = filmKind(p);
-  // The scenes' places in the film, while the question is open.
+  // The scenes a linear film may never play, while the question is open.
   const [cutOff, setCutOff] = useState<readonly string[] | null>(null);
+  // Said once, after a switch that leaves blocks doing nothing.
+  const [kept, setKept] = useState(false);
   const change = (to: FilmKind) => {
     setCutOff(null);
+    setKept(
+      to === 'linear' &&
+        p.program.types.some((t) => t.listeners.some((l) => isViewerEvent(l.event))),
+    );
     onChange(words.t(`step.filmKind.${to}`), setFilmKind(p, to));
   };
   const choose = (to: FilmKind) => {
@@ -30,7 +42,13 @@ export function FilmKindChoice({ production: p, onChange }: FilmKindChoiceProps)
     if (lost.length === 0) change(to);
     else
       setCutOff(
-        lost.map((s) => String(p.manifest.runningOrder.findIndex((r) => r.scene === s) + 1)),
+        lost.map((s) => {
+          const n = p.manifest.runningOrder.findIndex((r) => r.scene === s) + 1;
+          const heading = p.storyboard.cards.find((c) => c.id === s)?.heading.trim();
+          return heading
+            ? words.t('filmKind.toLinear.scene', { n, heading })
+            : words.t('filmKind.toLinear.sceneOnly', { n });
+        }),
       );
   };
   return (
@@ -47,7 +65,12 @@ export function FilmKindChoice({ production: p, onChange }: FilmKindChoiceProps)
         value={kind}
         onChange={choose}
       />
-      <span className="sb-arc-parts">{words.t(`filmKind.${kind}.what`)}</span>
+      <span className="sb-arc-parts" role="status">
+        {words.t(kept && kind === 'linear' ? 'filmKind.kept' : `filmKind.${kind}.what`)}
+        {kept && kind === 'linear' && viewerChoosesScene(p)
+          ? ` ${words.t('filmKind.choices')}`
+          : null}
+      </span>
       <Dialog
         isOpen={cutOff !== null}
         onOpenChange={(open) => !open && setCutOff(null)}
@@ -55,11 +78,23 @@ export function FilmKindChoice({ production: p, onChange }: FilmKindChoiceProps)
         width={520}
       >
         {cutOff && (
-          <p className="sb-dialog-text">
-            {cutOff.length === 1
-              ? words.t('filmKind.toLinear.one', { n: cutOff[0]! })
-              : words.t('filmKind.toLinear.many', { list: listWords(cutOff) })}
-          </p>
+          <>
+            {cutOff.length === 1 ? (
+              <p className="sb-dialog-text">
+                {words.t('filmKind.toLinear.one', { scene: cutOff[0]! })}
+              </p>
+            ) : (
+              <>
+                <p className="sb-dialog-text">{words.t('filmKind.toLinear.many')}</p>
+                <ul className="fk-scenes">
+                  {cutOff.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <p className="sb-dialog-text">{words.t('filmKind.toLinear.kept')}</p>
+          </>
         )}
         <div className="sb-dialog-actions">
           <Button variant="primary" onPress={() => change('linear')}>

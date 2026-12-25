@@ -41,6 +41,7 @@ import { useStudio } from '../studio.ts';
 import { FakeAudioContext } from '@storystage/sound/fake-audio';
 import { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import { exportSlot } from './exportSlot.ts';
+import { setFilmKind } from '../filmKind/filmKind.ts';
 import { ScreeningTab, type ScreeningTabProps } from './ScreeningTab.tsx';
 
 /** No shipped Backstage folder and no class: stand-ins only, as in a test. */
@@ -404,6 +405,14 @@ describe('ScreeningTab', () => {
     expect(card?.retakeNotes).toBe('Pip slower');
     expect(studio().undoLabel).toBe('Retake notes for scene 1');
     expect(made.filter((m) => m.hidden).length).toBe(measured);
+  });
+
+  it('measures the film again when it’s made interactive or linear (S2, 10.12)', async () => {
+    const { studio, made } = harness();
+    await screen.findByRole('button', { name: 'Play' });
+    const measured = made.filter((m) => m.hidden).length;
+    act(() => studio().commit('Switch', setFilmKind(studio().production, 'interactive')));
+    await waitFor(() => expect(made.filter((m) => m.hidden).length).toBeGreaterThan(measured));
   });
 
   it("compares a frame's sketch with a still drawn on the shown stage", async () => {

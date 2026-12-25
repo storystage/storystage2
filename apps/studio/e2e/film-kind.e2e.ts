@@ -1,0 +1,44 @@
+import { AxeBuilder } from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+// Linear or interactive (10.12; decision 0097): the choice beside the Arc, and the events that
+// wait for the viewer, which a linear film's New menu offers only after a switch.
+
+const film = (page: Page) => page.getByRole('radiogroup', { name: 'Kind of film' });
+const none = async (page: Page) =>
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+test('a film is linear until the learner makes it interactive, from the menu', async ({ page }) => {
+  await page.goto('/?example');
+  await expect(film(page).getByRole('radio', { name: 'Linear' })).toBeChecked();
+  await none(page);
+
+  await page.getByRole('tab', { name: 'Production stage' }).click();
+  const New = page.getByRole('button', { name: /^New/ });
+  await New.press('Enter');
+  const clicked = page.getByRole('menuitem', { name: 'when the screen is clicked' });
+  const makeIt = page.getByRole('menuitem', { name: 'Make this film interactive' });
+  await expect(makeIt).toBeVisible();
+  await expect(clicked).toHaveCount(0);
+  await none(page);
+  // By keyboard: End reaches it, and then the menu goes to the first event that joined it.
+  await page.keyboard.press('End');
+  await expect(makeIt).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(clicked).toBeVisible();
+  await expect(makeIt).toHaveCount(0);
+  await expect(clicked).toBeFocused();
+  await expect(clicked).toBeInViewport();
+  await page.keyboard.press('Enter');
+  const tab = page.getByRole('tab', { name: 'when the screen is clicked' });
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+
+  // Back to linear: its blocks are kept, and say that they do nothing.
+  await page.getByRole('tab', { name: 'Storyboard' }).click();
+  await film(page).getByText('Linear').click();
+  await expect(page.getByRole('button', { name: /^Undo/ })).toHaveText(/Make the film linear/);
+  await page.getByRole('tab', { name: 'Production stage' }).click();
+  await tab.click();
+  await expect(page.getByText('Does nothing in a linear film')).toBeVisible();
+  await none(page);
+});

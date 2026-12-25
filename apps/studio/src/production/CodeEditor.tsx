@@ -471,6 +471,16 @@ export function CodeEditor({
             part="dialog"
           />
         )}
+        {linear && m.kind === 'listener' && isViewerEvent(m.event) && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('filmKind.eventOff')}</NeutralNote>
+            {onInteractive && (
+              <Button variant="secondary" onPress={onInteractive}>
+                {words.t('filmKind.makeInteractive')}
+              </Button>
+            )}
+          </div>
+        )}
         {/* Beside Tabs, not in it: React Aria draws what's in Tabs twice, once hidden. A new
             method's panel is a new one, as React Aria's was. */}
         <div
@@ -480,16 +490,6 @@ export function CodeEditor({
           className="pr-tab-panel"
           data-text={text.shown || undefined}
         >
-          {linear && m.kind === 'listener' && isViewerEvent(m.event) && (
-            <div className="fk-note">
-              <NeutralNote>{words.t('filmKind.eventOff')}</NeutralNote>
-              {onInteractive && (
-                <Button variant="secondary" onPress={onInteractive}>
-                  {words.t('filmKind.makeInteractive')}
-                </Button>
-              )}
-            </div>
-          )}
           <Suspense fallback={<p className="pr-loading">{words.t('production.loading')}</p>}>
             {shown === 'tiles' ? (
               <TilesPanel

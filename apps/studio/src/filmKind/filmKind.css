@@ -8,13 +8,12 @@
 .fk-choice > .fk-label {
   width: auto;
 }
-/* The menu's button to switch: what it does, over why it's there. */
-.sb-menu-item.fk-switch {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+.fk-scenes {
+  margin: 0;
+  padding-inline-start: 24px;
 }
-.fk-switch-name {
+/* The menu's button to switch, under why it's there. */
+.fk-switch {
   font-weight: 700;
 }
 /* Over an event's blocks that do nothing in a linear film. */

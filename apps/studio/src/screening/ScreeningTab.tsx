@@ -59,6 +59,7 @@ import { screenSignals } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
 import { useFilmCredits } from './useFilmCredits.ts';
+import { filmKind } from '../filmKind/filmKind.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
@@ -237,12 +238,19 @@ export function ScreeningTab(props: ScreeningTabProps) {
   }, []);
 
   // The parts of the film that change what plays: the program, the scenes' set-ups, the running
-  // order, and the script (the captions). A retake note or a storyboard frame doesn't, so typing
+  // order, the script (the captions), and whether it's linear or interactive. A retake note or a storyboard frame doesn't, so typing
   // a note never measures the film again.
+  const kind = filmKind(production);
   const playable = useMemo(
     () => production,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [production.program, production.scenes, production.manifest.runningOrder, production.script],
+    [
+      production.program,
+      production.scenes,
+      production.manifest.runningOrder,
+      production.script,
+      kind,
+    ],
   );
 
   // The film's sound files: its imported ones (the App's), and the shelf's, read when played.

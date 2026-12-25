@@ -7,6 +7,8 @@ import {
 } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
 import { newProduction } from '../storyboard/edits.ts';
+import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
+import { NO_TIMINGS, timingOf, withTiming } from '../production/runTiming.ts';
 import { filmKind, setFilmKind, viewerOnlyScenes } from './filmKind.ts';
 
 let ids = 0;
@@ -139,6 +141,24 @@ describe('scenes only a click or a key reaches', () => {
     expect(cut(film({ 2: { script: [goTo(4)] } }))).toEqual([]);
   });
 
+  it('names one a timer went to while the scene waited (S2)', () => {
+    // The scene now ends when its blocks do, which may be before the timer.
+    const timer = listener('timer', goTo(3));
+    const onward = { script: [goTo(4)] };
+    expect(cut(film({ 1: { listeners: [listener('keyPress'), timer] }, 2: onward }))).toEqual([3]);
+    // In a scene that never waited, the switch changes nothing.
+    expect(cut(film({ 1: { listeners: [timer] }, 2: onward }))).toEqual([]);
+  });
+
+  it('takes a jump to a scene worked out as it plays to go anywhere', () => {
+    const somewhere = {
+      ...(goTo(4) as Extract<Statement, { kind: 'call' }>),
+      args: { scene: { id: id(), kind: 'variableRef' as const, variable: id() } },
+    } as Statement;
+    const clicks = { listeners: [listener('clickOnObject', goTo(3))] };
+    expect(cut(film({ 1: clicks, 2: { script: [somewhere] } }))).toEqual([]);
+  });
+
   it('ignores blocks that are switched off, and follows a procedure', () => {
     const clicks = { listeners: [listener('clickOnObject', goTo(3))] };
     const off = { ...goTo(4), enabled: false as const };
@@ -167,5 +187,37 @@ describe('scenes only a click or a key reaches', () => {
       };
     });
     expect(cut({ ...p, program: { ...p.program, types } })).toEqual([3]);
+  });
+});
+
+describe('what’s kept from before a switch (S2)', () => {
+  const p = film({ 2: { listeners: [listener('clickOnScreen')] } });
+  const linear = setFilmKind(p, 'linear');
+
+  it('lets go of a waiting scene’s length and timing, and keeps the others’', () => {
+    const played = (scene: SceneId) => ({
+      film: p,
+      scene: {
+        scene,
+        transition: null,
+        start: 0,
+        length: 0,
+        own: 7_000_000,
+        waits: false,
+      } as never,
+      blocks: [{ scene, node: id(), at: 0 } as never],
+    });
+    let lengths = NO_LENGTHS;
+    let timings = NO_TIMINGS;
+    for (const scene of scenes.slice(0, 2)) {
+      lengths = withLength(lengths, played(scene));
+      timings = withTiming(timings, p, scene, { whole: true, length: 7, sounds: [] });
+    }
+    const now = (q: Production, n: number) => lengthsOf(lengths, q, scenes[n - 1]!).now?.seconds;
+    const changed = (q: Production, n: number) => timingOf(timings, q, scenes[n - 1]!)?.changed;
+    expect([now(p, 1), now(p, 2)]).toEqual([7, 7]);
+    expect([now(linear, 1), now(linear, 2)]).toEqual([7, undefined]);
+    expect([changed(p, 1), changed(p, 2)]).toEqual([false, false]);
+    expect([changed(linear, 1), changed(linear, 2)]).toEqual([false, true]);
   });
 });
