@@ -22,7 +22,7 @@ const args = process.argv.slice(2);
 const pdf = args.includes('--pdf');
 const pngAt = args.indexOf('--png');
 const png = pngAt >= 0 ? resolve(args[pngAt + 1] ?? '') : undefined;
-const names = args.filter((a, i) => !a.startsWith('--') && i !== pngAt + 1);
+const names = args.filter((a, i) => !a.startsWith('--') && (pngAt < 0 || i !== pngAt + 1));
 
 /** Pictures shrunk for the slides, as JPEGs, once per build: 1600 pixels across is plenty on a board. */
 const SMALL = mkdtempSync(join(tmpdir(), 'teacher-slides-'));
