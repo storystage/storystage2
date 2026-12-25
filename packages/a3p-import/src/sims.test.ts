@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { BackstageItem } from '@storystage/backstage';
 import { describe, expect, it } from 'vitest';
+import { ALICE_REPLACED } from '@storystage/backstage/alice-gallery';
 import { arg, color, make, n, resource, text } from './alice-testing.ts';
 import type { AliceNode } from './decode.ts';
 import { isSwappedModel, SIMS2_MODELS, simsPerson, simsThing } from './sims.ts';
@@ -213,6 +214,11 @@ describe('Alice’s own that copy a real brand', () => {
     });
     expect(simsThing('Prop/Sofa', 'DEFAULT')).not.toHaveProperty('brand');
     expect(SIMS2_MODELS.has('Prop/ColaBottle')).toBe(false);
+  });
+
+  it('get the model S4’s list gives, which the build and the import of a file read too', () => {
+    for (const [key, model] of Object.entries(ALICE_REPLACED))
+      expect(simsThing(key, 'DEFAULT'), key).toMatchObject({ models: [model], brand: true });
   });
 
   it('are never unpacked, by their maker, no maker or their folder, but a learner’s own is', () => {

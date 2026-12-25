@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALICE_GALLERY, aliceLook, isAliceMaker } from '@storystage/backstage/alice-gallery';
+import {
+  ALICE_GALLERY,
+  ALICE_REPLACED,
+  aliceLook,
+  isAliceMaker,
+} from '@storystage/backstage/alice-gallery';
 import { validateSources } from '../../backstage-sources/src/sources.ts';
 import type { FinishedModel } from './finish.ts';
 import { CMU_PERMISSION, HELD_BACK, PEOPLE, heldBack, planShipped } from './shipped.ts';
@@ -110,26 +115,27 @@ describe('planShipped (decision 0096)', () => {
     );
   });
 
-  it('holds back every weapon and every model the owner hasn’t decided on', () => {
-    for (const key of Object.keys(HELD_BACK))
-      expect(ALICE_GALLERY.has(key.split('/').slice(0, 2).join('/'))).toBe(true);
+  it('holds back only what never ships, which is what an Alice world’s import replaces', () => {
+    expect(Object.keys(HELD_BACK)).toEqual(Object.keys(ALICE_REPLACED));
     const { items, held } = planShipped(
       [
         model('Prop/Spear'),
         model('Prop/RedRover'),
+        model('Prop/ColaBottle'),
         model('Aircraft/Biplane', 'PLANE3', 'Transport'),
         model('Aircraft/Biplane', 'PLANE1', 'Transport'),
       ],
       MAKERS,
       new Set(),
     );
-    expect(items.map((i) => i.id)).toEqual(['alice/Transport/biplane']);
-    expect(held.map((h) => h.alice.key).sort()).toEqual([
-      'Aircraft/Biplane',
-      'Prop/RedRover',
-      'Prop/Spear',
+    expect(items.map((i) => i.id)).toEqual([
+      'alice/Transport/biplane-plane-1',
+      'alice/Transport/biplane-plane-3',
+      'alice/Prop/red-rover',
+      'alice/Prop/spear',
     ]);
-    expect(heldBack({ key: 'Prop/Mjolnir', variant: 'DEFAULT' })).toBe('a weapon');
+    expect(held.map((h) => h.alice.key)).toEqual(['Prop/ColaBottle']);
+    expect(heldBack({ key: 'Prop/Mjolnir', variant: 'DEFAULT' })).toBeNull();
   });
 
   it('refuses one of The Sims 2’s models', () => {

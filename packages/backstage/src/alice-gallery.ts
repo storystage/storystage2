@@ -1,6 +1,6 @@
 /**
  * What StoryStage knows about Alice 3's gallery, as facts and never as models: the 340 models that
- * are Alice's own, who made them, which class and section each belongs in, and which are weapons.
+ * are Alice's own, who made them, which class and section each belongs in, and which one never ships.
  * The offline converter (`tools/convert-alice-models`) and the import of a world's own models
  * (`@storystage/backstage-import/alice-models`; decision 0095) both read it, so they can't differ.
  *
@@ -122,19 +122,14 @@ export const isAliceMaker = (maker: string): boolean => ALICE_MAKERS.has(maker);
 export const isAliceGallery = (key: string, maker: string): boolean =>
   ALICE_GALLERY.has(key) && (maker === '' || isAliceMaker(maker));
 
-/** No weapons in StoryStage (the owner, 21 Nov 2026): the gallery's, by name. */
-const WEAPONS: ReadonlySet<string> = new Set([
-  'Arrow',
-  'Arrows',
-  'Bow',
-  'Quiver',
-  'Spear',
-  'Mjolnir',
-]);
-
-/** Whether a gallery key is a weapon, whoever the file says made it. */
-export const isAliceWeapon = (key: string): boolean =>
-  ALICE_GALLERY.has(key) && WEAPONS.has(key.split('/')[1]!);
+/**
+ * Alice's own models that StoryStage never uses, each with the Backstage model that takes its place
+ * (the owner, 25 Dec 2026; decision 0096). The cola bottle copies a well-known cola's lettering and
+ * shape. It isn't shipped, and an Alice world that has one gets a plain bottle of water.
+ */
+export const ALICE_REPLACED: Readonly<Record<string, string>> = {
+  'Prop/ColaBottle': 'storystage/Prop/water-bottle',
+};
 
 const CLASS_OF: Readonly<Record<string, StoryClass>> = {
   biped: 'Biped',

@@ -15,12 +15,7 @@
  */
 export type ThingRow = readonly [key: string, looks: string, what: string, model: string | null];
 
-/**
- * Alice's own models in the table: Carnegie Mellon's, not The Sims 2's, but each copies a real brand,
- * so it's never opened either (the owner, 25 December 2026).
- */
-export const BRANDED: ReadonlySet<string> = new Set(['Prop/ColaBottle']);
-
+/** Beside The Sims 2's, one of Alice's own: its cola bottle, which copies a brand (`ALICE_REPLACED`). */
 export const SIMS_THINGS: readonly ThingRow[] = [
   ['Aircraft/HangGlider', '', 'hang glider', 'sketchfab/Transport/hang-glider'],
   ['Aircraft/Helicopter', '', 'helicopter', 'poly-google/Transport/helicopter'],

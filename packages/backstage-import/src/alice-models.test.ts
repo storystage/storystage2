@@ -196,33 +196,54 @@ describe('withModelLicence: a model already in a film', () => {
 });
 
 describe('importAliceModels: what’s left out, and why', () => {
-  it('leaves out Electronic Arts’ art, and lets a weapon of Alice’s in (the owner, 25 Dec)', async () => {
+  it('leaves out the cola bottle and Electronic Arts’ art', async () => {
     const { found, leftOut } = await importAliceModels(
       [
-        await aliceModel({ name: 'Spear', parentClass: 'Prop', creator: 'Matt Kline' }),
+        await aliceModel({ name: 'ColaBottle', parentClass: 'Prop', creator: 'Matt Kline' }),
         await aliceModel({ name: 'Sofa', parentClass: 'Prop', creator: 'EA' }),
         await aliceModel({ name: 'Lamp', parentClass: 'Prop', creator: 'Electronic Arts Inc.' }),
       ],
       tools,
     );
-    expect(found.map((f) => [f.item.displayName, f.origin])).toEqual([['Spear', 'gallery']]);
+    expect(found).toEqual([]);
     expect(leftOut.map((l) => [l.name, l.reason])).toEqual([
+      ['Cola bottle', expect.stringMatching(/brand/)],
       ['Sofa', expect.stringMatching(/Sims 2/)],
       ['Lamp', expect.stringMatching(/Sims 2/)],
     ]);
   });
 
-  it('isn’t got round by blanking a gallery model’s maker (S1’s review)', async () => {
+  it('lets in Alice’s weapons, and a learner’s own cola bottle', async () => {
     const { found, leftOut } = await importAliceModels(
       [
-        await aliceModel({ name: 'Bow', parentClass: 'Prop', creator: null }),
+        await aliceModel({ name: 'Spear', parentClass: 'Prop', creator: 'Matt Kline' }),
+        await aliceModel({ name: 'ColaBottle', parentClass: 'Prop', creator: 'Pip' }),
+      ],
+      tools,
+    );
+    expect(leftOut).toEqual([]);
+    expect(found.map((f) => [f.item.displayName, f.origin])).toEqual([
+      ['Spear', 'gallery'],
+      ['Cola bottle', 'own'],
+    ]);
+  });
+
+  it('isn’t got round by blanking or changing a gallery model’s maker (S1’s review)', async () => {
+    const { found, leftOut } = await importAliceModels(
+      [
+        await aliceModel({ name: 'ColaBottle', parentClass: 'Prop', creator: null }),
+        await aliceModel({ name: 'ColaBottle', parentClass: 'Prop', creator: 'Laura Paoletti' }),
         await aliceModel({ name: 'Alice', parentClass: 'Biped', creator: '  ' }),
       ],
       tools,
       { galleryCleared: false },
     );
     expect(found).toEqual([]);
-    expect(leftOut.map((l) => l.reason)).toEqual([ALICE_NOT_CLEARED, ALICE_NOT_CLEARED]);
+    expect(leftOut.map((l) => l.reason)).toEqual([
+      expect.stringMatching(/brand/),
+      expect.stringMatching(/brand/),
+      ALICE_NOT_CLEARED,
+    ]);
   });
 
   it('leaves out one bad model and brings in the rest', async () => {

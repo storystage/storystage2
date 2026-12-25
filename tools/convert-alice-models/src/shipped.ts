@@ -1,8 +1,7 @@
 /**
  * Carnegie Mellon's Alice models in the shipped Backstage (decision 0096; the owner, 24 Dec 2026):
  * the source list the build reads (`sources/alice.json`), made from the converter's
- * `alice-models.json`. Every converted look goes in, but for the weapons and those the owner hasn't
- * decided on (`HELD_BACK`).
+ * `alice-models.json`. Every converted look goes in, but for `HELD_BACK`.
  *
  * The converted files themselves aren't published. The build reads them once from the Backstage
  * folder's `generated/`, which isn't committed, and a later build uses the model it shipped.
@@ -13,7 +12,6 @@ import {
   ALICE_PAGE,
   aliceSection,
   aliceWords,
-  isAliceWeapon,
 } from '@storystage/backstage/alice-gallery';
 import type { StoryClass } from '@storystage/story-api';
 import type { FinishedModel } from './finish.ts';
@@ -22,30 +20,14 @@ import type { FinishedModel } from './finish.ts';
 export const CMU_PERMISSION = 'docs/legal/permissions/cmu-alice-models.md';
 
 /**
- * Left out until the owner decides (decision 0096), each with why: a gallery key, or a key and look.
- * The first six carry somebody else's mark, or Alice's own. The rest belong to living religions
- * and cultures, and wait for a check that they're shown with respect. (The circus posters ship with
- * new artwork, `repaint.ts`.)
+ * Never shipped (decision 0096; the owner, 25 Dec 2026), each with why: a gallery key, or a key and
+ * look. An Alice world that has one gets StoryStage's plain bottle of water. The other models that
+ * waited for the owner all ship: Alice's six weapons, and the models from living religions and
+ * cultures, as they are; and the red biplane and Red Rover with their marks painted out
+ * (`repaint.ts`).
  */
 export const HELD_BACK: Readonly<Record<string, string>> = {
-  'Aircraft/Biplane/PLANE3': 'First World War German crosses',
-  'Prop/RedRover': 'the Google Lunar X Prize’s and Carnegie Mellon’s logos',
   'Prop/ColaBottle': 'it copies a well-known cola’s lettering and bottle',
-  'Prop/WackAMole': 'its sign is a toy maker’s trade mark',
-  'Biped/StuffedTiger': 'Alice’s name on its shirt',
-  'Watercraft/PirateShip': 'Alice’s emblem on its sails',
-  'Biped/MonkeyKing': 'cultural check',
-  'Biped/Rakshasa': 'cultural check',
-  'Biped/Curupira': 'cultural check',
-  'Biped/Mapinguari': 'cultural check',
-  'Slitherer/Nagi': 'cultural check',
-  'Quadruped/Yali': 'cultural check',
-  'Prop/Shrine': 'cultural check',
-  'Prop/ShrineLantern': 'cultural check',
-  'Prop/WaterTankShrine': 'cultural check',
-  'Prop/PrayerFlags': 'cultural check',
-  'Prop/NavajoBlanket': 'cultural check',
-  'Prop/Hogan': 'cultural check',
 };
 
 /** The two looks of Alice's own bamboo that are The Sims 2's, which are never shipped. */
@@ -56,17 +38,19 @@ const SIMS_LOOKS: ReadonlySet<string> = new Set([
 
 /** Why a look isn't shipped, or null if it is. */
 export function heldBack({ key, variant }: AliceRef): string | null {
-  if (isAliceWeapon(key)) return 'a weapon';
   return HELD_BACK[key] ?? HELD_BACK[`${key}/${variant}`] ?? null;
 }
 
 /**
- * Names Alice gives that a learner here would read as something else, or as a trade mark. The rest
+ * Names Alice gives that a learner here would read as something else, or as a trade mark, and
+ * proper names of two words. The rest
  * stay as Alice has them (the owner, 24 Dec 2026), odd words and all.
  */
 const NAMES: Readonly<Record<string, string>> = {
   'Biped/Mandril': 'Mandrill',
+  'Biped/MonkeyKing': 'Monkey King',
   'Fish/PajamaFish': 'Pyjama fish',
+  'Prop/RedRover': 'Red Rover',
   'Prop/SavanaGrass': 'Savannah grass',
   'Prop/SoccerBall': 'Football',
   'Prop/SoccerGoal': 'Football goal',

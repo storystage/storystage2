@@ -4,10 +4,9 @@
  * people: Electronic Arts' art, which StoryStage never opens, shows or saves. Each object gets
  * Backstage's closest model from `sims-swaps.ts`, or a labelled stand-in where nothing is close.
  */
-import { isAliceMaker } from '@storystage/backstage/alice-gallery';
+import { ALICE_REPLACED, isAliceMaker } from '@storystage/backstage/alice-gallery';
 import { listProp, nodeProp, textProp, type AliceNode } from './decode.ts';
 import {
-  BRANDED,
   PEOPLE,
   SIMS_DRESSED,
   SIMS_PEOPLE,
@@ -28,6 +27,9 @@ export interface SimsMatch {
   /** Set for one of Alice's own that copies a real brand: it isn't The Sims 2's. */
   readonly brand?: true;
 }
+
+/** Alice's own that copy a brand: S4's list, which the table has a line for each of. */
+const BRANDED: ReadonlySet<string> = new Set(Object.keys(ALICE_REPLACED));
 
 /**
  * The 95 Sims 2 models, as `<class folder>/<name>` keys. Bamboo is Alice's own, bar two looks, and

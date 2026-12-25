@@ -18,8 +18,9 @@
  *   until somebody says (`withLicence`). Its maker is given for that question, and never put in the
  *   credit unasked: it's often a pupil's own name (WP11.4).
  * - **A model that can't come in is in `leftOut`,** with the reason in plain words, and the world
- *   gets a labelled stand-in: one that fails a check, or Electronic Arts' art, which S6
- *   has already refused and this checks again.
+ *   gets a labelled stand-in: one that fails a check, or Electronic Arts' art, which S6 has already
+ *   refused and this checks again. Alice's cola bottle is left out too, for StoryStage's own plain
+ *   bottle of water (`ALICE_REPLACED`).
  *
  * It never throws for a bad model, and runs in the import's worker.
  */
@@ -28,6 +29,7 @@ import { ALICE_VARIANT, creditFor, type AliceRef, type BackstageItem } from '@st
 import {
   ALICE_GALLERY_CLEARED,
   ALICE_PAGE,
+  ALICE_REPLACED,
   aliceSection,
   aliceStoryClass,
   aliceWords,
@@ -103,6 +105,7 @@ export interface AliceModelOptions {
 
 const DAMAGED = 'Its record in the Alice file is damaged.';
 const MISSING = "Its 3D model isn't in the Alice file.";
+const REPLACED = "It has a well-known brand's look, so StoryStage uses its own instead.";
 const SIMS = "It's from The Sims 2, whose copyright doesn't let StoryStage use it.";
 const BROKE = "It couldn't be checked.";
 
@@ -202,6 +205,11 @@ export async function importAliceModels(
       const leave = (reason: string) => leftOut.push({ from, key, variant, name, reason });
       if (isElectronicArts(manifest.maker)) {
         leave(SIMS);
+        continue;
+      }
+      // Alice's own, or one with no maker. A learner's own of the same name is theirs.
+      if (gallery && Object.hasOwn(ALICE_REPLACED, key)) {
+        leave(REPLACED);
         continue;
       }
       if (gallery && !cleared) {
