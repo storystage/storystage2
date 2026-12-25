@@ -56,7 +56,7 @@ const shipped = manifest(
     class: 'Prop',
     themes: [],
     joints: 'prop-only',
-    defaultSize: { height: 0.12 },
+    defaultSize: { height: 0.123456 },
   }),
   item({ id: 'class/Biped/my-robot', displayName: 'My robot', origin: 'imported' }),
 );
@@ -69,6 +69,7 @@ describe('catalogueText', () => {
       '    makehuman/Biped/p01: Alfie, a boy of 6 with short brown hair, in a blue shirt and jeans [everyday, children] 1 m, joints J2',
     );
     expect(text).toContain('    kaykit/Biped/knight: Knight [fantasy] 1.7 m, joints J1');
+    // To the centimetre, however finely the manifest gives it.
     expect(text).toContain('    kaykit/Prop/mug: Mug 0.12 m, no joints');
     const at = (s: string) => text.indexOf(s);
     expect(at('\nCast\n')).toBeLessThan(at('kaykit/Biped/knight'));

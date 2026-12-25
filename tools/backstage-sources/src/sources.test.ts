@@ -183,13 +183,11 @@ describe('validateSources', () => {
     };
     expect(validateSources({ source: 's', items: [item(frog)] }).ok).toBe(true);
     for (const [over, why] of [
-      [{ gait: 'waddle' }, /gait must be one of hop/],
+      [{ gait: 'waddle' }, /gait must be one of hop, own/],
       [{ clips: { idle: 'Take 001', walk: 'Take 001' } }, /no walk clip of its own/],
-      [{ id: 'kaykit/Biped/knight', class: 'Biped' }, /a gait is for an animal in the cast/],
-      [
-        { id: 'k/Prop/frog', class: 'Prop', section: 'props' },
-        /a gait is for an animal in the cast/,
-      ],
+      [{ id: 'kaykit/Biped/knight', class: 'Biped' }, /the gait hop is for an animal/],
+      [{ gait: 'own' }, /the gait own is for a Biped/],
+      [{ id: 'k/Prop/frog', class: 'Prop', section: 'props' }, /the gait hop is for an animal/],
     ] as const) {
       const r = validateSources({ source: 's', items: [item({ ...frog, ...over })] });
       expect(r.ok, JSON.stringify(over)).toBe(false);
@@ -694,6 +692,23 @@ describe('buildSources', () => {
     expect(ids).toContain('kaykit/Biped/knight');
     expect(ids).toContain('other/Prop/widget');
     await rm(join(dir, 'sources/other.json'));
+  });
+
+  // The owner, 25 Dec 2026: changing one model rebuilt its whole list, 17 minutes for the avatars.
+  it('builds only the items named, takes nothing out, and refuses a name it does not know', async () => {
+    const path = join(dir, 'backstage.json');
+    const manifest = JSON.parse(await readFile(path, 'utf8'));
+    const retrieved = (m: { items: { id: string; source: { retrieved: string } }[] }) =>
+      Object.fromEntries(m.items.map((i) => [i.id, i.source.retrieved]));
+    const before = retrieved(manifest);
+    const only = 'kaykit/Prop/crate';
+    const report = await buildSources(dir, { fetcher, today: '2026-11-02', only });
+    expect(report.items).toBe(1);
+    expect(report.takenOut).toEqual([]);
+    const after = retrieved(JSON.parse(await readFile(path, 'utf8')));
+    expect(after).toEqual({ ...before, [only]: '2026-11-02' });
+    for (const wrong of ['kaykit/Prop/crate,kaykit/Prop/crat', 'kaykat'])
+      await expect(buildSources(dir, { fetcher, only: wrong })).rejects.toThrow(/No source list/);
   });
 
   it('keeps items it did not build, and replaces those it rebuilt', async () => {

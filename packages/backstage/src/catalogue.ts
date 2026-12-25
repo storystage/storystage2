@@ -72,16 +72,20 @@ export interface Catalogue {
   readonly items: readonly CatalogueItem[];
 }
 
+/** An animal walks without joints, gliding (Story API 0.19.0; S6, 25 Dec 2026). */
+const NO_JOINTS =
+  "can move and turn, but not gesture. An animal without them can still walk, run, enter and exit; anything else can't.";
+
 const TEXT_HEADER = [
   'Every model shipped in Backstage, by section and class. Add one with its id exactly as written.',
   'Each line: id: name, what it looks like [themes] height at scale 1, and its joints.',
-  'A model with no joints can move and turn, but not walk or gesture. Use only the joints in its set.',
+  `A model with no joints ${NO_JOINTS} Use only the joints in its set.`,
 ];
 
 const INDEX_HEADER = [
   'Every model shipped in Backstage, by section and class: its id, its name and its joint set. Add one with its id exactly as written.',
   'What a model looks like, its themes, its height at scale 1 and the joints in its set come with its full line, in the request or from find_models.',
-  'A model with no joint set in brackets after its name, such as (J2), has no joints: it can move and turn, but not walk or gesture. Use only the joints in its set.',
+  `A model with no joint set in brackets after its name, such as (J2), has no joints: it ${NO_JOINTS} Use only the joints in its set.`,
 ];
 
 /** The index's header once Backstage has Alice 3's models, which it leaves out. */
@@ -140,13 +144,20 @@ function prepare(manifest: BackstageManifest) {
   return { items, sets, setOf };
 }
 
+/**
+ * A model's height as anyone reads it, to the centimetre: the manifest gives an Alice model's more
+ * finely, for the Alice import to size objects by.
+ */
+export const shownHeight = (i: Pick<BackstageItem, 'defaultSize'>): number =>
+  Math.max(0.01, Math.round(i.defaultSize.height * 100) / 100);
+
 function fullLine(i: BackstageItem, set: string): string {
   const name = i.description ? `${i.displayName}, ${i.description}` : i.displayName;
   const themes = i.themes.length ? ` [${i.themes.join(', ')}]` : '';
   // A ground or sky has no size on the stage and no joints (spec 17 section 2).
   if (i.section === 'backdrops') return `${i.id}: ${name}${themes}`;
   const joints = set === 'none' ? 'no joints' : `joints ${set}`;
-  return `${i.id}: ${name}${themes} ${i.defaultSize.height} m, ${joints}`;
+  return `${i.id}: ${name}${themes} ${shownHeight(i)} m, ${joints}`;
 }
 
 function shortLine(i: BackstageItem, set: string): string {

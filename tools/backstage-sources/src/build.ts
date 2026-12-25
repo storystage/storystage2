@@ -39,6 +39,7 @@ import {
   type BackstageItem,
   type BackstageManifest,
   type Budget,
+  shownHeight,
 } from '@storystage/backstage';
 import {
   countTriangles,
@@ -46,6 +47,7 @@ import {
   reduceModel,
   type TextureEncoder,
 } from '@storystage/backstage/optimize';
+import { aliceJoints, losesJoint, settleWeights } from '@storystage/backstage/skin';
 import { makeSketches, type MakeReport } from '@storystage/make-sketches';
 import { addJoints } from './add-joints.ts';
 import { makeWings, placeOnBack, wornJoints } from './wings.ts';
@@ -71,6 +73,7 @@ import {
   sharpDecoder,
   sharpEncoder,
   sharpPainter,
+  sharpPictureCoder,
   sharpPicturePacker,
   thumbnailWebp,
 } from './sharp-encoder.ts';
@@ -78,6 +81,7 @@ import { undraco } from './draco.ts';
 import { coverTextures } from './cover.ts';
 import { dragonOf, lightFlame } from './flames.ts';
 import { glowProblem, isGlowing } from './glow.ts';
+import { coverHiddenSkin } from './hidden-skin.ts';
 import { makeGlobe } from './globe.ts';
 import { packVrmTextures, type PicturePacker } from './vrm-textures.ts';
 import {
@@ -135,7 +139,10 @@ export async function buildSources(
   options: {
     readonly fetcher?: Fetcher;
     readonly today?: string;
+    /** Build only this source list, or these items (ids, with commas between), leaving the rest. */
     readonly only?: string;
+    /** How to draw the sketches: a memory of what was drawn, and how many threads. */
+    readonly drawing?: { readonly memory?: string; readonly threads?: number };
     readonly encodeTexture?: TextureEncoder;
     /** Fits a VRM's pictures to the budget, as WebP where smaller (sharp by default). */
     readonly packPicture?: PicturePacker;
@@ -152,15 +159,22 @@ export async function buildSources(
   const items: { item: SourceItem; source: string; exclude: Exclude }[] = [];
   const read = new Set<string>();
   const listed: SourceItem[] = [];
+  // Ids have slashes in them, and a source's name has none.
+  const wanted = options.only?.includes('/') ? new Set(options.only.split(',')) : null;
   for (const file of lists) {
     const checked = validateSources(JSON.parse(await readFile(join(dir, 'sources', file), 'utf8')));
     if (!checked.ok) throw new Error(`sources/${file} is not valid:\n${checked.errors.join('\n')}`);
     listed.push(...checked.list.items);
-    if (options.only && checked.list.source !== options.only) continue;
-    read.add(checked.list.source);
-    for (const item of checked.list.items)
+    if (options.only && !wanted && checked.list.source !== options.only) continue;
+    // Only a list built whole says which of its old items are gone.
+    if (!wanted) read.add(checked.list.source);
+    for (const item of checked.list.items.filter((i) => !wanted || wanted.has(i.id)))
       items.push({ item, source: checked.list.source, exclude: excludesFor(checked.list, item) });
   }
+
+  const missing = [...(wanted ?? [])].filter((id) => !items.some((i) => i.item.id === id));
+  if (missing.length) throw new Error(`No source list has: ${missing.join(', ')}`);
+  if (options.only && !items.length) throw new Error(`No source list is called ${options.only}.`);
 
   const shared = sharedNames(listed);
   if (shared.length) throw new Error(`Items that share a name:\n${shared.join('\n')}`);
@@ -224,18 +238,25 @@ export async function buildSources(
       if (item.bones) renameBones(doc, item.bones);
       if (item.clips) standardClips(doc, item.clips);
       // A hopper never walks with a clip of its own (manifest 2.4.0; S3's review of #573).
-      if (
-        item.gait &&
-        doc
-          .getRoot()
-          .listAnimations()
-          .some((a) => a.getName() === 'walk')
-      )
-        throw new Error(`${item.id}: a gait is for an animal with no walk clip; its file has one.`);
+      // One with its own gait must have the clip to walk with (S3, 25 Dec 2026).
+      const walks = doc
+        .getRoot()
+        .listAnimations()
+        .some((a) => a.getName() === 'walk');
+      if (item.gait === 'hop' && walks)
+        throw new Error(`${item.id}: hop is for an animal with no walk clip; its file has one.`);
+      if (item.gait === 'own' && !walks)
+        throw new Error(`${item.id}: the gait own needs a walk clip, and its file has none.`);
       // A model whose bones its source list maps keeps every node, so no named joint is lost.
+      // So does one of Alice's that would lose a joint its class needs (`skin.ts`).
+      const kind = skeletonOf(item.class);
+      settleWeights(doc);
+      await coverHiddenSkin(doc, sharpPictureCoder);
       const reduced = await reduceModel(doc, budget, {
         encodeTexture,
-        keepLeaves: item.bones !== undefined,
+        keepLeaves:
+          item.bones !== undefined ||
+          (item.alice !== undefined && kind !== null && losesJoint(doc, kind)),
       });
       if (item.turn !== undefined) turnModel(doc, item.turn);
       if (item.height !== undefined) scaleToHeight(doc, item.height);
@@ -263,6 +284,7 @@ export async function buildSources(
     await writeFile(join(dir, model), bytes);
 
     const { doc, vrm } = await readModel(bytes);
+    const shift = item.alice ? groundShift(doc) : null;
     // An item marked to glow must light itself: the stage's glow spreads only what does.
     const glowing = isGlowing(item);
     const dark = glowing ? glowProblem(doc) : null;
@@ -282,7 +304,8 @@ export async function buildSources(
     const named = Object.values(item.bones ?? {}).filter(
       (n) => present.has(n) && !skinned.includes(n),
     );
-    const boneNames = [...skinned, ...named];
+    const alices = item.alice && skeleton ? aliceJoints(doc, skinned, skeleton) : [];
+    const boneNames = [...skinned, ...named, ...alices];
     const mapping = skeleton && boneNames.length ? mapSkeleton(boneNames, skeleton) : null;
     // Worn wings are taken on their wing joints: a pair has no head (`wings.ts`).
     const worn = item.wings ? wornJoints(mapping) : null;
@@ -323,12 +346,12 @@ export async function buildSources(
       joints:
         worn ??
         (mapping && mapping.status === 'mapped' ? (mapping.joints as JointName[]) : 'prop-only'),
-      defaultSize: { height: height(mesh.positions) },
+      defaultSize: { height: height(mesh.positions, item.alice !== undefined) },
       budget: { triangles, textureMaxPx },
       licence: item.licence,
       ...(item.publicDomain ? { publicDomain: item.publicDomain } : {}),
       ...(item.permission ? { permission: item.permission } : {}),
-      ...(item.alice ? { alice: item.alice } : {}),
+      ...(item.alice ? { alice: { ...item.alice, ...(shift ? { shift } : {}) } } : {}),
       // A changed CC BY model says so (owner, 8 Nov 2026); VRM files are kept as they are.
       credit: creditFor(item, ext === 'glb' || vrmChanged),
       source: { url: item.page, retrieved },
@@ -392,7 +415,7 @@ export async function buildSources(
   );
   await writeFile(provenancePath, `${JSON.stringify(ordered, null, 2)}\n`);
 
-  const sketches = await makeSketches(dir);
+  const sketches = await makeSketches(dir, options.drawing);
   await writeFile(
     join(dir, 'sources-report.md'),
     report(
@@ -495,9 +518,29 @@ export function standOnGround(doc: Document): void {
     if (lo[a]! + margin > 0 || hi[a]! - margin < 0) shift[a] = -(lo[a]! + hi[a]!) / 2;
   }
   if (shift.every((s) => Math.abs(s) < 1e-4)) return;
-  wrapScene(doc, () =>
-    doc.createNode('storystage-ground').setTranslation(shift as [number, number, number]),
-  );
+  wrapScene(doc, () => doc.createNode(GROUND).setTranslation(shift as [number, number, number]));
+}
+
+/** The root node `standOnGround` adds, by which a kept model still says how far it was moved. */
+const GROUND = 'storystage-ground';
+
+/**
+ * How far `standOnGround` moved a shipped model, in metres to the tenth of a millimetre, or null
+ * if it didn't. Alice places its models by their own origins, so the manifest gives it as
+ * `alice.shift` and the Alice import takes it off (S6, 25 Dec 2026). It's read from the file, so a
+ * model kept from an earlier build gives it too, and one moved twice gives the whole of it.
+ */
+export function groundShift(doc: Document): readonly [number, number, number] | null {
+  const root = doc.getRoot();
+  let nodes = (root.getDefaultScene() ?? root.listScenes()[0])?.listChildren() ?? [];
+  const shift: [number, number, number] = [0, 0, 0];
+  while (nodes.length === 1 && nodes[0]!.getName() === GROUND) {
+    for (const [a, by] of nodes[0]!.getTranslation().entries()) shift[a] = shift[a]! + by;
+    nodes = nodes[0]!.listChildren();
+  }
+  // `+ 0` turns -0 into 0, which JSON writes the same but a test doesn't.
+  for (const a of [0, 1, 2]) shift[a] = Math.round(shift[a]! * 1e4) / 1e4 + 0;
+  return shift.some((s) => s !== 0) ? shift : null;
 }
 
 /** Height in metres at scale 1: the model's extent along Y. */
@@ -512,10 +555,16 @@ function span(positions: Float32Array): number {
   return hi > lo ? hi - lo : 0;
 }
 
-/** The manifest's height: the span to the centimetre, at least 1 cm, or 1 m for a flat model. */
-function height(positions: Float32Array): number {
+/**
+ * The manifest's height: the span to the centimetre, at least 1 cm, or 1 m for a flat model. An
+ * Alice model's is to the thousandth of a millimetre, as the Alice import sizes an object by it: to
+ * the centimetre, a railway track 2.28 cm high came in 14% too big (25 Dec 2026). Much finer than
+ * it needs, so that the Prompter's catalogue, rounding it to the centimetre, gives what it did.
+ */
+function height(positions: Float32Array, fine: boolean): number {
   const h = span(positions);
-  return h > 0 ? Math.max(0.01, Math.round(h * 100) / 100) : 1;
+  const steps = fine ? 1e6 : 100;
+  return h > 0 ? Math.max(1 / steps, Math.round(h * steps) / steps) : 1;
 }
 
 const MIME: Readonly<Record<string, string>> = {
@@ -651,7 +700,7 @@ function report(
     .filter((i) => built.has(i.id))
     .map((i) => {
       const p = provenance[i.id]!;
-      return `| \`${i.id}\` | ${i.displayName} | ${i.licence} | ${i.section} | ${sizeText(p.fetchedSize.triangles, p.triangles)} | ${sizeText(p.fetchedSize.textureMaxPx, p.textureMaxPx) || '—'} | ${p.fitsBudget ? 'yes' : '**no**'} | ${p.skeleton}${p.missingJoints.length ? ` (missing ${p.missingJoints.join(', ')})` : ''} | ${i.defaultSize.height} m | ${p.vrm ? `VRM ${p.vrm}` : 'glTF'} | ${removedText(p)} | ${i.sketches.length} |`;
+      return `| \`${i.id}\` | ${i.displayName} | ${i.licence} | ${i.section} | ${sizeText(p.fetchedSize.triangles, p.triangles)} | ${sizeText(p.fetchedSize.textureMaxPx, p.textureMaxPx) || '—'} | ${p.fitsBudget ? 'yes' : '**no**'} | ${p.skeleton}${p.missingJoints.length ? ` (missing ${p.missingJoints.join(', ')})` : ''} | ${shownHeight(i)} m | ${p.vrm ? `VRM ${p.vrm}` : 'glTF'} | ${removedText(p)} | ${i.sketches.length} |`;
     });
   return [
     '# Backstage sources: build report',

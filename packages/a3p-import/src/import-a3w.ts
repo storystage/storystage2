@@ -20,7 +20,7 @@ import {
   type BroughtModel,
 } from './import.ts';
 import { readA3w, readA3wParts, type A3wFile, type A3wModel } from './read-a3w.ts';
-import { isSims2Model, simsThing } from './sims.ts';
+import { isSwappedModel, simsThing } from './sims.ts';
 import { importSetUp } from './world.ts';
 
 export interface A3wImportOptions extends ImportOptions {
@@ -34,18 +34,18 @@ export interface A3wImportOptions extends ImportOptions {
 
 /**
  * Which of the file's models, and which look of it, the code means by a class and variant. Never one
- * of The Sims 2's, so none is ever unpacked (decision 0095, point 3). With one of theirs beside a
+ * of The Sims 2's, nor Alice's that copy a brand, so none is ever unpacked (decision 0095, point 3). With one of theirs beside a
  * learner's of the same name, the file doesn't say which is meant, so neither is used and the
  * object gets Backstage's closest (S1's and S4's reviews of #1270).
  */
 function modelFor(file: A3wFile, key: string, variant: string) {
   const name = key.slice(key.indexOf('/') + 1);
   const named = file.models.filter((m) => m.name === name);
-  if (named.some((m) => isSims2Model(m, variant))) return null;
+  if (named.some((m) => isSwappedModel(m, variant))) return null;
   const gallery = named.find((m) => m.variants.includes(variant));
   if (gallery) return { model: gallery, look: variant };
   // A learner's own model has a class for each look, called after it: `RobotResource.DEFAULT`.
-  const own = file.models.find((m) => m.variants.includes(name) && !isSims2Model(m, name));
+  const own = file.models.find((m) => m.variants.includes(name) && !isSwappedModel(m, name));
   return own ? { model: own, look: name } : null;
 }
 
@@ -134,7 +134,7 @@ export async function importAlicePlayerWorld(
   /** One of The Sims 2's that the table hasn't got, as from a newer Alice. */
   const unknownSims = (key: string, variant: string) =>
     !simsThing(key, variant) &&
-    file.models.some((m) => m.name === key.split('/')[1] && isSims2Model(m, variant));
+    file.models.some((m) => m.name === key.split('/')[1] && isSwappedModel(m, variant));
   // By its place in the list, as S4's import tidies a model's name (S4's review of #1270).
   const order = [...asked.keys()];
   const own = <T>(of: ReadonlyMap<string, T>, key: string, variant: string): T | undefined => {

@@ -67,7 +67,7 @@ export interface ModelFile {
    * How it moves, if not as the stage would choose: `hop`s, as S4's frog does (manifest 2.4.0), or
    * a humanoid with its `own` walk, a clip called `walk` in its file (S4's chimpanzee).
    */
-  readonly gait?: 'hop' | 'own';
+  readonly gait?: BackstageItem['gait'];
   /** Whether it lights itself and has a soft glow round it (manifest 2.5.0, `glow.ts`). */
   readonly glows?: true;
   /** For a placed light: what it gives out. Its file isn't read, as a light isn't seen. */
@@ -86,12 +86,10 @@ export function modelsFromManifest(manifest: BackstageManifest, folder: string):
     find(id) {
       const item = items.get(id);
       if (!item) return null;
-      // Manifest 2.4.0's `gait` (S4), read so until its type reaches this package.
-      const { gait } = item as { gait?: 'hop' | 'own' };
       return {
         url: `${folder}/${item.files.model}`,
         joints: item.joints,
-        ...(gait === 'hop' || gait === 'own' ? { gait } : {}),
+        ...(item.gait ? { gait: item.gait } : {}),
         ...(item.glows ? { glows: item.glows } : {}),
         ...(item.light ? { light: item.light } : {}),
       };

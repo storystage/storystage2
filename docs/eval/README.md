@@ -31,7 +31,7 @@ Each request names the production it starts from, in `productions/`. They're pla
 | `penguin` | A penguin and a tree |
 | `penguin-interactive`, `two-animals-interactive` | `penguin` and `two-animals` as interactive films (decision 0097). A start is linear unless its `filmKind` says so, as a new film is, so event-01, event-02, event-03 and event-05, which ask for a click or a key, start from these since 25 Dec 2026, with the same words |
 | `backstage-penguin` | `penguin`, with Backstage's own penguin (`sketchfab/Flyer/penguin`, whose joints include `head`), for anim-06 (spec 04, section 6.11) |
-| `alice-dragon` | Alice 3's green dragon (`alice/Quadruped/dragon-default-green`, joints J117, with `head` and `jaw`) and Backstage's penguin, for anim-07: a film that uses an Alice model gets its full line, though the index leaves it out |
+| `alice-dragon` | Alice 3's green dragon (`alice/Quadruped/dragon-default-green`, whose joint set has `head` and `jaw`) and Backstage's penguin, for anim-07: a film that uses an Alice model gets its full line, though the index leaves it out |
 | `two-animals` | A cat and a dog, 2 metres apart |
 | `penguin-animated` | `penguin`, plus three blocks |
 | `owl-and-key` | A full storyboard: script, frames, sketches and a flagged check. Frame `f2-3` is the workplan's example (13.9) |

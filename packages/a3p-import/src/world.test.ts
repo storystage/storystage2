@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import type { AliceNode, AliceValue } from './decode.ts';
 import { STAND_IN_SIZE_MAX } from '@storystage/production';
+import { simsThing } from './sims.ts';
 import { clampSize, importSetUp, STAND_IN_SIZE_MIN, turnPosition, turnRotation } from './world.ts';
 
 // Spec 19, sections 3 and 4, on small decoded worlds built in Alice's shapes.
@@ -172,15 +173,33 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     expect(w.setup.objects[0]).toMatchObject({ class: 'Prop', model: { standIn: 'Zuma rock' } });
   });
 
-  it('says why a model is a stand-in: a weapon isn’t only missing', () => {
+  it('says why a model is a stand-in: one that copies a brand isn’t only missing', () => {
     const why = (cls: string) => {
       const type = userType('Thing', javaType('SProp'));
       const w = importSetUp(world([field('it', type, create(type, resource('prop', cls)))], []));
       expect(w.setup.objects[0]!.model).toHaveProperty('standIn');
       return w.gaps[0]!.why;
     };
-    expect(why('Spear')).toMatch(/^It’s a weapon/);
-    expect(why('Boulder')).toMatch(/^Backstage doesn’t have this model,/);
+    expect(why('ColaBottle')).toMatch(/copies a real brand/);
+    // The owner let Alice's weapons in on 25 December 2026, so one is a model like any other.
+    for (const cls of ['Spear', 'Boulder'])
+      expect(why(cls)).toMatch(/^Backstage doesn’t have this model,/);
+  });
+
+  it('puts Backstage’s water bottle in place of the cola bottle, as tall, and says so', () => {
+    const water = simsThing('Prop/ColaBottle', 'DEFAULT')!.models[0]!;
+    const type = userType('Thing', javaType('SProp'));
+    const it_ = field('it', type, create(type, resource('prop', 'ColaBottle')));
+    const w = importSetUp(
+      world([it_], [call(on(it_), 'SModel', 'setSize', make('Size', 1, 3, 1))]),
+      {
+        swapModel: (id) => (id === water ? { name: 'Water bottle' } : null),
+        modelHeight: (id) => (id === water ? 0.5 : null),
+      },
+    );
+    expect(w.setup.objects[0]).toMatchObject({ model: water, transform: { scale: { y: 6 } } });
+    expect(w.swaps).toEqual([{ what: 'cola bottle', model: 'Water bottle' }]);
+    expect(w.gaps).toEqual([]);
   });
 
   it.each([
@@ -623,6 +642,27 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     const squashed = scaled('BLOB_SNOW', 10, 0, 19);
     expect(squashed.setup.objects[0]!.transform.scale).toEqual({ x: 1, y: 1, z: 1 });
     expect(squashed.gaps.filter((g) => g.what.includes('size'))).toHaveLength(1);
+  });
+
+  it('scales Alice’s blanket by its width when it’s laid flat, and by its height when rolled', () => {
+    const scale = (look: string, ...size: [number, number, number]) => {
+      const blanket = field(
+        'blanket',
+        propType,
+        create(propType, resource('prop', 'NavajoBlanket', look)),
+      );
+      const w = importSetUp(
+        world([blanket], [call(on(blanket), 'SModel', 'setSize', make('Size', ...size))]),
+        { findModel: () => backstageId('alice/Prop/blanket'), modelHeight: () => 0.175 },
+      );
+      expect(w.gaps).toEqual([]);
+      return w.setup.objects[0]!.transform.scale.x;
+    };
+    for (const look of ['FLAT_BORDERED', 'FLAT_ZIG_ZAGS']) {
+      expect(scale(look, 1.162, 0, 0.556)).toBeCloseTo(1, 5);
+      expect(scale(look, 3.486, 0, 1.668)).toBeCloseTo(3, 5);
+    }
+    expect(scale('ROLLED_BORDERED', 2.28, 0.35, 0.584)).toBeCloseTo(2, 5);
   });
 
   it('keeps a stand-in’s size within what the format takes: flat terrain is 1 cm high', () => {

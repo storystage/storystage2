@@ -7,7 +7,6 @@
  * handed back to be kept as code (`asCode`). Alice's world turns half a turn about Y on the way
  * in, so its forward (-Z) is StoryStage's (+Z).
  */
-import { isAliceWeapon } from '@storystage/backstage/alice-gallery';
 import {
   CLASS_MAP,
   ENUMS,
@@ -151,19 +150,19 @@ export const clampSize = (size: Vec3): Vec3 => {
 };
 
 /**
- * How wide Alice's flat terrain is at scale 1, in metres, by how the look's name begins. It has no
- * height at all, so it's the one model that can't be scaled by its height. Both shapes keep their
- * proportions in Alice's starters, so the width is enough.
+ * How wide Alice's flat models are at scale 1, in metres, by their key and how the look's name
+ * begins: its flat terrain, and its blanket laid flat. They have no height at all, so they're the
+ * only ones that can't be scaled by it (S4 measured every look). An object keeps its proportions in
+ * Alice, so the width is enough.
  */
-const FLAT_TERRAIN: readonly (readonly [look: string, width: number])[] = [
-  ['FLAT_OVAL_', 3.0089],
-  ['FLAT_', 9.1748],
+const FLAT: readonly (readonly [key: string, look: string, width: number])[] = [
+  ['Prop/Terrain', 'FLAT_OVAL_', 3.0089],
+  ['Prop/Terrain', 'FLAT_', 9.1748],
+  ['Prop/NavajoBlanket', 'FLAT_', 1.162],
 ];
 
 const flatWidth = (key: string | null, variant: string): number | null =>
-  key === 'Prop/Terrain'
-    ? (FLAT_TERRAIN.find(([look]) => variant.startsWith(look))?.[1] ?? null)
-    : null;
+  FLAT.find(([k, look]) => k === key && variant.startsWith(look))?.[2] ?? null;
 
 /** The numbers an Alice value object is made from: `new Position(1, 0, 2)`. */
 function numbersOf(e: AliceNode | null, javaClass: string): number[] | null {
@@ -386,8 +385,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const key = resource?.key ?? (shape ? `Prop/${shape}` : null);
     const known = key ? (options.findModel?.(key, variant) ?? null) : null;
     const why = known || !key ? null : (options.whyNoModel?.(key, variant) ?? null);
-    // One of The Sims 2's gets Backstage's closest (decision 0095, point 3). A learner's own model
-    // of the same name isn't one: it's `known`, or there's a reason it couldn't come in.
+    // One of The Sims 2's gets Backstage's closest (decision 0095, point 3), and so does one of
+    // Alice's own that copies a real brand. A learner's own model of the same name isn't one: it's `known`, or there's a reason it couldn't come in.
     const sims =
       known || why
         ? null
@@ -405,10 +404,10 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         where,
         why: why
           ? `${why} A labelled stand-in takes its place.`
-          : sims
-            ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
-            : key && isAliceWeapon(key)
-              ? 'It’s a weapon, and StoryStage has none. A labelled stand-in takes its place.'
+          : sims?.brand
+            ? 'StoryStage can’t use this one, as it copies a real brand, and has nothing close to it yet, so a labelled stand-in takes its place.'
+            : sims
+              ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
               : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
       });
     }

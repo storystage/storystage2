@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALICE_GALLERY,
+  ALICE_REPLACED,
   aliceSection,
   aliceStoryClass,
   aliceWords,
   isAliceGallery,
-  isAliceWeapon,
 } from './alice-gallery.ts';
 
 describe("Alice's gallery (decision 0095)", () => {
@@ -20,16 +20,8 @@ describe("Alice's gallery (decision 0095)", () => {
     expect(isAliceGallery('Biped/MyRobot', 'Laura Paoletti')).toBe(false);
   });
 
-  it('names its weapons, and nothing else that sounds like one', () => {
-    expect([...ALICE_GALLERY].filter(isAliceWeapon).sort()).toEqual([
-      'Prop/Arrow',
-      'Prop/Arrows',
-      'Prop/Bow',
-      'Prop/Mjolnir',
-      'Prop/Quiver',
-      'Prop/Spear',
-    ]);
-    expect(isAliceWeapon('Prop/BowlingPin')).toBe(false);
+  it('replaces only models that are in the gallery', () => {
+    expect(Object.keys(ALICE_REPLACED).every((key) => ALICE_GALLERY.has(key))).toBe(true);
   });
 
   it('gives each folder its class, and each model its section', () => {

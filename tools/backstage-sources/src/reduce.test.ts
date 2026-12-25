@@ -7,7 +7,14 @@ import { Document, WebIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { ITEM_BUDGETS, validateManifest } from '@storystage/backstage';
 import { meshFromDocument } from '@storystage/sketches';
-import { buildSources, scaleToHeight, standOnGround, stripExtras, turnModel } from './build.ts';
+import {
+  buildSources,
+  groundShift,
+  scaleToHeight,
+  standOnGround,
+  stripExtras,
+  turnModel,
+} from './build.ts';
 import { sharpEncoder } from './sharp-encoder.ts';
 import type { Fetcher } from './fetch.ts';
 
@@ -294,6 +301,14 @@ describe('standOnGround', () => {
         .listChildren()
         .map((n) => n.getName()),
     ).toEqual(['storystage-ground']);
+    // How far it moved, for the Alice import; and still the whole of it if it's moved again.
+    expect(groundShift(doc)).toEqual([-0.5, 0.3, 0]);
+    body.setMesh(null).setSkin(null);
+    const block = doc.createPrimitive().setAttribute('POSITION', prim.getAttribute('POSITION')!);
+    body.setTranslation([-0.5, 1, 0]).setMesh(doc.createMesh().addPrimitive(block));
+    standOnGround(doc);
+    expect(lowest(doc)).toBeCloseTo(0, 6);
+    expect(groundShift(doc)).toEqual([0, -1, 0]);
   });
 
   it('leaves a model on the ground with its origin inside it as it is, even off-centre', () => {
@@ -313,6 +328,7 @@ describe('standOnGround', () => {
     standOnGround(doc);
     expect(lowest(doc)).toBeCloseTo(0, 6);
     expect(doc.getRoot().getDefaultScene()!.listChildren()).toEqual([node]);
+    expect(groundShift(doc)).toBeNull();
   });
 });
 
@@ -348,5 +364,63 @@ describe('buildSources reduces every glTF model to its budget', () => {
 
     const md = await readFile(join(dir, 'sources-report.md'), 'utf8');
     expect(md).toContain(`| 40000 → ${p.triangles} | 2048 → 1024 | yes |`);
+  });
+});
+
+describe('an Alice model in the manifest', () => {
+  it('says how far it was moved to stand on the ground, and one that wasn’t says nothing', async () => {
+    const slab = async (y: number, height = 1) => {
+      const doc = new Document();
+      const positions = new Float32Array([-1, y, -1, 1, y, -1, 0, y + height, 1]);
+      const at = doc.createAccessor().setType('VEC3').setArray(positions);
+      const prim = doc.createPrimitive().setAttribute('POSITION', at.setBuffer(doc.createBuffer()));
+      const node = doc.createNode('slab').setMesh(doc.createMesh().addPrimitive(prim));
+      doc.getRoot().setDefaultScene(doc.createScene().addChild(node));
+      return new WebIO().writeBinary(doc);
+    };
+    const files: Record<string, Uint8Array> = {
+      'floe.glb': await slab(-0.68),
+      'tile.glb': await slab(0, 0.0228125),
+    };
+    const folder = await mkdtemp(join(tmpdir(), 'backstage-alice-'));
+    try {
+      const item = (name: string, key: string) => ({
+        id: `pack/Prop/${name}`,
+        displayName: name,
+        class: 'Prop',
+        section: 'props',
+        themes: ['alice'],
+        licence: 'CC0-1.0',
+        credit: 'A slab by a tester (CC0)',
+        page: 'https://github.com/pack/props',
+        alice: { key, variant: 'DEFAULT' },
+        fetch: { github: 'pack/props', commit: COMMIT, path: `${name}.glb` },
+      });
+      await mkdir(join(folder, 'sources'));
+      await writeFile(
+        join(folder, 'sources/slabs.json'),
+        JSON.stringify({
+          source: 'pack',
+          items: [item('floe', 'Prop/IceFloe'), item('tile', 'Prop/Tile')],
+        }),
+      );
+      await buildSources(folder, {
+        fetcher: async (url) => files[url.slice(url.lastIndexOf('/') + 1)]!,
+        today: '2026-12-25',
+      });
+      const manifest = JSON.parse(await readFile(join(folder, 'backstage.json'), 'utf8'));
+      expect(validateManifest(manifest).ok).toBe(true);
+      expect(manifest.items.map((i: { alice: unknown }) => i.alice)).toEqual([
+        { key: 'Prop/IceFloe', variant: 'DEFAULT', shift: [0, 0.68, 0] },
+        { key: 'Prop/Tile', variant: 'DEFAULT' },
+      ]);
+      // To a thousandth of a millimetre, as the import sizes an object by it.
+      expect(manifest.items.map((i: { defaultSize: unknown }) => i.defaultSize)).toEqual([
+        { height: 1 },
+        { height: 0.022813 },
+      ]);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 });

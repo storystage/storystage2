@@ -4,14 +4,14 @@
  * owner's choice of 4 Dec 2026, spec 19 section 4.2), so an Alice world opened with the packs finds
  * its models. `test-packs-cli.ts` writes them.
  *
- * **The packs stay private:** they're for testing, and hold models that don't ship (the weapons, and
- * those in `HELD_BACK`), so never put them in a public repository, a release or a shared link. The
+ * **The packs stay private:** they're for testing, and hold models as Alice has them, with the one
+ * that never ships (`HELD_BACK`) and other people's marks (`repaint.ts`), so never put them in a public repository, a release or a shared link. The
  * shipped copies are `shipped.ts`'s (decision 0096). This file holds only the plan, no model.
  */
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { AliceRef } from '@storystage/backstage';
-import { aliceSection, aliceWords, isAliceWeapon } from '@storystage/backstage/alice-gallery';
+import { aliceSection, aliceWords } from '@storystage/backstage/alice-gallery';
 import type { FinishedModel } from './finish.ts';
 
 /**
@@ -99,13 +99,7 @@ export function planTestPacks(
     });
 
   const folder = (e: TestPackEntry) => e.alice.key.split('/')[0]!;
-  /**
-   * No weapons in the Backstage (the owner, 21 Nov 2026): packed apart, to leave unopened. The owner
-   * allowed an exception on 6 Dec 2026 for the private Alice test packs only: that pack is still
-   * written, held back, so older Alice worlds with one keep working.
-   */
-  const armed = (e: TestPackEntry) => isAliceWeapon(e.alice.key);
-  const inFolders = (...f: string[]) => all.filter((e) => f.includes(folder(e)) && !armed(e));
+  const inFolders = (...f: string[]) => all.filter((e) => f.includes(folder(e)));
   const packs: TestPack[] = [
     { slug: '01-bipeds', title: 'Two-legged characters', entries: inFolders('Biped') },
     { slug: '02-quadrupeds', title: 'Four-legged characters', entries: inFolders('Quadruped') },
@@ -131,12 +125,6 @@ export function planTestPacks(
       });
     }
   }
-  packs.push({
-    slug: 'held-back-weapons',
-    title: 'Held back: weapons',
-    entries: all.filter(armed),
-  });
-
   const packed = packs.reduce((sum, p) => sum + p.entries.length, 0);
   if (packed !== all.length) throw new Error(`${packed} of ${all.length} variants are in a pack.`);
   return packs;

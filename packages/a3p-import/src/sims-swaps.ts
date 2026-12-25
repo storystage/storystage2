@@ -15,6 +15,7 @@
  */
 export type ThingRow = readonly [key: string, looks: string, what: string, model: string | null];
 
+/** Beside The Sims 2's, one of Alice's own: its cola bottle, which copies a brand (`ALICE_REPLACED`). */
 export const SIMS_THINGS: readonly ThingRow[] = [
   ['Aircraft/HangGlider', '', 'hang glider', 'sketchfab/Transport/hang-glider'],
   ['Aircraft/Helicopter', '', 'helicopter', 'poly-google/Transport/helicopter'],
@@ -62,6 +63,7 @@ export const SIMS_THINGS: readonly ThingRow[] = [
   ['Prop/ClothingRack', '', 'rail of clothes', 'storystage/Prop/clothes-rail'],
   ['Prop/CoffeeMaker', '', 'coffee maker', 'kenney/Prop/coffee-machine'],
   ['Prop/CoffeeTable', '', 'coffee table', 'kenney/Prop/glass-coffee-table'],
+  ['Prop/ColaBottle', '', 'cola bottle', 'storystage/Prop/water-bottle'],
   ['Prop/Computer', '', 'computer', 'storystage/Prop/desktop-computer'],
   ['Prop/Crib', '', 'cot', 'storystage/Prop/cot'],
   ['Prop/CypressTree', '', 'cypress tree', 'poly-google/Prop/cypress'],

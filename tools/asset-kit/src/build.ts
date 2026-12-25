@@ -7,7 +7,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zipSync } from 'fflate';
 import { rolldown } from 'rolldown';
-import type { BackstageManifest } from '@storystage/backstage';
+import { shownHeight, type BackstageManifest } from '@storystage/backstage';
 import type { Shelf } from './backstage.ts';
 
 const here = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -26,7 +26,7 @@ export function shelfList(b: BackstageManifest, commit: string): Shelf {
       d: i.description ?? '',
       t: i.themes.join(' '),
       m: Array.isArray(i.joints) ? 1 : 0,
-      ...(i.section === 'backdrops' ? {} : { h: i.defaultSize.height }),
+      ...(i.section === 'backdrops' ? {} : { h: shownHeight(i) }),
       r: i.credit,
     })),
     sounds: sounds.map((s) => ({
