@@ -11,7 +11,7 @@ We retell, or invent, a myth or legend as a quest in four parts, with a hero who
 > Timing: 2 minutes. Use case 3 is five lessons of 50 to 60 minutes, in threes: a writer, a director and a programmer, swapping roles each lesson.
 > Before the first lesson: choose a myth the class is studying, or a short list that reaches beyond Greece: Perseus and Medusa; Theseus and the Minotaur; Beowulf and Grendel; Fionn mac Cumhaill and the Giant's Causeway; the Children of Lir; Branwen (the Mabinogion); Anansi and the sky god's stories.
 > Tell myths from living traditions with respect: use a version from that tradition, and talk with the class about where the story comes from.
-> These notes use Theseus and the Minotaur for every example and answer, as the slides do. Backstage has no weapons, and our telling needs none: Theseus wins with his wits and Ariadne's thread.
+> These notes use Theseus and the Minotaur for every example and answer, as the slides do. Our telling needs no weapons: Theseus wins with his wits and Ariadne's thread.
 > If the Prompter is on, set it to Explain only or Plan only. The story coach asks about the hero's goal and the trial, and never writes the story.
 > Say: "Myths and legends are some of the oldest stories in the world. We are going to turn one into a film: a quest, with a hero who changes on the way."
 

@@ -41,6 +41,8 @@ function rehearse(
   sounds?: () => RehearsalSounds | null,
   wake?: () => void,
   shelf?: () => readonly { id: string; length: number }[],
+  /** Milliseconds from one picture to the next. */
+  step = 1000 / 30,
 ) {
   const stage = new FakeStage();
   let ms = 0;
@@ -66,7 +68,7 @@ function rehearse(
   /** Frames at 30 a second, for `seconds` of the wall clock or until the run ends. */
   const frames = async (seconds: number) => {
     for (let i = 0; i < seconds * 30 && rehearsal.state.status !== 'ended'; i++) {
-      ms += 1000 / 30;
+      ms += step;
       await rehearsal.tick();
     }
   };
@@ -129,6 +131,14 @@ describe('how long the scene is now (10.11)', () => {
     await frames(0.5);
     await rehearsal.stop();
     expect(seen.every((s) => s === null)).toBe(true);
+  });
+
+  it('is the same on a screen whose pictures don’t fall on the second', async () => {
+    const p = withSceneOne([say(words('Hello'))]);
+    const { rehearsal, frames } = rehearse(p, undefined, undefined, undefined, undefined, 16.9);
+    await rehearsal.start();
+    await frames(5);
+    expect(rehearsal.state.played!.scene.own).toBe(1_000_000);
   });
 
   it('isn’t known for a scene with nothing coded yet (S1)', async () => {

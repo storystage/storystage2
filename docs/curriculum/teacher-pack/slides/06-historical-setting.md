@@ -78,7 +78,7 @@ picture: backstage.png
 > Ask: "Which objects does each of our scenes need?"
 > Answer (a Roman fort): the barrack room: a bed, a bench, a pot, an oil lamp. The bread oven: the oven, a hand mill for grinding grain, a jar of flour. The bath house: a bench, a towel, a board game with counters. Any of these that Backstage hasn't got becomes a labelled stand-in, such as "hand mill: two round flat stones, one on top of the other".
 > Watch for: objects from the wrong time, like a clock, a sofa or a lamp with a plug. Ask: "Did they have one of these then? How do we know?"
-> Backstage has no weapons. If children ask for battle kit, steer them back to everyday objects.
+> If children ask for weapons or battle kit, steer them back to everyday objects. Backstage has a bow, arrows and a spear, but they came from Alice 3 and aren't copies of real finds, so they aren't evidence.
 
 ## ask | What would you have heard there?
 

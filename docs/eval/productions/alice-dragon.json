@@ -1,0 +1,1 @@
+{"title":"Dragon","backdrop":"grass","objects":[{"name":"dragon","class":"Quadruped","item":"alice/Quadruped/dragon-default-green","position":{"x":0,"y":0,"z":0}},{"name":"penguin","class":"Flyer","item":"sketchfab/Flyer/penguin","position":{"x":4,"y":0,"z":2}}],"program":[]}

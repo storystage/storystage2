@@ -67,7 +67,7 @@ picture: storyboard.png
 > Do: write the logline and synopsis, then choose A scene from a play from the Arc menu. Make a scene card for each part (four short scenes), or one scene for the whole extract: the arc allows either.
 > To import the text: Import a script takes a Fountain or text file, but only before there are any scenes, and only once the logline and synopsis are written. In the file, put a heading line before each part, starting with a full stop (".The castle, night"), and each speaker's name in capitals on its own line above their words. Each heading becomes a scene.
 > Answer (Macbeth 1.7, four scenes): Entrance, from "He has almost supped" to "not cast aside so soon". The clash, from "Was the hope drunk" to "Who dares do more is none" (or on to the end of "I have given suck", if you keep it). Turning point, from "If we should fail?" to the end of her plan. Exit, from "Bring forth men-children only" to "False face must hide what the false heart doth know".
-> Her plan names the weapons they will use. Keep that in the words only: Backstage has no weapons, and the staging needs none.
+> Her plan names the weapons they will use. Keep that in the words only: the staging needs no weapons.
 > Watch for: learners rewriting lines in modern English. The words stay the playwright's, as written; their meaning comes from the staging. A modern summary can sit beside the scene, but not in the script.
 
 ## ask | Is Lady Macbeth in control, or desperate?
@@ -77,7 +77,7 @@ picture: storyboard.png
 > Say: "Both readings can be argued from the same words. Choose one, and find the lines that prove it."
 > Answer: a strong sentence makes a claim, names the evidence in the lines, and hints at how it will be staged. Model answer (in control): "Lady Macbeth is in control: she knows exactly which words will hurt Macbeth's pride ('Art thou afeard?'), and her flat 'We fail' shows she won't even consider failing." Model answer (desperate): "Lady Macbeth is desperate: she has staked everything on tonight, and her harshest words come from fear that Macbeth will back out, so 'We fail?' is a frightened question, not a statement."
 > Printed editions differ on that line: you'll find "We fail?", "We fail!" and "We fail." Point this out. The punctuation is itself an interpretation.
-> Answer (the other scenes): Romeo and Juliet 3.1: "Is Romeo a peacemaker who is pushed too far, or is he to blame?" A strong reading uses "I do protest I never injured thee" and "O, I am fortune's fool!" Backstage has no weapons, so the fight is shown through movement, the camera and sound, or kept off screen with a cut. A Midsummer Night's Dream 3.2: "Is Helena truly hurt, or is the quarrel funny?" A strong reading uses her belief that the other three are mocking her.
+> Answer (the other scenes): Romeo and Juliet 3.1: "Is Romeo a peacemaker who is pushed too far, or is he to blame?" A strong reading uses "I do protest I never injured thee" and "O, I am fortune's fool!" Show the fight without swords, through movement, the camera and sound, or keep it off screen with a cut. A Midsummer Night's Dream 3.2: "Is Helena truly hurt, or is the quarrel funny?" A strong reading uses her belief that the other three are mocking her.
 > Watch for: a sentence with no evidence ("She is evil"). Ask: "Which line shows that?"
 
 ## lesson | Lesson 2: storyboard the interpretation
