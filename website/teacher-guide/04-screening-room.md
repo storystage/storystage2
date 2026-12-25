@@ -57,7 +57,7 @@ A film doesn't need any names. A class or group name, such as "Willow Class", wo
 - the **soundtrack**: voices, music and sound effects, at the film's three volumes, with music quieter under speech ([Sound and voices](11-sound-and-voices.md));
 - **credits**: any headings and names the learners added, and the makers of every model and sound that needs crediting, which StoryStage fills in.
 
-**A scene that waits for a click or a key** can't wait in an exported film, because nobody can press anything. It plays for up to its planned length, or until its blocks finish if that's later, and then the film moves on. The export window says which scenes this affects. A film stops at 10 minutes, and the window warns about that too.
+**A scene that waits for a click or a key** can't wait in an exported film, because nobody can press anything. It goes on for 5 seconds after the last thing that happens, or stops at its planned length if that comes first, and then the film moves on. It never stops before its blocks finish. The export window says which scenes this affects. A film stops at 10 minutes, and the window warns about that too.
 
 ![Export film: the title card, the line under the title, captions on the picture, and 720p or 1080p](../screenshots/export-film.png)
 
