@@ -212,9 +212,11 @@ export function ScreeningTab(props: ScreeningTabProps) {
   useEffect(() => {
     latest.current = production;
   }, [production]);
-  // Compare (11.2): the frame chosen with its arrows, and its still.
+  // Compare (11.2): the frame chosen with its arrows, and the still drawn last, with its frame.
   const [chosen, setChosen] = useState<FrameId | null>(null);
-  const [still, setStill] = useState<StillState>({ kind: 'none' });
+  const [drawnStill, setStill] = useState<{ frame: FrameId; still: StillState } | null>(null);
+  // The player whose first frame is on the stage, so there's something to take a still of.
+  const [ready, setReady] = useState<ScreeningPlayer | null>(null);
 
   // The tab's own stage: made when it opens, disposed when the learner leaves. Each stage gets a
   // canvas of its own, removed with it: a disposed engine lets go of its canvas's context, so a
@@ -307,16 +309,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
           for (const scene of timeline.scenes)
             onPlayed.current?.({ film: playable, scene, blocks: timeline.blocks });
         // The first frame shows at once, not a black picture until Play; Compare starts on it.
-        return next.seek(0).then(async () => {
-          const first = framesInOrder(playable)[0];
-          if (!first) return;
-          const drawn = await stillFor(next, playable, first.id);
-          if (!stop.signal.aborted) setStill(drawn);
+        return next.seek(0).then(() => {
+          if (!stop.signal.aborted) setReady(next);
         });
       })
       .catch((e: unknown) => {
-        // The learner left, or changed the film, part-way: a still being read back then fails, and
-        // nothing is wrong (S6's find).
+        // The learner left, or changed the film, part-way: nothing is wrong (S6's find).
         if (stop.signal.aborted) return;
         console.error('The Screening tab could not measure the film.', e);
         setProblem(words.t('screening.notReady'));
@@ -331,6 +329,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
       stop.abort();
       cancelAnimationFrame(frame);
       if (slot.get() === next) slot.set(null);
+      setReady(null);
       next.dispose();
     };
     // `make`, `startWorker` and the model source last as long as the tab.
@@ -375,8 +374,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
 
   // Compare (11.2): the frame chosen with its arrows, or else the frame playing now.
   const drawFrame = useMemo(() => frameDrawer(production), [production]);
+  const picked = chosen && production.frames.some((f) => f.id === chosen) ? chosen : null;
   const shownFrame =
-    (chosen && production.frames.some((f) => f.id === chosen) ? chosen : null) ??
+    picked ??
     (state.showing
       ? state.showing.frame?.id
       : state.timeline
@@ -394,11 +394,39 @@ export function ScreeningTab(props: ScreeningTabProps) {
     if (!player) return;
     // A still moves the film to its frame, so the film stops there rather than jumping on.
     if (state.playing) player.pause();
-    setStill({ kind: 'drawing' });
-    void stillFor(player, production, id).then((drawn) => {
-      if (askedFor.current === id) setStill(drawn);
+    setStill(null);
+    void stillFor(player, production, id).then((still) => {
+      if (askedFor.current === id) setStill({ frame: id, still });
     });
   };
+  // With no frame chosen, Compare follows the film: a still of the frame on the stage each time
+  // the film stops. While it plays, the film itself is there to look at.
+  const following = picked === null && ready !== null;
+  const stoppedAt = state.playing ? null : state.time;
+  useEffect(() => {
+    if (!following || stoppedAt === null || shownFrame === null) return;
+    let live = true;
+    stillHere(ready, latest.current, shownFrame).then(
+      (still) => live && setStill({ frame: shownFrame, still }),
+      (e: unknown) => {
+        // The learner left, or changed the film, part-way: a still being read back then fails, and
+        // nothing is wrong (S6's find).
+        if (!live) return;
+        console.error('The Screening tab could not draw a still.', e);
+        setProblem(words.t('screening.notReady'));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [following, ready, stoppedAt, shownFrame]);
+  // Only ever the shown frame's own still, never an earlier one beside its sketch.
+  const still: StillState =
+    following && state.playing
+      ? { kind: 'playing' }
+      : drawnStill?.frame === shownFrame
+        ? drawnStill.still
+        : { kind: ready ? 'drawing' : 'none' };
   // Retake notes: for the frame compared, or the scene playing.
   const notesScene =
     production.frames.find((f) => f.id === shownFrame)?.scene ??
@@ -676,6 +704,20 @@ async function stillFor(
   if (at === null) return { kind: 'notPlayed' };
   const image = await player.still(at, STILL.width, STILL.height);
   return image ? { kind: 'ready', at, image } : { kind: 'none' };
+}
+
+/** The still for a frame as Compare follows the film, which it doesn't move (spec 08 §3). */
+async function stillHere(
+  player: ScreeningPlayer,
+  production: Production,
+  frame: FrameId,
+): Promise<StillState> {
+  const { timeline } = player.state;
+  const found = production.frames.find((f) => f.id === frame);
+  if (!timeline || !found) return { kind: 'none' };
+  const at = stillMoment(production, timeline, found);
+  const drawn = await player.stillHere(found.scene, at, STILL.width, STILL.height);
+  return drawn ? { kind: 'ready', ...drawn } : { kind: 'none' };
 }
 
 /** The still's size: the column's width at most, 16:9. */

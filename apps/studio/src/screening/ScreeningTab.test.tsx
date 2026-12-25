@@ -337,8 +337,10 @@ describe('ScreeningTab', () => {
           fail[0]!(new RangeError('Invalid typed array length: 2359296'));
           await new Promise((r) => setTimeout(r, 0));
         });
-        const measuring = told.mock.calls.filter((c) => String(c[0]).includes('could not measure'));
-        expect(measuring.length, then).toBe(then === 'stay' ? 1 : 0);
+        const still = told.mock.calls.filter((c) =>
+          String(c[0]).includes('could not draw a still'),
+        );
+        expect(still.length, then).toBe(then === 'stay' ? 1 : 0);
         expect(screen.queryAllByText(failed, { exact: false }).length > 0, then).toBe(
           then === 'stay',
         );
@@ -545,6 +547,24 @@ describe('ScreeningTab', () => {
     await waitFor(() => expect(screen.getByRole('img', { name: /for frame 3.1$/ })).toBeTruthy());
     expect(screen.queryByRole('img', { name: /for frame 2.1$/ })).toBeNull();
   });
+
+  it('shows the still of the frame on the stage when the film stops, and none while it plays (D)', async () => {
+    const { made } = harness();
+    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    // The frame on the stage moves on; an earlier frame's still never stays beside its sketch.
+    expect(await screen.findByText('The still shows here when the film stops.')).toBeTruthy();
+    expect(screen.queryByRole('img', { name: /for frame/ })).toBeNull();
+    await screen.findByText('Frame 2.1', {}, { timeout: 10_000 });
+    const loads = () =>
+      made.find((m) => !m.hidden)!.stage.calls.filter((c) => c.method === 'load').length;
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    const before = loads();
+    expect(await screen.findByRole('img', { name: /for frame 2.1$/ })).toBeTruthy();
+    expect(screen.queryByText('The still shows here when the film stops.')).toBeNull();
+    // Taking it left the film where the learner paused it.
+    expect(loads()).toBe(before);
+  }, 20_000);
 
   it('pauses the film for an arrow, and follows the film again on Play', async () => {
     harness();

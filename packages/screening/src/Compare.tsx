@@ -35,6 +35,8 @@ function frameNumber(production: Production, frame: Frame): string {
 export type StillState =
   | { readonly kind: 'none' }
   | { readonly kind: 'drawing' }
+  /** The film is playing, and Compare follows it: the still comes when it stops. */
+  | { readonly kind: 'playing' }
   /** The scene isn't in the measured film, so nothing to show. */
   | { readonly kind: 'notPlayed' }
   | { readonly kind: 'ready'; readonly at: Micros; readonly image: FrameImage };
@@ -120,6 +122,9 @@ export function Compare(props: CompareProps) {
                 )}
                 {still.kind === 'drawing' && (
                   <span className="sr-side-note">{words.t('compare.drawing')}</span>
+                )}
+                {still.kind === 'playing' && (
+                  <span className="sr-side-note">{words.t('compare.playing')}</span>
                 )}
                 {still.kind === 'notPlayed' && (
                   <span className="sr-side-note">{words.t('compare.notPlayed')}</span>
