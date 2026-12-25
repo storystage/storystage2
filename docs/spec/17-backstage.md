@@ -207,7 +207,7 @@ The licence audit, `docs/legal/licence-audit.md` (workplan 3.1), lists every can
 2. **A credit line for every item, CC0 included,** so the About screen and film credits name every maker (WP11.4).
 3. **A source URL for every item,** pointing at the item's own page, with the date retrieved. The licence is checked item by item, never per pack.
 4. **Not shipped:**
-    - Weapons (the owner, 21 Nov 2026), but for the six in Alice's own gallery: the arrow, arrows, bow, quiver, spear and Thor's hammer (the owner's exception, 25 Dec 2026; 0096).
+    - Weapons (the owner, 21 Nov 2026), but for seven models, the owner's exceptions of 25 Dec 2026 (0102): Alice's arrow, arrows, bow, quiver, spear and Thor's hammer, and the Good Knight (`osa/Biped/good-knight`), who wears a sword and has a shield.
     - Of Alice's models: the cola bottle, which copies a well-known brand (`HELD_BACK`; section 3).
     - Anything drawn from The Sims 2's art (WP17.7). That includes 95 of the 435 models in Alice's own gallery and two Bamboo variants; Alice's jars mark them `SIMS2`.
     - Quaternius, whose licence forbids redistribution as an asset pack, unless Quaternius gives written permission (the owner is asking).
