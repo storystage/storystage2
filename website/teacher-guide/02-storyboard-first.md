@@ -37,6 +37,17 @@ Learners can search all of Backstage from the sketch library. If what they need 
 
 The first time a scene is opened on the Production stage, StoryStage offers to **set it up from the storyboard**: place the characters, props, scenery, backdrop and camera as the frames show. Learners can choose what to place, and move anything afterwards. It's one step, so **Undo** removes it all.
 
+## How long a scene lasts
+
+Learners give each frame a length, and a scene's **planned** length is its frames added up. Once the scene has been rehearsed to the end, StoryStage also shows how long its blocks really take: **Planned 3 s, now 7 s**.
+
+- **The plan is the learner's.** StoryStage never changes it by itself. A scene whose blocks take longer than planned isn't cut off.
+- **When the two differ,** learners decide which is right. They can change the blocks, change a frame's length (in the Storyboard or the Production stage), or press the button, such as **Plan 7 s**, to make the plan match.
+- **If "now" isn't showing,** something has changed since the scene was last measured, or it hasn't been rehearsed to the end. Choose **Rehearse** again. The automatic check and the Screening room measure it too.
+- **"Now 7 s+"** means that the scene then waits for the viewer, so it can last longer.
+
+**In class:** ask "Is the plan wrong, or the code?" before anyone presses the button. A pause that's too long is a bug. A line of speech that needs more time than they expected is a reason to change the plan.
+
 ## Imported Alice worlds
 
 A school can let learners code a world imported from Alice before it has a storyboard (the setting `storyboard.allowImportedWithoutStoryboard`). Every new production still starts with the Storyboard.
