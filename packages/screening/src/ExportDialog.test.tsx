@@ -8,12 +8,20 @@ import { ExportDialog, type ExportChoices, type ExportDialogProps } from './Expo
 
 const timeline = (waits = false): Timeline => ({
   scenes: [
-    { scene: sceneId('s1'), transition: null, start: 0, length: micros(30), waits: false },
+    {
+      scene: sceneId('s1'),
+      transition: null,
+      start: 0,
+      length: micros(30),
+      own: micros(30),
+      waits: false,
+    },
     {
       scene: sceneId('s2'),
       transition: { kind: 'cut', duration: 0 },
       start: micros(30),
       length: micros(30),
+      own: micros(30),
       waits,
     },
   ],

@@ -175,6 +175,38 @@ describe('ProductionPlayer', () => {
     expect(loads(actions)[0]).toMatchObject({ scene: 's2', transition: { kind: 'cut' } });
   });
 
+  describe('says when the scene’s own blocks are done (0097, 10.11)', () => {
+    it('once its script and what that began have ended, however long the scene then waits', () => {
+      const run = player(waiting());
+      run.start();
+      expect(run.ownEnd()).toBeNull();
+      run.runtime(commands(command(0, 3)));
+      expect(run.ownEnd()).toBeNull();
+      run.runtime(finished(2));
+      expect(run.ownEnd()).toBe(micros(3));
+      run.runtime(commands(command(10, 4)));
+      expect(run.ownEnd()).toBe(micros(3));
+    });
+
+    it('where a block changes the scene, if that comes first', () => {
+      const run = player();
+      run.start();
+      run.runtime(commands(command(0, 9)));
+      run.runtime(goTo('s3', 4));
+      expect(run.ownEnd()).toBe(micros(4));
+    });
+
+    it('afresh for each scene', () => {
+      const run = player();
+      run.start();
+      run.runtime(finished(2));
+      run.now(micros(3));
+      run.now(micros(30));
+      expect(run.current()).not.toBe('s1');
+      expect(run.ownEnd()).toBeNull();
+    });
+  });
+
   describe('in an export, a waiting scene goes on no longer than its length (rule 11; #1293)', () => {
     /** Starts scene 1, whose own blocks finish at `own`, and a timer's line every 2 s after it. */
     const ticking = (q: Production, own: number) => {

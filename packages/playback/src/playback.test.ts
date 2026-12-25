@@ -757,6 +757,48 @@ describe('measure', () => {
     expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's2', 's3']);
   });
 
+  it('says how long each scene’s own blocks take, without the wait for a viewer (0097, 10.11)', async () => {
+    const line = say('Click me.');
+    const film = withSceneOne([line], [listener('clickOnObject', [say('Ow.')])]);
+    const scenes = async (viewerWait: number) => {
+      await settle();
+      const production = film;
+      return (
+        await measure({ production, stage: new FakeStage(), port: runtime(), seed: 1, viewerWait })
+      ).scenes;
+    };
+    const [none, five] = [await scenes(0), await scenes(micros(5))];
+    expect(five[0]!.length).toBeGreaterThan(none[0]!.length);
+    expect(five.map((s) => s.own)).toEqual(none.map((s) => s.own));
+    // To the exact time, not the picture it was seen in.
+    for (const s of none) {
+      expect(s.own).toBeGreaterThan(0);
+      expect(s.own).toBeLessThanOrEqual(s.length);
+    }
+    expect(none[0]!.length - none[0]!.own).toBeLessThan(micros(0.05));
+  });
+
+  it('gives a scene that never finishes its own blocks its whole length', async () => {
+    const forever = withSceneOne([
+      {
+        id: id(),
+        kind: 'while',
+        condition: { id: id(), kind: 'boolean', value: true },
+        body: [say('Again.')],
+      } as Statement,
+    ]);
+    await settle();
+    const timeline = await measure({
+      production: forever,
+      stage: new FakeStage(),
+      port: runtime(),
+      seed: 1,
+      limit: micros(20),
+    });
+    expect(timeline.end).toEqual({ kind: 'cap' });
+    expect(timeline.scenes[0]!.own).toBe(timeline.scenes[0]!.length);
+  });
+
   it.each(['numberKeyPress', 'moveWithArrowKeys'])(
     'in Rehearse, a scene with %s waits for the viewer (S1, 0097)',
     async (event) => {

@@ -249,7 +249,50 @@ describe('Rehearsal', () => {
     // Still there once Stop has put the set-up back (S3's review of #714).
     expect(rehearsal.state.status).toBe('idle');
     expect(rehearsal.state.timing?.whole).toBe(true);
+    // How long its own line took, not the half minute it then waited (0097, 10.11).
+    const { played, length } = rehearsal.state.timing!;
+    expect(played?.scene.waits).toBe(true);
+    expect(played?.scene.own).toBe(Math.round(length * 1e6));
+    expect(played?.scene.own).toBeLessThan(5e6);
+    expect(played?.blocks).toContainEqual({ scene: 's1', node: line.id, at: 0 });
   });
+
+  it.each([0.5, 20])(
+    'gives no length for the scene’s own blocks once the viewer clicks during them (S4): %s s',
+    async (clickAt) => {
+      const p = withSceneOne([say(words('A long line for the penguin to say slowly.'))]);
+      const [first, ...rest] = p.program.types;
+      const goTo: Statement = {
+        id: id(),
+        kind: 'call',
+        target: { id: id(), kind: 'this' },
+        callee: { kind: 'story', name: 'goToScene' },
+        args: { scene: words('s3') },
+        details: {},
+      };
+      const click = {
+        id: id(),
+        kind: 'listener' as const,
+        event: 'clickOnScreen',
+        args: {},
+        details: {},
+        params: [],
+        body: [goTo],
+      };
+      const { rehearsal, frames, stage } = rehearse({
+        ...p,
+        program: { ...p.program, types: [{ ...first!, listeners: [click] }, ...rest] },
+      } as Production);
+      await rehearsal.start();
+      await frames(clickAt);
+      stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: clickAt * 1e6 });
+      await frames(5);
+      expect(rehearsal.state.status).toBe('ended');
+      // Half a second in, the click cut the line short: that isn't how long the scene is.
+      if (clickAt < 1) expect(rehearsal.state.timing?.played).toBeUndefined();
+      else expect(rehearsal.state.timing?.played?.scene.own).toBe(1e6);
+    },
+  );
 
   it('isn’t whole when it’s stopped', async () => {
     const p = withSceneOne([say(words('A long line for the penguin to say slowly.'))]);

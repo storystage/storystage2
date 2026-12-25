@@ -13,12 +13,13 @@ const S3 = sceneId('s3');
 
 const timeline = (over: Partial<Timeline> = {}): Timeline => ({
   scenes: [
-    { scene: S1, transition: null, start: 0, length: micros(20), waits: false },
+    { scene: S1, transition: null, start: 0, length: micros(20), own: micros(20), waits: false },
     {
       scene: S2,
       transition: { kind: 'cut', duration: 0 },
       start: micros(20),
       length: micros(30),
+      own: micros(30),
       waits: false,
     },
     {
@@ -26,6 +27,7 @@ const timeline = (over: Partial<Timeline> = {}): Timeline => ({
       transition: { kind: 'fadeToBlack', duration: micros(1) },
       start: micros(50),
       length: micros(22),
+      own: micros(22),
       waits: false,
     },
   ],

@@ -5,7 +5,7 @@
  * commands after it say what each one played (S3's `sound` command names its block).
  */
 import type { NodeId } from '@storystage/ast';
-import type { PlaybackEvent } from '@storystage/playback';
+import type { MeasuredBlock, MeasuredScene, PlaybackEvent } from '@storystage/playback';
 import { endsOnScreen, type Production, type SceneId } from '@storystage/production';
 import type { SceneSetup } from '@storystage/story-api';
 import type { SpeakLineAt } from '../speech/speakLines.ts';
@@ -31,6 +31,17 @@ export interface RunTiming {
   readonly length: number;
   /** In the order they started. */
   readonly sounds: readonly TimedSound[];
+  /**
+   * The scene for comparing with its plan (0097, workplan 10.11), as the automatic check's
+   * `onPlayed` gives it: `scene.own` is how long its own blocks took, without the wait for the
+   * viewer. `blocks` has each block's first start, which is all `ownSpans` needs. Not there until
+   * its own blocks are done, after an error, or if the viewer clicked or pressed a key before then
+   * in a scene that waits for one: that can cut the scene short or add to it.
+   */
+  readonly played?: {
+    readonly scene: MeasuredScene;
+    readonly blocks: readonly MeasuredBlock[];
+  };
 }
 
 /** A scene's last whole run, with the code and set-up it ran, to tell when they've changed. */
@@ -78,6 +89,7 @@ const seconds = (micros: number) => Math.round(micros / 1000) / 1000;
 /** Hears one run's events and keeps its timing. */
 export class TimingRecorder {
   private readonly scene: SceneId;
+  private readonly waits: boolean;
   /** The scene's speak lines, by block. */
   private readonly speakers: ReadonlyMap<NodeId, string>;
   /** Speak lines that started and haven't been matched to their caption yet. */
@@ -87,6 +99,12 @@ export class TimingRecorder {
   private end = 0;
   /** The latest block start, on the scene's clock. */
   private lastRan = 0;
+  /** When the scene's own blocks were done, on its clock. */
+  private own: number | null = null;
+  /** When the viewer first clicked or pressed a key in a scene that waits, on its clock. */
+  private touched = Infinity;
+  /** Each block's first start, on the scene's clock. */
+  private readonly firstRan = new Map<NodeId, number>();
   /** Where the scene changed to the next, if it did. */
   private cut: number | null = null;
   private whole = false;
@@ -95,8 +113,10 @@ export class TimingRecorder {
   private finished = false;
   private current: RunTiming = { whole: false, length: 0, sounds: [] };
 
-  constructor(scene: SceneId, lines: readonly SpeakLineAt[]) {
+  /** `waits`: the scene waits for the viewer (`waitsForViewer`). */
+  constructor(scene: SceneId, lines: readonly SpeakLineAt[], waits = false) {
     this.scene = scene;
+    this.waits = waits;
     this.speakers = new Map(lines.filter((l) => l.scene === scene).map((l) => [l.node, l.object]));
   }
 
@@ -129,6 +149,7 @@ export class TimingRecorder {
         if (event.scene !== this.scene) break;
         for (const b of event.blocks) {
           this.lastRan = Math.max(this.lastRan, b.at - this.sceneStart);
+          if (!this.firstRan.has(b.node)) this.firstRan.set(b.node, b.at - this.sceneStart);
           const object = this.speakers.get(b.node);
           if (object !== undefined)
             this.pending.push({ node: b.node, object, at: b.at - this.sceneStart });
@@ -172,6 +193,13 @@ export class TimingRecorder {
         this.finished = true;
         this.end = Math.max(this.end, event.at - this.sceneStart);
         break;
+      case 'own':
+        if (event.scene === this.scene) this.own = event.at - this.sceneStart;
+        break;
+      case 'viewer':
+        if (event.scene === this.scene && this.waits)
+          this.touched = Math.min(this.touched, event.at - this.sceneStart);
+        break;
       case 'error':
       case 'fault':
         this.failed = true;
@@ -191,10 +219,14 @@ export class TimingRecorder {
     }
     const cut = this.cut;
     const length = seconds(cut === null ? this.end : Math.min(this.end, cut));
+    const own = this.failed || this.own === null || this.touched <= this.own ? null : this.own;
     if (
       before.whole === this.whole &&
       before.length === length &&
-      before.sounds.length === this.sounds.length
+      before.sounds.length === this.sounds.length &&
+      (own === null
+        ? before.played === undefined
+        : before.played?.scene.own === own && before.played.blocks.length === this.firstRan.size)
     )
       return false;
     // Cut where the scene changed, as `measure` cuts captions there.
@@ -209,7 +241,27 @@ export class TimingRecorder {
                 ? { ...s, length: Math.round((seconds(cut) - s.start) * 1000) / 1000 }
                 : s,
             );
-    this.current = { whole: this.whole, length, sounds };
+    this.current = {
+      whole: this.whole,
+      length,
+      sounds,
+      ...(own === null ? {} : { played: this.playedAs(own) }),
+    };
     return true;
+  }
+
+  private playedAs(own: number): NonNullable<RunTiming['played']> {
+    const ran = this.cut === null ? this.end : Math.min(this.end, this.cut);
+    return {
+      scene: {
+        scene: this.scene,
+        transition: null,
+        start: 0,
+        length: Math.max(own, ran),
+        own,
+        waits: this.waits,
+      },
+      blocks: [...this.firstRan].map(([node, at]) => ({ scene: this.scene, node, at })),
+    };
   }
 }
