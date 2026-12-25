@@ -410,6 +410,9 @@ export const FORMAT_MIGRATIONS: FormatMigrations = {
   // 1.17.0 marks Story API 0.18.0's new value, `ModelPaint.original`, so an older build opens the
   // film to look at (spec 21 section 8). Nothing else changes.
   '1.16.0': { to: '1.17.0', manifest: (m) => m },
+  // 1.18.0 marks Story API 0.19.0's blocks, an animal's `walkTo`, `runTo`, `enterFrom` and
+  // `exitTo`, so an older build opens the film to look at (spec 21 section 8).
+  '1.17.0': { to: '1.18.0', manifest: (m) => m },
 };
 
 /** 1.15.0 to 1.16.0: `credits.names` becomes the first heading of `ownCredits`. */

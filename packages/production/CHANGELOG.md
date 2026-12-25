@@ -2,6 +2,13 @@
 
 The versions of the `.storystage` file (`formatVersion` in `manifest.json`), newest first. The promise behind them is in `docs/spec/03-production-format.md`, section 1.2. The program inside has its own versions: `packages/ast/CHANGELOG.md`.
 
+## 1.18.0
+
+25 December 2026, with Story API 0.19.0 (S6; spec 21 section 8). An older file opens, is migrated, and keeps its original.
+
+- **It marks 0.19.0's new blocks:** `walkTo`, `runTo`, `enterFrom` and `exitTo` for animals. A build before 1.18.0 doesn't know them, so it opens the film to look at, not to edit.
+- **Migrating** changes nothing but the version.
+
 ## 1.17.0
 
 24 December 2026, with Story API 0.18.0 (S6; spec 21 section 8). An older file opens, is migrated, and keeps its original.

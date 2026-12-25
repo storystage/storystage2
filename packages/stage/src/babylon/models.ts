@@ -265,7 +265,9 @@ export class ModelLibrary {
     const human = Body.of(jointPlaces);
     const gaits = human ? undefined : gaitsOf(view, cls, clips, joints);
     // Spread and folded wings, from its own clips (the owner's choice, 3 Dec).
-    const wings = cls === 'Flyer' ? wingsOf(view, clips, joints, meshes) : undefined;
+    // A dragon's too, to fly with (the owner's choice, 25 Dec).
+    const winged = cls === 'Flyer' || cls === 'Quadruped';
+    const wings = winged ? wingsOf(view, clips, joints, meshes) : undefined;
     // How low its arms can hang beside its body (owner's choice, 24 Nov).
     const hang = human ? armHang(meshes, joints, jointPlaces) : undefined;
     return {
@@ -384,7 +386,9 @@ export function wingsOf(
   // wing turns at its shoulder, from wherever its middle is at rest: the middle of the mesh its
   // bones move. Spread swings it out to its side and raises it (`SPREAD`); folded lowers a wing
   // held out and down at its side, or raised higher than a spread, to lie along the body (`FOLD`).
-  const coded = (want: 'spread' | 'folded') => {
+  // Flying in code beats the wings from a spread, which raised ones come down to: any higher and
+  // they'd pass through each other over its back.
+  const coded = (want: 'spread' | 'folded' | 'flying') => {
     const turns = new Map<JointName, Quat>();
     for (const side of ['left', 'right'] as const) {
       const joint = `${side}WingShoulder` as JointName;
@@ -431,7 +435,7 @@ export function wingsOf(
       let m = at(q);
       const flat = Math.hypot(m.x, m.z);
       if (flat < 1e-4) continue;
-      if (want === 'spread' && Math.abs(m.x) < Math.abs(m.z)) {
+      if (want !== 'folded' && Math.abs(m.x) < Math.abs(m.z)) {
         // A wing lying back along the body (a ladybird's wing cases) swings out about the model's
         // up axis first, to its side, where it can be seen from the front. One already out at
         // the side (a toy dragon's, held open like a fan) would only turn edge-on.
@@ -454,13 +458,15 @@ export function wingsOf(
       // seagull, bat and bee, the owner's choice of 4 Dec): one held about level (a butterfly's)
       // is folded as it is.
       if (want === 'folded' && now > FOLD.from && now <= SPREAD.rise) continue;
-      const by =
-        want === 'spread'
-          ? Math.min(Math.max(SPREAD.rise - now, 0), 0.25)
+      const up = want === 'spread' || (want === 'flying' && now < SPREAD.rise);
+      const by = up
+        ? Math.min(Math.max(SPREAD.rise - now, 0), 0.25)
+        : want === 'flying'
+          ? Math.min(now - SPREAD.rise, 0.25)
           : Math.min(Math.max(now - FOLD.rise, 0), FOLD.most);
       if (by > 1e-3) {
         const ways = [1, -1].map((s) => mul(axisTurns({ x: 0, y: 0, z: 1 }, s * by), q));
-        q = best(ways, (p) => (want === 'spread' ? p.y : -p.y));
+        q = best(ways, (p) => (up ? p.y : -p.y));
       }
       if (q === IDENTITY_Q) continue;
       turns.set(joint, own(q));
@@ -478,7 +484,14 @@ export function wingsOf(
   const spread = flown ?? coded('spread');
   const folded = closes(idle) ?? coded('folded');
   // Wings already raised past a spread at rest (GobKit's seagull) are spread as they are.
-  return spread || folded ? { spread: spread ?? atRest, folded: folded ?? atRest } : undefined;
+  const flying = fly ? null : coded('flying');
+  return spread || folded
+    ? {
+        spread: spread ?? atRest,
+        folded: folded ?? atRest,
+        ...(flying ? { flying } : {}),
+      }
+    : undefined;
 }
 
 /**

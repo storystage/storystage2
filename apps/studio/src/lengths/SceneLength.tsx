@@ -89,10 +89,12 @@ export function SceneLength({
   const { planned, now } = lengthsOf(lengths, p, scene);
   if (planned === null && now === null) return null;
   const n = sceneNumber(p, scene);
-  const plan =
-    now !== null && planned !== null && planned !== now.seconds && !readOnly
-      ? planToNow(p, scene, now)
-      : null;
+  // Planned longer, a scene that waits keeps the rest for its viewer in an exported film (rule 11).
+  const differs =
+    now !== null &&
+    planned !== null &&
+    (now.waits ? planned < now.seconds : planned !== now.seconds);
+  const plan = differs && !readOnly ? planToNow(p, scene, now) : null;
   const press = () => {
     if (!plan) return;
     // The button goes once the plan matches: the keyboard stays with the figures.
