@@ -1,3 +1,4 @@
+import { losesJoint, settleWeights } from '@storystage/backstage/skin';
 import { describe, expect, it } from 'vitest';
 import { WebIO } from '@gltf-transform/core';
 import { MANIFEST_VERSION, validateManifest } from '@storystage/backstage';
@@ -120,6 +121,17 @@ describe('importModel (spec 17, section 5)', () => {
     expect(r.item.credit).toBe('Pip, made by our class');
   });
 
+  it('leaves a skeleton alone when its weights are right: the same file, to the byte', async () => {
+    const io = new WebIO();
+    const glb = await glbFromMesh(figure());
+    const untouched = await io.writeBinary(await io.readBinary(glb.slice()));
+    const doc = await io.readBinary(glb.slice());
+    expect(doc.getRoot().listSkins()).toHaveLength(1);
+    expect(settleWeights(doc)).toBe(0);
+    expect(losesJoint(doc, 'biped')).toBe(false);
+    expect(await io.writeBinary(doc)).toEqual(untouched);
+  });
+
   it('says a character missing joints is prop only, naming what it lacks', async () => {
     const legless = figure();
     const doc = documentFromMesh(legless);
@@ -132,6 +144,19 @@ describe('importModel (spec 17, section 5)', () => {
       expect.stringMatching(
         /^Prop only: it can move and turn, but not walk or gesture\. Its skeleton has no /,
       ),
+    );
+  });
+
+  it('says an animal without the joints glides, as its blocks still walk it (Story API 0.19.0)', async () => {
+    const line = async (glb: Uint8Array) =>
+      (
+        await imported({ 'dog.glb': glb }, { ...person, class: 'Quadruped', name: 'Dog' })
+      ).report.lines.find((l) => l.startsWith('Prop only'));
+    expect(await line(await glbFromMesh(box([0, 0, 0], [0.5, 0.5, 1])))).toBe(
+      "Prop only: it has no skeleton, so it glides when it walks, and can't be posed.",
+    );
+    expect(await line(await glbFromMesh(figure()))).toMatch(
+      /^Prop only: it glides when it walks, and can't be posed\. Its skeleton has no /,
     );
   });
 
@@ -204,6 +229,15 @@ describe('importModel (spec 17, section 5)', () => {
     expect(r.report.textureMaxPx).toEqual({ before: 4096, after: 1024 });
     expect(r.report.lines).toContain('Pictures made smaller, from 4,096 to 1,024 pixels across.');
     expect(r.item.budget.textureMaxPx).toBe(1024);
+  });
+
+  it('keeps a small model’s height exactly, and says it to the centimetre', async () => {
+    const r = await imported(
+      { 'rail.glb': await glbFromMesh(box([0, 0, 0], [0.5, 0.0228, 0.5])) },
+      { ...prop, name: 'Rail' },
+    );
+    expect(r.item.defaultSize.height).toBe(0.0228);
+    expect(r.report.lines).toContain("It's 0.02 metres tall.");
   });
 
   it('flags a model that must stay in school', async () => {

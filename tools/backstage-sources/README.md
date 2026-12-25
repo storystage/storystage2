@@ -7,8 +7,10 @@ Builds a Backstage folder from its source lists. Not shipped.
 - **Spec:** `docs/spec/17-backstage.md`, section 3 (pipelines)
 
 ```
-node tools/backstage-sources/src/cli.ts <backstage folder>
+node tools/backstage-sources/src/cli.ts <backstage folder> [--only <source or ids>] [--all]
 ```
+
+**Changing a few models?** Name them, and only they are built, from whichever lists they're in: `--only kaykit/Prop/mug,osa/Biped/mr`. `--only kaykit` builds that whole list. Sketches are drawn only for what changed since the last build on this computer; `--all` draws every one ([tools/make-sketches](../make-sketches/README.md)). A model taken off a list leaves Backstage only when its whole list is built.
 
 The folder is normally the [storystage/backstage-assets](https://github.com/storystage/backstage-assets) repository, built by its **Build Backstage** workflow so nothing large is downloaded locally. For each item in `sources/*.json`, the tool:
 
@@ -31,10 +33,32 @@ blender -b --python-exit-code 1 --python tools/backstage-sources/blender/autorig
 ```
 
 - **What it does:** it finds the joints from the model's shape, as a person standing in a T-pose. It makes a skeleton with our joint names, binds the mesh with automatic weights, and renders the model at rest and posed.
+- **What `rigs.json` can say:** each model's `name` and `file`, and only where the finder needs help, its `landmarks` (`hips`, `shoulders`, `knees` and `hand` among them, as fractions), `turn`, `still`, `whole` and `rigid`. The top of the script explains each.
 - **What it writes:** `rig-report.json`, giving each joint found and how it was found.
 - **Using the result:** the item's source list fetches it as `generated: "autorig/<name>.glb"`.
 
 Spec 17, section 3, has the rules.
+
+### Animals (`blender/animals.py`) and another model's moves (`blender/moves.py`)
+
+The same workflow gives four-legged animals their joints, and then copies one animal's moves to another:
+
+```
+blender -b --python-exit-code 1 --python tools/backstage-sources/blender/animals.py -- \
+  <assets>/originals/autorig/animals.json <assets>/generated/autorig [names]
+blender -b --python-exit-code 1 --python tools/backstage-sources/blender/moves.py -- \
+  <assets>/originals/autorig/moves.json <assets>/generated/autorig [names]
+```
+
+Run `animals.py` first: `moves.py` adds clips to the files it writes. The top of each script explains what its list can say.
+
+## Skin under clothes (`src/hidden-skin.ts`)
+
+The build paints plain the parts of a MakeHuman person's skin picture that no triangle uses. It leaves a picture alone if that's done already. For people already built, run it over the files:
+
+```
+node tools/backstage-sources/src/hidden-skin-cli.ts <assets>/models/makehuman/Biped/*.glb
+```
 
 ## Characters made from parts (`src/kitbash.ts`)
 

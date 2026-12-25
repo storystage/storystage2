@@ -44,6 +44,7 @@ export function newProduction(appVersion = '0.0.0'): Production {
       createdWith: { app: 'StoryStage', version: appVersion },
       title: '',
       origin: 'storystage',
+      filmKind: 'linear',
       runningOrder: [],
       audio: [],
       models: [],

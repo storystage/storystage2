@@ -14,8 +14,11 @@ import {
   enumValues,
   findEntry,
   findEvent,
+  isBuilt,
+  isViewerEvent,
   isEnumName,
   type ApiClass,
+  type ApiEntry,
   type ParamDef,
 } from '@storystage/story-api';
 import { word } from '@storystage/story-api/editing';
@@ -70,7 +73,16 @@ export interface PlanWorld {
    * step's words are checked only as they're built.
    */
   readonly words?: { readonly forFrame: boolean; readonly learners: (words: string) => boolean };
+  /**
+   * Whether the film is interactive (decision 0097, section 2.6). A linear one offers no click or
+   * key event. Required, so a caller can't forget it and let clicks through.
+   */
+  readonly interactive: boolean;
 }
+
+/** Why a click or a key isn't offered in a linear film (decision 0097; spec 04, section 2.6). */
+export const LINEAR_FILM =
+  'This film is linear, so nothing in it waits for a click or a key. The learner can press "Make this film interactive" in the New menu, or choose Interactive under the Arc, in the Storyboard; don\'t change it yourself.';
 
 /**
  * The blocks whose `text` is words in the film, held to the script or the learner's own words
@@ -152,9 +164,11 @@ function whenProblem(
   step: PlanStep,
   stage: Stage,
   missing: (name: string) => string,
+  interactive: boolean,
 ): string | null {
   const event = LISTENER_EVENTS.includes(step.action) ? findEvent(step.action) : null;
   if (!event) return `There's no ${step.action} event.`;
+  if (!interactive && isViewerEvent(event.name)) return LINEAR_FILM;
   const detail = eventDetailProblem(step, event);
   if (detail) return detail;
   const { lists, needed } = eventObjects(event);
@@ -297,6 +311,19 @@ function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode)
   return toValue(value, input.storyType!, nowhere, () => code.scene.id).ok;
 }
 
+/**
+ * Why a block nothing runs yet isn't offered, or null (section 3.1): the editors leave it out
+ * (spec 02, `isBuilt`), so the Prompter doesn't build it either. Only the four questions to the
+ * viewer (get…FromUser, decision 0100) are unbuilt now. Once they're built (WP27.6), a linear film
+ * refuses them with `isViewerQuestion` and `LINEAR_FILM`, as it does a click.
+ */
+export function unbuilt(entry: ApiEntry): string | null {
+  if (isBuilt(entry)) return null;
+  return entry.runs === 'needs:ask'
+    ? "StoryStage can't ask the viewer a question during a film yet, so that block isn't offered. Ask the learner now, or, in an interactive film, use a click or a key."
+    : `StoryStage can't run ${entry.name} yet, so that block isn't offered.`;
+}
+
 /** The problem with a step that calls one of the learner's procedures (section 6.9). */
 function ownProblem(
   step: PlanStep,
@@ -378,6 +405,9 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       const entry = findEntry(cls, step.action);
       if (joint && (!entry || entry.kind !== 'procedure'))
         return `A joint can turn, but it can't ${step.action}. Turn it, or have the whole ${joint.object} do it.`;
+      // A question to the viewer isn't a step's block, but say why it isn't offered (3.1).
+      const notYet = entry ? unbuilt(entry) : null;
+      if (notYet) return notYet;
       if (!entry || entry.kind !== 'procedure') {
         const who = step.actor === 'this' ? 'scene' : step.actor;
         return `The ${who} has no ${step.action} block.`;
@@ -413,7 +443,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
         ? null
         : `A change step needs the value for ${propertyWords(step.action)}.`;
     case 'when':
-      return whenProblem(step, stage, missing);
+      return whenProblem(step, stage, missing, world.interactive);
     case 'stage':
       return world.scenes.has(step.action) ? null : `There's no scene ${step.action}.`;
     case 'repeat':

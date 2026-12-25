@@ -57,4 +57,26 @@ In this order:
 
 **Lessons that use an interactive block** must tell learners to switch to interactive first: the class films (S4), the study's task 4 (S5), and the teacher guide and the slides (D). None of Learn's films or tips uses one (S2 and S5, 25 Dec 2026). They change in the same release as the choice.
 
-**To check when 10.12 is built:** the exports to Unreal, Unity, Godot and MapMap, story trails and AR, and Deep Space, which may have viewers who can click or touch.
+**Corrected 25 Dec 2026:** the study's task 4 doesn't ask learners to switch. Its film starts interactive, so that it still measures only whether they can use an event (S5, agreed with S1; spec 14, section 6).
+
+### Films that leave StoryStage
+
+S2 checked the other exports on 25 Dec 2026, at S1's request. Only the video export is built, so none of them can go wrong yet. These rules are for whoever builds them. They follow from points 9 and 12.
+
+1. **No viewer:** MapMap, Pixera and Deep Space (videos), the AR pack (looping clips), and Unreal, Unity and Godot (scenes from the baker, 22.2).
+   - A linear film needs nothing special.
+   - An interactive film runs with no viewer, as in the video export (`viewerWait: VIEWER_WAIT`). Without that, a scene that waits for a click never ends.
+   - Its maker is told beforehand that clicks and keys aren't carried over. This matters most for Unreal, Unity and Godot, where people will expect them to work.
+2. **A real viewer:** Watch in AR (22.5), the StoryStage Player and trails (WP25), and classroom projection (23.5), where someone at the computer can click.
+   - In a linear film, taps, clicks and keys do nothing, and a question gets its empty answer. `Playback` (`packages/playback`) sees to that for anything that plays films through it. Anything that gives the runtime a program itself must give it `playedProgram(production)`, not `production.program` (spec 03 section 1.8).
+   - An interactive film waits for its viewer, so these never set `viewerWait`.
+
+**Two gaps to close when they're built:**
+
+- **A scene that waits only for a key can't go on where there's no keyboard,** as on most phones.
+- **Trails' "when this is tapped" and `ask question` (25.7) join the list of interactive blocks.**
+
+**Not decided:**
+
+- **"When the visitor arrives at this stop" (25.7).** S2 suggests leaving it off the list where all it does is start a stop's scene. Otherwise no trail could use a linear film. WP25 decides.
+- **Deep Space's floor tracking,** planned for later. A visitor walking isn't one of the interactive blocks, so it needs its own decision.

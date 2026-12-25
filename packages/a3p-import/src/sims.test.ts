@@ -2,9 +2,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { BackstageItem } from '@storystage/backstage';
 import { describe, expect, it } from 'vitest';
+import { ALICE_REPLACED } from '@storystage/backstage/alice-gallery';
 import { arg, color, make, n, resource, text } from './alice-testing.ts';
 import type { AliceNode } from './decode.ts';
-import { isSims2Model, SIMS2_MODELS, simsPerson, simsThing } from './sims.ts';
+import { isSwappedModel, SIMS2_MODELS, simsPerson, simsThing } from './sims.ts';
 import { SIMS_DRESSED, SIMS_PEOPLE, SIMS_THINGS, SWAP_MODELS } from './sims-swaps.ts';
 
 describe('the table', () => {
@@ -122,25 +123,30 @@ describe('simsPerson', () => {
     );
   });
 
-  it('never makes a child in costume a grown-up', () => {
-    // Alice writes the outfit before or after the rest, so the order can't matter.
-    const pirate = part('ChildFullBodyOutfitPirate', 'RED_STRIPE');
-    for (const [sex, tone, what, first] of [
-      ['FEMALE', 'DARK', 'girl', 'p02'],
-      ['FEMALE', 'LIGHT', 'girl', 'p10'],
-      ['MALE', 'DARK', 'boy', 'p09'],
-      ['MALE', 'LIGHT', 'boy', 'p05'],
-    ] as const) {
-      const who = [part('Gender', sex), part('BaseSkinTone', tone)];
-      for (const parts of [
-        [...who, pirate],
-        [pirate, ...who],
-      ]) {
-        const match = simsPerson(person('Child', ...parts))!;
-        expect(match.what).toBe(`${what} in pirate costume`);
-        expect(match.models[0]).toBe(`makehuman/Biped/${first}`);
+  it('gives a child in costume a child of the same sex and tone in it, never a grown-up', () => {
+    for (const [sex, tone, what, who] of [
+      ['FEMALE', 'DARK', 'girl', 'amara'],
+      ['FEMALE', 'LIGHT', 'girl', 'isla'],
+      ['MALE', 'DARK', 'boy', 'kofi'],
+      ['MALE', 'LIGHT', 'boy', 'rhys'],
+    ] as const)
+      for (const costume of ['Pirate', 'Astronaut']) {
+        const rest = [part('Gender', sex), part('BaseSkinTone', tone)];
+        const outfit = part(`ChildFullBodyOutfit${costume}`, 'RED_STRIPE');
+        // Alice writes the outfit before or after the rest, so the order can't matter.
+        for (const parts of [
+          [...rest, outfit],
+          [outfit, ...rest],
+        ])
+          expect(simsPerson(person('Child', ...parts))).toMatchObject({
+            what: `${what} ${costume.toLowerCase()}`,
+            models: [`storystage/Biped/${who}-${costume.toLowerCase()}`],
+          });
       }
-    }
+    // Any other age with no costume of its own keeps its age, in everyday clothes.
+    const teen = person('Teen', part('Gender', 'MALE'), part('TeenFullBodyOutfitPirate', 'RED'));
+    expect(simsPerson(teen)).toMatchObject({ what: 'teenage boy in pirate costume' });
+    expect(simsPerson(teen)!.models[0]).toMatch(/^makehuman/);
   });
 
   it('gives a grown-up astronaut or pirate one', () => {
@@ -167,13 +173,13 @@ describe('simsPerson', () => {
     expect(simsPerson(resource('prop', 'Chair'))).toBeNull();
     // A learner's own model, whose name ends as theirs do (S1's review of #1270).
     expect(simsPerson(person('Snow', part('Gender', 'MALE')))).toBeNull();
-    expect(isSims2Model({ name: 'SnowPerson', maker: '', folder: 'models/SnowPerson/' }, '')).toBe(
-      false,
-    );
+    expect(
+      isSwappedModel({ name: 'SnowPerson', maker: '', folder: 'models/SnowPerson/' }, ''),
+    ).toBe(false);
   });
 });
 
-describe('isSims2Model', () => {
+describe('isSwappedModel', () => {
   const model = (name: string, maker: string, folder = name) => ({
     name,
     maker,
@@ -189,12 +195,42 @@ describe('isSims2Model', () => {
     ['one by the name older Alice gave it', model('UFOProp', ''), 'DEFAULT'],
     ['the bamboo that wears its picture', model('Bamboo', 'Matt Kline'), 'THICKET_LIGHT_GREEN'],
   ])('is true for %s', (_what, m, look) => {
-    expect(isSims2Model(m, look)).toBe(true);
+    expect(isSwappedModel(m, look)).toBe(true);
   });
 
   it('is false for Alice’s own, other bamboo, and a learner’s own of the same name', () => {
-    expect(isSims2Model(model('Boulder', 'Laura Paoletti'), 'DEFAULT')).toBe(false);
-    expect(isSims2Model(model('Bamboo', 'Matt Kline'), 'CLUSTER1')).toBe(false);
-    expect(isSims2Model(model('Chair', 'Sam'), 'DEFAULT')).toBe(false);
+    expect(isSwappedModel(model('Boulder', 'Laura Paoletti'), 'DEFAULT')).toBe(false);
+    expect(isSwappedModel(model('Bamboo', 'Matt Kline'), 'CLUSTER1')).toBe(false);
+    expect(isSwappedModel(model('Chair', 'Sam'), 'DEFAULT')).toBe(false);
+  });
+});
+
+describe('Alice’s own that copy a real brand', () => {
+  const cola = (maker: string, name = 'ColaBottle', folder = name) => ({
+    name,
+    maker,
+    folder: `models/${folder}/`,
+  });
+
+  it('are in the table, and aren’t counted with The Sims 2’s', () => {
+    expect(simsThing('Prop/ColaBottle', 'DEFAULT')).toMatchObject({
+      what: 'cola bottle',
+      brand: true,
+    });
+    expect(simsThing('Prop/Sofa', 'DEFAULT')).not.toHaveProperty('brand');
+    expect(SIMS2_MODELS.has('Prop/ColaBottle')).toBe(false);
+  });
+
+  it('get the model S4’s list gives, which the build and the import of a file read too', () => {
+    for (const [key, model] of Object.entries(ALICE_REPLACED))
+      expect(simsThing(key, 'DEFAULT'), key).toMatchObject({ models: [model], brand: true });
+  });
+
+  it('are never unpacked, by their maker, no maker or their folder, but a learner’s own is', () => {
+    for (const m of [cola('Laura Paoletti'), cola(''), cola('', 'Zog', 'ColaBottle')])
+      expect(isSwappedModel(m, 'DEFAULT')).toBe(true);
+    expect(isSwappedModel(cola('Sam'), 'DEFAULT')).toBe(false);
+    expect(isSwappedModel(cola('Laura Paoletti', 'Boulder'), 'DEFAULT')).toBe(false);
+    expect(isSwappedModel(cola('EA', 'Sofa'), 'DEFAULT')).toBe(true);
   });
 });

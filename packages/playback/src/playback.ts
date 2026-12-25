@@ -11,6 +11,7 @@
 import type { NodeId } from '@storystage/ast';
 import {
   ProductionPlayer,
+  playedProgram,
   type PlayerAction,
   type Production,
   type SceneId,
@@ -494,7 +495,7 @@ export class Playback {
     port.post({
       type: 'load',
       protocol: RUNTIME_PROTOCOL,
-      program: production.program,
+      program: playedProgram(production),
       scene: action.setup,
       entry: action.entry,
       seed: action.seed,

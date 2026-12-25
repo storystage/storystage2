@@ -29,7 +29,18 @@ import type { Box } from './hull.ts';
 import type { Body, Hand } from './humanoid/body.ts';
 import type { HumanLibrary } from './humanoid/library.ts';
 import { overlay, sample, slerp, type HumanClip, type HumanPose } from './humanoid/pose.ts';
-import { add, axisTurns, conjugate, heading, mul, rotate, scale, sub, v } from './math.ts';
+import {
+  add,
+  axisTurns,
+  conjugate,
+  heading,
+  IDENTITY_Q,
+  mul,
+  rotate,
+  scale,
+  sub,
+  v,
+} from './math.ts';
 import type { Navigation } from './navigation.ts';
 
 const UP = v(0, 1, 0);
@@ -116,6 +127,26 @@ export const freshBody = (): BodyState => ({
   blink: 0,
 });
 
+/**
+ * How a bird that walks on the ground flies up in the air (the owner's choice, 25 Dec): with its
+ * own `fly`, or in code, its wings spread and beating and its legs trailing.
+ */
+export type Flight =
+  | { readonly own: Gait; readonly legLength: number }
+  | {
+      readonly own: null;
+      readonly legLength: number;
+      readonly gait: CodedGait;
+      /** Each wing joint's turn from rest with its wings spread (`Shape.wings`). */
+      readonly spread: ReadonlyMap<JointName, Quat>;
+    };
+
+/** A humanoid's own walk, read from its file, and its own run if it has one. */
+export interface OwnWalk {
+  readonly walk: HumanClip;
+  readonly run: HumanClip | null;
+}
+
 interface Pose {
   readonly position: Vec3;
   readonly rotation: Quat;
@@ -131,6 +162,10 @@ export interface World {
   gait(object: ObjectId, gait: GaitName): Gait | null;
   /** An animal's walk in code, if it has legs or wings but no walk clip of its own. */
   coded(object: ObjectId): CodedGait | null;
+  /** A humanoid's own walk, if it has one to use (its Backstage entry's `gait: 'own'`). */
+  ownWalk(object: ObjectId): OwnWalk | null;
+  /** How it flies when it walks up in the air, if it walks on the ground and has wings. */
+  flight(object: ObjectId): Flight | null;
   /** Whether it hops when it walks (its Backstage entry's `gait: 'hop'`). */
   hops(object: ObjectId): boolean;
   pose(state: unknown, object: ObjectId): Pose;
@@ -171,6 +206,8 @@ export type Action =
       hop: Hopper | null;
       /** Its height scale: a clip's own speed at scale 1 times this is the pace it keeps. */
       height: number;
+      /** Up in the air and flying in code: the timeline beats its wings (`Timeline.airborne`). */
+      flies: boolean;
       /**
        * An animal's walk in code, with no clip of its own, and how far a cycle of its steps goes
        * in the scene (null for wings alone, which beat by the clock).
@@ -281,6 +318,14 @@ const lerpPose = (a: Pose, b: Pose, p: number): Pose => ({
   position: add(a.position, scale(sub(b.position, a.position), p)),
   rotation: slerp(a.rotation, b.rotation, p),
 });
+
+/** A humanoid's clip: its own walk or run, or one from the shared library. */
+function humanClip(world: World, object: ObjectId, clip: string): HumanClip | undefined {
+  const own = world.ownWalk(object);
+  if (own?.walk.name === clip) return own.walk;
+  if (own?.run?.name === clip) return own.run;
+  return world.library?.get(clip);
+}
 
 /** A clip's length in seconds, from the shared library. */
 function lengthOf(world: World, clip: string): number {
@@ -417,12 +462,13 @@ function speeds(
       ? floored(walkSpeed, run.speed * height, run.speed * height)
       : floored(walkSpeed, walkSpeed * (PLAIN_RUN / PLAIN_WALK), walkSpeed);
   }
-  const walk = world.library?.get(clips.walk)?.speed;
-  const run = world.library?.get(clips.run)?.speed;
+  const walk = humanClip(world, object, clips.walk)?.speed;
+  const run = humanClip(world, object, clips.run)?.speed;
   if (!body || !walk || !run) return { walkSpeed: PLAIN_WALK, runSpeed: PLAIN_RUN };
   const h = body.hipsHeight * height;
-  void object;
-  return { walkSpeed: walk * h, runSpeed: run * h };
+  // A walk of its own could outpace the shared run, and a run must be the faster.
+  const own = clips.walk === world.ownWalk(object)?.walk.name;
+  return { walkSpeed: walk * h, runSpeed: (own ? Math.max(run, walk * 1.2) : run) * h };
 }
 
 function walkAction(
@@ -438,7 +484,12 @@ function walkAction(
 ): Action {
   const body = world.body(object);
   // Only a person has the shared library's ways of going; anything else goes as it usually does.
-  const how = body ? WAYS[way] : WAYS.usual;
+  const own = body && way === 'usual' ? world.ownWalk(object) : null;
+  const how = own
+    ? { ...WAYS.usual, walk: own.walk.name, run: own.run?.name ?? WAYS.usual.run }
+    : body
+      ? WAYS[way]
+      : WAYS.usual;
   const along = [0];
   const yaws: number[] = [];
   for (let i = 1; i < points.length; i++) {
@@ -450,12 +501,17 @@ function walkAction(
   const end = points[points.length - 1]!;
   const endYaw = face ? Math.atan2(face.x - end.x, face.z - end.z) / (2 * Math.PI) : null;
   const height = world.scale(state as ReadonlyMap<ObjectId, { scale: Vec3 }>, object).y;
+  // Higher above the ground than its legs are long, a bird flies there instead of walking.
+  const wings = body || world.hops(object) ? null : world.flight(object);
+  const flight =
+    wings && here.position.y - world.ground() > wings.legLength * height ? wings : null;
   const ownWalk = body ? null : world.gait(object, 'walk');
   const coded = body || ownWalk ? null : world.coded(object);
   const stride = (gait: 'walk' | 'run') => {
     const s = coded && codedStride(coded, gait);
     return s ? s * height : null;
   };
+  const pace = speeds(world, object, body, height, how);
   return {
     kind: 'walk',
     points,
@@ -479,7 +535,8 @@ function walkAction(
         }
       : null,
     height,
-    ...speeds(world, object, body, height, how),
+    flies: flight?.own === null,
+    ...(flight ? flying(flight, pace) : pace),
   };
 }
 
@@ -726,6 +783,16 @@ function postureAction(
   }
 }
 
+/**
+ * A walk that's flown: with the bird's own `fly` if it has one, and at least as fast as anything
+ * with wings and no legs goes.
+ */
+const flying = (flight: Flight, pace: { walkSpeed: number; runSpeed: number }) => ({
+  own: flight.own ? { walk: flight.own, run: null } : null,
+  walkSpeed: Math.max(PLAIN_WALK, pace.walkSpeed),
+  runSpeed: Math.max(PLAIN_RUN, pace.runSpeed),
+});
+
 /** How long an action takes at its own pace, in seconds. */
 export function naturalLength(a: Action): number {
   switch (a.kind) {
@@ -870,6 +937,7 @@ export function applyAction(
             ? Math.min(1, Math.max(0, (speed - a.walkSpeed) / (a.runSpeed - a.walkSpeed)))
             : 0;
         const moving = Math.min(1, speed / (0.3 * a.walkSpeed));
+        if (a.flies) return;
         if (a.hop) {
           hopAt(s, a.hop, d, a.total, run, moving);
           return;
@@ -1035,6 +1103,8 @@ export interface Shown {
   readonly own: readonly { name: string; time: number; weight: number }[];
   /** An animal's walk in code: each joint's turn, in the model's own axes, on top of its pose. */
   readonly turns: ReadonlyMap<JointName, Quat> | null;
+  /** Its joints' own turns, in place of its state's, while a bird's wings are spread to fly. */
+  readonly joints: ReadonlyMap<JointName, Quat> | null;
   readonly face: { expression: string; amount: number } | null;
   readonly fading: { expression: string; amount: number } | null;
   readonly blink: number;
@@ -1139,7 +1209,7 @@ export function bodyPose(
   world: World,
   state: unknown,
   object: ObjectId,
-  s: { body: BodyState | null; scale: Vec3 },
+  s: { body: BodyState | null; scale: Vec3; joints: ReadonlyMap<JointName, Quat> },
   t: Micros,
 ): Shown {
   const b = s.body ?? freshBody();
@@ -1155,12 +1225,23 @@ export function bodyPose(
     if (idle && busy < 1) own.unshift({ name: idle.clip, time: t / SECOND, weight: 1 - busy });
   }
   if (!shape || !library) {
-    const coded = shape ? null : world.coded(object);
+    const flight = shape ? null : world.flight(object);
+    const coded = shape
+      ? null
+      : (world.coded(object) ?? (flight?.own === null ? flight.gait : null));
     const steps: CodedLayer[] = b.layers.flatMap((l) =>
-      l.coded ? [{ moving: l.clip as 'walk' | 'run', cycles: l.time, weight: l.weight }] : [],
+      l.coded ? [{ moving: l.clip as CodedLayer['moving'], cycles: l.time, weight: l.weight }] : [],
     );
     const turns = coded && steps.length > 0 ? codedTurns(coded, steps) : null;
-    return { human: null, own, turns, face: b.face, fading: b.fading, blink: b.blink };
+    // Its wings open from however they're held, and close to it again.
+    const open = steps.find((l) => l.moving === 'fly')?.weight ?? 0;
+    let joints: Map<JointName, Quat> | null = null;
+    if (flight?.own === null && open > 0) {
+      joints = new Map(s.joints);
+      for (const [joint, turn] of flight.spread)
+        joints.set(joint, slerp(joints.get(joint) ?? IDENTITY_Q, turn, open));
+    }
+    return { human: null, own, turns, joints, face: b.face, fading: b.fading, blink: b.blink };
   }
   // KayKit's arms, held out for its wide characters, hang as low as this body has room for.
   const posed = (clip: HumanClip, time: number, loop: boolean) => {
@@ -1182,7 +1263,7 @@ export function bodyPose(
   }
   for (const layer of b.layers) {
     if (layer.own || layer.coded) continue;
-    const clip = library.get(layer.clip);
+    const clip = humanClip(world, object, layer.clip);
     if (clip) pose = overlay(pose, posed(clip, layer.time, clip.loop), layer.weight, layer.whole);
   }
   // A jump leaves the ground: while one plays, its hips go as the clip has them.
@@ -1226,5 +1307,13 @@ export function bodyPose(
     (b.face?.expression === 'surprised' ? b.face.amount : 0) +
     (b.fading?.expression === 'surprised' ? b.fading.amount : 0);
   if (surprise > 0) pose = shape.tipBack(pose, SURPRISE_LIFT * Math.min(1, surprise));
-  return { human: pose, own, turns: null, face: b.face, fading: b.fading, blink: b.blink };
+  return {
+    human: pose,
+    own,
+    turns: null,
+    joints: null,
+    face: b.face,
+    fading: b.fading,
+    blink: b.blink,
+  };
 }

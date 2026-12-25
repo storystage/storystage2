@@ -82,8 +82,8 @@ describe('planTestPacks', () => {
       'Biped/Alice': '01-bipeds',
       'Prop/Chair': '05-props-1',
       'Prop/Treasure': '05-props-1',
+      'Prop/Spear': '05-props-1',
       'Prop/Bush': '06-set-1',
-      'Prop/Spear': 'held-back-weapons',
     });
   });
 

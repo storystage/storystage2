@@ -13,7 +13,8 @@ import {
 import {
   ProductionSession,
   checkReferences,
-  exampleProduction,
+  exampleProduction as exampleFilm,
+  withFilmKind,
   sceneId,
   type Production,
 } from '@storystage/production';
@@ -28,6 +29,10 @@ import { testReply } from './testing.ts';
 import { TOOL_NAMES, type ToolName } from './tool-names.ts';
 import { TOOLS, type ToolOutcome } from './tools.ts';
 import { scriptedTransport, type Json, type JsonObject, type PrompterEvent } from './transport.ts';
+
+// These tests build clicks and keys, so their film is interactive, as an older film opens
+// (decision 0097). A new film is linear: the linear tests are in runner.test.ts.
+const exampleProduction = (): Production => withFilmKind(exampleFilm(), 'interactive');
 
 // ---- A film with the learner's own procedures and moves ----------------------------------------
 

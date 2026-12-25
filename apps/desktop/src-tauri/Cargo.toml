@@ -8,7 +8,7 @@ rust-version = "1.80"
 publish = false
 
 [workspace]
-members = ["classes", "gate", "policy", "plugins/files-export", "plugins/managed-config", "plugins/secure-key", "speech", "transport"]
+members = ["classes", "gate", "policy", "plugins/files-export", "plugins/managed-config", "plugins/secure-key", "speech", "transport", "updates"]
 
 [lib]
 # The mobile targets load the app as a library.
@@ -79,6 +79,8 @@ tauri-plugin-secure-key = { path = "plugins/secure-key" }
 tauri-plugin-dialog = "2"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Fetches an update to disk, not into memory as the plugin does (spec 05 section 4.1).
+storystage-updates = { path = "updates" }
 tauri-plugin-updater = "2"
 
 [profile.release]

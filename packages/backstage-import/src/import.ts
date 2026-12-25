@@ -33,6 +33,7 @@ import {
   jointsOf,
   mapSkeleton,
   mayDistribute,
+  shownHeight,
   skeletonOf,
   validateManifest,
   vrmBoneTable,
@@ -46,6 +47,7 @@ import {
   type ReduceReport,
   type TextureEncoder,
 } from '@storystage/backstage/optimize';
+import { aliceJoints, losesJoint, settleWeights } from '@storystage/backstage/skin';
 import {
   makeItemSketches,
   meshFromDocument,
@@ -186,7 +188,11 @@ function faceFront(doc: Document): void {
   scene.addChild(turn);
 }
 
-/** Height in metres at scale 1: the model's extent along Y, as the shipped build measures it. */
+/**
+ * Height in metres at scale 1: the model's extent along Y, to the thousandth of a millimetre, as the
+ * shipped build gives an Alice model's. An Alice world's import sizes its objects by it: to the
+ * centimetre, a model 2.28 cm high came in 14% too big. People read it as `shownHeight` says.
+ */
 function heightOf(positions: Float32Array): number {
   let lo = Infinity;
   let hi = -Infinity;
@@ -194,7 +200,7 @@ function heightOf(positions: Float32Array): number {
     lo = Math.min(lo, positions[i]!);
     hi = Math.max(hi, positions[i]!);
   }
-  return hi > lo ? Math.max(0.01, Math.round((hi - lo) * 100) / 100) : 1;
+  return hi > lo ? Math.max(1e-6, Math.round((hi - lo) * 1e6) / 1e6) : 1;
 }
 
 /** Every accessor's data, checked to be whole: a count the JSON claims falsely is caught here. */
@@ -361,6 +367,10 @@ export async function buildModel(
       message: `This model has too many triangles to import: more than ${thousands(IMPORT_CEILINGS.triangles)}. Try a simpler version of it.`,
     });
 
+  // A skeleton is mended before anything is dropped (`@storystage/backstage/skin`).
+  const skeleton = skeletonOf(details.class);
+  if (!vrm) settleWeights(doc);
+
   // Step 3: reduce it to its section's budget.
   const budget = ITEM_BUDGETS[details.section];
   const now = { triangles: countTriangles(doc), textureMaxPx: largestTexture(doc) };
@@ -373,7 +383,10 @@ export async function buildModel(
     reduced = { before: now, after: now, simplified: false, fits: true };
   else
     try {
-      reduced = await reduceModel(doc, budget, { encodeTexture: tools.encodeTexture });
+      reduced = await reduceModel(doc, budget, {
+        encodeTexture: tools.encodeTexture,
+        keepLeaves: skeleton !== null && losesJoint(doc, skeleton),
+      });
     } catch {
       return fail(DAMAGED);
     }
@@ -395,8 +408,8 @@ export async function buildModel(
   }
   if (mesh.positions.length === 0)
     return fail({ code: 'damaged', message: 'This file has no shapes in it to import.' });
-  const skeleton = skeletonOf(details.class);
-  const boneNames = (mesh.joints ?? []).map((i) => mesh.nodes![i]!.name);
+  const skinned = (mesh.joints ?? []).map((i) => mesh.nodes![i]!.name);
+  const boneNames = skeleton ? [...skinned, ...aliceJoints(doc, skinned, skeleton)] : skinned;
   const mapping = skeleton && boneNames.length > 0 ? mapSkeleton(boneNames, skeleton) : null;
   const joints: BackstageItem['joints'] =
     mapping && mapping.status === 'mapped' ? (mapping.joints as JointName[]) : 'prop-only';
@@ -469,14 +482,20 @@ export async function buildModel(
       lines.push(
         `Skeleton mapped: ${Math.min(found, of)} of ${of} joints, so it can walk and gesture.`,
       );
-    else
+    else {
+      // An animal has blocks to walk with whether or not it has joints: without, it glides.
+      const without =
+        skeleton === 'biped'
+          ? 'it can move and turn, but not walk or gesture'
+          : "it glides when it walks, and can't be posed";
       lines.push(
         mapping
-          ? `Prop only: it can move and turn, but not walk or gesture. Its skeleton has no ${missingWords(skeleton, mapping.missingRequired)}.`
-          : 'Prop only: it has no skeleton, so it can move and turn, but not walk or gesture.',
+          ? `Prop only: ${without}. Its skeleton has no ${missingWords(skeleton, mapping.missingRequired)}.`
+          : `Prop only: it has no skeleton, so ${without}.`,
       );
+    }
   }
-  const height = item.defaultSize.height;
+  const height = shownHeight(item);
   lines.push(`It's ${height} ${height === 1 ? 'metre' : 'metres'} tall.`);
   if (leftOut.length > 0) lines.push(`Left out of the file: ${leftOut.join(', ')}.`);
   lines.push(`Credit: "${item.credit}".`);

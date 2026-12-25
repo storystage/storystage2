@@ -174,6 +174,34 @@ const BUBBLE = [
 const wings = (name: string): Procedure =>
   proc('Flyer', name, [], { details: TIMED, runs: 'command:pose', unreal: 'Play Montage' });
 
+/** Walking and running to something, for a class of character (4.5). */
+const gettingAbout = (on: ApiClass, details: readonly string[] = []): readonly Procedure[] =>
+  ['walkTo', 'runTo'].map((name) =>
+    proc(on, name, [target], {
+      task: '4.5',
+      details,
+      runs: 'command:walk',
+      bml: 'locomotion',
+      unreal: 'AI MoveTo with a navigation mesh',
+    }),
+  );
+
+/** Coming into the picture and leaving it, for a class of character (4.5). */
+const comingAndGoing = (on: ApiClass, details: readonly string[] = []): readonly Procedure[] => [
+  proc(on, 'enterFrom', [param('edge', 'SceneEdge')], {
+    task: '4.5',
+    details,
+    runs: 'command:enter',
+    unreal: 'Spawn Actor',
+  }),
+  proc(on, 'exitTo', [param('edge', 'SceneEdge')], {
+    task: '4.5',
+    details,
+    runs: 'command:walk',
+    unreal: 'Destroy Actor',
+  }),
+];
+
 /** Alice's blocks and StoryStage's new ones (4.4–4.6, 4.10), most general class first. */
 export const ENTRIES: readonly ApiEntry[] = [
   // Thing
@@ -483,20 +511,7 @@ export const ENTRIES: readonly ApiEntry[] = [
   }),
 
   // Biped: character actions (4.5) and faces (4.6)
-  proc('Biped', 'walkTo', [target], {
-    task: '4.5',
-    details: ['way'],
-    runs: 'command:walk',
-    bml: 'locomotion',
-    unreal: 'AI MoveTo with a navigation mesh',
-  }),
-  proc('Biped', 'runTo', [target], {
-    task: '4.5',
-    details: ['way'],
-    runs: 'command:walk',
-    bml: 'locomotion',
-    unreal: 'AI MoveTo with a navigation mesh',
-  }),
+  ...gettingAbout('Biped', ['way']),
   proc('Biped', 'sitOn', [target], {
     task: '4.5',
     runs: 'command:posture',
@@ -542,18 +557,7 @@ export const ENTRIES: readonly ApiEntry[] = [
     runs: 'command:putDown',
     unreal: 'Detach From Actor',
   }),
-  proc('Biped', 'enterFrom', [param('edge', 'SceneEdge')], {
-    task: '4.5',
-    details: ['way'],
-    runs: 'command:enter',
-    unreal: 'Spawn Actor',
-  }),
-  proc('Biped', 'exitTo', [param('edge', 'SceneEdge')], {
-    task: '4.5',
-    details: ['way'],
-    runs: 'command:walk',
-    unreal: 'Destroy Actor',
-  }),
+  ...comingAndGoing('Biped', ['way']),
   proc('Biped', 'doMove', [param('move', 'BodyMove')], {
     task: '4.6',
     details: ['keepGoingFor'],
@@ -578,6 +582,13 @@ export const ENTRIES: readonly ApiEntry[] = [
     bml: 'gaze',
     unreal: 'Look At in Control Rig or an Animation Blueprint',
   }),
+
+  // The animals (the owner, 25 Dec 2026): each goes its own way (spec 02, section 7, rule 2). No
+  // `way`: sneaking, crawling and the rest are clips for a person's body.
+  ...(['Quadruped', 'Flyer', 'Swimmer', 'Slitherer'] as const).flatMap((on) => [
+    ...gettingAbout(on),
+    ...comingAndGoing(on),
+  ]),
 ];
 
 /**

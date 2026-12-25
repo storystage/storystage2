@@ -16,6 +16,7 @@ import { NEW_ART, refuseOldArt, repaint } from './repaint.ts';
 import { settleSeeThrough } from './see-through.ts';
 import { turnGlb } from './turn.ts';
 import { planShipped } from './shipped.ts';
+import { TAKEN_OFF, takeOff } from './take-off.ts';
 
 const [from, to] = process.argv.slice(2);
 if (!from || !to) {
@@ -45,14 +46,17 @@ await writeFile(
   `${JSON.stringify({ source: 'alice', items }, null, 2)}\n`,
 );
 // The looks with new artwork (`repaint.ts`), whose pictures are in the Backstage repository.
-const art = new Map(
-  items.map((i) => [i.fetch.generated, NEW_ART[`${i.alice.key}/${i.alice.variant}`]]),
-);
+const byLook = <T>(changes: Readonly<Record<string, T>>) =>
+  new Map(items.map((i) => [i.fetch.generated, changes[`${i.alice.key}/${i.alice.variant}`]]));
+const art = byLook(NEW_ART);
+const parts = byLook(TAKEN_OFF);
 const turns = new Map(items.map((i) => [i.fetch.generated, i.alice.turn]));
 for (const [generated, file] of files) {
   const path = join(to, 'generated', generated);
   await mkdir(dirname(path), { recursive: true });
-  const glb = await readFile(join(from, file));
+  const whole = await readFile(join(from, file));
+  const part = parts.get(generated);
+  const glb = part ? await takeOff(whole, part) : whole;
   const picture = art.get(generated);
   const painted = picture
     ? await repaint(glb, await readFile(join(to, 'originals/alice', picture)))

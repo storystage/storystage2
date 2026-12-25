@@ -46,7 +46,7 @@ import '@storystage/screening/styles.css';
 import { LiveSounds } from '@storystage/sound';
 import { Button, NeutralNote } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { FrameId, Production, SceneId } from '@storystage/production';
+import { playedProgram, type FrameId, type Production, type SceneId } from '@storystage/production';
 import { frameDrawer } from '../storyboard/FramePicture.tsx';
 import { useCheckRun } from '../check/useCheckRun.ts';
 import type { OnPlayed } from '../lengths/sceneLengths.ts';
@@ -133,6 +133,8 @@ const NOT_YET: ScreeningState = {
   timeline: null,
   time: 0,
   playing: false,
+  showing: null,
+  waiting: false,
   error: null,
   captions: [],
 };
@@ -148,10 +150,14 @@ function measuredSounds(
   files: SoundSource,
 ): LiveSounds {
   const lengths = new Map(timeline.scenes.map((s) => [s.scene, s.length / 1_000_000]));
+  const waits = new Set(timeline.scenes.filter((s) => s.waits).map((s) => s.scene));
   return new LiveSounds({
     out,
     production: p,
     lengthOf: (scene) => lengths.get(scene) ?? 0,
+    // A film that waits for the viewer plays live, so its music fades out by this; a scene that
+    // waits has no length to fade by.
+    runLength: (scene) => (waits.has(scene) ? null : (lengths.get(scene) ?? null)),
     bytes: (sound) => {
       const clip = p.manifest.sounds?.find((c) => c.id === sound);
       return clip ? files.bytes(clip) : (files.shelf?.(sound) ?? null);
@@ -236,13 +242,15 @@ export function ScreeningTab(props: ScreeningTabProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The parts of the film that change what plays: the program, the scenes' set-ups, the running
-  // order, and the script (the captions). A retake note or a storyboard frame doesn't, so typing
-  // a note never measures the film again.
+  // The parts of the film that change what plays: the program as the film plays it (a linear one
+  // without its clicks and keys), the scenes' set-ups, the running order, and the script (the
+  // captions). A retake note or a storyboard frame doesn't, so typing a note never measures the
+  // film again.
+  const played = playedProgram(production);
   const playable = useMemo(
     () => production,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [production.program, production.scenes, production.manifest.runningOrder, production.script],
+    [played, production.scenes, production.manifest.runningOrder, production.script],
   );
 
   // The film's sound files: its imported ones (the App's), and the shelf's, read when played.
@@ -337,7 +345,11 @@ export function ScreeningTab(props: ScreeningTabProps) {
   const drawFrame = useMemo(() => frameDrawer(production), [production]);
   const shownFrame =
     (chosen && production.frames.some((f) => f.id === chosen) ? chosen : null) ??
-    (state.timeline ? currentFrame(production, state.timeline, state.time)?.id : null) ??
+    (state.showing
+      ? state.showing.frame?.id
+      : state.timeline
+        ? currentFrame(production, state.timeline, state.time)?.id
+        : null) ??
     framesInOrder(production)[0]?.id ??
     null;
   // The frame whose still was asked for last: a slower answer for an earlier frame is dropped,
@@ -536,6 +548,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
           timeline={state.timeline}
           time={state.time}
           playing={state.playing}
+          showing={state.showing}
+          waiting={state.waiting}
           onPlayPause={() => {
             const player = slot.get();
             if (state.playing) player?.pause();

@@ -9,6 +9,7 @@ import type { TextureEncoder } from '@storystage/backstage/optimize';
 import type { ImageDecoder, Picture } from '@storystage/sketches';
 import type { PicturePacker } from './vrm-textures.ts';
 import type { Painter } from './cover.ts';
+import type { PictureCoder } from './hidden-skin.ts';
 
 /** Always WebP, so it gives the bytes alone. */
 export const sharpEncoder = (async (
@@ -31,6 +32,19 @@ export const sharpDecoder: ImageDecoder = async (bytes) => {
     .raw()
     .toBuffer({ resolveWithObject: true });
   return { width: info.width, height: info.height, data: new Uint8Array(data) };
+};
+
+/** Opens a picture and saves it as WebP, near enough to the original to be saved again after it. */
+export const sharpPictureCoder: PictureCoder = {
+  decode: (image) => sharpDecoder(image, ''),
+  encode: async ({ width, height, data }) => ({
+    image: new Uint8Array(
+      await sharp(Buffer.from(data), { raw: { width, height, channels: 4 } })
+        .webp({ quality: 92, alphaQuality: 100 })
+        .toBuffer(),
+    ),
+    mimeType: 'image/webp',
+  }),
 };
 
 /** A thumbnail as WebP, keeping its clear background. */

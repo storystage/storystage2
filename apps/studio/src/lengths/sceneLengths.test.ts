@@ -1,4 +1,10 @@
-import { exampleProduction, type FrameId, type Production } from '@storystage/production';
+import { nodeId, type ListenerDecl } from '@storystage/ast';
+import {
+  exampleProduction,
+  withFilmKind,
+  type FrameId,
+  type Production,
+} from '@storystage/production';
 import { micros } from '@storystage/story-api';
 import type { MeasuredBlock, MeasuredScene } from '@storystage/playback';
 import { describe, expect, it } from 'vitest';
@@ -80,6 +86,30 @@ describe('planned and now', () => {
     expect(lengthsOf(kept, { ...p, program: { ...p.program } }, scene).now).toBeNull();
     const scenes = p.scenes.map((s) => (s.id === scene ? { ...s, setup: { ...s.setup } } : s));
     expect(lengthsOf(kept, { ...p, scenes }, scene).now).toBeNull();
+  });
+
+  it('forgets now when linear or interactive changes what plays, and only then', () => {
+    const click: ListenerDecl = {
+      id: nodeId('lengthcl'),
+      kind: 'listener',
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    const plain = film([[3, false]]);
+    const [first, ...rest] = plain.program.types;
+    const types = [{ ...first!, listeners: [click] }, ...rest];
+    const clicked = { ...plain, program: { ...plain.program, types } };
+    const nowAfter = (p: Production) => {
+      const was = withFilmKind(p, 'interactive');
+      const kept = withLength(NO_LENGTHS, { film: was, scene: played(7, true), blocks: starts(0) });
+      expect(lengthsOf(kept, was, scene).now).not.toBeNull();
+      return lengthsOf(kept, withFilmKind(was, 'linear'), scene).now;
+    };
+    expect(nowAfter(clicked)).toBeNull();
+    expect(nowAfter(plain)).not.toBeNull();
   });
 });
 

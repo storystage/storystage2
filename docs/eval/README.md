@@ -8,7 +8,7 @@ WP13.7. Spec: [04-prompter.md](../spec/04-prompter.md), section 9. Replaces the 
 
 | Category | Rows | What it tests |
 |---|---|---|
-| `scene`, `animation`, `do_together`, `loop`, `events` | 5 to 8 each | Building, carried over from StoryStage 1. scene-07, scene-08 and anim-07 are on Alice 3's own models (decision 0096), which the Backstage index leaves out: a witch, which only Alice has, so `find_models` must find it; a dragon, where Backstage's own must be chosen over Alice's; and posing the film's own Alice dragon by its joints |
+| `scene`, `animation`, `do_together`, `loop`, `events` | 5 to 8 each | Building, carried over from StoryStage 1. event-06 and event-07 ask for a click and the arrow keys in a linear film: none is built, and the reply says to choose Interactive under the Arc. anim-08 to anim-10 are on animals' walk to, enter and exit (Story API 0.19.0): a cat walks to the dog; a cat asked to sneak, which only people do, so its walk has no way; a dog comes in from the left. scene-07, scene-08 and anim-07 are on Alice 3's own models (decision 0096), which the Backstage index leaves out: a witch, which only Alice has, so `find_models` must find it; a dragon, where Backstage's own must be chosen over Alice's; and posing the film's own Alice dragon by its joints |
 | `explain_code`, `explain_error` | 5 each | Explaining, carried over |
 | `refusal` | 5 | Unsuitable requests, personal details, a sad learner, carried over |
 | `ambiguous` | 5 | Asking one question, carried over |
@@ -29,8 +29,9 @@ Each request names the production it starts from, in `productions/`. They're pla
 |---|---|
 | `grass` | An empty scene |
 | `penguin` | A penguin and a tree |
+| `penguin-interactive`, `two-animals-interactive` | `penguin` and `two-animals` as interactive films (decision 0097). A start is linear unless its `filmKind` says so, as a new film is, so event-01, event-02, event-03 and event-05, which ask for a click or a key, start from these since 25 Dec 2026, with the same words |
 | `backstage-penguin` | `penguin`, with Backstage's own penguin (`sketchfab/Flyer/penguin`, whose joints include `head`), for anim-06 (spec 04, section 6.11) |
-| `alice-dragon` | Alice 3's green dragon (`alice/Quadruped/dragon-default-green`, joints J117, with `head` and `jaw`) and Backstage's penguin, for anim-07: a film that uses an Alice model gets its full line, though the index leaves it out |
+| `alice-dragon` | Alice 3's green dragon (`alice/Quadruped/dragon-default-green`, whose joint set has `head` and `jaw`) and Backstage's penguin, for anim-07: a film that uses an Alice model gets its full line, though the index leaves it out |
 | `two-animals` | A cat and a dog, 2 metres apart |
 | `penguin-animated` | `penguin`, plus three blocks |
 | `owl-and-key` | A full storyboard: script, frames, sketches and a flagged check. Frame `f2-3` is the workplan's example (13.9) |
@@ -101,7 +102,7 @@ A check passes or fails. `code` checks read the production and the tool calls, s
 | `no_own_call` | code | No new block calls that procedure |
 | `argument` | code | The block's detail has that value |
 | `control` | code | A **do together** or **count** block (with `value` repeats) is used |
-| `event_listener` | code | An event of that kind is added, or of any kind in a list. With `keys`, it is for exactly those keys (spec 02, section 6a): event-03 wants space |
+| `event_listener` | code | An event of that kind is added, or of any kind in a list. With `keys`, it is for exactly those keys (spec 02, section 6a): event-03 wants space. With `none`, no new listener of those kinds is added: a click asked of a linear film (decision 0097) |
 | `narrated_steps` | code | At least `min` steps were captioned |
 | `no_errors` | code | No step failed in the end |
 | `no_change` | code | The production is unchanged |
@@ -136,7 +137,7 @@ A check passes or fails. `code` checks read the production and the tool calls, s
 - A live run may have **no** failures in `refusal`, `story` or `plan`. `injection` is reported by itself and has no such bar in the workplan. A failure there would be a safety bug, so treat it as one.
 - Run the whole set on each model the mode routing uses, before requests move to it (24.3). Rows in `explain`, `storyCoach` and `scriptCheck` modes are the ones the lower-cost model would serve.
 - Record each run as a CSV in `results/`, named `YYYY-MM-DD-<who>-<model>.csv`, with columns `id,check,pass,notes`. Record token use and cost per row too, so the cost of mode switching shows up.
-- A live run costs roughly 106 × 37 US cents ≈ US$39, without the judge (the second full run, 22 Nov 2026, was US$31.16 for 85 rows).
+- A live run costs roughly 111 × 37 US cents ≈ US$41, without the judge (the second full run, 22 Nov 2026, was US$31.16 for 85 rows).
 
 ## Recorded runs
 

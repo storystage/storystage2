@@ -27,6 +27,7 @@ import {
   writeArchive,
   type ArchiveEntry,
 } from './archive.ts';
+import { filmKindFor } from './film-kind.ts';
 import { readFountain, writeFountain, type FountainProblem } from './fountain.ts';
 import {
   FORMAT_VERSION,
@@ -298,7 +299,8 @@ const NEWER =
  * changes the manifest as read, before its shape is checked; `formatVersion` is set to `to` after.
  * `frame`, where a step has one, changes each frame file as read, before its shape is checked.
  * `program`, where a step has one, changes the opened program, with the scenes beside it, once
- * every part's shape has been checked and before the references between them are.
+ * every part's shape has been checked and before the references between them are. `film`, where a
+ * step has one, changes the manifest again once the program is known.
  * Each version that adds only optional fields has a step that changes nothing else.
  */
 export interface FormatMigration {
@@ -306,6 +308,7 @@ export interface FormatMigration {
   readonly manifest: (m: Partial<ProductionManifest>) => Partial<ProductionManifest>;
   readonly frame?: (f: Readonly<Record<string, unknown>>) => Record<string, unknown>;
   readonly program?: (program: Program, scenes: readonly Scene[]) => Program;
+  readonly film?: (m: ProductionManifest, program: Program) => ProductionManifest;
 }
 
 const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> =>
@@ -410,6 +413,16 @@ export const FORMAT_MIGRATIONS: FormatMigrations = {
   // 1.17.0 marks Story API 0.18.0's new value, `ModelPaint.original`, so an older build opens the
   // film to look at (spec 21 section 8). Nothing else changes.
   '1.16.0': { to: '1.17.0', manifest: (m) => m },
+  // 1.18.0 marks Story API 0.19.0's blocks, an animal's `walkTo`, `runTo`, `enterFrom` and
+  // `exitTo`, so an older build opens the film to look at (spec 21 section 8).
+  '1.17.0': { to: '1.18.0', manifest: (m) => m },
+  // 1.19.0 says whether a film is linear or interactive (decision 0097, `manifest.filmKind`): an
+  // older one with an interactive block is interactive, so it plays as it did.
+  '1.18.0': {
+    to: '1.19.0',
+    manifest: (m) => ({ ...m, filmKind: 'linear' }),
+    film: (m, program) => ({ ...m, filmKind: filmKindFor(program) }),
+  },
 };
 
 /** 1.15.0 to 1.16.0: `credits.names` becomes the first heading of `ownCredits`. */
@@ -619,6 +632,7 @@ export function openProduction(
   let formatMigrated = false;
   const frameSteps: NonNullable<FormatMigration['frame']>[] = [];
   const programSteps: NonNullable<FormatMigration['program']>[] = [];
+  const filmSteps: NonNullable<FormatMigration['film']>[] = [];
   const migrations = options.migrations ?? FORMAT_MIGRATIONS;
   while (order < 0) {
     const from = upgraded.formatVersion!;
@@ -630,6 +644,7 @@ export function openProduction(
     upgraded = { ...step.manifest(upgraded), formatVersion: step.to };
     if (step.frame) frameSteps.push(step.frame);
     if (step.program) programSteps.push(step.program);
+    if (step.film) filmSteps.push(step.film);
     formatMigrated = true;
     order = compareVersions(step.to, current);
   }
@@ -637,7 +652,7 @@ export function openProduction(
   const shape = { allowExtra: newer };
 
   const problems: string[] = [...checkManifestShape(upgraded, shape)];
-  const manifest = upgraded as ProductionManifest;
+  let manifest = upgraded as ProductionManifest;
 
   const scenes: Scene[] = [];
   const frames: Frame[] = [];
@@ -709,6 +724,7 @@ export function openProduction(
   // The program of an older file is brought up to date as its frames were, with its scenes
   // beside it, before the references between them are checked.
   program = programSteps.reduce((prog, up) => up(prog, scenes), program);
+  for (const up of filmSteps) manifest = up(manifest, program);
 
   // Voices are a cache of the learner's choices: one that doesn't fit, or whose character no
   // scene has, is dropped rather than refusing the file (spec 03 section 1.6).

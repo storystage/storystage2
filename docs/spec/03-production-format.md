@@ -60,7 +60,7 @@ A production gets shared between pupils and schools, so anything in it should be
 
 ### 1.2 Versions
 
-`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.17.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
+`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.19.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
 
 - **Semantic versions.** A patch changes no meaning, a minor adds something an older reader can skip, a major changes something it can't.
 - **Migrating keeps the original.** The original file stays beside the migrated one, unchanged, in the pupil's folder, until the learner deletes it (decision 0065: `openProduction` hands it back as `original`, and the first save keeps it with `PupilFolder.keepOriginal`).
@@ -70,10 +70,12 @@ A production gets shared between pupils and schools, so anything in it should be
 
 A reader takes the older-is-migrated, newer-is-read-only decision on `formatVersion` first, then opens the program with `openProgram`. If either is newer, the whole production is read-only.
 
-**Format migrations** (`FORMAT_MIGRATIONS`, `file.ts`) go one version at a time, each step keyed by the version it starts from. A migrated file is checked against the version it was migrated to, so its fields must all be ones that version names. An older version with no step to the next is refused in plain words. A step can change the manifest, each frame file before its shape is checked (`frame`), and the opened program, with the scenes beside it, before the references between them are checked (`program`). A minor version that only adds optional fields has a step that changes nothing but `formatVersion`: 1.0.0 to 1.1.0, 1.1.0 to 1.2.0, 1.2.0 to 1.3.0, 1.3.0 to 1.4.0, and 1.4.0 to 1.5.0, are five.
+**Format migrations** (`FORMAT_MIGRATIONS`, `file.ts`) go one version at a time, each step keyed by the version it starts from. A migrated file is checked against the version it was migrated to, so its fields must all be ones that version names. An older version with no step to the next is refused in plain words. A step can change the manifest, each frame file before its shape is checked (`frame`), and the opened program, with the scenes beside it, before the references between them are checked (`program`). Then, with the program known, it can change the manifest again (`film`). A minor version that only adds optional fields has a step that changes nothing but `formatVersion`: 1.0.0 to 1.1.0, 1.1.0 to 1.2.0, 1.2.0 to 1.3.0, 1.3.0 to 1.4.0, and 1.4.0 to 1.5.0, are five.
 
 **What each version added** (newest first; the details are in the changelog):
 
+- **1.19.0** (25 Dec 2026, decision 0097, with S6): **a film is linear or interactive**, `manifest.filmKind` (section 1.8). The migration makes a film with an interactive block interactive, and any other linear. A build before it opens the film to look at.
+- **1.18.0** (25 Dec 2026, with S6): it marks Story API 0.19.0's blocks, an animal's `walkTo`, `runTo`, `enterFrom` and `exitTo`, so an older build opens a film with them to look at, not to edit. The migration changes nothing else.
 - **1.17.0** (24 Dec 2026, with S6): it marks Story API 0.18.0's new value, `ModelPaint.original` ("original colours"), so an older build opens a film with it to look at, not to edit. The migration changes nothing else.
 - **1.16.0** (24 Dec 2026, the owner's choice of that day, with S2 and S5): **learners head their own credits** (WP11.8). `manifest.ownCredits` is optional, `{ above, below }`, each a list of `{ heading, names }`, for what goes above and below StoryStage's own lines. Limits: 20 headings in each place, 40 characters for a heading or a name, and 100 names in the film (`TEXT_LIMITS`). Empty text is allowed, for a line still being typed. It replaces `manifest.credits.names`, which the migration puts above, under "Story and code". It has a new name because an older build would refuse a `credits` without `names`; it skips a field it doesn't know, and opens the film to look at.
 - **1.15.0** (24 Dec 2026, with S6): it marks Story API 0.17.0's blocks, the camera looks, so an older build opens a film with them to look at, not to edit. The migration changes nothing else.
@@ -198,6 +200,17 @@ Sound in a film (format 1.9.0; decision 0076, the owner's choices of 21 Nov 2026
 
 **When the file opens,** each clip's file must be there, its size its `bytes`, and its type by its first bytes the one its name says; otherwise the file is damaged. Whether it decodes is the player's to find: one that doesn't plays as silence. `checkReferences` checks safe ids, one of each, the file named by its id and type, the trim within the file, and the limits.
 
+### 1.8 Linear or interactive
+
+Every film is one or the other (format 1.19.0; [decision 0097](../decisions/0097-scene-lengths-and-film-kind.md); workplan 10.12): `manifest.filmKind` is `linear`, a film to watch, or `interactive`, one that waits for its viewer. It's the learner's choice, made under the Arc (S5), and a new film is linear. `isInteractive(production)` says which it is.
+
+- **The interactive blocks** are listed once, in the Story API (`interactive.ts`): the six events for a click or a key (`VIEWER_EVENTS`), and the four questions to the viewer (`VIEWER_QUESTIONS`). Menus and the Prompter ask `isViewerEvent` and `isViewerQuestion` by name. For a block in a program, `isInteractiveBlock` (`film-kind.ts`) also makes sure that a function is the Story API's, as a learner's own can have the same name.
+- **In a linear film they do nothing, and are kept.** `playedProgram(production)` gives the program as the film plays it: without the viewer's events, and with each question as its empty answer (no, no words, or 0). The driver gives that to the runtime, so Rehearse, the Screening room, the check and the export all agree. The learner's own program isn't changed, so the blocks work again when the film is switched back.
+- **No scene waits** in a linear film: `waitsForViewer` says no (section 3.1, rule 2).
+- **Switching** is one pure change, `withFilmKind`, given to `ProductionSession.change` as the tracks' volumes are. A saved check goes stale, and so does a scene's length now, only if the change alters what plays.
+- **When nobody has chosen,** `filmKindFor(program)` goes by the blocks, wherever they are, in a learner's own classes too: a film from before 1.19.0, and an Alice world (spec 19). One with an interactive block is interactive, so it goes on working as it did.
+- **In an interactive film** the questions still stop the film, as nothing runs them yet (spec 02 section 4; WP27.6).
+
 ## 2. Scenes
 
 A scene is two things, kept in step:
@@ -281,7 +294,7 @@ Each entry has a `Transition`, which says how that scene ends: `cut`, `fadeToBla
 Agreed with S6 (the Story API) and S3 (the stage) on 8 Nov 2026 (WP8.3). `playback.ts` holds the rules below (`firstScene`, `nextScene`, `waitsForViewer`). The player (Storyboard play, the Screening room, the export) asks it what comes next.
 
 1. **Play starts with the first scene in running order.** Each scene starts fresh, from its own set-up and fields. It's its own type, so nothing carries over from the scene before.
-2. **A scene ends on its own** when its script method has finished and its last stage command has ended (for an effect, once what it gave out has drifted away, its `lingers`; spec 21, section 4.1), unless it **waits on the viewer**, with a listener for `clickOnScreen`, `clickOnObject`, `keyPress`, `arrowKeyPress`, `numberKeyPress` or `moveWithArrowKeys` (`VIEWER_EVENTS`; the last two since 25 Dec 2026).
+2. **A scene ends on its own** when its script method has finished and its last stage command has ended (for an effect, once what it gave out has drifted away, its `lingers`; spec 21, section 4.1), unless it **waits on the viewer**, with a listener for `clickOnScreen`, `clickOnObject`, `keyPress`, `arrowKeyPress`, `numberKeyPress` or `moveWithArrowKeys` (`VIEWER_EVENTS`; the last two since 25 Dec 2026). Only a scene of an interactive film does (section 1.8).
     - A scene that waits ends only at `goToScene`, `crossfade` or `fadeToBlack`, or when play is stopped.
     - Other listeners (timers, collisions, proximity, view) don't keep a scene going, and they stop when it ends.
 3. **When a scene ends on its own,** the next scene in running order plays, and the ended scene's transition leads into it. After the last scene, the film ends.
@@ -418,6 +431,7 @@ A pinned script line must point at a frame that exists. A pin is the learner's o
 | Fountain reads and writes as section 5 says, including scripts from other tools and the limits | `fountain.test.ts` | Unit |
 | A production saves and reopens identically, and saves to the same bytes again (section 1) | `file.test.ts`: the WP8 round-trip test | Unit |
 | A newer file opens read-only; an older one is migrated with its original handed back (section 1.2) | `file.test.ts` | Unit |
+| Linear or interactive: an older film's kind by its blocks, each of the ten, and in a learner's own class; both kinds saved and reopened; what a linear film plays, with every other block as it was (section 1.8) | `film-kind.test.ts`, and through the driver in `packages/playback` | Unit |
 | Voices: `checkCastVoice`'s limits and base voices; kept through an open and a save; one that doesn't fit, or whose character is gone, dropped, not the file; over 200 drops the field; a rename carries its voice in the same undo step, keeping it where the old name remains (section 1.6) | `voices.test.ts` | Unit |
 | A frame's check is kept through an open and a save, stale or not; one that doesn't fit its shape or limits is dropped, not the file; what it names isn't checked (section 6) | `file.test.ts` | Unit |
 | Poses: a pose saved and reopened unchanged, a model's own joint beyond its skeleton (`plumageCenterTip`) included; every joint id the joint map gives fits `JOINT_ID`; a malformed name, Object's member names (`__proto__`, `constructor`, `toString`…), a turn more than 1e-3 off unit length or not four finite numbers, joints that aren't an object, a pose on a class with no joints, a declared stand-in's pose and joints past 256 each dropped and listed in `dropped`, not the file; a turn within 1e-3 kept as written; an empty pose left out; a 1.4.0 file still opens (section 2.2) | `pose.test.ts` | Unit |

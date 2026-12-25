@@ -17,6 +17,7 @@ import {
   GridListItem,
   useDragAndDrop,
 } from 'react-aria-components';
+import type { Showing } from './live-film.ts';
 import {
   clock,
   currentFrame,
@@ -52,6 +53,13 @@ export interface RoughCutProps {
   /** The film's time now. */
   readonly time: Micros;
   readonly playing: boolean;
+  /**
+   * The scene and frame on the stage, when the film can wait for the viewer, whose clicks may lead
+   * where the bar doesn't go (`ScreeningState.showing`). Without it, the time says them.
+   */
+  readonly showing?: Showing | null;
+  /** The scene is waiting for a click or a key, so a note says so. */
+  readonly waiting?: boolean;
   onPlayPause(): void;
   /** Play from a moment: a scene's start, or a point inside it (fast-forward). */
   onSeek(t: Micros): void;
@@ -81,12 +89,17 @@ export function RoughCut(props: RoughCutProps) {
   const ready = props.timeline !== null;
   const timeline = props.timeline ?? MEASURING;
   const all = segments(p, timeline);
-  const segment = sceneAt(all, time);
-  const frame = currentFrame(p, timeline, time);
-  const label = segment ? frameLabel(segment, frame) : null;
+  const there = sceneAt(all, time);
+  const showing = props.showing ?? null;
+  // Not on the bar: a click led to a scene the film doesn't play by itself.
+  const segment = showing && showing.scene !== there?.scene ? null : there;
+  const scene = showing?.scene ?? there?.scene ?? null;
+  const frame = showing ? showing.frame : currentFrame(p, timeline, time);
+  const number = p.manifest.runningOrder.findIndex((r) => r.scene === scene) + 1;
+  const label = number > 0 ? frameLabel({ number }, frame) : null;
   const playerRef = useRef<HTMLDivElement>(null);
 
-  const place: Place | null = segment ? { scene: segment.scene, frame: frame?.id ?? null } : null;
+  const place: Place | null = scene ? { scene, frame: frame?.id ?? null } : null;
   const placeKey = place ? `${place.scene}/${place.frame ?? ''}` : '';
   const { onPlaceChange } = props;
   // Tells the studio only when the place itself changes.
@@ -196,6 +209,11 @@ export function RoughCut(props: RoughCutProps) {
             />
           </div>
 
+          {/* Always there, so a screen reader hears it when it's filled. */}
+          <div role="status">
+            {props.waiting && <NeutralNote>{words.t('roughCut.waiting')}</NeutralNote>}
+          </div>
+
           {timeline.end.kind === 'cap' && <NeutralNote>{words.t('roughCut.cap')}</NeutralNote>}
           {timeline.missing.map(({ scene, missing }) => {
             const n = p.manifest.runningOrder.findIndex((r) => r.scene === scene) + 1;
@@ -275,7 +293,7 @@ export function RoughCut(props: RoughCutProps) {
           <RunningOrder
             production={p}
             segments={all}
-            current={segment?.scene ?? null}
+            current={scene}
             onSeek={props.onSeek}
             onStep={props.onStep}
           />

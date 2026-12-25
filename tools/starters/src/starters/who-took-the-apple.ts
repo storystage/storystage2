@@ -68,6 +68,7 @@ const suspects: readonly ObjectSpec[] = [
 
 export const whoTookTheApple: StarterSpec = {
   id: 'who-took-the-apple',
+  filmKind: 'interactive',
   title: 'Who Took the Apple?',
   ages: [6, 9],
   logline: 'An apple vanishes from the kitchen and Autumn the dog investigates three suspects.',

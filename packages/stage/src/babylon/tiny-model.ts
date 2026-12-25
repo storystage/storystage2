@@ -341,6 +341,9 @@ const qrotate = (q: Q, [x, y, z]: readonly number[]): [number, number, number] =
  * -Z, and marks it as a VRM 0.x avatar, as they do. `twisted` gives every bone its own odd axes, as real rigs have,
  * without moving any of them: a pose should look the same either way. `eyes` gives it eye bones.
  * `byTable` gives its nodes names that say nothing, and a VRM bone table that says which is which.
+ * `rooted` has its hips and spine side by side under a root, as Alice 3's skeletons do,
+ * with a skirt there too, as its Alice has; the root is one of the skin's joints (`'joint'`) or not
+ * (`'plain'`), as each of Alice's models has it. Its picture is then held by the spine.
  */
 export function tinyHumanUrl({
   facing = 'front',
@@ -348,12 +351,16 @@ export function tinyHumanUrl({
   arms = 'T',
   eyes = false,
   byTable = false,
+  rooted,
+  clips = [],
 }: {
   facing?: 'front' | 'back';
   twisted?: boolean;
   arms?: 'T' | 'A';
   eyes?: boolean;
   byTable?: boolean;
+  rooted?: 'joint' | 'plain';
+  clips?: readonly TinyClip[];
 } = {}): string {
   const flip = facing === 'back' ? -1 : 1;
   // Resting in an A-pose, as MakeHuman's people do: each arm hangs 45 degrees from the shoulder.
@@ -364,7 +371,17 @@ export function tinyHumanUrl({
     return [Math.sign(x) * (0.2 + out * k), 1.45 - out * k];
   };
   const world = new Map<string, { at: [number, number, number]; turn: Q }>();
-  const bones: TinyBone[] = [...HUMAN, ...(eyes ? EYES : [])].map(
+  const human: typeof HUMAN = rooted
+    ? [
+        ['root', undefined, 0, 0.9, 0.05],
+        ['skirt', 'root', 0, 0.8, 0],
+        ...HUMAN.map(([name, parent, ...at]) => {
+          const above = name === 'hips' || name === 'spine' ? 'root' : parent;
+          return [name, above, ...at] as const;
+        }),
+      ]
+    : HUMAN;
+  const bones: TinyBone[] = [...human, ...(eyes ? EYES : [])].map(
     ([name, parent, x0, y0, z], i) => {
       const [x, y] = hang(name, x0, y0);
       const angle = twisted ? 0.7 + i * 0.37 : 0;
@@ -406,10 +423,14 @@ export function tinyHumanUrl({
     return tinySkeletonUrl(nodes, { extensions });
   }
   // Facing -Z is what a VRM 0.x avatar does, so it says it is one.
-  return tinySkeletonUrl(
-    bones,
-    facing === 'back' ? { extensions: { VRM: { specVersion: '0.0' } } } : {},
-  );
+  const joints = bones
+    .map((b) => b.name)
+    .filter((name) => name !== 'spine' && (name !== 'root' || rooted === 'joint'));
+  return tinySkeletonUrl(bones, {
+    ...(facing === 'back' ? { extensions: { VRM: { specVersion: '0.0' } } } : {}),
+    ...(rooted ? { joints: ['spine', ...joints] } : {}),
+    clips,
+  });
 }
 
 /** A glTF file of one textured mesh, the picture embedded, as a `data:` address. */

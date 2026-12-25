@@ -1,7 +1,7 @@
 {
-  "$schema": "https://storystage.org/spec/story-api/0.18/story-api.schema.json",
-  "$id": "https://storystage.org/spec/story-api/0.18/story-api.json",
-  "version": "0.18.0",
+  "$schema": "https://storystage.org/spec/story-api/0.19/story-api.schema.json",
+  "$id": "https://storystage.org/spec/story-api/0.19/story-api.json",
+  "version": "0.19.0",
   "status": "draft",
   "language": "en-GB",
   "space": {
@@ -3877,6 +3877,318 @@
       "crosswalk": {
         "bml": "gaze",
         "unreal": "Look At in Control Rig or an Animation Blueprint"
+      }
+    },
+    {
+      "class": "Quadruped",
+      "name": "walkTo",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "target",
+          "type": "Thing",
+          "words": "target"
+        }
+      ],
+      "details": [],
+      "words": "walk to {target}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "bml": "locomotion",
+        "unreal": "AI MoveTo with a navigation mesh"
+      }
+    },
+    {
+      "class": "Quadruped",
+      "name": "runTo",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "target",
+          "type": "Thing",
+          "words": "target"
+        }
+      ],
+      "details": [],
+      "words": "run to {target}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "bml": "locomotion",
+        "unreal": "AI MoveTo with a navigation mesh"
+      }
+    },
+    {
+      "class": "Quadruped",
+      "name": "enterFrom",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "edge",
+          "type": "SceneEdge",
+          "words": "side"
+        }
+      ],
+      "details": [],
+      "words": "enter from {edge}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Spawn Actor"
+      }
+    },
+    {
+      "class": "Quadruped",
+      "name": "exitTo",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "edge",
+          "type": "SceneEdge",
+          "words": "side"
+        }
+      ],
+      "details": [],
+      "words": "exit to {edge}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Destroy Actor"
+      }
+    },
+    {
+      "class": "Flyer",
+      "name": "walkTo",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "target",
+          "type": "Thing",
+          "words": "target"
+        }
+      ],
+      "details": [],
+      "words": "go to {target}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "bml": "locomotion",
+        "unreal": "AI MoveTo with a navigation mesh"
+      }
+    },
+    {
+      "class": "Flyer",
+      "name": "runTo",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "target",
+          "type": "Thing",
+          "words": "target"
+        }
+      ],
+      "details": [],
+      "words": "go fast to {target}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "bml": "locomotion",
+        "unreal": "AI MoveTo with a navigation mesh"
+      }
+    },
+    {
+      "class": "Flyer",
+      "name": "enterFrom",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "edge",
+          "type": "SceneEdge",
+          "words": "side"
+        }
+      ],
+      "details": [],
+      "words": "enter from {edge}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Spawn Actor"
+      }
+    },
+    {
+      "class": "Flyer",
+      "name": "exitTo",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "edge",
+          "type": "SceneEdge",
+          "words": "side"
+        }
+      ],
+      "details": [],
+      "words": "exit to {edge}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Destroy Actor"
+      }
+    },
+    {
+      "class": "Swimmer",
+      "name": "walkTo",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "target",
+          "type": "Thing",
+          "words": "target"
+        }
+      ],
+      "details": [],
+      "words": "swim to {target}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "bml": "locomotion",
+        "unreal": "AI MoveTo with a navigation mesh"
+      }
+    },
+    {
+      "class": "Swimmer",
+      "name": "runTo",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "target",
+          "type": "Thing",
+          "words": "target"
+        }
+      ],
+      "details": [],
+      "words": "swim fast to {target}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "bml": "locomotion",
+        "unreal": "AI MoveTo with a navigation mesh"
+      }
+    },
+    {
+      "class": "Swimmer",
+      "name": "enterFrom",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "edge",
+          "type": "SceneEdge",
+          "words": "side"
+        }
+      ],
+      "details": [],
+      "words": "enter from {edge}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Spawn Actor"
+      }
+    },
+    {
+      "class": "Swimmer",
+      "name": "exitTo",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "edge",
+          "type": "SceneEdge",
+          "words": "side"
+        }
+      ],
+      "details": [],
+      "words": "exit to {edge}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Destroy Actor"
+      }
+    },
+    {
+      "class": "Slitherer",
+      "name": "walkTo",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "target",
+          "type": "Thing",
+          "words": "target"
+        }
+      ],
+      "details": [],
+      "words": "slither to {target}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "bml": "locomotion",
+        "unreal": "AI MoveTo with a navigation mesh"
+      }
+    },
+    {
+      "class": "Slitherer",
+      "name": "runTo",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "target",
+          "type": "Thing",
+          "words": "target"
+        }
+      ],
+      "details": [],
+      "words": "slither fast to {target}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "bml": "locomotion",
+        "unreal": "AI MoveTo with a navigation mesh"
+      }
+    },
+    {
+      "class": "Slitherer",
+      "name": "enterFrom",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "edge",
+          "type": "SceneEdge",
+          "words": "side"
+        }
+      ],
+      "details": [],
+      "words": "enter from {edge}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Spawn Actor"
+      }
+    },
+    {
+      "class": "Slitherer",
+      "name": "exitTo",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "edge",
+          "type": "SceneEdge",
+          "words": "side"
+        }
+      ],
+      "details": [],
+      "words": "exit to {edge}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Destroy Actor"
       }
     }
   ],

@@ -15,6 +15,7 @@
  */
 export type ThingRow = readonly [key: string, looks: string, what: string, model: string | null];
 
+/** Beside The Sims 2's, one of Alice's own: its cola bottle, which copies a brand (`ALICE_REPLACED`). */
 export const SIMS_THINGS: readonly ThingRow[] = [
   ['Aircraft/HangGlider', '', 'hang glider', 'sketchfab/Transport/hang-glider'],
   ['Aircraft/Helicopter', '', 'helicopter', 'poly-google/Transport/helicopter'],
@@ -62,6 +63,7 @@ export const SIMS_THINGS: readonly ThingRow[] = [
   ['Prop/ClothingRack', '', 'rail of clothes', 'storystage/Prop/clothes-rail'],
   ['Prop/CoffeeMaker', '', 'coffee maker', 'kenney/Prop/coffee-machine'],
   ['Prop/CoffeeTable', '', 'coffee table', 'kenney/Prop/glass-coffee-table'],
+  ['Prop/ColaBottle', '', 'cola bottle', 'storystage/Prop/water-bottle'],
   ['Prop/Computer', '', 'computer', 'storystage/Prop/desktop-computer'],
   ['Prop/Crib', '', 'cot', 'storystage/Prop/cot'],
   ['Prop/CypressTree', '', 'cypress tree', 'poly-google/Prop/cypress'],
@@ -166,9 +168,9 @@ export const SIMS_PEOPLE: readonly (readonly [Age, Sex, Tone, string, readonly s
 /**
  * People in costume: how Alice's outfit's name ends, who wears it ('' is a grown-up), their sex
  * and tone ('' is any), what they are, and Backstage's. A child is never a grown-up in the same
- * costume (the owner, 24 Dec 2026: the same age, sex and race, in costume), so until Backstage has
- * one, that's a child from `SIMS_PEOPLE` in everyday clothes. Alice's only costume here for a
- * child is the pirate's; its astronauts are all grown up.
+ * costume (the owner, 24 Dec 2026: the same age, sex and race, in costume). Backstage's four are
+ * children of `SIMS_PEOPLE` dressed up, the first in each line. Alice's only costume here for a
+ * child is the pirate's, but one that says astronaut gets a child too.
  */
 export const SIMS_DRESSED: readonly (readonly [
   string,
@@ -181,6 +183,28 @@ export const SIMS_DRESSED: readonly (readonly [
   ['Astronaut', '', '', '', 'astronaut', ['poly-google/Biped/astronaut', 'osa/Biped/astronaut']],
   ['Pirate', '', 'FEMALE', '', 'pirate', ['osa/Biped/rose']],
   ['Pirate', '', 'MALE', '', 'pirate', ['storystage/Biped/pirate']],
+  ['Pirate', 'Child', 'FEMALE', 'lighter', 'girl pirate', ['storystage/Biped/isla-pirate']],
+  ['Pirate', 'Child', 'FEMALE', 'darker', 'girl pirate', ['storystage/Biped/amara-pirate']],
+  ['Pirate', 'Child', 'MALE', 'lighter', 'boy pirate', ['storystage/Biped/rhys-pirate']],
+  ['Pirate', 'Child', 'MALE', 'darker', 'boy pirate', ['storystage/Biped/kofi-pirate']],
+  [
+    'Astronaut',
+    'Child',
+    'FEMALE',
+    'lighter',
+    'girl astronaut',
+    ['storystage/Biped/isla-astronaut'],
+  ],
+  [
+    'Astronaut',
+    'Child',
+    'FEMALE',
+    'darker',
+    'girl astronaut',
+    ['storystage/Biped/amara-astronaut'],
+  ],
+  ['Astronaut', 'Child', 'MALE', 'lighter', 'boy astronaut', ['storystage/Biped/rhys-astronaut']],
+  ['Astronaut', 'Child', 'MALE', 'darker', 'boy astronaut', ['storystage/Biped/kofi-astronaut']],
 ];
 
 /** Every Backstage model the table names. */

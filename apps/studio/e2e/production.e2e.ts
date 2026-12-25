@@ -835,6 +835,8 @@ test('an arrow key listener’s keys are chosen one at a time, added with “or 
   // The owner's choice of 24 Nov 2026, as Tiles has it (spec 14, 2.3 item 5).
   await openCode(page);
   await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  // Keys are for interactive films (10.12).
+  await page.getByRole('menuitem', { name: 'Make this film interactive' }).click();
   await page.getByRole('menuitem', { name: 'when an arrow key is pressed' }).click();
   await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
   // The listener's own block, which Blockly names "Begin stack, …".

@@ -153,15 +153,27 @@ describe('validateManifest', () => {
     if (!twice.ok) expect(twice.errors.join('\n')).toMatch(/same Alice model and variant/);
   });
 
+  // 25 Dec 2026, with S3: the Chimpanzee walks with its file's own clip.
+  it('takes its own gait for a Biped with joints, never an imported one', () => {
+    const chimpanzee = { ...cat, id: 'k/Biped/chimpanzee', class: 'Biped', gait: 'own' };
+    const ready = { ...chimpanzee, joints: ['hips', 'leftUpperLeg', 'rightUpperLeg'] };
+    expect(validateManifest(manifest(ready))).toMatchObject({ ok: true });
+    const r = validateManifest(manifest({ ...ready, origin: 'imported' }));
+    if (r.ok) throw new Error('taken');
+    expect(r.errors.join()).toMatch(/imported model cannot have a gait/);
+  });
+
   // 2.4.0 (owner, 20 Nov 2026; agreed with S3): the frog hops, in the stage's code.
   it('takes a gait only for a shipped animal in the cast whose class has joints, not a Biped', () => {
     const frog = { ...cat, id: 'sketchfab/Quadruped/frog', joints: 'prop-only', gait: 'hop' };
     expect(validateManifest(manifest(frog))).toMatchObject({ ok: true });
     for (const [over, why] of [
-      [{ gait: 'waddle' }, /gait must be one of hop/],
-      [{ section: 'props' }, /a gait is for an animal in the cast/],
-      [{ class: 'Biped' }, /a gait is for an animal in the cast/],
-      [{ class: 'Prop' }, /a gait is for an animal in the cast/],
+      [{ gait: 'waddle' }, /gait must be one of hop, own/],
+      [{ section: 'props' }, /the gait hop is for an animal in the cast/],
+      [{ class: 'Biped' }, /the gait hop is for an animal in the cast/],
+      [{ class: 'Prop' }, /the gait hop is for an animal in the cast/],
+      [{ gait: 'own' }, /the gait own is for a Biped in the cast/],
+      [{ gait: 'own', class: 'Biped' }, /the gait own needs a skeleton/],
       [{ origin: 'imported' }, /imported model cannot have a gait/],
     ] as const) {
       const r = validateManifest(manifest({ ...frog, ...over }));

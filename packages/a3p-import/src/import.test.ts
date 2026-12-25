@@ -10,12 +10,17 @@ import {
   javaType,
   make,
   method,
+  n,
+  num,
   on,
   resource,
+  self,
   statement,
+  text,
   userType,
   world,
 } from './alice-testing.ts';
+import type { AliceNode } from './decode.ts';
 import { importAliceWorld, importDecodedWorld } from './import.ts';
 import { aliceArchive } from './testing.ts';
 
@@ -43,6 +48,44 @@ const alice = world(
   ],
   [method('myFirstMethod', [statement(invoke(on(cat), javaMethod('SMarker', 'setColorId'), []))])],
 );
+
+describe('linear or interactive (decision 0097, point 11)', () => {
+  const kind = (...args: Parameters<typeof world>) =>
+    importDecodedWorld(world(...args)).production.manifest.filmKind;
+  const say = (words: AliceNode) =>
+    statement(invoke(on(cat), javaMethod('SModel', 'say'), [words]));
+  const listens = (name: string) => {
+    const body = n('BlockStatement', { statements: [say(text('Ouch'))] });
+    const lambda = n('LambdaExpression', {
+      value: n('UserLambda', { requiredParameters: [], body }),
+    });
+    const given = name === 'addTimeListener' ? [lambda, num(2)] : [lambda];
+    const call = statement(invoke(self(), javaMethod('SScene', name), given));
+    return method('initializeEventListeners', [call], { level: 'MANAGED' });
+  };
+
+  it('is linear for a world to watch, a timer included', () => {
+    expect(kind([camera, cat], [], [method('myFirstMethod', [say(text('Hello'))])])).toBe('linear');
+    expect(kind([camera, cat], [], [method('myFirstMethod', []), listens('addTimeListener')])).toBe(
+      'linear',
+    );
+  });
+
+  it('is interactive for one with a click, a key or a question', () => {
+    for (const name of [
+      'addMouseClickOnScreenListener',
+      'addMouseClickOnObjectListener',
+      'addKeyPressListener',
+      'addArrowKeyPressListener',
+      'addNumberKeyPressListener',
+    ])
+      expect(kind([camera, cat], [], [method('myFirstMethod', []), listens(name)]), name).toBe(
+        'interactive',
+      );
+    const asked = invoke(on(cat), javaMethod('SThing', 'getStringFromUser'), [text('Who?')]);
+    expect(kind([camera, cat], [], [method('myFirstMethod', [say(asked)])])).toBe('interactive');
+  });
+});
 
 describe('importDecodedWorld', () => {
   it('makes a one-scene production marked as Alice’s, titled from the file', () => {

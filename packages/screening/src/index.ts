@@ -6,6 +6,7 @@
  */
 export * from './rough-cut.ts';
 export * from './RoughCut.tsx';
+export type { Showing } from './live-film.ts';
 export * from './screening-player.ts';
 export * from './screening-speech.ts';
 export * from './export-job.ts';

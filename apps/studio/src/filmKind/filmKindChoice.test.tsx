@@ -1,0 +1,157 @@
+import { nodeId, type ListenerDecl, type Statement } from '@storystage/ast';
+import { exampleProduction, type Production } from '@storystage/production';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { App } from '../App.tsx';
+import { FilmKindChoice } from './FilmKindChoice.tsx';
+
+const base = exampleProduction();
+const order = base.manifest.runningOrder.map((r) => r.scene);
+const jump = (id: string, scene: string): Statement => ({
+  id: nodeId(id),
+  kind: 'call',
+  target: { id: nodeId(`${id}on`), kind: 'this' },
+  callee: { kind: 'story', name: 'goToScene' },
+  args: { scene: { id: nodeId(`${id}to`), kind: 'text', value: scene } },
+  details: {},
+});
+const click = (...body: Statement[]): ListenerDecl => ({
+  id: nodeId('kindclick'),
+  kind: 'listener',
+  event: 'clickOnScreen',
+  args: {},
+  details: {},
+  params: [],
+  body,
+});
+/**
+ * The example with a click in scene 1. 'choice': it goes to scene 3. 'skip': it goes to scene 2, and
+ * scene 1's own script goes straight to scene 3.
+ */
+function clicked(kind?: 'choice' | 'skip'): Production {
+  const skip = kind === 'skip';
+  const first = base.scenes.find((s) => s.id === order[0])!.method;
+  return {
+    ...base,
+    manifest: { ...base.manifest, filmKind: 'interactive' },
+    program: {
+      ...base.program,
+      types: base.program.types.map((t) =>
+        t.methods.some((m) => m.id === first)
+          ? {
+              ...t,
+              methods: t.methods.map((m) =>
+                m.id === first && skip ? { ...m, body: [jump('kindskip', order[2]!)] } : m,
+              ),
+              listeners: [click(...(kind ? [jump('kindjump', order[skip ? 1 : 2]!)] : []))],
+            }
+          : t,
+      ),
+    },
+  };
+}
+
+const steps: string[] = [];
+function Harness({ start }: { start: Production }) {
+  const [p, setP] = useState(start);
+  return (
+    <FilmKindChoice
+      production={p}
+      onChange={(label, next) => {
+        steps.push(label);
+        setP(next);
+      }}
+    />
+  );
+}
+const choice = () => screen.getByRole('radiogroup', { name: 'Kind of production' });
+/** The line beside the choice, read out as it changes; the studio's one status is its save's. */
+const said = () => document.querySelector('.fk-choice [aria-live="polite"]')?.textContent;
+const side = (name: string) => within(choice()).getByRole<HTMLInputElement>('radio', { name });
+
+beforeEach(() => {
+  steps.length = 0;
+  window.localStorage.clear();
+});
+
+describe('the choice of film (10.12)', () => {
+  it('says which it is, and switches in one step where no scene is lost', async () => {
+    const user = userEvent.setup();
+    render(<Harness start={clicked()} />);
+    expect(side('Interactive').checked).toBe(true);
+    expect(screen.getByText('It waits for the viewer to click or press a key.')).toBeTruthy();
+    await user.click(side('Linear'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(side('Linear').checked).toBe(true);
+    // It has a click event, so what becomes of it is said, once.
+    expect(said()).toBe(
+      'This film is linear now. Its click and key blocks are kept, but they do nothing.',
+    );
+    expect(steps).toEqual(['Make the film linear']);
+  });
+
+  it('says that scenes the viewer chose between may play one after another (D)', async () => {
+    const user = userEvent.setup();
+    // A click in scene 1 goes to scene 3, which the running order also gets to.
+    render(<Harness start={clicked('choice')} />);
+    await user.click(side('Linear'));
+    expect(said()).toBe(
+      'This film is linear now. Its click and key blocks are kept, but they do nothing. If your viewer chose between scenes, those scenes may now play one after another.',
+    );
+  });
+
+  it('names the scene that would be lost first, and can be kept interactive', async () => {
+    const user = userEvent.setup();
+    render(<Harness start={clicked('skip')} />);
+    await user.click(side('Linear'));
+    const asked = await screen.findByRole('dialog', { name: 'Make this film linear?' });
+    expect(asked.textContent).toMatch(/may never play: scene 2, \S.*\. ?Your blocks are kept/);
+    await user.click(within(asked).getByRole('button', { name: 'Keep it interactive' }));
+    expect(steps).toEqual([]);
+    expect(side('Interactive').checked).toBe(true);
+    await user.click(side('Linear'));
+    await user.click(await screen.findByRole('button', { name: 'Make it linear' }));
+    expect(steps).toEqual(['Make the film linear']);
+    expect(side('Linear').checked).toBe(true);
+  });
+});
+
+describe('the code in a linear film', () => {
+  const openCode = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('tab', { name: 'Production stage' }));
+    return screen.findByRole('button', { name: /^New/ });
+  };
+
+  it('offers a switch where click and key events would be, then the events', async () => {
+    const user = userEvent.setup();
+    render(<App start={base} />);
+    await user.click(await openCode(user));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).queryByRole('menuitem', { name: 'when the screen is clicked' })).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: /^every/ })).toBeTruthy();
+    await user.click(within(menu).getByRole('menuitem', { name: 'Make this film interactive' }));
+    // The menu is still open, and has them.
+    const now = screen.getByRole('menu');
+    // The keyboard, and the menu's scrolling, go to the first of them.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(now).getByRole('menuitem', { name: 'when the screen is clicked' }),
+      ),
+    );
+    expect(within(now).queryByRole('menuitem', { name: 'Make this film interactive' })).toBeNull();
+  });
+
+  it('says so over an event that does nothing, with the switch', async () => {
+    const user = userEvent.setup();
+    render(<App start={clicked()} />);
+    await user.click(side('Linear'));
+    await openCode(user);
+    await user.click(screen.getByRole('tab', { name: 'when the screen is clicked' }));
+    const note = 'Does nothing in a linear film';
+    expect(await screen.findByText(note)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Make this film interactive' }));
+    expect(screen.queryByText(note)).toBeNull();
+  });
+});

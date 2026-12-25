@@ -7,7 +7,7 @@
 import type { NodeId } from '@storystage/ast';
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
 import { Button, Dialog, Icon, NeutralNote, Segmented, useThemeStyle } from '@storystage/ui';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Button as AriaButton,
   Header,
@@ -17,8 +17,10 @@ import {
   MenuTrigger,
   Popover,
 } from 'react-aria-components';
+import '../filmKind/filmKind.css';
 import { SpokenField } from '../speech/SpokenField.tsx';
 import { words, type WordKey } from '../strings.ts';
+import { isViewerEvent } from '@storystage/story-api';
 import { parameterProblemWords, word as storyWord } from '@storystage/story-api/editing';
 import {
   GIVES,
@@ -51,6 +53,11 @@ export interface NewMethodProps {
   source?: EditorId;
   /** Opens the dialog for a new scene variable (7.18), offered when given. */
   onNewSceneVariable?: () => void;
+  /**
+   * Makes the film interactive, given in a linear film (0097): the events that wait for its viewer
+   * aren't offered, and this is where they'd be.
+   */
+  onInteractive?: (() => void) | undefined;
 }
 
 type Making = 'procedure' | 'function' | 'move' | 'question';
@@ -69,6 +76,8 @@ const BASE: Record<Making, string> = {
   question: 'newQuestion',
 };
 
+const FIRST_VIEWER_EVENT = NEW_EVENTS.find(isViewerEvent);
+
 export function NewMethod({
   host,
   type,
@@ -77,6 +86,7 @@ export function NewMethod({
   character = null,
   source = 'blocks',
   onNewSceneVariable,
+  onInteractive,
 }: NewMethodProps) {
   const themeStyle = useThemeStyle();
   const [making, setMaking] = useState<Making | null>(null);
@@ -85,6 +95,19 @@ export function NewMethod({
   const [inputs, setInputs] = useState<NewInput[]>([]);
   const [tried, setTried] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
+
+  // Once the film is interactive, the menu goes to the first of the events that joined it.
+  const menu = useRef<HTMLDivElement>(null);
+  const switching = useRef(false);
+  useEffect(() => {
+    if (!switching.current || onInteractive) return;
+    switching.current = false;
+    // After React Aria has drawn them, and put the focus the button had on the menu itself.
+    const soon = requestAnimationFrame(() =>
+      menu.current?.querySelector<HTMLElement>(`[data-key="event:${FIRST_VIEWER_EVENT}"]`)?.focus(),
+    );
+    return () => cancelAnimationFrame(soon);
+  }, [onInteractive]);
 
   // A move or question joins the character's class, which the first one makes.
   const forCharacter = making === 'move' || making === 'question';
@@ -201,13 +224,17 @@ export function NewMethod({
           placement="bottom end"
         >
           <Menu
+            ref={menu}
             className="sb-menu"
             aria-label={words.t('production.newIn', { n })}
             onAction={(key) => {
               const k = String(key);
               if ((MAKING as readonly string[]).includes(k)) start(k as Making);
               else if (k === 'sceneVariable') onNewSceneVariable?.();
-              else listen(k.slice('event:'.length));
+              else if (k === 'interactive') {
+                switching.current = true;
+                onInteractive?.();
+              } else listen(k.slice('event:'.length));
             }}
           >
             <MenuSection>
@@ -235,12 +262,25 @@ export function NewMethod({
             ) : null}
             <MenuSection>
               <Header className="pr-new-heading">{words.t('production.newListener')}</Header>
-              {NEW_EVENTS.map((event) => (
+              {NEW_EVENTS.filter((e) => !onInteractive || !isViewerEvent(e)).map((event) => (
                 <MenuItem key={event} id={`event:${event}`} className="sb-menu-item">
                   {eventWords(event)}
                 </MenuItem>
               ))}
             </MenuSection>
+            {onInteractive ? (
+              <MenuSection>
+                <Header className="pr-new-heading">{words.t('filmKind.menu')}</Header>
+                {/* The menu stays open, with the events now in it. */}
+                <MenuItem
+                  id="interactive"
+                  className="sb-menu-item fk-switch"
+                  shouldCloseOnSelect={false}
+                >
+                  {words.t('filmKind.makeInteractive')}
+                </MenuItem>
+              </MenuSection>
+            ) : null}
           </Menu>
         </Popover>
       </MenuTrigger>
