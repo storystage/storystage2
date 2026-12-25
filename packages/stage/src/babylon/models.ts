@@ -63,8 +63,11 @@ export interface ModelFile {
   readonly url: string;
   /** Its joints, from its Backstage entry. */
   readonly joints: BackstageItem['joints'];
-  /** How it moves, if not as the stage would choose: `hop`s, as S4's frog does (manifest 2.4.0). */
-  readonly gait?: 'hop';
+  /**
+   * How it moves, if not as the stage would choose: `hop`s, as S4's frog does (manifest 2.4.0), or
+   * a humanoid with its `own` walk, a clip called `walk` in its file (S4's chimpanzee).
+   */
+  readonly gait?: 'hop' | 'own';
   /** Whether it lights itself and has a soft glow round it (manifest 2.5.0, `glow.ts`). */
   readonly glows?: true;
   /** For a placed light: what it gives out. Its file isn't read, as a light isn't seen. */
@@ -84,11 +87,11 @@ export function modelsFromManifest(manifest: BackstageManifest, folder: string):
       const item = items.get(id);
       if (!item) return null;
       // Manifest 2.4.0's `gait` (S4), read so until its type reaches this package.
-      const { gait } = item as { gait?: 'hop' };
+      const { gait } = item as { gait?: 'hop' | 'own' };
       return {
         url: `${folder}/${item.files.model}`,
         joints: item.joints,
-        ...(gait === 'hop' ? { gait } : {}),
+        ...(gait === 'hop' || gait === 'own' ? { gait } : {}),
         ...(item.glows ? { glows: item.glows } : {}),
         ...(item.light ? { light: item.light } : {}),
       };
@@ -265,6 +268,8 @@ export class ModelLibrary {
     );
     // A humanoid walks with the shared clips (WP4.6); anything else with its own, if it has them.
     const human = Body.of(jointPlaces);
+    const ownWalk = human && file.gait === 'own' ? view.humanClip('walk', 'ownWalk') : null;
+    const ownRun = ownWalk ? view.humanClip('run', 'ownRun') : null;
     const gaits = human ? undefined : gaitsOf(view, cls, clips, joints);
     // Spread and folded wings, from its own clips (the owner's choice, 3 Dec).
     // A dragon's too, to fly with (the owner's choice, 25 Dec).
@@ -281,6 +286,7 @@ export class ModelLibrary {
         jointTurns: view.restTurns,
         clips,
         ...(gaits ? { gaits } : {}),
+        ...(ownWalk ? { ownWalk: { walk: ownWalk, run: ownRun } } : {}),
         ...(wings ? { wings } : {}),
         ...(file.gait === 'hop' ? { hop: true } : {}),
         ...(hang !== undefined ? { armHang: hang } : {}),

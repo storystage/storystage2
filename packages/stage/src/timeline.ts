@@ -56,6 +56,7 @@ import {
   type Action,
   type BodyState,
   type Flight,
+  type OwnWalk,
   type Shown,
   type World,
 } from './actions.ts';
@@ -123,6 +124,8 @@ export interface Shape {
   readonly clips?: ReadonlyMap<string, number>;
   /** Its own clips for walking, running and standing, if it isn't a humanoid (`gaits.ts`). */
   readonly gaits?: Gaits;
+  /** A humanoid's own walk, and run, in place of the shared ones when it goes as usual. */
+  readonly ownWalk?: OwnWalk;
   /** A flyer's wings spread and folded, from its clips or raised in code (`wingsOf`). */
   readonly wings?: Wings;
   /** It hops when it walks (its Backstage entry's `gait: 'hop'`), as S4's frog does. */
@@ -443,6 +446,7 @@ export class Timeline {
       ownClip: (object, clip) => this.shapes.get(object)?.clips?.get(clip) ?? null,
       gait: (object, gait) => this.shapes.get(object)?.gaits?.[gait] ?? null,
       coded: (object) => this.codedGaits.get(object) ?? null,
+      ownWalk: (object) => this.shapes.get(object)?.ownWalk ?? null,
       flight: (object) => this.flights.get(object) ?? null,
       hops: (object) => this.shapes.get(object)?.hop === true,
       pose: (state, object) => scenePose(state as SceneState, object),

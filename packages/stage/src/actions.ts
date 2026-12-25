@@ -141,6 +141,12 @@ export type Flight =
       readonly spread: ReadonlyMap<JointName, Quat>;
     };
 
+/** A humanoid's own walk, read from its file, and its own run if it has one. */
+export interface OwnWalk {
+  readonly walk: HumanClip;
+  readonly run: HumanClip | null;
+}
+
 interface Pose {
   readonly position: Vec3;
   readonly rotation: Quat;
@@ -156,6 +162,8 @@ export interface World {
   gait(object: ObjectId, gait: GaitName): Gait | null;
   /** An animal's walk in code, if it has legs or wings but no walk clip of its own. */
   coded(object: ObjectId): CodedGait | null;
+  /** A humanoid's own walk, if it has one to use (its Backstage entry's `gait: 'own'`). */
+  ownWalk(object: ObjectId): OwnWalk | null;
   /** How it flies when it walks up in the air, if it walks on the ground and has wings. */
   flight(object: ObjectId): Flight | null;
   /** Whether it hops when it walks (its Backstage entry's `gait: 'hop'`). */
@@ -311,6 +319,14 @@ const lerpPose = (a: Pose, b: Pose, p: number): Pose => ({
   rotation: slerp(a.rotation, b.rotation, p),
 });
 
+/** A humanoid's clip: its own walk or run, or one from the shared library. */
+function humanClip(world: World, object: ObjectId, clip: string): HumanClip | undefined {
+  const own = world.ownWalk(object);
+  if (own?.walk.name === clip) return own.walk;
+  if (own?.run?.name === clip) return own.run;
+  return world.library?.get(clip);
+}
+
 /** A clip's length in seconds, from the shared library. */
 function lengthOf(world: World, clip: string): number {
   return world.library?.get(clip)?.duration ?? 0;
@@ -446,12 +462,13 @@ function speeds(
       ? floored(walkSpeed, run.speed * height, run.speed * height)
       : floored(walkSpeed, walkSpeed * (PLAIN_RUN / PLAIN_WALK), walkSpeed);
   }
-  const walk = world.library?.get(clips.walk)?.speed;
-  const run = world.library?.get(clips.run)?.speed;
+  const walk = humanClip(world, object, clips.walk)?.speed;
+  const run = humanClip(world, object, clips.run)?.speed;
   if (!body || !walk || !run) return { walkSpeed: PLAIN_WALK, runSpeed: PLAIN_RUN };
   const h = body.hipsHeight * height;
-  void object;
-  return { walkSpeed: walk * h, runSpeed: run * h };
+  // A walk of its own could outpace the shared run, and a run must be the faster.
+  const own = clips.walk === world.ownWalk(object)?.walk.name;
+  return { walkSpeed: walk * h, runSpeed: (own ? Math.max(run, walk * 1.2) : run) * h };
 }
 
 function walkAction(
@@ -467,7 +484,12 @@ function walkAction(
 ): Action {
   const body = world.body(object);
   // Only a person has the shared library's ways of going; anything else goes as it usually does.
-  const how = body ? WAYS[way] : WAYS.usual;
+  const own = body && way === 'usual' ? world.ownWalk(object) : null;
+  const how = own
+    ? { ...WAYS.usual, walk: own.walk.name, run: own.run?.name ?? WAYS.usual.run }
+    : body
+      ? WAYS[way]
+      : WAYS.usual;
   const along = [0];
   const yaws: number[] = [];
   for (let i = 1; i < points.length; i++) {
@@ -1241,7 +1263,7 @@ export function bodyPose(
   }
   for (const layer of b.layers) {
     if (layer.own || layer.coded) continue;
-    const clip = library.get(layer.clip);
+    const clip = humanClip(world, object, layer.clip);
     if (clip) pose = overlay(pose, posed(clip, layer.time, clip.loop), layer.weight, layer.whole);
   }
   // A jump leaves the ground: while one plays, its hips go as the clip has them.

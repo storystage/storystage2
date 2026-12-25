@@ -352,6 +352,7 @@ export function tinyHumanUrl({
   eyes = false,
   byTable = false,
   rooted,
+  clips = [],
 }: {
   facing?: 'front' | 'back';
   twisted?: boolean;
@@ -359,6 +360,7 @@ export function tinyHumanUrl({
   eyes?: boolean;
   byTable?: boolean;
   rooted?: 'joint' | 'plain';
+  clips?: readonly TinyClip[];
 } = {}): string {
   const flip = facing === 'back' ? -1 : 1;
   // Resting in an A-pose, as MakeHuman's people do: each arm hangs 45 degrees from the shoulder.
@@ -427,6 +429,7 @@ export function tinyHumanUrl({
   return tinySkeletonUrl(bones, {
     ...(facing === 'back' ? { extensions: { VRM: { specVersion: '0.0' } } } : {}),
     ...(rooted ? { joints: ['spine', ...joints] } : {}),
+    clips,
   });
 }
 
