@@ -103,3 +103,19 @@ test('a scene that waits holds the whole Screening room until the viewer acts', 
     timeout: 60_000,
   });
 });
+
+test('in Rehearse, a key works straight after the button, with no click on the picture', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await openFilm(page, film(), 'Blocks');
+  const view = page.getByRole('region', { name: 'Scene view' });
+  await view.getByRole('button', { name: 'Rehearse', exact: true }).click({ timeout: 40_000 });
+  await expect(view.locator('.pr-captions')).toContainText('the ice is moving', {
+    timeout: 40_000,
+  });
+  await expect(view.locator('canvas')).not.toBeFocused();
+  await page.keyboard.press('g');
+  // Rehearse plays one scene, so it says where the key leads.
+  await expect(view.getByText(/^Next: Ice shelf, evening/)).toBeVisible({ timeout: 20_000 });
+});
