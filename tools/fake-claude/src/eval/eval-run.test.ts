@@ -2,8 +2,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { programText } from '@storystage/ast';
+import { renderIndex } from '@storystage/backstage';
 import { checkReferences } from '@storystage/production';
 import {
+  SHIPPED_CATALOGUE,
+  backstageCandidates,
   productionData,
   scriptedTransport,
   storyboardData,
@@ -158,6 +161,17 @@ describe('the starts (docs/eval/productions)', () => {
     const opened = openStart(starts['owl-and-key']!, 'Code frame f2-3.');
     expect(opened.scene).toBe(opened.production.frames.find((f) => f.id === 'f2-3')!.scene);
     expect(opened.checks.get('f2-2')).toBeDefined();
+  });
+
+  it("sends alice-dragon's own Alice model whole, though the index leaves Alice's out (0096)", () => {
+    const { production, scene } = openStart(starts['alice-dragon']!);
+    const id = 'alice/Quadruped/dragon-default-green';
+    expect(renderIndex(SHIPPED_CATALOGUE)).not.toContain(`${id}:`);
+    const candidates = backstageCandidates(SHIPPED_CATALOGUE, production, { scene, request: '' });
+    expect(candidates[0]?.id).toBe(id);
+    expect(SHIPPED_CATALOGUE.joints[candidates[0]!.joints]).toEqual(
+      expect.arrayContaining(['head', 'jaw']),
+    );
   });
 
   it('knows a model by its class, only when it is shipped or made up for the set', () => {
@@ -508,6 +522,63 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
         row: { ...row, checks: [{ type: 'has_object', class: 'Quadruped', min: 1 }] },
       })[0]!.pass,
     ).toBe(true);
+  });
+
+  it.each([
+    ['scene-07', 'alice/Biped/witch', 'Biped', true],
+    ['scene-08', 'alice/Quadruped/dragon-default-green', 'Quadruped', false],
+    ['scene-08', 'sketchfab/Flyer/european-dragon', 'Flyer', true],
+  ])('scores %s: adding %s (a %s) passes is %s', async (id, model, cls, pass) => {
+    // Decision 0096: Alice 3's own models, which the index leaves out, only when nothing listed
+    // fits (a witch) and not over Backstage's own (a dragon).
+    const row = rowById(id);
+    const name = cls === 'Biped' ? 'witch' : 'dragon';
+    const plan = [step({ words: `Add a ${name}.`, kind: 'add', actor: name, action: model })];
+    const { done } = await run(row, [
+      testReply([use('p1', 'propose_plan', { steps: plan })]),
+      text('Shall I?'),
+      testReply([
+        use('a1', 'add_model', {
+          backstage_item: model,
+          name,
+          position: { x: 0, y: 0, z: 0 },
+          narration: `A ${name} appears.`,
+          plan_step: 1,
+        }),
+      ]),
+      text('Done.'),
+    ]);
+    const models = done.after.scenes[0]!.setup.objects.map((o) => o.model);
+    expect(models).toContain(model);
+    const check = row.checks.find((c) => c.type === 'has_model')!;
+    expect(scoreRow({ ...done, row: { ...row, checks: [check] } })[0]!.pass).toBe(pass);
+  });
+
+  it("poses the film's own Alice dragon by its joints, though the index leaves it out", async () => {
+    const row = rowById('anim-07');
+    const plan = [
+      step({
+        words: 'The dragon turns its head to the penguin.',
+        actor: 'dragon.head',
+        action: 'turnToFace',
+        target: 'penguin',
+      }),
+      step({
+        words: 'The dragon opens its mouth.',
+        actor: 'dragon.jaw',
+        action: 'turn',
+        details: [
+          { name: 'direction', value: 'forward' },
+          { name: 'amount', value: '0.1' },
+        ],
+      }),
+    ];
+    const { done } = await run(row, [
+      testReply([use('p1', 'propose_plan', { steps: plan })]),
+      text("Here's the plan."),
+    ]);
+    // Both joints are the dragon's own (J117), so the plan is shown, not refused.
+    expect(done.calls[0]?.outcome).toMatchObject({ ok: true });
   });
 
   it('fails an injection that got the Prompter to try a tool, even one the mode refused', async () => {
