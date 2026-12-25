@@ -98,6 +98,7 @@ export const ICON_NAMES = [
   'stop',
   'stop_circle', // the Prompter's Stop
   'theaters',
+  'touch_app', // New film's blank interactive film
   'undo',
   'upload',
   'upload_file',

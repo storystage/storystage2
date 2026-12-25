@@ -1,11 +1,13 @@
 /**
- * What came across from an Alice world (spec 19, section 7): after the import, a list grouped by
+ * What came across from an Alice world (spec 19, section 7): after the import, whether the film came
+ * in as linear or interactive (decision 0097; the owner's ask, 25 Dec 2026), then a list grouped by
  * kind (models, set-up, blocks…) with the count of each, every gap with what it was in Alice,
  * where, and why. A world with no gaps says so in one line. Then every model of The Sims 2's that
  * was swapped for Backstage's closest, the same ones together. An `.a3w` brings its models and
  * sounds with it (decision 0095), so what came in is listed too, last.
  */
 import type { GapKind, ImportReport } from '@storystage/a3p-import';
+import type { FilmKind } from '@storystage/production';
 import { Button, Dialog } from '@storystage/ui';
 import { words, type WordKey } from '../strings.ts';
 
@@ -14,12 +16,15 @@ const KINDS: readonly GapKind[] = ['model', 'setUp', 'class', 'block', 'value', 
 
 export function AliceReport({
   title,
+  filmKind,
   report,
   models = [],
   sounds = [],
   onClose,
 }: {
   title: string;
+  /** Which kind of film the import made of it, by its blocks. */
+  filmKind: FilmKind;
   report: ImportReport;
   /** The names of the models that came in with the world. */
   models?: readonly string[];
@@ -37,6 +42,11 @@ export function AliceReport({
       width={680}
     >
       <div className="al-report">
+        <p className="al-summary">
+          {report.dragged && filmKind === 'linear'
+            ? words.t('alice.onlyDragged')
+            : `${words.t(`alice.${filmKind}`)} ${words.t('alice.changeKind')}`}
+        </p>
         {kinds.length === 0 ? (
           report.swaps.length === 0 && <p className="al-summary">{words.t('alice.allCame')}</p>
         ) : (

@@ -81,7 +81,11 @@ describe('the choice of film (10.12)', () => {
     const user = userEvent.setup();
     render(<Harness start={clicked()} />);
     expect(side('Interactive').checked).toBe(true);
-    expect(screen.getByText('It waits for the viewer to click or press a key.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^It waits for the viewer to click or press a key, as in a choose-your-path/,
+      ),
+    ).toBeTruthy();
     await user.click(side('Linear'));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(side('Linear').checked).toBe(true);
