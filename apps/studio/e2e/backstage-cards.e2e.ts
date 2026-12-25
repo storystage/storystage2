@@ -109,10 +109,6 @@ test('the keys reach cards that aren’t drawn yet', async ({ page }) => {
   await page.keyboard.type('zeb');
   await expect.poll(() => focused(page)).toEqual({ name: 'Zebra finch', inView: true });
   await page.keyboard.press('Enter');
-  // Pressed from the page, not clicked: focus stays on the card.
-  await page
-    .getByRole('button', { name: 'Unfold the objects in this scene' })
-    .evaluate((b: HTMLElement) => b.click());
   await expect(
     page
       .getByRole('region', { name: 'Objects in this scene' })

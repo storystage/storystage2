@@ -131,6 +131,7 @@ function Bubble({ open, read, onDismiss }: { open: TipAt; read: boolean; onDismi
       style={{
         ...themeStyle,
         ...themeVariables('light'),
+        colorScheme: 'light',
         left: `${at?.left ?? 0}px`,
         top: `${at?.top ?? 0}px`,
         visibility: at ? 'visible' : 'hidden',

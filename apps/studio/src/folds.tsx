@@ -27,17 +27,45 @@ export function foldsOn<Card extends string>(key: string, start: Folds<Card>) {
       return start;
     }
   };
+  // Opened by something other than its own button: until the app closes, and not kept.
+  const opened = new Set<Card>();
+  // Rolled up by the learner since the app opened.
+  const rolledUp = new Set<Card>();
+  let kept: Folds<Card> | null = null;
+  const told = () => {
+    const next: Record<Card, boolean> = { ...(kept ??= read()) };
+    for (const card of opened) next[card] = false;
+    current = next;
+    for (const l of [...listeners]) l();
+  };
   return {
-    /** Read once, then kept in step with `set`. */
-    get: () => (current ??= read()),
+    get: () => (current ??= kept ??= read()),
+    /** Every card at once, kept on this device. */
     set(next: Folds<Card>) {
-      current = next;
+      kept = next;
+      opened.clear();
+      rolledUp.clear();
       try {
         window.localStorage.setItem(key, JSON.stringify(next));
       } catch {
         // Storage refused: the choice lasts until the page closes.
       }
-      for (const l of [...listeners]) l();
+      told();
+    },
+    /** The learner's own choice for one card, by its button, kept on this device. */
+    roll(card: Card, rolled: boolean) {
+      const others = [...opened].filter((c) => c !== card);
+      const by = [...rolledUp].filter((c) => c !== card);
+      this.set({ ...(kept ??= read()), [card]: rolled });
+      for (const c of others) opened.add(c);
+      for (const c of rolled ? [...by, card] : by) rolledUp.add(c);
+      told();
+    },
+    /** Unfolds a card for what's in it. With `unlessRolled`, not one the learner has rolled up. */
+    open(card: Card, unlessRolled = false) {
+      if (!(current ??= kept ??= read())[card] || (unlessRolled && rolledUp.has(card))) return;
+      opened.add(card);
+      told();
     },
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -52,7 +80,7 @@ export function useFoldOf<Card extends string>(
   card: Card,
 ): [boolean, (rolled: boolean) => void] {
   const now = useSyncExternalStore(folds.subscribe, folds.get);
-  return [now[card], (rolled) => folds.set({ ...folds.get(), [card]: rolled })];
+  return [now[card], (rolled) => folds.roll(card, rolled)];
 }
 
 /** Roll up or Unfold: always the same button, so it keeps focus as the card's rows come and go. */

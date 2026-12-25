@@ -4,19 +4,37 @@
  */
 import type { Expression, ListenerDecl, MethodDecl, NodeId, Statement } from '@storystage/ast';
 import { childrenOf } from '@storystage/ast';
-import { withFilmKind, type FilmKind, type Production, type SceneId } from '@storystage/production';
+import {
+  withFilmKind,
+  type FilmKind,
+  type Production,
+  type SceneId,
+  type Storyboard,
+} from '@storystage/production';
 import { isViewerEvent } from '@storystage/story-api';
 import { ARC_TEMPLATES } from '../storyboard/arc.ts';
 import { setArc } from '../storyboard/edits.ts';
 
+const FREE = ARC_TEMPLATES.find((a) => a.template === 'free')!;
+/** The arc a film had before a switch to interactive set it to Free, by the Free arc it got. */
+const freedFrom = new WeakMap<Storyboard['arc'], Storyboard['arc']>();
+
 /**
  * The film as one of kind `to`. A film that becomes interactive starts with the Free arc (the
- * owner, 25 Dec 2026): its viewer may choose the order. The learner can choose another.
+ * owner, 25 Dec 2026): its viewer may choose the order. The learner can choose another. Back to
+ * linear, while the film's open and the arc is still that one, its old arc and parts come back.
  */
 export function filmOfKind(p: Production, to: FilmKind): Production {
   const next = withFilmKind(p, to);
-  const free = ARC_TEMPLATES.find((a) => a.template === 'free')!;
-  return to === 'interactive' && p.manifest.filmKind !== to ? setArc(next, free) : next;
+  if (p.manifest.filmKind === to) return next;
+  const { arc } = p.storyboard;
+  if (to === 'linear') {
+    const old = freedFrom.get(arc);
+    return old ? setArc(next, old) : next;
+  }
+  const freed = setArc(next, FREE);
+  if (freed.storyboard.arc !== arc) freedFrom.set(freed.storyboard.arc, arc);
+  return freed;
 }
 
 const methodsOf = (p: Production) =>

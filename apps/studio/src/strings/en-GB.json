@@ -91,7 +91,7 @@
   "filmKind.interactive": "Interactive",
   "filmKind.linear.what": "It plays straight through, for people to watch.",
   "filmKind.interactive.what": "It waits for the viewer to click or press a key, as in a choose-your-path story or a click-and-find mystery.",
-  "filmKind.arcFree": "The Arc is Free now. You can choose another.",
+  "filmKind.arcFree": "The Arc is Free now. You can choose another Arc.",
   "filmKind.kept": "This film is linear now. Its click and key blocks are kept, but they do nothing.",
   "filmKind.choices": "If your viewer chose between scenes, those scenes may now play one after another.",
   "filmKind.menu": "Clicks and keys are for interactive films. This film is linear.",

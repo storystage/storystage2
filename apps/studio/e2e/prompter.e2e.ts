@@ -480,6 +480,58 @@ test('the panel folds to its rail, giving the code its room', async ({ page }) =
   await expect(prompter.getByRole('textbox', { name: 'Ask the Prompter' })).toBeVisible();
 });
 
+test('what a request that stopped part-way had added keeps its AI mark, in Blocks and in Tiles', async ({
+  page,
+}) => {
+  // The move is added, then Claude is too busy to go on (S6's find, 25 Dec 2026).
+  await openStage(page, undefined, [
+    ...REPLIES.slice(0, 3),
+    [{ type: 'error', code: 'overloaded' }],
+  ]);
+  const prompter = panel(page);
+  await prompter.getByRole('radio', { name: 'Show me how' }).check();
+  await prompter.getByRole('textbox', { name: 'Ask the Prompter' }).fill('Move the penguin.');
+  await page.keyboard.press('Enter');
+  await prompter.getByRole('button', { name: 'Build these steps' }).click();
+  await expect(prompter.getByText(/^Claude is having trouble/).first()).toBeVisible();
+  // Its note and its move.
+  await expect(marked(page)).toHaveCount(2);
+  await expect(page.locator('.pr-workspace .blocklyBlockCanvas .ss-ai-mark').first()).toHaveText(
+    'AI',
+  );
+
+  await page.locator('.ss-segment', { hasText: 'Tiles' }).click();
+  await page.getByRole('button', { name: 'Show me Tiles' }).click();
+  await expect(page.locator('.tl-ai-badge').first()).toBeVisible();
+});
+
+test('a note fits beside the palette in a narrow window', async ({ page }) => {
+  const note = 'The penguin waddles forward over the cold blue ice, one small step after another.';
+  await openStage(page, undefined, [
+    testReply([toolUse('t1', 'propose_plan', { steps: [{ ...walks, words: note }] })]),
+    ...REPLIES.slice(1),
+  ]);
+  const prompter = panel(page);
+  await prompter.getByRole('radio', { name: 'Show me how' }).check();
+  await prompter.getByRole('textbox', { name: 'Ask the Prompter' }).fill('Move the penguin.');
+  await page.keyboard.press('Enter');
+  await prompter.getByRole('button', { name: 'Build these steps' }).click();
+  const box = page.locator(
+    '.pr-workspace .ss_comment.ss-highlight-prompter > .blocklyTextInputField > rect',
+  );
+  await expect(box).toHaveCount(1);
+  for (const width of [1100, 1024, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(async () => {
+        const edge = (await page.locator('.pr-workspace .blocklySvg').first().boundingBox())!;
+        const at = (await box.boundingBox())!;
+        return Math.round(edge.x + edge.width - (at.x + at.width));
+      })
+      .toBeGreaterThan(0);
+  }
+});
+
 test('the browser version has no panel, and says so', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto(STUDIO);

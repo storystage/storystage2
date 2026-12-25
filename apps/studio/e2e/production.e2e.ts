@@ -333,7 +333,7 @@ test('Ctrl+Z changes nothing behind a dialog, and undoes again once it closes', 
 }) => {
   await openCode(page);
   await page.getByRole('button', { name: 'Add a marker here' }).click();
-  await page.getByRole('button', { name: 'Unfold the objects in this scene' }).click();
+  // Added, it's chosen, and its card unfolds to show it.
   const marker = page.locator('[role="option"]').filter({ hasText: 'marker1' });
   await expect(marker).toHaveCount(1);
   await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');

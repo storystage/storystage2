@@ -24,6 +24,16 @@ describe('a note’s lines (14-editors 3i.5)', () => {
     expect(lines.join('')).toBe(`a ${'b'.repeat(45)} c`);
   });
 
+  it('measures a very long word only a few times a line', () => {
+    let asked = 0;
+    const lines = linesOf('x'.repeat(3000), 200, (words) => {
+      asked += 1;
+      return widthOf(words);
+    });
+    expect(lines).toHaveLength(150);
+    expect(asked).toBeLessThan(150 * 16);
+  });
+
   it('keeps the note’s own line breaks', () => {
     expect(linesOf('one\n\ntwo', 200, widthOf)).toEqual(['one', '', 'two']);
   });

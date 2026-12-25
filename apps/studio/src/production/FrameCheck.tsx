@@ -13,7 +13,7 @@ import type { CheckRun } from '../check/useCheckRun.ts';
 import { inProgram } from './frameProgress.ts';
 import { FoldButton } from '../folds.tsx';
 import { words } from '../strings.ts';
-import { useStageFold } from './folds.ts';
+import { stageFolds, useStageFold } from './folds.ts';
 
 const OUTCOME_ICON: Record<CheckItem['outcome'], IconName> = {
   flag: 'flag',
@@ -79,7 +79,7 @@ export function FrameCheck({
           isDisabled={!idle}
           onPress={() => {
             // Its results are what the learner asked for, so they show.
-            if (rolled) roll(false);
+            stageFolds.open('check');
             void check.run({ kind: 'frame', frame: frame.id });
           }}
         >

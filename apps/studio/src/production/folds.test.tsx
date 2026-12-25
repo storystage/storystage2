@@ -60,6 +60,22 @@ describe('the cards beside the stage', () => {
     expect(foldsOn('storystage.stageFolds', start).get()).toEqual(start);
   });
 
+  it('open for what’s in them until the app closes, but not one the learner rolled up', () => {
+    const start = { objects: true, check: true };
+    const folds = foldsOn('storystage.stageFolds', start);
+    folds.open('objects', true);
+    expect(folds.get()).toEqual({ objects: false, check: true });
+    // Not kept: the next start is rolled up again, and so it stays when another card is chosen.
+    folds.roll('check', false);
+    expect(folds.get()).toEqual({ objects: false, check: false });
+    expect(foldsOn('storystage.stageFolds', start).get()).toEqual({ objects: true, check: false });
+    folds.roll('objects', true);
+    folds.open('objects', true);
+    expect(folds.get().objects).toBe(true);
+    folds.open('objects');
+    expect(folds.get().objects).toBe(false);
+  });
+
   it('shows only the objects’ title until it’s unfolded, keeping focus on the button', async () => {
     const user = userEvent.setup();
     render(<Objects />);
