@@ -316,3 +316,42 @@ test('a model’s looks open by keys, are found, added, and give focus back', as
   await expect(page.getByRole('button', { name: /^Undo/ })).toHaveText(/^Undo: Add terrain/);
   await expect.poll(() => focused(page)).toEqual({ name: 'Terrain', inView: true });
 });
+
+// Focus comes back on a drawn frame, which on a slow computer can take longer than any fixed wait:
+// main's checks found the card focused and out of sight (25 Dec 2026).
+test('a card is brought into view when focus comes back late from its looks', async ({ page }) => {
+  const list = await openProps(page, { width: 1024, height: 600 }, [...items, ...LOOKS]);
+  await list.getByRole('row').first().focus();
+  await page.keyboard.press('End');
+  await expect.poll(() => focused(page)).toEqual({ name: 'Terrain', inView: true });
+  const button = page.getByRole('button', { name: '120 looks for Terrain' });
+  const looks = page.getByRole('dialog', { name: 'Terrain: 120 looks' });
+  for (const [how, close] of [
+    ['closed', () => page.keyboard.press('Escape')],
+    [
+      'added',
+      () => looks.getByRole('row', { name: 'Add Terrain, beach to the scene' }).press('Enter'),
+    ],
+  ] as const) {
+    await button.press('Enter');
+    await looks.getByRole('searchbox', { name: 'Find a look' }).fill('beach');
+    await expect(looks.getByRole('row')).toHaveCount(1);
+    await page.locator('.pr-backstage .pr-backstage-items').evaluate((l) => l.scrollTo(0, 0));
+    await page.waitForTimeout(500);
+    await page.evaluate(() => {
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (draw) => {
+        setTimeout(() => frame(draw), 600);
+        return 0;
+      };
+      Object.assign(window, { frame });
+    });
+    await close();
+    await expect(looks).toBeHidden();
+    await expect.poll(() => focused(page), how).toEqual({ name: 'Terrain', inView: true });
+    await page.evaluate(() => {
+      const { frame } = window as unknown as { frame: typeof requestAnimationFrame };
+      window.requestAnimationFrame = frame;
+    });
+  }
+});
