@@ -47,7 +47,7 @@ Beside the Arc, learners choose what kind of film they're making:
 Learners can change their minds at any time:
 
 - **In a linear film,** the menus don't offer the click and key events. They say that these are for interactive films, with a button to switch.
-- **If a film that uses clicks or keys is made linear,** its blocks are kept but do nothing, and they work again if it's switched back. If a scene can be reached only by a click or a key, StoryStage names it first.
+- **If a film that uses clicks or keys is made linear,** its blocks are kept but do nothing, and they work again if it's switched back. A linear film doesn't wait, so if a scene may never play without a click or a key, StoryStage names it first. In a story with a choice, such as two doors, both endings may play, one after the other.
 
 **An exported film** is an ordinary video, so nobody can click in it ([The Screening room](04-screening-room.md)). Show interactive films in StoryStage instead.
 
