@@ -743,6 +743,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
         <Compare
           production={production}
           timeline={state.timeline}
+          playing={state.playing}
           frame={shownFrame}
           onShow={showFrame}
           onShowStill={showStill}

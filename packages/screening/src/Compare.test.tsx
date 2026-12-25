@@ -63,6 +63,7 @@ function setup(over: Partial<CompareProps> = {}) {
   const props: CompareProps = {
     production: production(),
     timeline,
+    playing: false,
     frame: frameId('f2a'),
     onShow: vi.fn(),
     onShowStill: vi.fn(),
@@ -120,6 +121,7 @@ describe('Compare', () => {
     const props = {
       production: production(),
       timeline,
+      playing: false,
       frame: frameId('f2a'),
       onShow: vi.fn(),
       onShowStill: vi.fn(),
@@ -155,6 +157,7 @@ describe('Compare', () => {
     const props = {
       production: production(),
       timeline,
+      playing: false,
       frame: frameId('f2a'),
       onShow: vi.fn(),
       onShowStill: vi.fn(),
@@ -175,6 +178,15 @@ describe('Compare', () => {
     const next = { ...props, frame: frameId('f2b') };
     view.rerender(<Compare {...next} still={{ kind: 'drawing' }} />);
     expect(said()).toBe('');
+    view.rerender(<Compare {...next} still={ready} />);
+    expect(said()).toBe('The film at 0:05, for frame 2.2');
+    // Once the film plays on, a still that comes as it stops says nothing (S5).
+    view.rerender(<Compare {...next} playing still={{ kind: 'offer' }} />);
+    view.rerender(<Compare {...next} still={ready} />);
+    expect(said()).toBe('');
+    // Asked for while it plays, which stops it, it speaks.
+    view.rerender(<Compare {...next} playing still={{ kind: 'offer' }} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show this frame’s still' }));
     view.rerender(<Compare {...next} still={ready} />);
     expect(said()).toBe('The film at 0:05, for frame 2.2');
   });

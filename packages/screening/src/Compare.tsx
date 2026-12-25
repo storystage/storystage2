@@ -57,6 +57,8 @@ export type StillState =
 export interface CompareProps {
   readonly production: Production;
   readonly timeline: Timeline | null;
+  /** Whether the film is playing. */
+  readonly playing: boolean;
   /** The frame compared, `null` when the film has none. */
   readonly frame: FrameId | null;
   /** Show another frame: the host draws its still. */
@@ -124,6 +126,12 @@ export function Compare(props: CompareProps) {
   // The frame whose still the learner asked for, by an arrow or the button: a screen reader says
   // when it's there (D). One that comes by itself, each time the film stops, says nothing.
   const [asked, setAsked] = useState<FrameId | null>(null);
+  const [wasPlaying, setWasPlaying] = useState(props.playing);
+  if (wasPlaying !== props.playing) {
+    setWasPlaying(props.playing);
+    // The film goes on, so the next still comes by itself (S5).
+    if (props.playing) setAsked(null);
+  }
   const show = (id: FrameId) => {
     setAsked(id);
     props.onShow(id);
