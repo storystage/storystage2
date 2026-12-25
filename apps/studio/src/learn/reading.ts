@@ -6,8 +6,22 @@
  * `pnpm learn:voice` recorded.
  */
 import { words } from '../strings.ts';
-import type { GuidedFilm } from './films.ts';
+import type { GuidedFilm, GuidedStep } from './films.ts';
 import type { Said } from './useGuide.ts';
+
+/** What the card says under the step's words, in its pieces: nothing until a button has said it. */
+export function saidWords(step: GuidedStep, said: Said): string[] {
+  switch (said?.kind) {
+    case 'notYet':
+      return [step.notYet];
+    case 'notShown':
+      return [words.t('learn.notShown'), step.notYet];
+    case 'rolledUp':
+      return [words.t('learn.rolledUp'), step.notYet];
+    default:
+      return [];
+  }
+}
 
 export function cardReading(
   film: GuidedFilm,
@@ -17,10 +31,5 @@ export function cardReading(
 ): string[] {
   if (finished) return [film.done ?? words.t('learn.finished')];
   const now = film.steps[step]!;
-  return [
-    ...(step === 0 ? [film.intro] : []),
-    now.say,
-    ...(said?.kind === 'notYet' ? [now.notYet] : []),
-    ...(said?.kind === 'notShown' ? [words.t('learn.notShown'), now.notYet] : []),
-  ];
+  return [...(step === 0 ? [film.intro] : []), now.say, ...saidWords(now, said)];
 }

@@ -79,7 +79,7 @@ Call `resize()` when the canvas changes size. Clicks and keys on the canvas reac
 - `film-looks.ts` is pure: a colour look is nine numbers, how much of the picture's red, green and blue goes into each, so part of the way between two looks is part of the way between their numbers. `blurAt` says how blurred something is by how far away it is. The shaders work both out the same way.
 - `Timeline.film()` and `focus()` say what's on at the time sought.
 - `FilmLooks.fit` puts the passes on for the camera and size about to be drawn, and every way of drawing calls it. Colours, corners and flare are one pass. Focus blur adds two, and a map of how far away everything is. With no look on, no pass runs and the picture is drawn as it was.
-- The blur is worked out on 540 rows at most, so it's the same share of a thumbnail and an export. What's sharp never spreads into what's blurred, or there would be a halo round the person in focus.
+- The blur is worked out on 540 rows at most, so it's the same share of a thumbnail and an export. A picture more than 4 times as tall (a 4K export's) is read 16 times for each place instead of 4, or small bright things would flicker as they move. What's sharp never spreads into what's blurred, or there would be a halo round the person in focus.
 - In a crossfade the new scene's pass lays the leaving scene over it, after its own colours. With no look on the new scene, a `Layer` does, as before.
 - A look can take a moment to get ready, and live play keeps the last picture until it is, so a black and white film doesn't start in colour. `renderFrame` and `picture` wait for it.
 - `focus` keeps all of its target sharp, a joint or a marker for about 30 cm round it, and follows it.

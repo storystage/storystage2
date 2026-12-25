@@ -1,0 +1,1559 @@
+{
+  "id": "scene-06",
+  "source": "recorded",
+  "note": "Live run of scene-06, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiNkcn8UJPctxtbthNBy7",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 2051,
+              "cache_read_input_tokens": 34810,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 2051,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 10,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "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"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_015FXEuijRoZC5Ud6zyPiDkA",
+            "name": "propose_plan",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"steps\": [{"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"words\":\"Add a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " horse on the right,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " side"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "-on to the camera.\",\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "kind\":\"add\",\"act"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "or\":\"horse\",\"action\":"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"sketchfab/"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "Quadruped/horse\",\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "target\":\"\",\"details\":[{"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"name\":\"position\",\"value\":"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"-0.8, 0"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", 0\"},{\"name"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":\"turn_degrees"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\",\"value\":\"90\"},{"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"name\":\"scale\",\"value"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":\"1\"}],\"line"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":\"\",\"sketch\":\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\",\"together"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":false,\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "repeat\":1"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ",\"hol"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ds\":0,\"why\":\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "Turning the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " horse s"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ideways shows its whole body"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", not just its back"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ".\"},{\"words\":\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "Add a person on the left, next"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " to the horse, facing the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " camera.\",\"kind\":\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "add\",\"actor\":\"person\",\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "action\":\"makehuman/"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "Biped/p01\",\"target"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":\"\",\"details\":[{\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "name\":\"position\",\"value\":\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "0.8, 0, "
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "0\"},{\"name\":\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "turn_degrees\",\"value"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":\"180\"},{\"name"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":\"scale\",\"value\":\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "1\"}],\"line\":\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\",\"sketch\":\"\",\"together"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":false,\"repeat\":"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "1,\"holds\":0,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"why\":\"Turning the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " person 180 degrees means"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " we see"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " their face, not the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " back of their head.\"}]"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 2051,
+            "cache_read_input_tokens": 34810,
+            "output_tokens": 891,
+            "output_tokens_details": {
+              "thinking_tokens": 498
+            },
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 891,
+                "cache_read_input_tokens": 34810,
+                "cache_creation_input_tokens": 2051,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 2051,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiNkdRuKrfysXmtvtkqby",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 975,
+              "cache_read_input_tokens": 36861,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 975,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 99,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "I've put"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " short plan on"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " your screen with two steps."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " First a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " horse goes on the right of"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " your picture, turned side"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "ways so you"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " see"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " all"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " of it"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": ". Then a person st"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "ands next"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " to it on the left, fac"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "ing the camera. I pic"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "ked Alfie for the person"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": ", but you can swap in"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " an"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "yone you like. When you're"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " happy, press Build these ste"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "ps."
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "end_turn",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 975,
+            "cache_read_input_tokens": 36861,
+            "output_tokens": 99,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 99,
+                "cache_read_input_tokens": 36861,
+                "cache_creation_input_tokens": 975,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 975,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiNkdaKqYKSCQoyPsAjbs",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 4,
+              "cache_creation_input_tokens": 778,
+              "cache_read_input_tokens": 37836,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 778,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 8,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQSsgYKEAgkGAI4AUIIdGhpbmtpbmcSDA1pBGKIF27fN8mGSBoMuUVmGvA88S7tOPpNIjBtW5R2aKU8RolFuMmFH9ueUaRdc84DhtesLwmQH7GUBnI1bYJCniZFX8lrHTZFrxMqzwU+lG4UnvnlgOWO38wb51zleNnMbmGgUD36y00t6uDtEzAZFgkphZOw+IcPyYs/Cegfm5nu62y8CQQwuhvmda4Xc+dNgsSeeLuW0KkGIc4OCcDlPy4J/Rv8MJPHAqOeEgaDM5ggZ0HZWGFJCaOroJhD97eWz2OCEGpHPgszd6Fw6N3jepmIfLHZQ0H+mOkWMAvGbjfvoz8kOe3AVvgUu1O1NTCzqloCPQkmJyoEf/lR+Cv2MJNdgalmpuzd9Y++9LQ/x8fHtyRo/qNOqC1/6KMQMI4CV6YrcWBerX2PCjjmZmgBuRQ4JO8p5cuLLFYzOBcDbha4vxt1LlTet7I1dsxC6F6OWMHrrp9/2L4FqJpLpABqGazzW903IyVxLMmt0+CvhwD/vU3Dztv/YrjwQkbON/0MyuBQJXetIMTmqNceHsgiO5cl9Oyg5hao1WCwPrPBXKho4GumRHV0EIhjOf1Hstu6IQI5OCc4GG3kDQcvm1qDjvQ/FF3F604wqbFVSvHtLjbWSL1EccL2UexTt69S86sxQhgq6nZokxOqCDN43HE3sqWeesYTuaYyPe1VgYUmnrC89A2JQ+IY3HbLnvoLDPO7WQPhhDbwH1dO+kFnDczA4lP4A5/g2KtRjlXyh8B748zIKQqfkATdBpPodxChUMKGfJLsy27LhVrOHoIaV/AulB8YiOKuppTPZNed7ZFvraZ+jqY0ukvAarEdLZlaUiKMYhJJiRSGAOGGSFgT1NDBgWB06Ck+7t07w2FjIpjDi3JUnLahQIkk3ErCe5F6qbC/V7fvuapwVe5GC8Mw9UHAe1WNG77gGQ2iAmejhaezyVyaDj+nUn5ThsvM+Eoc4lhNd1eb9z8CQxsNcH4FqYXGyd+PQ0c1G/USEPyffJtrjT7udnV7I8mmZOwCnsnj4rFZQfChWbvn0R0Ggd90udFhkP7VHdwbpv+OhGLC7hgB"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_016rbMLeCrU9FqUA6qdooeVK",
+            "name": "add_model",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"backstage_item\": \"sketchfab/"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "Quadruped/horse"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"name\": \"horse"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"position\": {\"x\": -0."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "8, \"y\": 0,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " \"z\": 0}"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", \"turn_degrees\": 90"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", \"scale\": 1"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", \"narration\": \"A horse app"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ears on the right, turned s"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ideways so we can see its wh"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ole body."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"plan_step\": 1"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 4,
+            "cache_creation_input_tokens": 778,
+            "cache_read_input_tokens": 37836,
+            "output_tokens": 283,
+            "output_tokens_details": {
+              "thinking_tokens": 39
+            },
+            "iterations": [
+              {
+                "input_tokens": 4,
+                "output_tokens": 283,
+                "cache_read_input_tokens": 37836,
+                "cache_creation_input_tokens": 778,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 778,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiNkdnkCnZY2V46HmHZNi",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 321,
+              "cache_read_input_tokens": 38614,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 321,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 16,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_01DjExgRvYwYa1BMWfHJKruZ",
+            "name": "add_model",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"backstage_item\": \"mak"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ehuman/Biped/"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "p01"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"name\": \"person"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"position\": {\"x\": "
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "0.8, \"y\": "
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "0, \"z\": 0}"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", \"turn_degrees\": 180"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", \"scale\": 1"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", \"narration\": \"A person st"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ands on the left next to the hor"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "se, turned round"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " so we see"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " their face."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"plan_step\": 2"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 321,
+            "cache_read_input_tokens": 38614,
+            "output_tokens": 238,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 238,
+                "cache_read_input_tokens": 38614,
+                "cache_creation_input_tokens": 321,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 321,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiNkdyEykJeUeE4FKDWNV",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 272,
+              "cache_read_input_tokens": 38935,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 272,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQSzgYKEAgkGAI4AUIIdGhpbmtpbmcSDEyn2UO3nsr8ZU1V+hoMuqWm7iMKcgyPdN5lIjAdIx4jE7u4rLK3JPrd0roWs7dlX39M8zvLg1Xunbhv/WFdsHoxzWBQJWVdyeGVi08q6wWQ0RhLnVwUwVN+Ad8ww7hkba201HpLaT1aO4quX6NOaeiTR6zJrQ5sgh/3hEfFSTidH/hpvb+1QEKdn+zeElDwXGXLuhHWpRF+cO37OuoBPtzociO0dMbXeWr3pxhn4xcT/A4S7SDyinmVxQAaSgE8ih5JWPKe9bNv+cI4F9CMl/LWjzvizgsghbsy8R/kQj+qOXhvfw38bbAi6RJrjmPevoFiXJ/ZY/UN7pkVhTNoDfOV6YiimS+7tafGEkQTp9CprWIITlpFYlipgW3BP2YXwviFRDBzqmc88iksNzZDNi8Vwn7u5QwDK6E4T3Ixmu+CMYl93F47C3PDUHO3VjcW6Im1/QAJgokqFw6Hi8RERBjZy14pqrBXJrSTVyrXff/6cTkYuK1Brsy/5EkzJCZeiP0i+bfsPl8IsnpHflyv9fOzv1iIy12KAAZ3BV33i8BUdgzglE4FR+m/Bud2J2hcadig7ZF+RxXp/q8+P/9wALfO8XxTWqT4gFmoFA3GoC4+4GWw/IC0PyzLcRlf8r24M4xOTxggrMgkM7MrqD9UdUrf5sD8ett9HFZFK/iBaXrRxxNmuSDOh5YpRrbrw0ES5Y26WoTyx5p7V1GndLbvjmFYQZ3oMymbkuTA0tdd8+U4NW54fcnTH9VzWgi0GC8w+aHGIsx7hAkJSmHYMqMfW8ETzEuYaVorcKY+bW0UnizYmJvAHrck6k3G85ID6DZkTeM+03iesE+kV4Bb1vfhrTmXiHKZfRNPvfcf84xNRsbqmPma8oOFOqEIF32WwO4CqMUv0WD8XMzVuvK1tmpMCUI6SqgJ/SZIfEUD5CjkpKafWcvJhxM54R65hGhvJWjYVAGl5YSWS7lHBIPxF3oJEGLlCgQ81Iee+kc4vz7eDeqP6KKJw0Z+SA50STjQL8KgIGCUfiYutzvxCrA5f4SrG39eVMPlFQ03pLlvjDQXHyXwfAU5Es3iKDi8bLebHQrpNJ0pHlVCOSJax84YAQ=="
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "That"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "'s both"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " steps built"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "!"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " The"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " horse is on"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the right of your picture, tur"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ned sideways so you can see"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " all"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " of it. The person is"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " on"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the left, tur"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ned all"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the way round to"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " face the camera. You can do"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " this"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " yourself next"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " time: add a model,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " then change"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " where"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " it stands and which way it fa"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ces. What"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " would you like the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " person or"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the horse to do next?"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "end_turn",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 272,
+            "cache_read_input_tokens": 38935,
+            "output_tokens": 124,
+            "output_tokens_details": {
+              "thinking_tokens": 30
+            },
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 124,
+                "cache_read_input_tokens": 38935,
+                "cache_creation_input_tokens": 272,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 272,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

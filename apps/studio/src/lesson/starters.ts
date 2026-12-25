@@ -1,11 +1,12 @@
 /**
- * The story starters bundled with the app (WP16e, decision 0081): six films in `starters/`,
- * written by S1's `pnpm starters:build`, listed in `starters/starters.json` as
- * `[{ id, title, ages: [from, to], logline, picture }]`. New film offers them; one chosen opens
+ * The story starters bundled with the app (WP16e, decision 0081): seven films in
+ * `starters/`, written by `pnpm starters:build`, listed in `starters/starters.json` as
+ * `[{ id, title, ages: [from, to], logline, picture, filmKind }]`. New film offers them; one chosen opens
  * as a copy in the learner's films, as Open a copy… opens a file, so the bundled file never
  * changes. A build without them offers none, and New film opens a blank film as before.
  */
 import { FILE_LIMIT } from '@storystage/host';
+import type { FilmKind } from '@storystage/production';
 
 export interface Starter {
   /** Also the file's name: `<id>.storystage`. */
@@ -17,6 +18,8 @@ export interface Starter {
   readonly logline: string;
   /** A storyboard frame for the card, in `starters/`. */
   readonly picture: string;
+  /** Linear or interactive (0097), as its film says; one the list doesn't say is linear. */
+  readonly filmKind: FilmKind;
 }
 
 /** Where the starters are served from: beside the studio, in every build. */
@@ -37,7 +40,8 @@ function starterOf(entry: unknown): Starter | null {
   if (typeof logline !== 'string') return null;
   if (typeof picture !== 'string' || !PICTURE.test(picture)) return null;
   if (!Array.isArray(ages) || ages.length !== 2 || !isAge(ages[0]) || !isAge(ages[1])) return null;
-  return { id, title, ages: [ages[0], ages[1]], logline, picture };
+  const filmKind = e.filmKind === 'interactive' ? 'interactive' : 'linear';
+  return { id, title, ages: [ages[0], ages[1]], logline, picture, filmKind };
 }
 
 /** The bundled starters, in the list's order; none if the list is missing or can't be read. */

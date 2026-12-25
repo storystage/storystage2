@@ -7,11 +7,13 @@ import { CHECKS, changedFrom, passes, type LearnView } from './checks.ts';
 import { filmNamed } from './films.ts';
 import { readProgress, writeProgress, type Progress } from './progress.ts';
 import { dropHints, useScreen } from './signals.ts';
-import { dropFor, findWhere } from './where.ts';
+import { dropFor, findWhere, foldedOver } from './where.ts';
 
-/** What the card last said: not yet, not on the screen (Show me where found nothing), or done. */
-export type Said =
-  { readonly kind: 'notYet' } | { readonly kind: 'notShown' } | { readonly kind: 'done' } | null;
+/**
+ * What the card last said: not yet, not on the screen (Show me where found nothing), inside a
+ * rolled-up card, or done.
+ */
+export type Said = { readonly kind: 'notYet' | 'notShown' | 'rolledUp' | 'done' } | null;
 
 export interface Guide {
   /** The film and step showing, or nothing. */
@@ -23,7 +25,8 @@ export interface Guide {
   check(): void;
   /**
    * Show me where: the control the step names, if it's on the screen. If it isn't, the card says
-   * so, then the step's `notYet`, which says how to get there (D's words, 29 Nov). A step that
+   * so, then the step's `notYet`, which says how to get there (D's words, 29 Nov); if it's in a
+   * rolled-up card, that card's Unfold, and the card says to press it. A step that
    * drags a block into the code also shows the Code editor where it goes (`dropHints`), until
    * the step moves on or the film closes.
    */
@@ -102,9 +105,10 @@ export function useGuide(studio: StudioView, learner: string | null): Guide {
     showWhere() {
       if (!open || !step) return null;
       const target = findWhere(open.film, step.id, now);
-      setSaid(target ? null : { kind: 'notShown' });
+      const unfold = target ? null : foldedOver(open.film, step.id);
+      setSaid(target ? null : { kind: unfold ? 'rolledUp' : 'notShown' });
       if (target) setDropping(true);
-      return target;
+      return target ?? unfold;
     },
     back() {
       if (!open || open.step === 0) return;

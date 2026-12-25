@@ -59,9 +59,9 @@ test('films 2 and 3 check what the Code editor shows, and Rehearse', async ({ pa
   await page.getByRole('tab', { name: /Production stage/ }).click();
   await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
   await check.click();
-  await expect(card.getByText('Step 2 of 9')).toBeVisible();
+  await expect(card.getByText('Step 2 of 7')).toBeVisible();
   await check.click();
-  await expect(card.getByText('Step 3 of 9')).toBeVisible();
+  await expect(card.getByText('Step 3 of 7')).toBeVisible();
 
   // Blocks for the scene isn't the penguin's; Blocks for the penguin is.
   await check.click();
@@ -71,11 +71,10 @@ test('films 2 and 3 check what the Code editor shows, and Rehearse', async ({ pa
   await page.getByRole('button', { name: /Blocks for/ }).click();
   await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
   await check.click();
-  await expect(card.getByText('Step 4 of 9')).toBeVisible();
+  await expect(card.getByText('Step 4 of 7')).toBeVisible();
   // The demo's penguin already says its line.
   await check.click();
-  await check.click();
-  await expect(card.getByText('Step 6 of 9')).toBeVisible();
+  await expect(card.getByText('Step 5 of 7')).toBeVisible();
 
   // Rehearse, since the step began.
   await check.click();
@@ -85,7 +84,7 @@ test('films 2 and 3 check what the Code editor shows, and Rehearse', async ({ pa
   await expect(rehearse).toBeEnabled();
   await rehearse.click();
   await check.click();
-  await expect(card.getByText('Step 7 of 9')).toBeVisible();
+  await expect(card.getByText('Step 6 of 7')).toBeVisible();
   await view.getByRole('button', { name: 'Stop' }).click();
 
   // Film 3: Tiles, then the say in Tiles.
@@ -95,16 +94,19 @@ test('films 2 and 3 check what the Code editor shows, and Rehearse', async ({ pa
   const card3 = page.getByRole('region', { name: 'Guided film 3: Same code, new look: Tiles' });
   const check3 = card3.getByRole('button', { name: 'Check my step' });
   await check3.click();
-  await expect(card3.getByText('Step 2 of 6')).toBeVisible();
+  await expect(card3.getByText('Step 2 of 7')).toBeVisible();
   await check3.click();
   await expect(card3.getByRole('status')).toContainText('Press Tiles, then Show me Tiles.');
   await page.locator('.pr-editor-switch .ss-segment', { hasText: 'Tiles' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Show me Tiles' }).click();
   await expect(page.getByRole('region', { name: 'Code for scene 1, in Tiles' })).toBeVisible();
   await check3.click();
-  await expect(card3.getByText('Step 3 of 6')).toBeVisible();
+  await expect(card3.getByText('Step 3 of 7')).toBeVisible();
   await check3.click();
-  await expect(card3.getByText('Step 4 of 6')).toBeVisible();
+  await expect(card3.getByText('Step 4 of 7')).toBeVisible();
+  // Blocks for is still on the penguin, whose say it is.
+  await check3.click();
+  await expect(card3.getByText('Step 5 of 7')).toBeVisible();
   // Show me where: the turn tile in the palette, and where it goes, above the say, as Tiles draws it.
   await card3.getByRole('button', { name: 'Show me where' }).click();
   const hint = page.locator('.tl-drop-hint');
@@ -131,7 +133,7 @@ test('film 4 checks the Screening room: Play since its step began, then the auto
   await expect(card.getByRole('status')).toHaveText('Press the Screening room tab at the top.');
   await page.getByRole('tab', { name: /Screening room/ }).click();
   await check.click();
-  await expect(card.getByText('Step 2 of 6')).toBeVisible();
+  await expect(card.getByText('Step 2 of 5')).toBeVisible();
 
   // Play, since the step began.
   await check.click();
@@ -140,12 +142,12 @@ test('film 4 checks the Screening room: Play since its step began, then the auto
   await expect(play).toBeEnabled();
   await play.click();
   await check.click();
-  await expect(card.getByText('Step 3 of 6')).toBeVisible();
+  await expect(card.getByText('Step 3 of 5')).toBeVisible();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
 
   // Compare is beside the film: a looking step. Then the demo's frames haven't been checked.
   await check.click();
-  await expect(card.getByText('Step 4 of 6')).toBeVisible();
+  await expect(card.getByText('Step 4 of 5')).toBeVisible();
   await check.click();
   await expect(card.getByRole('status')).toContainText('Press Check the whole film.');
 });
@@ -191,13 +193,13 @@ test('Show me where rings the control a step names, scrolling Blocks’ palette 
   const check = card.getByRole('button', { name: 'Check my step' });
   await check.click();
   await check.click();
-  await expect(card.getByText('Step 3 of 9')).toBeVisible();
+  await expect(card.getByText('Step 3 of 7')).toBeVisible();
   await card.getByRole('button', { name: 'Show me where' }).click();
   await ringsRound(page.getByRole('button', { name: /Blocks for/ }));
   await page.getByRole('button', { name: /Blocks for/ }).click();
   await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
   await check.click();
-  await expect(card.getByText('Step 4 of 9')).toBeVisible();
+  await expect(card.getByText('Step 4 of 7')).toBeVisible();
   const say = page.locator('.blocklyFlyout [data-callee="story:say"]');
   await card.getByRole('button', { name: 'Show me where' }).click();
   await ringsRound(say);
@@ -235,10 +237,10 @@ test('Show me where rings the control a step names, scrolling Blocks’ palette 
       await card.getByRole('button', { name: 'Check my step' }).click();
       await page.getByRole('button', { name: 'Pause', exact: true }).click();
     }
-    await expect(card.getByText(`Step ${n} of 6`)).toBeVisible();
+    await expect(card.getByText(`Step ${n} of 5`)).toBeVisible();
   }
   await card.getByRole('button', { name: 'Check my step' }).click();
-  await expect(card.getByText('Step 4 of 6')).toBeVisible();
+  await expect(card.getByText('Step 4 of 5')).toBeVisible();
   await card.getByRole('button', { name: 'Show me where' }).click();
   await ringsRound(page.getByRole('button', { name: 'Check the whole film' }));
   await page.screenshot({ path: testInfo.outputPath('show-me-check.png') });

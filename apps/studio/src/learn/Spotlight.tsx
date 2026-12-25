@@ -5,6 +5,7 @@
  */
 import { useLayoutEffect, useState } from 'react';
 import { palettes } from './signals.ts';
+import { clearOfCard } from './clear.ts';
 
 /** How far the ring stands off the control, in pixels. */
 const GAP = 6;
@@ -33,6 +34,7 @@ export function Spotlight({ target }: { target: Element }) {
     // is scrolled to the control.
     palettes.reveal(target);
     target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    clearOfCard(target);
     let frame = 0;
     const follow = () => {
       cancelAnimationFrame(frame);

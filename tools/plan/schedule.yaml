@@ -52,6 +52,7 @@ bases:
   textbook: S1's estimate (21 Dec 2026) for the owner's request of 21 Dec (16.11), covering D's brief from the two Alice 3 textbooks' contents pages, the owner's answers, an outline and one sample chapter, from how long the teacher guide and pack took; the full book is estimated once the outline is agreed.
   Screening credits: S1's estimate (24 Dec 2026) for the owner's request of 24 Dec (11.8), a small format change (S4), a panel and a preview over the export's own credits (S2), saving and undo (S5) and the words (D), from how long WP11b and the sound panel's changes took.
   Scene lengths: S1's estimate (24 Dec 2026) for decision 0097, from S2's fault report and S5's reading of the screens; the film kind touches the format, both editors, the import, the Prompter and the lessons. S5 confirmed the film kind's 1.5 weeks on 25 Dec, as no Learn lesson needs to change.
+  4K and stories to play: S1's estimate (25 Dec 2026) for decision 0103, one more size in an export that works, two cards and a label in New film, and one more short starter like the six; not yet checked with S2, S4 or S5.
   games and rides: The owner's answers of 25 Dec 2026 (decisions 0098 to 0101), with the leads' own estimates of that day (S2, S3, S5, S6, S7, S8 and D). They wait for what the pilot waits for, so they start when it does. WP27b is S2's half week with S4's format and migration, WP27d has S2's half week of control events before S5's two, and WP27f is half a week each for S2 and S5. A gamepad may need 0.3 more (S2). The rest of S4's parts are counted inside the others.
 
 items:
@@ -290,6 +291,14 @@ items:
     basis: textbook
     after: [WP16c]
     started: 2026-12-21
+  - id: WP16h
+    label: 'A seventh story starter: a choose-your-path story (16.12)'
+    lane: Curriculum and legal
+    who: C
+    weeks: 0.3
+    basis: 4K and stories to play
+    after: [WP16d, WP16f, WP10e]
+    started: 2026-12-25
   - id: WP3d
     label: 'Storybook cast, from open models: nothing commissioned (3.6)'
     lane: Backstage
@@ -626,6 +635,14 @@ items:
     after: [WP11b, WP8]
     started: 2026-12-25
     finished: 2026-12-25
+  - id: WP11f
+    label: '4K films, from the Windows app (11.10)'
+    lane: Screening room
+    who: C
+    weeks: 0.2
+    basis: 4K and stories to play
+    after: [WP11b, WP15w]
+    started: 2026-12-25
   - id: WP17b
     label: DPIA and privacy notice (17.3, 17.4)
     lane: Curriculum and legal
@@ -659,13 +676,23 @@ items:
     weeks: 0.5
     basis: Scene lengths
     after: [WP10b, WP11e]
+    started: 2026-12-25
+    finished: 2026-12-25
   - id: WP10e
-    label: 'Linear film or interactive: a choice beside the Arc (10.12)'
+    label: 'Linear film or interactive: a choice under the Arc (10.12)'
     lane: Interface
     who: C
     weeks: 1.5
     basis: Scene lengths
     after: [WP10d, WP7t, WP8]
+    started: 2026-12-25
+  - id: WP10f
+    label: 'Stories to play, easier to find: New film and the starters (10.13)'
+    lane: Interface
+    who: C
+    weeks: 0.2
+    basis: 4K and stories to play
+    after: [WP10e]
   - id: WP13c
     label: Prompter panel, storyboard tools, story coach, live eval
     lane: Prompter and speech
@@ -1048,7 +1075,7 @@ sessions:
   S2:
     brief: S2-language-runtime-screening.md
     area: Language, runtime and Screening room
-    first_release: [WP2, WP8f, WP6, WP11b, WP11c, WP11m, WP11d, WP11e]
+    first_release: [WP2, WP8f, WP6, WP11b, WP11c, WP11m, WP11d, WP11e, WP11f]
     later: [WP27b, WP27f, WP20]
   S3:
     brief: S3-stage-story-api.md
@@ -1058,13 +1085,29 @@ sessions:
   S4:
     brief: S4-backstage-productions.md
     area: Backstage and Productions
-    first_release: [WP3a, WP10s, WP3b, WP3c, WP8, WP3i, WP11s]
+    first_release: [WP3a, WP10s, WP3b, WP3c, WP8, WP3i, WP11s, WP16h]
     later: [WP26a, WP22a]
   S5:
     brief: S5-studio-interface.md
     area: Studio interface
     first_release:
-      [WP12a, WP12b, WP10a, WP7, WP10b, WP10c, WP7p, WP7v, WP7s, WP7d, WP12c, WP16e, WP10d, WP10e]
+      [
+        WP12a,
+        WP12b,
+        WP10a,
+        WP7,
+        WP10b,
+        WP10c,
+        WP7p,
+        WP7v,
+        WP7s,
+        WP7d,
+        WP12c,
+        WP16e,
+        WP10d,
+        WP10e,
+        WP10f,
+      ]
     later: [WP27t, WP27v, WP27d, WP23c, WP25b]
   S6:
     brief: S6-story-api-spec-tiles-import.md

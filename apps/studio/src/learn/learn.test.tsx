@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 
 describe('Learn’s guided films', () => {
-  it('lists the four films with their modes, steps and Start', () => {
+  it('lists the five films with their modes, steps and Start', () => {
     open();
     expect(
       within(films())
@@ -71,11 +71,12 @@ describe('Learn’s guided films', () => {
       '2 · Make your character speak',
       '3 · Same code, new look: Tiles',
       '4 · Check and export your film',
+      '5 · Make your film interactive',
     ]);
     expect(listed(4).textContent).toContain('Screening room');
-    expect(listed(4).textContent).toContain('6 steps · Not started');
+    expect(listed(4).textContent).toContain('5 steps · Not started');
     expect(listed(2).textContent).toContain('Production stage');
-    expect(listed(2).textContent).toContain('9 steps · Not started');
+    expect(listed(2).textContent).toContain('7 steps · Not started');
     const film = listed();
     expect(within(film).getByRole('heading', { name: '1 · Plan your first frame' })).toBeTruthy();
     expect(film.textContent).toContain('Storyboard');
@@ -138,19 +139,19 @@ describe('Learn’s guided films', () => {
     const user = userEvent.setup();
     localStorage.setItem(
       'storystage.learn.sam',
-      JSON.stringify({ 'make-them-speak': { step: 5 } }),
+      JSON.stringify({ 'make-them-speak': { step: 4 } }),
     );
     open(exampleProduction(), 'production');
     await user.click(screen.getByRole('button', { name: 'Continue Make your character speak' }));
     const card2 = screen.getByRole('region', { name: 'Guided film 2: Make your character speak' });
-    expect(card2.textContent).toContain('Step 6 of 9');
+    expect(card2.textContent).toContain('Step 5 of 7');
     await user.click(within(card2).getByRole('button', { name: 'Check my step' }));
     expect(within(card2).getByRole('status').textContent).toBe(
       'Press Rehearse to see your code run.',
     );
     act(() => screenSignals.rehearsed(exampleProduction().manifest.runningOrder[0]!.scene));
     await user.click(within(card2).getByRole('button', { name: 'Check my step' }));
-    expect(card2.textContent).toContain('Step 7 of 9');
+    expect(card2.textContent).toContain('Step 6 of 7');
   });
 
   describe('Show me where', () => {
@@ -206,7 +207,7 @@ describe('Learn’s guided films', () => {
       const card2 = screen.getByRole('region', {
         name: 'Guided film 2: Make your character speak',
       });
-      expect(card2.textContent).toContain('Step 4 of 9');
+      expect(card2.textContent).toContain('Step 4 of 7');
       expect(dropHints.get()).toBeNull();
       await user.click(within(card2).getByRole('button', { name: 'Show me where' }));
       expect(dropHints.get()?.words).toBe('Drop the say block here');
@@ -215,8 +216,22 @@ describe('Learn’s guided films', () => {
       expect(ring()).toBeNull();
       expect(dropHints.get()?.words).toBe('Drop the say block here');
       await user.click(within(card2).getByRole('button', { name: 'Check my step' }));
-      expect(card2.textContent).toContain('Step 5 of 9');
+      expect(card2.textContent).toContain('Step 5 of 7');
       expect(dropHints.get()).toBeNull();
+    });
+
+    it('rings Unfold, and says to press it, when the film’s card is rolled up', async () => {
+      const user = userEvent.setup();
+      const tabs = document.createElement('div');
+      tabs.id = 'the-tabs';
+      tabs.innerHTML = '<button aria-label="Unfold your film’s details">Unfold</button>';
+      document.body.append(tabs);
+      localStorage.setItem('storystage.learn.sam', JSON.stringify({ 'first-frame': { step: 2 } }));
+      open();
+      await user.click(screen.getByRole('button', { name: 'Continue Plan your first frame' }));
+      await user.click(showMe());
+      expect(ring()).not.toBeNull();
+      expect(within(card()).getByRole('status').textContent).toMatch(/^Press Unfold to see it\. /);
     });
 
     it('says what to do when the control isn’t on the screen', async () => {

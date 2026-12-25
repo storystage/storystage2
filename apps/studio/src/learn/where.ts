@@ -12,7 +12,7 @@ import { words } from '../strings.ts';
 // The Screening room's own words (`@storystage/screening` doesn't export them), read as it shows
 // them, so a renamed button is still found.
 import screening from '../../../../packages/screening/src/strings/en-GB.json' with { type: 'json' };
-import { castUses, sceneOne, type LearnView } from './checks.ts';
+import { castUses, clickEvent, sceneOne, type LearnView } from './checks.ts';
 
 export type Finder = (doc: Document, view: LearnView) => Element | null;
 
@@ -86,8 +86,8 @@ const palette =
   (doc) =>
     [...doc.querySelectorAll(`[data-callee="story:${name}"]`)].find(shown) ?? null;
 
-/** The Code editor's Blocks or Tiles choice (its segmented control). */
-const editorChoice =
+/** A choice in a segmented control, by its words: Blocks or Tiles, or Linear or Interactive. */
+const choice =
   (label: string): Finder =>
   (doc) => {
     const group = [...doc.querySelectorAll('[role="radiogroup"]')].find(
@@ -99,10 +99,10 @@ const editorChoice =
   };
 
 /** Where a block of scene 1's code is drawn, in Blocks or in Tiles: the first of a cast member's. */
-function drawn(doc: Document, view: LearnView, name: string, after?: string): Element | null {
+function drawn(doc: Document, view: LearnView, name: string): Element | null {
   const scene = sceneOne(view.production);
   if (scene === null) return null;
-  for (const use of castUses(view.production, scene, name, after ? { after } : undefined)) {
+  for (const use of castUses(view.production, scene, name)) {
     const id = CSS.escape(use.call.id);
     const el =
       [...doc.querySelectorAll(`.blocklyBlockCanvas [data-id="${id}"]`)].find(
@@ -113,14 +113,11 @@ function drawn(doc: Document, view: LearnView, name: string, after?: string): El
   return null;
 }
 
-/** The gap a block's words go in: its text in Blocks, its first value in Tiles. */
-const gapIn =
-  (name: string, after?: string): Finder =>
-  (doc, view) => {
-    const block = drawn(doc, view, name, after);
-    if (!block) return null;
-    return [...block.querySelectorAll('.blocklyTextInputField, [data-pill]')].find(shown) ?? block;
-  };
+/** Blocks for, the picker of whose blocks the palette shows, in Blocks and in Tiles. */
+const blocksFor: Finder = (doc) => named(doc, BUTTON, words.t('production.blocksFor'), 'holds');
+
+/** Play, in the Screening room. */
+const play = button('screening.play');
 
 const rehearse: Finder = (doc) =>
   named(doc, BUTTON, words.t('production.rehearse')) ??
@@ -145,8 +142,9 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
       const heading = named(doc, 'h2, h3, h4, header, legend', words.t('storyboard.library.cast'));
       return heading?.closest('section, [role="group"], fieldset') ?? heading;
     },
-    // The Shot menu, its label and its button (one menu of the six since 9 Dec).
-    shot: (doc) => named(doc, 'label', words.t('storyboard.shot'))?.parentElement ?? null,
+    // The Shot menu, its label and its button (one menu of the six since 9 Dec). By its class:
+    // React Aria draws a menu's label as a span, not a label.
+    shot: (doc) => [...doc.querySelectorAll('.sb-shot')].find(shown) ?? null,
     caption: box('storyboard.caption'),
   },
   'make-them-speak': {
@@ -155,38 +153,31 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
       named(doc, BUTTON, words.t('production.fromStoryboard.everything')) ??
       named(doc, BUTTON, words.t('production.setStage.placeAll')) ??
       named(doc, BUTTON, words.t('production.fromStoryboard.button')),
-    'blocks-for': (doc) => named(doc, BUTTON, words.t('production.blocksFor'), 'holds'),
+    'blocks-for': blocksFor,
     'say-block': palette('say'),
-    words: gapIn('say'),
     rehearse,
     'speak-line': palette('speakLine'),
-    line: gapIn('speakLine', 'say'),
     listen: rehearse,
   },
   'same-code-tiles': {
     'open-production': tab('production'),
-    switch: editorChoice(words.t('production.tiles')),
+    switch: choice(words.t('production.tiles')),
     find: (doc, view) => drawn(doc, view, 'say'),
+    'blocks-for': blocksFor,
     'turn-tile': palette('turn'),
     rehearse,
-    'back-to-blocks': editorChoice(words.t('production.blocks')),
+    'back-to-blocks': choice(words.t('production.blocks')),
   },
   'check-and-export': {
     'open-screening': tab('screening'),
-    play: button('screening.play'),
+    play,
     compare: (doc) => named(doc, 'section', words.t('screening.compare')),
     // Check the whole film, under Automatic check: the Screening room's check panel's button.
     look: (doc) => {
       const panel = doc.getElementById('sr-check-title')?.closest('section');
       return panel ? named(panel, BUTTON, screening['check.run']) : null;
     },
-    export: (doc) =>
-      [...doc.querySelectorAll(BUTTON)].find(
-        (b) =>
-          shown(b) &&
-          !b.closest('[role="dialog"]') &&
-          nameOf(b) === words.t('screening.exportFilm'),
-      ) ?? null,
+    // Export film, above the film, then in its window once that's open.
     save: (doc) => {
       const dialog = [...doc.querySelectorAll('[role="dialog"]')].find(shown);
       // Export film starts it; once the film is made, Save it (or Choose a folder…) saves it.
@@ -194,8 +185,18 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
         ? (named(dialog, BUTTON, screening['export.start']) ??
             named(dialog, BUTTON, screening['export.saveAgain']) ??
             named(dialog, BUTTON, screening['export.chooseFolder']))
-        : null;
+        : named(doc, BUTTON, words.t('screening.exportFilm'));
     },
+  },
+  'make-it-interactive': {
+    'open-storyboard': tab('storyboard'),
+    interactive: choice(words.t('filmKind.interactive')),
+    'open-production': tab('production'),
+    event: (doc) => [...doc.querySelectorAll('.pr-new')].find(shown) ?? null,
+    'blocks-for': blocksFor,
+    answer: palette('speakLine'),
+    play: (doc, view) => (view.mode === 'screening' ? play : tab('screening'))(doc, view),
+    click: (doc) => [...doc.querySelectorAll('.sr-canvas canvas')].find(shown) ?? null,
   },
 };
 
@@ -207,6 +208,21 @@ export function findWhere(
   doc = document,
 ): Element | null {
   return WHERE[film]?.[step]?.(doc, view) ?? null;
+}
+
+/** The steps whose control the film's card hides when it's rolled up. */
+const FOLDS: Readonly<Record<string, readonly string[]>> = {
+  'first-frame': ['logline', 'synopsis'],
+  'make-it-interactive': ['interactive'],
+};
+
+/**
+ * Unfold, when the step's box is in the film's card and that's rolled up: Show me where rings it,
+ * and the card says to press it (D's words, 25 Dec). The title still shows on a rolled-up card.
+ */
+export function foldedOver(film: string, step: string, doc = document): Element | null {
+  if (!FOLDS[film]?.includes(step)) return null;
+  return named(doc, BUTTON, words.t('storyboard.unfoldFilm'));
 }
 
 /** Where a step's block goes in scene 1's code (its drop target), if the film has that place. */
@@ -247,7 +263,22 @@ const DROPS: Readonly<Record<string, Readonly<Record<string, Drop>>>> = {
   'same-code-tiles': {
     'turn-tile': bySay('learn.drop.turn', 'before'),
   },
+  'make-it-interactive': {
+    answer: ({ production: p }) => {
+      const event = clickEvent(p);
+      return event
+        ? {
+            at: { parent: event.id, slot: 'body', index: event.body.length },
+            words: words.t('learn.drop.speakLine'),
+          }
+        : null;
+    },
+  },
 };
+
+/** Whether a step drops a block, which then asks for its values in a menu. */
+export const dropsBlock = (film: string, step: string): boolean =>
+  DROPS[film]?.[step] !== undefined;
 
 /** Where Show me where's drop target goes for a step, or `null` for a step that drops nothing. */
 export function dropFor(film: string, step: string, view: LearnView): DropHint | null {

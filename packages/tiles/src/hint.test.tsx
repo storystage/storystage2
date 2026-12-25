@@ -2,9 +2,9 @@ import { applyEdits, nodeId, type NodeId } from '@storystage/ast';
 import type { CodeEditor, DropHint } from '@storystage/editor-contract';
 import { TestHost } from '@storystage/editor-contract/testing';
 import { placeBefore } from '@storystage/story-api/editing';
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TileEditor } from './editor.tsx';
 import { fixture, IDS } from './fixture.ts';
 
@@ -66,6 +66,81 @@ describe('the drop hint (decision 0077, Learn’s "Show me where")', () => {
     expect(element!.querySelector('.tl-drop-line:not(.tl-drop-hint)')).not.toBeNull();
     await user.keyboard('{Escape}');
     expect(shown()?.textContent).toBe('Drop the turn tile here');
+  });
+
+  // Its words lie on the line, half of them above the row, and here that's a box's bottom edge: a
+  // tile let go there was lost, and by the nearest place alone (#1362) would go in the box.
+  describe('a new tile let go on its words', () => {
+    const was = Element.prototype.getBoundingClientRect;
+    /** Rows 40 px high and 6 apart, each box with 8 px under its last row: happy-dom has no layout. */
+    function lay(): Map<Element, DOMRect> {
+      const at = new Map<Element, DOMRect>();
+      const rect = (el: Element, top: number, end: number) =>
+        at.set(el, new DOMRect(0, top, 300, end - top));
+      const list = (ul: Element, top: number): number => {
+        let y = top;
+        for (const li of ul.children) {
+          const groups = [...li.querySelectorAll('.tl-group')].filter(
+            (g) => g.closest('li') === li,
+          );
+          const row = li.matches('[data-parent]') ? li : li.querySelector('[data-parent]');
+          let end = y + 40;
+          if (row) rect(row, y, end);
+          for (const g of groups) {
+            const inner = list(g, end + 6);
+            rect(g, end + 6, inner);
+            end = inner;
+          }
+          if (groups.length > 0) end += 8;
+          rect(li, y, end);
+          y = end + 6;
+        }
+        return y - 6;
+      };
+      const tree = element?.querySelector('.tl-tree');
+      if (tree) list(tree, 100);
+      return at;
+    }
+    beforeEach(() => {
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        return lay().get(this) ?? new DOMRect(0, 0, 300, 1000);
+      };
+    });
+    afterEach(() => {
+      Element.prototype.getBoundingClientRect = was;
+    });
+
+    /** Carries the turn tile to 10 px above the count, lets it go, and gives it its values. */
+    async function dropOver(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole('button', { name: /Blocks for/ }));
+      await user.click(await screen.findByRole('option', { name: 'cat' }));
+      const tile = screen.getByRole('option', { name: /^cat turn \?\?\? \?\?\?/ });
+      const count = element!.querySelector(`[data-key="${IDS.count}"]`)!;
+      const y = count.closest('li')!.getBoundingClientRect().top - 10;
+      fireEvent.pointerDown(tile, { button: 0, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(window, { clientX: 150, clientY: y });
+      fireEvent.pointerUp(window);
+      await user.click(await screen.findByRole('menuitemradio', { name: 'left' }));
+      await user.click(await screen.findByRole('menuitemradio', { name: '0.25' }));
+    }
+    const kinds = (host: TestHost) => {
+      const body = host.program().types[0]!.methods.find((m) => m.id === IDS.main)!.body;
+      const box = body.find((x) => x.id === IDS.together) as { body: readonly unknown[] };
+      return { body: body.map((x) => x.kind).slice(0, 4), inBox: box.body.length };
+    };
+
+    it('goes where it says, not into the box above', async () => {
+      const { host, editor, user } = setup();
+      act(() => editor.dropHint(hintBeforeCount(host)));
+      await dropOver(user);
+      expect(kinds(host)).toEqual({ body: ['call', 'doTogether', 'call', 'count'], inBox: 2 });
+    });
+
+    it('goes to the nearest place with no hint, as ever', async () => {
+      const { host, user } = setup();
+      await dropOver(user);
+      expect(kinds(host)).toEqual({ body: ['call', 'doTogether', 'count', 'if'], inBox: 3 });
+    });
   });
 
   it('draws nothing when its place is gone, and nothing throws', () => {

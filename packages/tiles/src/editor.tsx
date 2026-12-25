@@ -95,6 +95,8 @@ import { MethodTabs } from './tabs.tsx';
 import { indexOf, isWhereItIs, place, placeKey, placesIn, whereIs } from './places.ts';
 import { tileVariables } from './tokens.ts';
 import {
+  gapPlaceAt,
+  hintedPlaceAt,
   jointedIn,
   placeAt,
   TilesView,
@@ -728,7 +730,11 @@ export class TileEditor implements CodeEditor {
             valuePlaceAt(tree, x, y),
             (at) => canDrop(this.host!.program(), at, node).ok,
           );
-        this.dragOver(placeAt(tree, x, y, null), (at) => {
+        const over =
+          placeAt(tree, x, y, null) ??
+          hintedPlaceAt(tree, this.hint, x, y) ??
+          gapPlaceAt(tree, x, y, null);
+        this.dragOver(over, (at) => {
           const program = this.host!.program();
           return canDrop(program, at, readyFor(program, at, node)).ok;
         });
