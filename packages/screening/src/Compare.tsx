@@ -15,7 +15,7 @@ import {
 import type { FrameImage } from '@storystage/stage';
 import type { Micros } from '@storystage/story-api';
 import { Button, TextField } from '@storystage/ui';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { clock } from './rough-cut.ts';
 import { words } from './strings.ts';
 
@@ -85,6 +85,15 @@ export function Compare(props: CompareProps) {
   const at = all.findIndex((f) => f.id === props.frame);
   const frame = at >= 0 ? all[at]! : null;
   const figure = useRef<HTMLElement>(null);
+  // The frame whose still the learner asked for, by an arrow or the button: a screen reader says
+  // when it's there (D). One that comes by itself, each time the film stops, says nothing.
+  const [asked, setAsked] = useState<FrameId | null>(null);
+  const show = (id: FrameId) => {
+    setAsked(id);
+    props.onShow(id);
+  };
+  const label = (at: Micros) =>
+    words.t('compare.stillLabel', { time: clock(at), frame: frame ? frameNumber(p, frame) : '' });
   return (
     <section className="sr-compare" aria-labelledby="sr-compare-title">
       <h2 id="sr-compare-title" className="sr-side-title">
@@ -100,7 +109,7 @@ export function Compare(props: CompareProps) {
               icon="chevron_left"
               aria-label={words.t('compare.previous')}
               isDisabled={at <= 0}
-              onPress={() => props.onShow(all[at - 1]!.id)}
+              onPress={() => show(all[at - 1]!.id)}
             />
             <span className="sr-compare-frame">
               {words.t('compare.frame', { frame: frameNumber(p, frame) })}
@@ -110,7 +119,7 @@ export function Compare(props: CompareProps) {
               icon="chevron_right"
               aria-label={words.t('compare.next')}
               isDisabled={at >= all.length - 1}
-              onPress={() => props.onShow(all[at + 1]!.id)}
+              onPress={() => show(all[at + 1]!.id)}
             />
           </div>
           <div className="sr-compare-pair">
@@ -120,15 +129,7 @@ export function Compare(props: CompareProps) {
             </figure>
             <figure ref={figure} tabIndex={-1} aria-labelledby="sr-compare-still">
               <div className="sr-compare-picture">
-                {still.kind === 'ready' && (
-                  <Still
-                    image={still.image}
-                    label={words.t('compare.stillLabel', {
-                      time: clock(still.at),
-                      frame: frameNumber(p, frame),
-                    })}
-                  />
-                )}
+                {still.kind === 'ready' && <Still image={still.image} label={label(still.at)} />}
                 {still.kind === 'drawing' && (
                   <span className="sr-side-note">{words.t('compare.drawing')}</span>
                 )}
@@ -138,6 +139,7 @@ export function Compare(props: CompareProps) {
                       onPress={() => {
                         // The button goes as the still comes, so focus stays in its place.
                         figure.current?.focus();
+                        setAsked(frame.id);
                         props.onShowStill();
                       }}
                     >
@@ -156,6 +158,15 @@ export function Compare(props: CompareProps) {
               </figcaption>
             </figure>
           </div>
+          <span role="status" className="ss-visually-hidden">
+            {asked !== frame.id
+              ? ''
+              : still.kind === 'ready'
+                ? label(still.at)
+                : still.kind === 'notPlayed'
+                  ? words.t('compare.notPlayed')
+                  : ''}
+          </span>
         </>
       )}
     </section>

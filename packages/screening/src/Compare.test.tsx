@@ -122,6 +122,36 @@ describe('Compare', () => {
     expect(document.activeElement).toBe(screen.getByRole('figure', { name: 'Film still' }));
   });
 
+  it('tells a screen reader when a still that was asked for is there, and only then (D)', async () => {
+    const image = { width: 2, height: 1, data: new Uint8ClampedArray(8) };
+    const ready = { kind: 'ready', at: micros(5), now: false, image } as const;
+    const props = {
+      production: production(),
+      timeline,
+      frame: frameId('f2a'),
+      onShow: vi.fn(),
+      onShowStill: vi.fn(),
+      drawFrame: () => null,
+    };
+    const view = render(<Compare {...props} still={ready} />);
+    const said = () => screen.getByRole('status').textContent;
+    // It came by itself, as the film stopped.
+    expect(said()).toBe('');
+    view.rerender(<Compare {...props} still={{ kind: 'offer' }} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show this frame’s still' }));
+    view.rerender(<Compare {...props} still={{ kind: 'drawing' }} />);
+    expect(said()).toBe('');
+    view.rerender(<Compare {...props} still={ready} />);
+    expect(said()).toBe('The film at 0:05, for frame 2.1');
+    // The arrows too, once the next frame's still is drawn.
+    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+    const next = { ...props, frame: frameId('f2b') };
+    view.rerender(<Compare {...next} still={{ kind: 'drawing' }} />);
+    expect(said()).toBe('');
+    view.rerender(<Compare {...next} still={ready} />);
+    expect(said()).toBe('The film at 0:05, for frame 2.2');
+  });
+
   it('says when it is drawing the still, and when the scene never plays', () => {
     setup({ still: { kind: 'drawing' } });
     expect(screen.getByText('Drawing the still…')).toBeTruthy();
