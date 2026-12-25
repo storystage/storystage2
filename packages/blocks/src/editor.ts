@@ -1135,7 +1135,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       // scrolled too. A panel beside it can take some, and a note's lines follow the space.
       if (typeof ResizeObserver !== 'undefined') {
         sized = new ResizeObserver(() => {
-          if (!ws) return;
+          // Hidden (Learn is open), it has no size: Blockly would lose the code's place.
+          if (!ws || !element.clientWidth || !element.clientHeight) return;
           Blockly.svgResize(ws);
           refitNotes();
         });

@@ -396,6 +396,10 @@
 .pr-workspace [class*='ss-family-'] > .blocklyTextInputField > .blocklyFieldRect ~ .blocklyText {
   fill: var(--ss-on-block-chip);
 }
+/* Blockly gives its box dark words and no background, so the browser's is the light one. */
+.pr-workspace .blocklyWidgetDiv .blocklyHtmlInput {
+  color-scheme: light;
+}
 /* Typed into as many lines as it's drawn in. */
 .pr-workspace .blocklyWidgetDiv .blocklyHtmlInput.ss-note-input {
   border-style: solid;
