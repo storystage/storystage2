@@ -1,0 +1,29 @@
+# 0103 4K films from the Windows app, and stories to play made easier to find, in this release; an 8K trial and a web page pack on the roadmap
+
+- **Status:** settled
+- **Decided:** 25 Dec 2026, by the owner
+- **Source:** the owner's answers in the S1 session to slide 22 of the Master deck ("Linear or interactive: how each production reaches its audience"), and to S1's card on interactive stories
+
+## Decision
+
+1. **Films can be exported in 4K (3840 × 2160) in this release, from the Windows app only** (11.10). The browser version, the iPad and the Chromebook keep 720p and 1080p. 720p stays the default.
+2. **A trial of 8K goes on the roadmap** (workplan section 6b). It comes before any promise of 8K.
+3. **A web page pack goes on the roadmap:** a folder that a school puts on its own website, so an interactive production opens in any browser. It could also offer VR in a headset.
+4. **Stories to play are made easier to find in this release** (10.13, 16.12). Choose-your-path stories and click-and-find mysteries already work, but the app hardly says so:
+   - **New film** offers a blank linear film and a blank interactive one, with examples of the second, and the starters' cards say which are interactive. The Storyboard's own choice names the same examples;
+   - **a seventh story starter** is a choose-your-path story;
+   - **the website and the store listings** say so too, when the release goes out.
+5. **Quizzes, puzzles, collecting games and train rides stay in release 1.1,** as [0098](0098-games-and-rides.md) has them.
+6. **No online multiplayer:** it needs a server, which StoryStage doesn't have.
+
+## Why
+
+- **Windows only, for 4K:** its computers have the graphics cards to draw and encode it, and one version is quicker to test than four.
+- **A trial first, for 8K:** H.264, the format every player opens, usually stops at 4,096 pixels wide on a graphics card. 8K needs HEVC or a folder of still frames, so its licence, the encoder and the time it takes have to be checked. Most models' textures are 1,024 pixels wide, so 8K sharpens edges more than surfaces.
+
+## What follows
+
+- **A limit on length, for 4K.** The apps can't save a file over 512 MB, and the film is held in memory while it's made. So the Export window says before it starts if a film is too long for 4K, rather than failing at the end (S2, 11.10).
+- **The Windows installer waits** for 11.10, 10.13 and the seventh starter.
+- **The StoryStage Player** ([0088](0088-storystage-player.md)) stays for what nothing else plays: interactive films, AR with taps and choices, and trails. Films, projection packages and web page packs open in software that people have.
+- **The web page pack** must hold only what the film needs, with its credits and the licence rule of a film that leaves the school (3.12), no Prompter, no key and nothing sent anywhere. Its design comes first.
