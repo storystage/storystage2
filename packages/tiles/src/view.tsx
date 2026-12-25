@@ -807,7 +807,8 @@ const HINT_REACH = 16;
 
 /**
  * The place Learn's hint marks, when the pointer is beside its line. Its words lie half above the
- * row, where `placeAt` finds none, and a tile let go on them went (25 Dec 2026).
+ * row, where `placeAt` finds none, and the nearest place can be another: inside a box, when one
+ * ends just above the line (S6, 25 Dec 2026).
  */
 export function hintedPlaceAt(
   tree: HTMLElement,
