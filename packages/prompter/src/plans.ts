@@ -14,8 +14,10 @@ import {
   enumValues,
   findEntry,
   findEvent,
+  isBuilt,
   isEnumName,
   type ApiClass,
+  type ApiEntry,
   type ParamDef,
 } from '@storystage/story-api';
 import { word } from '@storystage/story-api/editing';
@@ -297,6 +299,18 @@ function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode)
   return toValue(value, input.storyType!, nowhere, () => code.scene.id).ok;
 }
 
+/**
+ * Why a block nothing runs yet isn't offered, or null (section 3.1): the editors leave it out
+ * (spec 02, `isBuilt`), so the Prompter doesn't build it either. Only the four questions to the
+ * viewer (get…FromUser, decision 0101) are unbuilt now.
+ */
+export function unbuilt(entry: ApiEntry): string | null {
+  if (isBuilt(entry)) return null;
+  return entry.runs === 'needs:ask'
+    ? "StoryStage can't ask the viewer a question during a film yet, so that block isn't offered. Ask the learner now, or, in an interactive film, use a click or a key."
+    : `StoryStage can't run ${entry.name} yet, so that block isn't offered.`;
+}
+
 /** The problem with a step that calls one of the learner's procedures (section 6.9). */
 function ownProblem(
   step: PlanStep,
@@ -378,6 +392,9 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       const entry = findEntry(cls, step.action);
       if (joint && (!entry || entry.kind !== 'procedure'))
         return `A joint can turn, but it can't ${step.action}. Turn it, or have the whole ${joint.object} do it.`;
+      // A question to the viewer isn't a step's block, but say why it isn't offered (3.1).
+      const notYet = entry ? unbuilt(entry) : null;
+      if (notYet) return notYet;
       if (!entry || entry.kind !== 'procedure') {
         const who = step.actor === 'this' ? 'scene' : step.actor;
         return `The ${who} has no ${step.action} block.`;

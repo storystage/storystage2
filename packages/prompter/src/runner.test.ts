@@ -381,6 +381,35 @@ describe('PrompterRunner: building (spec 04, sections 1.7, 6.4)', () => {
     ).toMatchObject({ error: 'not_in_plan' });
   });
 
+  it('refuses a question to the viewer, which nothing runs yet (section 3.1, decision 0101)', () => {
+    const { runner, run, now, original } = setUp();
+    const why = "StoryStage can't ask the viewer a question during a film yet";
+    // As a plan's step: refused before the plan is shown.
+    const asked = run('propose_plan', {
+      steps: [step({ action: 'getStringFromUser', details: [{ name: 'message', value: 'Hi?' }] })],
+    });
+    expect(asked).toMatchObject({ ok: false, error: 'bad_argument' });
+    expect(JSON.stringify(asked)).toContain(why);
+    // As an if's condition: no plan step builds an if yet, so the plan refuses it first. The
+    // runner's own check on a condition is there for when one does (WP27).
+    runner.begin('go', agreed([step({})]));
+    const iffed = run('insert_control', {
+      method: 'myFirstMethod',
+      position: 'end',
+      kind: 'if',
+      condition: {
+        target: 'this',
+        function: 'getBooleanFromUser',
+        arguments: [{ name: 'message', value: 'Ready?' }],
+      },
+      narration: 'If the viewer says yes.',
+      plan_step: 1,
+    });
+    runner.end();
+    expect(now()).toEqual(original);
+    expect(iffed).toMatchObject({ ok: false, error: 'not_in_plan' });
+  });
+
   it('says what is wrong with a block it cannot build, and builds nothing', () => {
     const { runner, run, now, original } = setUp();
     const far = step({

@@ -91,6 +91,7 @@ import {
   mismatch,
   stepKeys,
   targetOf,
+  unbuilt,
   unplanned,
   WORDED,
   type NameValue,
@@ -1235,6 +1236,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const entry = findEntry(target.class, procedure);
     if (!entry || entry.kind !== 'procedure')
       return fail('unknown_method', `A ${target.class} has no ${procedure} block.`);
+    const notYet = unbuilt(entry);
+    if (notYet) return fail('unknown_method', notYet);
     const params = new Map(entry.params.map((p) => [p.name, p.type] as const));
     const given = this.#values(pairs(input.arguments), params, scene, mint);
     if ('ok' in given) return given;
@@ -1418,6 +1421,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         'unknown_method',
         `A ${target.class} has no ${fn} question that answers true or false.`,
       );
+    const notYet = unbuilt(entry);
+    if (notYet) return fail('unknown_method', notYet);
     const args = this.#values(
       pairs(c.arguments),
       new Map(entry.params.map((p) => [p.name, p.type] as const)),
