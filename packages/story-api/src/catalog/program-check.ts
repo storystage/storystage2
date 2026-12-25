@@ -50,6 +50,11 @@ export interface ProgramCheckOptions {
   readonly sceneExists?: (scene: string) => boolean;
 }
 
+/** One of the Story API's problems. `key` says which rule, as its words do under `check.`. */
+export interface ProgramProblem extends Problem {
+  readonly key: string;
+}
+
 /** Classes a learner's class can extend. The `Text` class is `TextModel` as a type. */
 const EXTENDABLE: ReadonlySet<string> = new Set([
   ...STORY_CLASSES.filter((c) => c !== 'Text'),
@@ -86,11 +91,12 @@ export function checkProgram(
   program: Program,
   options: ProgramCheckOptions = {},
   only?: ReadonlySet<NodeId>,
-): readonly Problem[] {
-  const problems: Problem[] = [];
+): readonly ProgramProblem[] {
+  const problems: ProgramProblem[] = [];
   const add = (node: NodeId, key: string, message: string, name?: string, word?: string) =>
     problems.push({
       code: 'outside',
+      key,
       message,
       node,
       reason: reason(key, word ?? wordFor(name ?? '')),

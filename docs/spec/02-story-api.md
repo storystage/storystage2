@@ -341,7 +341,7 @@ An event kind is the `event` of a `listener` in the AST.
 **What doesn't change:** the AST, since `details` already holds any catalogue detail; the production format; and the stage contract, which already reports each key by name.
 
 **Not in this proposal:**
-- **Alice import** keeps a handler's `if event.isKey(…)` as it is. Lifting a handler whose whole body is such an `if` into `keys` could come later.
+- **Alice import** keeps a handler's `if event.isKey(…)` as a comparison with the key the event gives (spec 19, section 6). Lifting a handler whose whole body is such an `if` into `keys` could come later.
 - **Export to Alice** (`.a3c`, the next version) would write `keys` back as that `if`.
 
 **Who does what, once approved:**
