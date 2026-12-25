@@ -617,6 +617,82 @@ describe('events (spec 19, section 6)', () => {
   });
 });
 
+describe('which key it was (spec 19, 6)', () => {
+  /** `if (event.isKey(KEY)) say "Go"` in a listener of Alice's, and what it becomes. */
+  const asking = (adding: string, key: string) => {
+    const event = param('event', javaType('org.lgna.story.event.AbstractKeyEvent'));
+    const ask = invoke(
+      n('ParameterAccess', { parameter: event }),
+      javaMethod('event.AbstractKeyEvent', 'isKey'),
+      [constant('Key', key)],
+    );
+    const go = statement(invoke(on(cat), javaMethod('SModel', 'say'), [text('Go')]));
+    const lambda = n('LambdaExpression', {
+      value: n('UserLambda', {
+        requiredParameters: [event],
+        body: n('BlockStatement', {
+          statements: [
+            n('ConditionalStatement', {
+              booleanExpressionBodyPairs: [
+                n('BooleanExpressionBodyPair', {
+                  expression: ask,
+                  body: n('BlockStatement', { statements: [go] }),
+                }),
+              ],
+              elseBody: n('BlockStatement', { statements: [] }),
+              isEnabled: true,
+            }),
+          ],
+        }),
+      }),
+    });
+    const { built } = build([], {
+      methods: [
+        method(
+          'initializeEventListeners',
+          [statement(invoke(self(), javaMethod('SScene', adding), [lambda]))],
+          { level: 'MANAGED' },
+        ),
+      ],
+    });
+    const listener = built.program.types[0]!.listeners[0]!;
+    return { built, listener, said: listener.body[0]! };
+  };
+
+  it.each([
+    ['addKeyPressListener', 'W', 'key', { kind: 'enum', type: 'Key', value: 'w' }],
+    ['addKeyPressListener', 'SPACE', 'key', { kind: 'enum', type: 'Key', value: 'space' }],
+    ['addNumberKeyPressListener', 'DIGIT_3', 'number', { kind: 'wholeNumber', value: 3 }],
+    [
+      'addArrowKeyPressListener',
+      'UP',
+      'moveDirection',
+      { kind: 'enum', type: 'MoveDirection', value: 'forward' },
+    ],
+  ])('%s, %s: compares what the event gives', (adding, key, gives, right) => {
+    const { built, listener, said } = asking(adding, key);
+    const given = listener.params.find((p) => p.name === gives)!;
+    expect(said).toMatchObject({
+      kind: 'if',
+      condition: {
+        kind: 'compare',
+        op: 'equal',
+        left: { kind: 'variableRef', variable: given.id },
+        right,
+      },
+      then: [{ kind: 'call', callee: { name: 'say' } }],
+    });
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('leaves a note for a key StoryStage hasn’t got', () => {
+    const { built, said } = asking('addKeyPressListener', 'F5');
+    expect(said.kind).toBe('comment');
+    expect(built.gaps.map((g) => g.what)).toEqual(['key f5', 'an if']);
+  });
+});
+
 describe('an event’s options (spec 19, 6)', () => {
   const event = (
     name: string,

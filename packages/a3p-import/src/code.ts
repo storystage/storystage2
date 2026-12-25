@@ -62,6 +62,14 @@ for (const event of EVENTS) {
     for (const member of value.alice ?? []) GIVEN_BY_ALICE.set(member, value.name);
 }
 
+/** The direction an arrow key's event gives for each arrow (`runtime`'s `ARROWS`). */
+const ARROWS: ReadonlyMap<string, string> = new Map([
+  ['up', 'forward'],
+  ['down', 'backward'],
+  ['left', 'left'],
+  ['right', 'right'],
+]);
+
 /** Why StoryStage left out each of Alice's members (`dropped.ts`), by `Class.member` or `Class.*`. */
 const DROPPED_WHY = new Map<string, string>();
 for (const group of DROPPED) for (const member of group.members) DROPPED_WHY.set(member, group.why);
@@ -487,6 +495,28 @@ export function buildProgram(
     return { id: mint(), kind: 'text', value: id };
   };
 
+  /**
+   * `event.isKey(W)`: whether the key the event gives is W (spec 19, section 6). The arrow and
+   * number events give a direction and a number instead of their key, so it's one of those.
+   */
+  const isKey = (given: ReadonlyMap<string, NodeId>, asked: AliceNode | null) => {
+    const wanted = expression(asked);
+    if (wanted?.kind !== 'enum' || wanted.type !== 'Key') return null;
+    const is = (name: string, right: Expression): Expression | null => {
+      const variable = given.get(name);
+      if (!variable) return null;
+      const left: Expression = { id: mint(), kind: 'variableRef', variable };
+      return { id: mint(), kind: 'compare', op: 'equal', left, right };
+    };
+    const digit = /^digit(\d)$/.exec(wanted.value);
+    const arrow = ARROWS.get(wanted.value);
+    if (given.has('number') && digit)
+      return is('number', { id: mint(), kind: 'wholeNumber', value: Number(digit[1]) });
+    if (given.has('moveDirection') && arrow)
+      return is('moveDirection', { id: mint(), kind: 'enum', type: 'MoveDirection', value: arrow });
+    return is('key', wanted);
+  };
+
   const expression = (e: AliceNode | null): Expression | null => {
     if (!e) return null;
     const p = e.props;
@@ -530,6 +560,11 @@ export function buildProgram(
         const method = nodeProp(e, 'method');
         const param = target?.type === 'ParameterAccess' ? nodeProp(target, 'parameter') : null;
         if (param && method?.java?.kind === 'method' && eventParams.has(param)) {
+          if (method.java.name === 'isKey')
+            return isKey(
+              eventParams.get(param)!,
+              nodeProp(listProp(e, 'requiredArguments')[0] ?? e, 'expression'),
+            );
           const given = GIVEN_BY_ALICE.get(memberOf(method.java.declaringClass, method.java.name));
           const id = given ? eventParams.get(param)!.get(given) : undefined;
           return id ? { id: mint(), kind: 'variableRef', variable: id } : null;
