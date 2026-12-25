@@ -28,7 +28,7 @@ Each character has **actions** (move, turn, turn to face, say, think, **speak li
 - **count** (repeat a number of times), **while**, and **for each**;
 - **if** (a choice);
 - **variables**, and their own named actions and questions, which can take **inputs** (parameters), such as how many times to hop. An action can belong to a character, such as "penguin waddles": written once, it works in every scene;
-- **events**: when the scene starts, when something is clicked, when a key is pressed, when something comes into view.
+- **events**: when the scene starts, when something is clicked, when a key is pressed, when something comes into view. The click and key events are for [interactive films](02-storyboard-first.md#linear-or-interactive).
 
 These are the ideas the computing curricula ask for at primary and early secondary: sequence, repetition, selection, variables, and decomposition. Learners meet them by making characters act.
 

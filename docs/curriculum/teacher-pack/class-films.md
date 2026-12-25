@@ -21,6 +21,8 @@ The ready-made films for the teacher pack (16.9, decision 0077). D specifies eac
 | `the-gate-local-count.storystage` | 9 | Lesson 3's bug: the count as a local, so it always says 1 |
 | `the-gate.storystage` | 9 | The finished game: the teacher's answer |
 
+The three films for use case 9 are **interactive**: they wait for a click or a key. The rest are **linear**: they play straight through.
+
 ## What the builder needs (S4)
 
 - **A film with no code.** The `-to-code` films keep their frames and script but have no blocks, so their frames link to none. The builder's test that every frame links to a block applies to the finished films only.

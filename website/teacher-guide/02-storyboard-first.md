@@ -37,6 +37,20 @@ Learners can search all of Backstage from the sketch library. If what they need 
 
 The first time a scene is opened on the Production stage, StoryStage offers to **set it up from the storyboard**: place the characters, props, scenery, backdrop and camera as the frames show. Learners can choose what to place, and move anything afterwards. It's one step, so **Undo** removes it all.
 
+## Linear or interactive
+
+Beside the Arc, learners choose what kind of film they're making:
+
+- **Linear:** it plays straight through, like a film at the cinema. New films start as linear.
+- **Interactive:** it waits for its viewer to click or press a key, then answers. Quizzes, games and stories with choices are interactive.
+
+Learners can change their minds at any time:
+
+- **In a linear film,** the menus don't offer the click and key events. They say that these are for interactive films, with a button to switch.
+- **If a film that uses clicks or keys is made linear,** its blocks are kept but do nothing, and they work again if it's switched back. If a scene can be reached only by a click or a key, StoryStage names it first.
+
+**An exported film** is an ordinary video, so nobody can click in it ([The Screening room](04-screening-room.md)). Show interactive films in StoryStage instead.
+
 ## How long a scene lasts
 
 Learners give each frame a length, and a scene's **planned** length is its frames added up. Once the scene has been rehearsed to the end, StoryStage also shows how long its blocks really take: **Planned 3 s, now 7 s**.
