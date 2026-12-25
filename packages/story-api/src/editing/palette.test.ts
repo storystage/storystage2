@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { isBuilt } from '../catalog/catalog.ts';
 import { ENTRIES } from '../catalog/entries.ts';
+import { STORY_LIBRARY } from '../procedures/library.ts';
 import strings from '../strings/en-GB.json' with { type: 'json' };
 import { emptySlots } from './cascade.ts';
 import { nodeId, type Program } from '@storystage/ast';
@@ -45,6 +47,24 @@ describe('palette', () => {
     ]);
     expect(words(groups, 'position')[0]).toBe('cat move ??? ???');
     expect(keys(groups)).toContain('movingAbout');
+  });
+
+  it('leaves out a block nothing runs yet, so no film stops at one', () => {
+    const unbuilt = ENTRIES.filter((e) => !isBuilt(e)).map((e) => e.name);
+    expect(unbuilt).toEqual([
+      'getBooleanFromUser',
+      'getStringFromUser',
+      'getDoubleFromUser',
+      'getIntegerFromUser',
+    ]);
+    // Everything else is run: by the story library, or by the runtime itself.
+    for (const e of ENTRIES.filter(isBuilt))
+      expect(e.runs === 'runtime' || Object.hasOwn(STORY_LIBRARY, e.name), e.name).toBe(true);
+    for (const target of [field(ID.cat), field(ID.camera), self()]) {
+      const groups = palette(program, target, ID.scene, 'questions');
+      expect(keys(groups)).not.toContain('askTheAudience');
+      expect(JSON.stringify(groups)).not.toMatch(/FromUser/);
+    }
   });
 
   it('offers only what the class has', () => {

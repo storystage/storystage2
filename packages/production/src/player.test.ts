@@ -3,7 +3,7 @@ import { nodeId, type ListenerDecl } from '@storystage/ast';
 import type { FromRuntime } from '@storystage/runtime';
 import { micros, type StageCommand } from '@storystage/story-api';
 import { exampleProduction } from './example.ts';
-import { ProductionPlayer, type PlayerAction } from './player.ts';
+import { ProductionPlayer, VIEWER_WAIT, plannedLength, type PlayerAction } from './player.ts';
 import { SCENE_START_LIMIT } from './playback.ts';
 import { sceneId, type Production } from './types.ts';
 
@@ -67,6 +67,20 @@ function waiting(): Production {
   };
 }
 
+/** The same, with scene 1's one frame planned at `seconds`; `null` for no frame at all. */
+const planned = (seconds: number | null): Production => {
+  const q = waiting();
+  return {
+    ...q,
+    frames: q.frames.flatMap((f) =>
+      f.scene !== 's1' ? [f] : seconds === null ? [] : [{ ...f, lengthSeconds: seconds }],
+    ),
+  };
+};
+/** A player as the export runs it: no viewer. */
+const unwatched = (q: Production) =>
+  new ProductionPlayer(q, { mode: 'production', seed: 100, viewerWait: VIEWER_WAIT });
+
 const player = (q: Production = p, mode: 'production' | 'rehearse' = 'production', from?: string) =>
   new ProductionPlayer(q, { mode, seed: 100, ...(from ? { from: sceneId(from) } : {}) });
 
@@ -121,11 +135,7 @@ describe('ProductionPlayer', () => {
     });
 
     it('in an export, before a waiting scene starts its viewerWait', () => {
-      const pl = new ProductionPlayer(waiting(), {
-        mode: 'production',
-        seed: 100,
-        viewerWait: micros(5),
-      });
+      const pl = unwatched(planned(null));
       pl.start();
       pl.runtime(commands(puff(0, 0.5, 2)));
       pl.runtime(finished(1));
@@ -152,11 +162,7 @@ describe('ProductionPlayer', () => {
   });
 
   it('in an export, ends a waiting scene viewerWait after its last command (rule 11)', () => {
-    const pl = new ProductionPlayer(waiting(), {
-      mode: 'production',
-      seed: 100,
-      viewerWait: micros(5),
-    });
+    const pl = unwatched(planned(30));
     pl.start();
     pl.runtime(commands(command(0, 3)));
     pl.runtime(finished(1));
@@ -169,12 +175,77 @@ describe('ProductionPlayer', () => {
     expect(loads(actions)[0]).toMatchObject({ scene: 's2', transition: { kind: 'cut' } });
   });
 
-  it('in an export, still lets a block end a waiting scene first', () => {
-    const pl = new ProductionPlayer(waiting(), {
-      mode: 'production',
-      seed: 100,
-      viewerWait: micros(5),
+  describe('in an export, a waiting scene goes on no longer than its length (rule 11; #1293)', () => {
+    /** Starts scene 1, whose own blocks finish at `own`, and a timer's line every 2 s after it. */
+    const ticking = (q: Production, own: number) => {
+      const pl = unwatched(q);
+      pl.start();
+      pl.runtime(commands(command(0, own)));
+      pl.runtime(finished(own));
+      for (let t = own + 2; t < 60; t += 2) pl.runtime(commands(command(t, 1)));
+      return pl;
+    };
+
+    it('its planned length, however often a timer goes off', () => {
+      const pl = ticking(planned(11), 2);
+      expect(pl.now(micros(10.9))).toEqual([]);
+      expect(kinds(pl.now(micros(11)))).toEqual(['stop', 'load', 'preload']);
     });
+
+    it('its own blocks, where they need longer than the plan: nothing is cut off', () => {
+      const pl = ticking(planned(3), 7);
+      expect(pl.now(micros(6.9))).toEqual([]);
+      expect(loads(pl.now(micros(7)))[0]).toMatchObject({ scene: 's2' });
+    });
+
+    it('viewerWait after its own blocks, where it has no frames, and later commands don’t move it', () => {
+      const pl = ticking(planned(null), 2);
+      expect(pl.now(micros(6.9))).toEqual([]);
+      expect(loads(pl.now(micros(7)))[0]).toMatchObject({ scene: 's2' });
+    });
+
+    it('stops the code there, and lets what is under way finish', () => {
+      const pl = unwatched(planned(6));
+      pl.start();
+      pl.runtime(commands(command(0, 2)));
+      pl.runtime(finished(2));
+      expect(pl.runsTo()).toBeLessThan(micros(6));
+      pl.runtime(commands(command(5, 3)));
+      // Begun as the scene's length was reached: not waited for.
+      pl.runtime(commands(command(6, 9)));
+      expect(kinds(pl.now(micros(6)))).toEqual(['stop']);
+      expect(pl.now(micros(7.9))).toEqual([]);
+      // Already stopped, so it isn't told to again.
+      expect(kinds(pl.now(micros(8)))).toEqual(['load', 'preload']);
+      // The next scene starts afresh.
+      expect(pl.runsTo()).toBeNull();
+    });
+
+    it('but not one whose clicks are played in, as by a viewer (the study’s tasks)', () => {
+      const pl = new ProductionPlayer(planned(3), {
+        mode: 'production',
+        seed: 100,
+        viewerWait: VIEWER_WAIT,
+        watched: true,
+      });
+      pl.start();
+      pl.runtime(finished(1));
+      expect(pl.runsTo()).toBeNull();
+      expect(pl.now(micros(5.9))).toEqual([]);
+      expect(loads(pl.now(micros(6)))[0]).toMatchObject({ scene: 's2' });
+    });
+  });
+
+  it('gives a scene’s planned length, the sum of its frames’, or null without any', () => {
+    expect(plannedLength(planned(4.5), sceneId('s1'))).toBe(micros(4.5));
+    expect(plannedLength(planned(null), sceneId('s1'))).toBeNull();
+    const twice = planned(3);
+    const both = { ...twice, frames: [...twice.frames, { ...twice.frames[0]!, order: 1 }] };
+    expect(plannedLength(both, sceneId('s1'))).toBe(micros(6));
+  });
+
+  it('in an export, still lets a block end a waiting scene first', () => {
+    const pl = unwatched(planned(30));
     pl.start();
     pl.runtime(finished(0));
     pl.runtime(goTo('s3', 2));

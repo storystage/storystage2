@@ -17,19 +17,19 @@ import {
   type PlaybackOptions,
   type RuntimeWorker,
 } from '@storystage/playback';
-import type {
-  CheckItem,
-  CheckResult,
-  Frame,
-  FrameId,
-  LineId,
-  Production,
-  SceneId,
+import {
+  VIEWER_WAIT,
+  type CheckItem,
+  type CheckResult,
+  type Frame,
+  type FrameId,
+  type LineId,
+  type Production,
+  type SceneId,
 } from '@storystage/production';
 import type { Stage } from '@storystage/stage';
 import {
   CAMERA,
-  micros,
   type Micros,
   type ObjectId,
   type StageEvent,
@@ -49,8 +49,6 @@ import { figureOnPicture } from './geometry.ts';
 import { frameSpans, type FrameSpan } from './spans.ts';
 import { basisFor } from './status.ts';
 
-/** A scene that waits on the viewer goes on after this long, as in the export. */
-const VIEWER_WAIT = micros(5);
 const FPS = 30;
 /** Every run of a film plays the same way (WP6.5), as the Screening room's does. */
 const SEED = 1;
@@ -146,7 +144,10 @@ async function runScene(
     seed: SEED,
     from: scene,
     trace: true,
+    // Nobody's watching, so a scene that waits on the viewer ends as it does in the export (spec
+    // 03 rule 11), unless clicks are played in.
     viewerWait: VIEWER_WAIT,
+    watched: events.length > 0,
     ...(run.shelf ? { shelf: run.shelf } : {}),
   });
   const blocks: MeasuredBlock[] = [];

@@ -40,7 +40,7 @@ import {
 } from '@storystage/story-api';
 import { SOUND_LIMITS, SOUND_TYPES } from './sound.ts';
 
-export const FORMAT_VERSION = '1.16.0';
+export const FORMAT_VERSION = '1.17.0';
 
 export type SceneId = string & { readonly __sceneId: true };
 export type FrameId = string & { readonly __frameId: true };

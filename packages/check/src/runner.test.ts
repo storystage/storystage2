@@ -571,6 +571,28 @@ describe('traceScene, the run without the comparison (spec 14, 6.4)', () => {
     }
   });
 
+  it('ends a waiting scene at its length when nobody clicks, as the export does (#1293)', async () => {
+    const p = woof();
+    const [type1, ...types] = p.program.types;
+    const click = type1!.listeners[0]!;
+    const timer = {
+      ...click,
+      id: nodeId('ticklis'),
+      event: 'timer',
+      args: { seconds: { id: nodeId('ticknum'), kind: 'number' as const, value: 2 } },
+      body: click.body.map((b) => ({ ...b, id: nodeId('tickblk') })),
+    };
+    // Two frames with one listener apart would share ids: the click's own body goes.
+    const ticking: Production = {
+      ...p,
+      program: {
+        ...p.program,
+        types: [{ ...type1!, listeners: [{ ...click, body: [] }, timer] }, ...types],
+      },
+    };
+    expect((await trace(ticking)).length).toBeLessThan(micros(20));
+  });
+
   it('gives back a click that came after the scene ended, never played', async () => {
     const run = await trace(woof(), 30);
     expect(run.said.map((s) => s.text)).not.toContain('Woof');

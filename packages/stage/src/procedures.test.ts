@@ -241,7 +241,7 @@ const MODEL_CASES: Readonly<Record<string, Case>> = {
     check: (s) => expect(look(s).paint).toBe('red'),
   },
   setOpacity: { args: { opacity: 0.5 }, check: (s) => close(look(s).opacity, 0.5) },
-  getPaint: { check: (_s, v) => expect(v).toEqual(choice('Color', 'white')) },
+  getPaint: { check: (_s, v) => expect(v).toEqual(choice('ModelPaint', 'original')) },
   getOpacity: { check: (_s, v) => expect(v).toBe(1) },
   say: {
     args: { text: 'Hello' },
@@ -307,7 +307,7 @@ const MODEL_CASES: Readonly<Record<string, Case>> = {
     args: { paint: choice('Color', 'blue') },
     check: (s) => expect(look(s).backPaint).toBe('blue'),
   },
-  getBackPaint: { check: (_s, v) => expect(v).toEqual(choice('Color', 'white')) },
+  getBackPaint: { check: (_s, v) => expect(v).toEqual(choice('ModelPaint', 'original')) },
   setValue: { args: { text: 'THE END' }, check: (s) => expect(look(s).text).toBe('THE END') },
   getValue: { check: (_s, v) => expect(v).toBe('') },
 };

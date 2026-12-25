@@ -94,6 +94,8 @@ export function tinySkeletonUrl(
     extensions,
     emissive,
     cutOut = false,
+    twoSided = false,
+    seeThrough = false,
   }: {
     clips?: readonly TinyClip[];
     /**
@@ -105,6 +107,13 @@ export function tinySkeletonUrl(
     emissive?: readonly [number, number, number];
     /** Whether the surface is a cut-out, glTF's `alphaMode: 'MASK'`. */
     cutOut?: boolean;
+    /**
+     * Whether it's drawn from both sides, glTF's `doubleSided`. It then has normals of its own, all
+     * +Z: without any, the shader works one out from the side that's seen.
+     */
+    twoSided?: boolean;
+    /** Whether it's blended over what's behind it, glTF's `alphaMode: 'BLEND'`. */
+    seeThrough?: boolean;
   } = {},
 ): string {
   const bones = skeleton.map((b) => b.name);
@@ -119,6 +128,9 @@ export function tinySkeletonUrl(
     ...clips.map(
       (c) => new Uint8Array(new Float32Array([0, 0, 0, 1, ...quaternion(c.axis, c.turns)]).buffer),
     ),
+    ...(twoSided
+      ? [new Uint8Array(new Float32Array(Array(VERTICES).fill([0, 0, 1]).flat()).buffer)]
+      : []),
   ];
   const views: object[] = [];
   let length = 0;
@@ -150,7 +162,16 @@ export function tinySkeletonUrl(
     meshes: [
       {
         primitives: [
-          { attributes: { POSITION: 0, JOINTS_0: 2, WEIGHTS_0: 3 }, indices: 1, material: 0 },
+          {
+            attributes: {
+              POSITION: 0,
+              JOINTS_0: 2,
+              WEIGHTS_0: 3,
+              ...(twoSided ? { NORMAL: 6 + clips.length } : {}),
+            },
+            indices: 1,
+            material: 0,
+          },
         ],
       },
     ],
@@ -158,7 +179,8 @@ export function tinySkeletonUrl(
       {
         pbrMetallicRoughness: { baseColorFactor: [0.2, 0.4, 0.6, 1] },
         ...(emissive ? { emissiveFactor: [...emissive] } : {}),
-        ...(cutOut ? { alphaMode: 'MASK' } : {}),
+        ...(cutOut ? { alphaMode: 'MASK' } : seeThrough ? { alphaMode: 'BLEND' } : {}),
+        ...(twoSided ? { doubleSided: true } : {}),
       },
     ],
     skins: [
@@ -184,6 +206,16 @@ export function tinySkeletonUrl(
       { bufferView: 4, componentType: FLOAT, count: bones.length, type: 'MAT4' },
       { bufferView: 5, componentType: FLOAT, count: 2, type: 'SCALAR', min: [0], max: [1] },
       ...clips.map((_, i) => ({ bufferView: 6 + i, componentType: FLOAT, count: 2, type: 'VEC4' })),
+      ...(twoSided
+        ? [
+            {
+              bufferView: 6 + clips.length,
+              componentType: FLOAT,
+              count: VERTICES,
+              type: 'VEC3',
+            },
+          ]
+        : []),
     ],
     ...(clips.length
       ? {

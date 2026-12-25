@@ -757,6 +757,52 @@ describe('measure', () => {
     expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's2', 's3']);
   });
 
+  it.each(['numberKeyPress', 'moveWithArrowKeys'])(
+    'in Rehearse, a scene with %s waits for the viewer (S1, 0097)',
+    async (event) => {
+      const args = event === 'moveWithArrowKeys' ? { object: the(PENGUIN) } : {};
+      const { events } = await play(withSceneOne([say('Go on.')], [listener(event, [], args)]), {
+        mode: 'rehearse',
+        seconds: 12,
+      });
+      expect(events.some((e) => e.kind === 'finished')).toBe(true);
+      expect(ended(events)).toEqual([]);
+    },
+  );
+
+  it('goes on past a waiting scene with a timer, not to the 10-minute limit (#1293)', async () => {
+    const tick = say('Tick.');
+    const timer = listener('timer', [tick], {
+      seconds: { id: id(), kind: 'number', value: 2 },
+    });
+    const film = withSceneOne([say('Click me.')], [listener('clickOnObject', []), timer]);
+    // A timer that goes off just as the scene's planned length is reached starts nothing.
+    const planned = {
+      ...film,
+      frames: film.frames.map((f) => (f.scene === 's1' ? { ...f, lengthSeconds: 8 } : f)),
+    };
+    await settle();
+    const timeline = await measure({
+      production: planned,
+      stage: new FakeStage(),
+      port: runtime(),
+      seed: 1,
+      viewerWait: micros(5),
+      limit: micros(60),
+    });
+    expect(timeline.end).toEqual({ kind: 'ended' });
+    expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's2', 's3']);
+    // To the scene's length, or the end of the line under way then.
+    expect(timeline.scenes[0]!.length).toBeGreaterThanOrEqual(micros(8));
+    expect(timeline.scenes[0]!.length).toBeLessThan(micros(10));
+    const ticks = timeline.lines.filter((l) => l.text === 'Tick.');
+    expect(ticks.length).toBeGreaterThan(1);
+    for (const t of ticks) {
+      expect(t.start).toBeLessThan(micros(8));
+      expect(t.duration, 'whole, not cut off').toBe(t.length);
+    }
+  });
+
   it('ends at an error, with the error in plain words', async () => {
     const bad: Statement = {
       id: id(),

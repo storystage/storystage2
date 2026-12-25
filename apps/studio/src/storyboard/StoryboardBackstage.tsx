@@ -116,13 +116,13 @@ export function StoryboardBackstage({
       canAdd={canAdd}
       draggable={false}
       footer={footer}
-      addLabel={(item) =>
+      addLabel={(item, name) =>
         item.section === 'backdrops'
           ? words.t('storyboard.backstage.backdropNamed', {
-              name: item.displayName,
+              name,
               frame: frame ?? '',
             })
-          : words.t('storyboard.backstage.castNamed', { name: item.displayName, n: scene ?? 0 })
+          : words.t('storyboard.backstage.castNamed', { name, n: scene ?? 0 })
       }
       onUse={(item) => (item.section === 'backdrops' ? onBackdrop(item) : onAddToCast(item))}
     />

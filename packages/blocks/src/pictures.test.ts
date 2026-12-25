@@ -14,22 +14,22 @@ beforeAll(() => defineBlocks());
 const MOVE = nodeId('pcmove');
 const WAY = nodeId('pcwayy');
 const TURN = nodeId('pcturn');
-/** The penguin, with ids made from one letter. */
-const penguin = (letter: string): Expression => ({
+/** The sample's cat, with ids made from one letter. */
+const cat = (letter: string): Expression => ({
   id: nodeId(`pcref${letter}`),
   kind: 'fieldRef',
   target: { id: nodeId(`pcthi${letter}`), kind: 'this' },
-  field: sampleProgram().types[0]!.fields[0]!.id,
+  field: sampleProgram().types[0]!.fields[1]!.id,
 });
 
-/** The sample with a move, a walk with a way, and a turn at the top of its first method. */
-function program(): Program {
+/** The sample with a move, a walk with a way, a turn and a paint at the top of its first method. */
+function program(paint = ['Color', 'red']): Program {
   const p = sampleProgram();
   const parent = p.types[0]!.methods[0]!.id;
   const call = (id: string, name: string, args: object, details: object) => ({
     id: nodeId(id),
     kind: 'call' as const,
-    target: penguin(id[2]!),
+    target: cat(id[2]!),
     callee: { kind: 'story' as const, name },
     args,
     details,
@@ -42,7 +42,7 @@ function program(): Program {
   });
   const nodes = [
     call('pcdoit', 'doMove', { move: value('pcmove', 'BodyMove', 'chop') }, {}),
-    call('pcwalk', 'walkTo', { target: penguin('z') }, { way: value('pcwayy', 'Way', 'usual') }),
+    call('pcwalk', 'walkTo', { target: cat('z') }, { way: value('pcwayy', 'Way', 'usual') }),
     call(
       'pcspin',
       'turn',
@@ -52,6 +52,7 @@ function program(): Program {
       },
       {},
     ),
+    call('pcrcol', 'setPaint', { paint: value('pcpval', paint[0]!, paint[1]!) }, {}),
   ];
   return applyEdits(
     p,
@@ -95,6 +96,19 @@ describe('a choice with pictures', () => {
     expect(picturedChoice(program(), TURN, pictureOf)).toBeNull();
     expect(picturedChoice(program(), MOVE, () => null)).toBeNull();
     expect(picturedChoice(program(), MOVE, undefined)).toBeNull();
+  });
+
+  it('asks for a paint without pictures too, as its choices are of two types', () => {
+    const PAINT = nodeId('pcpval');
+    for (const [type, value, current] of [
+      ['Color', 'red', 'red'],
+      ['ModelPaint', 'original', 'original colours'],
+    ] as const) {
+      expect(picturedChoice(program([type, value]), PAINT, undefined)).toEqual({
+        place: { kind: 'value', node: 'pcrcol', slot: 'args', param: 'paint' },
+        current,
+      });
+    }
   });
 
   it('opens Blockly’s own drop-down only when the shared menu isn’t opened', () => {

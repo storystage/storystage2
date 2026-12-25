@@ -16,13 +16,16 @@ export const SCENE_START_LIMIT = 200;
 /**
  * Events that wait on the viewer. A scene with a listener for one of these doesn't end
  * when its script method finishes: "when the cat is clicked, go to scene 2" must wait for the
- * click. Other listeners (timers, collisions, proximity, view) don't keep a scene going.
+ * click, and "move the penguin with the arrow keys" for someone to steer it (S1, 25 Dec 2026:
+ * without the last two, such a scene ended before anyone could press a key). Other listeners (timers, collisions, proximity, view) don't keep a scene going.
  */
 export const VIEWER_EVENTS = [
   'clickOnScreen',
   'clickOnObject',
   'keyPress',
   'arrowKeyPress',
+  'numberKeyPress',
+  'moveWithArrowKeys',
 ] as const;
 
 /** Why a scene ended. */
@@ -103,8 +106,8 @@ const CUT: Transition = { kind: 'cut', duration: 0 };
 
 /**
  * Whether a scene waits on the viewer: its type has a listener for a `VIEWER_EVENTS` event. Such a scene ends only at `goToScene`, `crossfade` or `fadeToBlack`, or when play is
- * stopped. In an export, which has no viewer, it runs to the length cap, so the Screening room
- * says so.
+ * stopped. An export has no viewer, so there it ends at its length (spec 03, rule 11), and the
+ * export's window says so.
  */
 export function waitsForViewer(program: Program, p: Production, scene: SceneId): boolean {
   const method = p.scenes.find((s) => s.id === scene)?.method;

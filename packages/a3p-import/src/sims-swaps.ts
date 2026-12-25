@@ -10,17 +10,10 @@
  * - Alice's gallery key.
  * - The looks (variants) this line is for, by how their names begin, or '' for all the rest.
  * - What it is, in the words a learner uses, for the report.
- * - Backstage's closest model, or null where nothing is close yet: a labelled stand-in.
- * - Made as tall as Alice's, unless this says it keeps its own size, where the two are too
- *   different in shape: a rowing boat as tall as a mast would be 40 metres long.
+ * - Backstage's closest model, made as tall as Alice's, or null where nothing is close: a
+ *   labelled stand-in.
  */
-export type ThingRow = readonly [
-  key: string,
-  looks: string,
-  what: string,
-  model: string | null,
-  size?: 'its own size',
-];
+export type ThingRow = readonly [key: string, looks: string, what: string, model: string | null];
 
 export const SIMS_THINGS: readonly ThingRow[] = [
   ['Aircraft/HangGlider', '', 'hang glider', 'sketchfab/Transport/hang-glider'],

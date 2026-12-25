@@ -24,7 +24,7 @@ export const CMU_PERMISSION = 'docs/legal/permissions/cmu-alice-models.md';
 /**
  * Left out until the owner decides (decision 0096), each with why: a gallery key, or a key and look.
  * The first six carry somebody else's mark, or Alice's own. The rest belong to living religions
- * and cultures, and wait for a check that they're shown with respect. (Three circus posters ship with
+ * and cultures, and wait for a check that they're shown with respect. (The circus posters ship with
  * new artwork, `repaint.ts`.)
  */
 export const HELD_BACK: Readonly<Record<string, string>> = {

@@ -43,6 +43,13 @@ export function entriesOf(cls: ApiClass): readonly ApiEntry[] {
   return made;
 }
 
+/**
+ * Whether anything runs the block. One that waits for something nobody has built (`needs:`) stays
+ * in the catalogue, so a film or an Alice world that has it opens, but nothing offers it: it would
+ * stop the film (S1, 25 Dec 2026). Today that's the four questions to the audience, until WP27.6.
+ */
+export const isBuilt = (entry: ApiEntry): boolean => !entry.runs.startsWith('needs:');
+
 function listEntries(cls: ApiClass): readonly ApiEntry[] {
   const seen = new Set<string>();
   const entries: ApiEntry[] = [];
@@ -109,7 +116,7 @@ export function fits(value: TypeName, wanted: TypeName): boolean {
     return isList(value) && isList(wanted) && fits(itemOf(value), itemOf(wanted));
   }
   if (value === 'WholeNumber' && wanted === 'Number') return true;
-  if (value === 'Color' && wanted === 'Paint') return true;
+  if ((value === 'Color' || value === 'ModelPaint') && wanted === 'Paint') return true;
   if (value === 'Text' && TEXT_REFERENCES.includes(wanted)) return true;
   const valueClass = classOfType(value);
   const wantedClass = classOfType(wanted);
@@ -208,14 +215,17 @@ function eventSettings(event: EventDef): string {
     .join(', ');
 }
 
-/** Every block as compact text for the system prompt. It must stay under 40,000 tokens. */
+/**
+ * Every block that something runs, as compact text for the system prompt. It must stay under
+ * 40,000 tokens.
+ */
 export function catalogText(): string {
   const lines: string[] = [
     'Each line is a block: its parameters, then its optional details, each marked ?.',
     'A class has its own blocks and those of the classes it extends.',
   ];
   for (const cls of API_CLASSES) {
-    const own = ENTRIES.filter((e) => e.on === cls);
+    const own = ENTRIES.filter((e) => e.on === cls && isBuilt(e));
     const parent = CLASS_PARENTS[cls];
     lines.push('', parent ? `class ${cls} extends ${parent}` : `class ${cls}`);
     lines.push(...own.map(entryLine));

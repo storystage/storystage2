@@ -1,5 +1,6 @@
 import { validateProgram, type Statement } from '@storystage/ast';
 import { jointFromAlice } from '@storystage/backstage';
+import { backstageId } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -34,13 +35,17 @@ const catType = userType('Cat', javaType('SBiped'));
 const cat = field('cat', catType, create(resource('biped', 'Alice')));
 const camera = field('camera', javaType('SCamera'));
 
-function build(script: AliceNode[], more: { methods?: AliceNode[]; fields?: AliceNode[] } = {}) {
+function build(
+  script: AliceNode[],
+  more: { methods?: AliceNode[]; fields?: AliceNode[]; found?: boolean } = {},
+) {
   const alice = world(
     [camera, cat, ...(more.fields ?? [])],
     [],
     [method('myFirstMethod', script), ...(more.methods ?? [])],
   );
-  const built = buildProgram(alice, importSetUp(alice));
+  const findModel = () => (more.found ? backstageId('alice/Biped/alice') : null);
+  const built = buildProgram(alice, importSetUp(alice, { findModel }));
   const scene = built.program.types[0]!;
   return { built, scene, body: scene.methods.find((m) => m.id === built.sceneMethod)!.body };
 }
@@ -122,6 +127,21 @@ describe('calls (spec 19, 5.1)', () => {
     ]);
   });
 
+  it('keep a question to the audience, and say it doesn’t work yet', () => {
+    const { built, body } = build([
+      statement(
+        invoke(on(cat), javaMethod('SModel', 'say'), [
+          invoke(on(cat), javaMethod('SThing', 'getStringFromUser'), [text('Who are you?')]),
+        ]),
+      ),
+    ]);
+    expect(body[0]).toMatchObject({
+      args: { text: { kind: 'functionCall', callee: { name: 'getStringFromUser' } } },
+    });
+    expect(built.gaps).toMatchObject([{ kind: 'block', why: /don’t work in StoryStage yet/ }]);
+    expect(valid(built)).toEqual([]);
+  });
+
   it('leave a note for a block StoryStage doesn’t know', () => {
     const { built, body } = build([
       statement(invoke(on(cat), javaMethod('SBiped', 'doTheFandango'))),
@@ -130,6 +150,75 @@ describe('calls (spec 19, 5.1)', () => {
       'In Alice: cat do the fandango. StoryStage doesn’t know this Alice block.',
     );
     expect(built.gaps[0]?.kind).toBe('unknown');
+  });
+});
+
+describe('an object whose Backstage model faces another way', () => {
+  const poster = field(
+    'poster',
+    userType('Poster', javaType('SProp')),
+    create(resource('prop', 'CircusPoster')),
+  );
+  const thing = (name: string, args: AliceNode[] = [], keyed: Parameters<typeof invoke>[3] = []) =>
+    [name, args, keyed] as const;
+  const does = (who: AliceNode, [name, args, keyed]: ReturnType<typeof thing>) => {
+    const cls = /Width|say/.test(name)
+      ? 'SModel'
+      : /^(is|turn|orient)/.test(name)
+        ? 'STurnable'
+        : 'SMovableTurnable';
+    return statement(invoke(on(who), javaMethod(cls, name), args, keyed));
+  };
+  const reported = (script: AliceNode[], turn = 90, events: AliceNode[] = []) => {
+    const init = method('initializeEventListeners', events, { level: 'MANAGED' });
+    const alice = world([camera, cat, poster], [], [method('myFirstMethod', script), init]);
+    const setUp = importSetUp(alice, {
+      findModel: (key) =>
+        backstageId(key === 'Prop/CircusPoster' ? 'alice/Prop/poster' : 'alice/Biped/alice'),
+      modelTurn: (id) => (id === 'alice/Prop/poster' ? turn : 0),
+    });
+    return buildProgram(alice, setUp).gaps.map((g) => g.what);
+  };
+  const forward = [constant('MoveDirection', 'FORWARD'), num(1)];
+  const LINE = 'poster, in a block that goes by its front or its sides';
+
+  it('is reported when the arrow keys move it', () => {
+    const moves = (who: AliceNode) =>
+      statement(invoke(self(), javaMethod('SScene', 'addObjectMoverFor'), [on(who)]));
+    expect(reported([], 90, [moves(poster)])).toEqual([LINE]);
+    expect(reported([], 90, [moves(cat)])).toEqual([]);
+  });
+
+  it('is reported once, and only when a block goes by its front', () => {
+    const move = does(poster, thing('move', forward));
+    expect(reported([move, does(poster, thing('say', [text('Hello')])), move])).toEqual([LINE]);
+    expect(reported([does(poster, thing('say', [text('Hello')]))])).toEqual([]);
+    expect(reported([does(cat, thing('move', forward))])).toEqual([]);
+    expect(reported([move], 0)).toEqual([]);
+  });
+
+  it('is reported when the block is on something else, and for its width (S1’s review)', () => {
+    const near = [constant('SpatialRelation', 'IN_FRONT_OF'), on(poster)];
+    expect(reported([does(cat, thing('place', near))])).toEqual([LINE]);
+    expect(reported([does(cat, thing('orientTo', [on(poster)]))])).toEqual([LINE]);
+    const seenBy = does(cat, thing('move', forward, [['Move', 'asSeenBy', on(poster)]]));
+    expect(reported([seenBy])).toEqual([LINE]);
+    const isInFront = invoke(on(cat), javaMethod('STurnable', 'isInFrontOf'), [on(poster)]);
+    const test = n('ConditionalStatement', {
+      isEnabled: true,
+      booleanExpressionBodyPairs: [
+        n('BooleanExpressionBodyPair', {
+          expression: isInFront,
+          body: n('BlockStatement', { statements: [] }),
+        }),
+      ],
+      elseBody: n('BlockStatement', { statements: [] }),
+    });
+    expect(reported([test])).toEqual([LINE]);
+    expect(reported([does(poster, thing('setWidth', [num(2)]))])).toEqual([LINE]);
+    // Which way the poster faces makes no difference to these.
+    expect(reported([does(cat, thing('turnToFace', [on(poster)]))])).toEqual([]);
+    expect(reported([does(cat, thing('moveTo', [on(poster)]))])).toEqual([]);
   });
 });
 
@@ -239,6 +328,48 @@ describe('values (spec 19, 5.3)', () => {
       // In the words learners see in the blocks: en-GB.
       expect.objectContaining({ kind: 'value', why: expect.stringMatching(/nearest, grey,/) }),
     ]);
+  });
+
+  it('takes the paint off a model Alice paints white, and leaves a stand-in white', () => {
+    const paint = (c: AliceNode) =>
+      statement(invoke(on(cat), javaMethod('SModel', 'setPaint'), [c]));
+    const isWhite = n('RelationalInfixExpression', {
+      leftOperand: invoke(on(cat), javaMethod('SModel', 'getPaint')),
+      operator: 'EQUALS',
+      rightOperand: constant('Color', 'WHITE'),
+    });
+    const script = [
+      paint(constant('Color', 'WHITE')),
+      paint(color(1, 1, 1)),
+      paint(constant('Color', 'RED')),
+      n('ConditionalStatement', {
+        isEnabled: true,
+        booleanExpressionBodyPairs: [
+          n('BooleanExpressionBodyPair', {
+            expression: isWhite,
+            body: n('BlockStatement', { statements: [] }),
+          }),
+        ],
+        elseBody: n('BlockStatement', { statements: [] }),
+      }),
+    ];
+    const paints = (found: boolean) => {
+      const { built, body } = build(script, { found });
+      expect(valid(built)).toEqual([]);
+      return body.map((s) => {
+        const at = s as unknown as Record<'args' | 'condition', Record<string, unknown>>;
+        const v = (at.args?.['paint'] ?? at.condition['right']) as { type: string; value: string };
+        return `${v.type}.${v.value}`;
+      });
+    };
+    const original = 'ModelPaint.original';
+    expect(paints(true)).toEqual([original, original, 'Color.red', original]);
+    expect(paints(false)).toEqual(['Color.white', 'Color.white', 'Color.red', 'Color.white']);
+  });
+
+  it('keeps white where it is a colour: the sky', () => {
+    const { body } = build([sky(constant('Color', 'WHITE'))], { found: true });
+    expect(body[0]).toMatchObject({ args: { color: { type: 'Color', value: 'white' } } });
   });
 
   it('keeps a remainder, and a whole number given where any number goes', () => {
@@ -418,6 +549,84 @@ describe('events (spec 19, section 6)', () => {
       callee: { name: 'say' },
       target: { kind: 'variableRef', variable: model.id },
     });
+  });
+});
+
+describe('an event’s options (spec 19, 6)', () => {
+  const event = (
+    name: string,
+    required: AliceNode[],
+    keyed: [cls: string, detail: string, value: AliceNode][] = [],
+    oneByOne: AliceNode[] = [],
+  ) => {
+    const lambda = n('LambdaExpression', {
+      value: n('UserLambda', {
+        requiredParameters: [],
+        body: n('BlockStatement', {
+          statements: [statement(invoke(on(cat), javaMethod('SModel', 'say'), [text('Ouch')]))],
+        }),
+      }),
+    });
+    const takes = name === 'addObjectMoverFor' ? required : [lambda, ...required];
+    const adding = invoke(self(), javaMethod('SScene', name), takes, keyed);
+    if (oneByOne.length > 0) {
+      const objects = invoke(self(), javaMethod('AddMouseClickOnObjectListener', 'setOfVisuals'));
+      (objects.props as Record<string, unknown>)['variableArguments'] = oneByOne.map((o) =>
+        n('SimpleArgument', { expression: o }),
+      );
+      (adding.props as Record<string, unknown>)['keyedArguments'] = [
+        n('JavaKeyedArgument', { expression: objects }),
+      ];
+    }
+    const call = statement(adding);
+    const init = method('initializeEventListeners', [call], { level: 'MANAGED' });
+    const alice = world([camera, cat], [], [method('myFirstMethod', []), init]);
+    const built = buildProgram(alice, importSetUp(alice));
+    expect(valid(built)).toEqual([]);
+    return { listeners: built.program.types[0]!.listeners, gaps: built.gaps };
+  };
+
+  it('keeps which objects a click is for, however Alice lists them', () => {
+    const list = n('ArrayInstanceCreation', {
+      arrayType: javaType('[Lorg.lgna.story.Visual;'),
+      expressions: [on(cat)],
+    });
+    const add = 'addMouseClickOnObjectListener';
+    const together = event(add, [], [['AddMouseClickOnObjectListener', 'setOfVisuals', list]]);
+    // Java's `Visual...` takes them one by one.
+    const oneByOne = event(add, [], [], [on(cat)]);
+    for (const { listeners, gaps } of [together, oneByOne]) {
+      expect(gaps).toEqual([]);
+      expect(listeners[0]!.details['setOfVisuals']).toMatchObject({
+        kind: 'arrayOf',
+        of: { kind: 'story', name: 'Thing' },
+        items: [{ kind: 'fieldRef' }],
+      });
+    }
+  });
+
+  it('keeps how a held key and a second press are taken', () => {
+    const { listeners, gaps } = event(
+      'addKeyPressListener',
+      [],
+      [
+        ['AddKeyPressListener', 'heldKeyPolicy', constant('HeldKeyPolicy', 'FIRE_ONCE_ON_PRESS')],
+        ['AddKeyPressListener', 'multipleEventPolicy', constant('MultipleEventPolicy', 'ENQUEUE')],
+      ],
+    );
+    expect(gaps).toEqual([]);
+    expect(listeners[0]!.details).toMatchObject({
+      heldKeyPolicy: { value: 'fireOnceOnPress' },
+      multipleEventPolicy: { value: 'enqueue' },
+    });
+  });
+
+  it('keeps an object moved with the arrow keys, which has no blocks of its own', () => {
+    const { listeners, gaps } = event('addObjectMoverFor', [on(cat)]);
+    expect(gaps).toEqual([]);
+    expect(listeners).toMatchObject([
+      { event: 'moveWithArrowKeys', args: { object: { kind: 'fieldRef' } }, body: [] },
+    ]);
   });
 });
 

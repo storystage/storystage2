@@ -33,6 +33,7 @@ import {
   tinyGroundTileUrl,
   tinyHumanUrl,
   tinyHairUrl,
+  tinySkeletonUrl,
   tinyLayersUrl,
   tinyModelUrl,
   tinySkyDomeUrl,
@@ -377,6 +378,52 @@ async function fadedHair() {
     if (solid[p]! > solid[p + 2]! + 40 && faded[p]! < 0.6 * solid[p]!) under++;
   }
   return { covered, holes, under };
+}
+
+/**
+ * A two-sided panel leaning back under the light from above, as the top of a shell is, with its
+ * front to the camera and then its back, in the same place: the colour in the middle of each.
+ */
+async function twoSidedPanel(seeThrough: boolean) {
+  const url = tinySkeletonUrl([{ name: 'hips' }], { twoSided: true, seeThrough });
+  const seen = async (lean: number) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({
+      canvas,
+      models: { find: () => ({ url, joints: 'prop-only' }) },
+      offscreen: true,
+      renderer: 'webgl2',
+    });
+    await stage.load({
+      backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+      shadows: false,
+      objects: [
+        {
+          id: objectId('panel'),
+          model: backstageId('test/Prop/panel'),
+          class: 'Prop',
+          // The panel is 2 m tall from its own origin: its middle stays 1 m up.
+          transform: {
+            ...IDENTITY,
+            position: { x: 0, y: 1 - Math.cos(lean), z: -Math.sin(lean) },
+            rotation: { x: Math.sin(lean / 2), y: 0, z: 0, w: Math.cos(lean / 2) },
+          },
+        },
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 1, z: -4 } } },
+      markers: [],
+    });
+    stage.seek(micros(0));
+    await stage.renderFrame();
+    const { data } = await stage.renderFrame();
+    const p = 4 * ((H >> 1) * W + (W >> 1));
+    const colour = [...data.slice(p, p + 3)];
+    stage.dispose();
+    return colour;
+  };
+  return { front: await seen((5 * Math.PI) / 4), back: await seen(Math.PI / 4) };
 }
 
 async function firstCutOutFade() {
@@ -2447,6 +2494,7 @@ Object.assign(window, {
     fadedModel,
     fadedHair,
     firstCutOutFade,
+    twoSidedPanel,
     crossfadeSky,
     goLive,
     sceneView,

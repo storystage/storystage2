@@ -25,6 +25,13 @@ export interface SceneObjects {
   readonly classOf: (field: FieldDecl) => ApiClass | null;
 }
 
+/**
+ * A paint as the catalog names it, without `Color.` or `ModelPaint.` before it: Claude may write
+ * either, as the system prompt names the original colours `ModelPaint.original`.
+ */
+export const paintName = (value: string): string =>
+  value.trim().replace(/^(Color|ModelPaint)\./, '');
+
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const WHOLE = /^-?\d+$/;
 
@@ -168,16 +175,21 @@ export function toValue(
   const no = (message: string): Converted => ({ ok: false, message });
 
   if (type.endsWith('[]')) {
-    const of = type.slice(0, -2) as TypeName;
+    const itemType = type.slice(0, -2) as TypeName;
     const items = listItems(value);
     if (items.length === 0) return no(`Give one or more, separated by commas, such as "owl, cat".`);
     const expressions: Expression[] = [];
     for (const item of items) {
-      const converted = toValue(item, of, scene, mint);
+      const converted = toValue(item, itemType, scene, mint);
       if (!converted.ok) return converted;
       expressions.push(converted.expression);
     }
-    return ok({ id: mint(), kind: 'arrayOf', of: { kind: 'story', name: of }, items: expressions });
+    return ok({
+      id: mint(),
+      kind: 'arrayOf',
+      of: { kind: 'story', name: itemType },
+      items: expressions,
+    });
   }
   switch (type) {
     case 'Number':
@@ -198,6 +210,15 @@ export function toValue(
       return /^[a-z][a-zA-Z0-9]*$/.test(value)
         ? ok({ id: mint(), kind: 'enum', type: 'JointId', value })
         : no(`"${value}" isn't a joint name.`);
+  }
+  if (type === 'Paint') {
+    // A colour from the catalog, or the original colours, as the editors' menus build them
+    // (spec 02: `Color` and `ModelPaint` fit a Paint). A #rrggbb or a surface stays words.
+    const name = paintName(value);
+    for (const paintType of ['Color', 'ModelPaint'] as const)
+      if (enumValues(paintType).includes(name))
+        return ok({ id: mint(), kind: 'enum', type: paintType, value: name });
+    return ok({ id: mint(), kind: 'text', value });
   }
   if (TEXT_REFERENCES.includes(type)) return ok({ id: mint(), kind: 'text', value });
   if (isEnumName(type))

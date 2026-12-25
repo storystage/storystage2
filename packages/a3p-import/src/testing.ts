@@ -96,6 +96,45 @@ export function aliceArchive(root: AliceNode, version = '3.6.0.0.0'): Uint8Array
 }
 
 /**
+ * A world to check rides with, on a real stage: a hat on a cat on a cart. The cart is at Alice's
+ * (5, 0, 0), turned a quarter to its left, so its forward is -x; the cat is 2 m in front of the cart
+ * and turned a quarter more; the hat is 1 m up and 1 m in front of the cat. The camera rides on the
+ * cart, 3 m behind it.
+ */
+export function ridingAliceWorld(): Uint8Array {
+  const type = userType('Thing', javaType('SProp'));
+  const thing = (name: string, model: string) => field(name, type, create(resource('prop', model)));
+  const [cart, cat, hat] = [thing('cart', 'Cart'), thing('cat', 'Cat'), thing('hat', 'Hat')];
+  const camera = field('camera', javaType('SCamera'));
+  const at = (o: AliceNode, x: number, y: number, z: number) =>
+    statement(
+      invoke(on(o), javaMethod('SMovableTurnable', 'setPositionRelativeToVehicle'), [
+        make('Position', x, y, z),
+      ]),
+    );
+  const quarter = (o: AliceNode) =>
+    statement(
+      invoke(on(o), javaMethod('STurnable', 'setOrientationRelativeToVehicle'), [
+        make('Orientation', 0, Math.SQRT1_2, 0, Math.SQRT1_2),
+      ]),
+    );
+  const rides = (o: AliceNode, cls: string, vehicle: AliceNode) =>
+    statement(invoke(on(o), javaMethod(cls, 'setVehicle'), [on(vehicle)]));
+  const setUp = [
+    rides(hat, 'SModel', cat),
+    at(hat, 0, 1, -1),
+    rides(cat, 'SModel', cart),
+    at(cat, 0, 0, -2),
+    quarter(cat),
+    at(cart, 5, 0, 0),
+    quarter(cart),
+    rides(camera, 'SCamera', cart),
+    at(camera, 0, 0, 3),
+  ];
+  return aliceArchive(world([camera, cart, cat, hat], setUp, [method('myFirstMethod', [])]));
+}
+
+/**
  * A small Alice world, `Scene`: a camera, the ground and a cat, sized in the set-up, and a
  * `myFirstMethod` where the cat says "Hello", turns left a quarter, moves forward 2 m and is
  * painted a colour Alice mixed.

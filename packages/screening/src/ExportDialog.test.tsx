@@ -70,6 +70,34 @@ describe('ExportDialog', () => {
     });
   });
 
+  it('follows the names in the credits until the learner types a byline (WP11.8)', async () => {
+    const p = exampleProduction();
+    const by = (...names: string[]): Production => ({
+      ...p,
+      manifest: { ...p.manifest, ownCredits: { above: [{ heading: 'By', names }], below: [] } },
+    });
+    const props: ExportDialogProps = {
+      isOpen: true,
+      onOpenChange: vi.fn(),
+      production: by('Ana'),
+      timeline: timeline(),
+      refusals: [],
+      job: { kind: 'idle' },
+      onExport: vi.fn(),
+      onStop: vi.fn(),
+      onSaveAgain: vi.fn(),
+    };
+    const { rerender } = render(<ExportDialog {...props} />);
+    const box = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Under the title' });
+    expect(box().value).toBe('A film by Ana');
+    rerender(<ExportDialog {...props} production={by('Ana', 'Sam')} />);
+    expect(box().value).toBe('A film by Ana and Sam');
+    await userEvent.clear(box());
+    await userEvent.type(box(), 'By Willow Class');
+    rerender(<ExportDialog {...props} production={by('Ana', 'Sam', 'Jo')} />);
+    expect(box().value).toBe('By Willow Class');
+  });
+
   it('estimates the file size, and more for 1080p', async () => {
     setup();
     // 64 seconds (with the title card) at 720p.
@@ -78,9 +106,47 @@ describe('ExportDialog', () => {
     expect(screen.getByText('The file will be about 49 MB.')).toBeTruthy();
   });
 
-  it('says first which scene waits for a click, and what the film does instead', () => {
-    setup({ timeline: timeline(true) });
-    expect(screen.getByText(/Scene 2 waits for a click/)).toBeTruthy();
+  it('says first which scene waits for a click, and when it ends instead (#1293)', () => {
+    const p = exampleProduction();
+    // The example plans 4 seconds for scene 2.
+    setup({ timeline: timeline(true), production: p });
+    expect(
+      screen.getByText(/Scene 2 waits for a click or a key.*for up to 4 seconds, the length you/),
+    ).toBeTruthy();
+    cleanup();
+    for (const [lengthSeconds, time] of [
+      [1, '1 second,'],
+      [80, '1 min 20 s,'],
+      [120, '2 min,'],
+    ] as const) {
+      const long = p.frames.map((f) => (f.scene === 's2' ? { ...f, lengthSeconds } : f));
+      setup({ timeline: timeline(true), production: { ...p, frames: long } });
+      expect(screen.getByText(new RegExp(`for up to ${time}`))).toBeTruthy();
+      cleanup();
+    }
+    const frames = p.frames.filter((f) => f.scene !== 's2');
+    setup({ timeline: timeline(true), production: { ...p, frames } });
+    expect(
+      screen.getByText(
+        /Scene 2 waits for a click or a key.*ends 5 seconds after its blocks finish/,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('says first which scene the film stops in, where it reaches the limit (#1293)', () => {
+    setup({ timeline: { ...timeline(), end: { kind: 'cap' } } });
+    expect(
+      screen.getByText(/Scene 2 would still be playing after 10 minutes.*scenes after it won’t be/),
+    ).toBeTruthy();
+    cleanup();
+    const p = exampleProduction();
+    const two = p.manifest.runningOrder.slice(0, 2);
+    setup({
+      timeline: { ...timeline(), end: { kind: 'cap' } },
+      production: { ...p, manifest: { ...p.manifest, runningOrder: two } },
+    });
+    expect(screen.getByText(/Scene 2 would still be playing after 10 minutes/)).toBeTruthy();
+    expect(screen.queryByText(/scenes after it/)).toBeNull();
   });
 
   it('refuses before it starts when a model may not leave the school, with the reasons', () => {
