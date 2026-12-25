@@ -181,6 +181,13 @@ export interface AliceRef {
    * back, so it stands as it did in Alice. Left out where they face the same way.
    */
   readonly turn?: AliceTurn;
+  /**
+   * How far the build moved Backstage's model from where Alice has it about its origin, at scale 1,
+   * in metres, to stand it on the ground (Alice's ice floe is mostly below its origin). The Alice
+   * import takes it off again, so the object is where it was in Alice. Left out where it wasn't
+   * moved.
+   */
+  readonly shift?: readonly [x: number, y: number, z: number];
 }
 
 export const ALICE_TURNS = [-90, 90, 180] as const;
@@ -197,10 +204,12 @@ export const isAliceRef = (alice: unknown): alice is AliceRef =>
   ALICE_KEY.test(alice.key) &&
   typeof alice.variant === 'string' &&
   ALICE_VARIANT.test(alice.variant) &&
-  (alice.turn === undefined || (ALICE_TURNS as readonly unknown[]).includes(alice.turn));
+  (alice.turn === undefined || (ALICE_TURNS as readonly unknown[]).includes(alice.turn)) &&
+  (alice.shift === undefined ||
+    (Array.isArray(alice.shift) && alice.shift.length === 3 && alice.shift.every(Number.isFinite)));
 
 export const ALICE_REF_PROBLEM =
-  'alice must be { key: "Folder/Model", variant: "VARIANT" } as Alice writes them, with turn -90, 90 or 180 if it faces another way, or left out.';
+  'alice must be { key: "Folder/Model", variant: "VARIANT" } as Alice writes them, with turn -90, 90 or 180 if it faces another way and shift [x, y, z] if it was moved, or left out.';
 
 export interface BackstageItem {
   /** The Alice gallery path where there is one (`Quadruped/Cat/AbyssinianCat`), else `source/class/name`. */

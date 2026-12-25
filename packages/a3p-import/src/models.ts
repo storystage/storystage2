@@ -34,7 +34,7 @@ export type AliceItem = Pick<BackstageItem, 'id' | 'defaultSize' | 'alice'> &
  * An item that says which Alice model it is (`alice`) is found by its key and variant
  * (`Quadruped/Bear/BROWN`), and by its key alone (`Quadruped/Bear`) as its `DEFAULT`
  * variant, else its first by id, for a variant Backstage hasn't got. The import asks for both, in
- * that order. Its `turn` goes with it. An item without one whose id is an Alice gallery path is found by its key alone
+ * that order. Its `turn` and `shift` go with it. An item without one whose id is an Alice gallery path is found by its key alone
  * (`aliceKeyOf`), where no item named that key. Should two items share a key, the first by id is
  * kept, so the answer doesn't depend on the order the items came in.
  *
@@ -49,11 +49,12 @@ export function aliceModelsFrom(backstage: {
   const items = [...backstage.items].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const model = (item: AliceItem): AliceModel => {
     const height = item.defaultSize.height;
-    const turn = item.alice?.turn;
+    const { turn, shift } = item.alice ?? {};
     return {
       id: item.id,
       height: Number.isFinite(height) && height > 0 ? height : null,
       ...(turn ? { turn } : {}),
+      ...(shift ? { shift } : {}),
     };
   };
   for (const item of items)

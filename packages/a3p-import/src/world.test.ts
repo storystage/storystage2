@@ -1,4 +1,10 @@
-import { backstageId, type BackstageId, type Quat, type Vec3 } from '@storystage/story-api';
+import {
+  backstageId,
+  type BackstageId,
+  type Quat,
+  type SceneObjectSetup,
+  type Vec3,
+} from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { AliceNode, AliceValue } from './decode.ts';
 import { STAND_IN_SIZE_MAX } from '@storystage/production';
@@ -62,6 +68,7 @@ const make = (cls: string, ...values: number[]) =>
     ),
     requiredArguments: values.map((value) => arg(n('DoubleLiteral', { value }))),
   });
+const propType = userType('Prop', javaType('SProp'));
 const resource = (folder: string, name: string, variant = 'DEFAULT') =>
   n('FieldAccess', {
     expression: n('TypeExpression'),
@@ -212,7 +219,6 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
   });
 
   describe('The Sims 2’s models (decision 0095, point 3)', () => {
-    const propType = userType('Prop', javaType('SProp'));
     const prop = (name: string, cls: string, variant?: string) =>
       field(name, propType, create(propType, resource('prop', cls, variant)));
     const sized = (name: string, y: number) =>
@@ -474,6 +480,50 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     }
   });
 
+  it('puts a model Backstage stood on the ground back where it was, with what rides on it', () => {
+    const grown = call(on(poster), 'SModel', 'setSize', make('Size', 1, 4, 1));
+    const objects = (turn: number, modelShift?: () => { x: number; y: number; z: number }) =>
+      importSetUp(
+        world(
+          [poster, cat],
+          [
+            rides(cat, on(poster)),
+            at(poster, 0, 1, -3),
+            faces(poster, QUARTER),
+            at(cat, 0, 0, -1),
+            grown,
+          ],
+        ),
+        {
+          findModel: (key) =>
+            backstageId(key === 'Prop/CircusPoster' ? 'alice/Prop/poster' : 'a/b/c'),
+          modelHeight: (id) => (id === 'alice/Prop/poster' ? 2 : null),
+          modelTurn: (id) => (id === 'alice/Prop/poster' ? turn : 0),
+          modelShift: (id) => (id === 'alice/Prop/poster' ? (modelShift?.() ?? null) : null),
+        },
+      ).setup.objects;
+    // A point of Backstage's model, where the set-up puts it in the scene.
+    const drawn = (o: SceneObjectSetup, p: { x: number; y: number; z: number }) => {
+      const { position, rotation, scale } = o.transform;
+      const angle = 2 * Math.atan2(rotation.y, rotation.w);
+      const [x, z] = [p.x * scale.x, p.z * scale.z];
+      return {
+        x: position.x + x * Math.cos(angle) + z * Math.sin(angle),
+        y: position.y + p.y * scale.y,
+        z: position.z - x * Math.sin(angle) + z * Math.cos(angle),
+      };
+    };
+    const shift = { x: 0.5, y: 0.75, z: -0.25 };
+    for (const turn of [0, 90]) {
+      const plain = objects(turn);
+      const moved = objects(turn, () => shift);
+      // The model's every point is `shift` further on in its file, and lands where it did.
+      near(drawn(moved[0]!, { x: 1.5, y: 2.75, z: 2.75 }), drawn(plain[0]!, { x: 1, y: 2, z: 3 }));
+      expect(moved[0]!.transform.position.y).toBeCloseTo(1 - 0.75 * 2, 6);
+      expect(moved[1]).toEqual(plain[1]);
+    }
+  });
+
   it('has a rider on a part of something ride on the whole, and says so', () => {
     const head = n('MethodInvocation', {
       expression: on(cat),
@@ -547,6 +597,31 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     });
     expect(noHeight.sizes.get('cat')).toEqual({ x: 0.5, y: 0.6, z: 1.2 });
     expect(noHeight.gaps.filter((g) => g.what.includes('size'))).toHaveLength(1);
+  });
+
+  it('scales flat terrain by its width, as it has no height, and never to nothing', () => {
+    const terrain = (look: string) =>
+      field('floor', propType, create(propType, resource('prop', 'Terrain', look)));
+    const scaled = (look: string, ...size: [number, number, number]) =>
+      importSetUp(
+        world(
+          [terrain(look)],
+          [call(on(terrain(look)), 'SModel', 'setSize', make('Size', ...size))],
+        ),
+        { findModel: () => backstageId('alice/Prop/terrain'), modelHeight: () => 1 },
+      );
+    const scale = (...of: Parameters<typeof scaled>) =>
+      scaled(...of).setup.objects[0]!.transform.scale.x;
+    // As Alice's magic world and its lagoon have them.
+    expect(scale('FLAT_BRICK', 5, 0, 5)).toBeCloseTo(0.545, 3);
+    expect(scale('FLAT_OVAL_DESERT', 35.4, 0, 44.2)).toBeCloseTo(11.765, 3);
+    // Terrain with some height is scaled by it, as anything else is.
+    expect(scale('BLOB_SNOW', 10, 3, 19)).toBeCloseTo(3, 5);
+
+    // Anything else with no height keeps its usual size, and the report says so.
+    const squashed = scaled('BLOB_SNOW', 10, 0, 19);
+    expect(squashed.setup.objects[0]!.transform.scale).toEqual({ x: 1, y: 1, z: 1 });
+    expect(squashed.gaps.filter((g) => g.what.includes('size'))).toHaveLength(1);
   });
 
   it('keeps a stand-in’s size within what the format takes: flat terrain is 1 cm high', () => {
