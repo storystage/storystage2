@@ -6,6 +6,7 @@
 import type { AstNode, Expression, NodeId, Program, TypeRef } from '@storystage/ast';
 import {
   entriesOf,
+  isBuilt,
   findEntry,
   findEvent,
   inRange,
@@ -451,7 +452,7 @@ export function cascadeFor(
         const cls = types.classOf(field.type);
         if (!cls) continue;
         const questions = entriesOf(cls)
-          .filter((e) => e.kind === 'function' && e.returns === 'Boolean')
+          .filter((e) => e.kind === 'function' && e.returns === 'Boolean' && isBuilt(e))
           .map((e): Choice => {
             const value: Expression = {
               id: mint(),

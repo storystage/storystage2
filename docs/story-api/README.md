@@ -155,6 +155,8 @@ A whole number fits where a number is wanted, a colour or a model's original col
 
 ### 6.1 From Alice
 
+StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser` and `getIntegerFromUser`. Its editors don't offer them, and a film that has one stops when it gets there.
+
 <!-- reference:alice-blocks -->
 | Class | Block | Kind | Parameters | Returns | Details | Words |
 | --- | --- | --- | --- | --- | --- | --- |

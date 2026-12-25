@@ -710,7 +710,7 @@ describe('Story API calls', () => {
       args: {},
       details: {},
     };
-    expect(faultOf([call])).toBe('internal');
+    expect(faultOf([call])).toBe('not_built');
   });
 
   it('gives commands rising sequence numbers and the time they start', () => {

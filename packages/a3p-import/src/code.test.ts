@@ -127,6 +127,21 @@ describe('calls (spec 19, 5.1)', () => {
     ]);
   });
 
+  it('keep a question to the audience, and say it doesn’t work yet', () => {
+    const { built, body } = build([
+      statement(
+        invoke(on(cat), javaMethod('SModel', 'say'), [
+          invoke(on(cat), javaMethod('SThing', 'getStringFromUser'), [text('Who are you?')]),
+        ]),
+      ),
+    ]);
+    expect(body[0]).toMatchObject({
+      args: { text: { kind: 'functionCall', callee: { name: 'getStringFromUser' } } },
+    });
+    expect(built.gaps).toMatchObject([{ kind: 'block', why: /don’t work in StoryStage yet/ }]);
+    expect(valid(built)).toEqual([]);
+  });
+
   it('leave a note for a block StoryStage doesn’t know', () => {
     const { built, body } = build([
       statement(invoke(on(cat), javaMethod('SBiped', 'doTheFandango'))),

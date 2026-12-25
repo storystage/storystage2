@@ -199,7 +199,7 @@ export class Interpreter {
   ): Task<void> {
     if (target === null) throw bad(node, 'The call is on nothing.');
     if (!Object.hasOwn(this.library, name))
-      throw new RuntimeFault('internal', node, `Nothing runs ${name} yet.`);
+      throw new RuntimeFault('not_built', node, `Nothing runs ${name} yet.`);
     yield* this.story({ node, target, name, args, details });
   }
 
@@ -411,7 +411,7 @@ export class Interpreter {
     }
     const { name } = node.callee;
     if (!Object.hasOwn(this.library, name))
-      throw new RuntimeFault('internal', node.id, `Nothing runs ${name} yet.`);
+      throw new RuntimeFault('not_built', node.id, `Nothing runs ${name} yet.`);
     const args = yield* this.values(node.args, frame);
     const details = yield* this.values(node.details, frame);
     return yield* this.story({ node: node.id, target, name, args, details });
