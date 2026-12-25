@@ -107,7 +107,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 ## 6. Events
 
-`initializeEventListeners`'s `add…Listener` calls become listeners on the scene: `addSceneActivationListener` is `sceneStart`, and every other is matched through the Story API's events' `alice` lists. The lambda's body becomes the listener's body. Alice's starter worlds have exactly one, `sceneStart` calling `myFirstMethod`; since the script method already runs when the scene starts, that listener goes, unreported, when it does nothing else. One that does more stays without its call to `myFirstMethod`, which would run the script a second time, and the report says so; its other blocks run alongside the script.
+`initializeEventListeners`'s `add…Listener` calls become listeners on the scene: `addSceneActivationListener` is `sceneStart`, and every other is matched through the Story API's events' `alice` lists. The lambda's body becomes the listener's body. An event's details come across by name, as a block's do: which objects a click is for (`setOfVisuals`), how a held key is taken and what a second press does. Alice's defaults for these are StoryStage's too. `addObjectMoverFor` is `moveWithArrowKeys`, which has no body in either. Alice's starter worlds have exactly one, `sceneStart` calling `myFirstMethod`; since the script method already runs when the scene starts, that listener goes, unreported, when it does nothing else. One that does more stays without its call to `myFirstMethod`, which would run the script a second time, and the report says so; its other blocks run alongside the script.
 
 ## 7. The report
 

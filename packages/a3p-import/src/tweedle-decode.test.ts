@@ -148,12 +148,29 @@ describe('a world’s code in Tweedle (spec 19, section 10)', () => {
     }, heldKeyPolicy: HeldKeyPolicy.FIRE_ONCE_ON_PRESS);
     this.addTimeListener(listener: (TimeEvent event) -> {
       this.u_cat.straightenOutJoints();
-    }, frequency: new Duration(seconds: 3.0));`,
+    }, frequency: new Duration(seconds: 3.0));
+    this.addMouseClickOnObjectListener(listener: (MouseClickOnObjectEvent event) -> {
+      this.u_cat.straightenOutJoints();
+    }, setOfVisuals: new Visual[] {this.u_cat}, overlappingEventPolicy: OverlappingEventPolicy.COMBINE);
+    this.addObjectMoverFor(movableTurnable: this.u_cat);`,
     });
     expect(onlyModels(report.gaps)).toEqual([]);
     const text = JSON.stringify(plain(production.program));
     expect(text).toContain('@hop');
     expect(text).toMatch(/space/i);
+    const { listeners } = production.program.types[0]!;
+    expect(listeners).toMatchObject([
+      { event: 'keyPress', details: { heldKeyPolicy: { value: 'fireOnceOnPress' } } },
+      { event: 'timer', details: {} },
+      {
+        event: 'clickOnObject',
+        details: {
+          setOfVisuals: { kind: 'arrayOf', items: [{ kind: 'fieldRef' }] },
+          multipleEventPolicy: { value: 'combine' },
+        },
+      },
+      { event: 'moveWithArrowKeys', args: { object: { kind: 'fieldRef' } }, body: [] },
+    ]);
   });
 
   it('sets the scene as Alice had it', () => {
