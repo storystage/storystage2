@@ -39,15 +39,17 @@ The first time a scene is opened on the Production stage, StoryStage offers to *
 
 ## Linear or interactive
 
-Beside the Arc, learners choose what kind of film they're making:
+Under the Arc, learners choose the **Kind of film**:
 
 - **Linear:** it plays straight through, like a film at the cinema. New films start as linear.
 - **Interactive:** it waits for its viewer to click or press a key, then answers. Quizzes, games and stories with choices are interactive.
 
 Learners can change their minds at any time:
 
-- **In a linear film,** the menus don't offer the click and key events. They say that these are for interactive films, with a button to switch.
-- **If a film that uses clicks or keys is made linear,** its blocks are kept but do nothing, and they work again if it's switched back. A linear film doesn't wait, so if a scene may never play without a click or a key, StoryStage names it first. In a story with a choice, such as two doors, both endings may play, one after the other.
+- **In a linear film,** the **New** menu doesn't offer the click and key events. It says that these are for interactive films, with a button, **Make this film interactive**.
+- **If a film that uses clicks or keys is made linear,** those blocks are kept but do nothing, and they work again if it's switched back. A linear film doesn't wait, so if a scene may never play without a click or a key, StoryStage names it and asks first. In a story with a choice, such as two doors, both endings may play, one after the other.
+
+**Films made before this choice was added** still work as they did: a film with a click or key event opens as interactive, and any other as linear.
 
 **An exported film** is an ordinary video, so nobody can click in it ([The Screening room](04-screening-room.md)). Show interactive films in StoryStage instead.
 

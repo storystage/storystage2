@@ -41,7 +41,7 @@ The ages are a guide. A younger class can watch any of them, and an older class 
   - Add a frame where the owl thinks before she decides.
   - Write an ending where she keeps the key: what happens then?
 - **Who Took the Apple?** (events, clues and a reveal):
-  - Rehearse the last scene and click each suspect. Each answers its own click with a clue, because each has its own **when … is clicked**. (An exported film can't be clicked, so the film tells the whole story without them.) This starter is an **interactive** film. The others are linear, so choose **Interactive** beside the Arc before you add a click to one.
+  - Rehearse the last scene and click each suspect. Each answers its own click with a clue, because each has its own **when … is clicked**. (An exported film can't be clicked, so the film tells the whole story without them.) This starter is an **interactive** film. The others are linear, so choose **Interactive** under the Arc before you add a click to one.
   - Add a fourth suspect, with a click and a clue of its own.
   - Change the faces each character pulls, and say what each face tells the viewer.
 - **Granny’s Visitor** (selection):
