@@ -42,6 +42,21 @@ describe('a card for each model (0096)', () => {
     expect(cardsOf(ALL, (i) => i === TUTU)[0]!.model).toBe('Dragon');
   });
 
+  it('keeps the look in the name where another card in the section has the plain name', () => {
+    const chicken = item('Chicken');
+    const plain = alice('Chicken, plain', 'Flyer/Chicken', 'DEFAULT');
+    const mean = alice('Chicken, mean chicken', 'Flyer/Chicken', 'MEAN');
+    const all = [chicken, plain, mean, { ...item('dragon'), section: 'props' }, BLUE, TUTU];
+    const cards = cardsOf(all as BackstageItem[], (i) => i.section === 'cast');
+    expect(cards.map((c) => [c.name, c.model])).toEqual([
+      ['Chicken', 'Chicken'],
+      ['Chicken, plain', 'Chicken'],
+      ['Dragon', 'Dragon'],
+    ]);
+    // The same name whatever is searched for, though the other card isn't among those found.
+    expect(cardsOf(all as BackstageItem[], (i) => i === plain)[0]!.name).toBe('Chicken, plain');
+  });
+
   it('keeps apart the same model in two sections, and a model that isn’t Carnegie Mellon’s', () => {
     const prop = { ...TUTU, section: 'props' } as BackstageItem;
     const mine = { ...item('Dragon, mine'), alice: { key: 'Quadruped/Dragon', variant: 'X' } };
