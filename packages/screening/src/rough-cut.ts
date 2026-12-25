@@ -4,7 +4,7 @@
  * film still shows (11.2, section 3). Pure, so the screen only draws what these give.
  */
 import type { NodeId } from '@storystage/ast';
-import { frameSpans, type FrameSpan } from '@storystage/check';
+import { ownSpans, type FrameSpan } from '@storystage/check';
 import type { MeasuredScene, Timeline } from '@storystage/playback';
 import type { Frame, Production, SceneId } from '@storystage/production';
 import { MICROS_PER_SECOND, micros, type Micros } from '@storystage/story-api';
@@ -115,7 +115,9 @@ export function frameLabel(
  * The moment Compare's film still shows for a frame: just before the frame ends, in the scene's
  * first play (the owner, 25 Dec 2026). It's the moment the automatic check compares with the
  * sketch, from the same spans, so the sketch, the still and the check agree: by then a camera move
- * the frame starts with has arrived. `null` if the scene never played.
+ * the frame starts with has arrived. The scene's last frame ends with its own blocks: a moment
+ * later, where the check looks, nothing the script began is still moving, but the picture can be a
+ * fade's black or the next scene (S4's find). `null` if the scene never played.
  */
 export function stillMoment(
   production: Production,
@@ -136,7 +138,7 @@ export const frameStart = (
 function spanOf(production: Production, timeline: Timeline, frame: Frame): FrameSpan | null {
   const scene = timeline.scenes.find((s) => s.scene === frame.scene);
   if (!scene) return null;
-  const spans = frameSpans(scene, framesOf(production, frame.scene), timeline.blocks);
+  const spans = ownSpans(scene, framesOf(production, frame.scene), timeline.blocks);
   return spans.get(frame.id) ?? null;
 }
 

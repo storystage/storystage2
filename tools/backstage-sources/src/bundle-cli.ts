@@ -5,13 +5,16 @@
  *
  * The folder defaults to `.backstage/` at the repository's root (ignored by git). The release
  * workflows run this before bundling the folder in the Tauri apps and the browser version.
- * `--check-only` checks a folder already fetched.
+ * `--check-only` checks a folder already fetched. A download that stalls is stopped and tried
+ * again, three tries in all (`git-fetch.ts`).
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { checkBundle, fetchedFor, validateLock, type BackstageLock } from './bundle.ts';
+import { fetchCommit } from './git-fetch.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const args = process.argv.slice(2);
@@ -30,22 +33,22 @@ if (lockErrors.length) {
 if (!checkOnly) {
   const git = (...a: string[]) => execFileSync('git', a, { stdio: 'inherit' });
   const tmp = `${dest}.fetching`;
-  rmSync(tmp, { recursive: true, force: true });
   mkdirSync(dest, { recursive: true });
   for (const name of [...fetchedFor(lock), 'prompter-catalogue.json'])
     rmSync(resolve(dest, name), { recursive: true, force: true });
   console.log(`Fetching ${lock.repository} at ${lock.commit.slice(0, 12)} into ${dest}…`);
-  git('init', '--quiet', tmp);
-  git(
-    '-C',
-    tmp,
-    'fetch',
-    '--quiet',
-    '--depth',
-    '1',
-    `https://github.com/${lock.repository}.git`,
-    lock.commit,
-  );
+  await fetchCommit({
+    url: `https://github.com/${lock.repository}.git`,
+    commit: lock.commit,
+    git,
+    fresh: () => {
+      rmSync(tmp, { recursive: true, force: true });
+      git('init', '--quiet', tmp);
+    },
+    dir: tmp,
+    say: (line) => console.log(line),
+    wait: (seconds) => setTimeout(seconds * 1000),
+  });
   // Byte for byte: the pinned hashes are of the files as committed.
   git(
     '-c',

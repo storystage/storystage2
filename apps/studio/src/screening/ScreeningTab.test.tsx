@@ -590,6 +590,75 @@ describe('ScreeningTab', () => {
     expect(stills[0]!.args[0]).toBeGreaterThan(500_000);
   });
 
+  it('draws a frame’s still though it was chosen before the film was ready, and plays from it (S5)', async () => {
+    let measure = () => {};
+    const waiting = new Promise<void>((r) => (measure = r));
+    harness({
+      stage: async (_canvas, { hidden }) => {
+        if (hidden) await waiting;
+        return new FakeStage() as Stage;
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Next frame' }));
+    expect(screen.getByText('Frame 2.1')).toBeTruthy();
+    await act(async () => measure());
+    expect(await screen.findByRole('img', { name: /for frame 2.1$/ })).toBeTruthy();
+    const bar = screen.getByRole('slider', { name: 'Where the film is' });
+    const end = Number(bar.getAttribute('aria-valuenow'));
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    const from = Number(bar.getAttribute('aria-valuenow'));
+    expect(from).toBeGreaterThan(0);
+    expect(from).toBeLessThan(end - 200);
+  });
+
+  it('draws the chosen frame’s still again when the film changes, never the old film’s (S5)', async () => {
+    const { studio } = harness();
+    await screen.findByRole('button', { name: 'Play' });
+    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+    const old = await screen.findByRole('img', { name: /for frame 2.1$/ });
+    const p = studio().production;
+    act(() => studio().commit('Edit', { ...p, scenes: p.scenes.map((s) => ({ ...s })) }));
+    expect(old.isConnected).toBe(false);
+    expect(await screen.findByRole('img', { name: /for frame 2.1$/ })).toBeTruthy();
+    expect(screen.getByText('Frame 2.1')).toBeTruthy();
+  });
+
+  it('draws again if the film changes part-way through a jump, even if the new one fails (S1)', async () => {
+    const told = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      let drawing = true;
+      let stuck = false;
+      let broken = false;
+      const { studio } = harness({
+        stage: async (_canvas, { hidden }) => {
+          if (hidden && broken) throw new Error('No room for another stage');
+          const fake = new FakeStage();
+          if (hidden) return fake as Stage;
+          const load = fake.load.bind(fake);
+          fake.load = (...args) => (stuck ? new Promise(() => undefined) : load(...args));
+          return Object.assign(fake, {
+            startLive: () => (drawing = true),
+            stopLive: () => (drawing = false),
+          });
+        },
+      });
+      await screen.findByRole('button', { name: 'Play' });
+      await screen.findByRole('img', { name: /for frame 1.1$/ });
+      // The jump to the next frame's scene never finishes.
+      stuck = true;
+      await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+      await waitFor(() => expect(drawing).toBe(false));
+      broken = true;
+      const p = studio().production;
+      act(() => studio().commit('Edit', { ...p, scenes: p.scenes.map((x) => ({ ...x })) }));
+      await screen.findByText('Something went wrong getting the film ready.', { exact: false });
+      expect(drawing).toBe(true);
+    } finally {
+      told.mockRestore();
+    }
+  });
+
   it('draws nothing and makes no audio while the film runs ahead, on opening and for an arrow (S1)', async () => {
     let drawing = true;
     let audio = 0;
