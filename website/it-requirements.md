@@ -45,7 +45,7 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
 | `api.anthropic.com` | The Prompter, the optional AI helper. Requests are text only, under the key of the adult who set it up | Only in the apps, and only once an adult has set up the Prompter and the school lock allows it |
 | `github.com`, and the GitHub download addresses it sends the app to (`*.githubusercontent.com`) | The Windows app's update check. The larger speech model for talk to type (78 MB), downloaded once, only if someone chooses it in Settings | The update check runs at most once a day, unless the school lock turns it off. The model downloads only when asked for |
 | Poly Pizza | Teachers' search for free models from inside StoryStage. Learners never see it **[Open: the exact addresses, when the search is built (decision 0058).]** | Only when a teacher searches, unless the school lock turns it off |
-| `app.storystage.org` | The browser version: the app, and its models, sounds and voices | Each time the browser version opens. Characters' voices download once, the first time a character speaks |
+| `app.storystage.org` | The browser version: the app, and its models, sounds and voices | Each time the browser version opens. Characters' voices (about 121 MB) download once on each device, only when someone presses **Download the voices** |
 | The App Store and Google Play | Installing and updating the iPad, Chromebook and Android apps | As your device management decides |
 
 **What StoryStage never does:**

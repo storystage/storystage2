@@ -27,7 +27,7 @@ import {
   type RuntimeWorker,
   type Timeline,
 } from '@storystage/playback';
-import type { Production } from '@storystage/production';
+import type { Production, SceneId } from '@storystage/production';
 import type { LiveSounds } from '@storystage/sound';
 import type { FrameImage, Stage } from '@storystage/stage';
 import type { Micros } from '@storystage/story-api';
@@ -235,16 +235,16 @@ export class ScreeningPlayer {
     }
   }
 
-  /** Plays from where the film is; from the start again if it had ended. */
-  async play(): Promise<void> {
+  /** Plays from `from`, or else from where the film is; from the start again if it had ended. */
+  async play(from?: Micros): Promise<void> {
     const timeline = this.state.timeline;
     if (!timeline || this.disposed) return;
     // In the press itself, before anything waits, so the audio may start.
     this.options.wake?.();
     const sounds = this.soundsFor(timeline);
     const atEnd = this.state.time >= timeline.length;
-    if (!this.playback || this.playback.ended() || atEnd)
-      await this.seek(atEnd ? 0 : this.state.time);
+    if (from !== undefined || !this.playback || this.playback.ended() || atEnd)
+      await this.seek(from ?? (atEnd ? 0 : this.state.time));
     await sounds.ready;
     if (this.disposed || this.state.timeline !== timeline) return;
     this.clock.play();
@@ -312,8 +312,9 @@ export class ScreeningPlayer {
 
   /**
    * A still of the film at `at` (Compare, spec 08 section 3), `width` × `height`, drawn on the
-   * device and never sent anywhere. In the scene on the stage now, it's drawn without moving the
-   * film; in another scene, the film moves there first. `null` before the film is measured.
+   * device and never sent anywhere. Where the scene on the stage has already played past it, it's
+   * drawn without moving the film. Anywhere else the film moves there first: the stage knows only
+   * what the blocks have done so far. `null` before the film is measured.
    */
   async still(at: Micros, width: number, height: number): Promise<FrameImage | null> {
     const timeline = this.state.timeline;
@@ -324,10 +325,42 @@ export class ScreeningPlayer {
     const now = sceneAt(all, this.state.time);
     // After a click the scene isn't as it was measured, so it's played again without one.
     const other =
-      now !== target || this.live?.touched === true || this.live?.scene.segment === null;
+      now !== target ||
+      at > this.state.time ||
+      this.live?.touched === true ||
+      this.live?.scene.segment === null;
     if (!this.playback || other) await this.seek(at);
     else await this.busy;
     return this.options.stage.picture(at - target.start, width, height);
+  }
+
+  /**
+   * A still of `scene` for Compare as it follows the film, which it never moves: as the scene was
+   * at `at`, or as it is now where the film hasn't got there, or a click has made the scene its
+   * own. `null` unless that scene is the one on the stage, or once `signal` says it isn't wanted any
+   * more, as when the learner has moved on along the film: then nothing is drawn.
+   */
+  async stillHere(
+    scene: SceneId,
+    at: Micros | null,
+    width: number,
+    height: number,
+    signal?: AbortSignal,
+  ): Promise<{ readonly at: Micros; readonly image: FrameImage } | null> {
+    await this.busy;
+    if (signal?.aborted) return null;
+    const { timeline, time } = this.state;
+    if (!timeline || !this.playback || this.disposed) return null;
+    const { live } = this;
+    const segment = live
+      ? live.scene.segment
+      : sceneAt(segments(this.options.production, timeline), time);
+    if ((live ? live.scene.scene : segment?.scene) !== scene) return null;
+    const now = live ? this.clock.time() - live.scene.start : time - segment!.start;
+    const then = at === null || !segment || live?.touched ? null : at - segment.start;
+    const past = then !== null && then >= 0 && then <= now;
+    const image = await this.options.stage.picture(past ? then : now, width, height);
+    return { at: past ? at! : time, image };
   }
 
   /**

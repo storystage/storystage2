@@ -34,10 +34,10 @@ import {
   EVENTS,
   typeOfClass,
   type ApiEntry,
-  type ColorName,
   type EventDef,
 } from '@storystage/story-api';
 import { word } from '@storystage/story-api/editing';
+import { colourNamed } from './colour-name.ts';
 import { listProp, nodeProp, nodesOf, textProp, type AliceNode } from './decode.ts';
 import { words, type ImportGap } from './gaps.ts';
 import { jointGetter, upperSnake } from './joints.ts';
@@ -403,14 +403,9 @@ export function buildProgram(
     if (rgb.length < 3 || rgb.slice(0, 3).some((x) => typeof x !== 'number')) return null;
     const bytes = (rgb.slice(0, 3) as number[]).map((x) =>
       Math.round(Math.min(1, Math.max(0, x)) * 255),
-    );
-    let best: ColorName = 'white';
-    let distance = Infinity;
-    for (const [name, c] of Object.entries(COLOR_BYTES) as [ColorName, readonly number[]][]) {
-      const d = c.reduce((sum, v, i) => sum + (v - bytes[i]!) ** 2, 0);
-      if (d < distance) [best, distance] = [name, d];
-    }
-    if (distance > 0)
+    ) as [number, number, number];
+    const best = colourNamed(bytes);
+    if (COLOR_BYTES[best].some((v, i) => v !== bytes[i]))
       gap({
         kind: 'value',
         what: `a colour Alice mixed (${bytes.join(', ')})`,

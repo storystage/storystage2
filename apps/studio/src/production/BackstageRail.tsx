@@ -101,13 +101,16 @@ export function BackstageRail({
     // meanwhile, as when a tablet is turned: once focus is back, the card is brought into view.
     // Closed with nothing added, focus goes on to the button that opened the looks (D).
     return () => {
-      setTimeout(() => {
+      const bringBack = () => {
         const card = document.activeElement?.closest('.pr-backstage-item');
         const button = opener.current;
         if (button instanceof HTMLElement && card?.contains(button))
           button.focus({ preventScroll: true });
         card?.scrollIntoView({ block: 'nearest' });
-      }, 100);
+      };
+      // It comes back on a drawn frame, however long that takes: a wait of a fixed length missed it
+      // on a slow computer, and left the card focused but out of sight.
+      document.addEventListener('focusin', () => requestAnimationFrame(bringBack), { once: true });
     };
   }, [looksOf]);
   const openLooks = useCallback((card: BackstageCard, button: Element) => {
