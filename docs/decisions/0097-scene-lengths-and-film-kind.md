@@ -26,7 +26,7 @@ S2 and S4 suggested a longest wait. The owner turned that down: "Scene lengths a
 
 7. **A choice beside the Arc:** a linear film, to watch, or an interactive one, which waits for its viewer.
 8. **New films start linear.** Where the interactive blocks would be, the menu says that they're for interactive films, with a button to switch.
-9. **Interactive blocks already made are kept,** but an event does nothing in a linear film, and a question gives the answer it gives in an export: no, empty text or 0. They work again if the film is switched back.
+9. **Interactive blocks already made are kept,** but an event does nothing in a linear film, and a question gives an empty answer: no, empty text or 0. They work again if the film is switched back.
 10. **Switching to linear warns the learner** if a scene can be reached only by a click, and names it.
 11. **Films made before this open as they behave now:** interactive if they have an interactive block, otherwise linear. The same goes for an Alice world.
 12. **An interactive film exported as a video has no viewer,** so points 2, 3 and 5 apply to it.
@@ -38,6 +38,8 @@ S2 and S4 suggested a longest wait. The owner turned that down: "Scene lengths a
 - the four questions to the viewer: `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser` and `getIntegerFromUser`.
 
 The owner's card named only the click and key events. S6 and S7 pointed out that the questions wait for the viewer too, and S1 added them, as the owner had asked for "interactive options (e.g. viewer click)" to be switched off in a linear film. Timers, collisions, distance and view events don't wait for the viewer, so they stay in both kinds of film.
+
+**Corrected 25 Dec 2026:** this record first said that a question already gets an empty answer in an export. Only spec 02 said so: nothing runs the question blocks yet, and they're hidden until they work ([0100](0100-question-blocks-hidden.md)).
 
 ## Why
 

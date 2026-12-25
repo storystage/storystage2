@@ -87,6 +87,8 @@ Once the scene's code has stopped (a `stop`, a `sceneChange` or an `error`), the
 
 The worker's own file is `packages/runtime/src/worker.ts`: `serve(self, STORY_LIBRARY)`. The driver starts it with `new Worker(new URL(…), { type: 'module' })`.
 
+**Planned for release 1.1 (WP27, [spec 22](22-games-and-rides.md)), not built:** an export has no player, so film variables begin at their start values, and saved progress is never read. Questions get an empty answer, and the maker is told before exporting.
+
 ## 2. The rough cut (11.1)
 
 The Screening room's left column, as on screen 03, at the widths in `07-ux.md` section 1.2: a right column of 560, 544 or 420 pixels, and the player at 16:9 in what's left.

@@ -50,6 +50,8 @@ Agreed with S4 on 8 Nov 2026. The player's side, which decides what plays next a
 
 The catalog still marks the three blocks `runs: 'needs:sceneChange'`. They're the runtime's now, so S6 can mark them `runs: 'runtime'`.
 
+**Planned for release 1.1 (WP27, [spec 22](22-games-and-rides.md)), not built:** the values of film variables are handed on to the next scene's worker; control events; and a program that waits for the player's answer to a question.
+
 ## 4. Limits
 
 So that a program can't hang the app (WP6.3, F7). Each is a fault at the block concerned, and Stop always works, by ending the worker.
