@@ -11,6 +11,11 @@
  *   reduction to its section's budget, the skeleton, new sketches and a new thumbnail. Alice's own
  *   thumbnails are never used.
  * - **Turned to face +Z:** everything in Alice faces -Z. Its size is Alice's, in metres.
+ * - **Solid where it's solid:** Alice marks a surface see-through whenever its picture could be, and
+ *   the picture says whether it is (`@storystage/backstage/see-through`).
+ * - **Both sides, where Alice draws both,** needs nothing here: for each such surface Alice writes a
+ *   second mesh facing the other way (`<name>_flipped`). Marking those two-sided as well would draw
+ *   each side twice. A learner's own model is drawn from one side in Alice, and so here.
  * - **A gallery model** is one of Alice's 340 by its key, whose maker is one Alice names or blank. It has
  *   the licence `alice-gallery`, a credit naming its maker, and `alice`, saying which it is.
  * - **Any other model is somebody's own,** added to Alice by the person who made the world. Alice
@@ -243,7 +248,7 @@ export async function importAliceModels(
           themes: [],
           licence: own ? own.record : galleryRecord(name, manifest.maker, manifest.year),
           reduce: 'always',
-          facesAway: true,
+          fromAlice: true,
         },
         tools,
       ).catch(() => null);

@@ -47,6 +47,7 @@ import {
   type ReduceReport,
   type TextureEncoder,
 } from '@storystage/backstage/optimize';
+import { settleSeeThrough } from '@storystage/backstage/see-through';
 import { aliceJoints, losesJoint, settleWeights } from '@storystage/backstage/skin';
 import {
   makeItemSketches,
@@ -341,8 +342,11 @@ export interface ModelDetails {
    * were imported: one within budget isn't reduced again (spec 17, section 5).
    */
   readonly reduce: 'always' | 'overBudget';
-  /** True for a model that faces -Z, as Alice's do: it's turned to face +Z (spec 17, section 7). */
-  readonly facesAway?: boolean;
+  /**
+   * True for a model from an Alice Player export. It faces -Z, so it's turned to face +Z (spec 17,
+   * section 7), and its solid surfaces may be marked see-through (`settleSeeThrough`).
+   */
+  readonly fromAlice?: boolean;
 }
 
 /**
@@ -357,7 +361,7 @@ export async function buildModel(
   const read = await readPicked(files);
   if (!read.ok) return fail(...read.problems);
   const { doc, vrm, leftOut } = read;
-  if (details.facesAway) faceFront(doc);
+  if (details.fromAlice) faceFront(doc);
   const embedded = checkEmbeddedPictures(doc);
   if (embedded) return fail(embedded);
   // The claims in the JSON were checked in step 1; this is what the file really holds.
@@ -366,6 +370,9 @@ export async function buildModel(
       code: 'tooManyTriangles',
       message: `This model has too many triangles to import: more than ${thousands(IMPORT_CEILINGS.triangles)}. Try a simpler version of it.`,
     });
+
+  // Before its pictures are made smaller, which softens the edges this judges by.
+  if (details.fromAlice && tools.decodeImage) await settleSeeThrough(doc, tools.decodeImage);
 
   // A skeleton is mended before anything is dropped (`@storystage/backstage/skin`).
   const skeleton = skeletonOf(details.class);

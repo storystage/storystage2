@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./alice-gallery": "./src/alice-gallery.ts",
     "./optimize": "./src/optimize.ts",
+    "./see-through": "./src/see-through.ts",
     "./skin": "./src/skin.ts"
   },
   "scripts": {
