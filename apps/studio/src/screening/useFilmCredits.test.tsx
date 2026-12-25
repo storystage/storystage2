@@ -12,7 +12,7 @@ const film = exampleProduction();
 const scene = film.scenes[0]!.id;
 /** A film with two voiced lines, that doesn't wait for the viewer. */
 const timeline: Timeline = {
-  scenes: [{ scene, transition: null, start: 0, length: 4e6, waits: false }],
+  scenes: [{ scene, transition: null, start: 0, length: 4e6, own: 4e6, waits: false }],
   blocks: [],
   lines: ['Hello.', 'Goodbye.'].map((text, i) => ({
     scene,

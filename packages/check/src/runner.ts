@@ -13,12 +13,14 @@ import {
   FILM_CAP,
   Playback,
   type MeasuredBlock,
+  type MeasuredScene,
   type Missing,
   type PlaybackOptions,
   type RuntimeWorker,
 } from '@storystage/playback';
 import {
   VIEWER_WAIT,
+  waitsForViewer,
   type CheckItem,
   type CheckResult,
   type Frame,
@@ -64,6 +66,11 @@ export interface CheckRun {
   readonly signal?: AbortSignal;
   /** Frames done of frames to do: "Checking frame 2 of 5…". */
   readonly onProgress?: (done: number, total: number) => void;
+  /**
+   * Each scene as it played, for its length now (0097; `ownSpans`), so nothing plays it again just
+   * for that. Not for a scene that stopped with an error or never finished.
+   */
+  readonly onPlayed?: (scene: MeasuredScene, blocks: readonly MeasuredBlock[]) => void;
 }
 
 /** One step of the run: where each character and the camera were. */
@@ -83,6 +90,8 @@ export interface Sample {
  */
 export interface SceneRun {
   readonly length: Micros;
+  /** How long its own blocks took (`MeasuredScene.own`), or `null` if they never finished. */
+  readonly own: Micros | null;
   readonly samples: readonly Sample[];
   readonly blocks: readonly MeasuredBlock[];
   /** Every `say` and speak line (not `think`), with who said it and when. */
@@ -157,8 +166,12 @@ async function runScene(
   let missing: readonly Missing[] = [];
   const silent: SilentSound[] = [];
   let now: Micros = 0;
+  let own: Micros | null = null;
   playback.on((e) => {
     switch (e.kind) {
+      case 'own':
+        own = e.at;
+        break;
       case 'ran':
         for (const b of e.blocks) blocks.push({ scene, node: b.node, at: b.at });
         break;
@@ -241,6 +254,7 @@ async function runScene(
   }
   return {
     length: now,
+    own,
     samples,
     blocks,
     said,
@@ -329,16 +343,22 @@ function stoppedIn(
 }
 
 /** Compares every frame of one scene with what its run did. */
-function judge(production: Production, scene: SceneId, done: SceneRun): Map<FrameId, CheckResult> {
+function judge(run: CheckRun, scene: SceneId, done: SceneRun): Map<FrameId, CheckResult> {
+  const { production } = run;
   const sceneNumber = production.manifest.runningOrder.findIndex((r) => r.scene === scene) + 1;
   const frames = production.frames
     .filter((f) => f.scene === scene)
     .sort((a, b) => a.order - b.order);
-  const spans = frameSpans(
-    { scene, transition: null, start: 0, length: done.length, waits: false },
-    frames,
-    done.blocks,
-  );
+  const measured: MeasuredScene = {
+    scene,
+    transition: null,
+    start: 0,
+    length: done.length,
+    own: Math.min(done.own ?? done.length, done.length),
+    waits: waitsForViewer(production.program, production, scene),
+  };
+  if (done.own !== null && !done.error) run.onPlayed?.(measured, done.blocks);
+  const spans = frameSpans(measured, frames, done.blocks);
   const setup = production.scenes.find((s) => s.id === scene)?.setup;
   const card = production.storyboard.cards.find((c) => c.id === scene);
   const script = production.script.filter((l) => l.scene === scene);
@@ -429,7 +449,7 @@ export async function checkScene(
   const frames = run.production.frames.filter((f) => f.scene === run.scene).length;
   run.onProgress?.(0, frames);
   const done = await runScene(run, run.scene);
-  const results = judge(run.production, run.scene, done);
+  const results = judge(run, run.scene, done);
   run.onProgress?.(frames, frames);
   return results;
 }
@@ -453,7 +473,7 @@ export async function checkFilm(run: CheckRun): Promise<Map<FrameId, CheckResult
   let done = 0;
   run.onProgress?.(0, total);
   for (const scene of order) {
-    const results = judge(production, scene, await runScene(run, scene));
+    const results = judge(run, scene, await runScene(run, scene));
     for (const [id, result] of results) all.set(id, result);
     done += results.size;
     run.onProgress?.(done, total);

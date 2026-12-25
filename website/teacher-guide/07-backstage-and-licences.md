@@ -19,7 +19,9 @@ Search covers all four. The storyboard's sketches mirror Backstage one to one, s
 
 ## Where the models come from
 
-Every model has a **licence** and a **credit line**, and every film's credits name the makers of the models it uses. The models include everyday people of all ages, animals that walk, fly, swim or slither, a commissioned cast of characters from public-domain stories (myths, legends, fairy tales, Shakespeare), free models from open libraries, scans of real objects from museums, and NASA's spacesuits, spacecraft and planets, for history and science. Backstage has no weapons.
+Every model has a **licence** and a **credit line**, and every film's credits name the makers of the models it uses. The models include everyday people of all ages, animals that walk, fly, swim or slither, a commissioned cast of characters from public-domain stories (myths, legends, fairy tales, Shakespeare), free models from open libraries, scans of real objects from museums, NASA's spacesuits, spacecraft and planets, for history and science, and models from Alice 3. Backstage has no weapons.
+
+**The models from Alice 3** are by the Alice Project at Carnegie Mellon University ([alice.org](https://www.alice.org)), and are used with permission. StoryStage isn't part of the Alice Project, or endorsed by it. Learners can use these models in any film they make in StoryStage, and the film's credits name Alice 3 and Carnegie Mellon automatically. The models aren't under an open licence, so please don't take one out of StoryStage to use on its own somewhere else.
 
 **Why some characters aren't there:** characters still in copyright (Paddington, Narnia, Roald Dahl's characters, Thomas the Tank Engine), and some whose pictures or names are still protected (Winnie-the-Pooh's drawings, Peter Rabbit), aren't in Backstage. Learners can make their own versions of a story with other characters, or use a stand-in. **[Open: the final list follows the owner's rights decisions on each character (WP17.8).]**
 

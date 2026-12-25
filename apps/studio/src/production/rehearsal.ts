@@ -15,7 +15,7 @@ import {
   type RuntimeWorker,
   type ShelfLength,
 } from '@storystage/playback';
-import type { Production, SceneId } from '@storystage/production';
+import { waitsForViewer, type Production, type SceneId } from '@storystage/production';
 import type { LiveSounds } from '@storystage/sound';
 import type { Stage } from '@storystage/stage';
 import { speakLines } from '../speech/speakLines.ts';
@@ -334,7 +334,11 @@ export class Rehearsal {
       trace: true,
     });
     this.playback = playback;
-    const timing = new TimingRecorder(scene, speakLines(production));
+    const timing = new TimingRecorder(
+      scene,
+      speakLines(production),
+      waitsForViewer(production.program, production, scene),
+    );
     this.recorder = timing;
     playback.on((event) => {
       if (run !== this.run) return;
