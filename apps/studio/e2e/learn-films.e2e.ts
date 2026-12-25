@@ -49,11 +49,20 @@ const type = (page: Page, name: string, text: string) => async () => {
   await box.pressSequentially(text);
 };
 
-/** Where Show me where says the block goes. */
-const hinted = (page: Page, selector: string) => async () => {
-  const hint = (await page.locator(selector).first().boundingBox())!;
-  return { x: hint.x + 30, y: hint.y + hint.height / 2 };
-};
+/** Drags a block to where Show me where says it goes: seen first, as the mark hides in a drag. */
+async function dragToMark(page: Page, from: Locator, mark: Locator) {
+  await expect(mark).toBeVisible();
+  // Show me where scrolls the palette and the page to them, smoothly.
+  let was = '';
+  await expect(async () => {
+    const at = JSON.stringify([await from.boundingBox(), await mark.boundingBox()]);
+    const still = at === was;
+    was = at;
+    expect(still).toBe(true);
+  }).toPass({ intervals: [200] });
+  const to = (await mark.boundingBox())!;
+  await blocksDrag(page, from, { x: to.x + 30, y: to.y + to.height / 2 });
+}
 
 /** Words for a dropped block, as the film says: Other words…, then Use it. */
 async function otherWords(page: Page, card: Locator, text: string) {
@@ -78,6 +87,7 @@ const rehearse = (page: Page) => async () => {
 
 test('films 1, 2 and 3, one after the other from a new film', async ({ page }) => {
   test.setTimeout(240_000);
+  page.setDefaultTimeout(30_000);
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());
@@ -126,7 +136,7 @@ test('films 1, 2 and 3, one after the other from a new film', async ({ page }) =
   await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible({ timeout: 30_000 });
   await two(3, () => chooseObjectByPointer(page, 'owl'));
   const drop = (name: string, text: string) => async () => {
-    await blocksDrag(page, flyoutBlock(page, name), hinted(page, '.pr-workspace .ss-drop-hint'));
+    await dragToMark(page, flyoutBlock(page, name), page.locator('.pr-workspace .ss-drop-hint'));
     await otherWords(page, card, text);
   };
   await two(4, drop('say', 'Who has my key?'));
@@ -154,7 +164,7 @@ test('films 1, 2 and 3, one after the other from a new film', async ({ page }) =
   await card.getByRole('button', { name: 'Check my step' }).click();
   await three(5, async () => {
     const turn = page.locator('.pr-tiles [data-callee="story:turn"]').first();
-    await blocksDrag(page, turn, hinted(page, '.tl-drop-hint'));
+    await dragToMark(page, turn, page.locator('.tl-drop-hint'));
     await page.getByRole('menu').getByRole('menuitemradio', { name: 'left', exact: true }).click();
     await page.getByRole('menu').getByRole('menuitemradio', { name: '0.25', exact: true }).click();
   });
