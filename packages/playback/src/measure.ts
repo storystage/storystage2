@@ -7,7 +7,7 @@
 import type { NodeId } from '@storystage/ast';
 import { waitsForViewer, type SceneId, type Transition } from '@storystage/production';
 import type { RuntimeError } from '@storystage/runtime';
-import { micros, type Micros } from '@storystage/story-api';
+import { micros, type Micros, type StageCommand } from '@storystage/story-api';
 import { Playback, type Missing, type PlaybackEvent, type PlaybackOptions } from './playback.ts';
 
 /** The longest film (spec 08, section 4): 10 minutes. */
@@ -117,6 +117,21 @@ export interface MeasureOptions extends Omit<PlaybackOptions, 'mode' | 'trace'> 
   readonly signal?: AbortSignal;
 }
 
+/** The line a stage command says, in `scene` started at film time `start`; `null` if none. */
+export function lineSaid(scene: SceneId, start: Micros, c: StageCommand): MeasuredLine | null {
+  if (c.kind !== 'say') return null;
+  return {
+    scene,
+    object: c.object,
+    text: c.text,
+    kind: c.bubble,
+    ...(c.line === undefined ? {} : { line: c.line }),
+    start: start + c.start,
+    duration: c.duration,
+    length: c.duration,
+  };
+}
+
 /** Plays the running order through in fixed steps, drawing nothing, and says what happened. */
 export async function measure(options: MeasureOptions): Promise<Timeline> {
   const { fps = 30, limit = FILM_CAP, signal, viewerWait = 0, ...rest } = options;
@@ -152,17 +167,8 @@ export async function measure(options: MeasureOptions): Promise<Timeline> {
               start: start + c.start,
               duration: c.duration,
             });
-          if (c.kind === 'say')
-            lines.push({
-              scene: e.scene,
-              object: c.object,
-              text: c.text,
-              kind: c.bubble,
-              ...(c.line === undefined ? {} : { line: c.line }),
-              start: start + c.start,
-              duration: c.duration,
-              length: c.duration,
-            });
+          const line = lineSaid(e.scene, start, c);
+          if (line) lines.push(line);
         }
         break;
       }

@@ -590,6 +590,7 @@ function spoken(lines = [{ scene: sceneId('s1'), start: micros(0.5), end: micros
     prepare: () => (calls.push(['prepare']), Promise.resolve()),
     heard: () => lines,
     from: (t) => void calls.push(['from', t]),
+    follow: (_, t) => void calls.push(['follow', t]),
     stop: () => void calls.push(['stop']),
   };
   return { speech, calls, take: () => calls.splice(0) };

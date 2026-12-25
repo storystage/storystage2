@@ -3,6 +3,7 @@
  * the bar under the player, the time, the scene and frame at a moment, and the moment Compare's
  * film still shows (11.2, section 3). Pure, so the screen only draws what these give.
  */
+import type { NodeId } from '@storystage/ast';
 import type { MeasuredScene, Timeline } from '@storystage/playback';
 import type { Frame, Production, SceneId } from '@storystage/production';
 import { MICROS_PER_SECOND, micros, type Micros } from '@storystage/story-api';
@@ -79,18 +80,30 @@ function plannedFrame(frames: readonly Frame[], offset: Micros): Frame | null {
 export function currentFrame(production: Production, timeline: Timeline, t: Micros): Frame | null {
   const segment = sceneAt(segments(production, timeline), t);
   if (!segment) return null;
-  const frames = framesOf(production, segment.scene);
-  if (frames.length === 0) return null;
-  const linked = timeline.blocks
+  const ran = timeline.blocks
     .filter((b) => b.scene === segment.scene && b.at >= segment.start && b.at <= t)
-    .map((b) => frames.find((f) => f.links.includes(b.node)))
+    .map((b) => b.node);
+  return frameAfter(production, segment.scene, ran, t - segment.start);
+}
+
+/** The current frame `offset` into a scene in which the blocks `ran` have run, in that order. */
+export function frameAfter(
+  production: Production,
+  scene: SceneId,
+  ran: readonly NodeId[],
+  offset: Micros,
+): Frame | null {
+  const frames = framesOf(production, scene);
+  if (frames.length === 0) return null;
+  const linked = ran
+    .map((node) => frames.find((f) => f.links.includes(node)))
     .filter((f) => f !== undefined);
-  return linked.at(-1) ?? plannedFrame(frames, t - segment.start);
+  return linked.at(-1) ?? plannedFrame(frames, offset);
 }
 
 /** The player's label, "Scene 2 · Frame 2.3", as numbers for the strings to say. */
 export function frameLabel(
-  segment: Segment,
+  segment: Pick<Segment, 'number'>,
   frame: Frame | null,
 ): { readonly scene: number; readonly frame: string | null } {
   if (!frame) return { scene: segment.number, frame: null };

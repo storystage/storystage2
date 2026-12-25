@@ -2,7 +2,7 @@ import { nodeId } from '@storystage/ast';
 import type { Timeline } from '@storystage/playback';
 import { exampleProduction, sceneId, type SceneStep } from '@storystage/production';
 import { micros, type Micros } from '@storystage/story-api';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { RoughCut, reorder, type Place, type RoughCutProps } from './RoughCut.tsx';
@@ -130,6 +130,23 @@ describe('RoughCut', () => {
     expect(screen.getByText('waits for a click')).toBeTruthy();
     expect(screen.getByText('0:38 / 1:12+')).toBeTruthy();
     expect(screen.getByText('0:30+')).toBeTruthy();
+  });
+
+  it('says the scene is waiting for the viewer, only while it is', () => {
+    setup();
+    expect(screen.queryByText(/waiting for the viewer/)).toBeNull();
+    cleanup();
+    setup({ waiting: true });
+    expect(screen.getByRole('status').textContent).toBe(
+      'This scene is waiting for the viewer. Click the picture, or click it and then press a key.',
+    );
+  });
+
+  it('names the scene on the stage when a click has led off the bar', () => {
+    const props = setup({ showing: { scene: S3, frame: null } });
+    expect(screen.getByText('Scene 3')).toBeTruthy();
+    expect(document.querySelector('.sr-segment[data-current]')).toBeNull();
+    expect(props.onPlaceChange).toHaveBeenCalledWith({ scene: 's3', frame: null });
   });
 
   it("shows the captions under the picture, a thought's words in italics", () => {

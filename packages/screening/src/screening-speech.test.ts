@@ -190,4 +190,40 @@ describe('ScreeningSpeech', () => {
     speech.stop();
     expect(o.log).toEqual([]);
   });
+
+  it('follows a film played live: says each new line once, cutting the one before', () => {
+    const v = voices();
+    const o = out(100);
+    const speech = speechOf(o.out, v.voices, [line(9, 1, 'Measured, never said')]);
+    const first = line(1, 3);
+    speech.follow([first], null);
+    expect(starts(o.log)).toEqual([]);
+    speech.from(0);
+    expect(starts(o.log)).toEqual(
+      [
+        ['source1', 'start', 101, 0],
+        ['source1', 'stop', 104],
+      ].map((e) => [e[0], e[1], ...e.slice(2)]),
+    );
+    o.log.splice(0);
+    // At 1.5 s a click starts another line, at 2 s: the first is cut there, over 10 ms.
+    speech.follow([first, line(2, 1)], micros(1.5));
+    expect(o.log).toContainEqual(['source1', 'stop', 100.5]);
+    expect(o.log).toContainEqual(['gain1', 'ramp', 0, 100.5]);
+    expect(starts(o.log).filter((e) => e[1] === 'start')).toEqual([['source2', 'start', 100.5, 0]]);
+    o.log.splice(0);
+    speech.follow([first, line(2, 1)], micros(1.6));
+    expect(o.log).toEqual([]);
+  });
+
+  it('stops a line where a click ends its scene', () => {
+    const v = voices();
+    const o = out(100);
+    const speech = speechOf(o.out, v.voices, []);
+    speech.follow([line(1, 3)], micros(1));
+    o.log.splice(0);
+    speech.follow([line(1, 1)], micros(2));
+    expect(o.log).toContainEqual(['gain1', 'ramp', 0, 100.01]);
+    expect(starts(o.log)).toEqual([['source1', 'stop', 100.01]]);
+  });
 });
