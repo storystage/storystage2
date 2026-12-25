@@ -862,7 +862,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
     Built: the rule and its checklist on the Production stage, and (18 Nov) the teacher's switch for imported Alice worlds.
 - [x] 10.11 **Scene lengths, planned and now** (the owner, 24 Dec 2026; [0097](decisions/0097-scene-lengths-and-film-kind.md)): the Storyboard and the Production stage show both figures, such as "planned 3 s, now 7 s", with a button that makes the plan match, and lengths can be changed in either. The film keeps only the learner's plan, and nothing but the learner changes it. S5, with S2. (C)
-- [ ] 10.12 **Linear film or interactive** (the owner, 24 Dec 2026; [0097](decisions/0097-scene-lengths-and-film-kind.md)): a choice under the Arc, **Kind of production**. (C)
+- [x] 10.12 **Linear film or interactive** (the owner, 24 Dec 2026; [0097](decisions/0097-scene-lengths-and-film-kind.md)): a choice under the Arc, **Kind of production**. (C)
     - **New films start linear.** Where click events, key events and questions to the viewer would be, the menu says they're for interactive films, with a button to switch (S5, in both editors);
     - **those already made are kept,** but events do nothing in a linear film and questions (once built, 27.6) get an empty answer, and switching to linear warns if a scene can be reached only by a click (S5, S2);
     - **the film's format** records the choice; older films and Alice worlds with any of these blocks open as interactive (S4, S6);

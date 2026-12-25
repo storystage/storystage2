@@ -37,6 +37,24 @@ Learners can search all of Backstage from the sketch library. If what they need 
 
 The first time a scene is opened on the Production stage, StoryStage offers to **set it up from the storyboard**: place the characters, props, scenery, backdrop and camera as the frames show. Learners can choose what to place, and move anything afterwards. It's one step, so **Undo** removes it all.
 
+## Linear or interactive
+
+Under the Arc, learners choose the **Kind of production**:
+
+- **Linear:** it plays straight through, like a film at the cinema. New films start as linear.
+- **Interactive:** it waits for its viewer to click or press a key, then answers. Quizzes, games and stories with choices are interactive. The guided film **Make your film interactive**, in **Learn**, shows learners how.
+
+If the film's details at the top are rolled up, press **Unfold** to see the choice. Each device remembers this, so on a shared one somebody else may have rolled them up.
+
+Learners can change their minds at any time:
+
+- **In a linear film,** the **New** menu doesn't offer the click and key events. It says that these are for interactive films, with a button, **Make this film interactive**.
+- **If a film that uses clicks or keys is made linear,** those blocks are kept but do nothing, and they work again if it's switched back. A linear film doesn't wait, so if a scene may never play without a click or a key, StoryStage names it and asks first. In a story with a choice, such as two doors, both endings may play, one after the other.
+
+**Films made before this choice was added** still work as they did: a film with a click or key event opens as interactive, and any other as linear.
+
+**An exported film** is an ordinary video, so nobody can click in it ([The Screening room](04-screening-room.md)). Show interactive films in StoryStage instead.
+
 ## How long a scene lasts
 
 Learners give each frame a length, and a scene's **planned** length is its frames added up. Once the scene has been rehearsed to the end, StoryStage also shows how long its blocks really take: **Planned 3 s, now 7 s**.

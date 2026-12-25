@@ -99,7 +99,7 @@ Apple's ratings are now 4+, 9+, 13+, 16+ and 18+. Answer:
 | **Violence:** Guns or Other Weapons | **Infrequent.** Backstage has six weapons from Alice 3 (a bow, an arrow, a bunch of arrows, a quiver, a spear and Thor's hammer) and the Good Knight, who wears a sword and a shield (decision 0102). It also has a cartoon bomb with a face, arms and legs. Apple counts showing a weapon, not only using one, so "None" would be untrue |
 | **Violence:** the other three (cartoon or fantasy; realistic; graphic) | **None.** Nothing in StoryStage's own films or models shows anyone being hurt |
 | **Mature themes:** Horror/Fear Themes | **Infrequent.** Backstage has cartoon ghosts, skeletons, a skull and a witch, and some story villains. It's a cautious answer, and doesn't change the rating once the weapons are declared |
-| **Mature themes:** Alcohol, Tobacco, or Drug Use or References | **None.** Alice's snowman (`alice/Biped/snow-man`) had a pipe in his mouth, and Apple puts even "Infrequent" at **13+**, so the owner chose on 25 Dec 2026 to take it off. Before sending a build, check that its snowman has no pipe |
+| **Mature themes:** Alcohol, Tobacco, or Drug Use or References | **None.** Alice's snowman (`alice/Biped/snow-man`) had a pipe in his mouth, and Apple puts even "Infrequent" at **13+**, so the owner chose on 25 Dec 2026 to take it off. True only for a build that passes the check below |
 | **The other mature themes; medical or wellness; sexuality or nudity; gambling, contests** | **None** |
 | **Shared Location; Dating and Relationships** (new questions, Nov 2026) | **No** |
 | **"Made for Kids"** | **Don't tick it.** It puts the app in the Kids category, and Apple won't undo it once it's approved |
@@ -108,9 +108,18 @@ The expected rating is **9+**, not the 4+ this page gave before 0102. Apple's ta
 
 **What 9+ means for schools and families:** StoryStage is for learners aged 6 to 13. An iPad whose content limits are set for under-9s may hide the app or block it, so an adult has to allow it. Say so on the Download and IT requirements pages when the iPad app is out.
 
+**Before sending a build to any store, check these models in it.** The owner chose S4's cleaned versions of them on 25 Dec 2026, and "None" for language, alcohol, tobacco and drugs is true only with those. They come in with #1353. Look at each from the front and the back:
+
+- **The snowman** (`alice/Biped/snow-man`) has no pipe.
+- **Math Book** (`osa/Biped/math-book`) has no swearing on its covers, back or sleeves, and no cigarette.
+- **Mr** (`osa/Biped/mr`, a till receipt) has ordinary shopping on him, with no drugs, and no QR codes.
+- **Lil Teddy** (`osa/Biped/lil-teddy`) has no knives and no words on its chest, no teardrop under its eye, and nothing on its back. The ice cream on its cheek is fine.
+- **The mug** (`kaykit/Prop/mug`) holds hot chocolate with marshmallows, and doesn't look like beer.
+- **The rune stone** (`sketchfab-history/Prop/rune-stone`, in the starter The Longship Comes Home) has three thin runes that spell "rún", with no red like blood, no handprints, and no runes that are used as hate symbols.
+
 **Decided (0102):** the owner chose on 25 Dec 2026 to keep Alice's six models in, rated 9+, and the same day to keep the Good Knight as he is.
 
-**Checked (S4, 25 Dec 2026):** no other character carries a weapon, those coming in under 0102 included, and the pirate ship has empty gun ports and no cannons. S4 looked at every character's picture, and at 23 of them from the back and sides too, so something small on another's back could have been missed. Also in Backstage, and not listed above as weapons: the Viking longship's shields, the Stone Age hand axe and axehead (history models), and Alice's two staffs. If the form's words would count them, the answer is still Infrequent.
+**Checked (S4, 25 Dec 2026):** no other character carries a weapon, those coming in under 0102 included, and the pirate ship has empty gun ports and no cannons. S4 looked at every character's picture, and at 23 of them from the back and sides too, so something small on another's back could have been missed. Also in Backstage, and not listed above as weapons: the Viking longship's shields, the Stone Age hand axe and axehead (history models), and Alice's two staffs. If the form's words would count them, the answer is still Infrequent. The eight children in costume (#1353) carry no weapons: one pirate has a telescope in her belt, and one a skull and crossbones on his hat (D, from their pictures and descriptions).
 
 ### App Privacy (the privacy "nutrition label")
 
@@ -216,8 +225,9 @@ On Android it runs on **10-inch tablets or larger, and Chromebooks** that can ru
 - **Weapons:** if the form asks whether the app shows weapons, answer **Yes**, for a few models among about 1,600: a bow, an arrow, a bunch of arrows, a quiver, a spear, Thor's hammer, a knight who wears a sword and a shield, and a cartoon bomb with a face. If the words would cover history models too, add the Viking longship's shields and the Stone Age hand axe and axehead. None of them does anything by itself, and nothing in StoryStage's own films uses them.
 - **Violence:** none in StoryStage's own films or models. If a question asks what users can make, say that learners make their own films, which stay on the device.
 - **Fear:** if it's asked about, say that there are cartoon ghosts, skeletons and a witch, and nothing meant to frighten.
-- **Tobacco:** none, as long as the snowman in the build has no pipe (section 3).
-- **Sexuality, language, alcohol and drugs, gambling:** none.
+- **Tobacco:** none, as long as the build passes the check of six models in section 3.
+- **Language, alcohol and drugs:** none, on the same condition.
+- **Sexuality, gambling:** none.
 - **The questions can be read only inside the Console,** so these answers may not fit their exact words. If one doesn't, stop and check rather than guess.
 - **Users interact or share content:** No. There's no chat, and nothing is shared through the app.
 - **Shares location:** No. **Digital purchases:** No.

@@ -35,6 +35,7 @@ import {
 import { drawPart, filmPlan, loadOverlayFonts, partAt, type FramePart } from './overlay.ts';
 import { mixFilm, playedSounds, soundsToPrepare, type FilmSounds } from './mix.ts';
 import { TRACK_RATE, voicedLines, type FilmVoices } from './soundtrack.ts';
+import { FILM_FILE_LIMIT, fitsResolution } from './size.ts';
 import { offeredByline, titleCard } from './titles.ts';
 
 const FPS = 30;
@@ -42,6 +43,7 @@ const FPS = 30;
 export const RESOLUTIONS = {
   '720p': { width: 1280, height: 720 },
   '1080p': { width: 1920, height: 1080 },
+  '4k': { width: 3840, height: 2160 },
 } as const;
 export type Resolution = keyof typeof RESOLUTIONS;
 
@@ -84,8 +86,13 @@ export interface ExportFilmOptions extends CreditOptions {
   readonly byline?: string;
   /** Default on. The caption files are saved either way. */
   readonly captionsOnPicture?: boolean;
-  /** Default 720p. */
+  /** Default 720p. In 4K the film may be up to `LONGEST_4K` long, or it's refused. */
   readonly resolution?: Resolution;
+  /**
+   * The largest file that can be saved, where there's a limit: the export stops as soon as the film
+   * passes it. In 4K it's `FILM_FILE_LIMIT` at most everywhere, as the file is held in memory.
+   */
+  readonly maxBytes?: number;
   /** Default: an offscreen 2D canvas (`canvasCompositor`). */
   readonly compositor?: (size: { readonly width: number; readonly height: number }) => Compositor;
   readonly backend?: EncoderBackend;
@@ -225,6 +232,13 @@ export function heardIn(
   };
 }
 
+const TOO_LONG_FOR_4K =
+  'This film is too long for 4K. A 4K film can be up to 2 and a half minutes, with its title and credits. Choose 1080p instead.';
+const TOO_BIG_AT_720P =
+  'So much is moving in this film that its file grew too big to save, so the export stopped. Make the film shorter, then export again.';
+const NOT_DRAWN_IN_4K =
+  'This computer couldn’t make the film in 4K, so the export stopped. Choose 1080p, then export again.';
+
 const cancelled = (e: unknown) =>
   (e instanceof Error && e.name === 'AbortError') ||
   (e instanceof ExportError && e.code === 'cancelled');
@@ -248,8 +262,19 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
       ? null
       : titleCard(production, options.byline ?? offeredByline(production));
   const captions = captionsFor(timeline.lines, production.script, { offset: title?.duration ?? 0 });
-  const size = RESOLUTIONS[options.resolution ?? '720p'];
+  const resolution = options.resolution ?? '720p';
+  const size = RESOLUTIONS[resolution];
+  const fourK = resolution === '4k';
+  const most = fourK
+    ? Math.min(FILM_FILE_LIMIT, options.maxBytes ?? FILM_FILE_LIMIT)
+    : options.maxBytes;
   const report = (step: ExportStep, fraction: number) => options.onProgress?.({ step, fraction });
+
+  const checkLength = (length: Micros) => {
+    if (!fitsResolution(length / 1_000_000, resolution)) throw new FilmRefused([TOO_LONG_FOR_4K]);
+  };
+  // Before any voice is made, where the film alone is too long; again below, with its credits.
+  checkLength((title?.duration ?? 0) + timeline.length);
 
   // The speak lines' voices are made first, so the credits name them only if they speak a line.
   const { voices, sounds } = options;
@@ -269,6 +294,8 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
     captions,
     captionsOnPicture: options.captionsOnPicture ?? true,
   });
+
+  checkLength(plan.total);
 
   // The sound: the sound files prepared (the voices are, above), then one track (section 4).
   const files = soundsToPrepare(production, timeline.sounds ?? [], timeline.scenes);
@@ -329,6 +356,13 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
         if (part.kind === 'film') {
           if (!playback.ended()) await playback.frame(part.at);
           picture = await stage.renderFrame();
+          // A graphics card asked for more than it can draw gives a smaller picture without saying.
+          if (fourK && (picture.width !== size.width || picture.height !== size.height))
+            throw new ExportError(
+              'bad_frame',
+              `drawn at ${picture.width}×${picture.height}, not ${size.width}×${size.height}`,
+              NOT_DRAWN_IN_4K,
+            );
         }
         return compositor.frame(part, picture);
       },
@@ -341,6 +375,8 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
       ...(options.audioCodecs ? { audioCodecs: options.audioCodecs } : {}),
       ...(audio ? { audio } : {}),
       ...(signal ? { signal } : {}),
+      ...(fourK ? { steadyBitrate: true } : {}),
+      ...(most === undefined ? {} : { maxBytes: most }),
     });
     return {
       mp4: result.bytes,
@@ -352,6 +388,8 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
       sound,
     };
   } catch (e) {
+    if (e instanceof ExportError && e.code === 'too_big' && resolution === '720p')
+      throw new ExportError('too_big', e.detail, TOO_BIG_AT_720P);
     throw cancelled(e) ? new ExportError('cancelled') : e;
   } finally {
     playback.dispose();

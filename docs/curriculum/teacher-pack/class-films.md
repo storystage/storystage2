@@ -6,7 +6,7 @@ The ready-made films for the teacher pack (16.9, decision 0077). D specifies eac
 - **Where they go:** `docs/curriculum/teacher-pack/class-films/`, one `.storystage` file each, made by `pnpm starters:build`, which builds the story starters and the class films. The website's teacher-pack page links to each: they are uploaded to the site's media library under the same file names, so after a rebuild, upload the changed films again under the same names (delete the old ones first, or WordPress adds "-1"), then check the site's copies against `main`.
 - **Words:** every caption, line and reply below is final wording. Keep the curly apostrophes the builder adds (`typeset`).
 - **Staging:** as the starters (`tools/starters/README.md`): turn 180 to face the camera, the cast at a size a 6-year-old can read on a projector. A film has camera blocks only where its code below says so (the pigs' scene 1, the Gate); elsewhere it is seen from the scene's own camera, as a learner's film would be.
-- **Secs** are each frame's planned length, measured with the voices speaking: Check against the storyboard flags a frame that runs over 1.5 × its planned length + 1 second. A scene's last frame runs to the scene's end, and a game scene's last frame runs on while it waits for a key. A scene that waits for the viewer keeps a longer plan, because an exported film gives it that long.
+- **Secs** are each frame's planned length, measured with the voices speaking: Check against the storyboard flags a frame that runs over 1.5 × its planned length + 1 second. A scene's last frame runs to the scene's end, and a game scene's last frame runs on while it waits for a key. A scene that waits for the viewer keeps a longer plan, because an exported film stops it at its plan if that comes sooner than 5 seconds after its last action.
 - **Models:** Backstage ids from the 5 Dec build. Where a model doesn't suit (its rig, its size, a weapon in its hand), S4 picks another from the same section and says which. **No weapons in these films** (decision of 21 Nov). That still holds, though Backstage has six from Alice 3, and a knight who wears a sword (0102).
 
 | File | Use case | What it's for |
@@ -20,6 +20,8 @@ The ready-made films for the teacher pack (16.9, decision 0077). D specifies eac
 | `answer-back-demo.storystage` | 9 | Lesson 1's demonstration: click a character and it replies |
 | `the-gate-local-count.storystage` | 9 | Lesson 3's bug: the count as a local, so it always says 1 |
 | `the-gate.storystage` | 9 | The finished game: the teacher's answer |
+
+The three films for use case 9 are **interactive**: they wait for a click or a key. The rest are **linear**: they play straight through.
 
 ## What the builder needs (S4)
 

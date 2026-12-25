@@ -1,4 +1,11 @@
-import { estimateBytes, offeredByline, type Resolution } from '@storystage/export';
+import {
+  creditsLength,
+  estimateBytes,
+  fitsResolution,
+  offeredByline,
+  type CreditBlock,
+  type Resolution,
+} from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
 import { plannedLength, type Production } from '@storystage/production';
 import { Button, Dialog, NeutralNote, Segmented, TextField, Toggle } from '@storystage/ui';
@@ -21,6 +28,14 @@ export interface ExportDialogProps {
   readonly production: Production;
   /** The measured film, for its length and the scenes that wait; `null` while measuring. */
   readonly timeline: Timeline | null;
+  /** The film's whole credits, for its length; left out until they're known. */
+  readonly credits?: readonly CreditBlock[] | null;
+  /**
+   * Whether this computer can make a film in 4K (`canMake4K`): offered only where it can, and the
+   * dialog says so where it can't. Left out, or `null`, outside the Windows app (0103), and while it
+   * isn't known: the dialog says nothing of 4K.
+   */
+  readonly fourK?: boolean | null;
   /** Why the film can't leave the school (non-commercial or unchecked models), in plain words. */
   readonly refusals: readonly string[];
   readonly job: ExportJobState;
@@ -92,15 +107,20 @@ export function ExportDialog(props: ExportDialogProps) {
   const [typed, setByline] = useState<string | null>(null);
   const byline = typed ?? offeredByline(p);
   const [captionsOnPicture, setCaptions] = useState(true);
-  const [resolution, setResolution] = useState<Resolution>('720p');
+  const [chosen, setResolution] = useState<Resolution>('720p');
+  // 4K stays chosen only while the device can make it.
+  const resolution = chosen === '4k' && !props.fourK ? '1080p' : chosen;
   const running = job.kind === 'running';
   const order = p.manifest.runningOrder.map((r) => r.scene);
   const waiting = (timeline?.scenes ?? []).filter((s) => s.waits);
   // The scene still playing when the film reached its limit, by its place in the running order.
   const last = timeline?.end.kind === 'cap' ? timeline.scenes.at(-1) : undefined;
   const cutAt = last ? order.indexOf(last.scene) : -1;
-  const seconds = (timeline?.length ?? 0) / 1_000_000 + (titleCard ? 4 : 0);
-  const canStart = timeline !== null && props.refusals.length === 0 && !running;
+  const seconds =
+    ((timeline?.length ?? 0) + (props.credits ? creditsLength(props.credits) : 0)) / 1_000_000 +
+    (titleCard ? 4 : 0);
+  const fits = fitsResolution(seconds, resolution);
+  const canStart = timeline !== null && props.refusals.length === 0 && !running && fits;
   const steps = timeline?.lines.some((l) => l.kind === 'caption') ? VOICED_STEPS : STEPS;
 
   return (
@@ -195,12 +215,20 @@ export function ExportDialog(props: ExportDialogProps) {
           options={[
             { id: '720p', label: words.t('export.720p') },
             { id: '1080p', label: words.t('export.1080p') },
+            ...(props.fourK ? [{ id: '4k' as const, label: words.t('export.4k') }] : []),
           ]}
           value={resolution}
           onChange={setResolution}
           isDisabled={running}
         />
-        {timeline && (
+        {props.fourK === false && <p className="sr-export-note">{words.t('export.no4k')}</p>}
+        {resolution === '4k' && <p className="sr-export-note">{words.t('export.about4k')}</p>}
+        {timeline && !fits && (
+          <NeutralNote>
+            <span role="status">{words.t('export.tooLongFor4k')}</span>
+          </NeutralNote>
+        )}
+        {timeline && fits && (
           <p className="sr-export-note">
             {words.t('export.size', { size: size(estimateBytes(seconds, resolution)) })}
           </p>
