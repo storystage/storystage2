@@ -37,14 +37,14 @@ With this split the schedule is later than the workplan: **release candidate wee
 | Session | Area | Starts | Items before the release candidate | After it | Critical-path items |
 |---|---|---|---|---|---|
 | [S1](S1-platform-quality.md) | Platform and quality | wk 0 | WP0 → WP1 → WP18a → WP11a → WP23a → WP14b → WP18b → WP23e → WP16d | WP23f, WP23g, WP21s, WP21, WP22b, WP25a, WP25e | WP0, WP1, WP18b |
-| [S2](S2-language-runtime-screening.md) | Language, runtime and Screening room | wk 1.5 | WP2 → WP8f → WP6 → WP11b → WP11c → WP11m → WP11d → WP11e | WP20 | WP11c |
-| [S3](S3-stage-story-api.md) | Stage and Story API procedures | wk 4.5 | WP5a → WP4b → WP5b → WP4c → WP5d → WP16f | WP26b, WP26c, WP26d, WP26e, WP23b, WP23d | WP5a, WP4b |
+| [S2](S2-language-runtime-screening.md) | Language, runtime and Screening room | wk 1.5 | WP2 → WP8f → WP6 → WP11b → WP11c → WP11m → WP11d → WP11e | WP27b, WP27f, WP20 | WP11c |
+| [S3](S3-stage-story-api.md) | Stage and Story API procedures | wk 4.5 | WP5a → WP4b → WP5b → WP4c → WP5d → WP16f | WP26b, WP26c, WP26d, WP26e, WP27a, WP23b, WP23d | WP5a, WP4b |
 | [S4](S4-backstage-productions.md) | Backstage and Productions | wk 0 | WP3a → WP10s → WP3b → WP3c → WP8 → WP3i → WP11s | WP26a, WP22a | — |
-| [S5](S5-studio-interface.md) | Studio interface | wk 0 | WP12a → WP12b → WP10a → WP7 → WP10b → WP10c → WP7p → WP7v → WP7s → WP7d → WP12c → WP16e → WP10d → WP10e | WP23c, WP25b | WP7, WP10b |
+| [S5](S5-studio-interface.md) | Studio interface | wk 0 | WP12a → WP12b → WP10a → WP7 → WP10b → WP10c → WP7p → WP7v → WP7s → WP7d → WP12c → WP16e → WP10d → WP10e | WP27t, WP27v, WP27d, WP23c, WP25b | WP7, WP10b |
 | [S6](S6-story-api-spec-tiles-import.md) | Story API spec, Tile editor and Alice import | wk 1.5 | WP4a → WP4d → WP7c → WP9a → WP9b → WP7t | WP25c | — |
-| [S7](S7-prompter-speech.md) | Prompter and speech | wk 1.5 | WP13a → WP14a → WP13b → WP13c | — | WP13c |
-| [S8](S8-apps-security-class-setup.md) | Apps, security and class set-up | wk 1.5 | WP15a → WP0s → WP15k → WP24a → WP15w → WP15b → WP24b → WP15c | WP21a, WP25s, WP22c | — |
-| [D](D-documents.md) | Documents: curriculum, legal, privacy, website | wk 0 | WP17a → WP16a → WP16b → WP19a → WP17b → WP16c → WP19b | WP25d | — |
+| [S7](S7-prompter-speech.md) | Prompter and speech | wk 1.5 | WP13a → WP14a → WP13b → WP13c | WP27g | WP13c |
+| [S8](S8-apps-security-class-setup.md) | Apps, security and class set-up | wk 1.5 | WP15a → WP0s → WP15k → WP24a → WP15w → WP15b → WP24b → WP15c | WP27c, WP27e, WP21a, WP25s, WP22c | — |
+| [D](D-documents.md) | Documents: curriculum, legal, privacy, website | wk 0 | WP17a → WP16a → WP16b → WP19a → WP17b → WP16c → WP19b | WP27h, WP27l, WP25d | — |
 
 <!-- /schedule:roster -->
 

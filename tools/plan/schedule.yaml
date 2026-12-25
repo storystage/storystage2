@@ -24,7 +24,7 @@ as_of: 2026-12-25
 
 # Lanes for strands that start only after the release candidate; their slack is measured to the
 # end of the whole plan rather than the end of the pilot.
-later_lanes: [Beyond, AR and trails, Projection, Stage effects]
+later_lanes: [Beyond, AR and trails, Projection, Stage effects, Games and rides]
 
 # Workplan 5a "How many lanes?": the caps to simulate, and the one recommended.
 lane_caps: [9, 8, 6, 5, 4]
@@ -51,7 +51,8 @@ bases:
   Sims 2 swaps: S1's estimate (24 Dec 2026) for the change to decision 0095 (9.5, 3.13), a table the owner has approved applied in both importers, half a week with its review; and S4's models, about a day for the first 35 once the owner has downloaded the files, and the rest of a week for the 42 the owner added. S4 and S6 are to confirm it.
   textbook: S1's estimate (21 Dec 2026) for the owner's request of 21 Dec (16.11), covering D's brief from the two Alice 3 textbooks' contents pages, the owner's answers, an outline and one sample chapter, from how long the teacher guide and pack took; the full book is estimated once the outline is agreed.
   Screening credits: S1's estimate (24 Dec 2026) for the owner's request of 24 Dec (11.8), a small format change (S4), a panel and a preview over the export's own credits (S2), saving and undo (S5) and the words (D), from how long WP11b and the sound panel's changes took.
-  Scene lengths: S1's estimate (24 Dec 2026) for decision 0097, from S2's fault report and S5's reading of the screens; the film kind touches the format, both editors, the import, the Prompter and the lessons.
+  Scene lengths: S1's estimate (24 Dec 2026) for decision 0097, from S2's fault report and S5's reading of the screens; the film kind touches the format, both editors, the import, the Prompter and the lessons. S5 raised the film kind from 1.5 weeks to 2 on 25 Dec, after reading 0097.
+  games and rides: The owner's answers of 25 Dec 2026 (decisions 0098 to 0101), with the leads' own estimates of that day (S3, S5, S7, S8 and D). They wait for what the pilot waits for, so they start when it does. WP27b and WP27f are S1's placeholders until S2 and S6 send theirs. S4's parts are about a week, counted inside the others.
 
 items:
   - id: WP0
@@ -661,7 +662,7 @@ items:
     label: 'Linear film or interactive: a choice beside the Arc (10.12)'
     lane: Interface
     who: C
-    weeks: 1.5
+    weeks: 2
     basis: Scene lengths
     after: [WP10d, WP7t, WP8]
   - id: WP13c
@@ -943,6 +944,83 @@ items:
     basis: stage effects
     after: [WP26d]
     started: 2026-12-23
+  - id: WP27a
+    label: 'Tracks: the curve, the set-up and the follow the track block (27.3)'
+    lane: Games and rides
+    who: C
+    weeks: 3
+    basis: games and rides
+    after: [RC, WP16b, WP17b, WP19a, WP16c, WP19b]
+  - id: WP27t
+    label: Drawing a track in the scene view (27.3)
+    lane: Games and rides
+    who: C
+    weeks: 1.5
+    basis: games and rides
+    after: [WP27a]
+  - id: WP27b
+    label: 'Variables for the whole film, in the program, the format and playing (27.1)'
+    lane: Games and rides
+    who: C
+    weeks: 2
+    basis: games and rides
+    after: [RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e]
+  - id: WP27v
+    label: 'Film variables in Blocks and the dialogs, and rehearsing with chosen values (27.1)'
+    lane: Games and rides
+    who: C
+    weeks: 1.5
+    basis: games and rides
+    after: [WP27b]
+  - id: WP27h
+    label: 'DPIA, privacy wording and store answers for saved progress (27.2, 17.3)'
+    lane: Games and rides
+    who: C+U
+    weeks: 0.2
+    basis: games and rides
+    after: [RC, WP16b, WP17b, WP19a, WP16c, WP19b]
+  - id: WP27c
+    label: 'Progress saved on the device, with a switch for schools (27.2)'
+    lane: Games and rides
+    who: C+U
+    weeks: 2
+    basis: games and rides
+    after: [WP27b, WP27h]
+  - id: WP27d
+    label: On-screen and gamepad controls (27.4)
+    lane: Games and rides
+    who: C
+    weeks: 2
+    basis: games and rides
+    after: [RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e]
+  - id: WP27e
+    label: Tilt steering trial (27.5)
+    lane: Games and rides
+    who: C+U
+    weeks: 1
+    basis: games and rides
+    after: [WP27d]
+  - id: WP27f
+    label: 'The question blocks, built properly (27.6)'
+    lane: Games and rides
+    who: C
+    weeks: 1.5
+    basis: games and rides
+    after: [WP27b]
+  - id: WP27g
+    label: 'Prompter: catalogue, tips and evaluation rows for games and rides (27.7)'
+    lane: Games and rides
+    who: C+U
+    weeks: 2
+    basis: games and rides
+    after: [WP27t, WP27v, WP27c, WP27d, WP27f]
+  - id: WP27l
+    label: Learn pages and teacher notes for games and rides (27.7)
+    lane: Games and rides
+    who: C
+    weeks: 0.4
+    basis: games and rides
+    after: [WP27t, WP27v, WP27c, WP27d, WP27f]
 
 # The session roster (handover/README.md): each session works its items one at a time, in this
 # order; `later` items start after the release candidate.
@@ -956,12 +1034,12 @@ sessions:
     brief: S2-language-runtime-screening.md
     area: Language, runtime and Screening room
     first_release: [WP2, WP8f, WP6, WP11b, WP11c, WP11m, WP11d, WP11e]
-    later: [WP20]
+    later: [WP27b, WP27f, WP20]
   S3:
     brief: S3-stage-story-api.md
     area: Stage and Story API procedures
     first_release: [WP5a, WP4b, WP5b, WP4c, WP5d, WP16f]
-    later: [WP26b, WP26c, WP26d, WP26e, WP23b, WP23d]
+    later: [WP26b, WP26c, WP26d, WP26e, WP27a, WP23b, WP23d]
   S4:
     brief: S4-backstage-productions.md
     area: Backstage and Productions
@@ -972,7 +1050,7 @@ sessions:
     area: Studio interface
     first_release:
       [WP12a, WP12b, WP10a, WP7, WP10b, WP10c, WP7p, WP7v, WP7s, WP7d, WP12c, WP16e, WP10d, WP10e]
-    later: [WP23c, WP25b]
+    later: [WP27t, WP27v, WP27d, WP23c, WP25b]
   S6:
     brief: S6-story-api-spec-tiles-import.md
     area: Story API spec, Tile editor and Alice import
@@ -982,14 +1060,14 @@ sessions:
     brief: S7-prompter-speech.md
     area: Prompter and speech
     first_release: [WP13a, WP14a, WP13b, WP13c]
-    later: []
+    later: [WP27g]
   S8:
     brief: S8-apps-security-class-setup.md
     area: Apps, security and class set-up
     first_release: [WP15a, WP0s, WP15k, WP24a, WP15w, WP15b, WP24b, WP15c]
-    later: [WP21a, WP25s, WP22c]
+    later: [WP27c, WP27e, WP21a, WP25s, WP22c]
   D:
     brief: D-documents.md
     area: 'Documents: curriculum, legal, privacy, website'
     first_release: [WP17a, WP16a, WP16b, WP19a, WP17b, WP16c, WP19b]
-    later: [WP25d]
+    later: [WP27h, WP27l, WP25d]
