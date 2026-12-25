@@ -96,7 +96,28 @@ describe('useViewerKeys', () => {
     fireEvent.keyDown(document.body, { key: 'ArrowUp' });
     again(false);
     fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+    fireEvent.keyUp(document.body, { key: 'ArrowDown' });
     fireEvent.keyUp(document.body, { key: 'ArrowUp' });
     expect(heard).toEqual(['keydown ArrowUp', 'keyup ArrowUp']);
+  });
+
+  it('lets go only a key the picture heard pressed, wherever it’s let go (S5)', () => {
+    const { heard } = show(film('keyPress'));
+    const picture = screen.getByLabelText('picture');
+    const notes = screen.getByLabelText('notes');
+    // Never pressed for the picture: a scene that waits would count it as the viewer's doing.
+    fireEvent.keyDown(notes, { key: 'x' });
+    fireEvent.keyUp(document.body, { key: 'x' });
+    expect(heard).toEqual([]);
+    // Pressed on the picture or passed to it, then let go once the focus has moved.
+    fireEvent.keyDown(picture, { key: 'g' });
+    fireEvent.keyUp(screen.getByText('Pause'), { key: 'g' });
+    fireEvent.keyDown(document.body, { key: 'h' });
+    fireEvent.keyUp(notes, { key: 'H', shiftKey: true });
+    expect(heard).toEqual(['keydown g', 'keyup g', 'keydown h', 'keyup H']);
+    // Let go on the picture itself, it's heard once.
+    fireEvent.keyDown(picture, { key: 'j' });
+    fireEvent.keyUp(picture, { key: 'j' });
+    expect(heard.slice(4)).toEqual(['keydown j', 'keyup j']);
   });
 });

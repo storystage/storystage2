@@ -29,19 +29,36 @@ export function useViewerKeys({ host, production, scene, playing }: ViewerKeys):
     on.current = listens;
   }, [listens]);
   useEffect(() => {
+    // The keys the picture has heard pressed and not let go, here or on the picture itself.
+    const down = new Set<string>();
     const pass = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.altKey || e.metaKey || !PASSED.test(e.key)) return;
+      const canvas = host.current?.querySelector('canvas');
+      if (!canvas || !PASSED.test(e.key)) return;
+      // Shift may have come or gone since the press.
+      const key = e.key.toLowerCase();
+      const heard = e.target === canvas;
+      const send = () =>
+        canvas.dispatchEvent(new KeyboardEvent(e.type, { key: e.key, shiftKey: e.shiftKey }));
+      if (e.type === 'keyup') {
+        // Let go wherever the focus is by now, playing or paused, so none is stuck down. One the
+        // picture never heard pressed isn't the viewer's doing (S5).
+        if (down.delete(key) && !heard) send();
+        return;
+      }
+      if (heard) {
+        down.add(key);
+        return;
+      }
+      if (!on.current || e.ctrlKey || e.altKey || e.metaKey) return;
       const from = e.target;
       const idle =
         from === document.body ||
         (from instanceof HTMLButtonElement && from.closest(CONTROLS) !== null);
-      // A key let go is always passed on, so one held while the film pauses isn't stuck down.
-      if (!idle || (e.type === 'keydown' && !on.current)) return;
-      const canvas = host.current?.querySelector('canvas');
-      if (!canvas) return;
-      canvas.dispatchEvent(new KeyboardEvent(e.type, { key: e.key, shiftKey: e.shiftKey }));
+      if (!idle) return;
+      down.add(key);
+      send();
       // The arrows would scroll the page as well.
-      if (e.type === 'keydown' && e.key.startsWith('Arrow')) e.preventDefault();
+      if (e.key.startsWith('Arrow')) e.preventDefault();
     };
     window.addEventListener('keydown', pass, true);
     window.addEventListener('keyup', pass, true);
