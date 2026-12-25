@@ -32,6 +32,7 @@ import {
   isBuilt,
   ENUMS,
   EVENTS,
+  findEntry,
   typeOfClass,
   type ApiEntry,
   type EventDef,
@@ -39,6 +40,7 @@ import {
 import { word } from '@storystage/story-api/editing';
 import { colourNamed } from './colour-name.ts';
 import { listProp, nodeProp, nodesOf, textProp, type AliceNode } from './decode.ts';
+import { fitProgram } from './fit.ts';
 import { words, type ImportGap } from './gaps.ts';
 import { jointGetter, upperSnake } from './joints.ts';
 import { aliceClassOf, isLearnerMade, lineage, type WorldSetUp } from './world.ts';
@@ -370,6 +372,9 @@ export function buildProgram(
     },
     details: {},
   });
+
+  const isJoint = (e: Expression) =>
+    e.kind === 'functionCall' && e.callee.kind === 'story' && e.callee.name === 'getJoint';
 
   /** `getJointChain` with a whole tail or neck, on `target`. */
   const chainCall = (target: Expression, chain: string): Expression => ({
@@ -787,6 +792,14 @@ export function buildProgram(
           : `In Alice: ${what}. StoryStage doesn’t know this Alice block.`,
       };
     }
+    // Alice's joints move as well as turn; ours turn. Blocks can't open a method that has one move.
+    if (isJoint(target) && !findEntry('Joint', entry.name)) {
+      const cant = entry.name.startsWith('move')
+        ? 'In StoryStage a joint turns, but it doesn’t move.'
+        : 'In StoryStage a joint doesn’t have this block.';
+      gap({ kind: 'block', what, why: `${cant} A note takes its place.` });
+      return { note: `In Alice: ${what}. ${cant}` };
+    }
     if (!isBuilt(entry))
       gap({
         kind: 'block',
@@ -879,8 +892,9 @@ export function buildProgram(
       case 'LocalDeclarationStatement': {
         const l = nodeProp(s, 'local');
         const value = expression(nodeProp(s, 'initializer'));
-        const { id, name, type } = local(l);
-        if (value)
+        // Only one that comes across gets an id, so what uses one that doesn't is reported too.
+        if (value) {
+          const { id, name, type } = local(l);
           return on({
             id,
             kind: 'local',
@@ -889,6 +903,7 @@ export function buildProgram(
             value,
             ...(l?.props['isFinal'] === true ? { constant: true as const } : {}),
           });
+        }
         break;
       }
       case 'ConditionalStatement': {
@@ -896,7 +911,14 @@ export function buildProgram(
         let otherwise = body(nodeProp(s, 'elseBody'));
         for (let i = pairs.length - 1; i >= 0; i--) {
           const condition = expression(nodeProp(pairs[i]!, 'expression'));
-          if (!condition) return note('In Alice: an if whose test StoryStage can’t read.', enabled);
+          if (!condition) {
+            gap({
+              kind: 'block',
+              what: 'an if',
+              why: 'StoryStage can’t read its test, so a note takes its place.',
+            });
+            return note('In Alice: an if whose test StoryStage can’t read.', enabled);
+          }
           const branch: Statement = {
             id: mint(),
             kind: 'if',
@@ -921,9 +943,9 @@ export function buildProgram(
       }
       case 'ForEachInArrayLoop':
       case 'EachInArrayTogether': {
-        const l = local(nodeProp(s, 'item'));
         const items = expression(nodeProp(s, 'array'));
-        if (items)
+        if (items) {
+          const l = local(nodeProp(s, 'item'));
           return on({
             id: mint(),
             kind: s.type === 'ForEachInArrayLoop' ? 'forEach' : 'eachTogether',
@@ -931,6 +953,7 @@ export function buildProgram(
             items,
             body: body(nodeProp(s, 'body')),
           });
+        }
         break;
       }
       case 'DoTogether':
@@ -1147,8 +1170,13 @@ export function buildProgram(
     methods: sceneMethods,
     listeners,
   };
+  const program = fitProgram(
+    { schemaVersion: SCHEMA_VERSION, types: [sceneDecl, ...keptTypes] },
+    mint,
+    (g) => gaps.push(g),
+  );
   return {
-    program: { schemaVersion: SCHEMA_VERSION, types: [sceneDecl, ...keptTypes] },
+    program,
     sceneType: sceneTypeId,
     sceneMethod: sceneMethodId,
     gaps,
