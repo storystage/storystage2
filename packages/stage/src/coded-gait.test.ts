@@ -56,6 +56,23 @@ describe('a walk in code', () => {
     expect(codedGait([j('hips')], human, cat().box)).toBeNull();
   });
 
+  it("is for legs whose knees are above their shoulders, as an insect's are (S4's robot)", () => {
+    const shape = cat();
+    const places = new Map(shape.jointPlaces);
+    for (const side of ['Left', 'Right'] as const) {
+      const x = side === 'Left' ? 0.12 : -0.12;
+      places.set(j(`front${side}Knee`), v(x, 0.23, 0.2));
+    }
+    expect(codedGait(shape.joints, places, shape.box)?.legs).toHaveLength(4);
+    // But not for legs that sprawl flat, as a horned lizard's do.
+    for (const side of ['Left', 'Right'] as const) {
+      const x = side === 'Left' ? 0.12 : -0.12;
+      places.set(j(`back${side}Knee`), v(x, 0.2, -0.2));
+      places.set(j(`back${side}Hock`), v(x, 0.19, -0.25));
+    }
+    expect(codedGait(shape.joints, places, shape.box)).toBeNull();
+  });
+
   it('goes as fast as its legs are long: a giraffe strides, a cat pads', () => {
     const small = gaitOf(cat());
     const tall = codedGait(
@@ -227,5 +244,56 @@ describe('a walk in code on the timeline', () => {
     t.seek(micros(2));
     expect(t.shown(kitty).turns).toBeNull();
     expect(t.shown(kitty).own.map((l) => l.name)).toEqual(['walk']);
+  });
+
+  describe('for a long animal', () => {
+    // Four times the cat: its nose is a metre ahead of its middle, and its tail 3 m behind.
+    const big = { ...at(0), scale: v(4, 4, 4) };
+    const chest = objectId('chest');
+    const long: SceneSetup = {
+      ...scene,
+      objects: [
+        { id: kitty, model: { standIn: 'horse' }, class: 'Quadruped', transform: big },
+        { id: chest, model: { standIn: 'chest' }, class: 'Prop', transform: at(5) },
+      ],
+    };
+    const loaded = () => {
+      const t = new Timeline();
+      const horse = { ...cat(), box: { min: v(-0.08, 0, -0.75), max: v(0.08, 0.3, 0.25) } };
+      t.load(long, (o) =>
+        o.id === kitty
+          ? horse
+          : {
+              joints: [],
+              box: { min: v(-0.5, 0, -0.5), max: v(0.5, 1, 0.5) },
+              jointPlaces: new Map(),
+            },
+      );
+      return t;
+    };
+    const x = (t: Timeline) => t.transform(kitty).position.x;
+
+    it('stops with its nose short of the thing it walks to', () => {
+      const t = loaded();
+      t.schedule([cmd(0, 2, { object: kitty, kind: 'walk', to: chest, gait: 'walk' })]);
+      t.seek(micros(2));
+      // The chest's side is at 4.5 m, and there's 15 cm between them.
+      expect(x(t)).toBeCloseTo(4.5 - 1 - 0.15, 5);
+    });
+
+    it('goes far enough past the edge that its tail is out of the picture', () => {
+      const t = loaded();
+      t.schedule([cmd(0, 2, { object: kitty, kind: 'walk', to: { edge: 'left' }, gait: 'run' })]);
+      t.seek(micros(2));
+      const far = x(t);
+      const person = new Timeline();
+      person.load(scene, () => cat());
+      person.schedule([
+        cmd(0, 2, { object: kitty, kind: 'walk', to: { edge: 'left' }, gait: 'run' }),
+      ]);
+      person.seek(micros(2));
+      // A small one ends 1.5 m past the edge; this one its tail's 3 m, and a little more.
+      expect(far - x(person)).toBeCloseTo(3 + 0.3 - 1.5, 5);
+    });
   });
 });
