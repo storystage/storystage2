@@ -212,4 +212,34 @@ describe('planFromRun (0097): the plan that matches a scene as it played', () =>
     expect(plan([[3, true], [3, true], [3, true]], 7, starts(0, 2, 20)))
       .toEqual({ total: 7, each: [2, 3, 2], tooLong: false });
   });
+
+  it('gives itself back once it’s the plan (S2)', () => {
+    const blocks = starts(1.1);
+    expect(plan([[1, true], [6, false]], 7.4, blocks).each).toEqual([1, 7]); // prettier-ignore
+    expect(plan([[1, true], [7, false]], 7.4, blocks).each).toEqual([1, 7]); // prettier-ignore
+    // Any scene, from a fixed run of numbers so a failure can be seen again.
+    let seed = 1;
+    const random = (below: number) => (seed = (seed * 16807) % 2147483647) % below;
+    for (let n = 0; n < 3000; n++) {
+      const own = (1 + random(600)) / 10;
+      const made = Array.from(
+        { length: 1 + random(6) },
+        () => [1 + random(30), random(2) === 0] as const,
+      );
+      const ran = starts(...made.map(() => (random(4) === 0 ? null : random(700) / 10)));
+      const once = plan(made, own, ran);
+      const again = plan(
+        made.map(([, linked], i) => [once.each[i]!, linked] as const),
+        own,
+        ran,
+      );
+      expect(again, JSON.stringify({ made, own, ran })).toEqual(once);
+      if (!once.tooLong) expect(once.total).toBe(Math.max(Math.ceil(own), made.length));
+    }
+  });
+
+  it('isn’t set by a linked block that ran in another scene (S2)', () => {
+    const elsewhere = starts(null, 5).map((b) => ({ ...b, scene: sceneId('other') }));
+    expect(plan([[3, false], [3, true]], 40, elsewhere)).toEqual({ total: 40, each: [10, 30], tooLong: false }); // prettier-ignore
+  });
 });

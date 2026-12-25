@@ -109,11 +109,27 @@ export function planFromRun(
   const spans = ownSpans(scene, ordered, blocks);
   const now = wholeSeconds(scene.own);
   const { min, max } = FRAME_SECONDS;
+  // The frames whose start no linked block sets: it's planned, so theirs to move. One that plays
+  // only once the viewer acts is one, as `ownSpans` has it.
+  const ownEnd = scene.start + scene.own;
+  const free = ordered.map((f) => {
+    const { start } = spans.get(f.id)!;
+    return !blocks.some(
+      (b) =>
+        b.scene === scene.scene && b.at === start && b.at <= ownEnd && f.links.includes(b.node),
+    );
+  });
   const wanted: number[] = [];
   let sum = 0;
-  ordered.forEach((_, i) => {
+  ordered.forEach((frame, i) => {
     const next = ordered[i + 1];
-    const end = next ? Math.round((spans.get(next.id)!.start - scene.start) / micros(1)) : now;
+    // Before a frame that's free to move, this one keeps its own length, so that the plan this
+    // gives, once set, gives itself back (S2).
+    const end = !next
+      ? now
+      : free[i + 1]
+        ? sum + frame.lengthSeconds
+        : Math.round((spans.get(next.id)!.start - scene.start) / micros(1));
     const seconds = Math.max(min, end - sum);
     wanted.push(seconds);
     sum += seconds;
@@ -123,11 +139,8 @@ export function planFromRun(
     wanted[i]! -= less;
     sum -= less;
   }
-  // More than a frame can have goes to the frame after, or the one before, where nothing says when
-  // the later of the two starts: a frame just added has no blocks yet. Nor does one say so that
-  // plays only once the viewer acts, as `ownSpans` has it.
-  const ownEnd = scene.start + scene.own;
-  const free = ordered.map((f) => !blocks.some((b) => b.at <= ownEnd && f.links.includes(b.node)));
+  // More than a frame can have goes to the frame after, or the one before, where the later of the
+  // two is free to move: a frame just added has no blocks yet.
   const pass = (from: number, to: number) => {
     const over = Math.max(0, wanted[from]! - max);
     wanted[from]! -= over;
