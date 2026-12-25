@@ -115,6 +115,7 @@ describe('a film with a scene that waits for the viewer', () => {
     await r.pass(0.9);
     expect(r.player.state.waiting).toBe(false);
     await r.pass(20);
+    expect(r.player.state.changed).toBe(false);
     expect(r.picture()).toBe('s1');
     expect(r.captions()).toEqual([]);
     expect(r.player.state).toMatchObject({ playing: true, waiting: true });
@@ -148,6 +149,8 @@ describe('a film with a scene that waits for the viewer', () => {
     await r.pass(0.3);
     expect(r.captions()).toEqual([expect.stringMatching(/: You found me!$/)]);
     expect(r.picture()).toBe('s1');
+    // The scene is the viewer's own now, for Compare's still.
+    expect(r.player.state.changed).toBe(true);
     await r.pass(20);
     expect(r.captions()).toEqual([]);
     expect(r.player.state.waiting).toBe(true);

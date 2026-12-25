@@ -15,7 +15,14 @@ import {
 import type { FrameImage } from '@storystage/stage';
 import type { Micros } from '@storystage/story-api';
 import { Button, TextField } from '@storystage/ui';
-import { useEffect, useRef, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { clock } from './rough-cut.ts';
 import { words } from './strings.ts';
 
@@ -35,19 +42,29 @@ function frameNumber(production: Production, frame: Frame): string {
 export type StillState =
   | { readonly kind: 'none' }
   | { readonly kind: 'drawing' }
-  /** The film is playing, and Compare follows it: the still comes when it stops. */
-  | { readonly kind: 'playing' }
+  /** The film hasn't got to the frame's end, or is playing: a button for the still. */
+  | { readonly kind: 'offer' }
   /** The scene isn't in the measured film, so nothing to show. */
   | { readonly kind: 'notPlayed' }
-  | { readonly kind: 'ready'; readonly at: Micros; readonly image: FrameImage };
+  | {
+      readonly kind: 'ready';
+      readonly at: Micros;
+      /** The film as it is now, in a scene a click has changed, not the frame's own moment. */
+      readonly now: boolean;
+      readonly image: FrameImage;
+    };
 
 export interface CompareProps {
   readonly production: Production;
   readonly timeline: Timeline | null;
+  /** Whether the film is playing. */
+  readonly playing: boolean;
   /** The frame compared, `null` when the film has none. */
   readonly frame: FrameId | null;
   /** Show another frame: the host draws its still. */
   onShow(frame: FrameId): void;
+  /** Show the still of the frame compared: the host stops the film, and moves it if need be. */
+  onShowStill(): void;
   /** The studio's read-only drawing of a frame (S5's `frameDrawer`). */
   drawFrame(scene: SceneId, frame: FrameId): ReactNode;
   readonly still: StillState;
@@ -71,11 +88,56 @@ function Still({ image, label }: { image: FrameImage; label: string }) {
   return <canvas ref={ref} className="sr-still" role="img" aria-label={label} />;
 }
 
+/**
+ * The button in the still's place. It goes when the still comes, or when the film ends, and if it
+ * had focus the figure takes it, so the learner's place isn't lost. The figure can have focus only
+ * then: a click on the still mustn't take the keys from a film that waits for them (S5).
+ */
+function StillButton({
+  figure,
+  onPress,
+}: {
+  figure: RefObject<HTMLElement | null>;
+  onPress: () => void;
+}) {
+  const offer = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const own = offer.current;
+    return () => {
+      const place = figure.current;
+      if (!place || !own?.contains(document.activeElement)) return;
+      place.tabIndex = -1;
+      place.focus({ preventScroll: true });
+    };
+  }, [figure]);
+  return (
+    <div ref={offer} className="sr-compare-offer">
+      <Button onPress={onPress}>{words.t('compare.showStill')}</Button>
+    </div>
+  );
+}
+
 export function Compare(props: CompareProps) {
   const { production: p, still } = props;
   const all = framesInOrder(p);
   const at = all.findIndex((f) => f.id === props.frame);
   const frame = at >= 0 ? all[at]! : null;
+  const figure = useRef<HTMLElement>(null);
+  // The frame whose still the learner asked for, by an arrow or the button: a screen reader says
+  // when it's there (D). One that comes by itself, each time the film stops, says nothing.
+  const [asked, setAsked] = useState<FrameId | null>(null);
+  const [wasPlaying, setWasPlaying] = useState(props.playing);
+  if (wasPlaying !== props.playing) {
+    setWasPlaying(props.playing);
+    // The film goes on, so the next still comes by itself (S5).
+    if (props.playing) setAsked(null);
+  }
+  const show = (id: FrameId) => {
+    setAsked(id);
+    props.onShow(id);
+  };
+  const label = (at: Micros) =>
+    words.t('compare.stillLabel', { time: clock(at), frame: frame ? frameNumber(p, frame) : '' });
   return (
     <section className="sr-compare" aria-labelledby="sr-compare-title">
       <h2 id="sr-compare-title" className="sr-side-title">
@@ -91,7 +153,7 @@ export function Compare(props: CompareProps) {
               icon="chevron_left"
               aria-label={words.t('compare.previous')}
               isDisabled={at <= 0}
-              onPress={() => props.onShow(all[at - 1]!.id)}
+              onPress={() => show(all[at - 1]!.id)}
             />
             <span className="sr-compare-frame">
               {words.t('compare.frame', { frame: frameNumber(p, frame) })}
@@ -101,7 +163,7 @@ export function Compare(props: CompareProps) {
               icon="chevron_right"
               aria-label={words.t('compare.next')}
               isDisabled={at >= all.length - 1}
-              onPress={() => props.onShow(all[at + 1]!.id)}
+              onPress={() => show(all[at + 1]!.id)}
             />
           </div>
           <div className="sr-compare-pair">
@@ -109,30 +171,45 @@ export function Compare(props: CompareProps) {
               <div className="sr-compare-picture">{props.drawFrame(frame.scene, frame.id)}</div>
               <figcaption>{words.t('compare.sketch')}</figcaption>
             </figure>
-            <figure>
+            <figure
+              ref={figure}
+              aria-labelledby="sr-compare-still"
+              onBlur={(e) => e.target === e.currentTarget && e.target.removeAttribute('tabindex')}
+            >
               <div className="sr-compare-picture">
-                {still.kind === 'ready' && (
-                  <Still
-                    image={still.image}
-                    label={words.t('compare.stillLabel', {
-                      time: clock(still.at),
-                      frame: frameNumber(p, frame),
-                    })}
-                  />
-                )}
+                {still.kind === 'ready' && <Still image={still.image} label={label(still.at)} />}
                 {still.kind === 'drawing' && (
                   <span className="sr-side-note">{words.t('compare.drawing')}</span>
                 )}
-                {still.kind === 'playing' && (
-                  <span className="sr-side-note">{words.t('compare.playing')}</span>
+                {still.kind === 'offer' && (
+                  <StillButton
+                    figure={figure}
+                    onPress={() => {
+                      setAsked(frame.id);
+                      props.onShowStill();
+                    }}
+                  />
                 )}
                 {still.kind === 'notPlayed' && (
                   <span className="sr-side-note">{words.t('compare.notPlayed')}</span>
                 )}
               </div>
-              <figcaption>{words.t('compare.still')}</figcaption>
+              <figcaption id="sr-compare-still">
+                {still.kind === 'ready' && still.now
+                  ? words.t('compare.stillNow', { time: clock(still.at) })
+                  : words.t('compare.still')}
+              </figcaption>
             </figure>
           </div>
+          <span role="status" className="ss-visually-hidden">
+            {asked !== frame.id
+              ? ''
+              : still.kind === 'ready'
+                ? label(still.at)
+                : still.kind === 'notPlayed'
+                  ? words.t('compare.notPlayed')
+                  : ''}
+          </span>
         </>
       )}
     </section>
