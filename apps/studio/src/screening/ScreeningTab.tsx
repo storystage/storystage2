@@ -334,26 +334,10 @@ export function ScreeningTab(props: ScreeningTabProps) {
         if (timeline.end.kind === 'ended')
           for (const scene of timeline.scenes)
             onPlayed.current?.({ film: playable, scene, blocks: timeline.blocks });
-        // Compare starts on the first frame, whose still is of its end, so that's taken before the
-        // film goes to its start. Its first picture then shows, not a black one until Play.
-        // The picture is held all the while, so the frame's end never shows in between.
-        hold(true);
-        const first = framesInOrder(playable)[0];
-        const still = first ? stillFor(next, playable, first.id) : Promise.resolve(null);
-        return still
-          .then(
-            (drawn) => {
-              if (first && drawn && !stop.signal.aborted)
-                setStill({ frame: first.id, still: drawn });
-            },
-            // Without its still the film can still play.
-            (e: unknown) => stillFailed(e, stop.signal),
-          )
-          .then(() => next.seek(0))
-          .finally(() => hold(false))
-          .then(() => {
-            if (!stop.signal.aborted) setReady(next);
-          });
+        // The first frame shows at once, not a black picture until Play; Compare starts on it.
+        return next.seek(0).then(() => {
+          if (!stop.signal.aborted) setReady(next);
+        });
       })
       .catch((e: unknown) => {
         // The learner left, or changed the film, part-way: nothing is wrong (S6's find).
@@ -449,7 +433,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
   });
   useEffect(() => {
     if (!following || stoppedAt === null || shownFrame === null) return;
-    // The frame's own still, already taken further on than the film has got, is the better one.
+    // The frame's own still, already taken further on than the film has got, needs no other.
     const had = stillNow.current;
     if (had?.frame === shownFrame && had.still.kind === 'ready' && had.still.at > stoppedAt) return;
     const stop = new AbortController();
@@ -669,8 +653,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
         )}
         <RoughCut
           production={production}
-          // Play waits until the first still is taken and the film is back at its start.
-          timeline={ready ? state.timeline : null}
+          timeline={state.timeline}
           time={state.time}
           playing={state.playing}
           showing={state.showing}

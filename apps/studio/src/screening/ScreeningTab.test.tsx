@@ -316,7 +316,7 @@ describe('ScreeningTab', () => {
         const fail: ((e: Error) => void)[] = [];
         const stage: StageMaker = async (_canvas, { hidden }) => {
           const fake = new FakeStage();
-          if (!hidden)
+          if (hidden)
             fake.picture = () =>
               new Promise((_, reject) => {
                 fail.push(reject);
@@ -390,6 +390,8 @@ describe('ScreeningTab', () => {
     const saved: FilmExport[] = [];
     const { made, studio } = harness({ saveFilm: async (film) => void saved.push(film) });
     await screen.findByRole('button', { name: 'Play' });
+    // Its hidden stage has come and gone, so it isn't counted below.
+    await screen.findByRole('img', { name: /for frame 1.1$/ });
     await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
     const dialog = await screen.findByRole('dialog', { name: 'Export film' });
     expect(dialog).toBeTruthy();
@@ -443,6 +445,8 @@ describe('ScreeningTab', () => {
       },
     });
     await screen.findByRole('button', { name: 'Play' });
+    // Its hidden stage has come and gone, so it isn't counted below.
+    await screen.findByRole('img', { name: /for frame 1.1$/ });
     // Finding out takes the graphics card, so it waits for the dialog.
     expect(canMake4K).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
@@ -490,6 +494,8 @@ describe('ScreeningTab', () => {
   it('writes retake notes to the scene’s card as one undo step, without measuring the film again', async () => {
     const { studio, made } = harness();
     await screen.findByRole('button', { name: 'Play' });
+    // Its hidden stage has come and gone, so it isn't counted below.
+    await screen.findByRole('img', { name: /for frame 1.1$/ });
     const measured = made.filter((m) => m.hidden).length;
     const box = screen.getByRole('textbox', { name: 'Notes for scene 1' });
     await userEvent.type(box, 'Pip slower');
@@ -531,9 +537,9 @@ describe('ScreeningTab', () => {
     expect(screen.getByRole('heading', { name: 'Compare with storyboard' })).toBeTruthy();
     expect(screen.getByText('Frame 1.1')).toBeTruthy();
     const shown = made.find((m) => !m.hidden)!.stage;
-    await waitFor(() => expect(shown.calls.some((c) => c.method === 'picture')).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
     expect(await screen.findByText('Frame 2.1')).toBeTruthy();
+    await waitFor(() => expect(shown.calls.some((c) => c.method === 'picture')).toBe(true));
     expect(screen.getByRole('textbox', { name: 'Notes for scene 2' })).toBeTruthy();
   });
 
@@ -574,8 +580,12 @@ describe('ScreeningTab', () => {
     await waitFor(() => expect(bar.getAttribute('aria-valuenow')).toBe('0'));
     // Longer than the film rests before a still: the film's first picture never takes its place.
     await act(() => new Promise((r) => setTimeout(r, 400)));
-    const { stage } = made.find((m) => !m.hidden)!;
-    const stills = stage.calls.filter((c) => c.method === 'picture');
+    // It's taken on a hidden stage, which is let go: the one shown never leaves the start.
+    const taking = made.filter((m) => m.stage.calls.some((c) => c.method === 'picture'));
+    expect(taking.map((m) => m.hidden)).toEqual([true]);
+    const { calls } = taking[0]!.stage;
+    expect(calls.some((c) => c.method === 'dispose')).toBe(true);
+    const stills = calls.filter((c) => c.method === 'picture');
     expect(stills).toHaveLength(1);
     expect(stills[0]!.args[0]).toBeGreaterThan(500_000);
   });
@@ -636,8 +646,8 @@ describe('ScreeningTab', () => {
     const { made } = harness();
     await screen.findByRole('button', { name: 'Play' });
     await screen.findByRole('img', { name: /for frame 1.1$/ });
-    const { stage } = made.find((m) => !m.hidden)!;
-    const stills = () => stage.calls.filter((c) => c.method === 'picture').length;
+    const stills = () =>
+      made.flatMap((m) => m.stage.calls).filter((c) => c.method === 'picture').length;
     const before = stills();
     const bar = screen.getByRole('slider', { name: 'Where the film is' });
     // Each step lands before the next, as with a key held down, so none is skipped as out of date.
@@ -666,6 +676,8 @@ describe('ScreeningTab', () => {
   it('checks the whole film on a hidden stage it lets go, and saves the results with no undo step', async () => {
     const { studio, made } = harness();
     await screen.findByRole('button', { name: 'Play' });
+    // Its hidden stage has come and gone, so it isn't counted below.
+    await screen.findByRole('img', { name: /for frame 1.1$/ });
     const undo = studio().undoLabel;
     const before = made.length;
     expect(screen.getByText(/frames haven’t been checked/)).toBeTruthy();
