@@ -66,7 +66,7 @@ S2 checked the other exports on 25 Dec 2026, at S1's request. Only the video exp
    - An interactive film runs with no viewer, as in the video export (`viewerWait: VIEWER_WAIT`). Without that, a scene that waits for a click never ends.
    - Its maker is told beforehand that clicks and keys aren't carried over. This matters most for Unreal, Unity and Godot, where people will expect them to work.
 2. **A real viewer:** Watch in AR (22.5), the StoryStage Player and trails (WP25), and classroom projection (23.5), where someone at the computer can click.
-   - In a linear film, taps, clicks and keys do nothing. `Playback` (`packages/playback`) sees to that for anything that plays films through it.
+   - In a linear film, taps, clicks and keys do nothing, and a question gets its empty answer. `Playback` (`packages/playback`) sees to that for anything that plays films through it. Anything that gives the runtime a program itself must give it `playedProgram(production)`, not `production.program` (spec 03 section 1.8).
    - An interactive film waits for its viewer, so these never set `viewerWait`.
 
 **Two gaps to close when they're built:**
