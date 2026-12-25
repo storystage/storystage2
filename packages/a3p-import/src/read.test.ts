@@ -80,6 +80,12 @@ describe('readA3p', () => {
     expect(result.ok && result.file.kind).toBe('class');
   });
 
+  it('reads a world from a trial version of Alice, whose version names its stage', () => {
+    const version = '3.6.1.0-alpha+build.local';
+    const result = readA3p(world({ 'version.txt': version, 'programType.xml': PROGRAM }));
+    expect(result.ok && result.file.version).toEqual({ text: version, major: 3, minor: 6 });
+  });
+
   it('refuses a file that isn’t an Alice 3 world', () => {
     expect(problem(world({ 'programType.xml': PROGRAM }))?.code).toBe('notAlice');
     expect(problem(world({ 'version.txt': '3.3' }))?.code).toBe('notAlice');

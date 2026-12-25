@@ -309,6 +309,43 @@ describe('statements (spec 19, section 2)', () => {
     expect(built.gaps).toEqual([]);
     expect(valid(built)).toEqual([]);
   });
+
+  // A learner's quiz was refused as damaged: it kept what used a variable that hadn't come across.
+  it('open without a variable that can’t come across, a note where it was used', () => {
+    const lost = n('LocalDeclarationStatement', {
+      local,
+      initializer: invoke(self(), javaMethod('SThing', 'somethingNew'), []),
+      isEnabled: true,
+    });
+    const { built, body } = build([
+      lost,
+      statement(
+        n('AssignmentExpression', {
+          leftHandSide: read,
+          operator: 'ASSIGN',
+          rightHandSide: whole(2),
+        }),
+      ),
+      n('ConditionalStatement', {
+        booleanExpressionBodyPairs: [
+          n('BooleanExpressionBodyPair', {
+            expression: n('RelationalInfixExpression', {
+              leftOperand: read,
+              operator: 'EQUALS',
+              rightOperand: whole(1),
+            }),
+            body: n('BlockStatement', { statements: [say('one')] }),
+          }),
+        ],
+        elseBody: n('BlockStatement', { statements: [] }),
+        isEnabled: true,
+      }),
+      say('still here'),
+    ]);
+    expect(body.map((s) => s.kind)).toEqual(['comment', 'comment', 'comment', 'call']);
+    expect(valid(built)).toEqual([]);
+    expect(built.gaps.map((g) => g.what)).toContain('an if');
+  });
 });
 
 describe('values (spec 19, 5.3)', () => {
@@ -458,6 +495,32 @@ describe('joints (spec 19, 5.2)', () => {
     expect(joint).toBeTruthy();
     expect(body[0]).toMatchObject({ target: { args: { joint: { value: joint } } } });
     expect(built.gaps).toEqual([]);
+  });
+
+  it('leave a note where Alice moves one, as ours only turn (0051)', () => {
+    const shoulder = invoke(on(cat), javaMethod('SBiped', 'getRightShoulder'));
+    const { body, built } = build([
+      statement(
+        invoke(shoulder, javaMethod('SMovableTurnable', 'move'), [
+          constant('MoveDirection', 'UP'),
+          num(0.25),
+        ]),
+      ),
+      statement(invoke(on(cat), javaMethod('SModel', 'say'), [text('Next')])),
+    ]);
+    expect(body.map((s) => s.kind)).toEqual(['comment', 'call']);
+    expect(body[0]).toMatchObject({
+      text: 'In Alice: cat’s right shoulder move. In StoryStage a joint turns, but it doesn’t move.',
+    });
+    expect(built.gaps).toEqual([
+      {
+        kind: 'block',
+        what: 'cat’s right shoulder move',
+        where: 'Scene.myFirstMethod',
+        why: 'In StoryStage a joint turns, but it doesn’t move. A note takes its place.',
+      },
+    ]);
+    expect(valid(built)).toEqual([]);
   });
 });
 
