@@ -269,6 +269,7 @@ The frames of a scene, in storyboard order, share the scene's run:
 
 - **A frame starts** when the first of its linked blocks (`Frame.links`, 10.8) first starts in the scene's run, unless that's before the frame before it starts. Otherwise it starts where the frame before was planned to end (that frame's start plus its planned length); the first frame starts with the scene.
 - **A frame ends** where the next frame starts. The last frame ends with the scene. A frame whose next frame starts no later than it does ends at its own start plus its planned length, but no later than the scene's end.
+- **For setting the plan** ("Plan 7 s", decision 0097), the scene ends where its own blocks do (`ownSpans`), so a wait for the viewer isn't added to the last frame's length.
 
 ### 9.4 What it compares
 

@@ -3,7 +3,7 @@ import type { MeasuredBlock, MeasuredScene } from '@storystage/playback';
 import { frameId, sceneId, type Frame } from '@storystage/production';
 import { micros } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { frameSpans } from './spans.ts';
+import { frameSpans, ownSpans } from './spans.ts';
 
 const S = sceneId('s1');
 const scene: MeasuredScene = {
@@ -11,6 +11,7 @@ const scene: MeasuredScene = {
   transition: null,
   start: micros(10),
   length: micros(12),
+  own: micros(12),
   waits: false,
 };
 
@@ -31,6 +32,22 @@ const ran = (node: NodeId, at: number): MeasuredBlock => ({ scene: S, node, at: 
 
 const seconds = (spans: ReturnType<typeof frameSpans>) =>
   [...spans].map(([id, s]) => [id, s.start / 1e6, s.end / 1e6]);
+
+describe('ownSpans', () => {
+  it('ends the last frame where the scene’s own blocks do, not after its wait for the viewer', () => {
+    const waits = { ...scene, own: micros(8), waits: true };
+    const frames = [frame('f1', 0, 3, [A]), frame('f2', 1, 3, [B])];
+    const blocks = [ran(A, 10), ran(B, 14)];
+    expect(seconds(frameSpans(waits, frames, blocks))).toEqual([
+      ['f1', 10, 14],
+      ['f2', 14, 22],
+    ]);
+    expect(seconds(ownSpans(waits, frames, blocks))).toEqual([
+      ['f1', 10, 14],
+      ['f2', 14, 18],
+    ]);
+  });
+});
 
 describe('frameSpans', () => {
   it('starts each frame when its linked blocks first run, and ends it where the next starts', () => {

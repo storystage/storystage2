@@ -62,6 +62,12 @@ export type PlaybackEvent =
   | { readonly kind: 'running'; readonly nodes: readonly NodeId[]; readonly at: Micros }
   /** The scene's script method has finished; listeners may still run. */
   | { readonly kind: 'finished'; readonly scene: SceneId; readonly at: Micros }
+  /**
+   * The scene's own blocks are done at `at`, which can be a little ahead of the picture: its
+   * script and what that began, without any wait for the viewer (0097). It comes again, earlier,
+   * if a listener then changes the scene first. A scene that stops with an error may not have one.
+   */
+  | { readonly kind: 'own'; readonly scene: SceneId; readonly at: Micros }
   /** The old scene fades out over the new one. The stage draws it (`LoadOptions.crossfade`). */
   | {
       readonly kind: 'crossfade';
@@ -312,12 +318,12 @@ export class Playback {
         this.emit({ kind: 'running', nodes: message.running, at: this.sceneStart + message.at });
         break;
       case 'finished':
-        this.player.runtime(message);
+        this.tellPlayer(scene, message);
         this.emit({ kind: 'finished', scene, at: this.sceneStart + message.at });
         break;
       case 'sceneChange':
         this.running = false;
-        this.player.runtime(message);
+        this.tellPlayer(scene, message);
         this.release();
         break;
       case 'error':
@@ -325,6 +331,15 @@ export class Playback {
         break;
       default:
     }
+  }
+
+  /** Passes `message` to the player, and says when the scene's own blocks are done if it settled that. */
+  private tellPlayer(scene: SceneId, message: FromRuntime): void {
+    const before = this.player.ownEnd();
+    this.player.runtime(message);
+    const own = this.player.ownEnd();
+    if (own !== null && own !== before)
+      this.emit({ kind: 'own', scene, at: this.sceneStart + own });
   }
 
   /**
