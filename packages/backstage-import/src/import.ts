@@ -46,6 +46,7 @@ import {
   type ReduceReport,
   type TextureEncoder,
 } from '@storystage/backstage/optimize';
+import { aliceJoints, losesJoint, settleWeights } from '@storystage/backstage/skin';
 import {
   makeItemSketches,
   meshFromDocument,
@@ -361,6 +362,10 @@ export async function buildModel(
       message: `This model has too many triangles to import: more than ${thousands(IMPORT_CEILINGS.triangles)}. Try a simpler version of it.`,
     });
 
+  // A skeleton is mended before anything is dropped (`@storystage/backstage/skin`).
+  const skeleton = skeletonOf(details.class);
+  if (!vrm) settleWeights(doc);
+
   // Step 3: reduce it to its section's budget.
   const budget = ITEM_BUDGETS[details.section];
   const now = { triangles: countTriangles(doc), textureMaxPx: largestTexture(doc) };
@@ -373,7 +378,10 @@ export async function buildModel(
     reduced = { before: now, after: now, simplified: false, fits: true };
   else
     try {
-      reduced = await reduceModel(doc, budget, { encodeTexture: tools.encodeTexture });
+      reduced = await reduceModel(doc, budget, {
+        encodeTexture: tools.encodeTexture,
+        keepLeaves: skeleton !== null && losesJoint(doc, skeleton),
+      });
     } catch {
       return fail(DAMAGED);
     }
@@ -395,8 +403,8 @@ export async function buildModel(
   }
   if (mesh.positions.length === 0)
     return fail({ code: 'damaged', message: 'This file has no shapes in it to import.' });
-  const skeleton = skeletonOf(details.class);
-  const boneNames = (mesh.joints ?? []).map((i) => mesh.nodes![i]!.name);
+  const skinned = (mesh.joints ?? []).map((i) => mesh.nodes![i]!.name);
+  const boneNames = skeleton ? [...skinned, ...aliceJoints(doc, skinned, skeleton)] : skinned;
   const mapping = skeleton && boneNames.length > 0 ? mapSkeleton(boneNames, skeleton) : null;
   const joints: BackstageItem['joints'] =
     mapping && mapping.status === 'mapped' ? (mapping.joints as JointName[]) : 'prop-only';

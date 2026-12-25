@@ -113,6 +113,7 @@ The joint map (workplan 3.3) is the list of joints every model is mapped onto, s
     - slitherer: spine base and head.
 6. **Extra joints are optional on every class.** Many Alice models add the same joints beyond their class's set: lower lip (94 models), ears and ear tips (40), tails on bipeds, hair, horns, trunk, tongue, eyebrows, wings on quadruped dragons, and fin tips. These are listed once (`EXTRA_JOINTS`) with words, so they mean the same on every model. Where a class already has a joint with the same id, the class's own is used. Any other joint a model has (a skirt, a cloak, plumage) is the **model's own joint**, named from its Alice name (`SKIRT_BASE` becomes `skirtBase`, "skirt base"). It works with the joint blocks, but no shared gesture uses it.
 7. **The manifest lists a model's mapped joints** (`joints` in `backstage.json`, section 1) in map order, then the model's own joints, or `prop-only`.
+8. **Alice's joints that move no skin themselves count too** (`@storystage/backstage/skin`, 25 Dec 2026). A joint is listed if part of the model moves with something that hangs from it, as the Alien Robot's eyes hang from its head, or if the class requires it, as a ghost's feet under its sheet. The build and the import keep every node of a model that would otherwise lose a joint its class requires.
 
 ### Mapping a model's bones
 
@@ -169,7 +170,7 @@ Backstage's sounds: openly licensed music and sound effects that any film can pl
     - less the encoder's delay and padding, where the file's LAME header gives them;
     - in seconds to three decimal places.
     The app never measures a shelf sound. A file whose frames can't be read is refused by the build. The test that loads every shipped model (section 8) does the same for each pinned sound. **S3 and S2:** with the first build's first file, S3 checks whether a browser's decoding keeps the encoder's delay, in Edge and on the reference Chromebook, so a loop from 0 to `length` starts on time; the player makes up for it if one does. The export decodes with the browser too, so its mix makes up for it in the same way (S2), or a looped shelf track would drift apart between Rehearse and the film.
-5. **What's on it** (owner, 22 Nov 2026): about 50 pieces of music, each whole, about 180 MB, and about 300 effects. They come from Kenney (CC0), Freesound item by item (CC0 or CC BY 4.0), Kevin MacLeod (CC BY 4.0) and Musopen (public domain, item by item). Nothing goes on the shelf before the owner has listened to it and picked it. There are no weapon sounds, as there are no swords or shields among the models (owner, 21 Nov 2026). The shelf is part of the bundled Backstage (decision 0062, as updated on 23 Nov 2026), and the build report gives its size.
+5. **What's on it** (owner, 22 Nov 2026): about 50 pieces of music, each whole, about 180 MB, and about 300 effects. They come from Kenney (CC0), Freesound item by item (CC0 or CC BY 4.0), Kevin MacLeod (CC BY 4.0) and Musopen (public domain, item by item). Nothing goes on the shelf before the owner has listened to it and picked it. There are no weapon sounds (owner, 21 Nov 2026). The seven models that are exceptions to the no-weapons rule (section 3) don't change that. The shelf is part of the bundled Backstage (decision 0062, as updated on 23 Nov 2026), and the build report gives its size.
 6. **Licences are checked item by item,** as for models (section 3):
     - Shipped sounds carry only CC0, CC BY 4.0 or 3.0, or `public-domain`. CC BY 3.0 joined with the first build, for a recording the owner picked (29 Nov 2026), as shipped models may have it.
     - A Musopen recording ships only if its own Wikimedia Commons page shows that same recording as public domain (owner, 22 Nov 2026), with its record in `docs/legal/public-domain/musopen.md`.
@@ -321,6 +322,7 @@ Every model is reduced to a budget, and every scene is checked against one, so a
 1. **Every glTF model is reduced to its section's budget** when it enters Backstage: by `tools/backstage-sources` for the shipped catalogue, and in a Web Worker for imports (section 5). It's the same code in both. The manifest's `budget` records the result (section 1).
 2. **The reduction, in order:**
     - make materials in glTF's older specular-glossiness workflow ordinary base-colour ones, which every renderer reads, our thumbnails and sketches included: the diffuse picture and colour become the base colour, and roughness is one less glossiness (MV Spartan's scan, 11 Nov 2026);
+    - make each point's joint weights add up to 1, keeping its eight strongest joints (`settleWeights`). Alice's exporter doesn't always do it, and Babylon.js would light the point as if it were somewhere else;
     - drop what nothing uses;
     - replace a texture of one solid colour with a plain colour on its material;
     - join duplicate corners;
@@ -543,6 +545,7 @@ How each rule in this spec is tested, and at which level (`09-testing.md`).
 | 3, pipelines: VRM bone tables read and VRM 0.x turned to face +Z | `packages/sketches/src/vrm.test.ts` | Unit (Vitest) |
 | 3, pipelines: the people list checks assets, retired outfits and colours; MPFB2's dict and the source list | `tools/makehuman-export/src/people.test.ts`, `human-info.test.ts` | Unit (Vitest) |
 | 3, pipelines: the Blender script | Run in the assets repository's CI; every person's render reviewed by eye, then by the owner | CI, manual |
+| 2a.8 and 4.2: weights that add up to 1, at most eight joints to a point, and right ones left alone; Alice's joints that move no skin kept and listed, only where they count, and never made up | `packages/backstage/src/skin.test.ts` | Unit (Vitest) |
 | 3, pipelines: Alice's output turned to face +Z once, however often the step runs; class, section, triangles, textures and skeleton reported; prop only with the missing joints | `tools/convert-alice-models/src/finish.test.ts` | Unit (Vitest) |
 | 3: the gallery list in the audit's appendix A comes from Alice's jars (the converter's `--list`) and StoryStage 1's names, with Sims 2 models and variants marked | `tools/convert-alice-models/src/gallery.test.ts` | Unit (Vitest) |
 | 1 and 3.1–3.3: every item has a section, licence, credit, source and budget; shipped items carry only `SHIPPED_LICENCES`; `vrm` is "0" or "1"; a `description` is one line of at most 120 characters; the version must match | `validateManifest` (`packages/backstage/src/manifest.test.ts`) | Unit (Vitest) |

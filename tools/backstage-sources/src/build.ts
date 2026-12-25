@@ -47,6 +47,7 @@ import {
   reduceModel,
   type TextureEncoder,
 } from '@storystage/backstage/optimize';
+import { aliceJoints, losesJoint, settleWeights } from '@storystage/backstage/skin';
 import { makeSketches, type MakeReport } from '@storystage/make-sketches';
 import { addJoints } from './add-joints.ts';
 import { makeWings, placeOnBack, wornJoints } from './wings.ts';
@@ -234,9 +235,14 @@ export async function buildSources(
       )
         throw new Error(`${item.id}: a gait is for an animal with no walk clip; its file has one.`);
       // A model whose bones its source list maps keeps every node, so no named joint is lost.
+      // So does one of Alice's that would lose a joint its class needs (`skin.ts`).
+      const kind = skeletonOf(item.class);
+      settleWeights(doc);
       const reduced = await reduceModel(doc, budget, {
         encodeTexture,
-        keepLeaves: item.bones !== undefined,
+        keepLeaves:
+          item.bones !== undefined ||
+          (item.alice !== undefined && kind !== null && losesJoint(doc, kind)),
       });
       if (item.turn !== undefined) turnModel(doc, item.turn);
       if (item.height !== undefined) scaleToHeight(doc, item.height);
@@ -284,7 +290,8 @@ export async function buildSources(
     const named = Object.values(item.bones ?? {}).filter(
       (n) => present.has(n) && !skinned.includes(n),
     );
-    const boneNames = [...skinned, ...named];
+    const alices = item.alice && skeleton ? aliceJoints(doc, skinned, skeleton) : [];
+    const boneNames = [...skinned, ...named, ...alices];
     const mapping = skeleton && boneNames.length ? mapSkeleton(boneNames, skeleton) : null;
     // Worn wings are taken on their wing joints: a pair has no head (`wings.ts`).
     const worn = item.wings ? wornJoints(mapping) : null;
