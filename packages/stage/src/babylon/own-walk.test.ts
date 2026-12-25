@@ -25,7 +25,8 @@ async function timeline(clips: readonly TinyClip[], gait?: ModelFile['gait']) {
     joints: [hip],
     ...(gait ? { gait } : {}),
   };
-  const library = new ModelLibrary(new Scene(headlessEngine()), { find: () => file });
+  const scene = new Scene(headlessEngine());
+  const library = new ModelLibrary(scene, { find: () => file });
   const { shape } = await library.place(chimp, id, 'Biped');
   const t = new Timeline();
   t.load(
@@ -38,7 +39,8 @@ async function timeline(clips: readonly TinyClip[], gait?: ModelFile['gait']) {
     () => shape,
   );
   t.useHumanoids(await loadHumanLibrary(), null);
-  return { t, shape };
+  const turn = scene.getTransformNodeByName('leftUpperLeg')!.rotationQuaternion!.asArray();
+  return { t, shape, turn };
 }
 const go = (over: object = {}) =>
   ({ object: chimp, kind: 'walk', to: spot, gait: 'walk', ...over }) as const;
@@ -102,6 +104,35 @@ describe("a humanoid's own walk", () => {
     expect(clipsAt(t, 0.5)).toEqual(['walk']);
     // Nor by one that says so with no walk in its file.
     expect((await timeline([], 'own')).shape.ownWalk).toBeUndefined();
+  });
+
+  it('is read without leaving the model posed, and each of two keeps its own', async () => {
+    const one = await timeline([WALK], 'own');
+    const other = await timeline([{ ...WALK, turns: -0.2 }], 'own');
+    // At rest again: its leg is as in a model that had no clip to read.
+    expect(one.turn).toEqual((await timeline([])).turn);
+    const two = objectId('two');
+    const t = new Timeline();
+    t.load(
+      {
+        backdrop: {},
+        objects: [chimp, two].map((o, i) => ({
+          id: o,
+          model: id,
+          class: 'Biped',
+          transform: { ...IDENTITY, position: v(i * 2, 0, 0) },
+        })),
+        camera: { transform: { ...IDENTITY, position: v(0, 1.5, -8) } },
+        markers: [{ id: spot, transform: { ...IDENTITY, position: v(0, 0, 4) } }],
+      },
+      (o) => (o.id === two ? other : one).shape,
+    );
+    t.useHumanoids(await loadHumanLibrary(), null);
+    // Both walk in the same second, each with the walk in its own file.
+    t.schedule([chimp, two].map((object, i) => ({ ...cmd(0, 1, go({ object })), seq: i + 1 })));
+    t.seek(micros(0.5));
+    const leg = (o: typeof chimp) => t.shown(o).human!.turns.get(hip)!;
+    expect(leg(chimp)).not.toEqual(leg(two));
   });
 
   it("comes through from the manifest's gait", async () => {

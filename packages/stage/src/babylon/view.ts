@@ -23,6 +23,20 @@ const LABEL_GAP = 0.2;
 /** How many times a second a humanoid's own clip is read, as the shared ones were. */
 const OWN_CLIP_FPS = 30;
 
+/**
+ * How fast the foot that's down goes back, in metres a second: the middle of what the lower of
+ * two feet does from each key to the next, `step` seconds apart. 0 if it doesn't go back.
+ */
+function plantedSpeed([left, right]: readonly (readonly Vector3[])[], step: number): number {
+  if (!left || !right) return 0;
+  const speeds = left.slice(1).map((_, i) => {
+    const down = left[i]!.y + left[i + 1]!.y < right[i]!.y + right[i + 1]!.y ? left : right;
+    return (down[i]!.z - down[i + 1]!.z) / step;
+  });
+  speeds.sort((a, b) => a - b);
+  return Math.max(0, speeds[Math.floor(speeds.length / 2)] ?? 0);
+}
+
 export function setRotation(node: { rotationQuaternion: Quaternion | null }, q: Quat) {
   (node.rotationQuaternion ??= Quaternion.Identity()).set(q.x, q.y, q.z, q.w);
 }
@@ -359,30 +373,31 @@ export class ObjectView {
 
   /**
    * One of the model's own clips as a humanoid's, called `as`, so that it plays like the shared
-   * ones, with reaching, holding and looking on top. A walk's or run's: it loops, and its speed is
-   * reckoned as the shared ones' is (`scripts/make-clips.ts`). Null if the model has no such clip,
+   * ones, with reaching, holding and looking on top. It loops. Null if the model has no such clip,
    * or isn't a humanoid. Call it while the model is at rest, before it's shown; it's left at rest.
+   *
+   * A walk always has a foot down, so its speed is how fast that foot goes back, and the foot then
+   * stays put on the ground. A run is in the air between steps, so it's reckoned from the feet's
+   * whole swing, as the shared clips are (`scripts/make-clips.ts`).
    */
-  humanClip(name: string, as: string): HumanClip | null {
-    const clip = this.clipsByName.get(name);
+  humanClip(gait: 'walk' | 'run', as: string): HumanClip | null {
+    const clip = this.clipsByName.get(gait);
     const rig = this.rig;
     if (!clip || !rig || clip.tracks.length === 0) return null;
     const duration = (clip.to - clip.from) / clip.tracks[0]!.fps;
     if (!(duration > 0)) return null;
     const steps = Math.max(1, Math.round(duration * OWN_CLIP_FPS));
     const feet = this.bones.filter((b) => /^(left|right)Foot$/.test(b.joint));
-    const ranges = feet.map(() => ({ least: Infinity, most: -Infinity }));
+    const paths = feet.map((): Vector3[] => []);
     const back = new Matrix();
     const keys = Array.from({ length: steps + 1 }, (_, i) => {
       const frame = clip.from + ((clip.to - clip.from) * i) / steps;
       for (const track of clip.tracks) setTo(track.node, track.property, track.evaluate(frame));
       const pose = rig.read();
       this.root.getWorldMatrix().invertToRef(back);
-      feet.forEach(({ node }, k) => {
-        const { z } = Vector3.TransformCoordinates(node.getAbsolutePosition(), back);
-        ranges[k]!.least = Math.min(ranges[k]!.least, z);
-        ranges[k]!.most = Math.max(ranges[k]!.most, z);
-      });
+      feet.forEach(({ node }, k) =>
+        paths[k]!.push(Vector3.TransformCoordinates(node.getAbsolutePosition(), back)),
+      );
       return { time: (duration * i) / steps, pose };
     });
     for (const [node, rest] of this.rests) {
@@ -390,9 +405,13 @@ export class ObjectView {
       (node.rotationQuaternion ??= Quaternion.Identity()).copyFrom(rest.rotation);
       node.scaling.copyFrom(rest.scaling);
     }
-    // A foot is down for about half of each cycle, and slides back its whole swing while it is.
-    const swing = ranges.reduce((sum, r) => sum + r.most - r.least, 0) / (ranges.length || 1);
-    const speed = (2 * swing) / duration / (rig.hipsHeight || 1);
+    const planted = gait === 'walk' ? plantedSpeed(paths, duration / steps) : 0;
+    // Otherwise, a foot is down for about half of each cycle, and goes back its whole swing.
+    const swings = paths.map(
+      (p) => Math.max(...p.map((at) => at.z)) - Math.min(...p.map((at) => at.z)),
+    );
+    const swing = swings.reduce((sum, s) => sum + s, 0) / (swings.length || 1);
+    const speed = (planted > 0 ? planted : (2 * swing) / duration) / (rig.hipsHeight || 1);
     return { name: as, duration, keys, loop: true, ...(speed > 1e-3 ? { speed } : {}) };
   }
 
