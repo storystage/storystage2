@@ -75,9 +75,9 @@ export interface PlanWorld {
   readonly words?: { readonly forFrame: boolean; readonly learners: (words: string) => boolean };
   /**
    * Whether the film is interactive (decision 0097, section 2.6). A linear one offers no click or
-   * key event; without it, a plan is checked as for an interactive film.
+   * key event. Required, so a caller can't forget it and let clicks through.
    */
-  readonly interactive?: boolean;
+  readonly interactive: boolean;
 }
 
 /** Why a click or a key isn't offered in a linear film (decision 0097; spec 04, section 2.6). */
@@ -314,7 +314,8 @@ function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode)
 /**
  * Why a block nothing runs yet isn't offered, or null (section 3.1): the editors leave it out
  * (spec 02, `isBuilt`), so the Prompter doesn't build it either. Only the four questions to the
- * viewer (get…FromUser, decision 0101) are unbuilt now.
+ * viewer (get…FromUser, decision 0100) are unbuilt now. Once they're built (WP27.6), a linear film
+ * refuses them with `isViewerQuestion` and `LINEAR_FILM`, as it does a click.
  */
 export function unbuilt(entry: ApiEntry): string | null {
   if (isBuilt(entry)) return null;
@@ -442,7 +443,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
         ? null
         : `A change step needs the value for ${propertyWords(step.action)}.`;
     case 'when':
-      return whenProblem(step, stage, missing, world.interactive ?? true);
+      return whenProblem(step, stage, missing, world.interactive);
     case 'stage':
       return world.scenes.has(step.action) ? null : `There's no scene ${step.action}.`;
     case 'repeat':
