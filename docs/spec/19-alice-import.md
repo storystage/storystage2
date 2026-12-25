@@ -107,6 +107,8 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 2. **Colours:** `Color.RED` is `red`; a colour made from numbers is `#rrggbb`.
 3. **A value Alice has and the Story API left out** (`DROPPED_VALUES`) becomes the nearest the report names, or the block's default, and is reported. A colour Alice mixed becomes the Story API's nearest by family first, then by how light or pale it is, so a mid green is green and not dark grey (`colourNamed`; 25 December 2026). That's for blocks only, the sky's among them: an object's paint in the set-up keeps the colour itself.
 
+4. **Random numbers,** which are on no object in Alice, are the scene's `getRandomWholeNumber`. Its ends are both included, so one Alice leaves the end out of stops one sooner. A random true or false is "a random whole number from 0 to 1 is equal to 1". One that isn't whole is reported, and so is one in an object's own procedure, as only the scene has the block.
+
 ### 5.4 The last check
 
 Everything above can still miss something, and one statement mustn't lose the learner's whole world. So the finished program is checked once more (`fitProgram`, `src/fit.ts`; 25 December 2026):

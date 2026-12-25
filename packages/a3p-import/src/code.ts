@@ -517,6 +517,55 @@ export function buildProgram(
     return is('key', wanted);
   };
 
+  /** Whether the code being read is the scene's: only the scene picks random numbers. */
+  let onScene = true;
+
+  /**
+   * Alice's random numbers, which are on no object: the scene's `getRandomWholeNumber`, whose ends
+   * are both included (spec 19, 5.3). A random true or false is 1 out of 0 and 1.
+   */
+  const randomNumber = (name: string, given: readonly AliceNode[]): Expression | null => {
+    const lost = (why: string) => {
+      gap({ kind: 'value', what: 'a random number', why });
+      return null;
+    };
+    const known = /^next(Boolean|Integer(From0ToNExclusive|FromAToBExclusive|FromAToBInclusive))$/;
+    if (!known.test(name)) return lost('StoryStage’s random numbers are whole numbers only.');
+    if (!onScene)
+      return lost(
+        'In StoryStage only the scene picks one. Pick it in one of the scene’s procedures, and give it to this one as an input.',
+      );
+    const whole = (value: number): Expression => ({ id: mint(), kind: 'wholeNumber', value });
+    const between = (a: Expression, b: Expression): Expression => ({
+      id: mint(),
+      kind: 'functionCall',
+      target: { id: mint(), kind: 'this' },
+      callee: { kind: 'story', name: 'getRandomWholeNumber' },
+      args: { a, b },
+      details: {},
+    });
+    if (name === 'nextBoolean')
+      return {
+        id: mint(),
+        kind: 'compare',
+        op: 'equal',
+        left: between(whole(0), whole(1)),
+        right: whole(1),
+      };
+    const ends = given.map((a) => expression(nodeProp(a, 'expression')));
+    const last = ends[ends.length - 1];
+    const first = ends.length > 1 ? ends[0] : whole(0);
+    if (!first || !last) return null;
+    if (name.endsWith('Inclusive')) return between(first, last);
+    // Alice leaves the last one out; here it's in, so it stops one sooner.
+    return between(
+      first,
+      last.kind === 'wholeNumber'
+        ? { ...last, value: last.value - 1 }
+        : { id: mint(), kind: 'arithmetic', op: 'subtract', left: last, right: whole(1) },
+    );
+  };
+
   const expression = (e: AliceNode | null): Expression | null => {
     if (!e) return null;
     const p = e.props;
@@ -569,6 +618,11 @@ export function buildProgram(
           const id = given ? eventParams.get(param)!.get(given) : undefined;
           return id ? { id: mint(), kind: 'variableRef', variable: id } : null;
         }
+        if (
+          method?.java?.kind === 'method' &&
+          /\.RandomUtilities$/.test(method.java.declaringClass)
+        )
+          return randomNumber(method.java.name, listProp(e, 'requiredArguments'));
         // Joints (spec 19, 5.2): `getJoint(LEFT_ELBOW)`, `getJointArray(TAIL)`, and Alice's
         // generated getters such as `getHandle`, all through the joint map.
         const on = expression(target);
@@ -1168,6 +1222,7 @@ export function buildProgram(
   }
 
   // ---- Kept classes ----
+  onScene = false;
   const keptTypes: TypeDecl[] = [...kept].map((t) => {
     where = textProp(t, 'name') ?? 'a class';
     const fields: FieldDecl[] = listProp(t, 'fields')

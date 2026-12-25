@@ -617,6 +617,79 @@ describe('events (spec 19, section 6)', () => {
   });
 });
 
+describe('random numbers (spec 19, 5.3)', () => {
+  const pick = (name: string, ...given: AliceNode[]) =>
+    invoke(
+      n('TypeExpression'),
+      n(
+        'JavaMethod',
+        {},
+        { java: { kind: 'method', name, declaringClass: RANDOM, parameters: [] } },
+      ),
+      given,
+    );
+  const RANDOM = 'org.lgna.common.RandomUtilities';
+  let made = 0;
+  /** A variable that starts as `value`. */
+  const using = (value: AliceNode, type = 'java.lang.Integer') => {
+    const local = n('UserLocal', {
+      name: `n${(made += 1)}`,
+      valueType: javaType(type),
+      isFinal: false,
+    });
+    return [n('LocalDeclarationStatement', { local, initializer: value, isEnabled: true })];
+  };
+  const random = (a: unknown, b: unknown) => ({
+    kind: 'functionCall',
+    target: { kind: 'this' },
+    callee: { kind: 'story', name: 'getRandomWholeNumber' },
+    args: { a, b },
+  });
+  const number = (value: number) => ({ kind: 'wholeNumber', value });
+
+  it('are the scene’s, with both ends in, whatever Alice’s had', () => {
+    const { built, body } = build([
+      ...using(pick('nextIntegerFromAToBInclusive', whole(1), whole(6))),
+      ...using(pick('nextIntegerFromAToBExclusive', whole(1), whole(6))),
+      ...using(pick('nextIntegerFrom0ToNExclusive', whole(6))),
+      ...using(pick('nextBoolean'), 'java.lang.Boolean'),
+    ]);
+    expect(body).toMatchObject([
+      { kind: 'local', value: random(number(1), number(6)) },
+      { kind: 'local', value: random(number(1), number(5)) },
+      { kind: 'local', value: random(number(0), number(5)) },
+      {
+        kind: 'local',
+        value: { kind: 'compare', left: random(number(0), number(1)), right: number(1) },
+      },
+    ]);
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('in an object’s own procedure are reported, as only the scene has the block', () => {
+    const own = userType('Seagull', javaType('SFlyer'), {
+      methods: [method('hop', using(pick('nextIntegerFromAToBInclusive', whole(1), whole(6))))],
+    });
+    const alice = world([camera, field('seagull', own)], [], [method('myFirstMethod', [])]);
+    const built = buildProgram(alice, importSetUp(alice));
+    expect(built.program.types[1]!.methods[0]!.body.map((s) => s.kind)).toEqual(['comment']);
+    expect(built.gaps).toContainEqual(
+      expect.objectContaining({ what: 'a random number', where: 'Seagull.hop' }),
+    );
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('that aren’t whole are reported', () => {
+    const { built, body } = build(using(pick('nextDoubleInRange', num(0), num(1))));
+    expect(body.map((s) => s.kind)).toEqual(['comment']);
+    expect(built.gaps[0]).toMatchObject({
+      what: 'a random number',
+      why: 'StoryStage’s random numbers are whole numbers only.',
+    });
+  });
+});
+
 describe('which key it was (spec 19, 6)', () => {
   /** `if (event.isKey(KEY)) say "Go"` in a listener of Alice's, and what it becomes. */
   const asking = (adding: string, key: string) => {
