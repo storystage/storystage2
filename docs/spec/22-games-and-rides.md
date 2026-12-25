@@ -32,13 +32,14 @@ Today nothing carries over between scenes (spec 03, section 3.1; spec 18, sectio
 - **It begins at its start value** each time the film is played from the beginning.
 - **Rehearse plays one scene,** so the maker can choose the values to try that scene with. Those are never saved in the film as its start values.
 - **Changes needed:** the program (spec 01), where a variable belongs to a scene, an object or a method today (S6), and the format (spec 03), with a new version, so an older app opens a newer film to look at only. Film variables are an addition, so older films have none and nothing in them changes (S4).
-- **Most of the work is in playing.** The rehearsal, the check, the Screening room and the export each start a fresh worker for each scene (S4), so each must hand the values on to the next.
+- **Most of the work is in playing.** The rehearsal, the check, the Screening room and the export each start a fresh worker for each scene (S4), so each must hand the values on to the next. They go in with the scene and come back when it ends, whichever way it ends, which changes the runtime's messages (S2).
 - **It follows 10.12,** as both change the format.
 
 **To settle:**
-- which types a film variable can hold. S4 suggests numbers, text, and yes or no, but not objects, as those belong to a scene;
-- what going back to an earlier scene does. S4 suggests that the values return to what they were when that scene began;
-- what the Screening room does when play begins part-way through.
+- which types a film variable can hold. S2 and S4 suggest numbers, text, and yes or no, but not objects, as those belong to a scene. So an item someone is carrying is a yes or no, or a word;
+- what going back to an earlier scene does. S4 suggests that the values return to what they were when that scene began; S2 suggests that they're kept, and only playing from the beginning resets them;
+- what the Screening room does when play begins part-way through. S2 suggests the start values;
+- which values the automatic check uses, as it plays each scene by itself. S2 suggests the ones that the measuring of the whole film gives, so that the check and the finished film agree.
 
 ## 3. Progress saved on the device (27.2, S8)
 
@@ -137,7 +138,10 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 - An answer in words can be used while playing and is never saved.
 - They come back to both editors' menus when they work.
 
-**To settle:** whether these and the trails' `ask question` block (25.7, multiple choice) share one question box.
+**To settle:**
+
+- whether the scene's clock stops while a question is open, timers and speech included. S2 suggests that it does;
+- whether these and the trails' `ask question` block (25.7, multiple choice) share one question box.
 
 ## 8. Safety
 
