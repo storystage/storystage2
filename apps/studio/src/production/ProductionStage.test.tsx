@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App.tsx';
 import { newProduction } from '../storyboard/edits.ts';
-import { NEW_EVENTS, eventWords } from './newMethodEdits.ts';
+import { eventWords } from './newMethodEdits.ts';
 import { playedInScene2, RAIN } from '../sound/testing.ts';
 
 // Blockly can't draw in a test DOM: a stand-in Blocks editor records what it is given. The real
