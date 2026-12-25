@@ -161,7 +161,8 @@ From the DPIA's section 6.3, checked against Apple's definitions:
   3. Tiles, with the same code.
   4. Rehearse, a block lit as it runs.
   5. The Screening room, with the automatic check's "Every frame matches its storyboard".
-  6. New film, with the seven starters and the two blank films.
+  6. A story to play: The Balloon or the Boat? in the Screening room, with the whale in the sea scene.
+- **No picture may show one of Alice's models** until Carnegie Mellon University's written agreement comes (0096). The Balloon or the Boat?'s beach and party are on one, and so is its card in New film.
 - **No faces or names of real children,** and no text that calls the app "for kids".
 
 ## 4. Google Play
