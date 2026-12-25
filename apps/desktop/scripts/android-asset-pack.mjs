@@ -10,7 +10,8 @@
 //
 // It adds a `:backstage` module to the generated Gradle project, copies `.backstage/` into it, and
 // lists it in the app module's `assetPacks`. It also raises Gradle's memory limit, as signing a
-// bundle this large needs more than Tauri's. Running it again gives the same project.
+// bundle this large needs more than Tauri's, and has it wait longer when a download site is busy.
+// Running it again gives the same project.
 //
 //   node apps/desktop/scripts/android-asset-pack.mjs [<gen/android folder> <.backstage folder>]
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -26,6 +27,17 @@ export const PACK = 'backstage';
  * once before that. GitHub's runners have 16 GB. It's a ceiling: Gradle takes what it needs.
  */
 export const GRADLE_HEAP = '6g';
+
+/**
+ * How Gradle asks again when a site is busy. By default it gives up after three tries in about
+ * three seconds, and Maven Central's "Too Many Requests" (429) outlasted that twice on 25 Dec
+ * 2026. Seven tries, waiting 2, 4, 8, 16, 32 and 64 seconds between them, is about two minutes.
+ * The names are Gradle's own, but internal (ErrorHandlingModuleComponentRepository in 9.6.1).
+ */
+export const GRADLE_PATIENCE = [
+  'systemProp.org.gradle.internal.repository.max.tentatives=7',
+  'systemProp.org.gradle.internal.repository.initial.backoff=2000',
+];
 
 const PACK_GRADLE = `// Made by apps/desktop/scripts/android-asset-pack.mjs (workplan 15.8).
 plugins {
@@ -73,7 +85,10 @@ export function addAssetPack(android, backstage) {
   edit(properties, (text) => {
     const heap = /^(org\.gradle\.jvmargs=.*?-Xmx)\w+/m;
     if (!heap.test(text)) throw new Error(`${properties} sets no -Xmx for Gradle.`);
-    return text.replace(heap, (_, before) => before + GRADLE_HEAP);
+    const raised = text.replace(heap, (_, before) => before + GRADLE_HEAP);
+    const missing = GRADLE_PATIENCE.filter((line) => !raised.split(/\r?\n/).includes(line));
+    if (missing.length === 0) return raised;
+    return [raised.trimEnd(), ...missing, ''].join('\n');
   });
 
   const module = join(android, PACK);
