@@ -96,9 +96,10 @@ Apple's ratings are now 4+, 9+, 13+, 16+ and 18+. Answer:
 | **Capabilities:** Unrestricted Web Access | **No.** Links open in Safari, outside the app |
 | **Capabilities:** User-Generated Content | **No.** Films stay on the device; nothing is shared through the app |
 | **Capabilities:** Messaging and Chat; Social Media; Advertising | **No** |
-| **Violence:** Guns or Other Weapons | **Infrequent.** Seven of Backstage's models are weapons or wear one (decision 0102). Six are from Alice 3: a bow, an arrow, a bunch of arrows, a quiver, a spear and Thor's hammer. The seventh is the Good Knight, who wears a sword and a shield. Apple counts showing a weapon, not only using one, so "None" would be untrue |
+| **Violence:** Guns or Other Weapons | **Infrequent.** Backstage has six weapons from Alice 3 (a bow, an arrow, a bunch of arrows, a quiver, a spear and Thor's hammer) and the Good Knight, who wears a sword and a shield (decision 0102). It also has a cartoon bomb with a face, arms and legs. Apple counts showing a weapon, not only using one, so "None" would be untrue |
 | **Violence:** the other three (cartoon or fantasy; realistic; graphic) | **None.** Nothing in StoryStage's own films or models shows anyone being hurt |
 | **Mature themes:** Horror/Fear Themes | **Infrequent.** Backstage has cartoon ghosts, skeletons, a skull and a witch, and some story villains. It's a cautious answer, and doesn't change the rating once the weapons are declared |
+| **Mature themes:** Alcohol, Tobacco, or Drug Use or References | **None, once Alice's snowman (`alice/Biped/snow-man`) has no pipe.** With the pipe in his mouth the truthful answer is "Infrequent", and Apple puts that at **13+**. **[Open: the owner to decide on the pipe.]** |
 | **The other mature themes; medical or wellness; sexuality or nudity; gambling, contests** | **None** |
 | **Shared Location; Dating and Relationships** (new questions, Nov 2026) | **No** |
 | **"Made for Kids"** | **Don't tick it.** It puts the app in the Kids category, and Apple won't undo it once it's approved |
@@ -109,7 +110,7 @@ The expected rating is **9+**, not the 4+ this page gave before 0102. Apple's ta
 
 **Decided (0102):** the owner chose on 25 Dec 2026 to keep Alice's six models in, rated 9+, and the same day to keep the Good Knight as he is.
 
-**Checked (S4, 25 Dec 2026):** no other character carries a weapon, those coming in under 0102 included, and the pirate ship has empty gun ports and no cannons. S4 looked at every character's picture, and at 23 of them from the back and sides too, so something small on another's back could have been missed. Not counted as weapons: the Viking longship's shields, the Stone Age hand axe and axehead (history models), and Alice's two staffs. If the form's words would count them, the answer is still Infrequent.
+**Checked (S4, 25 Dec 2026):** no other character carries a weapon, those coming in under 0102 included, and the pirate ship has empty gun ports and no cannons. S4 looked at every character's picture, and at 23 of them from the back and sides too, so something small on another's back could have been missed. Also in Backstage, and not listed above as weapons: the Viking longship's shields, the Stone Age hand axe and axehead (history models), and Alice's two staffs. If the form's words would count them, the answer is still Infrequent.
 
 ### App Privacy (the privacy "nutrition label")
 
@@ -212,10 +213,11 @@ On Android it runs on **10-inch tablets or larger, and Chromebooks** that can ru
 
 - **Category:** Education, or "Reference, news or educational".
 - **Answer for the build being sent.** If the form was answered for a build without the six weapons from Alice 3 (decision 0102), answer it again before a build that has them. The Good Knight is in every build already. Google can reject or remove an app whose answers don't match it.
-- **Weapons:** if the form asks whether the app shows weapons, answer **Yes**: seven models among about 1,600. Six are objects (a bow, an arrow, a bunch of arrows, a quiver, a spear and Thor's hammer), and one is a knight who wears a sword and a shield. They do nothing by themselves, and nothing in StoryStage's own films uses them.
+- **Weapons:** if the form asks whether the app shows weapons, answer **Yes**, for a few models among about 1,600: a bow, an arrow, a bunch of arrows, a quiver, a spear, Thor's hammer, a knight who wears a sword and a shield, and a cartoon bomb with a face. If the words would cover history models too, add the Viking longship's shields and the Stone Age hand axe and axehead. None of them does anything by itself, and nothing in StoryStage's own films uses them.
 - **Violence:** none in StoryStage's own films or models. If a question asks what users can make, say that learners make their own films, which stay on the device.
 - **Fear:** if it's asked about, say that there are cartoon ghosts, skeletons and a witch, and nothing meant to frighten.
-- **Sexuality, language, controlled substances, gambling:** none.
+- **Tobacco:** none, once Alice's snowman has no pipe. If he keeps it, answer Yes to any question about showing tobacco.
+- **Sexuality, language, alcohol and drugs, gambling:** none.
 - **The questions can be read only inside the Console,** so these answers may not fit their exact words. If one doesn't, stop and check rather than guess.
 - **Users interact or share content:** No. There's no chat, and nothing is shared through the app.
 - **Shares location:** No. **Digital purchases:** No.
