@@ -30,5 +30,5 @@ The owner, 25 Dec 2026: "For games and AR experiences should be okay to save on 
 ## What follows
 
 - **The DPIA is updated and approved by the owner before this is built** (D, 17.3): what is saved, shared devices, no time limit, and the change to 0090. The store privacy labels and the rules on storing things on a device (PECR) are checked at the same time.
-- **S8** proposes the setting's name and adds the threat rows to spec 15.
+- **S8** proposes the setting's name, `progress.save`, and the threats to meet, in spec 22, section 3. They go into specs 05 and 15 before this is built.
 - **The teacher's guide** says that progress stays on one device: "Collect" and "Hand back" move the film, not the progress.

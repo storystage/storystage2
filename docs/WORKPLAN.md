@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 25 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 60 of 112 items finished and 20 more started:
+**As of 25 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 60 of 114 items finished and 20 more started:
 
 - **Release candidate:** week 10 (28 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -324,12 +324,12 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP25s | AR trails spike: markers, GPS zones, App Clip (25.1, 25.3) | AR and trails | RC | 2 | wk 18.5 (26 Feb 2027) | 7 | forecast: 28 Dec to 11 Jan |
 | WP20 | Pathway: Unreal, Unity, Godot export; guide; MetaHuman trial | Beyond | WP4a, WP8, RC | 6 | wk 18.5 (26 Feb 2027) | 13 | forecast: 28 Dec to 8 Feb |
 | WP19 | Pilot in schools (19.3, 19.4) | Curriculum and legal | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 28 Dec to 8 Feb |
-| WP27a | Tracks: the curve, the set-up and the follow the track block (27.3) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 3 | wk 18.5 (26 Feb 2027) | 12.5 | forecast: 28 Dec to 18 Jan |
+| WP27a | Tracks: the curve, the set-up and the follow the track block (27.3) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 3 | wk 18.5 (26 Feb 2027) | 11.75 | forecast: 28 Dec to 18 Jan |
 | WP27h | DPIA, privacy wording and store answers for saved progress (27.2, 17.3) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 0.2 | wk 18.5 (26 Feb 2027) | 14.8 | forecast: 28 Dec to 29 Dec |
 | WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 13 | forecast: 28 Dec to 18 Jan |
 | WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 14.5 | forecast: 28 Dec to 18 Jan |
 | WP26a | Stage effects spec 21, and the glow on marked items (26.1, 26.2) | Stage effects | LAUNCH | 1.5 | wk 18.5 (26 Feb 2027) | 6.5 | 0.3 (22–23 Dec) |
-| WP27b | Variables for the whole film, in the program, the format and playing (27.1) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e | 2 | wk 19 (1 Mar 2027) | 12.5 | forecast: 15 Jan to 29 Jan |
+| WP27b | Variables for the whole film, in the program, the format and playing (27.1) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e | 2 | wk 19 (1 Mar 2027) | 10.75 | forecast: 15 Jan to 29 Jan |
 | WP27d | On-screen and gamepad controls (27.4) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e | 2 | wk 19 (1 Mar 2027) | 14.5 | forecast: 15 Jan to 29 Jan |
 | WP26b | Shadows, with a low version (26.3) | Stage effects | WP26a | 2 | wk 20 (8 Mar 2027) | 6.5 | 0.1 (23 Dec) |
 | WP25d | Hosting guide (option A), public-trail rules, DPIA (25.10, 25.11) | AR and trails | WP25s | 2 | wk 20.5 (12 Mar 2027) | 12 | forecast: 11 Jan to 25 Jan |
@@ -337,6 +337,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP27e | Tilt steering trial (27.5) | Games and rides | WP27d | 1 | wk 21 (15 Mar 2027) | 15.5 | forecast: 29 Jan to 4 Feb |
 | WP27f | The question blocks, built properly (27.6) | Games and rides | WP27b | 1.5 | wk 21 (15 Mar 2027) | 13 | forecast: 29 Jan to 8 Feb |
 | WP27v | Film variables in Blocks and the dialogs, and rehearsing with chosen values (27.1) | Games and rides | WP27b | 1.5 | wk 21 (15 Mar 2027) | 13 | forecast: 29 Jan to 8 Feb |
+| WP27w | Story API and Tiles, first release: film variables and questions (27.1, 27.6) | Games and rides | WP27b | 1.5 | wk 21 (15 Mar 2027) | 10.75 | forecast: 29 Jan to 8 Feb |
 | WP21 | AR design mode | AR and trails | WP21s, WP8, WP15a, RC | 6 | wk 21.5 (18 Mar 2027) | **0 (critical)** | forecast: 18 Jan to 1 Mar |
 | WP21a | Android ARCore plugin (21.2) | AR and trails | WP21s | 3 | wk 21.5 (18 Mar 2027) | 3 | forecast: 18 Jan to 8 Feb |
 | WP27t | Drawing a track in the scene view (27.3) | Games and rides | WP27a | 1.5 | wk 21.5 (18 Mar 2027) | 12.5 | forecast: 18 Jan to 29 Jan |
@@ -345,8 +346,9 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP23g | Deep Space room: wall and floor video export (23.12) | Projection | WP23f | 1.5 | wk 21.5 (18 Mar 2027) | 14.5 | forecast: 18 Jan to 29 Jan |
 | WP26c | Particle effects: smoke, sparkles, snow, rain, embers, splash, bubbles (26.4) | Stage effects | WP26b | 4 | wk 22 (22 Mar 2027) | 6.5 | 0.3 (23–24 Dec) |
 | WP25b | Trail editor and trail pack (25.4) | AR and trails | WP25s, WP22a | 3 | wk 22.5 (26 Mar 2027) | 5 | forecast: 25 Jan to 15 Feb |
-| WP27g | Prompter: catalogue, tips and evaluation rows for games and rides (27.7) | Games and rides | WP27t, WP27v, WP27c, WP27d, WP27f | 2 | wk 23 (29 Mar 2027) | 12.5 | forecast: 12 Feb to 26 Feb |
-| WP27l | Learn pages and teacher notes for games and rides (27.7) | Games and rides | WP27t, WP27v, WP27c, WP27d, WP27f | 0.4 | wk 23 (29 Mar 2027) | 14.1 | forecast: 12 Feb to 14 Feb |
+| WP27x | Story API and Tiles, second release: tracks, controls and saved progress (27.2–27.4) | Games and rides | WP27w, WP27a | 2.25 | wk 22.5 (26 Mar 2027) | 10.75 | forecast: 8 Feb to 24 Feb |
+| WP27g | Prompter: catalogue, tips and evaluation rows for games and rides (27.7) | Games and rides | WP27t, WP27v, WP27c, WP27d, WP27f, WP27x | 2 | wk 24.75 (10 Apr 2027) | 10.75 | forecast: 24 Feb to 10 Mar |
+| WP27l | Learn pages and teacher notes for games and rides (27.7) | Games and rides | WP27t, WP27v, WP27c, WP27d, WP27f, WP27x | 0.4 | wk 24.75 (10 Apr 2027) | 12.35 | forecast: 24 Feb to 27 Feb |
 | WP26d | Lights you can place (26.5) | Stage effects | WP26c | 3 | wk 26 (19 Apr 2027) | 6.5 | 0.3 (23–24 Dec) |
 | WP22b | AR player, AR staging, Export for AR (22.5–22.7) | AR and trails | WP22a, WP21, WP21a, WP11b, WP10a | 3 | wk 27.5 (29 Apr 2027) | **0 (critical)** | forecast: 1 Mar to 22 Mar |
 | WP26e | Camera looks: focus blur, colour looks, darkened corners, sun flare (26.6, 26.7) | Stage effects | WP26d | 2 | wk 29 (10 May 2027) | 6.5 | started 23 Dec; ends about 7 Jan |
@@ -493,9 +495,11 @@ gantt
     WP27e Tilt steering trial :WP27e, 2027-03-15, 7d
     WP27f The question blocks, built properly :WP27f, 2027-03-15, 10d
     WP27v Film variables in Blocks and the dialogs, and rehearsing with chosen values :WP27v, 2027-03-15, 10d
+    WP27w Story API and Tiles, first release - film variables and questions :WP27w, 2027-03-15, 10d
     WP27t Drawing a track in the scene view :WP27t, 2027-03-18, 10d
-    WP27g Prompter - catalogue, tips and evaluation rows for games and rides :WP27g, 2027-03-29, 14d
-    WP27l Learn pages and teacher notes for games and rides :WP27l, 2027-03-29, 3d
+    WP27x Story API and Tiles, second release - tracks, controls and saved progress :WP27x, 2027-03-26, 16d
+    WP27g Prompter - catalogue, tips and evaluation rows for games and rides :WP27g, 2027-04-10, 14d
+    WP27l Learn pages and teacher notes for games and rides :WP27l, 2027-04-10, 3d
     section Stage effects
     WP26a Stage effects spec 21, and the glow on marked items :WP26a, 2027-02-26, 10d
     WP26b Shadows, with a low version :WP26b, 2027-03-08, 14d
@@ -1384,7 +1388,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 **Objective:** treasure hunts, escape rooms, quizzes, train sets and simple rides: scores and items that last from scene to scene, progress that carries on next time, tracks to follow, and controls that work on every device (0098).
 **Depends on:** the start of the pilot (0098), and 10.12 (linear or interactive), as games are interactive films. 27.1 also follows 10.12 because both change the format. 27.2 needs 27.1 and the owner's approval of the updated DPIA (17.3); 27.5 needs 27.4. Tracks (27.3) need none of the others.
 <!-- schedule:wp27 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP27a after RC, WP16b, WP17b, WP19a, WP16c, WP19b; WP27t after WP27a; WP27b after RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e; WP27v after WP27b; WP27h after RC, WP16b, WP17b, WP19a, WP16c, WP19b; WP27c after WP27b, WP27h; WP27d after RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e; WP27e after WP27d; WP27f after WP27b; WP27g after WP27t, WP27v, WP27c, WP27d, WP27f; WP27l after WP27t, WP27v, WP27c, WP27d, WP27f.
+**Schedule items** (`tools/plan/schedule.yaml`): WP27a after RC, WP16b, WP17b, WP19a, WP16c, WP19b; WP27t after WP27a; WP27b after RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e; WP27v after WP27b; WP27h after RC, WP16b, WP17b, WP19a, WP16c, WP19b; WP27c after WP27b, WP27h; WP27d after RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e; WP27e after WP27d; WP27f after WP27b; WP27w after WP27b; WP27x after WP27w, WP27a; WP27g after WP27t, WP27v, WP27c, WP27d, WP27f, WP27x; WP27l after WP27t, WP27v, WP27c, WP27d, WP27f, WP27x.
 <!-- /schedule:wp27 -->
 - [ ] 27.1 **Variables for the whole film:** a score, an item or a choice lasts from scene to scene, starts afresh each time the film is played from the beginning, and is always at its start value in an export and in the automatic check. Rehearse can try a scene with chosen values. A new format version and a migration. S2 leads, with S4, S5 and S6. (C)
 - [ ] 27.2 **Progress saved on the device** ([0099](decisions/0099-saved-progress.md)): the scene reached, numbers, yes or no, choices from a list, and a trail's finished stops, quiz answers and scores; never words someone typed. "Carry on" or "Start again" when the film opens. Kept in the pupil's folder, apart from the `.storystage` file, until it's cleared; never sent, exported or shown to the Prompter; a school can switch it off. **Not built until the owner has approved the updated DPIA.** S8 leads, with S4, S5 and D. (C+U)

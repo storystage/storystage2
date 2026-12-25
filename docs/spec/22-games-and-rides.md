@@ -22,6 +22,7 @@
 4. **Every way to play has another.** Nothing needs a drag, a hold, a tilt or a gamepad.
 5. **Films already made don't change.**
 6. **`low` holds 30 frames a second** on the reference Chromebook and iPad.
+7. **Two releases of the Story API, not five** (S6), as each one moves the format, the Prompter's catalogue and S8's pins: film variables with the questions, then the rest.
 
 ## 2. Variables for the whole film (27.1, S2)
 
@@ -30,7 +31,7 @@ Today nothing carries over between scenes (spec 03, section 3.1; spec 18, sectio
 - **A film variable belongs to the film,** beside the scene variables of 7.18. Any scene reads it and sets it.
 - **It begins at its start value** each time the film is played from the beginning.
 - **Rehearse plays one scene,** so the maker can choose the values to try that scene with. Those are never saved in the film as its start values.
-- **Changes needed:** the program (spec 01) and the format (spec 03), with a new version, so an older app opens a newer film to look at only. Film variables are an addition, so older films have none and nothing in them changes (S4).
+- **Changes needed:** the program (spec 01), where a variable belongs to a scene, an object or a method today (S6), and the format (spec 03), with a new version, so an older app opens a newer film to look at only. Film variables are an addition, so older films have none and nothing in them changes (S4).
 - **Most of the work is in playing.** The rehearsal, the check, the Screening room and the export each start a fresh worker for each scene (S4), so each must hand the values on to the next.
 - **It follows 10.12,** as both change the format.
 
@@ -57,12 +58,31 @@ Today nothing carries over between scenes (spec 03, section 3.1; spec 18, sectio
 - **The browser version** says that the browser may clear saved progress. No words on screen promise that it's safe.
 - **Teachers can't see it.** The teacher notes say so, so nobody uses a quiz as an assessment.
 - **A choice from a list can still be personal,** if a maker asks about the player ("Do you have a disability?"). A line beside the blocks and one in the teacher notes say not to ask about the player themselves (D).
-- **It isn't kept beside the film in the same folder** without a change there: autosave tidies that folder, and would delete a file it doesn't know (S8).
+
+**How it's stored (S8's proposal, 25 Dec 2026):**
+- **One small file for each film,** `progress.json`, in the film's folder in the app's own storage. It goes to the bin and comes back with the film, and "Collect" doesn't carry it. Autosave removes any file there that it doesn't know (`tidy` in `class-folders.ts`), so this one needs an exemption and a test.
+- **The Player** has one store for the device.
+- **When:** at a change of scene or a finished stop, not each time a number changes, and only in a real play, never in Rehearse. A failed save never stops the film.
+- **A choice is saved as its place in the maker's list,** never as its words. Nothing worked out from a typed answer is saved either. The runtime holds to that, as the storage can't tell.
+- **A fingerprint of the film** is saved with it. If the film has changed, play starts again and says so.
+- **The school's switch is `progress.save`:** on with no policy, off if the policy can't be read. A file that a learner made can turn it off but not on. A misspelt `progress.` key also means off. A school sets it for the Player separately, as that's another app.
+- **While it's off,** nothing is read or written.
+
+**The threats it must meet,** as rows for spec 15 (S8):
+
+| Threat | Control |
+| --- | --- |
+| A pupil sees another's answers or scores | Kept in the pupil's own folder. On a shared desktop login, the risk accepted in spec 15 applies |
+| A changed or damaged file breaks the film | A size limit and a strict shape; only scenes, variables and choices the film has; otherwise start again. A pupil can still edit their own score, so scores are never evidence for marking |
+| Typed words or names get in | The file has no place for text, checked on writing and on reading |
+| It leaves the device | Never in the film's file, an export, "Collect", a study log, the Prompter's data or the diagnostic bundle, with a test for each |
+| It fills the disk or slows play | One small file for each film, and limited writes |
+| Saving goes on after the school turns it off | The policy is checked at each read and write |
+| It outlives the film | Removed with the film when the bin is emptied, and at once by "Start again" |
 
 **To settle:**
-- **for the owner, with the DPIA:** whether switching saving off also deletes what's already saved. D and S1 suggest that it does, and says so;
-- the key's name, and what happens when the policy can't be read; the threat rows;
-- how a film is recognised after it's been edited, copied or handed back. S4 suggests starting again if the film was edited;
+- **for the owner, with the DPIA:** whether a school's own "off" also deletes what's already saved. D and S1 suggest that it does, and says so. A policy that can't be read must never delete anything (S8);
+- whether a film edited since should always start again, or only when the saved progress no longer fits;
 - whether a text variable set only by the maker's own blocks counts as a choice.
 
 ## 4. Tracks (27.3, S3)
@@ -75,6 +95,7 @@ Today nothing carries over between scenes (spec 03, section 3.1; spec 18, sectio
 - **Long vehicles follow the line at two points,** front and back, or an engine's nose would swing off the rails on a bend (S3). A train rides on top of the rails and tips with a slope; a walking person stays upright.
 - **Passengers and a chase camera** use what's there: "ride on" and the follow shot. A ride starts at a gentle speed, as a camera on board can make some people feel sick.
 - **An export draws it the same every time,** and the fake stage keeps step with the real one. Both use StoryStage's own curve code, not Babylon.js's `Path3D`, as `timeline.ts` and the fake stage don't use Babylon.js (S3).
+- **A camera's ride belongs in the set-up too.** Today a set-up can't hold one, so it takes a "set vehicle" block (S6).
 - **Models (S4):** Alice's train engines, cars, station and trestle track pieces come with the next Backstage. A looped railway needs no more. A simple rollercoaster has no slopes, banked bends or open car yet; the stage draws the first two, and S4 makes the car.
 - **Lining up with Alice's pieces:** the straight is 10 m long and the curves have a radius of about 19 m, measured by S3 and S4. A drawn track can match them if its points hold a direction.
 
@@ -92,7 +113,7 @@ Today nothing carries over between scenes (spec 03, section 3.1; spec 18, sectio
 - **It's tried** on a real iPad, the reference Chromebook and a real gamepad.
 
 **To settle:**
-- whether the arrow-key events are widened or new events are added, and what happens to "move with the arrow keys", which moves a fixed step for each press;
+- what a film does that uses both kinds of event. The key events we have stay, as films and Alice worlds use them, so control events are added beside them (S6). "Move with the arrow keys" moves a fixed step for each press;
 - which touches belong to the joystick, in a scene that also uses clicks and drags;
 - who adds the same controls to the StoryStage Player (WP25), where a game shared outside school is played. No estimate counts that yet.
 
@@ -100,7 +121,9 @@ Today nothing carries over between scenes (spec 03, section 3.1; spec 18, sectio
 
 It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser and in the apps.
 
-- **It uses** the browser's own orientation events. On iOS these need permission, given after a tap. Whether an app's web view can give it is the first thing to test. A small native plugin is the fallback.
+- **It uses** the browser's own orientation events. On iOS these need permission, given after a tap. S8 read Apple's page for the web view's own permission request (iOS and iPadOS 15) and expects Apple's prompt to appear without a plugin, but hasn't tested it. A small native plugin is the fallback.
+- **It finds out** whether the prompt comes back every session, whether the app needs a line saying why it uses motion, and whether Android's web view gives tilt at the app's own address.
+- **The iPhone** is tested in Safari, then in the Player, as StoryStage itself isn't planned for iPhones. The half in the apps needs the reference iPad (#6), an iPhone and the finished Apple account.
 - **It needs** a "set level" button, smoothing, a sensitivity setting and care when the screen turns.
 - **Off in AR,** where moving the device already moves the view.
 - **It passes if** a learner can steer round a simple course on all three devices, and refusing permission leaves a touch control that works.
