@@ -494,6 +494,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 - Blocked on:
   - Owner: registering the Google Drive and OneDrive apps, if 8.5 comes back from the roadmap (decision 0065 moved it there).
   - CMU's reply to the letter (sent, per D's lane log of 8 Nov), before Alice's models can ship (WP17.1). Owner: the Quaternius letter (`docs/legal/letters/`), if not yet sent.
+- Next (decision 0097): review S2's `player.ts` for 11.9 (issue 1293). Then, first in 10.12, the film's kind in the production format, linear or interactive, with the version agreed with S6: an older film with an interactive block opens as interactive, the rest as linear. In the same release, make **The Gate** (class film) and **Who took the apple?** (story starter) interactive, as both use viewer events.
 - Next: S6 reran the sweep of Alice’s 34 starters with the rebuilt test packs (#1096): 2,224 of 2,282 objects find their model, the 58 others all Sims 2, so the Alice keys are done. Then what's left of WP3 waits on others: Alice's models on CMU (3.1's last part, 3.2), the budgets on the reference devices (3.9), and the import and licence screens (3.11, 3.12) on reviews of S5's screens. If the attorney says the ids must go, `sherlock-holmes` and `doctor-watson` move (D's #53). The autorig report says `legWidth` was given when it is (S3's note on #44), with the next rig change.
 
 ## S5 Studio interface
