@@ -179,7 +179,7 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 | `Text` | `getValue` | — | `Text` | — | words | `query:look` |
 <!-- /catalog:functions -->
 
-1. **The four "ask" functions** (`getBooleanFromUser` and the others) aren't built yet: nothing runs them. They stay in the catalogue, so a film or an Alice world that has one opens, but neither editor nor the Prompter's catalogue offers them (`isBuilt`; the owner, 25 Dec 2026). A film that reaches one stops there, and says that StoryStage can't do the block yet. When they're built (WP27.6), they'll stop the program and ask the viewer, and in an export or a linear film, with nobody to ask, they'll give `false`, empty text or `0` (decision 0097).
+1. **The four "ask" functions** (`getBooleanFromUser` and the others) aren't built yet: nothing runs them. They stay in the catalogue, so a film or an Alice world that has one opens, but neither editor offers them (`isBuilt`; the owner, 25 Dec 2026). A film that reaches one stops there, and says that StoryStage can't do the block yet. When they're built (WP27.6), they'll stop the program and ask the viewer, and in an export or a linear film, with nobody to ask, they'll give `false`, empty text or `0` (decision 0097).
 2. **`isAbove` and its family** compare positions along an axis of `asSeenBy`, which by default is the object itself. The runtime works them out from `transform` queries, so they need nothing new from the stage.
 
 ### 3a. Values
