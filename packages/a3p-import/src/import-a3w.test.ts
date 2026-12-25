@@ -2,6 +2,7 @@ import type { ImportTools } from '@storystage/backstage-import';
 import { aliceModel, aliceModelEntries } from '@storystage/backstage-import/testing';
 import { openProduction, saveProduction } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
+import { brandThing } from './sims.ts';
 import { importAlicePlayerWorld, type A3wImportOptions } from './import-a3w.ts';
 import { readA3wParts } from './read-a3w.ts';
 import { addAliceSounds } from './sounds.ts';
@@ -187,10 +188,34 @@ describe('importAlicePlayerWorld', () => {
     expect(Object.values(cast(r))).toEqual([r.broughtModels[0]!.id]);
   });
 
-  it('gives a weapon a stand-in: StoryStage has none', async () => {
-    const r = await opened(playerArchive(await prop('Mjolnir')));
-    expect(cast(r)).toMatchObject({ it0: { standIn: expect.any(String) } });
-    expect(r.report.gaps[0]!.why).toContain('weapon');
+  it('brings in Alice’s weapons, which the owner let in, like its other models', async () => {
+    for (const name of ['Arrow', 'Arrows', 'Bow', 'Mjolnir', 'Quiver', 'Spear']) {
+      const r = await opened(playerArchive(await prop(name, { creator: 'Matt Kline' })));
+      expect(r.report.gaps).toEqual([]);
+      expect(r.broughtModels).toMatchObject([{ origin: 'gallery' }]);
+      expect(Object.values(cast(r))).toEqual([r.broughtModels[0]!.id]);
+    }
+  });
+
+  it('swaps the cola bottle, which copies a brand, and keeps none of it in the film', async () => {
+    const world = playerArchive(await prop('ColaBottle', { creator: 'Laura Paoletti' }));
+    const water = {
+      id: brandThing('Prop/ColaBottle')!.models[0]!,
+      height: 0.2,
+      name: 'Water bottle',
+    };
+    const r = await opened(world, { models: new Map([[water.id, water]]) });
+    expect(Object.values(cast(r))).toEqual([water.id]);
+    expect(r.report.swaps).toEqual([{ what: 'cola bottle', model: 'Water bottle' }]);
+    expect(r.report.gaps).toEqual([]);
+    expect(r.modelFiles.size).toBe(0);
+    // With no water bottle to hand, it's a stand-in: the file's own is still not used.
+    const none = await opened(world);
+    expect(Object.values(cast(none))).toEqual([{ standIn: expect.any(String) }]);
+    expect(none.modelFiles.size).toBe(0);
+    // A learner's own cola bottle is theirs.
+    const sams = await opened(playerArchive(await prop('ColaBottle', { creator: 'Sam' })));
+    expect(sams.broughtModels).toMatchObject([{ origin: 'own', maker: 'Sam' }]);
   });
 
   it('reports the world’s own pictures, which come later', async () => {

@@ -15,6 +15,15 @@
  */
 export type ThingRow = readonly [key: string, looks: string, what: string, model: string | null];
 
+/**
+ * Alice's own models that copy a real brand, and what takes their place (the owner, 25 December
+ * 2026: "a generic unbranded bottle of water" for the cola bottle). They're Carnegie Mellon's, not
+ * The Sims 2's, but they're never opened either.
+ */
+export const BRAND_THINGS: readonly ThingRow[] = [
+  ['Prop/ColaBottle', '', 'cola bottle', 'alice/Prop/water-bottle'],
+];
+
 export const SIMS_THINGS: readonly ThingRow[] = [
   ['Aircraft/HangGlider', '', 'hang glider', 'sketchfab/Transport/hang-glider'],
   ['Aircraft/Helicopter', '', 'helicopter', 'poly-google/Transport/helicopter'],
@@ -186,6 +195,7 @@ export const SIMS_DRESSED: readonly (readonly [
 /** Every Backstage model the table names. */
 export const SWAP_MODELS: ReadonlySet<string> = new Set([
   ...SIMS_THINGS.flatMap(([, , , model]) => model ?? []),
+  ...BRAND_THINGS.flatMap(([, , , model]) => model ?? []),
   ...SIMS_PEOPLE.flatMap(([, , , , people]) => people.map((p) => PEOPLE + p)),
   ...SIMS_DRESSED.flatMap(([, , , , , models]) => models),
 ]);

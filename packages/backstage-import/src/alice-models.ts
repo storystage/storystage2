@@ -18,7 +18,7 @@
  *   until somebody says (`withLicence`). Its maker is given for that question, and never put in the
  *   credit unasked: it's often a pupil's own name (WP11.4).
  * - **A model that can't come in is in `leftOut`,** with the reason in plain words, and the world
- *   gets a labelled stand-in: one that fails a check, a weapon, or Electronic Arts' art, which S6
+ *   gets a labelled stand-in: one that fails a check, or Electronic Arts' art, which S6
  *   has already refused and this checks again.
  *
  * It never throws for a bad model, and runs in the import's worker.
@@ -32,7 +32,6 @@ import {
   aliceStoryClass,
   aliceWords,
   isAliceGallery,
-  isAliceWeapon,
 } from '@storystage/backstage/alice-gallery';
 import {
   buildModel,
@@ -104,7 +103,6 @@ export interface AliceModelOptions {
 
 const DAMAGED = 'Its record in the Alice file is damaged.';
 const MISSING = "Its 3D model isn't in the Alice file.";
-const WEAPON = "It's a weapon, and StoryStage has none.";
 const SIMS = "It's from The Sims 2, whose copyright doesn't let StoryStage use it.";
 const BROKE = "It couldn't be checked.";
 
@@ -204,11 +202,6 @@ export async function importAliceModels(
       const leave = (reason: string) => leftOut.push({ from, key, variant, name, reason });
       if (isElectronicArts(manifest.maker)) {
         leave(SIMS);
-        continue;
-      }
-      // Whoever the file says made it, so a changed maker doesn't bring a weapon in.
-      if (isAliceWeapon(key)) {
-        leave(WEAPON);
         continue;
       }
       if (gallery && !cleared) {

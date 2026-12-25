@@ -7,6 +7,7 @@
 import { isAliceMaker } from '@storystage/backstage/alice-gallery';
 import { listProp, nodeProp, textProp, type AliceNode } from './decode.ts';
 import {
+  BRAND_THINGS,
   PEOPLE,
   SIMS_DRESSED,
   SIMS_PEOPLE,
@@ -24,6 +25,8 @@ export interface SimsMatch {
   readonly what: string;
   /** Backstage's models for it, in the order they're used; none for a labelled stand-in. */
   readonly models: readonly string[];
+  /** Set for one of Alice's own that copies a real brand: it isn't The Sims 2's. */
+  readonly brand?: true;
 }
 
 /** The 95 Sims 2 models, as `<class folder>/<name>` keys. Bamboo is Alice's own, bar two looks. */
@@ -54,6 +57,14 @@ export function simsThing(key: string, variant: string): SimsMatch | null {
     what,
     models: model === null ? [] : [model],
   };
+}
+
+/** The line for one of Alice's own models that copies a real brand (its cola bottle), or null. */
+export function brandThing(key: string): SimsMatch | null {
+  const row = BRAND_THINGS.find(([k]) => k === key);
+  if (!row) return null;
+  const [, , what, model] = row;
+  return { line: key, what, models: model === null ? [] : [model], brand: true };
 }
 
 /** Alice's own colours for its four skin tones, read from Alice 3.9.1. */
@@ -169,3 +180,16 @@ export function isSims2Model(
   if (maker !== '' && !isAliceMaker(maker)) return false;
   return [model.name, model.folder.split('/')[1] ?? ''].some((name) => SIMS2_NAMES.has(name));
 }
+
+/**
+ * Whether one of an `.a3w`'s models, or one look of it, is never unpacked, as Backstage's closest
+ * takes its place: The Sims 2's, and Alice's own that copy a real brand. A learner's own cola bottle
+ * is theirs, as its maker is somebody else.
+ */
+export const isSwappedModel = (
+  model: { readonly name: string; readonly folder: string; readonly maker: string },
+  look: string,
+): boolean =>
+  isSims2Model(model, look) ||
+  ((model.maker === '' || isAliceMaker(model.maker)) &&
+    [model.name, model.folder.split('/')[1] ?? ''].some((name) => brandThing(`Prop/${name}`)));

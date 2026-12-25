@@ -196,7 +196,7 @@ describe('withModelLicence: a model already in a film', () => {
 });
 
 describe('importAliceModels: what’s left out, and why', () => {
-  it('leaves out a weapon and Electronic Arts’ art', async () => {
+  it('leaves out Electronic Arts’ art, and lets a weapon of Alice’s in (the owner, 25 Dec)', async () => {
     const { found, leftOut } = await importAliceModels(
       [
         await aliceModel({ name: 'Spear', parentClass: 'Prop', creator: 'Matt Kline' }),
@@ -205,30 +205,24 @@ describe('importAliceModels: what’s left out, and why', () => {
       ],
       tools,
     );
-    expect(found).toEqual([]);
+    expect(found.map((f) => [f.item.displayName, f.origin])).toEqual([['Spear', 'gallery']]);
     expect(leftOut.map((l) => [l.name, l.reason])).toEqual([
-      ['Spear', expect.stringMatching(/weapon/)],
       ['Sofa', expect.stringMatching(/Sims 2/)],
       ['Lamp', expect.stringMatching(/Sims 2/)],
     ]);
   });
 
-  it('isn’t got round by blanking or changing a gallery model’s maker (S1’s review)', async () => {
+  it('isn’t got round by blanking a gallery model’s maker (S1’s review)', async () => {
     const { found, leftOut } = await importAliceModels(
       [
         await aliceModel({ name: 'Bow', parentClass: 'Prop', creator: null }),
-        await aliceModel({ name: 'Arrow', parentClass: 'Prop', creator: 'Pip' }),
         await aliceModel({ name: 'Alice', parentClass: 'Biped', creator: '  ' }),
       ],
       tools,
       { galleryCleared: false },
     );
     expect(found).toEqual([]);
-    expect(leftOut.map((l) => l.reason)).toEqual([
-      expect.stringMatching(/weapon/),
-      expect.stringMatching(/weapon/),
-      ALICE_NOT_CLEARED,
-    ]);
+    expect(leftOut.map((l) => l.reason)).toEqual([ALICE_NOT_CLEARED, ALICE_NOT_CLEARED]);
   });
 
   it('leaves out one bad model and brings in the rest', async () => {
