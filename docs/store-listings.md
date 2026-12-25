@@ -108,13 +108,14 @@ The expected rating is **9+**, not the 4+ this page gave before 0102. Apple's ta
 
 **What 9+ means for schools and families:** StoryStage is for learners aged 6 to 13. An iPad whose content limits are set for under-9s may hide the app or block it, so an adult has to allow it. Say so on the Download and IT requirements pages when the iPad app is out.
 
-**Before sending a build to any store, check these models in it.** "None" for language, alcohol and tobacco is true only with S4's cleaned versions, which the owner chose on 25 Dec 2026. Look at each from the front and the back:
+**Before sending a build to any store, check these models in it.** The owner chose S4's cleaned versions of them on 25 Dec 2026, and "None" for language, alcohol and tobacco is true only with those. Look at each from the front and the back:
 
 - **The snowman** (`alice/Biped/snow-man`) has no pipe.
 - **Math Book** (`osa/Biped/math-book`) has no swearing and no cigarette.
-- **Mr Receipt** has ordinary shopping on him and no QR codes.
-- **Lil Teddy** has no flick knives and no words.
-- **The mug** doesn't look like beer.
+- **Mr Receipt** (`osa/Biped/mr`) has ordinary shopping on him and no QR codes.
+- **Lil Teddy** (`osa/Biped/lil-teddy`) has no flick knives and no words.
+- **The mug** (`kaykit/Prop/mug`) doesn't look like beer.
+- **The rune stone** (`sketchfab-history/Prop/rune-stone`, in the starter The Longship Comes Home) has no red like blood, no handprints, and no runes that are used as hate symbols.
 
 **Decided (0102):** the owner chose on 25 Dec 2026 to keep Alice's six models in, rated 9+, and the same day to keep the Good Knight as he is.
 
@@ -224,7 +225,7 @@ On Android it runs on **10-inch tablets or larger, and Chromebooks** that can ru
 - **Weapons:** if the form asks whether the app shows weapons, answer **Yes**, for a few models among about 1,600: a bow, an arrow, a bunch of arrows, a quiver, a spear, Thor's hammer, a knight who wears a sword and a shield, and a cartoon bomb with a face. If the words would cover history models too, add the Viking longship's shields and the Stone Age hand axe and axehead. None of them does anything by itself, and nothing in StoryStage's own films uses them.
 - **Violence:** none in StoryStage's own films or models. If a question asks what users can make, say that learners make their own films, which stay on the device.
 - **Fear:** if it's asked about, say that there are cartoon ghosts, skeletons and a witch, and nothing meant to frighten.
-- **Tobacco:** none, as long as the build passes the check of five models in section 3.
+- **Tobacco:** none, as long as the build passes the check of six models in section 3.
 - **Language, alcohol and drugs:** none, on the same condition.
 - **Sexuality, gambling:** none.
 - **The questions can be read only inside the Console,** so these answers may not fit their exact words. If one doesn't, stop and check rather than guess.
