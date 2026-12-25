@@ -50,4 +50,14 @@ Two things were missing:
 
 - The release candidate waits for WP12c, and the pilot for WP16c.
 - Settings gains **Help and guides**, which links to the teacher guide and the pack (S5, with 12.6).
-- Whether guided films go beyond the first four is decided after the pilot, from what teachers say.
+- Whether guided films go beyond the first four is decided after the pilot, from what teachers say. (The owner added a fifth before it: see below.)
+
+## Amendment, 25 Dec 2026: one path, then a fifth film
+
+The owner asked that the guided films say at the start whether the film is linear or interactive (decision 0097), and whether that needs two pathways. They chose **one path, then a fifth film**:
+
+- film 1's intro says that this will be a linear film, which people watch straight through;
+- films 1 to 4 make that linear film, as before;
+- film 5, **Make your film interactive**, turns the same film interactive: the learner chooses Interactive under the Arc, makes a character answer a click, and clicks the picture in the Screening room.
+
+Two separate pathways would have taught planning, blocks and exporting twice. D writes the words and S5 builds it, for the same release as linear and interactive films.

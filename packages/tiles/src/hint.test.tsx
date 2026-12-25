@@ -2,9 +2,9 @@ import { applyEdits, nodeId, type NodeId } from '@storystage/ast';
 import type { CodeEditor, DropHint } from '@storystage/editor-contract';
 import { TestHost } from '@storystage/editor-contract/testing';
 import { placeBefore } from '@storystage/story-api/editing';
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TileEditor } from './editor.tsx';
 import { fixture, IDS } from './fixture.ts';
 
@@ -66,6 +66,54 @@ describe('the drop hint (decision 0077, Learn’s "Show me where")', () => {
     expect(element!.querySelector('.tl-drop-line:not(.tl-drop-hint)')).not.toBeNull();
     await user.keyboard('{Escape}');
     expect(shown()?.textContent).toBe('Drop the turn tile here');
+  });
+
+  // Its words lie on the line, half of them above the row: a tile let go there was on no row, and
+  // went (found by walking Learn's third film, 25 Dec 2026).
+  describe('a new tile let go beside its line', () => {
+    // Each row 40 px high and 300 wide, 10 px apart, in the order they read.
+    const was = Element.prototype.getBoundingClientRect;
+    beforeEach(() => {
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        const rows = [...(element?.querySelectorAll('.tl-tree li') ?? [])];
+        const at = rows.indexOf(this.closest('li')!);
+        return at < 0 ? new DOMRect(0, 0, 300, 1000) : new DOMRect(0, 100 + at * 50, 300, 40);
+      };
+    });
+    afterEach(() => {
+      Element.prototype.getBoundingClientRect = was;
+    });
+
+    /** Carries the palette's first tile to this height, and lets it go. */
+    async function letGoAt(user: ReturnType<typeof userEvent.setup>, y: number) {
+      await user.click(screen.getByRole('button', { name: /Blocks for/ }));
+      await user.click(await screen.findByRole('option', { name: 'cat' }));
+      const tile = screen.getByRole('option', { name: /^cat turn \?\?\? \?\?\?/ });
+      fireEvent.pointerDown(tile, { button: 0, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(window, { clientX: 150, clientY: y });
+      await act(() => new Promise((done) => setTimeout(done, 200)));
+      const line = element!.querySelector('.tl-drop-line:not(.tl-drop-hint)');
+      fireEvent.pointerUp(window);
+      return line;
+    }
+    const lineOf = (row: NodeId) =>
+      element!.querySelector(`[data-key="${row}"]`)!.getBoundingClientRect().top;
+
+    it('goes there, though it’s on no row', async () => {
+      const { host, editor, user } = setup();
+      act(() => editor.dropHint(hintBeforeCount(host)));
+      expect(await letGoAt(user, lineOf(IDS.count) - 4)).not.toBeNull();
+      // Its first value is asked for, so it's been put down.
+      expect(await screen.findByRole('menu')).toBeTruthy();
+    });
+
+    it('goes back when it’s let go further off, or with no hint', async () => {
+      const { host, editor, user } = setup();
+      expect(await letGoAt(user, lineOf(IDS.count) - 4)).toBeNull();
+      act(() => editor.dropHint(hintBeforeCount(host)));
+      expect(await letGoAt(user, 60)).toBeNull();
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
   });
 
   it('draws nothing when its place is gone, and nothing throws', () => {

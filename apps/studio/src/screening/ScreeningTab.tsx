@@ -355,7 +355,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
   });
 
   // For Learn's fifth film: the scene has come to wait for its viewer, and they've clicked it.
-  const waitingIn = state.waiting ? (state.showing?.scene ?? null) : null;
+  // Paused, a click does nothing in the film, so it isn't an answer.
+  const waitingIn = state.playing && state.waiting ? (state.showing?.scene ?? null) : null;
   useEffect(() => {
     if (waitingIn === null) return;
     screenSignals.waited(waitingIn);

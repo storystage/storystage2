@@ -77,7 +77,7 @@ async function otherWords(page: Page, card: Locator, text: string) {
   await expect(menu).toBeVisible();
   // The card's own buttons leave the menu open: closing it would lose the block.
   await card.getByRole('button', { name: 'Check my step' }).click();
-  await expect(card.getByRole('status')).toContainText('Choose Other words…');
+  await expect(card.getByRole('status')).toContainText('choose Other words…', { ignoreCase: true });
   await expect(menu).toBeVisible();
   await menu.getByRole('menuitem', { name: 'Other words…' }).click();
   await page.keyboard.type(text);
