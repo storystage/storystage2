@@ -36,6 +36,7 @@ import {
   segments,
   frameStart,
   stillMoment,
+  stillPlace,
   type StillState,
   type ExportChoices,
   type DecodeSound,
@@ -141,6 +142,7 @@ const NOT_YET: ScreeningState = {
   playing: false,
   showing: null,
   waiting: false,
+  changed: false,
   error: null,
   captions: [],
 };
@@ -272,10 +274,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
     onPlayed.current = props.onPlayed;
   });
 
-  const stillFailed = (e: unknown, stopped: AbortSignal) => {
-    // The learner left, or changed the film, part-way: a still being read back then fails, and
-    // nothing is wrong (S6's find).
-    if (stopped.aborted) return;
+  const stillFailed = (e: unknown) => {
     console.error('The Screening tab could not draw a still.', e);
     setProblem(words.t('screening.notReady'));
   };
@@ -414,9 +413,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
     null;
   // Whether the learner has moved along the film since choosing the frame.
   const movedSince = useRef(false);
+  // Whether it was chosen by its still's button: Compare then follows the film once it moves.
+  const byButton = useRef(false);
   const showFrame = (id: FrameId) => {
     setChosen(id);
     movedSince.current = false;
+    byButton.current = false;
     // A still moves the film to its frame, so the film stops there rather than jumping on.
     if (state.playing) slot.get()?.pause();
   };
@@ -428,43 +430,70 @@ export function ScreeningTab(props: ScreeningTabProps) {
     const stop = new AbortController();
     stillFor(ready, latest.current, picked).then(
       (still) => !stop.signal.aborted && setStill({ frame: picked, still }),
-      (e: unknown) => stillFailed(e, stop.signal),
+      // The learner left, or changed the film, part-way: a still being read back then fails, and
+      // nothing is wrong (S6's find).
+      (e: unknown) => !stop.signal.aborted && stillFailed(e),
     );
     return () => stop.abort();
   }, [ready, picked]);
-  // With no frame chosen, Compare follows the film: a still of the frame on the stage each time
-  // the film stops. While it plays, the film itself is there to look at.
+  // With no frame chosen, Compare follows the film, which has passed this frame's moment or not.
+  // It never opens a second stage for a still: that took too much memory (S1's decision).
   const following = picked === null && ready !== null;
-  const stoppedAt = state.playing ? null : state.time;
-  const stillNow = useRef(drawnStill);
+  const frameShown = production.frames.find((f) => f.id === shownFrame);
+  const place =
+    following && frameShown && state.timeline
+      ? stillPlace(production, state.timeline, state, frameShown)
+      : null;
+  // Only ever the shown frame's own still, never an earlier one beside its sketch.
+  const drawn = drawnStill?.frame === shownFrame ? drawnStill.still : null;
+  // Never one of another moment: a frame's still is of its end, wherever the film goes next, and
+  // a changed scene's is of the film as it is now.
+  const fits =
+    following &&
+    place !== null &&
+    drawn?.kind === 'ready' &&
+    (place === 'changed'
+      ? drawn.now
+      : !drawn.now && drawn.at === stillMoment(production, state.timeline!, frameShown!));
+  const drawnAlready = useRef(fits);
   useEffect(() => {
-    stillNow.current = drawnStill;
+    drawnAlready.current = fits;
   });
+  const stoppedAt = state.playing ? null : state.time;
   useEffect(() => {
-    if (!following || stoppedAt === null || shownFrame === null) return;
-    // The frame's own still, already taken further on than the film has got, needs no other.
-    const had = stillNow.current;
-    if (had?.frame === shownFrame && had.still.kind === 'ready' && had.still.at > stoppedAt) return;
-    const stop = new AbortController();
+    if (stoppedAt === null || shownFrame === null) return;
+    if (place !== 'changed' && (place !== 'passed' || drawnAlready.current)) return;
+    let stopped = false;
     const draw = () =>
-      stillHere(ready, latest.current, shownFrame, stop.signal).then(
-        (still) => !stop.signal.aborted && setStill({ frame: shownFrame, still }),
-        (e: unknown) => stillFailed(e, stop.signal),
+      stillHere(ready!, latest.current, shownFrame).then(
+        (still) => !stopped && setStill({ frame: shownFrame, still }),
+        (e: unknown) => !stopped && stillFailed(e),
       );
     // Not for every step while the learner moves along the film: that would slow the film itself.
     const rested = setTimeout(() => void draw(), STILL_AFTER_MS);
     return () => {
       clearTimeout(rested);
-      stop.abort();
+      stopped = true;
     };
-  }, [following, ready, stoppedAt, shownFrame]);
-  // Only ever the shown frame's own still, never an earlier one beside its sketch.
-  const still: StillState =
-    following && state.playing
-      ? { kind: 'playing' }
-      : drawnStill?.frame === shownFrame
-        ? drawnStill.still
-        : { kind: ready ? 'drawing' : 'none' };
+  }, [place, ready, stoppedAt, shownFrame]);
+  const still: StillState = !following
+    ? (drawn ?? { kind: ready ? 'drawing' : 'none' })
+    : fits && !(place === 'changed' && state.playing)
+      ? drawn
+      : place === 'never'
+        ? { kind: 'notPlayed' }
+        : place === null
+          ? { kind: 'none' }
+          : place === 'ahead' || state.playing
+            ? { kind: 'offer' }
+            : { kind: 'drawing' };
+  const showStill = () => {
+    // Where the film has been past the moment, or a click has changed the scene, stopping is all
+    // it takes: Play then goes on from there.
+    if (place !== 'ahead' || !shownFrame) return slot.get()?.pause();
+    showFrame(shownFrame);
+    byButton.current = true;
+  };
   // Retake notes: for the frame compared, or the scene playing.
   const notesScene =
     production.frames.find((f) => f.id === shownFrame)?.scene ??
@@ -686,6 +715,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
           }}
           onSeek={(t) => {
             movedSince.current = true;
+            if (byButton.current) setChosen(null);
             void slot.get()?.seek(t);
           }}
           player={<div ref={canvasRef} className="sr-canvas" />}
@@ -715,6 +745,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
           timeline={state.timeline}
           frame={shownFrame}
           onShow={showFrame}
+          onShowStill={showStill}
           drawFrame={drawFrame}
           still={still}
         />
@@ -750,7 +781,7 @@ async function stillFor(
   const at = stillMoment(production, timeline, found);
   if (at === null) return { kind: 'notPlayed' };
   const image = await player.still(at, STILL.width, STILL.height);
-  return image ? { kind: 'ready', at, image } : { kind: 'none' };
+  return image ? { kind: 'ready', at, now: false, image } : { kind: 'none' };
 }
 
 /** The still for a frame as Compare follows the film, which it doesn't move (spec 08 §3). */
@@ -758,13 +789,12 @@ async function stillHere(
   player: ScreeningPlayer,
   production: Production,
   frame: FrameId,
-  signal: AbortSignal,
 ): Promise<StillState> {
   const { timeline } = player.state;
   const found = production.frames.find((f) => f.id === frame);
   if (!timeline || !found) return { kind: 'none' };
   const at = stillMoment(production, timeline, found);
-  const drawn = await player.stillHere(found.scene, at, STILL.width, STILL.height, signal);
+  const drawn = await player.stillHere(found.scene, at, STILL.width, STILL.height);
   return drawn ? { kind: 'ready', ...drawn } : { kind: 'none' };
 }
 

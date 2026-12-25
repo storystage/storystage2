@@ -35,11 +35,17 @@ function frameNumber(production: Production, frame: Frame): string {
 export type StillState =
   | { readonly kind: 'none' }
   | { readonly kind: 'drawing' }
-  /** The film is playing, and Compare follows it: the still comes when it stops. */
-  | { readonly kind: 'playing' }
+  /** The film hasn't got to the frame's end, or is playing: a button for the still. */
+  | { readonly kind: 'offer' }
   /** The scene isn't in the measured film, so nothing to show. */
   | { readonly kind: 'notPlayed' }
-  | { readonly kind: 'ready'; readonly at: Micros; readonly image: FrameImage };
+  | {
+      readonly kind: 'ready';
+      readonly at: Micros;
+      /** The film as it is now, in a scene a click has changed, not the frame's own moment. */
+      readonly now: boolean;
+      readonly image: FrameImage;
+    };
 
 export interface CompareProps {
   readonly production: Production;
@@ -48,6 +54,8 @@ export interface CompareProps {
   readonly frame: FrameId | null;
   /** Show another frame: the host draws its still. */
   onShow(frame: FrameId): void;
+  /** Show the still of the frame compared: the host stops the film, and moves it if need be. */
+  onShowStill(): void;
   /** The studio's read-only drawing of a frame (S5's `frameDrawer`). */
   drawFrame(scene: SceneId, frame: FrameId): ReactNode;
   readonly still: StillState;
@@ -76,6 +84,7 @@ export function Compare(props: CompareProps) {
   const all = framesInOrder(p);
   const at = all.findIndex((f) => f.id === props.frame);
   const frame = at >= 0 ? all[at]! : null;
+  const figure = useRef<HTMLElement>(null);
   return (
     <section className="sr-compare" aria-labelledby="sr-compare-title">
       <h2 id="sr-compare-title" className="sr-side-title">
@@ -109,7 +118,7 @@ export function Compare(props: CompareProps) {
               <div className="sr-compare-picture">{props.drawFrame(frame.scene, frame.id)}</div>
               <figcaption>{words.t('compare.sketch')}</figcaption>
             </figure>
-            <figure>
+            <figure ref={figure} tabIndex={-1} aria-labelledby="sr-compare-still">
               <div className="sr-compare-picture">
                 {still.kind === 'ready' && (
                   <Still
@@ -123,14 +132,28 @@ export function Compare(props: CompareProps) {
                 {still.kind === 'drawing' && (
                   <span className="sr-side-note">{words.t('compare.drawing')}</span>
                 )}
-                {still.kind === 'playing' && (
-                  <span className="sr-side-note">{words.t('compare.playing')}</span>
+                {still.kind === 'offer' && (
+                  <div className="sr-compare-offer">
+                    <Button
+                      onPress={() => {
+                        // The button goes as the still comes, so focus stays in its place.
+                        figure.current?.focus();
+                        props.onShowStill();
+                      }}
+                    >
+                      {words.t('compare.showStill')}
+                    </Button>
+                  </div>
                 )}
                 {still.kind === 'notPlayed' && (
                   <span className="sr-side-note">{words.t('compare.notPlayed')}</span>
                 )}
               </div>
-              <figcaption>{words.t('compare.still')}</figcaption>
+              <figcaption id="sr-compare-still">
+                {still.kind === 'ready' && still.now
+                  ? words.t('compare.stillNow', { time: clock(still.at) })
+                  : words.t('compare.still')}
+              </figcaption>
             </figure>
           </div>
         </>

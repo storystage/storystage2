@@ -317,7 +317,7 @@ describe('ScreeningPlayer', () => {
 
   it('never moves the film for a still of the scene on the stage', async () => {
     await settle();
-    const { player, shown } = setup();
+    const { player, shown, hidden } = setup();
     const timeline = (await player.prepare())!;
     const [s1, s2] = timeline.scenes;
     const last = () => shown.calls.filter((c) => c.method === 'picture').at(-1)!.args[0];
@@ -327,24 +327,14 @@ describe('ScreeningPlayer', () => {
     // A moment it has passed.
     const past = await player.stillHere(s2!.scene, s2!.start + micros(0.3), 64, 36);
     expect([past!.at, last()]).toEqual([s2!.start + micros(0.3), micros(0.3)]);
-    // One it hasn't got to comes from a hidden stage; none at all is as it is now.
-    const pictures = shown.calls.filter((c) => c.method === 'picture').length;
-    const ahead = await player.stillHere(s2!.scene, s2!.start + micros(0.9), 8, 8);
-    expect(ahead!.at).toBe(s2!.start + micros(0.9));
-    expect(shown.calls.filter((c) => c.method === 'picture')).toHaveLength(pictures);
+    // One it hasn't got to: none, and no other stage is opened for it. `still` goes there.
+    const stages = hidden.length;
+    expect(await player.stillHere(s2!.scene, s2!.start + micros(0.9), 8, 8)).toBeNull();
+    expect(hidden).toHaveLength(stages);
+    // With no moment of its own, it's as it is now, and says so.
     const now = await player.stillHere(s2!.scene, null, 64, 36);
+    expect([past!.now, now!.now]).toEqual([false, true]);
     expect([now!.at, last()]).toEqual([s2!.start + micros(0.4), micros(0.4)]);
-    // The hidden stage shows just what the film does once it's there.
-    await player.seek(s2!.start + micros(0.9));
-    const film = await player.still(s2!.start + micros(0.9), 8, 8);
-    expect(String(ahead!.image.data)).toBe(String(film!.data));
-    await player.seek(s2!.start + micros(0.4));
-    // One not wanted any more, as when Play is pressed, gives none and lets everything go.
-    const stop = new AbortController();
-    const dropped = player.stillHere(s2!.scene, s2!.start + micros(0.9), 8, 8, stop.signal);
-    await settle();
-    stop.abort();
-    expect(await dropped).toBeNull();
     expect(await player.stillHere(s1!.scene, 0, 64, 36)).toBeNull();
     expect(player.state.time).toBe(s2!.start + micros(0.4));
   });

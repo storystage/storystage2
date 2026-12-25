@@ -316,6 +316,15 @@
   width: 100%;
   height: 100%;
 }
+.sr-compare-pair figure:focus {
+  outline: none;
+}
+.sr-compare-offer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+}
 .sr-still {
   display: block;
   object-fit: contain;

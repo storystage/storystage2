@@ -128,6 +128,31 @@ export function stillMoment(
   return span ? Math.max(span.start, span.end - 1) : null;
 }
 
+/**
+ * Where the film on the stage is for `frame`'s still, as Compare follows it (spec 08 section 3):
+ * `passed` its moment, so the still is there to draw, or `ahead` of the film. `changed`: a click
+ * has made the scene its own, so it has no such moment, only the picture as it is now. `never`:
+ * its scene doesn't play in the film.
+ */
+export function stillPlace(
+  production: Production,
+  timeline: Timeline,
+  film: {
+    readonly time: Micros;
+    readonly showing: { readonly scene: SceneId } | null;
+    readonly changed: boolean;
+  },
+  frame: Frame,
+): 'passed' | 'ahead' | 'changed' | 'never' {
+  const at = stillMoment(production, timeline, frame);
+  const segment = sceneAt(segments(production, timeline), film.time);
+  const here = (film.showing?.scene ?? segment?.scene) === frame.scene;
+  if (here && (film.changed || at === null)) return 'changed';
+  if (at === null) return 'never';
+  // In a scene played a second time, the frame's moment is back in the first.
+  return here && segment && segment.start <= at && at <= film.time ? 'passed' : 'ahead';
+}
+
 /** When a frame starts, in the scene's first play. `null` if the scene never played. */
 export const frameStart = (
   production: Production,

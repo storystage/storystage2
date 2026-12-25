@@ -65,6 +65,7 @@ function setup(over: Partial<CompareProps> = {}) {
     timeline,
     frame: frameId('f2a'),
     onShow: vi.fn(),
+    onShowStill: vi.fn(),
     drawFrame: (scene, f) => <span>{`sketch ${scene} ${f}`}</span>,
     still: { kind: 'none' },
     ...over,
@@ -101,10 +102,24 @@ describe('Compare', () => {
       still: {
         kind: 'ready',
         at: micros(5),
+        now: false,
         image: { width: 2, height: 1, data: new Uint8ClampedArray(8) },
       },
     });
     expect(screen.getByRole('img', { name: 'The film at 0:05, for frame 2.1' })).toBeTruthy();
+  });
+
+  it('says the time in plain sight for a picture of the film as it is now', () => {
+    const image = { width: 2, height: 1, data: new Uint8ClampedArray(8) };
+    setup({ still: { kind: 'ready', at: micros(5), now: true, image } });
+    expect(screen.getByText('Film still at 0:05')).toBeTruthy();
+  });
+
+  it('offers the still with a button, and keeps focus in its place once pressed', async () => {
+    const props = setup({ still: { kind: 'offer' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Show this frame’s still' }));
+    expect(props.onShowStill).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(screen.getByRole('figure', { name: 'Film still' }));
   });
 
   it('says when it is drawing the still, and when the scene never plays', () => {
