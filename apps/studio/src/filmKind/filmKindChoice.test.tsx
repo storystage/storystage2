@@ -96,6 +96,37 @@ describe('the choice of film (10.12)', () => {
     expect(steps).toEqual(['Make the film linear']);
   });
 
+  it('sets the Arc to Free with Interactive, in the same step, and leaves it with Linear', async () => {
+    const user = userEvent.setup();
+    expect(base.storyboard.arc.template).toBe('threePart');
+    const films: Production[] = [base];
+    const now = () => films.at(-1)!;
+    const Watched = () => {
+      const [p, setP] = useState(base);
+      return (
+        <FilmKindChoice
+          production={p}
+          onChange={(label, next) => {
+            steps.push(label);
+            films.push(next);
+            setP(next);
+          }}
+        />
+      );
+    };
+    render(<Watched />);
+    await user.click(side('Interactive'));
+    expect(now().storyboard.arc).toEqual({ template: 'free', parts: [] });
+    expect(now().storyboard.cards.map((c) => c.arcPart)).toEqual([null, null, null]);
+    expect(steps).toEqual(['Make the film interactive']);
+    expect(said()).toMatch(/The Arc is Free now\. You can choose another\.$/);
+    await user.click(side('Linear'));
+    expect(now().storyboard.arc.template).toBe('free');
+    // Free already: nothing to say about it.
+    await user.click(side('Interactive'));
+    expect(said()).not.toMatch(/Arc/);
+  });
+
   it('says that scenes the viewer chose between may play one after another (D)', async () => {
     const user = userEvent.setup();
     // A click in scene 1 goes to scene 3, which the running order also gets to.

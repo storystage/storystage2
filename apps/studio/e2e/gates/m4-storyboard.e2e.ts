@@ -125,6 +125,7 @@ test('M4: a frame linked to code is Coded, and its check leads between the tabs'
   await expect(strip.getByRole('option', { name: /Frame 1\.1/ })).toContainText('Coded');
   // A planted difference: the demo now matches its frames (#415), so Pip is turned away first.
   const objects = page.getByRole('region', { name: 'Objects in this scene' });
+  await page.getByRole('button', { name: 'Unfold the objects in this scene' }).click();
   await objects.getByRole('option', { name: /penguin/ }).click();
   const turn = objects.getByRole('textbox', { name: 'Turn (turns)' });
   await turn.fill('0');
@@ -224,6 +225,7 @@ test('M4: the cast is placed from frame 1.1’s sketches in one undo step', asyn
   await expect(offer).toBeVisible({ timeout: 30_000 });
   await expect(offer.getByRole('listitem')).toHaveText(['Owl', 'Fox, waiting just off stage']);
   const objects = page.getByRole('region', { name: 'Objects in this scene' });
+  await page.getByRole('button', { name: 'Unfold the objects in this scene' }).click();
   await expect(objects).toContainText('Nothing in this scene yet.');
   const undo = page.getByRole('toolbar', { name: 'Undo and redo' });
   const before = (await undo.getByRole('button', { name: /^Undo/ }).textContent()) ?? '';

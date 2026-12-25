@@ -934,6 +934,24 @@
   gap: 4px;
 }
 
+/* Roll up or Unfold at a card's right, in the same place either way: beside its title, or beside
+   Check this frame, as the check's title leaves no room. */
+.pr-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.pr-card-head > .sb-fold,
+.pr-check-actions > .sb-fold {
+  margin-inline-start: auto;
+}
+/* Close enough to share Check this frame's line, in letters a little wider than this PC's too. */
+.pr-check-actions > .sb-fold .ss-button {
+  padding-inline: 6px;
+}
+
 /* The right-hand column: the objects in the scene, then the frame's check (07-ux 7.2). */
 .pr-side {
   display: flex;

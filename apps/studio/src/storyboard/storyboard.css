@@ -104,8 +104,8 @@
 .sb-arc {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 12px 24px;
 }
 .sb-arc-label {
   width: 78px;
@@ -116,12 +116,9 @@
 .sb-arc-parts {
   color: var(--ss-muted);
 }
-/* Beside Roll up: the menu takes only its width, and the parts follow it. */
-.sb-arc > .sb-arc-picker {
-  flex: 0 1 auto;
-}
 .sb-arc-picker > .sb-arc-label {
   flex: none;
+  width: auto;
 }
 /* The Arc menu (the owner's choice of 5 Dec): any story's arcs, then the class arcs. */
 .sb-arc-picker,

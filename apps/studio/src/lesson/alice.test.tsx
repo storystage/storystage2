@@ -205,7 +205,7 @@ describe('Open an Alice world (spec 19)', () => {
     const report = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
     const said = within(report).getByText(line, { exact: false });
     expect(said.textContent).toBe(
-      `${line} To change this, use Kind of production, under the Arc in the Storyboard.`,
+      `${line} To change this, use Kind of production, next to the Arc in the Storyboard.`,
     );
     // Before the list of what didn't come across, however long that is.
     const list = within(report).getByRole('heading', { name: 'Models (1)' });

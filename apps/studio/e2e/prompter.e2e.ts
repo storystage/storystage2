@@ -363,6 +363,7 @@ test('a flag on the frame card is asked about in Explain mode, opening the panel
   await prompter.getByRole('button', { name: 'Hide the Prompter' }).click();
   // A planted difference: the penguin moved well out of the wide shot.
   const objects = page.getByRole('region', { name: 'Objects in this scene' });
+  await page.getByRole('button', { name: 'Unfold the objects in this scene' }).click();
   await objects.getByRole('option', { name: /penguin/i }).click();
   const x = objects.getByRole('textbox', { name: 'x (m)' });
   await x.fill('40');

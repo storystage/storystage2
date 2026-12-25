@@ -88,6 +88,7 @@ test('M2: models are added to the scene from Cast, by pointer and by keyboard', 
   await smallBackstage(page);
   await productionStage(page);
   const objects = page.getByRole('region', { name: 'Objects in this scene' });
+  await page.getByRole('button', { name: 'Unfold the objects in this scene' }).click();
   const named = (name: string) => objects.getByText(name, { exact: true });
   await expect(named('Owl')).toHaveCount(0);
 

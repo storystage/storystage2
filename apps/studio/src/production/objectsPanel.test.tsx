@@ -3,10 +3,14 @@ import type { BackstageId, LightKind, LightLook } from '@storystage/story-api';
 import { ThemeRoot } from '@storystage/ui';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { useStudio, type Studio } from '../studio.ts';
 import { ObjectsPanel } from './ObjectsPanel.tsx';
 import { aimedAt, fieldOf, rotationOf } from './setup.ts';
+import { stageFolds } from './folds.ts';
+
+// Both cards beside the stage start rolled up; these tests use what's in them.
+beforeEach(() => stageFolds.set({ objects: false, check: false }));
 
 // Objects in this scene on its own (07-ux 7.2): its boxes. `sceneEditing.test.tsx` has it with the
 // stage.

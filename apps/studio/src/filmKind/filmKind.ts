@@ -4,8 +4,20 @@
  */
 import type { Expression, ListenerDecl, MethodDecl, NodeId, Statement } from '@storystage/ast';
 import { childrenOf } from '@storystage/ast';
-import type { Production, SceneId } from '@storystage/production';
+import { withFilmKind, type FilmKind, type Production, type SceneId } from '@storystage/production';
 import { isViewerEvent } from '@storystage/story-api';
+import { ARC_TEMPLATES } from '../storyboard/arc.ts';
+import { setArc } from '../storyboard/edits.ts';
+
+/**
+ * The film as one of kind `to`. A film that becomes interactive starts with the Free arc (the
+ * owner, 25 Dec 2026): its viewer may choose the order. The learner can choose another.
+ */
+export function filmOfKind(p: Production, to: FilmKind): Production {
+  const next = withFilmKind(p, to);
+  const free = ARC_TEMPLATES.find((a) => a.template === 'free')!;
+  return to === 'interactive' && p.manifest.filmKind !== to ? setArc(next, free) : next;
+}
 
 const methodsOf = (p: Production) =>
   new Map<NodeId, MethodDecl>(p.program.types.flatMap((t) => t.methods.map((m) => [m.id, m])));

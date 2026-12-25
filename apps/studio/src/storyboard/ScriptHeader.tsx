@@ -136,49 +136,51 @@ export function ScriptHeader({ production: p, onChange, onLeave }: ScriptHeaderP
             />
           </div>
           <div className="sb-arc sb-fold-beside">
-            {/* One Arc menu: any story's arcs, then the class arcs (the owner's choice of 5 Dec). */}
-            <Select
-              className="sb-arc-picker"
-              selectedKey={arcKey(arc.template)}
-              onSelectionChange={(key) => {
-                const def = sections
-                  .flatMap((x) => x.arcs)
-                  .find((a) => arcKey(a.template) === String(key));
-                if (!def) return;
-                onChange(words.t('step.arc', { arc: arcName(def.template) }), setArc(p, def));
-              }}
-            >
-              <Label className="sb-arc-label">{words.t('storyboard.arc')}</Label>
-              <AriaButton className="sb-arc-button">
-                <SelectValue />
-                <Icon name="arrow_drop_down" />
-              </AriaButton>
-              <Popover className="ss-root sb-popover" style={themeStyle}>
-                <ListBox className="sb-menu sb-arc-menu" items={sections}>
-                  {(section) => (
-                    <ListBoxSection id={section.id}>
-                      <Header className="sb-menu-heading">{section.heading}</Header>
-                      {section.arcs.map((a) => (
-                        <ListBoxItem
-                          key={arcKey(a.template)}
-                          id={arcKey(a.template)}
-                          className="sb-menu-item"
-                          textValue={arcName(a.template)}
-                        >
-                          {arcName(a.template)}
-                        </ListBoxItem>
-                      ))}
-                    </ListBoxSection>
-                  )}
-                </ListBox>
-              </Popover>
-            </Select>
-            <span className="sb-arc-parts">
-              {arc.parts.length === 0
-                ? words.t('storyboard.arc.freeHint')
-                : arc.parts.map(partName).join(' · ')}
-            </span>
             <FilmKindChoice production={p} onChange={onChange} />
+            <div className="sb-arc-choice">
+              {/* One Arc menu: any story's arcs, then the class arcs (the owner's choice of 5 Dec). */}
+              <Select
+                className="sb-arc-picker"
+                selectedKey={arcKey(arc.template)}
+                onSelectionChange={(key) => {
+                  const def = sections
+                    .flatMap((x) => x.arcs)
+                    .find((a) => arcKey(a.template) === String(key));
+                  if (!def) return;
+                  onChange(words.t('step.arc', { arc: arcName(def.template) }), setArc(p, def));
+                }}
+              >
+                <Label className="sb-arc-label">{words.t('storyboard.arc')}</Label>
+                <AriaButton className="sb-arc-button">
+                  <SelectValue />
+                  <Icon name="arrow_drop_down" />
+                </AriaButton>
+                <Popover className="ss-root sb-popover" style={themeStyle}>
+                  <ListBox className="sb-menu sb-arc-menu" items={sections}>
+                    {(section) => (
+                      <ListBoxSection id={section.id}>
+                        <Header className="sb-menu-heading">{section.heading}</Header>
+                        {section.arcs.map((a) => (
+                          <ListBoxItem
+                            key={arcKey(a.template)}
+                            id={arcKey(a.template)}
+                            className="sb-menu-item"
+                            textValue={arcName(a.template)}
+                          >
+                            {arcName(a.template)}
+                          </ListBoxItem>
+                        ))}
+                      </ListBoxSection>
+                    )}
+                  </ListBox>
+                </Popover>
+              </Select>
+              <span className="sb-arc-parts">
+                {arc.parts.length === 0
+                  ? words.t('storyboard.arc.freeHint')
+                  : arc.parts.map(partName).join(' · ')}
+              </span>
+            </div>
           </div>
         </>
       )}

@@ -333,6 +333,7 @@ test('Ctrl+Z changes nothing behind a dialog, and undoes again once it closes', 
 }) => {
   await openCode(page);
   await page.getByRole('button', { name: 'Add a marker here' }).click();
+  await page.getByRole('button', { name: 'Unfold the objects in this scene' }).click();
   const marker = page.locator('[role="option"]').filter({ hasText: 'marker1' });
   await expect(marker).toHaveCount(1);
   await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
@@ -764,8 +765,11 @@ test('Check this frame plays the scene on a hidden stage and lists what it found
 }) => {
   await openCode(page);
   const card = page.getByRole('region', { name: /^Automatic check: frame 1\.1/ });
-  await expect(card.getByText(/^Not checked yet/)).toBeVisible();
+  // Rolled up at first (the owner's ask of 25 Dec): Check this frame stays, and unfolds the card.
+  await expect(card.getByRole('button')).toHaveText([/Check this frame/, 'Unfold']);
+  await expect(page.getByRole('listbox', { name: 'Objects in this scene' })).toHaveCount(0);
   await card.getByRole('button', { name: 'Check this frame' }).click();
+  await expect(card.getByRole('button', { name: 'Check this scene' })).toBeVisible();
   await expect(card.getByRole('listitem').first()).toBeVisible({ timeout: 30_000 });
   await expect(card.getByText(/^Not checked yet/)).toHaveCount(0);
   // The strip shows the check's status for frame 1.1.
