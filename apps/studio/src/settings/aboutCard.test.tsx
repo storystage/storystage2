@@ -1,7 +1,7 @@
 import { backstageId } from '@storystage/story-api';
 import { ThemeRoot } from '@storystage/ui';
 import type { OpenLink } from '@storystage/host';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ShippedCredits } from '../stage/useModelSource.ts';
@@ -116,6 +116,58 @@ describe('AboutCard', () => {
       'Fox by Quaternius, from Poly Pizza (CC BY 4.0), changed for StoryStage',
       'Owl from the StoryStage Cast (CC0)',
     ]);
+  });
+
+  it('credits Alice’s models once for the whole, when StoryStage has them (0096)', () => {
+    const whole = /^The models from Alice 3 are by the Alice Project at Carnegie Mellon University/;
+    expect(within(open()).queryByText(whole)).toBeNull();
+    cleanup();
+    const card = open({ ...CREDITS, alice: true });
+    expect(within(card).getByText(whole).textContent).toBe(
+      'The models from Alice 3 are by the Alice Project at Carnegie Mellon University (alice.org), and are used with permission. StoryStage isn’t part of the Alice Project, or endorsed by it.',
+    );
+    const link = within(card).getByRole('link', { name: 'alice.org' });
+    expect(link.getAttribute('href')).toBe('https://www.alice.org/');
+    expect(link.getAttribute('target')).toBe('_blank');
+  });
+
+  it('says a model is used with permission where it has no open licence to link to', async () => {
+    const id = backstageId('alice/dragon-blue');
+    const line = { id, text: 'Dragon from Alice 3', source: 'https://www.alice.org/' };
+    open({
+      models: [{ section: 'cast', title: 'Cast', lines: [line, ...CREDITS.models[0]!.lines] }],
+      sounds: [],
+      permitted: new Set([id]),
+    });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Credits…' }));
+    const [dragon, fox] = within(dialog()).getAllByRole('listitem');
+    expect(within(dragon!).getByText('Used with permission')).toBeTruthy();
+    // Alice's own site isn't the model's page: the card links to it once.
+    expect(within(dragon!).queryAllByRole('link')).toEqual([]);
+    expect(within(fox!).queryByText('Used with permission')).toBeNull();
+    expect(within(fox!).getAllByRole('link')).toHaveLength(2);
+  });
+
+  it('lists a credit once, however many looks share it', async () => {
+    const line = (id: string, text: string, source: string) => ({
+      id: backstageId(id),
+      text,
+      source,
+    });
+    const lines = [
+      line('poly/dragon-blue', 'Dragon by Pat', 'https://poly.pizza/m/one'),
+      line('poly/dragon-green', 'Dragon by Pat', 'https://poly.pizza/m/one'),
+      // The same words, but another page: another model.
+      line('poly/dragon', 'Dragon by Pat', 'https://poly.pizza/m/two'),
+    ];
+    open({ models: [{ section: 'cast', title: 'Cast', lines }], sounds: [] });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Credits…' }));
+    const cast = within(dialog()).getByRole('list', { name: 'Cast' });
+    expect(
+      within(cast)
+        .getAllByRole('listitem')
+        .map((li) => within(li).getByRole('link').getAttribute('href')),
+    ).toEqual(['https://poly.pizza/m/one', 'https://poly.pizza/m/two']);
   });
 
   it('links a line’s licence and its page, opening outside StoryStage', async () => {
