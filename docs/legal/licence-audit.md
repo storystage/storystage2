@@ -17,7 +17,7 @@ Verdicts:
 
 | Source | Licence (as checked) | What we'd take | Credit line in the manifest | Verdict | Conditions |
 |---|---|---|---|---|---|
-| **Alice's gallery**: 340 Alice models of the 435 in appendix A (the other 95 are Sims 2 art, next row) | Alice 3 EULA, clause 5: the gallery "is contributed by Electronic Arts Inc." and is for personal, non-commercial and academic use only. CMU has not said which models CMU made or on what terms | Animals, storybook characters, props, scenery, a few vehicles; the joint vocabulary (which is not an asset, and is used regardless) | "<model> by <maker>, <year>, from Alice 3, Carnegie Mellon University, changed for StoryStage" (0095) | **Yes, on a verbal agreement** | **24 Dec:** the owner reported that CMU agreed on 17 Dec 2026, verbally, that its models can be included if Alice and CMU are credited. A letter is to follow. They ship before it, on the owner's decision (0096), with the manifest licence `permission` and [the record](permissions/cmu-alice-models.md), which lists what the letter should cover. Weapons, Bamboo's two Sims 2 variants, and models the owner hasn't cleared yet (such as those with logos, or needing a cultural review) stay out |
+| **Alice's gallery**: 340 Alice models of the 435 in appendix A (the other 95 are Sims 2 art, next row) | Alice 3 EULA, clause 5: the gallery "is contributed by Electronic Arts Inc." and is for personal, non-commercial and academic use only. CMU has not said which models CMU made or on what terms | Animals, storybook characters, props, scenery, a few vehicles; the joint vocabulary (which is not an asset, and is used regardless) | "<model> by <maker>, <year>, from Alice 3, Carnegie Mellon University, changed for StoryStage" (0095) | **Yes, on a verbal agreement** | **24 Dec:** the owner reported that CMU agreed on 17 Dec 2026, verbally, that its models can be included if Alice and CMU are credited. A letter is to follow. They ship before it, on the owner's decision (0096), with the manifest licence `permission` and [the record](permissions/cmu-alice-models.md), which lists what the letter should cover. **25 Dec:** the owner decided on the last 18: all ship but the cola bottle, which copies a well-known brand, and for which a plain bottle of water stands in. The six weapons are the owner's exception to the no-weapons rule. The models from living religions and cultures ship as they are, without an outside check. The red biplane's German crosses and Red Rover's logos are painted out. Bamboo's two Sims 2 variants stay out |
 | **The Sims 2 art**: the Alice 3 people; **95 whole gallery models** (all the cars and most household furniture, appliances and house plants, and some trees, aircraft and boats); and two Bamboo variants. 862 of the gallery's 1,772 texture variants in all | Alice 3.0 Art Gallery Licence: use only "without modification" and only with programs written with Alice 3.0 | Nothing | — | **Don't ship** | StoryStage 2 meets neither condition. Only EA's written permission would change this (WP17.7, decision 0008). Alice's own jars mark these variants `SIMS2`; the converter never converts them. Kenney, KayKit, Poly Pizza and the museum scans cover vehicles, furniture and plants instead |
 | **[MakeHuman](https://static.makehumancommunity.org/oldsite/faq/can_i_sell_models_created_with_makehuman.html)** | Exported models are CC0. Some assets inside MakeHuman (community add-ons) are CC-BY | Diverse rigged everyday people (3.5) | "<Name>, made with MakeHuman (CC0)" | **Ship** | The export pipeline (3.5) uses only assets that are themselves CC0, and records which assets each person uses. A CC-BY asset is left out of the shipped set unless it has its own row here (the wizard's robe and hat). The owner reviews the first set for respectful, varied representation. **16 Nov:** headwear (hijab, turban, patka, kippah) and hearing aids, which no pack has, are made by the pipeline itself: our own work, CC0, under the person's credit. The owner reviewed the religious items (17.8) on 16 Nov: all four ship |
 | **[MakeHuman community: Glasses 01](https://static.makehumancommunity.org/assets/assetpacks/glasses01.html)** | CC0, every asset in the pack (`glasses01_cc0.zip`) | Glasses worn by MakeHuman people (3.5) | None needed: the person's own credit, "<Name>, made with MakeHuman (CC0)", stands | **Ship** | Only the plain frames (`GLASSES` in `tools/makehuman-export/src/people.ts`); the costume and tinted ones aren't offered. The pipeline fetches the pack pinned by SHA-256 |
@@ -173,7 +173,7 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 
 | # | Key | Name in Alice | Class | Home section | Variants | Ship? |
 |---|---|---|---|---|---|---|
-| 1 | `Aircraft/Biplane` | Biplane | Transport | props | 5 | Ship, but for PLANE3, held back until the owner decides: First World War German crosses (0096) |
+| 1 | `Aircraft/Biplane` | Biplane | Transport | props | 5 | Ship, with other people’s marks painted out, and its credit (0096) |
 | 2 | `Aircraft/HangGlider` | HangGlider | Transport | props | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 3 | `Aircraft/Helicopter` | Helicopter | Transport | props | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 4 | `Aircraft/HotAirBalloon` | HotAirBalloon | Transport | props | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
@@ -200,7 +200,7 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 25 | `Biped/BlackCat` | BlackCat | Biped | cast | 1 | Ship, with its credit (0096) |
 | 26 | `Biped/Bunny` | Bunny | Biped | cast | 1 | Ship, with its credit (0096) |
 | 27 | `Biped/CheshireCat` | CheshireCat | Biped | cast | 2 | Ship, with its credit (0096) |
-| 28 | `Biped/Curupira` | Curupira | Biped | cast | 1 | Held back until the owner decides: cultural check (0096) |
+| 28 | `Biped/Curupira` | Curupira | Biped | cast | 1 | Ship, with its credit (0096) |
 | 29 | `Biped/Freya` | Freya | Biped | cast | 1 | Ship, with its credit (0096) |
 | 30 | `Biped/Ghost` | Ghost | Biped | cast | 3 | Ship, with its credit (0096) |
 | 31 | `Biped/GoldenMonkey` | GoldenMonkey | Biped | cast | 4 | Ship, with its credit (0096) |
@@ -209,9 +209,9 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 34 | `Biped/Loki` | Loki | Biped | cast | 1 | Ship, with its credit (0096) |
 | 35 | `Biped/MadHatter` | MadHatter | Biped | cast | 1 | Ship, with its credit, the owner’s decision of 24 Dec 2026: its face looks like a photograph of a real person, so the letter should say whose (0096) |
 | 36 | `Biped/Mandril` | Mandril | Biped | cast | 1 | Ship, with its credit (0096) |
-| 37 | `Biped/Mapinguari` | Mapinguari | Biped | cast | 1 | Held back until the owner decides: cultural check (0096) |
+| 37 | `Biped/Mapinguari` | Mapinguari | Biped | cast | 1 | Ship, with its credit (0096) |
 | 38 | `Biped/MarchHare` | MarchHare | Biped | cast | 1 | Ship, with its credit (0096) |
-| 39 | `Biped/MonkeyKing` | MonkeyKing | Biped | cast | 1 | Held back until the owner decides: cultural check (0096) |
+| 39 | `Biped/MonkeyKing` | MonkeyKing | Biped | cast | 1 | Ship, with its credit (0096) |
 | 40 | `Biped/Odin` | Odin | Biped | cast | 1 | Ship, with its credit (0096) |
 | 41 | `Biped/Ogre` | Ogre | Biped | cast | 2 | Ship, with its credit (0096) |
 | 42 | `Biped/Panda` | Panda | Biped | cast | 1 | Ship, with its credit (0096) |
@@ -220,12 +220,12 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 45 | `Biped/PlayingCard` | PlayingCard | Biped | cast | 11 | Ship, with its credit (0096) |
 | 46 | `Biped/PumpkinHead` | PumpkinHead | Biped | cast | 2 | Ship, with its credit (0096) |
 | 47 | `Biped/QueenOfHearts` | QueenOfHearts | Biped | cast | 1 | Ship, with its credit (0096) |
-| 48 | `Biped/Rakshasa` | Rakshasa | Biped | cast | 1 | Held back until the owner decides: cultural check (0096) |
+| 48 | `Biped/Rakshasa` | Rakshasa | Biped | cast | 1 | Ship, with its credit (0096) |
 | 49 | `Biped/Skadi` | Skadi | Biped | cast | 1 | Ship, with its credit (0096) |
 | 50 | `Biped/Skeleton` | Skeleton | Biped | cast | 3 | Ship, with its credit (0096) |
 | 51 | `Biped/SnowMan` | SnowMan | Biped | cast | 1 | Ship, with its credit (0096) |
 | 52 | `Biped/SnowWoman` | SnowWoman | Biped | cast | 1 | Ship, with its credit (0096) |
-| 53 | `Biped/StuffedTiger` | StuffedTiger | Biped | cast | 1 | Held back until the owner decides: Alice’s name on its shirt (0096) |
+| 53 | `Biped/StuffedTiger` | StuffedTiger | Biped | cast | 1 | Ship, with its credit (0096) |
 | 54 | `Biped/Thor` | Thor | Biped | cast | 1 | Ship, with its credit (0096) |
 | 55 | `Biped/Tortoise` | Tortoise | Biped | cast | 1 | Ship, with its credit (0096) |
 | 56 | `Biped/Troll` | Troll | Biped | cast | 1 | Ship, with its credit (0096) |
@@ -275,8 +275,8 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 100 | `Prop/AncientTempleWell` | AncientTempleWell | Prop | props or set | 4 | Ship, with its credit (0096) |
 | 101 | `Prop/Arm` | Arm | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 102 | `Prop/Armoire` | Armoire | Prop | props or set | 23 (23 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 103 | `Prop/Arrow` | Arrow | Prop | props or set | 1 | Never ship: a weapon (the owner's rule of 21 Nov 2026) |
-| 104 | `Prop/Arrows` | Arrows | Prop | props or set | 1 | Never ship: a weapon (the owner's rule of 21 Nov 2026) |
+| 103 | `Prop/Arrow` | Arrow | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 104 | `Prop/Arrows` | Arrows | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 105 | `Prop/Bamboo` | Bamboo | Prop | props or set | 10 (2 Sims 2) | Never ship the Sims 2 variants (THICKET_DARK_GREEN, THICKET_LIGHT_GREEN; WP17.7). Others: Ship, with its credit (0096) |
 | 106 | `Prop/Banana` | Banana | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 107 | `Prop/BananaTree` | BananaTree | Prop | props or set | 1 | Ship, with its credit (0096) |
@@ -293,7 +293,7 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 118 | `Prop/BonsaiTree` | BonsaiTree | Prop | props or set | 2 (2 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 119 | `Prop/Bookcase` | Bookcase | Prop | props or set | 18 (18 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 120 | `Prop/Boulder` | Boulder | Prop | props or set | 15 | Ship, with its credit (0096) |
-| 121 | `Prop/Bow` | Bow | Prop | props or set | 1 | Never ship: a weapon (the owner's rule of 21 Nov 2026) |
+| 121 | `Prop/Bow` | Bow | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 122 | `Prop/BowlingPin` | BowlingPin | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 123 | `Prop/Box` | Box | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 124 | `Prop/Bridge` | Bridge | Prop | props or set | 1 | Ship, with its credit (0096) |
@@ -336,7 +336,7 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 161 | `Prop/CoffeeTable` | CoffeeTable | Prop | props or set | 61 (61 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 162 | `Prop/CoinPile` | CoinPile | Prop | props or set | 3 | Ship, with its credit (0096) |
 | 163 | `Prop/CoinStack` | CoinStack | Prop | props or set | 2 | Ship, with its credit (0096) |
-| 164 | `Prop/ColaBottle` | ColaBottle | Prop | props or set | 1 | Held back until the owner decides: it copies a well-known cola’s lettering and bottle (0096) |
+| 164 | `Prop/ColaBottle` | ColaBottle | Prop | props or set | 1 | Never ship: it copies a well-known cola’s lettering and bottle (0096) |
 | 165 | `Prop/Computer` | Computer | Prop | props or set | 3 (3 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 166 | `Prop/ConiferTree` | ConiferTree | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 167 | `Prop/CoralShelf` | CoralShelf | Prop | props or set | 6 | Ship, with its credit (0096) |
@@ -387,7 +387,7 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 212 | `Prop/HeadOfPumpkin` | HeadOfPumpkin | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 213 | `Prop/Hedge` | Hedge | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 214 | `Prop/HibiscusTree` | HibiscusTree | Prop | props or set | 3 (3 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 215 | `Prop/Hogan` | Hogan | Prop | props or set | 1 | Held back until the owner decides: cultural check (0096) |
+| 215 | `Prop/Hogan` | Hogan | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 216 | `Prop/HookAndBobber` | HookAndBobber | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 217 | `Prop/HotTub` | HotTub | Prop | props or set | 4 (4 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 218 | `Prop/Iceberg` | Iceberg | Prop | props or set | 1 | Ship, with its credit (0096) |
@@ -435,10 +435,10 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 260 | `Prop/Mausoleum` | Mausoleum | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 261 | `Prop/MausoleumPieces` | MausoleumPieces | Prop | props or set | 3 | Ship, with its credit (0096) |
 | 262 | `Prop/Microwave` | Microwave | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 263 | `Prop/Mjolnir` | Mjolnir | Prop | props or set | 1 | Never ship: a weapon (the owner's rule of 21 Nov 2026) |
+| 263 | `Prop/Mjolnir` | Mjolnir | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 264 | `Prop/MoonFace` | MoonFace | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 265 | `Prop/Mushroom` | Mushroom | Prop | props or set | 4 | Ship, with its credit (0096) |
-| 266 | `Prop/NavajoBlanket` | NavajoBlanket | Prop | props or set | 4 | Held back until the owner decides: cultural check (0096) |
+| 266 | `Prop/NavajoBlanket` | NavajoBlanket | Prop | props or set | 4 | Ship, with its credit (0096) |
 | 267 | `Prop/NicholasBust` | NicholasBust | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 268 | `Prop/NordicHouse` | NordicHouse | Prop | props or set | 3 | Ship, with its credit (0096) |
 | 269 | `Prop/NordicOutpost` | NordicOutpost | Prop | props or set | 1 | Ship, with its credit (0096) |
@@ -463,14 +463,14 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 288 | `Prop/PocketWatch` | PocketWatch | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 289 | `Prop/Pond` | Pond | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 290 | `Prop/Potion` | Potion | Prop | props or set | 16 | Ship, with its credit (0096) |
-| 291 | `Prop/PrayerFlags` | PrayerFlags | Prop | props or set | 1 | Held back until the owner decides: cultural check (0096) |
+| 291 | `Prop/PrayerFlags` | PrayerFlags | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 292 | `Prop/PricklyPearCactus` | PricklyPearCactus | Prop | props or set | 5 | Ship, with its credit (0096) |
 | 293 | `Prop/Pumpkin` | Pumpkin | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 294 | `Prop/Quilt` | Quilt | Prop | props or set | 1 | Ship, with its credit (0096) |
-| 295 | `Prop/Quiver` | Quiver | Prop | props or set | 2 | Never ship: a weapon (the owner's rule of 21 Nov 2026) |
+| 295 | `Prop/Quiver` | Quiver | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 296 | `Prop/RailroadTrack` | RailroadTrack | Prop | props or set | 5 | Ship, with its credit (0096) |
 | 297 | `Prop/RattlerCottage` | RattlerCottage | Prop | props or set | 1 | Ship, with its credit (0096) |
-| 298 | `Prop/RedRover` | RedRover | Prop | props or set | 1 | Held back until the owner decides: the Google Lunar X Prize’s and Carnegie Mellon’s logos (0096) |
+| 298 | `Prop/RedRover` | RedRover | Prop | props or set | 1 | Ship, with other people’s marks painted out, and its credit (0096) |
 | 299 | `Prop/Refrigerator` | Refrigerator | Prop | props or set | 14 (14 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 300 | `Prop/RibCage` | RibCage | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 301 | `Prop/RingmasterCoat` | RingmasterCoat | Prop | props or set | 1 | Ship, with its credit (0096) |
@@ -491,8 +491,8 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 316 | `Prop/Shovel` | Shovel | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 317 | `Prop/Shower` | Shower | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 318 | `Prop/ShowerBath` | ShowerBath | Prop | props or set | 7 (7 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 319 | `Prop/Shrine` | Shrine | Prop | props or set | 1 | Held back until the owner decides: cultural check (0096) |
-| 320 | `Prop/ShrineLantern` | ShrineLantern | Prop | props or set | 1 | Held back until the owner decides: cultural check (0096) |
+| 319 | `Prop/Shrine` | Shrine | Prop | props or set | 1 | Ship, with its credit (0096) |
+| 320 | `Prop/ShrineLantern` | ShrineLantern | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 321 | `Prop/Ski` | Ski | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 322 | `Prop/Skull` | Skull | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 323 | `Prop/Sled` | Sled | Prop | props or set | 1 | Ship, with its credit (0096) |
@@ -502,7 +502,7 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 327 | `Prop/SoccerGoal` | SoccerGoal | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 328 | `Prop/Sofa` | Sofa | Prop | props or set | 48 (48 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 329 | `Prop/SpaceStation` | SpaceStation | Prop | props or set | 1 | Ship, with its credit (0096) |
-| 330 | `Prop/Spear` | Spear | Prop | props or set | 1 | Never ship: a weapon (the owner's rule of 21 Nov 2026) |
+| 330 | `Prop/Spear` | Spear | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 331 | `Prop/SpellBook` | SpellBook | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 332 | `Prop/SpiralShell` | SpiralShell | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 333 | `Prop/Staff` | Staff | Prop | props or set | 1 | Ship, with its credit (0096) |
@@ -541,14 +541,14 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 366 | `Prop/Tunnel` | Tunnel | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 367 | `Prop/UpperArm` | UpperArm | Prop | props or set | 2 | Ship, with its credit (0096) |
 | 368 | `Prop/Volleyball` | Volleyball | Prop | props or set | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
-| 369 | `Prop/WackAMole` | WackAMole | Prop | props or set | 1 | Held back until the owner decides: its sign is a toy maker’s trade mark (0096) |
+| 369 | `Prop/WackAMole` | WackAMole | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 370 | `Prop/WackAMoleHammer` | WackAMoleHammer | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 371 | `Prop/WagonBed` | WagonBed | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 372 | `Prop/WagonDesk` | WagonDesk | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 373 | `Prop/WateringHole` | WateringHole | Prop | props or set | 1 | Ship, with its credit (0096) |
 | 374 | `Prop/WaterTank` | WaterTank | Prop | props or set | 8 | Ship, with its credit (0096) |
 | 375 | `Prop/WaterTankPillar` | WaterTankPillar | Prop | props or set | 4 | Ship, with its credit (0096) |
-| 376 | `Prop/WaterTankShrine` | WaterTankShrine | Prop | props or set | 4 | Held back until the owner decides: cultural check (0096) |
+| 376 | `Prop/WaterTankShrine` | WaterTankShrine | Prop | props or set | 4 | Ship, with its credit (0096) |
 | 377 | `Prop/WaterTankTower` | WaterTankTower | Prop | props or set | 4 | Ship, with its credit (0096) |
 | 378 | `Prop/WaterTankWall` | WaterTankWall | Prop | props or set | 8 | Ship, with its credit (0096) |
 | 379 | `Prop/WaterTankWell` | WaterTankWell | Prop | props or set | 8 | Ship, with its credit (0096) |
@@ -596,15 +596,15 @@ Some may be one person under two spellings (Greg and Gregory Mirles, Matt and Ma
 | 421 | `Quadruped/Tiger` | Tiger | Quadruped | cast | 1 | Ship, with its credit (0096) |
 | 422 | `Quadruped/Wolf` | Wolf | Quadruped | cast | 1 | Ship, with its credit (0096) |
 | 423 | `Quadruped/Yak` | Yak | Quadruped | cast | 1 | Ship, with its credit (0096) |
-| 424 | `Quadruped/Yali` | Yali | Quadruped | cast | 2 | Held back until the owner decides: cultural check (0096) |
+| 424 | `Quadruped/Yali` | Yali | Quadruped | cast | 2 | Ship, with its credit (0096) |
 | 425 | `Slitherer/HermitSnail` | HermitSnail | Slitherer | cast | 1 | Ship, with its credit (0096) |
 | 426 | `Slitherer/LongNeckSnail` | LongNeckSnail | Slitherer | cast | 1 | Ship, with its credit (0096) |
-| 427 | `Slitherer/Nagi` | Nagi | Slitherer | cast | 1 | Held back until the owner decides: cultural check (0096) |
+| 427 | `Slitherer/Nagi` | Nagi | Slitherer | cast | 1 | Ship, with its credit (0096) |
 | 428 | `Train/TrainCar` | TrainCar | Transport | props | 4 | Ship, with its credit (0096) |
 | 429 | `Train/TrainCarFlat` | TrainCarFlat | Transport | props | 4 | Ship, with its credit (0096) |
 | 430 | `Train/TrainEngine` | TrainEngine | Transport | props | 4 | Ship, with its credit (0096) |
 | 431 | `Watercraft/FishingBoat` | FishingBoat | Transport | props | 1 | Ship, with its credit (0096) |
-| 432 | `Watercraft/PirateShip` | PirateShip | Transport | props | 1 | Held back until the owner decides: Alice’s emblem on its sails (0096) |
+| 432 | `Watercraft/PirateShip` | PirateShip | Transport | props | 1 | Ship, with its credit (0096) |
 | 433 | `Watercraft/Sailboat` | Sailboat | Transport | props | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
 | 434 | `Watercraft/Submarine` | Submarine | Transport | props | 1 | Ship, with its credit (0096) |
 | 435 | `Watercraft/WoodenBoat` | WoodenBoat | Transport | props | 1 (1 Sims 2) | Never ship: drawn from The Sims 2's art (WP17.7) |
