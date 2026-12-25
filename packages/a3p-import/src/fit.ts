@@ -5,7 +5,8 @@
  * and a block that can't hold what's in it stopped Blocks from opening (the owner's sample worlds,
  * 25 Dec 2026).
  *
- * Blocks with a value still to choose stay as they are: the learner puts one in.
+ * A value left out becomes an empty one, as a new block has, for the learner to choose. Left out,
+ * it had every edit to the film refused, as an edit is made only on a program with no problems.
  */
 import {
   validateProgram,
@@ -28,14 +29,6 @@ const IN_A_STATEMENT: ReadonlySet<string> = new Set([
   'bad_return',
 ]);
 
-/** `checkProgram`'s problems the learner puts right in the block: a value to choose, or its keys. */
-const LEFT_TO_CHOOSE: ReadonlySet<string> = new Set([
-  'missingValue',
-  'noKeysChosen',
-  'noObjectsChosen',
-  'notThisEventsKey',
-]);
-
 /** Where a statement holds others, which are looked at by themselves. */
 const BODIES: ReadonlySet<string> = new Set(['body', 'then', 'else']);
 
@@ -48,6 +41,27 @@ function holds(value: unknown, bad: ReadonlySet<NodeId>): boolean {
   if (Array.isArray(value)) return value.some((x) => holds(x, bad));
   if (isNode(value) && bad.has(value.id)) return true;
   return Object.entries(value).some(([slot, x]) => !BODIES.has(slot) && holds(x, bad));
+}
+
+/** The same tree with an empty value for each one `missing` names, by the call or event it's in. */
+function withEmpty<T>(
+  value: T,
+  missing: ReadonlyMap<string, readonly string[]>,
+  mint: () => NodeId,
+): T {
+  if (typeof value !== 'object' || value === null) return value;
+  if (Array.isArray(value)) return value.map((x: unknown) => withEmpty(x, missing, mint)) as T;
+  const made = Object.fromEntries(
+    Object.entries(value).map(([slot, x]) => [slot, withEmpty(x, missing, mint)]),
+  );
+  const names =
+    'args' in made && typeof made['id'] === 'string' ? missing.get(made['id']) : undefined;
+  if (names)
+    made['args'] = {
+      ...(made['args'] as object),
+      ...Object.fromEntries(names.map((name) => [name, { id: mint(), kind: 'none' }])),
+    };
+  return made as T;
 }
 
 /** One list of blocks inside a statement, and the test they were under, if it can be read. */
@@ -160,7 +174,17 @@ export function fitProgram(
       if (p.node && IN_A_STATEMENT.has(p.code)) bad.add(p.node);
       if (p.node && p.code === 'duplicate_name') sameName.add(p.node);
     }
-    for (const p of checkProgram(fitted)) if (p.node && !LEFT_TO_CHOOSE.has(p.key)) bad.add(p.node);
+    const missing = new Map<string, string[]>();
+    for (const p of checkProgram(fitted)) {
+      if (!p.node) continue;
+      if (p.key === 'missingValue' && p.name)
+        missing.set(p.node, [...(missing.get(p.node) ?? []), p.name]);
+      else bad.add(p.node);
+    }
+    if (missing.size > 0) {
+      fitted = withEmpty(fitted, missing, mint);
+      continue;
+    }
     if (bad.size === 0 && sameName.size === 0) return fitted;
 
     let changed = false;

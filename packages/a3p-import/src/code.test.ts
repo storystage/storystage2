@@ -793,8 +793,9 @@ describe('a move to a marker (spec 19, 5.1)', () => {
     expect(setUp.setup.markers.map((m) => m.id)).toEqual(['sideView']);
     const built = buildProgram(alice, setUp);
     expect(built.program.types[0]!.methods[0]!.body).toMatchObject([
-      { kind: 'call', callee: { name: 'moveAndOrientTo' }, args: {} },
+      { kind: 'call', callee: { name: 'moveAndOrientTo' }, args: { target: { kind: 'none' } } },
     ]);
+    expect(valid(built)).toEqual([]);
     expect(built.gaps).toEqual([
       {
         kind: 'value',

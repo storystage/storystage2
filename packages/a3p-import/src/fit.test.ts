@@ -1,4 +1,10 @@
-import { validateProgram, type NodeId, type Program, type Statement } from '@storystage/ast';
+import {
+  EditSession,
+  validateProgram,
+  type NodeId,
+  type Program,
+  type Statement,
+} from '@storystage/ast';
 import { demoProduction } from '@storystage/production';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
@@ -123,10 +129,25 @@ describe('the last check on an imported program', () => {
     expect(validateProgram(fitted)).toEqual([]);
   });
 
-  it('leaves a block with a value to choose, for the learner to choose it', () => {
-    const { program, fitted, gaps } = fit([say('sayhello')]);
-    expect(checkProgram(program)).toHaveLength(1);
-    expect(fitted).toBe(program);
+  // One value left out had every edit refused: "This block needs text. Fill that in."
+  it('gives a block an empty value where one was left out, so the film can be edited', () => {
+    const inner = say('sayinner');
+    const { program, fitted, body, gaps } = fit([
+      say('sayhello'),
+      { id: id('together'), kind: 'doTogether', body: [inner] },
+    ]);
+    expect(checkProgram(program)).toHaveLength(2);
+    expect(checkProgram(fitted)).toEqual([]);
+    expect(body).toMatchObject([
+      { kind: 'call', args: { text: { kind: 'none' } } },
+      { kind: 'doTogether', body: [{ kind: 'call', args: { text: { kind: 'none' } } }] },
+    ]);
     expect(gaps).toEqual([]);
+    const session = new EditSession(fitted, { check: (p) => checkProgram(p) });
+    const note = { id: id('newnote1'), kind: 'comment', text: 'Hello' } as const;
+    const place = { parent: type.methods[0]!.id, slot: 'body', index: 0 } as const;
+    expect(
+      session.apply([{ kind: 'insert', label: 'note', node: note, ...place }], 'note', 'x'),
+    ).toEqual({ ok: true });
   });
 });
