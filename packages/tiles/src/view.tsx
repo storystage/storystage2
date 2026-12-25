@@ -802,6 +802,29 @@ function lineFor(
   return { top: top - 2, left: box.left - area.left, width: box.width };
 }
 
+/** How far from Learn's drop line a new tile can be let go and still go there: its words' height. */
+const HINT_REACH = 16;
+
+/**
+ * The place Learn's hint marks, when the pointer is beside its line. Its words lie half above the
+ * row, where `placeAt` finds none, and the nearest place can be another: inside a box, when one
+ * ends just above the line (S6, 25 Dec 2026).
+ */
+export function hintedPlaceAt(
+  tree: HTMLElement,
+  hint: DropHint | null,
+  x: number,
+  y: number,
+): StatementPlace | null {
+  const line = hint && lineFor(tree, tree, hint.at);
+  if (!line) return null;
+  const area = tree.getBoundingClientRect();
+  const across = x - area.left - line.left;
+  if (across < 0 || across > line.width) return null;
+  if (Math.abs(y - area.top - line.top) > HINT_REACH) return null;
+  return place(hint.at.parent, hint.at.slot, hint.at.index);
+}
+
 interface Pending {
   readonly node: NodeId;
   readonly x: number;

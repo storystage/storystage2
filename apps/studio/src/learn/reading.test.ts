@@ -29,6 +29,14 @@ describe('what Read aloud reads on the step card', () => {
     ]);
   });
 
+  it('reads "Press Unfold to see it." and the hint when the step’s card is rolled up', () => {
+    expect(cardReading(film, 2, false, { kind: 'rolledUp' })).toEqual([
+      film.steps[2]!.say,
+      'Press Unfold to see it.',
+      film.steps[2]!.notYet,
+    ]);
+  });
+
   it('reads the film’s last words once it’s finished', () => {
     const last = film.steps.length - 1;
     expect(cardReading(film, last, true, { kind: 'done' })).toEqual([
