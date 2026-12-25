@@ -15,6 +15,7 @@
    - **the website and the store listings** say so too, when the release goes out.
 5. **Quizzes, puzzles, collecting games and train rides stay in release 1.1,** as [0098](0098-games-and-rides.md) has them.
 6. **No online multiplayer:** it needs a server, which StoryStage doesn't have.
+7. **4K films stop at 2 and a half minutes in this release,** title and credits included. **Films of up to 15 minutes come in the first update after it** (11.11; the owner's card, the same day), in the Windows app.
 
 ## Why
 
@@ -23,7 +24,8 @@
 
 ## What follows
 
-- **A limit on length, for 4K.** The apps can't save a file over 512 MB, and the film is held in memory while it's made. So the Export window says before it starts if a film is too long for 4K, rather than failing at the end (S2, 11.10).
+- **A limit on length, for 4K.** The apps can't save a file over 512 MB, and the film is held in memory while it's made. At about 23 Mbit/s that's 3 minutes, and S2 took a fifth off, as an encoder can go over its rate. So the Export window says before it starts if a film is too long for 4K, rather than failing at the end (S2, 11.10).
+- **Longer films are written to disk as they're made** (11.11). It's a new way for the app to write files, so S8 reviews it. Fifteen minutes of 4K is about 1.6 to 2.6 GB and takes one to two hours to export. The owner could have held this release for it, by 1 to 2 days, or had 5 minutes at a lower quality, and chose the first update.
 - **The Windows installer waits** for 11.10, 10.13 and the seventh starter.
 - **The StoryStage Player** ([0088](0088-storystage-player.md)) stays for what nothing else plays: interactive films, AR with taps and choices, and trails. Films, projection packages and web page packs open in software that people have.
 - **The web page pack** must hold only what the film needs, with its credits and the licence rule of a film that leaves the school (3.12), no Prompter, no key and nothing sent anywhere. Its design comes first.

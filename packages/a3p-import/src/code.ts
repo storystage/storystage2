@@ -134,12 +134,17 @@ const BY_THE_OTHERS_FRONT: ReadonlySet<string> = new Set([
   ]),
 ]);
 
+/** Alice's event for dragging things while the world runs. */
+const DRAGGING = 'SScene.addDefaultModelManipulation';
+
 export interface BuiltProgram {
   readonly program: Program;
   /** The scene's class and its script method (`Scene.method`, `03-production-format.md`). */
   readonly sceneType: NodeId;
   readonly sceneMethod: NodeId;
   readonly gaps: readonly ImportGap[];
+  /** Whether the viewer could drag things with the mouse, which is one of the gaps. */
+  readonly dragged: boolean;
 }
 
 export interface BuildOptions {
@@ -1027,6 +1032,7 @@ export function buildProgram(
   // ---- Listeners (spec 19, section 6) ----
   where = `${world.sceneName}.initializeEventListeners`;
   const listeners: ListenerDecl[] = [];
+  let dragged = false;
   const init = listProp(scene, 'methods').find(
     (m) => textProp(m, 'name') === 'initializeEventListeners',
   );
@@ -1041,9 +1047,10 @@ export function buildProgram(
     const lambda = nodeProp(required.find((x) => x?.type === 'LambdaExpression') ?? s, 'value');
     // Moving something with the arrow keys has no blocks of its own, in Alice as here.
     if (!event || (!lambda && event.name !== 'moveWithArrowKeys')) {
+      if (member === DRAGGING) dragged = true;
       gap({
         kind: 'event',
-        what: words(added),
+        what: member === DRAGGING ? 'dragging things with the mouse' : words(added),
         why: 'StoryStage has no event like it, so it was left out.',
       });
       continue;
@@ -1150,5 +1157,6 @@ export function buildProgram(
     sceneType: sceneTypeId,
     sceneMethod: sceneMethodId,
     gaps,
+    dragged,
   };
 }
