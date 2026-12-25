@@ -49,6 +49,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import type { FrameId, Production, SceneId } from '@storystage/production';
 import { frameDrawer } from '../storyboard/FramePicture.tsx';
 import { useCheckRun } from '../check/useCheckRun.ts';
+import type { OnPlayed } from '../lengths/sceneLengths.ts';
 import { makeStage, hiddenCanvas, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { decodeForExport } from './decodeSound.ts';
@@ -82,6 +83,8 @@ export interface ScreeningTabProps {
   readonly exportOpen?: boolean;
   onExportOpenChange?(open: boolean): void;
   onPlaceChange(place: Place): void;
+  /** Told each scene as the film is measured or checked, for how long it is now (0097). */
+  onPlayed?: OnPlayed;
   /**
    * False while the tab is out of sight under Learn or Settings: play pauses and the stage stops
    * drawing, without being disposed. Default true.
@@ -248,6 +251,11 @@ export function ScreeningTab(props: ScreeningTabProps) {
     shelf: (id) => models.shelfBytes(id),
   };
 
+  const onPlayed = useRef(props.onPlayed);
+  useEffect(() => {
+    onPlayed.current = props.onPlayed;
+  });
+
   // A controller for each version of the film: measured again after a change, or when the
   // shelf opens, so a shelf sound is timed (spec 17 section 2b).
   useEffect(() => {
@@ -281,6 +289,10 @@ export function ScreeningTab(props: ScreeningTabProps) {
       .then((timeline) => {
         if (!timeline) return;
         setProblem(null);
+        // How long each scene is now. In a film that stopped short, a scene may only seem to end.
+        if (timeline.end.kind === 'ended')
+          for (const scene of timeline.scenes)
+            onPlayed.current?.({ film: playable, scene, blocks: timeline.blocks });
         // The first frame shows at once, not a black picture until Play; Compare starts on it.
         return next.seek(0).then(async () => {
           const first = framesInOrder(playable)[0];
@@ -425,7 +437,13 @@ export function ScreeningTab(props: ScreeningTabProps) {
   // Undo and Redo (07-ux 6.8), for the credits and the retake notes changed here.
   const [undone, setUndone] = useState('');
   const history = useHistory(studio, setUndone, active);
-  const check = useCheckRun({ studio, models, makeStage: make, startWorker });
+  const check = useCheckRun({
+    studio,
+    models,
+    makeStage: make,
+    startWorker,
+    onPlayed: props.onPlayed,
+  });
   const checking = check.running && { done: check.running.done, total: check.running.total };
   const checkFailed = check.failed;
   // Credits (11.8): the learners' own, kept in the film, around the ones the export works out.

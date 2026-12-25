@@ -6,12 +6,9 @@ import {
   Button as AriaButton,
   GridList,
   GridListItem,
-  Group,
-  Input,
   Label,
   ListBox,
   ListBoxItem,
-  NumberField,
   Popover,
   Select,
   SelectValue,
@@ -20,6 +17,7 @@ import {
   type Selection,
 } from 'react-aria-components';
 import { SpokenField } from '../speech/SpokenField.tsx';
+import { FrameLength } from './FrameLength.tsx';
 import { words } from '../strings.ts';
 import { droppedAt } from './droppedAt.ts';
 import { LIMITS, sceneNumber } from './edits.ts';
@@ -27,7 +25,6 @@ import { FrameCanvas } from './FrameCanvas.tsx';
 import type { SketchItem } from './SketchArt.tsx';
 import type { Look } from './sketchSource.tsx';
 import {
-  FRAME_LENGTH,
   SHOTS,
   addFrame,
   deleteFrame,
@@ -35,7 +32,6 @@ import {
   moveFrame,
   sceneFrames,
   setCaption,
-  setLength,
   setShot,
 } from './frames.ts';
 
@@ -202,46 +198,14 @@ export function FramePanel({
                 </ListBox>
               </Popover>
             </Select>
-            <NumberField
-              className="sb-length"
-              value={frame.lengthSeconds}
-              minValue={FRAME_LENGTH.min}
-              maxValue={FRAME_LENGTH.max}
-              step={1}
-              onChange={(seconds) => {
-                if (Number.isNaN(seconds)) return;
-                onChange(
-                  words.t('step.length', { number: numberOf(frame.id), seconds }),
-                  setLength(p, frame.id, seconds),
-                  `length:${frame.id}`,
-                );
-              }}
-              onBlur={onLeave}
-            >
-              <Label className="sb-length-label">{words.t('storyboard.length')}</Label>
-              <Group className="sb-length-group">
-                <AriaButton
-                  slot="decrement"
-                  className="ss-button"
-                  data-variant="secondary"
-                  aria-label={words.t('storyboard.length.less')}
-                >
-                  <Icon name="remove" />
-                </AriaButton>
-                <Input className="sb-length-input" />
-                <span className="sb-length-unit" aria-hidden="true">
-                  s
-                </span>
-                <AriaButton
-                  slot="increment"
-                  className="ss-button"
-                  data-variant="secondary"
-                  aria-label={words.t('storyboard.length.more')}
-                >
-                  <Icon name="add" />
-                </AriaButton>
-              </Group>
-            </NumberField>
+            <FrameLength
+              production={p}
+              frame={frame}
+              number={numberOf(frame.id)}
+              label={words.t('storyboard.length')}
+              onChange={onChange}
+              onLeave={onLeave}
+            />
           </div>
         )}
       </div>

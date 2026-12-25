@@ -11,6 +11,7 @@ import {
   type Production,
   type SceneId,
 } from '@storystage/production';
+import { FRAME_SECONDS } from '@storystage/check';
 import type { ShotType } from '@storystage/story-api';
 import { sceneFrames } from '@storystage/staging';
 import { LIMITS } from './edits.ts';
@@ -19,7 +20,7 @@ import { LIMITS } from './edits.ts';
 export { sceneFrames };
 
 /** A frame's planned length, in whole seconds (`07-ux.md` section 6.5). */
-export const FRAME_LENGTH = { min: 1, max: 30, start: 3 } as const;
+export const FRAME_LENGTH = { ...FRAME_SECONDS, start: 3 } as const;
 
 /** The six shots, in the Shot menu's order: the three most used first (Direction A). */
 export const SHOTS = [

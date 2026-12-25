@@ -206,7 +206,11 @@ describe('the Production stage’s Code editor (7.2, 07-ux 7.3)', () => {
     });
     const menu = await screen.findByRole('menu');
     await user.click(within(menu).getByRole('menuitem', { name: /Other words/ }));
-    const field = await screen.findByRole('textbox');
+    // Not the stepper for the frame's length, which is there all along.
+    const field = await waitFor(() => {
+      const [found] = screen.getAllByRole('textbox').filter((t) => !t.closest('.pr-scene-length'));
+      return found ?? expect.fail('no field for the value yet');
+    });
     await user.type(field, 'Hello there{Enter}');
     await waitFor(() => expect(answer).toMatchObject({ kind: 'text', value: 'Hello there' }));
   });
