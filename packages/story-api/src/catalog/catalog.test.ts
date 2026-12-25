@@ -3,6 +3,7 @@ import palette from '../alice/palette.json';
 import {
   API_CLASSES,
   catalogText,
+  isBuilt,
   checkCall,
   classChain,
   classOfType,
@@ -308,6 +309,16 @@ describe('classes', () => {
     const biped = entriesOf('Biped').map((e) => e.name);
     expect(biped).toEqual(expect.arrayContaining(['walkTo', 'getJoint', 'say', 'move', 'delay']));
     expect(entriesOf('Prop').map((e) => e.name)).not.toContain('walkTo');
+    // Every animal gets about and comes and goes (the owner, 25 Dec 2026), with no `way`.
+    for (const cls of ['Quadruped', 'Flyer', 'Swimmer', 'Slitherer'] as const)
+      for (const name of ['walkTo', 'runTo', 'enterFrom', 'exitTo'])
+        expect(findEntry(cls, name), `${cls}.${name}`).toMatchObject({
+          on: cls,
+          details: [],
+          runs: findEntry('Biped', name)!.runs,
+        });
+    expect(findEntry('Quadruped', 'sitOn')).toBeUndefined();
+    expect(findEntry('Transport', 'walkTo')).toBeUndefined();
     expect(findEntry('Flyer', 'spreadWings')).toBeDefined();
     expect(findEntry('Biped', 'spreadWings')).toBeUndefined();
   });
@@ -335,6 +346,9 @@ describe('fits', () => {
     ['WholeNumber', 'Number', true],
     ['Number', 'WholeNumber', false],
     ['Color', 'Paint', true],
+    ['ModelPaint', 'Paint', true],
+    ['ModelPaint', 'Color', false],
+    ['Paint', 'ModelPaint', false],
     ['Text', 'Paint', true],
     ['Text', 'Audio', true],
     ['Text', 'SceneId', true],
@@ -480,6 +494,12 @@ describe('catalogText', () => {
     expect(text).toContain('func isCollidingWith(other: Thing) -> Boolean');
     expect(text).toContain('class Biped extends JointedModel');
     expect(text).toContain('MoveDirection: left, right, up, down, forward, backward');
+  });
+
+  it('leaves out the questions to the audience, which nothing runs yet (25 Dec 2026)', () => {
+    expect(text).not.toMatch(/FromUser/);
+    // Everything else is there.
+    for (const e of ENTRIES.filter(isBuilt)) expect(text, e.name).toContain(` ${e.name}(`);
   });
 
   it('lists each event’s settings, typed, with its own keys (27 Nov 2026)', () => {

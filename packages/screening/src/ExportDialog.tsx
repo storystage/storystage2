@@ -1,6 +1,6 @@
-import { bylineFor, estimateBytes, type Resolution } from '@storystage/export';
+import { estimateBytes, offeredByline, type Resolution } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
-import type { Production } from '@storystage/production';
+import { plannedLength, type Production } from '@storystage/production';
 import { Button, Dialog, NeutralNote, Segmented, TextField, Toggle } from '@storystage/ui';
 import { useState, type ReactNode } from 'react';
 import type { FilmFlag } from './CheckPanel.tsx';
@@ -69,6 +69,17 @@ function timeLeft(seconds: number): string {
   return words.plural('export.minutesLeft', Math.round(seconds / 60));
 }
 
+/** "1 second", "3 seconds", "2 min" or "1 min 20 s". */
+function planned(length: number): string {
+  const whole = Math.round(length / 1_000_000);
+  if (whole < 60) return words.plural('export.planned', whole);
+  const minutes = Math.floor(whole / 60);
+  const seconds = whole % 60;
+  return seconds === 0
+    ? words.t('export.plannedMinutes', { minutes })
+    : words.t('export.plannedMinutesSeconds', { minutes, seconds });
+}
+
 /**
  * Export film (WP11.3, spec 08 section 4; Direction A screen 09): the choices, the reasons it can't
  * go, the size, then the three steps with the time left. **Keep working** closes the dialog while
@@ -77,14 +88,17 @@ function timeLeft(seconds: number): string {
 export function ExportDialog(props: ExportDialogProps) {
   const { production: p, timeline, job } = props;
   const [titleCard, setTitleCard] = useState(true);
-  const [byline, setByline] = useState(() =>
-    bylineFor(p.manifest.ownCredits?.above[0]?.names ?? []),
-  );
+  // The byline follows the names in the Credits section until the learner types one of their own.
+  const [typed, setByline] = useState<string | null>(null);
+  const byline = typed ?? offeredByline(p);
   const [captionsOnPicture, setCaptions] = useState(true);
   const [resolution, setResolution] = useState<Resolution>('720p');
   const running = job.kind === 'running';
   const order = p.manifest.runningOrder.map((r) => r.scene);
   const waiting = (timeline?.scenes ?? []).filter((s) => s.waits);
+  // The scene still playing when the film reached its limit, by its place in the running order.
+  const last = timeline?.end.kind === 'cap' ? timeline.scenes.at(-1) : undefined;
+  const cutAt = last ? order.indexOf(last.scene) : -1;
   const seconds = (timeline?.length ?? 0) / 1_000_000 + (titleCard ? 4 : 0);
   const canStart = timeline !== null && props.refusals.length === 0 && !running;
   const steps = timeline?.lines.some((l) => l.kind === 'caption') ? VOICED_STEPS : STEPS;
@@ -143,11 +157,24 @@ export function ExportDialog(props: ExportDialogProps) {
             )}
           </NeutralNote>
         )}
-        {[...new Set(waiting.map((s) => s.scene))].map((scene) => (
-          <NeutralNote key={scene}>
-            {words.t('export.waits', { n: order.indexOf(scene) + 1 })}
+        {[...new Set(waiting.map((s) => s.scene))].map((scene) => {
+          const n = order.indexOf(scene) + 1;
+          const plan = plannedLength(p, scene);
+          return (
+            <NeutralNote key={scene}>
+              {plan === null
+                ? words.t('export.waitsUnplanned', { n })
+                : words.t('export.waits', { n, time: planned(plan) })}
+            </NeutralNote>
+          );
+        })}
+        {cutAt >= 0 && (
+          <NeutralNote>
+            {words.t(cutAt < order.length - 1 ? 'export.tooLongMissing' : 'export.tooLong', {
+              n: cutAt + 1,
+            })}
           </NeutralNote>
-        ))}
+        )}
 
         <Toggle isSelected={titleCard} onChange={setTitleCard} isDisabled={running}>
           {words.t('export.titleCard')}

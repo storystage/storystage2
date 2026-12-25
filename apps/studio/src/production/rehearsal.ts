@@ -15,9 +15,10 @@ import {
   type RuntimeWorker,
   type ShelfLength,
 } from '@storystage/playback';
-import type { Production, SceneId } from '@storystage/production';
+import { waitsForViewer, type Production, type SceneId } from '@storystage/production';
 import type { LiveSounds } from '@storystage/sound';
 import type { Stage } from '@storystage/stage';
+import type { PlayedScene } from '../lengths/sceneLengths.ts';
 import { speakLines } from '../speech/speakLines.ts';
 import { TimingRecorder, type RunTiming } from './runTiming.ts';
 
@@ -54,6 +55,12 @@ export interface RehearsalState {
    * was whole, so it can still be read once Stop has put the set-up back.
    */
   readonly timing: RunTiming | null;
+  /**
+   * The timing's `played`, once the picture is at the end of the scene's own blocks: for "now 7 s"
+   * (0097). The driver runs ahead of the picture, and a click before then can take it back. It's
+   * there before a scene that waits for the viewer is stopped; gone after Stop.
+   */
+  readonly played: PlayedScene | null;
 }
 
 /** A line on the stage now: said, or thought (shown so it doesn't read as speech). */
@@ -80,6 +87,7 @@ export const IDLE: RehearsalState = {
   reachedEnd: false,
   speech: [],
   timing: null,
+  played: null,
 };
 
 export interface RehearsalOptions {
@@ -214,6 +222,7 @@ export class Rehearsal {
       if (run !== this.run) return;
       this.clock.setTime(at);
       this.hear();
+      this.pastOwn();
       // Play may have ended first (the block never ran, or an error): its last picture stays.
       this.set(
         playback.ended() ? { notReached: !reached } : { status: 'paused', notReached: !reached },
@@ -255,7 +264,9 @@ export class Rehearsal {
     const run = this.run;
     try {
       await this.playback.frame(this.clock.time());
-      if (run === this.run) this.hear();
+      if (run !== this.run) return;
+      this.hear();
+      this.pastOwn();
     } finally {
       if (run === this.run) this.busy = false;
     }
@@ -334,7 +345,11 @@ export class Rehearsal {
       trace: true,
     });
     this.playback = playback;
-    const timing = new TimingRecorder(scene, speakLines(production));
+    const timing = new TimingRecorder(
+      scene,
+      speakLines(production),
+      waitsForViewer(production.program, production, scene),
+    );
     this.recorder = timing;
     playback.on((event) => {
       if (run !== this.run) return;
@@ -409,6 +424,14 @@ export class Rehearsal {
       this.set({ speech });
   }
 
+  /** Once the picture is at the end of the scene's own blocks, or the run has `ended`. */
+  private pastOwn(ended = false): void {
+    const played = this.recorder?.timing.played;
+    if (!played || this.current.played) return;
+    if (ended || this.clock.time() >= played.scene.own)
+      this.set({ played: { film: this.options.production, ...played } });
+  }
+
   /** Ends the run that's going, without touching the stage. */
   private end(): void {
     this.options.speaker?.stop();
@@ -471,6 +494,7 @@ export class Rehearsal {
         this.set({ missing: event.missing });
         break;
       case 'ended':
+        if (!event.stopped) this.pastOwn(true);
         this.clock.pause();
         this.sounds?.end();
         this.set({

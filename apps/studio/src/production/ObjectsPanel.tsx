@@ -2,7 +2,7 @@
  * Objects in this scene (`07-ux.md` section 7.2): the scene's set-up as a list beside the view,
  * its keyboard path, as the sketches are on a frame: its objects, then its markers. Choosing one
  * shows its fields: x, y and z in metres, its turn in turns (Alice's unit) and, for an object, its
- * size. A light has no size: it has its own values (`LightPanel`) and, for a spotlight, a tilt. Typing in a field moves it on the stage, as one undo step for each run of typing ("Move
+ * size and its colour, its model's own until one is chosen. A light has no size: it has its own values (`LightPanel`) and, for a spotlight, a tilt. Typing in a field moves it on the stage, as one undo step for each run of typing ("Move
  * penguin"). The choice is the scene view's too: clicking an object or a marker on the stage
  * chooses it here, and choosing it here gives it the stage's outline and handles. From the
  * keyboard, Enter (or Space) picks the focused one up: the arrow keys, Page Up and Page Down,
@@ -17,7 +17,7 @@ import { ListBox, ListBoxItem, type Key } from 'react-aria-components';
 import { words } from '../strings.ts';
 import type { Studio } from '../studio.ts';
 import type { NodeId } from '@storystage/ast';
-import { removeObject, type SceneRefusal } from '@storystage/production';
+import { removeObject, withObject, type SceneRefusal } from '@storystage/production';
 import { Button, NeutralNote } from '@storystage/ui';
 import {
   FIELD_LIMITS,
@@ -30,6 +30,7 @@ import {
   type SetupField,
 } from './setup.ts';
 import { refusalWords } from './refusals.ts';
+import { ColourSelect, isNamedColour, namedColours, type ColourChoice } from './ColourSelect.tsx';
 import { LightPanel } from './LightPanel.tsx';
 import { darkLights, isLight } from './lights.ts';
 import { NumberBox } from './NumberBox.tsx';
@@ -57,6 +58,18 @@ const STEP_WORD: Record<
   size: 'production.objects.sizeStep',
 };
 
+/** The first colour on an object's list: its model's own, with no paint in the film. */
+const OWN_COLOURS = 'own';
+
+/** What an object can be painted: back to its own, any other colour it has now, then the list. */
+const paintsFor = (now: string | undefined): readonly ColourChoice[] => [
+  { id: OWN_COLOURS, name: words.t('production.objects.ownColours'), swatch: false },
+  ...(now === undefined || isNamedColour(now)
+    ? []
+    : [{ id: now, name: words.t('production.light.otherColour') }]),
+  ...namedColours(),
+];
+
 /** A marker's key in the list and in `chosen`: object names can't hold a colon. */
 export const MARKER_KEY = 'marker:';
 
@@ -79,6 +92,8 @@ export function ObjectsPanel({
   onAnnounce = () => {},
   poseJoints = () => [],
   lightOf = () => null,
+  takesPaint = () => true,
+  isPerson = () => false,
   poseStage = null,
   poseShown = 0,
 }: {
@@ -91,6 +106,10 @@ export function ObjectsPanel({
   poseJoints?: (object: SceneObjectSetup) => readonly PoseJoint[];
   /** A light's own values in Backstage (spec 21 section 5), or null until it opens. */
   lightOf?: (object: SceneObjectSetup) => LightLook | null;
+  /** False for a model that paint barely shows on: one that glows, such as the sun. */
+  takesPaint?: (object: SceneObjectSetup) => boolean;
+  /** A person, whose paint colours their skin and hair too: the panel says so (D). */
+  isPerson?: (object: SceneObjectSetup) => boolean;
   /** Says a pick-up and a put-down to a screen reader. */
   onAnnounce?: (words: string) => void;
   /** What's chosen, here or on the stage: an object's name, or `marker:` and a marker's id. */
@@ -132,6 +151,15 @@ export function ObjectsPanel({
   const [lifted, setLifted] = useState<string | null>(null);
   const lifts = useRef(0);
   const camera = setup?.camera.transform ?? null;
+
+  /** An object that can be painted, or that has a paint to take off. */
+  const paintable = (o: SceneObjectSetup) =>
+    !isLight(o) && (o.paint !== undefined || takesPaint(o));
+  const paint = (o: SceneObjectSetup, id: string) => {
+    const next = withObject(p, scene, o.id, { paint: id === OWN_COLOURS ? null : id });
+    if (!('code' in next))
+      studio.commit(words.t('production.light.colourStep', { name: o.id }), next);
+  };
 
   /** The production with an entry given a new transform. */
   const placed = (e: Entry, transform: Transform) =>
@@ -291,6 +319,21 @@ export function ObjectsPanel({
               onDone={() => studio.seal()}
             />
           ))}
+          {entry.object && paintable(entry.object) && (
+            <ColourSelect
+              key={`${entry.key}-colour`}
+              label={words.t('production.light.colour')}
+              colours={paintsFor(entry.object.paint)}
+              chosen={entry.object.paint ?? OWN_COLOURS}
+              hint={
+                isPerson(entry.object)
+                  ? words.t('production.objects.colourPerson', { name: entry.name })
+                  : undefined
+              }
+              isDisabled={readOnly}
+              onChoose={(id) => entry.object && paint(entry.object, id)}
+            />
+          )}
           {!readOnly && (
             <Button
               variant="quiet"

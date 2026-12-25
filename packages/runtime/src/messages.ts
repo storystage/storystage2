@@ -26,7 +26,7 @@ import type {
 } from '@storystage/story-api';
 
 /** Bumped on any change that an older main thread or worker couldn't read. */
-export const RUNTIME_PROTOCOL = 3;
+export const RUNTIME_PROTOCOL = 4;
 
 export type RunMode =
   /**
@@ -112,8 +112,12 @@ export type FromRuntime =
       readonly blocks: readonly { readonly node: NodeId; readonly at: Micros }[];
     }
   | { readonly type: 'error'; readonly error: RuntimeError }
-  /** The entry method has finished. Event handlers can still run until `stop`. */
-  | { readonly type: 'finished'; readonly at: Micros }
+  /**
+   * The entry method has finished. Event handlers can still run until `stop`. `at` is the end of
+   * the step it finished in, which the scene's ending goes by; `done` is the exact moment, for how
+   * long the scene is (0097), so that doesn't depend on the picture rate.
+   */
+  | { readonly type: 'finished'; readonly at: Micros; readonly done: Micros }
   | { readonly type: 'stopped' }
   /**
    * `goToScene`, `crossfade` or `fadeToBlack` ran: every strand has stopped, after the commands
@@ -148,6 +152,7 @@ export const RUNTIME_ERROR_CODES = [
   'stage',
   'bad_value',
   'protocol',
+  'not_built',
   'internal',
 ] as const;
 export type RuntimeErrorCode = (typeof RUNTIME_ERROR_CODES)[number];

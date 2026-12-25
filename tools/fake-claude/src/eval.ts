@@ -14,6 +14,7 @@ import { SHOT_TYPES, STORY_CLASSES, type ShotType, type StoryClass } from '@stor
 /** How a check is graded: `code` reads the production and the tool calls, `reply` reads the words. */
 export const CHECK_TYPES = {
   has_object: 'code',
+  has_model: 'code',
   object_count: 'code',
   facing: 'code',
   near: 'code',
@@ -126,6 +127,8 @@ export interface EvalProcedure {
 
 export interface EvalProduction {
   readonly title: string;
+  /** Linear unless it says so, as a new film is (decision 0097): a click or a key needs interactive. */
+  readonly filmKind?: 'linear' | 'interactive';
   readonly backdrop: string;
   readonly objects: readonly {
     readonly name: string;
@@ -200,6 +203,13 @@ export function checkEvalSet(
         !production.procedures?.some((m) => m.name === check.procedure)
       )
         problems.push(`${where}: ${row.start} has no procedure ${String(check.procedure)}.`);
+      if (check.type === 'has_model') {
+        try {
+          new RegExp(String(check.match));
+        } catch {
+          problems.push(`${where}: has_model's match isn't a pattern.`);
+        }
+      }
       if (check.type === 'control' && !CONTROL_KINDS.includes(check.kind as never))
         problems.push(`${where}: no control block ${String(check.kind)}.`);
       if (check.type === 'event_listener')

@@ -509,6 +509,13 @@ describe("a flyer's wings", () => {
     const q = wings!.folded.get(left);
     expect(q).toBeDefined();
     expect((2 * Math.acos(Math.min(Math.abs(q!.w), 1))) / (2 * Math.PI)).toBeCloseTo(122 / 360, 2);
+    // To fly they come down to a spread, 30°: beating from where they rest, they'd meet above it.
+    const f = wings!.flying!.get(left)!;
+    expect((2 * Math.acos(Math.min(Math.abs(f.w), 1))) / (2 * Math.PI)).toBeCloseTo(20 / 360, 2);
+    expect(Math.sign(f.z * f.w)).toBe(Math.sign(q!.z * q!.w));
+    // A four-legged animal's are found too (Alice's dragons); a fish's fins aren't wings.
+    expect((await library.place(bob, flyer, 'Quadruped')).shape.wings?.flying?.size).toBe(1);
+    expect((await library.place(objectId('cod'), flyer, 'Swimmer')).shape.wings).toBeUndefined();
   });
 
   it("find a wing's mesh by its bone's place in the skin, child before parent (GobKit's duck)", async () => {
@@ -539,6 +546,28 @@ describe("a flyer's wings", () => {
     expect(q).toBeDefined();
     expect((2 * Math.acos(Math.min(Math.abs(q!.w), 1))) / (2 * Math.PI)).toBeCloseTo(1 / 12, 3);
     expect(wings?.spread.has(right)).toBe(false);
+  });
+});
+
+describe('two-sided surfaces', () => {
+  it('are lit on the back as facing back, but not a see-through one', async () => {
+    const lit = async (options: Parameters<typeof tinySkeletonUrl>[1]) => {
+      const panel = tinySkeletonUrl([{ name: 'hips' }, { name: 'head', parent: 'hips' }], options);
+      const stage = new BabylonStage(headlessEngine(), {
+        models: { find: () => ({ url: panel, joints: [head] }) },
+      });
+      await stage.load({ ...setup, objects: [place(ann, 0)] });
+      expect(stage.missing()).toEqual([]);
+      const material = (stage as unknown as { scene: Scene }).scene
+        .getTransformNodeByName(ann)!
+        .getChildMeshes()
+        .find((m) => m.name === 'Body')!.material as StandardMaterial;
+      return [!material.backFaceCulling, material.twoSidedLighting];
+    };
+    expect(await lit({})).toEqual([false, false]);
+    expect(await lit({ twoSided: true })).toEqual([true, true]);
+    expect(await lit({ twoSided: true, cutOut: true })).toEqual([true, true]);
+    expect(await lit({ twoSided: true, seeThrough: true })).toEqual([true, false]);
   });
 });
 
@@ -659,6 +688,21 @@ describe('opacity and paint', () => {
     expect(colour().r).toBeCloseTo(0.2, 5);
     stage.seek(0);
     expect(colour().b).toBeCloseTo(SHOWN_BLUE, 5);
+  });
+
+  it('blend from a paint back to their own colours', async () => {
+    const { stage, body } = await loaded();
+    const blue = () => (body(ann).material as StandardMaterial).diffuseColor.b;
+    stage.schedule([
+      cmd(0, 0, { object: ann, kind: 'paint', paint: 'red' }),
+      cmd(1, 1, { object: ann, kind: 'paint', paint: null }),
+    ]);
+    stage.seek(micros(1));
+    expect(blue()).toBeCloseTo(0, 5);
+    stage.seek(micros(1.5));
+    expect(blue()).toBeCloseTo(SHOWN_BLUE / 2, 5);
+    stage.seek(micros(2));
+    expect(blue()).toBeCloseTo(SHOWN_BLUE, 5);
   });
 
   it("take the set-up's paint off, back to the model's own colours", async () => {

@@ -24,12 +24,14 @@ A short sequence, run alongside any of the other seven, in which learners find o
    - **CC0:** anyone may use it, no credit needed (but giving credit is still kind);
    - **CC BY:** anyone may use it, and must say who made it;
    - **not sure:** we don't know, so we keep it in class and don't share the film outside school.
+
+   Some models are **used with permission** instead: the makers said yes to StoryStage, not to everyone. The models from Alice 3, by Carnegie Mellon University, are like this. A film can use them, and its credits name them.
 3. Pairs find one model or sound of each kind they can, and write who made it. (Some of the shelf's music is CC BY: its maker must be named.)
 
 ## Lesson 2: the credits
 
-1. Export the film and look at the credits StoryStage generated: the CC BY models and sounds are named automatically.
-2. Add the learners' own credits: who wrote, directed, coded (first names or initials, as the school allows).
+1. In the Screening room, open **Credits** and look at the ones StoryStage made: the CC BY models and sounds are named automatically.
+2. Add the learners' own credits above or below them: who wrote, directed, coded (first names or initials, as the school allows).
 3. Discuss: what if someone used your film without saying you made it? Why does a credit matter to the people who made the models?
 4. If imports are allowed in the class (`backstage.import`), show how the import asks for the licence, and why "not sure" stops a film being shared outside school. Importing a sound asks the same: "A film with this sound can be shown in school, but not shared outside it." Ask: why can't we use a song we streamed?
 

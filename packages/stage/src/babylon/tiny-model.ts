@@ -94,6 +94,8 @@ export function tinySkeletonUrl(
     extensions,
     emissive,
     cutOut = false,
+    twoSided = false,
+    seeThrough = false,
   }: {
     clips?: readonly TinyClip[];
     /**
@@ -105,6 +107,13 @@ export function tinySkeletonUrl(
     emissive?: readonly [number, number, number];
     /** Whether the surface is a cut-out, glTF's `alphaMode: 'MASK'`. */
     cutOut?: boolean;
+    /**
+     * Whether it's drawn from both sides, glTF's `doubleSided`. It then has normals of its own, all
+     * +Z: without any, the shader works one out from the side that's seen.
+     */
+    twoSided?: boolean;
+    /** Whether it's blended over what's behind it, glTF's `alphaMode: 'BLEND'`. */
+    seeThrough?: boolean;
   } = {},
 ): string {
   const bones = skeleton.map((b) => b.name);
@@ -119,6 +128,9 @@ export function tinySkeletonUrl(
     ...clips.map(
       (c) => new Uint8Array(new Float32Array([0, 0, 0, 1, ...quaternion(c.axis, c.turns)]).buffer),
     ),
+    ...(twoSided
+      ? [new Uint8Array(new Float32Array(Array(VERTICES).fill([0, 0, 1]).flat()).buffer)]
+      : []),
   ];
   const views: object[] = [];
   let length = 0;
@@ -150,7 +162,16 @@ export function tinySkeletonUrl(
     meshes: [
       {
         primitives: [
-          { attributes: { POSITION: 0, JOINTS_0: 2, WEIGHTS_0: 3 }, indices: 1, material: 0 },
+          {
+            attributes: {
+              POSITION: 0,
+              JOINTS_0: 2,
+              WEIGHTS_0: 3,
+              ...(twoSided ? { NORMAL: 6 + clips.length } : {}),
+            },
+            indices: 1,
+            material: 0,
+          },
         ],
       },
     ],
@@ -158,7 +179,8 @@ export function tinySkeletonUrl(
       {
         pbrMetallicRoughness: { baseColorFactor: [0.2, 0.4, 0.6, 1] },
         ...(emissive ? { emissiveFactor: [...emissive] } : {}),
-        ...(cutOut ? { alphaMode: 'MASK' } : {}),
+        ...(cutOut ? { alphaMode: 'MASK' } : seeThrough ? { alphaMode: 'BLEND' } : {}),
+        ...(twoSided ? { doubleSided: true } : {}),
       },
     ],
     skins: [
@@ -184,6 +206,16 @@ export function tinySkeletonUrl(
       { bufferView: 4, componentType: FLOAT, count: bones.length, type: 'MAT4' },
       { bufferView: 5, componentType: FLOAT, count: 2, type: 'SCALAR', min: [0], max: [1] },
       ...clips.map((_, i) => ({ bufferView: 6 + i, componentType: FLOAT, count: 2, type: 'VEC4' })),
+      ...(twoSided
+        ? [
+            {
+              bufferView: 6 + clips.length,
+              componentType: FLOAT,
+              count: VERTICES,
+              type: 'VEC3',
+            },
+          ]
+        : []),
     ],
     ...(clips.length
       ? {
@@ -309,6 +341,9 @@ const qrotate = (q: Q, [x, y, z]: readonly number[]): [number, number, number] =
  * -Z, and marks it as a VRM 0.x avatar, as they do. `twisted` gives every bone its own odd axes, as real rigs have,
  * without moving any of them: a pose should look the same either way. `eyes` gives it eye bones.
  * `byTable` gives its nodes names that say nothing, and a VRM bone table that says which is which.
+ * `rooted` has its hips and spine side by side under a root, as Alice 3's skeletons do,
+ * with a skirt there too, as its Alice has; the root is one of the skin's joints (`'joint'`) or not
+ * (`'plain'`), as each of Alice's models has it. Its picture is then held by the spine.
  */
 export function tinyHumanUrl({
   facing = 'front',
@@ -316,12 +351,16 @@ export function tinyHumanUrl({
   arms = 'T',
   eyes = false,
   byTable = false,
+  rooted,
+  clips = [],
 }: {
   facing?: 'front' | 'back';
   twisted?: boolean;
   arms?: 'T' | 'A';
   eyes?: boolean;
   byTable?: boolean;
+  rooted?: 'joint' | 'plain';
+  clips?: readonly TinyClip[];
 } = {}): string {
   const flip = facing === 'back' ? -1 : 1;
   // Resting in an A-pose, as MakeHuman's people do: each arm hangs 45 degrees from the shoulder.
@@ -332,7 +371,17 @@ export function tinyHumanUrl({
     return [Math.sign(x) * (0.2 + out * k), 1.45 - out * k];
   };
   const world = new Map<string, { at: [number, number, number]; turn: Q }>();
-  const bones: TinyBone[] = [...HUMAN, ...(eyes ? EYES : [])].map(
+  const human: typeof HUMAN = rooted
+    ? [
+        ['root', undefined, 0, 0.9, 0.05],
+        ['skirt', 'root', 0, 0.8, 0],
+        ...HUMAN.map(([name, parent, ...at]) => {
+          const above = name === 'hips' || name === 'spine' ? 'root' : parent;
+          return [name, above, ...at] as const;
+        }),
+      ]
+    : HUMAN;
+  const bones: TinyBone[] = [...human, ...(eyes ? EYES : [])].map(
     ([name, parent, x0, y0, z], i) => {
       const [x, y] = hang(name, x0, y0);
       const angle = twisted ? 0.7 + i * 0.37 : 0;
@@ -374,10 +423,14 @@ export function tinyHumanUrl({
     return tinySkeletonUrl(nodes, { extensions });
   }
   // Facing -Z is what a VRM 0.x avatar does, so it says it is one.
-  return tinySkeletonUrl(
-    bones,
-    facing === 'back' ? { extensions: { VRM: { specVersion: '0.0' } } } : {},
-  );
+  const joints = bones
+    .map((b) => b.name)
+    .filter((name) => name !== 'spine' && (name !== 'root' || rooted === 'joint'));
+  return tinySkeletonUrl(bones, {
+    ...(facing === 'back' ? { extensions: { VRM: { specVersion: '0.0' } } } : {}),
+    ...(rooted ? { joints: ['spine', ...joints] } : {}),
+    clips,
+  });
 }
 
 /** A glTF file of one textured mesh, the picture embedded, as a `data:` address. */

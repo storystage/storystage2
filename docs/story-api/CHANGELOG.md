@@ -2,6 +2,25 @@
 
 Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
+## 0.19.0
+
+25 December 2026. Sixteen blocks added, four for each class of animal, so a minor version. The owner's choice of 25 December.
+
+- `walkTo(target)`, `runTo(target)`, `enterFrom(edge)` and `exitTo(edge)` are now on `Quadruped`, `Flyer`, `Swimmer` and `Slitherer`, as they are on `Biped`. A dog can walk to its bowl, and a fish can swim into the picture.
+- They mean what they mean for a `Biped`, and the stage's `walk` and `enter` commands run them. An animal moves with its own walk where it has one, or with steps worked out from its joints. A flyer without legs flies, and so does any animal with wings that starts well above the ground. A swimmer swims, and a model with nothing to move glides.
+- Animals have no `way`: sneaking, crawling and the others need a person's body.
+- In blocks, a flyer's read "go to" and "go fast to", as some walk and some fly; a swimmer's "swim to" and "swim fast to"; and a slitherer's "slither to" and "slither fast to". The names in code are the same for every class.
+- `Transport` and `Prop` don't have them.
+
+## 0.18.0
+
+24 December 2026. A value type added, so a minor version. The owner's choice of 24 December.
+
+- `setPaint(ModelPaint.original)`, "paint original colours", takes a model's paint off: it goes back to the colours it was made with, over the block's `duration`. Until now nothing could. `setBackPaint` takes it too. `Color.white` still paints the model white.
+- `ModelPaint` has this one value, and fits where a `Paint` is wanted, as `Color` does. It isn't a `Color`, so the sky, lights and speech bubbles don't take it.
+- `getPaint` and `getBackPaint` answer `ModelPaint.original` for something nobody has painted. They answered `Color.white`, so painting a dog with an unpainted cat's paint could turn the dog white. A film that asks whether an unpainted object's paint is white now gets "no".
+- The stage's `paint` and `backPaint` commands take `null` for it.
+
 ## 0.17.0
 
 24 December 2026. Five blocks, a detail and a value type added, so a minor version. The owner's choices of 22 and 23 December for camera looks. All five are the `Camera`'s, and change the finished picture but not its titles or captions.

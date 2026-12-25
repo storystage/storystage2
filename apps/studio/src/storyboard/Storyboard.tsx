@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { words } from '../strings.ts';
 import { HistoryButtons, useHistory } from '../history.tsx';
+import { NO_LENGTHS, type SceneLengths } from '../lengths/sceneLengths.ts';
 import { FramePanel } from './FramePanel.tsx';
 import { sceneNumber } from './edits.ts';
 import { sceneFrames, updateFrame } from './frames.ts';
@@ -33,6 +34,8 @@ export interface StoryboardProps {
   /** What the learner chose, shared with the other tabs. */
   place: Place;
   onPlaceChange: (place: Place) => void;
+  /** How long each scene is now, where that's known (0097). */
+  lengths?: SceneLengths;
   /** The App's model source: Backstage's catalogue, for the Storyboard's Backstage (10.9). */
   models?: Pick<ModelSourceHandle, 'catalogue' | 'thumbnail'>;
   /** Who may import models, from the school's policy. Default `off`. */
@@ -57,6 +60,7 @@ export function Storyboard({
   studio,
   place,
   onPlaceChange,
+  lengths = NO_LENGTHS,
   models,
   importing = 'off',
   picker,
@@ -214,6 +218,7 @@ export function Storyboard({
           production={p}
           current={current}
           onCurrentChange={(scene) => onPlaceChange({ scene, frame: null })}
+          lengths={lengths}
           onStep={(step) => studio.step(step)}
           importScript={
             picker && (
@@ -234,6 +239,9 @@ export function Storyboard({
           <SceneDetails
             production={p}
             scene={current}
+            lengths={lengths}
+            readOnly={studio.readOnly !== null}
+            onAnnounce={setAnnouncement}
             onChange={commit}
             onStep={(step) => studio.step(step)}
             onLeave={studio.seal}

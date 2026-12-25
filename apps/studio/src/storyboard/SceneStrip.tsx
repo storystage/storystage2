@@ -18,13 +18,17 @@ import {
 } from 'react-aria-components';
 import { words } from '../strings.ts';
 import { droppedAt } from './droppedAt.ts';
-import { canAddScene, framesOf, sceneNumber, sceneSeconds } from './edits.ts';
+import { LengthFigures } from '../lengths/SceneLength.tsx';
+import type { SceneLengths } from '../lengths/sceneLengths.ts';
+import { canAddScene, framesOf, sceneNumber } from './edits.ts';
 import { partName } from './ScriptHeader.tsx';
 
 export interface SceneStripProps {
   production: Production;
   current: SceneId | null;
   onCurrentChange: (scene: SceneId) => void;
+  /** How long each scene is now, where that's known (0097). */
+  lengths: SceneLengths;
   /** A scene step (add, move): the program and the rest of the production, one undo step. */
   onStep: (step: SceneStep) => void;
   /** Import a script, offered beside Add a scene while there are no scenes (10.4). */
@@ -40,6 +44,7 @@ export function SceneStrip({
   production: p,
   current,
   onCurrentChange,
+  lengths,
   onStep,
   importScript,
 }: SceneStripProps) {
@@ -120,9 +125,9 @@ export function SceneStrip({
                       <span className="sb-scene-title">
                         {words.t('storyboard.scene.title', { n, title: heading })}
                       </span>
-                      <span className="sb-scene-length">
-                        {words.t('storyboard.seconds', { seconds: sceneSeconds(p, id) })}
-                      </span>
+                    </span>
+                    <span className="sb-scene-length">
+                      <LengthFigures production={p} scene={id} lengths={lengths} />
                     </span>
                     {card.arcPart !== null && (
                       <span className="sb-scene-part">{partName(card.arcPart)}</span>

@@ -29,12 +29,13 @@ A value is a number, text, true or false, nothing (`none`), an object, an enum v
 - **A field with a value** is worked out the first time it's read, on each object separately.
 - **`and` and `or` stop early,** as in Alice.
 - **What a program can't do** is a `bad_value` fault at that block: divide by zero, go off the end of a list, do arithmetic on something else, call anything on nothing, count a number that isn't whole, or end a function without a return.
+- **A block nothing runs yet** is a `not_built` fault at that block: today, the four questions to the audience (spec 02, section 3).
 
 ## 3. Calls
 
 - **A parameter left out** gets its default, worked out in the called method.
 - **Arguments** are worked out in sorted order, so the order doesn't depend on how the program was built.
-- **Story API calls** go to a `StoryLibrary`: one function per block, which emits stage commands, sleeps, asks the stage and returns a value. A question (`yield { kind: 'ask', query }`) resumes with the stage's whole answer, a `StageQueryResult` such as `{ kind: 'distance', value: 2.5 }`, not its `value` alone. WP4.3 supplies it (S3): `STORY_LIBRARY` in `@storystage/story-api`, which fits the runtime's type as it is. A block refuses a value it can't use by throwing `StoryFault`, and the runtime reports that as a `bad_value` fault at the block, with the block's own words in `detail`, whether it refuses straight away or after waiting. The runtime holds only what the catalog marks `runs: 'runtime'`. A block nothing runs yet is an `internal` fault at that block.
+- **Story API calls** go to a `StoryLibrary`: one function per block, which emits stage commands, sleeps, asks the stage and returns a value. A question (`yield { kind: 'ask', query }`) resumes with the stage's whole answer, a `StageQueryResult` such as `{ kind: 'distance', value: 2.5 }`, not its `value` alone. WP4.3 supplies it (S3): `STORY_LIBRARY` in `@storystage/story-api`, which fits the runtime's type as it is. A block refuses a value it can't use by throwing `StoryFault`, and the runtime reports that as a `bad_value` fault at the block, with the block's own words in `detail`, whether it refuses straight away or after waiting. The runtime holds only what the catalog marks `runs: 'runtime'`.
 - **Random numbers** come from the run's seed, so deterministic runs repeat (WP6.5).
 
 ### 3.1 Ending a scene (WP8.3)
@@ -46,9 +47,11 @@ Agreed with S4 on 8 Nov 2026. The player's side, which decides what plays next a
 - **The worker** sends the commands so far, then `sceneChange` with the scene time and a `RuntimeSceneEnding`. Nothing follows it: no `finished`, no `stopped`. `RuntimeSceneEnding` is the production's `SceneEnding` without `finished`, declared here because the runtime can't depend on `production`.
 - **Defaults and faults.** `duration` defaults to 1 second. An unknown scene, a scene that isn't text, or a negative duration is a `bad_value` fault at that block.
 - **The next scene** comes in a new `load`, which the same worker accepts after a scene change, a stop or a fault. It starts afresh, at scene time 0. Nothing carries over between scenes: each is its own type.
-- **A scene that ends by itself** is the player's to see, from `finished`. The runtime sends nothing more.
+- **A scene that ends by itself** is the player's to see, from `finished`. The runtime sends nothing more. `finished` has two times: `at`, the end of the step the scene's script finished in, which the scene's ending goes by, and `done`, the exact moment, for how long the scene is (spec 03, rule 11).
 
 The catalog still marks the three blocks `runs: 'needs:sceneChange'`. They're the runtime's now, so S6 can mark them `runs: 'runtime'`.
+
+**Planned for release 1.1 (WP27, [spec 22](22-games-and-rides.md)), not built:** the values of film variables are handed on to the next scene's worker; control events; and a program that waits for the player's answer to a question.
 
 ## 4. Limits
 

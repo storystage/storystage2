@@ -10,7 +10,14 @@ import {
   type NodeId,
   type Program,
 } from '@storystage/ast';
-import type { Frame, PlacedSketch, Production, SceneId, ScriptLine } from '@storystage/production';
+import {
+  isInteractive,
+  type Frame,
+  type PlacedSketch,
+  type Production,
+  type SceneId,
+  type ScriptLine,
+} from '@storystage/production';
 import type { SceneObjectSetup, SceneSetup, Transform } from '@storystage/story-api';
 import type { Json, JsonObject } from './transport.ts';
 import { darkLights } from './lights.ts';
@@ -167,6 +174,8 @@ export function productionData(p: Production, { scene, open = null }: ContextPla
         );
   const methods = new Map(p.scenes.map((s) => [s.id, s.method]));
   return {
+    // Linear or interactive (decision 0097): a linear film offers no click or key event.
+    filmKind: isInteractive(p) ? 'interactive' : 'linear',
     scene,
     scenes: p.manifest.runningOrder.map(({ scene: id }) => ({
       id,

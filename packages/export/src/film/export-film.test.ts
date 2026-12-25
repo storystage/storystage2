@@ -1,6 +1,7 @@
-import { nodeId, type Statement } from '@storystage/ast';
+import { nodeId, type ListenerDecl, type Statement } from '@storystage/ast';
 import {
   exampleProduction,
+  withFilmKind,
   withSceneMusic,
   withSound,
   type Production,
@@ -14,19 +15,22 @@ import {
   type ToRuntime,
 } from '@storystage/runtime';
 import { FakeStage } from '@storystage/stage/testing';
+import { measure } from '@storystage/playback';
 import { STORY_LIBRARY, micros, type BackstageId } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { AudioChunk, EncoderBackend, Frame, SessionConfig } from '../encoder/backend.ts';
 import { ExportError } from '../encoder/export-mp4.ts';
 import {
-  EXPORT_VIEWER_WAIT,
   FilmRefused,
   distributionProblems,
   exportFilm,
+  heardIn,
+  measureForExport,
   type ExportFilmOptions,
   type ExportProgress,
   type FilmModel,
 } from './export-film.ts';
+import { usedModels } from './credits.ts';
 import type { FramePart } from './overlay.ts';
 import type { FilmSounds } from './mix.ts';
 import type { FilmVoices, VoicedLine } from './soundtrack.ts';
@@ -190,6 +194,35 @@ describe('exportFilm', () => {
     expect(workers().started).toBe(0);
   });
 
+  it('says where to set a model’s licence, when the film’s own item offers it', async () => {
+    await settle();
+    const unsure = { ...PENGUIN, licence: 'not-sure' as const };
+    const reasons = async (settableModels?: ReadonlySet<string>) => {
+      const { options, workers } = setup(settableModels ? { settableModels } : {}, unsure);
+      const refused = await exportFilm(options).catch((e: unknown) => e);
+      expect(refused).toBeInstanceOf(FilmRefused);
+      expect(workers().started).toBe(0);
+      return (refused as FilmRefused).reasons;
+    };
+    expect((await reasons(new Set([PENGUIN.id])))[0]).toBe(
+      'We don’t know where Penguin came from, so this film can’t be shared outside school. If you find out, choose Where the models came from in the Film menu, then export again.',
+    );
+    // A class model, or a read-only film: the words that were there before.
+    const before = await reasons();
+    expect(before[0]).not.toMatch(/Film menu/);
+    expect(await reasons(new Set(['class/Prop/another']))).toEqual(before);
+  });
+
+  it('keeps a non-commercial model’s words, even where its licence can be set', () => {
+    const p = exampleProduction();
+    const [reason] = distributionProblems(
+      p,
+      () => ({ ...PENGUIN, licence: 'CC-BY-NC-4.0' }),
+      new Set(usedModels(p)),
+    );
+    expect(reason).toMatch(/Penguin may only be used for non-commercial work/);
+  });
+
   it('refuses a film that stops with an error, in plain words', async () => {
     await settle();
     const p = exampleProduction();
@@ -256,8 +289,52 @@ describe('exportFilm', () => {
     expect(film.capped).toBe(true);
   });
 
-  it('waits 5 seconds for a scene that waits on the viewer', () => {
-    expect(EXPORT_VIEWER_WAIT).toBe(micros(5));
+  it('has every scene in the film, where one waits for a click with a timer going (#1293)', async () => {
+    await settle();
+    const p = exampleProduction();
+    const [type1, ...types] = p.program.types;
+    const heard = (id: string, over: Partial<ListenerDecl>): ListenerDecl => ({
+      id: nodeId(id),
+      kind: 'listener',
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+      ...over,
+    });
+    const tick: Statement = {
+      id: nodeId('waitsblk'),
+      kind: 'call',
+      target: {
+        id: nodeId('waitsref'),
+        kind: 'fieldRef',
+        target: { id: nodeId('waitsthi'), kind: 'this' },
+        field: nodeId('scene1p'),
+      },
+      callee: { kind: 'story', name: 'say' },
+      args: { text: { id: nodeId('waitstxt'), kind: 'text', value: 'Tick.' } },
+      details: {},
+    };
+    // More often than the 5 seconds a waiting scene goes on for, so it was never quiet.
+    const listeners = [
+      heard('waitsclk', {}),
+      heard('waitstim', {
+        event: 'timer',
+        args: { seconds: { id: nodeId('waitsnum'), kind: 'number', value: 2 } },
+        body: [tick],
+      }),
+    ];
+    const production: Production = {
+      ...withFilmKind(p, 'interactive'),
+      program: { ...p.program, types: [{ ...type1!, listeners }, ...types] },
+    };
+    const { options } = setup({ production, limit: micros(60) });
+    const timeline = await measureForExport(options);
+    expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's2', 's3']);
+    const film = await exportFilm(options);
+    expect(film.capped).toBe(false);
+    expect(film.vtt).toContain('Home! Thank you, Fox.');
   });
 });
 
@@ -509,6 +586,66 @@ describe('exportFilm: Sound FX and music (decision 0076)', () => {
     expect(blocks.some((b) => b.heading === 'Sound effects')).toBe(false);
   });
 
+  it('credits what heardIn finds in the export’s own measuring run (WP11.8)', async () => {
+    await settle();
+    // Scene 1 waits for a click, and its music starts just after its last block ends: the export
+    // goes on for 5 more seconds, so it plays it; the rough cut's run ends before it.
+    const p = playing();
+    const [type1, ...types] = p.program.types;
+    const click: ListenerDecl = {
+      id: nodeId('clickexa'),
+      kind: 'listener',
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    const waiting: Production = {
+      ...withFilmKind(p, 'interactive'),
+      program: { ...p.program, types: [{ ...type1!, listeners: [click] }, ...types] },
+    };
+    const { options: first } = setup({ production: waiting });
+    const worker = first.startWorker();
+    const rough = await measure({ production: waiting, stage: first.stage, seed: 1, ...worker });
+    const scene = rough.scenes[0]!;
+    expect(scene.waits).toBe(true);
+    const late = withSceneMusic(waiting, scene.scene, [
+      { ...waiting.scenes[0]!.music![0]!, start: scene.length / 1_000_000 + 1 },
+    ]);
+    const theme: Production = {
+      ...late,
+      // Planned long enough for the music to be reached (rule 11).
+      frames: late.frames.map((f) => ({ ...f, lengthSeconds: 20 })),
+      // Only the music plays it: the knock block goes.
+      program: {
+        ...late.program,
+        types: late.program.types.map((t, i) =>
+          i === 0
+            ? {
+                ...t,
+                methods: t.methods.map((m, j) => (j === 0 ? { ...m, body: m.body.slice(1) } : m)),
+              }
+            : t,
+        ),
+      },
+    };
+    expect(heardIn(theme, { ...rough, sounds: [] }).played.music).toEqual([]);
+    const { options, parts, workers } = setup({ production: theme });
+    const timeline = await measureForExport(options);
+    expect(workers()).toEqual({ started: 1, ended: 1 });
+    expect(heardIn(theme, timeline)).toEqual({
+      played: { music: ['sn1'], effects: [] },
+      voiced: false,
+    });
+    await exportFilm(options);
+    const credits = parts.find((c) => c.kind === 'credits');
+    const blocks = credits?.kind === 'credits' ? credits.blocks : [];
+    expect(blocks.find((b) => b.heading === 'Music')?.lines).toEqual([
+      { text: 'Knock, made for this film', imported: true },
+    ]);
+  });
+
   it('refuses a sound that may not leave the school, naming it, before it starts', async () => {
     await settle();
     const p = playing();
@@ -528,7 +665,7 @@ describe('exportFilm: Sound FX and music (decision 0076)', () => {
     const refused = await exportFilm(options).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(FilmRefused);
     expect((refused as FilmRefused).reasons).toEqual([
-      "Birdsong's licence isn't set yet. Set where it came from in Sound, then export again.",
+      'We don’t know where Birdsong came from, so this film can’t be shared outside school. If you find out, set it in Sound, then export again.',
     ]);
     expect(workers().started).toBe(0);
   });

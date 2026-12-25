@@ -18,7 +18,13 @@
  */
 import type { NodeId } from '@storystage/ast';
 import type { FromRuntime } from '@storystage/runtime';
-import { SCENE, type Micros, type SceneSetup, type StageCommand } from '@storystage/story-api';
+import {
+  SCENE,
+  micros,
+  type Micros,
+  type SceneSetup,
+  type StageCommand,
+} from '@storystage/story-api';
 import { firstScene, nextScene, waitsForViewer, type SceneEnding } from './playback.ts';
 import type { Production, SceneId, Transition } from './types.ts';
 
@@ -78,11 +84,31 @@ export interface PlayerOptions {
   /** The scene to start with: Rehearse's scene, or the Screening room's "play from here". */
   readonly from?: SceneId;
   /**
-   * For the export, which has no viewer (spec 03, section 3.1, rule 11): a scene that waits on
-   * the viewer ends this long after its last stage command, as if it had finished, and goes on
-   * with its transition. Unset (the Screening room, Rehearse), it waits until a block ends it.
+   * For a run with no viewer, such as the export (spec 03, section 3.1, rule 11): a scene that
+   * waits on the viewer ends this long after its last stage command, as if it had finished, and
+   * goes on with its transition. It goes on no longer than its length: the storyboard's plan, or
+   * its own blocks where they need longer. Unset (the Screening room, Rehearse), it waits until a
+   * block ends it.
    */
   readonly viewerWait?: Micros;
+  /**
+   * With `viewerWait`: clicks and keys are played in, as by a viewer (the study's tasks), so a
+   * waiting scene isn't held to its length.
+   */
+  readonly watched?: boolean;
+}
+
+/**
+ * How long a scene that waits on the viewer goes on after its last stage command in a run with no
+ * viewer. The export, the credits' measuring and the automatic check share it, so the film they
+ * work from is the film that's made.
+ */
+export const VIEWER_WAIT: Micros = micros(5);
+
+/** A scene's length in the storyboard: the sum of its frames', or `null` for one with no frames. */
+export function plannedLength(p: Production, scene: SceneId): Micros | null {
+  const frames = p.frames.filter((f) => f.scene === scene);
+  return frames.length === 0 ? null : micros(frames.reduce((sum, f) => sum + f.lengthSeconds, 0));
 }
 
 /** The player's fade commands come after anything the runtime sends at the same moment. */
@@ -115,8 +141,13 @@ export class ProductionPlayer {
   private started = 0;
   private lastCommandEnds: Micros = 0;
   private pending: Pending | null = null;
-  /** True while `pending` is a waiting scene's `viewerWait` end, which later commands move on. */
-  private waitingOut = false;
+  private own: Micros | null = null;
+  /**
+   * A waiting scene in a run with no viewer, once its own blocks have finished (rule 11). `limit`
+   * is its length, set once, so a timer can't move it on. `underWay` is when the last command
+   * begun before then ends, so a line isn't cut off. Its `pending` end is worked out from both.
+   */
+  private waitingOut: { readonly limit: Micros; underWay: Micros; stopped: boolean } | null = null;
   private fadeSeq = FADE_SEQ;
 
   constructor(production: Production, options: PlayerOptions) {
@@ -131,6 +162,15 @@ export class ProductionPlayer {
 
   ended(): boolean {
     return this.phase.kind === 'ended';
+  }
+
+  /**
+   * When the scene's own blocks were done, on its clock: its script has finished and what's begun
+   * by then has ended on screen, or a block changed the scene. `null` until that's known. A scene
+   * that waits on the viewer goes on after it (0097: "now 7 s" in the Storyboard is this).
+   */
+  ownEnd(): Micros | null {
+    return this.own;
   }
 
   /** Loads the first scene. */
@@ -149,25 +189,31 @@ export class ProductionPlayer {
     if (this.phase.kind !== 'playing') return [];
     switch (message.type) {
       case 'commands':
-        for (const c of message.commands)
-          this.lastCommandEnds = Math.max(this.lastCommandEnds, endsOnScreen(c));
+        for (const c of message.commands) {
+          const ends = endsOnScreen(c);
+          this.lastCommandEnds = Math.max(this.lastCommandEnds, ends);
+          const w = this.waitingOut;
+          if (w && c.start < w.limit) w.underWay = Math.max(w.underWay, ends);
+        }
         if (this.waitingOut && this.pending)
-          this.pending = {
-            ...this.pending,
-            at: Math.max(this.pending.at, this.lastCommandEnds + this.options.viewerWait!),
-          };
+          this.pending = { ...this.pending, at: this.waitedOut(this.pending.at) };
         return [];
       case 'finished':
+        this.own ??= Math.max(message.done, this.lastCommandEnds);
         // A scene that waits on the viewer carries on until a block ends it, or Stop; in an
-        // export, until `viewerWait` after its last stage command.
+        // export, until `viewerWait` after its last stage command, or its length if that's sooner.
         if (waitsForViewer(this.production.program, this.production, this.scene!)) {
           const wait = this.options.viewerWait;
           if (wait === undefined || this.pending) return [];
-          this.waitingOut = true;
-          this.pending = {
-            at: Math.max(message.at, this.lastCommandEnds) + wait,
-            ending: { kind: 'finished' },
-          };
+          const own = Math.max(message.at, this.lastCommandEnds);
+          const plan = plannedLength(this.production, this.scene!);
+          const limit = this.options.watched
+            ? Infinity
+            : plan === null
+              ? own + wait
+              : Math.max(plan, own);
+          this.waitingOut = { limit, underWay: own, stopped: false };
+          this.pending = { at: this.waitedOut(own + wait), ending: { kind: 'finished' } };
           return [];
         }
         this.pending ??= {
@@ -176,7 +222,8 @@ export class ProductionPlayer {
         };
         return [];
       case 'sceneChange':
-        this.waitingOut = false;
+        this.waitingOut = null;
+        this.own = Math.min(this.own ?? message.at, message.at);
         this.pending = { at: message.at, ending: message.ending };
         return [];
       case 'error':
@@ -186,6 +233,27 @@ export class ProductionPlayer {
       default:
         return [];
     }
+  }
+
+  /**
+   * When a waiting scene ends in a run with no viewer: `viewerWait` after its last command, or its
+   * length if that's sooner, once what was under way then has finished.
+   */
+  private waitedOut(quiet: Micros): Micros {
+    const w = this.waitingOut!;
+    return Math.min(
+      Math.max(quiet, this.lastCommandEnds + this.options.viewerWait!),
+      Math.max(w.limit, w.underWay),
+    );
+  }
+
+  /**
+   * The last moment the scene's code may run to, or `null` for no limit: just short of a waiting
+   * scene's length, so a timer that goes off right then doesn't start a line that's cut off.
+   */
+  runsTo(): Micros | null {
+    const limit = this.waitingOut?.limit ?? Infinity;
+    return limit === Infinity ? null : limit - 1;
   }
 
   /** The picture's scene time, for the scene playing. Endings happen when the picture gets there. */
@@ -199,12 +267,19 @@ export class ProductionPlayer {
       this.phase = { kind: 'ended' };
       return [{ kind: 'end', fadeOut: null }];
     }
-    if (phase.kind !== 'playing' || !this.pending || t < this.pending.at) return [];
+    if (phase.kind !== 'playing' || !this.pending) return [];
+    if (t < this.pending.at) {
+      // A waiting scene's length is reached, with something still under way: only that goes on.
+      if (!this.waitingOut || this.waitingOut.stopped || t < this.waitingOut.limit) return [];
+      this.waitingOut.stopped = true;
+      return [{ kind: 'stop' }];
+    }
     const { at, ending } = this.pending;
+    const stopped = this.waitingOut?.stopped ?? false;
     this.pending = null;
-    this.waitingOut = false;
+    this.waitingOut = null;
     // A scene that ended on its own may still have listeners running; one a block ended has stopped.
-    const stop: PlayerAction[] = ending.kind === 'finished' ? [{ kind: 'stop' }] : [];
+    const stop: PlayerAction[] = ending.kind === 'finished' && !stopped ? [{ kind: 'stop' }] : [];
     return [...stop, ...this.after(at, ending)];
   }
 
@@ -307,8 +382,9 @@ export class ProductionPlayer {
     this.started++;
     this.scene = scene;
     this.lastCommandEnds = 0;
+    this.own = null;
     this.pending = null;
-    this.waitingOut = false;
+    this.waitingOut = null;
     this.phase = { kind: 'playing' };
     return [
       {

@@ -176,10 +176,13 @@ export type StageCommand =
     })
   /** Fade to an opacity, 0 to 1. */
   | (Timed & { readonly kind: 'opacity'; readonly to: number })
-  /** Change paint, blending from the old one over the duration, as Alice does. */
-  | (Timed & { readonly kind: 'paint'; readonly paint: string })
-  /** Change a billboard's back paint, blending as `paint` does. */
-  | (Timed & { readonly kind: 'backPaint'; readonly paint: string })
+  /**
+   * Change paint, blending from the old one over the duration, as Alice does. `null` takes the
+   * paint off, back to the model's own colours.
+   */
+  | (Timed & { readonly kind: 'paint'; readonly paint: string | null })
+  /** Change a billboard's back paint, blending as `paint` does; `null` is the back as it was made. */
+  | (Timed & { readonly kind: 'backPaint'; readonly paint: string | null })
   /** Change a 3D text model's words (instant). */
   | (Timed & { readonly kind: 'text'; readonly text: string })
   /**

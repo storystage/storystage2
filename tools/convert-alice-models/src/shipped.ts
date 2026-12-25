@@ -7,7 +7,7 @@
  * The converted files themselves aren't published. The build reads them once from the Backstage
  * folder's `generated/`, which isn't committed, and a later build uses the model it shipped.
  */
-import type { AliceRef, Section } from '@storystage/backstage';
+import type { AliceRef, AliceTurn, Section } from '@storystage/backstage';
 import {
   ALICE_GALLERY,
   ALICE_PAGE,
@@ -24,7 +24,7 @@ export const CMU_PERMISSION = 'docs/legal/permissions/cmu-alice-models.md';
 /**
  * Left out until the owner decides (decision 0096), each with why: a gallery key, or a key and look.
  * The first six carry somebody else's mark, or Alice's own. The rest belong to living religions
- * and cultures, and wait for a check that they're shown with respect. (Three circus posters ship with
+ * and cultures, and wait for a check that they're shown with respect. (The circus posters ship with
  * new artwork, `repaint.ts`.)
  */
 export const HELD_BACK: Readonly<Record<string, string>> = {
@@ -77,6 +77,31 @@ const NAMES: Readonly<Record<string, string>> = {
   'Fish/ClownFish': 'Clownfish',
 };
 
+/**
+ * Models Alice has facing sideways, turned so that a learner sees their front, in degrees about Y.
+ * `shipped-cli.ts` turns the file (`turn.ts`) and the list says so, for the Alice import. The
+ * posters' picture is on Alice's right-hand side of them: from the front there's only an edge,
+ * and from the usual view the blank back.
+ */
+export const TURNS: Readonly<Record<string, AliceTurn>> = { 'Prop/CircusPoster': 90 };
+
+/** The people, who say so in their themes: the object panel tells them by it (S5, 24 Dec 2026). */
+export const PEOPLE: ReadonlySet<string> = new Set(
+  [
+    'Alice',
+    'Freya',
+    'IceSkater',
+    'Loki',
+    'MadHatter',
+    'Odin',
+    'QueenOfHearts',
+    'Skadi',
+    'Thor',
+    'Valkyrie',
+    'Witch',
+  ].map((name) => `Biped/${name}`),
+);
+
 /** Names inside a look that take a capital letter. */
 const PROPER =
   /\b(adelaide|african|asian|carnegie|cheshire|esther|gideon|mars|mellon|nicholas|prenderghast|wonderland)\b/g;
@@ -116,6 +141,7 @@ export interface AliceSource {
   readonly licence: 'permission';
   readonly permission: string;
   readonly alice: AliceRef;
+  readonly bothSides?: true;
   readonly credit: string;
   readonly page: string;
   readonly fetch: { readonly generated: string };
@@ -131,12 +157,14 @@ export interface ShippedAlice {
 /**
  * The list, from the converter's models and who made each (`makers.json`: `[maker, year]` as Alice's
  * own files give them). `taken` is the names Backstage's sections already have, as
- * `<section>/<name in lower case>`: a model whose name is taken says it's Alice's.
+ * `<section>/<name in lower case>`: a model whose name is taken says it's Alice's. `bothSides` is the
+ * looks Alice draws from both sides (`both-sides.json`): a net, leaves, the inside of a coat.
  */
 export function planShipped(
   models: readonly FinishedModel[],
   makers: Readonly<Record<string, readonly [string, string]>>,
   taken: ReadonlySet<string>,
+  bothSides: ReadonlySet<string> = new Set(),
 ): ShippedAlice {
   const converted = models
     .filter(
@@ -187,15 +215,17 @@ export function planShipped(
     // The year alone: a model with none gives the day it was exported.
     const year = /^\d{4}$/.test(maker[1]) ? maker[1] : '';
     const by = [`${own}${maker[0] ? ` by ${maker[0]}` : ''}`, ...(year ? [year] : [])].join(', ');
+    const turn = TURNS[m.key];
     return {
       id,
       displayName: name,
       class: storyClass,
       section,
-      themes: ['alice'],
+      themes: PEOPLE.has(m.key) ? ['alice', 'people'] : ['alice'],
       licence: 'permission',
       permission: CMU_PERMISSION,
-      alice: { key: m.key, variant: m.variant },
+      alice: { key: m.key, variant: m.variant, ...(turn ? { turn } : {}) },
+      ...(bothSides.has(`${m.key}/${m.variant}`) ? { bothSides: true as const } : {}),
       credit: `${by}, from Alice 3, Carnegie Mellon University, changed for StoryStage`,
       page: ALICE_PAGE,
       fetch: { generated },

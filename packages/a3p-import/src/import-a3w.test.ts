@@ -67,6 +67,36 @@ describe('importAlicePlayerWorld', () => {
     }
   });
 
+  it('names what rides on a part of a character, as for an .a3p', async () => {
+    const world = await prop('Hat');
+    const [person] = [modelClass('Robot', 'Biped')];
+    const r = await opened(
+      playerArchive({
+        ...world,
+        scene: {
+          fields: `${world.scene.fields}
+  Robot u_robot <- new Robot(resource: RobotResource.DEFAULT);`,
+          setUp: `    this.u_robot.setVehicle(vehicle: this);
+    this.u_it0.setVehicle(vehicle: this.u_robot.getHead());
+    this.u_it0.setPositionRelativeToVehicle(position: new Position(x: 0.0, y: 0.25, z: 0.0));`,
+        },
+        classes: {
+          ...world.classes,
+          Biped: modelClass('Biped', 'SBiped'),
+          Robot: person!,
+          RobotResource: resourceClass('Robot', 'Biped', ['DEFAULT']),
+        },
+        entries: new Map([
+          ...world.entries,
+          ...aliceModelEntries([await aliceModel({ name: 'Robot', parentClass: 'Biped' })]),
+        ]),
+      }),
+    );
+    const { objects } = r.production.scenes[0]!.setup;
+    expect(objects.find((o) => o.id === 'it0')).toMatchObject({ vehicle: 'robot' });
+    expect(r.report.gaps.map((g) => g.what)).toContain('it0, on a part of robot');
+  });
+
   it('brings in the world with its own models, and saves and opens again', async () => {
     const r = await opened(await smallPlayerWorld());
     expect(r.production.manifest).toMatchObject({ title: 'small', origin: 'alice' });
@@ -127,6 +157,17 @@ describe('importAlicePlayerWorld', () => {
       it1: expect.stringMatching(/^class\/Prop\/boulder/),
     });
     expect(r.production.manifest.models).toHaveLength(1);
+  });
+
+  it('takes off Backstage’s move from its own model only: the file’s stand by Alice’s origin', async () => {
+    const world = playerArchive(await prop('Boulder', { variants: ['BROWN', 'GRAY'] }));
+    const brown = { id: 'Prop/Rocks/Boulder', height: 2, shift: [3, 1, 0] as const };
+    const r = await opened(world, { models: new Map([['Prop/Boulder/BROWN', brown]]) });
+    const { objects } = r.production.scenes[0]!.setup;
+    const place = (id: string) => objects.find((o) => o.id === id)!.transform.position;
+    expect(place('it0')).toMatchObject({ x: -3, y: -1 });
+    expect(cast(r)['it1']).toMatch(/^class\//);
+    expect(Object.values(place('it1')).map(Math.abs)).toEqual([0, 0, 0]);
   });
 
   it('gives a model ids the class Backstage hasn’t had', async () => {

@@ -22,6 +22,12 @@ export interface MeasuredScene {
   /** Up to the next scene's start, or the end of the film. */
   readonly length: Micros;
   /**
+   * How long its own blocks take, without any wait for the viewer or a fade at the end: what the
+   * scene's plan is compared with (0097). To the exact time, where `length` is in whole pictures.
+   * The same as `length` in a scene whose blocks never finish, or that stops with an error.
+   */
+  readonly own: Micros;
+  /**
    * It waits on the viewer (`waitsForViewer`), so it has no fixed length. Measured, it ends after
    * its last stage command, so its segment shows how long it plays before it waits.
    */
@@ -116,7 +122,12 @@ export async function measure(options: MeasureOptions): Promise<Timeline> {
   const { fps = 30, limit = FILM_CAP, signal, viewerWait = 0, ...rest } = options;
   // A scene that waits on the viewer ends after its last command, so the run goes on.
   const playback = new Playback({ ...rest, mode: 'production', viewerWait, trace: true });
-  const scenes: { scene: SceneId; transition: Transition | null; start: Micros }[] = [];
+  const scenes: {
+    scene: SceneId;
+    transition: Transition | null;
+    start: Micros;
+    ownEnd?: Micros;
+  }[] = [];
   const blocks: MeasuredBlock[] = [];
   const lines: MeasuredLine[] = [];
   const sounds: MeasuredSound[] = [];
@@ -127,6 +138,9 @@ export async function measure(options: MeasureOptions): Promise<Timeline> {
     switch (e.kind) {
       case 'scene':
         scenes.push({ scene: e.scene, transition: e.transition, start: e.at });
+        break;
+      case 'own':
+        scenes.at(-1)!.ownEnd = e.at;
         break;
       case 'commands': {
         const start = scenes.at(-1)?.start ?? 0;
@@ -193,11 +207,12 @@ export async function measure(options: MeasureOptions): Promise<Timeline> {
     playback.dispose();
   }
 
-  const measured = scenes.map((s, i): MeasuredScene => {
+  const measured = scenes.map(({ ownEnd, ...s }, i): MeasuredScene => {
     const until = scenes[i + 1]?.start ?? length;
     return {
       ...s,
       length: until - s.start,
+      own: Math.min(ownEnd ?? until, until) - s.start,
       waits: waitsForViewer(options.production.program, options.production, s.scene),
     };
   });

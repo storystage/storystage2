@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { addAssetPack, PACK } from './android-asset-pack.mjs';
+import { addAssetPack, GRADLE_HEAP, PACK } from './android-asset-pack.mjs';
 import { entryProblems, largest, PLAY_LIMITS, sizeLines } from './android-bundle-sizes.mjs';
 
 const dirs = [];
@@ -23,6 +23,10 @@ function project() {
   writeFileSync(
     join(android, 'app', 'build.gradle.kts'),
     'plugins {\n    id("com.android.application")\n}\n\nandroid {\n    compileSdk = 36\n}\n',
+  );
+  writeFileSync(
+    join(android, 'gradle.properties'),
+    "# Tauri's\norg.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n",
   );
   const backstage = join(root, '.backstage');
   mkdirSync(join(backstage, 'models'), { recursive: true });
@@ -61,6 +65,17 @@ describe('the Backstage in an install-time pack (15.8)', () => {
     expect(read(android, 'settings.gradle').match(/:backstage/g)).toHaveLength(1);
     expect(read(android, 'app', 'build.gradle.kts').match(/assetPacks/g)).toHaveLength(1);
     expect(existsSync(join(assets, 'gone.glb'))).toBe(false);
+  });
+
+  test("raises Gradle's memory limit, and leaves its other settings alone", () => {
+    const { android, backstage } = project();
+    const wanted = `# Tauri's\norg.gradle.jvmargs=-Xmx${GRADLE_HEAP} -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n`;
+    addAssetPack(android, backstage);
+    expect(read(android, 'gradle.properties')).toBe(wanted);
+    addAssetPack(android, backstage);
+    expect(read(android, 'gradle.properties')).toBe(wanted);
+    writeFileSync(join(android, 'gradle.properties'), 'android.useAndroidX=true\n');
+    expect(() => addAssetPack(android, backstage)).toThrow(/-Xmx/);
   });
 
   test("removes a copy an earlier build left in the app's own assets", () => {

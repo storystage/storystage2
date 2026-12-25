@@ -796,13 +796,13 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   }
 
   /** A shared change, applied as one step and said aloud, then the method drawn again. */
-  function applyChange(change: MenuChange, then: NodeId) {
+  function applyChange(change: MenuChange, then: NodeId, field?: string) {
     if (!host) return;
     if (!change.ok) return void host.announce(change.reason);
     const applied = host.apply(change.edits, change.label, 'blocks');
     host.announce(applied.ok ? change.label : applied.reason);
     rebuild();
-    focusOn(then);
+    focusOn(then, field);
   }
 
   /** Which detail, from the shared menu, then its value, as one step. */
@@ -820,9 +820,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   }
 
   /**
-   * A move, a way of walking or a gesture chosen from the shared menu, with its pictures, in place
-   * of Blockly's drop-down (`pictures.ts`). The value goes into the block as Blockly's own choice
-   * does, so it's the same one step; Escape changes nothing. Focus goes back to its ▾ first,
+   * A move, a way of walking or a gesture chosen from the shared menu, with its pictures, or a
+   * paint, in place of Blockly's drop-down (`pictures.ts`). A value of the same type goes into the
+   * block as Blockly's own choice does, and any other takes the block's place, as a drop there
+   * would, so it's the same one step; Escape changes nothing. Focus goes back to its ▾ first,
    * as Blockly's drop-down gives it back, so it's on the value once it's drawn again.
    */
   function choosePictured(block: Blockly.Block): boolean {
@@ -835,16 +836,25 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (asking) return true;
     asking = true;
     const label = slotWords(choice.place, holder as Statement | Expression);
+    const anchor = block.getSvgRoot();
+    const held = indexProgram(program).get(id)?.node;
+    const swap = (v: Expression, p: Program) => canDrop(p, choice.place, v, options);
+    const alike = (v: Expression | null) =>
+      v?.kind === 'enum' && held?.kind === 'enum' && v.type === held.type;
     void options
-      .ask({ program, ...choice, label, anchor: block.getSvgRoot() })
+      .ask({ program, ...choice, label, anchor })
+      .then((answer) => (!answer || alike(answer) ? answer : whole(answer, swap, anchor)))
       .catch(() => null)
       .then((answer) => {
         asking = false;
         setTimeout(() => {
           const now = ws?.getBlockById(id);
-          if (!now) return;
+          if (!now || !host) return;
           Blockly.getFocusManager().focusNode(now.getField('VALUE') ?? now);
-          if (answer?.kind === 'enum') now.setFieldValue(answer.value, 'VALUE');
+          if (!answer) return;
+          if (answer.kind === 'enum' && alike(answer)) now.setFieldValue(answer.value, 'VALUE');
+          // Focus goes on the new value's ▾, as a drop-down leaves it, not on the whole block.
+          else applyChange(swap(answer, host.program()), answer.id, 'VALUE');
         }, 0);
       });
     return true;

@@ -124,6 +124,70 @@ describe('useModelSource', () => {
     expect(result.current.credits.models).toEqual([]);
   });
 
+  it('says when Carnegie Mellon’s Alice models are among them, for About to credit (0096)', async () => {
+    const model = {
+      id: 'alice/Prop/terrain-hill',
+      section: 'props',
+      class: 'Prop',
+      displayName: 'Terrain, hill',
+      themes: [],
+      files: { model: 'models/terrain.glb', thumbnail: 'thumbs/terrain.webp' },
+      joints: 'prop-only',
+      defaultSize: { height: 0.5 },
+      budget: { triangles: 100, textureMaxPx: 16 },
+      licence: 'permission',
+      permission: 'docs/legal/permissions/cmu-alice-models.md',
+      alice: { key: 'Prop/Terrain', variant: 'HILL' },
+      credit: 'Terrain from Alice 3, Carnegie Mellon University, changed for StoryStage',
+      source: { url: 'https://www.alice.org/', retrieved: '2026-12-25' },
+      origin: 'shipped',
+      sketches: [],
+    };
+    const backstageFolder = '/alice-credits-test';
+    const fetch = async () =>
+      Response.json({ manifestVersion: '2.5.0', items: [model], sounds: [] });
+    const { result } = renderHook(() =>
+      useModelSource({ ...host, backstageFolder }, exampleProduction(), NO_FILES, { fetch }),
+    );
+    await waitFor(() => expect(result.current.credits.models).toHaveLength(1));
+    expect(result.current.credits.alice).toBe(true);
+    expect([...result.current.credits.permitted!]).toEqual([model.id]);
+  });
+
+  it('is opening until the shipped Backstage and the class’s have both opened, or can’t (S1)', async () => {
+    const folder = '/opening-test';
+    const served = servingShelf(folder, [SHELF_WAVES]);
+    /** A class whose list of models is read only when the test says. */
+    const classOf = (list: () => Promise<never[]>): HostInterface => ({
+      ...host,
+      backstageFolder: folder,
+      classes: {
+        ...host.classes,
+        backstage: () => ({ list }) as unknown as ReturnType<HostInterface['classes']['backstage']>,
+      },
+    });
+    const opened = (from: HostInterface) =>
+      renderHook(() => useModelSource(from, exampleProduction(), NO_FILES, { fetch: served.fetch }))
+        .result;
+    let listed = (_: never[]) => {};
+    let refuse = (_: Error) => {};
+    const slow = opened(classOf(() => new Promise((resolve) => (listed = resolve))));
+    const broken = opened(classOf(() => new Promise((_, reject) => (refuse = reject))));
+    // The shipped one is open, and the class's isn't yet.
+    await waitFor(() => expect(slow.current.shelf).toHaveLength(1));
+    await waitFor(() => expect(broken.current.shelf).toHaveLength(1));
+    expect(slow.current.opening).toBe(true);
+    expect(broken.current.opening).toBe(true);
+    listed([]);
+    refuse(new Error('Damaged.'));
+    await waitFor(() => expect(slow.current.opening).toBe(false));
+    await waitFor(() => expect(broken.current.opening).toBe(false));
+    // With no class open, only the shipped one is waited for.
+    const alone = opened({ ...host, backstageFolder: folder });
+    expect(alone.current.opening).toBe(true);
+    await waitFor(() => expect(alone.current.opening).toBe(false));
+  });
+
   it('keeps only the most recently played shelf files, up to its cap (S4: a 4 GB Chromebook)', async () => {
     const folder = '/shelf-cap-test';
     const served = servingShelf(folder, [SHELF_WAVES, SHELF_DOOR, SHELF_RAIN]);

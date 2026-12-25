@@ -12,7 +12,7 @@ import {
   type Choice,
 } from './cascade.ts';
 import { canDrop, type ValuePlace } from './drop.ts';
-import { call, catJoints, field, ID, mint, num, scene } from './testing.ts';
+import { call, catJoints, field, ID, mint, none, num, scene, self } from './testing.ts';
 
 const words = (choices: readonly Choice[]) => choices.map((c) => c.words);
 const suggested = (choices: readonly Choice[]) => choices.find((c) => c.suggested)?.words;
@@ -93,6 +93,21 @@ describe('cascadeFor', () => {
     expect(suggested(cascadeFor(program, place, mint))).toBe('0.25');
   });
 
+  it('offers the original colours for a paint, after the others, and for no other colour', () => {
+    const offered = (block: Statement, param: string) => {
+      const { program, place } = withBlock(block, 'args', param);
+      return cascadeFor(program, place, mint);
+    };
+    const paints = offered(call(field(ID.cat), 'setPaint', { paint: none() }), 'paint');
+    expect(words(paints).slice(-2)).toEqual(['brown', 'original colours']);
+    expect(paints.at(-1)).toMatchObject({
+      value: { kind: 'enum', type: 'ModelPaint', value: 'original' },
+    });
+    const sky = offered(call(self(), 'setAtmosphereColor', { color: none() }), 'color');
+    expect(words(sky)).toContain('brown');
+    expect(words(sky)).not.toContain('original colours');
+  });
+
   it('offers the scene’s objects that fit, then joints, then the scene', () => {
     const moveTo = newCall(
       scene(),
@@ -142,6 +157,8 @@ describe('cascadeFor', () => {
     expect(words(choices.find((c) => c.words === 'cat')?.choices ?? [])).toContain(
       'cat is touching ???',
     );
+    // Nothing runs a question to the audience yet, so none is offered.
+    expect(JSON.stringify(choices)).not.toMatch(/FromUser/);
   });
 
   it('offers variables in scope, and not those declared later', () => {

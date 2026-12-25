@@ -307,7 +307,18 @@ describe('fixed-step mode', () => {
     const w = await started(program([say(of(CAT), text('a'))]));
     await w.send({ type: 'advance', until: micros(1) });
     await w.send({ type: 'advance', until: micros(2) });
-    expect(of_(w.heard, 'finished')).toEqual([{ type: 'finished', at: micros(1) }]);
+    expect(of_(w.heard, 'finished')).toEqual([
+      { type: 'finished', at: micros(1), done: micros(1) },
+    ]);
+  });
+
+  it('says exactly when it finished, inside a longer step', async () => {
+    const w = await started(program([say(of(CAT), text('a'))]));
+    await w.send({ type: 'advance', until: micros(0.9) });
+    await w.send({ type: 'advance', until: micros(1.7) });
+    expect(of_(w.heard, 'finished')).toEqual([
+      { type: 'finished', at: micros(1.7), done: micros(1) },
+    ]);
   });
 
   it('gives the same messages on every run', async () => {
@@ -909,7 +920,9 @@ describe('ending a scene (WP8.3)', () => {
       const after = w.heard.slice(before);
       expect(after[0]).toEqual({ type: 'loaded' });
       expect(said(after)).toEqual(['0:dog two']);
-      expect(of_(after, 'finished')).toEqual([{ type: 'finished', at: micros(1) }]);
+      expect(of_(after, 'finished')).toEqual([
+        { type: 'finished', at: micros(1), done: micros(1) },
+      ]);
     });
 
     it('works after a stop or a fault, too', async () => {

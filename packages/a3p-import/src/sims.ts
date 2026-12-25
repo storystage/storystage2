@@ -24,8 +24,6 @@ export interface SimsMatch {
   readonly what: string;
   /** Backstage's models for it, in the order they're used; none for a labelled stand-in. */
   readonly models: readonly string[];
-  /** Whether the model keeps its own size, not Alice's. */
-  readonly ownSize: boolean;
 }
 
 /** The 95 Sims 2 models, as `<class folder>/<name>` keys. Bamboo is Alice's own, bar two looks. */
@@ -50,12 +48,11 @@ export function simsThing(key: string, variant: string): SimsMatch | null {
       k === key && (looks === '' || looks.split(' ').some((look) => variant.startsWith(look))),
   );
   if (!row) return null;
-  const [, looks, what, model, size] = row;
+  const [, looks, what, model] = row;
   return {
     line: `${key} ${looks}`,
     what,
     models: model === null ? [] : [model],
-    ownSize: size === 'its own size',
   };
 }
 
@@ -140,7 +137,7 @@ export function simsPerson(resource: AliceNode | null): SimsMatch | null {
   );
   if (dressed) {
     const [ends, a, s, t, what, models] = dressed;
-    return { line: [ends, a, s, t].join(' '), what, models, ownSize: false };
+    return { line: [ends, a, s, t].join(' '), what, models };
   }
   const row = SIMS_PEOPLE.find(([a, s, t]) => a === age && s === sex && t === tone);
   const what = row?.[3] ?? 'person';
@@ -148,7 +145,6 @@ export function simsPerson(resource: AliceNode | null): SimsMatch | null {
     line: `${age} ${sex} ${tone}`,
     what: costume ? `${what} in ${costume.toLowerCase()} costume` : what,
     models: (row?.[4] ?? []).map((id) => PEOPLE + id),
-    ownSize: false,
   };
 }
 

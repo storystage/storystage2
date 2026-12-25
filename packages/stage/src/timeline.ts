@@ -55,6 +55,8 @@ import {
   resolveAction,
   type Action,
   type BodyState,
+  type Flight,
+  type OwnWalk,
   type Shown,
   type World,
 } from './actions.ts';
@@ -79,8 +81,8 @@ import {
   unit,
   v,
 } from './math.ts';
-import { codedGait, type CodedGait } from './coded-gait.ts';
-import { beatAt, heldSpans, isWornPair, type WingTurn } from './worn-wings.ts';
+import { codedGait, LEG_SHARE, type CodedGait } from './coded-gait.ts';
+import { beatAt, heldSpans, isWornPair, type Span, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
 import { jointNow } from './joint-places.ts';
 import {
@@ -100,6 +102,11 @@ import { LAMPS_MOST, LAMP_BOX, checkLamp, lampOf, type LampOn, type LampState } 
  */
 export interface Wings {
   readonly spread: ReadonlyMap<JointName, Quat>;
+  /**
+   * Where they beat from as it flies in code, where that isn't `spread`: wings that rest raised
+   * higher than a spread (Alice's dragons', GobKit's seagull's) come down to one.
+   */
+  readonly flying?: ReadonlyMap<JointName, Quat>;
   readonly folded: ReadonlyMap<JointName, Quat>;
 }
 
@@ -117,6 +124,8 @@ export interface Shape {
   readonly clips?: ReadonlyMap<string, number>;
   /** Its own clips for walking, running and standing, if it isn't a humanoid (`gaits.ts`). */
   readonly gaits?: Gaits;
+  /** A humanoid's own walk, and run, in place of the shared ones when it goes as usual. */
+  readonly ownWalk?: OwnWalk;
   /** A flyer's wings spread and folded, from its clips or raised in code (`wingsOf`). */
   readonly wings?: Wings;
   /** It hops when it walks (its Backstage entry's `gait: 'hop'`), as S4's frog does. */
@@ -263,8 +272,8 @@ type Resolved =
   | { kind: 'resize'; factor: Vec3 }
   | { kind: 'joints'; turns: readonly { joint: JointName; axis: Vec3; turns: number }[] }
   | { kind: 'opacity'; from: number; to: number }
-  | { kind: 'paint'; from: string | null; to: string }
-  | { kind: 'backPaint'; from: string | null; to: string }
+  | { kind: 'paint'; from: string | null; to: string | null }
+  | { kind: 'backPaint'; from: string | null; to: string | null }
   | { kind: 'text'; text: string }
   | { kind: 'say'; speech: Speech }
   | { kind: 'vehicle'; vehicle: ObjectId | null; shift: Vec3; turn: Quat }
@@ -404,6 +413,8 @@ export class Timeline {
   private shining: ObjectId[] = [];
   /** Pairs of wings to wear, which beat while whoever they ride on moves (`worn-wings.ts`). */
   private wornPairs: ObjectId[] = [];
+  /** How each bird that walks on the ground flies up in the air. */
+  private flights = new Map<ObjectId, Flight>();
   private readonly world: World = this.makeWorld();
 
   /**
@@ -435,6 +446,8 @@ export class Timeline {
       ownClip: (object, clip) => this.shapes.get(object)?.clips?.get(clip) ?? null,
       gait: (object, gait) => this.shapes.get(object)?.gaits?.[gait] ?? null,
       coded: (object) => this.codedGaits.get(object) ?? null,
+      ownWalk: (object) => this.shapes.get(object)?.ownWalk ?? null,
+      flight: (object) => this.flights.get(object) ?? null,
       hops: (object) => this.shapes.get(object)?.hop === true,
       pose: (state, object) => scenePose(state as SceneState, object),
       targetPose: (state, target) => this.targetPose(state as SceneState, target),
@@ -482,6 +495,12 @@ export class Timeline {
       [...this.shapes].map(([id, shape]) => {
         const own = this.bodies.get(id) || shape.gaits?.walk;
         return [id, own ? null : codedGait(shape.joints, shape.jointPlaces, shape.box)] as const;
+      }),
+    );
+    this.flights = new Map(
+      setup.objects.flatMap(({ id, class: cls }) => {
+        const flight = this.bodies.get(id) ? null : flightOf(this.shapes.get(id)!, cls);
+        return flight ? [[id, flight] as const] : [];
       }),
     );
     this.wornPairs = setup.objects
@@ -936,13 +955,14 @@ export class Timeline {
     const [, middle, longest] = [size.x, size.y, size.z].sort((a, b) => a - b);
     const suits = Math.max(EFFECT_LEAST, (middle! + longest!) / 2) * c.size;
     if (c.joint !== undefined) {
+      const shown = bodyPose(this.world, state, c.object, s, time);
       const at = jointNow(c.joint, {
         cls: this.classes.get(c.object)!,
         rest: shape.jointPlaces,
         facing: shape.jointTurns ?? new Map(),
-        turned: s.joints,
+        turned: shown.joints ?? s.joints,
         body: this.bodies.get(c.object) ?? null,
-        shown: bodyPose(this.world, state, c.object, s, time),
+        shown,
       });
       return { at: inScene(at ?? centre(shape.box)), size: suits, wide: 0, tall: 0 };
     }
@@ -1101,6 +1121,7 @@ export class Timeline {
       this.flying(state.get(c.object)!, r, t, c);
     }
     for (const id of this.wornPairs) this.beating(state.get(id)!, id, t, limit);
+    for (const [id, { own }] of this.flights) if (!own) this.airborne(state.get(id)!, id, t, limit);
     return state;
   }
 
@@ -1117,7 +1138,6 @@ export class Timeline {
       { on: this.start.get(id)!.vehicle, from: 0 },
     ];
     const moves: { object: ObjectId; start: Micros; end: Micros }[] = [];
-    const turns: WingTurn[] = [];
     for (let i = 0; i < limit; i++) {
       const c = this.commands[i]!;
       if (c.start > t) break;
@@ -1126,13 +1146,6 @@ export class Timeline {
       if (c.object !== id) {
         if (c.duration > 0 && travels(r)) moves.push({ object: c.object, start: c.start, end });
       } else if (r.kind === 'vehicle') rides.push({ on: r.vehicle, from: c.start });
-      else if (r.kind === 'joints')
-        turns.push({
-          ...(c.kind === 'pose' ? { holds: c.pose !== 'straight' } : {}),
-          start: seconds(c.start),
-          end: seconds(end),
-          turns: r.turns.map((j) => ({ joint: j.joint, by: axisTurns(j.axis, j.turns) })),
-        });
     }
     const worn = rides.flatMap(({ on, from }, i) => {
       const until = rides[i + 1]?.from ?? Infinity;
@@ -1145,7 +1158,7 @@ export class Timeline {
     });
     if (worn.length === 0) return;
     const now = seconds(t);
-    const beat = beatAt(worn, heldSpans(turns, this.start.get(id)!.joints, now), now);
+    const beat = beatAt(worn, this.heldWings(id, t, limit), now);
     if (!beat) return;
     (s.body ??= freshBody()).layers.push({
       clip: 'walk',
@@ -1155,6 +1168,60 @@ export class Timeline {
       own: false,
       coded: true,
     });
+  }
+
+  /** When the learner's own spread, fold or turn has an object's wings, up to `t`. */
+  private heldWings(id: ObjectId, t: Micros, limit: number): Span[] {
+    const turns: WingTurn[] = [];
+    for (let i = 0; i < limit; i++) {
+      const c = this.commands[i]!;
+      if (c.start > t) break;
+      if (c.object !== id) continue;
+      const r = this.resolve(i);
+      if (r.kind !== 'joints') continue;
+      turns.push({
+        ...(c.kind === 'pose' ? { holds: c.pose !== 'straight' } : {}),
+        start: c.start / 1_000_000,
+        end: (c.start + c.duration) / 1_000_000,
+        turns: r.turns.map((j) => ({ joint: j.joint, by: axisTurns(j.axis, j.turns) })),
+      });
+    }
+    return heldSpans(turns, this.start.get(id)!.joints, t / 1_000_000);
+  }
+
+  /**
+   * A bird walking, running, coming on or going off up in the air flies in code (the owner's
+   * choice, 25 Dec): its legs trail, and its wings spread and beat, unless the learner's own
+   * spread, fold or turn has them, as with worn wings. One after another is one flight.
+   */
+  private airborne(s: ObjectState, id: ObjectId, t: Micros, limit: number): void {
+    const flights: Span[] = [];
+    for (let i = 0; i < limit; i++) {
+      const c = this.commands[i]!;
+      if (c.start > t) break;
+      if (c.object !== id || (c.kind !== 'walk' && c.kind !== 'enter')) continue;
+      const r = this.resolve(i);
+      if (r.kind === 'action' && r.action.kind === 'walk' && r.action.flies && r.action.total > 0)
+        flights.push({ start: c.start / 1_000_000, end: (c.start + c.duration) / 1_000_000 });
+    }
+    if (flights.length === 0) return;
+    const flight = this.flights.get(id)!;
+    if (flight.own) return;
+    const now = t / 1_000_000;
+    const layers = (s.body ??= freshBody()).layers;
+    const add = (clip: 'fly' | 'trail', beat: ReturnType<typeof beatAt>) => {
+      if (beat)
+        layers.push({
+          clip,
+          time: beat.elapsed * flight.gait.beat,
+          weight: beat.weight,
+          whole: true,
+          own: false,
+          coded: true,
+        });
+    };
+    add('trail', beatAt(flights, [], now));
+    add('fly', beatAt(flights, this.heldWings(id, t, limit), now));
   }
 
   /**
@@ -1725,11 +1792,11 @@ export class Timeline {
         break;
       }
       case 'paint':
-        colour(c.paint);
+        if (c.paint !== null) colour(c.paint);
         break;
       case 'backPaint':
         classIs('Billboard', 'a billboard');
-        colour(c.paint);
+        if (c.paint !== null) colour(c.paint);
         break;
       case 'text':
         classIs('Text', '3D text');
@@ -1896,6 +1963,24 @@ function poseTurn(q: Quat): Quat {
   if (![q.x, q.y, q.z, q.w].every(Number.isFinite) || !(Math.abs(n - 1) <= 1e-3))
     throw bad("A joint's turn must be a unit quaternion.");
   return { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n };
+}
+
+/**
+ * How a flyer that walks on the ground, or a four-legged animal with wings (Alice's dragons),
+ * flies when it's up in the air: with its own `fly`, or in code. Null without wings to spread, and
+ * for one whose wings beat wherever it goes: it walks with its `fly`, or has neither legs nor a
+ * walk of its own.
+ */
+function flightOf(shape: Shape, cls: StoryClass): Flight | null {
+  if (cls !== 'Flyer' && cls !== 'Quadruped') return null;
+  const { walk, move } = shape.gaits ?? {};
+  const gait = codedGait(shape.joints, shape.jointPlaces, shape.box);
+  // Legs that can't be found are taken to be half its height, as for its pace.
+  const legLength = gait?.legLength || (shape.box.max.y - shape.box.min.y) * LEG_SHARE;
+  if (move) return walk && walk.clip !== move.clip ? { own: move, legLength } : null;
+  const spread = shape.wings?.flying ?? shape.wings?.spread;
+  if (!gait || gait.wings.length < 2 || !spread?.size) return null;
+  return walk || gait.legs.length > 0 ? { own: null, legLength, gait, spread } : null;
 }
 
 /** The scene's starting state. `shapeOf` gives each object's joints, for its pose, and its light. */

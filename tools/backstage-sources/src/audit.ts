@@ -18,6 +18,7 @@ export const SOURCE_NAMES: Readonly<Record<string, string>> = {
   gobkit: "Gobkit's free animal packs",
   kaykit: 'KayKit',
   'kaykit-forest': 'KayKit Forest Nature Pack',
+  kenney: 'Kenney, Furniture Kit and Car Kit',
   makehuman: 'MakeHuman people',
   nasa: "NASA's own models (public domain)",
   osa: 'Open Source Avatars',

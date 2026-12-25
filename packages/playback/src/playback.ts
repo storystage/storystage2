@@ -11,6 +11,7 @@
 import type { NodeId } from '@storystage/ast';
 import {
   ProductionPlayer,
+  playedProgram,
   type PlayerAction,
   type Production,
   type SceneId,
@@ -62,6 +63,16 @@ export type PlaybackEvent =
   | { readonly kind: 'running'; readonly nodes: readonly NodeId[]; readonly at: Micros }
   /** The scene's script method has finished; listeners may still run. */
   | { readonly kind: 'finished'; readonly scene: SceneId; readonly at: Micros }
+  /**
+   * The scene's own blocks are done at `at`, which can be a little ahead of the picture: its
+   * script and what that began, without any wait for the viewer (0097). It comes again, earlier,
+   * if a listener then changes the scene first. A scene that stops with an error may not have one.
+   * If the viewer did something before `at` (`viewer`), it isn't how long the scene is: a click may
+   * have cut it short or added to it (S4's review of #1324).
+   */
+  | { readonly kind: 'own'; readonly scene: SceneId; readonly at: Micros }
+  /** The viewer clicked or pressed a key at `at`, whether or not a block was waiting for it. */
+  | { readonly kind: 'viewer'; readonly scene: SceneId; readonly at: Micros }
   /** The old scene fades out over the new one. The stage draws it (`LoadOptions.crossfade`). */
   | {
       readonly kind: 'crossfade';
@@ -109,10 +120,12 @@ export interface PlaybackOptions {
   readonly lookahead?: Micros;
   /**
    * For a run with no viewer (the export, measuring): a scene that waits on the viewer ends this
-   * long after its last stage command (`PlayerOptions.viewerWait`, spec 03 rule 11). Unset, it
-   * waits.
+   * long after its last stage command, and goes on no longer than its length
+   * (`PlayerOptions.viewerWait`, spec 03 rule 11). Unset, it waits.
    */
   readonly viewerWait?: Micros;
+  /** With `viewerWait`: clicks are played in, so a scene isn't held to its length. */
+  readonly watched?: boolean;
   /** Asks the runtime when each block starts (`ran` events), for measuring. */
   readonly trace?: boolean;
   /**
@@ -163,6 +176,7 @@ export class Playback {
       seed: options.seed,
       ...(options.from === undefined ? {} : { from: options.from }),
       ...(options.viewerWait === undefined ? {} : { viewerWait: options.viewerWait }),
+      ...(options.watched === undefined ? {} : { watched: options.watched }),
     });
     this.stopListening.push(
       options.port.listen((message) => this.handle(message)),
@@ -199,7 +213,10 @@ export class Playback {
     this.film = t;
     for (let loads = 0; loads < 8 && !this.over && this.scene !== null; loads++) {
       const sceneTime = Math.max(0, t - this.sceneStart);
-      if (this.running) await this.advance(sceneTime + this.lookahead);
+      if (this.running) {
+        const until = sceneTime + this.lookahead;
+        await this.advance(Math.min(until, this.player.runsTo() ?? until));
+      }
       if (this.over) return;
       this.options.stage.seek(sceneTime);
       const before = this.scene;
@@ -214,6 +231,8 @@ export class Playback {
   event(event: StageEvent): void {
     if (this.over || this.awaitingLoaded || this.scene === null) return;
     this.options.port.post({ type: 'event', event });
+    if (event.kind === 'click' || event.kind === 'key' || event.kind === 'keyRelease')
+      this.emit({ kind: 'viewer', scene: this.scene, at: this.sceneStart + event.at });
   }
 
   /**
@@ -306,12 +325,12 @@ export class Playback {
         this.emit({ kind: 'running', nodes: message.running, at: this.sceneStart + message.at });
         break;
       case 'finished':
-        this.player.runtime(message);
+        this.tellPlayer(scene, message);
         this.emit({ kind: 'finished', scene, at: this.sceneStart + message.at });
         break;
       case 'sceneChange':
         this.running = false;
-        this.player.runtime(message);
+        this.tellPlayer(scene, message);
         this.release();
         break;
       case 'error':
@@ -319,6 +338,15 @@ export class Playback {
         break;
       default:
     }
+  }
+
+  /** Passes `message` to the player, and says when the scene's own blocks are done if it settled that. */
+  private tellPlayer(scene: SceneId, message: FromRuntime): void {
+    const before = this.player.ownEnd();
+    this.player.runtime(message);
+    const own = this.player.ownEnd();
+    if (own !== null && own !== before)
+      this.emit({ kind: 'own', scene, at: this.sceneStart + own });
   }
 
   /**
@@ -467,7 +495,7 @@ export class Playback {
     port.post({
       type: 'load',
       protocol: RUNTIME_PROTOCOL,
-      program: production.program,
+      program: playedProgram(production),
       scene: action.setup,
       entry: action.entry,
       seed: action.seed,

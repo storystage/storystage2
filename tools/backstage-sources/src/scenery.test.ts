@@ -80,6 +80,34 @@ describe('scenery the build makes itself (owner, 23 Dec 2026)', () => {
       for (const side of [-1, 1] as const) expect(await end(made, side)).toEqual(first);
   });
 
+  it('closes both ends of every river bank with earth you can see from outside', async () => {
+    for (const made of ['river-bank', 'river-bank-bend-in', 'river-bank-bend-out'] as const) {
+      const earth = prims(await make(made)).find((p) => p.getMaterial()!.getName() === 'earth')!;
+      const [position, index] = [earth.getAttribute('POSITION')!, earth.getIndices()!];
+      const bend = { 'river-bank': 0, 'river-bank-bend-out': 1, 'river-bank-bend-in': -1 }[made];
+      for (const side of [-1, 1]) {
+        // Out of the end: along the bank, or an eighth of a turn round from its middle.
+        const turn = bend === 0 ? 0 : Math.PI / 4;
+        const out = [side * Math.cos(turn), -bend * Math.sin(turn)] as const;
+        const onEnd = ([x, , z]: number[]) =>
+          bend === 0
+            ? Math.abs(x! - (side * BANK.length) / 2) < 1e-4
+            : Math.abs(Math.atan2(x!, bend * z! + 7.64) - side * turn) < 1e-4;
+        let area = 0;
+        for (let i = 0; i < index.getCount(); i += 3) {
+          const [a, b, c] = [0, 1, 2].map((k) => position.getElement(index.getScalar(i + k), []));
+          if (![a, b, c].every((p) => onEnd(p!))) continue;
+          const [u, v] = [b, c].map((p) => p!.map((n, k) => n - a![k]!));
+          const nx = u![1]! * v![2]! - u![2]! * v![1]!;
+          const nz = u![0]! * v![1]! - u![1]! * v![0]!;
+          area += (nx * out[0] + nz * out[1]) / 2;
+        }
+        // About 6 m long and nearly a metre high.
+        expect(area, `${made}, end ${side}`).toBeGreaterThan(4);
+      }
+    }
+  });
+
   it('needs a bank’s pictures', async () => {
     await expect(
       makeScenery('river-bank', 'River bank', { grass: pictures.grass }),

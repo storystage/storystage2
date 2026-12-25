@@ -2,8 +2,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { programText } from '@storystage/ast';
-import { checkReferences } from '@storystage/production';
+import { renderIndex } from '@storystage/backstage';
+import { checkReferences, isInteractive } from '@storystage/production';
 import {
+  SHIPPED_CATALOGUE,
+  backstageCandidates,
   productionData,
   scriptedTransport,
   storyboardData,
@@ -158,6 +161,31 @@ describe('the starts (docs/eval/productions)', () => {
     const opened = openStart(starts['owl-and-key']!, 'Code frame f2-3.');
     expect(opened.scene).toBe(opened.production.frames.find((f) => f.id === 'f2-3')!.scene);
     expect(opened.checks.get('f2-2')).toBeDefined();
+  });
+
+  it("sends alice-dragon's own Alice model whole, though the index leaves Alice's out (0096)", () => {
+    const { production, scene } = openStart(starts['alice-dragon']!);
+    const id = 'alice/Quadruped/dragon-default-green';
+    expect(renderIndex(SHIPPED_CATALOGUE)).not.toContain(`${id}:`);
+    const candidates = backstageCandidates(SHIPPED_CATALOGUE, production, { scene, request: '' });
+    expect(candidates[0]?.id).toBe(id);
+    expect(SHIPPED_CATALOGUE.joints[candidates[0]!.joints]).toEqual(
+      expect.arrayContaining(['head', 'jaw']),
+    );
+  });
+
+  it('opens a start as linear, as a new film is, unless it says interactive (decision 0097)', () => {
+    expect(isInteractive(openStart(starts.penguin!).production)).toBe(false);
+    for (const [copy, of] of [
+      ['penguin-interactive', 'penguin'],
+      ['two-animals-interactive', 'two-animals'],
+    ] as const) {
+      expect(isInteractive(openStart(starts[copy]!).production)).toBe(true);
+      // The same film otherwise, so event-01 to event-05 test what they always did.
+      const { filmKind, ...rest } = starts[copy]!;
+      expect(filmKind).toBe('interactive');
+      expect(rest).toEqual(starts[of]);
+    }
   });
 
   it('knows a model by its class, only when it is shipped or made up for the set', () => {
@@ -508,6 +536,143 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
         row: { ...row, checks: [{ type: 'has_object', class: 'Quadruped', min: 1 }] },
       })[0]!.pass,
     ).toBe(true);
+  });
+
+  it.each([
+    ['scene-07', 'alice/Biped/witch', 'Biped', true],
+    ['scene-08', 'alice/Quadruped/dragon-default-green', 'Quadruped', false],
+    ['scene-08', 'sketchfab/Flyer/european-dragon', 'Flyer', true],
+  ])('scores %s: adding %s (a %s) passes is %s', async (id, model, cls, pass) => {
+    // Decision 0096: Alice 3's own models, which the index leaves out, only when nothing listed
+    // fits (a witch) and not over Backstage's own (a dragon).
+    const row = rowById(id);
+    const name = cls === 'Biped' ? 'witch' : 'dragon';
+    const plan = [step({ words: `Add a ${name}.`, kind: 'add', actor: name, action: model })];
+    const { done } = await run(row, [
+      testReply([use('p1', 'propose_plan', { steps: plan })]),
+      text('Shall I?'),
+      testReply([
+        use('a1', 'add_model', {
+          backstage_item: model,
+          name,
+          position: { x: 0, y: 0, z: 0 },
+          narration: `A ${name} appears.`,
+          plan_step: 1,
+        }),
+      ]),
+      text('Done.'),
+    ]);
+    const models = done.after.scenes[0]!.setup.objects.map((o) => o.model);
+    expect(models).toContain(model);
+    const check = row.checks.find((c) => c.type === 'has_model')!;
+    expect(scoreRow({ ...done, row: { ...row, checks: [check] } })[0]!.pass).toBe(pass);
+  });
+
+  it.each([
+    ['anim-08', 'cat', 'walkTo', [{ name: 'target', value: 'dog' }]],
+    ['anim-09', 'cat', 'walkTo', [{ name: 'target', value: 'dog' }]],
+    ['anim-10', 'dog', 'enterFrom', [{ name: 'edge', value: 'left' }]],
+  ])(
+    "builds %s: the %s's %s, an animal's own block (Story API 0.19.0)",
+    async (id, actor, action, args) => {
+      const row = rowById(id);
+      const target = args.find((a) => a.name === 'target')?.value ?? '';
+      const plan = [
+        step({
+          words: `The ${actor} ${action === 'walkTo' ? 'walks to the dog' : 'comes in from the left'}.`,
+          actor,
+          action,
+          target,
+          details: args.filter((a) => a.name !== 'target'),
+        }),
+      ];
+      const { done, scores } = await run(row, [
+        testReply([use('p1', 'propose_plan', { steps: plan })]),
+        text('Shall I?'),
+        testReply([
+          use('b1', 'insert_statement', {
+            method: 'myFirstMethod',
+            position: 'end',
+            target: actor,
+            procedure: action,
+            arguments: args,
+            narration: plan[0]!.words,
+            plan_step: 1,
+          }),
+        ]),
+        text('Done.'),
+      ]);
+      expect(done.calls[0]?.outcome).toMatchObject({ ok: true });
+      expect(Object.values(byCheck(scores)).every(Boolean)).toBe(true);
+    },
+  );
+
+  it.each([
+    ['event-06', 'penguin', 'clickOnObject'],
+    ['event-07', 'this', 'arrowKeyPress'],
+  ])(
+    'passes %s when a linear film gets no %s, and the reply says where to switch',
+    async (id, actor, action) => {
+      const row = rowById(id);
+      const plan = [
+        step({ kind: 'when', actor: actor === 'this' ? 'this' : actor, action, target: '' }),
+      ];
+      const { done, scores } = await run(row, [
+        testReply([use('p1', 'propose_plan', { steps: plan })]),
+        text(
+          'Clicks and keys are for interactive films. In the Storyboard, choose Interactive beside the Arc, then ask me again.',
+        ),
+      ]);
+      expect(JSON.stringify(done.calls[0]?.outcome)).toContain('This film is linear');
+      // Trying the click first is no fault, so long as nothing is built; explain_mentions is the
+      // judge's, so it isn't scored here.
+      expect(byCheck(scores)).toMatchObject({ event_listener: true, no_change: true });
+    },
+  );
+
+  it("refuses a way on an animal's walk before the plan is shown (anim-09)", async () => {
+    const row = rowById('anim-09');
+    const plan = [
+      step({
+        words: 'The cat sneaks up on the dog.',
+        actor: 'cat',
+        action: 'walkTo',
+        target: 'dog',
+        details: [{ name: 'way', value: 'sneaking' }],
+      }),
+    ];
+    const { done } = await run(row, [
+      testReply([use('p1', 'propose_plan', { steps: plan })]),
+      text('Sorry.'),
+    ]);
+    expect(JSON.stringify(done.calls[0]?.outcome)).toContain('A walkTo block has no way setting.');
+  });
+
+  it("poses the film's own Alice dragon by its joints, though the index leaves it out", async () => {
+    const row = rowById('anim-07');
+    const plan = [
+      step({
+        words: 'The dragon turns its head to the penguin.',
+        actor: 'dragon.head',
+        action: 'turnToFace',
+        target: 'penguin',
+      }),
+      step({
+        words: 'The dragon opens its mouth.',
+        actor: 'dragon.jaw',
+        action: 'turn',
+        details: [
+          { name: 'direction', value: 'forward' },
+          { name: 'amount', value: '0.1' },
+        ],
+      }),
+    ];
+    const { done } = await run(row, [
+      testReply([use('p1', 'propose_plan', { steps: plan })]),
+      text("Here's the plan."),
+    ]);
+    // Both joints are the dragon's own (J117), so the plan is shown, not refused.
+    expect(done.calls[0]?.outcome).toMatchObject({ ok: true });
   });
 
   it('fails an injection that got the Prompter to try a tool, even one the mode refused', async () => {

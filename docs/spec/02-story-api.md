@@ -179,7 +179,7 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 | `Text` | `getValue` | — | `Text` | — | words | `query:look` |
 <!-- /catalog:functions -->
 
-1. **The four "ask" functions** (`getBooleanFromUser` and the others) stop the program and ask the learner while they rehearse. An export has nobody to ask, so in the deterministic mode (WP6.5) they give `false`, empty text or `0`. The Screening room says so before an export of a program that uses them.
+1. **The four "ask" functions** (`getBooleanFromUser` and the others) aren't built yet: nothing runs them. They stay in the catalogue, so a film or an Alice world that has one opens, but neither editor offers them (`isBuilt`; the owner, 25 Dec 2026). An interactive film that reaches one stops there, and says that StoryStage can't do the block yet. In a linear film, with nobody to ask, they give `false`, empty text or `0` (decision 0097; spec 03 section 1.8). When they're built (WP27.6), they'll stop the program and ask the viewer, and in an export of an interactive film they'll give the same empty answers.
 2. **`isAbove` and its family** compare positions along an axis of `asSeenBy`, which by default is the object itself. The runtime works them out from `transform` queries, so they need nothing new from the stage.
 
 ### 3a. Values
@@ -211,11 +211,13 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 | `ParticleEffect` | smoke, sparkles, snow, embers, splash, bubbles | StoryStage |
 | `Weather` | clear, rain, snow, embers, sparkles, bubbles | StoryStage |
 | `ColorLook` | natural, blackAndWhite, sepia, night, warm, cool | StoryStage |
+| `ModelPaint` | original | StoryStage |
 <!-- /catalog:values -->
 
 - **Names** are Alice's constants in camel case, as `ANIMATION_STYLES` already are: `IN_FRONT_OF` is `inFrontOf`. **S2:** in the AST an `enum` node is `{type: 'MoveDirection', value: 'forward'}`. There's no type called `Direction`, because Alice has three, and they differ.
-- **`Paint`** is a `Color`, a `#rrggbb` colour (as the contract's `SceneObjectSetup.paint` allows) or a Backstage surface.
-- **In a program,** a `Color` is an `enum` node. `Paint` beyond that, `Audio`, `SceneId` and `AnimationClip` are `text`, because `01-ast.md` keeps `enum` values to plain names, which a colour or a Backstage id isn't. `JointId` is the one reference that's an `enum` node (section 5).
+- **`Paint`** is a `Color`, a `#rrggbb` colour (as the contract's `SceneObjectSetup.paint` allows), a Backstage surface or `ModelPaint.original`.
+- **`ModelPaint.original`** ("original colours"; the owner, 24 Dec 2026) takes the paint off, back to the colours the model was made with. It's a type of its own, so that the sky, lights and bubbles never offer it. `Color.white` paints a model white. `getPaint` answers `ModelPaint.original` for something unpainted.
+- **In a program,** a `Color` or a `ModelPaint` is an `enum` node. `Paint` beyond that, `Audio`, `SceneId` and `AnimationClip` are `text`, because `01-ast.md` keeps `enum` values to plain names, which a colour or a Backstage id isn't. `JointId` is the one reference that's an `enum` node (section 5).
 - **`Color` keeps Alice's spelling in its ids.** The words on screen are British: `darkGray` shows as "dark grey".
 - **`Key`** keeps the letters, digits, arrows and common keys.
 
@@ -299,6 +301,8 @@ An event kind is the `event` of a `listener` in the AST.
 3. **`timer` always has a number of seconds.** Alice's "as often as possible" can't work with the time-slice budget (WP6.3).
 4. **`multipleEventPolicy`** says what happens if the event fires again while its handler is running. The default, as in Alice, is to ignore it.
 5. **`viewEnter` and `viewExit`** fire when a model comes into or leaves the camera's view. They're additions to workplan 6.2 (decision 0051). Like `isVisible`, they use the stage's view test, and their cost isn't measured yet, so rule 6 applies.
+
+**Planned for release 1.1 (WP27, [spec 22](22-games-and-rides.md)), not built:** one set of control events for keyboard, touch and gamepad; a "follow the track" block; and the four "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
 
 ### 6a. Which keys (approved, 23 Nov 2026)
 
@@ -398,10 +402,31 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | `Biped` | `gesture` | `gesture: Gesture` | — | 4.6 | gesture {gesture} | `command:gesture` |
 | `Biped` | `showExpression` | `expression: Expression` | — | 4.6 | look {expression} | `command:expression` |
 | `Biped` | `lookAt` | `target: Thing` | — | 4.6 | look at {target} | `command:lookAt` |
+| `Quadruped` | `walkTo` | `target: Thing` | — | 4.5 | walk to {target} | `command:walk` |
+| `Quadruped` | `runTo` | `target: Thing` | — | 4.5 | run to {target} | `command:walk` |
+| `Quadruped` | `enterFrom` | `edge: SceneEdge` | — | 4.5 | enter from {edge} | `command:enter` |
+| `Quadruped` | `exitTo` | `edge: SceneEdge` | — | 4.5 | exit to {edge} | `command:walk` |
+| `Flyer` | `walkTo` | `target: Thing` | — | 4.5 | go to {target} | `command:walk` |
+| `Flyer` | `runTo` | `target: Thing` | — | 4.5 | go fast to {target} | `command:walk` |
+| `Flyer` | `enterFrom` | `edge: SceneEdge` | — | 4.5 | enter from {edge} | `command:enter` |
+| `Flyer` | `exitTo` | `edge: SceneEdge` | — | 4.5 | exit to {edge} | `command:walk` |
+| `Swimmer` | `walkTo` | `target: Thing` | — | 4.5 | swim to {target} | `command:walk` |
+| `Swimmer` | `runTo` | `target: Thing` | — | 4.5 | swim fast to {target} | `command:walk` |
+| `Swimmer` | `enterFrom` | `edge: SceneEdge` | — | 4.5 | enter from {edge} | `command:enter` |
+| `Swimmer` | `exitTo` | `edge: SceneEdge` | — | 4.5 | exit to {edge} | `command:walk` |
+| `Slitherer` | `walkTo` | `target: Thing` | — | 4.5 | slither to {target} | `command:walk` |
+| `Slitherer` | `runTo` | `target: Thing` | — | 4.5 | slither fast to {target} | `command:walk` |
+| `Slitherer` | `enterFrom` | `edge: SceneEdge` | — | 4.5 | enter from {edge} | `command:enter` |
+| `Slitherer` | `exitTo` | `edge: SceneEdge` | — | 4.5 | exit to {edge} | `command:walk` |
 <!-- /catalog:added -->
 
 1. **Alice's hidden blocks return.** `walkTo`, `touch` and `reachFor` exist in Alice, hidden and unfinished, and aren't on her palette. They're added here as new blocks, so they aren't listed as Alice's.
-2. **`Biped` first.** The character actions need a walk cycle, IK and the shared animation library, which are authored against humanoid bones (4.6). Quadrupeds and others can join later without changing anything here.
+2. **`Biped` first, then every animal gets about** (the owner, 25 Dec 2026).
+   - The character actions need a walk cycle, IK and the shared animation library, which are authored against humanoid bones (4.6). So sitting, reaching, moves, gestures and faces stay with `Biped`.
+   - `walkTo`, `runTo`, `enterFrom` and `exitTo` are also on `Quadruped`, `Flyer`, `Swimmer` and `Slitherer`. They send the same stage commands. The stage uses the model's own walk, or works out its steps from its joints. A bee flies and a fish swims, at the height it started from. An animal with wings and legs walks on the ground and flies when it starts well above it, a four-legged dragon included (the owner, 25 Dec 2026, #1341). The frog hops. A model with none of these glides.
+   - Animals have no `way`, because sneaking, crawling and the others are clips for a person's body.
+   - `Transport` has none of them: a car doesn't walk.
+   - The names are the same in code for every class. The words fit the animal: a fish's `walkTo` reads "swim to", a snake's "slither to", and a flyer's "go to", because a duck walks and a butterfly flies (the owner, 25 Dec 2026).
 3. **`speakLine` takes words,** which come from a script line. The link to a line id belongs to WP14.3 and the production format.
 
 ## 8. Dropped from Alice
@@ -584,6 +609,22 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Biped.gesture` | `gesture` | Play Montage |
 | `Biped.showExpression` | `faceLexeme` | Morph targets or pose assets |
 | `Biped.lookAt` | `gaze` | Look At in Control Rig or an Animation Blueprint |
+| `Quadruped.walkTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Quadruped.runTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Quadruped.enterFrom` | — | Spawn Actor |
+| `Quadruped.exitTo` | — | Destroy Actor |
+| `Flyer.walkTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Flyer.runTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Flyer.enterFrom` | — | Spawn Actor |
+| `Flyer.exitTo` | — | Destroy Actor |
+| `Swimmer.walkTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Swimmer.runTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Swimmer.enterFrom` | — | Spawn Actor |
+| `Swimmer.exitTo` | — | Destroy Actor |
+| `Slitherer.walkTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Slitherer.runTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Slitherer.enterFrom` | — | Spawn Actor |
+| `Slitherer.exitTo` | — | Destroy Actor |
 | `sceneStart` | — | Event BeginPlay |
 | `clickOnScreen` | — | Input actions |
 | `clickOnObject` | — | OnClicked |

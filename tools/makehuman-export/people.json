@@ -1187,5 +1187,109 @@
     "clothesColour": "purple",
     "shoes": "shoes03",
     "hat": "maciekg_wizard_hat"
+  },
+  {
+    "id": "p44",
+    "name": "Ada",
+    "description": "a girl of 2 with short curly black hair, in blue dungarees and a purple T-shirt",
+    "ageYears": 2,
+    "gender": 0,
+    "build": {
+      "weight": 0.52,
+      "muscle": 0.5,
+      "height": 0.5,
+      "proportions": 0.5
+    },
+    "ancestry": {
+      "african": 1,
+      "asian": 0,
+      "caucasian": 0
+    },
+    "eyes": "brown",
+    "hair": "afro01",
+    "face": {
+      "head-round": 0.3,
+      "l-cheek-volume-incr": 0.2,
+      "r-cheek-volume-incr": 0.2,
+      "l-eye-scale-incr": 0.3,
+      "r-eye-scale-incr": 0.3,
+      "nose-scale-horiz-decr": 0.15,
+      "nose-volume-decr": 0.2,
+      "mouth-cupidsbow-incr": 0.3
+    },
+    "eyebrows": "eyebrow002",
+    "clothes": ["male_worksuit01"],
+    "clothesColour": "plum",
+    "shoes": "shoes01"
+  },
+  {
+    "id": "p45",
+    "name": "Otis",
+    "description": "a boy of 3 with short black hair, in a yellow shirt and grey trousers",
+    "ageYears": 3,
+    "gender": 1,
+    "build": {
+      "weight": 0.52,
+      "muscle": 0.5,
+      "height": 0.5,
+      "proportions": 0.5
+    },
+    "ancestry": {
+      "african": 1,
+      "asian": 0,
+      "caucasian": 0
+    },
+    "eyes": "brown",
+    "hair": "short04",
+    "face": {
+      "head-round": 0.3,
+      "l-cheek-volume-incr": 0.2,
+      "r-cheek-volume-incr": 0.2,
+      "l-eye-scale-incr": 0.3,
+      "r-eye-scale-incr": 0.3,
+      "nose-scale-horiz-decr": 0.15,
+      "nose-volume-decr": 0.2,
+      "mouth-cupidsbow-incr": 0.3
+    },
+    "eyebrows": "eyebrow009",
+    "clothes": ["male_casualsuit03"],
+    "clothesColour": "mustard",
+    "pattern": "plain",
+    "trousersColour": "grey",
+    "shoes": "shoes03"
+  },
+  {
+    "id": "p46",
+    "name": "Finn",
+    "description": "a boy of 2 with short brown hair, in blue dungarees and a teal T-shirt",
+    "ageYears": 2,
+    "gender": 1,
+    "build": {
+      "weight": 0.52,
+      "muscle": 0.5,
+      "height": 0.5,
+      "proportions": 0.5
+    },
+    "ancestry": {
+      "african": 0,
+      "asian": 0,
+      "caucasian": 1
+    },
+    "eyes": "blue",
+    "hair": "short02",
+    "face": {
+      "head-round": 0.3,
+      "l-cheek-volume-incr": 0.2,
+      "r-cheek-volume-incr": 0.2,
+      "l-eye-scale-incr": 0.3,
+      "r-eye-scale-incr": 0.3,
+      "nose-scale-horiz-decr": 0.15,
+      "nose-volume-decr": 0.2,
+      "mouth-cupidsbow-incr": 0.3
+    },
+    "eyebrows": "eyebrow001",
+    "clothes": ["male_worksuit01"],
+    "clothesColour": "teal",
+    "shoes": "shoes01"
   }
 ]

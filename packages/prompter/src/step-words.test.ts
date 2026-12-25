@@ -12,6 +12,7 @@ const world: PlanWorld = {
   sketches: new Set(),
   scenes: new Set(['s1']),
   isBackstageItem: () => true,
+  interactive: true,
 };
 
 const step = (s: Partial<PlanStep>): PlanStep => ({
@@ -39,6 +40,15 @@ describe('stepWords (spec 04, section 6.1, step 5)', () => {
       ],
     });
     expect(stepWords(moves, world)).toBe('Penguin move forward 3.');
+  });
+
+  it("says a paint in the menu's words, the original colours too, with or without the type", () => {
+    const paints = (value: string) =>
+      stepWords(step({ action: 'setPaint', details: [{ name: 'paint', value }] }), world);
+    expect(paints('red')).toBe(paints('Color.red'));
+    expect(paints('original')).toContain('original colours');
+    expect(paints('ModelPaint.original')).toBe(paints('original'));
+    expect(paints('#ff8800')).toContain('#ff8800');
   });
 
   it('follows the phrase with the details it leaves out', () => {

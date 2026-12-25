@@ -1,9 +1,10 @@
 import { nodeId, type Expression, type NodeId, type Statement } from '@storystage/ast';
-import { exampleProduction, type Production } from '@storystage/production';
+import { exampleProduction, withFilmKind, type Production } from '@storystage/production';
 import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
+import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
 import { Rehearsal, type RehearsalSounds, type Speaker } from './rehearsal.ts';
 
 // Rehearse (07-ux 7.4) on S2's driver, a fake stage and a real runtime over in-memory ports.
@@ -40,6 +41,8 @@ function rehearse(
   sounds?: () => RehearsalSounds | null,
   wake?: () => void,
   shelf?: () => readonly { id: string; length: number }[],
+  /** Milliseconds from one picture to the next. */
+  step = 1000 / 30,
 ) {
   const stage = new FakeStage();
   let ms = 0;
@@ -65,7 +68,7 @@ function rehearse(
   /** Frames at 30 a second, for `seconds` of the wall clock or until the run ends. */
   const frames = async (seconds: number) => {
     for (let i = 0; i < seconds * 30 && rehearsal.state.status !== 'ended'; i++) {
-      ms += 1000 / 30;
+      ms += step;
       await rehearsal.tick();
     }
   };
@@ -73,6 +76,93 @@ function rehearse(
 }
 
 const loads = (stage: FakeStage) => stage.calls.filter((c) => c.method === 'load');
+
+describe('how long the scene is now (10.11)', () => {
+  /** Scene 1 with `body`, and a click that does nothing more: it waits for the viewer. */
+  const waiting = (body: readonly Statement[]): Production => {
+    const p = withSceneOne(body);
+    const [first, ...rest] = p.program.types;
+    const click = {
+      id: id(),
+      kind: 'listener',
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    return {
+      ...withFilmKind(p, 'interactive'),
+      program: { ...p.program, types: [{ ...first!, listeners: [click as never] }, ...rest] },
+    };
+  };
+
+  it('is known once the picture gets there, with the blocks that ran', async () => {
+    const first = say(words('Hello'));
+    const p = withSceneOne([first]);
+    const { rehearsal, frames } = rehearse(p);
+    await rehearsal.start();
+    await frames(0.5);
+    expect(rehearsal.state.played).toBeNull();
+    await frames(30);
+    const played = rehearsal.state.played!;
+    expect(played.film).toBe(p);
+    expect(played.scene).toMatchObject({ scene: p.scenes[0]!.id, start: 0, waits: false });
+    expect(played.scene.own).toBeGreaterThanOrEqual(1_000_000);
+    expect(played.blocks.map((b) => b.node)).toContain(first.id);
+  });
+
+  it('is known for a scene that waits for the viewer, before Stop', async () => {
+    const { rehearsal, frames } = rehearse(waiting([say(words('Hello'))]));
+    await rehearsal.start();
+    await frames(30);
+    expect(rehearsal.state.status).toBe('playing');
+    const { scene } = rehearsal.state.played!;
+    expect(scene.waits).toBe(true);
+    // Its own blocks alone, however long the learner lets it wait.
+    expect(scene.own).toBeLessThan(10_000_000);
+  });
+
+  it('isn’t known when it’s stopped first', async () => {
+    const { rehearsal, frames } = rehearse(withSceneOne([say(words('Hello'))]));
+    const seen: unknown[] = [];
+    rehearsal.subscribe(() => seen.push(rehearsal.state.played));
+    await rehearsal.start();
+    await frames(0.5);
+    await rehearsal.stop();
+    expect(seen.every((s) => s === null)).toBe(true);
+  });
+
+  it('is the same on a screen whose pictures don’t fall on the second', async () => {
+    const p = withSceneOne([say(words('Hello'))]);
+    const { rehearsal, frames } = rehearse(p, undefined, undefined, undefined, undefined, 16.9);
+    await rehearsal.start();
+    await frames(5);
+    expect(rehearsal.state.played!.scene.own).toBe(1_000_000);
+  });
+
+  it('isn’t known for a scene with nothing coded yet (S1)', async () => {
+    const p = withSceneOne([]);
+    const { rehearsal, frames } = rehearse(p);
+    await rehearsal.start();
+    await frames(2);
+    expect(rehearsal.state.status).toBe('ended');
+    const { played } = rehearsal.state;
+    const lengths = played ? withLength(NO_LENGTHS, played) : NO_LENGTHS;
+    expect(lengthsOf(lengths, p, p.scenes[0]!.id).now).toBeNull();
+  });
+
+  it('isn’t given while a click could still change it', async () => {
+    const { rehearsal, frames, stage } = rehearse(waiting([say(words('Hello'))]));
+    const seen: unknown[] = [];
+    rehearsal.subscribe(() => seen.push(rehearsal.state.played));
+    await rehearsal.start();
+    await frames(0.5);
+    stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: 500_000 });
+    await frames(5);
+    expect(seen.every((s) => s === null)).toBe(true);
+  });
+});
 
 describe('Rehearsal', () => {
   it('plays the scene from its set-up, highlighting the blocks as they run, and ends', async () => {
@@ -215,7 +305,7 @@ describe('Rehearsal', () => {
     const p = withSceneOne([line]);
     const [first, ...rest] = p.program.types;
     const waiting = {
-      ...p,
+      ...withFilmKind(p, 'interactive'),
       program: {
         ...p.program,
         types: [
@@ -249,7 +339,50 @@ describe('Rehearsal', () => {
     // Still there once Stop has put the set-up back (S3's review of #714).
     expect(rehearsal.state.status).toBe('idle');
     expect(rehearsal.state.timing?.whole).toBe(true);
+    // How long its own line took, not the half minute it then waited (0097, 10.11).
+    const { played, length } = rehearsal.state.timing!;
+    expect(played?.scene.waits).toBe(true);
+    expect(played?.scene.own).toBe(Math.round(length * 1e6));
+    expect(played?.scene.own).toBeLessThan(5e6);
+    expect(played?.blocks).toContainEqual({ scene: 's1', node: line.id, at: 0 });
   });
+
+  it.each([0.5, 20])(
+    'gives no length for the scene’s own blocks once the viewer clicks during them (S4): %s s',
+    async (clickAt) => {
+      const p = withSceneOne([say(words('A long line for the penguin to say slowly.'))]);
+      const [first, ...rest] = p.program.types;
+      const goTo: Statement = {
+        id: id(),
+        kind: 'call',
+        target: { id: id(), kind: 'this' },
+        callee: { kind: 'story', name: 'goToScene' },
+        args: { scene: words('s3') },
+        details: {},
+      };
+      const click = {
+        id: id(),
+        kind: 'listener' as const,
+        event: 'clickOnScreen',
+        args: {},
+        details: {},
+        params: [],
+        body: [goTo],
+      };
+      const { rehearsal, frames, stage } = rehearse({
+        ...withFilmKind(p, 'interactive'),
+        program: { ...p.program, types: [{ ...first!, listeners: [click] }, ...rest] },
+      } as Production);
+      await rehearsal.start();
+      await frames(clickAt);
+      stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: clickAt * 1e6 });
+      await frames(5);
+      expect(rehearsal.state.status).toBe('ended');
+      // Half a second in, the click cut the line short: that isn't how long the scene is.
+      if (clickAt < 1) expect(rehearsal.state.timing?.played).toBeUndefined();
+      else expect(rehearsal.state.timing?.played?.scene.own).toBe(1e6);
+    },
+  );
 
   it('isn’t whole when it’s stopped', async () => {
     const p = withSceneOne([say(words('A long line for the penguin to say slowly.'))]);

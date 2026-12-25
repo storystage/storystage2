@@ -7,17 +7,33 @@
  */
 import type { BackstageItem, Section } from '@storystage/backstage';
 import { Button, Icon, type IconName } from '@storystage/ui';
-import { useState, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   GridList,
   GridListItem,
   Input,
   Label,
   SearchField,
+  Size,
   ToggleButton,
+  Virtualizer,
   useDragAndDrop,
 } from 'react-aria-components';
 import { words } from '../strings.ts';
+import { BackstageThumb } from './BackstageThumb.tsx';
+import { LooksDialog } from './LooksDialog.tsx';
+import { cardsOf, type BackstageCard } from './looks.ts';
+import { NearLayout } from './nearLayout.ts';
 
 /** A Backstage item dragged from the rail: its id. */
 export const MODEL_DRAG_TYPE = 'application/x-storystage-model';
@@ -38,6 +54,14 @@ const matches = (item: BackstageItem, search: string) => {
   );
 };
 
+/**
+ * Only the cards near the ones on screen are drawn: drawing a whole section of several hundred took
+ * seconds on a slow computer. A card is at least this big; each row is as tall as its tallest card.
+ */
+const CARDS = { minItemSize: new Size(150, 210), minSpace: new Size(6, 6) };
+/** About as many as are drawn at once. With more, a search says it can be narrowed. */
+const DRAWN_AT_ONCE = 6;
+
 export interface BackstageRailProps {
   readonly catalogue: readonly BackstageItem[];
   thumbnail(id: BackstageItem['id']): string | null;
@@ -45,8 +69,8 @@ export interface BackstageRailProps {
   onUse(item: BackstageItem): void;
   /** False for a read-only film, or before the scene can be set: nothing is added. */
   readonly canAdd: boolean;
-  /** The Add button's name for an item, when it isn't "Add Owl to the scene" (the Storyboard's). */
-  addLabel?(item: BackstageItem): string;
+  /** The Add button's words, when they aren't "Add Owl to the scene" (the Storyboard's). */
+  addLabel?(item: BackstageItem, name: string): string;
   /** Under the items: the Storyboard's "Can't find it?". */
   readonly footer?: ReactNode;
   /** Items drag onto the scene view. Off where there's nowhere to drop them. Default true. */
@@ -63,18 +87,46 @@ export function BackstageRail({
   draggable = true,
 }: BackstageRailProps) {
   const [open, setOpen] = useState<Section | null>(null);
-  // An item dragged onto the scene view lands where it's dropped (07-ux section 7.2).
-  const { dragAndDropHooks } = useDragAndDrop({
-    getItems: (keys) =>
-      [...keys].map((key) => ({
-        [MODEL_DRAG_TYPE]: String(key),
-        'text/plain': catalogue.find((i) => i.id === key)?.displayName ?? String(key),
-      })),
-    getAllowedDropOperations: () => ['copy'],
-  });
   const [search, setSearch] = useState('');
   // Searching looks across all four sections (decision 0058); otherwise the open one.
-  const shown = catalogue.filter((i) => (search.trim() ? matches(i, search) : i.section === open));
+  // The box shows each letter at once; the list follows when it's ready.
+  const looked = useDeferredValue(search);
+  // A model with several looks has one card, which opens them (0096).
+  const [looksOf, setLooksOf] = useState<BackstageCard | null>(null);
+  /** The button that opened them, until a look is added. */
+  const opener = useRef<Element | null>(null);
+  useEffect(() => {
+    if (!looksOf) return;
+    // Focus goes back to the card without scrolling to it, and the panel can have changed shape
+    // meanwhile, as when a tablet is turned: once focus is back, the card is brought into view.
+    // Closed with nothing added, focus goes on to the button that opened the looks (D).
+    return () => {
+      setTimeout(() => {
+        const card = document.activeElement?.closest('.pr-backstage-item');
+        const button = opener.current;
+        if (button instanceof HTMLElement && card?.contains(button))
+          button.focus({ preventScroll: true });
+        card?.scrollIntoView({ block: 'nearest' });
+      }, 100);
+    };
+  }, [looksOf]);
+  const openLooks = useCallback((card: BackstageCard, button: Element) => {
+    opener.current = button;
+    setLooksOf(card);
+  }, []);
+  const shown = useMemo(
+    () => cardsOf(catalogue, (i) => (looked.trim() ? matches(i, looked) : i.section === open)),
+    [catalogue, looked, open],
+  );
+  const countId = useId();
+  const count = shown.length;
+  const line = looked.trim()
+    ? count > DRAWN_AT_ONCE
+      ? 'foundMany'
+      : 'found'
+    : open === 'backdrops'
+      ? 'countBackdrops'
+      : 'count';
   return (
     <div className="pr-rail-area">
       <nav className="pr-rail" aria-label={words.t('production.backstage')}>
@@ -117,70 +169,141 @@ export function BackstageRail({
                 : words.t('production.backstage.none')}
             </p>
           ) : (
-            <GridList
-              className="pr-backstage-items"
-              aria-label={words.t(`production.backstage.${open}`)}
-              items={shown}
-              // Rows are drawn again when what they do changes: a cached row would add to the
-              // film as it was, losing what was added since.
-              dependencies={[onUse, addLabel, canAdd, draggable, thumbnail]}
-              layout="grid"
-              disabledBehavior="all"
-              disabledKeys={canAdd ? [] : shown.map((i) => i.id)}
-              {...(canAdd && draggable ? { dragAndDropHooks } : {})}
-              onAction={(key) => {
-                const item = catalogue.find((i) => i.id === key);
-                if (item && canAdd) onUse(item);
-              }}
-            >
-              {(item) => {
-                const picture = thumbnail(item.id);
-                const verb = item.section === 'backdrops' ? 'use' : 'add';
-                return (
-                  <GridListItem
-                    id={item.id}
-                    className="pr-backstage-item"
-                    textValue={item.displayName}
-                  >
-                    <span className="pr-backstage-thumb" aria-hidden="true">
-                      {picture ? (
-                        <img src={picture} alt="" loading="lazy" decoding="async" />
-                      ) : (
-                        <Icon name="view_in_ar" size={32} />
-                      )}
-                    </span>
-                    {canAdd && draggable && (
-                      <Button
-                        slot="drag"
-                        variant="quiet"
-                        icon="drag_indicator"
-                        aria-label={words.t('production.backstage.dragNamed', {
-                          name: item.displayName,
-                        })}
-                      />
-                    )}
-                    <span className="pr-backstage-name">{item.displayName}</span>
-                    <Button
-                      slot={null}
-                      variant="quiet"
-                      icon="add"
-                      isDisabled={!canAdd}
-                      aria-label={
-                        addLabel?.(item) ??
-                        words.t(`production.backstage.${verb}Named`, { name: item.displayName })
-                      }
-                      onPress={() => onUse(item)}
-                    >
-                      {words.t(`production.backstage.${verb}`)}
-                    </Button>
-                  </GridListItem>
-                );
-              }}
-            </GridList>
+            <>
+              {/* Only some cards are on the page at a time, so someone reading or swiping through
+                  them with a screen reader is told first how many there are (D, 7.8). */}
+              {count > 1 && (
+                <p id={countId} className="pr-backstage-count ss-visually-hidden">
+                  {words.t(`production.backstage.${line}`, { count })}
+                </p>
+              )}
+              <Cards
+                describedBy={count > 1 ? countId : undefined}
+                label={words.t(`production.backstage.${open}`)}
+                cards={shown}
+                thumbnail={thumbnail}
+                onUse={onUse}
+                onLooks={openLooks}
+                canAdd={canAdd}
+                addLabel={addLabel}
+                draggable={draggable}
+              />
+            </>
           )}
           {footer}
         </section>
       )}
+      {looksOf && (
+        <LooksDialog
+          card={looksOf}
+          thumbnail={thumbnail}
+          addLabel={addLabel ?? addWords}
+          onUse={(item) => {
+            opener.current = null;
+            onUse(item);
+          }}
+          onClose={() => setLooksOf(null)}
+        />
+      )}
     </div>
   );
 }
+
+const verbOf = (item: BackstageItem) => (item.section === 'backdrops' ? 'use' : 'add');
+const addWords = (item: BackstageItem, name: string) =>
+  words.t(`production.backstage.${verbOf(item)}Named`, { name });
+
+/** The cards themselves, drawn again only when what they show or do changes. */
+const Cards = memo(function Cards({
+  label,
+  describedBy,
+  cards,
+  thumbnail,
+  onUse,
+  onLooks,
+  canAdd,
+  addLabel = addWords,
+  draggable,
+}: Pick<BackstageRailProps, 'thumbnail' | 'onUse' | 'canAdd'> & {
+  label: string;
+  describedBy: string | undefined;
+  cards: readonly BackstageCard[];
+  onLooks(card: BackstageCard, button: Element): void;
+  addLabel: BackstageRailProps['addLabel'];
+  draggable: boolean;
+}) {
+  const items = useMemo(() => cards.map((c) => ({ ...c, id: c.item.id })), [cards]);
+  // An item dragged onto the scene view lands where it's dropped (07-ux section 7.2).
+  const { dragAndDropHooks } = useDragAndDrop({
+    getItems: (keys) =>
+      [...keys].map((key) => ({
+        [MODEL_DRAG_TYPE]: String(key),
+        'text/plain': items.find((i) => i.id === key)?.item.displayName ?? String(key),
+      })),
+    getAllowedDropOperations: () => ['copy'],
+  });
+  return (
+    <Virtualizer layout={NearLayout} layoutOptions={CARDS} shouldObserveItemSize>
+      <GridList
+        className="pr-backstage-items"
+        aria-label={label}
+        aria-describedby={describedBy}
+        items={items}
+        // Rows are drawn again when what they do changes: a cached row would add to the
+        // film as it was, losing what was added since.
+        dependencies={[onUse, addLabel, canAdd, draggable, thumbnail]}
+        layout="grid"
+        disabledBehavior="all"
+        disabledKeys={canAdd ? [] : items.map((i) => i.id)}
+        {...(canAdd && draggable ? { dragAndDropHooks } : {})}
+        onAction={(key) => {
+          const card = items.find((i) => i.id === key);
+          if (card && canAdd) onUse(card.item);
+        }}
+      >
+        {(card) => {
+          const { item, name, model, looks } = card;
+          return (
+            <GridListItem className="pr-backstage-item" textValue={name}>
+              <BackstageThumb picture={thumbnail(item.id)} />
+              {canAdd && draggable && (
+                <Button
+                  slot="drag"
+                  variant="quiet"
+                  icon="drag_indicator"
+                  aria-label={words.t('production.backstage.dragNamed', { name })}
+                />
+              )}
+              <span className="pr-backstage-name">{name}</span>
+              {looks.length > 0 && (
+                <Button
+                  slot={null}
+                  variant="quiet"
+                  icon="grid_view"
+                  isDisabled={!canAdd}
+                  aria-label={words.t('production.backstage.looksNamed', {
+                    count: looks.length,
+                    name: model,
+                  })}
+                  onPress={(e) => onLooks(card, e.target)}
+                >
+                  {words.t('production.backstage.looks', { count: looks.length })}
+                </Button>
+              )}
+              <Button
+                slot={null}
+                variant="quiet"
+                icon="add"
+                isDisabled={!canAdd}
+                aria-label={addLabel(item, name)}
+                onPress={() => onUse(item)}
+              >
+                {words.t(`production.backstage.${verbOf(item)}`)}
+              </Button>
+            </GridListItem>
+          );
+        }}
+      </GridList>
+    </Virtualizer>
+  );
+});

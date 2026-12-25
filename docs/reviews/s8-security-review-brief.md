@@ -42,7 +42,7 @@ The studio runs in a webview that we **assume can be compromised** (spec 15 §2.
 | `policy/src/windows.rs` | The policy file's folder comes from `SHGetKnownFolderPath`, not the `PROGRAMDATA` variable, which a pupil could change. A file that widens anything is trusted only if its owner is Administrators or SYSTEM (spec 05 §3.6). Is the owner check sound, and is there a race between checking the owner and reading the file? |
 | `policy/src/file.rs` | Anything malformed turns the Prompter off (spec 05 §3.5). Worth a look for parser edge cases. |
 | `policy/src/ios.rs`, `plugins/managed-config` | Managed configuration on iPad and Android. Not yet pushed through real device management. |
-| `src/updates.rs`, `policy/src/update.rs` | Tauri's updater checks each build's signature. Channels, pins and rollback are in spec 05 §4. **U3 is accepted:** if the update host is taken over, it can offer an older signed build. Agree? The updater key isn't generated yet (0047). |
+| `src/updates.rs`, `policy/src/update.rs` | Tauri's updater checks each build's signature. Channels, pins and rollback are in spec 05 §4. **U3 is accepted:** if the update host is taken over, it can offer an older signed build, by listing the newer one as withdrawn. It can't pass the older one off as newer (`requireSignedVersion`). Agree? The updater key isn't generated yet (0047). |
 
 ## 4. Files on the device (F1, PS1 to PS5)
 

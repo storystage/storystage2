@@ -22,6 +22,17 @@ const BUNDLES = [
   { suffix: '.app.tar.gz', platforms: ['darwin-aarch64', 'darwin-x86_64'] },
 ];
 
+/**
+ * The version inside an update signature. Tauri's CLI writes it in the trusted comment, which the
+ * signature covers: `timestamp:...\tfile:...\tversion:1.4.2`.
+ */
+export function signedVersion(signature) {
+  const text = Buffer.from(signature, 'base64').toString('utf8');
+  const comment = /^trusted comment: (.*)$/m.exec(text)?.[1] ?? '';
+  const field = comment.split('\t').find((part) => part.startsWith('version:'));
+  return field?.slice('version:'.length);
+}
+
 /** A release's manifest from the names of its bundles, and their signatures by name. */
 export function buildManifest(version, names, signatures, date) {
   const platforms = {};
@@ -32,6 +43,9 @@ export function buildManifest(version, names, signatures, date) {
     if (name.includes(' ')) throw new Error(`Rename ${name}: release files have no spaces`);
     const signature = signatures[name];
     if (!signature) throw new Error(`No signature for ${name}`);
+    // The app refuses an update signed for another version (4.5), so it would reach nobody.
+    const signed = signedVersion(signature);
+    if (signed !== version) throw new Error(`${name} is signed for ${signed}, not ${version}`);
     const url = `${RELEASES}/v${version}/${encodeURIComponent(name)}`;
     for (const key of keys) platforms[key] = { signature, url };
   }

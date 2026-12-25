@@ -5,7 +5,8 @@ import {
   addObject,
   applyProgramEdits,
   checkReferences,
-  exampleProduction,
+  exampleProduction as exampleFilm,
+  withFilmKind,
   frameId,
   lineId,
   sceneId,
@@ -19,6 +20,10 @@ import { EXPLAINED, PrompterRunner, type RunnerSetup } from './runner.ts';
 import type { ToolName } from './tool-names.ts';
 import type { ToolOutcome } from './tools.ts';
 import type { Json, JsonObject } from './transport.ts';
+
+// These tests build clicks and keys, so their film is interactive, as an older film opens
+// (decision 0097). A new film is linear: the linear tests are in runner.test.ts.
+const exampleProduction = (): Production => withFilmKind(exampleFilm(), 'interactive');
 
 const step = (s: Partial<PlanStep>): PlanStep => ({
   words: 'The penguin waddles forward.',
@@ -381,6 +386,35 @@ describe('PrompterRunner: building (spec 04, sections 1.7, 6.4)', () => {
     ).toMatchObject({ error: 'not_in_plan' });
   });
 
+  it('refuses a question to the viewer, which nothing runs yet (section 3.1, decision 0100)', () => {
+    const { runner, run, now, original } = setUp();
+    const why = "StoryStage can't ask the viewer a question during a film yet";
+    // As a plan's step: refused before the plan is shown.
+    const asked = run('propose_plan', {
+      steps: [step({ action: 'getStringFromUser', details: [{ name: 'message', value: 'Hi?' }] })],
+    });
+    expect(asked).toMatchObject({ ok: false, error: 'bad_argument' });
+    expect(JSON.stringify(asked)).toContain(why);
+    // As an if's condition: no plan step builds an if yet, so the plan refuses it first. The
+    // runner's own check on a condition is there for when one does (WP27).
+    runner.begin('go', agreed([step({})]));
+    const iffed = run('insert_control', {
+      method: 'myFirstMethod',
+      position: 'end',
+      kind: 'if',
+      condition: {
+        target: 'this',
+        function: 'getBooleanFromUser',
+        arguments: [{ name: 'message', value: 'Ready?' }],
+      },
+      narration: 'If the viewer says yes.',
+      plan_step: 1,
+    });
+    runner.end();
+    expect(now()).toEqual(original);
+    expect(iffed).toMatchObject({ ok: false, error: 'not_in_plan' });
+  });
+
   it('says what is wrong with a block it cannot build, and builds nothing', () => {
     const { runner, run, now, original } = setUp();
     const far = step({
@@ -418,6 +452,46 @@ describe('PrompterRunner: building (spec 04, sections 1.7, 6.4)', () => {
       error: 'not_in_plan',
     });
     expect(now()).toEqual(original);
+  });
+
+  it('offers no click or key in a linear film, and leaves its kind to the learner (decision 0097)', () => {
+    const linear = exampleFilm();
+    const { runner, run, now, original } = setUp('s2', linear);
+    const why = 'This film is linear, so nothing in it waits for a click or a key.';
+    // A plan with a click is refused before it's shown, with where the learner can switch.
+    const plan = run('propose_plan', {
+      steps: [step({ kind: 'when', actor: 'penguin', action: 'clickOnObject', target: '' })],
+    });
+    expect(plan).toMatchObject({ ok: false, error: 'bad_argument' });
+    expect(JSON.stringify(plan)).toContain(why);
+    expect(JSON.stringify(plan)).toContain('choose Interactive beside the Arc');
+    // And a listener for a key, even in a plan agreed some other way.
+    runner.begin('go', agreed([step({ kind: 'when', actor: 'this', action: 'keyPress' })]));
+    const listened = run('add_event_listener', {
+      event: 'keyPress',
+      objects: [],
+      other_objects: [],
+      narration: 'Pressing a key will do something.',
+      plan_step: 1,
+    });
+    runner.end();
+    expect(listened).toMatchObject({ ok: false, error: 'not_allowed_here' });
+    expect(JSON.stringify(listened)).toContain(why);
+    expect(now()).toEqual(original);
+    // A timer doesn't wait for the viewer, so a linear film has it.
+    expect(
+      run('propose_plan', {
+        steps: [
+          step({
+            kind: 'when',
+            actor: 'this',
+            action: 'timer',
+            target: '',
+            details: [{ name: 'seconds', value: '2' }],
+          }),
+        ],
+      }),
+    ).toMatchObject({ ok: true });
   });
 
   it('adds a listener', () => {
@@ -1225,7 +1299,8 @@ describe('find_models (spec 04, sections 2.7 and 3.1)', () => {
       expect(run('find_models', input)).toMatchObject({
         ok: true,
         models: [],
-        summary: 'No shipped model matches those words. The Backstage index lists every one.',
+        summary:
+          'No shipped model matches those words. Try other words, or offer the nearest model in the Backstage index.',
       });
   });
 

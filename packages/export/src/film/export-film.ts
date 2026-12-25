@@ -12,8 +12,14 @@
  * later: they need their times.
  */
 import { mayDistribute, type BackstageItem } from '@storystage/backstage';
-import { FILM_CAP, Playback, measure, type RuntimeWorker } from '@storystage/playback';
-import type { Production } from '@storystage/production';
+import {
+  FILM_CAP,
+  Playback,
+  measure,
+  type RuntimeWorker,
+  type Timeline,
+} from '@storystage/playback';
+import { VIEWER_WAIT, type Production } from '@storystage/production';
 import type { FrameImage, Stage } from '@storystage/stage';
 import { micros, type BackstageId, type Micros } from '@storystage/story-api';
 import type { AudioCodecChoice, EncoderBackend, Frame } from '../encoder/backend.ts';
@@ -29,10 +35,7 @@ import {
 import { drawPart, filmPlan, loadOverlayFonts, partAt, type FramePart } from './overlay.ts';
 import { mixFilm, playedSounds, soundsToPrepare, type FilmSounds } from './mix.ts';
 import { TRACK_RATE, voicedLines, type FilmVoices } from './soundtrack.ts';
-import { bylineFor, titleCard } from './titles.ts';
-
-/** A scene that waits on the viewer ends this long after its last stage command (rule 11). */
-export const EXPORT_VIEWER_WAIT = micros(5);
+import { offeredByline, titleCard } from './titles.ts';
 
 const FPS = 30;
 
@@ -65,6 +68,11 @@ export interface ExportFilmOptions extends CreditOptions {
   readonly production: Production;
   /** A shipped model's Backstage record. A model the class imported comes from the file. */
   readonly find: (id: BackstageId) => FilmModel | undefined;
+  /**
+   * The models whose licence can be set in the Film menu, by id (the studio's `filmModelAsks`), so
+   * the refusal says where. Leave it out where that isn't offered, as for a read-only film.
+   */
+  readonly settableModels?: ReadonlySet<string>;
   /** A stage that's never shown (`createBabylonStage({ offscreen: true })`). The caller disposes of it. */
   readonly stage: Stage;
   /** Starts a runtime worker. The export ends every one it starts. */
@@ -72,7 +80,7 @@ export interface ExportFilmOptions extends CreditOptions {
   readonly seed: number;
   /** Default on. */
   readonly titleCard?: boolean;
-  /** Default: from the credit names, "A film by Ana and Sam". */
+  /** Default: from the learners' own credits (`offeredByline`), "A film by Ana and Sam". */
   readonly byline?: string;
   /** Default on. The caption files are saved either way. */
   readonly captionsOnPicture?: boolean;
@@ -132,23 +140,31 @@ export class FilmRefused extends Error {
 /**
  * Why the film can't be shared beyond the school: the non-commercial and unchecked models it uses,
  * then its sounds (`usedSounds`; decision 0076, format 1.11.0). A sound whose licence is "not
- * sure" is the learner's to set, so its words say where.
+ * sure" is the learner's to set, so its words say where. So is a model's in `settable`: the film's
+ * own, which **Where the models came from…** in the Film menu asks about.
  */
 export function distributionProblems(
   production: Production,
   find: (id: BackstageId) => FilmModel | undefined,
+  settable: ReadonlySet<string> = new Set(),
 ): string[] {
   const packed = new Map(production.manifest.models.map((m) => [m.item.id as string, m.item]));
   const reasons: string[] = [];
   for (const id of usedModels(production)) {
     const item = packed.get(id) ?? find(id);
+    if (item?.licence === 'not-sure' && settable.has(id)) {
+      reasons.push(
+        `We don’t know where ${item.displayName} came from, so this film can’t be shared outside school. If you find out, choose Where the models came from in the Film menu, then export again.`,
+      );
+      continue;
+    }
     const verdict = item ? mayDistribute(item) : { allowed: true as const };
     if (!verdict.allowed) reasons.push(verdict.reason);
   }
   for (const clip of usedSounds(production)) {
     if (clip.licence === 'not-sure') {
       reasons.push(
-        `${clip.label}'s licence isn't set yet. Set where it came from in Sound, then export again.`,
+        `We don’t know where ${clip.label} came from, so this film can’t be shared outside school. If you find out, set it in Sound, then export again.`,
       );
       continue;
     }
@@ -167,27 +183,58 @@ export function fileName(title: string): string {
   return name === '' ? 'Untitled film' : name;
 }
 
+/**
+ * The film as the export measures it: a scene that waits on the viewer goes on for
+ * `VIEWER_WAIT`, up to its length, which the rough cut's own run doesn't give it. So music placed after such
+ * a scene's last block plays here and not there, and the film's credits need this run (WP11.8).
+ */
+export function measureForExport(
+  options: Pick<
+    ExportFilmOptions,
+    'production' | 'stage' | 'startWorker' | 'seed' | 'shelf' | 'signal' | 'limit'
+  >,
+): Promise<Timeline> {
+  const worker = options.startWorker();
+  return measure({
+    production: options.production,
+    stage: options.stage,
+    port: worker.port,
+    terminate: worker.terminate,
+    seed: options.seed,
+    viewerWait: VIEWER_WAIT,
+    limit: options.limit ?? FILM_CAP,
+    ...(options.shelf ? { shelf: options.shelf } : {}),
+    ...(options.signal ? { signal: options.signal } : {}),
+  });
+}
+
+/**
+ * What the measured film plays, for its credits: its sounds, and whether StoryStage's voices speak
+ * a line of it (spec 06 section 4.6): not when none has a sound, as in the browser version before
+ * they're downloaded. `voices` must have prepared the film's lines. The Screening room asks the
+ * same of the same voices, so it lists what the export will credit (WP11.8).
+ */
+export function heardIn(
+  production: Production,
+  timeline: Pick<Timeline, 'lines' | 'sounds' | 'scenes'>,
+  voices?: FilmVoices,
+): Required<Pick<CreditOptions, 'played' | 'voiced'>> {
+  return {
+    played: playedSounds(production, timeline.sounds ?? [], timeline.scenes),
+    voiced: !!voices && voicedLines(timeline.lines).some((l) => voices.sound(l) !== undefined),
+  };
+}
+
 const cancelled = (e: unknown) =>
   (e instanceof Error && e.name === 'AbortError') ||
   (e instanceof ExportError && e.code === 'cancelled');
 
 export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport> {
   const { production, stage, signal } = options;
-  const problems = distributionProblems(production, options.find);
+  const problems = distributionProblems(production, options.find, options.settableModels);
   if (problems.length > 0) throw new FilmRefused(problems);
 
-  const measuring = options.startWorker();
-  const timeline = await measure({
-    production,
-    stage,
-    port: measuring.port,
-    terminate: measuring.terminate,
-    seed: options.seed,
-    viewerWait: EXPORT_VIEWER_WAIT,
-    limit: options.limit ?? FILM_CAP,
-    ...(options.shelf ? { shelf: options.shelf } : {}),
-    ...(signal ? { signal } : {}),
-  }).catch((e: unknown) => {
+  const timeline = await measureForExport(options).catch((e: unknown) => {
     throw cancelled(e) ? new ExportError('cancelled') : e;
   });
   if (timeline.end.kind === 'error')
@@ -199,10 +246,7 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
   const title =
     options.titleCard === false
       ? null
-      : titleCard(
-          production,
-          options.byline ?? bylineFor(production.manifest.ownCredits?.above[0]?.names ?? []),
-        );
+      : titleCard(production, options.byline ?? offeredByline(production));
   const captions = captionsFor(timeline.lines, production.script, { offset: title?.duration ?? 0 });
   const size = RESOLUTIONS[options.resolution ?? '720p'];
   const report = (step: ExportStep, fraction: number) => options.onProgress?.({ step, fraction });
@@ -220,10 +264,7 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
     filmLength: timeline.length,
     credits: filmCredits(production, options.find, {
       ...options,
-      played: playedSounds(production, timeline.sounds ?? [], timeline.scenes),
-      // The voices are credited when they speak a line of the film (spec 06 section 4.6): not
-      // when none has a sound, as in the browser version before they're downloaded.
-      voiced: !!voices && speaking.some((l) => voices.sound(l) !== undefined),
+      ...heardIn(production, timeline, voices),
     }),
     captions,
     captionsOnPicture: options.captionsOnPicture ?? true,
@@ -272,7 +313,7 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
     terminate: playing.terminate,
     mode: 'production',
     seed: options.seed,
-    viewerWait: EXPORT_VIEWER_WAIT,
+    viewerWait: VIEWER_WAIT,
     ...(options.shelf ? { shelf: options.shelf } : {}),
   });
   const seconds = plan.total / 1_000_000;

@@ -82,6 +82,22 @@ Choose **Blocks** in the switch.
 | 5 | Turn VoiceOver off, and tap a value, a statement's grip and **add detail** with a finger. | Each is easy to hit first time (44 points or more), with nothing chosen by mistake. | |
 | 6 | Turn VoiceOver back on. Switch to **Blocks** and swipe through a few blocks. | Blocks are read as on Windows. If Blockly's workspace can't be reached by swiping, note it: Blocks on the iPad by screen reader may need Tiles instead, and that's a finding for the study (19.5). | |
 
+## 6. Backstage's list
+
+Backstage's list draws only the models near the ones on screen (#1300). These steps check that a screen reader can still reach all of them. **Run steps 6 to 9 once S5's fix for quick swiping (#1318) is in the build.**
+
+| # | Do | Expect | ✓ |
+|---|---|---|---|
+| 1 | **NVDA:** open Backstage's **Cast** and Tab to the list. | The list is read by its name, with "… models. To find one, use Search Backstage." The number is the whole section's, not only the ones on screen. | |
+| 2 | **NVDA:** press the down arrow about 30 times, then **End**, then **Home**. | Each model is read by its name, with its place in the whole list. **End** reaches the last one and **Home** the first. | |
+| 3 | **NVDA:** type the first letters of a model's name. | Focus moves to that model, even if it wasn't on screen. | |
+| 4 | **NVDA:** press **NVDA+Space** for browse mode, and read down the list line by line. | It's expected to stop at the models drawn at that moment. Write down where it stops, and whether anything says there are more. | |
+| 5 | **NVDA:** in **Search Backstage**, type "owl", then go to the list. | "… models match." is read, with "Type more to find fewer." after it if there are more than six. Only the models that match are in the list. | |
+| 6 | **VoiceOver on the iPad:** swipe right through **Cast**, past the last model on screen, at a normal pace, for about 40 models. Swipe left all the way back up. Do both again, swiping quickly. Then scroll with three fingers and carry on swiping. | "… models. To find one, use Search Backstage." is read before the first model. More models come in as you go, in order, and VoiceOver's focus isn't lost. Write down whether swiping alone brings in more, and whether swiping quickly skips any, stops early or leaves the list. If it stops, pause for a second and swipe again: a browser test with the fix ran out at nearly seven models a second, in both directions, until there was a short pause. | |
+| 7 | **NVDA, once the build has the Alice models:** in the list, go to a model with a button for its looks, such as "10 looks". Press **Tab** until you reach the button, then **Enter**. Press **Escape**. | The button is read with the model's name ("10 looks for …"), and the pop-up with its title. After **Escape**, focus is back on the button, and it's read again. Write down whether the card is read first: focus passes through it for about a tenth of a second. | |
+| 8 | **NVDA, the same build:** open a model with more than 12 looks. In **Find a look**, type part of a look's name, go to the look and add it. | "… looks. To find one, use Find a look." is read. After the search, "… looks match." is read when you move on to the pictures, not while you type. (With one match, there's no line. With none, "No looks match. Try another word." is read by itself.) Adding the look is said, and focus is back on the model's card. | |
+| 9 | **VoiceOver on the iPad, the same build:** open the looks of a model with 12 or fewer, and swipe through them all. | Every look is read, in order, and the number matches the button's. | |
+
 ## Record
 
 For each screen reader and device: the date, the build, the screen reader's version, which steps passed, and for each that didn't, what was said (or not said) and what you expected. Note anything said twice, said too late, or said in words a child wouldn't follow, even where the step passed. Results go in `docs/test/results/editors-screen-reader-<date>.md`. S6 fixes what can be fixed and reports Blockly's own issues upstream (spec 14 section 3i, item 12).

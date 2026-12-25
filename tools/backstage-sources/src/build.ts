@@ -65,6 +65,7 @@ import { fetchModel, fetchPicture, httpFetch, type Fetcher, type Fetched } from 
 import { applyExcludes, type Exclude } from './exclude.ts';
 import { applyKitbash } from './kitbash.ts';
 import { cutBottom } from './cut.ts';
+import { turnInsideOut } from './inside-out.ts';
 import { oneColour } from './scenery.ts';
 import {
   sharpDecoder,
@@ -211,6 +212,8 @@ export async function buildSources(
       if (item.flames === 'light') lightFlame(doc);
       stripExtras(doc);
       if (item.colour) oneColour(doc, item.colour);
+      if (item.turnInsideOut) turnInsideOut(doc);
+      if (item.bothSides) for (const m of doc.getRoot().listMaterials()) m.setDoubleSided(true);
       // An iceberg cut at its waterline, a cave at its floor (`cut.ts`).
       if (item.cut !== undefined) await cutBottom(doc, item.cut);
       // NASA's insignia painted out of the shipped copy (`cover.ts`).

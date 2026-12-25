@@ -61,8 +61,10 @@ describe('the table', () => {
 describe('simsThing', () => {
   it('goes by the look where the table does', () => {
     const model = (key: string, look: string) => simsThing(key, look)?.models[0];
-    expect(model('Prop/Loveseat', 'PARK_BENCH_GREEN')).toBe('polypizza/Prop/bench');
-    expect(model('Prop/Loveseat', 'QUILTED')).toBe('polypizza/Prop/sofa');
+    expect(model('Prop/Loveseat', 'PARK_BENCH_GREEN')).toBe('storystage/Prop/park-bench');
+    expect(model('Prop/Loveseat', 'QUILTED')).toBe('kenney/Prop/small-sofa');
+    expect(model('Prop/Chair', 'COLONIAL_BLUE')).toBe('polyhaven/Prop/leather-dining-chair');
+    expect(model('Prop/Chair', 'ORIENTAL_RED')).toBe('kaykit/Prop/blue-dining-chair');
     expect(model('Prop/Lamp', 'STUDIO_BLACK')).toBe('polypizza/Prop/lantern');
     expect(model('Prop/Lamp', 'CLUB_BLUE')).toBe('polypizza/Prop/floor-lamp');
     expect(model('Prop/Bamboo', 'THICKET_DARK_GREEN')).toBe('poly-google/Prop/bamboo');
@@ -70,7 +72,7 @@ describe('simsThing', () => {
     expect(simsThing('Prop/Boulder', 'DEFAULT')).toBeNull();
     expect(simsThing('Aircraft/UFO', 'DEFAULT')).toMatchObject({
       what: 'flying saucer',
-      models: [],
+      models: ['poly-google/Transport/flying-saucer'],
     });
   });
 });

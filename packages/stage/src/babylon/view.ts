@@ -9,7 +9,7 @@ import type { MorphTargetManager } from '@babylonjs/core/Morph/morphTargetManage
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { JointName, Quat, Transform, Vec3 } from '@storystage/story-api';
 import type { Box } from '../hull.ts';
-import type { HumanPose } from '../humanoid/pose.ts';
+import type { HumanClip, HumanPose } from '../humanoid/pose.ts';
 import { localAfter, lookTurn, reachTurns } from '../ik.ts';
 import { conjugate, mul, rotate, v } from '../math.ts';
 import { paintColour, shaded } from '../paint.ts';
@@ -20,6 +20,22 @@ import { color3 } from './materials.ts';
 
 /** Metres between the top of an object and its label. */
 const LABEL_GAP = 0.2;
+/** How many times a second a humanoid's own clip is read, as the shared ones were. */
+const OWN_CLIP_FPS = 30;
+
+/**
+ * How fast the foot that's down goes back, in metres a second: the middle of what the lower of
+ * two feet does from each key to the next, `step` seconds apart. 0 if it doesn't go back.
+ */
+function plantedSpeed([left, right]: readonly (readonly Vector3[])[], step: number): number {
+  if (!left || !right) return 0;
+  const speeds = left.slice(1).map((_, i) => {
+    const down = left[i]!.y + left[i + 1]!.y < right[i]!.y + right[i + 1]!.y ? left : right;
+    return (down[i]!.z - down[i + 1]!.z) / step;
+  });
+  speeds.sort((a, b) => a - b);
+  return Math.max(0, speeds[Math.floor(speeds.length / 2)] ?? 0);
+}
 
 export function setRotation(node: { rotationQuaternion: Quaternion | null }, q: Quat) {
   (node.rotationQuaternion ??= Quaternion.Identity()).set(q.x, q.y, q.z, q.w);
@@ -93,6 +109,8 @@ export interface Motion {
   readonly clips?: readonly ClipPose[];
   /** An animal's walk in code: each joint's turn in the model's own axes, on top of its clips. */
   readonly turns?: ReadonlyMap<JointName, Quat>;
+  /** Its joints' own turns, in place of its state's, while a bird flies (`Shown.joints`). */
+  readonly joints?: ReadonlyMap<JointName, Quat>;
   readonly reach?: readonly ReachPose[];
   readonly look?: readonly LookPose[];
 }
@@ -354,6 +372,50 @@ export class ObjectView {
   }
 
   /**
+   * One of the model's own clips as a humanoid's, called `as`, so that it plays like the shared
+   * ones, with reaching, holding and looking on top. It loops. Null if the model has no such clip,
+   * or isn't a humanoid. Call it while the model is at rest, before it's shown; it's left at rest.
+   *
+   * A walk always has a foot down, so its speed is how fast that foot goes back, and the foot then
+   * stays put on the ground. A run is in the air between steps, so it's reckoned from the feet's
+   * whole swing, as the shared clips are (`scripts/make-clips.ts`).
+   */
+  humanClip(gait: 'walk' | 'run', as: string): HumanClip | null {
+    const clip = this.clipsByName.get(gait);
+    const rig = this.rig;
+    if (!clip || !rig || clip.tracks.length === 0) return null;
+    const duration = (clip.to - clip.from) / clip.tracks[0]!.fps;
+    if (!(duration > 0)) return null;
+    const steps = Math.max(1, Math.round(duration * OWN_CLIP_FPS));
+    const feet = this.bones.filter((b) => /^(left|right)Foot$/.test(b.joint));
+    const paths = feet.map((): Vector3[] => []);
+    const back = new Matrix();
+    const keys = Array.from({ length: steps + 1 }, (_, i) => {
+      const frame = clip.from + ((clip.to - clip.from) * i) / steps;
+      for (const track of clip.tracks) setTo(track.node, track.property, track.evaluate(frame));
+      const pose = rig.read();
+      this.root.getWorldMatrix().invertToRef(back);
+      feet.forEach(({ node }, k) =>
+        paths[k]!.push(Vector3.TransformCoordinates(node.getAbsolutePosition(), back)),
+      );
+      return { time: (duration * i) / steps, pose };
+    });
+    for (const [node, rest] of this.rests) {
+      node.position.copyFrom(rest.position);
+      (node.rotationQuaternion ??= Quaternion.Identity()).copyFrom(rest.rotation);
+      node.scaling.copyFrom(rest.scaling);
+    }
+    const planted = gait === 'walk' ? plantedSpeed(paths, duration / steps) : 0;
+    // Otherwise, a foot is down for about half of each cycle, and goes back its whole swing.
+    const swings = paths.map(
+      (p) => Math.max(...p.map((at) => at.z)) - Math.min(...p.map((at) => at.z)),
+    );
+    const swing = swings.reduce((sum, s) => sum + s, 0) / (swings.length || 1);
+    const speed = (planted > 0 ? planted : (2 * swing) / duration) / (rig.hipsHeight || 1);
+    return { name: as, duration, keys, loop: true, ...(speed > 1e-3 ? { speed } : {}) };
+  }
+
+  /**
    * A clip's frames that matter for a flyer's wings (`wingsOf`), sampled `samples` times: its
    * widest and its narrowest, measured across the model between the two wings' `ends`, and the
    * frame where the ends are furthest from rest, each with its wing joints' turns from rest.
@@ -464,7 +526,7 @@ export class ObjectView {
         const r = this.restTurns.get(joint)!;
         base = mul(base, mul(conjugate(r), mul(coded, r)));
       }
-      const turn = state.joints.get(joint);
+      const turn = (motion.joints ?? state.joints).get(joint);
       // What the set-up's turn goes on top of, for drag posing (`reachingTurns`).
       this.bases.set(joint, base);
       setRotation(node, turn ? mul(base, turn) : base);

@@ -11,6 +11,7 @@ import { validateProgram } from '@storystage/ast';
 import { ALICE_GROUNDS } from '@storystage/backstage';
 import {
   checkReferences,
+  filmKindFor,
   FORMAT_VERSION,
   sceneId,
   type PackedModel,
@@ -44,14 +45,24 @@ export interface AliceModel {
   readonly height?: number | null;
   /** Its name, for one that takes the place of a Sims 2 model: the report says it. */
   readonly name?: string;
+  /** How far it's turned about Y from the way Alice's faces, in degrees (`AliceRef.turn`). */
+  readonly turn?: number;
+  /** How far it was moved from where Alice has it about its origin (`AliceRef.shift`). */
+  readonly shift?: readonly [x: number, y: number, z: number];
 }
 
-/** `findModel` and `modelHeight` from `models`, where they aren't given themselves. */
+/** `findModel`, `modelHeight`, `modelTurn` and `modelShift` from `models`, where they aren't given themselves. */
 function lookups(options: ImportOptions): WorldOptions {
   const { models } = options;
   if (!models) return options;
   const heights = new Map<string, number>();
-  for (const m of models.values()) if (m.height && m.height > 0) heights.set(m.id, m.height);
+  const turns = new Map<string, number>();
+  const shifts = new Map<string, Vec3>();
+  for (const m of models.values()) {
+    if (m.height && m.height > 0) heights.set(m.id, m.height);
+    if (m.turn) turns.set(m.id, m.turn);
+    if (m.shift) shifts.set(m.id, { x: m.shift[0], y: m.shift[1], z: m.shift[2] });
+  }
   return {
     ...options,
     findModel:
@@ -59,6 +70,8 @@ function lookups(options: ImportOptions): WorldOptions {
       ((key, variant) =>
         (models.get(`${key}/${variant}`)?.id ?? models.get(key)?.id ?? null) as BackstageId | null),
     modelHeight: options.modelHeight ?? ((id) => heights.get(id) ?? null),
+    modelTurn: options.modelTurn ?? ((id) => turns.get(id) ?? 0),
+    modelShift: options.modelShift ?? ((id) => shifts.get(id) ?? null),
     swapModel: options.swapModel ?? ((id) => models.get(id) ?? null),
   };
 }
@@ -203,6 +216,7 @@ export function importDecodedWorld(
       createdWith: { app: 'StoryStage', version: options.appVersion ?? '0.0.0' },
       title: titleOf(options.fileName),
       origin: 'alice',
+      filmKind: filmKindFor(built.program),
       runningOrder: [{ scene, transition: { kind: 'cut', duration: 0 } }],
       audio: [],
       models: carried.models ?? [],

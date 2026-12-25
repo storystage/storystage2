@@ -128,12 +128,19 @@ describe('validateManifest', () => {
         manifest(bear('a/Quadruped/bear-brown', 'BROWN'), bear('a/Quadruped/bear', 'DEFAULT')),
       ),
     ).toMatchObject({ ok: true });
+    const turned = { ...cat, alice: { key: 'Prop/CircusPoster', variant: 'ADELAIDE', turn: 90 } };
+    expect(validateManifest(manifest(turned))).toMatchObject({ ok: true });
     for (const alice of [
       'Quadruped/Bear',
       { key: 'quadruped/Bear', variant: 'BROWN' },
       { key: 'Quadruped/Bear/Brown', variant: 'BROWN' },
       { key: 'Quadruped/Bear', variant: 'brown' },
       { key: 'Quadruped/Bear' },
+      { key: 'Quadruped/Bear', variant: 'BROWN', turn: 45 },
+      { key: 'Quadruped/Bear', variant: 'BROWN', turn: '90' },
+      { key: 'Quadruped/Bear', variant: 'BROWN', shift: [0, 1] },
+      { key: 'Quadruped/Bear', variant: 'BROWN', shift: [0, '1', 0] },
+      { key: 'Quadruped/Bear', variant: 'BROWN', shift: 1 },
     ]) {
       const r = validateManifest(manifest({ ...cat, alice }));
       expect(r.ok, JSON.stringify(alice)).toBe(false);

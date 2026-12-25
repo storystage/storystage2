@@ -5,7 +5,13 @@ import {
   type NodeId,
   type Statement,
 } from '@storystage/ast';
-import { exampleProduction, sceneId, type Production } from '@storystage/production';
+import {
+  exampleProduction,
+  filmKindFor,
+  sceneId,
+  withFilmKind,
+  type Production,
+} from '@storystage/production';
 import {
   inMemoryPorts,
   serve,
@@ -48,7 +54,7 @@ const say = (words: string | Expression): Statement => ({
   details: {},
 });
 
-/** The example production, with scene 1's code and listeners replaced. */
+/** The example production, with scene 1's code and listeners replaced: interactive if they are. */
 function withSceneOne(
   body: readonly Statement[],
   listeners: readonly ListenerDecl[] = [],
@@ -56,10 +62,8 @@ function withSceneOne(
   const p = exampleProduction();
   const [first, ...rest] = p.program.types;
   const method = { ...first!.methods[0]!, body };
-  return {
-    ...p,
-    program: { ...p.program, types: [{ ...first!, methods: [method], listeners }, ...rest] },
-  };
+  const program = { ...p.program, types: [{ ...first!, methods: [method], listeners }, ...rest] };
+  return withFilmKind({ ...p, program }, filmKindFor(program));
 }
 
 const listener = (event: string, body: readonly Statement[], args = {}): ListenerDecl => ({
@@ -334,6 +338,42 @@ describe('the runtime’s messages', () => {
       },
     });
     expect(said(stage)).toEqual(['waiting', 'ouch']);
+  });
+
+  it('in a linear film, a click does nothing, and the scene ends by itself (0097)', async () => {
+    const click = listener('clickOnScreen', [say('ouch')]);
+    const film = withFilmKind(withSceneOne([say('waiting')], [click]), 'linear');
+    const { stage, events } = await play(film, {
+      mode: 'rehearse',
+      seconds: 4,
+      at: (t, _, stage) => {
+        if (t === micros(0.5)) stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: t });
+      },
+    });
+    expect(said(stage)).toEqual(['waiting']);
+    expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+  });
+
+  it('in a linear film, a question gives no answer and the film goes on (0097)', async () => {
+    const question: Expression = {
+      id: id(),
+      kind: 'functionCall',
+      target: the(PENGUIN),
+      callee: { kind: 'story', name: 'getBooleanFromUser' },
+      args: { message: text('Shall we go?') },
+      details: {},
+    };
+    const choice: Statement = {
+      id: id(),
+      kind: 'if',
+      condition: question,
+      then: [say('Off we go')],
+      else: [say('We stay')],
+    };
+    const film = withFilmKind(withSceneOne([choice]), 'linear');
+    const { stage, events } = await play(film, { mode: 'rehearse' });
+    expect(events.filter((e) => e.kind === 'error')).toEqual([]);
+    expect(said(stage)).toEqual(['We stay']);
   });
 
   it('reports an error with its block, and ends', async () => {
@@ -755,6 +795,109 @@ describe('measure', () => {
     expect(timeline.end).toEqual({ kind: 'ended' });
     expect(timeline.scenes[0]).toMatchObject({ scene: 's1', waits: true });
     expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's2', 's3']);
+  });
+
+  it('says how long each scene’s own blocks take, without the wait for a viewer (0097, 10.11)', async () => {
+    const line = say('Click me.');
+    const film = withSceneOne([line], [listener('clickOnObject', [say('Ow.')])]);
+    const scenes = async (viewerWait: number) => {
+      await settle();
+      const production = film;
+      return (
+        await measure({ production, stage: new FakeStage(), port: runtime(), seed: 1, viewerWait })
+      ).scenes;
+    };
+    const [none, five] = [await scenes(0), await scenes(micros(5))];
+    expect(five[0]!.length).toBeGreaterThan(none[0]!.length);
+    expect(five.map((s) => s.own)).toEqual(none.map((s) => s.own));
+    // To the exact time, not the picture it was seen in.
+    for (const s of none) {
+      expect(s.own).toBeGreaterThan(0);
+      expect(s.own).toBeLessThanOrEqual(s.length);
+    }
+    expect(none[0]!.length - none[0]!.own).toBeLessThan(micros(0.05));
+  });
+
+  it('gives the same time whatever the picture rate, as Rehearse runs at the screen’s (S5)', async () => {
+    const hello = withSceneOne([say('Hello')]);
+    for (const fps of [30, 59, 24]) {
+      await settle();
+      const timeline = await measure({
+        production: hello,
+        stage: new FakeStage(),
+        port: runtime(),
+        seed: 1,
+        fps,
+      });
+      expect(timeline.scenes[0]!.own).toBe(micros(1));
+    }
+  });
+
+  it('gives a scene that never finishes its own blocks its whole length', async () => {
+    const forever = withSceneOne([
+      {
+        id: id(),
+        kind: 'while',
+        condition: { id: id(), kind: 'boolean', value: true },
+        body: [say('Again.')],
+      } as Statement,
+    ]);
+    await settle();
+    const timeline = await measure({
+      production: forever,
+      stage: new FakeStage(),
+      port: runtime(),
+      seed: 1,
+      limit: micros(20),
+    });
+    expect(timeline.end).toEqual({ kind: 'cap' });
+    expect(timeline.scenes[0]!.own).toBe(timeline.scenes[0]!.length);
+  });
+
+  it.each(['numberKeyPress', 'moveWithArrowKeys'])(
+    'in Rehearse, a scene with %s waits for the viewer (S1, 0097)',
+    async (event) => {
+      const args = event === 'moveWithArrowKeys' ? { object: the(PENGUIN) } : {};
+      const { events } = await play(withSceneOne([say('Go on.')], [listener(event, [], args)]), {
+        mode: 'rehearse',
+        seconds: 12,
+      });
+      expect(events.some((e) => e.kind === 'finished')).toBe(true);
+      expect(ended(events)).toEqual([]);
+    },
+  );
+
+  it('goes on past a waiting scene with a timer, not to the 10-minute limit (#1293)', async () => {
+    const tick = say('Tick.');
+    const timer = listener('timer', [tick], {
+      seconds: { id: id(), kind: 'number', value: 2 },
+    });
+    const film = withSceneOne([say('Click me.')], [listener('clickOnObject', []), timer]);
+    // A timer that goes off just as the scene's planned length is reached starts nothing.
+    const planned = {
+      ...film,
+      frames: film.frames.map((f) => (f.scene === 's1' ? { ...f, lengthSeconds: 8 } : f)),
+    };
+    await settle();
+    const timeline = await measure({
+      production: planned,
+      stage: new FakeStage(),
+      port: runtime(),
+      seed: 1,
+      viewerWait: micros(5),
+      limit: micros(60),
+    });
+    expect(timeline.end).toEqual({ kind: 'ended' });
+    expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's2', 's3']);
+    // To the scene's length, or the end of the line under way then.
+    expect(timeline.scenes[0]!.length).toBeGreaterThanOrEqual(micros(8));
+    expect(timeline.scenes[0]!.length).toBeLessThan(micros(10));
+    const ticks = timeline.lines.filter((l) => l.text === 'Tick.');
+    expect(ticks.length).toBeGreaterThan(1);
+    for (const t of ticks) {
+      expect(t.start).toBeLessThan(micros(8));
+      expect(t.duration, 'whole, not cut off').toBe(t.length);
+    }
   });
 
   it('ends at an error, with the error in plain words', async () => {

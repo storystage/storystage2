@@ -37,6 +37,7 @@ import {
   addObject,
   aimedAt,
   changedLight,
+  isInteractive,
   objectName,
   setObject,
   turnedTo,
@@ -55,6 +56,7 @@ import {
   enumValues,
   findEntry,
   findEvent,
+  isViewerEvent,
   typeOfClass,
   type ApiClass,
   type LightChange,
@@ -91,6 +93,8 @@ import {
   mismatch,
   stepKeys,
   targetOf,
+  LINEAR_FILM,
+  unbuilt,
   unplanned,
   WORDED,
   type NameValue,
@@ -628,7 +632,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const found = findModels(this.#setup.catalogue ?? SHIPPED_CATALOGUE, query, section);
     const summary = found.models.length
       ? `${found.models.length} shipped ${found.models.length === 1 ? 'model matches' : 'models match'}, best first.`
-      : 'No shipped model matches those words. The Backstage index lists every one.';
+      : 'No shipped model matches those words. Try other words, or offer the nearest model in the Backstage index.';
     return { ok: true, ids: {}, summary, models: found.models, joints: found.joints };
   }
 
@@ -695,6 +699,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         forFrame: onFrame !== undefined,
         learners: (words) => this.#learners(words, theirs),
       },
+      interactive: isInteractive(production),
     };
   }
 
@@ -1235,6 +1240,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const entry = findEntry(target.class, procedure);
     if (!entry || entry.kind !== 'procedure')
       return fail('unknown_method', `A ${target.class} has no ${procedure} block.`);
+    const notYet = unbuilt(entry);
+    if (notYet) return fail('unknown_method', notYet);
     const params = new Map(entry.params.map((p) => [p.name, p.type] as const));
     const given = this.#values(pairs(input.arguments), params, scene, mint);
     if ('ok' in given) return given;
@@ -1418,6 +1425,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         'unknown_method',
         `A ${target.class} has no ${fn} question that answers true or false.`,
       );
+    const notYet = unbuilt(entry);
+    if (notYet) return fail('unknown_method', notYet);
     const args = this.#values(
       pairs(c.arguments),
       new Map(entry.params.map((p) => [p.name, p.type] as const)),
@@ -1705,6 +1714,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
   ): Result {
     const event = findEvent(text(input.event));
     if (!event) return fail('bad_argument', `There is no ${text(input.event)} event.`);
+    if (isViewerEvent(event.name) && !isInteractive(this.#setup.session.production()))
+      return fail('not_allowed_here', LINEAR_FILM);
     const lists = [input.objects, input.other_objects].map((l) =>
       Array.isArray(l) ? (l as string[]) : [],
     );

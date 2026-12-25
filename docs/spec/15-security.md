@@ -144,7 +144,7 @@ Static files at `app.storystage.org`, in a clean folder with no WordPress (0046)
 |---|---|---|---|---|---|
 | U1 | T, E | A tampered update | Every build is signed, and the public key is built into the app. A build that fails is dropped | The drill, with a build signed by the wrong key | WP15.7 |
 | U2 | E | The updater key is stolen | It lives only in the `release` environment and the owner's offline copy. No pull request can reach it: `Release` runs by hand and uses no build cache. The environment needs the owner's approval | A check of the environment's settings | Owner, with the key |
-| U3 | T | Whoever controls the host offers an older signed build | The manifest isn't signed. A device moves down only if its own version is listed as `withdrawn` or a school pinned it, so this can't be fully closed. Accepted, for review | Unit tests on `should_move` | Built (#99) |
+| U3 | T | Whoever controls the host offers an older signed build | The manifest isn't signed. The signature covers the build's version, so an older build can't be passed off as a newer one (`requireSignedVersion`, #1345). A device moves down only if its own version is listed as `withdrawn` or a school pinned it. The host could still list it, so this can't be fully closed. Accepted, for review | Unit tests on `should_move`; the release checks each signature's version | Built (#99, #1345) |
 | U4 | T | A bad package reaches the app | Frozen lockfiles, pinned actions by full SHA, `cargo deny`, Dependabot and CodeQL. A new dependency is reviewed with its licence | CI | Built |
 | U5 | E | A pull request reads a secret | Only `Release` and `Channel` use the `release` environment, and they run by hand. No workflow on `push` or `pull_request` names a secret. The default token is read-only | A test that lists which workflows name a secret | Controls in place; the test with WP15b |
 | U6 | I | The update check identifies a device | A static file with nothing about the device. The rollout `bucket` stays on the device. GitHub sees an IP address, named in the DPIA (0047). A school can stop the check | A test that the URL holds only a channel or a version | Built (#99) |
@@ -175,6 +175,8 @@ Decision 0065: pupil folders in the app, inside the device user's own data, with
 | PS4 | D | Work is lost: a device is reset, or a pupil is on another device | Autosave and backups (8.4). Collect and Hand back. Settings shows when work was last collected | Collect, reset, hand back: every production returns | 8.4, 24.4 |
 | PS5 | T, E | A handed-back file is crafted | The same import rules as any file (section 3, F1 to F12) | The hostile-file set, through Hand back | 24.4 |
 | PS6 | I | A collected folder on a school drive is readable by others | The school's storage, under its own sharing settings. The teacher's guide (24.7) says to collect into a staff-only folder | The guide | 24.7 |
+
+**Planned for release 1.1 (WP27, [spec 22](22-games-and-rides.md)), not built:** progress saved on the device is a new file to check before it's used, and a new thing that pupils on a shared device could see. S8 adds its threat rows, and the school's switch, before 27.2 is built ([0099](../decisions/0099-saved-progress.md)).
 
 ### 2.8 The classroom relay, if chosen
 

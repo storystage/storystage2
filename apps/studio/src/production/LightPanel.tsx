@@ -4,25 +4,10 @@
  * change is one undo step, a run of typing in a box counting as one.
  */
 import { withObject, type SceneId } from '@storystage/production';
-import {
-  COLOR_BYTES,
-  type LightChange,
-  type LightLook,
-  type SceneObjectSetup,
-} from '@storystage/story-api';
-import { word as storyWord } from '@storystage/story-api/editing';
-import { Icon, useThemeStyle } from '@storystage/ui';
-import {
-  Button as AriaButton,
-  Label,
-  ListBox,
-  ListBoxItem,
-  Popover,
-  Select,
-  SelectValue,
-} from 'react-aria-components';
+import type { LightChange, LightLook, SceneObjectSetup } from '@storystage/story-api';
 import { words } from '../strings.ts';
 import type { Studio } from '../studio.ts';
+import { ColourSelect, isNamedColour, namedColours, type ColourChoice } from './ColourSelect.tsx';
 import { LIGHT_LIMITS, changedLight, lightShown, type LightNumber } from './lights.ts';
 import { NumberBox } from './NumberBox.tsx';
 
@@ -33,19 +18,13 @@ const STEP_WORD = {
   coneDegrees: 'production.light.coneDegreesStep',
 } as const;
 
-const NAMES = Object.keys(COLOR_BYTES) as (keyof typeof COLOR_BYTES)[];
-const isNamed = (colour: string): colour is keyof typeof COLOR_BYTES =>
-  Object.hasOwn(COLOR_BYTES, colour);
-const css = (colour: string) =>
-  isNamed(colour) ? `rgb(${COLOR_BYTES[colour].join(' ')})` : colour;
-
 /** The Story API's colours, after the light's own and any other the film has given it. */
-function coloursFor(item: LightLook, now: string): { id: string; name: string }[] {
-  const other = (id: string, name: string) => (isNamed(id) ? [] : [{ id, name }]);
+function coloursFor(item: LightLook, now: string): readonly ColourChoice[] {
+  const other = (id: string, name: string) => (isNamedColour(id) ? [] : [{ id, name }]);
   return [
     ...other(item.colour, words.t('production.light.ownColour')),
     ...(now === item.colour ? [] : other(now, words.t('production.light.otherColour'))),
-    ...NAMES.map((c) => ({ id: c, name: storyWord(`value.Color.${c}`) })),
+    ...namedColours(),
   ];
 }
 
@@ -61,7 +40,6 @@ export function LightPanel({
   /** The light's own values in Backstage. */
   item: LightLook;
 }) {
-  const themeStyle = useThemeStyle();
   const readOnly = studio.readOnly !== null;
   const name = object.id as string;
   const shown = lightShown(item, object.light);
@@ -85,30 +63,13 @@ export function LightPanel({
       role="group"
       aria-label={words.t('production.light.valuesOf', { name })}
     >
-      <Select
-        className="pr-picker"
-        selectedKey={shown.colour}
+      <ColourSelect
+        label={words.t('production.light.colour')}
+        colours={coloursFor(item, shown.colour)}
+        chosen={shown.colour}
         isDisabled={readOnly}
-        onSelectionChange={(key) => {
-          if (key !== null && key !== shown.colour) change('colour', { colour: String(key) });
-        }}
-      >
-        <Label className="pr-picker-label">{words.t('production.light.colour')}</Label>
-        <AriaButton className="pr-picker-button">
-          <SelectValue className="pr-light-colour" />
-          <Icon name="arrow_drop_down" />
-        </AriaButton>
-        <Popover className="ss-root sb-popover" style={themeStyle}>
-          <ListBox className="sb-menu" items={coloursFor(item, shown.colour)}>
-            {(c) => (
-              <ListBoxItem id={c.id} className="sb-menu-item pr-light-colour" textValue={c.name}>
-                <span className="pr-light-swatch" style={{ background: css(c.id) }} aria-hidden />
-                {c.name}
-              </ListBoxItem>
-            )}
-          </ListBox>
-        </Popover>
-      </Select>
+        onChoose={(colour) => change('colour', { colour })}
+      />
       {boxes.map((field) => (
         <NumberBox
           key={`${name}-${field}`}

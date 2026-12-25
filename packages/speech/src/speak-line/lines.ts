@@ -71,9 +71,10 @@ export class LineCache {
   /**
    * Makes every line's sound that isn't made yet. Resolves when done, or when overtaken, with the
    * lines that couldn't be made: they stay silent, with their captions (rule 7), and are tried
-   * again by the next `prepare`. One line failing doesn't stop the others.
+   * again by the next `prepare`. One line failing doesn't stop the others. `made` is called as each
+   * new sound is ready.
    */
-  async prepare(lines: readonly Line[]): Promise<LineFailure[]> {
+  async prepare(lines: readonly Line[], made?: () => void): Promise<LineFailure[]> {
     const failures: LineFailure[] = [];
     const generation = ++this.#generation;
     const wanted = new Map(lines.map((l) => [lineKey(l), l]));
@@ -90,7 +91,10 @@ export class LineCache {
         continue;
       }
       // Kept only if the code still has the line once it's made.
-      if (this.#wanted.has(key)) this.#sounds.set(key, sound);
+      if (this.#wanted.has(key)) {
+        this.#sounds.set(key, sound);
+        made?.();
+      }
     }
     return failures;
   }

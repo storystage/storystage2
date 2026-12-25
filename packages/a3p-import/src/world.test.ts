@@ -1,4 +1,10 @@
-import { backstageId, type BackstageId, type Quat, type Vec3 } from '@storystage/story-api';
+import {
+  backstageId,
+  type BackstageId,
+  type Quat,
+  type SceneObjectSetup,
+  type Vec3,
+} from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { AliceNode, AliceValue } from './decode.ts';
 import { STAND_IN_SIZE_MAX } from '@storystage/production';
@@ -62,6 +68,7 @@ const make = (cls: string, ...values: number[]) =>
     ),
     requiredArguments: values.map((value) => arg(n('DoubleLiteral', { value }))),
   });
+const propType = userType('Prop', javaType('SProp'));
 const resource = (folder: string, name: string, variant = 'DEFAULT') =>
   n('FieldAccess', {
     expression: n('TypeExpression'),
@@ -165,7 +172,34 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     expect(w.setup.objects[0]).toMatchObject({ class: 'Prop', model: { standIn: 'Zuma rock' } });
   });
 
-  it('finds a model older Alice named otherwise by its name in Alice 3.9', () => {
+  it('says why a model is a stand-in: a weapon isn’t only missing', () => {
+    const why = (cls: string) => {
+      const type = userType('Thing', javaType('SProp'));
+      const w = importSetUp(world([field('it', type, create(type, resource('prop', cls)))], []));
+      expect(w.setup.objects[0]!.model).toHaveProperty('standIn');
+      return w.gaps[0]!.why;
+    };
+    expect(why('Spear')).toMatch(/^It’s a weapon/);
+    expect(why('Boulder')).toMatch(/^Backstage doesn’t have this model,/);
+  });
+
+  it.each([
+    ['PirateShip', 'Watercraft/PirateShip'],
+    ['FishingBoat', 'Watercraft/FishingBoat'],
+    ['Submarine', 'Watercraft/Submarine'],
+  ])('finds the %s older Alice kept with its props by its name in Alice 3.9', (name, key) => {
+    const type = userType(name, javaType('SProp'));
+    const asked: string[] = [];
+    importSetUp(world([field('it', type, create(type, resource('prop', `${name}Prop`)))], []), {
+      findModel: (k, variant) => {
+        asked.push(`${k}/${variant}`);
+        return null;
+      },
+    });
+    expect(asked).toEqual([`${key}/DEFAULT`]);
+  });
+
+  it('gives an object the model it finds by today’s name', () => {
     const shipType = userType('PirateShip', javaType('SProp'));
     const ship = field(
       'pirateShip',
@@ -185,7 +219,6 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
   });
 
   describe('The Sims 2’s models (decision 0095, point 3)', () => {
-    const propType = userType('Prop', javaType('SProp'));
     const prop = (name: string, cls: string, variant?: string) =>
       field(name, propType, create(propType, resource('prop', cls, variant)));
     const sized = (name: string, y: number) =>
@@ -201,26 +234,27 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
         { swapModel, modelHeight: () => 0.6 },
       );
       expect(w.setup.objects.map((o) => o.model)).toEqual([
-        'polypizza/Prop/bench',
+        'storystage/Prop/park-bench',
         'polypizza/Prop/sofa',
         'polypizza/Prop/sofa',
       ]);
       expect(w.setup.objects[1]!.transform.scale.y).toBeCloseTo(1.5);
       expect(w.swaps).toEqual([
-        { what: 'park bench', model: 'the bench' },
+        { what: 'park bench', model: 'the park-bench' },
         { what: 'sofa', model: 'the sofa' },
         { what: 'sofa', model: 'the sofa' },
       ]);
       expect(w.gaps).toEqual([]);
     });
 
-    it('keep the new model’s own size where the shapes differ too much', () => {
+    it('make a sailing boat as tall as Alice’s', () => {
       const boat = field('boat', propType, create(propType, resource('watercraft', 'Sailboat')));
       const w = importSetUp(world([boat], [sized('boat', 9)]), {
         swapModel,
-        modelHeight: () => 0.6,
+        modelHeight: () => 6,
       });
-      expect(w.setup.objects[0]!.transform.scale).toEqual({ x: 1, y: 1, z: 1 });
+      expect(w.setup.objects[0]!.model).toBe('poly-google/Transport/sailing-boat');
+      expect(w.setup.objects[0]!.transform.scale).toEqual({ x: 1.5, y: 1.5, z: 1.5 });
       expect(w.gaps).toEqual([]);
     });
 
@@ -374,6 +408,161 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     expect(paints(constant('Color', 'WHITE'), () => null)).toBe('white');
   });
 
+  // A quarter turn about Y, and an eighth: Alice writes them in the vehicle's space.
+  const QUARTER = [0, Math.SQRT1_2, 0, Math.SQRT1_2] as const;
+  const EIGHTH = [0, Math.sin(Math.PI / 8), 0, Math.cos(Math.PI / 8)] as const;
+  const at = (o: AliceNode, x: number, y: number, z: number) =>
+    call(on(o), 'SMovableTurnable', 'setPositionRelativeToVehicle', make('Position', x, y, z));
+  const faces = (o: AliceNode, q: readonly number[]) =>
+    call(on(o), 'STurnable', 'setOrientationRelativeToVehicle', make('Orientation', ...q));
+  const rides = (o: AliceNode, vehicle: AliceNode) =>
+    call(on(o), 'SMovableTurnable', 'setVehicle', vehicle);
+  const poster = field('poster', catClass, create(catClass, resource('prop', 'CircusPoster')));
+
+  it('puts a rider where it is in the scene, as the stage reads it, however many it rides on', () => {
+    const hat = field('hat', catClass, create(catClass, resource('prop', 'Hat')));
+    const w = importSetUp(
+      world(
+        [camera, hat, cat, poster],
+        // The hat is on the cat, which is on the poster: listed first, as Alice may.
+        [
+          rides(hat, on(cat)),
+          at(hat, 0, 1, -1),
+          rides(cat, on(poster)),
+          at(cat, 0, 0, -2),
+          faces(cat, QUARTER),
+          at(poster, 5, 0, 0),
+          faces(poster, QUARTER),
+          rides(camera, on(poster)),
+          at(camera, 0, 0, 3),
+        ],
+      ),
+    );
+    const place = (id: string) => w.setup.objects.find((o) => o.id === id)!;
+    // In Alice's own space: the poster at x 5, turned a quarter to the left, so its forward is -x.
+    near(place('poster').transform.position, { x: -5, y: 0, z: 0 });
+    // The cat is 2 m in front of it, at x 3, and faces backward along z.
+    near(place('cat').transform.position, turnPosition({ x: 3, y: 0, z: 0 }));
+    // The hat is 1 m up and 1 m in front of the cat.
+    near(place('hat').transform.position, turnPosition({ x: 3, y: 1, z: 1 }));
+    near(place('hat').transform.rotation, { x: 0, y: 1, z: 0, w: 0 });
+    near(w.setup.camera.transform.position, turnPosition({ x: 8, y: 0, z: 0 }));
+    expect([place('hat').vehicle, place('cat').vehicle]).toEqual(['cat', 'poster']);
+    // The camera's ride is a block, as a set-up has no place for it (S3's review of #1304).
+    expect(w.gaps.filter((g) => g.kind === 'setUp').map((g) => g.what)).toEqual([
+      'camera, riding on poster',
+    ]);
+    expect(w.asCode).toHaveLength(1);
+  });
+
+  it('stands a model that faces another way as it stood in Alice, with what rides on it', () => {
+    const objects = (turn: number) =>
+      importSetUp(
+        world(
+          [poster, cat],
+          [rides(cat, on(poster)), at(poster, 0, 0, -3), faces(poster, EIGHTH), at(cat, 0, 0, -1)],
+        ),
+        {
+          findModel: (key) =>
+            backstageId(key === 'Prop/CircusPoster' ? 'alice/Prop/poster' : 'a/b/c'),
+          modelTurn: (id) => (id === 'alice/Prop/poster' ? turn : 0),
+        },
+      ).setup.objects;
+    const [plain, rider] = objects(0);
+    for (const turn of [90, -90, 180]) {
+      const [now, on] = objects(turn);
+      // The model is turned by `turn`, so the poster is turned back by it, where it was.
+      near(now!.transform.position, plain!.transform.position);
+      const half = Math.PI / 8 - (turn * Math.PI) / 360;
+      near(now!.transform.rotation, { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) });
+      // A set-up's places are the scene's, so nothing changes for what rides on it.
+      expect(on).toEqual(rider);
+    }
+  });
+
+  it('puts a model Backstage stood on the ground back where it was, with what rides on it', () => {
+    const grown = call(on(poster), 'SModel', 'setSize', make('Size', 1, 4, 1));
+    const objects = (turn: number, modelShift?: () => { x: number; y: number; z: number }) =>
+      importSetUp(
+        world(
+          [poster, cat],
+          [
+            rides(cat, on(poster)),
+            at(poster, 0, 1, -3),
+            faces(poster, QUARTER),
+            at(cat, 0, 0, -1),
+            grown,
+          ],
+        ),
+        {
+          findModel: (key) =>
+            backstageId(key === 'Prop/CircusPoster' ? 'alice/Prop/poster' : 'a/b/c'),
+          modelHeight: (id) => (id === 'alice/Prop/poster' ? 2 : null),
+          modelTurn: (id) => (id === 'alice/Prop/poster' ? turn : 0),
+          modelShift: (id) => (id === 'alice/Prop/poster' ? (modelShift?.() ?? null) : null),
+        },
+      ).setup.objects;
+    // A point of Backstage's model, where the set-up puts it in the scene.
+    const drawn = (o: SceneObjectSetup, p: { x: number; y: number; z: number }) => {
+      const { position, rotation, scale } = o.transform;
+      const angle = 2 * Math.atan2(rotation.y, rotation.w);
+      const [x, z] = [p.x * scale.x, p.z * scale.z];
+      return {
+        x: position.x + x * Math.cos(angle) + z * Math.sin(angle),
+        y: position.y + p.y * scale.y,
+        z: position.z - x * Math.sin(angle) + z * Math.cos(angle),
+      };
+    };
+    // Far to one side, so that taking it off in the wrong order from the turn would show.
+    const shift = { x: 5, y: 0.75, z: -2.5 };
+    for (const turn of [0, 90]) {
+      const plain = objects(turn);
+      const moved = objects(turn, () => shift);
+      // The model's every point is `shift` further on in its file, and lands where it did.
+      near(drawn(moved[0]!, { x: 6, y: 2.75, z: 0.5 }), drawn(plain[0]!, { x: 1, y: 2, z: 3 }));
+      expect(moved[0]!.transform.position.y).toBeCloseTo(1 - 0.75 * 2, 6);
+      expect(moved[1]).toEqual(plain[1]);
+    }
+  });
+
+  it('has a rider on a part of something ride on the whole, and says so', () => {
+    const head = n('MethodInvocation', {
+      expression: on(cat),
+      method: javaMethod('SQuadruped', 'getHead'),
+      requiredArguments: [],
+    });
+    const w = importSetUp(world([cat, poster], [rides(poster, head), at(cat, 1, 0, 0)]));
+    expect(w.setup.objects[1]).toMatchObject({
+      vehicle: 'cat',
+      transform: { position: { x: -1 } },
+    });
+    expect(w.gaps.map((g) => g.what)).toContain('poster, on a part of cat');
+  });
+
+  it('isn’t caught out by a damaged file where two things ride on each other', () => {
+    const w = importSetUp(world([cat, poster], [rides(cat, on(poster)), rides(poster, on(cat))]));
+    // The stage refuses a loop, so the first lets go, and the other still rides.
+    expect(w.setup.objects.map((o) => o.vehicle)).toEqual([undefined, 'cat']);
+    expect(w.gaps.map((g) => g.what)).toContain('cat, riding on poster');
+  });
+
+  it('keeps a ride on the camera as a block, and says when a marker’s is left out', () => {
+    const marker = field('marker', javaType('SThingMarker'));
+    const w = importSetUp(
+      world(
+        [camera, cat, poster, marker],
+        [rides(cat, on(camera)), rides(marker, on(poster)), rides(poster, on(marker))],
+      ),
+    );
+    expect(w.setup.objects.map((o) => o.vehicle)).toEqual([undefined, undefined]);
+    expect(w.asCode).toHaveLength(1);
+    expect(w.gaps.filter((g) => g.kind === 'setUp').map((g) => g.what)).toEqual([
+      'cat, riding on camera',
+      'marker, riding on poster',
+      'poster, riding on marker',
+    ]);
+  });
+
   it('keeps the sky and anything else as code, and reports only what the set-up couldn’t hold', () => {
     const w = importSetUp(world([camera, ground, cat], setUp));
     expect(w.asCode.map((s) => (s.props['expression'] as AliceNode).props['method'])).toHaveLength(
@@ -409,6 +598,31 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     });
     expect(noHeight.sizes.get('cat')).toEqual({ x: 0.5, y: 0.6, z: 1.2 });
     expect(noHeight.gaps.filter((g) => g.what.includes('size'))).toHaveLength(1);
+  });
+
+  it('scales flat terrain by its width, as it has no height, and never to nothing', () => {
+    const terrain = (look: string) =>
+      field('floor', propType, create(propType, resource('prop', 'Terrain', look)));
+    const scaled = (look: string, ...size: [number, number, number]) =>
+      importSetUp(
+        world(
+          [terrain(look)],
+          [call(on(terrain(look)), 'SModel', 'setSize', make('Size', ...size))],
+        ),
+        { findModel: () => backstageId('alice/Prop/terrain'), modelHeight: () => 1 },
+      );
+    const scale = (...of: Parameters<typeof scaled>) =>
+      scaled(...of).setup.objects[0]!.transform.scale.x;
+    // As Alice's magic world and its lagoon have them.
+    expect(scale('FLAT_BRICK', 5, 0, 5)).toBeCloseTo(0.545, 3);
+    expect(scale('FLAT_OVAL_DESERT', 35.4, 0, 44.2)).toBeCloseTo(11.765, 3);
+    // Terrain with some height is scaled by it, as anything else is.
+    expect(scale('BLOB_SNOW', 10, 3, 19)).toBeCloseTo(3, 5);
+
+    // Anything else with no height keeps its usual size, and the report says so.
+    const squashed = scaled('BLOB_SNOW', 10, 0, 19);
+    expect(squashed.setup.objects[0]!.transform.scale).toEqual({ x: 1, y: 1, z: 1 });
+    expect(squashed.gaps.filter((g) => g.what.includes('size'))).toHaveLength(1);
   });
 
   it('keeps a stand-in’s size within what the format takes: flat terrain is 1 cm high', () => {

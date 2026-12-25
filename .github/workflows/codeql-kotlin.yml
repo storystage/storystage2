@@ -52,7 +52,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
       - name: Set up a Gradle project for the plugins
@@ -99,13 +99,13 @@ jobs:
           EOF
           echo "sdk.dir=$ANDROID_HOME" > "$project/local.properties"
           echo "PLUGINS_GRADLE=$project" >> "$GITHUB_ENV"
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: java-kotlin
           build-mode: manual
       - name: Compile the plugins' Kotlin
         working-directory: ${{ env.PLUGINS_GRADLE }}
         run: ./gradlew --no-daemon --no-build-cache --no-configuration-cache :tauri-plugin-secure-key:compileReleaseKotlin :tauri-plugin-managed-config:compileReleaseKotlin
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:java-kotlin/android

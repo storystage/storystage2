@@ -2,6 +2,28 @@
 
 The versions of the `.storystage` file (`formatVersion` in `manifest.json`), newest first. The promise behind them is in `docs/spec/03-production-format.md`, section 1.2. The program inside has its own versions: `packages/ast/CHANGELOG.md`.
 
+## 1.19.0
+
+25 December 2026 (decision 0097, workplan 10.12; S6, with S4). An older file opens, is migrated, and keeps its original.
+
+- **A film is linear or interactive:** `manifest.filmKind`, `linear` or `interactive`, and always there. In a linear film, the events for a click or a key do nothing, and a question to the viewer gives an empty answer. Its blocks are kept.
+- **A build before 1.19.0** opens the film to look at, not to edit, and plays it as interactive.
+- **Migrating** makes a film interactive if it has an interactive block anywhere, and linear if it hasn't.
+
+## 1.18.0
+
+25 December 2026, with Story API 0.19.0 (S6; spec 21 section 8). An older file opens, is migrated, and keeps its original.
+
+- **It marks 0.19.0's new blocks:** `walkTo`, `runTo`, `enterFrom` and `exitTo` for animals. A build before 1.18.0 doesn't know them, so it opens the film to look at, not to edit.
+- **Migrating** changes nothing but the version.
+
+## 1.17.0
+
+24 December 2026, with Story API 0.18.0 (S6; spec 21 section 8). An older file opens, is migrated, and keeps its original.
+
+- **It marks 0.18.0's new value,** `ModelPaint.original` ("original colours"), which takes a model's paint off. A build before 1.17.0 doesn't know it, so it opens the film to look at, not to edit.
+- **Migrating** changes nothing but the version.
+
 ## 1.16.0
 
 24 December 2026 (WP11.8, the owner's choice; with S2 and S5). An older file opens, is migrated, and keeps its original.

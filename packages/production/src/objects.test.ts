@@ -240,6 +240,12 @@ describe('setObject and withObject', () => {
     );
     const fox = moved.scenes[0]!.setup.objects.find((o) => o.id === 'fox')!;
     expect(fox).toMatchObject({ transform: here, opacity: 0.5, paint: 'red' });
+    // `null` takes the paint off: the field goes, and nothing else changes.
+    const own = withObject(moved, s1, 'fox', { paint: null });
+    if ('code' in own) throw new Error(own.code);
+    const ownFox = own.scenes[0]!.setup.objects.find((o) => o.id === 'fox')!;
+    expect('paint' in ownFox).toBe(false);
+    expect({ ...ownFox, paint: 'red' }).toEqual(fox);
     expect(moved.program).toBe(p.program);
     expect(withObject(p, s1, 'fox', { opacity: 2 })).toMatchObject({ code: 'refused' });
     expect(withObject(p, s1, 'owl', { opacity: 1 })).toEqual({ code: 'noSuchObject' });

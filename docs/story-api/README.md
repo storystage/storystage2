@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.17.0, a draft for comment.** 115 blocks, 14 events, 26 details and 24 value types.
+**Version 0.19.0, a draft for comment.** 131 blocks, 14 events, 26 details and 25 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
@@ -113,9 +113,10 @@ Alice's shapes (box, sphere, cone and the others) are Props here. A joint can tu
 | `ParticleEffect` | `smoke`, `sparkles`, `snow`, `embers`, `splash`, `bubbles` | storystage |
 | `Weather` | `clear`, `rain`, `snow`, `embers`, `sparkles`, `bubbles` | storystage |
 | `ColorLook` | `natural`, `blackAndWhite`, `sepia`, `night`, `warm`, `cool` | storystage |
+| `ModelPaint` | `original` | storystage |
 <!-- /reference:types -->
 
-A whole number fits where a number is wanted, a colour where paint is, and a class where any of its parents is.
+A whole number fits where a number is wanted, a colour or a model's original colours where paint is, and a class where any of its parents is.
 
 ## 5. Details
 
@@ -153,6 +154,8 @@ A whole number fits where a number is wanted, a colour where paint is, and a cla
 ## 6. Blocks
 
 ### 6.1 From Alice
+
+StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser` and `getIntegerFromUser`. Its editors don't offer them, and a film that has one stops when it gets there.
 
 <!-- reference:alice-blocks -->
 | Class | Block | Kind | Parameters | Returns | Details | Words |
@@ -279,6 +282,22 @@ A whole number fits where a number is wanted, a colour where paint is, and a cla
 | `Biped` | `gesture` | procedure | `gesture: Gesture` | — | — | gesture {gesture} |
 | `Biped` | `showExpression` | procedure | `expression: Expression` | — | — | look {expression} |
 | `Biped` | `lookAt` | procedure | `target: Thing` | — | — | look at {target} |
+| `Quadruped` | `walkTo` | procedure | `target: Thing` | — | — | walk to {target} |
+| `Quadruped` | `runTo` | procedure | `target: Thing` | — | — | run to {target} |
+| `Quadruped` | `enterFrom` | procedure | `edge: SceneEdge` | — | — | enter from {edge} |
+| `Quadruped` | `exitTo` | procedure | `edge: SceneEdge` | — | — | exit to {edge} |
+| `Flyer` | `walkTo` | procedure | `target: Thing` | — | — | go to {target} |
+| `Flyer` | `runTo` | procedure | `target: Thing` | — | — | go fast to {target} |
+| `Flyer` | `enterFrom` | procedure | `edge: SceneEdge` | — | — | enter from {edge} |
+| `Flyer` | `exitTo` | procedure | `edge: SceneEdge` | — | — | exit to {edge} |
+| `Swimmer` | `walkTo` | procedure | `target: Thing` | — | — | swim to {target} |
+| `Swimmer` | `runTo` | procedure | `target: Thing` | — | — | swim fast to {target} |
+| `Swimmer` | `enterFrom` | procedure | `edge: SceneEdge` | — | — | enter from {edge} |
+| `Swimmer` | `exitTo` | procedure | `edge: SceneEdge` | — | — | exit to {edge} |
+| `Slitherer` | `walkTo` | procedure | `target: Thing` | — | — | slither to {target} |
+| `Slitherer` | `runTo` | procedure | `target: Thing` | — | — | slither fast to {target} |
+| `Slitherer` | `enterFrom` | procedure | `edge: SceneEdge` | — | — | enter from {edge} |
+| `Slitherer` | `exitTo` | procedure | `edge: SceneEdge` | — | — | exit to {edge} |
 <!-- /reference:new-blocks -->
 
 ### 6.3 Joints

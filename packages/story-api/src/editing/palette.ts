@@ -4,7 +4,7 @@
  */
 import { copyNode, nodeId } from '@storystage/ast';
 import type { Callee, Expression, FieldDecl, NodeId, Program, Statement } from '@storystage/ast';
-import { entriesOf, findEntry } from '../catalog/catalog.ts';
+import { entriesOf, findEntry, isBuilt } from '../catalog/catalog.ts';
 import { newCall } from './build.ts';
 import { indexOf, typesOf } from './cache.ts';
 import { joinChoice, mathsGroup, operatorKey, testGroups } from './operators.ts';
@@ -320,7 +320,11 @@ export function palette(
   if (yours.length > 0) groups.push({ key: 'yours', words: word('category.yours'), items: yours });
 
   if (cls) {
-    const offered = new Set(entriesOf(cls).map((e) => e.name));
+    const offered = new Set(
+      entriesOf(cls)
+        .filter(isBuilt)
+        .map((e) => e.name),
+    );
     for (const category of CATEGORIES.filter((c) => c.tab === tab)) {
       const items = category.blocks
         .filter((name) => offered.has(name))

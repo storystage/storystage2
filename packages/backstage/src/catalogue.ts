@@ -49,7 +49,7 @@ export interface CatalogueItem {
   readonly joints: string;
   /** The full line: `id: Name, description [themes] height m, joints J2`. */
   readonly line: string;
-  /** The index line: `id: Name (J2)` or `id: Name (no joints)`; a backdrop's is `id: Name`. */
+  /** The index line: `id: Name (J2)`, or `id: Name` for one with no joints or a backdrop. */
   readonly short: string;
   /**
    * For one of Alice 3's gallery models (decision 0096), which model it is a look of
@@ -81,7 +81,7 @@ const TEXT_HEADER = [
 const INDEX_HEADER = [
   'Every model shipped in Backstage, by section and class: its id, its name and its joint set. Add one with its id exactly as written.',
   'What a model looks like, its themes, its height at scale 1 and the joints in its set come with its full line, in the request or from find_models.',
-  'A model with no joints can move and turn, but not walk or gesture. Use only the joints in its set.',
+  'A model with no joint set in brackets after its name, such as (J2), has no joints: it can move and turn, but not walk or gesture. Use only the joints in its set.',
 ];
 
 /** The index's header once Backstage has Alice 3's models, which it leaves out. */
@@ -150,8 +150,8 @@ function fullLine(i: BackstageItem, set: string): string {
 }
 
 function shortLine(i: BackstageItem, set: string): string {
-  if (i.section === 'backdrops') return `${i.id}: ${i.displayName}`;
-  return `${i.id}: ${i.displayName} (${set === 'none' ? 'no joints' : set})`;
+  // Most models have no joints, so the header says it once: that keeps the index to its budget.
+  return `${i.id}: ${i.displayName}${set === 'none' ? '' : ` (${set})`}`;
 }
 
 /**

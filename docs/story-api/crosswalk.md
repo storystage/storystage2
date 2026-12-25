@@ -126,6 +126,22 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `Biped.gesture` | — | `gesture` | Play Montage |
 | `Biped.showExpression` | — | `faceLexeme` | Morph targets or pose assets |
 | `Biped.lookAt` | — | `gaze` | Look At in Control Rig or an Animation Blueprint |
+| `Quadruped.walkTo` | — | `locomotion` | AI MoveTo with a navigation mesh |
+| `Quadruped.runTo` | — | `locomotion` | AI MoveTo with a navigation mesh |
+| `Quadruped.enterFrom` | — | — | Spawn Actor |
+| `Quadruped.exitTo` | — | — | Destroy Actor |
+| `Flyer.walkTo` | — | `locomotion` | AI MoveTo with a navigation mesh |
+| `Flyer.runTo` | — | `locomotion` | AI MoveTo with a navigation mesh |
+| `Flyer.enterFrom` | — | — | Spawn Actor |
+| `Flyer.exitTo` | — | — | Destroy Actor |
+| `Swimmer.walkTo` | — | `locomotion` | AI MoveTo with a navigation mesh |
+| `Swimmer.runTo` | — | `locomotion` | AI MoveTo with a navigation mesh |
+| `Swimmer.enterFrom` | — | — | Spawn Actor |
+| `Swimmer.exitTo` | — | — | Destroy Actor |
+| `Slitherer.walkTo` | — | `locomotion` | AI MoveTo with a navigation mesh |
+| `Slitherer.runTo` | — | `locomotion` | AI MoveTo with a navigation mesh |
+| `Slitherer.enterFrom` | — | — | Spawn Actor |
+| `Slitherer.exitTo` | — | — | Destroy Actor |
 | `sceneStart` | `SScene.addSceneActivationListener`, `SScene.handleActiveChanged` | — | Event BeginPlay |
 | `clickOnScreen` | `SScene.addMouseClickOnScreenListener` | — | Input actions |
 | `clickOnObject` | `SScene.addMouseClickOnObjectListener` | — | OnClicked |

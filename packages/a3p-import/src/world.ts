@@ -7,6 +7,7 @@
  * handed back to be kept as code (`asCode`). Alice's world turns half a turn about Y on the way
  * in, so its forward (-Z) is StoryStage's (+Z).
  */
+import { isAliceWeapon } from '@storystage/backstage/alice-gallery';
 import {
   CLASS_MAP,
   ENUMS,
@@ -30,6 +31,10 @@ export interface WorldOptions {
   readonly findModel?: (key: string, variant: string) => BackstageId | null;
   /** A Backstage model's height at scale 1, in metres (`defaultSize.height`). */
   readonly modelHeight?: (id: BackstageId) => number | null;
+  /** How far Backstage's model is turned about Y from the way Alice's faces, in degrees, or 0. */
+  readonly modelTurn?: (id: BackstageId) => number;
+  /** How far Backstage's model was moved from where Alice has it about its origin, at scale 1. */
+  readonly modelShift?: (id: BackstageId) => Vec3 | null;
   /** Backstage's model of this id, if it's there, to take the place of one of The Sims 2's. */
   readonly swapModel?: (id: string) => { readonly name?: string } | null;
   /** Why the file's own model couldn't come in, as a sentence, or null if it had none (`.a3w`). */
@@ -63,6 +68,8 @@ export interface WorldSetUp {
   readonly fields: readonly WorldField[];
   /** Calls from Alice's set-up that the set-up can't hold, to keep as code (spec 19, 4.4). */
   readonly asCode: readonly AliceNode[];
+  /** The objects whose Backstage model faces another way from Alice's (`WorldOptions.modelTurn`). */
+  readonly turned: ReadonlySet<string>;
   /** Alice's size, in metres, for each Backstage model Backstage gives no size for. */
   readonly sizes: ReadonlyMap<string, Vec3>;
   readonly gaps: readonly ImportGap[];
@@ -105,6 +112,30 @@ export function lineage(type: AliceNode | null): readonly AliceNode[] {
 export const turnPosition = (p: Vec3): Vec3 => ({ x: negate(p.x), y: p.y, z: negate(p.z) });
 /** `h q h⁻¹` for the half turn `h`: the axis turns with the world, the angle stays. */
 export const turnRotation = (q: Quat): Quat => ({ x: negate(q.x), y: q.y, z: negate(q.z), w: q.w });
+
+/** A turn about Y, in degrees, as a rotation. */
+const aboutY = (degrees: number): Quat => {
+  const half = (degrees * Math.PI) / 360;
+  return { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) };
+};
+const plus = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+/** A turn made of several, its length put back to 1. */
+const unit = (q: Quat): Quat => {
+  const n = Math.hypot(q.x, q.y, q.z, q.w) || 1;
+  return { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n };
+};
+/** One turn, then another within it: `a · b`. */
+const times = (a: Quat, b: Quat): Quat => ({
+  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+});
+/** A position turned by `q`. */
+const turnedBy = (q: Quat, p: Vec3): Vec3 => {
+  const r = times(times(q, { ...p, w: 0 }), { x: -q.x, y: -q.y, z: -q.z, w: q.w });
+  return { x: r.x, y: r.y, z: r.z };
+};
 /** `-v`, but never `-0`, which a saved file can't keep: what's imported is what's saved. */
 function negate(v: number): number {
   return v === 0 ? 0 : -v;
@@ -118,6 +149,21 @@ export const clampSize = (size: Vec3): Vec3 => {
   const side = (v: number) => Math.min(STAND_IN_SIZE_MAX, Math.max(STAND_IN_SIZE_MIN, v));
   return { x: side(size.x), y: side(size.y), z: side(size.z) };
 };
+
+/**
+ * How wide Alice's flat terrain is at scale 1, in metres, by how the look's name begins. It has no
+ * height at all, so it's the one model that can't be scaled by its height. Both shapes keep their
+ * proportions in Alice's starters, so the width is enough.
+ */
+const FLAT_TERRAIN: readonly (readonly [look: string, width: number])[] = [
+  ['FLAT_OVAL_', 3.0089],
+  ['FLAT_', 9.1748],
+];
+
+const flatWidth = (key: string | null, variant: string): number | null =>
+  key === 'Prop/Terrain'
+    ? (FLAT_TERRAIN.find(([look]) => variant.startsWith(look))?.[1] ?? null)
+    : null;
 
 /** The numbers an Alice value object is made from: `new Position(1, 0, 2)`. */
 function numbersOf(e: AliceNode | null, javaClass: string): number[] | null {
@@ -173,10 +219,12 @@ function enumName(e: AliceNode | null): string | null {
  * Gallery models older Alice named otherwise, by their old key: a world from Alice 3.2 names the
  * pirate ship `prop.PirateShipPropResource`, which Alice 3.9's gallery, the one converted for
  * Backstage, has as `Watercraft/PirateShip` (spec 19, 4.2; found by the 4 Dec 2026 sweep of the
- * 34 starters). The variant keeps its name.
+ * 34 starters). Alice 3.9.1's library still has all five of these classes. The variant keeps its name.
  */
 export const ALICE_RENAMED: ReadonlyMap<string, string> = new Map([
   ['Prop/PirateShipProp', 'Watercraft/PirateShip'],
+  ['Prop/FishingBoatProp', 'Watercraft/FishingBoat'],
+  ['Prop/SubmarineProp', 'Watercraft/Submarine'],
   ['Prop/HelicopterProp', 'Aircraft/Helicopter'],
   ['Prop/UFOProp', 'Aircraft/UFO'],
 ]);
@@ -282,7 +330,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   const fields: WorldField[] = [];
   const objects = new Map<
     string,
-    { field: WorldField; model: SceneObjectSetup['model']; ownSize: boolean }
+    { field: WorldField; model: SceneObjectSetup['model']; flat: number | null }
   >();
   const swaps: AliceSwap[] = [];
   /** How many of each line's people there are so far, as they take turns. */
@@ -359,13 +407,15 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
           ? `${why} A labelled stand-in takes its place.`
           : sims
             ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
-            : 'Backstage doesn’t have this model yet, so a labelled stand-in takes its place until it does.',
+            : key && isAliceWeapon(key)
+              ? 'It’s a weapon, and StoryStage has none. A labelled stand-in takes its place.'
+              : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
       });
     }
     objects.set(name, {
       field,
       model: found ?? { standIn: label.charAt(0).toUpperCase() + label.slice(1) },
-      ownSize: Boolean(found && sims?.ownSize),
+      flat: flatWidth(key, variant),
     });
   }
 
@@ -410,7 +460,46 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     if (name === 'setName') continue;
     if (s && name === 'setVehicle') {
       const v = argument(0);
-      s.vehicle = v?.type === 'FieldAccess' ? textProp(nodeProp(v, 'field') ?? v, 'name') : null;
+      // A part of something (`this.alice.getHead()`): the set-up has no place for it until the
+      // model is loaded, so it rides on the whole, and the report says so.
+      const part = v?.type === 'MethodInvocation' ? nodeProp(v, 'method')?.java : null;
+      const whole = part ? nodeProp(v!, 'expression') : v;
+      s.vehicle =
+        whole?.type === 'FieldAccess' ? textProp(nodeProp(whole, 'field') ?? whole, 'name') : null;
+      if (part?.kind === 'method' && s.vehicle)
+        gap({
+          kind: 'setUp',
+          what: `${words(onField!)}, on a part of ${words(s.vehicle)}`,
+          where,
+          why: 'The scene’s set-up can only have it ride on the whole of something, so it does, and it needs putting in its place again.',
+        });
+      const what = `${words(onField!)}, riding on ${words(s.vehicle ?? '')}`;
+      // A set-up has no vehicle for the camera, nor the camera for a vehicle, but a block does, and
+      // boarding moves nothing (S3's review of #1304).
+      if (
+        s.vehicle &&
+        ((onField === cameraName && s.vehicle !== groundName && !markerNames.has(s.vehicle)) ||
+          (s.vehicle === cameraName && !isMarker))
+      ) {
+        if (whole === v) {
+          asCode.push(statement);
+          gap({
+            kind: 'setUp',
+            what,
+            where,
+            why: 'The scene’s set-up can’t hold it, so it’s a block at the start of the scene instead.',
+          });
+        }
+      } else if (
+        (isMarker && s.vehicle && s.vehicle !== groundName) ||
+        markerNames.has(s.vehicle ?? '')
+      )
+        gap({
+          kind: 'setUp',
+          what,
+          where,
+          why: 'Markers stay where they are in StoryStage, so it starts in its place and doesn’t ride.',
+        });
       continue;
     }
     if (s && name === 'setPositionRelativeToVehicle') {
@@ -479,11 +568,16 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   }
 
   // ---- The set-up ----
-  const transformOf = (s: ObjectState | undefined, scale: Vec3 = IDENTITY.scale): Transform => ({
+  /** Where something is in its vehicle's space, as Alice has it. */
+  const placeOf = (s: ObjectState | undefined) => ({
     position: s?.position ?? IDENTITY.position,
     rotation: s?.rotation ?? IDENTITY.rotation,
-    scale,
   });
+  /** What something rides on, or undefined for the scene and the ground. */
+  const vehicleOf = (s: ObjectState | undefined): ObjectState | undefined =>
+    s?.vehicle && s.vehicle !== groundName
+      ? (state.get(s.vehicle) ?? markers.get(s.vehicle))
+      : undefined;
 
   /**
    * What an object is painted. In Alice, white leaves a model as it was made, and Alice writes it
@@ -493,17 +587,69 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   const paintFor = (paint: string | null, model: SceneObjectSetup['model']) =>
     paint && !(typeof model === 'string' && /^(white|#ffffff)$/.test(paint)) ? { paint } : {};
 
+  const turned = new Map<string, number>();
+  for (const [name, { model }] of objects) {
+    const turn = typeof model === 'string' ? (options.modelTurn?.(model) ?? 0) : 0;
+    if (turn) turned.set(name, turn);
+  }
+  /**
+   * Where something is in the scene. Alice gives its place in its vehicle's space, whatever it rides
+   * on, and a set-up's transform is the scene's, for a rider too (the stage works out the rest).
+   */
+  const inScene = (s: ObjectState | undefined, scale: Vec3 = IDENTITY.scale): Transform => {
+    let { position, rotation } = { ...IDENTITY, ...placeOf(s) };
+    const met = new Set([s]);
+    for (let on = vehicleOf(s); on && !met.has(on); on = vehicleOf(on)) {
+      met.add(on);
+      const under = placeOf(on);
+      position = plus(turnedBy(under.rotation, position), under.position);
+      rotation = times(under.rotation, rotation);
+    }
+    return { position, rotation: unit(rotation), scale };
+  };
+  /**
+   * An object where Alice had it, though Backstage's model may face another way (a circus poster,
+   * whose picture Alice has on its side), or have been moved to stand on the ground (an ice floe,
+   * which Alice has mostly below its origin): that one is turned and moved back.
+   */
+  const standing = (name: string, scale: Vec3, model: SceneObjectSetup['model']): Transform => {
+    const at = inScene(state.get(name), scale);
+    const turn = turned.get(name);
+    const rotation = turn ? times(at.rotation, aboutY(-turn)) : at.rotation;
+    const shift = typeof model === 'string' ? options.modelShift?.(model) : null;
+    if (!shift) return { ...at, rotation };
+    const back = { x: -shift.x * scale.x, y: -shift.y * scale.y, z: -shift.z * scale.z };
+    return { ...at, rotation, position: plus(turnedBy(rotation, back), at.position) };
+  };
+
+  /** Whether following what something rides on comes back to it. */
+  const comesRound = (name: string): boolean => {
+    const met = new Set<string>();
+    for (let on = state.get(name)?.vehicle; on && !met.has(on); on = state.get(on)?.vehicle) {
+      if (on === name) return true;
+      met.add(on);
+    }
+    return false;
+  };
+
   const objectSetups: SceneObjectSetup[] = [];
   const unsized = new Map<string, Vec3>();
-  for (const [name, { field, model: found, ownSize }] of objects) {
+  for (const [name, { field, model: found, flat }] of objects) {
     const s = state.get(name);
     let scale: Vec3 = IDENTITY.scale;
     let model = found;
-    if (s?.size && !ownSize) {
+    if (s?.size) {
       const height = typeof model === 'string' ? (options.modelHeight?.(model) ?? null) : null;
-      if (height && height > 0) {
-        // One scale, from the height (S4: `defaultSize` is the height only).
-        const k = s.size.y / height;
+      const k =
+        typeof model !== 'string'
+          ? 0
+          : flat
+            ? s.size.x / flat
+            : // One scale, from the height (S4: `defaultSize` is the height only).
+              height && height > 0
+              ? s.size.y / height
+              : 0;
+      if (k > 0) {
         scale = { x: k, y: k, z: k };
       } else if (typeof model !== 'string') {
         // A stand-in carries Alice's size itself (`StandIn.size`, format 1.2.0), each side
@@ -513,13 +659,24 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         unsized.set(name, s.size);
       }
     }
-    const vehicle =
+    let vehicle =
       s?.vehicle && s.vehicle !== groundName && objects.has(s.vehicle) ? s.vehicle : null;
+    // The stage refuses a scene where a ride comes round to its rider, as a damaged file's may.
+    if (vehicle && comesRound(name)) {
+      gap({
+        kind: 'setUp',
+        what: `${words(name)}, riding on ${words(vehicle)}`,
+        where,
+        why: 'They ride on each other, which can’t be, so this one doesn’t ride.',
+      });
+      state.get(name)!.vehicle = null;
+      vehicle = null;
+    }
     objectSetups.push({
       id: name as SceneObjectSetup['id'],
       model,
       class: field.storyClass,
-      transform: transformOf(s, scale),
+      transform: standing(name, scale, model),
       ...(s?.opacity !== null && s?.opacity !== undefined && s.opacity !== 1
         ? { opacity: s.opacity }
         : {}),
@@ -550,8 +707,18 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   const setup: SceneSetup = {
     backdrop: ground ? { ground } : {},
     objects: objectSetups,
-    camera: { transform: transformOf(cameraName ? state.get(cameraName) : undefined) },
-    markers: [...markers].map(([id, s]) => ({ id, transform: transformOf(s) })),
+    camera: { transform: inScene(cameraName ? state.get(cameraName) : undefined) },
+    markers: [...markers].map(([id, s]) => ({ id, transform: inScene(s) })),
   };
-  return { sceneName, sceneType, setup, fields, asCode, sizes: unsized, gaps, swaps };
+  return {
+    sceneName,
+    sceneType,
+    setup,
+    fields,
+    asCode,
+    turned: new Set(turned.keys()),
+    sizes: unsized,
+    gaps,
+    swaps,
+  };
 }

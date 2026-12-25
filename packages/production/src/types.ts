@@ -40,7 +40,7 @@ import {
 } from '@storystage/story-api';
 import { SOUND_LIMITS, SOUND_TYPES } from './sound.ts';
 
-export const FORMAT_VERSION = '1.16.0';
+export const FORMAT_VERSION = '1.19.0';
 
 export type SceneId = string & { readonly __sceneId: true };
 export type FrameId = string & { readonly __frameId: true };
@@ -172,6 +172,10 @@ export interface FilmOwnCredits {
   readonly below: readonly CreditSection[];
 }
 
+/** To watch, or one that waits for its viewer (section 1.8; decision 0097). Format 1.19.0. */
+export const FILM_KINDS = ['linear', 'interactive'] as const;
+export type FilmKind = (typeof FILM_KINDS)[number];
+
 /** `manifest.json`. */
 export interface ProductionManifest {
   readonly format: 'storystage';
@@ -180,6 +184,11 @@ export interface ProductionManifest {
   readonly title: string;
   /** Where it came from. An imported Alice world can relax the storyboard rule (WP9.3, 10.8). */
   readonly origin: 'storystage' | 'alice';
+  /**
+   * The learner's choice. A new film is linear. Interactive blocks do nothing in a linear film, and
+   * are kept (`playedProgram`). Format 1.19.0.
+   */
+  readonly filmKind: FilmKind;
   /** The order scenes play in, and how each one ends. Every scene is in it exactly once. */
   readonly runningOrder: readonly { readonly scene: SceneId; readonly transition: Transition }[];
   /** Learner-recorded audio in `audio/` (narration, lines), by file name. */

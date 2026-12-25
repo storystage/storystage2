@@ -10,7 +10,7 @@
  */
 import type { AssetContainer, InstantiatedEntries } from '@babylonjs/core/assetContainer.js';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader.js';
-import type { Material } from '@babylonjs/core/Materials/material.js';
+import { Material } from '@babylonjs/core/Materials/material.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
@@ -63,8 +63,11 @@ export interface ModelFile {
   readonly url: string;
   /** Its joints, from its Backstage entry. */
   readonly joints: BackstageItem['joints'];
-  /** How it moves, if not as the stage would choose: `hop`s, as S4's frog does (manifest 2.4.0). */
-  readonly gait?: 'hop';
+  /**
+   * How it moves, if not as the stage would choose: `hop`s, as S4's frog does (manifest 2.4.0), or
+   * a humanoid with its `own` walk, a clip called `walk` in its file (S4's chimpanzee).
+   */
+  readonly gait?: 'hop' | 'own';
   /** Whether it lights itself and has a soft glow round it (manifest 2.5.0, `glow.ts`). */
   readonly glows?: true;
   /** For a placed light: what it gives out. Its file isn't read, as a light isn't seen. */
@@ -84,11 +87,11 @@ export function modelsFromManifest(manifest: BackstageManifest, folder: string):
       const item = items.get(id);
       if (!item) return null;
       // Manifest 2.4.0's `gait` (S4), read so until its type reaches this package.
-      const { gait } = item as { gait?: 'hop' };
+      const { gait } = item as { gait?: 'hop' | 'own' };
       return {
         url: `${folder}/${item.files.model}`,
         joints: item.joints,
-        ...(gait === 'hop' ? { gait } : {}),
+        ...(gait === 'hop' || gait === 'own' ? { gait } : {}),
         ...(item.glows ? { glows: item.glows } : {}),
         ...(item.light ? { light: item.light } : {}),
       };
@@ -265,9 +268,13 @@ export class ModelLibrary {
     );
     // A humanoid walks with the shared clips (WP4.6); anything else with its own, if it has them.
     const human = Body.of(jointPlaces);
+    const ownWalk = human && file.gait === 'own' ? view.humanClip('walk', 'ownWalk') : null;
+    const ownRun = ownWalk ? view.humanClip('run', 'ownRun') : null;
     const gaits = human ? undefined : gaitsOf(view, cls, clips, joints);
     // Spread and folded wings, from its own clips (the owner's choice, 3 Dec).
-    const wings = cls === 'Flyer' ? wingsOf(view, clips, joints, meshes) : undefined;
+    // A dragon's too, to fly with (the owner's choice, 25 Dec).
+    const winged = cls === 'Flyer' || cls === 'Quadruped';
+    const wings = winged ? wingsOf(view, clips, joints, meshes) : undefined;
     // How low its arms can hang beside its body (owner's choice, 24 Nov).
     const hang = human ? armHang(meshes, joints, jointPlaces) : undefined;
     return {
@@ -279,6 +286,7 @@ export class ModelLibrary {
         jointTurns: view.restTurns,
         clips,
         ...(gaits ? { gaits } : {}),
+        ...(ownWalk ? { ownWalk: { walk: ownWalk, run: ownRun } } : {}),
         ...(wings ? { wings } : {}),
         ...(file.gait === 'hop' ? { hop: true } : {}),
         ...(hang !== undefined ? { armHang: hang } : {}),
@@ -386,7 +394,9 @@ export function wingsOf(
   // wing turns at its shoulder, from wherever its middle is at rest: the middle of the mesh its
   // bones move. Spread swings it out to its side and raises it (`SPREAD`); folded lowers a wing
   // held out and down at its side, or raised higher than a spread, to lie along the body (`FOLD`).
-  const coded = (want: 'spread' | 'folded') => {
+  // Flying in code beats the wings from a spread, which raised ones come down to: any higher and
+  // they'd pass through each other over its back.
+  const coded = (want: 'spread' | 'folded' | 'flying') => {
     const turns = new Map<JointName, Quat>();
     for (const side of ['left', 'right'] as const) {
       const joint = `${side}WingShoulder` as JointName;
@@ -433,7 +443,7 @@ export function wingsOf(
       let m = at(q);
       const flat = Math.hypot(m.x, m.z);
       if (flat < 1e-4) continue;
-      if (want === 'spread' && Math.abs(m.x) < Math.abs(m.z)) {
+      if (want !== 'folded' && Math.abs(m.x) < Math.abs(m.z)) {
         // A wing lying back along the body (a ladybird's wing cases) swings out about the model's
         // up axis first, to its side, where it can be seen from the front. One already out at
         // the side (a toy dragon's, held open like a fan) would only turn edge-on.
@@ -456,13 +466,15 @@ export function wingsOf(
       // seagull, bat and bee, the owner's choice of 4 Dec): one held about level (a butterfly's)
       // is folded as it is.
       if (want === 'folded' && now > FOLD.from && now <= SPREAD.rise) continue;
-      const by =
-        want === 'spread'
-          ? Math.min(Math.max(SPREAD.rise - now, 0), 0.25)
+      const up = want === 'spread' || (want === 'flying' && now < SPREAD.rise);
+      const by = up
+        ? Math.min(Math.max(SPREAD.rise - now, 0), 0.25)
+        : want === 'flying'
+          ? Math.min(now - SPREAD.rise, 0.25)
           : Math.min(Math.max(now - FOLD.rise, 0), FOLD.most);
       if (by > 1e-3) {
         const ways = [1, -1].map((s) => mul(axisTurns({ x: 0, y: 0, z: 1 }, s * by), q));
-        q = best(ways, (p) => (want === 'spread' ? p.y : -p.y));
+        q = best(ways, (p) => (up ? p.y : -p.y));
       }
       if (q === IDENTITY_Q) continue;
       turns.set(joint, own(q));
@@ -480,7 +492,14 @@ export function wingsOf(
   const spread = flown ?? coded('spread');
   const folded = closes(idle) ?? coded('folded');
   // Wings already raised past a spread at rest (GobKit's seagull) are spread as they are.
-  return spread || folded ? { spread: spread ?? atRest, folded: folded ?? atRest } : undefined;
+  const flying = fly ? null : coded('flying');
+  return spread || folded
+    ? {
+        spread: spread ?? atRest,
+        folded: folded ?? atRest,
+        ...(flying ? { flying } : {}),
+      }
+    : undefined;
 }
 
 /**
@@ -661,6 +680,10 @@ function plainSurfaces(
       plain.useAlphaFromDiffuseTexture = source.useAlphaFromAlbedoTexture;
       plain.backFaceCulling = source.backFaceCulling;
       plain.transparencyMode = source.transparencyMode;
+      // The back of a two-sided surface is lit as facing back, as glTF has it. A see-through one
+      // (Saturn's rings) lets the light through, so both its sides are lit as its front is.
+      plain.twoSidedLighting =
+        !source.backFaceCulling && source.transparencyMode !== Material.MATERIAL_ALPHABLEND;
       glow(plain, source);
       made.set(source, plain);
     }
