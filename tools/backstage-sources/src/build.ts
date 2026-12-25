@@ -263,6 +263,7 @@ export async function buildSources(
     await writeFile(join(dir, model), bytes);
 
     const { doc, vrm } = await readModel(bytes);
+    const shift = item.alice ? groundShift(doc) : null;
     // An item marked to glow must light itself: the stage's glow spreads only what does.
     const glowing = isGlowing(item);
     const dark = glowing ? glowProblem(doc) : null;
@@ -328,7 +329,7 @@ export async function buildSources(
       licence: item.licence,
       ...(item.publicDomain ? { publicDomain: item.publicDomain } : {}),
       ...(item.permission ? { permission: item.permission } : {}),
-      ...(item.alice ? { alice: item.alice } : {}),
+      ...(item.alice ? { alice: { ...item.alice, ...(shift ? { shift } : {}) } } : {}),
       // A changed CC BY model says so (owner, 8 Nov 2026); VRM files are kept as they are.
       credit: creditFor(item, ext === 'glb' || vrmChanged),
       source: { url: item.page, retrieved },
@@ -495,9 +496,29 @@ export function standOnGround(doc: Document): void {
     if (lo[a]! + margin > 0 || hi[a]! - margin < 0) shift[a] = -(lo[a]! + hi[a]!) / 2;
   }
   if (shift.every((s) => Math.abs(s) < 1e-4)) return;
-  wrapScene(doc, () =>
-    doc.createNode('storystage-ground').setTranslation(shift as [number, number, number]),
-  );
+  wrapScene(doc, () => doc.createNode(GROUND).setTranslation(shift as [number, number, number]));
+}
+
+/** The root node `standOnGround` adds, by which a kept model still says how far it was moved. */
+const GROUND = 'storystage-ground';
+
+/**
+ * How far `standOnGround` moved a shipped model, in metres to the tenth of a millimetre, or null
+ * if it didn't. Alice places its models by their own origins, so the manifest gives it as
+ * `alice.shift` and the Alice import takes it off (S6, 25 Dec 2026). It's read from the file, so a
+ * model kept from an earlier build gives it too, and one moved twice gives the whole of it.
+ */
+export function groundShift(doc: Document): readonly [number, number, number] | null {
+  const root = doc.getRoot();
+  let nodes = (root.getDefaultScene() ?? root.listScenes()[0])?.listChildren() ?? [];
+  const shift: [number, number, number] = [0, 0, 0];
+  while (nodes.length === 1 && nodes[0]!.getName() === GROUND) {
+    for (const [a, by] of nodes[0]!.getTranslation().entries()) shift[a] = shift[a]! + by;
+    nodes = nodes[0]!.listChildren();
+  }
+  // `+ 0` turns -0 into 0, which JSON writes the same but a test doesn't.
+  for (const a of [0, 1, 2]) shift[a] = Math.round(shift[a]! * 1e4) / 1e4 + 0;
+  return shift.some((s) => s !== 0) ? shift : null;
 }
 
 /** Height in metres at scale 1: the model's extent along Y. */
