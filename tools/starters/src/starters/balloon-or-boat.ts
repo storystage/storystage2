@@ -12,7 +12,8 @@
  *
  * Staging: as the Owl's (tools/starters/README.md); +x is the camera's left. On the beach the
  * balloon and the boat are big, well apart, and have nothing in front of them, so a small finger on
- * a tablet can't miss. In the sky and on the sea the cast travel away from the camera (no turn),
+ * a tablet can't miss; the sea and the island show behind them, so it's plain why Rabbit needs
+ * them. In the sky and on the sea the cast travel away from the camera (no turn),
  * towards the island.
  */
 import { backstageId } from '@storystage/story-api';
@@ -35,7 +36,14 @@ const ISLAND = backstageId('poly-google/Prop/palm-island');
 const PALM = backstageId('polypizza/Prop/palm-tree');
 const rock = (letter: string) => backstageId(`kaykit-forest/Prop/rock-3-${letter}`);
 
-const BEACH = { template: 'northwestIsland', ground: 'rockySand', fog: 0.12 };
+/** A wide beach laid on the sea, its far edge the shore, just behind the cast. */
+const sand: ObjectSpec = {
+  name: 'sand',
+  model: backstageId('alice/Prop/terrain-flat-beach'),
+  class: 'Prop',
+  at: [0, 0.03, -8],
+  scale: 4.4,
+};
 
 /** The island, across the sea. */
 const island: ObjectSpec = {
@@ -82,8 +90,9 @@ export const balloonOrBoat: StarterSpec = {
       name: 'beach',
       heading: 'The beach, morning',
       arcPart: 'beginning',
-      backdrop: BEACH,
       objects: [
+        sand,
+        { ...island, at: [0, 0, 75] },
         {
           name: 'balloon',
           model: BALLOON,
@@ -102,8 +111,8 @@ export const balloonOrBoat: StarterSpec = {
           scale: 2,
         },
         { name: 'stone', model: rock('c'), class: 'Prop', at: [0, 0, 6.5], scale: 0.7 },
-        { name: 'palm', model: PALM, class: 'Prop', at: [8.5, 0, 17], turn: 180, scale: 0.8 },
-        { name: 'palm2', model: PALM, class: 'Prop', at: [-9, 0, 19], turn: 60, scale: 0.9 },
+        { name: 'palm', model: PALM, class: 'Prop', at: [7.5, 0, 9.5], turn: 180, scale: 0.8 },
+        { name: 'palm2', model: PALM, class: 'Prop', at: [-7.5, 0, 10], turn: 60, scale: 0.9 },
         {
           name: 'ball',
           model: backstageId('polypizza/Prop/beach-ball'),
@@ -138,6 +147,7 @@ export const balloonOrBoat: StarterSpec = {
           shot: 'twoShot',
           seconds: 12,
           sketches: [
+            { object: 'island', x: 0.49, y: 0.32, scale: 0.7 },
             { object: 'balloon', x: 0.25, y: 0.48, scale: 1.7 },
             { object: 'boat', x: 0.74, y: 0.52, scale: 1.6, facing: 'threeQuarter' },
             { object: 'rabbit', x: 0.49, y: 0.72, scale: 0.6 },
@@ -266,8 +276,8 @@ export const balloonOrBoat: StarterSpec = {
       name: 'party',
       heading: 'The island',
       arcPart: 'end',
-      backdrop: BEACH,
       objects: [
+        sand,
         {
           name: 'table',
           model: backstageId('polypizza/Prop/picnic-table'),
@@ -288,7 +298,7 @@ export const balloonOrBoat: StarterSpec = {
           model: HEDGEHOG,
           class: 'Quadruped',
           at: [1.25, 0, 6.3],
-          turn: 195,
+          turn: 240,
           scale: 4,
         },
         {
@@ -299,9 +309,9 @@ export const balloonOrBoat: StarterSpec = {
           turn: 160,
           scale: 2,
         },
-        { name: 'palm', model: PALM, class: 'Prop', at: [3.5, 0, 12], turn: 180, scale: 0.7 },
-        { name: 'palm2', model: PALM, class: 'Prop', at: [-4.5, 0, 14], turn: 60, scale: 0.8 },
-        { name: 'rocks', model: rock('a'), class: 'Prop', at: [-9, 0, 16], scale: 2.5 },
+        { name: 'palm', model: PALM, class: 'Prop', at: [3.5, 0, 10], turn: 180, scale: 0.7 },
+        { name: 'palm2', model: PALM, class: 'Prop', at: [-4.5, 0, 10.5], turn: 60, scale: 0.8 },
+        { name: 'rocks', model: rock('a'), class: 'Prop', at: [-8, 0, 10], scale: 2.5 },
       ],
       start: [
         call('camera', 'frameShot', ['wide', 'hedgehog, table, cake'], { duration: 0 }, 'f4-1'),
@@ -321,7 +331,7 @@ export const balloonOrBoat: StarterSpec = {
           sketches: [
             { object: 'table', x: 0.52, y: 0.62, scale: 1.2 },
             { object: 'cake', x: 0.52, y: 0.36, scale: 0.7 },
-            { object: 'hedgehog', x: 0.24, y: 0.64, scale: 0.9 },
+            { object: 'hedgehog', x: 0.24, y: 0.64, scale: 0.9, facing: 'side', flipped: true },
             { object: 'rabbit', x: 0.82, y: 0.6, scale: 1 },
           ],
         },
@@ -331,7 +341,7 @@ export const balloonOrBoat: StarterSpec = {
           shot: 'twoShot',
           seconds: 7,
           sketches: [
-            { object: 'hedgehog', x: 0.24, y: 0.6, scale: 1.3 },
+            { object: 'hedgehog', x: 0.24, y: 0.6, scale: 1.3, facing: 'side', flipped: true },
             { object: 'rabbit', x: 0.74, y: 0.55, scale: 1.4, facing: 'side' },
           ],
         },
