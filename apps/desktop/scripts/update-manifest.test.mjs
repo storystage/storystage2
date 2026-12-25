@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { buildManifest, withRollback, withRollout } from './update-manifest.mjs';
+import { buildManifest, signedVersion, withRollback, withRollout } from './update-manifest.mjs';
+
+/** A signature laid out as Tauri's CLI writes it, with stand-ins for the signed parts. */
+const sign = (file, comment = `timestamp:1700000000\tfile:${file}\tversion:1.4.2`) =>
+  Buffer.from(
+    `untrusted comment: signature from tauri secret key\nAAAA\ntrusted comment: ${comment}\nBBBB\n`,
+  ).toString('base64');
 
 const names = [
   'StoryStage-2_1.4.2_x64-setup.exe',
@@ -11,9 +17,9 @@ const names = [
   'StoryStage-2.app.tar.gz.sig',
 ];
 const signatures = {
-  'StoryStage-2_1.4.2_x64-setup.exe': 'windows-signature',
-  'StoryStage-2_1.4.2_x64_en-US.msi': 'msi-signature',
-  'StoryStage-2.app.tar.gz': 'mac-signature',
+  'StoryStage-2_1.4.2_x64-setup.exe': sign('setup.exe'),
+  'StoryStage-2_1.4.2_x64_en-US.msi': sign('msi'),
+  'StoryStage-2.app.tar.gz': sign('app.tar.gz'),
 };
 const manifest = buildManifest('1.4.2', names, signatures, '2026-11-01T00:00:00.000Z');
 
@@ -26,7 +32,7 @@ test('a manifest covers each platform, and the universal Mac build serves both',
     'windows-x86_64-msi',
     'windows-x86_64-nsis',
   ]);
-  assert.equal(manifest.platforms['windows-x86_64'].signature, 'windows-signature');
+  assert.equal(manifest.platforms['windows-x86_64'].signature, sign('setup.exe'));
   assert.deepEqual(manifest.platforms['windows-x86_64-nsis'], manifest.platforms['windows-x86_64']);
   assert.deepEqual(manifest.platforms['darwin-x86_64'], manifest.platforms['darwin-aarch64']);
 });
@@ -39,7 +45,7 @@ test('a bundle URL points at that version', () => {
 });
 
 test('an MSI install is updated with the MSI, never the per-user setup .exe (0085)', () => {
-  assert.equal(manifest.platforms['windows-x86_64-msi'].signature, 'msi-signature');
+  assert.equal(manifest.platforms['windows-x86_64-msi'].signature, sign('msi'));
   assert.equal(
     manifest.platforms['windows-x86_64-msi'].url,
     'https://github.com/storystage/storystage2/releases/download/v1.4.2/StoryStage-2_1.4.2_x64_en-US.msi',
@@ -51,6 +57,16 @@ test('a missing bundle or signature stops the release', () => {
   const noMsi = names.filter((name) => !name.includes('.msi'));
   assert.throws(() => buildManifest('1.4.2', noMsi, signatures, ''), /\.msi/);
   assert.throws(() => buildManifest('1.4.2', names, {}, ''), /No signature/);
+});
+
+test('an update signed for another version, or for none, stops the release', () => {
+  assert.equal(signedVersion(sign('msi')), '1.4.2');
+  assert.throws(() => buildManifest('1.4.3', names, signatures, ''), /signed for 1\.4\.2/);
+  const old = { ...signatures, 'StoryStage-2.app.tar.gz': sign('mac', 'timestamp:1\tfile:mac') };
+  assert.throws(
+    () => buildManifest('1.4.2', names, old, ''),
+    /app\.tar\.gz is signed for undefined/,
+  );
 });
 
 test('a name with a space stops the release, because GitHub would change it', () => {

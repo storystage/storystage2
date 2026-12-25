@@ -285,8 +285,8 @@ Desktop only (WP15.7). The iPad and Android apps are updated by the stores and t
 ### 4.1 What the app does
 
 1. At start-up it reads one static file from the update host (4.2): at most once a day, and also at the first start after its version changes, so a device that took a broken build finds the rollback at once. Nothing identifying the device or the learner is sent. The host sees an IP address, as any web host does.
-2. If 4.3 says to move, it downloads the build in the background, to disk rather than memory, for the low-end devices.
-3. It installs when the app is next closed, never during a lesson, after checking the signature (4.5). Learners see no prompt.
+2. If 4.3 says to move, it downloads the build in the background, to disk rather than memory, for the low-end devices. An update is more than 600 MB. The app fetches it itself, as Tauri's updater downloads into memory, and stops at 2 GB, GitHub's limit for one file. It uses only `https` addresses, redirects included.
+3. It installs when the app is next closed, never during a lesson, after checking the signature (4.5). The updater makes that check, and reads the file from disk as it goes. Learners see no prompt, and the app stays closed afterwards. A download still there at the next start is removed.
 
 It stands down, and never asks for an administrator's password, if the current user can't write to the folder the app is installed in. On a shared school computer installed per machine, the school's deployment tools own updates. `update.channel=off` says the same thing explicitly and also stops the check.
 
@@ -330,7 +330,7 @@ A school holds a version through a term with `update.pin`. That is the only way 
 
 Update files are signed with an updater key (Tauri's minisign format), separate from the Windows and Apple code-signing certificates (WP15.4). The public key is built into the app, and a build with none switches updates off. The private key lives in a GitHub Actions secret in a `release` environment, used only by the release workflow. It can't be rotated without reinstalling every copy of the app, so the owner keeps an offline copy.
 
-The manifest itself isn't signed, only the builds it points to. Someone who took over the host could offer an older signed build but not a tampered one. The threat model (WP0.9) records this.
+The manifest itself isn't signed, only the builds it points to. Someone who took over the host could offer an older signed build but not a tampered one. They couldn't pass it off as a newer version: each signature also covers the build's version, and the app refuses an update if that differs from the version the manifest gives, or is missing (`requireSignedVersion`). The release stops if a signature has the wrong version. A rollback still works, as its manifest gives the older version. The threat model (WP0.9) records what is left.
 
 **Windows code signing** (WP15.4, decision 0085). The release workflow signs the Windows app with Azure Artifact Signing, in Sensonido Limited's name. Tauri runs the sign command on every file it makes: the app's .exe, the NSIS installer's plugins and uninstaller, the installer, and the MSI. Each signature is SHA-256 with Microsoft's timestamp, because Artifact Signing's certificates last three days. The update signature is made after the code signature, over the signed installer.
 
