@@ -10,6 +10,11 @@
  * mixes them: each scene placed at its measured start and length, and each sound where the
  * measured film played it. So the rough cut sounds as the exported film does, and fast-forward
  * plays nothing.
+ *
+ * In a film with a scene that waits for the viewer, measuring can't know how long that takes or
+ * where a click leads, so there the live run leads instead (`LiveFilm`; the owner's choice of
+ * 25 Dec 2026): the captions, voices, music, sounds, label and bar follow the picture, as in
+ * Rehearse, and the film waits until the viewer clicks or presses a key.
  */
 import { captionsAt, captionsFor, type Caption, type CaptionText } from '@storystage/export';
 import {
@@ -26,6 +31,7 @@ import type { Production } from '@storystage/production';
 import type { LiveSounds } from '@storystage/sound';
 import type { FrameImage, Stage } from '@storystage/stage';
 import type { Micros } from '@storystage/story-api';
+import { LiveFilm, type LiveSound, type Showing } from './live-film.ts';
 import type { RoughCutError } from './RoughCut.tsx';
 import { sceneAt, segments, type Segment } from './rough-cut.ts';
 import type { HeardLine, ScreeningSpeech } from './screening-speech.ts';
@@ -37,7 +43,10 @@ export type ScreeningSounds = Pick<
 >;
 
 /** What the player tells the film's speak lines: `ScreeningSpeech`. */
-export type ScreeningVoices = Pick<ScreeningSpeech, 'prepare' | 'heard' | 'from' | 'stop'>;
+export type ScreeningVoices = Pick<
+  ScreeningSpeech,
+  'prepare' | 'heard' | 'from' | 'follow' | 'stop'
+>;
 
 export interface ScreeningPlayerOptions {
   readonly production: Production;
@@ -109,12 +118,36 @@ export function soundFrom(
   }
 }
 
+/** Tells `made` the live run's `sounds`, all in the scene that started at `start`. */
+function tellSounds(made: ScreeningSounds, start: Micros, sounds: readonly LiveSound[]): void {
+  const [first] = sounds;
+  if (!first) return;
+  made.commands(
+    first.scene,
+    sounds.map((s) => ({
+      kind: 'sound',
+      seq: s.seq,
+      sound: s.sound,
+      start: s.start - start,
+      duration: s.duration,
+    })),
+    start / MICROS,
+  );
+}
+
 export interface ScreeningState {
   /** `null` until measured. */
   readonly timeline: Timeline | null;
-  /** The film's time. */
+  /** The film's time, on the bar: held at the end of a scene that's waiting for the viewer. */
   readonly time: Micros;
   readonly playing: boolean;
+  /**
+   * In a film with a scene that waits for the viewer, the scene and frame on the stage: a click
+   * can lead where the measured film never went. `null` in any other film, whose time says it.
+   */
+  readonly showing: Showing | null;
+  /** The scene on the stage has done its own blocks, and waits for a click or a key. */
+  readonly waiting: boolean;
   readonly error: RoughCutError | null;
   /** The captions showing now, earliest first; a thought with where its own words start. */
   readonly captions: readonly CaptionText[];
@@ -125,6 +158,10 @@ export class ScreeningPlayer {
   private readonly clock: LiveClock;
   private readonly listeners = new Set<() => void>();
   private captionList: readonly Caption[] = [];
+  /** The live run so far, in a film with a scene that waits; `null` in any other. */
+  private live: LiveFilm | null = null;
+  /** The sounds have been told where the live run is, so they follow it as it goes. */
+  private following = false;
   private playback: Playback | null = null;
   /** The film time the current driver's time 0 stands for. */
   private offset: Micros = 0;
@@ -146,7 +183,15 @@ export class ScreeningPlayer {
     speech: ScreeningVoices | null;
     ready: Promise<void>;
   } | null = null;
-  state: ScreeningState = { timeline: null, time: 0, playing: false, error: null, captions: [] };
+  state: ScreeningState = {
+    timeline: null,
+    time: 0,
+    playing: false,
+    showing: null,
+    waiting: false,
+    error: null,
+    captions: [],
+  };
 
   constructor(options: ScreeningPlayerOptions) {
     this.options = options;
@@ -227,8 +272,10 @@ export class ScreeningPlayer {
       this.sounds?.speech?.stop();
     }
     await this.busy;
-    const segment = sceneAt(segments(this.options.production, timeline), t);
+    const all = segments(this.options.production, timeline);
+    const segment = sceneAt(all, t);
     if (!segment) return;
+    const waits = all.some((s) => s.waits);
     this.busy = (async () => {
       this.playback?.dispose();
       const worker = this.options.startWorker();
@@ -240,15 +287,20 @@ export class ScreeningPlayer {
         mode: 'production',
         seed: this.options.seed,
         from: segment.scene,
+        // Every block's start, for the frame a click leads to.
+        ...(waits ? { trace: true } : {}),
         ...(this.options.shelf ? { shelf: this.options.shelf } : {}),
       });
       playback.on((e) => this.heard(e));
       this.playback = playback;
       this.offset = segment.start;
+      this.following = false;
+      this.live = waits ? new LiveFilm(this.options.production, all, segment) : null;
+      if (this.live) this.captionList = [];
       await playback.start();
       if (t > segment.start) await fastForward(playback, 0, t - segment.start);
       this.clock.setTime(t);
-      this.set({ time: t, error: null, captions: this.captionsAt(t) });
+      this.set({ time: t, error: null, ...this.liveState(t), captions: this.captionsAt(t) });
       if (this.state.playing) this.sound();
     })();
     await this.busy;
@@ -267,7 +319,10 @@ export class ScreeningPlayer {
     const target = sceneAt(all, at);
     if (!target) return null;
     const now = sceneAt(all, this.state.time);
-    if (!this.playback || now !== target) await this.seek(at);
+    // After a click the scene isn't as it was measured, so it's played again without one.
+    const other =
+      now !== target || this.live?.touched === true || this.live?.scene.segment === null;
+    if (!this.playback || other) await this.seek(at);
     else await this.busy;
     return this.options.stage.picture(at - target.start, width, height);
   }
@@ -283,20 +338,29 @@ export class ScreeningPlayer {
     if (!timeline || !playback || !this.state.playing || this.busy) return;
     if (this.drawing === playback) return;
     this.drawing = playback;
-    const t = Math.min(this.clock.time(), timeline.length);
+    const live = this.live;
+    const t = live ? this.clock.time() : Math.min(this.clock.time(), timeline.length);
     try {
       await playback.frame(t - this.offset);
     } finally {
       if (this.drawing === playback) this.drawing = null;
     }
     if (this.disposed || this.playback !== playback) return;
-    const over = playback.ended() || t >= timeline.length;
+    const over = playback.ended() || (!live && t >= timeline.length);
     if (over) {
       this.clock.pause();
       this.sounds?.made?.end();
       this.sounds?.speech?.stop();
     }
-    this.set({ time: t, playing: !over && this.state.playing, captions: this.captionsAt(t) });
+    // At its end the bar is at the film's, wherever the viewer's clicks led.
+    const ended = over && this.state.error === null;
+    this.set({
+      time: live ? (ended ? timeline.length : live.bar(t)) : t,
+      playing: !over && this.state.playing,
+      ...this.liveState(t),
+      ...(over ? { waiting: false } : {}),
+      captions: this.captionsAt(t),
+    });
   }
 
   /** Ends the workers and stops listening. The shown stage is the host's. */
@@ -311,7 +375,54 @@ export class ScreeningPlayer {
     this.listeners.clear();
   }
 
+  /** What only a film that waits for the viewer says: where the picture is. */
+  private liveState(t: Micros): Pick<ScreeningState, 'showing' | 'waiting'> {
+    const live = this.live;
+    return live
+      ? { showing: live.showing(t), waiting: live.waiting(t) }
+      : { showing: null, waiting: false };
+  }
+
+  /** Keeps up with the live run: its captions, and what's heard, once the sounds follow it. */
+  private follow(live: LiveFilm, e: PlaybackEvent): void {
+    const before = live.scene;
+    const sounded = live.sounds;
+    const fresh = live.hear(e);
+    const moved = live.scene !== before;
+    if (!moved && fresh.lines.length === 0 && fresh.sounds.length === 0) return;
+    this.captionList = captionsFor(live.lines, this.options.production.script);
+    if (!this.following || !this.state.playing) {
+      this.sounds?.speech?.follow(live.lines, null);
+      return;
+    }
+    const made = this.sounds?.made;
+    if (moved && made) {
+      // The export cuts a sound where its scene ends, so the ones under way stop here.
+      const at = live.scene.start;
+      const under = sounded.filter((s) => s.scene === before.scene && s.start + s.duration > at);
+      tellSounds(
+        made,
+        before.start,
+        // One not begun is over at once.
+        under.map((s) => ({ ...s, duration: Math.max(1, at - s.start) })),
+      );
+      made.scene(live.scene.scene, at / MICROS);
+    } else if (made) tellSounds(made, live.scene.start, fresh.sounds);
+    this.sounds?.speech?.follow(live.lines, this.clock.time());
+    this.lower(live, moved ? live.scene.start : this.clock.time());
+  }
+
+  /** The music goes down under the live run's voiced lines not over by `t`, in its scene. */
+  private lower(live: LiveFilm, t: Micros): void {
+    const { scene, start } = live.scene;
+    const spans = (this.sounds?.speech?.heard() ?? []).flatMap((l) =>
+      l.start >= start && l.end > t ? [{ start: l.start - start, end: l.end - start }] : [],
+    );
+    if (spans.length > 0) this.sounds?.made?.speech(scene, spans, start / MICROS);
+  }
+
   private heard(e: PlaybackEvent): void {
+    if (this.live) this.follow(this.live, e);
     if (e.kind === 'error') {
       this.clock.pause();
       this.sounds?.made?.pause();
@@ -348,6 +459,26 @@ export class ScreeningPlayer {
     if (!this.sounds || !timeline) return;
     const { made, speech } = this.sounds;
     const t = this.clock.time();
+    const live = this.live;
+    if (live) {
+      const { scene, start } = live.scene;
+      if (made && !this.following) {
+        made.end();
+        made.scene(scene, start / MICROS);
+      }
+      this.following = true;
+      made?.play(t / MICROS, 1);
+      if (made)
+        tellSounds(
+          made,
+          start,
+          live.sounds.filter((s) => s.start >= start && s.start + s.duration > t),
+        );
+      speech?.follow(live.lines, null);
+      speech?.from(t);
+      this.lower(live, t);
+      return;
+    }
     const lines = speech?.heard() ?? [];
     if (made) soundFrom(made, segments(this.options.production, timeline), timeline, t, lines);
     speech?.from(t);

@@ -5,6 +5,9 @@
  * (`FilmVoices`, the same as the export's), cut where the next starts or its scene ends
  * (`speechParts`), with a 10 ms fade at a cut. A line with no sound is silent, with its caption.
  *
+ * In a film with a scene that waits for the viewer, the lines are the live run's instead, given as
+ * it says them (`follow`; the owner's choice of 25 Dec 2026).
+ *
  * It plays on the Speech track of the studio's one output (S3's `SoundOut`), so it follows the
  * film's volumes, and the music is lowered under the lines it says (`heard`).
  */
@@ -46,10 +49,24 @@ export interface ScreeningSpeechOptions {
 const FADE_SECONDS = 0.01;
 const MICROS = 1_000_000;
 
+/** A line being said, or about to be. */
+interface Saying {
+  readonly key: string;
+  readonly source: SourceLike;
+  readonly gain: GainLike;
+  /** Where it's cut, or its sound ends, on the film's clock. */
+  end: Micros;
+}
+
+/** One line at a time, so its start, speaker and words name it. */
+const keyOf = (part: SpeechPart) => `${part.start}:${part.line.object}:${part.line.text}`;
+
 export class ScreeningSpeech {
   readonly #options: ScreeningSpeechOptions;
-  readonly #parts: readonly SpeechPart[];
-  #saying: { source: SourceLike; gain: GainLike }[] = [];
+  #parts: readonly SpeechPart[];
+  #saying: Saying[] = [];
+  /** The parts said since the last `stop`, so `follow` says each once. */
+  readonly #said = new Set<string>();
   /**
    * Each line's buffer, made once from its sound and played by any number of sources, so a
    * Play or a jump copies nothing again (S3's review). A line made again has a new sound.
@@ -78,14 +95,47 @@ export class ScreeningSpeech {
   /** Says the film's lines from film time `t`, now: one under way from part-way through. */
   from(t: Micros): void {
     this.stop();
+    this.#say(t);
+  }
+
+  /**
+   * The lines the film has said so far, live, instead of the measured ones. With `t`, the film's
+   * time now, the new ones are said and one under way is cut where a new one starts, or where its
+   * scene ended; `null` while the film isn't heard, so `from` says them when it is.
+   */
+  follow(lines: readonly SpokenLine[], t: Micros | null): void {
+    this.#parts = speechParts(lines);
+    if (t === null) return;
+    const now = this.#options.out.context.currentTime;
+    const parts = new Map(this.#parts.map((p) => [keyOf(p), p]));
+    for (const s of this.#saying) {
+      const end = parts.get(s.key)?.end ?? t;
+      if (end >= s.end) continue;
+      s.end = end;
+      const until = now + Math.max(FADE_SECONDS, (end - t) / MICROS);
+      const level = s.gain.gain;
+      level.cancelScheduledValues(now);
+      level.setValueAtTime(level.value, now);
+      level.setValueAtTime(level.value, until - FADE_SECONDS);
+      level.linearRampToValueAtTime(0, until);
+      s.source.stop(until);
+    }
+    this.#say(t);
+  }
+
+  /** Says every part not over at `t` and not said yet. */
+  #say(t: Micros): void {
     const { context, track } = this.#options.out;
     const rate = this.#options.voices.sampleRate;
     const now = context.currentTime;
     for (const part of this.#parts) {
+      const key = keyOf(part);
+      if (this.#said.has(key)) continue;
       const sound = this.#options.voices.sound(part.line);
       if (!sound || sound.length === 0) continue;
       const end = this.#endOf(part, sound);
       if (end <= t) continue;
+      this.#said.add(key);
       const cut = end < part.start + this.#lengthOf(sound);
       const start = Math.max(t, part.start);
       const when = now + (start - t) / MICROS;
@@ -112,7 +162,7 @@ export class ScreeningSpeech {
         level.setValueAtTime(1, Math.max(when, until - FADE_SECONDS));
         level.linearRampToValueAtTime(0, until);
       }
-      const saying = { source, gain };
+      const saying: Saying = { key, source, gain, end };
       source.onended = () => {
         source.disconnect();
         gain.disconnect();
@@ -135,6 +185,7 @@ export class ScreeningSpeech {
       source.stop(now + FADE_SECONDS);
     }
     this.#saying = [];
+    this.#said.clear();
   }
 
   #lengthOf(sound: Float32Array): Micros {
