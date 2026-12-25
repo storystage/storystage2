@@ -156,6 +156,7 @@ export interface SceneObjectSetup {
   readonly id: ObjectId;
   readonly model: BackstageId | StandIn;
   readonly class: StoryClass;
+  /** Where it is in the scene's space, whatever it rides on. */
   readonly transform: Transform;
   /** 0 (invisible) to 1. Default 1. */
   readonly opacity?: number;
