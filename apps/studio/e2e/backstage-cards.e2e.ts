@@ -218,24 +218,33 @@ test('moving from card to card without a keyboard, as VoiceOver does, meets each
   page,
 }) => {
   const list = await openProps(page);
-  // Each card is brought into view, and the one after it on the page is the next: a swipe at a time.
+  // Each card is brought into view, and the one beside it on the page is the next: a quick swipe
+  // at a time, down the list and then back up it.
   const met = await list.evaluate(async (l) => {
     const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
     const rows = () => [...l.querySelectorAll<HTMLElement>('[role=row]')];
-    const met: number[] = [];
-    let row = rows()[0];
-    while (row && met.length < 60) {
-      met.push(Number(row.getAttribute('aria-rowindex')));
-      const top = l.scrollTop;
-      row.scrollIntoView({ block: 'nearest' });
-      // The list puts its cards back in order on the page 0.3 s after a scroll ends.
-      await wait(l.scrollTop === top ? 20 : 400);
-      const now = rows();
-      row = now[now.indexOf(row) + 1];
-    }
-    return met;
+    const swipe = async (row: HTMLElement | undefined, by: 1 | -1) => {
+      const met: number[] = [];
+      while (row && met.length < 40) {
+        met.push(Number(row.getAttribute('aria-rowindex')));
+        row.scrollIntoView({ block: 'nearest' });
+        await wait(250);
+        const now = rows();
+        row = now[now.indexOf(row) + by];
+      }
+      return met;
+    };
+    const down = await swipe(rows()[0], 1);
+    // Further down, and at rest: the cards above are there to go back to.
+    l.scrollTop = 6000;
+    await wait(600);
+    const top = l.getBoundingClientRect().top;
+    const first = rows().find((r) => r.getBoundingClientRect().top >= top);
+    return { down, up: await swipe(first, -1) };
   });
-  expect(met).toEqual(Array.from({ length: 60 }, (_, i) => i + 1));
+  const from = (first: number, by: 1 | -1) => Array.from({ length: 40 }, (_, i) => first + i * by);
+  expect(met.down).toEqual(from(1, 1));
+  expect(met.up).toEqual(from(met.up[0]!, -1));
 });
 
 test('a line before the list says how many there are, and how to find one', async ({ page }) => {
@@ -269,6 +278,12 @@ test('a model’s looks open by keys, are found, added, and give focus back', as
   await expect(button).toBeFocused();
   await page.keyboard.press('Enter');
   const looks = page.getByRole('dialog', { name: 'Terrain: 120 looks' });
+  // Closed with nothing chosen, focus goes back to the button (D).
+  await expect(looks).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(looks).toBeHidden();
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
   const grid = looks.getByRole('grid');
   await expect(grid).toHaveAttribute('aria-rowcount', '120');
   expect(await grid.getByRole('row').count()).toBeLessThan(40);

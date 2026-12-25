@@ -20,6 +20,8 @@ export default tseslint.config(
       'packages/*/src/**/vendor/**',
       // Fetched by the speech scripts for the browser tests (git ignores them too).
       'packages/speech/browser/harness/public/**',
+      '.speech/**',
+      '.speech-cache/**',
     ],
   },
   js.configs.recommended,
@@ -29,6 +31,16 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      // TypeScript and Vite read `for (const of of …)`, but Node's type stripping refuses the whole
+      // file, so the scripts that run our packages with plain `node` stop (#1312).
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "ForOfStatement > VariableDeclaration.left > VariableDeclarator[id.name='of']",
+          message:
+            "Node can't read a loop variable called `of` in a .ts file. Give it another name.",
+        },
+      ],
     },
   },
   {

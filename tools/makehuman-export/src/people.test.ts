@@ -211,13 +211,13 @@ describe('a dress for a child (the sisters, 23 Dec 2026)', () => {
       expect(p).toMatchObject({ skirtLength: 'ankle', underTop: 'white' });
     }
     // Her own head shape, brows, eyes and hair: the first trial's three faces were too alike.
-    for (const of of [
+    for (const featureOf of [
       (p: Person) => Object.keys(p.face!).find((t) => /^head-(oval|round|square)$/.test(t)),
       (p: Person) => p.eyebrows,
       (p: Person) => p.eyes,
       (p: Person) => p.hair,
     ])
-      expect(new Set(sisters.map(of)).size).toBe(3);
+      expect(new Set(sisters.map(featureOf)).size).toBe(3);
     expect(sisters.find((p) => p.ageYears < 12)!.cupsize).toBe(0);
   });
 });
