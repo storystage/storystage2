@@ -44,14 +44,20 @@ export interface AliceModel {
   readonly height?: number | null;
   /** Its name, for one that takes the place of a Sims 2 model: the report says it. */
   readonly name?: string;
+  /** How far it's turned about Y from the way Alice's faces, in degrees (`AliceRef.turn`). */
+  readonly turn?: number;
 }
 
-/** `findModel` and `modelHeight` from `models`, where they aren't given themselves. */
+/** `findModel`, `modelHeight` and `modelTurn` from `models`, where they aren't given themselves. */
 function lookups(options: ImportOptions): WorldOptions {
   const { models } = options;
   if (!models) return options;
   const heights = new Map<string, number>();
-  for (const m of models.values()) if (m.height && m.height > 0) heights.set(m.id, m.height);
+  const turns = new Map<string, number>();
+  for (const m of models.values()) {
+    if (m.height && m.height > 0) heights.set(m.id, m.height);
+    if (m.turn) turns.set(m.id, m.turn);
+  }
   return {
     ...options,
     findModel:
@@ -59,6 +65,7 @@ function lookups(options: ImportOptions): WorldOptions {
       ((key, variant) =>
         (models.get(`${key}/${variant}`)?.id ?? models.get(key)?.id ?? null) as BackstageId | null),
     modelHeight: options.modelHeight ?? ((id) => heights.get(id) ?? null),
+    modelTurn: options.modelTurn ?? ((id) => turns.get(id) ?? 0),
     swapModel: options.swapModel ?? ((id) => models.get(id) ?? null),
   };
 }

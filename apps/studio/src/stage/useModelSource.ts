@@ -79,6 +79,11 @@ export interface ModelSourceHandle {
    * every model's, then every shelf sound's. Empty until it opens; a class's models aren't in it.
    */
   readonly credits: ShippedCredits;
+  /**
+   * The shipped Backstage or the class's is still opening, so a film's models may not be found
+   * yet: the credits wait for both (WP11.8). Over once each is open, or can't be.
+   */
+  readonly opening?: boolean;
 }
 
 /** Every shipped model's credit by section, then every shelf sound's by kind. */
@@ -129,6 +134,15 @@ export function useModelSource(
   const [catalogue, setCatalogue] = useState<readonly BackstageItem[]>(NO_ITEMS);
   const [shelf, setShelf] = useState<readonly ShelfSound[]>(NO_SOUNDS);
   const [credits, setCredits] = useState<ShippedCredits>(NO_CREDITS);
+  const [shippedOpening, setShippedOpening] = useState(() => host.backstageFolder !== '');
+  const [classOpening, setClassOpening] = useState(() => {
+    try {
+      return Boolean(host.classes.backstage());
+    } catch {
+      return false; // No class open on this device.
+    }
+  });
+  const opening = shippedOpening || classOpening;
   // Shelf sounds' files, in the order they were last asked for: `size` once read.
   const shelfFiles = useRef(
     new Map<string, { readonly read: Promise<Uint8Array | null>; size: number }>(),
@@ -155,9 +169,12 @@ export function useModelSource(
         listCatalogue();
         setShelf(b.sounds.length > 0 ? b.sounds : NO_SOUNDS);
         setCredits({ models: b.credits(), sounds: b.soundCredits() });
+        setShippedOpening(false);
       },
       // Missing or damaged: stand-ins show, and the rough cut still plays.
-      () => undefined,
+      () => {
+        if (live) setShippedOpening(false);
+      },
     );
     return () => {
       live = false;
@@ -179,8 +196,11 @@ export function useModelSource(
         view = v;
         classView.current = v;
         listCatalogue();
+        setClassOpening(false);
       },
-      () => undefined,
+      () => {
+        if (live) setClassOpening(false);
+      },
     );
     return () => {
       live = false;
@@ -315,7 +335,7 @@ export function useModelSource(
     [checkFilm, fetch, shelfKept],
   );
   return useMemo(
-    () => ({ ...handle, refused, catalogue, shelf, credits }),
-    [handle, refused, catalogue, shelf, credits],
+    () => ({ ...handle, refused, catalogue, shelf, credits, opening }),
+    [handle, refused, catalogue, shelf, credits, opening],
   );
 }

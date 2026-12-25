@@ -165,7 +165,34 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     expect(w.setup.objects[0]).toMatchObject({ class: 'Prop', model: { standIn: 'Zuma rock' } });
   });
 
-  it('finds a model older Alice named otherwise by its name in Alice 3.9', () => {
+  it('says why a model is a stand-in: a weapon isn’t only missing', () => {
+    const why = (cls: string) => {
+      const type = userType('Thing', javaType('SProp'));
+      const w = importSetUp(world([field('it', type, create(type, resource('prop', cls)))], []));
+      expect(w.setup.objects[0]!.model).toHaveProperty('standIn');
+      return w.gaps[0]!.why;
+    };
+    expect(why('Spear')).toMatch(/^It’s a weapon/);
+    expect(why('Boulder')).toMatch(/^Backstage doesn’t have this model,/);
+  });
+
+  it.each([
+    ['PirateShip', 'Watercraft/PirateShip'],
+    ['FishingBoat', 'Watercraft/FishingBoat'],
+    ['Submarine', 'Watercraft/Submarine'],
+  ])('finds the %s older Alice kept with its props by its name in Alice 3.9', (name, key) => {
+    const type = userType(name, javaType('SProp'));
+    const asked: string[] = [];
+    importSetUp(world([field('it', type, create(type, resource('prop', `${name}Prop`)))], []), {
+      findModel: (k, variant) => {
+        asked.push(`${k}/${variant}`);
+        return null;
+      },
+    });
+    expect(asked).toEqual([`${key}/DEFAULT`]);
+  });
+
+  it('gives an object the model it finds by today’s name', () => {
     const shipType = userType('PirateShip', javaType('SProp'));
     const ship = field(
       'pirateShip',
@@ -372,6 +399,44 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     expect(paints(constant('Color', 'RED'), found)).toBe('red');
     // A stand-in has no colours of its own.
     expect(paints(constant('Color', 'WHITE'), () => null)).toBe('white');
+  });
+
+  it('stands a model that faces another way as it stood in Alice, with what rides on it', () => {
+    const poster = field('poster', catClass, create(catClass, resource('prop', 'CircusPoster')));
+    const at = (o: AliceNode, x: number, z: number) =>
+      call(on(o), 'SMovableTurnable', 'setPositionRelativeToVehicle', make('Position', x, 0, z));
+    const setUp = [
+      call(on(cat), 'SMovableTurnable', 'setVehicle', on(poster)),
+      at(poster, 0, -3),
+      at(cat, 0, -1),
+    ];
+    const objects = (turn: number) =>
+      importSetUp(world([poster, cat], setUp), {
+        findModel: (key) =>
+          backstageId(key === 'Prop/CircusPoster' ? 'alice/Prop/poster' : 'a/b/c'),
+        modelTurn: (id) => (id === 'alice/Prop/poster' ? turn : 0),
+      }).setup.objects;
+    const place = ([a, b]: ReturnType<typeof objects>) => {
+      const [p, q] = [a!.transform, b!.transform];
+      const { y, w } = p.rotation;
+      // Where the rider is in the scene: the poster's place, then the rider's in its frame.
+      const [s, c] = [2 * y * w, w * w - y * y];
+      const { x, z } = q.position;
+      return { x: p.position.x + x * c + z * s, y: 0, z: p.position.z + z * c - x * s };
+    };
+    const [poster0, cat0] = objects(0);
+    expect(cat0!.vehicle).toBe('poster');
+    for (const turn of [90, -90, 180]) {
+      const now = objects(turn);
+      // The model is turned by `turn`, so the poster is turned back by it, where it was.
+      near(now[0]!.transform.position, poster0!.transform.position);
+      const half = (-turn * Math.PI) / 360;
+      near(now[0]!.transform.rotation, { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) });
+      near(place(now), place([poster0!, cat0!]));
+      // The rider faces the way it did: the poster's turn, then its own, is none.
+      const [a, b] = [now[0]!.transform.rotation, now[1]!.transform.rotation];
+      expect(Math.abs(a.w * b.w - a.y * b.y)).toBeCloseTo(1);
+    }
   });
 
   it('keeps the sky and anything else as code, and reports only what the set-up couldn’t hold', () => {

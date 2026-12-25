@@ -43,7 +43,7 @@ StoryStage is a free app for making 3D animated films, for learners aged 6 to 13
 
 **On a shared computer login,** folders keep pupils' work apart in StoryStage, but a determined pupil could still find another's files on the computer itself. Where the school gives each pupil their own sign-in on the device, that can't happen.
 
-A production is a file, and files can be passed on. Anything a learner types into one (for example their full name in the credits) goes wherever the file goes. We recommend first names or initials, and StoryStage suggests that by default.
+A production is a file, and files can be passed on. Anything a learner types into one (for example their full name in the credits) goes wherever the file goes. Learners can add names to a film's credits in the Screening room. They're saved in the production, and anyone who watches the exported film can read them. We recommend first names or initials, and a reminder beside the names says to use first names only, unless a teacher, parent or carer says full names are fine. StoryStage never fills in names from the class list.
 
 **In the browser version,** work is kept in the browser until it's saved to a file. On a shared computer, the next person could find it there, so StoryStage shows a banner until the work is saved, and asks to download it at the end of a session.
 
@@ -59,7 +59,7 @@ The Prompter is an AI helper in the apps (not the browser version). It explains,
 - what the Prompter needs to answer it, as text: the storyboard, the script and the code of the production that's open;
 - the conversation so far, while that production is open.
 
-**What is never sent:** pictures of the scene, camera images, recordings of anyone's voice, other files, or the key to anyone but Anthropic. ✔ (The app's own checks refuse any request containing an image.)
+**What is never sent:** pictures of the scene, camera images, recordings of anyone's voice, the headings and names learners add to a film's credits, other files, or the key to anyone but Anthropic. ✔ (The app's own checks refuse any request containing an image.) A name typed anywhere else, such as in the storyboard, the script or a question to the Prompter, is sent with the rest of that text.
 
 **What Anthropic does with it:** Anthropic processes it to answer the request, under the key holder's agreement with Anthropic ([Commercial Terms](https://www.anthropic.com/legal/commercial-terms), [Privacy Policy](https://www.anthropic.com/legal/privacy)). Anthropic's Commercial Terms say it doesn't train its models on this content. Anthropic is in the United States. **[To complete from the DPIA's Q7: how long Anthropic keeps it, and the transfer safeguard.]**
 

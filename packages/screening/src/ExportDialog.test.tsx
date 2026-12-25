@@ -70,6 +70,34 @@ describe('ExportDialog', () => {
     });
   });
 
+  it('follows the names in the credits until the learner types a byline (WP11.8)', async () => {
+    const p = exampleProduction();
+    const by = (...names: string[]): Production => ({
+      ...p,
+      manifest: { ...p.manifest, ownCredits: { above: [{ heading: 'By', names }], below: [] } },
+    });
+    const props: ExportDialogProps = {
+      isOpen: true,
+      onOpenChange: vi.fn(),
+      production: by('Ana'),
+      timeline: timeline(),
+      refusals: [],
+      job: { kind: 'idle' },
+      onExport: vi.fn(),
+      onStop: vi.fn(),
+      onSaveAgain: vi.fn(),
+    };
+    const { rerender } = render(<ExportDialog {...props} />);
+    const box = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Under the title' });
+    expect(box().value).toBe('A film by Ana');
+    rerender(<ExportDialog {...props} production={by('Ana', 'Sam')} />);
+    expect(box().value).toBe('A film by Ana and Sam');
+    await userEvent.clear(box());
+    await userEvent.type(box(), 'By Willow Class');
+    rerender(<ExportDialog {...props} production={by('Ana', 'Sam', 'Jo')} />);
+    expect(box().value).toBe('By Willow Class');
+  });
+
   it('estimates the file size, and more for 1080p', async () => {
     setup();
     // 64 seconds (with the title card) at 720p.
