@@ -65,32 +65,54 @@ fn blurAt(at: vec2f) -> f32 {
   return select(0., uniforms.focus.z * (1. - uniforms.focus.y / away), away > uniforms.focus.y);
 }`;
 
-/** The picture at the blur's size, with how blurred each place is where its opacity would be. */
+/**
+ * The picture at the blur's size, with how blurred each place is where its opacity would be. Four
+ * reads, each of 2 by 2 pixels, cover all of a place up to 4 times the size (a 1080p export). In a
+ * bigger picture (a 4K export's) small bright points would fall between them and flicker as they
+ * move, so there it's sixteen (`pixel.z` is 1).
+ */
 const GLSL_PACK = `
 precision highp float;
 varying vec2 vUV;
 uniform sampler2D textureSampler;
-uniform vec2 pixel;
+uniform vec3 pixel;
 ${GLSL_BLUR}
 void main() {
-  vec3 sum = texture2D(textureSampler, vUV + pixel * vec2(-0.25, -0.25)).rgb
-    + texture2D(textureSampler, vUV + pixel * vec2(0.25, -0.25)).rgb
-    + texture2D(textureSampler, vUV + pixel * vec2(-0.25, 0.25)).rgb
-    + texture2D(textureSampler, vUV + pixel * vec2(0.25, 0.25)).rgb;
+  vec3 sum = vec3(0.);
+  if (pixel.z > 0.5) {
+    for (int i = 0; i < 16; i++) {
+      vec2 at = vec2(float(i % 4), float(i / 4)) * 0.25 - 0.375;
+      sum += texture2D(textureSampler, vUV + pixel.xy * at).rgb * 0.25;
+    }
+  } else {
+    sum = texture2D(textureSampler, vUV + pixel.xy * vec2(-0.25, -0.25)).rgb
+      + texture2D(textureSampler, vUV + pixel.xy * vec2(0.25, -0.25)).rgb
+      + texture2D(textureSampler, vUV + pixel.xy * vec2(-0.25, 0.25)).rgb
+      + texture2D(textureSampler, vUV + pixel.xy * vec2(0.25, 0.25)).rgb;
+  }
   gl_FragColor = vec4(sum * 0.25, blurAt(vUV) * 0.5 + 0.5);
 }`;
 const WGSL_PACK = `
 varying vUV: vec2f;
 var textureSamplerSampler: sampler;
 var textureSampler: texture_2d<f32>;
-uniform pixel: vec2f;
+uniform pixel: vec3f;
 ${WGSL_BLUR}
 @fragment
 fn main(input: FragmentInputs) -> FragmentOutputs {
-  let sum = textureSampleLevel(textureSampler, textureSamplerSampler, input.vUV + uniforms.pixel * vec2f(-0.25, -0.25), 0.).rgb
-    + textureSampleLevel(textureSampler, textureSamplerSampler, input.vUV + uniforms.pixel * vec2f(0.25, -0.25), 0.).rgb
-    + textureSampleLevel(textureSampler, textureSamplerSampler, input.vUV + uniforms.pixel * vec2f(-0.25, 0.25), 0.).rgb
-    + textureSampleLevel(textureSampler, textureSamplerSampler, input.vUV + uniforms.pixel * vec2f(0.25, 0.25), 0.).rgb;
+  let pixel = uniforms.pixel.xy;
+  var sum = vec3f(0.);
+  if (uniforms.pixel.z > 0.5) {
+    for (var i = 0; i < 16; i++) {
+      let at = vec2f(f32(i % 4), f32(i / 4)) * 0.25 - 0.375;
+      sum += textureSampleLevel(textureSampler, textureSamplerSampler, input.vUV + pixel * at, 0.).rgb * 0.25;
+    }
+  } else {
+    sum = textureSampleLevel(textureSampler, textureSamplerSampler, input.vUV + pixel * vec2f(-0.25, -0.25), 0.).rgb
+      + textureSampleLevel(textureSampler, textureSamplerSampler, input.vUV + pixel * vec2f(0.25, -0.25), 0.).rgb
+      + textureSampleLevel(textureSampler, textureSamplerSampler, input.vUV + pixel * vec2f(-0.25, 0.25), 0.).rgb
+      + textureSampleLevel(textureSampler, textureSamplerSampler, input.vUV + pixel * vec2f(0.25, 0.25), 0.).rgb;
+  }
   fragmentOutputs.color = vec4f(sum * 0.25, blurAt(input.vUV) * 0.5 + 0.5);
 }`;
 
@@ -464,7 +486,9 @@ export class FilmLooks {
     };
     const pack = this.pass(PACK, this.drawn, ['pixel', 'focus'], ['depths']);
     pack.onApplyObservable.add((effect) => {
-      effect.setFloat2('pixel', 1 / this.blurred.width, 1 / this.blurred.height);
+      const { width, height } = this.blurred;
+      const big = this.drawn.height > 4 * height;
+      effect.setFloat3('pixel', 1 / width, 1 / height, big ? 1 : 0);
       focused(effect);
     });
     const blur = this.pass(`${SPREADING}${taps}`, this.blurred, ['spread'], []);
