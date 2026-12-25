@@ -9,7 +9,8 @@
 // paths (src/android_assets.rs).
 //
 // It adds a `:backstage` module to the generated Gradle project, copies `.backstage/` into it, and
-// lists it in the app module's `assetPacks`. Running it again gives the same project.
+// lists it in the app module's `assetPacks`. It also raises Gradle's memory limit, as signing a
+// bundle this large needs more than Tauri's. Running it again gives the same project.
 //
 //   node apps/desktop/scripts/android-asset-pack.mjs [<gen/android folder> <.backstage folder>]
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,6 +19,13 @@ import { fileURLToPath } from 'node:url';
 
 /** The pack's name in Play, and its Gradle module. */
 export const PACK = 'backstage';
+
+/**
+ * Gradle's largest heap. Signing holds the bundle's compressed files in memory all at once, so
+ * Tauri's 2 GB ran out when Backstage grew to 1,572 models (25 Dec 2026, #1325), and very likely
+ * once before that. GitHub's runners have 16 GB. It's a ceiling: Gradle takes what it needs.
+ */
+export const GRADLE_HEAP = '6g';
 
 const PACK_GRADLE = `// Made by apps/desktop/scripts/android-asset-pack.mjs (workplan 15.8).
 plugins {
@@ -59,6 +67,13 @@ export function addAssetPack(android, backstage) {
     const block = /^android \{\r?\n/m;
     if (!block.test(text)) throw new Error(`${app} has no android { block.`);
     return text.replace(block, (line) => `${line}    assetPacks += listOf(":${PACK}")\n`);
+  });
+
+  const properties = join(android, 'gradle.properties');
+  edit(properties, (text) => {
+    const heap = /^(org\.gradle\.jvmargs=.*?-Xmx)\w+/m;
+    if (!heap.test(text)) throw new Error(`${properties} sets no -Xmx for Gradle.`);
+    return text.replace(heap, (_, before) => before + GRADLE_HEAP);
   });
 
   const module = join(android, PACK);
