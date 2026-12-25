@@ -50,16 +50,18 @@ export function settleWeights(doc: Document): number {
             const joint = joints[s]!.getElement(i, []);
             return share.map((weight, k) => ({ weight, joint: joint[k]! }));
           })
-          .filter((p) => p.weight > 0),
+          .filter((p) => p.weight > 0 && Number.isFinite(p.weight)),
       );
       const total = (p: (typeof points)[number]) => p.reduce((sum, x) => sum + x.weight, 0);
+      const sound = weights.every((w) => w.getArray()?.every(Number.isFinite) ?? true);
       if (
+        sound &&
         weights.length * 4 <= MOST &&
         points.every((p) => p.length === 0 || Math.abs(total(p) - 1) <= SLACK)
       )
         continue;
       const kept = points.map((p) => p.sort((a, b) => b.weight - a.weight).slice(0, MOST));
-      const needed = Math.max(1, ...kept.map((p) => Math.ceil(p.length / 4)));
+      const needed = kept.reduce((most, p) => Math.max(most, Math.ceil(p.length / 4)), 1);
       const sums = kept.map(total);
       weights.forEach((old, s) => {
         if (s >= needed) {
@@ -89,14 +91,15 @@ const names = (nodes: readonly Node[]) => [...new Set(nodes.map((n) => n.getName
 
 /** The nodes that move the skin: a skin's joints, and every node one hangs from. */
 function moving(doc: Document): Node[] {
-  const skinned = new Set(
-    doc
-      .getRoot()
-      .listSkins()
-      .flatMap((s) => s.listJoints()),
-  );
-  const moves = (node: Node): boolean => skinned.has(node) || node.listChildren().some(moves);
-  return doc.getRoot().listNodes().filter(moves);
+  const all = doc.getRoot().listNodes();
+  const above = new Map<Node, Node>();
+  for (const node of all) for (const child of node.listChildren()) above.set(child, node);
+  const moves = new Set<Node>();
+  for (const skin of doc.getRoot().listSkins())
+    for (const joint of skin.listJoints())
+      for (let on: Node | undefined = joint; on && !moves.has(on); on = above.get(on))
+        moves.add(on);
+  return all.filter((node) => moves.has(node));
 }
 
 /**

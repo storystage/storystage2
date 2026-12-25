@@ -114,6 +114,38 @@ describe('settleWeights', () => {
     expect(kept.reduce((sum, [, w]) => sum + w, 0)).toBeCloseTo(1, 5);
   });
 
+  it('settles a part of 200,000 points, as a detailed model can have (S6)', () => {
+    const { doc, prim } = model();
+    const count = 200_000;
+    const fill = (name: string, array: Float32Array<ArrayBuffer> | Uint16Array<ArrayBuffer>) =>
+      prim.getAttribute(name)!.setArray(array);
+    fill('POSITION', new Float32Array(count * 3));
+    fill('JOINTS_0', new Uint16Array(count * 4));
+    fill(
+      'WEIGHTS_0',
+      new Float32Array(count * 4).map((_, i) => (i % 4 === 0 ? 2 : 0)),
+    );
+    expect(settleWeights(doc)).toBe(1);
+    expect(shares(prim, count - 1)).toEqual([[0, 1]]);
+  });
+
+  it('drops a weight that isn’t a number, as a damaged file can have', () => {
+    const { doc, prim } = model([
+      [3, Infinity],
+      [4, 0.5],
+      [5, NaN],
+    ]);
+    expect(settleWeights(doc)).toBe(1);
+    expect(shares(prim)).toEqual([[4, 1]]);
+    // Beside weights that are right, too.
+    const beside = model([
+      [4, 1],
+      [3, Infinity],
+    ]);
+    expect(settleWeights(beside.doc)).toBe(1);
+    expect(shares(beside.prim)).toEqual([[4, 1]]);
+  });
+
   it('leaves a point that follows nothing as it is', () => {
     const { doc, prim } = model([[0, 0]]);
     expect(settleWeights(doc)).toBe(0);
@@ -155,6 +187,15 @@ describe('joints that move no skin themselves', () => {
     expect(mapSkeleton([...skinned, ...aliceJoints(doc, skinned, 'biped')], 'biped').status).toBe(
       'prop-only',
     );
+  });
+
+  it('are found however long the chain of nodes: 9,000', () => {
+    const chain = Object.fromEntries(
+      Array.from({ length: 9_000 }, (_, i) => [`N${i}`, i ? `N${i - 1}` : null]),
+    );
+    const { doc, skinned } = model(undefined, ['HEAD'], { ...chain, ...BIPED });
+    expect(losesJoint(doc, 'biped')).toBe(false);
+    expect(aliceJoints(doc, skinned, 'biped')).toEqual(['HEAD']);
   });
 
   it('are Alice’s alone: a model named any other way is left to its own names', () => {
