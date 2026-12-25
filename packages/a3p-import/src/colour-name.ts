@@ -28,7 +28,8 @@ export function colourNamed([r, g, b]: readonly [number, number, number]): Color
   const hue = (turn * 60 + 360) % 360;
 
   if (hue < 15 || hue >= 345) {
-    if (light < 0.75) return 'brown';
+    // Alice's brown is a dark red with some green and blue in it. With next to none, it's red.
+    if (light < 0.75) return strong > 0.78 && light >= 0.5 ? 'red' : 'brown';
     return strong < 0.6 ? 'pink' : 'red';
   }
   if (hue < 50) {
