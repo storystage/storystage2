@@ -7,6 +7,7 @@
  * handed back to be kept as code (`asCode`). Alice's world turns half a turn about Y on the way
  * in, so its forward (-Z) is StoryStage's (+Z).
  */
+import { isAliceWeapon } from '@storystage/backstage/alice-gallery';
 import {
   CLASS_MAP,
   ENUMS,
@@ -195,10 +196,12 @@ function enumName(e: AliceNode | null): string | null {
  * Gallery models older Alice named otherwise, by their old key: a world from Alice 3.2 names the
  * pirate ship `prop.PirateShipPropResource`, which Alice 3.9's gallery, the one converted for
  * Backstage, has as `Watercraft/PirateShip` (spec 19, 4.2; found by the 4 Dec 2026 sweep of the
- * 34 starters). The variant keeps its name.
+ * 34 starters). Alice 3.9.1's library still has all five of these classes. The variant keeps its name.
  */
 export const ALICE_RENAMED: ReadonlyMap<string, string> = new Map([
   ['Prop/PirateShipProp', 'Watercraft/PirateShip'],
+  ['Prop/FishingBoatProp', 'Watercraft/FishingBoat'],
+  ['Prop/SubmarineProp', 'Watercraft/Submarine'],
   ['Prop/HelicopterProp', 'Aircraft/Helicopter'],
   ['Prop/UFOProp', 'Aircraft/UFO'],
 ]);
@@ -381,7 +384,9 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
           ? `${why} A labelled stand-in takes its place.`
           : sims
             ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
-            : 'Backstage doesn’t have this model yet, so a labelled stand-in takes its place until it does.',
+            : key && isAliceWeapon(key)
+              ? 'It’s a weapon, and StoryStage has none. A labelled stand-in takes its place.'
+              : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
       });
     }
     objects.set(name, {

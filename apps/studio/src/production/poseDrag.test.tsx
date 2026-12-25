@@ -58,7 +58,7 @@ const models: ModelSourceHandle = {
   prepare: async () => undefined,
   item: (id) =>
     id === KNIGHT
-      ? ({ id, displayName: 'Knight', joints: JOINTS } as unknown as BackstageItem)
+      ? ({ id, displayName: 'Knight', themes: [], joints: JOINTS } as unknown as BackstageItem)
       : undefined,
   refused: [],
   catalogue: [],

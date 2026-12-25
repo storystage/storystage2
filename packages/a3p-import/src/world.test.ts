@@ -165,7 +165,34 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     expect(w.setup.objects[0]).toMatchObject({ class: 'Prop', model: { standIn: 'Zuma rock' } });
   });
 
-  it('finds a model older Alice named otherwise by its name in Alice 3.9', () => {
+  it('says why a model is a stand-in: a weapon isn’t only missing', () => {
+    const why = (cls: string) => {
+      const type = userType('Thing', javaType('SProp'));
+      const w = importSetUp(world([field('it', type, create(type, resource('prop', cls)))], []));
+      expect(w.setup.objects[0]!.model).toHaveProperty('standIn');
+      return w.gaps[0]!.why;
+    };
+    expect(why('Spear')).toMatch(/^It’s a weapon/);
+    expect(why('Boulder')).toMatch(/^Backstage doesn’t have this model,/);
+  });
+
+  it.each([
+    ['PirateShip', 'Watercraft/PirateShip'],
+    ['FishingBoat', 'Watercraft/FishingBoat'],
+    ['Submarine', 'Watercraft/Submarine'],
+  ])('finds the %s older Alice kept with its props by its name in Alice 3.9', (name, key) => {
+    const type = userType(name, javaType('SProp'));
+    const asked: string[] = [];
+    importSetUp(world([field('it', type, create(type, resource('prop', `${name}Prop`)))], []), {
+      findModel: (k, variant) => {
+        asked.push(`${k}/${variant}`);
+        return null;
+      },
+    });
+    expect(asked).toEqual([`${key}/DEFAULT`]);
+  });
+
+  it('gives an object the model it finds by today’s name', () => {
     const shipType = userType('PirateShip', javaType('SProp'));
     const ship = field(
       'pirateShip',

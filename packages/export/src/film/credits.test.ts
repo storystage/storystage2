@@ -12,7 +12,9 @@ import type { BackstageId } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import {
   AAC_ENCODER_CREDITS,
+  MADE_WITH,
   filmCredits,
+  mandatoryCredits,
   usedModels,
   usedSounds,
   type FilmCreditable,
@@ -100,10 +102,7 @@ describe('filmCredits', () => {
       manifest: {
         ...p.manifest,
         ownCredits: {
-          above: [
-            { heading: 'Story and code', names: ['Ana', ' ', 'Sam'] },
-            { heading: 'Still to fill in', names: [''] },
-          ],
+          above: [{ heading: 'Story and code', names: ['Ana', ' ', 'Sam'] }],
           below: [{ heading: 'Thank you', names: ['Class 5'] }],
         },
         audio: [{ file: 'a.webm', scene: null, label: 'Rain on the window' }],
@@ -295,6 +294,89 @@ const cue = (sound: string): MusicCue => ({
 });
 const withClips = (...clips: SoundClip[]) =>
   clips.reduce<Production>((p, c) => withSound(p, c), using(['sc/Flyer/owl']));
+
+describe('the learners’ own credits (WP11.8)', () => {
+  const with_ = (credits: NonNullable<Production['manifest']['ownCredits']>): Production => {
+    const p = using(['sc/Flyer/owl']);
+    return { ...p, manifest: { ...p.manifest, ownCredits: credits } };
+  };
+
+  it('roll above and below the mandatory ones, in their order, with StoryStage’s line last', () => {
+    const film = with_({
+      above: [
+        { heading: 'Written by', names: ['Ana', 'Sam'] },
+        { heading: 'Music chosen by', names: ['Priya'] },
+      ],
+      below: [{ heading: 'Thanks to', names: ['Mr Khan'] }],
+    });
+    expect(filmCredits(film, find).map((b) => [b.heading, b.lines.map((l) => l.text)])).toEqual([
+      ['Written by', ['Ana', 'Sam']],
+      ['Music chosen by', ['Priya']],
+      ['Cast', ['Owl from the StoryStage Cast (CC0)']],
+      ['Thanks to', ['Mr Khan']],
+      [null, [MADE_WITH]],
+    ]);
+  });
+
+  it('can never replace or take away a mandatory line, whatever they’re called (S1)', () => {
+    const plain = using(['sc/Flyer/owl']);
+    const must = mandatoryCredits(plain, find);
+    expect(must.length).toBeGreaterThan(0);
+    // The same heading, the same words, and StoryStage's own last line.
+    const copied = { heading: 'Cast', names: ['Owl from the StoryStage Cast (CC0)', MADE_WITH] };
+    for (const credits of [
+      { above: [copied], below: [] },
+      { above: [], below: [copied] },
+      { above: [{ heading: '', names: [''] }], below: [copied, copied] },
+    ]) {
+      const film = with_(credits);
+      expect(mandatoryCredits(film, find)).toEqual(must);
+      const roll = filmCredits(film, find);
+      const own = roll.filter((b) => b.lines.length === 2);
+      expect(roll.filter((b) => !own.includes(b))).toEqual([
+        ...must,
+        { heading: null, lines: [{ text: MADE_WITH }] },
+      ]);
+    }
+  });
+
+  it('leave out what’s empty: a name being started, and a heading with nothing in it', () => {
+    const film = with_({
+      above: [
+        { heading: ' Written by ', names: ['Ana ', '', '  '] },
+        { heading: ' ', names: [''] },
+        { heading: '', names: ['Sam'] },
+      ],
+      below: [{ heading: 'The end', names: [] }],
+    });
+    expect(filmCredits(film, find).map((b) => [b.heading, b.lines.map((l) => l.text)])).toEqual([
+      ['Written by', ['Ana']],
+      [null, ['Sam']],
+      ['Cast', ['Owl from the StoryStage Cast (CC0)']],
+      ['The end', []],
+      [null, [MADE_WITH]],
+    ]);
+  });
+});
+
+describe('mandatoryCredits (WP11.8)', () => {
+  it('is the film’s credits without the learners’ own and StoryStage’s line, block for block', () => {
+    const p = using(['sc/Flyer/owl', 'kk/Biped/knight', 'kk/Prop/mug'], { ground: 'bd/grass' });
+    const film: Production = {
+      ...p,
+      manifest: {
+        ...p.manifest,
+        ownCredits: { above: [{ heading: 'Story and code', names: ['Ana'] }], below: [] },
+        audio: [{ file: 'a.webm', scene: null, label: 'Rain on the window' }],
+      },
+    };
+    const options = { voiced: true, notices: () => 'CMU' };
+    const whole = filmCredits(film, find, options);
+    expect(mandatoryCredits(film, find, options)).toEqual(whole.slice(1, -1));
+    expect(whole[0]).toEqual({ heading: 'Story and code', lines: [{ text: 'Ana' }] });
+    expect(whole.at(-1)).toEqual({ heading: null, lines: [{ text: MADE_WITH }] });
+  });
+});
 
 describe('filmCredits: the sounds the film plays (spec 08 section 7)', () => {
   it('lists imported sounds under Music and Sound effects, A to Z, marked imported', () => {

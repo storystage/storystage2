@@ -13,3 +13,6 @@ export * from './ExportDialog.tsx';
 export * from './Compare.tsx';
 export * from './CheckPanel.tsx';
 export * from './sound-files.ts';
+export * from './own-credits.ts';
+export * from './CreditsPanel.tsx';
+export * from './CreditsRoll.tsx';

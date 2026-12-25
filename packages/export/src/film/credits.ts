@@ -1,9 +1,9 @@
 /**
  * WP11.4: the end credits (spec 08, section 7). They roll after the last scene, in this order:
- * the learners' names (story and code), the models by section, the music and Sound effects the
- * film plays, the recordings, the voices that speak its lines, the notices a licence requires, and
- * "Made with StoryStage 2". Only
- * the headings change with the interface's language.
+ * the learners' own headings and names (WP11.8), the models by section, the music and Sound effects the
+ * film plays, the recordings, the voices that speak its lines, the notices a licence requires,
+ * more of the learners' own, and "Made with StoryStage 2". Only the headings StoryStage gives
+ * change with the interface's language.
  */
 import {
   LICENCES_NAMED_IN_CREDIT,
@@ -44,11 +44,9 @@ export interface CreditBlock {
   readonly lines: readonly FilmCreditLine[];
 }
 
-export type CreditHeading =
-  'story' | Section | 'music' | 'effects' | 'sound' | 'voices' | 'notices';
+export type CreditHeading = Section | 'music' | 'effects' | 'sound' | 'voices' | 'notices';
 
 export const CREDIT_HEADINGS: Readonly<Record<CreditHeading, string>> = {
-  story: 'Story and code',
   cast: 'Cast',
   props: 'Props',
   set: 'Set',
@@ -226,19 +224,14 @@ function soundLines(
     .sort((a, b) => a.text.localeCompare(b.text, 'en'));
 }
 
-/** The learners' own headings and names, as they wrote them, without what's still blank. */
-function ownBlocks(sections: readonly CreditSection[]): CreditBlock[] {
-  return sections.flatMap((s) => {
-    const lines = s.names.flatMap((n) => (n.trim() === '' ? [] : [{ text: n.trim() }]));
-    return lines.length === 0 ? [] : [{ heading: s.heading.trim() || null, lines }];
-  });
-}
-
 /**
- * The film's credits. `find` looks up a shipped model's Backstage record; a model the class
- * imported comes from the production's own file. A model neither knows is left out.
+ * The credits a film must have: its models by section, the sounds it plays, its recordings, the
+ * voices that speak its lines and the notices a licence requires. The learners can't change them
+ * (WP11.8), so the Screening room lists these same blocks, read-only. `find` looks up a shipped
+ * model's Backstage record; a model the class imported comes from the production's own file. A
+ * model neither knows is left out.
  */
-export function filmCredits(
+export function mandatoryCredits(
   production: Production,
   find: (id: BackstageId) => FilmCreditable | undefined,
   options: CreditOptions = {},
@@ -253,8 +246,6 @@ export function filmCredits(
   }
 
   const blocks: CreditBlock[] = [];
-  const own = production.manifest.ownCredits;
-  blocks.push(...ownBlocks(own?.above ?? []));
   for (const section of creditsBySection([...items.values()]))
     blocks.push({ heading: heading(section.section), lines: grouped(section.lines, items) });
   for (const h of ['music', 'effects'] as const) {
@@ -272,7 +263,36 @@ export function filmCredits(
   }
   if (notices.size > 0)
     blocks.push({ heading: heading('notices'), lines: [...notices].map((text) => ({ text })) });
-  blocks.push(...ownBlocks(own?.below ?? []));
-  blocks.push({ heading: null, lines: [{ text: MADE_WITH }] });
   return blocks;
+}
+
+/**
+ * The learners' own headings and names (WP11.8) as they roll: spaces at the ends and empty names
+ * left out, and a section with neither a heading nor a name.
+ */
+function ownCredits(sections: readonly CreditSection[]): CreditBlock[] {
+  return sections.flatMap((section): CreditBlock[] => {
+    const heading = section.heading.trim();
+    const names = section.names.map((n) => n.trim()).filter((n) => n !== '');
+    if (heading === '' && names.length === 0) return [];
+    return [{ heading: heading === '' ? null : heading, lines: names.map((text) => ({ text })) }];
+  });
+}
+
+/**
+ * The film's credits, whole: the learners' own above, the mandatory ones, the learners' own below,
+ * then StoryStage's line.
+ */
+export function filmCredits(
+  production: Production,
+  find: (id: BackstageId) => FilmCreditable | undefined,
+  options: CreditOptions = {},
+): CreditBlock[] {
+  const own = production.manifest.ownCredits;
+  return [
+    ...ownCredits(own?.above ?? []),
+    ...mandatoryCredits(production, find, options),
+    ...ownCredits(own?.below ?? []),
+    { heading: null, lines: [{ text: MADE_WITH }] },
+  ];
 }
