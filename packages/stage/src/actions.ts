@@ -286,6 +286,26 @@ function lengthOf(world: World, clip: string): number {
   return world.library?.get(clip)?.duration ?? 0;
 }
 
+/** How far from a thing's nearest side a person stops, in metres. */
+const STEP = 0.35;
+/** How far past the picture's edge a walk out of it ends, at least, in metres. */
+const PAST_EDGE = 1.5;
+
+/**
+ * How far an animal's nose is ahead of its middle, and its tail behind, in metres. A person stands
+ * over their middle, so theirs is 0.
+ */
+function reaches(
+  world: World,
+  state: unknown,
+  object: ObjectId,
+): { ahead: number; behind: number } {
+  const box = world.body(object) ? null : world.ownBox(object);
+  if (!box) return { ahead: 0, behind: 0 };
+  const long = Math.abs(world.scale(state as ReadonlyMap<ObjectId, { scale: Vec3 }>, object).z);
+  return { ahead: Math.max(0, box.max.z) * long, behind: Math.max(0, -box.min.z) * long };
+}
+
 /** Where a walk to `to` stops: in front of a thing, on a marker or a point, or out of the picture. */
 function destination(
   world: World,
@@ -295,13 +315,15 @@ function destination(
 ): { to: Vec3; face: Vec3 | null } {
   const to = c.to;
   if (typeof to === 'object' && 'edge' in to)
-    return { to: edgePoint(world, state, to.edge, from), face: null };
+    return { to: edgePoint(world, state, c.object, to.edge, from), face: null };
   const pose = world.targetPose(state, to);
   if (typeof to === 'string' && !world.isObject(to))
     return { to: flat(pose.position, from.y), face: null };
-  // A thing: the nearest point to the walker of its footprint, a step out from it.
+  // A thing: the nearest point to the walker of its footprint, a step out from it. A long animal
+  // stops further out, its nose just short of the thing.
   const box = world.box(state, to);
-  const step = 0.35;
+  const { ahead } = reaches(world, state, c.object);
+  const step = Math.max(STEP, ahead + Math.min(0.15, ahead / 4));
   const clamp = (x: number, low: number, high: number) =>
     Math.min(Math.max(x, low - step), high + step);
   const at = v(clamp(from.x, box.min.x, box.max.x), from.y, clamp(from.z, box.min.z, box.max.z));
@@ -309,8 +331,13 @@ function destination(
   return { to: at, face: flat(middle, from.y) };
 }
 
-/** A point on the ground out of the picture past one of its edges, as the camera sees it now. */
-function edgePoint(world: World, state: unknown, edge: string, from: Vec3): Vec3 {
+/**
+ * A point on the ground out of the picture past one of its edges, as the camera sees it now: far
+ * enough past for the whole of a long animal, whichever way it faces.
+ */
+function edgePoint(world: World, state: unknown, object: ObjectId, edge: string, from: Vec3): Vec3 {
+  const { ahead: nose, behind: tail } = reaches(world, state, object);
+  const past = Math.max(PAST_EDGE, Math.max(nose, tail) + 0.3);
   const camera = world.pose(state, CAMERA);
   const forward = flat(rotate(camera.rotation, v(0, 0, 1)), 0);
   const n = Math.hypot(forward.x, forward.z) || 1;
@@ -325,14 +352,14 @@ function edgePoint(world: World, state: unknown, edge: string, from: Vec3): Vec3
   const base = add(flat(camera.position, from.y), scale(ahead, d));
   switch (edge) {
     case 'left':
-      return add(base, scale(left, half + 1.5));
+      return add(base, scale(left, half + past));
     case 'right':
-      return add(base, scale(left, -(half + 1.5)));
+      return add(base, scale(left, -(half + past)));
     case 'back':
       return add(base, scale(ahead, 15));
     default:
       // Towards the camera and past it.
-      return add(flat(camera.position, from.y), scale(ahead, -1.5));
+      return add(flat(camera.position, from.y), scale(ahead, -past));
   }
 }
 
@@ -483,7 +510,7 @@ export function resolveAction(
       );
     }
     case 'enter': {
-      const start = edgePoint(world, state, c.from, here.position);
+      const start = edgePoint(world, state, c.object, c.from, here.position);
       return walkAction(
         world,
         state,
