@@ -75,7 +75,7 @@ export const balloonOrBoat: StarterSpec = {
     "It's Hedgehog's birthday, and the party is on an island. Rabbit can fly there in the balloon or sail there in the boat, and the viewer clicks to choose. In the sky, a seagull shows Rabbit the way. At sea, a whale does. Both ways lead to the party, so play it again and choose the other one.",
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
   filmKind: 'interactive',
-  pictureAt: 13.5,
+  pictureAt: 17,
   backdrop: { template: 'northwestIsland', ground: 'islandOcean', fog: 0.12 },
   scenes: [
     {
