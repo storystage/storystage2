@@ -65,3 +65,14 @@ export function frameSpans(
   });
   return spans;
 }
+
+/**
+ * The frames' spans over the scene's own blocks, so the last one leaves out a wait for the viewer.
+ * It's what a plan is set from ("Plan 7 s", 0097): from `frameSpans` the plan would take in the
+ * wait, and grow each time.
+ */
+export const ownSpans = (
+  scene: MeasuredScene,
+  frames: readonly Frame[],
+  blocks: readonly MeasuredBlock[],
+): Map<FrameId, FrameSpan> => frameSpans({ ...scene, length: scene.own }, frames, blocks);

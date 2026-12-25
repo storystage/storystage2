@@ -322,9 +322,23 @@ describe('soundFrom (the measured film’s music and sounds)', () => {
   const cut = { kind: 'cut', duration: 0 } as const;
   const timeline = {
     scenes: [
-      { scene: S1, transition: null, start: 0, length: micros(4), waits: false },
-      { scene: S2, transition: cut, start: micros(4), length: micros(8), waits: false },
-      { scene: S3, transition: cut, start: micros(12), length: micros(3), waits: false },
+      { scene: S1, transition: null, start: 0, length: micros(4), own: micros(4), waits: false },
+      {
+        scene: S2,
+        transition: cut,
+        start: micros(4),
+        length: micros(8),
+        own: micros(8),
+        waits: false,
+      },
+      {
+        scene: S3,
+        transition: cut,
+        start: micros(12),
+        length: micros(3),
+        own: micros(3),
+        waits: false,
+      },
     ],
     blocks: [],
     lines: [],
@@ -378,9 +392,23 @@ describe('soundFrom (the measured film’s music and sounds)', () => {
     const twice = {
       ...timeline,
       scenes: [
-        { scene: S1, transition: null, start: 0, length: micros(4), waits: false },
-        { scene: S2, transition: cut, start: micros(4), length: micros(2), waits: false },
-        { scene: S1, transition: cut, start: micros(6), length: micros(4), waits: false },
+        { scene: S1, transition: null, start: 0, length: micros(4), own: micros(4), waits: false },
+        {
+          scene: S2,
+          transition: cut,
+          start: micros(4),
+          length: micros(2),
+          own: micros(2),
+          waits: false,
+        },
+        {
+          scene: S1,
+          transition: cut,
+          start: micros(6),
+          length: micros(4),
+          own: micros(4),
+          waits: false,
+        },
       ],
       sounds: [
         { scene: S1, sound: 'knock', start: micros(1), duration: micros(1) },

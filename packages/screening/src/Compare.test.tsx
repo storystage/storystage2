@@ -36,12 +36,13 @@ function production(): Production {
 
 const timeline: Timeline = {
   scenes: [
-    { scene: S1, transition: null, start: 0, length: micros(4), waits: false },
+    { scene: S1, transition: null, start: 0, length: micros(4), own: micros(4), waits: false },
     {
       scene: S2,
       transition: { kind: 'cut', duration: 0 },
       start: micros(4),
       length: micros(6),
+      own: micros(6),
       waits: false,
     },
   ],

@@ -5,6 +5,7 @@
  * length, and a character off camera.
  */
 import { applyEdit, nodeId, type Statement } from '@storystage/ast';
+import type { MeasuredBlock, MeasuredScene } from '@storystage/playback';
 import {
   exampleProduction,
   frameId,
@@ -12,6 +13,7 @@ import {
   sceneId,
   type Frame,
   type Production,
+  type SceneId,
 } from '@storystage/production';
 import {
   inMemoryPorts,
@@ -33,6 +35,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { checkFilm, checkFrame, checkScene, sameOrNew, traceScene } from './runner.ts';
 import { scriptWords } from './script-words.ts';
+import { ownSpans } from './spans.ts';
 import { checkState } from './status.ts';
 
 const settle = async () => {
@@ -493,8 +496,8 @@ describe('speak lines against the script (spec 06 section 4.1)', () => {
 
 describe('traceScene, the run without the comparison (spec 14, 6.4)', () => {
   /** The film, with "when something is clicked, the fox says Woof". */
-  function woof(): Production {
-    const p = film();
+  function woof(plant: Plant = {}): Production {
+    const p = film(plant);
     const [type1, ...types] = p.program.types;
     const fox = (n: string) => ({
       id: nodeId(`woof${n}r`),
@@ -591,6 +594,43 @@ describe('traceScene, the run without the comparison (spec 14, 6.4)', () => {
       },
     };
     expect((await trace(ticking)).length).toBeLessThan(micros(20));
+  });
+
+  it('says how long the scene’s own blocks took, not its wait for a click (0097, 10.11)', async () => {
+    await settle();
+    const played: [MeasuredScene, readonly MeasuredBlock[]][] = [];
+    const p = woof({ planned: 20 });
+    const run = {
+      production: p,
+      stage: new FakeStage(),
+      startWorker: workers().start,
+      onPlayed: (scene: MeasuredScene, blocks: readonly MeasuredBlock[]) =>
+        void played.push([scene, blocks]),
+    };
+    await checkScene({ ...run, scene: S1 });
+    expect(played).toHaveLength(1);
+    const [scene, blocks] = played[0]!;
+    // The line takes 6 seconds, then it waits 5 more.
+    expect(scene).toMatchObject({ scene: S1, waits: true, own: micros(6) });
+    expect(scene.length).toBeGreaterThanOrEqual(micros(11));
+    const frames = p.frames.filter((f) => f.scene === S1);
+    const last = [...ownSpans(scene, frames, blocks).values()].at(-1)!;
+    expect(last.end).toBe(micros(6));
+  });
+
+  it('gives no length for a scene that stops with an error', async () => {
+    await settle();
+    const played: SceneId[] = [];
+    const nowhere = { ...say('Hello.', 1), callee: { kind: 'story' as const, name: 'notABlock' } };
+    const results = await checkScene({
+      production: film({ body: [nowhere as Statement] }),
+      stage: new FakeStage(),
+      startWorker: workers().start,
+      onPlayed: (scene) => void played.push(scene.scene),
+      scene: S1,
+    });
+    expect(JSON.stringify(results.get(F1))).toContain("StoryStage can't do this block yet");
+    expect(played).toEqual([]);
   });
 
   it('gives back a click that came after the scene ended, never played', async () => {

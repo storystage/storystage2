@@ -141,6 +141,7 @@ export class ProductionPlayer {
   private started = 0;
   private lastCommandEnds: Micros = 0;
   private pending: Pending | null = null;
+  private own: Micros | null = null;
   /**
    * A waiting scene in a run with no viewer, once its own blocks have finished (rule 11). `limit`
    * is its length, set once, so a timer can't move it on. `underWay` is when the last command
@@ -161,6 +162,15 @@ export class ProductionPlayer {
 
   ended(): boolean {
     return this.phase.kind === 'ended';
+  }
+
+  /**
+   * When the scene's own blocks were done, on its clock: its script has finished and what's begun
+   * by then has ended on screen, or a block changed the scene. `null` until that's known. A scene
+   * that waits on the viewer goes on after it (0097: "now 7 s" in the Storyboard is this).
+   */
+  ownEnd(): Micros | null {
+    return this.own;
   }
 
   /** Loads the first scene. */
@@ -189,6 +199,7 @@ export class ProductionPlayer {
           this.pending = { ...this.pending, at: this.waitedOut(this.pending.at) };
         return [];
       case 'finished':
+        this.own ??= Math.max(message.at, this.lastCommandEnds);
         // A scene that waits on the viewer carries on until a block ends it, or Stop; in an
         // export, until `viewerWait` after its last stage command, or its length if that's sooner.
         if (waitsForViewer(this.production.program, this.production, this.scene!)) {
@@ -212,6 +223,7 @@ export class ProductionPlayer {
         return [];
       case 'sceneChange':
         this.waitingOut = null;
+        this.own = Math.min(this.own ?? message.at, message.at);
         this.pending = { at: message.at, ending: message.ending };
         return [];
       case 'error':
@@ -370,6 +382,7 @@ export class ProductionPlayer {
     this.started++;
     this.scene = scene;
     this.lastCommandEnds = 0;
+    this.own = null;
     this.pending = null;
     this.waitingOut = null;
     this.phase = { kind: 'playing' };

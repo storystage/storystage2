@@ -29,6 +29,7 @@ Every model in Backstage has its own licence and credit line, and every film's c
 | **100Avatars** by Polygonal Mind | CC0 |
 | Everyday people made with **MakeHuman** | CC0 |
 | **KayKit** by Kay Lousberg, **Gobkit**, **styloo** | CC0 |
+| **Kenney** (Furniture Kit and Car Kit) | CC0 |
 | **Poly Haven**, **ambientCG** | CC0 |
 | **Poly by Google**, via Poly Pizza | CC BY 3.0, credited to Google; other Poly Pizza models CC0 |
 | Museums and makers on **Sketchfab**, and the **Smithsonian** | CC0, or CC BY 4.0 with the maker's name |
@@ -36,6 +37,8 @@ Every model in Backstage has its own licence and credit line, and every film's c
 | **Solar System Scope** (planet textures) | CC BY 4.0 |
 | **Autumn**, from the Blender Studio | CC BY 4.0 |
 | **Seed-san** | VRM Public License 1.0 |
+| **Alice 3**, by the Alice Project at Carnegie Mellon University | Used with permission; not an open licence |
+| Models made for StoryStage | CC0 |
 | The StoryStage storybook cast | **[Open: commissioned for StoryStage; artists' credits (WP3.6, 17.9).]** |
 
 Models a teacher or learner imports keep the licence chosen when they were imported, and CC BY models are credited in the film.
