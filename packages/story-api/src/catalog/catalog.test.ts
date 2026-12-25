@@ -3,6 +3,7 @@ import palette from '../alice/palette.json';
 import {
   API_CLASSES,
   catalogText,
+  isBuilt,
   checkCall,
   classChain,
   classOfType,
@@ -483,6 +484,12 @@ describe('catalogText', () => {
     expect(text).toContain('func isCollidingWith(other: Thing) -> Boolean');
     expect(text).toContain('class Biped extends JointedModel');
     expect(text).toContain('MoveDirection: left, right, up, down, forward, backward');
+  });
+
+  it('leaves out the questions to the audience, which nothing runs yet (25 Dec 2026)', () => {
+    expect(text).not.toMatch(/FromUser/);
+    // Everything else is there.
+    for (const e of ENTRIES.filter(isBuilt)) expect(text, e.name).toContain(` ${e.name}(`);
   });
 
   it('lists each event’s settings, typed, with its own keys (27 Nov 2026)', () => {

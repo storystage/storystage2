@@ -152,7 +152,7 @@ The native layer pins `system`, `tools` and the mode messages (section 1.8; spec
 | Content | Where | Fixed for a release? | Budget |
 |---|---|---|---|
 | Instructions (section 2.5, 13.8) | `system` | Yes | |
-| Story API catalog, from WP4 metadata | `system` | Yes | 40,000 tokens; a unit test fails above 45,000 |
+| Story API catalog, from WP4 metadata: only the blocks something runs (`isBuilt`) | `system` | Yes | 40,000 tokens; a unit test fails above 45,000 |
 | The Backstage index: every **shipped** model, one short line each, by section and class (section 2.7) | `system` | Yes | 12,000 tokens (`CATALOGUE_INDEX_TOKEN_BUDGET`). It's the same text every request, so it caches |
 | Full Backstage lines for the models this request needs (section 2.7) | User turn, `<backstage_data>` | No | 6,000 tokens a turn |
 | Imported models in this class | User turn, as data | No | Part of the production |
