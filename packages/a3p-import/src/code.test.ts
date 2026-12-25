@@ -320,13 +320,15 @@ describe('values (spec 19, 5.3)', () => {
       sky(constant('Color', 'DARK_GRAY')),
       sky(color(1, 0, 0)),
       sky(color(0.5, 0.45, 0.5)),
+      sky(color(0.3, 0.6, 0.2)),
     ]);
     expect(
       body.map((s) => (s as unknown as { args: { color: { value: string } } }).args.color.value),
-    ).toEqual(['darkGray', 'red', 'gray']);
+    ).toEqual(['darkGray', 'red', 'gray', 'green']);
     expect(built.gaps).toEqual([
       // In the words learners see in the blocks: en-GB.
       expect.objectContaining({ kind: 'value', why: expect.stringMatching(/nearest, grey,/) }),
+      expect.objectContaining({ kind: 'value', why: expect.stringMatching(/nearest, green,/) }),
     ]);
   });
 

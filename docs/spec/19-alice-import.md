@@ -105,7 +105,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 1. **Alice's enum values** become the Story API value of the same meaning, by the table in `src/values.ts` (`MoveDirection.FORWARD` is `forward`, `TurnDirection.LEFT` is `left`). Alice's names never reach the program. Directions keep their meaning, not their axis: Alice's forward is StoryStage's forward.
 2. **Colours:** `Color.RED` is `red`; a colour made from numbers is `#rrggbb`.
-3. **A value Alice has and the Story API left out** (`DROPPED_VALUES`) becomes the nearest the report names, or the block's default, and is reported.
+3. **A value Alice has and the Story API left out** (`DROPPED_VALUES`) becomes the nearest the report names, or the block's default, and is reported. A colour Alice mixed becomes the Story API's nearest by family first, then by how light or pale it is, so a mid green is green and not dark grey (`colourNamed`; 25 December 2026). That's for blocks only: the set-up keeps the colour itself.
 
 ## 6. Events
 
