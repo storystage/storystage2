@@ -74,7 +74,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
     | `setVehicle` | `vehicle`: the scene (`null`) or another object. For a part of an object, the whole of it, reported. A ride that comes round to its rider is left out, reported, as the stage refuses it |
     | `setPositionRelativeToVehicle` | `transform.position`, worked out **in the scene's space**, through everything it rides on, as the stage reads a rider's place too |
     | `setOrientationRelativeToVehicle` | `transform.rotation`, likewise |
-    | `setSize` | `transform.scale`: the size over the model's own size from Backstage, by height. Alice's flat terrain has no height, so it goes by width. For a stand-in, the size itself (see "Needs") |
+    | `setSize` | `transform.scale`: the size over the model's own size from Backstage, by height. Alice's flat terrain, and its blanket laid flat, have no height, so they go by width. For a stand-in, the size itself (see "Needs") |
     | `setPaint` (a `Color`) | `paint`: the colour's name in the Story API's list, else `#rrggbb`. White is left out for a model, as Alice's white leaves it as it was made, and kept for a stand-in. In code the same white becomes "original colours" (`ModelPaint.original`), also where it's compared with `getPaint`. A white held in a variable, or given to a learner's own method, stays white, as it may be meant for the sky or a light |
     | `setOpacity` | `opacity` |
     | `setName` | Nothing: the field's name is the object's id |
