@@ -49,9 +49,11 @@ import {
   type HighlightMark,
   type ViewState,
 } from '@storystage/editor-contract';
+import { markAi } from './aiMark.ts';
 import { changeFor, detailPlace, menuFor, type MenuAction } from './blockMenu.ts';
 import { defineBlocks } from './definitions.ts';
 import { keepFocus } from './keepFocus.ts';
+import { NoteField } from './noteField.ts';
 import {
   askSides,
   dropFromPalette,
@@ -1022,6 +1024,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   }
 
   function onChange(e: Blockly.Events.Abstract) {
+    if (e instanceof Blockly.Events.ViewportChange) refitNotes();
     if (loading || asking) return;
     if (e instanceof Blockly.Events.BlockDrag && e.isStart && e.blockId) {
       moving = e.blockId as NodeId;
@@ -1043,15 +1046,29 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (settling === null) settling = setTimeout(settle, 0);
   }
 
+  /** Notes take as many lines as the workspace's width asks. */
+  function refitNotes() {
+    for (const block of ws?.getBlocksByType(nodeType('comment'), false) ?? [])
+      for (const field of block.getFields()) if (field instanceof NoteField) field.refit();
+  }
+
   function paint(kind: HighlightKind, marks: readonly HighlightMark[]) {
     if (!ws) return;
+    const asked = new Set<string>(marks.map((m) => m.node));
+    // The Prompter names every value in what it added: one outline round the lot, as Tiles has.
+    const within = (block: Blockly.BlockSvg) =>
+      kind === 'prompter' && block.outputConnection && asked.has(block.getParent()?.id ?? '');
+    const marked = new Set(
+      ws.getAllBlocks(false).filter((block) => asked.has(block.id) && !within(block)),
+    );
     for (const block of ws.getAllBlocks(false)) {
       block.removeClass(`ss-highlight-${kind}`);
       if (kind === 'error') block.setWarningText(null, ERROR_WARNING);
+      if (kind === 'prompter') markAi(block, marked.has(block) && !block.outputConnection);
     }
     for (const mark of marks) {
       const block = ws.getBlockById(mark.node);
-      if (!block) continue;
+      if (!block || !marked.has(block)) continue;
       block.addClass(`ss-highlight-${kind}`);
       // An error explains itself beside its block, in plain words (07-ux section 7.4): Blockly's
       // warning, open, so it's seen without a click, and read with the block.

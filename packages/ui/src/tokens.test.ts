@@ -76,6 +76,10 @@ const LINES_ON_FILLS: readonly (readonly [ColorToken, ColorToken])[] = [
   ['line-2', 'field'],
   ['amber-line', 'amber-tint'],
   ['flag-line', 'flag-bg'],
+  // The outlines on the Blocks editor's blocks, on its workspace and inside a method (spec 14, 3i.10).
+  ...(['amber-line', 'prompter-line', 'stop', 'status-coded'] as const).flatMap((line) =>
+    (['code', 'code-method'] as const).map((fill) => [line, fill] as const),
+  ),
 ];
 
 describe.each(THEMES)('the %s theme', (theme) => {
