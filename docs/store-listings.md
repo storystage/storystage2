@@ -109,7 +109,7 @@ The expected rating is **9+**, not the 4+ this page gave before 0102. Apple's ta
 
 **[Open: the owner approves these answers before any build with the six models goes to a store.]**
 
-**[Open: S4 to check two models, so that the list of weapons is complete: whether the pirate ship has cannons, and whether the Good Knight (`osa/Biped/good-knight`) wears a sword. Either way the answer stays Infrequent, and cannons would make the website's "no guns" untrue.]**
+**[Open: the Good Knight (`osa/Biped/good-knight`), in Backstage already, wears a sword and a shield. S4 has asked the owner about taking them off. If they stay, add the sword to the lists of weapons here and in section 4. The answer stays Infrequent either way.]** The pirate ship has empty gun ports and no cannons (S4, 25 Dec 2026).
 
 ### App Privacy (the privacy "nutrition label")
 
