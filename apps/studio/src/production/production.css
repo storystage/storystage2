@@ -329,6 +329,14 @@
 .pr-workspace .blocklyGridPattern line {
   stroke: var(--ss-code-dots);
 }
+/*
+ * Every block is outlined, a darker shade of its own colour, so two blocks of one colour stacked
+ * together stay two (Blockly's appearance guide: keep visible borders). Set on each block, as one
+ * inside another would take the outer one's.
+ */
+.pr-workspace [class*='ss-family-'] {
+  --block-line: color-mix(in srgb, var(--block) 60%, black);
+}
 .pr-workspace .ss-family-move {
   --block: var(--ss-block-move);
   --on-block: var(--ss-on-block-move);
@@ -372,18 +380,32 @@
   --on-block: var(--ss-text);
   --block-line: var(--ss-line-2);
 }
-/*
- * Every block is outlined, a darker shade of its own colour, so two blocks of one colour stacked
- * together stay two (Blockly's appearance guide: keep visible borders).
- */
 .pr-workspace [class*='ss-family-'] > .blocklyPath {
   fill: var(--block);
-  stroke: var(--block-line, color-mix(in srgb, var(--block) 60%, black));
+  stroke: var(--block-line);
   stroke-width: 1.5px;
 }
 .pr-workspace [class*='ss-family-'] > .blocklyText,
 .pr-workspace [class*='ss-family-'] > g > .blocklyText {
   fill: var(--on-block);
+}
+/* A note's words are in a white box, not on the block, so they take a value's words' colour. */
+.pr-workspace [class*='ss-family-'] > .blocklyTextInputField > .blocklyFieldRect {
+  fill: var(--ss-block-chip);
+}
+.pr-workspace [class*='ss-family-'] > .blocklyTextInputField > .blocklyFieldRect ~ .blocklyText {
+  fill: var(--ss-on-block-chip);
+}
+/* Typed into as many lines as it's drawn in. */
+.pr-workspace .blocklyWidgetDiv .blocklyHtmlInput.ss-note-input {
+  border-style: solid;
+  border-color: transparent;
+  overflow: hidden;
+  resize: none;
+  text-align: left;
+  white-space: pre-wrap;
+  color: var(--ss-on-block-chip);
+  background: var(--ss-block-chip);
 }
 
 /*
@@ -419,24 +441,38 @@
   fill: var(--on-block);
 }
 
-/* Highlights on blocks, through the editor contract (14-editors 3i.10). */
-.ss-highlight-rehearse > .blocklyPath {
-  stroke: var(--ss-amber);
-  stroke-width: 4px;
-}
-.ss-highlight-error > .blocklyPath {
-  stroke: var(--ss-stop);
-  stroke-width: 4px;
-}
-.ss-highlight-prompter > .blocklyPath {
-  stroke: var(--ss-prompter);
-  stroke-width: 4px;
-}
-/* A block the current frame links to (WP10.8): dashed, in the strip's Coded colour. */
-.ss-highlight-link > .blocklyPath {
+/*
+ * Highlights on blocks, through the editor contract (14-editors 3i.10). Specific enough to outrank
+ * each block's own outline, above, and in colours that show at 3:1 on the light theme's code too.
+ * A block that several mark shows the last of these.
+ */
+.pr-workspace [class*='ss-family-'].ss-highlight-link > .blocklyPath {
+  /* A block the current frame links to (WP10.8): dashed, in the strip's Coded colour. */
   stroke: var(--ss-status-coded);
   stroke-width: 3px;
   stroke-dasharray: 8 4;
+}
+.pr-workspace [class*='ss-family-'].ss-highlight-prompter > .blocklyPath {
+  stroke: var(--ss-prompter-line);
+  stroke-width: 4px;
+}
+.pr-workspace [class*='ss-family-'].ss-highlight-rehearse > .blocklyPath {
+  stroke: var(--ss-amber-line);
+  stroke-width: 4px;
+  stroke-dasharray: none;
+}
+.pr-workspace [class*='ss-family-'].ss-highlight-error > .blocklyPath {
+  stroke: var(--ss-stop);
+  stroke-width: 4px;
+  stroke-dasharray: none;
+}
+
+/* The AI mark on what the Prompter added, in its colours everywhere. */
+.pr-workspace [class*='ss-family-'] > .ss-ai-mark > .blocklyFieldRect {
+  fill: var(--ss-prompter);
+}
+.pr-workspace [class*='ss-family-'] > .ss-ai-mark > .blocklyFieldRect ~ .blocklyText {
+  fill: var(--ss-on-prompter);
 }
 
 /*

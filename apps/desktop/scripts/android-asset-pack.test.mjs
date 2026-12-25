@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { addAssetPack, GRADLE_HEAP, PACK } from './android-asset-pack.mjs';
+import { addAssetPack, GRADLE_HEAP, GRADLE_PATIENCE, PACK } from './android-asset-pack.mjs';
 import { entryProblems, largest, PLAY_LIMITS, sizeLines } from './android-bundle-sizes.mjs';
 
 const dirs = [];
@@ -67,9 +67,9 @@ describe('the Backstage in an install-time pack (15.8)', () => {
     expect(existsSync(join(assets, 'gone.glb'))).toBe(false);
   });
 
-  test("raises Gradle's memory limit, and leaves its other settings alone", () => {
+  test("raises Gradle's memory limit and its patience, and leaves its other settings alone", () => {
     const { android, backstage } = project();
-    const wanted = `# Tauri's\norg.gradle.jvmargs=-Xmx${GRADLE_HEAP} -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n`;
+    const wanted = `# Tauri's\norg.gradle.jvmargs=-Xmx${GRADLE_HEAP} -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n${GRADLE_PATIENCE.join('\n')}\n`;
     addAssetPack(android, backstage);
     expect(read(android, 'gradle.properties')).toBe(wanted);
     addAssetPack(android, backstage);

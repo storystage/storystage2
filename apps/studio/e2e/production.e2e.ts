@@ -681,13 +681,16 @@ test('Rehearse plays the scene on the scene view, highlights the blocks running,
   // to start the run under software drawing on a busy machine (only Stop shows meanwhile), and the
   // say lasts about half a second, so it's looked for on every frame, not by a slowing poll.
   const said = await page.waitForFunction(
-    () =>
-      document.querySelector('.ss-highlight-rehearse') &&
-      document.querySelector('.pr-caption')?.textContent,
+    () => {
+      const running = document.querySelector('.ss-highlight-rehearse > .blocklyPath');
+      const caption = document.querySelector('.pr-caption')?.textContent;
+      return running && caption && [caption, getComputedStyle(running).strokeWidth];
+    },
     null,
     { polling: 'raf', timeout: 30_000 },
   );
-  expect(await said.jsonValue()).toBe('PIP: Oh no, the ice is moving!');
+  // Outlined for the eye too, not only by its class: the block's own outline once outranked it.
+  expect(await said.jsonValue()).toEqual(['PIP: Oh no, the ice is moving!', '4px']);
   // The frame the run reached is Rehearsed on the strip (07-ux 2.3, 7.1).
   const strip = page.getByRole('listbox', { name: 'Frames' });
   await expect(strip.getByRole('option').first()).toContainText('Rehearsed', { timeout: 10_000 });
