@@ -311,10 +311,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
 
   // ---- Fields ----
   const fields: WorldField[] = [];
-  const objects = new Map<
-    string,
-    { field: WorldField; model: SceneObjectSetup['model']; ownSize: boolean }
-  >();
+  const objects = new Map<string, { field: WorldField; model: SceneObjectSetup['model'] }>();
   const swaps: AliceSwap[] = [];
   /** How many of each line's people there are so far, as they take turns. */
   const turns = new Map<string, number>();
@@ -398,7 +395,6 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     objects.set(name, {
       field,
       model: found ?? { standIn: label.charAt(0).toUpperCase() + label.slice(1) },
-      ownSize: Boolean(found && sims?.ownSize),
     });
   }
 
@@ -612,11 +608,11 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
 
   const objectSetups: SceneObjectSetup[] = [];
   const unsized = new Map<string, Vec3>();
-  for (const [name, { field, model: found, ownSize }] of objects) {
+  for (const [name, { field, model: found }] of objects) {
     const s = state.get(name);
     let scale: Vec3 = IDENTITY.scale;
     let model = found;
-    if (s?.size && !ownSize) {
+    if (s?.size) {
       const height = typeof model === 'string' ? (options.modelHeight?.(model) ?? null) : null;
       if (height && height > 0) {
         // One scale, from the height (S4: `defaultSize` is the height only).

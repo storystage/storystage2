@@ -228,26 +228,27 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
         { swapModel, modelHeight: () => 0.6 },
       );
       expect(w.setup.objects.map((o) => o.model)).toEqual([
-        'polypizza/Prop/bench',
+        'storystage/Prop/park-bench',
         'polypizza/Prop/sofa',
         'polypizza/Prop/sofa',
       ]);
       expect(w.setup.objects[1]!.transform.scale.y).toBeCloseTo(1.5);
       expect(w.swaps).toEqual([
-        { what: 'park bench', model: 'the bench' },
+        { what: 'park bench', model: 'the park-bench' },
         { what: 'sofa', model: 'the sofa' },
         { what: 'sofa', model: 'the sofa' },
       ]);
       expect(w.gaps).toEqual([]);
     });
 
-    it('keep the new model’s own size where the shapes differ too much', () => {
+    it('make a sailing boat as tall as Alice’s', () => {
       const boat = field('boat', propType, create(propType, resource('watercraft', 'Sailboat')));
       const w = importSetUp(world([boat], [sized('boat', 9)]), {
         swapModel,
-        modelHeight: () => 0.6,
+        modelHeight: () => 6,
       });
-      expect(w.setup.objects[0]!.transform.scale).toEqual({ x: 1, y: 1, z: 1 });
+      expect(w.setup.objects[0]!.model).toBe('poly-google/Transport/sailing-boat');
+      expect(w.setup.objects[0]!.transform.scale).toEqual({ x: 1.5, y: 1.5, z: 1.5 });
       expect(w.gaps).toEqual([]);
     });
 

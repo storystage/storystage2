@@ -214,7 +214,7 @@ describe('catalogueData', () => {
     });
     expect(byId('kaykit/Prop/mug')).toMatchObject({
       joints: 'none',
-      short: 'kaykit/Prop/mug: Mug (no joints)',
+      short: 'kaykit/Prop/mug: Mug',
     });
     expect(byId('storystage/Ground/grass').short).toBe('storystage/Ground/grass: Grass');
   });
@@ -248,7 +248,10 @@ describe('renderIndex', () => {
     expect(index).toContain(
       '\nCast\n  Biped\n    kaykit/Biped/knight: Knight (J1)\n    makehuman/Biped/p01: Alfie (J2)\n',
     );
-    expect(index).toContain('\nProps\n  Prop\n    kaykit/Prop/mug: Mug (no joints)\n');
+    expect(index).toContain('\nProps\n  Prop\n    kaykit/Prop/mug: Mug\n');
+    expect(index).toContain(
+      'A model with no joint set in brackets after its name, such as (J2), has no joints',
+    );
     expect(index).toContain('\nSet\n  (none yet)\n');
     expect(index).toContain(
       "\nBackdrops\n  A scene's ground or sky: set it as the scene's backdrop, never add it as a model.\n  Ground\n    storystage/Ground/grass: Grass\n",
