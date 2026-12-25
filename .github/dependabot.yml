@@ -7,3 +7,7 @@ updates:
     schedule:
       interval: weekly
     labels: [type:task, lane:s1]
+    groups:
+      # Its steps must all be the same version, or every scan fails.
+      codeql:
+        patterns: ['github/codeql-action/*']
