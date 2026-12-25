@@ -235,16 +235,16 @@ export class ScreeningPlayer {
     }
   }
 
-  /** Plays from where the film is; from the start again if it had ended. */
-  async play(): Promise<void> {
+  /** Plays from `from`, or else from where the film is; from the start again if it had ended. */
+  async play(from?: Micros): Promise<void> {
     const timeline = this.state.timeline;
     if (!timeline || this.disposed) return;
     // In the press itself, before anything waits, so the audio may start.
     this.options.wake?.();
     const sounds = this.soundsFor(timeline);
     const atEnd = this.state.time >= timeline.length;
-    if (!this.playback || this.playback.ended() || atEnd)
-      await this.seek(atEnd ? 0 : this.state.time);
+    if (from !== undefined || !this.playback || this.playback.ended() || atEnd)
+      await this.seek(from ?? (atEnd ? 0 : this.state.time));
     await sounds.ready;
     if (this.disposed || this.state.timeline !== timeline) return;
     this.clock.play();
@@ -337,15 +337,18 @@ export class ScreeningPlayer {
   /**
    * A still of `scene` for Compare as it follows the film, which it never moves: as the scene was
    * at `at`, or as it is now where the film hasn't got there, or a click has made the scene its
-   * own. `null` unless that scene is the one on the stage.
+   * own. `null` unless that scene is the one on the stage, or once `signal` says it isn't wanted any
+   * more, as when the learner has moved on along the film: then nothing is drawn.
    */
   async stillHere(
     scene: SceneId,
     at: Micros | null,
     width: number,
     height: number,
+    signal?: AbortSignal,
   ): Promise<{ readonly at: Micros; readonly image: FrameImage } | null> {
     await this.busy;
+    if (signal?.aborted) return null;
     const { timeline, time } = this.state;
     if (!timeline || !this.playback || this.disposed) return null;
     const { live } = this;

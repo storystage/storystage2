@@ -30,7 +30,7 @@ import {
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY } from '@storystage/story-api';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -553,7 +553,7 @@ describe('ScreeningTab', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
     await screen.findByRole('button', { name: 'Pause' });
     // The frame on the stage moves on; an earlier frame's still never stays beside its sketch.
-    expect(await screen.findByText('The still shows here when the film stops.')).toBeTruthy();
+    expect(await screen.findByText('Pause the film to see this frame’s still.')).toBeTruthy();
     expect(screen.queryByRole('img', { name: /for frame/ })).toBeNull();
     await screen.findByText('Frame 2.1', {}, { timeout: 10_000 });
     const loads = () =>
@@ -561,10 +561,60 @@ describe('ScreeningTab', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
     const before = loads();
     expect(await screen.findByRole('img', { name: /for frame 2.1$/ })).toBeTruthy();
-    expect(screen.queryByText('The still shows here when the film stops.')).toBeNull();
+    expect(screen.queryByText('Pause the film to see this frame’s still.')).toBeNull();
     // Taking it left the film where the learner paused it.
     expect(loads()).toBe(before);
   }, 20_000);
+
+  it('opens on the first frame’s still as the frame ends, with the film at its start (S4, D)', async () => {
+    const { made } = harness();
+    await screen.findByRole('button', { name: 'Play' });
+    const bar = screen.getByRole('slider', { name: 'Where the film is' });
+    await screen.findByRole('img', { name: /for frame 1.1$/ });
+    await waitFor(() => expect(bar.getAttribute('aria-valuenow')).toBe('0'));
+    // Longer than the film rests before a still: the film's first picture never takes its place.
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    const { stage } = made.find((m) => !m.hidden)!;
+    const stills = stage.calls.filter((c) => c.method === 'picture');
+    expect(stills).toHaveLength(1);
+    expect(stills[0]!.args[0]).toBeGreaterThan(500_000);
+  });
+
+  it('plays a chosen frame from its start, though its still is of its end', async () => {
+    harness();
+    await screen.findByRole('button', { name: 'Play' });
+    const bar = screen.getByRole('slider', { name: 'Where the film is' });
+    const next = screen.getByRole('button', { name: 'Next frame' });
+    await userEvent.click(next);
+    await userEvent.click(next);
+    await screen.findByRole('img', { name: /for frame 3.1$/ });
+    const end = Number(bar.getAttribute('aria-valuenow'));
+    // The film's last frame: from its end there'd be nothing left to play.
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    const from = Number(bar.getAttribute('aria-valuenow'));
+    expect(from).toBeGreaterThan(0);
+    expect(from).toBeLessThan(end - 200);
+  });
+
+  it('draws one still, not one for every step, as the learner moves quickly along the film (S1)', async () => {
+    const { made } = harness();
+    await screen.findByRole('button', { name: 'Play' });
+    await screen.findByRole('img', { name: /for frame 1.1$/ });
+    const { stage } = made.find((m) => !m.hidden)!;
+    const stills = () => stage.calls.filter((c) => c.method === 'picture').length;
+    const before = stills();
+    const bar = screen.getByRole('slider', { name: 'Where the film is' });
+    // Each step lands before the next, as with a key held down, so none is skipped as out of date.
+    for (let i = 0; i < 10; i++) {
+      const was = bar.getAttribute('aria-valuenow');
+      fireEvent.keyDown(bar, { key: i % 2 ? 'Home' : 'End' });
+      await waitFor(() => expect(bar.getAttribute('aria-valuenow')).not.toBe(was));
+    }
+    fireEvent.keyDown(bar, { key: 'End' });
+    await screen.findByRole('img', { name: /for frame 3.1$/ });
+    expect(stills() - before).toBeLessThanOrEqual(2);
+  });
 
   it('pauses the film for an arrow, and follows the film again on Play', async () => {
     harness();

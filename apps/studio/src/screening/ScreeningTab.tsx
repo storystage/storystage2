@@ -34,6 +34,7 @@ import {
   framesInOrder,
   sceneAt,
   segments,
+  frameStart,
   stillMoment,
   type StillState,
   type ExportChoices,
@@ -271,6 +272,14 @@ export function ScreeningTab(props: ScreeningTabProps) {
     onPlayed.current = props.onPlayed;
   });
 
+  const stillFailed = (e: unknown, stopped: AbortSignal) => {
+    // The learner left, or changed the film, part-way: a still being read back then fails, and
+    // nothing is wrong (S6's find).
+    if (stopped.aborted) return;
+    console.error('The Screening tab could not draw a still.', e);
+    setProblem(words.t('screening.notReady'));
+  };
+
   // A controller for each version of the film: measured again after a change, or when the
   // shelf opens, so a shelf sound is timed (spec 17 section 2b).
   useEffect(() => {
@@ -308,10 +317,23 @@ export function ScreeningTab(props: ScreeningTabProps) {
         if (timeline.end.kind === 'ended')
           for (const scene of timeline.scenes)
             onPlayed.current?.({ film: playable, scene, blocks: timeline.blocks });
-        // The first frame shows at once, not a black picture until Play; Compare starts on it.
-        return next.seek(0).then(() => {
-          if (!stop.signal.aborted) setReady(next);
-        });
+        // Compare starts on the first frame, whose still is of its end, so that's taken before the
+        // film goes to its start. Its first picture then shows, not a black one until Play.
+        const first = framesInOrder(playable)[0];
+        const still = first ? stillFor(next, playable, first.id) : Promise.resolve(null);
+        return still
+          .then(
+            (drawn) => {
+              if (first && drawn && !stop.signal.aborted)
+                setStill({ frame: first.id, still: drawn });
+            },
+            // Without its still the film can still play.
+            (e: unknown) => stillFailed(e, stop.signal),
+          )
+          .then(() => next.seek(0))
+          .then(() => {
+            if (!stop.signal.aborted) setReady(next);
+          });
       })
       .catch((e: unknown) => {
         // The learner left, or changed the film, part-way: nothing is wrong (S6's find).
@@ -403,21 +425,26 @@ export function ScreeningTab(props: ScreeningTabProps) {
   // the film stops. While it plays, the film itself is there to look at.
   const following = picked === null && ready !== null;
   const stoppedAt = state.playing ? null : state.time;
+  const stillNow = useRef(drawnStill);
+  useEffect(() => {
+    stillNow.current = drawnStill;
+  });
   useEffect(() => {
     if (!following || stoppedAt === null || shownFrame === null) return;
-    let live = true;
-    stillHere(ready, latest.current, shownFrame).then(
-      (still) => live && setStill({ frame: shownFrame, still }),
-      (e: unknown) => {
-        // The learner left, or changed the film, part-way: a still being read back then fails, and
-        // nothing is wrong (S6's find).
-        if (!live) return;
-        console.error('The Screening tab could not draw a still.', e);
-        setProblem(words.t('screening.notReady'));
-      },
-    );
+    // The frame's own still, already taken further on than the film has got, is the better one.
+    const had = stillNow.current;
+    if (had?.frame === shownFrame && had.still.kind === 'ready' && had.still.at > stoppedAt) return;
+    const stop = new AbortController();
+    const draw = () =>
+      stillHere(ready, latest.current, shownFrame, stop.signal).then(
+        (still) => !stop.signal.aborted && setStill({ frame: shownFrame, still }),
+        (e: unknown) => stillFailed(e, stop.signal),
+      );
+    // Not for every step while the learner moves along the film: that would slow the film itself.
+    const rested = setTimeout(() => void draw(), STILL_AFTER_MS);
     return () => {
-      live = false;
+      clearTimeout(rested);
+      stop.abort();
     };
   }, [following, ready, stoppedAt, shownFrame]);
   // Only ever the shown frame's own still, never an earlier one beside its sketch.
@@ -624,7 +651,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
         )}
         <RoughCut
           production={production}
-          timeline={state.timeline}
+          // Play waits until the first still is taken and the film is back at its start.
+          timeline={ready ? state.timeline : null}
           time={state.time}
           playing={state.playing}
           showing={state.showing}
@@ -633,11 +661,17 @@ export function ScreeningTab(props: ScreeningTabProps) {
             const player = slot.get();
             if (state.playing) player?.pause();
             else {
-              // Playing again: Compare follows the film rather than the frame chosen.
+              // Playing again: Compare follows the film rather than the frame chosen. Its still
+              // left the film at the frame's end, so it plays from the frame's start.
+              const frame = production.frames.find((f) => f.id === picked);
+              const { timeline } = state;
+              const atStill =
+                frame && timeline && state.time === stillMoment(production, timeline, frame);
+              const from = atStill ? frameStart(production, timeline, frame) : null;
               setChosen(null);
               askedFor.current = null;
               screenSignals.played();
-              void player?.play();
+              void player?.play(from ?? undefined);
             }
           }}
           onSeek={(t) => void slot.get()?.seek(t)}
@@ -711,14 +745,18 @@ async function stillHere(
   player: ScreeningPlayer,
   production: Production,
   frame: FrameId,
+  signal: AbortSignal,
 ): Promise<StillState> {
   const { timeline } = player.state;
   const found = production.frames.find((f) => f.id === frame);
   if (!timeline || !found) return { kind: 'none' };
   const at = stillMoment(production, timeline, found);
-  const drawn = await player.stillHere(found.scene, at, STILL.width, STILL.height);
+  const drawn = await player.stillHere(found.scene, at, STILL.width, STILL.height, signal);
   return drawn ? { kind: 'ready', ...drawn } : { kind: 'none' };
 }
+
+/** How long the film rests before Compare takes its still. */
+const STILL_AFTER_MS = 200;
 
 /** The still's size: the column's width at most, 16:9. */
 const STILL = { width: 512, height: 288 };

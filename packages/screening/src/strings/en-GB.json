@@ -88,7 +88,7 @@
   "compare.next": "Next frame",
   "compare.noFrames": "This film has no storyboard frames to compare yet.",
   "compare.drawing": "Drawing the still…",
-  "compare.playing": "The still shows here when the film stops.",
+  "compare.playing": "Pause the film to see this frame’s still.",
   "compare.notPlayed": "This scene doesn't play in the film, so there's no still.",
   "compare.stillLabel": "The film at {time}, for frame {frame}",
   "notes.title": "Retake notes",
