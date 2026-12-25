@@ -29,6 +29,7 @@ The words in "quotes" below are the program's own.
 ## Before you start
 
 - **Show it live.** A scene that answers back waits for the viewer in **Rehearse** and in the Screening room. An exported film can't: it waits a few seconds at the game, then moves on. Plan to play the films in class rather than export them.
+- **A warm-up, if you have time:** the guided film **Make your film interactive**, in **Learn**, has learners make a character answer a click.
 - **Number keys are single digits,** so the gatekeeper's number runs from 1 to 9.
 - Make a version of the game scene for Lesson 3 with the count as a **local** variable, inside the key's listener ("guesses starts as 0"). It always says 1: the bug learners will find.
 - **The gatekeeper** can be any character: a troll at a bridge, a sphinx at a gate, a robot guard. If it isn't in Backstage, learners place a labelled stand-in.

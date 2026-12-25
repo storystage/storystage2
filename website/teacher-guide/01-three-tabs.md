@@ -47,4 +47,4 @@ Learners watch the rough cut of the whole film, with its voices and music, compa
 
 **Learn** opens short **guided films**: step-by-step activities that check each step against the learner's real production, with **Show me where** to point at the right control. **Tips** appear the first time each control is used, and can be switched off or read aloud. Guided films work with or without the Prompter.
 
-The first guided films are: Plan your first frame; Make your character speak; Same code, new look: Tiles; Check and export your film.
+The first guided films are: Plan your first frame; Make your character speak; Same code, new look: Tiles; Check and export your film; Make your film interactive. The first four make a linear film, and the fifth turns it into an interactive one ([Linear or interactive](02-storyboard-first.md#linear-or-interactive)).
