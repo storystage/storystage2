@@ -109,7 +109,7 @@ The expected rating is **9+**, not the 4+ this page gave before 0102. Apple's ta
 
 **Decided (0102):** the owner chose on 25 Dec 2026 to keep Alice's six models in, rated 9+, and the same day to keep the Good Knight as he is.
 
-**Checked (S4, 25 Dec 2026):** no other character in Backstage carries a weapon, and the pirate ship has empty gun ports and no cannons. The Viking longship's shields, and the Stone Age hand axe and axehead, are history models, not weapons to use. If the form's words would count them, the answer is still Infrequent.
+**Checked (S4, 25 Dec 2026):** no other character carries a weapon, those coming in under 0102 included, and the pirate ship has empty gun ports and no cannons. S4 looked at every character's picture, and at 23 of them from the back and sides too, so something small on another's back could have been missed. Not counted as weapons: the Viking longship's shields, the Stone Age hand axe and axehead (history models), and Alice's two staffs. If the form's words would count them, the answer is still Infrequent.
 
 ### App Privacy (the privacy "nutrition label")
 
