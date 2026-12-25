@@ -664,7 +664,12 @@ export function buildProgram(
       const detail = name?.kind === 'method' ? name.name : '';
       const given = nodeProp(listProp(factory, 'requiredArguments')[0] ?? factory, 'expression');
       if (detail === 'asSeenBy') goesByFrontOf(given);
-      const value = detail === 'setOfVisuals' ? objectsOf(factory, given) : expression(given);
+      if (detail === 'setOfVisuals' && taken.includes(detail)) {
+        const objects = objectsOf(factory, what);
+        if (objects) details[detail] = objects;
+        continue;
+      }
+      const value = expression(given);
       if (taken.includes(detail) && detail in DETAILS && value) details[detail] = value;
       else
         gap({
@@ -675,20 +680,39 @@ export function buildProgram(
     }
     return details;
   };
-  /** The objects a click is for: a list, or one by one as Java's `Visual...` takes them. */
-  const objectsOf = (factory: AliceNode, given: AliceNode | null): Expression | null => {
-    const each =
-      given?.type === 'ArrayInstanceCreation'
-        ? listProp(given, 'expressions')
+  /**
+   * The objects a click is for: a list, or one by one as Java's `Visual...` takes them. Those that
+   * can't come across are named in the report, and the click is still for the rest. An empty list
+   * means anything, in Alice as here.
+   */
+  const objectsOf = (factory: AliceNode, what: string): Expression | null => {
+    const [argument] = listProp(factory, 'requiredArguments');
+    const list = argument ? nodeProp(argument, 'expression') : null;
+    const written = list?.type === 'ArrayInstanceCreation';
+    const each = written
+      ? listProp(list, 'expressions')
+      : argument
+        ? [list]
         : listProp(factory, 'variableArguments').map((a) => nodeProp(a, 'expression'));
-    const items = each.map(expression);
-    if (items.length === 0 || items.some((x) => !x)) return null;
-    return {
-      id: mint(),
-      kind: 'arrayOf',
-      of: { kind: 'story', name: 'Thing' },
-      items: items as Expression[],
-    };
+    const items: Expression[] = [];
+    const missing: string[] = [];
+    for (const e of each) {
+      // A list kept in a variable can't be taken apart here.
+      const item = argument && !written ? null : expression(e);
+      if (item) items.push(item);
+      else missing.push(describe(e));
+    }
+    if (missing.length > 0)
+      gap({
+        kind: 'event',
+        what: `${what}, for a click on ${missing.join(', ')}`,
+        why:
+          items.length > 0
+            ? 'This couldn’t come across, so the event is for its other objects only.'
+            : 'This couldn’t come across, so the event answers to a click on anything. Choose its objects again.',
+      });
+    if (items.length === 0) return null;
+    return { id: mint(), kind: 'arrayOf', of: { kind: 'story', name: 'Thing' }, items };
   };
 
   // ---- Calls ----
