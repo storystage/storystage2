@@ -93,6 +93,43 @@ describe('TimingRecorder', () => {
     });
   });
 
+  it('says how long the scene’s own blocks took, and when each first started (0097, 10.11)', () => {
+    const r = new TimingRecorder(s1, [], true);
+    r.hear({ kind: 'scene', scene: s1, transition: null, at: micros(10) });
+    r.hear(ran([walk, 10], [knock, 12], [walk, 13]));
+    r.hear(commands(cmd(0, 7, { object: 'cat', kind: 'move', to: { x: 1, y: 0, z: 0 } })));
+    expect(r.timing.played).toBeUndefined();
+    r.hear({ kind: 'finished', scene: s1, at: micros(14) });
+    expect(r.hear({ kind: 'own', scene: s1, at: micros(17) })).toBe(true);
+    // A click a minute later isn't the scene's own time.
+    r.hear(ran([bell, 70]));
+    r.hear(commands(cmd(60, 2, { object: 'cat', kind: 'say', text: 'Ow', bubble: 'say' })));
+    expect(r.timing.played).toEqual({
+      scene: {
+        scene: s1,
+        transition: null,
+        start: 0,
+        length: micros(62),
+        own: micros(7),
+        waits: true,
+      },
+      blocks: [
+        { scene: s1, node: walk, at: 0 },
+        { scene: s1, node: knock, at: micros(2) },
+        { scene: s1, node: bell, at: micros(60) },
+      ],
+    });
+  });
+
+  it('takes the sooner time when a click then changes the scene, and none from an error', () => {
+    const r = new TimingRecorder(s1, [], true);
+    r.hear({ kind: 'own', scene: s1, at: micros(7) });
+    r.hear({ kind: 'own', scene: s1, at: micros(3) });
+    expect(r.timing.played?.scene.own).toBe(micros(3));
+    r.hear({ kind: 'fault', code: 'tooManyScenes', message: 'Stopped.' });
+    expect(r.timing.played).toBeUndefined();
+  });
+
   it('is whole when the scene ends or goes on to the next, not when stopped or at an error', () => {
     const ended = recorder();
     expect(ended.hear({ kind: 'finished', scene: s1, at: micros(4) })).toBe(true);

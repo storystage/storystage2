@@ -249,6 +249,12 @@ describe('Rehearsal', () => {
     // Still there once Stop has put the set-up back (S3's review of #714).
     expect(rehearsal.state.status).toBe('idle');
     expect(rehearsal.state.timing?.whole).toBe(true);
+    // How long its own line took, not the half minute it then waited (0097, 10.11).
+    const { played, length } = rehearsal.state.timing!;
+    expect(played?.scene.waits).toBe(true);
+    expect(played?.scene.own).toBe(Math.round(length * 1e6));
+    expect(played?.scene.own).toBeLessThan(5e6);
+    expect(played?.blocks).toContainEqual({ scene: 's1', node: line.id, at: 0 });
   });
 
   it('isn’t whole when it’s stopped', async () => {
