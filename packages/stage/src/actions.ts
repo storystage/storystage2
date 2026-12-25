@@ -55,7 +55,8 @@ const MAX_SPEED_UP = 3;
 /**
  * A hopper's hops (the owner's choice, 20 Nov; S4's frog, whose one clip is a throat swell): how
  * far each goes and how high it rises, in its heights, walking and running. It's in the air for
- * `HOP_AIR` of each, tipping its nose up `HOP_TIP` radians as it leaves and down as it lands.
+ * `HOP_AIR` of each, tipping its nose up `HOP_TIP` radians as it leaves and down as it lands, or
+ * as far as keeps its tail and its feet off the ground.
  */
 const HOP = { walk: { length: 1.5, rise: 0.4 }, run: { length: 3, rise: 0.7 } };
 const HOP_AIR = 0.7;
@@ -166,8 +167,8 @@ export type Action =
        * keeps pace with the ground covered; one without plays at its own pace.
        */
       own: { walk: Gait; run: Gait | null } | null;
-      /** A hopper's height in metres, as it hops when it walks; null if it doesn't. */
-      hop: number | null;
+      /** A hopper's size, as it hops when it walks; null if it doesn't. */
+      hop: Hopper | null;
       /** Its height scale: a clip's own speed at scale 1 times this is the pace it keeps. */
       height: number;
       /**
@@ -286,6 +287,26 @@ function lengthOf(world: World, clip: string): number {
   return world.library?.get(clip)?.duration ?? 0;
 }
 
+/** How far from a thing's nearest side a person stops, in metres. */
+const STEP = 0.35;
+/** How far past the picture's edge a walk out of it ends, at least, in metres. */
+const PAST_EDGE = 1.5;
+
+/**
+ * How far an animal's nose is ahead of its middle, and its tail behind, in metres. A person stands
+ * over their middle, so theirs is 0.
+ */
+function reaches(
+  world: World,
+  state: unknown,
+  object: ObjectId,
+): { ahead: number; behind: number } {
+  const box = world.body(object) ? null : world.ownBox(object);
+  if (!box) return { ahead: 0, behind: 0 };
+  const long = Math.abs(world.scale(state as ReadonlyMap<ObjectId, { scale: Vec3 }>, object).z);
+  return { ahead: Math.max(0, box.max.z) * long, behind: Math.max(0, -box.min.z) * long };
+}
+
 /** Where a walk to `to` stops: in front of a thing, on a marker or a point, or out of the picture. */
 function destination(
   world: World,
@@ -295,13 +316,15 @@ function destination(
 ): { to: Vec3; face: Vec3 | null } {
   const to = c.to;
   if (typeof to === 'object' && 'edge' in to)
-    return { to: edgePoint(world, state, to.edge, from), face: null };
+    return { to: edgePoint(world, state, c.object, to.edge, from), face: null };
   const pose = world.targetPose(state, to);
   if (typeof to === 'string' && !world.isObject(to))
     return { to: flat(pose.position, from.y), face: null };
-  // A thing: the nearest point to the walker of its footprint, a step out from it.
+  // A thing: the nearest point to the walker of its footprint, a step out from it. A long animal
+  // stops further out, its nose just short of the thing.
   const box = world.box(state, to);
-  const step = 0.35;
+  const { ahead } = reaches(world, state, c.object);
+  const step = Math.max(STEP, ahead + Math.min(0.15, ahead / 4));
   const clamp = (x: number, low: number, high: number) =>
     Math.min(Math.max(x, low - step), high + step);
   const at = v(clamp(from.x, box.min.x, box.max.x), from.y, clamp(from.z, box.min.z, box.max.z));
@@ -309,8 +332,13 @@ function destination(
   return { to: at, face: flat(middle, from.y) };
 }
 
-/** A point on the ground out of the picture past one of its edges, as the camera sees it now. */
-function edgePoint(world: World, state: unknown, edge: string, from: Vec3): Vec3 {
+/**
+ * A point on the ground out of the picture past one of its edges, as the camera sees it now: far
+ * enough past for the whole of a long animal, whichever way it faces.
+ */
+function edgePoint(world: World, state: unknown, object: ObjectId, edge: string, from: Vec3): Vec3 {
+  const { ahead: nose, behind: tail } = reaches(world, state, object);
+  const past = Math.max(PAST_EDGE, Math.max(nose, tail) + 0.3);
   const camera = world.pose(state, CAMERA);
   const forward = flat(rotate(camera.rotation, v(0, 0, 1)), 0);
   const n = Math.hypot(forward.x, forward.z) || 1;
@@ -325,14 +353,14 @@ function edgePoint(world: World, state: unknown, edge: string, from: Vec3): Vec3
   const base = add(flat(camera.position, from.y), scale(ahead, d));
   switch (edge) {
     case 'left':
-      return add(base, scale(left, half + 1.5));
+      return add(base, scale(left, half + past));
     case 'right':
-      return add(base, scale(left, -(half + 1.5)));
+      return add(base, scale(left, -(half + past)));
     case 'back':
       return add(base, scale(ahead, 15));
     default:
       // Towards the camera and past it.
-      return add(flat(camera.position, from.y), scale(ahead, -1.5));
+      return add(flat(camera.position, from.y), scale(ahead, -past));
   }
 }
 
@@ -441,7 +469,7 @@ function walkAction(
     clips: { walk: how.walk, run: how.run },
     body: body !== null,
     own: ownWalk ? { walk: ownWalk, run: world.gait(object, 'run') } : null,
-    hop: hopSize(world, object, body, height),
+    hop: hopSize(world, state, object, body, height),
     coded: coded
       ? {
           gait: coded,
@@ -483,7 +511,7 @@ export function resolveAction(
       );
     }
     case 'enter': {
-      const start = edgePoint(world, state, c.from, here.position);
+      const start = edgePoint(world, state, c.object, c.from, here.position);
       return walkAction(
         world,
         state,
@@ -714,12 +742,25 @@ function faded(elapsed: number, duration: number): number {
   return Math.min(1, elapsed / FADE, (duration - elapsed) / FADE);
 }
 
-/** A hopper's height in metres, if it hops when it walks: no humanoid does. */
-function hopSize(world: World, object: ObjectId, body: Body | null, height: number) {
+/** A hopper's height, and how far it reaches ahead of its middle and behind, in metres. */
+interface Hopper {
+  readonly height: number;
+  readonly ahead: number;
+  readonly behind: number;
+}
+
+/** A hopper's size, if it hops when it walks: no humanoid does. */
+function hopSize(
+  world: World,
+  state: unknown,
+  object: ObjectId,
+  body: Body | null,
+  height: number,
+): Hopper | null {
   if (body || !world.hops(object)) return null;
   const box = world.ownBox(object);
   const size = box ? (box.max.y - box.min.y) * height : 0;
-  return size > 0 ? size : null;
+  return size > 0 ? { height: size, ...reaches(world, state, object) } : null;
 }
 
 /**
@@ -731,12 +772,13 @@ function hopSize(world: World, object: ObjectId, body: Body | null, height: numb
  */
 function hopAt(
   s: Mutable,
-  size: number,
+  hopper: Hopper,
   d: number,
   total: number,
   run: number,
   moving: number,
 ): void {
+  const size = hopper.height;
   let up = 0;
   let tip = 0;
   for (const [hop, weight] of [
@@ -754,7 +796,10 @@ function hopAt(
   if (up === 0 && tip === 0) return;
   s.position = add(s.position, v(0, up * moving, 0));
   // About its own across axis: a negative turn about x lifts its nose (+Z) (`math.ts`).
-  const turn = -HOP_TIP * moving * tip;
+  // No further than its height leaves room for: a long tail, or its feet, would go into the ground.
+  const reach = tip > 0 ? hopper.behind : hopper.ahead;
+  const room = reach > 0 ? Math.asin(Math.min(1, (up * moving) / reach)) : Infinity;
+  const turn = -Math.sign(tip) * Math.min(HOP_TIP * moving * Math.abs(tip), room);
   s.rotation = mul(s.rotation, { x: Math.sin(turn / 2), y: 0, z: 0, w: Math.cos(turn / 2) });
 }
 
