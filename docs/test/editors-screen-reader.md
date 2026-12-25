@@ -88,12 +88,12 @@ Backstage's list draws only the models near the ones on screen (#1300). These st
 
 | # | Do | Expect | ✓ |
 |---|---|---|---|
-| 1 | **NVDA:** open Backstage's **Cast** and Tab to the list. | The list is read by its name, with the full number of models, not only the ones on screen. | |
+| 1 | **NVDA:** open Backstage's **Cast** and Tab to the list. | The list is read by its name, with "… models. To find one, use Search Backstage." The number is the whole section's, not only the ones on screen. | |
 | 2 | **NVDA:** press the down arrow about 30 times, then **End**, then **Home**. | Each model is read by its name, with its place in the whole list. **End** reaches the last one and **Home** the first. | |
 | 3 | **NVDA:** type the first letters of a model's name. | Focus moves to that model, even if it wasn't on screen. | |
 | 4 | **NVDA:** press **NVDA+Space** for browse mode, and read down the list line by line. | It's expected to stop at the models drawn at that moment. Write down where it stops, and whether anything says there are more. | |
-| 5 | **NVDA:** in **Search Backstage**, type "owl", then go to the list. | Only the models that match are read, with how many there are. | |
-| 6 | **VoiceOver on the iPad:** swipe right through **Cast**, past the last model on screen. Then scroll with three fingers and carry on swiping. | More models come in as you go, and VoiceOver's focus isn't lost. Write down whether swiping alone reaches the last model. | |
+| 5 | **NVDA:** in **Search Backstage**, type "owl", then go to the list. | "… models match." is read, with "Type more to find fewer." after it if there are more than six. Only the models that match are in the list. | |
+| 6 | **VoiceOver on the iPad:** swipe right through **Cast**, past the last model on screen, at a normal pace. Do it again, swiping quickly. Then scroll with three fingers and carry on swiping. | "… models. To find one, use Search Backstage." is read before the first model. More models come in as you go, in order, and VoiceOver's focus isn't lost. Write down whether swiping alone brings in more, and whether swiping quickly skips any or leaves the list: a browser test suggests it might, for 0.3 seconds after the list scrolls. | |
 
 ## Record
 
