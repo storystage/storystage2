@@ -1,12 +1,12 @@
 # Story starters
 
-The seven story starters (workplan 16.10, decisions 0080, 0081 and 0103), built from Backstage with the production's own steps and the Story API's real blocks. New film offers them, bundled with the app (S5, WP16e). storystage.org's Resources page describes them, but doesn't offer the files (0081, changed 23 Dec 2026).
+The seven story starters (workplan 16.10 and 16.12, decisions 0080, 0081 and 0103), built from Backstage with the production's own steps and the Story API's real blocks. New film offers them, bundled with the app (S5, WP16e). storystage.org's Resources page describes them, but doesn't offer the files (0081, changed 23 Dec 2026).
 
 | Starter | Who builds it |
 |---|---|
 | The Owl and the Key, Granny's Visitor, The Longship Comes Home | S1 (WP16d) |
 | Who Took the Apple?, Splashdown, Under the Waves | S3 (WP16f) |
-| The Balloon or the Boat? | S4, to D's plan (0103) |
+| The Balloon or the Boat? | S4, to D's plan (WP16h) |
 
 The same builder makes the teacher pack's **class films** (16.9, decision 0077; S4 builds them, D specifies and checks them in `docs/curriculum/teacher-pack/class-films.md`). A teacher opens one with Open a film… and shares it with the class; New film doesn't offer them. They are in `src/class-films.ts`, with the films in `src/class-films/`. `src/lists.ts` pairs each list with its folder, and says whether New film offers it.
 
