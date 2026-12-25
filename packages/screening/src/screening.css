@@ -319,6 +319,12 @@
 .sr-compare-pair figure:focus {
   outline: none;
 }
+/* Where the still's button was, for someone using the keyboard. */
+.sr-compare-pair figure:focus-visible {
+  border-radius: 10px;
+  outline: 3px solid var(--ss-focus);
+  outline-offset: 2px;
+}
 .sr-compare-offer {
   display: flex;
   align-items: center;

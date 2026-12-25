@@ -15,7 +15,14 @@ import {
 import type { FrameImage } from '@storystage/stage';
 import type { Micros } from '@storystage/story-api';
 import { Button, TextField } from '@storystage/ui';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { clock } from './rough-cut.ts';
 import { words } from './strings.ts';
 
@@ -79,6 +86,35 @@ function Still({ image, label }: { image: FrameImage; label: string }) {
   return <canvas ref={ref} className="sr-still" role="img" aria-label={label} />;
 }
 
+/**
+ * The button in the still's place. It goes when the still comes, or when the film ends, and if it
+ * had focus the figure takes it, so the learner's place isn't lost. The figure can have focus only
+ * then: a click on the still mustn't take the keys from a film that waits for them (S5).
+ */
+function StillButton({
+  figure,
+  onPress,
+}: {
+  figure: RefObject<HTMLElement | null>;
+  onPress: () => void;
+}) {
+  const offer = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const own = offer.current;
+    return () => {
+      const place = figure.current;
+      if (!place || !own?.contains(document.activeElement)) return;
+      place.tabIndex = -1;
+      place.focus({ preventScroll: true });
+    };
+  }, [figure]);
+  return (
+    <div ref={offer} className="sr-compare-offer">
+      <Button onPress={onPress}>{words.t('compare.showStill')}</Button>
+    </div>
+  );
+}
+
 export function Compare(props: CompareProps) {
   const { production: p, still } = props;
   const all = framesInOrder(p);
@@ -127,25 +163,24 @@ export function Compare(props: CompareProps) {
               <div className="sr-compare-picture">{props.drawFrame(frame.scene, frame.id)}</div>
               <figcaption>{words.t('compare.sketch')}</figcaption>
             </figure>
-            <figure ref={figure} tabIndex={-1} aria-labelledby="sr-compare-still">
+            <figure
+              ref={figure}
+              aria-labelledby="sr-compare-still"
+              onBlur={(e) => e.target === e.currentTarget && e.target.removeAttribute('tabindex')}
+            >
               <div className="sr-compare-picture">
                 {still.kind === 'ready' && <Still image={still.image} label={label(still.at)} />}
                 {still.kind === 'drawing' && (
                   <span className="sr-side-note">{words.t('compare.drawing')}</span>
                 )}
                 {still.kind === 'offer' && (
-                  <div className="sr-compare-offer">
-                    <Button
-                      onPress={() => {
-                        // The button goes as the still comes, so focus stays in its place.
-                        figure.current?.focus();
-                        setAsked(frame.id);
-                        props.onShowStill();
-                      }}
-                    >
-                      {words.t('compare.showStill')}
-                    </Button>
-                  </div>
+                  <StillButton
+                    figure={figure}
+                    onPress={() => {
+                      setAsked(frame.id);
+                      props.onShowStill();
+                    }}
+                  />
                 )}
                 {still.kind === 'notPlayed' && (
                   <span className="sr-side-note">{words.t('compare.notPlayed')}</span>

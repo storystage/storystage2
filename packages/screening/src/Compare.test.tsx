@@ -7,7 +7,7 @@ import {
   type Production,
 } from '@storystage/production';
 import { micros } from '@storystage/story-api';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Compare, RetakeNotes, framesInOrder, type CompareProps } from './Compare.tsx';
@@ -115,11 +115,38 @@ describe('Compare', () => {
     expect(screen.getByText('Film still at 0:05')).toBeTruthy();
   });
 
-  it('offers the still with a button, and keeps focus in its place once pressed', async () => {
-    const props = setup({ still: { kind: 'offer' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Show this frame’s still' }));
+  it('offers the still with a button, and keeps focus in its place when the button goes', async () => {
+    const image = { width: 2, height: 1, data: new Uint8ClampedArray(8) };
+    const props = {
+      production: production(),
+      timeline,
+      frame: frameId('f2a'),
+      onShow: vi.fn(),
+      onShowStill: vi.fn(),
+      drawFrame: () => null,
+    };
+    const offer = <Compare {...props} still={{ kind: 'offer' }} />;
+    const view = render(offer);
+    const button = () => screen.getByRole('button', { name: 'Show this frame’s still' });
+    const figure = () => screen.getByRole('figure', { name: 'Film still' });
+    await userEvent.click(button());
     expect(props.onShowStill).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).toBe(screen.getByRole('figure', { name: 'Film still' }));
+    view.rerender(<Compare {...props} still={{ kind: 'drawing' }} />);
+    expect(document.activeElement).toBe(figure());
+    // Only that once: a click on the still leaves the keys to a film that waits for them (S5).
+    act(() => figure().blur());
+    const still = { kind: 'ready', at: micros(5), now: false, image } as const;
+    view.rerender(<Compare {...props} still={still} />);
+    await userEvent.click(screen.getByRole('img', { name: /^The film at/ }));
+    expect(document.activeElement).toBe(document.body);
+    // A button that goes by itself, as the film ends, takes focus only if it had it.
+    view.rerender(offer);
+    view.rerender(<Compare {...props} still={still} />);
+    expect(document.activeElement).toBe(document.body);
+    view.rerender(offer);
+    act(() => button().focus());
+    view.rerender(<Compare {...props} still={still} />);
+    expect(document.activeElement).toBe(figure());
   });
 
   it('tells a screen reader when a still that was asked for is there, and only then (D)', async () => {
