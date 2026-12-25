@@ -54,6 +54,7 @@ bases:
   Scene lengths: S1's estimate (24 Dec 2026) for decision 0097, from S2's fault report and S5's reading of the screens; the film kind touches the format, both editors, the import, the Prompter and the lessons. S5 confirmed the film kind's 1.5 weeks on 25 Dec, as no Learn lesson needs to change.
   4K and stories to play: S1's estimate (25 Dec 2026) for decision 0103, one more size in an export that works, two cards and a label in New film, and one more short starter like the six; not yet checked with S2, S4 or S5.
   long 4K films: S2's estimate (25 Dec 2026) for 11.11, one to two days, mostly S8's security review, a build of the Windows app and a full-length export of one to two hours.
+  dragging in play: S1's first guess (25 Dec 2026) for 7.19, half a week of design and a week across the stage, both editors, playing, the import and the Prompter; not yet checked with S3, S5 or S6.
   games and rides: The owner's answers of 25 Dec 2026 (decisions 0098 to 0101), with the leads' own estimates of that day (S2, S3, S5, S6, S7, S8 and D). They wait for what the pilot waits for, so they start when it does. WP27b is S2's half week with S4's format and migration, WP27d has S2's half week of control events before S5's two, and WP27f is half a week each for S2 and S5. A gamepad may need 0.3 more (S2). The rest of S4's parts are counted inside the others.
 
 items:
@@ -644,6 +645,13 @@ items:
     basis: 4K and stories to play
     after: [WP11b, WP15w]
     started: 2026-12-25
+  - id: WP7g
+    label: 'Dragging while a film plays, by mouse, touch and keyboard (7.19)'
+    lane: Interface
+    who: C
+    weeks: 1.5
+    basis: dragging in play
+    after: [WP10e, RC]
   - id: WP11g
     label: '4K films up to 15 minutes, in the Windows app (11.11)'
     lane: Screening room
@@ -1089,7 +1097,7 @@ sessions:
     brief: S3-stage-story-api.md
     area: Stage and Story API procedures
     first_release: [WP5a, WP4b, WP5b, WP4c, WP5d, WP16f]
-    later: [WP26b, WP26c, WP26d, WP26e, WP27a, WP23b, WP23d]
+    later: [WP7g, WP26b, WP26c, WP26d, WP26e, WP27a, WP23b, WP23d]
   S4:
     brief: S4-backstage-productions.md
     area: Backstage and Productions
