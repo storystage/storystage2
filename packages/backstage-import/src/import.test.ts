@@ -1,3 +1,4 @@
+import { losesJoint, settleWeights } from '@storystage/backstage/skin';
 import { describe, expect, it } from 'vitest';
 import { WebIO } from '@gltf-transform/core';
 import { MANIFEST_VERSION, validateManifest } from '@storystage/backstage';
@@ -118,6 +119,17 @@ describe('importModel (spec 17, section 5)', () => {
     );
     expect(r.item.sketches.some((s) => s.pose === 'walk')).toBe(true);
     expect(r.item.credit).toBe('Pip, made by our class');
+  });
+
+  it('leaves a skeleton alone when its weights are right: the same file, to the byte', async () => {
+    const io = new WebIO();
+    const glb = await glbFromMesh(figure());
+    const untouched = await io.writeBinary(await io.readBinary(glb.slice()));
+    const doc = await io.readBinary(glb.slice());
+    expect(doc.getRoot().listSkins()).toHaveLength(1);
+    expect(settleWeights(doc)).toBe(0);
+    expect(losesJoint(doc, 'biped')).toBe(false);
+    expect(await io.writeBinary(doc)).toEqual(untouched);
   });
 
   it('says a character missing joints is prop only, naming what it lacks', async () => {
