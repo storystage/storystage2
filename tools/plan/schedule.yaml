@@ -697,7 +697,7 @@ items:
     started: 2026-12-25
     finished: 2026-12-25
   - id: WP10e
-    label: 'Linear film or interactive: a choice under the Arc (10.12)'
+    label: 'Linear film or interactive: a choice next to the Arc (10.12)'
     lane: Interface
     who: C
     weeks: 1.5

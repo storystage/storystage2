@@ -1320,3 +1320,15 @@
 .blocklyComputeCanvas {
   display: none;
 }
+
+/* In the editor's place, where it can't show this part of the code (#1385). */
+.pr-cant-show {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+}
+.pr-cant-show:focus:not(:focus-visible) {
+  outline: none;
+}

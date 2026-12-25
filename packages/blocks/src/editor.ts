@@ -191,6 +191,12 @@ export interface BlocksEditorOptions extends FilmSoundWords {
    */
   readonly scale?: number;
   /**
+   * Told when Blockly can't draw the open method, as when a value doesn't fit its place. The editor
+   * has let go of its workspace by the time this returns to whoever asked for the drawing, so half
+   * a method is never read back as the learner's edit. Without it, the error is thrown.
+   */
+  readonly onBroken?: (error: unknown) => void;
+  /**
    * Asks the learner for one value of a block just dropped (the shared cascade, section 2.3),
    * shown at `anchor`, the block's own element. Resolves to `null` for Escape, which cancels
    * the drop. Without it, a dropped block keeps its empty values.
@@ -559,8 +565,56 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     quietPalette(ws);
   }
 
-  /** Shows the open method as the program has it now. */
+  /** Shows the open method as the program has it now, or tells `onBroken` that Blockly can't. */
   function rebuild() {
+    if (!options.onBroken) return draw();
+    try {
+      draw();
+    } catch (e) {
+      // First, while the editor's still there to say whether it had focus.
+      options.onBroken(e);
+      letGo();
+    }
+  }
+
+  /** Lets go of the workspace: nothing here reads or draws after it. */
+  function letGo() {
+    if (settling !== null) clearTimeout(settling);
+    settling = null;
+    showNote(null);
+    question = null;
+    stopListening?.();
+    stopListening = null;
+    sized?.disconnect();
+    sized = null;
+    if (ws) menuActions.delete(ws);
+    hintTurn++;
+    hintDrawn = null;
+    hint = null;
+    const old = ws;
+    ws = null;
+    host = null;
+    old?.dispose();
+  }
+
+  /**
+   * Blockly's own load. One that throws leaves Blockly's settings as they were part-way, for every
+   * workspace on the page, so they're put back.
+   */
+  function load(state: WorkspaceState, into: Blockly.WorkspaceSvg) {
+    const group = Blockly.Events.getGroup();
+    const undo = Blockly.Events.getRecordUndo();
+    try {
+      Blockly.serialization.workspaces.load(state, into);
+    } catch (e) {
+      Blockly.Events.setGroup(group);
+      Blockly.Events.setRecordUndo(undo);
+      Blockly.utils.dom.stopTextWidthCache();
+      throw e;
+    }
+  }
+
+  function draw() {
     if (!ws || !host) return;
     const method = ownerIn(host.program(), owner);
     loading = true;
@@ -569,7 +623,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       ws.clear();
       if (method) {
         owner = method.id;
-        Blockly.serialization.workspaces.load(toBlocks(host.program(), method), ws);
+        load(toBlocks(host.program(), method), ws);
         ws.getBlockById(method.id)?.setMovable(false);
         for (const block of ws.getAllBlocks(false)) {
           block.customContextMenu = menuOn(block);
@@ -1156,19 +1210,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
         selection: selected(),
         focus: selected()[0] ?? null,
       };
-      if (settling !== null) clearTimeout(settling);
-      showNote(null);
-      question = null;
-      stopListening?.();
-      sized?.disconnect();
-      sized = null;
-      if (ws) menuActions.delete(ws);
-      hintTurn++;
-      hintDrawn = null;
-      hint = null;
-      ws?.dispose();
-      ws = null;
-      host = null;
+      letGo();
       return view;
     },
 

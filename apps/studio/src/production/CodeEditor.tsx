@@ -29,7 +29,7 @@ import {
   type IconName,
 } from '@storystage/ui';
 import '../filmKind/filmKind.css';
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Button as AriaButton,
   Label,
@@ -46,6 +46,7 @@ import {
 import { useReportEditor } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import type { Highlights } from './BlocksPanel.tsx';
+import { CantShow, CodeGuard, type CantShowProps } from './CantShow.tsx';
 import { sceneNumber } from '../storyboard/edits.ts';
 import {
   characterOf,
@@ -336,9 +337,37 @@ export function CodeEditor({
   // The open method's panel is our own, not React Aria's TabPanel, whose search for a tab stop
   // walked the whole editor on every change (S6, #526; `useTabPanel`).
   const { tabRef, panelRef } = useTabPanel();
+  // The method and editor last said not to show, so trying again after a change to another part of
+  // the film doesn't say it again.
+  const cantShow = useRef<string | null>(null);
+  // See it in Tiles was pressed, which takes its button away.
+  const [seeing, setSeeing] = useState<NodeId | null>(null);
   if (open === null) return null;
   const m = methods.find((x) => x.id === open)!;
   const linear = !isInteractive(p);
+  const drawn = () => {
+    cantShow.current = null;
+  };
+  const cant = (what: CantShowProps['what'], takeFocus: boolean) => (
+    <CantShow
+      what={what}
+      alice={p.manifest.origin === 'alice'}
+      takeFocus={takeFocus}
+      onSeeInTiles={() => {
+        // Focus goes into Tiles, as after the switch.
+        handoff.switching();
+        handoff.leave({ method: m.id, selection: [], focus: null });
+        setSeeing(m.id);
+        setEditorChoice({ ...editorChoice, chosen: 'tiles' });
+        host.announce(words.t('production.nowShowing', { editor: editorName('tiles') }));
+      }}
+      onShown={(said) => {
+        const part = `${m.id} ${what}`;
+        if (cantShow.current !== part) host.announce(said);
+        cantShow.current = part;
+      }}
+    />
+  );
   return (
     <section
       className="pr-code"
@@ -489,44 +518,58 @@ export function CodeEditor({
           className="pr-tab-panel"
           data-text={text.shown || undefined}
         >
-          <Suspense fallback={<p className="pr-loading">{words.t('production.loading')}</p>}>
-            {shown === 'tiles' ? (
-              <TilesPanel
-                method={m.id}
-                host={host}
-                target={target}
-                tab={tab}
-                lines={lines}
-                focus={reveal && m.id === chosen ? reveal : null}
-                handoff={handoff}
-                sounds={sounds}
-                {...(highlights ? { highlights } : {})}
-                {...(editorRef ? { editorRef } : {})}
-              />
-            ) : (
-              <BlocksPanel
-                method={m.id}
-                host={host}
-                target={target}
-                tab={tab}
-                lines={lines}
-                focus={reveal && m.id === chosen ? reveal : null}
-                handoff={handoff}
-                sounds={sounds}
-                {...(highlights ? { highlights } : {})}
-                {...(editorRef ? { editorRef } : {})}
-              />
-            )}
-          </Suspense>
+          <CodeGuard
+            key={shown}
+            again={p.program}
+            fallback={(hadFocus) =>
+              shown === 'tiles'
+                ? cant('here', hadFocus || seeing === m.id)
+                : cant(locked ? (text.shown ? 'blocksWithText' : 'blocksOnly') : 'blocks', hadFocus)
+            }
+          >
+            <Suspense fallback={<p className="pr-loading">{words.t('production.loading')}</p>}>
+              {shown === 'tiles' ? (
+                <TilesPanel
+                  method={m.id}
+                  host={host}
+                  target={target}
+                  tab={tab}
+                  lines={lines}
+                  focus={reveal && m.id === chosen ? reveal : null}
+                  handoff={handoff}
+                  sounds={sounds}
+                  onDrawn={drawn}
+                  {...(highlights ? { highlights } : {})}
+                  {...(editorRef ? { editorRef } : {})}
+                />
+              ) : (
+                <BlocksPanel
+                  method={m.id}
+                  host={host}
+                  target={target}
+                  tab={tab}
+                  lines={lines}
+                  focus={reveal && m.id === chosen ? reveal : null}
+                  handoff={handoff}
+                  sounds={sounds}
+                  onDrawn={drawn}
+                  {...(highlights ? { highlights } : {})}
+                  {...(editorRef ? { editorRef } : {})}
+                />
+              )}
+            </Suspense>
+          </CodeGuard>
           {text.shown && (
             <div className="pr-text">
-              <TextView
-                program={p.program}
-                style={text.style}
-                method={m.id}
-                label={words.t('production.textOf', { name: tabName(p, scene, m) })}
-                {...(highlights ? { highlight: highlights } : {})}
-              />
+              <CodeGuard again={p.program} fallback={() => cant('here', false)}>
+                <TextView
+                  program={p.program}
+                  style={text.style}
+                  method={m.id}
+                  label={words.t('production.textOf', { name: tabName(p, scene, m) })}
+                  {...(highlights ? { highlight: highlights } : {})}
+                />
+              </CodeGuard>
             </div>
           )}
         </div>

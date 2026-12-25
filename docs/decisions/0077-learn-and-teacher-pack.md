@@ -58,6 +58,6 @@ The owner asked that the guided films say at the start whether the film is linea
 
 - film 1's intro says that the first film made will be linear, which people watch straight through;
 - films 1 to 4 make that linear film, as before;
-- film 5, **Make your film interactive**, turns the same film interactive: the learner chooses Interactive under the Arc, makes a character answer a click, and clicks the picture in the Screening room.
+- film 5, **Make your film interactive**, turns the same film interactive: the learner chooses Interactive, next to the Arc, makes a character answer a click, and clicks the picture in the Screening room.
 
 Two separate pathways would have taught planning, blocks and exporting twice. D writes the words and S5 builds it, for the same release as linear and interactive films.
