@@ -71,6 +71,11 @@ export interface ExportFilmOptions extends CreditOptions {
   readonly production: Production;
   /** A shipped model's Backstage record. A model the class imported comes from the file. */
   readonly find: (id: BackstageId) => FilmModel | undefined;
+  /**
+   * The models whose licence can be set in the Film menu, by id (the studio's `filmModelAsks`), so
+   * the refusal says where. Leave it out where that isn't offered, as for a read-only film.
+   */
+  readonly settableModels?: ReadonlySet<string>;
   /** A stage that's never shown (`createBabylonStage({ offscreen: true })`). The caller disposes of it. */
   readonly stage: Stage;
   /** Starts a runtime worker. The export ends every one it starts. */
@@ -138,23 +143,31 @@ export class FilmRefused extends Error {
 /**
  * Why the film can't be shared beyond the school: the non-commercial and unchecked models it uses,
  * then its sounds (`usedSounds`; decision 0076, format 1.11.0). A sound whose licence is "not
- * sure" is the learner's to set, so its words say where.
+ * sure" is the learner's to set, so its words say where. So is a model's in `settable`: the film's
+ * own, which **Where the models came from…** in the Film menu asks about.
  */
 export function distributionProblems(
   production: Production,
   find: (id: BackstageId) => FilmModel | undefined,
+  settable: ReadonlySet<string> = new Set(),
 ): string[] {
   const packed = new Map(production.manifest.models.map((m) => [m.item.id as string, m.item]));
   const reasons: string[] = [];
   for (const id of usedModels(production)) {
     const item = packed.get(id) ?? find(id);
+    if (item?.licence === 'not-sure' && settable.has(id)) {
+      reasons.push(
+        `We don’t know where ${item.displayName} came from, so this film can’t be shared outside school. If you find out, choose Where the models came from in the Film menu, then export again.`,
+      );
+      continue;
+    }
     const verdict = item ? mayDistribute(item) : { allowed: true as const };
     if (!verdict.allowed) reasons.push(verdict.reason);
   }
   for (const clip of usedSounds(production)) {
     if (clip.licence === 'not-sure') {
       reasons.push(
-        `${clip.label}'s licence isn't set yet. Set where it came from in Sound, then export again.`,
+        `We don’t know where ${clip.label} came from, so this film can’t be shared outside school. If you find out, set it in Sound, then export again.`,
       );
       continue;
     }
@@ -221,7 +234,7 @@ const cancelled = (e: unknown) =>
 
 export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport> {
   const { production, stage, signal } = options;
-  const problems = distributionProblems(production, options.find);
+  const problems = distributionProblems(production, options.find, options.settableModels);
   if (problems.length > 0) throw new FilmRefused(problems);
 
   const timeline = await measureForExport(options).catch((e: unknown) => {

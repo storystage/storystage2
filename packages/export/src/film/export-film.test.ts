@@ -30,6 +30,7 @@ import {
   type ExportProgress,
   type FilmModel,
 } from './export-film.ts';
+import { usedModels } from './credits.ts';
 import type { FramePart } from './overlay.ts';
 import type { FilmSounds } from './mix.ts';
 import type { FilmVoices, VoicedLine } from './soundtrack.ts';
@@ -191,6 +192,35 @@ describe('exportFilm', () => {
     );
     expect(encoder.log.opened).toBe(0);
     expect(workers().started).toBe(0);
+  });
+
+  it('says where to set a model’s licence, when the film’s own item offers it', async () => {
+    await settle();
+    const unsure = { ...PENGUIN, licence: 'not-sure' as const };
+    const reasons = async (settableModels?: ReadonlySet<string>) => {
+      const { options, workers } = setup(settableModels ? { settableModels } : {}, unsure);
+      const refused = await exportFilm(options).catch((e: unknown) => e);
+      expect(refused).toBeInstanceOf(FilmRefused);
+      expect(workers().started).toBe(0);
+      return (refused as FilmRefused).reasons;
+    };
+    expect((await reasons(new Set([PENGUIN.id])))[0]).toBe(
+      'We don’t know where Penguin came from, so this film can’t be shared outside school. If you find out, choose Where the models came from in the Film menu, then export again.',
+    );
+    // A class model, or a read-only film: the words that were there before.
+    const before = await reasons();
+    expect(before[0]).not.toMatch(/Film menu/);
+    expect(await reasons(new Set(['class/Prop/another']))).toEqual(before);
+  });
+
+  it('keeps a non-commercial model’s words, even where its licence can be set', () => {
+    const p = exampleProduction();
+    const [reason] = distributionProblems(
+      p,
+      () => ({ ...PENGUIN, licence: 'CC-BY-NC-4.0' }),
+      new Set(usedModels(p)),
+    );
+    expect(reason).toMatch(/Penguin may only be used for non-commercial work/);
   });
 
   it('refuses a film that stops with an error, in plain words', async () => {
@@ -589,7 +619,7 @@ describe('exportFilm: Sound FX and music (decision 0076)', () => {
     const refused = await exportFilm(options).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(FilmRefused);
     expect((refused as FilmRefused).reasons).toEqual([
-      "Birdsong's licence isn't set yet. Set where it came from in Sound, then export again.",
+      'We don’t know where Birdsong came from, so this film can’t be shared outside school. If you find out, set it in Sound, then export again.',
     ]);
     expect(workers().started).toBe(0);
   });
