@@ -824,11 +824,11 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     Built: the rule and its checklist on the Production stage, and (18 Nov) the teacher's switch for imported Alice worlds.
 - [ ] 10.11 **Scene lengths, planned and now** (the owner, 24 Dec 2026; [0097](decisions/0097-scene-lengths-and-film-kind.md)): the Storyboard and the Production stage show both figures, such as "planned 3 s, now 7 s", with a button that makes the plan match, and lengths can be changed in either. The film keeps only the learner's plan, and nothing but the learner changes it. S5, with S2. (C)
 - [ ] 10.12 **Linear film or interactive** (the owner, 24 Dec 2026; [0097](decisions/0097-scene-lengths-and-film-kind.md)): a choice beside the Arc. (C)
-    - **New films start linear.** Where click and key events would be, the menu says they're for interactive films, with a button to switch (S5, in both editors);
-    - **events already made are kept** but do nothing in a linear film, and switching to linear warns if a scene can be reached only by a click (S5, S2);
-    - **the film's format** records the choice; older films and Alice worlds with a click or key event open as interactive (S4, S6);
+    - **New films start linear.** Where click events, key events and questions to the viewer would be, the menu says they're for interactive films, with a button to switch (S5, in both editors);
+    - **those already made are kept,** but events do nothing in a linear film and questions give an export's answer, and switching to linear warns if a scene can be reached only by a click (S5, S2);
+    - **the film's format** records the choice; older films and Alice worlds with any of these blocks open as interactive (S4, S6);
     - **the Prompter** knows which kind the film is (S7);
-    - **lessons that use clicks say to switch first,** in the same release: Learn (S5), the class films (S4), and the teacher guide and the slides (D, with the words).
+    - **lessons that use these blocks say to switch first,** in the same release: Learn (S5), the class films (S4), and the teacher guide and the slides (D, with the words).
 
 **Done when:** a production can be planned end to end in the Storyboard by keyboard alone, and the M4 manual test passes; a learner can find, import or stand in for a missing character without leaving the Storyboard; and setting the stage from a five-sketch frame places each model on the correct side, facing the right way, with the matching backdrop and shot, in one undo.
 
