@@ -56,7 +56,7 @@ Two things were missing:
 
 The owner asked that the guided films say at the start whether the film is linear or interactive (decision 0097), and whether that needs two pathways. They chose **one path, then a fifth film**:
 
-- film 1's intro says that this will be a linear film, which people watch straight through;
+- film 1's intro says that the first film made will be linear, which people watch straight through;
 - films 1 to 4 make that linear film, as before;
 - film 5, **Make your film interactive**, turns the same film interactive: the learner chooses Interactive under the Arc, makes a character answer a click, and clicks the picture in the Screening room.
 

@@ -103,29 +103,62 @@ test('Kind of production has a row under the Arc, wide or narrow, and fits the l
 });
 
 // An interactive film's New has the most in it. On a laptop's short window its list hung out of the
-// menu, over the button, so letting go of the mouse chose an event (found 25 Dec 2026).
-test('New only opens its menu, on a short window', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/?example');
-  await page
-    .getByRole('radiogroup', { name: 'Kind of production' })
-    .getByText('Interactive')
-    .click();
-  await page.getByRole('tab', { name: /Production stage/ }).click();
-  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
-  const add = page.getByRole('button', { name: /^New in scene/ });
-  await add.scrollIntoViewIfNeeded();
-  const button = (await add.boundingBox())!;
-  await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
-  await page.mouse.down();
-  const list = page.locator('.pr-new-popover .sb-menu');
-  await expect(list).toBeVisible();
-  // Once it has finished opening: it slides and grows into place.
-  await expect(async () => {
-    const box = (await list.boundingBox())!;
-    expect(box.y + box.height).toBeLessThanOrEqual(button.y);
-  }).toPass({ timeout: 5_000 });
-  await page.mouse.up();
-  await expect(page.getByRole('menuitem', { name: 'when the screen is clicked' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: /arrow keys/ })).toHaveCount(0);
+// menu, over the button, so letting go of the mouse chose an event (found 25 Dec 2026). By mouse and
+// by finger, at the usual size of text and the largest.
+test.describe('New only opens its menu, on a short window', () => {
+  test.use({ hasTouch: true });
+  for (const [by, width, height, size] of [
+    ['mouse', 1366, 650, 1],
+    ['mouse', 1366, 650, 1.5],
+    ['finger', 1366, 650, 1],
+    ['finger', 1366, 650, 1.5],
+    ['finger', 1180, 820, 1.5],
+  ] as const)
+    test(`by ${by}, ${width} x ${height}, text at ${size * 100}%`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(
+        (textSize) =>
+          localStorage.setItem(
+            'storystage.appearance',
+            JSON.stringify({ theme: 'dark', textSize }),
+          ),
+        size,
+      );
+      await page.goto('/?example');
+      await film(page).getByText('Interactive').click();
+      await page.getByRole('tab', { name: /Production stage/ }).click();
+      await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
+      const add = page.getByRole('button', { name: /^New in scene/ });
+      await add.scrollIntoViewIfNeeded();
+      const button = (await add.boundingBox())!;
+      const at = { x: button.x + button.width / 2, y: button.y + button.height / 2 };
+      const before = await page.locator('.pr-workspace').innerText();
+      const list = page.locator('.pr-new-popover .sb-menu');
+      const clear = () =>
+        expect(async () => {
+          const box = (await list.boundingBox())!;
+          const over = box.y < button.y + button.height && box.y + box.height > button.y;
+          expect(over, 'the list is over New').toBe(false);
+        }, 'once it has finished opening').toPass({ timeout: 5_000 });
+      if (by === 'mouse') {
+        await page.mouse.move(at.x, at.y);
+        await page.mouse.down();
+        await clear();
+        await page.mouse.up();
+      } else {
+        // A child's press: a third of a second, not a script's instant tap.
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+        await page.waitForTimeout(300);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await clear();
+      }
+      const click = page.getByRole('menuitem', { name: 'when the screen is clicked' });
+      await expect(click).toBeVisible();
+      await page.waitForTimeout(500);
+      await expect(click, 'the menu stays open').toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(click).toBeHidden();
+      expect(await page.locator('.pr-workspace').innerText(), 'nothing was added').toBe(before);
+    });
 });

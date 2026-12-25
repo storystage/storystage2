@@ -113,7 +113,7 @@ const rehearse = (page: Page) => async () => {
 test('films 1, 2 and 3, one after the other from a new film', async ({ page }) => {
   test.setTimeout(240_000);
   page.setDefaultTimeout(30_000);
-  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.setViewportSize({ width: 1366, height: 650 });
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -126,7 +126,8 @@ test('films 1, 2 and 3, one after the other from a new film', async ({ page }) =
   await one(1, () => tab(/Storyboard/).click());
   await one(2, type(page, 'Title', 'The Lost Key'));
   // Rolled up, the film's card hides the logline: Show me where rings Unfold and says so.
-  await page.getByRole('button', { name: 'Roll up your film’s details' }).click();
+  // (By keyboard: no step asks for it, and the card may lie over it until the page is scrolled.)
+  await page.getByRole('button', { name: 'Roll up your film’s details' }).press('Enter');
   await card.getByRole('button', { name: 'Show me where' }).click();
   await expect(card.getByRole('status')).toContainText('Press Unfold to see it.');
   await expect(page.locator('.ln-spot')).toBeVisible();
@@ -206,7 +207,7 @@ test('film 4, to a film saved in a folder', async ({ page }) => {
       getFileHandle: async () => file,
     });
   });
-  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.setViewportSize({ width: 1366, height: 650 });
   await page.goto('/?example');
   await page.evaluate(() => localStorage.clear());
   await start(page, 'Check and export your film');
