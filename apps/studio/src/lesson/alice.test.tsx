@@ -3,7 +3,7 @@ import { importModel } from '@storystage/backstage-import';
 import type { ImportWorker } from '@storystage/a3p-import/worker-client';
 import { browserHost, type HostInterface } from '@storystage/host';
 import { memoryClassFolders, memoryFilePicker, memoryStore } from '@storystage/host/testing';
-import { addObject, exampleProduction, openProduction } from '@storystage/production';
+import { addObject, exampleProduction, openProduction, withFilmKind } from '@storystage/production';
 import { box, glbFromMesh } from '@storystage/sketches/testing';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -185,6 +185,31 @@ describe('Open an Alice world (spec 19)', () => {
     const again = (await folder.list()).find((film) => film.key !== first!.key);
     expect(await folder.read(first!.key)).toEqual(before);
     expect(await folder.read(again!.key)).not.toEqual(before);
+  });
+
+  it.each([
+    [
+      'interactive',
+      'This is an interactive experience: some of its blocks wait for the viewer to click, press a key or answer a question.',
+    ],
+    [
+      'linear',
+      'This film is linear: it plays straight through, and nothing in it waits for the viewer.',
+    ],
+  ] as const)('says when the world came in as %s, and where to change it', async (kind, line) => {
+    const world = moonWalk(true);
+    if (!world.ok) throw new Error('no world');
+    const production = withFilmKind(world.production, kind);
+    await inStudio(aliceWorker({ ...world, production }));
+    await pick('moon walk.a3p', 'a world');
+    const report = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
+    const said = within(report).getByText(line, { exact: false });
+    expect(said.textContent).toBe(
+      `${line} To change this, use Kind of production, under the Arc in the Storyboard.`,
+    );
+    // Before the list of what didn't come across, however long that is.
+    const list = within(report).getByRole('heading', { name: 'Models (1)' });
+    expect(said.compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('says so in one line when everything came across', async () => {

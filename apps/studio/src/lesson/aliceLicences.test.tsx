@@ -257,6 +257,7 @@ describe('the report’s lists of what came in (decision 0095)', () => {
     const { rerender } = render(
       <AliceReport
         title="Moon walk"
+        filmKind="linear"
         report={report}
         models={['Rocket', 'Cat']}
         sounds={['Rain']}
@@ -270,7 +271,9 @@ describe('the report’s lists of what came in (decision 0095)', () => {
         .map((li) => li.textContent),
     ).toEqual(['Rocket', 'Cat']);
     expect(screen.getByRole('region', { name: 'Sounds that came across (1)' })).toBeTruthy();
-    rerender(<AliceReport title="Moon walk" report={report} onClose={() => {}} />);
+    rerender(
+      <AliceReport title="Moon walk" filmKind="linear" report={report} onClose={() => {}} />,
+    );
     expect(screen.queryByText(/that came across/)).toBeNull();
     expect(screen.queryByText(/swapped/)).toBeNull();
   });
@@ -280,7 +283,12 @@ describe('the report’s lists of what came in (decision 0095)', () => {
     const boat = { what: 'sailing boat', model: 'White rowing boat' };
     const swaps = [orchid, boat, orchid, { ...orchid, model: 'Fern' }, orchid];
     const { rerender } = render(
-      <AliceReport title="Garden" report={{ gaps: [], counts, swaps }} onClose={() => {}} />,
+      <AliceReport
+        title="Garden"
+        filmKind="linear"
+        report={{ gaps: [], counts, swaps }}
+        onClose={() => {}}
+      />,
     );
     const list = screen.getByRole('region', {
       name: 'Models swapped for StoryStage’s own (5)',
@@ -301,7 +309,7 @@ describe('the report’s lists of what came in (decision 0095)', () => {
     // With gaps as well, there's no "everything else" to say.
     const gap = { kind: 'model' as const, what: 'the gnome', where: 'Scene', why: 'Not here yet.' };
     const both = { gaps: [gap], counts: { ...counts, model: 1 }, swaps };
-    rerender(<AliceReport title="Garden" report={both} onClose={() => {}} />);
+    rerender(<AliceReport title="Garden" filmKind="linear" report={both} onClose={() => {}} />);
     expect(screen.queryByText(/^Everything/)).toBeNull();
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Models (1)',

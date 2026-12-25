@@ -77,22 +77,25 @@ afterEach(() => {
 });
 
 describe('story starters in New film (WP16e, decision 0081)', () => {
-  it('offers a blank film, then each starter with its title, ages and what it’s about', async () => {
+  it('offers two blank films, then each starter with its title, ages and what it’s about', async () => {
     serve({ 'starters.json': [OWL, SPLASH] });
     await pupilWithAFilm();
     await chooseNewFilm();
     const dialog = await screen.findByRole('dialog', { name: 'New film' });
     const cards = within(dialog).getAllByRole('row');
     expect(cards.map((c) => c.textContent)).toEqual([
-      expect.stringContaining('A blank film'),
+      expect.stringContaining('A blank linear film'),
+      expect.stringContaining('A blank interactive film'),
       expect.stringContaining('The Owl and the Key'),
       expect.stringContaining('Splashdown'),
     ]);
-    expect(cards[1]!.textContent).toContain('Ages 6 to 8');
-    expect(cards[1]!.textContent).toContain(OWL.logline);
-    expect(cards[2]!.textContent).toContain('Ages 9 to 13');
+    expect(cards[0]!.textContent).toContain('People watch it straight through.');
+    expect(cards[1]!.textContent).toContain('choose-your-path story or a click-and-find mystery');
+    expect(cards[2]!.textContent).toContain('Ages 6 to 8');
+    expect(cards[2]!.textContent).toContain(OWL.logline);
+    expect(cards[3]!.textContent).toContain('Ages 9 to 13');
     // The picture is the card's own, beside its title, so it says nothing more.
-    const picture = cards[1]!.querySelector('img');
+    const picture = cards[2]!.querySelector('img');
     expect(picture?.getAttribute('src')).toMatch(/\/starters\/owl-and-the-key\.webp$/);
     expect(picture?.getAttribute('alt')).toBe('');
   });
@@ -110,14 +113,32 @@ describe('story starters in New film (WP16e, decision 0081)', () => {
     expect(films.map((f) => f.name)).toContain('The Owl and the Key');
   });
 
-  it('opens a blank film from the dialog', async () => {
+  it('says in words which starters are interactive, on the card and in its name', async () => {
+    serve({ 'starters.json': [{ ...OWL, filmKind: 'interactive' }, SPLASH] });
+    await pupilWithAFilm();
+    await chooseNewFilm();
+    const dialog = await screen.findByRole('dialog', { name: 'New film' });
+    const owl = within(dialog).getByRole('row', { name: 'The Owl and the Key, Interactive' });
+    expect(within(owl).getByText('Interactive')).toBeTruthy();
+    const splash = within(dialog).getByRole('row', { name: 'Splashdown' });
+    expect(splash.textContent).not.toMatch(/interactive|linear/i);
+  });
+
+  it.each([
+    ['A blank linear film', 'Linear'],
+    ['A blank interactive film', 'Interactive'],
+  ])('%s starts an empty film of that kind', async (card, kind) => {
     serve({ 'starters.json': [OWL] });
     await pupilWithAFilm();
     await chooseNewFilm();
     const dialog = await screen.findByRole('dialog', { name: 'New film' });
-    await userEvent.click(within(dialog).getByRole('row', { name: /A blank film/ }));
+    await userEvent.click(within(dialog).getByRole('row', { name: card }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New film' })).toBeNull());
     expect(screen.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeTruthy();
+    const kinds = screen.getByRole('radiogroup', { name: 'Kind of production' });
+    expect(within(kinds).getByRole('radio', { name: kind })).toHaveProperty('checked', true);
+    // It starts that way, so there's nothing to undo.
+    expect(screen.getByRole('button', { name: /^Undo/ })).toHaveProperty('disabled', true);
   });
 
   it('says so when a starter can’t be opened, and opens nothing', async () => {

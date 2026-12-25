@@ -10,11 +10,14 @@ import {
 } from '@storystage/host';
 import {
   ProductionSaver,
+  isInteractive,
   mixOf,
   openFromFolder,
   openFromPicker,
   openProduction,
   saveCopy,
+  withFilmKind,
+  type FilmKind,
   type OpenedProduction,
   type Production,
   type ProductionFiles,
@@ -187,6 +190,7 @@ type AliceStep =
   | {
       readonly kind: 'report';
       readonly title: string;
+      readonly filmKind: FilmKind;
       readonly report: ImportReport;
       readonly models: readonly string[];
       readonly sounds: readonly string[];
@@ -454,8 +458,14 @@ export function App({
     setPhase({ kind: 'studio' });
   };
 
-  const newFilm = (into: PupilFolder) =>
-    begin(newProduction(), new ProductionSaver(into, { key: null }), NO_FILES, null, null);
+  const newFilm = (into: PupilFolder, kind: FilmKind = 'linear') =>
+    begin(
+      withFilmKind(newProduction(), kind),
+      new ProductionSaver(into, { key: null }),
+      NO_FILES,
+      null,
+      null,
+    );
 
   /** A film read from a folder, a backup or the picker: into the studio, or why it can't be. */
   const opened = async (
@@ -675,6 +685,7 @@ export function App({
     setAliceStep({
       kind: 'report',
       title: production.manifest.title,
+      filmKind: isInteractive(production) ? 'interactive' : 'linear',
       report,
       models,
       sounds: soundsOf(production, files.sounds ?? new Map()).map((sound) => sound.name),
@@ -687,9 +698,9 @@ export function App({
         starters={starters}
         opening={choosing.opening}
         problem={choosing.problem}
-        onBlank={() => {
+        onBlank={(kind) => {
           setChoosing(null);
-          newFilm(folder);
+          newFilm(folder, kind);
         }}
         onStarter={(starter) =>
           void openStarter(folder, starter).catch((error: unknown) =>
