@@ -3,6 +3,9 @@
  * for the sounds and models an Alice file brought in, all in one dialog before its film opens. Each
  * is a row that unfolds to the questions a sound's or a model's own import asks, one at a time.
  * "Not sure about the rest" answers every row nobody has answered. Cancel opens nothing.
+ *
+ * **Where the models came from…** in the Film menu is the same list for a film that's open already
+ * (`before`: the answers its models have), with Save in place of Open the film.
  */
 import type { Production } from '@storystage/production';
 import { Button, Dialog, Icon } from '@storystage/ui';
@@ -22,18 +25,26 @@ import { withAnswers, type AliceAsk } from './aliceAsk.ts';
 export function AliceLicences({
   production,
   asks,
+  before,
   onDone,
   onCancel,
 }: {
   readonly production: Production;
   /** What to ask about (`asksOf`): never empty, as a film with nothing to ask opens at once. */
   readonly asks: readonly AliceAsk[];
+  /** The answers so far, in the order of `asks`, for a film that's open already. */
+  readonly before?: readonly LicenceFields[];
   /** The film with every answer in it. */
   readonly onDone: (production: Production) => void;
   readonly onCancel: () => void;
 }) {
-  const [fields, setFields] = useState<readonly LicenceFields[]>(() => asks.map(() => NO_LICENCE));
-  const [open, setOpen] = useState<number | null>(0);
+  const [fields, setFields] = useState<readonly LicenceFields[]>(
+    () => before ?? asks.map(() => NO_LICENCE),
+  );
+  // The first one that needs an answer, else the first.
+  const [open, setOpen] = useState<number | null>(() =>
+    Math.max(0, before?.findIndex((f) => f.choice === 'not-sure') ?? 0),
+  );
   const [missing, setMissing] = useState<{ at: number; problems: readonly string[] } | null>(null);
   const rows = useRef<(HTMLButtonElement | null)[]>([]);
   const list = useRef<HTMLUListElement>(null);
@@ -51,7 +62,7 @@ export function AliceLicences({
     setMissing(null);
   };
   const finish = () => {
-    const made = withAnswers(production, asks, fields);
+    const made = withAnswers(production, asks, fields, before);
     if (made.ok) return onDone(made.production);
     setMissing(made);
     setOpen(made.at);
@@ -64,11 +75,13 @@ export function AliceLicences({
       // Not by a stray click or Escape, which would lose every answer: Cancel does it.
       isDismissable={false}
       onOpenChange={(isOpen) => !isOpen && onCancel()}
-      title={words.plural('alice.ask.title', asks.length)}
+      title={before ? words.t('film.models.title') : words.plural('alice.ask.title', asks.length)}
       icon="edit_note"
       width={680}
     >
-      <p className="al-summary">{words.plural('alice.ask.intro', asks.length)}</p>
+      <p className="al-summary">
+        {before ? words.t('film.models.intro') : words.plural('alice.ask.intro', asks.length)}
+      </p>
       <ul className="al-asks" ref={list}>
         {asks.map((ask, at) => {
           const value = fields[at] ?? NO_LICENCE;
@@ -107,6 +120,7 @@ export function AliceLicences({
                   )}
                   <LicenceStep
                     of={ask.kind}
+                    firstNames={before !== undefined}
                     value={value}
                     onChange={(next) => change(at, next)}
                     {...(ask.maker ? { suggestedMaker: ask.maker } : {})}
@@ -119,7 +133,7 @@ export function AliceLicences({
       </ul>
       <div className="sd-actions">
         <Button variant="primary" icon="check" onPress={finish}>
-          {words.t('alice.ask.open')}
+          {words.t(before ? 'sound.licence.save' : 'alice.ask.open')}
         </Button>
         {left > 0 && (
           <Button

@@ -1,23 +1,28 @@
 /**
  * The Film menu on the production's title (`07-ux.md` section 9.3): New film, My films, Open a
- * copy, Open an Alice world (spec 19), Save a copy and, with a class list, Switch pupil.
+ * copy, Open an Alice world (spec 19), Save a copy, Where the models came from (for a film with
+ * models of its own) and, with a class list, Switch pupil.
  */
 import { Icon, useThemeStyle } from '@storystage/ui';
 import { Button as AriaButton, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { words } from '../strings.ts';
 
-export type FilmAction = 'new' | 'myFilms' | 'openCopy' | 'openAlice' | 'saveCopy' | 'switchPupil';
+export type FilmAction =
+  'new' | 'myFilms' | 'openCopy' | 'openAlice' | 'saveCopy' | 'whereModels' | 'switchPupil';
 
 export function FilmMenu({
   title,
   pupilName,
   canSwitch,
+  ownModels = false,
   onAction,
 }: {
   title: string;
   /** The open folder's pupil; `null` for the device's own folder. */
   pupilName: string | null;
   canSwitch: boolean;
+  /** The film has models of its own, whose licences can be changed. */
+  ownModels?: boolean;
   onAction: (action: FilmAction) => void;
 }) {
   const themeStyle = useThemeStyle();
@@ -27,6 +32,7 @@ export function FilmMenu({
     { id: 'openCopy', label: words.t('film.openCopy') },
     { id: 'openAlice', label: words.t('film.openAlice') },
     { id: 'saveCopy', label: words.t('film.saveCopy') },
+    ...(ownModels ? [{ id: 'whereModels' as const, label: words.t('film.models') }] : []),
     ...(canSwitch ? [{ id: 'switchPupil' as const, label: words.t('film.switchPupil') }] : []),
   ];
   return (

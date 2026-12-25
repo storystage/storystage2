@@ -267,6 +267,52 @@ describe('renderIndex', () => {
   });
 });
 
+describe('Alice 3’s gallery models (decision 0096)', () => {
+  const pixie = item({
+    id: 'alice/Biped/pixie-blue',
+    displayName: 'Knight pixie',
+    joints: ['hips', 'head'],
+    alice: { key: 'Biped/Pixie', variant: 'BLUE' },
+  });
+  const green = item({
+    ...pixie,
+    id: 'alice/Biped/pixie-green',
+    displayName: 'Knight pixie, green',
+    alice: { key: 'Biped/Pixie', variant: 'GREEN' },
+  });
+  const withAlice = manifest(...shipped.items, pixie, green);
+  const data = catalogueData(withAlice);
+
+  it('are left out of the index, which says how to find them', () => {
+    const index = renderIndex(data);
+    expect(index).not.toContain('alice/');
+    expect(index).toMatch(/^Every model shipped in Backstage but Alice 3's own, .*\n.*find_models/);
+    // Backstage without them has the index it always had.
+    expect(renderIndex(catalogueData(shipped))).not.toMatch(/Alice/);
+    const models = (text: string) => text.slice(text.indexOf('\nCast\n'));
+    expect(models(index)).toBe(models(renderIndex(catalogueData(shipped))));
+  });
+
+  it('keep their full lines, and joint sets numbered after the index’s', () => {
+    expect(data.items.find((i) => i.id === pixie.id)).toMatchObject({
+      alice: 'Biped/Pixie',
+      joints: 'J3',
+    });
+    expect(catalogueText(withAlice)).toContain('alice/Biped/pixie-blue: Knight pixie');
+  });
+
+  it('are found by a search, after a listed model that matches as well, one look of each', () => {
+    expect(searchCatalogue(data.items, 'knight').map((i) => i.id)).toEqual([
+      'kaykit/Biped/knight',
+      'alice/Biped/pixie-blue',
+    ]);
+    // The look the words ask for.
+    expect(searchCatalogue(data.items, 'green pixie').map((i) => i.id)).toEqual([
+      'alice/Biped/pixie-green',
+    ]);
+  });
+});
+
 describe('jointsFor', () => {
   const data = catalogueData(withGround);
 

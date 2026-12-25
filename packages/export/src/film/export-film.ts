@@ -201,7 +201,7 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
       ? null
       : titleCard(
           production,
-          options.byline ?? bylineFor(production.manifest.credits?.names ?? []),
+          options.byline ?? bylineFor(production.manifest.ownCredits?.above[0]?.names ?? []),
         );
   const captions = captionsFor(timeline.lines, production.script, { offset: title?.duration ?? 0 });
   const size = RESOLUTIONS[options.resolution ?? '720p'];

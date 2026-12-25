@@ -161,15 +161,29 @@ export const SIMS_PEOPLE: readonly (readonly [Age, Sex, Tone, string, readonly s
   ['Elder', 'MALE', 'darker', 'older man', ['p27']], // Winston
 ];
 
-/** Anyone in one of these outfits, whoever they are: how Alice's outfit's name ends, and who. */
-export const SIMS_DRESSED: readonly (readonly [string, string, readonly string[]])[] = [
-  ['Astronaut', 'astronaut', ['poly-google/Biped/astronaut', 'osa/Biped/astronaut']],
-  ['Pirate', 'pirate', ['osa/Biped/rose']],
+/**
+ * People in costume: how Alice's outfit's name ends, who wears it ('' is a grown-up), their sex
+ * and tone ('' is any), what they are, and Backstage's. A child is never a grown-up in the same
+ * costume (the owner, 24 Dec 2026: the same age, sex and race, in costume), so until Backstage has
+ * one, that's a child from `SIMS_PEOPLE` in everyday clothes. Alice's only costume here for a
+ * child is the pirate's; its astronauts are all grown up.
+ */
+export const SIMS_DRESSED: readonly (readonly [
+  string,
+  Age | '',
+  Sex | '',
+  Tone | '',
+  string,
+  readonly string[],
+])[] = [
+  ['Astronaut', '', '', '', 'astronaut', ['poly-google/Biped/astronaut', 'osa/Biped/astronaut']],
+  ['Pirate', '', 'FEMALE', '', 'pirate', ['osa/Biped/rose']],
+  ['Pirate', '', 'MALE', '', 'pirate', ['osa/Biped/rose']],
 ];
 
 /** Every Backstage model the table names. */
 export const SWAP_MODELS: ReadonlySet<string> = new Set([
   ...SIMS_THINGS.flatMap(([, , , model]) => model ?? []),
   ...SIMS_PEOPLE.flatMap(([, , , , people]) => people.map((p) => PEOPLE + p)),
-  ...SIMS_DRESSED.flatMap(([, , models]) => models),
+  ...SIMS_DRESSED.flatMap(([, , , , , models]) => models),
 ]);

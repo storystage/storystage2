@@ -403,7 +403,23 @@ export const FORMAT_MIGRATIONS: FormatMigrations = {
   // 1.15.0 marks Story API 0.17.0's blocks, the camera looks, so an older build opens the film to
   // look at (spec 21 section 8). Nothing in the set-up is new.
   '1.14.0': { to: '1.15.0', manifest: (m) => m },
+  // 1.16.0 lets learners head their own credits, above and below StoryStage's (WP11.8,
+  // `manifest.ownCredits`). The names kept before, in `credits`, go under "Story and code", as the
+  // film has shown them.
+  '1.15.0': { to: '1.16.0', manifest: namesUnderAHeading },
 };
+
+/** 1.15.0 to 1.16.0: `credits.names` becomes the first heading of `ownCredits`. */
+function namesUnderAHeading<M extends object>(m: M): M {
+  if (!('credits' in m)) return m;
+  const { credits, ...rest } = m as M & { credits: unknown };
+  const names = (credits as { names?: unknown } | null)?.names;
+  // Names that aren't a list were refused before, and still are.
+  if (names !== undefined && !Array.isArray(names)) return m;
+  if (!names?.length) return rest as unknown as M;
+  const above = [{ heading: 'Story and code', names }];
+  return { ...rest, ownCredits: { above, below: [] } } as unknown as M;
+}
 
 /** 1.10.0 to 1.11.0: each imported clip gains the licence "not sure", and its credit. */
 function soundsNotSure<M extends object>(m: M): M {

@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { indexProgram, type NodeId } from '@storystage/ast';
+import type { BackstageItem } from '@storystage/backstage';
 import {
   ProductionSession,
   exampleProduction,
   frameId,
   sceneId,
+  type FilmOwnCredits,
   type FrameId,
+  type Production,
 } from '@storystage/production';
 import { checkProgram } from '@storystage/story-api/program-check';
 import type { PrompterLevel } from './levels.ts';
@@ -80,6 +83,8 @@ interface Options {
   /** Replaces a whole request's reply with one transport event. */
   readonly fail?: PrompterEvent;
   readonly checkResult?: (frame: FrameId) => Json | null;
+  /** The production to start from: `exampleProduction()` unless given. */
+  readonly production?: Production;
 }
 
 function setUp(replies: PrompterEvent[][], options: Options = {}) {
@@ -92,7 +97,7 @@ function setUp(replies: PrompterEvent[][], options: Options = {}) {
     status: async () => options.status ?? { available: true },
     send: (r, s) => scripted.send(r, s),
   };
-  const production = new ProductionSession<string>(exampleProduction(), {
+  const production = new ProductionSession<string>(options.production ?? exampleProduction(), {
     check: (p) => checkProgram(p),
   });
   let level: PrompterLevel = options.level ?? 'full';
@@ -239,6 +244,68 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     const turn = JSON.stringify(transport.sent[0]!.body.messages);
     expect(turn).toContain('<production_data>');
     expect(turn).toContain('<storyboard_data>');
+  });
+
+  it("never sends the film's credits or a model's maker, in any mode (spec 04, section 2.6; S2's 11.8, D's privacy notice)", async () => {
+    // Learners type real names into a film's credits (the Screening room, 11.8), saved in the
+    // manifest's ownCredits (format 1.16.0; an older film's `credits.names` move there when it
+    // opens), and an imported model's credit can name a pupil who made it (an Alice Player file
+    // names each model's maker). The Prompter sends only the running order and, of each imported
+    // model, its id, name, section, class, description and joints.
+    const example = exampleProduction();
+    const maker = 'Ottoline Pembertwist';
+    const robot = {
+      id: 'class/Biped/robot',
+      section: 'cast',
+      class: 'Biped',
+      displayName: 'Robot',
+      themes: [],
+      files: { model: 'robot.glb', thumbnail: 'robot.webp' },
+      licence: 'own-work',
+      credit: `Robot by ${maker} (own work)`,
+      source: { url: 'https://example.org/ottoline-pembertwist/robot' },
+    } as unknown as BackstageItem; // only the fields the Prompter could read
+    const credits: FilmOwnCredits = {
+      above: [{ heading: 'Directed by', names: ['Zebedee Quillfeather'] }],
+      below: [{ heading: 'Voices', names: ['Marigold Thistlewood', 'Ptolemy Fairweather'] }],
+    };
+    // Before 1.16.0 (not in the type, and moved when a file opens): kept in case one slips by.
+    const older = { credits: { names: ['Peregrine Ashcombe'] } };
+    const production: Production = {
+      ...example,
+      manifest: {
+        ...example.manifest,
+        ...older,
+        ownCredits: credits,
+        models: [{ folder: 'robot', item: robot }],
+      },
+    };
+    const { panel, transport } = setUp(
+      [say('Yes.'), say('What happens next?'), say('A scene is a part of a film.')],
+      { production },
+    );
+    await panel.refresh();
+    panel.setMode('showMeHow');
+    await panel.ask('Who made this film?');
+    panel.setMode('storyCoach');
+    await panel.ask('Who is in the credits?');
+    panel.setMode('explain');
+    await panel.ask('What is a scene?');
+    expect(transport.sent.map((r) => r.body.model)).toEqual([
+      'claude-opus-5-5',
+      'claude-opus-5-5',
+      'claude-haiku-5-5',
+    ]);
+    const sent = JSON.stringify(transport.sent.map((r) => r.body));
+    for (const name of [...credits.above, ...credits.below].flatMap((c) => c.names))
+      expect(sent).not.toContain(name);
+    expect(sent).not.toContain('Directed by');
+    expect(sent).not.toContain('Ashcombe');
+    expect(sent).not.toContain('Pembertwist');
+    expect(sent).not.toContain('example.org');
+    // The production itself went, the imported robot with it: only the names were left out.
+    expect(sent).toContain('<production_data>');
+    expect(sent).toContain('class/Biped/robot');
   });
 
   it("sends Backstage's lines for the request where models are placed, and none to the coach (2.7)", async () => {

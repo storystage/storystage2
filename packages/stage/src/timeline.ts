@@ -522,11 +522,13 @@ export class Timeline {
     let next: SceneSetup;
     if (i >= 0) {
       const o = setup.objects[i]!;
+      const { paint: painted, ...unpainted } = o;
+      const now = paint === undefined ? painted : paint;
       const changed: SceneObjectSetup = {
-        ...o,
+        ...unpainted,
         ...(transform ? { transform } : {}),
         ...(opacity !== undefined ? { opacity } : {}),
-        ...(paint !== undefined ? { paint } : {}),
+        ...(now != null ? { paint: now } : {}),
         ...(joints ? { joints } : {}),
         ...(light ? { light: { ...o.light, ...light } } : {}),
       };
