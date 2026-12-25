@@ -340,6 +340,28 @@ describe('the runtime’s messages', () => {
     expect(said(stage)).toEqual(['waiting', 'ouch']);
   });
 
+  it('paused, passes on no click or key, but a key let go', async () => {
+    const sent: string[] = [];
+    const port = runtime((m) => {
+      if (m.type === 'event') sent.push(m.event.kind);
+    });
+    await play(withSceneOne([say('waiting')], [listener('clickOnScreen', [])]), {
+      mode: 'rehearse',
+      seconds: 1,
+      port,
+      at: (t, playback, stage) => {
+        if (t !== micros(0.5)) return;
+        for (const paused of [true, false]) {
+          playback.paused = paused;
+          stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: t });
+          stage.emit({ kind: 'key', key: 'a', at: t });
+          stage.emit({ kind: 'keyRelease', key: 'a', at: t });
+        }
+      },
+    });
+    expect(sent).toEqual(['keyRelease', 'click', 'key', 'keyRelease']);
+  });
+
   it('in a linear film, a click does nothing, and the scene ends by itself (0097)', async () => {
     const click = listener('clickOnScreen', [say('ouch')]);
     const film = withFilmKind(withSceneOne([say('waiting')], [click]), 'linear');

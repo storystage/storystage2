@@ -217,6 +217,7 @@ export class Rehearsal {
     this.busy = true;
     // Running ahead without drawing speaks nothing either: the run pauses at the block.
     this.quiet = true;
+    playback.paused = true;
     try {
       const { at, reached } = await fastForward(playback, 0, { node });
       if (run !== this.run) return;
@@ -237,6 +238,7 @@ export class Rehearsal {
     if (this.current.status !== 'playing') return;
     this.options.speaker?.stop();
     this.clock.pause();
+    if (this.playback) this.playback.paused = true;
     this.sounds?.pause();
     this.set({ status: 'paused' });
   }
@@ -246,6 +248,7 @@ export class Rehearsal {
     // Safari may have suspended the audio since (a call, Siri): Play is the next press.
     this.options.wake?.();
     this.clock.play();
+    if (this.playback) this.playback.paused = false;
     this.playSounds();
     this.set({ status: 'playing', notReached: false });
   }

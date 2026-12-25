@@ -304,6 +304,49 @@ describe('ScreeningTab', () => {
     expect(workers().ended).toBe(workers().started);
   });
 
+  it('says nothing of a first still that fails because the tab closed or the film changed (S6)', async () => {
+    const told = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const failed = 'Something went wrong getting the film ready.';
+    try {
+      for (const then of ['leave', 'edit', 'stay'] as const) {
+        told.mockClear();
+        /** Fails each still being taken, as the graphics card does once the player has gone. */
+        const fail: ((e: Error) => void)[] = [];
+        const stage: StageMaker = async (_canvas, { hidden }) => {
+          const fake = new FakeStage();
+          if (!hidden)
+            fake.picture = () =>
+              new Promise((_, reject) => {
+                fail.push(reject);
+              });
+          return fake as Stage;
+        };
+        const { view, studio, setShown } = harness({
+          stage,
+          production: withFilmKind(exampleProduction(), 'interactive'),
+        });
+        await waitFor(() => expect(fail).toHaveLength(1), { timeout: 10_000 });
+        if (then === 'leave') setShown(false);
+        if (then === 'edit') {
+          const p = studio().production;
+          act(() => studio().commit('Edit', { ...p, scenes: p.scenes.map((s) => ({ ...s })) }));
+        }
+        await act(async () => {
+          fail[0]!(new RangeError('Invalid typed array length: 2359296'));
+          await new Promise((r) => setTimeout(r, 0));
+        });
+        const measuring = told.mock.calls.filter((c) => String(c[0]).includes('could not measure'));
+        expect(measuring.length, then).toBe(then === 'stay' ? 1 : 0);
+        expect(screen.queryAllByText(failed, { exact: false }).length > 0, then).toBe(
+          then === 'stay',
+        );
+        view.unmount();
+      }
+    } finally {
+      told.mockRestore();
+    }
+  });
+
   it('pauses and stops drawing while Learn or Settings is over it, and draws again after', async () => {
     const drawing: string[] = [];
     const { setActive } = harness({

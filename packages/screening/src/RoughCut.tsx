@@ -3,6 +3,7 @@ import type { CaptionText } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
 import {
   moveScene,
+  viewerActs,
   type FrameId,
   type Production,
   type SceneId,
@@ -211,7 +212,7 @@ export function RoughCut(props: RoughCutProps) {
 
           {/* Always there, so a screen reader hears it when it's filled. */}
           <div role="status">
-            {props.waiting && <NeutralNote>{words.t('roughCut.waiting')}</NeutralNote>}
+            {props.waiting && scene && <NeutralNote>{words.t(waitingFor(p, scene))}</NeutralNote>}
           </div>
 
           {timeline.end.kind === 'cap' && <NeutralNote>{words.t('roughCut.cap')}</NeutralNote>}
@@ -301,6 +302,14 @@ export function RoughCut(props: RoughCutProps) {
       )}
     </section>
   );
+}
+
+/** The note for a scene that's waiting, by what it listens for (D's words, 25 Dec 2026). */
+function waitingFor(p: Production, scene: SceneId) {
+  const { clicks, keys, clickFirst } = viewerActs(p.program, p, scene);
+  if (!keys) return 'roughCut.waiting.clicks';
+  if (clicks) return clickFirst ? 'roughCut.waiting.bothClickFirst' : 'roughCut.waiting.both';
+  return clickFirst ? 'roughCut.waiting.keysClickFirst' : 'roughCut.waiting.keys';
 }
 
 /** "red fox", "fox and penguin", "fox, owl and penguin". */

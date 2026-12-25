@@ -142,6 +142,12 @@ interface Waiting {
 }
 
 export class Playback {
+  /**
+   * The host has paused play, so a click or a key does nothing: nothing would show until Play, when
+   * it would all happen at once (S6's find, 25 Dec 2026). A key let go still counts, or one held as
+   * play paused would stay down.
+   */
+  paused = false;
   private readonly options: PlaybackOptions;
   private readonly player: ProductionPlayer;
   private readonly lookahead: Micros;
@@ -230,6 +236,7 @@ export class Playback {
   /** A click or a key, for the runtime's listeners. The stage's own events come here too. */
   event(event: StageEvent): void {
     if (this.over || this.awaitingLoaded || this.scene === null) return;
+    if (this.paused && (event.kind === 'click' || event.kind === 'key')) return;
     this.options.port.post({ type: 'event', event });
     if (event.kind === 'click' || event.kind === 'key' || event.kind === 'keyRelease')
       this.emit({ kind: 'viewer', scene: this.scene, at: this.sceneStart + event.at });

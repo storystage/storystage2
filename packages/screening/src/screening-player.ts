@@ -248,12 +248,14 @@ export class ScreeningPlayer {
     await sounds.ready;
     if (this.disposed || this.state.timeline !== timeline) return;
     this.clock.play();
+    if (this.playback) this.playback.paused = false;
     this.set({ playing: true });
     this.sound();
   }
 
   pause(): void {
     this.clock.pause();
+    if (this.playback) this.playback.paused = true;
     this.sounds?.made?.pause();
     this.sounds?.speech?.stop();
     this.set({ playing: false });
@@ -291,6 +293,7 @@ export class ScreeningPlayer {
         ...(waits ? { trace: true } : {}),
         ...(this.options.shelf ? { shelf: this.options.shelf } : {}),
       });
+      playback.paused = !this.state.playing;
       playback.on((e) => this.heard(e));
       this.playback = playback;
       this.offset = segment.start;

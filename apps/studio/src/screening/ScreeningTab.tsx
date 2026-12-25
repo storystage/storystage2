@@ -62,6 +62,7 @@ import { useFilmCredits } from './useFilmCredits.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
+import { useViewerKeys } from '../viewerKeys.ts';
 
 /** Every run of a film plays the same way (WP6.5). */
 const SEED = 1;
@@ -304,10 +305,15 @@ export function ScreeningTab(props: ScreeningTabProps) {
         // The first frame shows at once, not a black picture until Play; Compare starts on it.
         return next.seek(0).then(async () => {
           const first = framesInOrder(playable)[0];
-          if (first) setStill(await stillFor(next, playable, first.id));
+          if (!first) return;
+          const drawn = await stillFor(next, playable, first.id);
+          if (!stop.signal.aborted) setStill(drawn);
         });
       })
       .catch((e: unknown) => {
+        // The learner left, or changed the film, part-way: a still being read back then fails, and
+        // nothing is wrong (S6's find).
+        if (stop.signal.aborted) return;
         console.error('The Screening tab could not measure the film.', e);
         setProblem(words.t('screening.notReady'));
       });
@@ -340,6 +346,13 @@ export function ScreeningTab(props: ScreeningTabProps) {
   }, [active, stage, slot]);
 
   const state = useSyncExternalStore(slot.subscribe, slot.state);
+
+  useViewerKeys({
+    host: canvasRef,
+    production,
+    scene: state.showing?.scene ?? null,
+    playing: state.playing,
+  });
 
   // Compare (11.2): the frame chosen with its arrows, or else the frame playing now.
   const drawFrame = useMemo(() => frameDrawer(production), [production]);
