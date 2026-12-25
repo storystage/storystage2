@@ -639,12 +639,6 @@ export function buildProgram(
           : `In Alice: ${what}. StoryStage doesn’t know this Alice block.`,
       };
     }
-    if (!isBuilt(entry))
-      gap({
-        kind: 'block',
-        what,
-        why: 'Questions to the audience don’t work in StoryStage yet. The block is kept, but the film stops when it gets there, so take it out or put something else in its place.',
-      });
     const args: Record<string, Expression> = {};
     required.forEach((a, i) => {
       const param = nodeProp(a, 'parameter');
@@ -682,6 +676,12 @@ export function buildProgram(
           why: 'StoryStage’s block doesn’t take this detail, so it was left out.',
         });
     }
+    if (!isBuilt(entry))
+      gap({
+        kind: 'block',
+        what,
+        why: 'Questions to the audience don’t work in StoryStage yet. The block is kept, but the film stops when it gets there, so take it out or put something else in its place.',
+      });
     return {
       id: mint(),
       kind: 'call',
