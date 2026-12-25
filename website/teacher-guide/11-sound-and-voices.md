@@ -19,6 +19,8 @@ The **speak line** block has a character say a line from the script out loud, wi
 - **The accent** for speak lines is **British English** by default, or **American English**, in the same place.
 - The voices are part of StoryStage, so a film sounds the same on every device and in its exported MP4.
 
+**In the browser version, download the voices before the lesson.** The apps already have them. In a browser, characters stay silent, with their captions, until someone presses **Download the voices** under the scene, in the Screening room or in **Settings › Voices**. It's about 121 MB, once on each device, so a whole class doing it together may be slow. Nothing is sent anywhere.
+
 Captions always show, even when a voice can't play on a device.
 
 ## Music and sound effects
