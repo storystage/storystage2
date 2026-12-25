@@ -5,10 +5,11 @@
 import type { BackstageItem } from '@storystage/backstage';
 import { Dialog, TextField } from '@storystage/ui';
 import { useId, useState } from 'react';
-import { GridLayout, GridList, GridListItem, Size, Virtualizer } from 'react-aria-components';
+import { GridList, GridListItem, Size, Virtualizer } from 'react-aria-components';
 import { words } from '../strings.ts';
 import { BackstageThumb } from './BackstageThumb.tsx';
 import type { BackstageCard } from './looks.ts';
+import { NearLayout } from './nearLayout.ts';
 
 const PICTURES = { minItemSize: new Size(130, 150), minSpace: new Size(8, 8) };
 /** Up to this many are all drawn, so nothing is missed; with more, there's a box to find one. */
@@ -92,7 +93,7 @@ export function LooksDialog({ card, thumbnail, addLabel, onUse, onClose }: Looks
         </p>
       )}
       {many ? (
-        <Virtualizer layout={GridLayout} layoutOptions={PICTURES} shouldObserveItemSize>
+        <Virtualizer layout={NearLayout} layoutOptions={PICTURES} shouldObserveItemSize>
           {pictures}
         </Virtualizer>
       ) : (

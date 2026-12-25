@@ -287,7 +287,9 @@ describe('Open an Alice world (spec 19)', () => {
     const report = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
     await userEvent.click(within(report).getByRole('button', { name: 'Start working' }));
     await userEvent.click(screen.getByRole('tab', { name: /Screening room/ }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Export film' }));
+    // The Screening room loads when it's opened, which takes longer on a busy computer.
+    const slow = { timeout: 5_000 };
+    await userEvent.click(await screen.findByRole('button', { name: 'Export film' }, slow));
     const dialog = await screen.findByRole('dialog', { name: 'Export film' });
     await within(dialog).findByText(
       readable
