@@ -1,6 +1,6 @@
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
-import { Quaternion } from '@babylonjs/core/Maths/math.vector.js';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic.js';
 import {
@@ -12,7 +12,8 @@ import {
   type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { axisTurns, v } from '../math.ts';
+import { add, axisTurns, rotate, v } from '../math.ts';
+import { Body } from '../humanoid/body.ts';
 import { HUMAN_BONES, type HumanPose } from '../humanoid/pose.ts';
 import { headlessEngine } from './headless.ts';
 import { HumanoidRig } from './humanoid-rig.ts';
@@ -21,12 +22,21 @@ import { tinyHumanUrl } from './tiny-model.ts';
 
 registerBuiltInLoaders();
 
-async function human(twisted = false, arms: 'T' | 'A' = 'T', eyes = false) {
+async function human(
+  twisted = false,
+  arms: 'T' | 'A' = 'T',
+  eyes = false,
+  rooted?: 'joint' | 'plain',
+) {
   const scene = new Scene(headlessEngine());
   scene.useRightHandedSystem = true;
-  const container = await LoadAssetContainerAsync(tinyHumanUrl({ twisted, arms, eyes }), scene, {
-    pluginExtension: '.glb',
-  });
+  const container = await LoadAssetContainerAsync(
+    tinyHumanUrl({ twisted, arms, eyes, ...(rooted ? { rooted } : {}) }),
+    scene,
+    {
+      pluginExtension: '.glb',
+    },
+  );
   container.addAllToScene();
   const root = new TransformNode('it', scene);
   root.rotationQuaternion = Quaternion.Identity();
@@ -43,7 +53,21 @@ async function human(twisted = false, arms: 'T' | 'A' = 'T', eyes = false) {
     const { x, y, z } = joints.get(jointName(joint))!.getAbsolutePosition();
     return { x, y, z };
   };
-  return { rig, at, root };
+  const skirt = scene.getTransformNodeByName('skirt');
+  /** Where the skinned picture's first corner is drawn, and where its bone (the spine) takes it. */
+  const corner = () => {
+    const mesh = scene.meshes.find((m) => m.skeleton)!;
+    const first = Vector3.FromArray(mesh.getVerticesData('position')!);
+    mesh.computeWorldMatrix(true);
+    mesh.skeleton!.prepare(true);
+    const drawn = Vector3.FromArray(mesh.getPositionData(true)!);
+    const spine = joints.get(jointName('spine'))!.computeWorldMatrix(true);
+    return {
+      drawn: Vector3.TransformCoordinates(drawn, mesh.getWorldMatrix()),
+      held: Vector3.TransformCoordinates(first, spine),
+    };
+  };
+  return { rig, at, root, skirt, corner };
 }
 
 const pose = (turns: Record<string, Quat>, hips: Vec3 = v(0, 0, 0)): HumanPose => ({
@@ -109,6 +133,42 @@ describe('a humanoid rig', () => {
     close(at('hips'), v(0, 1, 0));
     close(at('leftHand'), v(0.75, 1.45, 0));
   });
+
+  for (const [rooted, twisted] of [
+    ['joint', false],
+    ['joint', true],
+    ['plain', true],
+  ] as const)
+    it(`carries a spine that's beside the hips, as Alice 3's is (${rooted} root${twisted ? ', odd axes' : ''})`, async () => {
+      const { rig, at, skirt, corner } = await human(twisted, 'T', false, rooted);
+      const usual = await human(twisted);
+      const joints = rig.joints();
+      const rest = new Map(joints.map((j) => [j, at(j)]));
+      const moved = pose(
+        {
+          hips: axisTurns(v(0, 0, 1), 0.2),
+          spine: axisTurns(v(1, 0, 0), 0.1),
+          leftUpperArm: axisTurns(v(0, 0, 1), -0.2),
+        },
+        v(0.8, -0.5, 0.25),
+      );
+      rig.apply(moved);
+      usual.rig.apply(moved);
+      // Every joint is where it is with the spine under the hips, and where the stage works it out.
+      const places = Body.of(rest)!.places(moved);
+      for (const j of joints) {
+        close(at(j), usual.at(j));
+        close(at(j), places.get(j)!);
+      }
+      // What hangs there without being a humanoid bone goes with the hips too, and turns with them.
+      const below = rotate(axisTurns(v(0, 0, 1), 0.2), v(0, -0.2, 0));
+      close(skirt!.getAbsolutePosition(), add(places.get(jointName('hips'))!, below));
+      // The skinned mesh goes with its bones, moved once.
+      close(corner().drawn, corner().held);
+      rig.rest();
+      for (const j of joints) close(at(j), rest.get(j)!);
+      close(skirt!.getAbsolutePosition(), v(0, 0.8, 0));
+    });
 
   it('turns a VRM 0.x avatar, which faces -Z, to face +Z like everything else', async () => {
     const scene = new Scene(headlessEngine());
