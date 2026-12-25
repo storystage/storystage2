@@ -166,9 +166,9 @@ const top = (page: Page) =>
     .locator('[data-statement][aria-level="1"]')
     .evaluateAll((rows) => rows.map((e) => e.getAttribute('data-key')));
 
-/** Drags `say` by its grip to a point, then lets go. */
-async function dragSay(page: Page, x: number, y: number) {
-  const grip = (await page.locator('[data-key="saystm"] [data-grip]').boundingBox())!;
+/** Drags a statement (`say`, unless told) by its grip to a point, then lets go. */
+async function dragSay(page: Page, x: number, y: number, key = 'saystm') {
+  const grip = (await page.locator(`[data-key="${key}"] [data-grip]`).first().boundingBox())!;
   await page.mouse.move(grip.x + 6, grip.y + 20);
   await page.mouse.down();
   await page.mouse.move(grip.x + 60, grip.y + 60, { steps: 5 });
@@ -188,6 +188,60 @@ test('a statement dragged down its own list lands where the line showed', async 
   const note = (await page.locator('[data-key="notest"]').boundingBox())!;
   await dragSay(page, note.x + 200, note.y + note.height - 4);
   expect(await top(page)).toEqual(['togeth', 'countt', 'ifstmt', 'notest', 'saystm']);
+});
+
+/** A row's box, or its list item's (a control box, with the rows inside it). */
+const boxOfRow = async (page: Page, key: string, whole = false) => {
+  const row = page.locator(`[data-key="${key}"]`);
+  const b = (await (whole ? row.locator('xpath=ancestor-or-self::li[1]') : row).boundingBox())!;
+  return { left: b.x, top: b.y, bottom: b.y + b.height };
+};
+
+test('a statement let go between rows, or past the last, goes to the nearest place', async ({
+  page,
+}) => {
+  // S5's find, 25 Dec 2026: on the 6 px between two rows there was no place, so it went back.
+  await open(page);
+  const count = await boxOfRow(page, 'countt', true);
+  const branch = await boxOfRow(page, 'ifstmt', true);
+  expect(branch.top - count.bottom).toBeGreaterThan(2);
+  await dragSay(page, branch.left + 200, (count.bottom + branch.top) / 2);
+  expect(await top(page)).toEqual(['togeth', 'countt', 'saystm', 'ifstmt', 'notest']);
+  const note = await boxOfRow(page, 'notest');
+  await dragSay(page, note.left + 200, note.bottom + 6);
+  expect(await top(page)).toEqual(['togeth', 'countt', 'ifstmt', 'notest', 'saystm']);
+  // And on the title, above the first row.
+  const first = await boxOfRow(page, 'togeth', true);
+  await dragSay(page, first.left + 200, first.top - 12, 'countt');
+  expect(await top(page)).toEqual(['countt', 'togeth', 'ifstmt', 'notest', 'saystm']);
+});
+
+test('a statement let go on a box’s own edge goes inside it, at the end', async ({ page }) => {
+  await open(page);
+  const box = await boxOfRow(page, 'togeth', true);
+  await dragSay(page, box.left + 200, box.bottom - 3);
+  expect(await together(page)).toEqual(['movest', 'turnst', 'saystm']);
+});
+
+test('a statement let go on itself, or outside the method’s panel, stays where it is', async ({
+  page,
+}) => {
+  await open(page);
+  const was = await top(page);
+  const grip = (await page.locator('[data-key="saystm"] [data-grip]').boundingBox())!;
+  const panel = (await page.locator('.tl-code').boundingBox())!;
+  for (const [x, y] of [
+    [grip.x + 200, grip.y + 22],
+    [panel.x + 200, panel.y + panel.height + 12],
+  ] as const) {
+    await page.mouse.move(grip.x + 6, grip.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + 60, grip.y + 60, { steps: 5 });
+    await page.mouse.move(x, y, { steps: 10 });
+    await expect(page.locator('.tl-drop-line')).toHaveCount(0);
+    await page.mouse.up();
+    expect(await top(page)).toEqual(was);
+  }
 });
 
 test('a drag let go somewhere nothing can go changes nothing', async ({ page }) => {
@@ -337,39 +391,44 @@ test('dragging a control block onto an empty list puts it there', async ({ page 
   await expect(page.getByRole('treeitem', { name: 'drop statement here, in if' })).toHaveCount(0);
 });
 
-test('dragging a block from the palette puts it where it is let go, after its values', async ({
-  page,
-}) => {
-  await open(page);
-  await chooseObject(page, 'cat');
-  const source = (await page.getByRole('option', { name: 'cat move ??? ???' }).boundingBox())!;
-  const count = (await page.getByRole('treeitem', { name: 'count up to 2' }).boundingBox())!;
-  await page.mouse.move(source.x + 10, source.y + 10);
-  await page.mouse.down();
-  await page.mouse.move(source.x + 60, source.y + 20, { steps: 5 });
-  await page.mouse.move(count.x + 100, count.y + 4, { steps: 10 });
-  await expect(page.locator('.tl-drop-line')).toBeVisible();
-  await page.mouse.up();
-  await expect(
-    page.getByRole('menu', { name: 'direction' }).getByRole('menuitemradio', { name: 'forward' }),
-  ).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(
-    page
-      .getByRole('menu', { name: 'amount' })
-      .getByRole('menuitemradio', { name: '1', exact: true }),
-  ).toBeFocused();
-  await page.keyboard.press('Enter');
-  expect(await last(page)).toBe('Make cat move forward 1');
-  const rows = await page
-    .locator('[data-statement][aria-level="1"]')
-    .evaluateAll((els) =>
-      els.map((e) => e.getAttribute('aria-label') ?? e.textContent?.replace(/\s+/g, ' ').trim()),
+for (const [where, down] of [
+  ['on a row', 4],
+  ['between two rows', -8],
+  ['on a box’s top edge', -2],
+] as const)
+  test(`a block from the palette let go ${where} goes there, after its values`, async ({
+    page,
+  }) => {
+    await open(page);
+    await chooseObject(page, 'cat');
+    const source = (await page.getByRole('option', { name: 'cat move ??? ???' }).boundingBox())!;
+    const count = (await page.getByRole('treeitem', { name: 'count up to 2' }).boundingBox())!;
+    await page.mouse.move(source.x + 10, source.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(source.x + 60, source.y + 20, { steps: 5 });
+    await page.mouse.move(count.x + 100, count.y + down, { steps: 10 });
+    await expect(page.locator('.tl-drop-line')).toBeVisible();
+    await page.mouse.up();
+    await expect(
+      page.getByRole('menu', { name: 'direction' }).getByRole('menuitemradio', { name: 'forward' }),
+    ).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(
+      page
+        .getByRole('menu', { name: 'amount' })
+        .getByRole('menuitemradio', { name: '1', exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press('Enter');
+    expect(await last(page)).toBe('Make cat move forward 1');
+    const rows = await page
+      .locator('[data-statement][aria-level="1"]')
+      .evaluateAll((els) =>
+        els.map((e) => e.getAttribute('aria-label') ?? e.textContent?.replace(/\s+/g, ' ').trim()),
+      );
+    expect(rows.findIndex((r) => r?.startsWith('cat move forward 1'))).toBe(
+      rows.findIndex((r) => r?.startsWith('count up to 2')) - 1,
     );
-  expect(rows.findIndex((r) => r?.startsWith('cat move forward 1'))).toBe(
-    rows.findIndex((r) => r?.startsWith('count up to 2')) - 1,
-  );
-});
+  });
 
 test('adding an event opens it in a tab of its own', async ({ page }) => {
   await open(page);

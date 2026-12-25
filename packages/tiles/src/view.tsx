@@ -726,6 +726,55 @@ export function placeAt(
   return place(parent, slot, upper ? index : index + 1);
 }
 
+/**
+ * The nearest place, when the pointer is in the method's panel but on no row: between two rows,
+ * round a box's inner rows, on the title or under the last row. A tile let go there was lost, with
+ * nothing said (S5's find, 25 Dec 2026). `null` over the tile being moved, which stays where it is,
+ * and outside the panel, where a drag still cancels.
+ */
+export function gapPlaceAt(
+  tree: HTMLElement,
+  x: number,
+  y: number,
+  dragged: NodeId | null,
+): StatementPlace | null {
+  const panel = (tree.closest('.tl-code') ?? tree).getBoundingClientRect();
+  if (x < panel.left || x > panel.right || y < panel.top || y > panel.bottom) return null;
+  let list: Element = tree;
+  for (;;) {
+    const items = [...list.children];
+    const on = items.find((li) => {
+      const box = li.getBoundingClientRect();
+      return y >= box.top && y <= box.bottom;
+    });
+    const groups = on ? [...on.querySelectorAll('.tl-group')].filter((g) => boxOf(g) === on) : [];
+    if (on && dragged && keyed(on)?.dataset['key'] === dragged) return null;
+    // On a box's top edge it goes above the box, as on the upper half of its header.
+    if (on && groups.length > 0 && y > keyed(on)!.getBoundingClientRect().top) {
+      // In a box, but on none of its rows: the nearer of its lists, as an "if" has two.
+      const away = (g: Element) => {
+        const box = g.getBoundingClientRect();
+        return Math.max(box.top - y, y - box.bottom, 0);
+      };
+      list = groups.reduce((a, b) => (away(b) < away(a) ? b : a));
+      continue;
+    }
+    const first = items[0] && keyed(items[0]);
+    if (!first) return null;
+    const above = (li: Element) => {
+      const box = li.getBoundingClientRect();
+      return y > box.top + box.height / 2;
+    };
+    // An empty list's own row is a statement to nothing, so its place is the first.
+    const index = 'statement' in first.dataset ? items.filter(above).length : 0;
+    return place(first.dataset['parent'] as NodeId, first.dataset['slot'] as StatementSlot, index);
+  }
+}
+
+/** The part of a list's item that says its place: itself, or a box's header. */
+const keyed = (li: Element): HTMLElement | null =>
+  li.matches('[data-parent]') ? (li as HTMLElement) : li.querySelector(':scope > [data-parent]');
+
 type Line = { readonly top: number; readonly left: number; readonly width: number };
 
 const sameLine = (a: Line | null, b: Line | null): boolean =>
@@ -906,7 +955,10 @@ export function TilesView(props: ViewProps) {
         handlers.current.onDragStart(start.node);
       }
       setGhost({ x: e.clientX, y: e.clientY, words: start.words });
-      const at = tree.current ? placeAt(tree.current, e.clientX, e.clientY, start.node) : null;
+      const [x, y, code] = [e.clientX, e.clientY, tree.current];
+      const at = code
+        ? (placeAt(code, x, y, start.node) ?? gapPlaceAt(code, x, y, start.node))
+        : null;
       handlers.current.onDragOver(at);
     };
     const end = (drop: boolean) => (e?: Event) => {

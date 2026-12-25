@@ -1727,6 +1727,82 @@ async function lookCheck() {
   return { webgl2, auto, apart: most(all.webgl2!, all.auto!) };
 }
 
+/**
+ * Focus blur in a picture as tall as a 4K export's (26.6), a narrow strip of one: how much the
+ * light of a thin bright bar, out of focus, changes as it moves down a drawn pixel at a time.
+ */
+async function tallBlurCheck(renderer: 'auto' | 'webgl2') {
+  // An unlit ball 200 m in radius, squashed to a bar: a stand-in would bring a label.
+  const url = tinySunUrl(await png(8, 4, () => 'rgb(255, 255, 255)'));
+  const canvas = document.createElement('canvas');
+  canvas.width = 48;
+  canvas.height = 2160;
+  const stage = await createBabylonStage({
+    canvas,
+    renderer,
+    models: { find: () => ({ url, joints: 'prop-only' }) },
+    offscreen: true,
+  });
+  const away = 12;
+  const turns = 0.1;
+  // How many metres one drawn pixel is, that far away: two pixels are drawn for each of the frame's.
+  const pixel = (2 * away * Math.tan(turns * Math.PI)) / (2 * canvas.height);
+  // Two drawn pixels high, its edges between pixels' middles, so it's always two rows.
+  const off = 0.25 * pixel;
+  await stage.load({
+    backdrop: {},
+    shadows: false,
+    objects: [
+      {
+        id: objectId('bar'),
+        model: backstageId('test/Prop/ball'),
+        class: 'Prop',
+        transform: {
+          ...IDENTITY,
+          position: { x: 0, y: off, z: away },
+          scale: { x: 3 / 200, y: (2 * pixel) / 200, z: 0.01 / 200 },
+        },
+      },
+      // What's in focus: near, and out of the picture.
+      {
+        id: objectId('near'),
+        model: { standIn: 'crate' },
+        class: 'Prop',
+        transform: { ...IDENTITY, position: { x: 0, y: 5, z: 2 } },
+      },
+    ],
+    camera: { transform: IDENTITY },
+    markers: [],
+  });
+  const now = { start: micros(0), duration: micros(0), style: 'beginAndEndAbruptly' };
+  stage.schedule([
+    { seq: 1, object: SCENE, kind: 'atmosphere', colour: '#000000', ...now },
+    { seq: 2, object: CAMERA, kind: 'lens', verticalAngle: turns, ...now },
+    { seq: 3, object: CAMERA, kind: 'focus', target: objectId('near'), blur: 0.3, ...now },
+    {
+      ...{ ...now, seq: 4, object: objectId('bar'), kind: 'moveTo', duration: micros(1) },
+      target: { x: 0, y: off - 8 * pixel, z: away },
+    },
+    // Then out of the picture, to see how much of the light isn't its own.
+    {
+      ...{ ...now, seq: 5, object: objectId('bar'), kind: 'moveTo', start: micros(1.5) },
+      target: { x: 50, y: 0, z: away },
+    },
+  ] as unknown as StageCommand[]);
+  const lightAt = async (seconds: number) => {
+    stage.seek(micros(seconds));
+    const { data } = await stage.renderFrame();
+    return data.reduce((sum, x, i) => (i % 4 < 3 ? sum + x : sum), 0);
+  };
+  const without = await lightAt(2);
+  const light: number[] = [];
+  for (let step = 0; step < 8; step++) light.push((await lightAt(step / 8)) - without);
+  const used = stage.renderer;
+  stage.dispose();
+  const mean = light.reduce((a, b) => a + b, 0) / light.length;
+  return { used, mean, changes: (Math.max(...light) - Math.min(...light)) / mean };
+}
+
 async function glowCheck(renderer: 'auto' | 'webgl2') {
   const url = tinySunUrl(await png(8, 4, () => 'rgb(255, 120, 20)'));
   const wall = { id: objectId('wall'), model: { standIn: 'wall', size: { x: 6, y: 6, z: 0.2 } } };
@@ -2487,6 +2563,7 @@ Object.assign(window, {
     characterCost,
     effectCost,
     lookCheck,
+    tallBlurCheck,
     renderersAgree,
     picture,
     humanPicture,

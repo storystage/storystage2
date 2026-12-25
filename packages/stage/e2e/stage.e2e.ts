@@ -495,6 +495,24 @@ test('draws camera looks, each scene with its own, alike in every picture and on
   expect(problems).toEqual([]);
 });
 
+test('keeps small bright things steady in the focus blur of a 4K export (26.6)', async ({
+  page,
+}) => {
+  const problems = await open(page);
+  for (const renderer of ['webgl2', 'auto']) {
+    const r = await call<{ used: string; mean: number; changes: number }>(
+      page,
+      'tallBlurCheck',
+      renderer,
+    );
+    console.log(JSON.stringify(r));
+    expect(r.mean).toBeGreaterThan(0);
+    // At most 0.15; with only four reads it was about 2, as the bar came and went.
+    expect(r.changes).toBeLessThan(0.3);
+  }
+  expect(problems).toEqual([]);
+});
+
 test('measures what particles cost each frame (26.4)', async ({ page }) => {
   await open(page);
   const r = await call<Record<'none' | 'some' | 'full' | 'again', number>>(
