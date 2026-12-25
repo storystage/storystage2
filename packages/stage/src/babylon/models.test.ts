@@ -683,6 +683,21 @@ describe('opacity and paint', () => {
     expect(colour().b).toBeCloseTo(SHOWN_BLUE, 5);
   });
 
+  it('blend from a paint back to their own colours', async () => {
+    const { stage, body } = await loaded();
+    const blue = () => (body(ann).material as StandardMaterial).diffuseColor.b;
+    stage.schedule([
+      cmd(0, 0, { object: ann, kind: 'paint', paint: 'red' }),
+      cmd(1, 1, { object: ann, kind: 'paint', paint: null }),
+    ]);
+    stage.seek(micros(1));
+    expect(blue()).toBeCloseTo(0, 5);
+    stage.seek(micros(1.5));
+    expect(blue()).toBeCloseTo(SHOWN_BLUE / 2, 5);
+    stage.seek(micros(2));
+    expect(blue()).toBeCloseTo(SHOWN_BLUE, 5);
+  });
+
   it("take the set-up's paint off, back to the model's own colours", async () => {
     const { stage, body } = await loaded();
     const colour = () => (body(ann).material as StandardMaterial).diffuseColor;

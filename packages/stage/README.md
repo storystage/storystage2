@@ -217,6 +217,7 @@ Measured on the owner's PC, 9 Nov 2026 (Edge, 640 × 360), in milliseconds a fra
 - **Two-sided surfaces** (glTF's `doubleSided`). The back is drawn, and lit as facing back, as glTF has it: a leaf's underside is in shade, and a shell whose faces turn inwards is lit from outside (S4's crab, #1298). A see-through one (`BLEND`) lets light through, so its back is lit as its front is: Saturn's rings are as bright from below as from above. Until 24 Dec 2026 every back was lit as its front.
 - **Facing the camera.** A camera with no rotation and a model with no rotation both face +Z, so the camera sees the model's back. To face the camera, a model needs half a turn.
 - **Events.** Each fires once, at the change: two things start or stop touching, a watched pair comes within or goes beyond its distance, a watched object comes into or leaves the picture. Nothing fires for what was already so when listening or watching starts, and rewinding fires nothing. An object faded to nothing is out of the picture.
+- **Taking paint off.** `paint: null`, in a command or in `setObject`, is the model's own colours: a command blends back to them over its duration. White isn't the same: it whitens a model with plain colours (spec 17, "How a paint looks").
 - **Hashes.** What only the newer commands set (paint part-way through a blend, back paint, words, the lens, the sky) is in `stateHash` only once something sets it, so older scenes hash as they did.
 - **Budgets.** Spike 1.2 is waiting for its device runs, so nothing here is held to a budget yet.
 

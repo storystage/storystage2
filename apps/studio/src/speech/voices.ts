@@ -220,6 +220,9 @@ export class Voices {
   #downloaded: Promise<void> | null = null;
   #state: VoicesState = { status: 'idle', silent: 0 };
   readonly #listeners = new Set<() => void>();
+  readonly #film = this.#makeFilm();
+  /** The lines being made by the latest `#prepare`, which takes over from any before it. */
+  #making: Promise<unknown> | null = null;
 
   /** The files to download first, or 
 ull where they're bundled. */
@@ -359,21 +362,35 @@ ull where they're bundled. */
     }
   }
 
-  /** The export's voices (S2's `FilmVoices`): the same cache as Rehearse. */
+  /** The export's voices (S2's `FilmVoices`): the same cache as Rehearse, and always one object. */
   forFilm() {
+    return this.#film;
+  }
+
+  #makeFilm() {
+    const rate = () => this.#engineFor()?.sampleRate ?? 24_000;
     return {
-      sampleRate: this.#engineFor()?.sampleRate ?? 24_000,
+      get sampleRate() {
+        return rate();
+      },
       prepare: async (lines: readonly VoicedLineLike[]) => {
         // Export film pressed while the voices download (the browser version): the film waits
         // for them, so its speak lines aren't silent.
         if (this.#downloading) await this.#downloaded;
         await this.#prepare(lines);
+        // Overtaken by the film's own making (after a change, say), it waits for that one too, or
+        // the export would leave out voices still on their way.
+        for (let last = null; this.#making !== last;) {
+          last = this.#making;
+          await last?.catch(() => undefined);
+        }
       },
       sound: (l: VoicedLineLike) => {
         const p = this.#production;
         const voice = p ? voiceOf(p, this.#voices, l.scene, l.object) : null;
         return voice ? this.#cache?.get({ text: l.text, voice, seconds: l.seconds }) : undefined;
       },
+      subscribe: (listener: () => void) => this.subscribe(listener),
     };
   }
 
@@ -412,8 +429,10 @@ ull where they're bundled. */
     if (!cache) return this.#set({ status: 'unavailable', silent: lines.length });
     this.#set({ status: 'making', silent: this.#state.silent });
     try {
+      const making = cache.prepare(lines, () => this.#tell());
+      this.#making = making;
       // A line cut off by letting the engine go is made again next time: it isn't silent.
-      const failures = (await cache.prepare(lines)).filter((f) => f.message !== CLOSED);
+      const failures = (await making).filter((f) => f.message !== CLOSED);
       if (cache !== this.#cache) return;
       this.#set({
         status: failures.length === lines.length ? 'unavailable' : 'ready',
@@ -490,6 +509,11 @@ ull where they're bundled. */
     return this.#player;
   }
 
+  /** A line's sound is made, which changes nothing in `state`. */
+  #tell(): void {
+    for (const l of [...this.#listeners]) l();
+  }
+
   #set(next: VoicesState): void {
     const now = this.#state;
     if (
@@ -501,6 +525,6 @@ ull where they're bundled. */
     )
       return;
     this.#state = next;
-    for (const l of [...this.#listeners]) l();
+    this.#tell();
   }
 }

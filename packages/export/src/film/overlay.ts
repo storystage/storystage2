@@ -88,6 +88,10 @@ function wrapWords(
 const shown = (c: Caption): CaptionText =>
   c.thoughtFrom === undefined ? { text: c.text } : { text: c.text, thoughtFrom: c.thoughtFrom };
 
+/** A licence's address as the roll shows it, under its line. */
+export const licenceAddress = (licence: { readonly url: string }): string =>
+  licence.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+
 /** The credits as rows, top to bottom. */
 function rows(blocks: readonly CreditBlock[]): Row[] {
   const out: Row[] = [];
@@ -101,7 +105,7 @@ function rows(blocks: readonly CreditBlock[]): Row[] {
       if (line.licence)
         out.push({
           kind: 'licence',
-          text: line.licence.url.replace(/^https?:\/\//, '').replace(/\/$/, ''),
+          text: licenceAddress(line.licence),
         });
     }
   });
@@ -172,6 +176,21 @@ const CAPTION_FONT = "'Atkinson Hyperlegible', sans-serif";
 const TITLE_FONT = "'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif";
 const WHITE = '#ffffff';
 const BLACK = '#000000';
+/**
+ * How far the roll has gone (`progress`) at each full screen of it, top to bottom: a still version
+ * of the credits, for a learner who has asked for less motion (WP11.8). There's always one, and a
+ * roll that fits on it is shown half-way, in the middle of the picture.
+ */
+export function creditsScreens(blocks: readonly CreditBlock[]): number[] {
+  const all = rows(blocks).length;
+  const screens = Math.ceil(all / CREDIT_ROWS_PER_SCREEN);
+  if (screens <= 1) return [0.5];
+  return Array.from(
+    { length: screens },
+    (_, i) => ((i + 1) * CREDIT_ROWS_PER_SCREEN) / (all + CREDIT_ROWS_PER_SCREEN),
+  );
+}
+
 /**
  * Loads the faces the overlay draws with, before the first frame. A canvas doesn't wait for a web
  * font: one the studio's own text hasn't used yet, such as the captions' italic for a thought,
