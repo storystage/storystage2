@@ -25,7 +25,7 @@ For teachers, club leaders and teaching assistants using StoryStage with learner
 | [1. The three tabs](01-three-tabs.md) | Storyboard, Production stage (posing, the view buttons, Code and Sound), Screening room, and Learn |
 | [2. Storyboard first](02-storyboard-first.md) | Why a scene's code waits for its storyboard, and how sketches and stand-ins work |
 | [3. The code editors](03-code-editors.md) | Blocks and Tiles, actions with inputs and characters' own actions, copy and paste, the text view, and Rehearse |
-| [4. The Screening room](04-screening-room.md) | The rough cut, the automatic check, exporting a film with its soundtrack, and projection shows |
+| [4. The Screening room](04-screening-room.md) | The rough cut, the automatic check, and exporting a film with its soundtrack |
 | [5. The Prompter](05-the-prompter.md) | What the AI helper does and doesn't do, its modes, and the four levels |
 | [6. Class set-up](06-class-set-up.md) | Pupils and folders, class models, collecting work, the school lock, the study, and marking |
 | [7. Backstage and licences](07-backstage-and-licences.md) | The models, imports, teachers' search, stand-ins and credits |
