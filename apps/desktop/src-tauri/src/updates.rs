@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use storystage_policy::update::{check_is_due, manifest_url, should_move, Rollout};
 use storystage_policy::{PolicyInForce, UpdatePolicy};
-use storystage_updates::{clear, download, Failure, Package, LARGEST};
+use storystage_updates::{clear, download, Addresses, Failure, Package, LARGEST};
 use tauri::{AppHandle, Manager, Url};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -89,7 +89,7 @@ async fn check(app: AppHandle, key: &str, policy: UpdatePolicy, url: String) -> 
 
     // Not the updater's own `download`, which holds the whole build in memory.
     let path = download_path(&folder);
-    download(update.download_url.as_str(), &path, LARGEST).await?;
+    download(update.download_url.as_str(), &path, LARGEST, Addresses::HttpsOnly).await?;
     // `install` checks the signature again. This drops a bad build now, not as the app closes.
     let checked = Package::open(&path)
         .map_err(Failure::from)

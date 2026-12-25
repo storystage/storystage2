@@ -22,6 +22,14 @@ pub type Failure = Box<dyn Error + Send + Sync>;
 /// that never ends its reply from filling the disk.
 pub const LARGEST: u64 = 2 * 1024 * 1024 * 1024;
 
+/// Which addresses a download may use, at the start and after every redirect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Addresses {
+    HttpsOnly,
+    /// For the tests, whose server is on this computer.
+    HttpToo,
+}
+
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 const SILENCE_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -32,10 +40,13 @@ fn partial(path: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-async fn fetch(url: &str, part: &Path, largest: u64) -> Result<(), Failure> {
+async fn fetch(url: &str, part: &Path, largest: u64, addresses: Addresses) -> Result<(), Failure> {
     // `reqwest` is built with no crypto provider of its own. Installing twice is harmless.
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let client = reqwest::Client::builder().connect_timeout(CONNECT_TIMEOUT).build()?;
+    let client = reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .https_only(addresses == Addresses::HttpsOnly)
+        .build()?;
     let response = client.get(url).send().await?.error_for_status()?;
     if response.content_length().is_some_and(|length| length > largest) {
         return Err("the update is too large".into());
@@ -58,9 +69,9 @@ async fn fetch(url: &str, part: &Path, largest: u64) -> Result<(), Failure> {
 
 /// Downloads `url` to `path`, holding only the piece that has just arrived in memory. `path`
 /// appears only once all of it is there. After a failure, nothing is left behind.
-pub async fn download(url: &str, path: &Path, largest: u64) -> Result<(), Failure> {
+pub async fn download(url: &str, path: &Path, largest: u64, addresses: Addresses) -> Result<(), Failure> {
     let part = partial(path);
-    let result = match fetch(url, &part, largest).await {
+    let result = match fetch(url, &part, largest, addresses).await {
         Ok(()) => fs::rename(&part, path).map_err(Failure::from),
         Err(error) => Err(error),
     };

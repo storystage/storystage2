@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use storystage_updates::{clear, download, Package, LARGEST};
+use storystage_updates::{clear, download, Addresses, Package, LARGEST};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -71,7 +71,7 @@ async fn an_update_goes_to_disk_and_reads_back_the_same() {
     let body: Vec<u8> = (0..3_000_000u32).map(|n| (n % 251) as u8).collect();
     let url = serve(&ok_with_length(body.len()), &body).await;
     let dir = TempDir::new();
-    download(&url, &dir.update(), LARGEST).await.unwrap();
+    download(&url, &dir.update(), LARGEST, Addresses::HttpToo).await.unwrap();
     assert_eq!(dir.left(), ["update-download"]);
     let package = Package::open(&dir.update()).unwrap();
     assert!(package.as_ref() == body.as_slice());
@@ -82,7 +82,7 @@ async fn a_new_download_takes_the_place_of_an_old_one() {
     let url = serve(&ok_with_length(BODY.len()), BODY).await;
     let dir = TempDir::new();
     fs::write(dir.update(), b"an older update, which is longer than the new one").unwrap();
-    download(&url, &dir.update(), LARGEST).await.unwrap();
+    download(&url, &dir.update(), LARGEST, Addresses::HttpToo).await.unwrap();
     assert_eq!(Package::open(&dir.update()).unwrap().as_ref(), BODY);
 }
 
@@ -99,9 +99,18 @@ async fn a_failed_download_leaves_nothing_behind() {
     ] {
         let url = serve(head, BODY).await;
         let dir = TempDir::new();
-        assert!(download(&url, &dir.update(), largest).await.is_err(), "{why}");
+        assert!(download(&url, &dir.update(), largest, Addresses::HttpToo).await.is_err(), "{why}");
         assert!(dir.left().is_empty(), "{why}: {:?}", dir.left());
     }
+}
+
+/// The same server and update as the tests that pass, so only the address is wrong.
+#[tokio::test]
+async fn an_address_that_is_not_https_is_refused() {
+    let url = serve(&ok_with_length(BODY.len()), BODY).await;
+    let dir = TempDir::new();
+    assert!(download(&url, &dir.update(), LARGEST, Addresses::HttpsOnly).await.is_err());
+    assert!(dir.left().is_empty(), "{:?}", dir.left());
 }
 
 #[test]
