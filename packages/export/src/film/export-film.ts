@@ -237,7 +237,7 @@ const TOO_LONG_FOR_4K =
 const TOO_BIG_AT_720P =
   'So much is moving in this film that its file grew too big to save, so the export stopped. Make the film shorter, then export again.';
 const NOT_DRAWN_IN_4K =
-  'This computer couldn’t draw the film in 4K, so it was not saved. Choose 1080p, then export again.';
+  'This computer couldn’t make the film in 4K, so the export stopped. Choose 1080p, then export again.';
 
 const cancelled = (e: unknown) =>
   (e instanceof Error && e.name === 'AbortError') ||

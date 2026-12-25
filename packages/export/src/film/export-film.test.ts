@@ -250,7 +250,7 @@ describe('exportFilm', () => {
     const { options, encoder } = setup({ resolution: '4k', compositor: () => BLANK_4K });
     drawnAt(options.stage, 2048, 1152);
     const e = await exportFilm(options).catch((err: unknown) => err);
-    expect((e as Error).message).toMatch(/couldn’t draw the film in 4K.*Choose 1080p/);
+    expect((e as Error).message).toMatch(/couldn’t make the film in 4K, so the export stopped.*Choose 1080p/);
     expect(encoder.log.cancelled).toBe(true);
   });
 
