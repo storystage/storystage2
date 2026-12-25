@@ -124,7 +124,14 @@ describe('waitsForViewer', () => {
   };
 
   it('is true for a scene listening for a click or a key, which waits for the viewer', () => {
-    for (const event of ['clickOnScreen', 'clickOnObject', 'keyPress', 'arrowKeyPress']) {
+    for (const event of [
+      'clickOnScreen',
+      'clickOnObject',
+      'keyPress',
+      'arrowKeyPress',
+      'numberKeyPress',
+      'moveWithArrowKeys',
+    ]) {
       const q = withListener(event);
       expect(waitsForViewer(q.program, q, s1)).toBe(true);
       expect(waitsForViewer(q.program, q, s2)).toBe(false);

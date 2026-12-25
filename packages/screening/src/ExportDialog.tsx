@@ -69,6 +69,17 @@ function timeLeft(seconds: number): string {
   return words.plural('export.minutesLeft', Math.round(seconds / 60));
 }
 
+/** "1 second", "3 seconds", "2 min" or "1 min 20 s". */
+function planned(length: number): string {
+  const whole = Math.round(length / 1_000_000);
+  if (whole < 60) return words.plural('export.planned', whole);
+  const minutes = Math.floor(whole / 60);
+  const seconds = whole % 60;
+  return seconds === 0
+    ? words.t('export.plannedMinutes', { minutes })
+    : words.t('export.plannedMinutesSeconds', { minutes, seconds });
+}
+
 /**
  * Export film (WP11.3, spec 08 section 4; Direction A screen 09): the choices, the reasons it can't
  * go, the size, then the three steps with the time left. **Keep working** closes the dialog while
@@ -153,10 +164,7 @@ export function ExportDialog(props: ExportDialogProps) {
             <NeutralNote key={scene}>
               {plan === null
                 ? words.t('export.waitsUnplanned', { n })
-                : words.t('export.waits', {
-                    n,
-                    length: words.plural('export.planned', plan / 1_000_000),
-                  })}
+                : words.t('export.waits', { n, time: planned(plan) })}
             </NeutralNote>
           );
         })}

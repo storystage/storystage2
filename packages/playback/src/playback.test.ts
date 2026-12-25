@@ -757,6 +757,19 @@ describe('measure', () => {
     expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's2', 's3']);
   });
 
+  it.each(['numberKeyPress', 'moveWithArrowKeys'])(
+    'in Rehearse, a scene with %s waits for the viewer (S1, 0097)',
+    async (event) => {
+      const args = event === 'moveWithArrowKeys' ? { object: the(PENGUIN) } : {};
+      const { events } = await play(withSceneOne([say('Go on.')], [listener(event, [], args)]), {
+        mode: 'rehearse',
+        seconds: 12,
+      });
+      expect(events.some((e) => e.kind === 'finished')).toBe(true);
+      expect(ended(events)).toEqual([]);
+    },
+  );
+
   it('goes on past a waiting scene with a timer, not to the 10-minute limit (#1293)', async () => {
     const tick = say('Tick.');
     const timer = listener('timer', [tick], {

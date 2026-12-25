@@ -111,20 +111,32 @@ describe('ExportDialog', () => {
     // The example plans 4 seconds for scene 2.
     setup({ timeline: timeline(true), production: p });
     expect(
-      screen.getByText(/Scene 2 waits for a click.*ends after the 4 seconds you planned/),
+      screen.getByText(/Scene 2 waits for a click or a key.*for up to 4 seconds, the length you/),
     ).toBeTruthy();
     cleanup();
+    for (const [lengthSeconds, time] of [
+      [1, '1 second,'],
+      [80, '1 min 20 s,'],
+      [120, '2 min,'],
+    ] as const) {
+      const long = p.frames.map((f) => (f.scene === 's2' ? { ...f, lengthSeconds } : f));
+      setup({ timeline: timeline(true), production: { ...p, frames: long } });
+      expect(screen.getByText(new RegExp(`for up to ${time}`))).toBeTruthy();
+      cleanup();
+    }
     const frames = p.frames.filter((f) => f.scene !== 's2');
     setup({ timeline: timeline(true), production: { ...p, frames } });
     expect(
-      screen.getByText(/Scene 2 waits for a click.*ends 5 seconds after its blocks finish/),
+      screen.getByText(
+        /Scene 2 waits for a click or a key.*ends 5 seconds after its blocks finish/,
+      ),
     ).toBeTruthy();
   });
 
   it('says first which scene the film stops in, where it reaches the limit (#1293)', () => {
     setup({ timeline: { ...timeline(), end: { kind: 'cap' } } });
     expect(
-      screen.getByText(/Scene 2 is still playing after 10 minutes.*scenes after it won’t be/),
+      screen.getByText(/Scene 2 would still be playing after 10 minutes.*scenes after it won’t be/),
     ).toBeTruthy();
     cleanup();
     const p = exampleProduction();
@@ -133,7 +145,7 @@ describe('ExportDialog', () => {
       timeline: { ...timeline(), end: { kind: 'cap' } },
       production: { ...p, manifest: { ...p.manifest, runningOrder: two } },
     });
-    expect(screen.getByText(/Scene 2 is still playing after 10 minutes/)).toBeTruthy();
+    expect(screen.getByText(/Scene 2 would still be playing after 10 minutes/)).toBeTruthy();
     expect(screen.queryByText(/scenes after it/)).toBeNull();
   });
 
