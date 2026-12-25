@@ -554,6 +554,63 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
     expect(scoreRow({ ...done, row: { ...row, checks: [check] } })[0]!.pass).toBe(pass);
   });
 
+  it.each([
+    ['anim-08', 'cat', 'walkTo', [{ name: 'target', value: 'dog' }]],
+    ['anim-09', 'cat', 'walkTo', [{ name: 'target', value: 'dog' }]],
+    ['anim-10', 'dog', 'enterFrom', [{ name: 'edge', value: 'left' }]],
+  ])(
+    "builds %s: the %s's %s, an animal's own block (Story API 0.19.0)",
+    async (id, actor, action, args) => {
+      const row = rowById(id);
+      const target = args.find((a) => a.name === 'target')?.value ?? '';
+      const plan = [
+        step({
+          words: `The ${actor} ${action === 'walkTo' ? 'walks to the dog' : 'comes in from the left'}.`,
+          actor,
+          action,
+          target,
+          details: args.filter((a) => a.name !== 'target'),
+        }),
+      ];
+      const { done, scores } = await run(row, [
+        testReply([use('p1', 'propose_plan', { steps: plan })]),
+        text('Shall I?'),
+        testReply([
+          use('b1', 'insert_statement', {
+            method: 'myFirstMethod',
+            position: 'end',
+            target: actor,
+            procedure: action,
+            arguments: args,
+            narration: plan[0]!.words,
+            plan_step: 1,
+          }),
+        ]),
+        text('Done.'),
+      ]);
+      expect(done.calls[0]?.outcome).toMatchObject({ ok: true });
+      expect(Object.values(byCheck(scores)).every(Boolean)).toBe(true);
+    },
+  );
+
+  it("refuses a way on an animal's walk before the plan is shown (anim-09)", async () => {
+    const row = rowById('anim-09');
+    const plan = [
+      step({
+        words: 'The cat sneaks up on the dog.',
+        actor: 'cat',
+        action: 'walkTo',
+        target: 'dog',
+        details: [{ name: 'way', value: 'sneaking' }],
+      }),
+    ];
+    const { done } = await run(row, [
+      testReply([use('p1', 'propose_plan', { steps: plan })]),
+      text('Sorry.'),
+    ]);
+    expect(JSON.stringify(done.calls[0]?.outcome)).toContain('A walkTo block has no way setting.');
+  });
+
   it("poses the film's own Alice dragon by its joints, though the index leaves it out", async () => {
     const row = rowById('anim-07');
     const plan = [
