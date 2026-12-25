@@ -711,7 +711,7 @@ describe('ScreeningTab', () => {
     };
     const base = withSound(exampleProduction(), clip);
     // Its music starts after the last block of the scene that waits, so only the export's own
-    // measuring run, which waits 5 seconds there, reaches it.
+    // measuring run, which goes on up to the scene's length, reaches it.
     const p = withSceneMusic(base, base.scenes[0]!.id, [
       {
         sound: 'sn1',
@@ -749,8 +749,7 @@ describe('ScreeningTab', () => {
       params: [],
       body: [],
     };
-    // A shelf sound on a timer, first after the last block. A timer shorter than the export's 5
-    // seconds would keep the scene going to the film's limit, so this one is 6.
+    // A shelf sound on a timer, first after the last block and before the scene's 8 seconds.
     const creak: Statement = {
       id: nodeId('credscb'),
       kind: 'call',
@@ -777,6 +776,7 @@ describe('ScreeningTab', () => {
     };
     return {
       ...p,
+      frames: p.frames.map((f) => (f.scene === 's1' ? { ...f, lengthSeconds: 8 } : f)),
       scenes: p.scenes.map((s, i) =>
         i > 0
           ? s

@@ -19,7 +19,7 @@ import {
   type RuntimeWorker,
   type Timeline,
 } from '@storystage/playback';
-import type { Production } from '@storystage/production';
+import { VIEWER_WAIT, type Production } from '@storystage/production';
 import type { FrameImage, Stage } from '@storystage/stage';
 import { micros, type BackstageId, type Micros } from '@storystage/story-api';
 import type { AudioCodecChoice, EncoderBackend, Frame } from '../encoder/backend.ts';
@@ -36,9 +36,6 @@ import { drawPart, filmPlan, loadOverlayFonts, partAt, type FramePart } from './
 import { mixFilm, playedSounds, soundsToPrepare, type FilmSounds } from './mix.ts';
 import { TRACK_RATE, voicedLines, type FilmVoices } from './soundtrack.ts';
 import { offeredByline, titleCard } from './titles.ts';
-
-/** A scene that waits on the viewer ends this long after its last stage command (rule 11). */
-export const EXPORT_VIEWER_WAIT = micros(5);
 
 const FPS = 30;
 
@@ -188,7 +185,7 @@ export function fileName(title: string): string {
 
 /**
  * The film as the export measures it: a scene that waits on the viewer goes on for
- * `EXPORT_VIEWER_WAIT`, which the rough cut's own run doesn't give it. So music placed after such
+ * `VIEWER_WAIT`, up to its length, which the rough cut's own run doesn't give it. So music placed after such
  * a scene's last block plays here and not there, and the film's credits need this run (WP11.8).
  */
 export function measureForExport(
@@ -204,7 +201,7 @@ export function measureForExport(
     port: worker.port,
     terminate: worker.terminate,
     seed: options.seed,
-    viewerWait: EXPORT_VIEWER_WAIT,
+    viewerWait: VIEWER_WAIT,
     limit: options.limit ?? FILM_CAP,
     ...(options.shelf ? { shelf: options.shelf } : {}),
     ...(options.signal ? { signal: options.signal } : {}),
@@ -316,7 +313,7 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
     terminate: playing.terminate,
     mode: 'production',
     seed: options.seed,
-    viewerWait: EXPORT_VIEWER_WAIT,
+    viewerWait: VIEWER_WAIT,
     ...(options.shelf ? { shelf: options.shelf } : {}),
   });
   const seconds = plan.total / 1_000_000;
