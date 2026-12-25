@@ -36,6 +36,7 @@ import { classPacking } from './lesson/packing.ts';
 import { useSaving, type OpenFilm } from './lesson/useSaving.ts';
 import { useStorageKept } from './lesson/useStorageKept.ts';
 import { NONE_REHEARSED, type Rehearsed } from './production/frameProgress.ts';
+import { useSceneLengths } from './lengths/useSceneLengths.ts';
 import { NO_TIMINGS, type RunTimings } from './production/runTiming.ts';
 import { ProductionStage, type CodeView } from './production/ProductionStage.tsx';
 import { FilmSounds, packingSounds } from './sound/filmSounds.ts';
@@ -356,6 +357,8 @@ export function App({
   const [timingsByFilm, setTimingsByFilm] = useState<readonly (readonly [object, RunTimings])[]>(
     [],
   );
+  // How long each scene is now, from whatever last played it (0097).
+  const sceneLengths = useSceneLengths(studio.session);
   // The open film's imported sounds' bytes, kept while it's open so Undo and Redo work across a
   // save (07-ux 7.7); each save gives them to the packer, and writes those the film names.
   const filmSounds = useMemo(() => new FilmSounds(), []);
@@ -975,6 +978,7 @@ export function App({
                   studio={studio}
                   place={place}
                   onPlaceChange={setPlace}
+                  lengths={sceneLengths.lengths}
                   models={models}
                   importing={host.policy.backstage.import}
                   picker={host.picker}
@@ -988,6 +992,8 @@ export function App({
                   onPlaceChange={setPlace}
                   rehearsed={rehearsed}
                   onRehearsed={setRehearsed}
+                  lengths={sceneLengths.lengths}
+                  onPlayed={sceneLengths.onPlayed}
                   timings={
                     timingsByFilm.find(([film]) => film === studio.session)?.[1] ?? NO_TIMINGS
                   }
@@ -1047,6 +1053,7 @@ export function App({
                     onExportOpenChange={setExportOpen}
                     active={!overlayOpen}
                     onPlaceChange={setPlace}
+                    onPlayed={sceneLengths.onPlayed}
                     onOpenProductionStage={(node, at) => {
                       if (at) setPlace(at);
                       setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));

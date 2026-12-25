@@ -74,6 +74,74 @@ function rehearse(
 
 const loads = (stage: FakeStage) => stage.calls.filter((c) => c.method === 'load');
 
+describe('how long the scene is now (10.11)', () => {
+  /** Scene 1 with `body`, and a click that does nothing more: it waits for the viewer. */
+  const waiting = (body: readonly Statement[]): Production => {
+    const p = withSceneOne(body);
+    const [first, ...rest] = p.program.types;
+    const click = {
+      id: id(),
+      kind: 'listener',
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    return {
+      ...p,
+      program: { ...p.program, types: [{ ...first!, listeners: [click as never] }, ...rest] },
+    };
+  };
+
+  it('is known once the picture gets there, with the blocks that ran', async () => {
+    const first = say(words('Hello'));
+    const p = withSceneOne([first]);
+    const { rehearsal, frames } = rehearse(p);
+    await rehearsal.start();
+    await frames(0.5);
+    expect(rehearsal.state.played).toBeNull();
+    await frames(30);
+    const played = rehearsal.state.played!;
+    expect(played.film).toBe(p);
+    expect(played.scene).toMatchObject({ scene: p.scenes[0]!.id, start: 0, waits: false });
+    expect(played.scene.own).toBeGreaterThanOrEqual(1_000_000);
+    expect(played.blocks.map((b) => b.node)).toContain(first.id);
+  });
+
+  it('is known for a scene that waits for the viewer, before Stop', async () => {
+    const { rehearsal, frames } = rehearse(waiting([say(words('Hello'))]));
+    await rehearsal.start();
+    await frames(30);
+    expect(rehearsal.state.status).toBe('playing');
+    const { scene } = rehearsal.state.played!;
+    expect(scene.waits).toBe(true);
+    // Its own blocks alone, however long the learner lets it wait.
+    expect(scene.own).toBeLessThan(10_000_000);
+  });
+
+  it('isn’t known when it’s stopped first', async () => {
+    const { rehearsal, frames } = rehearse(withSceneOne([say(words('Hello'))]));
+    const seen: unknown[] = [];
+    rehearsal.subscribe(() => seen.push(rehearsal.state.played));
+    await rehearsal.start();
+    await frames(0.5);
+    await rehearsal.stop();
+    expect(seen.every((s) => s === null)).toBe(true);
+  });
+
+  it('isn’t given while a click could still change it', async () => {
+    const { rehearsal, frames, stage } = rehearse(waiting([say(words('Hello'))]));
+    const seen: unknown[] = [];
+    rehearsal.subscribe(() => seen.push(rehearsal.state.played));
+    await rehearsal.start();
+    await frames(0.5);
+    stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: 500_000 });
+    await frames(5);
+    expect(seen.every((s) => s === null)).toBe(true);
+  });
+});
+
 describe('Rehearsal', () => {
   it('plays the scene from its set-up, highlighting the blocks as they run, and ends', async () => {
     const first = say(words('Hello'));
