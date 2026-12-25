@@ -119,6 +119,17 @@ describe('the button', () => {
     expect(document.activeElement?.textContent).toContain('Planned 9 s');
   });
 
+  it('never offers to take the viewer’s turn out of a scene that waits (S1)', () => {
+    // In an exported film the spare time is the pause for the viewer.
+    const { unmount } = show(film(10), 1, true);
+    expect(shown()).toBe('Planned 10 s, now 1 s+');
+    expect(button()).toBeNull();
+    unmount();
+    // One that doesn't wait has no such pause.
+    show(film(10), 1);
+    expect(button()!.textContent).toContain('Plan 1 s');
+  });
+
   it('never offers to wipe the plan of a scene that’s only storyboarded (S1)', () => {
     show(film(3, 3, 3), 0);
     expect(shown()).toBe('Planned 9 s');
