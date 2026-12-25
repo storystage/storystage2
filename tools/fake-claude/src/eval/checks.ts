@@ -347,6 +347,8 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
       );
       const has = found.some(fits);
       const keys = found.map((l) => keysOf(l)?.join(', ') ?? 'any key');
+      // With `none`, no new listener is of those kinds: a click asked of a linear film (0097).
+      if (check.none) return result(found.length === 0, `${found.length} new`);
       return result(has, wanted ? `for ${keys.join('; ') || 'no listener'}` : '');
     }
     case 'narrated_steps': {

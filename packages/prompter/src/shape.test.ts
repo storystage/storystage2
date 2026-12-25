@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { indexProgram, type ListenerDecl, type Statement } from '@storystage/ast';
-import { ProductionSession, exampleProduction, sceneId } from '@storystage/production';
+import {
+  ProductionSession,
+  exampleProduction as exampleFilm,
+  sceneId,
+  withFilmKind,
+  type Production,
+} from '@storystage/production';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { PrompterPanel } from './panel.ts';
 import type { PlanStep } from './plans.ts';
@@ -11,6 +17,10 @@ import { buildSystem } from './system-prompt.ts';
 import { testReply, type TestBlock } from './testing.ts';
 import { TOOLS } from './tools.ts';
 import { scriptedTransport, type Json, type JsonObject, type PrompterEvent } from './transport.ts';
+
+// These tests build clicks and keys, so their film is interactive, as an older film opens
+// (decision 0097). A new film is linear: the linear tests are in runner.test.ts.
+const exampleProduction = (): Production => withFilmKind(exampleFilm(), 'interactive');
 
 const moving = [
   { name: 'direction', value: 'forward' },
