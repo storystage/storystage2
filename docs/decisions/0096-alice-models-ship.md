@@ -22,8 +22,8 @@ An `.a3p` only names its models, so without them an old Alice world opens with l
 ## What it doesn't cover
 
 - **The Sims 2's models** are Electronic Arts', not CMU's. All 95, Bamboo's two looks and Alice's people stay out, and are swapped as 0095 says.
-- **Weapons** stay out of Backstage (the owner, 21 Nov 2026). They stay in the private test packs.
-- **Held back until the owner decides each:** the third biplane's crosses, the Google and X Prize logos on the rover, and any model that needs a cultural review.
+- **Weapons** stay out of Backstage (the owner, 21 Nov 2026). They stay in the private test packs. **Changed on 25 Dec 2026 (0102):** Alice's six go in.
+- **Held back until the owner decides each:** the third biplane's crosses, the Google and X Prize logos on the rover, and any model that needs a cultural review. **Answered on 25 Dec 2026 (0102):** all go in but the cola bottle.
 - **Alice's sounds, and the textures of its starter worlds,** were never asked about.
 
 ## The risk

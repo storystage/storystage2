@@ -74,7 +74,8 @@ export function serve(
   let asked: number | null = null;
   let nextAsk = 0;
   let finished = false;
-  let entryDone = false;
+  /** When the entry method finished, to the exact time. */
+  let entryDone: Micros | null = null;
   let highlighted = '[]';
   /** Fixed mode with `trace`: the blocks started since the last flush (`ran`). */
   let tracing = false;
@@ -102,9 +103,9 @@ export function serve(
       highlighted = shown;
       post({ type: 'highlight', running, at: run.scheduler.now });
     }
-    if (entryDone && !finished) {
+    if (entryDone !== null && !finished) {
       finished = true;
-      post({ type: 'finished', at: run.scheduler.now });
+      post({ type: 'finished', at: run.scheduler.now, done: entryDone });
     }
   };
 
@@ -159,7 +160,7 @@ export function serve(
     target = 0;
     asked = null;
     finished = false;
-    entryDone = false;
+    entryDone = null;
     highlighted = '[]';
     tracing = false;
     ran = [];
@@ -216,7 +217,7 @@ export function serve(
       (function* () {
         yield* router.arm();
         yield* interpreter.runMethod(entry);
-        entryDone = true;
+        entryDone = scheduler.now;
       })(),
     );
     if (mode.kind === 'live') {

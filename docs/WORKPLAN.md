@@ -608,7 +608,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
 | Source | Licence | What it gives | Notes |
 |---|---|---|---|
-| Alice's own models (about 340) | CMU, agreed verbally on 17 Dec 2026, with a credit; the letter is to follow (0096, WP17.1) | Animals, props, scenery, some characters; the joint vocabulary | Converted from `.a3r`/`.a3t`; they ship, except weapons and what 0096 holds back |
+| Alice's own models (about 340) | CMU, agreed verbally on 17 Dec 2026, with a credit; the letter is to follow (0096, WP17.1) | Animals, props, scenery, some characters; the joint vocabulary | Converted from `.a3r`/`.a3t`; they ship, except the cola bottle (0102) |
 | [MakeHuman](https://static.makehumancommunity.org/oldsite/faq/can_i_sell_models_created_with_makehuman.html) | Exported models CC0 | Diverse, rigged everyday people (ages, body types, skin tones, clothes, hair): the Sims 2 cast's role | Use only CC0 assets inside MakeHuman; some add-ons are CC-BY |
 | Commissioned storybook cast | Ours (commissioned, assigned to the project) | Recognisable characters from public-domain stories | Designs drawn from the public-domain text and illustrations only; trade-mark checks (WP17.8) |
 | Kenney | CC0 | Rigged stylised characters, props, scenery, in glTF | Flat, blocky style; the Blocky and Mini character packs have no skeleton |

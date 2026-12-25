@@ -38,7 +38,11 @@ const commands = (...c: StageCommand[]): FromRuntime => ({
   until: 0,
   sentAt: 0,
 });
-const finished = (at: number): FromRuntime => ({ type: 'finished', at: micros(at) });
+const finished = (at: number, done = at): FromRuntime => ({
+  type: 'finished',
+  at: micros(at),
+  done: micros(done),
+});
 const goTo = (scene: string, at: number): FromRuntime => ({
   type: 'sceneChange',
   at: micros(at),
@@ -186,6 +190,15 @@ describe('ProductionPlayer', () => {
       expect(run.ownEnd()).toBe(micros(3));
       run.runtime(commands(command(10, 4)));
       expect(run.ownEnd()).toBe(micros(3));
+    });
+
+    it('to the exact time, though the scene ends with the step it finished in (S5)', () => {
+      const run = player();
+      run.start();
+      run.runtime(finished(1.2, 1));
+      expect(run.ownEnd()).toBe(micros(1));
+      expect(run.now(micros(1.1))).toEqual([]);
+      expect(run.now(micros(1.2))).not.toEqual([]);
     });
 
     it('where a block changes the scene, if that comes first', () => {
