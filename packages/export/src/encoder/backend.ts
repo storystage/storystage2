@@ -34,6 +34,12 @@ export interface SessionConfig {
   readonly fps: number;
   /** Seconds between key frames. */
   readonly keyFrameSeconds: number;
+  /**
+   * Keeps to the bitrate for the picture's size, so the file's size follows the film's length.
+   * Otherwise the encoder keeps to a quality, and a film full of moving detail can be several times
+   * the size (3.6 times at 1080p, measured 25 Dec 2026).
+   */
+  readonly steadyBitrate?: boolean;
   readonly audio: {
     readonly codec: AudioCodecChoice;
     readonly channels: number;
@@ -45,6 +51,8 @@ export interface EncoderSession {
   /** Adds frame `index`; resolves when the encoder is ready for the next one (backpressure). */
   addFrame(frame: Frame, index: number): Promise<void>;
   addAudio(chunk: AudioChunk): Promise<void>;
+  /** How many bytes of picture and sound it has made so far, where the backend counts them. */
+  bytes?(): number;
   /** Finishes the file and returns its bytes. */
   finish(): Promise<ArrayBuffer>;
   /** Stops and throws away what was made so far. */

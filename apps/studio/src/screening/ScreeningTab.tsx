@@ -8,6 +8,7 @@
 import type { NodeId } from '@storystage/ast';
 import {
   RESOLUTIONS,
+  canMake4K,
   distributionProblems,
   exportFilm,
   usedModels,
@@ -15,7 +16,7 @@ import {
   type FilmVoices,
 } from '@storystage/export';
 import { startRuntimeWorker, type RuntimeWorker, type Timeline } from '@storystage/playback';
-import type { HostInterface } from '@storystage/host';
+import { FILE_LIMIT, type HostInterface } from '@storystage/host';
 import {
   CheckPanel,
   Compare,
@@ -62,6 +63,7 @@ import { useFilmCredits } from './useFilmCredits.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
+import { inWindowsApp } from '../startHost.ts';
 import { useViewerKeys } from '../viewerKeys.ts';
 
 /** Every run of a film plays the same way (WP6.5). */
@@ -128,6 +130,8 @@ export interface ScreeningTabProps {
   /** For tests: how an exported film is saved, and how it's encoded. */
   readonly saveFilm?: (film: FilmExport) => Promise<void>;
   readonly exportOptions?: Pick<Parameters<typeof exportFilm>[0], 'backend' | 'compositor'>;
+  /** For tests: as in the Windows app, whether this computer can make a film in 4K. */
+  readonly canMake4K?: () => Promise<boolean>;
 }
 
 const NOT_YET: ScreeningState = {
@@ -439,6 +443,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
           // Its Sound FX and music: the film's imported files and the shelf's.
           shelf: models.shelf,
           sounds: filmSoundFiles(production, soundSource, props.decodeSound ?? decodeForExport),
+          // An app refuses a file over the host's limit; a browser saves any.
+          ...(host.picker.saveFilm ? { maxBytes: FILE_LIMIT } : {}),
           ...props.exportOptions,
         });
       } finally {
@@ -455,6 +461,21 @@ export function ScreeningTab(props: ScreeningTabProps) {
     setOwnExportOpen(open);
     props.onExportOpenChange?.(open);
   };
+
+  // Whether this computer can make 4K, asked once, the first time the dialog opens, and only in the
+  // Windows app (0103): anywhere else it stays unknown, and the dialog says nothing of 4K.
+  const [fourK, setFourK] = useState<boolean | null>(null);
+  const ask4K = exportOpen && fourK === null && (props.canMake4K !== undefined || inWindowsApp());
+  useEffect(() => {
+    if (!ask4K) return;
+    let live = true;
+    void (props.canMake4K ?? canMake4K)().then((can) => live && setFourK(can));
+    return () => {
+      live = false;
+    };
+    // How it's asked lasts as long as the tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ask4K]);
 
   // Check the whole film (WP11c, spec 08 section 9.1), on the studio's one check run: a hidden
   // stage for the run, results saved with `annotate` (no undo step), and Keep as an undo step.
@@ -535,6 +556,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
                   : null
           }
           onCheck={() => void runFilmCheck()}
+          credits={mandatory.kind === 'ready' ? mandatory.roll : null}
+          fourK={fourK}
           job={exportState}
           onExport={(chosen) => job.start(exportRun(chosen))}
           onStop={() => job.stop()}

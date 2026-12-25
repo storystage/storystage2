@@ -14,6 +14,7 @@ import {
   type Timers,
   type ToRuntime,
 } from '@storystage/runtime';
+import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import { measure } from '@storystage/playback';
 import { STORY_LIBRARY, micros, type BackstageId } from '@storystage/story-api';
@@ -32,11 +33,23 @@ import {
 } from './export-film.ts';
 import { usedModels } from './credits.ts';
 import type { FramePart } from './overlay.ts';
+import { FILM_FILE_LIMIT, LONGEST_4K } from './size.ts';
 import type { FilmSounds } from './mix.ts';
 import type { FilmVoices, VoicedLine } from './soundtrack.ts';
 
 const settle = async () => {
   for (let i = 0; i < 50; i++) await Promise.resolve();
+};
+
+/** A frame that isn't checked for its size, so no test makes 33 MB of pixels for one. */
+/** A stage whose pictures say they're this size; a real 4K one is 33 MB a frame. */
+const drawnAt = (stage: Stage, width: number, height: number): Stage => {
+  stage.renderFrame = async () => ({ width, height, data: new Uint8ClampedArray(4) });
+  return stage;
+};
+
+const BLANK_4K = {
+  frame: (): Frame => ({ kind: 'canvas', canvas: {} as OffscreenCanvas }),
 };
 
 /** A backend that keeps nothing but counts: what the "device" encodes. */
@@ -171,6 +184,74 @@ describe('exportFilm', () => {
     const big = setup({ resolution: '1080p' });
     await exportFilm(big.options);
     expect(big.encoder.log.config).toMatchObject({ width: 1920, height: 1080 });
+  });
+
+  it('makes 4K at a steady bitrate, within the size a file can be', async () => {
+    await settle();
+    const { options, encoder } = setup({ resolution: '4k', compositor: () => BLANK_4K });
+    drawnAt(options.stage, 3840, 2160);
+    await exportFilm(options);
+    expect(encoder.log.config).toMatchObject({ width: 3840, height: 2160, steadyBitrate: true });
+    const small = setup();
+    await exportFilm(small.options);
+    expect(small.encoder.log.config).not.toHaveProperty('steadyBitrate');
+  });
+
+  it('refuses a film too long for 4K before drawing it, and makes it at 1080p', async () => {
+    await settle();
+    // Its credits count too: 3 seconds for every 12 names.
+    const p = exampleProduction();
+    const names = Array.from({ length: 600 }, (_, i) => `Learner ${i}`);
+    const production = {
+      ...p,
+      manifest: { ...p.manifest, ownCredits: { above: [{ heading: 'By', names }], below: [] } },
+    };
+    const { options, encoder } = setup({ production, resolution: '4k' });
+    const refused = await exportFilm(options).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(FilmRefused);
+    expect((refused as FilmRefused).reasons[0]).toMatch(
+      /too long for 4K\. A 4K film can be up to 2 and a half minutes.*Choose 1080p/,
+    );
+    expect(encoder.log.opened).toBe(0);
+    expect(LONGEST_4K).toBe(150);
+  });
+
+  it('stops when the file grows past what can be saved: 4K always, other sizes when told', async () => {
+    await settle();
+    const grown = async (over: Partial<ExportFilmOptions>, bytes: number) => {
+      const { options } = setup({ compositor: () => BLANK_4K, ...over });
+      drawnAt(options.stage, 3840, 2160);
+      const own = options.backend!;
+      const e = await exportFilm({
+        ...options,
+        backend: { ...own, open: async (c) => ({ ...(await own.open(c)), bytes: () => bytes }) },
+      }).catch((e: unknown) => e);
+      return e instanceof ExportError ? e.code : 'made';
+    };
+    expect(await grown({ resolution: '4k' }, FILM_FILE_LIMIT)).toBe('too_big');
+    expect(await grown({ resolution: '1080p' }, FILM_FILE_LIMIT)).toBe('made');
+    expect(await grown({ resolution: '1080p', maxBytes: 1e8 }, 1e8)).toBe('too_big');
+  });
+
+  it('says to shorten a film too big at 720p, as there’s no smaller size', async () => {
+    await settle();
+    const { options } = setup();
+    const own = options.backend!;
+    const e = await exportFilm({
+      ...options,
+      maxBytes: 1e6,
+      backend: { ...own, open: async (c) => ({ ...(await own.open(c)), bytes: () => 1e6 }) },
+    }).catch((err: unknown) => err);
+    expect((e as Error).message).toMatch(/grew too big to save.*Make the film shorter/);
+  });
+
+  it('stops when the graphics card draws 4K smaller than it was asked to', async () => {
+    await settle();
+    const { options, encoder } = setup({ resolution: '4k', compositor: () => BLANK_4K });
+    drawnAt(options.stage, 2048, 1152);
+    const e = await exportFilm(options).catch((err: unknown) => err);
+    expect((e as Error).message).toMatch(/couldn’t draw the film in 4K.*Choose 1080p/);
+    expect(encoder.log.cancelled).toBe(true);
   });
 
   it('names the files after the title', async () => {

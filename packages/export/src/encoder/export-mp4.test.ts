@@ -10,7 +10,14 @@ import { ExportError, exportMp4, probeExport } from './export-mp4.ts';
 
 /** A backend that records what it's given, with switches for what the "device" can do. */
 function fakeBackend(
-  can: { video?: boolean; audio?: AudioCodecChoice[]; failOnFrame?: number } = {},
+  can: {
+    video?: boolean;
+    audio?: AudioCodecChoice[];
+    failOnFrame?: number;
+    /** Bytes the encoder makes of each frame, and of the whole file. */
+    frameBytes?: number;
+    fileBytes?: number;
+  } = {},
 ) {
   const log = {
     config: null as SessionConfig | null,
@@ -32,9 +39,10 @@ function fakeBackend(
         addAudio: async (chunk) => {
           log.audio.push(chunk);
         },
+        bytes: () => log.frames.length * (can.frameBytes ?? 0),
         finish: async () => {
           log.finished = true;
-          return new ArrayBuffer(8);
+          return new ArrayBuffer(can.fileBytes ?? 8);
         },
         cancel: async () => {
           log.cancelled = true;
@@ -185,6 +193,49 @@ describe('exportMp4', () => {
       for (const word of ['codec', 'H.264', 'WebCodecs', 'encoder', 'API'])
         expect(m).not.toContain(word);
     }
+  });
+});
+
+describe('a file that grows too big to save', () => {
+  const MB = 1024 * 1024;
+
+  it('stops the export as soon as it does, in plain words, and keeps nothing', async () => {
+    const { backend, log } = fakeBackend({ frameBytes: MB });
+    // 2 MB is kept back for the file's own tables.
+    const e = await error(
+      exportMp4({ seconds: 2, backend, renderFrame: () => rgba(), maxBytes: 12 * MB }),
+    );
+    expect(e.code).toBe('too_big');
+    expect(e.message).toMatch(/too big to save.*Choose a smaller picture size/);
+    expect(log.frames).toHaveLength(11);
+    expect([log.cancelled, log.finished]).toEqual([true, false]);
+  });
+
+  it('counts what the encoder was still holding at the end', async () => {
+    const { backend } = fakeBackend({ fileBytes: 3 * MB });
+    const run = (maxBytes: number) =>
+      exportMp4({ seconds: 0.1, backend, renderFrame: () => rgba(), maxBytes });
+    expect((await error(run(3 * MB - 1))).code).toBe('too_big');
+    expect((await run(3 * MB)).bytes.byteLength).toBe(3 * MB);
+  });
+
+  it('lets the encoder go when the drawing stops it, keeping the reason', async () => {
+    const { backend, log } = fakeBackend();
+    const e = await error(
+      exportMp4({
+        seconds: 1,
+        backend,
+        renderFrame: () => Promise.reject(new ExportError('bad_frame', 'small', 'Choose 1080p.')),
+      }),
+    );
+    expect([e.code, e.message]).toEqual(['bad_frame', 'Choose 1080p.']);
+    expect([log.cancelled, log.finished]).toEqual([true, false]);
+  });
+
+  it('has no limit unless it’s given one', async () => {
+    const { backend } = fakeBackend({ frameBytes: 1024 * MB });
+    const { frames } = await exportMp4({ seconds: 1, backend, renderFrame: () => rgba() });
+    expect(frames).toBe(30);
   });
 });
 

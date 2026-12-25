@@ -9,6 +9,7 @@ import {
   Mp4OutputFormat,
   Output,
   QUALITY_HIGH,
+  Quality,
   VideoSample,
   VideoSampleSource,
   canEncodeAudio,
@@ -33,15 +34,26 @@ export const mediabunnyBackend: EncoderBackend = {
       format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
       target: new BufferTarget(),
     });
+    let bytes = 0;
+    const count = (packet: { readonly data: Uint8Array }) => {
+      bytes += packet.data.byteLength;
+    };
     const video = new VideoSampleSource({
       codec: 'avc',
-      bitrate: QUALITY_HIGH,
+      bitrate: config.steadyBitrate
+        ? new Quality({ quality: 'high', preferBitrate: true })
+        : QUALITY_HIGH,
+      onEncodedPacket: count,
       keyFrameInterval: config.keyFrameSeconds,
       sizeChangeBehavior: 'deny',
     });
     output.addVideoTrack(video, { frameRate: config.fps });
     const audio = config.audio
-      ? new AudioSampleSource({ codec: config.audio.codec, bitrate: QUALITY_HIGH })
+      ? new AudioSampleSource({
+          codec: config.audio.codec,
+          bitrate: QUALITY_HIGH,
+          onEncodedPacket: count,
+        })
       : null;
     if (audio) output.addAudioTrack(audio);
     await output.start();
@@ -83,6 +95,7 @@ export const mediabunnyBackend: EncoderBackend = {
           sample.close();
         }
       },
+      bytes: () => bytes,
       async finish() {
         await output.finalize();
         return output.target.buffer!;
