@@ -14,7 +14,10 @@ The player shows the whole film, scene by scene, with transitions, captions, the
 
 ## Compare with the storyboard
 
-For each frame, StoryStage shows the storyboard sketch beside the matching still from the film, so learners can see at a glance whether the film matches the plan.
+For each frame, StoryStage shows the storyboard sketch beside the matching still from the film, so learners can see at a glance whether the film matches the plan. The still shows how the frame **ends**, which is also what the automatic check looks at.
+
+- **The arrows** step through the frames. **Play** then starts from the beginning of the frame you chose.
+- **While the film plays,** the still is hidden. Pause the film to see it. If you pause part-way through a frame, the still usually shows that moment, and the arrows bring back the frame's end.
 
 ## The automatic check
 
