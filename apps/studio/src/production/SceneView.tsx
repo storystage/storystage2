@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { screenSignals } from '../learn/signals.ts';
+import { useViewerKeys } from '../viewerKeys.ts';
 import { words } from '../strings.ts';
 import {
   onlyMusicChanged,
@@ -299,6 +300,8 @@ export default function SceneView(props: SceneViewProps) {
   }, [active, stage, slot]);
 
   const state = useSyncExternalStore(slot.subscribe, slot.state);
+
+  useViewerKeys({ host: canvasRef, production, scene, playing: state.status === 'playing' });
 
   // Edit mode while nothing runs; Rehearse plays in Camera view, with no handles.
   const editable = editableOf(stage);

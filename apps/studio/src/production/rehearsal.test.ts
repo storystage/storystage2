@@ -152,6 +152,30 @@ describe('how long the scene is now (10.11)', () => {
     expect(lengthsOf(lengths, p, p.scenes[0]!.id).now).toBeNull();
   });
 
+  it('takes no click while it’s paused, then or on Play (S6’s find)', async () => {
+    const p = waiting([say(words('Hello'))]);
+    const [first, ...rest] = p.program.types;
+    const [click] = first!.listeners;
+    const heard = { ...click!, body: [say(words('Ouch'))] };
+    const film = {
+      ...p,
+      program: { ...p.program, types: [{ ...first!, listeners: [heard] }, ...rest] },
+    };
+    const { stage, rehearsal, frames } = rehearse(film);
+    const said = () => rehearsal.state.speech.map((s) => s.text);
+    const press = () => stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: 3_000_000 });
+    await rehearsal.start();
+    await frames(3);
+    rehearsal.pause();
+    press();
+    rehearsal.play();
+    await frames(0.5);
+    expect(said()).toEqual([]);
+    press();
+    await frames(0.5);
+    expect(said()).toEqual(['Ouch']);
+  });
+
   it('isn’t given while a click could still change it', async () => {
     const { rehearsal, frames, stage } = rehearse(waiting([say(words('Hello'))]));
     const seen: unknown[] = [];
