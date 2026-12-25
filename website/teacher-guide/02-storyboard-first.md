@@ -42,7 +42,7 @@ The first time a scene is opened on the Production stage, StoryStage offers to *
 Learners give each frame a length, and a scene's **planned** length is its frames added up. Once the scene has been rehearsed to the end, StoryStage also shows how long its blocks really take: **Planned 3 s, now 7 s**.
 
 - **The plan is the learner's.** StoryStage never changes it by itself. A scene whose blocks take longer than planned isn't cut off.
-- **When the two differ,** learners decide which is right. They can change the blocks, change a frame's length (in the Storyboard or the Production stage), or press the button, such as **Plan 7 s**, to make the plan match.
+- **When the two differ,** learners decide which is right. They can change the blocks, change a frame's length (in the Storyboard or the Production stage), or press the button, such as **Plan 7 s**, to make the plan match. A frame can be 30 seconds at most, so when a scene is too long for its frames, StoryStage asks for another frame instead.
 - **If "now" isn't showing,** something has changed since the scene was last measured, or it hasn't been rehearsed to the end. Choose **Rehearse** again. The automatic check and the Screening room measure it too.
 - **"Now 7 s+"** means that the scene then waits for the viewer, so it can last longer.
 
