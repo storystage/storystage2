@@ -748,8 +748,33 @@ function along(points: readonly Vec3[], k: number): number[] {
   );
 }
 
+/**
+ * The geometry with every face wound by its corners' normals, which point outwards. The stage draws
+ * a face only from the side it's wound for: until 24 Dec 2026 the hats and skirts were wound
+ * inwards, so they were in the file and not on the stage.
+ */
+function woundOutwards(g: Geometry): Geometry {
+  const at = (from: number[], i: number) => from.slice(i * 3, i * 3 + 3);
+  const idx: number[] = [];
+  for (let k = 0; k < g.idx.length; k += 3) {
+    const [a, b, c] = [g.idx[k]!, g.idx[k + 1]!, g.idx[k + 2]!];
+    const face = cross(sub(at(g.pos, b), at(g.pos, a)), sub(at(g.pos, c), at(g.pos, a)));
+    const out = [0, 1, 2].map((i) => g.nor[a * 3 + i]! + g.nor[b * 3 + i]! + g.nor[c * 3 + i]!);
+    const inwards = face.reduce((sum, x, i) => sum + x * out[i]!, 0) < 0;
+    idx.push(...(inwards ? [a, c, b] : [a, b, c]));
+  }
+  return { ...g, idx };
+}
+
+/** Whether you can see inside the shape: a hat from below, a skirt from its foot. */
+const isOpen = (s: KitbashShape) => s.shape === 'cap' || (s.shape === 'tube' && !s.closed);
+
 /** The shape's geometry, about its own origin. */
 export function shapeGeometry(s: KitbashShape): Geometry {
+  return woundOutwards(surfaceOf(s));
+}
+
+function surfaceOf(s: KitbashShape): Geometry {
   const stripes = s.bands ? (s.stripes ?? s.bands.length) : 1;
   const last = stripes - 1;
   switch (s.shape) {
@@ -898,7 +923,8 @@ function addShape(doc: Document, joint: Node, s: KitbashShape) {
     .createMaterial(s.name)
     .setBaseColorTexture(texture ?? null)
     .setRoughnessFactor(base?.getRoughnessFactor() ?? 1)
-    .setMetallicFactor(base?.getMetallicFactor() ?? 0);
+    .setMetallicFactor(base?.getMetallicFactor() ?? 0)
+    .setDoubleSided(isOpen(s));
   const prim = doc
     .createPrimitive()
     .setAttribute(

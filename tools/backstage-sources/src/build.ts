@@ -211,6 +211,7 @@ export async function buildSources(
       if (item.flames === 'light') lightFlame(doc);
       stripExtras(doc);
       if (item.colour) oneColour(doc, item.colour);
+      if (item.bothSides) for (const m of doc.getRoot().listMaterials()) m.setDoubleSided(true);
       // An iceberg cut at its waterline, a cave at its floor (`cut.ts`).
       if (item.cut !== undefined) await cutBottom(doc, item.cut);
       // NASA's insignia painted out of the shipped copy (`cover.ts`).
