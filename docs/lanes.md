@@ -5,7 +5,7 @@ Each session keeps its own section current. Newest entries first. One line each.
 ## S1 Platform and quality
 
 - In review:
-  - 25 Dec (this PR; 0102, WP3.2, WP9): **the Alice models that were held back go into Backstage** (the owner, 25 Dec, on S4's tick sheet), six weapons included, as the one exception to the no-weapons rule. The biplane's crosses and the rover's logos are painted out, and a plain water bottle takes the cola bottle's place, in the crosswalk table too. **S4** adds them, **S6** changes the import, **D** corrects the age-rating answers and the teachers' pages.
+  - 25 Dec (this PR; 0102, WP3.2, WP9): **the Alice models that were held back go into Backstage** (the owner, 25 Dec, on S4's tick sheet), six weapons included. With the Good Knight, who has a sword, they are the seven exceptions to the no-weapons rule, and the iPad app will be rated 9+. The biplane's crosses and the rover's logos are painted out, and a plain water bottle takes the cola bottle's place, in the crosswalk table too. **S4** adds them, **S6** changes the import, **D** corrects the age-rating answers and the teachers' pages.
 - Merged:
   - 25 Dec (#1322; WP0.4): **the workflows' actions brought up to date** (Dependabot's #1124, #1151, #1152 and #1153 in one): CodeQL 4.39.7, which fixes a security fault in its own action, the Rust set-up and the Pages upload. Dependabot now updates CodeQL's two actions together, as they must be the same version.
   - 25 Dec (#1320; WP0.4): **lint refuses a loop variable called `of`,** which TypeScript and Vite read but Node's type stripping doesn't: one in the Prompter stopped the Spike pages workflow (fixed by S7 in #1312). It also skips the speech files we download, which git ignores.
