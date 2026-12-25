@@ -55,6 +55,6 @@ In this order:
 2. **Planned and current lengths on screen** (10.11, S5 with S2).
 3. **Linear or interactive** (10.12): the film's format (S4), the Storyboard, both editors' menus and the warning (S5), the Alice import (S6), the Prompter (S7) and the words (D).
 
-**Lessons that use an interactive block** must tell learners to switch to interactive first: Learn (S5, with D's words), the class films (S4), and the teacher guide and the slides (D). They change in the same release as the choice.
+**Lessons that use an interactive block** must tell learners to switch to interactive first: the class films (S4), the study's task 4 (S5), and the teacher guide and the slides (D). None of Learn's films or tips uses one (S2 and S5, 25 Dec 2026). They change in the same release as the choice.
 
 **To check when 10.12 is built:** the exports to Unreal, Unity, Godot and MapMap, story trails and AR, and Deep Space, which may have viewers who can click or touch.

@@ -51,8 +51,8 @@ bases:
   Sims 2 swaps: S1's estimate (24 Dec 2026) for the change to decision 0095 (9.5, 3.13), a table the owner has approved applied in both importers, half a week with its review; and S4's models, about a day for the first 35 once the owner has downloaded the files, and the rest of a week for the 42 the owner added. S4 and S6 are to confirm it.
   textbook: S1's estimate (21 Dec 2026) for the owner's request of 21 Dec (16.11), covering D's brief from the two Alice 3 textbooks' contents pages, the owner's answers, an outline and one sample chapter, from how long the teacher guide and pack took; the full book is estimated once the outline is agreed.
   Screening credits: S1's estimate (24 Dec 2026) for the owner's request of 24 Dec (11.8), a small format change (S4), a panel and a preview over the export's own credits (S2), saving and undo (S5) and the words (D), from how long WP11b and the sound panel's changes took.
-  Scene lengths: S1's estimate (24 Dec 2026) for decision 0097, from S2's fault report and S5's reading of the screens; the film kind touches the format, both editors, the import, the Prompter and the lessons. S5 raised the film kind from 1.5 weeks to 2 on 25 Dec, after reading 0097.
-  games and rides: The owner's answers of 25 Dec 2026 (decisions 0098 to 0101), with the leads' own estimates of that day (S3, S5, S6, S7, S8 and D). They wait for what the pilot waits for, so they start when it does. WP27b and WP27f are S1's placeholders until S2 sends its own. S4's parts are about a week, counted inside the others.
+  Scene lengths: S1's estimate (24 Dec 2026) for decision 0097, from S2's fault report and S5's reading of the screens; the film kind touches the format, both editors, the import, the Prompter and the lessons. S5 confirmed the film kind's 1.5 weeks on 25 Dec, as no Learn lesson needs to change.
+  games and rides: The owner's answers of 25 Dec 2026 (decisions 0098 to 0101), with the leads' own estimates of that day (S2, S3, S5, S6, S7, S8 and D). They wait for what the pilot waits for, so they start when it does. WP27b is S2's half week with S4's format and migration, WP27d has S2's half week of control events before S5's two, and WP27f is half a week each for S2 and S5. A gamepad may need 0.3 more (S2). The rest of S4's parts are counted inside the others.
 
 items:
   - id: WP0
@@ -662,7 +662,7 @@ items:
     label: 'Linear film or interactive: a choice beside the Arc (10.12)'
     lane: Interface
     who: C
-    weeks: 2
+    weeks: 1.5
     basis: Scene lengths
     after: [WP10d, WP7t, WP8]
   - id: WP13c
@@ -962,7 +962,7 @@ items:
     label: 'Variables for the whole film, in the program, the format and playing (27.1)'
     lane: Games and rides
     who: C
-    weeks: 2
+    weeks: 1
     basis: games and rides
     after: [RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e]
   - id: WP27v
@@ -990,7 +990,7 @@ items:
     label: On-screen and gamepad controls (27.4)
     lane: Games and rides
     who: C
-    weeks: 2
+    weeks: 2.5
     basis: games and rides
     after: [RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e]
   - id: WP27e
@@ -1004,7 +1004,7 @@ items:
     label: 'The question blocks, built properly (27.6)'
     lane: Games and rides
     who: C
-    weeks: 1.5
+    weeks: 1
     basis: games and rides
     after: [WP27b]
   - id: WP27w
