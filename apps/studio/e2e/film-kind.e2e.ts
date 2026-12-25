@@ -1,5 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openFilm } from './parity/film.ts';
+import { twoWays } from './two-ways.ts';
 
 // Linear or interactive (10.12; decision 0097): the choice beside the Arc, and the events that
 // wait for the viewer, which a linear film's New menu offers only after a switch.
@@ -41,4 +43,20 @@ test('a film is linear until the learner makes it interactive, from the menu', a
   await tab.click();
   await expect(page.getByText('Does nothing in a linear film')).toBeVisible();
   await none(page);
+});
+
+test('a switch to linear first names a scene that may never play', async ({ page }) => {
+  await openFilm(page, twoWays(), 'Blocks');
+  await page.getByRole('tab', { name: 'Storyboard' }).click();
+  await expect(film(page).getByRole('radio', { name: 'Interactive' })).toBeChecked();
+  await film(page).getByText('Linear').click();
+  const asked = page.getByRole('dialog', { name: 'Make this film linear?' });
+  await expect(asked).toContainText('this may never play: scene 2');
+  await none(page);
+  await asked.getByRole('button', { name: 'Keep it interactive' }).click();
+  await expect(film(page).getByRole('radio', { name: 'Interactive' })).toBeChecked();
+  await film(page).getByText('Linear').click();
+  await asked.getByRole('button', { name: 'Make it linear' }).click();
+  await expect(film(page).getByRole('radio', { name: 'Linear', exact: true })).toBeChecked();
+  await expect(page.getByText(/those scenes may now play one after another/)).toBeVisible();
 });

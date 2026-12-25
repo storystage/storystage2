@@ -67,6 +67,8 @@ function Harness({ start }: { start: Production }) {
   );
 }
 const choice = () => screen.getByRole('radiogroup', { name: 'Kind of film' });
+/** The line beside the choice, read out as it changes; the studio's one status is its save's. */
+const said = () => document.querySelector('.fk-choice [aria-live="polite"]')?.textContent;
 const side = (name: string) => within(choice()).getByRole<HTMLInputElement>('radio', { name });
 
 beforeEach(() => {
@@ -84,7 +86,7 @@ describe('the choice of film (10.12)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(side('Linear').checked).toBe(true);
     // It has a click event, so what becomes of it is said, once.
-    expect(screen.getByRole('status').textContent).toBe(
+    expect(said()).toBe(
       'This film is linear now. Its click and key blocks are kept, but they do nothing.',
     );
     expect(steps).toEqual(['Make the film linear']);
@@ -95,7 +97,7 @@ describe('the choice of film (10.12)', () => {
     // A click in scene 1 goes to scene 3, which the running order also gets to.
     render(<Harness start={clicked('choice')} />);
     await user.click(side('Linear'));
-    expect(screen.getByRole('status').textContent).toBe(
+    expect(said()).toBe(
       'This film is linear now. Its click and key blocks are kept, but they do nothing. If your viewer chose between scenes, those scenes may now play one after another.',
     );
   });

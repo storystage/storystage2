@@ -61,7 +61,7 @@ export function FilmKindChoice({ production: p, onChange }: FilmKindChoiceProps)
         value={kind}
         onChange={choose}
       />
-      <span className="sb-arc-parts" role="status">
+      <span className="sb-arc-parts" aria-live="polite">
         {words.t(kept && kind === 'linear' ? 'filmKind.kept' : `filmKind.${kind}.what`)}
         {kept && kind === 'linear' && viewerChoosesScene(p)
           ? ` ${words.t('filmKind.choices')}`
