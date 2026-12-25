@@ -1141,6 +1141,18 @@ importers:
       '@playwright/test':
         specifier: ^1.64.1
         version: 1.64.1
+      '@storystage/check':
+        specifier: workspace:*
+        version: link:../../packages/check
+      '@storystage/playback':
+        specifier: workspace:*
+        version: link:../../packages/playback
+      '@storystage/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
+      '@storystage/stage':
+        specifier: workspace:*
+        version: link:../../packages/stage
 
   tools/teacher-slides:
     devDependencies:

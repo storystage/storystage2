@@ -144,7 +144,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f1-1',
           caption: 'Mum and her three little pigs.',
           shot: 'wide',
-          seconds: 4,
+          seconds: 3,
           sketches: [
             { object: 'mum', x: 0.29, y: 0.72, facing: 'side', flipped: true, scale: 1.3 },
             { object: 'pip', x: 0.49, y: 0.75, facing: 'side', scale: 0.8 },
@@ -157,7 +157,7 @@ export const threeLittlePigs: StarterSpec = {
           caption: 'It’s time to build their own houses.',
           // A two-shot of Mum and Pip: a medium shot of the two would leave them out.
           shot: 'twoShot',
-          seconds: 9,
+          seconds: 7,
           sketches: [
             { object: 'mum', x: 0.33, y: 0.65, facing: 'side', flipped: true, scale: 1.8 },
             { object: 'pip', x: 0.75, y: 0.7, facing: 'side', scale: 1.2 },
@@ -204,7 +204,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f2-1',
           caption: 'A hungry wolf lives in the wood.',
           shot: 'wide',
-          seconds: 4,
+          seconds: 3,
           sketches: [
             { object: 'tree', x: 0.16, y: 0.5, scale: 1.4 },
             { object: 'wolf', x: 0.5, y: 0.78, facing: 'side', flipped: true },
@@ -252,7 +252,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f3-1',
           caption: 'Pip has built a house of straw.',
           shot: 'wide',
-          seconds: 4,
+          seconds: 2,
           sketches: [
             { object: 'straw', x: 0.46, y: 0.5, scale: 1.4 },
             { object: 'pip', x: 0.43, y: 0.78, facing: 'front', scale: 0.8 },
@@ -263,7 +263,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f3-2',
           caption: 'The wolf knocks.',
           shot: 'medium',
-          seconds: 8,
+          seconds: 9,
           sketches: [
             { object: 'pip', x: 0.43, y: 0.78, facing: 'side', flipped: true, scale: 0.8 },
             { object: 'wolf', x: 0.83, y: 0.75, facing: 'side' },
@@ -273,7 +273,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f3-3',
           caption: 'He huffs and puffs three times.',
           shot: 'wide',
-          seconds: 10,
+          seconds: 13,
           sketches: [
             { object: 'straw', x: 0.46, y: 0.5, scale: 1.4 },
             { object: 'wolf', x: 0.83, y: 0.75, facing: 'side' },
@@ -283,7 +283,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f3-4',
           caption: 'The straw house falls down!',
           shot: 'wide',
-          seconds: 4,
+          seconds: 3,
           sketches: [
             { object: 'straw', x: 0.46, y: 0.6, scale: 1.4 },
             { object: 'pip', x: 0.08, y: 0.8, facing: 'side', scale: 0.8 },
@@ -336,7 +336,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f4-1',
           caption: 'Pip runs to Pod’s house of sticks.',
           shot: 'wide',
-          seconds: 9,
+          seconds: 10,
           sketches: [
             { object: 'sticks', x: 0.43, y: 0.5, scale: 1.4 },
             { object: 'pip', x: 0.25, y: 0.78, facing: 'side', flipped: true, scale: 0.8 },
@@ -348,7 +348,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f4-2',
           caption: 'The wolf huffs and puffs again.',
           shot: 'wide',
-          seconds: 6,
+          seconds: 8,
           sketches: [
             { object: 'sticks', x: 0.43, y: 0.5, scale: 1.4 },
             { object: 'wolf', x: 0.88, y: 0.75, facing: 'side' },
@@ -358,7 +358,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f4-3',
           caption: 'The stick house falls down too!',
           shot: 'wide',
-          seconds: 4,
+          seconds: 3,
           sketches: [
             { object: 'sticks', x: 0.43, y: 0.6, scale: 1.4 },
             { object: 'pip', x: 0.1, y: 0.78, facing: 'side', scale: 0.8 },
@@ -399,7 +399,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f5-1',
           caption: 'All three pigs are safe in Peg’s house of bricks.',
           shot: 'wide',
-          seconds: 4,
+          seconds: 5,
           sketches: [
             { object: 'bricks', x: 0.41, y: 0.5, scale: 1.4 },
             { object: 'pip', x: 0.09, y: 0.78, facing: 'side', flipped: true, scale: 0.8 },
@@ -412,7 +412,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f5-2',
           caption: 'The wolf huffs and puffs, but the house stands.',
           shot: 'wide',
-          seconds: 6,
+          seconds: 10,
           sketches: [
             { object: 'bricks', x: 0.41, y: 0.5, scale: 1.4 },
             { object: 'wolf', x: 0.8, y: 0.75, facing: 'side' },
@@ -422,7 +422,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f5-3',
           caption: 'The wolf gives up and runs away.',
           shot: 'wide',
-          seconds: 8,
+          seconds: 11,
           sketches: [
             { object: 'bricks', x: 0.41, y: 0.5, scale: 1.4 },
             { object: 'wolf', x: 0.92, y: 0.75, facing: 'side', flipped: true },
@@ -482,7 +482,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f6-1',
           caption: 'The three little pigs live happily ever after.',
           shot: 'wide',
-          seconds: 5,
+          seconds: 6,
           sketches: [
             { object: 'bricks', x: 0.41, y: 0.5, scale: 1.4 },
             { object: 'pip', x: 0.19, y: 0.78, facing: 'front', scale: 0.8 },
