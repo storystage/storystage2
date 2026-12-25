@@ -7,9 +7,18 @@
  */
 import type { BackstageItem, Section } from '@storystage/backstage';
 import { Button, Icon, type IconName } from '@storystage/ui';
-import { memo, useDeferredValue, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import {
-  GridLayout,
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
   GridList,
   GridListItem,
   Input,
@@ -24,6 +33,7 @@ import { words } from '../strings.ts';
 import { BackstageThumb } from './BackstageThumb.tsx';
 import { LooksDialog } from './LooksDialog.tsx';
 import { cardsOf, type BackstageCard } from './looks.ts';
+import { NearLayout } from './nearLayout.ts';
 
 /** A Backstage item dragged from the rail: its id. */
 export const MODEL_DRAG_TYPE = 'application/x-storystage-model';
@@ -83,17 +93,27 @@ export function BackstageRail({
   const looked = useDeferredValue(search);
   // A model with several looks has one card, which opens them (0096).
   const [looksOf, setLooksOf] = useState<BackstageCard | null>(null);
+  /** The button that opened them, until a look is added. */
+  const opener = useRef<Element | null>(null);
   useEffect(() => {
     if (!looksOf) return;
     // Focus goes back to the card without scrolling to it, and the panel can have changed shape
     // meanwhile, as when a tablet is turned: once focus is back, the card is brought into view.
+    // Closed with nothing added, focus goes on to the button that opened the looks (D).
     return () => {
       setTimeout(() => {
         const card = document.activeElement?.closest('.pr-backstage-item');
+        const button = opener.current;
+        if (button instanceof HTMLElement && card?.contains(button))
+          button.focus({ preventScroll: true });
         card?.scrollIntoView({ block: 'nearest' });
       }, 100);
     };
   }, [looksOf]);
+  const openLooks = useCallback((card: BackstageCard, button: Element) => {
+    opener.current = button;
+    setLooksOf(card);
+  }, []);
   const shown = useMemo(
     () => cardsOf(catalogue, (i) => (looked.trim() ? matches(i, looked) : i.section === open)),
     [catalogue, looked, open],
@@ -163,7 +183,7 @@ export function BackstageRail({
                 cards={shown}
                 thumbnail={thumbnail}
                 onUse={onUse}
-                onLooks={setLooksOf}
+                onLooks={openLooks}
                 canAdd={canAdd}
                 addLabel={addLabel}
                 draggable={draggable}
@@ -178,7 +198,10 @@ export function BackstageRail({
           card={looksOf}
           thumbnail={thumbnail}
           addLabel={addLabel ?? addWords}
-          onUse={onUse}
+          onUse={(item) => {
+            opener.current = null;
+            onUse(item);
+          }}
           onClose={() => setLooksOf(null)}
         />
       )}
@@ -205,7 +228,7 @@ const Cards = memo(function Cards({
   label: string;
   describedBy: string | undefined;
   cards: readonly BackstageCard[];
-  onLooks(card: BackstageCard): void;
+  onLooks(card: BackstageCard, button: Element): void;
   addLabel: BackstageRailProps['addLabel'];
   draggable: boolean;
 }) {
@@ -220,7 +243,7 @@ const Cards = memo(function Cards({
     getAllowedDropOperations: () => ['copy'],
   });
   return (
-    <Virtualizer layout={GridLayout} layoutOptions={CARDS} shouldObserveItemSize>
+    <Virtualizer layout={NearLayout} layoutOptions={CARDS} shouldObserveItemSize>
       <GridList
         className="pr-backstage-items"
         aria-label={label}
@@ -262,7 +285,7 @@ const Cards = memo(function Cards({
                     count: looks.length,
                     name: model,
                   })}
-                  onPress={() => onLooks(card)}
+                  onPress={(e) => onLooks(card, e.target)}
                 >
                   {words.t('production.backstage.looks', { count: looks.length })}
                 </Button>
