@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 25 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 62 of 117 items finished and 22 more started:
+**As of 25 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 62 of 118 items finished and 22 more started:
 
 - **Release candidate:** week 10 (28 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -310,7 +310,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP13c | Prompter panel, storyboard tools, story coach, live eval | Prompter and speech | WP13b, WP10a, WP7 | 2 | wk 14.5 (29 Jan 2027) | **0 (critical)** | 2.9 (17 Nov–6 Dec) |
 | WP11d | Credits in the Screening room: your own headings and names, saved in the film (11.8) | Screening room | WP11b, WP8 | 0.5 | wk 14.5 (29 Jan 2027) | 9.5 | 0.3 (24–25 Dec) |
 | WP11e | A scene that waits for a click ends at its own length in an exported film (11.9) | Screening room | WP11b, WP8 | 0.3 | wk 14.5 (29 Jan 2027) | 7.4 | 0.1 (25 Dec) |
-| WP11f | 4K films, from the Windows app (11.10) | Screening room | WP11b, WP15w | 0.2 | wk 14.5 (29 Jan 2027) | 9.8 | started 25 Dec; ends about 28 Dec |
+| WP11f | 4K films, from the Windows app (11.10) | Screening room | WP11b, WP15w | 0.2 | wk 14.5 (29 Jan 2027) | 9.4 | started 25 Dec; ends about 28 Dec |
 | WP11m | Sound: three tracks, playing, and the export's mix (11.7) | Screening room | WP11s, WP11b, WP6 | 2 | wk 14.5 (29 Jan 2027) | 2 | started 27 Nov; ends about 28 Dec |
 | WP5d | Drag posing: hand and foot handles, by inverse kinematics (5.9) | Stage | WP4c | 1 | wk 14.5 (29 Jan 2027) | 2.5 | 0.1 (26 Nov) |
 | WP7t | Editor switch, parity tests, study build (7.11–7.13) | Tile editor | WP7, WP7c | 1.5 | wk 14.5 (29 Jan 2027) | 0.5 | 0.1 (17 Nov) |
@@ -333,6 +333,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP10f | Stories to play, easier to find: New film and the starters (10.13) | Interface | WP10e | 0.2 | wk 18.5 (26 Feb 2027) | 5.8 | forecast: 4 Jan to 5 Jan |
 | WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 13 | forecast: 28 Dec to 18 Jan |
 | WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 14.5 | forecast: 28 Dec to 18 Jan |
+| WP11g | 4K films up to 15 minutes, in the Windows app (11.11) | Screening room | WP11f, RC | 0.4 | wk 18.5 (26 Feb 2027) | 5.6 | forecast: 28 Dec to 31 Dec |
 | WP26a | Stage effects spec 21, and the glow on marked items (26.1, 26.2) | Stage effects | LAUNCH | 1.5 | wk 18.5 (26 Feb 2027) | 6.5 | 0.3 (22–23 Dec) |
 | WP27c | Progress saved on the device, with a switch for schools (27.2) | Games and rides | WP27b, WP27h | 2 | wk 19.5 (4 Mar 2027) | 14 | forecast: 11 Jan to 25 Jan |
 | WP27f | The question blocks, built properly (27.6) | Games and rides | WP27b | 1 | wk 19.5 (4 Mar 2027) | 15 | forecast: 11 Jan to 18 Jan |
@@ -459,6 +460,7 @@ gantt
     WP11f 4K films, from the Windows app :WP11f, 2027-01-29, 1d
     WP11m Sound - three tracks, playing, and the export's mix :WP11m, 2027-01-29, 14d
     WP11c Automatic check against the storyboard :crit, WP11c, 2027-02-12, 14d
+    WP11g 4K films up to 15 minutes, in the Windows app :WP11g, 2027-02-26, 3d
     section Stage
     WP5a Stage core - scene, models, camera, picking, offscreen :crit, WP5a, 2026-11-20, 21d
     WP5b Stage extras - WebGPU, quality, scene picture, character machinery :WP5b, 2026-12-10, 14d
@@ -870,7 +872,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** the third tab: watch the rough cut and export the finished film.
 **Depends on:** WP1.8 (go) for the encoder (11.3, 11.5), tested with synthetic frames first; WP5.5, WP6.5, WP8 and WP12 for the Screening room (11.1, 11.2, 11.4); WP10.8 (frame-to-block links) for the automatic check (11.6).
 <!-- schedule:wp11 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6; WP11d after WP11b, WP8; WP11e after WP11b, WP8; WP11f after WP11b, WP15w.
+**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6; WP11d after WP11b, WP8; WP11e after WP11b, WP8; WP11f after WP11b, WP15w; WP11g after WP11f, RC.
 <!-- /schedule:wp11 -->
 - [x] 11.1 Rough-cut playback of the whole running order with transitions; jump between scenes; frame strip alongside showing the current frame. (C)
 - [x] 11.2 **Compare:** a frame's sketch layout beside a still from the rough cut; notes per scene for retakes. (C)
@@ -905,6 +907,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     (C) Done 25 Dec: the format (#1288), the panel and the roll (#1284), and the privacy pages and the guide (#1280). Not tried on the Chromebook yet.
 - [x] 11.9 **A scene that waits for a click ends at its own length in an exported film** (issue 1293; the owner, 24 Dec 2026; [0097](decisions/0097-scene-lengths-and-film-kind.md)): today a short repeating timer in such a scene stops the export at 10 minutes, with the later scenes missing. The scene ends at its planned length, or when its own blocks finish if that's later. One rule serves the export, the credits' measuring and the check, and the export dialog says so beforehand. S2 builds it and S4 reviews `player.ts`. Before the next release. (C)
 - [ ] 11.10 **4K films, from the Windows app** (the owner, 25 Dec 2026; [0103](decisions/0103-4k-films-and-stories-to-play.md)): Export film offers 3840 × 2160 beside 720p and 1080p, only in the Windows app and only where the computer can encode it. A film too long for the apps' 512 MB limit is told so before the export starts. Captions, title, credits and film looks are checked at that size. S2 builds it; S1 times it. In this release, before the Windows installer. (C)
+- [ ] 11.11 **4K films up to 15 minutes, in the Windows app** (the owner, 25 Dec 2026; [0103](decisions/0103-4k-films-and-stories-to-play.md), point 7), **in the first update after this release.** The film is written to disk as it's made, not held in memory (S2 leads). S8 adds the app's part-file, with its own limit, a check for free space, tidying after a crash, and keeping the PC awake, and reviews its security. S5 moves the save dialog to before the export. The 10-minute stop rises to 15, only there. The sound is mixed in pieces. A real 15-minute export, one to two hours long, passes before it ships. (C)
 
 **Done when:** a three-scene production exports to an MP4 that plays in the default player on Windows, macOS, iPad and ChromeOS, with captions and credits; and the automatic check flags each of five planted differences (a missing character, a mirrored position, an unsaid line, a frame twice its planned length, a character off camera) with no false flags on a matching frame.
 

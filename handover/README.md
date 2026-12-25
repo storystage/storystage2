@@ -37,7 +37,7 @@ With this split the schedule is later than the workplan: **release candidate wee
 | Session | Area | Starts | Items before the release candidate | After it | Critical-path items |
 |---|---|---|---|---|---|
 | [S1](S1-platform-quality.md) | Platform and quality | wk 0 | WP0 → WP1 → WP18a → WP11a → WP23a → WP14b → WP18b → WP23e → WP16d | WP23f, WP23g, WP21s, WP21, WP22b, WP25a, WP25e | WP0, WP1, WP18b |
-| [S2](S2-language-runtime-screening.md) | Language, runtime and Screening room | wk 1.5 | WP2 → WP8f → WP6 → WP11b → WP11c → WP11m → WP11d → WP11e → WP11f | WP27b, WP27f, WP20 | WP11c |
+| [S2](S2-language-runtime-screening.md) | Language, runtime and Screening room | wk 1.5 | WP2 → WP8f → WP6 → WP11b → WP11c → WP11m → WP11d → WP11e → WP11f | WP11g, WP27b, WP27f, WP20 | WP11c |
 | [S3](S3-stage-story-api.md) | Stage and Story API procedures | wk 4.5 | WP5a → WP4b → WP5b → WP4c → WP5d → WP16f | WP26b, WP26c, WP26d, WP26e, WP27a, WP23b, WP23d | WP5a, WP4b |
 | [S4](S4-backstage-productions.md) | Backstage and Productions | wk 0 | WP3a → WP10s → WP3b → WP3c → WP8 → WP3i → WP11s → WP16h | WP26a, WP22a | — |
 | [S5](S5-studio-interface.md) | Studio interface | wk 0 | WP12a → WP12b → WP10a → WP7 → WP10b → WP10c → WP7p → WP7v → WP7s → WP7d → WP12c → WP16e → WP10d → WP10e → WP10f | WP27t, WP27v, WP27d, WP23c, WP25b | WP7, WP10b |
