@@ -365,6 +365,11 @@ describe('statements (spec 19, section 2)', () => {
       }),
       n('CountLoop', { count: unknown(), body: block(say('hop')), isEnabled: true }),
       n('WhileLoop', { conditional: unknown(), body: block(), isEnabled: true }),
+      n('WhileLoop', {
+        conditional: unknown(),
+        body: block(n('CountLoop', { count: unknown(), body: block(say('in')), isEnabled: true })),
+        isEnabled: true,
+      }),
     ]);
     expect(body).toMatchObject([
       {
@@ -385,6 +390,16 @@ describe('statements (spec 19, section 2)', () => {
       },
       { kind: 'doInOrder', enabled: false, body: [{ kind: 'call' }] },
       { kind: 'comment', text: 'In Alice: a while loop. StoryStage can’t read its test.' },
+      // One inside another: only Alice's own block is counted.
+      {
+        kind: 'comment',
+        text: 'In Alice: a while loop. StoryStage can’t read its test. The block inside it comes next, switched off.',
+      },
+      {
+        kind: 'doInOrder',
+        enabled: false,
+        body: [{ kind: 'comment' }, { kind: 'doInOrder', body: [{ kind: 'call' }] }],
+      },
     ]);
     expect(built.gaps).toContainEqual({
       kind: 'block',
@@ -765,6 +780,29 @@ describe('random numbers (spec 19, 5.3)', () => {
       what: 'a random number',
       why: 'StoryStage’s random numbers are whole numbers only.',
     });
+  });
+});
+
+describe('a move to a marker (spec 19, 5.1)', () => {
+  it('keeps the block, and says why it has no marker', () => {
+    const view = field('sideView', javaType('SCameraMarker'));
+    const go = invoke(on(camera), javaMethod('SMovableTurnable', 'moveAndOrientTo'), [on(view)]);
+    const placed = statement(invoke(on(view), javaMethod('SMarker', 'setVehicle'), [self()]));
+    const alice = world([camera, view], [placed], [method('myFirstMethod', [statement(go)])]);
+    const setUp = importSetUp(alice);
+    expect(setUp.setup.markers.map((m) => m.id)).toEqual(['sideView']);
+    const built = buildProgram(alice, setUp);
+    expect(built.program.types[0]!.methods[0]!.body).toMatchObject([
+      { kind: 'call', callee: { name: 'moveAndOrientTo' }, args: {} },
+    ]);
+    expect(built.gaps).toEqual([
+      {
+        kind: 'value',
+        what: 'camera move and orient to, target',
+        where: 'Scene.myFirstMethod',
+        why: 'It was the marker sideView. The marker is in the scene, but StoryStage’s blocks can’t use one yet. Choose an object there instead.',
+      },
+    ]);
   });
 });
 

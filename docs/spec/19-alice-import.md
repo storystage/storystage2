@@ -97,6 +97,8 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 4. **A member neither has nor left out** (newer Alice, or an Alice extension) leaves the same kind of note, with "StoryStage doesn't know this Alice block", and is reported.
 5. **An argument a block doesn't take,** or a value of the wrong kind, keeps the block and drops the argument, and is reported.
 
+6. **A move to a marker** keeps the block without the marker, and the report names it. The marker is in the set-up, but a program can't name one yet: `checkReferences` (spec 03) refuses a scene's field that isn't one of its objects.
+
 ### 5.2 Joints
 
 `getJoint` with Alice's `JointId` (`LEFT_SHOULDER`) becomes `getJoint` with the joint map's id, through `jointFromAlice` (`@storystage/backstage`). `getJointArray` becomes `getJointChain` where Alice's array is a chain the Story API has (`neck`, `tail`), else a note. **A block a joint hasn't got** leaves a note too: Alice's joints move as well as turn, and StoryStage's only turn (0051). Alice's generated joint getters (`getLeftGate`) become `getJoint` with the model's own joint, named from its Alice name (`17-backstage.md` rule 6).

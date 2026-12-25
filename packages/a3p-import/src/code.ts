@@ -747,6 +747,12 @@ export function buildProgram(
     const field = e?.type === 'FieldAccess' ? nodeProp(e, 'field') : null;
     return world.fields.find((f) => f.alice === field)?.name ?? null;
   };
+  const markers: ReadonlySet<string> = new Set(world.setup.markers.map((m) => m.id));
+  /** The name of the marker an expression is, or null. A program has no way to name one. */
+  const markerNamed = (e: AliceNode | null): string | null => {
+    const name = e?.type === 'FieldAccess' ? textProp(nodeProp(e, 'field') ?? e, 'name') : null;
+    return name !== null && markers.has(name) ? name : null;
+  };
   /** Turned objects already reported. */
   const told = new Set<string>();
   /** Reports, once, an object a block goes by the front of, if its model faces another way. */
@@ -929,12 +935,15 @@ export function buildProgram(
         !isStandIn(nodeProp(e, 'expression'))
           ? originalColours()
           : expression(given);
+      const marker = markerNamed(given);
       if (def && value) args[def.name] = value;
       else if (def)
         gap({
           kind: 'value',
           what: `${what}, ${words(def.name)}`,
-          why: 'Its value couldn’t come across, so it needs choosing again.',
+          why: marker
+            ? `It was the marker ${marker}. The marker is in the scene, but StoryStage’s blocks can’t use one yet. Choose an object there instead.`
+            : 'Its value couldn’t come across, so it needs choosing again.',
         });
       else
         gap({

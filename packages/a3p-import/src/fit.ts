@@ -58,10 +58,12 @@ export interface Inside {
   readonly says?: string;
 }
 
+/** How many blocks there are, but not notes, nor the switched-off boxes `keepInside` makes. */
 const countOf = (list: readonly Statement[]): number =>
   list.reduce((n, s) => {
     const inner = s.kind === 'if' ? [...s.then, ...s.else] : 'body' in s ? s.body : [];
-    return n + (s.kind === 'comment' ? 0 : 1) + countOf(inner);
+    const ours = s.kind === 'comment' || (s.kind === 'doInOrder' && s.enabled === false);
+    return n + (ours ? 0 : 1) + countOf(inner);
   }, 0);
 
 /**
