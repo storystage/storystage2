@@ -19,7 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type Page } from '@playwright/test';
+import { chromium, type Browser, type Locator, type Page } from '@playwright/test';
 import { LISTS, findFilm } from './lists.ts';
 
 const BASE = process.env.STARTERS_URL ?? 'http://localhost:4173';
@@ -278,12 +278,27 @@ async function film(id: string) {
   const captions = dialog.getByRole('switch', { name: 'Captions on the picture' });
   if (!(await captions.isChecked())) await dialog.getByText('Captions on the picture').click();
   if (!(await captions.isChecked())) throw new Error('Captions on the picture stayed off.');
+  // An export that's refused, fails or can't be saved says why in an alert. That stops the run at
+  // once, with its words, not when the time runs out.
+  const alert = dialog.getByRole('alert');
+  const exported = async (next: Locator, timeout?: number) => {
+    await next
+      .or(alert)
+      .first()
+      .waitFor(timeout ? { timeout } : {});
+    if (!(await alert.count())) return;
+    const why = (await alert.allInnerTexts()).join(' ').trim();
+    await browser.close();
+    throw new Error(`${id}: the export stopped. ${why}`);
+  };
   await dialog.getByRole('button', { name: 'Export film' }).click();
   // The made film waits for the learner's click, as Chrome's folder picker needs (#1059, #1064).
   // Here the picker is `standIns`'s: each file written to it goes to `out`, with no download.
   // A long voiced film takes more than the 20 minutes a step gets (the pigs, two minutes long).
-  await dialog.getByRole('button', { name: 'Choose a folder…' }).click({ timeout: 3_600_000 });
-  await dialog.getByText(/is saved, with its captions beside it\./).waitFor();
+  const choose = dialog.getByRole('button', { name: 'Choose a folder…' });
+  await exported(choose, 3_600_000);
+  await choose.click();
+  await exported(dialog.getByText(/is saved, with its captions beside it\./));
   step('saved');
   // What the export says about the film. A speak line it couldn't voice stops the run: a class
   // film with a silent line is broken, and a note in a long run's output is easily missed.
