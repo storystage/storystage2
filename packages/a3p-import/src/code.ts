@@ -649,6 +649,47 @@ export function buildProgram(
     });
   };
 
+  /** A block's or an event's details, by name. Each is a call in Alice: `Move.duration(2)`. */
+  const detailsOf = (
+    keyed: readonly AliceNode[],
+    taken: readonly string[],
+    what: string,
+    taker: string,
+  ): Record<string, Expression> => {
+    const details: Record<string, Expression> = {};
+    for (const k of keyed) {
+      const factory = nodeProp(k, 'expression') ?? k;
+      const name = nodeProp(factory, 'method')?.java;
+      const detail = name?.kind === 'method' ? name.name : '';
+      const given = nodeProp(listProp(factory, 'requiredArguments')[0] ?? factory, 'expression');
+      if (detail === 'asSeenBy') goesByFrontOf(given);
+      const value = detail === 'setOfVisuals' ? objectsOf(factory, given) : expression(given);
+      if (taken.includes(detail) && detail in DETAILS && value) details[detail] = value;
+      else
+        gap({
+          kind: 'value',
+          what: `${what}, ${words(detail || 'a detail')}`,
+          why: `${taker} doesn’t take this detail, so it was left out.`,
+        });
+    }
+    return details;
+  };
+  /** The objects a click is for: a list, or one by one as Java's `Visual...` takes them. */
+  const objectsOf = (factory: AliceNode, given: AliceNode | null): Expression | null => {
+    const each =
+      given?.type === 'ArrayInstanceCreation'
+        ? listProp(given, 'expressions')
+        : listProp(factory, 'variableArguments').map((a) => nodeProp(a, 'expression'));
+    const items = each.map(expression);
+    if (items.length === 0 || items.some((x) => !x)) return null;
+    return {
+      id: mint(),
+      kind: 'arrayOf',
+      of: { kind: 'story', name: 'Thing' },
+      items: items as Expression[],
+    };
+  };
+
   // ---- Calls ----
   /** A call, or a note saying what it was and why it couldn't come across (0069, 2). */
   const invocation = (e: AliceNode): Call | { note: string } | null => {
@@ -752,23 +793,7 @@ export function buildProgram(
           why: 'It had a value StoryStage’s block doesn’t take, which was left out.',
         });
     });
-    const details: Record<string, Expression> = {};
-    for (const k of keyed) {
-      // A detail is a call of Alice's detail factory: `Move.duration(2)`.
-      const factory = nodeProp(k, 'expression');
-      const name = nodeProp(factory ?? k, 'method')?.java;
-      const detail = name?.kind === 'method' ? name.name : '';
-      const given = nodeProp(listProp(factory ?? k, 'requiredArguments')[0] ?? k, 'expression');
-      if (detail === 'asSeenBy') goesByFrontOf(given);
-      const value = expression(given);
-      if (entry.details.includes(detail) && detail in DETAILS && value) details[detail] = value;
-      else
-        gap({
-          kind: 'value',
-          what: `${what}, ${words(detail || 'a detail')}`,
-          why: 'StoryStage’s block doesn’t take this detail, so it was left out.',
-        });
-    }
+    const details = detailsOf(keyed, entry.details, what, 'StoryStage’s block');
     return {
       id: mint(),
       kind: 'call',
@@ -978,14 +1003,16 @@ export function buildProgram(
     const call = nodeProp(s, 'expression');
     const method = call ? nodeProp(call, 'method') : null;
     if (method?.java?.kind !== 'method') continue;
-    const member = memberOf(method.java.declaringClass, method.java.name);
+    const { name: added } = method.java;
+    const member = memberOf(method.java.declaringClass, added);
     const event = EVENT_BY_ALICE.get(member);
     const required = listProp(call!, 'requiredArguments').map((a) => nodeProp(a, 'expression'));
     const lambda = nodeProp(required.find((x) => x?.type === 'LambdaExpression') ?? s, 'value');
-    if (!event || !lambda) {
+    // Moving something with the arrow keys has no blocks of its own, in Alice as here.
+    if (!event || (!lambda && event.name !== 'moveWithArrowKeys')) {
       gap({
         kind: 'event',
-        what: words(method.java.name),
+        what: words(added),
         why: 'StoryStage has no event like it, so it was left out.',
       });
       continue;
@@ -997,7 +1024,7 @@ export function buildProgram(
       type: { kind: 'story', name: g.type },
       default: null,
     }));
-    const handlerParam = listProp(lambda, 'requiredParameters')[0];
+    const handlerParam = lambda ? listProp(lambda, 'requiredParameters')[0] : undefined;
     if (handlerParam) eventParams.set(handlerParam, new Map(params.map((p) => [p.name, p.id])));
     const args: Record<string, Expression> = {};
     required
@@ -1006,8 +1033,15 @@ export function buildProgram(
         const def = event.args[i];
         const value = expression(x);
         if (def && value) args[def.name] = value;
+        else if (def)
+          gap({
+            kind: 'value',
+            what: `${words(added)}, ${words(def.name)}`,
+            why: 'Its value couldn’t come across, so it needs choosing again.',
+          });
       });
-    const handler = body(nodeProp(lambda, 'body'));
+    if (event.name === 'moveWithArrowKeys') goesByFrontOf(required[0] ?? null);
+    const handler = lambda ? body(nodeProp(lambda, 'body')) : [];
     // Alice's starter worlds start the script when the scene starts; StoryStage does that anyway.
     const onlyStartsScript =
       event.name === 'sceneStart' &&
@@ -1031,7 +1065,12 @@ export function buildProgram(
       kind: 'listener',
       event: event.name,
       args,
-      details: {},
+      details: detailsOf(
+        listProp(call!, 'keyedArguments'),
+        event.details,
+        words(added),
+        'StoryStage’s event',
+      ),
       params,
       body: kept,
     });

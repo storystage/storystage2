@@ -441,7 +441,11 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     near(place('hat').transform.rotation, { x: 0, y: 1, z: 0, w: 0 });
     near(w.setup.camera.transform.position, turnPosition({ x: 8, y: 0, z: 0 }));
     expect([place('hat').vehicle, place('cat').vehicle]).toEqual(['cat', 'poster']);
-    expect(w.gaps.filter((g) => g.kind === 'setUp')).toEqual([]);
+    // The camera's ride is a block, as a set-up has no place for it (S3's review of #1304).
+    expect(w.gaps.filter((g) => g.kind === 'setUp').map((g) => g.what)).toEqual([
+      'camera, riding on poster',
+    ]);
+    expect(w.asCode).toHaveLength(1);
   });
 
   it('stands a model that faces another way as it stood in Alice, with what rides on it', () => {
@@ -485,7 +489,26 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
 
   it('isn’t caught out by a damaged file where two things ride on each other', () => {
     const w = importSetUp(world([cat, poster], [rides(cat, on(poster)), rides(poster, on(cat))]));
-    expect(w.setup.objects).toHaveLength(2);
+    // The stage refuses a loop, so the first lets go, and the other still rides.
+    expect(w.setup.objects.map((o) => o.vehicle)).toEqual([undefined, 'cat']);
+    expect(w.gaps.map((g) => g.what)).toContain('cat, riding on poster');
+  });
+
+  it('keeps a ride on the camera as a block, and says when a marker’s is left out', () => {
+    const marker = field('marker', javaType('SThingMarker'));
+    const w = importSetUp(
+      world(
+        [camera, cat, poster, marker],
+        [rides(cat, on(camera)), rides(marker, on(poster)), rides(poster, on(marker))],
+      ),
+    );
+    expect(w.setup.objects.map((o) => o.vehicle)).toEqual([undefined, undefined]);
+    expect(w.asCode).toHaveLength(1);
+    expect(w.gaps.filter((g) => g.kind === 'setUp').map((g) => g.what)).toEqual([
+      'cat, riding on camera',
+      'marker, riding on poster',
+      'poster, riding on marker',
+    ]);
   });
 
   it('keeps the sky and anything else as code, and reports only what the set-up couldn’t hold', () => {

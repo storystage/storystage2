@@ -202,7 +202,7 @@ Sound in a film (format 1.9.0; decision 0076, the owner's choices of 21 Nov 2026
 
 A scene is two things, kept in step:
 
-- **`scenes/<id>.json`** says how it starts: backdrop, cast, camera, markers, and whether everything casts a shadow (`SceneSetup`).
+- **`scenes/<id>.json`** says how it starts: backdrop, cast, camera, markers, and whether everything casts a shadow (`SceneSetup`). Each `transform` is where the thing is **in the scene, even when it rides on something** (`vehicle`): the stage works out its place on what it rides on.
 - **In `program.json`** it is a `type` extending `Scene`, holding its objects as fields, its script method and its listeners. `Scene.method` points at the script method, which is how a scene finds its type.
 
 **In step** means, and `checkReferences` confirms:

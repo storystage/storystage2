@@ -154,8 +154,9 @@ describe('an object whose Backstage model faces another way', () => {
         : 'SMovableTurnable';
     return statement(invoke(on(who), javaMethod(cls, name), args, keyed));
   };
-  const reported = (script: AliceNode[], turn = 90) => {
-    const alice = world([camera, cat, poster], [], [method('myFirstMethod', script)]);
+  const reported = (script: AliceNode[], turn = 90, events: AliceNode[] = []) => {
+    const init = method('initializeEventListeners', events, { level: 'MANAGED' });
+    const alice = world([camera, cat, poster], [], [method('myFirstMethod', script), init]);
     const setUp = importSetUp(alice, {
       findModel: (key) =>
         backstageId(key === 'Prop/CircusPoster' ? 'alice/Prop/poster' : 'alice/Biped/alice'),
@@ -165,6 +166,13 @@ describe('an object whose Backstage model faces another way', () => {
   };
   const forward = [constant('MoveDirection', 'FORWARD'), num(1)];
   const LINE = 'poster, in a block that goes by its front or its sides';
+
+  it('is reported when the arrow keys move it', () => {
+    const moves = (who: AliceNode) =>
+      statement(invoke(self(), javaMethod('SScene', 'addObjectMoverFor'), [on(who)]));
+    expect(reported([], 90, [moves(poster)])).toEqual([LINE]);
+    expect(reported([], 90, [moves(cat)])).toEqual([]);
+  });
 
   it('is reported once, and only when a block goes by its front', () => {
     const move = does(poster, thing('move', forward));
@@ -526,6 +534,84 @@ describe('events (spec 19, section 6)', () => {
       callee: { name: 'say' },
       target: { kind: 'variableRef', variable: model.id },
     });
+  });
+});
+
+describe('an event’s options (spec 19, 6)', () => {
+  const event = (
+    name: string,
+    required: AliceNode[],
+    keyed: [cls: string, detail: string, value: AliceNode][] = [],
+    oneByOne: AliceNode[] = [],
+  ) => {
+    const lambda = n('LambdaExpression', {
+      value: n('UserLambda', {
+        requiredParameters: [],
+        body: n('BlockStatement', {
+          statements: [statement(invoke(on(cat), javaMethod('SModel', 'say'), [text('Ouch')]))],
+        }),
+      }),
+    });
+    const takes = name === 'addObjectMoverFor' ? required : [lambda, ...required];
+    const adding = invoke(self(), javaMethod('SScene', name), takes, keyed);
+    if (oneByOne.length > 0) {
+      const objects = invoke(self(), javaMethod('AddMouseClickOnObjectListener', 'setOfVisuals'));
+      (objects.props as Record<string, unknown>)['variableArguments'] = oneByOne.map((o) =>
+        n('SimpleArgument', { expression: o }),
+      );
+      (adding.props as Record<string, unknown>)['keyedArguments'] = [
+        n('JavaKeyedArgument', { expression: objects }),
+      ];
+    }
+    const call = statement(adding);
+    const init = method('initializeEventListeners', [call], { level: 'MANAGED' });
+    const alice = world([camera, cat], [], [method('myFirstMethod', []), init]);
+    const built = buildProgram(alice, importSetUp(alice));
+    expect(valid(built)).toEqual([]);
+    return { listeners: built.program.types[0]!.listeners, gaps: built.gaps };
+  };
+
+  it('keeps which objects a click is for, however Alice lists them', () => {
+    const list = n('ArrayInstanceCreation', {
+      arrayType: javaType('[Lorg.lgna.story.Visual;'),
+      expressions: [on(cat)],
+    });
+    const add = 'addMouseClickOnObjectListener';
+    const together = event(add, [], [['AddMouseClickOnObjectListener', 'setOfVisuals', list]]);
+    // Java's `Visual...` takes them one by one.
+    const oneByOne = event(add, [], [], [on(cat)]);
+    for (const { listeners, gaps } of [together, oneByOne]) {
+      expect(gaps).toEqual([]);
+      expect(listeners[0]!.details['setOfVisuals']).toMatchObject({
+        kind: 'arrayOf',
+        of: { kind: 'story', name: 'Thing' },
+        items: [{ kind: 'fieldRef' }],
+      });
+    }
+  });
+
+  it('keeps how a held key and a second press are taken', () => {
+    const { listeners, gaps } = event(
+      'addKeyPressListener',
+      [],
+      [
+        ['AddKeyPressListener', 'heldKeyPolicy', constant('HeldKeyPolicy', 'FIRE_ONCE_ON_PRESS')],
+        ['AddKeyPressListener', 'multipleEventPolicy', constant('MultipleEventPolicy', 'ENQUEUE')],
+      ],
+    );
+    expect(gaps).toEqual([]);
+    expect(listeners[0]!.details).toMatchObject({
+      heldKeyPolicy: { value: 'fireOnceOnPress' },
+      multipleEventPolicy: { value: 'enqueue' },
+    });
+  });
+
+  it('keeps an object moved with the arrow keys, which has no blocks of its own', () => {
+    const { listeners, gaps } = event('addObjectMoverFor', [on(cat)]);
+    expect(gaps).toEqual([]);
+    expect(listeners).toMatchObject([
+      { event: 'moveWithArrowKeys', args: { object: { kind: 'fieldRef' } }, body: [] },
+    ]);
   });
 });
 
