@@ -85,7 +85,7 @@ IT managers can fix the settings so they can't be changed on the device: with a 
 | Setting | In plain words |
 |---|---|
 | `prompter.enabled` | The Prompter allowed or not. Off means off: nobody can switch it on |
-| `prompter.explainOnly` | Explain only: explanations and the story coach, no plans |
+| `prompter.explainOnly` | Explain only: explanations, the story coach and Script check, no plans |
 | `prompter.planOnly` | Plan only: plans, but pupils build every block themselves |
 | `prompter.dailyCap`, `prompter.capAction` | Requests per pupil per day, and what happens at the limit: Explain only for the rest of the day, or off |
 | `prompter.voiceInput` | Speaking a request to the Prompter |
