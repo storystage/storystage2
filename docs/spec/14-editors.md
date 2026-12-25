@@ -86,7 +86,7 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
 | `Number`, `WholeNumber` | Alice's common values (0.25, 0.5, 1, 2, 5, 10 for a number; 1, 2, 3, 5, 10 for a whole number), then "Other number…". Variables and parameters of that type in scope come after, then **maths** (item 6) |
 | `Text` | "Other words…", then text variables in scope, then "??? joined to ???" (item 6) |
 | `Boolean` | true, false, then the questions that give true or false, then **compare** and **and, or, not** (item 6) |
-| `Paint` | The colours, then Backstage surfaces |
+| `Paint` | The colours, then "original colours", then Backstage surfaces. The original colours don't come first, as a new paint block would then seem to do nothing |
 | A list | The lists of that type in scope, then "a new list…" |
 | A listener's list detail (which keys, which objects) | Each key or object, making a list of one, then the lists of that type in scope; no empty list |
 
@@ -101,7 +101,7 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
    - **How they're made:** `tools/move-pictures` records each one from the stage itself, so it shows what the block does, and the studio carries them in `moves/` (S4). Its tests fail if a menu's choice has no picture.
    - **How it's shown:** 48 px square, before the words, with room kept for it while it loads. The words name the choice, so the picture's `alt` is empty, or a screen reader would say them twice.
    - **When it moves:** only while its choice has the focus, which the pointer takes with it, or is held down by a finger. Otherwise it's the still, as a whole menu of moving pictures is too much for some learners (WCAG 2.2.2). With reduced motion it's always the still.
-   - `ValueMenu` does this for Tiles, and for Blocks where it opens the same menu. A Blocks chip's own ▾ opens it too when its choices have pictures (S5, #1187): Blockly's drop-down draws an option as words or as a picture, never both. Every other ▾ stays Blockly's. The value chosen goes in as one step, and focus goes back to the ▾.
+   - `ValueMenu` does this for Tiles, and for Blocks where it opens the same menu. A Blocks chip's own ▾ opens it too when its choices have pictures (S5, #1187): Blockly's drop-down draws an option as words or as a picture, never both. So does a paint's, as its choices are of two types, the colours and "original colours" (24 Dec 2026), and Blockly's drop-down lists one type. Every other ▾ stays Blockly's. The value chosen goes in as one step, and focus goes back to the ▾.
 
 ### 2.4 Labels
 

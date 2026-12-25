@@ -415,6 +415,34 @@ export function buildProgram(
     return { id: mint(), kind: 'enum', type: 'Color', value: best };
   };
 
+  /** Alice's white, which leaves a model as it was made. */
+  const isWhite = (e: AliceNode | null): boolean => {
+    if (e?.type === 'FieldAccess') {
+      const field = nodeProp(e, 'field')?.java;
+      return (
+        field?.kind === 'field' && field.declaringClass.endsWith('.Color') && field.name === 'WHITE'
+      );
+    }
+    if (e?.type !== 'InstanceCreation') return false;
+    const made = nodeProp(e, 'constructor')?.java;
+    if (made?.kind !== 'constructor' || !made.declaringClass.endsWith('.Color')) return false;
+    const rgb = listProp(e, 'requiredArguments').slice(0, 3);
+    return rgb.length === 3 && rgb.every((a) => nodeProp(a, 'expression')?.props['value'] === 1);
+  };
+  const originalColours = (): Expression => ({
+    id: mint(),
+    kind: 'enum',
+    type: 'ModelPaint',
+    value: 'original',
+  });
+  /** Whether an expression is one of the scene's stand-ins, which has no colours of its own. */
+  const isStandIn = (e: AliceNode | null): boolean => {
+    const field = e?.type === 'FieldAccess' ? nodeProp(e, 'field') : null;
+    const name = world.fields.find((f) => f.alice === field)?.name;
+    const object = world.setup.objects.find((o) => o.id === name);
+    return object !== undefined && typeof object.model !== 'string';
+  };
+
   /** An Alice enum or colour constant as a Story API value, or null with a gap. */
   const constant = (declaringClass: string, name: string): Expression | null => {
     const type = declaringClass.slice(declaringClass.lastIndexOf('.') + 1).replace(/^.*\$/, '');
@@ -539,9 +567,18 @@ export function buildProgram(
       case 'RelationalInfixExpression':
       case 'ConditionalInfixExpression': {
         const op = typeof p['operator'] === 'string' ? p['operator'] : '';
-        const left = expression(nodeProp(e, 'leftOperand'));
-        const right = expression(nodeProp(e, 'rightOperand'));
+        let left = expression(nodeProp(e, 'leftOperand'));
+        let right = expression(nodeProp(e, 'rightOperand'));
         if (!left || !right) return null;
+        // "Is its paint white?" asks whether it's as it was made, as white is there.
+        const asksPaint = (x: Expression, alice: AliceNode | null) =>
+          x.kind === 'functionCall' &&
+          x.callee.kind === 'story' &&
+          x.callee.name === 'getPaint' &&
+          !isStandIn(alice && nodeProp(alice, 'expression'));
+        const [a, b] = [nodeProp(e, 'leftOperand'), nodeProp(e, 'rightOperand')];
+        if (asksPaint(left, a) && isWhite(b)) right = originalColours();
+        else if (asksPaint(right, b) && isWhite(a)) left = originalColours();
         if (e.type === 'ArithmeticInfixExpression' && ARITHMETIC[op])
           return { id: mint(), kind: 'arithmetic', op: ARITHMETIC[op], left, right };
         if (e.type === 'RelationalInfixExpression' && COMPARE[op])
@@ -699,7 +736,15 @@ export function buildProgram(
       const param = nodeProp(a, 'parameter');
       const index = param?.index ?? i;
       const def = entry.params[index];
-      const value = expression(nodeProp(a, 'expression'));
+      const given = nodeProp(a, 'expression');
+      // As in the set-up (`paintFor` in `world.ts`): the stage would whiten the model.
+      const value =
+        entry.on === 'Model' &&
+        entry.name === 'setPaint' &&
+        isWhite(given) &&
+        !isStandIn(nodeProp(e, 'expression'))
+          ? originalColours()
+          : expression(given);
       if (def && value) args[def.name] = value;
       else if (def)
         gap({

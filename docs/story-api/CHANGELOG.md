@@ -2,6 +2,15 @@
 
 Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
+## 0.18.0
+
+24 December 2026. A value type added, so a minor version. The owner's choice of 24 December.
+
+- `setPaint(ModelPaint.original)`, "paint original colours", takes a model's paint off: it goes back to the colours it was made with, over the block's `duration`. Until now nothing could. `setBackPaint` takes it too. `Color.white` still paints the model white.
+- `ModelPaint` has this one value, and fits where a `Paint` is wanted, as `Color` does. It isn't a `Color`, so the sky, lights and speech bubbles don't take it.
+- `getPaint` and `getBackPaint` answer `ModelPaint.original` for something nobody has painted. They answered `Color.white`, so painting a dog with an unpainted cat's paint could turn the dog white. A film that asks whether an unpainted object's paint is white now gets "no".
+- The stage's `paint` and `backPaint` commands take `null` for it.
+
 ## 0.17.0
 
 24 December 2026. Five blocks, a detail and a value type added, so a minor version. The owner's choices of 22 and 23 December for camera looks. All five are the `Camera`'s, and change the finished picture but not its titles or captions.

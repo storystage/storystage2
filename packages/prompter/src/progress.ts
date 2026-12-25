@@ -11,7 +11,7 @@ import { defaultText, onlyInput, type OwnMove } from './own-moves.ts';
 import { targetOf, type PlanStep } from './plans.ts';
 import { heldBy } from './repeats.ts';
 import { eventOf } from './shape.ts';
-import { listText, plainText } from './values.ts';
+import { listText, paintName, plainText } from './values.ts';
 
 /** What the ticks are worked out against: the scene now, and what counts as the learner's. */
 export interface ProgressWorld {
@@ -56,11 +56,13 @@ interface Found {
 }
 
 /**
- * Two values the same, as a step and a block give them: numbers by value ("2" is "2.0"), and
- * lists by their items ("owl,cat" is "owl, cat").
+ * Two values the same, as a step and a block give them: numbers by value ("2" is "2.0"), lists
+ * by their items ("owl,cat" is "owl, cat"), and paints with or without their type
+ * ("ModelPaint.original" is "original").
  */
 function same(a: string, b: string): boolean {
   if (a === b || (a.includes(',') && listText(a) === listText(b))) return true;
+  if (paintName(a) === paintName(b)) return true;
   const x = Number(a);
   const y = Number(b);
   return a.trim() !== '' && b.trim() !== '' && Number.isFinite(x) && x === y;
