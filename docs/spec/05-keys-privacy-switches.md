@@ -285,8 +285,8 @@ Desktop only (WP15.7). The iPad and Android apps are updated by the stores and t
 ### 4.1 What the app does
 
 1. At start-up it reads one static file from the update host (4.2): at most once a day, and also at the first start after its version changes, so a device that took a broken build finds the rollback at once. Nothing identifying the device or the learner is sent. The host sees an IP address, as any web host does.
-2. If 4.3 says to move, it downloads the build in the background, to disk rather than memory, for the low-end devices.
-3. It installs when the app is next closed, never during a lesson, after checking the signature (4.5). Learners see no prompt.
+2. If 4.3 says to move, it downloads the build in the background, to disk rather than memory, for the low-end devices. An update is more than 600 MB. The app fetches it itself, as Tauri's updater downloads into memory, and stops at 2 GB, GitHub's limit for one file.
+3. It installs when the app is next closed, never during a lesson, after checking the signature (4.5). The updater makes that check, and reads the file from disk as it goes. Learners see no prompt, and the app stays closed afterwards. A download still there at the next start is removed.
 
 It stands down, and never asks for an administrator's password, if the current user can't write to the folder the app is installed in. On a shared school computer installed per machine, the school's deployment tools own updates. `update.channel=off` says the same thing explicitly and also stops the check.
 
