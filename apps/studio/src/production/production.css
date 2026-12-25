@@ -1185,6 +1185,23 @@
   overflow-y: auto;
   outline: none;
 }
+/* A model's looks, in their dialog: they scroll by themselves, so the title and Find stay in sight. */
+.pr-looks {
+  max-height: min(55vh, 560px);
+}
+.pr-looks-few {
+  /* Three rows, names and all, on a 768 px screen. */
+  max-height: min(62vh, 560px);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  /* Room for the focus ring, which the edge would cut. */
+  padding: 3px;
+}
+.pr-looks .pr-backstage-thumb {
+  width: 104px;
+  height: 104px;
+}
 /* As tall as its row, and taller when its words need it: the layout then measures the row again. */
 .pr-backstage-item {
   box-sizing: border-box;
