@@ -12,24 +12,20 @@ import {
   type FunctionCall,
   type Program,
 } from '@storystage/ast';
-import {
-  isInteractiveEvent,
-  isInteractiveFunction,
-  type InteractiveFunction,
-} from '@storystage/story-api';
+import { isViewerEvent, isViewerQuestion, type ViewerQuestion } from '@storystage/story-api';
 import type { FilmKind, Production } from './types.ts';
 
 /** The Story API question a block asks the viewer, or `null`. A learner's own function never is. */
-const questionOf = (node: AstNode): InteractiveFunction | null =>
+const questionOf = (node: AstNode): ViewerQuestion | null =>
   (node.kind === 'functionCall' || node.kind === 'call') &&
   node.callee.kind === 'story' &&
-  isInteractiveFunction(node.callee.name)
+  isViewerQuestion(node.callee.name)
     ? node.callee.name
     : null;
 
 /** Whether this block waits for the viewer: an event of theirs, or a question to them. */
 export const isInteractiveBlock = (node: AstNode): boolean =>
-  node.kind === 'listener' ? isInteractiveEvent(node.event) : questionOf(node) !== null;
+  node.kind === 'listener' ? isViewerEvent(node.event) : questionOf(node) !== null;
 
 /** Whether a program has an interactive block anywhere, a learner's own classes included. */
 export function hasInteractiveBlocks(program: Program): boolean {
@@ -45,6 +41,12 @@ export function hasInteractiveBlocks(program: Program): boolean {
 export const filmKindFor = (program: Program): FilmKind =>
   hasInteractiveBlocks(program) ? 'interactive' : 'linear';
 
+/**
+ * Whether the film waits for its viewer. Ask this, rather than reading the field. Its blocks don't
+ * matter: a learner can choose interactive before adding one.
+ */
+export const isInteractive = (p: Production): boolean => p.manifest.filmKind === 'interactive';
+
 /** The production as a film of kind `filmKind`. A pure change: its blocks stay as they are. */
 export const withFilmKind = (p: Production, filmKind: FilmKind): Production => ({
   ...p,
@@ -52,7 +54,7 @@ export const withFilmKind = (p: Production, filmKind: FilmKind): Production => (
 });
 
 /** What a question gives in a linear film, which has nobody to ask: no, no words, or 0. */
-function emptyAnswer(node: FunctionCall, question: InteractiveFunction): Expression {
+function emptyAnswer(node: FunctionCall, question: ViewerQuestion): Expression {
   const { id } = node;
   switch (question) {
     case 'getBooleanFromUser':
@@ -105,4 +107,4 @@ function asLinear(program: Program): Program {
  * the same code.
  */
 export const playedProgram = (p: Production): Program =>
-  p.manifest.filmKind === 'linear' ? asLinear(p.program) : p.program;
+  isInteractive(p) ? p.program : asLinear(p.program);

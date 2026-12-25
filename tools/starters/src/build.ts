@@ -29,6 +29,7 @@ import {
   checkReferences,
   frameId,
   hasInteractiveBlocks,
+  isInteractive,
   lineId,
   withSceneMusic,
   type FilmKind,
@@ -962,7 +963,7 @@ export function buildStarter(spec: StarterSpec): Production {
     if (scene.music?.length) p = withSceneMusic(p, ids.get(scene.name)!, scene.music);
 
   // An event for the viewer does nothing in a linear film (0097).
-  if (p.manifest.filmKind === 'linear' && hasInteractiveBlocks(p.program))
+  if (!isInteractive(p) && hasInteractiveBlocks(p.program))
     throw new Error(`${spec.id} waits for its viewer, so its filmKind must be interactive.`);
   const problems = checkReferences(p);
   if (problems.length) throw new Error(`${spec.id}: ${JSON.stringify(problems)}`);

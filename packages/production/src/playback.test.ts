@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nodeId, type ListenerDecl } from '@storystage/ast';
-import { INTERACTIVE_EVENTS, micros } from '@storystage/story-api';
+import { VIEWER_EVENTS, micros } from '@storystage/story-api';
 import { exampleProduction } from './example.ts';
 import { withFilmKind } from './film-kind.ts';
 import {
@@ -125,7 +125,7 @@ describe('waitsForViewer', () => {
   };
 
   it('is true for a scene listening for a click or a key, which waits for the viewer', () => {
-    for (const event of INTERACTIVE_EVENTS) {
+    for (const event of VIEWER_EVENTS) {
       const q = withListener(event);
       expect(waitsForViewer(q.program, q, s1)).toBe(true);
       expect(waitsForViewer(q.program, q, s2)).toBe(false);
@@ -133,7 +133,7 @@ describe('waitsForViewer', () => {
   });
 
   it('is false in a linear film, where a click or a key does nothing (0097)', () => {
-    for (const event of INTERACTIVE_EVENTS) {
+    for (const event of VIEWER_EVENTS) {
       const q = withFilmKind(withListener(event), 'linear');
       expect(waitsForViewer(q.program, q, s1), event).toBe(false);
     }

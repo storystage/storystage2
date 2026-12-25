@@ -1,12 +1,13 @@
 import { indexProgram, nodeId, validateRules, walkProgram } from '@storystage/ast';
 import type { Expression, ListenerDecl, MethodDecl, Program, Statement } from '@storystage/ast';
-import { INTERACTIVE_EVENTS, INTERACTIVE_FUNCTIONS } from '@storystage/story-api';
+import { VIEWER_EVENTS, VIEWER_QUESTIONS } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import { readArchive, writeArchive } from './archive.ts';
 import { exampleProduction } from './example.ts';
 import {
   filmKindFor,
   hasInteractiveBlocks,
+  isInteractive,
   isInteractiveBlock,
   playedProgram,
   withFilmKind,
@@ -88,12 +89,12 @@ describe('a film made before 1.19.0 (decision 0097, point 11)', () => {
     expect(film.production).toEqual(withFilmKind(p, 'linear'));
   });
 
-  it.each([...INTERACTIVE_EVENTS])('is interactive with a listener for %s', (event) => {
+  it.each([...VIEWER_EVENTS])('is interactive with a listener for %s', (event) => {
     const film = opened(before(listening(listener(event))));
     expect(film.production.manifest.filmKind).toBe('interactive');
   });
 
-  it.each([...INTERACTIVE_FUNCTIONS])('is interactive with %s, inside another block', (name) => {
+  it.each([...VIEWER_QUESTIONS])('is interactive with %s, inside another block', (name) => {
     const film = opened(before(asking(question(name))));
     expect(film.production.manifest.filmKind).toBe('interactive');
   });
@@ -154,6 +155,13 @@ describe('the kind in a film file', () => {
     }
   });
 
+  it('is the learner’s choice, whatever blocks the film has', () => {
+    for (const q of [p, listening(listener('clickOnScreen'))]) {
+      expect(isInteractive(withFilmKind(q, 'interactive'))).toBe(true);
+      expect(isInteractive(withFilmKind(q, 'linear'))).toBe(false);
+    }
+  });
+
   it('must be there, and be one of the two', () => {
     for (const filmKind of [undefined, 'game']) {
       const file = saveProduction(withFilmKind(p, filmKind as FilmKind));
@@ -177,7 +185,7 @@ describe('playedProgram', () => {
 
   it("leaves out the viewer's events in a linear film, and keeps the others", () => {
     const timer = { ...listener('timer'), id: nodeId('kindtim') };
-    for (const event of INTERACTIVE_EVENTS) {
+    for (const event of VIEWER_EVENTS) {
       const played = playedProgram(withFilmKind(listening(listener(event), timer), 'linear'));
       expect(played.types[0]!.listeners, event).toEqual([timer]);
       expect(played.types.slice(1)).toEqual(others);

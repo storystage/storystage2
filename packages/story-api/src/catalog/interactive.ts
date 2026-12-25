@@ -5,23 +5,26 @@
  */
 import { EVENTS } from './events.ts';
 
-/** The events that wait for a click or a key. The others happen by themselves. */
-export const INTERACTIVE_EVENTS: readonly string[] = EVENTS.filter(
+/**
+ * The events that wait for a click or a key. The others happen by themselves. A scene listening for
+ * one of these waits for the viewer; one with only a question doesn't (spec 03, section 3.1).
+ */
+export const VIEWER_EVENTS: readonly string[] = EVENTS.filter(
   (e) => e.from === 'click' || e.from === 'key',
 ).map((e) => e.name);
 
 /** The questions to the viewer. */
-export const INTERACTIVE_FUNCTIONS = [
+export const VIEWER_QUESTIONS = [
   'getBooleanFromUser',
   'getStringFromUser',
   'getDoubleFromUser',
   'getIntegerFromUser',
 ] as const;
 
-export type InteractiveFunction = (typeof INTERACTIVE_FUNCTIONS)[number];
+export type ViewerQuestion = (typeof VIEWER_QUESTIONS)[number];
 
-export const isInteractiveEvent = (name: string): boolean => INTERACTIVE_EVENTS.includes(name);
+export const isViewerEvent = (name: string): boolean => VIEWER_EVENTS.includes(name);
 
 /** For a Story API function's name: a learner's own function may have the same one. */
-export const isInteractiveFunction = (name: string): name is InteractiveFunction =>
-  (INTERACTIVE_FUNCTIONS as readonly string[]).includes(name);
+export const isViewerQuestion = (name: string): name is ViewerQuestion =>
+  (VIEWER_QUESTIONS as readonly string[]).includes(name);

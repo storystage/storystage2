@@ -7,7 +7,8 @@
  * draws fades and crossfades) on 8 Nov 2026, and with S2 (the runtime's `sceneChange` message).
  */
 import type { Program } from '@storystage/ast';
-import { isInteractiveEvent, type Micros } from '@storystage/story-api';
+import { isViewerEvent, type Micros } from '@storystage/story-api';
+import { isInteractive } from './film-kind.ts';
 import type { Production, SceneId, Transition } from './types.ts';
 
 /** Play stops after this many scene starts: `goToScene` can go backwards, so a film might never end. */
@@ -91,7 +92,7 @@ const CUT: Transition = { kind: 'cut', duration: 0 };
 
 /**
  * Whether a scene waits on the viewer: the film is interactive, and the scene's type listens for a
- * click or a key (`INTERACTIVE_EVENTS`). "When the cat is clicked, go to scene 2" must wait for the
+ * click or a key (`VIEWER_EVENTS`). "When the cat is clicked, go to scene 2" must wait for the
  * click, and "move the penguin with the arrow keys" for someone to steer it. Such a scene ends only
  * at `goToScene`, `crossfade` or `fadeToBlack`, or when play is stopped. An export has no viewer,
  * so there it ends at its length (spec 03, rule 11), and the export's window says so.
@@ -100,8 +101,8 @@ const CUT: Transition = { kind: 'cut', duration: 0 };
  * nothing does.
  */
 export function waitsForViewer(program: Program, p: Production, scene: SceneId): boolean {
-  if (p.manifest.filmKind === 'linear') return false;
+  if (!isInteractive(p)) return false;
   const method = p.scenes.find((s) => s.id === scene)?.method;
   const type = program.types.find((t) => t.methods.some((m) => m.id === method));
-  return (type?.listeners ?? []).some((l) => isInteractiveEvent(l.event));
+  return (type?.listeners ?? []).some((l) => isViewerEvent(l.event));
 }
