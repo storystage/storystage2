@@ -105,6 +105,7 @@ function harness(
     soundOut?: StudioSoundOut;
     decodeSound?: ScreeningTabProps['decodeSound'];
     exportOptions?: ScreeningTabProps['exportOptions'];
+    canMake4K?: ScreeningTabProps['canMake4K'];
     /** The shipped Backstage's sound shelf. */
     shelf?: ScreeningTabProps['models']['shelf'];
     /** Whether the tab starts open; the App is there either way. */
@@ -167,6 +168,7 @@ function harness(
         {...(over.voices ? { voices: over.voices } : {})}
         {...(over.sounds ? { sounds: over.sounds } : {})}
         {...(over.soundOut ? { soundOut: over.soundOut } : {})}
+        {...(over.canMake4K ? { canMake4K: over.canMake4K } : {})}
         {...(over.decodeSound ? { decodeSound: over.decodeSound } : {})}
         exportOptions={over.exportOptions ?? FAKE_ENCODING}
       />
@@ -408,6 +410,52 @@ describe('ScreeningTab', () => {
     const forExport = made.slice(before).filter((m) => m.hidden);
     expect(forExport).toHaveLength(1);
     expect(forExport[0]!.stage.calls.some((c) => c.method === 'dispose')).toBe(true);
+  }, 20_000);
+
+  it('says nothing of 4K outside the Windows app (0103)', async () => {
+    harness();
+    await screen.findByRole('button', { name: 'Play' });
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+    await within(dialog).findByText(/^The file will be about/);
+    expect(within(dialog).queryByText(/4K/)).toBeNull();
+  });
+
+  it('offers 4K where the computer can make it, asked once, and exports the film at that size', async () => {
+    const sizes: string[] = [];
+    const canMake4K = vi.fn(async () => true);
+    const { made } = harness({
+      canMake4K,
+      saveFilm: async () => undefined,
+      stage: async (canvas, { hidden }) => {
+        const { width, height } = canvas;
+        if (hidden) sizes.push(`${width}x${height}`);
+        // Each frame says it's as big as was asked, as the export checks in 4K.
+        return Object.assign(new FakeStage(), {
+          renderFrame: async () => ({ width, height, data: new Uint8ClampedArray(4) }),
+        }) as Stage;
+      },
+      exportOptions: {
+        ...FAKE_ENCODING,
+        compositor: () => ({ frame: () => ({ kind: 'canvas', canvas: {} as OffscreenCanvas }) }),
+      },
+    });
+    await screen.findByRole('button', { name: 'Play' });
+    // Finding out takes the graphics card, so it waits for the dialog.
+    expect(canMake4K).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+    await userEvent.click(await within(dialog).findByRole('radio', { name: '4K' }));
+    await waitFor(
+      () =>
+        expect(within(dialog).queryByText('Checking the film against its storyboard…')).toBeNull(),
+      { timeout: 10_000 },
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Export film' }));
+    await screen.findByText(/is saved, with its captions/, {}, { timeout: 10_000 });
+    expect(sizes.at(-1)).toBe('3840x2160');
+    expect(canMake4K).toHaveBeenCalledTimes(1);
+    expect(made).toHaveLength(0);
   }, 20_000);
 
   it('goes on exporting when the learner changes tab (Keep working), and shows it on coming back', async () => {

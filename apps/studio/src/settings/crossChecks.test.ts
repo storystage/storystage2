@@ -1,4 +1,5 @@
 import { FILE_LIMIT, KEPT_FILE, type FilePicker, type PupilFolder } from '@storystage/host';
+import { FILM_FILE_LIMIT } from '@storystage/export';
 import { memoryClassFolders, memoryFilePicker, memoryStore } from '@storystage/host/testing';
 import {
   ARCHIVE_LIMITS,
@@ -56,6 +57,10 @@ describe('the host and production agree', () => {
 
   it('the host’s file limit is the archive reader’s', () => {
     expect(FILE_LIMIT).toBe(ARCHIVE_LIMITS.fileBytes);
+  });
+
+  it('a film’s largest file is the largest the host saves', () => {
+    expect(FILM_FILE_LIMIT).toBe(FILE_LIMIT);
   });
 
   it('the host keeps sounds under the names, and of the types, production gives them', () => {

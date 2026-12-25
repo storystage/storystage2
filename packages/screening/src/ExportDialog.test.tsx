@@ -114,6 +114,51 @@ describe('ExportDialog', () => {
     expect(screen.getByText('The file will be about 49 MB.')).toBeTruthy();
   });
 
+  it('offers 4K where the device can make it, and says so where it can’t', async () => {
+    const no = /This computer can’t make films in 4K\. Choose 1080p or 720p\./;
+    // Not known yet: neither offered nor refused.
+    setup();
+    expect(screen.queryByRole('radio', { name: '4K' })).toBeNull();
+    expect(screen.queryByText(no)).toBeNull();
+    cleanup();
+    setup({ fourK: false });
+    expect(screen.queryByRole('radio', { name: '4K' })).toBeNull();
+    expect(screen.getByText(no)).toBeTruthy();
+    cleanup();
+    const props = setup({ fourK: true });
+    expect(screen.queryByText(no)).toBeNull();
+    // 720p is still the one chosen first.
+    expect(screen.getByRole('radio', { name: '720p' })).toHaveProperty('checked', true);
+    await userEvent.click(screen.getByRole('radio', { name: '4K' }));
+    expect(screen.getByText('The file will be about 182 MB.')).toBeTruthy();
+    expect(screen.getByText(/^4K looks sharpest.*takes much longer to make\.$/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    expect(props.onExport).toHaveBeenCalledWith(expect.objectContaining({ resolution: '4k' }));
+  });
+
+  it('says before exporting that a film is too long for 4K, its credits included', async () => {
+    // 142 seconds and a 4-second title card: 146, and a screen of credits at least 3 more.
+    const film = { ...timeline(), length: micros(142) };
+    const names = (n: number) => [
+      { heading: null, lines: Array.from({ length: n }, (_, i) => ({ text: `Learner ${i}` })) },
+    ];
+    const start = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Export film' });
+    setup({ timeline: film, fourK: true, credits: names(2) });
+    await userEvent.click(screen.getByRole('radio', { name: '4K' }));
+    expect(start().disabled).toBe(false);
+    cleanup();
+
+    setup({ timeline: film, fourK: true, credits: names(12) });
+    expect(start().disabled).toBe(false);
+    await userEvent.click(screen.getByRole('radio', { name: '4K' }));
+    expect(screen.getByRole('status').textContent).toBe(
+      'This film is too long for 4K. A 4K film can be up to 2 and a half minutes, with its title and credits. Choose 1080p instead.',
+    );
+    expect(start().disabled).toBe(true);
+    await userEvent.click(screen.getByRole('radio', { name: '1080p' }));
+    expect(start().disabled).toBe(false);
+  });
+
   it('says first which scene waits for a click, and when it ends instead (#1293)', () => {
     const p = exampleProduction();
     // The example plans 4 seconds for scene 2.

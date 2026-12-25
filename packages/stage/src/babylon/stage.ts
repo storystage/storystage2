@@ -94,6 +94,7 @@ import { add, mul, rotate, scale, sub, v } from '../math.ts';
 import { checkPictureSize } from '../picture.ts';
 import { LAMP_BOX, PLAIN_LIGHT, isLight } from '../lamps.ts';
 import { ACTORS, Timeline, standInBox, standInShape, type Touching } from '../timeline.ts';
+import { halve } from './halve.ts';
 import { humanoidsFor } from '../humanoid/library.ts';
 import { backdropItems, buildBackdrop, loadBackdropParts, type ShowSky } from './backdrop.ts';
 import { EditView, type EditDrawing } from './edit-view.ts';
@@ -151,29 +152,6 @@ export interface SceneMeasure {
 /** How many times wider and taller an export, or a picture, is drawn, before it's averaged down. */
 export const SUPERSAMPLE = 2;
 
-/** Each `k` by `k` block of pixels averaged into one, in whole numbers, so it's the same every time. */
-function averageBlocks(
-  big: Uint8ClampedArray,
-  width: number,
-  height: number,
-  k: number,
-): Uint8ClampedArray {
-  if (k === 1) return big;
-  const out = new Uint8ClampedArray(width * height * 4);
-  const bigWidth = width * k;
-  const n = k * k;
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++)
-      for (let c = 0; c < 4; c++) {
-        let sum = 0;
-        for (let dy = 0; dy < k; dy++)
-          for (let dx = 0; dx < k; dx++)
-            sum += big[((y * k + dy) * bigWidth + x * k + dx) * 4 + c]!;
-        out[(y * width + x) * 4 + c] = Math.floor((sum + n / 2) / n);
-      }
-  return out;
-}
-
 /**
  * Pixels read back, as a `FrameImage` has them: top row first, red, green, blue, alpha.
  * - WebGL reads the bottom row first.
@@ -191,12 +169,29 @@ function asFrame(
   const row = width * 4;
   for (let y = 0; y < height; y++)
     out.set(read.subarray(y * row, (y + 1) * row), (bottomUp ? height - 1 - y : y) * row);
-  if (bgra)
-    for (let p = 0; p < out.length; p += 4) {
-      const blue = out[p]!;
-      out[p] = out[p + 2]!;
-      out[p + 2] = blue;
-    }
+  if (bgra) redFirst(out);
+  return out;
+}
+
+function redFirst(pixels: Uint8ClampedArray): void {
+  for (let p = 0; p < pixels.length; p += 4) {
+    const blue = pixels[p]!;
+    pixels[p] = pixels[p + 2]!;
+    pixels[p + 2] = blue;
+  }
+}
+
+/** The pixels read back as a frame of this size, from a picture drawn `k` times as big (1 or 2). */
+function smaller(
+  read: Uint8Array,
+  width: number,
+  height: number,
+  k: number,
+  order: { bottomUp: boolean; bgra: boolean },
+): Uint8ClampedArray {
+  if (k === 1) return asFrame(read, width, height, order);
+  const out = halve(read, width, height, order.bottomUp);
+  if (order.bgra) redFirst(out);
   return out;
 }
 
@@ -676,12 +671,7 @@ export class BabylonStage implements EditableStage {
     return {
       width,
       height,
-      data: averageBlocks(
-        asFrame(pixels as Uint8Array, width * k, height * k, { bottomUp: !webgpu, bgra }),
-        width,
-        height,
-        k,
-      ),
+      data: smaller(pixels as Uint8Array, width, height, k, { bottomUp: !webgpu, bgra }),
     };
   }
 
@@ -732,8 +722,8 @@ export class BabylonStage implements EditableStage {
       if (!pixels) throw new StageError('bad_argument', 'The picture could not be read back.');
       const bytes = new Uint8Array(pixels.buffer, pixels.byteOffset, width * k * height * k * 4);
       // Babylon.js reads a render target back bottom row first on WebGPU too, and red first.
-      const big = asFrame(bytes, width * k, height * k, { bottomUp: true, bgra: false });
-      return { width, height, data: averageBlocks(big, width, height, k) };
+      const data = smaller(bytes, width, height, k, { bottomUp: true, bgra: false });
+      return { width, height, data };
     } finally {
       target.dispose();
     }

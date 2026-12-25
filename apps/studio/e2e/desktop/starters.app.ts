@@ -163,3 +163,23 @@ test('In the desktop app, New film lists a story starter with its picture, and i
   expect(problems.filter((p) => /Content Security Policy|Refused to/i.test(p))).toEqual([]);
   expect([...answers].filter(([, status]) => status === 0 || status >= 400)).toEqual([]);
 });
+
+// 4K films are offered only here (11.10, decision 0103), and only where the web view says how much
+// memory the computer has. If it didn't, no computer would be offered 4K, and no other test would
+// notice. This test uses the film the one above opened, so it runs after it.
+test('In the desktop app, Export film finds out whether the computer can make 4K', async () => {
+  const page = await appPage();
+  const memory = await page.evaluate(
+    () => (navigator as { readonly deviceMemory?: number }).deviceMemory,
+  );
+  expect(memory, 'navigator.deviceMemory in the app').toBeGreaterThan(0);
+
+  await page.getByRole('tab', { name: /Screening room/ }).click();
+  await page.getByRole('button', { name: 'Export film' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export film' });
+  // Offered, or refused with the reason: a runner's graphics may not manage 7680 × 4320.
+  const offered = dialog.getByRole('radio', { name: '4K', exact: true });
+  const refused = dialog.getByText('This computer can’t make films in 4K. Choose 1080p or 720p.');
+  await expect(offered.or(refused)).toBeAttached({ timeout: 60_000 });
+  console.log(`4K in the app: ${memory} GB, ${(await offered.count()) ? 'offered' : 'refused'}`);
+});

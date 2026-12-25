@@ -12,6 +12,21 @@ const REFERENCE_BITRATE = 3_000_000;
 const HIGH = 0.3 * Math.exp(2.5538 * 0.75);
 const AAC_BITRATE = 192_000;
 
+/**
+ * The largest file an app saves: the host's `FILE_LIMIT` (512 MiB), checked by a test in the studio.
+ */
+export const FILM_FILE_LIMIT = 512 * 1024 * 1024;
+
+/**
+ * The longest film in 4K, title and credits included, in seconds. At 4K's bitrate that's about 430
+ * MB, so a film the encoder makes a fifth bigger than it was asked for still fits `FILM_FILE_LIMIT`.
+ */
+export const LONGEST_4K = 150;
+
+/** Whether a film this long, in seconds, is short enough for the picture's size. */
+export const fitsResolution = (seconds: number, resolution: Resolution): boolean =>
+  resolution !== '4k' || seconds <= LONGEST_4K;
+
 /** Video bits a second at this resolution, as the encoder asks for them. */
 export function videoBitrate(resolution: Resolution): number {
   const { width, height } = RESOLUTIONS[resolution];

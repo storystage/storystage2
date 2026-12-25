@@ -2,7 +2,7 @@ import { browserHost, POLICY_COMMAND, type Invoke } from '@storystage/host';
 import { NATIVE_COMMANDS, offTransport } from '@storystage/prompter';
 import { describe, expect, it, vi } from 'vitest';
 import policyInForce from '../../desktop/src-tauri/policy/fixtures/policy-in-force.json';
-import { inTauri, startHost } from './startHost.ts';
+import { inTauri, inWindowsApp, startHost } from './startHost.ts';
 
 // The host the studio starts on: the apps' native layer inside Tauri, the browser's otherwise.
 
@@ -28,6 +28,15 @@ describe('startHost', () => {
     expect(inTauri({})).toBe(false);
     expect(await startHost({ window: {}, load })).toBe(browserHost);
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it('knows the Windows app from the browser version and the other apps', () => {
+    const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Edg/158.0.0.0';
+    const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15';
+    const app = { __TAURI_INTERNALS__: {} };
+    expect(inWindowsApp(app, windows)).toBe(true);
+    expect(inWindowsApp(app, mac)).toBe(false);
+    expect(inWindowsApp({}, windows)).toBe(false);
   });
 
   it('starts on the native layer inside an app, reading its version through Tauri', async () => {
