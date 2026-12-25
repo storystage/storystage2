@@ -197,6 +197,8 @@ export interface TileEditorOptions extends CascadeOptions {
   readonly studio?: boolean;
   /** Told each time a row is drawn, not when one is skipped: for measuring spec 14, 3h. */
   readonly onRowDrawn?: (node: NodeId) => void;
+  /** Told when Tiles can't draw the open method; nothing shows then. */
+  readonly onBroken?: (error: unknown) => void;
 }
 
 export class TileEditor implements CodeEditor {
@@ -291,7 +293,8 @@ export class TileEditor implements CodeEditor {
     this.element = element;
     this.method = view.method ?? firstMethod(host.program());
     this.focusKey = view.focus ?? view.selection[0] ?? null;
-    this.root = createRoot(element);
+    const { onBroken } = this.options;
+    this.root = createRoot(element, onBroken ? { onUncaughtError: (e) => onBroken(e) } : {});
     this.stop = host.subscribe(() => this.render());
     this.render();
   }

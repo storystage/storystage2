@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { dropHints, useDropHint } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import type { Highlights } from './BlocksPanel.tsx';
+import { EditorBroken } from './CantShow.tsx';
 import type { Handoff } from './handoff.ts';
 import type { SoundWords } from '../sound/codeWords.ts';
 
@@ -31,6 +32,8 @@ export interface TilesPanelProps {
   handoff?: Handoff;
   /** The film's sounds and their names, for a block's sound (7.17; `soundWords`). */
   sounds?: SoundWords;
+  /** Told each time the editor has drawn its method. */
+  onDrawn?: () => void;
 }
 
 const NO_MARKS: readonly HighlightMark[] = [];
@@ -48,17 +51,29 @@ export default function TilesPanel({
   editorRef,
   handoff,
   sounds,
+  onDrawn,
 }: TilesPanelProps) {
   const box = useRef<HTMLDivElement>(null);
   const editor = useRef<TileEditor | null>(null);
   const [ready, setReady] = useState(false);
+  // Tiles couldn't draw the method: said in its place by the Code editor's guard.
+  const [broken, setBroken] = useState<EditorBroken | null>(null);
 
   useEffect(() => {
-    if (!box.current) return;
-    const tiles = new TileEditor({ studio: true, ...sounds });
+    const own = box.current;
+    if (!own) return;
+    let failed = false;
+    const tiles = new TileEditor({
+      studio: true,
+      ...sounds,
+      onBroken: (error) => {
+        failed = true;
+        setBroken(new EditorBroken(error, own.contains(document.activeElement)));
+      },
+    });
     const given = handoff?.take();
     tiles.mount(
-      box.current,
+      own,
       host,
       given ? { ...given, method } : { method, selection: focus ? [focus] : [], focus },
     );
@@ -72,7 +87,10 @@ export default function TilesPanel({
           if (editor.current === tiles) tiles.focus(given.focus ?? undefined);
         })
       : 0;
-    setReady(true);
+    if (!failed) {
+      setReady(true);
+      onDrawn?.();
+    }
     return () => {
       cancelAnimationFrame(refocus);
       editor.current = null;
@@ -117,6 +135,7 @@ export default function TilesPanel({
     editor.current?.dropHint(hint);
   }, [hint, ready]);
 
+  if (broken) throw broken;
   return (
     <div className="pr-workspace-frame pr-tiles-frame">
       {!ready && <p className="pr-loading">{words.t('production.loading')}</p>}

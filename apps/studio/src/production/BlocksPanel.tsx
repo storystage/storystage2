@@ -25,6 +25,7 @@ import { useThemeStyle } from '@storystage/ui';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { dropHints, palettes, useDropHint } from '../learn/signals.ts';
 import { words } from '../strings.ts';
+import { EditorBroken } from './CantShow.tsx';
 import type { Handoff } from './handoff.ts';
 import type { SoundWords } from '../sound/codeWords.ts';
 
@@ -46,6 +47,8 @@ export interface BlocksPanelProps {
   handoff?: Handoff;
   /** The film's sounds and their names, for a block's sound (7.17; `soundWords`). */
   sounds?: SoundWords;
+  /** Told each time the editor has drawn its method. */
+  onDrawn?: () => void;
 }
 
 /** What Rehearse highlights in the editor (`07-ux.md` section 7.4), and the frame's links. */
@@ -104,6 +107,7 @@ export default function BlocksPanel({
   editorRef,
   handoff,
   sounds,
+  onDrawn,
 }: BlocksPanelProps) {
   const box = useRef<HTMLDivElement>(null);
   const editor = useRef<BlocksEditor | null>(null);
@@ -114,6 +118,8 @@ export default function BlocksPanel({
   // the highlights again each time.
   const [mounts, setMounts] = useState(0);
   const ready = mounts > 0;
+  // Blockly couldn't draw the method: said in the editor's place by the Code editor's guard.
+  const [broken, setBroken] = useState<EditorBroken | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [detail, setDetail] = useState<DetailQuestion | null>(null);
   const [variable, setVariable] = useState<VariableQuestion | null>(null);
@@ -121,10 +127,16 @@ export default function BlocksPanel({
   const toTyping = useRef(false);
 
   useEffect(() => {
-    if (!box.current) return;
+    const own = box.current;
+    if (!own) return;
+    let failed = false;
     const blocks = createBlocksEditor({
       scale,
       ...sounds,
+      onBroken: (error) => {
+        failed = true;
+        setBroken(new EditorBroken(error, own.contains(document.activeElement)));
+      },
       // Each question opens Tiles' menu at the dropped block; Escape cancels the drop.
       ask: (request) =>
         new Promise((resolve) => {
@@ -179,7 +191,7 @@ export default function BlocksPanel({
     });
     const given = handoff?.take();
     blocks.mount(
-      box.current,
+      own,
       host,
       given ? { ...given, method } : { method, selection: focus ? [focus] : [], focus },
     );
@@ -196,7 +208,10 @@ export default function BlocksPanel({
           if (editor.current === blocks) blocks.focus(given.focus ?? undefined);
         })
       : 0;
-    setMounts((n) => n + 1);
+    if (!failed) {
+      setMounts((n) => n + 1);
+      onDrawn?.();
+    }
     return () => {
       cancelAnimationFrame(refocus);
       editor.current = null;
@@ -238,6 +253,7 @@ export default function BlocksPanel({
     editor.current?.dropHint?.(hint);
   }, [hint, mounts]);
 
+  if (broken) throw broken;
   return (
     <div className="pr-workspace-frame">
       {!ready && <p className="pr-loading">{words.t('production.loading')}</p>}
