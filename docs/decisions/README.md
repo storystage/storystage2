@@ -81,3 +81,4 @@ Settled decisions change only by the owner. To propose a change, open an issue l
 | [0099](0099-saved-progress.md) | Progress saved on the device (changes 0090, point 4) | 25 Dec 2026 |
 | [0100](0100-question-blocks-hidden.md) | The question blocks are hidden until they work | 25 Dec 2026 |
 | [0101](0101-safety-in-games.md) | Safety in games and rides | 25 Dec 2026 |
+| [0102](0102-alice-held-back-models.md) | The Alice models held back: all but the cola bottle go into Backstage | 25 Dec 2026 |

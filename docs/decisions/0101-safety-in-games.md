@@ -15,4 +15,4 @@
 - **D** checks point 1 against the Children's code (DPIA Annex A).
 - **S1** looks into point 2 with the AR work (WP21 and WP22), and brings the owner a card.
 - **The limit on flashing** for light, sky and fade blocks (spec 21, section 1) applies to games as to any film. The wider flashing check (23.8) isn't built yet.
-- **No weapons in Backstage** (the owner, 21 Nov 2026) holds for games too.
+- **No weapons in Backstage** (the owner, 21 Nov 2026) holds for games too, but for the six models from Alice that 0102 lets in.
