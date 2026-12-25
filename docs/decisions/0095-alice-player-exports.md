@@ -41,6 +41,6 @@ The first choice was to refuse the whole world, with the notice "Due to copyrigh
 - **Licence and credit for CMU's models,** until its letter says otherwise: Alice 3's own terms (clause 5: personal, non-commercial and academic use only), as a licence value of its own, treated as CC BY-NC is. The credit is "<model> by <creator>, <year>, from Alice 3, Carnegie Mellon University, changed for StoryStage", without a creator or year the file doesn't give.
 - **If CMU says no,** films that already hold its models can be found by that licence value. The owner then decides whether they keep the models or show outlines. Nothing is deleted from anyone's film.
 - **What the assumption doesn't cover:** Alice's models still aren't shipped in Backstage, committed, released or used as test files until CMU agrees in writing. Reading a learner's own file is all this decision allows.
-- **Weapons:** the no-weapons rule stands. A weapon from Alice's gallery comes in as a stand-in.
+- **Weapons:** the no-weapons rule stands. A weapon from Alice's gallery comes in as a stand-in. **Changed on 25 Dec 2026 (0102):** Alice's six weapons come in as they are.
 - **`.a3p` files** hold no models, so nothing of Electronic Arts' is in them. Until the swap is built, a world with Sims 2 objects opens with a labelled stand-in for each.
 - **The release candidate doesn't wait for this.**
