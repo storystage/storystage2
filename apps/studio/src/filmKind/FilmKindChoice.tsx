@@ -1,19 +1,18 @@
 /**
  * Linear or interactive, beside the Arc (10.12; decision 0097). Switching to linear first names any
- * scene that only a click or a key can reach, as a linear film never plays it.
+ * scene that may then never play, as a linear film doesn't wait for a click or a key.
  */
-import type { Production } from '@storystage/production';
+import {
+  hasInteractiveBlocks,
+  isInteractive,
+  withFilmKind,
+  type FilmKind,
+  type Production,
+} from '@storystage/production';
 import { Button, Dialog, Segmented } from '@storystage/ui';
 import { useState } from 'react';
 import { words } from '../strings.ts';
-import {
-  filmKind,
-  isViewerEvent,
-  setFilmKind,
-  viewerChoosesScene,
-  viewerOnlyScenes,
-  type FilmKind,
-} from './filmKind.ts';
+import { viewerChoosesScene, viewerOnlyScenes } from './filmKind.ts';
 import './filmKind.css';
 
 export interface FilmKindChoiceProps {
@@ -23,18 +22,15 @@ export interface FilmKindChoiceProps {
 }
 
 export function FilmKindChoice({ production: p, onChange }: FilmKindChoiceProps) {
-  const kind = filmKind(p);
+  const kind = isInteractive(p) ? 'interactive' : 'linear';
   // The scenes a linear film may never play, while the question is open.
   const [cutOff, setCutOff] = useState<readonly string[] | null>(null);
   // Said once, after a switch that leaves blocks doing nothing.
   const [kept, setKept] = useState(false);
   const change = (to: FilmKind) => {
     setCutOff(null);
-    setKept(
-      to === 'linear' &&
-        p.program.types.some((t) => t.listeners.some((l) => isViewerEvent(l.event))),
-    );
-    onChange(words.t(`step.filmKind.${to}`), setFilmKind(p, to));
+    setKept(to === 'linear' && hasInteractiveBlocks(p.program));
+    onChange(words.t(`step.filmKind.${to}`), withFilmKind(p, to));
   };
   const choose = (to: FilmKind) => {
     if (to === kind) return;

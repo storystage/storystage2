@@ -10,7 +10,7 @@
  */
 import { validateManifest as validateBackstage, MANIFEST_VERSION } from '@storystage/backstage';
 import { SHOT_TYPES, STORY_CLASSES } from '@storystage/story-api';
-import { CHECK_KINDS, CHECK_OUTCOMES, PLAN_STEP_KINDS } from './types.ts';
+import { CHECK_KINDS, CHECK_OUTCOMES, FILM_KINDS, PLAN_STEP_KINDS } from './types.ts';
 import { SOUND_LIMITS } from './sound.ts';
 
 export interface ShapeOptions {
@@ -170,6 +170,7 @@ export function checkManifestShape(v: unknown, options: ShapeOptions = {}): stri
     'createdWith',
     'title',
     'origin',
+    'filmKind',
     'runningOrder',
     'audio',
     'models',
@@ -224,6 +225,7 @@ export function checkManifestShape(v: unknown, options: ShapeOptions = {}): stri
   }
   s.string(v.title, 'title');
   s.oneOf(v.origin, 'origin', ['storystage', 'alice']);
+  s.oneOf(v.filmKind, 'filmKind', FILM_KINDS);
   s.array(v.runningOrder, 'runningOrder', (e, p) => {
     if (!s.object(e, p, ['scene', 'transition'])) return;
     s.string(e.scene, join(p, 'scene'));

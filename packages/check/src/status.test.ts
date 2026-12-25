@@ -1,5 +1,7 @@
+import { nodeId, type ListenerDecl } from '@storystage/ast';
 import {
   exampleProduction,
+  withFilmKind,
   type CheckItem,
   type Frame,
   type Production,
@@ -63,6 +65,28 @@ describe('frame status', () => {
     };
     expect(checkState(edited.frames[0]!, edited)?.stale).toBe(true);
     expect(frameStatus(edited.frames[0]!, edited)).toBeNull();
+  });
+
+  it('is stale once the film’s kind changes what plays, and only then (0097)', () => {
+    const switched = (p: Production) => {
+      const basis = basisFor(p, p.frames[0]!);
+      const other = withFilmKind(p, 'interactive');
+      return basisFor(other, other.frames[0]!) !== basis;
+    };
+    const p = exampleProduction();
+    expect(switched(p)).toBe(false);
+    const click: ListenerDecl = {
+      id: nodeId('clickone'),
+      kind: 'listener',
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    const [first, ...rest] = p.program.types;
+    const types = [{ ...first!, listeners: [click] }, ...rest];
+    expect(switched({ ...p, program: { ...p.program, types } })).toBe(true);
   });
 
   it("doesn't count the result itself in the basis", () => {

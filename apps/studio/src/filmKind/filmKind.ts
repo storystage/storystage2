@@ -1,37 +1,11 @@
 /**
- * Whether a film is linear, to watch, or interactive, which waits for its viewer (10.12; decision
- * 0097), and which scenes a switch to linear would cut off.
+ * Which scenes a switch from an interactive film to a linear one would cut off, for the warning
+ * (10.12; decision 0097). The film's kind itself is `@storystage/production`'s.
  */
 import type { Expression, ListenerDecl, MethodDecl, NodeId, Statement } from '@storystage/ast';
 import { childrenOf } from '@storystage/ast';
-import { VIEWER_EVENTS, type Production, type SceneId } from '@storystage/production';
-
-export type FilmKind = 'linear' | 'interactive';
-
-/** An event that waits for the viewer: a click or a key. It does nothing in a linear film. */
-export const isViewerEvent = (event: string): boolean =>
-  (VIEWER_EVENTS as readonly string[]).includes(event);
-
-type WithKind = Production['storyboard'] & { readonly filmKind?: FilmKind };
-
-export const filmKind = (p: Production): FilmKind =>
-  (p.storyboard as WithKind).filmKind ??
-  (p.program.types.some((t) => t.listeners.some((l) => isViewerEvent(l.event)))
-    ? 'interactive'
-    : 'linear');
-
-export const setFilmKind = (p: Production, kind: FilmKind): Production => ({
-  ...p,
-  storyboard: { ...p.storyboard, filmKind: kind } as Production['storyboard'],
-});
-
-/** Whether the scene's blocks hear the viewer: it has a click or key event, in an interactive film. */
-export function hearsViewer(p: Production, scene: SceneId): boolean {
-  if (filmKind(p) === 'linear') return false;
-  const script = p.scenes.find((s) => s.id === scene)?.method;
-  const type = p.program.types.find((t) => t.methods.some((m) => m.id === script));
-  return type?.listeners.some((l) => isViewerEvent(l.event)) ?? false;
-}
+import type { Production, SceneId } from '@storystage/production';
+import { isViewerEvent } from '@storystage/story-api';
 
 const methodsOf = (p: Production) =>
   new Map<NodeId, MethodDecl>(p.program.types.flatMap((t) => t.methods.map((m) => [m.id, m])));

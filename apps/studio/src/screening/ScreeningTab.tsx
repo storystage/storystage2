@@ -46,7 +46,7 @@ import '@storystage/screening/styles.css';
 import { LiveSounds } from '@storystage/sound';
 import { Button, NeutralNote } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { FrameId, Production, SceneId } from '@storystage/production';
+import { playedProgram, type FrameId, type Production, type SceneId } from '@storystage/production';
 import { frameDrawer } from '../storyboard/FramePicture.tsx';
 import { useCheckRun } from '../check/useCheckRun.ts';
 import type { OnPlayed } from '../lengths/sceneLengths.ts';
@@ -59,7 +59,6 @@ import { screenSignals } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
 import { useFilmCredits } from './useFilmCredits.ts';
-import { filmKind } from '../filmKind/filmKind.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
@@ -237,20 +236,15 @@ export function ScreeningTab(props: ScreeningTabProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The parts of the film that change what plays: the program, the scenes' set-ups, the running
-  // order, the script (the captions), and whether it's linear or interactive. A retake note or a storyboard frame doesn't, so typing
-  // a note never measures the film again.
-  const kind = filmKind(production);
+  // The parts of the film that change what plays: the program as the film plays it (a linear one
+  // without its clicks and keys), the scenes' set-ups, the running order, and the script (the
+  // captions). A retake note or a storyboard frame doesn't, so typing a note never measures the
+  // film again.
+  const played = playedProgram(production);
   const playable = useMemo(
     () => production,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      production.program,
-      production.scenes,
-      production.manifest.runningOrder,
-      production.script,
-      kind,
-    ],
+    [played, production.scenes, production.manifest.runningOrder, production.script],
   );
 
   // The film's sound files: its imported ones (the App's), and the shelf's, read when played.

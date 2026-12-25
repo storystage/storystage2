@@ -35,6 +35,7 @@ function clicked(kind?: 'choice' | 'skip'): Production {
   const first = base.scenes.find((s) => s.id === order[0])!.method;
   return {
     ...base,
+    manifest: { ...base.manifest, filmKind: 'interactive' },
     program: {
       ...base.program,
       types: base.program.types.map((t) =>

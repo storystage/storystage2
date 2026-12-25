@@ -6,9 +6,8 @@
  */
 import type { NodeId } from '@storystage/ast';
 import type { MeasuredBlock, MeasuredScene, PlaybackEvent } from '@storystage/playback';
-import { endsOnScreen, type Production, type SceneId } from '@storystage/production';
+import { endsOnScreen, playedProgram, type Production, type SceneId } from '@storystage/production';
 import type { SceneSetup } from '@storystage/story-api';
-import { hearsViewer } from '../filmKind/filmKind.ts';
 import type { SpeakLineAt } from '../speech/speakLines.ts';
 
 /** A speak line or a sound, as the run played it, in seconds on the scene's clock. */
@@ -45,13 +44,11 @@ export interface RunTiming {
   };
 }
 
-/** A scene's last whole run, with the code and set-up it ran, to tell when they've changed. */
+/** A scene's last whole run, with the code (as the film plays it) and set-up it ran, to tell when they've changed. */
 export interface KeptTiming {
   readonly timing: RunTiming;
   readonly program: Production['program'];
   readonly setup: SceneSetup | undefined;
-  /** Whether its blocks heard the viewer: a switch of film kind changes it (0097). */
-  readonly hears: boolean;
 }
 
 /** Each scene's last whole run, while the film is open: never saved. */
@@ -71,7 +68,7 @@ export function withTiming(
   if (!timing?.whole || timings.get(scene)?.timing === timing) return timings;
   return new Map([
     ...timings,
-    [scene, { timing, program: p.program, setup: setupOf(p, scene), hears: hearsViewer(p, scene) }],
+    [scene, { timing, program: playedProgram(p), setup: setupOf(p, scene) }],
   ]);
 }
 
@@ -86,10 +83,7 @@ export function timingOf(timings: RunTimings, p: Production, scene: SceneId): Sc
   if (!kept) return null;
   return {
     timing: kept.timing,
-    changed:
-      kept.program !== p.program ||
-      kept.setup !== setupOf(p, scene) ||
-      kept.hears !== hearsViewer(p, scene),
+    changed: kept.program !== playedProgram(p) || kept.setup !== setupOf(p, scene),
   };
 }
 

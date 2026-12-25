@@ -126,6 +126,7 @@ function emptyFilm(title: string, random: () => number): Production {
       createdWith: { app: 'StoryStage', version: '0.0.0' },
       title,
       origin: 'storystage',
+      filmKind: 'linear',
       runningOrder: [],
       audio: [],
       models: [],

@@ -17,6 +17,7 @@ import {
 import { FakeStage } from '@storystage/stage/testing';
 import { micros, objectId, type StageCommand } from '@storystage/story-api';
 import { exampleProduction } from './example.ts';
+import { withFilmKind } from './film-kind.ts';
 import { ProductionPlayer, type PlayerAction } from './player.ts';
 import { duplicateScene } from './scenes.ts';
 import { checkReferences, sceneId, type Production } from './types.ts';
@@ -87,7 +88,7 @@ function film(): Production {
     if (i === 3) return { ...t, listeners: [click] };
     return t;
   });
-  return { ...p, program: { ...p.program, types } as Program };
+  return { ...withFilmKind(p, 'interactive'), program: { ...p.program, types } as Program };
 }
 
 /** The one-scene driver, cut down: fixed steps of 100 ms, the runtime and the fake stage. */

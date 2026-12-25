@@ -1,6 +1,12 @@
 import type { NodeId } from '@storystage/ast';
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
-import type { CheckItem, FrameId, Production, SceneId } from '@storystage/production';
+import {
+  withFilmKind,
+  type CheckItem,
+  type FrameId,
+  type Production,
+  type SceneId,
+} from '@storystage/production';
 import type { RuntimeWorker } from '@storystage/playback';
 import { Button, Icon, NeutralNote, Segmented, messages as uiMessages } from '@storystage/ui';
 import {
@@ -25,7 +31,6 @@ import type { Highlights } from './BlocksPanel.tsx';
 import { CodeEditor } from './CodeEditor.tsx';
 import type { RehearsalState } from './rehearsal.ts';
 import { NONE_REHEARSED, framesReached, withRehearsed, type Rehearsed } from './frameProgress.ts';
-import { setFilmKind } from '../filmKind/filmKind.ts';
 import { SceneLength } from '../lengths/SceneLength.tsx';
 import {
   NO_LENGTHS,
@@ -979,7 +984,7 @@ export function ProductionStage({
                           onInteractive: () => {
                             studio.commit(
                               words.t('step.filmKind.interactive'),
-                              setFilmKind(p, 'interactive'),
+                              withFilmKind(p, 'interactive'),
                             );
                             onAnnounce(words.t('filmKind.nowInteractive'));
                           },

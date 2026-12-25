@@ -17,10 +17,10 @@ import {
   MenuTrigger,
   Popover,
 } from 'react-aria-components';
-import { isViewerEvent } from '../filmKind/filmKind.ts';
 import '../filmKind/filmKind.css';
 import { SpokenField } from '../speech/SpokenField.tsx';
 import { words, type WordKey } from '../strings.ts';
+import { isViewerEvent } from '@storystage/story-api';
 import { parameterProblemWords, word as storyWord } from '@storystage/story-api/editing';
 import {
   GIVES,

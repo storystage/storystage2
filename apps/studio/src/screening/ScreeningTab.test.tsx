@@ -3,6 +3,7 @@ import { browserHost, type HostInterface } from '@storystage/host';
 import {
   SOUND_MIX_DEFAULT,
   exampleProduction,
+  withFilmKind,
   withSceneMusic,
   withSound,
   type Production,
@@ -41,7 +42,6 @@ import { useStudio } from '../studio.ts';
 import { FakeAudioContext } from '@storystage/sound/fake-audio';
 import { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import { exportSlot } from './exportSlot.ts';
-import { setFilmKind } from '../filmKind/filmKind.ts';
 import { ScreeningTab, type ScreeningTabProps } from './ScreeningTab.tsx';
 
 /** No shipped Backstage folder and no class: stand-ins only, as in a test. */
@@ -407,11 +407,11 @@ describe('ScreeningTab', () => {
     expect(made.filter((m) => m.hidden).length).toBe(measured);
   });
 
-  it('measures the film again when it’s made interactive or linear (S2, 10.12)', async () => {
-    const { studio, made } = harness();
+  it('measures the film again when a switch changes what plays (S2, 10.12)', async () => {
+    const { studio, made } = harness({ production: everything() });
     await screen.findByRole('button', { name: 'Play' });
     const measured = made.filter((m) => m.hidden).length;
-    act(() => studio().commit('Switch', setFilmKind(studio().production, 'interactive')));
+    act(() => studio().commit('Switch', withFilmKind(studio().production, 'linear')));
     await waitFor(() => expect(made.filter((m) => m.hidden).length).toBeGreaterThan(measured));
   });
 
@@ -861,6 +861,7 @@ describe('ScreeningTab', () => {
       ),
       manifest: {
         ...p.manifest,
+        filmKind: 'interactive',
         models: [
           { folder: 'gran', item: gran } as unknown as Production['manifest']['models'][number],
         ],

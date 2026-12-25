@@ -5,7 +5,13 @@ import {
   type NodeId,
   type Statement,
 } from '@storystage/ast';
-import { exampleProduction, sceneId, type Production } from '@storystage/production';
+import {
+  exampleProduction,
+  filmKindFor,
+  sceneId,
+  withFilmKind,
+  type Production,
+} from '@storystage/production';
 import {
   inMemoryPorts,
   serve,
@@ -48,7 +54,7 @@ const say = (words: string | Expression): Statement => ({
   details: {},
 });
 
-/** The example production, with scene 1's code and listeners replaced. */
+/** The example production, with scene 1's code and listeners replaced: interactive if they are. */
 function withSceneOne(
   body: readonly Statement[],
   listeners: readonly ListenerDecl[] = [],
@@ -56,10 +62,8 @@ function withSceneOne(
   const p = exampleProduction();
   const [first, ...rest] = p.program.types;
   const method = { ...first!.methods[0]!, body };
-  return {
-    ...p,
-    program: { ...p.program, types: [{ ...first!, methods: [method], listeners }, ...rest] },
-  };
+  const program = { ...p.program, types: [{ ...first!, methods: [method], listeners }, ...rest] };
+  return withFilmKind({ ...p, program }, filmKindFor(program));
 }
 
 const listener = (event: string, body: readonly Statement[], args = {}): ListenerDecl => ({
@@ -334,6 +338,42 @@ describe('the runtime’s messages', () => {
       },
     });
     expect(said(stage)).toEqual(['waiting', 'ouch']);
+  });
+
+  it('in a linear film, a click does nothing, and the scene ends by itself (0097)', async () => {
+    const click = listener('clickOnScreen', [say('ouch')]);
+    const film = withFilmKind(withSceneOne([say('waiting')], [click]), 'linear');
+    const { stage, events } = await play(film, {
+      mode: 'rehearse',
+      seconds: 4,
+      at: (t, _, stage) => {
+        if (t === micros(0.5)) stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: t });
+      },
+    });
+    expect(said(stage)).toEqual(['waiting']);
+    expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+  });
+
+  it('in a linear film, a question gives no answer and the film goes on (0097)', async () => {
+    const question: Expression = {
+      id: id(),
+      kind: 'functionCall',
+      target: the(PENGUIN),
+      callee: { kind: 'story', name: 'getBooleanFromUser' },
+      args: { message: text('Shall we go?') },
+      details: {},
+    };
+    const choice: Statement = {
+      id: id(),
+      kind: 'if',
+      condition: question,
+      then: [say('Off we go')],
+      else: [say('We stay')],
+    };
+    const film = withFilmKind(withSceneOne([choice]), 'linear');
+    const { stage, events } = await play(film, { mode: 'rehearse' });
+    expect(events.filter((e) => e.kind === 'error')).toEqual([]);
+    expect(said(stage)).toEqual(['We stay']);
   });
 
   it('reports an error with its block, and ends', async () => {

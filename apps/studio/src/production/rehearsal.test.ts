@@ -1,5 +1,5 @@
 import { nodeId, type Expression, type NodeId, type Statement } from '@storystage/ast';
-import { exampleProduction, type Production } from '@storystage/production';
+import { exampleProduction, withFilmKind, type Production } from '@storystage/production';
 import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY } from '@storystage/story-api';
@@ -92,7 +92,7 @@ describe('how long the scene is now (10.11)', () => {
       body: [],
     };
     return {
-      ...p,
+      ...withFilmKind(p, 'interactive'),
       program: { ...p.program, types: [{ ...first!, listeners: [click as never] }, ...rest] },
     };
   };
@@ -305,7 +305,7 @@ describe('Rehearsal', () => {
     const p = withSceneOne([line]);
     const [first, ...rest] = p.program.types;
     const waiting = {
-      ...p,
+      ...withFilmKind(p, 'interactive'),
       program: {
         ...p.program,
         types: [
@@ -370,7 +370,7 @@ describe('Rehearsal', () => {
         body: [goTo],
       };
       const { rehearsal, frames, stage } = rehearse({
-        ...p,
+        ...withFilmKind(p, 'interactive'),
         program: { ...p.program, types: [{ ...first!, listeners: [click] }, ...rest] },
       } as Production);
       await rehearsal.start();

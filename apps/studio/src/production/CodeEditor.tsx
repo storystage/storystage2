@@ -7,8 +7,8 @@ import {
   type TypeRef,
 } from '@storystage/ast';
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
-import type { Production, SceneId } from '@storystage/production';
-import { STORY_WORDS, type BackstageId } from '@storystage/story-api';
+import { isInteractive, type Production, type SceneId } from '@storystage/production';
+import { STORY_WORDS, isViewerEvent, type BackstageId } from '@storystage/story-api';
 import {
   PALETTE_TABS,
   describer,
@@ -28,7 +28,6 @@ import {
   useThemeStyle,
   type IconName,
 } from '@storystage/ui';
-import { filmKind, isViewerEvent } from '../filmKind/filmKind.ts';
 import '../filmKind/filmKind.css';
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
@@ -339,7 +338,7 @@ export function CodeEditor({
   const { tabRef, panelRef } = useTabPanel();
   if (open === null) return null;
   const m = methods.find((x) => x.id === open)!;
-  const linear = filmKind(p) === 'linear';
+  const linear = !isInteractive(p);
   return (
     <section
       className="pr-code"

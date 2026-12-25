@@ -340,7 +340,8 @@ describe('the Production stage’s Code editor (7.2, 07-ux 7.3)', () => {
     );
 
     // A listener, straight from the menu.
-    const event = NEW_EVENTS[0]!;
+    // The film is linear, so not a click or a key (10.12).
+    const event = 'timer';
     await user.click(newIn());
     expect(screen.queryByRole('menuitem', { name: eventWords('sceneStart') })).toBeNull();
     await user.click(screen.getByRole('menuitem', { name: eventWords(event) }));

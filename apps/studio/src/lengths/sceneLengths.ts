@@ -6,19 +6,19 @@
  */
 import { planFromRun, wholeSeconds } from '@storystage/check';
 import type { MeasuredBlock, MeasuredScene } from '@storystage/playback';
-import type { Production, SceneId } from '@storystage/production';
+import { playedProgram, type Production, type SceneId } from '@storystage/production';
 import type { SceneSetup } from '@storystage/story-api';
-import { hearsViewer } from '../filmKind/filmKind.ts';
 import { sceneFrames, setLength } from '../storyboard/frames.ts';
 
-/** A scene as it last played, with the code and set-up it played, to tell when they've changed. */
+/**
+ * A scene as it last played, with the code (as the film plays it) and set-up it played, to tell
+ * when they've changed.
+ */
 interface KeptLength {
   readonly scene: MeasuredScene;
   readonly blocks: readonly MeasuredBlock[];
   readonly program: Production['program'];
   readonly setup: SceneSetup | undefined;
-  /** Whether its blocks heard the viewer: a switch of film kind changes it (0097). */
-  readonly hears: boolean;
 }
 
 /** A scene that has just played, with the film as it was then. */
@@ -49,9 +49,8 @@ export const withLength = (
       {
         scene,
         blocks,
-        program: film.program,
+        program: playedProgram(film),
         setup: setupOf(film, scene.scene),
-        hears: hearsViewer(film, scene.scene),
       },
     ],
   ]);
@@ -74,11 +73,7 @@ export interface PlannedAndNow {
 export function lengthsOf(lengths: SceneLengths, p: Production, scene: SceneId): PlannedAndNow {
   const frames = sceneFrames(p, scene);
   const kept = lengths.get(scene);
-  const holds =
-    kept &&
-    kept.program === p.program &&
-    kept.setup === setupOf(p, scene) &&
-    kept.hears === hearsViewer(p, scene);
+  const holds = kept && kept.program === playedProgram(p) && kept.setup === setupOf(p, scene);
   // A scene that's only storyboarded has no length yet: its plan mustn't look wrong (S1).
   const coded = kept?.blocks.some(
     (b) => b.scene === scene && b.at <= kept.scene.start + kept.scene.own,

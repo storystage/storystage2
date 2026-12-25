@@ -2,14 +2,14 @@ import { nodeId, type ListenerDecl, type Statement } from '@storystage/ast';
 import {
   duplicateScene,
   exampleProduction,
+  withFilmKind,
   type Production,
   type SceneId,
 } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
-import { newProduction } from '../storyboard/edits.ts';
 import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
 import { NO_TIMINGS, timingOf, withTiming } from '../production/runTiming.ts';
-import { filmKind, setFilmKind, viewerOnlyScenes } from './filmKind.ts';
+import { viewerOnlyScenes } from './filmKind.ts';
 
 let ids = 0;
 const id = () => nodeId(`kind${++ids}`);
@@ -68,25 +68,6 @@ const scenes = film({}).manifest.runningOrder.map((r) => r.scene);
 /** The places, from 1, of the scenes only a click or key reaches. */
 const cut = (p: Production) => viewerOnlyScenes(p).map((s: SceneId) => scenes.indexOf(s) + 1);
 const goTo = (n: number) => call('goToScene', scenes[n - 1]!);
-
-describe('linear or interactive (0097)', () => {
-  it('starts a new film linear', () => {
-    expect(filmKind(newProduction())).toBe('linear');
-  });
-
-  it('opens a film with a click or key event as interactive', () => {
-    expect(filmKind(film({ 2: { listeners: [listener('keyPress')] } }))).toBe('interactive');
-    expect(filmKind(film({ 2: { listeners: [listener('timer')] } }))).toBe('linear');
-  });
-
-  it('switches, and leaves the blocks alone', () => {
-    const p = film({ 2: { listeners: [listener('clickOnScreen', goTo(4))] } });
-    const linear = setFilmKind(p, 'linear');
-    expect(filmKind(linear)).toBe('linear');
-    expect(linear.program).toBe(p.program);
-    expect(filmKind(setFilmKind(linear, 'interactive'))).toBe('interactive');
-  });
-});
 
 describe('scenes only a click or a key reaches', () => {
   it('names none where the running order gets to them all', () => {
@@ -191,10 +172,10 @@ describe('scenes only a click or a key reaches', () => {
 });
 
 describe('what’s kept from before a switch (S2)', () => {
-  const p = film({ 2: { listeners: [listener('clickOnScreen')] } });
-  const linear = setFilmKind(p, 'linear');
+  const p = withFilmKind(film({ 2: { listeners: [listener('clickOnScreen')] } }), 'interactive');
+  const linear = withFilmKind(p, 'linear');
 
-  it('lets go of a waiting scene’s length and timing, and keeps the others’', () => {
+  it('lets go of lengths and timings if the switch changes what plays', () => {
     const played = (scene: SceneId) => ({
       film: p,
       scene: {
@@ -216,8 +197,19 @@ describe('what’s kept from before a switch (S2)', () => {
     const now = (q: Production, n: number) => lengthsOf(lengths, q, scenes[n - 1]!).now?.seconds;
     const changed = (q: Production, n: number) => timingOf(timings, q, scenes[n - 1]!)?.changed;
     expect([now(p, 1), now(p, 2)]).toEqual([7, 7]);
-    expect([now(linear, 1), now(linear, 2)]).toEqual([7, undefined]);
+    expect([now(linear, 1), now(linear, 2)]).toEqual([undefined, undefined]);
     expect([changed(p, 1), changed(p, 2)]).toEqual([false, false]);
-    expect([changed(linear, 1), changed(linear, 2)]).toEqual([false, true]);
+    expect([changed(linear, 1), changed(linear, 2)]).toEqual([true, true]);
+  });
+
+  it('keeps them if there’s nothing for a viewer to do', () => {
+    const plain = film({});
+    const timings = withTiming(NO_TIMINGS, plain, scenes[0]!, {
+      whole: true,
+      length: 7,
+      sounds: [],
+    });
+    const other = withFilmKind(plain, 'interactive');
+    expect(timingOf(timings, other, scenes[0]!)?.changed).toBe(false);
   });
 });

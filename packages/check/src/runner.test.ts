@@ -11,6 +11,7 @@ import {
   frameId,
   lineId,
   sceneId,
+  withFilmKind,
   type Frame,
   type Production,
   type SceneId,
@@ -524,7 +525,7 @@ describe('traceScene, the run without the comparison (spec 14, 6.4)', () => {
       ],
     };
     return {
-      ...p,
+      ...withFilmKind(p, 'interactive'),
       program: { ...p.program, types: [{ ...type1!, listeners: [listener] }, ...types] },
     };
   }
