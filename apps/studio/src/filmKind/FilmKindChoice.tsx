@@ -1,5 +1,5 @@
 /**
- * Linear or interactive, beside the Arc (10.12; decision 0097). Switching to linear first names any
+ * Linear or interactive, under the Arc (10.12; decision 0097). Switching to linear first names any
  * scene that may then never play, as a linear film doesn't wait for a click or a key.
  */
 import {

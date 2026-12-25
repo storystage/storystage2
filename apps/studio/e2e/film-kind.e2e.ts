@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openFilm } from './parity/film.ts';
 import { twoWays } from './two-ways.ts';
 
-// Linear or interactive (10.12; decision 0097): the choice beside the Arc, and the events that
+// Linear or interactive (10.12; decision 0097): the choice under the Arc, and the events that
 // wait for the viewer, which a linear film's New menu offers only after a switch.
 
 const film = (page: Page) => page.getByRole('radiogroup', { name: 'Kind of film' });
@@ -59,4 +59,35 @@ test('a switch to linear first names a scene that may never play', async ({ page
   await asked.getByRole('button', { name: 'Make it linear' }).click();
   await expect(film(page).getByRole('radio', { name: 'Linear', exact: true })).toBeChecked();
   await expect(page.getByText(/those scenes may now play one after another/)).toBeVisible();
+});
+
+test('Kind of film has a row under the Arc, wide or narrow, and fits the largest text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/?example');
+  const under = async () => {
+    const arc = await page.locator('.sb-header .sb-arc-button').boundingBox();
+    const kind = await film(page).boundingBox();
+    expect(kind!.y).toBeGreaterThan(arc!.y + arc!.height);
+  };
+  await under();
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.evaluate(() =>
+    localStorage.setItem('storystage.appearance', JSON.stringify({ theme: 'dark', textSize: 1.5 })),
+  );
+  await page.reload();
+  await expect(film(page)).toBeVisible();
+  await under();
+  const spills = await page.evaluate(() => {
+    const card = document.querySelector('.sb-header')!;
+    const style = getComputedStyle(card);
+    const edge = card.getBoundingClientRect().right - parseFloat(style.paddingRight);
+    return [...card.querySelectorAll('.fk-choice *')]
+      .filter((el) => el.getBoundingClientRect().right > edge + 0.5)
+      .map((el) => el.className);
+  });
+  expect(spills).toEqual([]);
+  await none(page);
 });

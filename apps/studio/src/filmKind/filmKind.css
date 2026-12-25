@@ -1,6 +1,8 @@
-/* Linear or interactive, in the Arc's row; it wraps under the Arc where there's no room. */
+/* Linear or interactive: a row of its own under the Arc at every width, as the guides say (S1). */
 .fk-choice {
   display: flex;
+  flex: 1 0 100%;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
