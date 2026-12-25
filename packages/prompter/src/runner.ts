@@ -37,6 +37,7 @@ import {
   addObject,
   aimedAt,
   changedLight,
+  isInteractive,
   objectName,
   setObject,
   turnedTo,
@@ -55,6 +56,7 @@ import {
   enumValues,
   findEntry,
   findEvent,
+  isViewerEvent,
   typeOfClass,
   type ApiClass,
   type LightChange,
@@ -91,6 +93,7 @@ import {
   mismatch,
   stepKeys,
   targetOf,
+  LINEAR_FILM,
   unbuilt,
   unplanned,
   WORDED,
@@ -696,6 +699,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         forFrame: onFrame !== undefined,
         learners: (words) => this.#learners(words, theirs),
       },
+      interactive: isInteractive(production),
     };
   }
 
@@ -1710,6 +1714,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
   ): Result {
     const event = findEvent(text(input.event));
     if (!event) return fail('bad_argument', `There is no ${text(input.event)} event.`);
+    if (isViewerEvent(event.name) && !isInteractive(this.#setup.session.production()))
+      return fail('not_allowed_here', LINEAR_FILM);
     const lists = [input.objects, input.other_objects].map((l) =>
       Array.isArray(l) ? (l as string[]) : [],
     );

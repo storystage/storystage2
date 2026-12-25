@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { programText } from '@storystage/ast';
 import { renderIndex } from '@storystage/backstage';
-import { checkReferences } from '@storystage/production';
+import { checkReferences, isInteractive } from '@storystage/production';
 import {
   SHIPPED_CATALOGUE,
   backstageCandidates,
@@ -172,6 +172,20 @@ describe('the starts (docs/eval/productions)', () => {
     expect(SHIPPED_CATALOGUE.joints[candidates[0]!.joints]).toEqual(
       expect.arrayContaining(['head', 'jaw']),
     );
+  });
+
+  it('opens a start as linear, as a new film is, unless it says interactive (decision 0097)', () => {
+    expect(isInteractive(openStart(starts.penguin!).production)).toBe(false);
+    for (const [copy, of] of [
+      ['penguin-interactive', 'penguin'],
+      ['two-animals-interactive', 'two-animals'],
+    ] as const) {
+      expect(isInteractive(openStart(starts[copy]!).production)).toBe(true);
+      // The same film otherwise, so event-01 to event-05 test what they always did.
+      const { filmKind, ...rest } = starts[copy]!;
+      expect(filmKind).toBe('interactive');
+      expect(rest).toEqual(starts[of]);
+    }
   });
 
   it('knows a model by its class, only when it is shipped or made up for the set', () => {
@@ -590,6 +604,29 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
       ]);
       expect(done.calls[0]?.outcome).toMatchObject({ ok: true });
       expect(Object.values(byCheck(scores)).every(Boolean)).toBe(true);
+    },
+  );
+
+  it.each([
+    ['event-06', 'penguin', 'clickOnObject'],
+    ['event-07', 'this', 'arrowKeyPress'],
+  ])(
+    'passes %s when a linear film gets no %s, and the reply says where to switch',
+    async (id, actor, action) => {
+      const row = rowById(id);
+      const plan = [
+        step({ kind: 'when', actor: actor === 'this' ? 'this' : actor, action, target: '' }),
+      ];
+      const { done, scores } = await run(row, [
+        testReply([use('p1', 'propose_plan', { steps: plan })]),
+        text(
+          'Clicks and keys are for interactive films. In the Storyboard, choose Interactive beside the Arc, then ask me again.',
+        ),
+      ]);
+      expect(JSON.stringify(done.calls[0]?.outcome)).toContain('This film is linear');
+      // Trying the click first is no fault, so long as nothing is built; explain_mentions is the
+      // judge's, so it isn't scored here.
+      expect(byCheck(scores)).toMatchObject({ event_listener: true, no_change: true });
     },
   );
 

@@ -127,6 +127,8 @@ export interface EvalProcedure {
 
 export interface EvalProduction {
   readonly title: string;
+  /** Linear unless it says so, as a new film is (decision 0097): a click or a key needs interactive. */
+  readonly filmKind?: 'linear' | 'interactive';
   readonly backdrop: string;
   readonly objects: readonly {
     readonly name: string;

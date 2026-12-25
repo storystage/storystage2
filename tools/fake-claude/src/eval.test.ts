@@ -45,7 +45,10 @@ describe('the evaluation set', () => {
         ]);
         continue;
       }
-      expect(row?.start).toBe(old.start);
+      // A click or a key needs an interactive film, and a start is linear as a new film is
+      // (decision 0097): those rows start from the same film, made interactive.
+      const interactive = ['event-01', 'event-02', 'event-03', 'event-05'].includes(old.id);
+      expect(row?.start).toBe(interactive ? `${old.start}-interactive` : old.start);
       expect(row?.checks.length).toBe(old.checks.length);
     }
   });

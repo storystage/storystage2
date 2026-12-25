@@ -15,6 +15,7 @@ import {
   findEntry,
   findEvent,
   isBuilt,
+  isViewerEvent,
   isEnumName,
   type ApiClass,
   type ApiEntry,
@@ -72,7 +73,16 @@ export interface PlanWorld {
    * step's words are checked only as they're built.
    */
   readonly words?: { readonly forFrame: boolean; readonly learners: (words: string) => boolean };
+  /**
+   * Whether the film is interactive (decision 0097, section 2.6). A linear one offers no click or
+   * key event; without it, a plan is checked as for an interactive film.
+   */
+  readonly interactive?: boolean;
 }
+
+/** Why a click or a key isn't offered in a linear film (decision 0097; spec 04, section 2.6). */
+export const LINEAR_FILM =
+  "This film is linear, so nothing in it waits for a click or a key. The learner can choose Interactive beside the Arc, in the Storyboard; don't change it yourself.";
 
 /**
  * The blocks whose `text` is words in the film, held to the script or the learner's own words
@@ -154,9 +164,11 @@ function whenProblem(
   step: PlanStep,
   stage: Stage,
   missing: (name: string) => string,
+  interactive: boolean,
 ): string | null {
   const event = LISTENER_EVENTS.includes(step.action) ? findEvent(step.action) : null;
   if (!event) return `There's no ${step.action} event.`;
+  if (!interactive && isViewerEvent(event.name)) return LINEAR_FILM;
   const detail = eventDetailProblem(step, event);
   if (detail) return detail;
   const { lists, needed } = eventObjects(event);
@@ -430,7 +442,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
         ? null
         : `A change step needs the value for ${propertyWords(step.action)}.`;
     case 'when':
-      return whenProblem(step, stage, missing);
+      return whenProblem(step, stage, missing, world.interactive ?? true);
     case 'stage':
       return world.scenes.has(step.action) ? null : `There's no scene ${step.action}.`;
     case 'repeat':
