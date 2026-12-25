@@ -33,8 +33,8 @@ function valueWords(value: string, type: TypeName | undefined): string {
     return word(`value.${type}.${value}`);
   if (type === 'Paint') {
     const name = paintName(value);
-    for (const of of ['Color', 'ModelPaint'] as const)
-      if (enumValues(of).includes(name)) return word(`value.${of}.${name}`);
+    for (const paintType of ['Color', 'ModelPaint'] as const)
+      if (enumValues(paintType).includes(name)) return word(`value.${paintType}.${name}`);
   }
   return value;
 }
