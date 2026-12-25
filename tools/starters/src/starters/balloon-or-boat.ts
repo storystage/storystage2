@@ -106,11 +106,20 @@ export const balloonOrBoat: StarterSpec = {
           name: 'rabbit',
           model: RABBIT,
           class: 'Quadruped',
-          at: [0, 0.75, 6.5],
+          at: [0, 0.665, 6.5],
           turn: 180,
           scale: 2,
         },
-        { name: 'stone', model: rock('c'), class: 'Prop', at: [0, 0, 6.5], scale: 0.7 },
+        // Tilted and part-buried so its flat top is level under Rabbit's paws.
+        {
+          name: 'stone',
+          model: rock('j'),
+          class: 'Prop',
+          at: [0.15, -0.28, 6.35],
+          turn: 320,
+          tilt: 18,
+          scale: 0.55,
+        },
         { name: 'palm', model: PALM, class: 'Prop', at: [7.5, 0, 9.5], turn: 180, scale: 0.8 },
         { name: 'palm2', model: PALM, class: 'Prop', at: [-7.5, 0, 10], turn: 60, scale: 0.9 },
         {
