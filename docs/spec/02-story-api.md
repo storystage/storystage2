@@ -406,8 +406,8 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | `Quadruped` | `runTo` | `target: Thing` | — | 4.5 | run to {target} | `command:walk` |
 | `Quadruped` | `enterFrom` | `edge: SceneEdge` | — | 4.5 | enter from {edge} | `command:enter` |
 | `Quadruped` | `exitTo` | `edge: SceneEdge` | — | 4.5 | exit to {edge} | `command:walk` |
-| `Flyer` | `walkTo` | `target: Thing` | — | 4.5 | walk to {target} | `command:walk` |
-| `Flyer` | `runTo` | `target: Thing` | — | 4.5 | run to {target} | `command:walk` |
+| `Flyer` | `walkTo` | `target: Thing` | — | 4.5 | go to {target} | `command:walk` |
+| `Flyer` | `runTo` | `target: Thing` | — | 4.5 | go fast to {target} | `command:walk` |
 | `Flyer` | `enterFrom` | `edge: SceneEdge` | — | 4.5 | enter from {edge} | `command:enter` |
 | `Flyer` | `exitTo` | `edge: SceneEdge` | — | 4.5 | exit to {edge} | `command:walk` |
 | `Swimmer` | `walkTo` | `target: Thing` | — | 4.5 | swim to {target} | `command:walk` |
@@ -426,7 +426,7 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
    - `walkTo`, `runTo`, `enterFrom` and `exitTo` are also on `Quadruped`, `Flyer`, `Swimmer` and `Slitherer`. They send the same stage commands. The stage uses the model's own walk, or works out its steps from its joints. A bee flies and a fish swims, at the height it started from. A model with neither glides.
    - Animals have no `way`, because sneaking, crawling and the others are clips for a person's body.
    - `Transport` has none of them: a car doesn't walk.
-   - The names are the same in code for every class. The words fit the animal: a fish's `walkTo` reads "swim to", and a snake's "slither to".
+   - The names are the same in code for every class. The words fit the animal: a fish's `walkTo` reads "swim to", a snake's "slither to", and a flyer's "go to", because a duck walks and a butterfly flies (the owner, 25 Dec 2026).
 3. **`speakLine` takes words,** which come from a script line. The link to a line id belongs to WP14.3 and the production format.
 
 ## 8. Dropped from Alice

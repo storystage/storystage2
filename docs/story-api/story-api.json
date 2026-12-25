@@ -3969,7 +3969,7 @@
         }
       ],
       "details": [],
-      "words": "walk to {target}",
+      "words": "go to {target}",
       "origin": "storystage",
       "fromAlice": [],
       "crosswalk": {
@@ -3989,7 +3989,7 @@
         }
       ],
       "details": [],
-      "words": "run to {target}",
+      "words": "go fast to {target}",
       "origin": "storystage",
       "fromAlice": [],
       "crosswalk": {

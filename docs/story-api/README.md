@@ -286,8 +286,8 @@ StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser
 | `Quadruped` | `runTo` | procedure | `target: Thing` | — | — | run to {target} |
 | `Quadruped` | `enterFrom` | procedure | `edge: SceneEdge` | — | — | enter from {edge} |
 | `Quadruped` | `exitTo` | procedure | `edge: SceneEdge` | — | — | exit to {edge} |
-| `Flyer` | `walkTo` | procedure | `target: Thing` | — | — | walk to {target} |
-| `Flyer` | `runTo` | procedure | `target: Thing` | — | — | run to {target} |
+| `Flyer` | `walkTo` | procedure | `target: Thing` | — | — | go to {target} |
+| `Flyer` | `runTo` | procedure | `target: Thing` | — | — | go fast to {target} |
 | `Flyer` | `enterFrom` | procedure | `edge: SceneEdge` | — | — | enter from {edge} |
 | `Flyer` | `exitTo` | procedure | `edge: SceneEdge` | — | — | exit to {edge} |
 | `Swimmer` | `walkTo` | procedure | `target: Thing` | — | — | swim to {target} |
