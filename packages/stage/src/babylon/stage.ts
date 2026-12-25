@@ -1752,6 +1752,7 @@ function showScene(s: Showing): void {
     view.show(state.get(id)!, s.timeline.transform(id), {
       ...(shown.human ? { human: shown.human } : {}),
       ...(shown.turns ? { turns: shown.turns } : {}),
+      ...(shown.joints ? { joints: shown.joints } : {}),
       clips: shown.own,
       face: shown.face,
       fading: shown.fading,
