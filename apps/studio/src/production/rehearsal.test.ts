@@ -4,6 +4,7 @@ import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
+import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
 import { Rehearsal, type RehearsalSounds, type Speaker } from './rehearsal.ts';
 
 // Rehearse (07-ux 7.4) on S2's driver, a fake stage and a real runtime over in-memory ports.
@@ -128,6 +129,17 @@ describe('how long the scene is now (10.11)', () => {
     await frames(0.5);
     await rehearsal.stop();
     expect(seen.every((s) => s === null)).toBe(true);
+  });
+
+  it('isn’t known for a scene with nothing coded yet (S1)', async () => {
+    const p = withSceneOne([]);
+    const { rehearsal, frames } = rehearse(p);
+    await rehearsal.start();
+    await frames(2);
+    expect(rehearsal.state.status).toBe('ended');
+    const { played } = rehearsal.state;
+    const lengths = played ? withLength(NO_LENGTHS, played) : NO_LENGTHS;
+    expect(lengthsOf(lengths, p, p.scenes[0]!.id).now).toBeNull();
   });
 
   it('isn’t given while a click could still change it', async () => {

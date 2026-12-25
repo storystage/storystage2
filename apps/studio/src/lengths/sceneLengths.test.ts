@@ -51,7 +51,7 @@ describe('planned and now', () => {
     const p = film([[3, false]]);
     const at = (own: number, waits = false) => {
       const { now } = lengthsOf(
-        withLength(NO_LENGTHS, { film: p, scene: played(own, waits), blocks: [] }),
+        withLength(NO_LENGTHS, { film: p, scene: played(own, waits), blocks: starts(0) }),
         p,
         scene,
       );
@@ -65,7 +65,7 @@ describe('planned and now', () => {
   it('has no plan for a scene with no frames', () => {
     const p = film([]);
     const { planned, now } = lengthsOf(
-      withLength(NO_LENGTHS, { film: p, scene: played(7), blocks: [] }),
+      withLength(NO_LENGTHS, { film: p, scene: played(7), blocks: starts(0) }),
       p,
       scene,
     );
@@ -74,7 +74,7 @@ describe('planned and now', () => {
 
   it('forgets now once the blocks or the set-up change, but not the storyboard', () => {
     const p = film([[3, false]]);
-    const kept = withLength(NO_LENGTHS, { film: p, scene: played(7), blocks: [] });
+    const kept = withLength(NO_LENGTHS, { film: p, scene: played(7), blocks: starts(0) });
     const renamed = { ...p, storyboard: { ...p.storyboard, logline: 'Another' } };
     expect(lengthsOf(kept, renamed, scene).now).not.toBeNull();
     expect(lengthsOf(kept, { ...p, program: { ...p.program } }, scene).now).toBeNull();

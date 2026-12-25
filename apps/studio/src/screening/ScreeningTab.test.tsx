@@ -33,6 +33,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ExportJob } from '@storystage/screening';
 import { useModelSource } from '../stage/useModelSource.ts';
@@ -233,6 +234,26 @@ describe('ScreeningTab', () => {
       expect(p.scene.own).toBeGreaterThan(0);
       expect(p.film.program).toBe(studio().production.program);
       expect(p.blocks.some((b) => b.scene === p.scene.scene)).toBe(true);
+    }
+  });
+
+  it('gives none for scenes that are only storyboarded, each time the tab opens (S1)', async () => {
+    const p = exampleProduction();
+    const types = p.program.types.map((t) => ({
+      ...t,
+      methods: t.methods.map((m) => ({ ...m, body: [] })),
+      listeners: [],
+    }));
+    const { onPlayed, studio } = harness({
+      production: { ...p, program: { ...p.program, types } },
+    });
+    await screen.findByRole('button', { name: 'Play' });
+    expect(onPlayed).toHaveBeenCalledTimes(3);
+    const lengths = onPlayed.mock.calls.reduce((all, [s]) => withLength(all, s), NO_LENGTHS);
+    for (const { scene } of p.manifest.runningOrder) {
+      const { planned, now } = lengthsOf(lengths, studio().production, scene);
+      expect(planned).toBeGreaterThan(0);
+      expect(now).toBeNull();
     }
   });
 

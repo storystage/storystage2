@@ -63,11 +63,14 @@ export function lengthsOf(lengths: SceneLengths, p: Production, scene: SceneId):
   const frames = sceneFrames(p, scene);
   const kept = lengths.get(scene);
   const holds = kept && kept.program === p.program && kept.setup === setupOf(p, scene);
+  // A scene that's only storyboarded has no length yet: its plan mustn't look wrong (S1).
+  const coded = kept?.blocks.some(
+    (b) => b.scene === scene && b.at <= kept.scene.start + kept.scene.own,
+  );
+  const seconds = kept ? wholeSeconds(kept.scene.own) : 0;
   return {
     planned: frames.length === 0 ? null : frames.reduce((sum, f) => sum + f.lengthSeconds, 0),
-    now: holds
-      ? { seconds: wholeSeconds(kept.scene.own), waits: kept.scene.waits, played: kept }
-      : null,
+    now: holds && coded && seconds > 0 ? { seconds, waits: kept.scene.waits, played: kept } : null,
   };
 }
 

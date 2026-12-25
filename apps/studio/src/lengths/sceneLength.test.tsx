@@ -1,3 +1,4 @@
+import type { MeasuredBlock } from '@storystage/playback';
 import { exampleProduction, type FrameId, type Production } from '@storystage/production';
 import { micros } from '@storystage/story-api';
 import { render, screen } from '@testing-library/react';
@@ -31,7 +32,8 @@ function show(p: Production, own: number | null, waits = false, readOnly = false
   const played = {
     film: p,
     scene: { scene, transition: null, start: 0, length: micros(own ?? 0), own: micros(own ?? 0), waits }, // prettier-ignore
-    blocks: [],
+    // Its first block starts with it, unless nothing is coded yet.
+    blocks: own ? [{ scene, node: 'first', at: 0 } as unknown as MeasuredBlock] : [],
   };
   const lengths = own === null ? NO_LENGTHS : withLength(NO_LENGTHS, played);
   const steps: string[] = [];
@@ -115,6 +117,12 @@ describe('the button', () => {
     expect(shown()).toBe('Planned 9 s');
     expect(button()).toBeNull();
     expect(document.activeElement?.textContent).toContain('Planned 9 s');
+  });
+
+  it('never offers to wipe the plan of a scene that’s only storyboarded (S1)', () => {
+    show(film(3, 3, 3), 0);
+    expect(shown()).toBe('Planned 9 s');
+    expect(button()).toBeNull();
   });
 
   it('says that the frames changed when more than one did', async () => {
