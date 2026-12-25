@@ -480,12 +480,14 @@ export function cascadeFor(
       ];
     }
     if (name === 'Paint' || name === 'Audio' || name === 'SceneId' || name === 'AnimationClip') {
-      const colours =
+      const colour = (type: 'Color' | 'ModelPaint') => (value: string) => ({
+        words: word(`value.${type}.${value}`),
+        value: { id: mint(), kind: 'enum' as const, type, value },
+      });
+      // The original colours come after the others: first, a new paint block would change nothing.
+      const colours: Choice[] =
         name === 'Paint'
-          ? ENUMS.Color.map((c): Choice => ({
-              words: word(`value.Color.${c}`),
-              value: { id: mint(), kind: 'enum', type: 'Color', value: c },
-            }))
+          ? [...ENUMS.Color.map(colour('Color')), ...ENUMS.ModelPaint.map(colour('ModelPaint'))]
           : [];
       const references = (options.references?.(name) ?? []).map((r): Choice => ({
         words: r.words,

@@ -407,6 +407,9 @@ export const FORMAT_MIGRATIONS: FormatMigrations = {
   // `manifest.ownCredits`). The names kept before, in `credits`, go under "Story and code", as the
   // film has shown them.
   '1.15.0': { to: '1.16.0', manifest: namesUnderAHeading },
+  // 1.17.0 marks Story API 0.18.0's new value, `ModelPaint.original`, so an older build opens the
+  // film to look at (spec 21 section 8). Nothing else changes.
+  '1.16.0': { to: '1.17.0', manifest: (m) => m },
 };
 
 /** 1.15.0 to 1.16.0: `credits.names` becomes the first heading of `ownCredits`. */
