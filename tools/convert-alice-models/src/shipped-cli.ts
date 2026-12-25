@@ -12,6 +12,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { FinishedModel } from './finish.ts';
 import { NEW_ART, refuseOldArt, repaint } from './repaint.ts';
+import { turnGlb } from './turn.ts';
 import { planShipped } from './shipped.ts';
 
 const [from, to] = process.argv.slice(2);
@@ -44,14 +45,17 @@ await writeFile(
 const art = new Map(
   items.map((i) => [i.fetch.generated, NEW_ART[`${i.alice.key}/${i.alice.variant}`]]),
 );
+const turns = new Map(items.map((i) => [i.fetch.generated, i.alice.turn]));
 for (const [generated, file] of files) {
   const path = join(to, 'generated', generated);
   await mkdir(dirname(path), { recursive: true });
   const glb = await readFile(join(from, file));
   const picture = art.get(generated);
-  const out = picture
+  const painted = picture
     ? await repaint(glb, await readFile(join(to, 'originals/alice', picture)))
     : glb;
+  const turn = turns.get(generated);
+  const out = turn ? await turnGlb(painted, turn) : painted;
   await refuseOldArt(generated, out);
   await writeFile(path, out);
 }
