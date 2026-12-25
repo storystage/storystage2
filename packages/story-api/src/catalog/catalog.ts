@@ -215,14 +215,17 @@ function eventSettings(event: EventDef): string {
     .join(', ');
 }
 
-/** Every block as compact text for the system prompt. It must stay under 40,000 tokens. */
+/**
+ * Every block that something runs, as compact text for the system prompt. It must stay under
+ * 40,000 tokens.
+ */
 export function catalogText(): string {
   const lines: string[] = [
     'Each line is a block: its parameters, then its optional details, each marked ?.',
     'A class has its own blocks and those of the classes it extends.',
   ];
   for (const cls of API_CLASSES) {
-    const own = ENTRIES.filter((e) => e.on === cls);
+    const own = ENTRIES.filter((e) => e.on === cls && isBuilt(e));
     const parent = CLASS_PARENTS[cls];
     lines.push('', parent ? `class ${cls} extends ${parent}` : `class ${cls}`);
     lines.push(...own.map(entryLine));
