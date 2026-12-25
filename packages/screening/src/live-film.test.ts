@@ -180,6 +180,49 @@ describe('a film with a scene that waits for the viewer', () => {
     expect(r.player.state.showing?.scene).toBe('s3');
   });
 
+  it('goes back into the waiting scene from after it, and waits there again', async () => {
+    const r = await room(waiting([goTo('s3')]));
+    const [first, second] = r.timeline.scenes;
+    await r.player.seek(second!.start + micros(0.2));
+    await r.player.play();
+    await r.pass(0.3);
+    expect(r.picture()).toBe('s2');
+    // Part-way into scene 1, while playing.
+    await r.player.seek(first!.start + micros(0.4));
+    expect(r.picture()).toBe('s1');
+    expect(r.player.state).toMatchObject({ playing: true, time: micros(0.4), waiting: false });
+    expect(r.captions()).toEqual(['PIP: Oh no, the ice is moving!']);
+    await r.pass(5);
+    expect(r.picture()).toBe('s1');
+    expect(r.player.state).toMatchObject({ waiting: true, time: second!.start - 1 });
+    r.click();
+    await r.pass(0.3);
+    expect(r.picture()).toBe('s3');
+  });
+
+  it('jumps while paused, in a waiting scene and out of it, and stays paused', async () => {
+    const r = await room(waiting([goTo('s3')]));
+    const third = r.timeline.scenes[2]!;
+    await r.player.play();
+    await r.pass(4);
+    r.player.pause();
+    await r.player.seek(micros(0.2));
+    expect(r.player.state).toMatchObject({ playing: false, waiting: false, time: micros(0.2) });
+    await r.player.seek(third.start);
+    await r.pass(2);
+    expect(r.picture()).toBe('s3');
+    expect(r.player.state).toMatchObject({ playing: false, waiting: false, time: third.start });
+    expect(r.player.state.showing?.scene).toBe('s3');
+    await r.player.play();
+    await r.pass(2);
+    expect(r.player.state).toMatchObject({ playing: false, time: r.timeline.length });
+    // Played again, it starts at the beginning, and waits.
+    await r.player.play();
+    await r.pass(4);
+    expect(r.picture()).toBe('s1');
+    expect(r.player.state.waiting).toBe(true);
+  });
+
   it('shows a scene only a click leads to, though the bar has no part for it', async () => {
     // Scene 1 goes to scene 3 by itself, so the measured film never plays scene 2.
     const r = await room(waiting([goTo('s2')], 'interactive', [goTo('s3')]));
