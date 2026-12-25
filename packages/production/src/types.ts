@@ -172,11 +172,11 @@ export interface FilmOwnCredits {
   readonly below: readonly CreditSection[];
 }
 
-/** `manifest.json`. */
 /** To watch, or one that waits for its viewer (section 1.8; decision 0097). Format 1.19.0. */
 export const FILM_KINDS = ['linear', 'interactive'] as const;
 export type FilmKind = (typeof FILM_KINDS)[number];
 
+/** `manifest.json`. */
 export interface ProductionManifest {
   readonly format: 'storystage';
   readonly formatVersion: string;
