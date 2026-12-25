@@ -93,6 +93,8 @@ export interface Motion {
   readonly clips?: readonly ClipPose[];
   /** An animal's walk in code: each joint's turn in the model's own axes, on top of its clips. */
   readonly turns?: ReadonlyMap<JointName, Quat>;
+  /** Its joints' own turns, in place of its state's, while a bird flies (`Shown.joints`). */
+  readonly joints?: ReadonlyMap<JointName, Quat>;
   readonly reach?: readonly ReachPose[];
   readonly look?: readonly LookPose[];
 }
@@ -464,7 +466,7 @@ export class ObjectView {
         const r = this.restTurns.get(joint)!;
         base = mul(base, mul(conjugate(r), mul(coded, r)));
       }
-      const turn = state.joints.get(joint);
+      const turn = (motion.joints ?? state.joints).get(joint);
       // What the set-up's turn goes on top of, for drag posing (`reachingTurns`).
       this.bases.set(joint, base);
       setRotation(node, turn ? mul(base, turn) : base);
