@@ -7,12 +7,18 @@
  *
  * A value left out becomes an empty one, as a new block has, for the learner to choose. Left out,
  * it had every edit to the film refused, as an edit is made only on a program with no problems.
+ *
+ * An event, a class's variable and an input aren't statements, so they can't become notes. A value
+ * of theirs that doesn't fit is emptied, or left out where the event can do without it (a detail).
  */
 import {
   validateProgram,
   walkProgram,
   type AstNode,
   type Expression,
+  type FieldDecl,
+  type ListenerDecl,
+  type MethodDecl,
   type NodeId,
   type Program,
   type Statement,
@@ -148,6 +154,11 @@ function describe(s: Statement, names: ReadonlyMap<NodeId, string>): string {
 /**
  * The program with a note in place of each statement it can't hold, each one in `gap`. What was
  * inside one is kept after its note, switched off.
+ *
+ * What it gives back has no problems of `checkProgram`'s, so it can be edited, but for three this
+ * can't put right: a type the Story API hasn't got (on a class's variable, an input or what a
+ * method gives back), a class that can't be extended, and an event, or a value an event gives, it
+ * hasn't got. None can come from a file: `code.ts` takes each from the Story API's own tables.
  */
 export function fitProgram(
   program: Program,
@@ -175,11 +186,20 @@ export function fitProgram(
       if (p.node && p.code === 'duplicate_name') sameName.add(p.node);
     }
     const missing = new Map<string, string[]>();
+    // A call's or an event's values that don't fit, or that it doesn't take, by name.
+    const wrong = new Map<string, Set<string>>();
+    const notTaken = new Map<string, Set<string>>();
+    const put = (map: Map<string, Set<string>>, at: string, name: string) =>
+      map.set(at, (map.get(at) ?? new Set()).add(name));
     for (const p of checkProgram(fitted)) {
       if (!p.node) continue;
       if (p.key === 'missingValue' && p.name)
         missing.set(p.node, [...(missing.get(p.node) ?? []), p.name]);
-      else bad.add(p.node);
+      else {
+        bad.add(p.node);
+        if (p.key === 'wrongType' && p.name) put(wrong, p.node, p.name);
+        if (p.key === 'unknownValue' && p.name) put(notTaken, p.node, p.name);
+      }
     }
     if (missing.size > 0) {
       fitted = withEmpty(fitted, missing, mint);
@@ -236,13 +256,61 @@ export function fitProgram(
           return [{ ...s, item: renamed(s.item, where), body: list(s.body, where) }];
         return ['body' in s ? { ...s, body: list(s.body, where) } : s];
       });
+    const empty = (): Expression => ({ id: mint(), kind: 'none' });
+    /** An event with each value it can't hold emptied, or left out where it can do without. */
+    const event = (l: ListenerDecl, where: string): ListenerDecl => {
+      const fits = (values: ListenerDecl['args'], isDetail: boolean) =>
+        Object.fromEntries(
+          Object.entries(values).flatMap(([name, value]): [string, Expression][] => {
+            const extra = notTaken.get(l.id)?.has(name) ?? false;
+            if (!extra && !wrong.get(l.id)?.has(name) && !holds(value, bad)) return [[name, value]];
+            changed = true;
+            const out = isDetail || extra;
+            gap({
+              kind: 'value',
+              what: `${words(l.event)}, ${words(name)}`,
+              where,
+              why: out
+                ? 'StoryStage’s event can’t hold what was here, so it’s left out.'
+                : 'StoryStage’s event can’t hold what was here, so it needs choosing again.',
+            });
+            return out ? [] : [[name, empty()]];
+          }),
+        );
+      return { ...l, args: fits(l.args, false), details: fits(l.details, true) };
+    };
+    /** A class's variable with an empty value where it can't hold the one it starts with. */
+    const field = (f: FieldDecl, where: string): FieldDecl => {
+      if (!f.initial || !(bad.has(f.id) || holds(f.initial, bad)) || f.initial.kind === 'none')
+        return f;
+      changed = true;
+      gap({
+        kind: 'value',
+        what: `the variable ${words(f.name)}`,
+        where,
+        why: 'It can’t hold the value it started with, so it needs choosing again.',
+      });
+      return { ...f, initial: empty() };
+    };
+    /** A method's inputs, each without a default it can't hold. The report has nothing to say. */
+    const params = (m: MethodDecl): MethodDecl['params'] =>
+      m.params.map((p) => {
+        if (!p.default || !(bad.has(p.id) || holds(p.default, bad))) return p;
+        changed = true;
+        return { ...p, default: null };
+      });
     const types = fitted.types.map((t) => ({
       ...t,
-      methods: t.methods.map((m) => ({ ...m, body: list(m.body, `${t.name}.${m.name}`) })),
-      listeners: t.listeners.map((l) => ({
-        ...l,
-        body: list(l.body, `${t.name}.initializeEventListeners`),
+      fields: t.fields.map((f) => field(f, t.name)),
+      methods: t.methods.map((m) => ({
+        ...m,
+        params: params(m),
+        body: list(m.body, `${t.name}.${m.name}`),
       })),
+      listeners: t.listeners.map((l) => {
+        const where = `${t.name}.initializeEventListeners`;
+        return { ...event(l, where), body: list(l.body, where) };
+      }),
     }));
     if (!changed) return fitted;
     fitted = { ...fitted, types };

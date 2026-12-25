@@ -548,6 +548,32 @@ describe('values (spec 19, 5.3)', () => {
   });
 });
 
+describe('sizes of 0, which Alice hides things with (spec 19, 5.3)', () => {
+  it('become a size too small to see, reported, as the film stops at 0', () => {
+    const { built, body } = build([
+      statement(invoke(on(cat), javaMethod('SModel', 'setHeight'), [num(0)])),
+      statement(invoke(on(cat), javaMethod('SModel', 'resize'), [num(0)])),
+      statement(invoke(on(cat), javaMethod('SModel', 'resize'), [num(0.5)])),
+      statement(invoke(on(cat), javaMethod('SModel', 'setOpacity'), [num(0)])),
+    ]);
+    expect(body).toMatchObject([
+      { args: { height: { value: 0.01 } } },
+      { args: { factor: { value: 0.01 } } },
+      { args: { factor: { value: 0.5 } } },
+      { args: { opacity: { value: 0 } } },
+    ]);
+    expect(built.gaps).toMatchObject([
+      {
+        kind: 'value',
+        what: 'cat set height, height',
+        why: 'It was 0 in Alice. A size in StoryStage is more than 0, so it’s 0.01, too small to see.',
+      },
+      { kind: 'value', what: 'cat resize, factor' },
+    ]);
+    expect(valid(built)).toEqual([]);
+  });
+});
+
 describe('joints (spec 19, 5.2)', () => {
   it('become getJoint through the joint map, Alice’s generated getters too', () => {
     const elbow = invoke(on(cat), javaMethod('SJointedModel', 'getJoint'), [
@@ -590,6 +616,72 @@ describe('joints (spec 19, 5.2)', () => {
     expect(built.gaps).toEqual([]);
   });
 
+  // A Backstage car with no door stopped the whole film in Rehearse, before anybody could drive it.
+  it('leave a note where Backstage’s model hasn’t got the part, on it and in its own class', () => {
+    const turnElbow = (of: AliceNode) =>
+      statement(
+        invoke(
+          invoke(of, javaMethod('SJointedModel', 'getJoint'), [
+            constant('resources.BipedResource', 'LEFT_ELBOW'),
+          ]),
+          javaMethod('STurnable', 'turn'),
+          [constant('TurnDirection', 'LEFT'), num(0.25)],
+        ),
+      );
+    const wave = method('wave', [turnElbow(self())]);
+    const robotType = userType('Robot', javaType('SBiped'), { methods: [wave] });
+    const robot = field('robot', robotType, create(resource('biped', 'Alice')));
+    const alice = world([camera, robot], [], [method('myFirstMethod', [turnElbow(on(robot))])]);
+    const made = (joints: string[] | null) => {
+      const findModel = () => backstageId('alice/Biped/alice');
+      const built = buildProgram(
+        alice,
+        importSetUp(alice, { findModel, modelJoints: () => joints }),
+      );
+      expect(valid(built)).toEqual([]);
+      return {
+        gaps: built.gaps,
+        blocks: built.program.types.flatMap((t) => t.methods.flatMap((m) => m.body)),
+      };
+    };
+    const none = made(['head']);
+    expect(none.blocks).toMatchObject([
+      {
+        kind: 'comment',
+        text: 'In Alice: robot’s left elbow turn. Backstage’s model hasn’t got this part.',
+      },
+      { kind: 'comment' },
+    ]);
+    const why = 'Backstage’s model hasn’t got this part, so a note takes its place.';
+    expect(none.gaps).toMatchObject([
+      { kind: 'block', what: 'robot’s left elbow turn', why },
+      { kind: 'block', what: 'its left elbow turn', why },
+    ]);
+    // Where the part is what another block goes to, the block stays, for the learner to choose.
+    const elbow = invoke(on(robot), javaMethod('SJointedModel', 'getJoint'), [
+      constant('resources.BipedResource', 'LEFT_ELBOW'),
+    ]);
+    const go = statement(invoke(on(camera), javaMethod('SMovableTurnable', 'moveTo'), [elbow]));
+    const findModel = () => backstageId('alice/Biped/alice');
+    const going = world([camera, robot], [], [method('myFirstMethod', [go])]);
+    expect(
+      buildProgram(going, importSetUp(going, { findModel, modelJoints: () => [] })).gaps,
+    ).toMatchObject([
+      {
+        kind: 'value',
+        what: 'camera move to, target',
+        why: 'It was robot’s left elbow. Backstage’s model hasn’t got this part, so choose something else there.',
+      },
+      { what: 'its left elbow turn' },
+    ]);
+    // One that has it keeps the block, and so does one nobody knows the joints of.
+    for (const joints of [[jointFromAlice('biped', 'LEFT_ELBOW')], null])
+      expect(made(joints)).toMatchObject({
+        gaps: [],
+        blocks: [{ kind: 'call' }, { kind: 'call' }],
+      });
+  });
+
   it('leave a note where Alice moves one, as ours only turn (0051)', () => {
     const shoulder = invoke(on(cat), javaMethod('SBiped', 'getRightShoulder'));
     const { body, built } = build([
@@ -629,6 +721,30 @@ describe('events (spec 19, section 6)', () => {
         }),
       ]),
     );
+
+  it('give a timer a time where Alice’s goes off as often as it can, as ours stops the film', () => {
+    const timer = (seconds: number) => {
+      const lambda = n('LambdaExpression', {
+        value: n('UserLambda', {
+          requiredParameters: [],
+          body: n('BlockStatement', { statements: [] }),
+        }),
+      });
+      const add = statement(
+        invoke(self(), javaMethod('SScene', 'addTimeListener'), [lambda, num(seconds)]),
+      );
+      const init = method('initializeEventListeners', [add], { level: 'MANAGED' });
+      const alice = world([camera, cat], [], [method('myFirstMethod', []), init]);
+      const built = buildProgram(alice, importSetUp(alice));
+      expect(valid(built)).toEqual([]);
+      return { gaps: built.gaps, args: built.program.types[0]!.listeners[0]!.args };
+    };
+    expect(timer(0)).toMatchObject({
+      args: { seconds: { kind: 'number', value: 0.1 } },
+      gaps: [{ kind: 'value', what: 'add time listener, seconds' }],
+    });
+    expect(timer(2)).toMatchObject({ args: { seconds: { value: 2 } }, gaps: [] });
+  });
 
   it('keep a scene-start listener that does more, without its call to the script', () => {
     const script = method('myFirstMethod', []);
