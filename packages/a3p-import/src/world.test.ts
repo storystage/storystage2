@@ -644,6 +644,27 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     expect(squashed.gaps.filter((g) => g.what.includes('size'))).toHaveLength(1);
   });
 
+  it('scales Alice’s blanket by its width when it’s laid flat, and by its height when rolled', () => {
+    const scale = (look: string, ...size: [number, number, number]) => {
+      const blanket = field(
+        'blanket',
+        propType,
+        create(propType, resource('prop', 'NavajoBlanket', look)),
+      );
+      const w = importSetUp(
+        world([blanket], [call(on(blanket), 'SModel', 'setSize', make('Size', ...size))]),
+        { findModel: () => backstageId('alice/Prop/blanket'), modelHeight: () => 0.175 },
+      );
+      expect(w.gaps).toEqual([]);
+      return w.setup.objects[0]!.transform.scale.x;
+    };
+    for (const look of ['FLAT_BORDERED', 'FLAT_ZIG_ZAGS']) {
+      expect(scale(look, 1.162, 0, 0.556)).toBeCloseTo(1, 5);
+      expect(scale(look, 3.486, 0, 1.668)).toBeCloseTo(3, 5);
+    }
+    expect(scale('ROLLED_BORDERED', 2.28, 0.35, 0.584)).toBeCloseTo(2, 5);
+  });
+
   it('keeps a stand-in’s size within what the format takes: flat terrain is 1 cm high', () => {
     const flat = [call(on(cat), 'SModel', 'setSize', make('Size', 40, 0, 2000))];
     const w = importSetUp(world([cat], flat));

@@ -150,19 +150,19 @@ export const clampSize = (size: Vec3): Vec3 => {
 };
 
 /**
- * How wide Alice's flat terrain is at scale 1, in metres, by how the look's name begins. It has no
- * height at all, so it's the one model that can't be scaled by its height. Both shapes keep their
- * proportions in Alice's starters, so the width is enough.
+ * How wide Alice's flat models are at scale 1, in metres, by their key and how the look's name
+ * begins: its flat terrain, and its blanket laid flat. They have no height at all, so they're the
+ * only ones that can't be scaled by it (S4 measured every look). An object keeps its proportions in
+ * Alice, so the width is enough.
  */
-const FLAT_TERRAIN: readonly (readonly [look: string, width: number])[] = [
-  ['FLAT_OVAL_', 3.0089],
-  ['FLAT_', 9.1748],
+const FLAT: readonly (readonly [key: string, look: string, width: number])[] = [
+  ['Prop/Terrain', 'FLAT_OVAL_', 3.0089],
+  ['Prop/Terrain', 'FLAT_', 9.1748],
+  ['Prop/NavajoBlanket', 'FLAT_', 1.162],
 ];
 
 const flatWidth = (key: string | null, variant: string): number | null =>
-  key === 'Prop/Terrain'
-    ? (FLAT_TERRAIN.find(([look]) => variant.startsWith(look))?.[1] ?? null)
-    : null;
+  FLAT.find(([k, look]) => k === key && variant.startsWith(look))?.[2] ?? null;
 
 /** The numbers an Alice value object is made from: `new Position(1, 0, 2)`. */
 function numbersOf(e: AliceNode | null, javaClass: string): number[] | null {
