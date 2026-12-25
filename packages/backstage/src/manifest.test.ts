@@ -138,6 +138,9 @@ describe('validateManifest', () => {
       { key: 'Quadruped/Bear' },
       { key: 'Quadruped/Bear', variant: 'BROWN', turn: 45 },
       { key: 'Quadruped/Bear', variant: 'BROWN', turn: '90' },
+      { key: 'Quadruped/Bear', variant: 'BROWN', shift: [0, 1] },
+      { key: 'Quadruped/Bear', variant: 'BROWN', shift: [0, '1', 0] },
+      { key: 'Quadruped/Bear', variant: 'BROWN', shift: 1 },
     ]) {
       const r = validateManifest(manifest({ ...cat, alice }));
       expect(r.ok, JSON.stringify(alice)).toBe(false);

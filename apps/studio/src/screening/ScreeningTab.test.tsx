@@ -33,6 +33,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ExportJob } from '@storystage/screening';
 import { useModelSource } from '../stage/useModelSource.ts';
@@ -128,6 +129,7 @@ function harness(
     return { port, terminate: () => ended++ };
   };
   const onPlaceChange = vi.fn<ScreeningTabProps['onPlaceChange']>();
+  const onPlayed = vi.fn<NonNullable<ScreeningTabProps['onPlayed']>>();
   const onOpenProductionStage = vi.fn<ScreeningTabProps['onOpenProductionStage']>();
   const slot = exportSlot<ExportJob>();
   let latest: ReturnType<typeof useStudio> | null = null;
@@ -154,6 +156,7 @@ function harness(
         host={host}
         active={active}
         onPlaceChange={onPlaceChange}
+        onPlayed={onPlayed}
         onOpenProductionStage={onOpenProductionStage}
         models={models}
         exports={slot}
@@ -181,6 +184,7 @@ function harness(
     made,
     workers: () => ({ started, ended }),
     onPlaceChange,
+    onPlayed,
     onOpenProductionStage,
   };
 }
@@ -219,6 +223,62 @@ describe('ScreeningTab', () => {
     expect(hidden.length).toBeGreaterThan(0);
     for (const h of hidden) expect(h.stage.calls.some((c) => c.method === 'dispose')).toBe(true);
     expect(shown[0]!.stage.calls.some((c) => c.method === 'dispose')).toBe(false);
+  });
+
+  it('tells the App how long each scene is, from measuring the film (10.11)', async () => {
+    const { onPlayed, studio } = harness();
+    await screen.findByRole('button', { name: 'Play' });
+    const played = onPlayed.mock.calls.map(([p]) => p);
+    expect(played.map((p) => p.scene.scene)).toEqual(['s1', 's2', 's3']);
+    for (const p of played) {
+      expect(p.scene.own).toBeGreaterThan(0);
+      expect(p.film.program).toBe(studio().production.program);
+      expect(p.blocks.some((b) => b.scene === p.scene.scene)).toBe(true);
+    }
+  });
+
+  it('gives none for scenes that are only storyboarded, each time the tab opens (S1)', async () => {
+    const p = exampleProduction();
+    const types = p.program.types.map((t) => ({
+      ...t,
+      methods: t.methods.map((m) => ({ ...m, body: [] })),
+      listeners: [],
+    }));
+    const { onPlayed, studio } = harness({
+      production: { ...p, program: { ...p.program, types } },
+    });
+    await screen.findByRole('button', { name: 'Play' });
+    expect(onPlayed).toHaveBeenCalledTimes(3);
+    const lengths = onPlayed.mock.calls.reduce((all, [s]) => withLength(all, s), NO_LENGTHS);
+    for (const { scene } of p.manifest.runningOrder) {
+      const { planned, now } = lengthsOf(lengths, studio().production, scene);
+      expect(planned).toBeGreaterThan(0);
+      expect(now).toBeNull();
+    }
+  });
+
+  it('doesn’t from a film that stopped with an error: a scene may only seem to end there', async () => {
+    const p = exampleProduction();
+    const [first, ...rest] = p.program.types;
+    const [method, ...others] = first!.methods;
+    // Goes to a scene that isn't in the film.
+    const nowhere: Statement = {
+      id: nodeId('gonowhere'),
+      kind: 'call',
+      target: { id: nodeId('gonothis'), kind: 'this' },
+      callee: { kind: 'story', name: 'goToScene' },
+      args: { scene: { id: nodeId('gonotext'), kind: 'text', value: 's99' } },
+      details: {},
+    };
+    const broken = { ...method!, body: [...method!.body, nowhere] };
+    const { onPlayed } = harness({
+      production: {
+        ...p,
+        program: { ...p.program, types: [{ ...first!, methods: [broken, ...others] }, ...rest] },
+      },
+    });
+    await screen.findByRole('button', { name: 'Play' });
+    expect(onPlayed).not.toHaveBeenCalled();
   });
 
   it('plays the film on the shown stage', async () => {

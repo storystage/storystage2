@@ -33,6 +33,8 @@ export interface WorldOptions {
   readonly modelHeight?: (id: BackstageId) => number | null;
   /** How far Backstage's model is turned about Y from the way Alice's faces, in degrees, or 0. */
   readonly modelTurn?: (id: BackstageId) => number;
+  /** How far Backstage's model was moved from where Alice has it about its origin, at scale 1. */
+  readonly modelShift?: (id: BackstageId) => Vec3 | null;
   /** Backstage's model of this id, if it's there, to take the place of one of The Sims 2's. */
   readonly swapModel?: (id: string) => { readonly name?: string } | null;
   /** Why the file's own model couldn't come in, as a sentence, or null if it had none (`.a3w`). */
@@ -147,6 +149,21 @@ export const clampSize = (size: Vec3): Vec3 => {
   const side = (v: number) => Math.min(STAND_IN_SIZE_MAX, Math.max(STAND_IN_SIZE_MIN, v));
   return { x: side(size.x), y: side(size.y), z: side(size.z) };
 };
+
+/**
+ * How wide Alice's flat terrain is at scale 1, in metres, by how the look's name begins. It has no
+ * height at all, so it's the one model that can't be scaled by its height. Both shapes keep their
+ * proportions in Alice's starters, so the width is enough.
+ */
+const FLAT_TERRAIN: readonly (readonly [look: string, width: number])[] = [
+  ['FLAT_OVAL_', 3.0089],
+  ['FLAT_', 9.1748],
+];
+
+const flatWidth = (key: string | null, variant: string): number | null =>
+  key === 'Prop/Terrain'
+    ? (FLAT_TERRAIN.find(([look]) => variant.startsWith(look))?.[1] ?? null)
+    : null;
 
 /** The numbers an Alice value object is made from: `new Position(1, 0, 2)`. */
 function numbersOf(e: AliceNode | null, javaClass: string): number[] | null {
@@ -311,7 +328,10 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
 
   // ---- Fields ----
   const fields: WorldField[] = [];
-  const objects = new Map<string, { field: WorldField; model: SceneObjectSetup['model'] }>();
+  const objects = new Map<
+    string,
+    { field: WorldField; model: SceneObjectSetup['model']; flat: number | null }
+  >();
   const swaps: AliceSwap[] = [];
   /** How many of each line's people there are so far, as they take turns. */
   const turns = new Map<string, number>();
@@ -395,6 +415,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     objects.set(name, {
       field,
       model: found ?? { standIn: label.charAt(0).toUpperCase() + label.slice(1) },
+      flat: flatWidth(key, variant),
     });
   }
 
@@ -588,12 +609,17 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   };
   /**
    * An object where Alice had it, though Backstage's model may face another way (a circus poster,
-   * whose picture Alice has on its side): that one is turned back.
+   * whose picture Alice has on its side), or have been moved to stand on the ground (an ice floe,
+   * which Alice has mostly below its origin): that one is turned and moved back.
    */
-  const standing = (name: string, scale: Vec3): Transform => {
+  const standing = (name: string, scale: Vec3, model: SceneObjectSetup['model']): Transform => {
     const at = inScene(state.get(name), scale);
     const turn = turned.get(name);
-    return turn ? { ...at, rotation: times(at.rotation, aboutY(-turn)) } : at;
+    const rotation = turn ? times(at.rotation, aboutY(-turn)) : at.rotation;
+    const shift = typeof model === 'string' ? options.modelShift?.(model) : null;
+    if (!shift) return { ...at, rotation };
+    const back = { x: -shift.x * scale.x, y: -shift.y * scale.y, z: -shift.z * scale.z };
+    return { ...at, rotation, position: plus(turnedBy(rotation, back), at.position) };
   };
 
   /** Whether following what something rides on comes back to it. */
@@ -608,15 +634,22 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
 
   const objectSetups: SceneObjectSetup[] = [];
   const unsized = new Map<string, Vec3>();
-  for (const [name, { field, model: found }] of objects) {
+  for (const [name, { field, model: found, flat }] of objects) {
     const s = state.get(name);
     let scale: Vec3 = IDENTITY.scale;
     let model = found;
     if (s?.size) {
       const height = typeof model === 'string' ? (options.modelHeight?.(model) ?? null) : null;
-      if (height && height > 0) {
-        // One scale, from the height (S4: `defaultSize` is the height only).
-        const k = s.size.y / height;
+      const k =
+        typeof model !== 'string'
+          ? 0
+          : flat
+            ? s.size.x / flat
+            : // One scale, from the height (S4: `defaultSize` is the height only).
+              height && height > 0
+              ? s.size.y / height
+              : 0;
+      if (k > 0) {
         scale = { x: k, y: k, z: k };
       } else if (typeof model !== 'string') {
         // A stand-in carries Alice's size itself (`StandIn.size`, format 1.2.0), each side
@@ -643,7 +676,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       id: name as SceneObjectSetup['id'],
       model,
       class: field.storyClass,
-      transform: standing(name, scale),
+      transform: standing(name, scale, model),
       ...(s?.opacity !== null && s?.opacity !== undefined && s.opacity !== 1
         ? { opacity: s.opacity }
         : {}),

@@ -92,6 +92,20 @@ describe('aliceModelsFrom', () => {
     expect(models.get('Quadruped/AbyssinianCat')?.id).toBe('Quadruped/Cat/AbyssinianCat');
   });
 
+  it('says how far a model was moved to stand it on the ground, by key and variant', () => {
+    const models = aliceModelsFrom({
+      items: [
+        {
+          ...item('alice/Prop/ice-floe', 1.05),
+          alice: { key: 'Prop/IceFloe', variant: 'ICE_FLOE1', shift: [0, 0.679, 0] },
+        },
+      ],
+    });
+    const floe = { id: 'alice/Prop/ice-floe', height: 1.05, shift: [0, 0.679, 0] };
+    expect(models.get('Prop/IceFloe/ICE_FLOE1')).toEqual(floe);
+    expect(models.get('Prop/IceFloe')).toEqual(floe);
+  });
+
   it('gives the models that take the place of The Sims 2’s, by their own ids, with their names', () => {
     const models = aliceModelsFrom({
       items: [

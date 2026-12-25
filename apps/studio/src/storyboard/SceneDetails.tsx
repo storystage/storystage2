@@ -16,6 +16,8 @@ import {
   Select,
   SelectValue,
 } from 'react-aria-components';
+import { SceneLength } from '../lengths/SceneLength.tsx';
+import type { SceneLengths } from '../lengths/sceneLengths.ts';
 import { SpokenField } from '../speech/SpokenField.tsx';
 import { words } from '../strings.ts';
 import {
@@ -33,6 +35,10 @@ import { useSketches } from './sketchSource.tsx';
 export interface SceneDetailsProps {
   production: Production;
   scene: SceneId;
+  /** How long each scene is now, where that's known (0097). */
+  lengths: SceneLengths;
+  readOnly: boolean;
+  onAnnounce: (text: string) => void;
   onChange: (label: string, next: Production, key?: string) => void;
   /** A scene step (delete): the program and the rest of the production, one undo step. */
   onStep: (step: SceneStep) => void;
@@ -55,6 +61,9 @@ const TRANSITIONS: readonly Transition['kind'][] = ['cut', 'fadeToBlack', 'cross
 export function SceneDetails({
   production: p,
   scene,
+  lengths,
+  readOnly,
+  onAnnounce,
   onChange,
   onStep,
   onLeave,
@@ -190,6 +199,17 @@ export function SceneDetails({
                 : card.cast.map((m) => art.name(m)).join(', ')}
             </span>
           </div>
+          <SceneLength
+            // Another scene starts afresh, without what the button said of this one.
+            key={scene}
+            production={p}
+            scene={scene}
+            lengths={lengths}
+            readOnly={readOnly}
+            help="tooltip"
+            onPlan={onChange}
+            onAnnounce={onAnnounce}
+          />
           {(frameCount < 3 || frameCount > 9) && (
             <p className="sb-details-hint">{words.t('storyboard.scene.framesHint')}</p>
           )}

@@ -46,17 +46,21 @@ export interface AliceModel {
   readonly name?: string;
   /** How far it's turned about Y from the way Alice's faces, in degrees (`AliceRef.turn`). */
   readonly turn?: number;
+  /** How far it was moved from where Alice has it about its origin (`AliceRef.shift`). */
+  readonly shift?: readonly [x: number, y: number, z: number];
 }
 
-/** `findModel`, `modelHeight` and `modelTurn` from `models`, where they aren't given themselves. */
+/** `findModel`, `modelHeight`, `modelTurn` and `modelShift` from `models`, where they aren't given themselves. */
 function lookups(options: ImportOptions): WorldOptions {
   const { models } = options;
   if (!models) return options;
   const heights = new Map<string, number>();
   const turns = new Map<string, number>();
+  const shifts = new Map<string, Vec3>();
   for (const m of models.values()) {
     if (m.height && m.height > 0) heights.set(m.id, m.height);
     if (m.turn) turns.set(m.id, m.turn);
+    if (m.shift) shifts.set(m.id, { x: m.shift[0], y: m.shift[1], z: m.shift[2] });
   }
   return {
     ...options,
@@ -66,6 +70,7 @@ function lookups(options: ImportOptions): WorldOptions {
         (models.get(`${key}/${variant}`)?.id ?? models.get(key)?.id ?? null) as BackstageId | null),
     modelHeight: options.modelHeight ?? ((id) => heights.get(id) ?? null),
     modelTurn: options.modelTurn ?? ((id) => turns.get(id) ?? 0),
+    modelShift: options.modelShift ?? ((id) => shifts.get(id) ?? null),
     swapModel: options.swapModel ?? ((id) => models.get(id) ?? null),
   };
 }

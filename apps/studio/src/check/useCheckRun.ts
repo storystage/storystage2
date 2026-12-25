@@ -7,9 +7,10 @@
  * learner's own undoable step. Leaving the tab stops a run, and nothing half-done is saved.
  */
 import { keepFlag } from '@storystage/check';
-import type { RuntimeWorker } from '@storystage/playback';
+import type { MeasuredBlock, MeasuredScene, RuntimeWorker } from '@storystage/playback';
 import type { CheckResult, FrameId, Production, SceneId } from '@storystage/production';
 import { useEffect, useRef, useState } from 'react';
+import type { OnPlayed } from '../lengths/sceneLengths.ts';
 import { hiddenCanvas, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { words } from '../strings.ts';
@@ -52,6 +53,7 @@ export function useCheckRun({
   models,
   makeStage,
   startWorker,
+  onPlayed,
 }: {
   studio: Studio;
   models: ModelSourceHandle;
@@ -59,6 +61,8 @@ export function useCheckRun({
   makeStage?: StageMaker;
   /** A runtime worker; by default the driver's, loaded with the first check. */
   startWorker?: () => RuntimeWorker;
+  /** Told each scene the check played, for how long it is now (0097). */
+  onPlayed?: OnPlayed | undefined;
 }): CheckRun {
   const [running, setRunning] = useState<CheckRunState['running']>(null);
   const [failed, setFailed] = useState(false);
@@ -95,6 +99,12 @@ export function useCheckRun({
           // A shelf sound a block plays lasts its length, and isn't noted as silent.
           shelf: models.shelf,
           signal: stop.signal,
+          ...(onPlayed
+            ? {
+                onPlayed: (scene: MeasuredScene, blocks: readonly MeasuredBlock[]) =>
+                  onPlayed({ film, scene, blocks }),
+              }
+            : {}),
           // Check this frame plays its whole scene, but counts as the one frame.
           onProgress: (done: number, total: number) => {
             if (scope.kind !== 'frame') setRunning({ scope, done, total });

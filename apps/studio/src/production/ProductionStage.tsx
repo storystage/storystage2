@@ -25,6 +25,14 @@ import type { Highlights } from './BlocksPanel.tsx';
 import { CodeEditor } from './CodeEditor.tsx';
 import type { RehearsalState } from './rehearsal.ts';
 import { NONE_REHEARSED, framesReached, withRehearsed, type Rehearsed } from './frameProgress.ts';
+import { SceneLength } from '../lengths/SceneLength.tsx';
+import {
+  NO_LENGTHS,
+  type OnPlayed,
+  type PlayedScene,
+  type SceneLengths,
+} from '../lengths/sceneLengths.ts';
+import { FrameLength } from '../storyboard/FrameLength.tsx';
 import { NO_TIMINGS, timingOf, withTiming, type RunTimings } from './runTiming.ts';
 import { ProductionFrames } from './ProductionFrames.tsx';
 import { HistoryButtons, useHistory } from '../history.tsx';
@@ -134,6 +142,10 @@ export interface ProductionStageProps {
   onRehearsed?: (next: Rehearsed) => void;
   /** Each scene's last whole Rehearse run, for the Sound view's ruler (07-ux 7.7). */
   timings?: RunTimings;
+  /** How long each scene is now, where that's known (0097). */
+  lengths?: SceneLengths;
+  /** Told a scene that Rehearse or the check has played, for its length. */
+  onPlayed?: OnPlayed;
   onTimings?: (next: RunTimings) => void;
   /** The studio, for the frame's automatic check (spec 08 section 9). Without it, no check. */
   studio?: Studio;
@@ -182,6 +194,7 @@ function FrameCheckArea({
   onShowFrame,
   host,
   onAsk,
+  onPlayed,
 }: {
   studio: Studio;
   models: ModelSourceHandle;
@@ -194,12 +207,14 @@ function FrameCheckArea({
   host: EditorHost;
   /** Asks the Prompter about a flag, with the frame's number; left out when it can't be asked. */
   onAsk?: ((item: CheckItem, frame: FrameId, number: string) => void) | undefined;
+  onPlayed?: OnPlayed | undefined;
 }) {
   const check = useCheckRun({
     studio,
     models,
     ...(makeStage ? { makeStage } : {}),
     ...(startWorker ? { startWorker } : {}),
+    onPlayed,
   });
   const p = studio.production;
   const frame = p.frames.find((f) => f.id === frameId);
@@ -399,6 +414,8 @@ export function ProductionStage({
   onRehearsed,
   timings = NO_TIMINGS,
   onTimings,
+  lengths = NO_LENGTHS,
+  onPlayed,
   studio,
   onReveal,
   voices = null,
@@ -430,6 +447,7 @@ export function ProductionStage({
         ? words.plural('production.voices.silent', voicesState.silent)
         : null;
   const checks = scene ? storyboardChecks(p, scene) : [];
+  const lastPlayed = useRef<PlayedScene | null>(null);
   // An imported Alice world arrives with code and no storyboard; a school may let it be coded as it is.
   const relaxed = allowImportedWithoutStoryboard && p.manifest.origin === 'alice';
   const open = scene !== null && (relaxed || checks.every((c) => c.done));
@@ -734,6 +752,11 @@ export function ProductionStage({
                       const kept = withTiming(timings, p, scene, state.timing);
                       if (kept !== timings) onTimings(kept);
                     }
+                    // Once for each run: how long the scene's own blocks took.
+                    if (state.played && state.played !== lastPlayed.current) {
+                      lastPlayed.current = state.played;
+                      onPlayed?.(state.played);
+                    }
                     // The frames this run has reached are Rehearsed until they change (section 2.3).
                     if (!onRehearsed) return;
                     const reached = framesReached(
@@ -843,6 +866,29 @@ export function ProductionStage({
                   }
                 />
                 <SceneSettings studio={studio} scene={scene} />
+                <section className="pr-scene-length" aria-label={words.t('production.sceneLength')}>
+                  <SceneLength
+                    key={scene}
+                    production={p}
+                    scene={scene}
+                    lengths={lengths}
+                    readOnly={studio.readOnly !== null}
+                    help="shown"
+                    onPlan={studio.commit}
+                    onAnnounce={onAnnounce}
+                  />
+                  {current && (
+                    <FrameLength
+                      production={p}
+                      frame={current}
+                      number={frameNumber}
+                      label={words.t('production.frameLength', { number: frameNumber })}
+                      isDisabled={studio.readOnly !== null}
+                      onChange={studio.commit}
+                      onLeave={studio.seal}
+                    />
+                  )}
+                </section>
                 {/* The browser version says so where the Prompter would be (12b), in the side
                     column, so the code below keeps its height. */}
                 {prompter === null && !taskCard && (
@@ -858,6 +904,7 @@ export function ProductionStage({
                     onReveal={(node) => onReveal?.(node)}
                     host={host}
                     onAsk={askAbout}
+                    onPlayed={onPlayed}
                     onShowFrame={() => {
                       const chosen = p.frames.find((f) => f.id === frame);
                       if (chosen) onPlaceChange?.({ scene: chosen.scene, frame: chosen.id });
