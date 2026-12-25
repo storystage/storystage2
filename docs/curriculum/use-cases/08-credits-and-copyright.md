@@ -28,8 +28,8 @@ A short sequence, run alongside any of the other seven, in which learners find o
 
 ## Lesson 2: the credits
 
-1. Export the film and look at the credits StoryStage generated: the CC BY models and sounds are named automatically.
-2. Add the learners' own credits: who wrote, directed, coded (first names or initials, as the school allows).
+1. In the Screening room, open **Credits** and look at the ones StoryStage made: the CC BY models and sounds are named automatically.
+2. Add the learners' own credits above or below them: who wrote, directed, coded (first names or initials, as the school allows).
 3. Discuss: what if someone used your film without saying you made it? Why does a credit matter to the people who made the models?
 4. If imports are allowed in the class (`backstage.import`), show how the import asks for the licence, and why "not sure" stops a film being shared outside school. Importing a sound asks the same: "A film with this sound can be shown in school, but not shared outside it." Ask: why can't we use a song we streamed?
 
