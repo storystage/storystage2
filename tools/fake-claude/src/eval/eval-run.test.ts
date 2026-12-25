@@ -620,7 +620,7 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
       const { done, scores } = await run(row, [
         testReply([use('p1', 'propose_plan', { steps: plan })]),
         text(
-          'Clicks and keys are for interactive films. In the Storyboard, choose Interactive under the Arc, then ask me again.',
+          'Clicks and keys are for interactive films. In the Storyboard, choose Interactive next to the Arc, then ask me again.',
         ),
       ]);
       expect(JSON.stringify(done.calls[0]?.outcome)).toContain('This film is linear');
