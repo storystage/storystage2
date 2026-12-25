@@ -195,10 +195,10 @@ export type Action =
       own: { walk: Gait; run: Gait | null } | null;
       /** A hopper's height in metres, as it hops when it walks; null if it doesn't. */
       hop: number | null;
-      /** Up in the air and flying in code: the timeline beats its wings (`Timeline.airborne`). */
-      flies: boolean;
       /** Its height scale: a clip's own speed at scale 1 times this is the pace it keeps. */
       height: number;
+      /** Up in the air and flying in code: the timeline beats its wings (`Timeline.airborne`). */
+      flies: boolean;
       /**
        * An animal's walk in code, with no clip of its own, and how far a cycle of its steps goes
        * in the scene (null for wings alone, which beat by the clock).
@@ -455,7 +455,7 @@ function walkAction(
   const wings = body || world.hops(object) ? null : world.flight(object);
   const flight =
     wings && here.position.y - world.ground() > wings.legLength * height ? wings : null;
-  const ownWalk = body ? null : (flight?.own ?? world.gait(object, 'walk'));
+  const ownWalk = body ? null : world.gait(object, 'walk');
   const coded = body || ownWalk ? null : world.coded(object);
   const stride = (gait: 'walk' | 'run') => {
     const s = coded && codedStride(coded, gait);
@@ -474,7 +474,7 @@ function walkAction(
     gait,
     clips: { walk: how.walk, run: how.run },
     body: body !== null,
-    own: ownWalk ? { walk: ownWalk, run: flight ? null : world.gait(object, 'run') } : null,
+    own: ownWalk ? { walk: ownWalk, run: world.gait(object, 'run') } : null,
     hop: hopSize(world, object, body, height),
     coded: coded
       ? {
@@ -484,9 +484,9 @@ function walkAction(
           ownRun: world.gait(object, 'run'),
         }
       : null,
-    flies: flight?.own === null,
     height,
-    ...(flight ? flying(pace) : pace),
+    flies: flight?.own === null,
+    ...(flight ? flying(flight, pace) : pace),
   };
 }
 
@@ -733,8 +733,12 @@ function postureAction(
   }
 }
 
-/** Flying, a bird goes at least as fast as anything with wings and no legs. */
-const flying = (pace: { walkSpeed: number; runSpeed: number }) => ({
+/**
+ * A walk that's flown: with the bird's own `fly` if it has one, and at least as fast as anything
+ * with wings and no legs goes.
+ */
+const flying = (flight: Flight, pace: { walkSpeed: number; runSpeed: number }) => ({
+  own: flight.own ? { walk: flight.own, run: null } : null,
   walkSpeed: Math.max(PLAIN_WALK, pace.walkSpeed),
   runSpeed: Math.max(PLAIN_RUN, pace.runSpeed),
 });
