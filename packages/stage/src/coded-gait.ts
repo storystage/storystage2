@@ -34,6 +34,8 @@ const PHASE: Record<Moving, Record<string, number>> = {
 const LIFT = 0.06;
 /** How far a wing beats up and down from rest, in turns. */
 const WING_BEAT = 0.1;
+/** How far back a bird's legs trail as it flies, in turns. */
+const TRAILING = 0.17;
 
 const SIDEWAYS = v(1, 0, 0);
 const FORWARD = v(0, 0, 1);
@@ -159,7 +161,8 @@ export function legAt(c: number, onGround: number): { forward: number; lift: num
 
 /** A walk or run in code at a moment: `cycles` of its steps done, counting for `weight`. */
 export interface CodedLayer {
-  readonly moving: Moving;
+  /** Up in the air, a bird's wings beat (`fly`) and its legs trail behind it (`trail`). */
+  readonly moving: Moving | 'fly' | 'trail';
   readonly cycles: number;
   readonly weight: number;
 }
@@ -177,8 +180,20 @@ export function codedTurns(
   const forward = new Map<JointName, number>();
   const add = (into: Map<JointName, number>, joint: JointName, turns: number) =>
     into.set(joint, (into.get(joint) ?? 0) + turns);
+  const beat = (cycles: number, weight: number) => {
+    for (const { joint, side } of gait.wings)
+      add(forward, joint, side * WING_BEAT * Math.sin(2 * Math.PI * cycles) * weight);
+  };
   for (const { moving, cycles, weight } of layers) {
     if (weight <= 0) continue;
+    if (moving === 'trail') {
+      for (const leg of gait.legs) add(sideways, leg.upper, TRAILING * weight);
+      continue;
+    }
+    if (moving === 'fly') {
+      beat(cycles, weight);
+      continue;
+    }
     const onGround = ON_THE_GROUND[moving];
     const stride = codedStride(gait, moving);
     for (const leg of gait.legs) {
@@ -194,9 +209,7 @@ export function codedTurns(
       if (leg.lower) add(sideways, leg.lower, leg.front ? 1.5 * bend : -bend);
     }
     // A bird with legs walks on them, its wings still.
-    if (gait.legs.length === 0)
-      for (const { joint, side } of gait.wings)
-        add(forward, joint, side * WING_BEAT * Math.sin(2 * Math.PI * cycles) * weight);
+    if (gait.legs.length === 0) beat(cycles, weight);
   }
   const turns = new Map<JointName, Quat>();
   for (const joint of new Set([...sideways.keys(), ...forward.keys()]))

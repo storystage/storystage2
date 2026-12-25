@@ -6,7 +6,7 @@
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { JointName, Quat, Vec3 } from '@storystage/story-api';
-import { conjugate, IDENTITY_Q, mul, v } from '../math.ts';
+import { conjugate, IDENTITY_Q, mul, rotate, v } from '../math.ts';
 import { fromModelTurns, HUMAN_BONES, modelTurns, type HumanPose } from '../humanoid/pose.ts';
 import { restCorrections } from '../humanoid/rest.ts';
 import { setRotation } from './view.ts';
@@ -33,9 +33,17 @@ export class HumanoidRig {
   private readonly restLocal = new Map<TransformNode, Quat>();
   private readonly hips: TransformNode | null;
   private readonly hipsRest: Vector3;
-  private readonly hipsRestLocal: Vector3;
-  /** From the model's axes to those of the hips' parent. */
-  private readonly toHipsParent: Matrix;
+  /**
+   * What moves when the hips do: the hips, or a root the spine shares with them. In Alice 3's
+   * skeletons the spine is beside the pelvis, both under a root (some have a skirt or a tail there
+   * too), so moving the pelvis alone would leave the chest behind.
+   */
+  private readonly mover: TransformNode | null;
+  /** Where the mover rests from the hips, in the model's axes. */
+  private readonly moverFrom: Vector3;
+  private readonly moverRestLocal: Vector3;
+  /** From the model's axes to those of the mover's parent. */
+  private readonly toMoverParent: Matrix;
 
   /** `root` is the object's own node; the model must be at rest, as it's loaded. */
   constructor(root: TransformNode, joints: ReadonlyMap<JointName, TransformNode>) {
@@ -71,10 +79,27 @@ export class HumanoidRig {
           );
     this.hips = joints.get(HIPS) ?? null;
     this.hipsRest = this.hips ? this.modelPosition(this.hips) : Vector3.Zero();
-    this.hipsRestLocal = this.hips ? this.hips.position.clone() : Vector3.Zero();
     this.hipsHeight = this.hipsRest.y;
-    const parent = this.hips?.parent as TransformNode | null | undefined;
-    this.toHipsParent = parent ? this.modelMatrix(parent).invert() : Matrix.Identity();
+    this.mover = this.sharedRoot() ?? this.hips;
+    this.moverFrom = this.mover
+      ? this.modelPosition(this.mover).subtract(this.hipsRest)
+      : Vector3.Zero();
+    this.moverRestLocal = this.mover ? this.mover.position.clone() : Vector3.Zero();
+    const parent = this.mover?.parent as TransformNode | null | undefined;
+    this.toMoverParent = parent ? this.modelMatrix(parent).invert() : Matrix.Identity();
+  }
+
+  /** The nearest node above the hips that other bones hang from too, or null when they're all under the hips. */
+  private sharedRoot(): TransformNode | null {
+    const hips = this.hips;
+    if (!hips) return null;
+    const others = this.bones.filter((b) => b.node !== hips && !b.node.isDescendantOf(hips));
+    let n = hips.parent as TransformNode | null;
+    while (n && n !== this.root && !others.some((b) => b.node.isDescendantOf(n!)))
+      n = n.parent as TransformNode | null;
+    // The skinned mesh may hang from it too, when it isn't one of the skin's own joints. Its bones are
+    // then worked out from there, so it all still moves once.
+    return !n || n === this.root || this.mapped.has(n) ? null : n;
   }
 
   /** The joints it poses. */
@@ -122,26 +147,34 @@ export class HumanoidRig {
       const known = placed.get(n);
       if (known) return known;
       const bone = this.mapped.get(n);
+      const above = () =>
+        mul(inModel(n.parent as TransformNode | null), this.restLocal.get(n) ?? IDENTITY_Q);
       const q = bone
         ? mul(turns.get(bone.joint)!, bone.rest)
-        : mul(inModel(n.parent as TransformNode | null), this.restLocal.get(n) ?? IDENTITY_Q);
+        : n === this.mover
+          ? mul(turns.get(HIPS)!, above())
+          : above();
       placed.set(n, q);
       return q;
     };
     const set = new Map<TransformNode, Quat>();
-    for (const b of this.bones) {
-      const local = mul(conjugate(inModel(b.node.parent as TransformNode | null)), inModel(b.node));
-      setRotation(b.node, local);
-      set.set(b.node, local);
-    }
-    if (this.hips) {
+    const turn = (node: TransformNode) => {
+      const local = mul(conjugate(inModel(node.parent as TransformNode | null)), inModel(node));
+      setRotation(node, local);
+      set.set(node, local);
+    };
+    if (this.mover && this.mover !== this.hips) turn(this.mover);
+    for (const b of this.bones) turn(b.node);
+    if (this.mover) {
       const h = this.hipsHeight;
       const at = new Vector3(
         this.hipsRest.x + pose.hips.x * h,
         this.hipsRest.y + pose.hips.y * h,
         this.hipsRest.z + pose.hips.z * h,
       );
-      this.hips.position.copyFrom(Vector3.TransformCoordinates(at, this.toHipsParent));
+      const from = rotate(turns.get(HIPS)!, vec(this.moverFrom));
+      at.addInPlaceFromFloats(from.x, from.y, from.z);
+      this.mover.position.copyFrom(Vector3.TransformCoordinates(at, this.toMoverParent));
     }
     return set;
   }
@@ -149,6 +182,8 @@ export class HumanoidRig {
   /** Puts every bone back where it rests. */
   rest(): void {
     for (const b of this.bones) setRotation(b.node, this.restLocal.get(b.node)!);
-    this.hips?.position.copyFrom(this.hipsRestLocal);
+    if (!this.mover) return;
+    setRotation(this.mover, this.restLocal.get(this.mover)!);
+    this.mover.position.copyFrom(this.moverRestLocal);
   }
 }

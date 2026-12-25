@@ -9,17 +9,18 @@ import {
   walkProgram,
   type AstNode,
   type Expression,
-  type FunctionCall,
+  type NodeId,
   type Program,
 } from '@storystage/ast';
 import { isViewerEvent, isViewerQuestion, type ViewerQuestion } from '@storystage/story-api';
 import type { FilmKind, Production } from './types.ts';
 
-/** The Story API question a block asks the viewer, or `null`. A learner's own function never is. */
+/**
+ * The Story API question a block asks the viewer, or `null`. A learner's own function never is, and
+ * nor is a question put as a step, whose answer goes nowhere: the program check refuses it.
+ */
 const questionOf = (node: AstNode): ViewerQuestion | null =>
-  (node.kind === 'functionCall' || node.kind === 'call') &&
-  node.callee.kind === 'story' &&
-  isViewerQuestion(node.callee.name)
+  node.kind === 'functionCall' && node.callee.kind === 'story' && isViewerQuestion(node.callee.name)
     ? node.callee.name
     : null;
 
@@ -54,8 +55,7 @@ export const withFilmKind = (p: Production, filmKind: FilmKind): Production => (
 });
 
 /** What a question gives in a linear film, which has nobody to ask: no, no words, or 0. */
-function emptyAnswer(node: FunctionCall, question: ViewerQuestion): Expression {
-  const { id } = node;
+function emptyAnswer(id: NodeId, question: ViewerQuestion): Expression {
   switch (question) {
     case 'getBooleanFromUser':
       return { id, kind: 'boolean', value: false };
@@ -70,9 +70,7 @@ function emptyAnswer(node: FunctionCall, question: ViewerQuestion): Expression {
 
 function answered(node: AstNode): AstNode {
   const question = questionOf(node);
-  return question && node.kind === 'functionCall'
-    ? emptyAnswer(node, question)
-    : mapChildren(node, answered);
+  return question ? emptyAnswer(node.id, question) : mapChildren(node, answered);
 }
 
 /** Each program as a linear film plays it, made once, as a program never changes and frames ask often. */

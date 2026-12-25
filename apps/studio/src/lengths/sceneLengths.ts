@@ -10,10 +10,7 @@ import { playedProgram, type Production, type SceneId } from '@storystage/produc
 import type { SceneSetup } from '@storystage/story-api';
 import { sceneFrames, setLength } from '../storyboard/frames.ts';
 
-/**
- * A scene as it last played, with the code (as the film plays it) and set-up it played, to tell
- * when they've changed.
- */
+/** A scene as it last played, with the code (as the film plays it) and set-up it played, to tell when they've changed. */
 interface KeptLength {
   readonly scene: MeasuredScene;
   readonly blocks: readonly MeasuredBlock[];
@@ -46,12 +43,7 @@ export const withLength = (
     ...lengths,
     [
       scene.scene,
-      {
-        scene,
-        blocks,
-        program: playedProgram(film),
-        setup: setupOf(film, scene.scene),
-      },
+      { scene, blocks, program: playedProgram(film), setup: setupOf(film, scene.scene) },
     ],
   ]);
 

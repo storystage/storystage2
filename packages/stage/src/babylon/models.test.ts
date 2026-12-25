@@ -509,6 +509,13 @@ describe("a flyer's wings", () => {
     const q = wings!.folded.get(left);
     expect(q).toBeDefined();
     expect((2 * Math.acos(Math.min(Math.abs(q!.w), 1))) / (2 * Math.PI)).toBeCloseTo(122 / 360, 2);
+    // To fly they come down to a spread, 30°: beating from where they rest, they'd meet above it.
+    const f = wings!.flying!.get(left)!;
+    expect((2 * Math.acos(Math.min(Math.abs(f.w), 1))) / (2 * Math.PI)).toBeCloseTo(20 / 360, 2);
+    expect(Math.sign(f.z * f.w)).toBe(Math.sign(q!.z * q!.w));
+    // A four-legged animal's are found too (Alice's dragons); a fish's fins aren't wings.
+    expect((await library.place(bob, flyer, 'Quadruped')).shape.wings?.flying?.size).toBe(1);
+    expect((await library.place(objectId('cod'), flyer, 'Swimmer')).shape.wings).toBeUndefined();
   });
 
   it("find a wing's mesh by its bone's place in the skin, child before parent (GobKit's duck)", async () => {
