@@ -26,17 +26,10 @@
     },
     {
       "id": "say-block",
-      "say": "Find the say block. Drag it into your code, under When the scene starts.",
-      "check": "scene 1's code has a say block for that character",
+      "say": "Drag the say block under When the scene starts. Choose Other words… Type what your character says, then press Use it.",
+      "check": "scene 1's code has a say block for that character, with words in it",
       "where": "the say block, under say, think",
-      "notYet": "Drag a say block from the left into your code."
-    },
-    {
-      "id": "words",
-      "say": "Type what your character says.",
-      "check": "that say block has words in it",
-      "where": "the gap in the say block",
-      "notYet": "Click the gap in the say block and type the words."
+      "notYet": "Drag a say block from the left into your code. Choose Other words…, type the words, then press Use it."
     },
     {
       "id": "rehearse",
@@ -47,17 +40,10 @@
     },
     {
       "id": "speak-line",
-      "say": "Now make them speak out loud. Drag a speak line block under the say block.",
-      "check": "scene 1's code has a speak line block for that character after the say block",
+      "say": "Now make them speak out loud. Drag a speak line block under the say block, and type a line in the same way.",
+      "check": "scene 1's code has a speak line block for that character after the say block, with words or a line from the script",
       "where": "the speak line block, under say, think",
-      "notYet": "Drag a speak line block from the left, and drop it under the say block."
-    },
-    {
-      "id": "line",
-      "say": "Choose a line from the script, or type one.",
-      "check": "that speak line block has words in it, or a line from the script",
-      "where": "the gap in the speak line block",
-      "notYet": "Click the gap in the speak line block, and choose or type a line."
+      "notYet": "Drag a speak line block from the left, and drop it under the say block. Choose Other words…, type the line, then press Use it."
     },
     {
       "id": "listen",

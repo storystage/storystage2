@@ -261,17 +261,13 @@ export function NewMethod({
               </MenuSection>
             ) : null}
             <MenuSection>
-              <Header className="pr-new-heading">{words.t('production.newListener')}</Header>
-              {NEW_EVENTS.filter((e) => !onInteractive || !isViewerEvent(e)).map((event) => (
-                <MenuItem key={event} id={`event:${event}`} className="sb-menu-item">
-                  {eventWords(event)}
-                </MenuItem>
-              ))}
-            </MenuSection>
-            {onInteractive ? (
-              <MenuSection>
-                <Header className="pr-new-heading">{words.t('filmKind.menu')}</Header>
-                {/* The menu stays open, with the events now in it. */}
+              <Header className="pr-new-heading">
+                {words.t('production.newListener')}
+                {onInteractive && <span className="fk-menu-note">{words.t('filmKind.menu')}</span>}
+              </Header>
+              {/* First, so it's seen where a click would be looked for. The menu stays open, with
+                  the events now in it. */}
+              {onInteractive && (
                 <MenuItem
                   id="interactive"
                   className="sb-menu-item fk-switch"
@@ -279,8 +275,13 @@ export function NewMethod({
                 >
                   {words.t('filmKind.makeInteractive')}
                 </MenuItem>
-              </MenuSection>
-            ) : null}
+              )}
+              {NEW_EVENTS.filter((e) => !onInteractive || !isViewerEvent(e)).map((event) => (
+                <MenuItem key={event} id={`event:${event}`} className="sb-menu-item">
+                  {eventWords(event)}
+                </MenuItem>
+              ))}
+            </MenuSection>
           </Menu>
         </Popover>
       </MenuTrigger>

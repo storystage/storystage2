@@ -977,7 +977,11 @@
 }
 
 /* Menus and lists that open over the page (who says it, pin). */
+/* A column, so its list shrinks to the height there's room for, and scrolls: hanging out below, it
+   covered the button that opened it, and letting go of the mouse chose from it (25 Dec 2026). */
 .sb-popover {
+  display: flex;
+  flex-direction: column;
   min-width: var(--trigger-width);
   border-radius: 12px;
   color: var(--ss-text);

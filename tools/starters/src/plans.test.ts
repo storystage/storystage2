@@ -39,6 +39,9 @@ const WALKS: Readonly<Record<string, readonly number[]>> = {
 /** The blocks whose pace is the model's own. */
 const WALKING = new Set(['walkTo', 'runTo', 'enterFrom', 'exitTo']);
 
+/** The scenes only the viewer's click or key goes to: an exported film never plays them. */
+const CHOSEN = ['balloon-or-boat sea'];
+
 const SPECS = LISTS.flatMap((list) => list.specs);
 const planned = (film: Production) =>
   film.scenes.map((s) =>
@@ -66,18 +69,39 @@ describe.each(SPECS.filter((s) => s.code !== 'none').map((s) => [s.id, s] as con
       const played = JSON.stringify(film.program).match(/[a-z-]+\/Effect\/[a-z0-9-]+/g) ?? [];
       expect(Object.keys(SOUNDS)).toEqual(expect.arrayContaining(played));
 
-      const { main, worker } = inMemoryPorts();
-      serve(worker, STORY_LIBRARY, { now: () => 0, every: () => () => undefined });
-      const stage = new FakeStage();
-      const { scenes, blocks, end } = await measure({
-        production: film,
-        stage,
-        port: main,
-        seed: 1,
-        shelf,
-      });
-      expect(end).toEqual({ kind: 'ended' });
-      expect(scenes.map((s) => s.scene)).toEqual(film.scenes.map((s) => s.id));
+      const run = async (production: Production) => {
+        const { main, worker } = inMemoryPorts();
+        serve(worker, STORY_LIBRARY, { now: () => 0, every: () => () => undefined });
+        const measured = await measure({
+          production,
+          stage: new FakeStage(),
+          port: main,
+          seed: 1,
+          shelf,
+        });
+        expect(measured.end).toEqual({ kind: 'ended' });
+        return measured;
+      };
+      // From the start with no viewer, as an exported film plays, then from each scene only a
+      // viewer's click or key reaches.
+      const whole = await run(film);
+      const scenes = [...whole.scenes];
+      const blocks = [...whole.blocks];
+      expect(scenes[0]!.scene).toBe(film.scenes[0]!.id);
+      for (const scene of film.scenes) {
+        if (scenes.some((s) => s.scene === scene.id)) continue;
+        expect(CHOSEN).toContain(`${spec.id} ${spec.scenes[film.scenes.indexOf(scene)]!.name}`);
+        const { runningOrder } = film.manifest;
+        const first = runningOrder.filter((r) => r.scene === scene.id);
+        const rest = runningOrder.filter((r) => r.scene !== scene.id);
+        const manifest = { ...film.manifest, runningOrder: [...first, ...rest] };
+        const own = await run({ ...film, manifest });
+        scenes.push(own.scenes.find((s) => s.scene === scene.id)!);
+        blocks.push(...own.blocks.filter((b) => b.scene === scene.id));
+      }
+      const order = film.scenes.map((s) => s.id);
+      scenes.sort((x, y) => order.indexOf(x.scene) - order.indexOf(y.scene));
+      expect(scenes.map((s) => s.scene)).toEqual(order);
 
       const names = blockNames(film.program);
       const walking = new Set(

@@ -32,18 +32,11 @@
       "notYet": "Press Check the whole film. Then, for each thing to look at, press Fix on the Production stage, or Keep."
     },
     {
-      "id": "export",
-      "say": "Press Export film. Under the title, write who made it, the way your teacher says.",
-      "check": "Export film is open",
-      "where": "Export film",
-      "notYet": "Press Export film."
-    },
-    {
       "id": "save",
-      "say": "Press Export film again, then save it where your teacher says.",
+      "say": "Press Export film. Under the title, write who made it, the way your teacher says. Press Export film again and save it. Then close the window.",
       "check": "the Screening room's export has finished and the film is saved (a film saved earlier counts)",
-      "where": "Export film, in the Export film window",
-      "notYet": "Press Export film. When it's made, choose where to save it."
+      "where": "Export film, above the film",
+      "notYet": "Press Export film, then Export film again in the window. When it's made, save it where your teacher says. Then close the window."
     }
   ],
   "done": "Your film is made! Your teacher can show it to the class."

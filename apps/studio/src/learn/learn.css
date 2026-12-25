@@ -93,6 +93,10 @@
     inset 0 0 0 1px var(--ss-line-2),
     0 12px 32px rgb(0 0 0 / 0.45);
 }
+/* The code's drop mark is scrolled into view above the card, not behind it. */
+body:has(.ln-card) :is(.ss-drop-hint, .tl-drop-label) {
+  scroll-margin-bottom: 340px;
+}
 .ln-card-head {
   display: flex;
   align-items: center;
@@ -148,8 +152,9 @@
   color: var(--ss-amber);
   font-weight: 700;
 }
+/* Empty, it takes no room (this is the card's gap), but stays where a screen reader hears it fill. */
 .ln-card-said:empty {
-  display: none;
+  margin-top: -10px;
 }
 .ln-card-actions {
   display: flex;

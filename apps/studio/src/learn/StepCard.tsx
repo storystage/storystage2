@@ -8,10 +8,11 @@
 import { Button, Icon } from '@storystage/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useReadAloud } from '../speech/useReadAloud.ts';
-import { cardReading } from './reading.ts';
+import { cardReading, saidWords } from './reading.ts';
 import { words } from '../strings.ts';
 import { FILMS, filmNamed } from './films.ts';
 import { Spotlight } from './Spotlight.tsx';
+import { dropsBlock } from './where.ts';
 import type { Guide } from './useGuide.ts';
 import './learn.css';
 
@@ -52,6 +53,9 @@ export function StepCard({ guide }: { guide: Guide }) {
     <section
       ref={self}
       className="ln-card"
+      // A dropped block is lost if its menu closes unanswered, so on a step that drops one, the
+      // card's buttons don't count as pressing outside the menu (React Aria's own mark for this).
+      data-react-aria-top-layer={dropsBlock(film.id, step.id) || undefined}
       aria-label={words.t('learn.card', { number, title: film.title })}
     >
       <div className="ln-card-head">
@@ -83,11 +87,7 @@ export function StepCard({ guide }: { guide: Guide }) {
         {text}
       </p>
       <p className="ln-card-said" role="status">
-        {guide.said?.kind === 'notYet'
-          ? step.notYet
-          : guide.said?.kind === 'notShown'
-            ? `${words.t('learn.notShown')} ${step.notYet}`
-            : ''}
+        {saidWords(step, guide.said).join(' ')}
       </p>
       <div className="ln-card-actions">
         {reader && (

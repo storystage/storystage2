@@ -13,6 +13,7 @@ import {
   copyNode,
   EditRefused,
   idMinter,
+  idsOf,
   indexProgram,
   isStatement,
   type Expression,
@@ -348,6 +349,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   let moving: NodeId | null = null;
   /** Learn's drop target, and its drawing while it shows; each draw waits for Blockly's. */
   let hint: DropHint | null = null;
+  /** How wide its words were drawn, in the workspace's own measure. */
+  let hintWidth = 0;
   let hintDrawn: SVGGElement | null = null;
   let hintTurn = 0;
   /**
@@ -426,11 +429,17 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
    * Where a place in a list of statements is on the workspace: the connection a block put there
    * would join (the list's own, or the one under the statement before), or null if it isn't drawn.
    */
-  function pointOf(at: DropPlace): Blockly.utils.Coordinate | null {
+  function connectionAt(at: DropPlace): Blockly.RenderedConnection | null {
     const input = ws?.getBlockById(at.parent)?.getInput(at.slot.toUpperCase());
     let connection = (input?.connection ?? null) as Blockly.RenderedConnection | null;
     for (let i = 0; i < at.index && connection; i++)
       connection = connection.targetBlock()?.nextConnection ?? null;
+    return connection;
+  }
+
+  /** Where that connection is, in the workspace's own measure. */
+  function pointOf(at: DropPlace): Blockly.utils.Coordinate | null {
+    const connection = connectionAt(at);
     if (!connection) return null;
     const block = connection.getSourceBlock().getRelativeToSurfaceXY();
     const offset = connection.getOffsetInBlock();
@@ -480,16 +489,17 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
 
   /**
    * Draws the drop target again where its place is now, once Blockly has drawn the blocks, or
-   * takes it away: with no hint, a place not in the open method, or while a block is moving (its
-   * own drop marker shows then). `scroll` brings a new one into view.
+   * takes it away: with no hint, a place not in the open method, or while one of the code's blocks
+   * is moving. It stays as a palette's block is carried to it, until Blockly's own drop marker
+   * shows (`.ss-drop-hint` in the studio's CSS). `scroll` brings a new one into view.
    */
   function drawHint(scroll = false) {
     const turn = ++hintTurn;
     hintDrawn?.remove();
     hintDrawn = null;
-    if (!ws || !hint || moving !== null) return;
+    if (!ws || !hint || movingOurs()) return;
     void Blockly.renderManagement.finishQueuedRenders().then(() => {
-      if (turn !== hintTurn || !ws || !hint || moving !== null) return;
+      if (turn !== hintTurn || !ws || !hint || movingOurs()) return;
       const at = pointOf(hint.at);
       if (!at) return;
       const drawn = hintAt(at, hint.words);
@@ -497,7 +507,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       hintDrawn = drawn;
       const text = drawn.querySelector('text');
       const width = text?.getComputedTextLength?.() || hint.words.length * 8;
-      drawn.querySelector('rect')?.setAttribute('width', String(width + 2 * HINT_PAD));
+      hintWidth = width + 2 * HINT_PAD;
+      drawn.querySelector('rect')?.setAttribute('width', String(hintWidth));
       if (!scroll) return;
       // Into the workspace's view, then the page's: the workspace often starts low on the page.
       const view = ws.getParentSvg().getBoundingClientRect();
@@ -509,6 +520,31 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       );
       drawn.scrollIntoView?.({ block: 'nearest', behavior: still?.matches ? 'auto' : 'smooth' });
     });
+  }
+
+  /** Whether the block being moved is one the code has, not a new one from the palette. */
+  const movingOurs = () => moving !== null && !!host && idsOf(host.program()).has(moving);
+
+  /**
+   * A palette's block let go over the drop target joins on there, though it's too far for
+   * Blockly's own join: a learner holds a block by its middle and lets go on the target's words
+   * (25 Dec 2026; twelve drops in fifteen on the target missed, and a missed block goes).
+   */
+  function joinAtHint() {
+    if (!ws || !hint || moving === null || movingOurs()) return;
+    const block = ws.getBlockById(moving);
+    const top = block?.previousConnection;
+    if (!block || !top || top.isConnected()) return;
+    const place = connectionAt(hint.at);
+    const at = pointOf(hint.at);
+    if (!place || !at || !ws.connectionChecker.canConnect(place, top, false)) return;
+    const target = new Blockly.utils.Rect(
+      at.y,
+      at.y + HINT_GAP + HINT_LABEL,
+      at.x,
+      at.x + Math.max(HINT_LINE, hintWidth),
+    );
+    if (block.getBoundingRectangleWithoutChildren().intersects(target)) place.connect(top);
   }
 
   /** The palette for the chosen object, as the program has it now. */
@@ -586,6 +622,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
 
   function settleNow() {
     if (!ws || !host || owner === null) return;
+    joinAtHint();
     let read;
     try {
       read = fromBlocks(Blockly.serialization.workspaces.save(ws) as WorkspaceState);

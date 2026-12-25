@@ -448,6 +448,10 @@
   /* Scrolled into view with room for the blocks round it, as Tiles leaves. */
   scroll-margin-block: 96px;
 }
+/* Near enough to join on, Blockly draws the block's own place instead. */
+.pr-workspace .blocklyBlockCanvas:has(.blocklyInsertionMarker) .ss-drop-hint {
+  visibility: hidden;
+}
 .pr-workspace .ss-drop-line {
   stroke: var(--ss-amber-line);
   stroke-width: 3px;

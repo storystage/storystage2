@@ -1,0 +1,3 @@
+id,check,pass,reason
+event-06,explain_mentions,true,"The reply uses the words ""interactive"" and ""Interactive"" several times."
+event-07,explain_mentions,true,"The reply mentions 'interactive' several times, including 'Make this film interactive' and 'Interactive'."
