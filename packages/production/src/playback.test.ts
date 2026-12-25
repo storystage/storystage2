@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { nodeId, type ListenerDecl } from '@storystage/ast';
-import { micros } from '@storystage/story-api';
+import { INTERACTIVE_EVENTS, micros } from '@storystage/story-api';
 import { exampleProduction } from './example.ts';
+import { withFilmKind } from './film-kind.ts';
 import {
   SCENE_START_LIMIT,
   firstScene,
@@ -115,7 +116,7 @@ describe('waitsForViewer', () => {
       body: [],
     };
     return {
-      ...p,
+      ...withFilmKind(p, 'interactive'),
       program: {
         ...p.program,
         types: p.program.types.map((t, i) => (i === 0 ? { ...t, listeners: [listener] } : t)),
@@ -124,17 +125,17 @@ describe('waitsForViewer', () => {
   };
 
   it('is true for a scene listening for a click or a key, which waits for the viewer', () => {
-    for (const event of [
-      'clickOnScreen',
-      'clickOnObject',
-      'keyPress',
-      'arrowKeyPress',
-      'numberKeyPress',
-      'moveWithArrowKeys',
-    ]) {
+    for (const event of INTERACTIVE_EVENTS) {
       const q = withListener(event);
       expect(waitsForViewer(q.program, q, s1)).toBe(true);
       expect(waitsForViewer(q.program, q, s2)).toBe(false);
+    }
+  });
+
+  it('is false in a linear film, where a click or a key does nothing (0097)', () => {
+    for (const event of INTERACTIVE_EVENTS) {
+      const q = withFilmKind(withListener(event), 'linear');
+      expect(waitsForViewer(q.program, q, s1), event).toBe(false);
     }
   });
 

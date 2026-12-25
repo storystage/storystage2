@@ -28,8 +28,10 @@ import {
   applyProgramEdits,
   checkReferences,
   frameId,
+  hasInteractiveBlocks,
   lineId,
   withSceneMusic,
+  type FilmKind,
   type Frame,
   type MusicCue,
   type Production,
@@ -197,6 +199,8 @@ export interface StarterSpec {
   readonly logline: string;
   readonly synopsis: string;
   readonly arc: Production['storyboard']['arc'];
+  /** `interactive` for a film whose viewer clicks, presses keys or answers; linear without it. */
+  readonly filmKind?: FilmKind;
   /**
    * Seconds into the exported film for New film's picture: a moment that shows the story. Only a
    * list New film offers needs one.
@@ -637,6 +641,7 @@ function emptyFilm(spec: StarterSpec, random: () => number): Production {
       createdWith: { app: 'StoryStage', version: '0.0.0' },
       title: typeset(spec.title),
       origin: 'storystage',
+      filmKind: spec.filmKind ?? 'linear',
       runningOrder: [],
       audio: [],
       models: [],
@@ -956,6 +961,9 @@ export function buildStarter(spec: StarterSpec): Production {
   for (const scene of spec.scenes)
     if (scene.music?.length) p = withSceneMusic(p, ids.get(scene.name)!, scene.music);
 
+  // An event for the viewer does nothing in a linear film (0097).
+  if (p.manifest.filmKind === 'linear' && hasInteractiveBlocks(p.program))
+    throw new Error(`${spec.id} waits for its viewer, so its filmKind must be interactive.`);
   const problems = checkReferences(p);
   if (problems.length) throw new Error(`${spec.id}: ${JSON.stringify(problems)}`);
   return p;

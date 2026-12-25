@@ -3,6 +3,7 @@ import { nodeId, type ListenerDecl } from '@storystage/ast';
 import type { FromRuntime } from '@storystage/runtime';
 import { micros, type StageCommand } from '@storystage/story-api';
 import { exampleProduction } from './example.ts';
+import { withFilmKind } from './film-kind.ts';
 import { ProductionPlayer, VIEWER_WAIT, plannedLength, type PlayerAction } from './player.ts';
 import { SCENE_START_LIMIT } from './playback.ts';
 import { sceneId, type Production } from './types.ts';
@@ -51,7 +52,7 @@ const goTo = (scene: string, at: number): FromRuntime => ({
 const kinds = (actions: PlayerAction[]) => actions.map((a) => a.kind);
 const loads = (actions: PlayerAction[]) => actions.flatMap((a) => (a.kind === 'load' ? [a] : []));
 
-/** The example, with its first scene waiting for a click. */
+/** The example as an interactive film, with its first scene waiting for a click. */
 function waiting(): Production {
   const listener: ListenerDecl = {
     id: nodeId('scene1l'),
@@ -63,7 +64,7 @@ function waiting(): Production {
     body: [],
   };
   return {
-    ...p,
+    ...withFilmKind(p, 'interactive'),
     program: {
       ...p.program,
       types: p.program.types.map((t, i) => (i === 0 ? { ...t, listeners: [listener] } : t)),

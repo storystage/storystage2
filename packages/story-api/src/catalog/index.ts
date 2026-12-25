@@ -5,6 +5,7 @@ export * from './details.ts';
 export * from './dropped.ts';
 export * from './entries.ts';
 export * from './events.ts';
+export * from './interactive.ts';
 export { BODY_MOVES, moveClip, type BodyMove } from './moves.ts';
 export * from './open-spec.ts';
 export * from './types.ts';
