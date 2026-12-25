@@ -282,9 +282,26 @@ export function ScreeningTab(props: ScreeningTabProps) {
 
   // A controller for each version of the film: measured again after a change, or when the
   // shelf opens, so a shelf sound is timed (spec 17 section 2b).
+  const active = props.active ?? true;
+  // Whether the stage draws: not out of sight, nor while the film runs ahead to a moment.
+  const seen = useRef(active);
+  const held = useRef(false);
+  const drawOrNot = (on: ShownStage) => {
+    if (seen.current && !held.current) on.startLive?.();
+    else on.stopLive?.();
+  };
   useEffect(() => {
     if (!stage) return;
+    let holds = 0;
+    const hold = (on: boolean) => {
+      if (stop.signal.aborted) return;
+      holds += on ? 1 : -1;
+      if (held.current === holds > 0) return;
+      held.current = holds > 0;
+      drawOrNot(stage);
+    };
     const next = new ScreeningPlayer({
+      hold,
       production: playable,
       stage,
       shelf: models.shelf,
@@ -319,6 +336,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
             onPlayed.current?.({ film: playable, scene, blocks: timeline.blocks });
         // Compare starts on the first frame, whose still is of its end, so that's taken before the
         // film goes to its start. Its first picture then shows, not a black one until Play.
+        // The picture is held all the while, so the frame's end never shows in between.
+        hold(true);
         const first = framesInOrder(playable)[0];
         const still = first ? stillFor(next, playable, first.id) : Promise.resolve(null);
         return still
@@ -331,6 +350,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
             (e: unknown) => stillFailed(e, stop.signal),
           )
           .then(() => next.seek(0))
+          .finally(() => hold(false))
           .then(() => {
             if (!stop.signal.aborted) setReady(next);
           });
@@ -350,6 +370,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
     return () => {
       stop.abort();
       cancelAnimationFrame(frame);
+      held.current = false;
       if (slot.get() === next) slot.set(null);
       setReady(null);
       next.dispose();
@@ -359,15 +380,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
   }, [stage, playable, models.shelf]);
 
   // Out of sight: pause, and stop drawing until the tab shows again.
-  const active = props.active ?? true;
   useEffect(() => {
     if (!stage) return;
-    if (active) {
-      stage.startLive?.();
-      return;
-    }
-    slot.get()?.pause();
-    stage.stopLive?.();
+    seen.current = active;
+    if (!active) slot.get()?.pause();
+    drawOrNot(stage);
+    // `drawOrNot` reads only refs.
   }, [active, stage, slot]);
 
   const state = useSyncExternalStore(slot.subscribe, slot.state);
