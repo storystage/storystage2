@@ -40,7 +40,7 @@ The words in "quotes" below are the program's own.
 2. Pairs start a new film and choose **Interactive** under the Arc. New films are linear: they play straight through, so the click and key events aren't offered. Then they plan three scenes in the Storyboard: the traveller meets the gatekeeper (beginning), the guessing game (middle), the gate opens (end). In the middle scene's frames, sketch the gatekeeper's replies: "Higher!", "Lower!", "Right!".
 3. Code the beginning scene as in earlier use cases. In the middle scene, add a listener: **when the gatekeeper is clicked**, it says the rules ("I'm thinking of a number from 1 to 9. Press a number key to guess.").
 4. Add a second listener: **when number key … is pressed**, with every number key from 1 to 9. Inside it, **number** is the key that was pressed. Have the gatekeeper **say** "You guessed " **joined to** **number**: a number joined to words is written as words.
-5. Rehearse: the scene waits for you. Click, press keys. If a key does nothing, click the picture first, then press the key again. Ask: why does this reply use **say** and not **speak line**? (A script line is written before the film; this reply depends on what the viewer presses.)
+5. Rehearse: the scene waits for you. Click, press keys. Ask: why does this reply use **say** and not **speak line**? (A script line is written before the film; this reply depends on what the viewer presses.)
 
 ## Lesson 2: choose a reply
 

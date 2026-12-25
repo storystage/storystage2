@@ -93,7 +93,7 @@ In the game's frames, sketch the replies: "Higher!", "Lower!", "Right!"
 > Say: "One listener can wait for nine keys. Inside it, number tells us which key the viewer pressed."
 > Ask: "If the viewer presses 4, what does the gatekeeper say?"
 > Answer: "You guessed 4". The words "You guessed " end with a space, so the number doesn't touch the last word.
-> Watch for: a listener for only one key, or "You guessed" with no space, so it says "You guessed4". If a key does nothing when they rehearse, they click the picture first, then press the key again.
+> Watch for: a listener for only one key, or "You guessed" with no space, so it says "You guessed4".
 
 ## ask | Why does this reply use say, and not speak line?
 
