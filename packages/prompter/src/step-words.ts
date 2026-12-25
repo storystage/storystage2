@@ -22,15 +22,20 @@ import { describer, fill, joinPhrase, word } from '@storystage/story-api/editing
 import { onlyInput, type OwnMove, type PlanCode } from './own-moves.ts';
 import { stageAfter, stepMove } from './plan-stage.ts';
 import { targetOf, type NameValue, type PlanStep, type PlanWorld } from './plans.ts';
-import { splitJoint, toValue } from './values.ts';
+import { paintName, splitJoint, toValue } from './values.ts';
 
 /** A step's words are under 20 words (section 6.2), which also keeps a kept plan in the format's limits. */
 export const STEP_WORDS_MAX = 19;
 
-/** A value's words: an enum's own words, anything else as given. */
+/** A value's words: an enum's own words, a paint's as the menus give them, anything else as given. */
 function valueWords(value: string, type: TypeName | undefined): string {
   if (type && isEnumName(type) && enumValues(type).includes(value))
     return word(`value.${type}.${value}`);
+  if (type === 'Paint') {
+    const name = paintName(value);
+    for (const of of ['Color', 'ModelPaint'] as const)
+      if (enumValues(of).includes(name)) return word(`value.${of}.${name}`);
+  }
   return value;
 }
 

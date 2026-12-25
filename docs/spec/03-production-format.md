@@ -60,7 +60,7 @@ A production gets shared between pupils and schools, so anything in it should be
 
 ### 1.2 Versions
 
-`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.16.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
+`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.17.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
 
 - **Semantic versions.** A patch changes no meaning, a minor adds something an older reader can skip, a major changes something it can't.
 - **Migrating keeps the original.** The original file stays beside the migrated one, unchanged, in the pupil's folder, until the learner deletes it (decision 0065: `openProduction` hands it back as `original`, and the first save keeps it with `PupilFolder.keepOriginal`).
@@ -74,6 +74,7 @@ A reader takes the older-is-migrated, newer-is-read-only decision on `formatVers
 
 **What each version added** (newest first; the details are in the changelog):
 
+- **1.17.0** (24 Dec 2026, with S6): it marks Story API 0.18.0's new value, `ModelPaint.original` ("original colours"), so an older build opens a film with it to look at, not to edit. The migration changes nothing else.
 - **1.16.0** (24 Dec 2026, the owner's choice of that day, with S2 and S5): **learners head their own credits** (WP11.8). `manifest.ownCredits` is optional, `{ above, below }`, each a list of `{ heading, names }`, for what goes above and below StoryStage's own lines. Limits: 20 headings in each place, 40 characters for a heading or a name, and 100 names in the film (`TEXT_LIMITS`). Empty text is allowed, for a line still being typed. It replaces `manifest.credits.names`, which the migration puts above, under "Story and code". It has a new name because an older build would refuse a `credits` without `names`; it skips a field it doesn't know, and opens the film to look at.
 - **1.15.0** (24 Dec 2026, with S6): it marks Story API 0.17.0's blocks, the camera looks, so an older build opens a film with them to look at, not to edit. The migration changes nothing else.
 - **1.14.0** (23 Dec 2026, with S3, S5 and S6): **lights a learner places** (spec 21 section 5): the class `Light`, and `light` on an object in the set-up, for a light's own colour, brightness, reach and cone where they differ from its Backstage item's. It also marks Story API 0.16.0's blocks. A build before it can't open a film with a light. The migration changes nothing else.
@@ -304,6 +305,8 @@ Agreed with S6 (the Story API) and S3 (the stage) on 8 Nov 2026 (WP8.3). `playba
 - The three blocks run in the runtime, from the script method or any listener. Each flushes the commands so far, sends `{ type: 'sceneChange', at, ending }` at that scene time, and stops every strand at once. `ending` is the runtime's `RuntimeSceneEnding`, which is `SceneEnding` (`playback.ts`) without `finished`. No `finished` or `stopped` follows.
 - **The player** passes the ending to `nextScene`. It also derives `{ kind: 'finished' }` itself, from the runtime's `finished` message (the script method has ended): unless the scene waits on the viewer (`waitsForViewer`), it waits for the last stage command to end, sends `stop`, and asks `nextScene`.
 - The same worker takes a fresh `load` for the next scene, from scene time 0 with that scene's own seed. Going to the scene already playing restarts it.
+
+**Planned for release 1.1 (WP27, [spec 22](22-games-and-rides.md)), not built:** variables that belong to the whole film, the one thing that will carry over from scene to scene; and tracks in a scene's set-up. Progress saved on the device is kept apart from the `.storystage` file, and never goes in it ([0099](../decisions/0099-saved-progress.md)).
 
 ### 3.2 The player
 

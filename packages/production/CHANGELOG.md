@@ -2,6 +2,13 @@
 
 The versions of the `.storystage` file (`formatVersion` in `manifest.json`), newest first. The promise behind them is in `docs/spec/03-production-format.md`, section 1.2. The program inside has its own versions: `packages/ast/CHANGELOG.md`.
 
+## 1.17.0
+
+24 December 2026, with Story API 0.18.0 (S6; spec 21 section 8). An older file opens, is migrated, and keeps its original.
+
+- **It marks 0.18.0's new value,** `ModelPaint.original` ("original colours"), which takes a model's paint off. A build before 1.17.0 doesn't know it, so it opens the film to look at, not to edit.
+- **Migrating** changes nothing but the version.
+
 ## 1.16.0
 
 24 December 2026 (WP11.8, the owner's choice; with S2 and S5). An older file opens, is migrated, and keeps its original.

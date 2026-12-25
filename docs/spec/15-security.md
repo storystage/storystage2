@@ -176,6 +176,8 @@ Decision 0065: pupil folders in the app, inside the device user's own data, with
 | PS5 | T, E | A handed-back file is crafted | The same import rules as any file (section 3, F1 to F12) | The hostile-file set, through Hand back | 24.4 |
 | PS6 | I | A collected folder on a school drive is readable by others | The school's storage, under its own sharing settings. The teacher's guide (24.7) says to collect into a staff-only folder | The guide | 24.7 |
 
+**Planned for release 1.1 (WP27, [spec 22](22-games-and-rides.md)), not built:** progress saved on the device is a new file to check before it's used, and a new thing that pupils on a shared device could see. S8 adds its threat rows, and the school's switch, before 27.2 is built ([0099](../decisions/0099-saved-progress.md)).
+
 ### 2.8 The classroom relay, if chosen
 
 Only if the owner chooses option B in WP24.3. Nothing is built until then, and these are the spike's questions.

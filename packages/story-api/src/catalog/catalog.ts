@@ -109,7 +109,7 @@ export function fits(value: TypeName, wanted: TypeName): boolean {
     return isList(value) && isList(wanted) && fits(itemOf(value), itemOf(wanted));
   }
   if (value === 'WholeNumber' && wanted === 'Number') return true;
-  if (value === 'Color' && wanted === 'Paint') return true;
+  if ((value === 'Color' || value === 'ModelPaint') && wanted === 'Paint') return true;
   if (value === 'Text' && TEXT_REFERENCES.includes(wanted)) return true;
   const valueClass = classOfType(value);
   const wantedClass = classOfType(wanted);

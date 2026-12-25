@@ -2,8 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { nodeId, type Expression } from '@storystage/ast';
 import { demoProduction, saveProduction, type Production } from '@storystage/production';
-import { openFilm } from './parity/film.ts';
-import { blocksChip, inView } from './parity/ways.ts';
+import { openFilm, savedProgram, switchTo } from './parity/film.ts';
+import { answerByPointer, blocksChip, inView, tilesPill } from './parity/ways.ts';
 
 // The Blocks editor's value chips in a browser (docs/spec/14-editors.md sections 2.3 and 3i):
 // Blockly's own drop-down on a chip opens and changes the value as one step, and a turn's left
@@ -12,8 +12,9 @@ import { blocksChip, inView } from './parity/ways.ts';
 const GESTURE = nodeId('chgest');
 const MOVE = nodeId('chmove');
 const WAY = nodeId('chwayy');
+const PAINT = nodeId('chpain');
 
-/** The demo film with its penguin a person, who starts scene 1 with a gesture, a move and a walk. */
+/** The demo film with its penguin a person, who starts scene 1 with a gesture, a move, a walk and a paint. */
 function filmWithAPerson(): Uint8Array {
   const film = JSON.parse(
     JSON.stringify(demoProduction()).replaceAll('"Flyer"', '"Biped"'),
@@ -41,6 +42,7 @@ function filmWithAPerson(): Uint8Array {
     does('chaaaa', 'gesture', { gesture: value(GESTURE, 'Gesture', 'wave') }),
     does('chbbbb', 'doMove', { move: value(MOVE, 'BodyMove', 'chop') }),
     does('chcccc', 'walkTo', { target: thing('fox', 'z') }, { way: value(WAY, 'Way', 'usual') }),
+    does('chdddd', 'setPaint', { paint: value(PAINT, 'Color', 'red') }),
   );
   return saveProduction(film);
 }
@@ -183,4 +185,51 @@ test('a gesture’s drop-down shows its pictures, moving only on the choice in f
   await expect(crawling.locator('img')).toBeVisible();
   await crawling.click();
   await expect(undoButton(page)).toHaveText(/^Undo: Change the usual way to crawling/);
+});
+
+test('a paint’s drop-down takes the paint off with the original colours, in Blocks and Tiles', async ({
+  page,
+}) => {
+  // The owner's choice of 24 Dec 2026 (spec 02): the original colours are a type of their own, which
+  // Blockly's drop-down on a colour can't list, so a paint's ▾ opens the menu Tiles has.
+  await openFilm(page, filmWithAPerson(), 'Blocks');
+  await inView(page);
+  const paint = (type: string) =>
+    page.locator(`.pr-workspace .ss_enum_${type}:not(.blocklyFlyout *)`).first();
+  const menu = page.getByRole('menu', { name: 'paint', exact: true });
+  await expect(paint('Color')).toHaveText(/red/);
+  await blocksChip(page, PAINT).click();
+  await expect(menu.getByRole('menuitemradio', { name: 'red', exact: true })).toBeFocused();
+  await answerByPointer(page, 'paint', 'original colours');
+  await expect(paint('ModelPaint')).toHaveText(/original\scolours/);
+  await expect(undoButton(page)).toHaveText(
+    'Undo: Change red to original colours in penguin paint',
+  );
+
+  // By keyboard, back to a colour: the chip has the focus, Enter opens the menu on its value.
+  await expect(paint('ModelPaint').locator('[aria-label^="dropdown:"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  const original = menu.getByRole('menuitemradio', { name: 'original colours', exact: true });
+  await expect(original).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(paint('Color')).toHaveText(/brown/);
+  await expect(undoButton(page)).toHaveText(
+    'Undo: Change original colours to brown in penguin paint',
+  );
+  await undoButton(page).click();
+  await expect(paint('ModelPaint')).toHaveText(/original\scolours/);
+  expect(JSON.stringify(await savedProgram(page))).toMatch(
+    /"type":"ModelPaint","value":"original"/,
+  );
+  await undoButton(page).click();
+  await expect(paint('Color')).toHaveText(/red/);
+
+  // Tiles has the same menu, and the same step.
+  await switchTo(page, 'Tiles');
+  await tilesPill(page, PAINT).click();
+  await answerByPointer(page, 'paint', 'original colours');
+  await expect(undoButton(page)).toHaveText(
+    'Undo: Change red to original colours in penguin paint',
+  );
 });
