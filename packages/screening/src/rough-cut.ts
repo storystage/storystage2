@@ -116,7 +116,8 @@ export function frameLabel(
  * first play (the owner, 25 Dec 2026). It's the moment the automatic check compares with the
  * sketch, from the same spans, so the sketch, the still and the check agree: by then a camera move
  * the frame starts with has arrived. The scene's last frame ends with its own blocks: a moment
- * later there's a fade's black, or the next scene (S4's find). `null` if the scene never played.
+ * later, where the check looks, nothing the script began is still moving, but the picture can be a
+ * fade's black or the next scene (S4's find). `null` if the scene never played.
  */
 export function stillMoment(
   production: Production,

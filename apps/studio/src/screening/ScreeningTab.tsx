@@ -292,6 +292,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
   };
   useEffect(() => {
     if (!stage) return;
+    // A film changed part-way through a jump left the stage held. It's let go here, not as that
+    // film goes: the stage may be going with it.
+    drawOrNot(stage);
     let holds = 0;
     const hold = (on: boolean) => {
       if (stop.signal.aborted) return;

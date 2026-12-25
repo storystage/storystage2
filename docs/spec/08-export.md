@@ -122,7 +122,7 @@ The right column, as on screen 03.
 
 - **Compare with storyboard** shows two pictures side by side for the current frame, with arrows to step through frames:
     - **Your sketch:** the frame's layout, drawn as the Storyboard draws it.
-    - **Film still:** the stage's picture (`Stage.picture`, 5.7) just before the frame ends (the owner, 25 Dec 2026). That's the moment the automatic check compares with the sketch (section 9), from the same spans, so the sketch, the still and the check agree. A scene's last frame ends with the scene's own blocks (`ownSpans`), as just after them there's a fade's black, or the next scene. The check may look a moment later, when nobody has moved.
+    - **Film still:** the stage's picture (`Stage.picture`, 5.7) just before the frame ends (the owner, 25 Dec 2026). That's the moment the automatic check compares with the sketch (section 9), from the same spans, so the sketch, the still and the check agree. A scene's last frame ends with the scene's own blocks (`ownSpans`), as just after them there's a fade's black, or the next scene. The check looks a moment later, at the scene's end: by then nothing the script began is still moving.
 - **No still is ever sent anywhere.** It's drawn on the device and thrown away. The Prompter never sees it (owner, 31 Oct 2026).
 - **Retake notes:** each scene has a note, in the learner's own words, kept with the production on its storyboard card (`SceneCard.retakeNotes`, spec 03, S4's #231). It's typed, or dictated (decision 0060), and written through the production's session, so it has undo like everything else. Its length limit is spec 07's (section 6.9).
 - **The automatic check** (11.6) sits under Compare. It's WP11c. Until then its panel says "Coming soon".
