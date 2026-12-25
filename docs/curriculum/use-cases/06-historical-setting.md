@@ -34,7 +34,7 @@ Learners recreate a historical setting and a day in someone's life there, using 
 1. Set each scene: the backdrop, the set and the props, placed where the evidence suggests.
 2. Code a simple sequence: the person walks to a place, uses an object, speaks one line about what they're doing.
 3. Add one or two sounds the place would have had (animals, a bell, the sea, footsteps) from the sound shelf, with **play** blocks, and say what makes them likely.
-4. Check against the storyboard.
+4. Check the scene against the storyboard: under **Automatic check**, press **Unfold**, then **Check this scene**.
 
 ## Lesson 3: then and now
 

@@ -109,7 +109,7 @@ picture: backstage.png
 > Ask: "What should the audience see and feel in the maze?"
 > Answer: a good answer names what we see and what we feel. We see high walls on both sides, a narrow path and darkness. We feel trapped and afraid. The heading "The maze, night" says it in words.
 > Ask: "Where does Theseus stand in the trial, and which way does he face?"
-> Answer: he faces the Minotaur, because the trial is between them. On the left facing right, with the Minotaur on the right facing left, is one good answer. Later, Check against the storyboard compares the stage with these frames.
+> Answer: he faces the Minotaur, because the trial is between them. On the left facing right, with the Minotaur on the right facing left, is one good answer. Later, the automatic check compares the stage with these frames.
 > If Backstage has no model you want, such as a Minotaur, place a stand-in: a labelled outline that works on frames and on the stage. If a real model arrives later, it replaces the stand-in, and the code keeps working.
 > Watch for: every character facing the camera in every frame. When two characters meet, they face each other.
 
@@ -200,9 +200,10 @@ picture: backstage.png
 2. Check it against the storyboard.
 3. Fix one thing it finds.
 
-picture: automatic-check.png
+picture: check-scene.png
 
 > Timing: 15 minutes.
+> Do: on the Production stage, in Automatic check, press Unfold, then Check this scene. It checks every frame in the scene. Choose a frame at the top to see what it found there.
 > The check compares the stage with each frame: who is there, where they stand and which way they face. It also checks that each spoken line matches the script.
 > Say: "Rehearse each scene, then check it against our plan. A tick means it matches. Anything else tells us what to fix."
 > Answers (what the check might say in the trial, and the fix):

@@ -8,7 +8,7 @@ order: 1
 
 StoryStage is a free film studio for learners aged 6 to 13. They plan a film on a storyboard, build and code each scene in 3D, add voices, music and sound, then watch it, check it and share it, in the same order a film studio works.
 
-![The Storyboard for The Owl and the Key: the title, logline and arc, scene cards with their frames, the sketches to draw with, and the script](screenshots/storyboard.png)
+![The Storyboard for The Owl and the Key: the title, logline, kind of production and arc, scene cards with their frames, the sketches to draw with, and the script](screenshots/storyboard.png)
 
 ## Three steps, like a real film
 

@@ -28,7 +28,7 @@ The **automatic check** compares every frame with its storyboard and says, in pl
 - the shot (Wide, Medium or Close-up), and the length;
 - whether each scripted line has a block that says it.
 
-![The automatic check in the Screening room: frame 1.1's sketch beside its film still, and the result: every frame matches its storyboard](../screenshots/automatic-check.png)
+![The automatic check in the Screening room: frame 1.2's sketch beside its film still, and the result: every frame matches its storyboard](../screenshots/automatic-check.png)
 
 Each result is **Matches** or **Look at**. A "Look at" flag links to the block and to the sketch, and learners can fix it or **Keep it**: flags are advice, not rules. The check needs no Prompter and no internet, so it works in every version.
 
