@@ -49,7 +49,7 @@ The ages are a guide. A younger class can watch any of them, and an older class 
   - Find the **go to** block at the end of the balloon's scene. Predict what would happen without it, then take it out and see. (The boat's scene would play next, so Rabbit would cross the sea twice.)
   - Add a third way to cross: a new frame on the Storyboard first, then a scene, a click, and a **go to** that leads to the party.
 - **Who Took the Apple?** (events, clues and a reveal):
-  - Rehearse the last scene and click each suspect. Each answers its own click with a clue, because each has its own **when … is clicked**. (An exported film can't be clicked, so the film tells the whole story without them.) This starter and The Balloon or the Boat? are **interactive** films. The others are linear, so choose **Interactive** under the Arc before you add a click to one.
+  - Rehearse the last scene and click each suspect. Each answers its own click with a clue, because each has its own **when … is clicked**. (An exported film can't be clicked, so the film tells the whole story without them.) This starter and The Balloon or the Boat? are **interactive** films. The others are linear, so choose **Interactive**, next to the Arc in the Storyboard, before you add a click to one.
   - Add a fourth suspect, with a click and a clue of its own.
   - Change the faces each character pulls, and say what each face tells the viewer.
 - **Granny’s Visitor** (selection):
