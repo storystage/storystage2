@@ -23,6 +23,7 @@ import {
 import { listProp, nodeProp, textProp, type AliceNode, type AliceValue } from './decode.ts';
 import { STAND_IN_SIZE_MAX } from '@storystage/production';
 import { words, type ImportGap } from './gaps.ts';
+import { upperSnake } from './joints.ts';
 import { simsPerson, simsThing, type SimsMatch } from './sims.ts';
 
 export interface WorldOptions {
@@ -185,13 +186,13 @@ function numberOf(e: AliceNode | null): number | null {
   return null;
 }
 
-/** A colour: `Color.RED` is `red`, `new Color(r, g, b)` is `#rrggbb`. */
+/** A colour: `Color.DARK_GRAY` is `darkGray`, `new Color(r, g, b)` is `#rrggbb`. */
 function paintOf(e: AliceNode | null): string | null {
   if (!e) return null;
   const field = e.type === 'FieldAccess' ? nodeProp(e, 'field') : null;
   if (field?.java?.kind === 'field' && field.java.declaringClass === STORY + 'Color') {
-    const name = field.java.name.toLowerCase();
-    return (ENUMS.Color as readonly string[]).includes(name) ? name : null;
+    const { name } = field.java;
+    return ENUMS.Color.find((c) => upperSnake(c) === name) ?? null;
   }
   const rgb = numbersOf(e, 'Color');
   if (rgb && rgb.length >= 3) {

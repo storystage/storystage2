@@ -415,6 +415,17 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     expect(w.setup.backdrop).toEqual({ ground: 'Ground/Moon' });
   });
 
+  it('keeps every colour Alice names, and one mixed exactly, in the set-up', () => {
+    const painted = (of: AliceNode) => {
+      const w = importSetUp(world([cat], [call(on(cat), 'SModel', 'setPaint', of)]));
+      expect(w.gaps.filter((g) => g.kind === 'setUp')).toEqual([]);
+      return w.setup.objects[0]!.paint;
+    };
+    expect(painted(constant('Color', 'DARK_GRAY'))).toBe('darkGray');
+    expect(painted(constant('Color', 'LIGHT_BLUE'))).toBe('lightBlue');
+    expect(painted(make('Color', 0.3, 0.6, 0.2))).toBe('#4d9933');
+  });
+
   it('leaves a model painted white as it was made, as Alice does', () => {
     const paints = (of: AliceNode, findModel: () => BackstageId | null) =>
       importSetUp(world([cat], [call(on(cat), 'SModel', 'setPaint', of)]), { findModel }).setup
