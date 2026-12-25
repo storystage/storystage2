@@ -24,6 +24,8 @@ A short sequence, run alongside any of the other seven, in which learners find o
    - **CC0:** anyone may use it, no credit needed (but giving credit is still kind);
    - **CC BY:** anyone may use it, and must say who made it;
    - **not sure:** we don't know, so we keep it in class and don't share the film outside school.
+
+   Some models are **used with permission** instead: the makers said yes to StoryStage, not to everyone. The models from Alice 3, by Carnegie Mellon University, are like this. A film can use them, and its credits name them.
 3. Pairs find one model or sound of each kind they can, and write who made it. (Some of the shelf's music is CC BY: its maker must be named.)
 
 ## Lesson 2: the credits
