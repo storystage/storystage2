@@ -374,42 +374,91 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     expect(paints(constant('Color', 'WHITE'), () => null)).toBe('white');
   });
 
+  // A quarter turn about Y, and an eighth: Alice writes them in the vehicle's space.
+  const QUARTER = [0, Math.SQRT1_2, 0, Math.SQRT1_2] as const;
+  const EIGHTH = [0, Math.sin(Math.PI / 8), 0, Math.cos(Math.PI / 8)] as const;
+  const at = (o: AliceNode, x: number, y: number, z: number) =>
+    call(on(o), 'SMovableTurnable', 'setPositionRelativeToVehicle', make('Position', x, y, z));
+  const faces = (o: AliceNode, q: readonly number[]) =>
+    call(on(o), 'STurnable', 'setOrientationRelativeToVehicle', make('Orientation', ...q));
+  const rides = (o: AliceNode, vehicle: AliceNode) =>
+    call(on(o), 'SMovableTurnable', 'setVehicle', vehicle);
+  const poster = field('poster', catClass, create(catClass, resource('prop', 'CircusPoster')));
+
+  it('puts a rider where it is in the scene, as the stage reads it, however many it rides on', () => {
+    const hat = field('hat', catClass, create(catClass, resource('prop', 'Hat')));
+    const w = importSetUp(
+      world(
+        [camera, hat, cat, poster],
+        // The hat is on the cat, which is on the poster: listed first, as Alice may.
+        [
+          rides(hat, on(cat)),
+          at(hat, 0, 1, -1),
+          rides(cat, on(poster)),
+          at(cat, 0, 0, -2),
+          faces(cat, QUARTER),
+          at(poster, 5, 0, 0),
+          faces(poster, QUARTER),
+          rides(camera, on(poster)),
+          at(camera, 0, 0, 3),
+        ],
+      ),
+    );
+    const place = (id: string) => w.setup.objects.find((o) => o.id === id)!;
+    // In Alice's own space: the poster at x 5, turned a quarter to the left, so its forward is -x.
+    near(place('poster').transform.position, { x: -5, y: 0, z: 0 });
+    // The cat is 2 m in front of it, at x 3, and faces backward along z.
+    near(place('cat').transform.position, turnPosition({ x: 3, y: 0, z: 0 }));
+    // The hat is 1 m up and 1 m in front of the cat.
+    near(place('hat').transform.position, turnPosition({ x: 3, y: 1, z: 1 }));
+    near(place('hat').transform.rotation, { x: 0, y: 1, z: 0, w: 0 });
+    near(w.setup.camera.transform.position, turnPosition({ x: 8, y: 0, z: 0 }));
+    expect([place('hat').vehicle, place('cat').vehicle]).toEqual(['cat', 'poster']);
+    expect(w.gaps.filter((g) => g.kind === 'setUp')).toEqual([]);
+  });
+
   it('stands a model that faces another way as it stood in Alice, with what rides on it', () => {
-    const poster = field('poster', catClass, create(catClass, resource('prop', 'CircusPoster')));
-    const at = (o: AliceNode, x: number, z: number) =>
-      call(on(o), 'SMovableTurnable', 'setPositionRelativeToVehicle', make('Position', x, 0, z));
-    const setUp = [
-      call(on(cat), 'SMovableTurnable', 'setVehicle', on(poster)),
-      at(poster, 0, -3),
-      at(cat, 0, -1),
-    ];
     const objects = (turn: number) =>
-      importSetUp(world([poster, cat], setUp), {
-        findModel: (key) =>
-          backstageId(key === 'Prop/CircusPoster' ? 'alice/Prop/poster' : 'a/b/c'),
-        modelTurn: (id) => (id === 'alice/Prop/poster' ? turn : 0),
-      }).setup.objects;
-    const place = ([a, b]: ReturnType<typeof objects>) => {
-      const [p, q] = [a!.transform, b!.transform];
-      const { y, w } = p.rotation;
-      // Where the rider is in the scene: the poster's place, then the rider's in its frame.
-      const [s, c] = [2 * y * w, w * w - y * y];
-      const { x, z } = q.position;
-      return { x: p.position.x + x * c + z * s, y: 0, z: p.position.z + z * c - x * s };
-    };
-    const [poster0, cat0] = objects(0);
-    expect(cat0!.vehicle).toBe('poster');
+      importSetUp(
+        world(
+          [poster, cat],
+          [rides(cat, on(poster)), at(poster, 0, 0, -3), faces(poster, EIGHTH), at(cat, 0, 0, -1)],
+        ),
+        {
+          findModel: (key) =>
+            backstageId(key === 'Prop/CircusPoster' ? 'alice/Prop/poster' : 'a/b/c'),
+          modelTurn: (id) => (id === 'alice/Prop/poster' ? turn : 0),
+        },
+      ).setup.objects;
+    const [plain, rider] = objects(0);
     for (const turn of [90, -90, 180]) {
-      const now = objects(turn);
+      const [now, on] = objects(turn);
       // The model is turned by `turn`, so the poster is turned back by it, where it was.
-      near(now[0]!.transform.position, poster0!.transform.position);
-      const half = (-turn * Math.PI) / 360;
-      near(now[0]!.transform.rotation, { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) });
-      near(place(now), place([poster0!, cat0!]));
-      // The rider faces the way it did: the poster's turn, then its own, is none.
-      const [a, b] = [now[0]!.transform.rotation, now[1]!.transform.rotation];
-      expect(Math.abs(a.w * b.w - a.y * b.y)).toBeCloseTo(1);
+      near(now!.transform.position, plain!.transform.position);
+      const half = Math.PI / 8 - (turn * Math.PI) / 360;
+      near(now!.transform.rotation, { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) });
+      // A set-up's places are the scene's, so nothing changes for what rides on it.
+      expect(on).toEqual(rider);
     }
+  });
+
+  it('has a rider on a part of something ride on the whole, and says so', () => {
+    const head = n('MethodInvocation', {
+      expression: on(cat),
+      method: javaMethod('SQuadruped', 'getHead'),
+      requiredArguments: [],
+    });
+    const w = importSetUp(world([cat, poster], [rides(poster, head), at(cat, 1, 0, 0)]));
+    expect(w.setup.objects[1]).toMatchObject({
+      vehicle: 'cat',
+      transform: { position: { x: -1 } },
+    });
+    expect(w.gaps.map((g) => g.what)).toContain('poster, on a part of cat');
+  });
+
+  it('isn’t caught out by a damaged file where two things ride on each other', () => {
+    const w = importSetUp(world([cat, poster], [rides(cat, on(poster)), rides(poster, on(cat))]));
+    expect(w.setup.objects).toHaveLength(2);
   });
 
   it('keeps the sky and anything else as code, and reports only what the set-up couldn’t hold', () => {

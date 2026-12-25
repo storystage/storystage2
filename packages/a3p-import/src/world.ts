@@ -115,6 +115,12 @@ const aboutY = (degrees: number): Quat => {
   const half = (degrees * Math.PI) / 360;
   return { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) };
 };
+const plus = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+/** A turn made of several, its length put back to 1. */
+const unit = (q: Quat): Quat => {
+  const n = Math.hypot(q.x, q.y, q.z, q.w) || 1;
+  return { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n };
+};
 /** One turn, then another within it: `a · b`. */
 const times = (a: Quat, b: Quat): Quat => ({
   x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
@@ -122,10 +128,10 @@ const times = (a: Quat, b: Quat): Quat => ({
   z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
   w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
 });
-/** A position turned about Y. */
-const positionAboutY = (p: Vec3, degrees: number): Vec3 => {
-  const [s, c] = [Math.sin((degrees * Math.PI) / 180), Math.cos((degrees * Math.PI) / 180)];
-  return { x: p.x * c + p.z * s, y: p.y, z: p.z * c - p.x * s };
+/** A position turned by `q`. */
+const turnedBy = (q: Quat, p: Vec3): Vec3 => {
+  const r = times(times(q, { ...p, w: 0 }), { x: -q.x, y: -q.y, z: -q.z, w: q.w });
+  return { x: r.x, y: r.y, z: r.z };
 };
 /** `-v`, but never `-0`, which a saved file can't keep: what's imported is what's saved. */
 function negate(v: number): number {
@@ -432,7 +438,19 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     if (name === 'setName') continue;
     if (s && name === 'setVehicle') {
       const v = argument(0);
-      s.vehicle = v?.type === 'FieldAccess' ? textProp(nodeProp(v, 'field') ?? v, 'name') : null;
+      // A part of something (`this.alice.getHead()`): the set-up has no place for it until the
+      // model is loaded, so it rides on the whole, and the report says so.
+      const part = v?.type === 'MethodInvocation' ? nodeProp(v, 'method')?.java : null;
+      const whole = part ? nodeProp(v!, 'expression') : v;
+      s.vehicle =
+        whole?.type === 'FieldAccess' ? textProp(nodeProp(whole, 'field') ?? whole, 'name') : null;
+      if (part?.kind === 'method' && s.vehicle)
+        gap({
+          kind: 'setUp',
+          what: `${words(onField!)}, on a part of ${words(s.vehicle)}`,
+          where,
+          why: 'The scene’s set-up can only have it ride on the whole of something, so it does, and it needs putting in its place again.',
+        });
       continue;
     }
     if (s && name === 'setPositionRelativeToVehicle') {
@@ -501,11 +519,16 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   }
 
   // ---- The set-up ----
-  const transformOf = (s: ObjectState | undefined, scale: Vec3 = IDENTITY.scale): Transform => ({
+  /** Where something is in its vehicle's space, as Alice has it. */
+  const placeOf = (s: ObjectState | undefined) => ({
     position: s?.position ?? IDENTITY.position,
     rotation: s?.rotation ?? IDENTITY.rotation,
-    scale,
   });
+  /** What something rides on, or undefined for the scene and the ground. */
+  const vehicleOf = (s: ObjectState | undefined): ObjectState | undefined =>
+    s?.vehicle && s.vehicle !== groundName
+      ? (state.get(s.vehicle) ?? markers.get(s.vehicle))
+      : undefined;
 
   /**
    * What an object is painted. In Alice, white leaves a model as it was made, and Alice writes it
@@ -521,19 +544,28 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     if (turn) turned.set(name, turn);
   }
   /**
-   * An object where Alice had it, though Backstage's model faces another way (a circus poster, whose
-   * picture Alice has on its side): it's turned back, and what rides on it stays where it was.
+   * Where something is in the scene. Alice gives its place in its vehicle's space, whatever it rides
+   * on, and a set-up's transform is the scene's, for a rider too (the stage works out the rest).
    */
-  const facing = (at: Transform, name: string, vehicle: string | null): Transform => {
-    const own = turned.get(name);
-    const under = vehicle ? turned.get(vehicle) : undefined;
-    let { position, rotation } = at;
-    if (under) {
-      position = positionAboutY(position, under);
-      rotation = times(aboutY(under), rotation);
+  const inScene = (s: ObjectState | undefined, scale: Vec3 = IDENTITY.scale): Transform => {
+    let { position, rotation } = { ...IDENTITY, ...placeOf(s) };
+    const met = new Set([s]);
+    for (let on = vehicleOf(s); on && !met.has(on); on = vehicleOf(on)) {
+      met.add(on);
+      const under = placeOf(on);
+      position = plus(turnedBy(under.rotation, position), under.position);
+      rotation = times(under.rotation, rotation);
     }
-    if (own) rotation = times(rotation, aboutY(-own));
-    return { position, rotation, scale: at.scale };
+    return { position, rotation: unit(rotation), scale };
+  };
+  /**
+   * An object where Alice had it, though Backstage's model may face another way (a circus poster,
+   * whose picture Alice has on its side): that one is turned back.
+   */
+  const standing = (name: string, scale: Vec3): Transform => {
+    const at = inScene(state.get(name), scale);
+    const turn = turned.get(name);
+    return turn ? { ...at, rotation: times(at.rotation, aboutY(-turn)) } : at;
   };
 
   const objectSetups: SceneObjectSetup[] = [];
@@ -562,7 +594,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       id: name as SceneObjectSetup['id'],
       model,
       class: field.storyClass,
-      transform: facing(transformOf(s, scale), name, vehicle),
+      transform: standing(name, scale),
       ...(s?.opacity !== null && s?.opacity !== undefined && s.opacity !== 1
         ? { opacity: s.opacity }
         : {}),
@@ -593,8 +625,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   const setup: SceneSetup = {
     backdrop: ground ? { ground } : {},
     objects: objectSetups,
-    camera: { transform: transformOf(cameraName ? state.get(cameraName) : undefined) },
-    markers: [...markers].map(([id, s]) => ({ id, transform: transformOf(s) })),
+    camera: { transform: inScene(cameraName ? state.get(cameraName) : undefined) },
+    markers: [...markers].map(([id, s]) => ({ id, transform: inScene(s) })),
   };
   return {
     sceneName,
