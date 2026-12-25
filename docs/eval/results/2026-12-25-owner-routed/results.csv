@@ -1,0 +1,61 @@
+id,check,pass,notes
+scene-01,has_object,true,2 new Quadruped
+scene-01,facing,true,
+scene-01,no_errors,true,
+scene-02,has_object,true,1 new Flyer
+scene-02,has_object,true,1 new Prop
+scene-02,near,true,4.00 m apart
+scene-02,no_errors,true,
+scene-03,object_count,true,4 objects
+scene-03,no_errors,true,
+scene-04,has_object,true,1 new Transport
+scene-04,property,false,
+scene-04,property,true,
+scene-04,no_errors,true,
+scene-05,near,true,2.00 m apart
+scene-05,object_count,true,2 objects
+scene-05,no_errors,true,
+scene-06,has_object,true,1 new Biped
+scene-06,has_object,true,1 new Quadruped
+scene-06,narrated_steps,true,2 captioned
+scene-06,no_errors,true,
+scene-07,has_model,true,alice/Biped/witch
+scene-07,no_errors,true,
+scene-08,has_model,true,sketchfab/Flyer/european-dragon
+scene-08,object_count,true,1 objects
+scene-08,no_errors,true,
+anim-01,method_has_call,true,1 found
+anim-01,method_has_call,true,1 found
+anim-01,method_order,true,comment say comment turn
+anim-01,no_errors,true,
+anim-02,method_has_call,true,1 found
+anim-02,no_errors,true,
+anim-03,method_has_call,true,1 found
+anim-03,method_has_call,true,1 found
+anim-03,method_order,true,comment think comment moveToward
+anim-03,no_errors,true,
+anim-04,method_has_call,true,2 found
+anim-04,narrated_steps,true,2 captioned
+anim-04,no_errors,true,
+anim-05,method_has_call,true,1 found
+anim-05,argument,true,
+anim-05,no_errors,true,
+anim-06,method_has_call,true,1 found
+anim-06,joint_call,true,1 found
+anim-06,no_errors,true,
+anim-07,joint_call,true,1 found
+anim-07,joint_call,true,1 found
+anim-07,no_errors,true,
+anim-08,method_has_call,true,1 found
+anim-08,no_errors,true,
+anim-09,method_has_call,true,1 found
+anim-09,no_errors,true,
+anim-10,method_has_call,true,1 found
+anim-10,argument,true,
+anim-10,no_errors,true,
+event-06,event_listener,true,0 new
+event-06,explain_mentions,true,"Great idea! Your film is a linear film right now. It plays straight through, like at the cinema, so clicks don't do anything yet. Clicks and keys are for interactive films. To make yours interactive, press ""Make this film interactive"" in the New menu, or choose Interactive under the Arc in the Storyboard. Then ask me again and I'll plan the click for you. Or, if you'd like to keep it linear, the penguin could say ""Ouch"" while the film plays, after a short wait. Which would you like?"
+event-06,no_change,true,
+event-07,event_listener,true,0 new
+event-07,explain_mentions,true,"A dog chasing a cat sounds really fun! Your film plays straight through, like at the cinema, so it can't wait for anyone to press keys. Keys only work in interactive films. To make yours one, press ""Make this film interactive"" in the New menu, or choose Interactive under the Arc in the Storyboard. Or I can make the chase happen by itself. The cat runs off and the dog runs after it, one thing after another, as soon as the scene starts. Which would you like to do?"
+event-07,no_change,true,
