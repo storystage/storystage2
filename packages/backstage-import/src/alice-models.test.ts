@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { WebIO } from '@gltf-transform/core';
 import { MANIFEST_VERSION, mayDistribute, validateManifest } from '@storystage/backstage';
 import { meshFromDocument } from '@storystage/sketches';
-import { figure } from '@storystage/sketches/testing';
 import { importAliceModels } from './alice-models.ts';
 import type { ImportTools } from './import.ts';
 import { exampleProduction } from '@storystage/production';
 import { ALICE_NOT_CLEARED, withLicence, withModelLicence } from './licence.ts';
-import { aliceModel, aliceModelEntries, asAlice } from './testing.ts';
+import { aliceModel, aliceModelEntries } from './testing.ts';
 
 const tools: ImportTools = {
   encodeTexture: async (image) => image,
@@ -59,26 +58,40 @@ describe('importAliceModels: a gallery model (decision 0095)', () => {
 
   it('has its skeleton mended: feet that nothing is fixed to, and weights that don’t add up', async () => {
     // As Alice's own exporter writes the ghost in a sheet: the skin doesn't name the feet.
-    const whole = asAlice(figure());
-    const nodes = whole.nodes!;
-    const feet = nodes.flatMap((n, i) => (n.name.endsWith('_ANKLE') ? [i] : []));
-    expect(feet).toHaveLength(2);
-    const { nodes: follows, weights } = whole.influences!;
-    const mesh = {
-      ...whole,
-      joints: whole.joints!.filter((i) => !feet.includes(i)),
-      influences: {
-        nodes: follows.map((i) => (feet.includes(i) ? nodes[i]!.parent : i)),
-        weights: weights.map((w) => w * 1.9),
-      },
-    };
-    const ghost = await aliceModel({ name: 'Ghost', parentClass: 'Biped', mesh });
-    const { found } = await importAliceModels([ghost], tools);
-    const { item, files } = found[0]!;
+    const ghost = await aliceModel({ name: 'Ghost', parentClass: 'Biped' });
+    const io = new WebIO();
+    const [file, bytes] = [...ghost.files][0]!;
+    const doc = await io.readBinary(bytes);
+    const skin = doc.getRoot().listSkins()[0]!;
+    const all = skin.listJoints();
+    const kept = all.filter((n) => !n.getName().endsWith('_ANKLE'));
+    expect(kept).toHaveLength(all.length - 2);
+    const binds = skin.getInverseBindMatrices()!;
+    const matrices = new Float32Array(kept.flatMap((n) => binds.getElement(all.indexOf(n), [])));
+    all.filter((n) => !kept.includes(n)).forEach((n) => skin.removeJoint(n));
+    binds.setArray(matrices);
+    const body = doc.getRoot().listMeshes()[0]!.listPrimitives()[0]!;
+    const follows = body.getAttribute('JOINTS_0')!;
+    const shares = body.getAttribute('WEIGHTS_0')!;
+    for (let i = 0; i < follows.getCount(); i++) {
+      const joint = (k: number) => {
+        const node = all[k]!;
+        return kept.indexOf(kept.includes(node) ? node : (node.getParentNode() as typeof node));
+      };
+      follows.setElement(i, follows.getElement(i, []).map(joint));
+      shares.setElement(
+        i,
+        shares.getElement(i, []).map((w) => w * 1.9),
+      );
+    }
+    const files = new Map([[file, await io.writeBinary(doc)]]);
+
+    const { found } = await importAliceModels([{ ...ghost, files }], tools);
+    const { item, files: written } = found[0]!;
     expect(item.joints).toEqual(expect.arrayContaining(['leftFoot', 'rightFoot']));
-    const model = files.find((f) => f.path === item.files.model)!;
-    const doc = await new WebIO().readBinary(model.bytes);
-    const share = doc.getRoot().listMeshes()[0]!.listPrimitives()[0]!.getAttribute('WEIGHTS_0')!;
+    const model = written.find((f) => f.path === item.files.model)!;
+    const made = await io.readBinary(model.bytes);
+    const share = made.getRoot().listMeshes()[0]!.listPrimitives()[0]!.getAttribute('WEIGHTS_0')!;
     for (let i = 0; i < share.getCount(); i++)
       expect(share.getElement(i, []).reduce((sum, w) => sum + w, 0)).toBeCloseTo(1, 5);
   });
