@@ -15,6 +15,7 @@
  * Its links open through `LinkOut`: in the apps, in the system's browser, never inside StoryStage.
  */
 import type { Section, ShelfSoundKind } from '@storystage/backstage';
+import { ALICE_PAGE } from '@storystage/backstage/alice-gallery';
 import {
   AAC_ENCODER_CREDITS,
   VOICES_CREDITS,
@@ -80,15 +81,29 @@ function linesOf(id: string, credits: readonly FilmCreditLine[]): readonly Line[
   }));
 }
 
+/** Alice's site as `about.alice` names it, where it's a link. */
+const ALICE_SITE = 'alice.org';
+
+/** Each credit once: a model's looks share one (decision 0096), as many as 120 of them. */
+function once(lines: readonly Line[]): readonly Line[] {
+  const seen = new Set<string>();
+  return lines.filter((l) => {
+    const credit = JSON.stringify([l.text, l.source, l.licence?.url]);
+    return !seen.has(credit) && seen.add(credit);
+  });
+}
+
 function Credits({
   id,
   title,
   lines,
+  permitted,
   openLink,
 }: {
   id: string;
   title: string;
   lines: readonly Line[];
+  permitted?: ReadonlySet<string> | undefined;
   openLink: OpenLink | null;
 }) {
   return (
@@ -97,7 +112,7 @@ function Credits({
         {title}
       </h3>
       <ul className="st-credits" aria-labelledby={id}>
-        {lines.map((l) => (
+        {once(lines).map((l) => (
           <li key={l.id} className="st-credit">
             <span className="st-credit-text">{l.text}</span>
             {l.licence && (
@@ -105,7 +120,9 @@ function Credits({
                 {l.licence.name}
               </LinkOut>
             )}
-            {l.source && (
+            {permitted?.has(l.id) && <span>{words.t('about.permitted')}</span>}
+            {/* Alice's models have no page of their own: the card links to Alice's site once. */}
+            {l.source && l.source !== ALICE_PAGE && (
               <LinkOut
                 href={l.source}
                 label={words.t('about.page', { credit: l.text })}
@@ -123,6 +140,7 @@ function Credits({
 
 export function AboutCard({ version, credits, openLink }: AboutCardProps) {
   const [open, setOpen] = useState(false);
+  const [beforeSite, afterSite] = words.t('about.alice').split(ALICE_SITE);
   const none = credits.models.length === 0 && credits.sounds.length === 0;
   return (
     <div className="st-page">
@@ -136,6 +154,15 @@ export function AboutCard({ version, credits, openLink }: AboutCardProps) {
           {version === null ? words.t('about.browser') : words.t('about.version', { version })}
         </p>
         <p className="st-note">{words.t('about.help')}</p>
+        {credits.alice && (
+          <p className="st-note">
+            {beforeSite}
+            <LinkOut href={ALICE_PAGE} openLink={openLink}>
+              {ALICE_SITE}
+            </LinkOut>
+            {afterSite}
+          </p>
+        )}
         <div className="st-about-actions">
           <Button variant="secondary" icon="groups" onPress={() => setOpen(true)}>
             {words.t('about.credits')}
@@ -163,6 +190,7 @@ export function AboutCard({ version, credits, openLink }: AboutCardProps) {
                   id={`st-credits-${s.section}`}
                   title={words.t(SECTION_WORDS[s.section])}
                   lines={s.lines}
+                  permitted={credits.permitted}
                   openLink={openLink}
                 />
               ))}
