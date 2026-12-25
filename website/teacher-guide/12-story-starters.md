@@ -19,7 +19,7 @@ Two of them are **interactive**: the viewer clicks, and the film answers. New fi
 | Starter | Ages | Stage in the [teacher pack](../teacher-pack/progression-map.md) | The story | What the code uses |
 |---|---|---|---|---|
 | **The Owl and the Key** | 6–8 | A | An owl finds a key in a tree and must decide whether to give it to the cat. | move to, spread wings, say, turn to face, frame a medium shot of the owl and the cat |
-| **The Balloon or the Boat?** (interactive) | 6–9 | A, or B | Rabbit must cross the sea to a birthday party, by balloon or by boat. The viewer chooses. | when … is clicked, when a key is pressed, go to (a scene), ride on, say, frame a two-shot |
+| **The Balloon or the Boat?** (interactive) | 6–9 | A, or B | Rabbit must cross the sea to a birthday party, by balloon or by boat. The viewer chooses. | when … is clicked, when an arrow key is pressed, go to (a scene), ride on, move, say, do together, frame a two-shot |
 | **Who Took the Apple?** (interactive) | 6–9 | A, or B | An apple vanishes from the kitchen and Autumn the dog investigates three suspects. | when … is clicked, say, look (a face), change opacity, frame a close-up |
 | **Granny’s Visitor** | 7–10 | B | Red Riding Hood retold, with an ending the class writes. | walk to, wait, if … else: a choice of two endings |
 | **Under the Waves** | 7–11 | B | A narwhal guides a lost shark home through a kelp forest. | move toward, count up to, do together, say, frame a follow shot |
@@ -44,7 +44,7 @@ The ages are a guide. A younger class can watch any of them, and an older class 
   - Add a frame where the owl thinks before she decides.
   - Write an ending where she keeps the key: what happens then?
 - **The Balloon or the Boat?** (events, and a story with two paths):
-  - Play it in the **Screening room** and click the balloon. Then play it again and click the boat. (The left and right arrow keys choose too.)
+  - Play it in the **Screening room** and click the balloon. Then play it again and click the boat. (The left and right arrow keys choose too. Viewers can choose as soon as they see the balloon and the boat, even before Rabbit has finished talking.)
   - Draw the story as a map: one beginning, two paths and one ending. Which blocks send the viewer down each path?
   - Find the **go to** block at the end of the balloon's scene. Predict what would happen without it, then take it out and see. (The boat's scene would play next, so Rabbit would cross the sea twice.)
   - Add a third way to cross: a new frame on the Storyboard first, then a scene, a click, and a **go to** that leads to the party.
