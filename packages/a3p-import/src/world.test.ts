@@ -513,12 +513,13 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
         z: position.z - x * Math.sin(angle) + z * Math.cos(angle),
       };
     };
-    const shift = { x: 0.5, y: 0.75, z: -0.25 };
+    // Far to one side, so that taking it off in the wrong order from the turn would show.
+    const shift = { x: 5, y: 0.75, z: -2.5 };
     for (const turn of [0, 90]) {
       const plain = objects(turn);
       const moved = objects(turn, () => shift);
       // The model's every point is `shift` further on in its file, and lands where it did.
-      near(drawn(moved[0]!, { x: 1.5, y: 2.75, z: 2.75 }), drawn(plain[0]!, { x: 1, y: 2, z: 3 }));
+      near(drawn(moved[0]!, { x: 6, y: 2.75, z: 0.5 }), drawn(plain[0]!, { x: 1, y: 2, z: 3 }));
       expect(moved[0]!.transform.position.y).toBeCloseTo(1 - 0.75 * 2, 6);
       expect(moved[1]).toEqual(plain[1]);
     }

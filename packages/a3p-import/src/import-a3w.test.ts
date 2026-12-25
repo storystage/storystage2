@@ -159,6 +159,17 @@ describe('importAlicePlayerWorld', () => {
     expect(r.production.manifest.models).toHaveLength(1);
   });
 
+  it('takes off Backstage’s move from its own model only: the file’s stand by Alice’s origin', async () => {
+    const world = playerArchive(await prop('Boulder', { variants: ['BROWN', 'GRAY'] }));
+    const brown = { id: 'Prop/Rocks/Boulder', height: 2, shift: [3, 1, 0] as const };
+    const r = await opened(world, { models: new Map([['Prop/Boulder/BROWN', brown]]) });
+    const { objects } = r.production.scenes[0]!.setup;
+    const place = (id: string) => objects.find((o) => o.id === id)!.transform.position;
+    expect(place('it0')).toMatchObject({ x: -3, y: -1 });
+    expect(cast(r)['it1']).toMatch(/^class\//);
+    expect(Object.values(place('it1')).map(Math.abs)).toEqual([0, 0, 0]);
+  });
+
   it('gives a model ids the class Backstage hasn’t had', async () => {
     const world = playerArchive(await prop('Boulder'));
     const { item } = (await opened(world)).production.manifest.models[0]!;
