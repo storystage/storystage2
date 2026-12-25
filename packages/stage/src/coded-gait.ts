@@ -78,14 +78,19 @@ export function codedGait(
   const leg = (name: string, front: boolean, upper: string, lower: string): CodedLeg[] => {
     const top = at(upper);
     const bend = at(`${name}Knee`);
-    if (!top || !bend || !(top.y - bend.y > 1e-3) || !(top.y - box.min.y > 1e-2)) return [];
+    if (!top || !bend || !(top.y - box.min.y > 1e-2)) return [];
+    // The leg hangs: its knee is below its shoulder or, as an insect's is, above it with the leg
+    // going down from there. One that sprawls flat (a lizard's) would swing into the ground.
+    const below = at(lower);
+    const hangs = !!below && top.y - below.y > Math.max(1e-3, Math.abs(top.z - below.z));
+    if (!(top.y - bend.y > 1e-3) && !hangs) return [];
     return [
       {
         phase: { walk: PHASE.walk[name]!, run: PHASE.run[name]! },
         front,
         upper: upper as JointName,
         knee: `${name}Knee` as JointName,
-        lower: at(lower) ? (lower as JointName) : null,
+        lower: below ? (lower as JointName) : null,
         length: top.y - box.min.y,
       },
     ];
