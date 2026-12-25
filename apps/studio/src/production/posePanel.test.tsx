@@ -3,10 +3,14 @@ import { backstageId, jointName } from '@storystage/story-api';
 import { ThemeRoot } from '@storystage/ui';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { useStudio, type Studio } from '../studio.ts';
 import { ObjectsPanel } from './ObjectsPanel.tsx';
 import { jointTurn, poseJoints, sameTurn } from './pose.ts';
+import { stageFolds } from './folds.ts';
+
+// Both cards beside the stage start rolled up; these tests use what's in them.
+beforeEach(() => stageFolds.set({ objects: false, check: false }));
 
 // The Pose panel in Objects in this scene (07-ux 7.2; WP7.1).
 

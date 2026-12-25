@@ -18,6 +18,13 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* The page's own scroll bar, outside the theme's root. On paper it stays the browser's. */
+@media screen {
+  :root:has(#root > .ss-root[data-theme='dark']) {
+    color-scheme: dark;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ss-root * {
     transition: none !important;

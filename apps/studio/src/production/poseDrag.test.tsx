@@ -16,12 +16,16 @@ import {
 import { ThemeRoot } from '@storystage/ui';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { useStudio, type Studio } from '../studio.ts';
 import { sameTurn } from './pose.ts';
 import { ProductionStage } from './ProductionStage.tsx';
+import { stageFolds } from './folds.ts';
+
+// Both cards beside the stage start rolled up; these tests use what's in them.
+beforeEach(() => stageFolds.set({ objects: false, check: false }));
 
 // The Pose panel's drag (7.16, decision 0073) on S3's FakeStage: Pose on the stage shows the hand
 // and foot handles, a drag is one undo step, Esc puts one back, a tap chooses the hand's or foot's

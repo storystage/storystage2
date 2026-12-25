@@ -2,7 +2,8 @@
  * The current frame's automatic check on the Production stage (spec 08 sections 9.1, 9.5 and
  * 9.6; Direction A screen 08's card): Check this frame and Check this scene, the frame's
  * checklist in plain words, flags first, each item going to its block, sketch or line, and Keep
- * it on a flag. The words come from the film, so they're drawn as plain text only.
+ * it on a flag. Rolled up, it's only its title and Check this frame, which unfolds it. The words
+ * come from the film, so they're drawn as plain text only.
  */
 import { ITEM_ORDER, checkState, scriptWords } from '@storystage/check';
 import type { EditOperation, NodeId } from '@storystage/ast';
@@ -10,7 +11,9 @@ import type { CheckItem, Frame, Production } from '@storystage/production';
 import { Button, Icon, type IconName } from '@storystage/ui';
 import type { CheckRun } from '../check/useCheckRun.ts';
 import { inProgram } from './frameProgress.ts';
+import { FoldButton } from '../folds.tsx';
 import { words } from '../strings.ts';
+import { stageFolds, useStageFold } from './folds.ts';
 
 const OUTCOME_ICON: Record<CheckItem['outcome'], IconName> = {
   flag: 'flag',
@@ -49,6 +52,7 @@ export function FrameCheck({
   onEdit,
   onAsk,
 }: FrameCheckProps) {
+  const [rolled, roll] = useStageFold('check');
   const state = checkState(frame, p);
   const kept = new Set(frame.check?.kept ?? []);
   const items = [...(frame.check?.items ?? [])].sort(
@@ -73,26 +77,40 @@ export function FrameCheck({
           variant="secondary"
           icon="check_circle"
           isDisabled={!idle}
-          onPress={() => void check.run({ kind: 'frame', frame: frame.id })}
+          onPress={() => {
+            // Its results are what the learner asked for, so they show.
+            stageFolds.open('check');
+            void check.run({ kind: 'frame', frame: frame.id });
+          }}
         >
           {words.t('production.check.frame')}
         </Button>
-        <Button
-          variant="quiet"
-          isDisabled={!idle}
-          onPress={() => void check.run({ kind: 'scene', scene: frame.scene })}
-        >
-          {words.t('production.check.scene')}
-        </Button>
+        <FoldButton
+          rolled={rolled}
+          onRoll={roll}
+          rollName={words.t('production.check.rollUp')}
+          unfoldName={words.t('production.check.unfold')}
+        />
+        {!rolled && (
+          <Button
+            variant="quiet"
+            isDisabled={!idle}
+            onPress={() => void check.run({ kind: 'scene', scene: frame.scene })}
+          >
+            {words.t('production.check.scene')}
+          </Button>
+        )}
       </div>
-      <p className="pr-check-summary" role="status">
-        {running
-          ? words.t('production.check.running', { done: running.done, total: running.total })
-          : check.failed
-            ? words.t('production.check.failed')
-            : summary}
-      </p>
-      {items.length > 0 && (
+      {!rolled && (
+        <p className="pr-check-summary" role="status">
+          {running
+            ? words.t('production.check.running', { done: running.done, total: running.total })
+            : check.failed
+              ? words.t('production.check.failed')
+              : summary}
+        </p>
+      )}
+      {!rolled && items.length > 0 && (
         <ul className="pr-check-items" data-stale={state?.stale || undefined}>
           {items.map((item) => {
             const isKept = item.outcome === 'flag' && kept.has(item.id);

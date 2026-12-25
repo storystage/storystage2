@@ -44,6 +44,7 @@ async function openStage(page: Page) {
   await page.goto('/?example');
   await page.getByRole('tab', { name: /Production stage/ }).click();
   await expect(page.getByText(/^In this shot:/)).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Unfold the objects in this scene' }).click();
   await page.getByRole('button', { name: 'Props', exact: true }).click();
 }
 

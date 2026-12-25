@@ -11,12 +11,16 @@ import { classFor } from '@storystage/story-api/editing';
 import { ThemeRoot } from '@storystage/ui';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { useStudio, type Studio } from '../studio.ts';
 import { modelFields } from './characters.ts';
 import { ProductionStage } from './ProductionStage.tsx';
+import { stageFolds } from './folds.ts';
+
+// Both cards beside the stage start rolled up; these tests use what's in them.
+beforeEach(() => stageFolds.set({ objects: false, check: false }));
 
 // Editing the set-up on the scene view (07-ux 7.2) with S3's FakeStage: edit mode while nothing
 // runs, choosing on the stage or in the list, handle drags as undo steps, Look around and Move

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { exampleProduction } from '@storystage/production';
+import { contrastRatio } from '../../../packages/ui/src/contrast.ts';
 import {
   blocklyKey,
   blocksFocusBlock,
@@ -67,6 +68,29 @@ test('the scene’s method opens in the Blocks editor, one tab per method', asyn
   for (const s of main.body) await expect(block(page, s.id)).toBeVisible();
 });
 
+// Learn hides the stage but keeps it, so the editor has no size for a while. Fitting the code to
+// that left its start under the palette.
+test('the code is where it was after a look at Learn', async ({ page }) => {
+  await openCode(page);
+  const first = block(page, main.body[0]!.id);
+  const area = page.locator('.pr-workspace');
+  // Where the block is in the editor, however far down the page the editor is.
+  const place = async () => {
+    const [at, box] = [(await first.boundingBox())!, (await area.boundingBox())!];
+    return [Math.round(at.x - box.x), Math.round(at.y - box.y)];
+  };
+  const before = await place();
+  await page.getByRole('button', { name: 'Learn' }).click();
+  await expect(area).toBeHidden();
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(area).toBeVisible();
+  // Two frames: the size is heard of after the first.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  expect(await place()).toEqual(before);
+});
+
 test('a value changed in a block is one undo step in the studio’s history', async ({ page }) => {
   await openCode(page);
   const say = block(page, main.body[0]!.id);
@@ -90,6 +114,43 @@ test('a value changed in a block is one undo step in the studio’s history', as
   await page.keyboard.press('Control+Shift+z');
   await expect(block(page, main.body[0]!.id)).toContainText('Hello there');
 });
+
+// The browser draws a box's colours where we set none: dark words on dark grey, once it was told the
+// theme was dark (S6's find, 25 Dec 2026).
+for (const theme of ['dark', 'light'] as const)
+  test(`words typed into a block or a tile can be read in the ${theme} theme`, async ({ page }) => {
+    await page.addInitScript(
+      (theme) =>
+        localStorage.setItem('storystage.appearance', JSON.stringify({ theme, textSize: 1 })),
+      theme,
+    );
+    await openCode(page);
+    const contrast = async (box: Locator) => {
+      await expect(box).toBeVisible();
+      const [words, behind] = await box.evaluate((el) => {
+        const { color, backgroundColor } = getComputedStyle(el);
+        // Both solid, or there's nothing here to compare.
+        return [color, backgroundColor].map((c) =>
+          c.match(/^rgb\((\d+), (\d+), (\d+)\)$/)!.slice(1),
+        );
+      });
+      const hex = (rgb: string[]) =>
+        `#${rgb.map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
+      return contrastRatio(hex(words!), hex(behind!));
+    };
+    await block(page, main.body[0]!.id)
+      .locator('.blocklyEditableField:not(.ss-add-detail)')
+      .last()
+      .click();
+    expect(await contrast(page.locator('.blocklyHtmlInput'))).toBeGreaterThan(4.5);
+    await page.keyboard.press('Escape');
+
+    await page.locator('.pr-editor-switch .ss-segment', { hasText: 'Tiles' }).click();
+    await page.getByRole('button', { name: 'Show me Tiles' }).click();
+    await page.locator('.pr-tiles [data-statement]').getByText('Oh no').first().click();
+    await page.getByRole('menuitem', { name: /Other words/ }).click();
+    expect(await contrast(page.locator('.tl-ask-input'))).toBeGreaterThan(4.5);
+  });
 
 test('a block from the palette asks for its words, then is one undo step', async ({ page }) => {
   await openCode(page);
@@ -333,6 +394,7 @@ test('Ctrl+Z changes nothing behind a dialog, and undoes again once it closes', 
 }) => {
   await openCode(page);
   await page.getByRole('button', { name: 'Add a marker here' }).click();
+  // Added, it's chosen, and its card unfolds to show it.
   const marker = page.locator('[role="option"]').filter({ hasText: 'marker1' });
   await expect(marker).toHaveCount(1);
   await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
@@ -767,8 +829,11 @@ test('Check this frame plays the scene on a hidden stage and lists what it found
 }) => {
   await openCode(page);
   const card = page.getByRole('region', { name: /^Automatic check: frame 1\.1/ });
-  await expect(card.getByText(/^Not checked yet/)).toBeVisible();
+  // Rolled up at first (the owner's ask of 25 Dec): Check this frame stays, and unfolds the card.
+  await expect(card.getByRole('button')).toHaveText([/Check this frame/, 'Unfold']);
+  await expect(page.getByRole('listbox', { name: 'Objects in this scene' })).toHaveCount(0);
   await card.getByRole('button', { name: 'Check this frame' }).click();
+  await expect(card.getByRole('button', { name: 'Check this scene' })).toBeVisible();
   await expect(card.getByRole('listitem').first()).toBeVisible({ timeout: 30_000 });
   await expect(card.getByText(/^Not checked yet/)).toHaveCount(0);
   // The strip shows the check's status for frame 1.1.

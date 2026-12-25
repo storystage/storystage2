@@ -1,11 +1,46 @@
-/* Linear or interactive: a row of its own under the Arc at every width, as the guides say (S1). */
-.fk-choice {
+/* Linear or interactive, then the Arc. In a narrow card, or at larger text, each has what it means
+   under it; otherwise both controls share a row (see below). */
+.fk-choice,
+.sb-arc-choice {
   display: flex;
-  flex: 1 0 100%;
+  flex: 1 1 340px;
   min-width: 0;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 4px 12px;
+}
+.fk-choice > .sb-arc-parts,
+.sb-arc-choice > .sb-arc-parts {
+  flex: 1 0 100%;
+}
+/* Both controls on one row, the card's full width (the owner's ask of 25 Dec), then what each means,
+   which leaves room for Roll up at the bottom right. */
+@container (min-width: 38em) {
+  .sb-header > .sb-arc {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    column-gap: 20px;
+    row-gap: 4px;
+    align-items: center;
+  }
+  .sb-header > .sb-arc ~ .sb-fold {
+    grid-row: 4;
+  }
+  .sb-arc > .fk-choice,
+  .sb-arc > .sb-arc-choice {
+    display: contents;
+  }
+  .sb-arc > * > .sb-arc-parts {
+    order: 1;
+    box-sizing: border-box;
+    padding-inline-end: calc(120px * var(--ss-text-size, 1));
+  }
+  .fk-choice .ss-segmented {
+    flex: none;
+  }
+  .sb-arc-choice > .sb-arc-picker {
+    flex: 0 1 270px;
+  }
 }
 .fk-choice > .fk-label {
   width: auto;

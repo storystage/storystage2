@@ -14,7 +14,9 @@ import type { EditableStage } from '@storystage/stage';
 import type { LightLook, SceneObjectSetup, Transform } from '@storystage/story-api';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { ListBox, ListBoxItem, type Key } from 'react-aria-components';
+import { FoldButton } from '../folds.tsx';
 import { words } from '../strings.ts';
+import { useStageFold } from './folds.ts';
 import type { Studio } from '../studio.ts';
 import type { NodeId } from '@storystage/ast';
 import { removeObject, withObject, type SceneRefusal } from '@storystage/production';
@@ -121,6 +123,7 @@ export function ObjectsPanel({
   /** A model's name in Backstage, for the list: "Emperor penguin". */
   modelName: (object: SceneObjectSetup) => string | null;
 }) {
+  const [rolled, roll] = useStageFold('objects');
   const p = studio.production;
   const setup = p.scenes.find((s) => s.id === scene)?.setup;
   const entries: Entry[] = [
@@ -247,11 +250,28 @@ export function ObjectsPanel({
     onChoose(null);
   };
 
-  return (
-    <section className="pr-objects" aria-labelledby="pr-objects-title">
+  const head = (
+    <div className="pr-card-head">
       <h2 id="pr-objects-title" className="pr-objects-title">
         {words.t('production.objects.title')}
       </h2>
+      <FoldButton
+        rolled={rolled}
+        onRoll={roll}
+        rollName={words.t('production.objects.rollUp')}
+        unfoldName={words.t('production.objects.unfold')}
+      />
+    </div>
+  );
+  if (rolled)
+    return (
+      <section className="pr-objects" aria-labelledby="pr-objects-title">
+        {head}
+      </section>
+    );
+  return (
+    <section className="pr-objects" aria-labelledby="pr-objects-title">
+      {head}
       {entries.length === 0 ? (
         <p className="pr-objects-note">{words.t('production.objects.none')}</p>
       ) : (

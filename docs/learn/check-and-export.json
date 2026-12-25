@@ -19,7 +19,7 @@
     },
     {
       "id": "compare",
-      "say": "Look at Compare with storyboard, beside the film. Is each frame like your sketch? Press Check my step when you've looked.",
+      "say": "Look at Compare with storyboard, beside the film. Use the arrows to see each frame. Is it like your sketch? Press Check my step when you've looked.",
       "check": "the Screening room is open",
       "where": "Compare with storyboard, beside the film",
       "notYet": "Open the Screening room to compare."

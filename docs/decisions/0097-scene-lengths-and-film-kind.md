@@ -24,7 +24,7 @@ S2 and S4 suggested a longest wait. The owner turned that down: "Scene lengths a
 
 ### Linear or interactive
 
-7. **A choice beside the Arc:** a linear film, to watch, or an interactive one, which waits for its viewer. (Built on 25 Dec 2026 under the Arc, as **Kind of production**, the owner's words.)
+7. **A choice beside the Arc:** a linear film, to watch, or an interactive one, which waits for its viewer. (Built as **Kind of production**, the owner's words. The owner, 25 Dec 2026: it comes before the Arc, on the same row, and choosing Interactive sets the Arc to Free at first.)
 8. **New films start linear.** Where the interactive blocks would be, the menu says that they're for interactive films, with a button to switch.
 9. **Interactive blocks already made are kept,** but an event does nothing in a linear film, and a question gives an empty answer: no, empty text or 0. They work again if the film is switched back.
 10. **Switching to linear warns the learner** if a scene can be reached only by a click, and names it.

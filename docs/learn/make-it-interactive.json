@@ -12,9 +12,9 @@
     },
     {
       "id": "interactive",
-      "say": "Find Kind of production, under the Arc. Choose Interactive. Now your film can wait for its viewer.",
+      "say": "Find Kind of production, next to the Arc. Choose Interactive. Now your film can wait for its viewer.",
       "check": "the film is interactive",
-      "where": "Interactive, under the Arc (if the card is rolled up, Unfold)",
+      "where": "Interactive, next to the Arc (if the card is rolled up, Unfold)",
       "notYet": "Choose Interactive, next to Kind of production."
     },
     {

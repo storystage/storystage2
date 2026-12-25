@@ -341,6 +341,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   let loading = false;
   let settling: ReturnType<typeof setTimeout> | null = null;
   let stopListening: (() => void) | null = null;
+  /** Watches the size of the space the editor has. */
+  let sized: ResizeObserver | null = null;
   const highlights = new Map<HighlightKind, readonly HighlightMark[]>();
   let target: Expression = THE_SCENE;
   let tab: PaletteTab = 'actions';
@@ -1129,6 +1131,17 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
         else if (node !== null) void act(node, action);
       });
       ws.addChangeListener(onChange);
+      // Blockly measures its space again only when the window changes, and says so only if it has
+      // scrolled too. A panel beside it can take some, and a note's lines follow the space.
+      if (typeof ResizeObserver !== 'undefined') {
+        sized = new ResizeObserver(() => {
+          // Hidden (Learn is open), it has no size: Blockly would lose the code's place.
+          if (!ws || !element.clientWidth || !element.clientHeight) return;
+          Blockly.svgResize(ws);
+          refitNotes();
+        });
+        sized.observe(element);
+      }
       stopListening = host.subscribe((change) => {
         // The editor's own steps are drawn already (a palette drop redraws itself when done).
         if (change.source !== 'blocks') rebuild();
@@ -1147,6 +1160,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       showNote(null);
       question = null;
       stopListening?.();
+      sized?.disconnect();
+      sized = null;
       if (ws) menuActions.delete(ws);
       hintTurn++;
       hintDrawn = null;

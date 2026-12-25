@@ -1,18 +1,18 @@
 /**
- * Linear or interactive, under the Arc (10.12; decision 0097). Switching to linear first names any
- * scene that may then never play, as a linear film doesn't wait for a click or a key.
+ * Linear or interactive, before the Arc (10.12; decision 0097). Switching to linear first names any
+ * scene that may then never play, as a linear film doesn't wait for a click or a key. Switching to
+ * interactive sets the Arc to Free, for the learner to change if they like (the owner, 25 Dec).
  */
 import {
   hasInteractiveBlocks,
   isInteractive,
-  withFilmKind,
   type FilmKind,
   type Production,
 } from '@storystage/production';
 import { Button, Dialog, Segmented } from '@storystage/ui';
 import { useState } from 'react';
 import { words } from '../strings.ts';
-import { viewerChoosesScene, viewerOnlyScenes } from './filmKind.ts';
+import { filmOfKind, viewerChoosesScene, viewerOnlyScenes } from './filmKind.ts';
 import './filmKind.css';
 
 export interface FilmKindChoiceProps {
@@ -27,10 +27,14 @@ export function FilmKindChoice({ production: p, onChange }: FilmKindChoiceProps)
   const [cutOff, setCutOff] = useState<readonly string[] | null>(null);
   // Said once, after a switch that leaves blocks doing nothing.
   const [kept, setKept] = useState(false);
+  // Said once, after a switch that changed the Arc.
+  const [freed, setFreed] = useState(false);
   const change = (to: FilmKind) => {
     setCutOff(null);
     setKept(to === 'linear' && hasInteractiveBlocks(p.program));
-    onChange(words.t(`step.filmKind.${to}`), withFilmKind(p, to));
+    const next = filmOfKind(p, to);
+    setFreed(next.storyboard.arc !== p.storyboard.arc);
+    onChange(words.t(`step.filmKind.${to}`), next);
   };
   const choose = (to: FilmKind) => {
     if (to === kind) return;
@@ -65,6 +69,9 @@ export function FilmKindChoice({ production: p, onChange }: FilmKindChoiceProps)
         {words.t(kept && kind === 'linear' ? 'filmKind.kept' : `filmKind.${kind}.what`)}
         {kept && kind === 'linear' && viewerChoosesScene(p)
           ? ` ${words.t('filmKind.choices')}`
+          : null}
+        {freed && kind === 'interactive' && p.storyboard.arc.template === 'free'
+          ? ` ${words.t('filmKind.arcFree')}`
           : null}
       </span>
       <Dialog
