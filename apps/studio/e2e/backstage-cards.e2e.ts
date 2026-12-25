@@ -191,3 +191,43 @@ test('a card further down is put on the stage by keys alone', async ({ page }) =
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: /^Undo/ })).toHaveText(/^Undo: Add zebra/);
 });
+
+test('moving from card to card without a keyboard, as VoiceOver does, meets each in turn', async ({
+  page,
+}) => {
+  const list = await openProps(page);
+  // Each card is brought into view, and the one after it on the page is the next: a swipe at a time.
+  const met = await list.evaluate(async (l) => {
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    const rows = () => [...l.querySelectorAll<HTMLElement>('[role=row]')];
+    const met: number[] = [];
+    let row = rows()[0];
+    while (row && met.length < 60) {
+      met.push(Number(row.getAttribute('aria-rowindex')));
+      const top = l.scrollTop;
+      row.scrollIntoView({ block: 'nearest' });
+      // The list puts its cards back in order on the page 0.3 s after a scroll ends.
+      await wait(l.scrollTop === top ? 20 : 400);
+      const now = rows();
+      row = now[now.indexOf(row) + 1];
+    }
+    return met;
+  });
+  expect(met).toEqual(Array.from({ length: 60 }, (_, i) => i + 1));
+});
+
+test('a line before the list says how many there are, and how to find one', async ({ page }) => {
+  const list = await openProps(page);
+  const line = page.locator('.pr-backstage-count');
+  const all = '300 models. To find one, use Search Backstage.';
+  await expect(line).toHaveText(all);
+  await expect(list).toHaveAccessibleDescription(all);
+  const search = page.getByRole('searchbox', { name: 'Search Backstage' });
+  await search.fill('crate');
+  await expect(line).toHaveText('300 models match. Type more to find fewer.');
+  await search.fill('blue');
+  await expect(line).toHaveText('3 models match.');
+  await search.fill('zebra');
+  await expect(list.getByRole('row')).toHaveCount(1);
+  await expect(line).toHaveCount(0);
+});

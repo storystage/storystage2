@@ -7,7 +7,7 @@
  */
 import type { BackstageItem, Section } from '@storystage/backstage';
 import { Button, Icon, type IconName } from '@storystage/ui';
-import { memo, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import { memo, useDeferredValue, useId, useMemo, useState, type ReactNode } from 'react';
 import {
   GridLayout,
   GridList,
@@ -46,6 +46,8 @@ const matches = (item: BackstageItem, search: string) => {
  * seconds on a slow computer. A card is at least this big; each row is as tall as its tallest card.
  */
 const CARDS = { minItemSize: new Size(150, 210), minSpace: new Size(6, 6) };
+/** About as many as are drawn at once. With more, a search says it can be narrowed. */
+const DRAWN_AT_ONCE = 6;
 
 export interface BackstageRailProps {
   readonly catalogue: readonly BackstageItem[];
@@ -80,6 +82,9 @@ export function BackstageRail({
     () => catalogue.filter((i) => (looked.trim() ? matches(i, looked) : i.section === open)),
     [catalogue, looked, open],
   );
+  const countId = useId();
+  const count = shown.length;
+  const found = count > DRAWN_AT_ONCE ? 'foundMany' : 'found';
   return (
     <div className="pr-rail-area">
       <nav className="pr-rail" aria-label={words.t('production.backstage')}>
@@ -122,15 +127,25 @@ export function BackstageRail({
                 : words.t('production.backstage.none')}
             </p>
           ) : (
-            <Cards
-              label={words.t(`production.backstage.${open}`)}
-              items={shown}
-              thumbnail={thumbnail}
-              onUse={onUse}
-              canAdd={canAdd}
-              addLabel={addLabel}
-              draggable={draggable}
-            />
+            <>
+              {/* Only some cards are on the page at a time, so someone reading or swiping through
+                  them with a screen reader is told first how many there are (D, 7.8). */}
+              {count > 1 && (
+                <p id={countId} className="pr-backstage-count ss-visually-hidden">
+                  {words.t(`production.backstage.${looked.trim() ? found : 'count'}`, { count })}
+                </p>
+              )}
+              <Cards
+                describedBy={count > 1 ? countId : undefined}
+                label={words.t(`production.backstage.${open}`)}
+                items={shown}
+                thumbnail={thumbnail}
+                onUse={onUse}
+                canAdd={canAdd}
+                addLabel={addLabel}
+                draggable={draggable}
+              />
+            </>
           )}
           {footer}
         </section>
@@ -142,6 +157,7 @@ export function BackstageRail({
 /** The cards themselves, drawn again only when what they show or do changes. */
 const Cards = memo(function Cards({
   label,
+  describedBy,
   items,
   thumbnail,
   onUse,
@@ -150,6 +166,7 @@ const Cards = memo(function Cards({
   draggable,
 }: Pick<BackstageRailProps, 'thumbnail' | 'onUse' | 'canAdd'> & {
   label: string;
+  describedBy: string | undefined;
   items: readonly BackstageItem[];
   addLabel: BackstageRailProps['addLabel'];
   draggable: boolean;
@@ -168,6 +185,7 @@ const Cards = memo(function Cards({
       <GridList
         className="pr-backstage-items"
         aria-label={label}
+        aria-describedby={describedBy}
         items={items}
         // Rows are drawn again when what they do changes: a cached row would add to the
         // film as it was, losing what was added since.
