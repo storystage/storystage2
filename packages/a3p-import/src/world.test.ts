@@ -2,7 +2,7 @@ import { backstageId, type BackstageId, type Quat, type Vec3 } from '@storystage
 import { describe, expect, it } from 'vitest';
 import type { AliceNode, AliceValue } from './decode.ts';
 import { STAND_IN_SIZE_MAX } from '@storystage/production';
-import { brandThing } from './sims.ts';
+import { simsThing } from './sims.ts';
 import { clampSize, importSetUp, STAND_IN_SIZE_MIN, turnPosition, turnRotation } from './world.ts';
 
 // Spec 19, sections 3 and 4, on small decoded worlds built in Alice's shapes.
@@ -180,7 +180,7 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
   });
 
   it('puts Backstage’s water bottle in place of the cola bottle, as tall, and says so', () => {
-    const water = brandThing('Prop/ColaBottle')!.models[0]!;
+    const water = simsThing('Prop/ColaBottle', 'DEFAULT')!.models[0]!;
     const type = userType('Thing', javaType('SProp'));
     const it_ = field('it', type, create(type, resource('prop', 'ColaBottle')));
     const w = importSetUp(

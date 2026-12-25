@@ -20,7 +20,7 @@ import {
   type BroughtModel,
 } from './import.ts';
 import { readA3w, readA3wParts, type A3wFile, type A3wModel } from './read-a3w.ts';
-import { isSims2Model, isSwappedModel, simsThing } from './sims.ts';
+import { isSwappedModel, simsThing } from './sims.ts';
 import { importSetUp } from './world.ts';
 
 export interface A3wImportOptions extends ImportOptions {
@@ -134,7 +134,7 @@ export async function importAlicePlayerWorld(
   /** One of The Sims 2's that the table hasn't got, as from a newer Alice. */
   const unknownSims = (key: string, variant: string) =>
     !simsThing(key, variant) &&
-    file.models.some((m) => m.name === key.split('/')[1] && isSims2Model(m, variant));
+    file.models.some((m) => m.name === key.split('/')[1] && isSwappedModel(m, variant));
   // By its place in the list, as S4's import tidies a model's name (S4's review of #1270).
   const order = [...asked.keys()];
   const own = <T>(of: ReadonlyMap<string, T>, key: string, variant: string): T | undefined => {

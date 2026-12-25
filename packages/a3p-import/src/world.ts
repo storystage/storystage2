@@ -23,7 +23,7 @@ import {
 import { listProp, nodeProp, textProp, type AliceNode, type AliceValue } from './decode.ts';
 import { STAND_IN_SIZE_MAX } from '@storystage/production';
 import { words, type ImportGap } from './gaps.ts';
-import { brandThing, simsPerson, simsThing, type SimsMatch } from './sims.ts';
+import { simsPerson, simsThing, type SimsMatch } from './sims.ts';
 
 export interface WorldOptions {
   /** Backstage's id for an Alice gallery key (`Prop/MangoTree`) and variant, or null. */
@@ -371,7 +371,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       known || why
         ? null
         : resource
-          ? (simsThing(resource.key, variant) ?? brandThing(resource.key))
+          ? simsThing(resource.key, variant)
           : simsPerson(firstArgument(initializer));
     const found = known ?? (sims && swapFor(sims));
     const label = sims?.what ?? words(resource?.name ?? shape ?? name);

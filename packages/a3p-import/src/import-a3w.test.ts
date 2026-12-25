@@ -2,7 +2,7 @@ import type { ImportTools } from '@storystage/backstage-import';
 import { aliceModel, aliceModelEntries } from '@storystage/backstage-import/testing';
 import { openProduction, saveProduction } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
-import { brandThing } from './sims.ts';
+import { simsThing } from './sims.ts';
 import { importAlicePlayerWorld, type A3wImportOptions } from './import-a3w.ts';
 import { readA3wParts } from './read-a3w.ts';
 import { addAliceSounds } from './sounds.ts';
@@ -200,7 +200,7 @@ describe('importAlicePlayerWorld', () => {
   it('swaps the cola bottle, which copies a brand, and keeps none of it in the film', async () => {
     const world = playerArchive(await prop('ColaBottle', { creator: 'Laura Paoletti' }));
     const water = {
-      id: brandThing('Prop/ColaBottle')!.models[0]!,
+      id: simsThing('Prop/ColaBottle', 'DEFAULT')!.models[0]!,
       height: 0.2,
       name: 'Water bottle',
     };
