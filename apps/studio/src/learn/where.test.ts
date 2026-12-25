@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { castUses, sceneOne, type LearnView } from './checks.ts';
 import { FILMS } from './films.ts';
 import { NO_SCREEN } from './signals.ts';
-import { dropFor, findWhere, nameOf, textOf, WHERE } from './where.ts';
+import { dropFor, findWhere, foldedOver, nameOf, textOf, WHERE } from './where.ts';
 
 // Show me where's finders (decision 0077; Direction A 13b): each step's control, found on the
 // screen by its visible name, its palette entry or its place in the film's code.
@@ -82,7 +82,7 @@ describe('Show me where', () => {
     expect(found('same-code-tiles', 'turn-tile')).toBeNull();
   });
 
-  it('finds the say in the film’s code, and the gap its words go in, not the palette’s', () => {
+  it('finds the say in the film’s code, not the palette’s', () => {
     const scene = sceneOne(example)!;
     const say = castUses(example, scene, 'say')[0]!.call.id;
     page(`
@@ -90,7 +90,6 @@ describe('Show me where', () => {
       <div class="blocklyBlockCanvas"><g id="block" data-id="${say}">
         <g id="gap" class="blocklyTextInputField"></g></g></div>`);
     expect(found('same-code-tiles', 'find')?.id).toBe('block');
-    expect(found('make-them-speak', 'words')?.id).toBe('gap');
   });
 
   it('finds Check the whole film under Automatic check, and Export film in its window', () => {
@@ -100,8 +99,27 @@ describe('Show me where', () => {
       <button id="open">Export film</button>
       <div role="dialog"><button id="save">Export film</button></div>`);
     expect(found('check-and-export', 'look')?.id).toBe('run');
-    expect(found('check-and-export', 'export')?.id).toBe('open');
     expect(found('check-and-export', 'save')?.id).toBe('save');
+  });
+
+  it('finds Export film above the film until its window is open', () => {
+    page('<button id="open">Export film</button>');
+    expect(found('check-and-export', 'save')?.id).toBe('open');
+  });
+
+  it('finds the Shot menu as the frame panel draws it, its label a span', () => {
+    page(`<div class="sb-shot" id="shot"><span id="l">Shot</span>
+      <button aria-labelledby="v l"><span id="v">Medium</span></button></div>`);
+    expect(found('first-frame', 'shot')?.id).toBe('shot');
+  });
+
+  it('finds Unfold for the film details a rolled-up card hides, and only for those', () => {
+    page('<button id="unfold" aria-label="Unfold your film’s details">Unfold</button>');
+    expect(foldedOver('first-frame', 'logline')?.id).toBe('unfold');
+    expect(foldedOver('first-frame', 'synopsis')?.id).toBe('unfold');
+    expect(foldedOver('first-frame', 'title')).toBeNull();
+    page('<button aria-label="Roll up your film’s details">Roll up</button>');
+    expect(foldedOver('first-frame', 'logline')).toBeNull();
   });
 
   it('finds Choose a folder… where the browser saves into a folder', () => {
@@ -136,7 +154,7 @@ describe('Show me where', () => {
       words: 'Drop the turn tile here',
     });
     // A step that drops nothing, and a say that isn't there yet.
-    expect(dropFor('make-them-speak', 'words', view())).toBeNull();
+    expect(dropFor('make-them-speak', 'rehearse', view())).toBeNull();
     expect(dropFor('first-frame', 'title', view())).toBeNull();
     const noCode: LearnView = view({
       production: {

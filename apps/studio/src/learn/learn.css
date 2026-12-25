@@ -148,8 +148,9 @@
   color: var(--ss-amber);
   font-weight: 700;
 }
+/* Empty, it takes no room (this is the card's gap), but stays where a screen reader hears it fill. */
 .ln-card-said:empty {
-  display: none;
+  margin-top: -10px;
 }
 .ln-card-actions {
   display: flex;

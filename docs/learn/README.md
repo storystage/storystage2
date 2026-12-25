@@ -23,6 +23,7 @@ Each film also has an `intro`, and a `done` line for when its last step is check
 ## How they're written
 
 - **For ages 6–8:** one or two short sentences a step, with one action in each.
+- **A step that opens a menu or a window over the card** says everything the learner needs first, in up to four short sentences, because they can't read the card while it's open.
 - **Names on screen:** each control is named as the screen shows it (the strings in `apps/studio/src/strings/en-GB.json` and `packages/ui/src/strings/en-GB.json`, as of 29 Nov 2026).
 - **Words learners don't see:** none of the studio's banned words (AST, node, field, token, schema, API, edit and edits).
 - **No Prompter needed,** and every film works in the browser version.

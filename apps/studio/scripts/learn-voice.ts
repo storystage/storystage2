@@ -75,7 +75,8 @@ function learnTexts(): string[] {
   const strings = JSON.parse(
     readFileSync(join(STUDIO, 'src/strings/en-GB.json'), 'utf8'),
   ) as Record<string, string>;
-  texts.push(strings['learn.finished']!, strings['learn.notShown']!);
+  for (const key of ['learn.finished', 'learn.notShown', 'learn.rolledUp'])
+    texts.push(strings[key]!);
   return texts;
 }
 

@@ -165,11 +165,12 @@ export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>
         castFields(p, scene).has(shown.field)
       );
     }),
-    'say-block': inScene1((p, s) => castUses(p, s, 'say').length > 0),
-    words: inScene1((p, s) => castUses(p, s, 'say').some((u) => hasWords(u.call.args['text']))),
+    // Its words too: a dropped block is kept only once its menu is answered.
+    'say-block': inScene1((p, s) =>
+      castUses(p, s, 'say').some((u) => hasWords(u.call.args['text'])),
+    ),
     rehearse: rehearsed,
-    'speak-line': inScene1((p, s) => castUses(p, s, 'speakLine', { after: 'say' }).length > 0),
-    line: inScene1((p, s) =>
+    'speak-line': inScene1((p, s) =>
       castUses(p, s, 'speakLine', { after: 'say' }).some(
         (u) => hasWords(u.call.args['text']) || u.call.details['line'] !== undefined,
       ),
@@ -183,6 +184,16 @@ export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>
     ),
     switch: now(editorIs('tiles')),
     find: inScene1((p, s) => castUses(p, s, 'say').length > 0, editorIs('tiles')),
+    // The character with the say, whose turn the next step asks for.
+    'blocks-for': now(({ production: p, screen }) => {
+      const scene = sceneOne(p);
+      const shown = screen.blocksFor;
+      return (
+        scene !== null &&
+        shown?.scene === scene &&
+        castUses(p, scene, 'say').some((u) => u.field === shown.field)
+      );
+    }),
     'turn-tile': inScene1((p, s) => castUses(p, s, 'turn', { before: 'say' }).length > 0),
     rehearse: rehearsed,
     'back-to-blocks': inScene1(
@@ -203,7 +214,6 @@ export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>
         return state !== null && !state.stale && state.flags === 0;
       });
     }),
-    export: now((v) => v.exportOpen),
     save: now((v) => v.exported === 'done'),
   },
 };

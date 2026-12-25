@@ -25,11 +25,18 @@
       "notYet": "Your code needs a say. Do guided film 2 first, then come back."
     },
     {
+      "id": "blocks-for",
+      "say": "Choose your character next to Blocks for, to see its tiles.",
+      "check": "the palette shows the tiles for a member of scene 1's cast who has a say in scene 1's code",
+      "where": "Blocks for, above the tiles",
+      "notYet": "Choose your character's name next to Blocks for."
+    },
+    {
       "id": "turn-tile",
-      "say": "Drag a turn tile above the say tile. Make it turn left 0.25. That's a quarter turn.",
+      "say": "Drag a turn tile above the say tile. Choose left, then 0.25. That's a quarter turn.",
       "check": "scene 1's code has a turn for that character before the say",
       "where": "the turn tile, under orientation",
-      "notYet": "Drag a turn tile from the left, and drop it above the say tile."
+      "notYet": "Drag a turn tile from the left, and drop it above the say tile. Choose left, then 0.25."
     },
     {
       "id": "rehearse",
@@ -43,7 +50,7 @@
       "say": "Switch back to Blocks. Your turn is there too.",
       "check": "the Code editor shows Blocks, and the turn is still in scene 1's code",
       "where": "Blocks, above the code",
-      "notYet": "Press Blocks, above the code."
+      "notYet": "Press Blocks, above the code. If a window opens, press Show me Blocks."
     }
   ],
   "done": "Blocks and Tiles show the same code. Use whichever you like."
