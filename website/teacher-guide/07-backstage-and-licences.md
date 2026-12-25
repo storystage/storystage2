@@ -19,9 +19,13 @@ Search covers all four. The storyboard's sketches mirror Backstage one to one, s
 
 ## Where the models come from
 
-Every model has a **licence** and a **credit line**, and every film's credits name the makers of the models it uses. The models include everyday people of all ages, animals that walk, fly, swim or slither, a commissioned cast of characters from public-domain stories (myths, legends, fairy tales, Shakespeare), free models from open libraries, scans of real objects from museums, NASA's spacesuits, spacecraft and planets, for history and science, and models from Alice 3. Backstage has no weapons.
+Every model has a **licence** and a **credit line**, and every film's credits name the makers of the models it uses. The models include everyday people of all ages, animals that walk, fly, swim or slither, a commissioned cast of characters from public-domain stories (myths, legends, fairy tales, Shakespeare), free models from open libraries, scans of real objects from museums, NASA's spacesuits, spacecraft and planets, for history and science, and models from Alice 3.
 
 **The models from Alice 3** are by the Alice Project at Carnegie Mellon University ([alice.org](https://www.alice.org)), and are used with permission. StoryStage isn't part of the Alice Project, or endorsed by it. Learners can use these models in any film they make in StoryStage, and the film's credits name Alice 3 and Carnegie Mellon automatically. The models aren't under an open licence, so please don't take one out of StoryStage to use on its own somewhere else.
+
+**A few weapons came with them:** a bow, an arrow, a bunch of arrows, a quiver, a spear and Thor's hammer. They're there so that older Alice worlds open as their makers left them. One other character, the Good Knight, wears a sword and a shield. There are no guns. Learners can find all of these by searching, so if you'd rather your class didn't use them, say so before they start.
+
+**Some models come from living religions and cultures,** such as the shrine, the prayer flags, the hogan (a Navajo home), and figures from Hindu, Buddhist, Chinese and Brazilian stories. Before using one, find out with your class what it means to the people it belongs to, and tell a story that respects them. Don't use it as a joke or just as decoration, and don't expect a child who shares that faith or culture to explain it for everyone. If a model seems wrong or disrespectful, please tell us at **feedback@storystage.org**.
 
 **Why some characters aren't there:** characters still in copyright (Paddington, Narnia, Roald Dahl's characters, Thomas the Tank Engine), and some whose pictures or names are still protected (Winnie-the-Pooh's drawings, Peter Rabbit), aren't in Backstage. Learners can make their own versions of a story with other characters, or use a stand-in. **[Open: the final list follows the owner's rights decisions on each character (WP17.8).]**
 
