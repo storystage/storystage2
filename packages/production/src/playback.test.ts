@@ -137,10 +137,22 @@ describe('waitsForViewer', () => {
     for (const event of VIEWER_EVENTS) {
       const q = withListener(event);
       const clicks = ['clickOnScreen', 'clickOnObject'].includes(event);
-      expect(viewerActs(q.program, q, s1), event).toEqual({ clicks, keys: !clicks });
-      expect(viewerActs(q.program, q, s2)).toEqual({ clicks: false, keys: false });
+      expect(viewerActs(q.program, q, s1), event).toEqual({
+        clicks,
+        keys: !clicks,
+        clickFirst: false,
+      });
+      expect(viewerActs(q.program, q, s2)).toEqual({
+        clicks: false,
+        keys: false,
+        clickFirst: false,
+      });
       const linear = withFilmKind(q, 'linear');
-      expect(viewerActs(linear.program, linear, s1)).toEqual({ clicks: false, keys: false });
+      expect(viewerActs(linear.program, linear, s1)).toEqual({
+        clicks: false,
+        keys: false,
+        clickFirst: false,
+      });
     }
   });
 

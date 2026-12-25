@@ -107,17 +107,34 @@ export function waitsForViewer(program: Program, p: Production, scene: SceneId):
 
 /**
  * What a scene that waits on the viewer listens for: clicks (on the screen or an object), keys, or
- * both, so the studio can say which. Neither in a scene that doesn't wait.
+ * both, so the studio can say which. Neither in a scene that doesn't wait. `clickFirst`: its code
+ * looks for Space, Enter or another key that reaches the picture only once it's been clicked.
  */
 export function viewerActs(
   program: Program,
   p: Production,
   scene: SceneId,
-): { readonly clicks: boolean; readonly keys: boolean } {
-  if (!isInteractive(p)) return { clicks: false, keys: false };
+): { readonly clicks: boolean; readonly keys: boolean; readonly clickFirst: boolean } {
+  if (!isInteractive(p)) return { clicks: false, keys: false, clickFirst: false };
   const method = p.scenes.find((s) => s.id === scene)?.method;
   const type = program.types.find((t) => t.methods.some((m) => m.id === method));
   const events = (type?.listeners ?? []).map((l) => l.event).filter(isViewerEvent);
   const click = (event: string) => event.startsWith('clickOn');
-  return { clicks: events.some(click), keys: events.some((e) => !click(e)) };
+  return {
+    clicks: events.some(click),
+    keys: events.some((e) => !click(e)),
+    clickFirst: events.includes('keyPress') && namesOtherKey(type),
+  };
+}
+
+/** The keys the studio passes to the picture without a click on it (`useViewerKeys`). */
+const PASSED_KEYS = /^(?:[a-z]|digit[0-9]|left|right|up|down)$/;
+
+/** Whether a scene's code names any other key: `keyPress` hears every key, and its blocks ask which. */
+function namesOtherKey(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(namesOtherKey);
+  if (!value || typeof value !== 'object') return false;
+  const node = value as Record<string, unknown>;
+  if (node.kind === 'enum' && node.type === 'Key') return !PASSED_KEYS.test(String(node.value));
+  return Object.values(node).some(namesOtherKey);
 }

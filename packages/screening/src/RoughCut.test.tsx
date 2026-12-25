@@ -135,10 +135,15 @@ describe('RoughCut', () => {
   it('says the scene is waiting for the viewer, only while it is', () => {
     setup();
     expect(screen.queryByText(/waiting for the viewer/)).toBeNull();
-    for (const [events, note] of [
-      [['clickOnObject'], 'Click or tap something in the picture.'],
-      [['numberKeyPress'], 'Press a key.'],
-      [['clickOnScreen', 'keyPress'], 'Click or tap something in the picture. Or press a key.'],
+    // Space and Enter press Pause unless the picture has been clicked, so those say to (D).
+    const both = 'Click or tap something in the picture';
+    for (const [events, key, note] of [
+      [['clickOnObject'], null, `${both}.`],
+      [['numberKeyPress'], null, 'Press a key.'],
+      [['keyPress'], 'g', 'Press a key.'],
+      [['clickOnScreen', 'keyPress'], null, `${both}, or press a key.`],
+      [['keyPress'], 'space', 'Click the picture first, then press a key.'],
+      [['clickOnScreen', 'keyPress'], 'enter', `${both}. To use a key, click the picture first.`],
     ] as const) {
       cleanup();
       const p = exampleProduction();
@@ -150,7 +155,28 @@ describe('RoughCut', () => {
         args: {},
         details: {},
         params: [],
-        body: [],
+        // "if key is Space, …", as a key block's code asks which key it was.
+        body:
+          key !== null && event === 'keyPress'
+            ? [
+                {
+                  id: nodeId(`waitif${i}`),
+                  kind: 'if' as const,
+                  branches: [
+                    {
+                      condition: {
+                        id: nodeId(`waitkey${i}`),
+                        kind: 'enum' as const,
+                        type: 'Key',
+                        value: key,
+                      },
+                      body: [],
+                    },
+                  ],
+                  otherwise: null,
+                } as never,
+              ]
+            : [],
       }));
       const types = p.program.types.map((t) =>
         t.methods.some((m) => m.id === second) ? { ...t, listeners } : t,

@@ -306,9 +306,10 @@ export function RoughCut(props: RoughCutProps) {
 
 /** The note for a scene that's waiting, by what it listens for (D's words, 25 Dec 2026). */
 function waitingFor(p: Production, scene: SceneId) {
-  const { clicks, keys } = viewerActs(p.program, p, scene);
-  if (clicks && keys) return 'roughCut.waiting.both';
-  return keys ? 'roughCut.waiting.keys' : 'roughCut.waiting.clicks';
+  const { clicks, keys, clickFirst } = viewerActs(p.program, p, scene);
+  if (!keys) return 'roughCut.waiting.clicks';
+  if (clicks) return clickFirst ? 'roughCut.waiting.bothClickFirst' : 'roughCut.waiting.both';
+  return clickFirst ? 'roughCut.waiting.keysClickFirst' : 'roughCut.waiting.keys';
 }
 
 /** "red fox", "fox and penguin", "fox, owl and penguin". */
