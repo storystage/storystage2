@@ -198,6 +198,14 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
       const n = added(run).filter((o) => o.class === check.class).length;
       return result(n >= Number(check.min ?? 1), `${n} new ${String(check.class)}`);
     }
+    case 'has_model': {
+      // A new object whose model matches; with none, no new object's does (decision 0096: Alice
+      // 3's own models only when the film has one, the learner asks, or nothing listed fits).
+      const pattern = new RegExp(String(check.match));
+      const models = added(run).map((o) => (typeof o.model === 'string' ? o.model : ''));
+      const n = models.filter((m) => pattern.test(m)).length;
+      return result(check.none ? n === 0 : n >= 1, models.join(', ') || 'nothing new');
+    }
     case 'object_count': {
       const n = objectsOf(after, scene).length;
       const ok =
@@ -253,11 +261,13 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
       return result(n >= Number(check.min ?? 1), `${n} found`);
     }
     case 'joint_call': {
-      // A block on one of the object's joints (spec 04, section 6.11): getJoint on it, then the block.
+      // A block on one of the object's joints (spec 04, section 6.11): getJoint on it, then the
+      // block, which may be a list, any of which will do.
+      const wanted: unknown[] = [check.procedure].flat();
       const n = calls(allStatements(after, scene)).filter((c) => {
         const t = c.target;
         return (
-          callee(c) === check.procedure &&
+          wanted.includes(callee(c)) &&
           t.kind === 'functionCall' &&
           t.callee.kind === 'story' &&
           t.callee.name === 'getJoint' &&
