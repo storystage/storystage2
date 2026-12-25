@@ -96,7 +96,7 @@ Apple's ratings are now 4+, 9+, 13+, 16+ and 18+. Answer:
 | **Capabilities:** Unrestricted Web Access | **No.** Links open in Safari, outside the app |
 | **Capabilities:** User-Generated Content | **No.** Films stay on the device; nothing is shared through the app |
 | **Capabilities:** Messaging and Chat; Social Media; Advertising | **No** |
-| **Violence:** Guns or Other Weapons | **Infrequent.** Backstage has six still models from Alice 3: a bow, an arrow, a bunch of arrows, a quiver, a spear and Thor's hammer (decision 0102). Apple counts showing a weapon, not only using one, so "None" would be untrue |
+| **Violence:** Guns or Other Weapons | **Infrequent.** Seven of Backstage's models are weapons or wear one (decision 0102). Six are from Alice 3: a bow, an arrow, a bunch of arrows, a quiver, a spear and Thor's hammer. The seventh is the Good Knight, who wears a sword and a shield. Apple counts showing a weapon, not only using one, so "None" would be untrue |
 | **Violence:** the other three (cartoon or fantasy; realistic; graphic) | **None.** Nothing in StoryStage's own films or models shows anyone being hurt |
 | **Mature themes:** Horror/Fear Themes | **Infrequent.** Backstage has cartoon ghosts, skeletons, a skull and a witch, and some story villains. It's a cautious answer, and doesn't change the rating once the weapons are declared |
 | **The other mature themes; medical or wellness; sexuality or nudity; gambling, contests** | **None** |
@@ -107,9 +107,9 @@ The expected rating is **9+**, not the 4+ this page gave before 0102. Apple's ta
 
 **What 9+ means for schools and families:** StoryStage is for learners aged 6 to 13. An iPad whose content limits are set for under-9s may hide the app or block it, so an adult has to allow it. Say so on the Download and IT requirements pages when the iPad app is out.
 
-**Decided (0102):** the owner chose on 25 Dec 2026 to keep the six models in, rated 9+.
+**Decided (0102):** the owner chose on 25 Dec 2026 to keep Alice's six models in, rated 9+, and the same day to keep the Good Knight as he is.
 
-**[Open: the Good Knight (`osa/Biped/good-knight`), in Backstage already, wears a sword and a shield. S4 has asked the owner about taking them off. If they stay, add the sword to the lists of weapons here and in section 4. The answer stays Infrequent either way.]** The pirate ship has empty gun ports and no cannons (S4, 25 Dec 2026).
+**Checked (S4, 25 Dec 2026):** no other character in Backstage carries a weapon, and the pirate ship has empty gun ports and no cannons. The Viking longship's shields, and the Stone Age hand axe and axehead, are history models, not weapons to use. If the form's words would count them, the answer is still Infrequent.
 
 ### App Privacy (the privacy "nutrition label")
 
@@ -211,8 +211,8 @@ On Android it runs on **10-inch tablets or larger, and Chromebooks** that can ru
 ### Content rating (IARC questionnaire)
 
 - **Category:** Education, or "Reference, news or educational".
-- **Answer for the build being sent.** If the form was answered for a build without the six weapon models (decision 0102), answer it again before a build that has them. Google can reject or remove an app whose answers don't match it.
-- **Weapons:** if the form asks whether the app shows weapons, answer **Yes**: six still models among about 1,600 (a bow, an arrow, a bunch of arrows, a quiver, a spear and Thor's hammer). They do nothing by themselves, and nothing in StoryStage's own films uses them.
+- **Answer for the build being sent.** If the form was answered for a build without the six weapons from Alice 3 (decision 0102), answer it again before a build that has them. The Good Knight is in every build already. Google can reject or remove an app whose answers don't match it.
+- **Weapons:** if the form asks whether the app shows weapons, answer **Yes**: seven models among about 1,600. Six are objects (a bow, an arrow, a bunch of arrows, a quiver, a spear and Thor's hammer), and one is a knight who wears a sword and a shield. They do nothing by themselves, and nothing in StoryStage's own films uses them.
 - **Violence:** none in StoryStage's own films or models. If a question asks what users can make, say that learners make their own films, which stay on the device.
 - **Fear:** if it's asked about, say that there are cartoon ghosts, skeletons and a witch, and nothing meant to frighten.
 - **Sexuality, language, controlled substances, gambling:** none.

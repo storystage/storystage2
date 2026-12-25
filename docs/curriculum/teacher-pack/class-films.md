@@ -7,7 +7,7 @@ The ready-made films for the teacher pack (16.9, decision 0077). D specifies eac
 - **Words:** every caption, line and reply below is final wording. Keep the curly apostrophes the builder adds (`typeset`).
 - **Staging:** as the starters (`tools/starters/README.md`): turn 180 to face the camera, the cast at a size a 6-year-old can read on a projector. A film has camera blocks only where its code below says so (the pigs' scene 1, the Gate); elsewhere it is seen from the scene's own camera, as a learner's film would be.
 - **Secs** are each frame's planned length, measured with the voices speaking: Check against the storyboard flags a frame that runs over 1.5 × its planned length + 1 second. A scene's last frame runs to the scene's end, and a game scene's last frame runs on while it waits for a key.
-- **Models:** Backstage ids from the 5 Dec build. Where a model doesn't suit (its rig, its size, a weapon in its hand), S4 picks another from the same section and says which. **No weapons in these films** (decision of 21 Nov). That still holds, though Backstage now has six from Alice 3 (0102).
+- **Models:** Backstage ids from the 5 Dec build. Where a model doesn't suit (its rig, its size, a weapon in its hand), S4 picks another from the same section and says which. **No weapons in these films** (decision of 21 Nov). That still holds, though Backstage has six from Alice 3, and a knight who wears a sword (0102).
 
 | File | Use case | What it's for |
 |---|---|---|
