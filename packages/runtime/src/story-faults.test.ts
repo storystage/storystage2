@@ -113,6 +113,20 @@ describe("the Story API's library (WP4.3) in the runtime", () => {
     expect(run([move(question)]).fault).toMatchObject({ code: 'not_built', node: question.id });
   });
 
+  it('says the same of a statement, and of a move an arrow key starts', () => {
+    const block = move({ id: id(), kind: 'number', value: 1 });
+    expect(run([block], {}).fault).toMatchObject({ code: 'not_built', node: block.id });
+
+    let fault: RuntimeFault | null = null;
+    const scheduler = new Scheduler({ onFault: (f) => (fault = f) });
+    const options = { scheduler, library: {}, emit: () => undefined, disabled: [], seed: 1 };
+    const interpreter = new Interpreter(program([]), options);
+    const self = interpreter.objectNamed(nodeId('scenet'), 'cat');
+    scheduler.spawn(interpreter.runStory('move', CAT, self, {}, {}));
+    scheduler.runUntil(0);
+    expect(fault).toMatchObject({ code: 'not_built', node: CAT });
+  });
+
   it('does the same when a block refuses after it has waited', () => {
     const late: StoryLibrary = {
       *move() {
