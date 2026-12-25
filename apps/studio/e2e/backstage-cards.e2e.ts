@@ -11,7 +11,7 @@ const NAMES = Array.from({ length: 300 }, (_, i) =>
       ? 'A very long name for one crate, on three lines'
       : `Crate ${i + 1}`,
 );
-const items = NAMES.map((displayName, i) => ({
+const props = NAMES.map((displayName, i) => ({
   id: `storystage/Prop/crate-${i + 1}`,
   section: 'props',
   class: 'Prop',
@@ -28,6 +28,17 @@ const items = NAMES.map((displayName, i) => ({
   origin: 'shipped',
   sketches: [],
 }));
+
+const items = [
+  ...props,
+  ...['Beach', 'Space'].map((displayName) => ({
+    ...props[1]!,
+    id: `storystage/Prop/${displayName.toLowerCase()}`,
+    section: 'backdrops',
+    displayName,
+    description: 'a sky',
+  })),
+];
 
 async function openProps(page: Page, size = { width: 1366, height: 768 }) {
   await page.route(
@@ -230,4 +241,6 @@ test('a line before the list says how many there are, and how to find one', asyn
   await search.fill('zebra');
   await expect(list.getByRole('row')).toHaveCount(1);
   await expect(line).toHaveCount(0);
+  await page.getByRole('button', { name: 'Backdrops', exact: true }).click();
+  await expect(line).toHaveText('2 backdrops. To find one, use Search Backstage.');
 });

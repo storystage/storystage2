@@ -84,7 +84,13 @@ export function BackstageRail({
   );
   const countId = useId();
   const count = shown.length;
-  const found = count > DRAWN_AT_ONCE ? 'foundMany' : 'found';
+  const line = looked.trim()
+    ? count > DRAWN_AT_ONCE
+      ? 'foundMany'
+      : 'found'
+    : open === 'backdrops'
+      ? 'countBackdrops'
+      : 'count';
   return (
     <div className="pr-rail-area">
       <nav className="pr-rail" aria-label={words.t('production.backstage')}>
@@ -132,7 +138,7 @@ export function BackstageRail({
                   them with a screen reader is told first how many there are (D, 7.8). */}
               {count > 1 && (
                 <p id={countId} className="pr-backstage-count ss-visually-hidden">
-                  {words.t(`production.backstage.${looked.trim() ? found : 'count'}`, { count })}
+                  {words.t(`production.backstage.${line}`, { count })}
                 </p>
               )}
               <Cards

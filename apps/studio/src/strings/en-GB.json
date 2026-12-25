@@ -1103,6 +1103,7 @@
   "production.backstage.empty": "Backstage’s models aren’t on this device yet.",
   "production.backstage.none": "Nothing here matches.",
   "production.backstage.count": "{count} models. To find one, use Search Backstage.",
+  "production.backstage.countBackdrops": "{count} backdrops. To find one, use Search Backstage.",
   "production.backstage.found": "{count} models match.",
   "production.backstage.foundMany": "{count} models match. Type more to find fewer.",
   "production.backstage.add": "Add",
