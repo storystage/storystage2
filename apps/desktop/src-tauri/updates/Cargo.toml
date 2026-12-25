@@ -1,0 +1,26 @@
+[package]
+name = "storystage-updates"
+version = "0.1.0"
+description = "An update's file: fetched to disk, and read from there, never held whole in memory"
+license = "Apache-2.0"
+edition = "2021"
+rust-version = "1.80"
+publish = false
+
+# No Tauri here, so the download is tested against a local server on any runner.
+[dependencies]
+futures-util = "0.3"
+# 0.9.11 fixed RUSTSEC-2026-0186.
+memmap2 = "0.9.11"
+# The same TLS as the updater: `ring`, with the system's certificates.
+reqwest = { version = "0.13", default-features = false, features = [
+  "http2",
+  "rustls-no-provider",
+  "stream",
+  "system-proxy",
+] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+tokio = { version = "1", features = ["time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }

@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { indexProgram, type Expression, type ListenerDecl } from '@storystage/ast';
-import { ProductionSession, exampleProduction, sceneId } from '@storystage/production';
+import {
+  ProductionSession,
+  exampleProduction as exampleFilm,
+  sceneId,
+  withFilmKind,
+  type Production,
+} from '@storystage/production';
 import { findEvent } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { stepKeys, type PlanStep } from './plans.ts';
 import { PrompterRunner } from './runner.ts';
 import type { Json, JsonObject } from './transport.ts';
+
+// These tests build clicks and keys, so their film is interactive, as an older film opens
+// (decision 0097). A new film is linear: the linear tests are in runner.test.ts.
+const exampleProduction = (): Production => withFilmKind(exampleFilm(), 'interactive');
 
 // Spec 02 section 6a, the Prompter's part (spec 04, section 6.10): a key event's when step says
 // which keys it's for, and the plan check, the build and Plan only hold it to them.

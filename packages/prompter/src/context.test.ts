@@ -1,5 +1,5 @@
 import { indexProgram, type NodeId } from '@storystage/ast';
-import { exampleProduction, sceneId, type Production } from '@storystage/production';
+import { exampleProduction, sceneId, withFilmKind, type Production } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
 import {
   PROGRAM_TOKEN_BUDGET,
@@ -48,6 +48,10 @@ describe('<production_data> (section 2.6)', () => {
   it('holds the scene, its set-up as data, and the program', () => {
     const data = productionData(exampleProduction(), { scene: s1 });
     expect(data.scene).toBe('s1');
+    // Linear or interactive (decision 0097): a new film is linear.
+    expect(data.filmKind).toBe('linear');
+    const interactive = withFilmKind(exampleProduction(), 'interactive');
+    expect(productionData(interactive, { scene: s1 }).filmKind).toBe('interactive');
     expect(data.scenes).toEqual([
       { id: 's1', method: 'scene1m' },
       { id: 's2', method: 'scene2m' },

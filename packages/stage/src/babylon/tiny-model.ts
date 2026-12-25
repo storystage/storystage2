@@ -351,17 +351,16 @@ export function tinyHumanUrl({
   arms = 'T',
   eyes = false,
   byTable = false,
-  clips = [],
   rooted,
+  clips = [],
 }: {
   facing?: 'front' | 'back';
   twisted?: boolean;
   arms?: 'T' | 'A';
   eyes?: boolean;
   byTable?: boolean;
-  /** Clips of its own, as the Chimpanzee has (S4, 25 Dec). */
-  clips?: readonly TinyClip[];
   rooted?: 'joint' | 'plain';
+  clips?: readonly TinyClip[];
 } = {}): string {
   const flip = facing === 'back' ? -1 : 1;
   // Resting in an A-pose, as MakeHuman's people do: each arm hangs 45 degrees from the shoulder.
@@ -421,16 +420,16 @@ export function tinyHumanUrl({
               },
             },
           };
-    return tinySkeletonUrl(nodes, { extensions, clips });
+    return tinySkeletonUrl(nodes, { extensions });
   }
   // Facing -Z is what a VRM 0.x avatar does, so it says it is one.
   const joints = bones
     .map((b) => b.name)
     .filter((name) => name !== 'spine' && (name !== 'root' || rooted === 'joint'));
   return tinySkeletonUrl(bones, {
-    clips,
     ...(facing === 'back' ? { extensions: { VRM: { specVersion: '0.0' } } } : {}),
     ...(rooted ? { joints: ['spine', ...joints] } : {}),
+    clips,
   });
 }
 

@@ -4,7 +4,14 @@
  * render: the program's and each set-up's share of `basis` are hashed once and cached.
  */
 import type { Program } from '@storystage/ast';
-import type { CheckItem, Frame, FrameId, Production, Scene } from '@storystage/production';
+import {
+  playedProgram,
+  type CheckItem,
+  type Frame,
+  type FrameId,
+  type Production,
+  type Scene,
+} from '@storystage/production';
 
 /** A short, stable hash of text (53 bits, as hex). Not for security: only to see a change. */
 function hash(text: string): string {
@@ -38,7 +45,7 @@ const setupHash = (s: Scene) => {
 const frameWithoutCheck = ({ check: _, ...rest }: Frame) => rest;
 
 /**
- * The frame's `basis`: the program, the scene's set-up, the frame and the frames beside it, the
+ * The frame's `basis`: the program as the film plays it, the scene's set-up, the frame and the frames beside it, the
  * script lines pinned to it, and the other script lines its result's items name (a speak line's).
  * A result whose `basis` differs is stale. `items` are the result's: the saved ones by default.
  */
@@ -58,7 +65,7 @@ export function basisFor(
   const others = production.script.filter((l) => named.has(l.id) && l.pinnedFrame !== frame.id);
   return hash(
     [
-      programHash(production.program),
+      programHash(playedProgram(production)),
       scene ? setupHash(scene) : '',
       JSON.stringify(near),
       JSON.stringify(lines),

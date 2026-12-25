@@ -121,6 +121,8 @@ The report is a list the studio shows after an import, grouped by kind (models, 
 
 `manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8). The production's title is the file's name without `.a3p`; it has one scene, named after the world's scene type, with no storyboard frames.
 
+`manifest.filmKind` (`03-production-format.md` section 1.8; decision 0097, point 11) goes by the world's own blocks: interactive if it has an event for a click or a key, or a question to the viewer, and linear otherwise. All of Alice's 34 starters are linear.
+
 ## Needs from other sessions
 
 - **`StandIn.size`** (agreed with S4, 9 Nov 2026): a stand-in has no size of its own, so Alice's `setSize` has nowhere to go for a model not in Backstage. `StandIn` gains `size?: Vec3`, in metres, for its box (the contract, in `@storystage/story-api`). Then S4's production format 1.2.0 accepts it, and S3's stage draws and sizes the box from it. Both are in (#287, #288), so the import fills it in, each side clamped to at least 1 cm (Alice gives flat terrain a height of 0) and at most `STAND_IN_SIZE_MAX`.

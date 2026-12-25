@@ -63,7 +63,10 @@ export interface ModelFile {
   readonly url: string;
   /** Its joints, from its Backstage entry. */
   readonly joints: BackstageItem['joints'];
-  /** How it moves, if not as the stage would choose: `hop`s, as S4's frog does (manifest 2.4.0). */
+  /**
+   * How it moves, if not as the stage would choose: `hop`s, as S4's frog does (manifest 2.4.0), or
+   * a humanoid with its `own` walk, a clip called `walk` in its file (S4's chimpanzee).
+   */
   readonly gait?: BackstageItem['gait'];
   /** Whether it lights itself and has a soft glow round it (manifest 2.5.0, `glow.ts`). */
   readonly glows?: true;
@@ -263,6 +266,8 @@ export class ModelLibrary {
     );
     // A humanoid walks with the shared clips (WP4.6); anything else with its own, if it has them.
     const human = Body.of(jointPlaces);
+    const ownWalk = human && file.gait === 'own' ? view.humanClip('walk', 'ownWalk') : null;
+    const ownRun = ownWalk ? view.humanClip('run', 'ownRun') : null;
     const gaits = human ? undefined : gaitsOf(view, cls, clips, joints);
     // Spread and folded wings, from its own clips (the owner's choice, 3 Dec).
     // A dragon's too, to fly with (the owner's choice, 25 Dec).
@@ -279,6 +284,7 @@ export class ModelLibrary {
         jointTurns: view.restTurns,
         clips,
         ...(gaits ? { gaits } : {}),
+        ...(ownWalk ? { ownWalk: { walk: ownWalk, run: ownRun } } : {}),
         ...(wings ? { wings } : {}),
         ...(file.gait === 'hop' ? { hop: true } : {}),
         ...(hang !== undefined ? { armHang: hang } : {}),
