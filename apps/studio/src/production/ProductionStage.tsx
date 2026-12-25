@@ -82,6 +82,15 @@ const SceneView = lazy(() => import('./SceneView.tsx'));
 // The Sound view loads when it's first chosen (07-ux 7.7).
 const SoundView = lazy(() => import('../sound/SoundView.tsx'));
 
+/** Backstage's themes for its people, by age. */
+const PEOPLE_THEMES: ReadonlySet<string> = new Set([
+  'children',
+  'teenagers',
+  'adults',
+  'older people',
+  'people',
+]);
+
 /** What's under the scene view: the Code editor, or the Sound view over it (07-ux 7.7). */
 export type CodeView = 'code' | 'sound';
 
@@ -820,6 +829,11 @@ export function ProductionStage({
                   }
                   lightOf={(o) =>
                     typeof o.model === 'string' ? (models.item(o.model)?.light ?? null) : null
+                  }
+                  takesPaint={(o) => typeof o.model !== 'string' || !models.item(o.model)?.glows}
+                  isPerson={(o) =>
+                    typeof o.model === 'string' &&
+                    (models.item(o.model)?.themes.some((t) => PEOPLE_THEMES.has(t)) ?? false)
                   }
                   {...(onReveal ? { onReveal } : {})}
                   modelName={(o) =>

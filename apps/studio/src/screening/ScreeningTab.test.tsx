@@ -9,7 +9,14 @@ import {
   type ProductionFiles,
 } from '@storystage/production';
 import type { ImportWorker } from '@storystage/backstage-import/worker-client';
-import type { EncoderBackend, FilmExport, FilmVoices, Frame, VoicedLine } from '@storystage/export';
+import type {
+  EncoderBackend,
+  FilmExport,
+  FilmVoices,
+  Frame,
+  FramePart,
+  VoicedLine,
+} from '@storystage/export';
 import { nodeId, type Statement } from '@storystage/ast';
 import {
   inMemoryPorts,
@@ -22,7 +29,7 @@ import {
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY } from '@storystage/story-api';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -95,6 +102,9 @@ function harness(
     sounds?: ScreeningTabProps['sounds'];
     soundOut?: StudioSoundOut;
     decodeSound?: ScreeningTabProps['decodeSound'];
+    exportOptions?: ScreeningTabProps['exportOptions'];
+    /** The shipped Backstage's sound shelf. */
+    shelf?: ScreeningTabProps['models']['shelf'];
     /** Whether the tab starts open; the App is there either way. */
     shown?: boolean;
   } = {},
@@ -130,12 +140,13 @@ function harness(
       (listener) => slot.subscribe(listener),
       () => slot.get()?.state ?? null,
     );
-    const models = useModelSource(
+    const opened = useModelSource(
       host,
       studio.production,
       over.files ?? NO_FILES,
       over.importWorker ? { startWorker: over.importWorker } : {},
     );
+    const models = over.shelf ? { ...opened, shelf: over.shelf } : opened;
     if (!shown) return null;
     return (
       <ScreeningTab
@@ -153,7 +164,7 @@ function harness(
         {...(over.sounds ? { sounds: over.sounds } : {})}
         {...(over.soundOut ? { soundOut: over.soundOut } : {})}
         {...(over.decodeSound ? { decodeSound: over.decodeSound } : {})}
-        exportOptions={FAKE_ENCODING}
+        exportOptions={over.exportOptions ?? FAKE_ENCODING}
       />
     );
   }
@@ -192,7 +203,8 @@ describe('ScreeningTab', () => {
 
   it('says it is getting the film ready, then shows the rough cut', async () => {
     harness();
-    expect(screen.getByRole('status').textContent).toBe('Getting the film ready…');
+    const said = screen.getAllByRole('status').map((s) => s.textContent);
+    expect(said.filter((s) => s !== '')).toEqual(['Getting the film ready…']);
     expect(await screen.findByRole('button', { name: 'Play' })).toBeTruthy();
     expect(screen.getByRole('slider', { name: 'Where the film is' })).toBeTruthy();
     expect(screen.getAllByText('1. Ice shelf, morning').length).toBeGreaterThan(0);
@@ -525,7 +537,8 @@ describe('ScreeningTab', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Export film' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Export film' }));
     await waitFor(() => expect(saved).toHaveLength(1), { timeout: 15_000 });
-    expect(prepared.map((l) => l.text)).toEqual(['Wait for me!']);
+    // The Credits section and the film each ask; the studio's cache makes a line once.
+    expect([...new Set(prepared.map((l) => l.text))]).toEqual(['Wait for me!']);
     expect(saved[0]!.sound).toEqual({ voiced: 1, silent: 0, unencoded: false, unplayed: 0 });
   }, 30_000);
 
@@ -669,12 +682,319 @@ describe('ScreeningTab', () => {
     expect(made).toBe(0);
     await userEvent.click(screen.getByRole('button', { name: 'Play' }));
     await waitFor(() => expect(ctx.sources).toHaveLength(1));
-    expect(prepared.map((l) => l.text)).toEqual(['Wait for me!']);
+    // The Credits section and the film each ask; the studio's cache makes a line once.
+    expect([...new Set(prepared.map((l) => l.text))]).toEqual(['Wait for me!']);
     const [said] = ctx.sources;
     // From the line's start, as the film starts with it.
     expect(said!.started!.offset).toBeCloseTo(0, 1);
     await userEvent.click(await screen.findByRole('button', { name: 'Pause' }));
     expect(said!.stopsAt).toBeCloseTo(0.01, 5);
+  });
+
+  const DOOR = {
+    id: 'kenney/Effect/door-creak',
+    length: 0.5,
+    licence: 'CC0-1.0',
+    credit: 'Door creak by Kenney (CC0)',
+  } as unknown as ScreeningTabProps['models']['shelf'][number];
+  /** A film with everything the credits can hold, whose first scene waits for a click. */
+  function everything(): Production {
+    const clip = {
+      id: 'sn1',
+      file: 'sn1.wav',
+      label: 'Waves',
+      length: 4,
+      bytes: 4,
+      trim: { start: 0, end: 4 },
+      licence: 'CC-BY-4.0' as const,
+      credit: 'Waves by Jo Bell (CC BY 4.0)',
+    };
+    const base = withSound(exampleProduction(), clip);
+    // Its music starts after the last block of the scene that waits, so only the export's own
+    // measuring run, which waits 5 seconds there, reaches it.
+    const p = withSceneMusic(base, base.scenes[0]!.id, [
+      {
+        sound: 'sn1',
+        start: 0,
+        from: 0,
+        to: 4,
+        fadeIn: 0,
+        fadeOut: 0,
+        loop: false,
+        volume: 1,
+        carriesOn: false,
+      },
+    ]);
+    const [type1, ...types] = p.program.types;
+    const [method, ...methods] = type1!.methods;
+    const speak: Statement = {
+      id: nodeId('credsbb'),
+      kind: 'call',
+      target: {
+        id: nodeId('credsbr'),
+        kind: 'fieldRef',
+        target: { id: nodeId('credsbs'), kind: 'this' },
+        field: nodeId('scene1p'),
+      },
+      callee: { kind: 'story', name: 'speakLine' },
+      args: { text: { id: nodeId('credsbx'), kind: 'text', value: 'Wait for me!' } },
+      details: { duration: { id: nodeId('credsbd'), kind: 'number', value: 2 } },
+    };
+    const click = {
+      id: nodeId('credsbl'),
+      kind: 'listener' as const,
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    // A shelf sound on a timer, first after the last block. A timer shorter than the export's 5
+    // seconds would keep the scene going to the film's limit, so this one is 6.
+    const creak: Statement = {
+      id: nodeId('credscb'),
+      kind: 'call',
+      target: { id: nodeId('credscs'), kind: 'this' },
+      callee: { kind: 'story', name: 'playAudio' },
+      args: { audioSource: { id: nodeId('credscx'), kind: 'text', value: DOOR.id } },
+      details: {},
+    };
+    const timer = {
+      ...click,
+      id: nodeId('credsbt'),
+      event: 'timer',
+      args: { seconds: { id: nodeId('credsbn'), kind: 'number' as const, value: 6 } },
+      body: [creak],
+    };
+    const gran = {
+      id: 'class/Biped/gran',
+      class: 'Biped',
+      displayName: 'Gran',
+      section: 'cast',
+      origin: 'imported',
+      licence: 'CC-BY-4.0',
+      credit: 'Gran by Lee Moss (CC BY 4.0)',
+    };
+    return {
+      ...p,
+      scenes: p.scenes.map((s, i) =>
+        i > 0
+          ? s
+          : {
+              ...s,
+              setup: {
+                ...s.setup,
+                objects: s.setup.objects.map((o, n) =>
+                  n > 0 ? o : { ...o, model: gran.id as typeof o.model },
+                ),
+              },
+            },
+      ),
+      manifest: {
+        ...p.manifest,
+        models: [
+          { folder: 'gran', item: gran } as unknown as Production['manifest']['models'][number],
+        ],
+        audio: [{ file: 'a.webm', scene: null, label: 'Rain on the window' }],
+        ownCredits: {
+          above: [{ heading: 'Written by', names: ['Ana', 'Sam'] }],
+          below: [{ heading: 'Thanks to', names: ['Mr Khan'] }],
+        },
+      },
+      program: {
+        ...p.program,
+        types: [
+          {
+            ...type1!,
+            listeners: [click, timer],
+            methods: [{ ...method!, body: [speak] }, ...methods],
+          },
+          ...types,
+        ],
+      },
+    };
+  }
+  const SPOKEN: FilmVoices = {
+    sampleRate: 24_000,
+    prepare: async () => undefined,
+    sound: (l) => new Float32Array(Math.round(l.seconds * 24_000)).fill(0.5),
+  };
+
+  it.each([
+    ['with voices', SPOKEN, 1],
+    ['with the voices not downloaded', { ...SPOKEN, sound: () => undefined }, 1],
+    // Music at 3 s, in a scene whose last block ends at 2 s.
+    ['with music only the export reaches', SPOKEN, 3],
+  ] as const)(
+    'lists in Credits exactly what the exported film rolls, %s (WP11.8)',
+    async (_name, voices, start) => {
+      const film = everything();
+      const production: Production = {
+        ...film,
+        scenes: film.scenes.map((s) =>
+          s.music ? { ...s, music: s.music.map((c) => ({ ...c, start })) } : s,
+        ),
+      };
+      const parts: FramePart[] = [];
+      const saved: FilmExport[] = [];
+      harness({
+        production,
+        voices,
+        shelf: [DOOR],
+        importWorker: checkingWorker({ checked: ['gran'], refused: [] }),
+        saveFilm: async (f) => void saved.push(f),
+        exportOptions: {
+          ...FAKE_ENCODING,
+          compositor: (size) => {
+            const inner = FAKE_ENCODING.compositor(size);
+            return {
+              frame: (part) => {
+                parts.push(part);
+                return inner.frame();
+              },
+            };
+          },
+        },
+      });
+      const must = await screen.findByRole('region', { name: 'StoryStage’s credits' });
+      await waitFor(() => expect(within(must).queryAllByRole('term').length).toBeGreaterThan(0), {
+        timeout: 10_000,
+      });
+      const listed = [...must.querySelectorAll('dl > div')].map((block) => [
+        block.querySelector('dt')!.textContent,
+        [...block.querySelectorAll('dd')].map((d) => d.firstChild!.textContent),
+      ]);
+      await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Export film' }));
+      await waitFor(() => expect(saved).toHaveLength(1), { timeout: 20_000 });
+      const roll = parts.find((p) => p.kind === 'credits')!;
+      const rolled = (roll.kind === 'credits' ? roll.blocks : []).map((b) => [
+        b.heading,
+        b.lines.map((l) => (l.imported ? `${l.text} · Imported` : l.text)),
+      ]);
+      expect(rolled[0]).toEqual(['Written by', ['Ana', 'Sam']]);
+      expect(rolled.at(-2)).toEqual(['Thanks to', ['Mr Khan']]);
+      expect(rolled.at(-1)).toEqual([null, ['Made with StoryStage 2']]);
+      expect(listed).toEqual(rolled.slice(1, -2));
+      const headings = listed.map(([heading]) => heading);
+      expect(headings).toEqual(
+        ['Cast', 'Music', 'Sound effects', 'Sound', 'Voices'].filter(
+          (h) => h !== 'Voices' || voices === SPOKEN,
+        ),
+      );
+      expect(listed[0]![1]).toContain('Gran by Lee Moss (CC BY 4.0) · Imported');
+      expect(listed[2]![1]).toEqual(['Door creak by Kenney (CC0)']);
+    },
+    40_000,
+  );
+
+  it('measures a film that waits again only while nothing else runs it (S1, WP11.8)', async () => {
+    let hiddenMade = 0;
+    let letThrough = () => {};
+    const held = new Promise<void>((resolve) => (letThrough = resolve));
+    const again: FakeStage[] = [];
+    harness({
+      production: everything(),
+      voices: SPOKEN,
+      shelf: [DOOR],
+      importWorker: checkingWorker({ checked: ['gran'], refused: [] }),
+      stage: async (_canvas, { hidden }) => {
+        const stage = new FakeStage();
+        // The first hidden stage measures the rough cut; the next would measure for the credits.
+        if (hidden && ++hiddenMade > 1) {
+          if (hiddenMade === 2) await held;
+          again.push(stage);
+        }
+        return stage as Stage;
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    letThrough();
+    await waitFor(() => expect(again[0]?.calls.some((c) => c.method === 'dispose')).toBe(true));
+    expect(hiddenMade).toBe(2);
+    expect(screen.getByText('Finding out what your film uses…')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(await screen.findByText('Door creak by Kenney (CC0)')).toBeTruthy();
+    expect(hiddenMade).toBe(3);
+  }, 20_000);
+
+  it('undoes and redoes here, with its keys and its buttons (WP11.8)', async () => {
+    const { studio } = harness();
+    await screen.findByRole('button', { name: 'Play' });
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveProperty('disabled', true);
+    const add = screen.getByRole('button', { name: 'Add a heading above StoryStage’s credits' });
+    await userEvent.click(add);
+    await userEvent.keyboard('Puppets by');
+    await userEvent.tab();
+    await userEvent.keyboard('Ana{Enter}Sam');
+    const above = () => studio().production.manifest.ownCredits?.above;
+    // Removed by mistake: Ctrl+Z brings the heading back with its names, and says so.
+    await userEvent.click(screen.getByRole('button', { name: /^Remove/ }));
+    expect(above()).toEqual([]);
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(above()).toEqual([{ heading: 'Puppets by', names: ['Ana', 'Sam'] }]);
+    expect(screen.getByText(/^Undone:/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /^Redo/ }));
+    expect(above()).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: /^Undo/ }));
+    expect(above()).toEqual([{ heading: 'Puppets by', names: ['Ana', 'Sam'] }]);
+    // In a field, Ctrl+Z is the field's own.
+    await userEvent.click(screen.getByRole('textbox', { name: 'Heading' }));
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(above()).toEqual([{ heading: 'Puppets by', names: ['Ana', 'Sam'] }]);
+  });
+
+  it('keeps the learner’s credits in the film, a step for each change, and undoes them (WP11.8)', async () => {
+    const { studio } = harness();
+    await screen.findByRole('button', { name: 'Play' });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add a heading above StoryStage’s credits' }),
+    );
+    await userEvent.keyboard('Written by');
+    await userEvent.tab();
+    await userEvent.keyboard('Ana{Enter}Sam');
+    await userEvent.tab();
+    expect(studio().production.manifest.ownCredits).toEqual({
+      above: [{ heading: 'Written by', names: ['Ana', 'Sam'] }],
+      below: [],
+    });
+    expect(studio().undoLabel).toBe('Write names in the credits');
+    act(() => studio().undo());
+    expect(studio().production.manifest.ownCredits?.above).toEqual([
+      { heading: 'Written by', names: [] },
+    ]);
+    // Typing credits never plays the film again to measure it.
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+  });
+
+  it('says once that a name was cut short, not at each key (D)', async () => {
+    harness();
+    await screen.findByRole('button', { name: 'Play' });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add a heading above StoryStage’s credits' }),
+    );
+    const names = screen.getByRole('textbox', { name: 'Names, one on each line' });
+    await userEvent.click(names);
+    await userEvent.keyboard('a'.repeat(40));
+    const cut = 'A name can have 40 letters and spaces at most, so a longer one was cut short.';
+    expect(screen.queryByText(cut)).toBeNull();
+    // Every change to the words on the page that a screen reader could read out.
+    let said = 0;
+    const watch = new MutationObserver((changes) => {
+      if (changes.some((c) => c.target.textContent?.includes('cut short'))) said++;
+    });
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    await userEvent.keyboard('bcde');
+    watch.disconnect();
+    expect(said).toBe(1);
+    // In one place, a status beside the box, and not in the box's own description as well.
+    expect(screen.getByText(cut).getAttribute('role')).toBe('status');
+    const described = document.getElementById(names.getAttribute('aria-describedby')!)!;
+    expect(described.textContent).not.toContain('cut short');
+    expect(names).toHaveProperty('value', 'a'.repeat(40));
+    await userEvent.keyboard('{Backspace}');
+    expect(screen.queryByText(cut)).toBeNull();
   });
 
   it("says so in plain words when this device can't make a stage", async () => {

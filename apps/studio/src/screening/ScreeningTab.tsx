@@ -19,8 +19,10 @@ import type { HostInterface } from '@storystage/host';
 import {
   CheckPanel,
   Compare,
+  CreditsPanel,
   ExportDialog,
   ExportJob,
+  NO_CREDITS,
   RetakeNotes,
   RoughCut,
   ScreeningPlayer,
@@ -51,9 +53,11 @@ import { makeStage, hiddenCanvas, type ShownStage, type StageMaker } from '../st
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { decodeForExport } from './decodeSound.ts';
 import type { ExportSlot } from './exportSlot.ts';
+import { HistoryButtons, useHistory } from '../history.tsx';
 import { screenSignals } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
+import { useFilmCredits } from './useFilmCredits.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
@@ -412,9 +416,24 @@ export function ScreeningTab(props: ScreeningTabProps) {
   // Check the whole film (WP11c, spec 08 section 9.1), on the studio's one check run: a hidden
   // stage for the run, results saved with `annotate` (no undo step), and Keep as an undo step.
   const readOnly = studio.readOnly !== null;
+  // Undo and Redo (07-ux 6.8), for the credits and the retake notes changed here.
+  const [undone, setUndone] = useState('');
+  const history = useHistory(studio, setUndone, active);
   const check = useCheckRun({ studio, models, makeStage: make, startWorker });
   const checking = check.running && { done: check.running.done, total: check.running.total };
   const checkFailed = check.failed;
+  // Credits (11.8): the learners' own, kept in the film, around the ones the export works out.
+  const mandatory = useFilmCredits({
+    production,
+    timeline: state.timeline,
+    failed: problem !== null,
+    models,
+    voices: props.voices,
+    makeStage: make,
+    startWorker,
+    seed: SEED,
+    busy: !active || state.playing || check.running !== null || exportState.kind === 'running',
+  });
   const runFilmCheck = () => check.run({ kind: 'film' });
   const flagged = filmFlags(production);
   const keep = (frame: FrameId, itemId: string, keepIt: boolean) =>
@@ -442,6 +461,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
           <Button variant="primary" icon="movie" onPress={() => setExportOpen(true)}>
             {words.t('screening.export')}
           </Button>
+          <span className="sr-history" role="group" aria-label={words.t('history.label')}>
+            <HistoryButtons history={history} />
+          </span>
+          <span role="status" className="ss-visually-hidden">
+            {undone}
+          </span>
         </div>
         <ExportDialog
           isOpen={exportOpen}
@@ -503,6 +528,19 @@ export function ScreeningTab(props: ScreeningTabProps) {
           onOpenProductionStage={(node, place) => props.onOpenProductionStage(node, place)}
           onStep={(step) => void studio.step(step)}
           onPlaceChange={(place: ScreeningPlace) => props.onPlaceChange(place)}
+        />
+        <CreditsPanel
+          credits={production.manifest.ownCredits ?? NO_CREDITS}
+          mandatory={mandatory}
+          onChange={(credits, { label, key }) =>
+            studio.commit(
+              label,
+              { ...production, manifest: { ...production.manifest, ownCredits: credits } },
+              key,
+            )
+          }
+          onDone={() => studio.seal()}
+          readOnly={readOnly}
         />
       </div>
       <aside className="sr-side" aria-label={words.t('screening.side')}>
