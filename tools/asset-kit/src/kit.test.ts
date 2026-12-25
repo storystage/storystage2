@@ -36,7 +36,7 @@ const item = (displayName: string, description: string) => ({
   class: 'Prop',
   themes: [],
   joints: null,
-  defaultSize: { height: 2 },
+  defaultSize: { height: 2.004312 },
   credit: `${displayName} by Example (CC0)`,
   files: { thumbnail: 'picture.webp' },
   sketches: [{ facing: 'front', file: 'front.svg' }],
@@ -381,6 +381,8 @@ test('what Backstage has, by other words for it too', () => {
   expect(shelfList(BACKSTAGE, 'abcdef0123').made).toBe(
     "2 models, 0 grounds and 1 sounds, from StoryStage's Backstage abcdef0",
   );
+  // An Alice model's height is listed far more finely than anyone needs to read.
+  expect(shelfList(BACKSTAGE, 'abcdef0123').models[0]!.h).toBe(2);
   expect(kit('backstage', 'river', 'banks').said).toMatch(/River bank/);
   expect(kit('backstage', 'swoosh', '--sounds').said).toMatch(/Whoosh \(Effect, 1\.2 s\)/);
 });

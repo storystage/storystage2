@@ -140,15 +140,20 @@ function prepare(manifest: BackstageManifest) {
   return { items, sets, setOf };
 }
 
+/**
+ * A model's height as anyone reads it, to the centimetre: the manifest gives an Alice model's more
+ * finely, for the Alice import to size objects by.
+ */
+export const shownHeight = (i: Pick<BackstageItem, 'defaultSize'>): number =>
+  Math.max(0.01, Math.round(i.defaultSize.height * 100) / 100);
+
 function fullLine(i: BackstageItem, set: string): string {
   const name = i.description ? `${i.displayName}, ${i.description}` : i.displayName;
   const themes = i.themes.length ? ` [${i.themes.join(', ')}]` : '';
   // A ground or sky has no size on the stage and no joints (spec 17 section 2).
   if (i.section === 'backdrops') return `${i.id}: ${name}${themes}`;
   const joints = set === 'none' ? 'no joints' : `joints ${set}`;
-  // To the centimetre: an Alice model's height is finer, for the Alice import.
-  const height = Math.max(0.01, Math.round(i.defaultSize.height * 100) / 100);
-  return `${i.id}: ${name}${themes} ${height} m, ${joints}`;
+  return `${i.id}: ${name}${themes} ${shownHeight(i)} m, ${joints}`;
 }
 
 function shortLine(i: BackstageItem, set: string): string {
