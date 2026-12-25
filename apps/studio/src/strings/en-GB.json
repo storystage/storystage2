@@ -86,7 +86,7 @@
   "step.arc": "Change arc to {arc}",
   "step.filmKind.linear": "Make the film linear",
   "step.filmKind.interactive": "Make the film interactive",
-  "filmKind.label": "Kind of film",
+  "filmKind.label": "Kind of production",
   "filmKind.linear": "Linear",
   "filmKind.interactive": "Interactive",
   "filmKind.linear.what": "It plays straight through, for people to watch.",

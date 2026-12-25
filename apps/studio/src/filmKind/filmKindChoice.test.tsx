@@ -66,7 +66,7 @@ function Harness({ start }: { start: Production }) {
     />
   );
 }
-const choice = () => screen.getByRole('radiogroup', { name: 'Kind of film' });
+const choice = () => screen.getByRole('radiogroup', { name: 'Kind of production' });
 /** The line beside the choice, read out as it changes; the studio's one status is its save's. */
 const said = () => document.querySelector('.fk-choice [aria-live="polite"]')?.textContent;
 const side = (name: string) => within(choice()).getByRole<HTMLInputElement>('radio', { name });

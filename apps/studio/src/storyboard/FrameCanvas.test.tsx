@@ -11,7 +11,7 @@ const sketches = () => within(sketchList()).getAllByRole('option');
 const names = () => sketches().map((o) => o.getAttribute('aria-label'));
 const undo = () => screen.getByRole('button', { name: /^Undo/ });
 const tools = () => screen.getByRole('toolbar', { name: 'Sketch tools' });
-const live = () => document.querySelector('[aria-live="polite"]')!.textContent;
+const live = () => document.querySelector('[data-live-announcer]')!.textContent;
 
 /** The example with frame 1.1 holding `count` stand-ins. */
 function withSketches(count: number): Production {

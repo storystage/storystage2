@@ -6,7 +6,7 @@ import { twoWays } from './two-ways.ts';
 // Linear or interactive (10.12; decision 0097): the choice under the Arc, and the events that
 // wait for the viewer, which a linear film's New menu offers only after a switch.
 
-const film = (page: Page) => page.getByRole('radiogroup', { name: 'Kind of film' });
+const film = (page: Page) => page.getByRole('radiogroup', { name: 'Kind of production' });
 const none = async (page: Page) =>
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
@@ -61,7 +61,7 @@ test('a switch to linear first names a scene that may never play', async ({ page
   await expect(page.getByText(/those scenes may now play one after another/)).toBeVisible();
 });
 
-test('Kind of film has a row under the Arc, wide or narrow, and fits the largest text', async ({
+test('Kind of production has a row under the Arc, wide or narrow, and fits the largest text', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
