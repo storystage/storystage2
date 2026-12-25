@@ -402,10 +402,31 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | `Biped` | `gesture` | `gesture: Gesture` | — | 4.6 | gesture {gesture} | `command:gesture` |
 | `Biped` | `showExpression` | `expression: Expression` | — | 4.6 | look {expression} | `command:expression` |
 | `Biped` | `lookAt` | `target: Thing` | — | 4.6 | look at {target} | `command:lookAt` |
+| `Quadruped` | `walkTo` | `target: Thing` | — | 4.5 | walk to {target} | `command:walk` |
+| `Quadruped` | `runTo` | `target: Thing` | — | 4.5 | run to {target} | `command:walk` |
+| `Quadruped` | `enterFrom` | `edge: SceneEdge` | — | 4.5 | enter from {edge} | `command:enter` |
+| `Quadruped` | `exitTo` | `edge: SceneEdge` | — | 4.5 | exit to {edge} | `command:walk` |
+| `Flyer` | `walkTo` | `target: Thing` | — | 4.5 | walk to {target} | `command:walk` |
+| `Flyer` | `runTo` | `target: Thing` | — | 4.5 | run to {target} | `command:walk` |
+| `Flyer` | `enterFrom` | `edge: SceneEdge` | — | 4.5 | enter from {edge} | `command:enter` |
+| `Flyer` | `exitTo` | `edge: SceneEdge` | — | 4.5 | exit to {edge} | `command:walk` |
+| `Swimmer` | `walkTo` | `target: Thing` | — | 4.5 | swim to {target} | `command:walk` |
+| `Swimmer` | `runTo` | `target: Thing` | — | 4.5 | swim fast to {target} | `command:walk` |
+| `Swimmer` | `enterFrom` | `edge: SceneEdge` | — | 4.5 | enter from {edge} | `command:enter` |
+| `Swimmer` | `exitTo` | `edge: SceneEdge` | — | 4.5 | exit to {edge} | `command:walk` |
+| `Slitherer` | `walkTo` | `target: Thing` | — | 4.5 | slither to {target} | `command:walk` |
+| `Slitherer` | `runTo` | `target: Thing` | — | 4.5 | slither fast to {target} | `command:walk` |
+| `Slitherer` | `enterFrom` | `edge: SceneEdge` | — | 4.5 | enter from {edge} | `command:enter` |
+| `Slitherer` | `exitTo` | `edge: SceneEdge` | — | 4.5 | exit to {edge} | `command:walk` |
 <!-- /catalog:added -->
 
 1. **Alice's hidden blocks return.** `walkTo`, `touch` and `reachFor` exist in Alice, hidden and unfinished, and aren't on her palette. They're added here as new blocks, so they aren't listed as Alice's.
-2. **`Biped` first.** The character actions need a walk cycle, IK and the shared animation library, which are authored against humanoid bones (4.6). Quadrupeds and others can join later without changing anything here.
+2. **`Biped` first, then every animal gets about** (the owner, 25 Dec 2026).
+   - The character actions need a walk cycle, IK and the shared animation library, which are authored against humanoid bones (4.6). So sitting, reaching, moves, gestures and faces stay with `Biped`.
+   - `walkTo`, `runTo`, `enterFrom` and `exitTo` are also on `Quadruped`, `Flyer`, `Swimmer` and `Slitherer`. They send the same stage commands. The stage uses the model's own walk, or works out its steps from its joints. A bee flies and a fish swims, at the height it started from. A model with neither glides.
+   - Animals have no `way`, because sneaking, crawling and the others are clips for a person's body.
+   - `Transport` has none of them: a car doesn't walk.
+   - The names are the same in code for every class. The words fit the animal: a fish's `walkTo` reads "swim to", and a snake's "slither to".
 3. **`speakLine` takes words,** which come from a script line. The link to a line id belongs to WP14.3 and the production format.
 
 ## 8. Dropped from Alice
@@ -588,6 +609,22 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Biped.gesture` | `gesture` | Play Montage |
 | `Biped.showExpression` | `faceLexeme` | Morph targets or pose assets |
 | `Biped.lookAt` | `gaze` | Look At in Control Rig or an Animation Blueprint |
+| `Quadruped.walkTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Quadruped.runTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Quadruped.enterFrom` | — | Spawn Actor |
+| `Quadruped.exitTo` | — | Destroy Actor |
+| `Flyer.walkTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Flyer.runTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Flyer.enterFrom` | — | Spawn Actor |
+| `Flyer.exitTo` | — | Destroy Actor |
+| `Swimmer.walkTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Swimmer.runTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Swimmer.enterFrom` | — | Spawn Actor |
+| `Swimmer.exitTo` | — | Destroy Actor |
+| `Slitherer.walkTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Slitherer.runTo` | `locomotion` | AI MoveTo with a navigation mesh |
+| `Slitherer.enterFrom` | — | Spawn Actor |
+| `Slitherer.exitTo` | — | Destroy Actor |
 | `sceneStart` | — | Event BeginPlay |
 | `clickOnScreen` | — | Input actions |
 | `clickOnObject` | — | OnClicked |

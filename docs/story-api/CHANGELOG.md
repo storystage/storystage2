@@ -2,6 +2,16 @@
 
 Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
+## 0.19.0
+
+25 December 2026. Sixteen blocks added, four for each class of animal, so a minor version. The owner's choice of 25 December.
+
+- `walkTo(target)`, `runTo(target)`, `enterFrom(edge)` and `exitTo(edge)` are now on `Quadruped`, `Flyer`, `Swimmer` and `Slitherer`, as they are on `Biped`. A dog can walk to its bowl, and a fish can swim into the picture.
+- They mean what they mean for a `Biped`, and the stage's `walk` and `enter` commands run them. An animal moves with its own walk where it has one, or with steps worked out from its joints. A flyer without legs flies, a swimmer swims, and a model with nothing to move glides.
+- Animals have no `way`: sneaking, crawling and the others need a person's body.
+- In blocks, a swimmer's read "swim to" and "swim fast to", and a slitherer's "slither to" and "slither fast to". The names in code are the same for every class.
+- `Transport` and `Prop` don't have them.
+
 ## 0.18.0
 
 24 December 2026. A value type added, so a minor version. The owner's choice of 24 December.
