@@ -348,12 +348,15 @@ export function tinyHumanUrl({
   arms = 'T',
   eyes = false,
   byTable = false,
+  clips = [],
 }: {
   facing?: 'front' | 'back';
   twisted?: boolean;
   arms?: 'T' | 'A';
   eyes?: boolean;
   byTable?: boolean;
+  /** Clips of its own, as the Chimpanzee has (S4, 25 Dec). */
+  clips?: readonly TinyClip[];
 } = {}): string {
   const flip = facing === 'back' ? -1 : 1;
   // Resting in an A-pose, as MakeHuman's people do: each arm hangs 45 degrees from the shoulder.
@@ -403,13 +406,13 @@ export function tinyHumanUrl({
               },
             },
           };
-    return tinySkeletonUrl(nodes, { extensions });
+    return tinySkeletonUrl(nodes, { extensions, clips });
   }
   // Facing -Z is what a VRM 0.x avatar does, so it says it is one.
-  return tinySkeletonUrl(
-    bones,
-    facing === 'back' ? { extensions: { VRM: { specVersion: '0.0' } } } : {},
-  );
+  return tinySkeletonUrl(bones, {
+    clips,
+    ...(facing === 'back' ? { extensions: { VRM: { specVersion: '0.0' } } } : {}),
+  });
 }
 
 /** A glTF file of one textured mesh, the picture embedded, as a `data:` address. */

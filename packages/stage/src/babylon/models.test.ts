@@ -22,6 +22,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SETUP, cmd } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
 import { Body } from '../humanoid/body.ts';
+import { HUMAN_BONES } from '../humanoid/pose.ts';
 import { glow, ModelLibrary, modelsFromManifest, type ModelSource } from './models.ts';
 import { BabylonStage } from './stage.ts';
 import { ObjectView } from './view.ts';
@@ -176,6 +177,40 @@ describe('models', () => {
     expect(await seconds('Quadruped', 'frontLeftKnee')).toBeCloseTo(2 / ((3 * sweep) / 0.65), 1);
     // The bird walks at the pace for its legs, at least 0.25 m a second: its clip at its own.
     expect(await seconds('Flyer', 'leftKnee')).toBeLessThanOrEqual(2 / 0.25 + 1e-6);
+  });
+
+  // The Chimpanzee's `gait: 'own'` (S4, 25 Dec). S3's own walk for a humanoid changes this test.
+  it('walk a humanoid as people do, whether or not its entry asks for its own walk', async () => {
+    const ape = backstageId('test/Biped/ape');
+    const spot = objectId('spot');
+    const url = tinyHumanUrl({
+      clips: [{ name: 'walk', bone: 'leftUpperLeg', axis: [1, 0, 0], turns: 1 / 12 }],
+    });
+    const walked = async (gait?: 'own') => {
+      const file = { url, joints: HUMAN_BONES.map((b) => b.joint) };
+      const stage = new BabylonStage(headlessEngine(), {
+        models: { find: (id) => (id === ape ? { ...file, ...(gait ? { gait } : {}) } : null) },
+      });
+      await stage.load({
+        ...SETUP,
+        objects: [place(ann, 0, ape)],
+        markers: [{ id: spot, transform: { ...IDENTITY, position: { x: 2, y: 0, z: 0 } } }],
+      });
+      expect(stage.missing()).toEqual([]);
+      const walk = { object: ann, kind: 'walk', to: spot, gait: 'walk' } as const;
+      const seconds = stage.answer({ kind: 'naturalDuration', action: walk, at: 0 }).value;
+      stage.schedule([cmd(0, 2, walk)]);
+      stage.seek(micros(0.7));
+      const { scene } = stage as unknown as { scene: Scene };
+      const pose = scene
+        .getTransformNodeByName(ann)!
+        .getDescendants(false)
+        .map((n) => Array.from((n as TransformNode).computeWorldMatrix(true).asArray()));
+      return { seconds, pose };
+    };
+    const [usual, own] = [await walked(), await walked('own')];
+    expect(own).toEqual(usual);
+    expect(usual.pose.length).toBeGreaterThan(15);
   });
 
   it('say which posed joints the model has not got, after its model, and never for a stand-in (spec 03, 2.2)', async () => {
