@@ -35,7 +35,8 @@ export interface RunTiming {
    * The scene for comparing with its plan (0097, workplan 10.11), as the automatic check's
    * `onPlayed` gives it: `scene.own` is how long its own blocks took, without the wait for the
    * viewer. `blocks` has each block's first start, which is all `ownSpans` needs. Not there until
-   * its own blocks are done, or after an error.
+   * its own blocks are done, after an error, or if the viewer clicked or pressed a key before then
+   * in a scene that waits for one: that can cut the scene short or add to it.
    */
   readonly played?: {
     readonly scene: MeasuredScene;
@@ -100,6 +101,8 @@ export class TimingRecorder {
   private lastRan = 0;
   /** When the scene's own blocks were done, on its clock. */
   private own: number | null = null;
+  /** When the viewer first clicked or pressed a key in a scene that waits, on its clock. */
+  private touched = Infinity;
   /** Each block's first start, on the scene's clock. */
   private readonly firstRan = new Map<NodeId, number>();
   /** Where the scene changed to the next, if it did. */
@@ -193,6 +196,10 @@ export class TimingRecorder {
       case 'own':
         if (event.scene === this.scene) this.own = event.at - this.sceneStart;
         break;
+      case 'viewer':
+        if (event.scene === this.scene && this.waits)
+          this.touched = Math.min(this.touched, event.at - this.sceneStart);
+        break;
       case 'error':
       case 'fault':
         this.failed = true;
@@ -212,7 +219,7 @@ export class TimingRecorder {
     }
     const cut = this.cut;
     const length = seconds(cut === null ? this.end : Math.min(this.end, cut));
-    const own = this.failed ? null : this.own;
+    const own = this.failed || this.own === null || this.touched <= this.own ? null : this.own;
     if (
       before.whole === this.whole &&
       before.length === length &&

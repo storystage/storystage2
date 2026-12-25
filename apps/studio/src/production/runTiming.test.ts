@@ -121,7 +121,18 @@ describe('TimingRecorder', () => {
     });
   });
 
-  it('takes the sooner time when a click then changes the scene, and none from an error', () => {
+  it('has none if the viewer clicked first, unless nothing in the scene waits for that', () => {
+    for (const waits of [true, false]) {
+      const r = new TimingRecorder(s1, [], waits);
+      r.hear({ kind: 'own', scene: s1, at: micros(7) });
+      expect(r.timing.played).toBeDefined();
+      // The script has finished, and its last line is still being said.
+      r.hear({ kind: 'viewer', scene: s1, at: micros(3) });
+      expect(r.timing.played === undefined).toBe(waits);
+    }
+  });
+
+  it('takes the sooner time when a block then changes the scene, and none from an error', () => {
     const r = new TimingRecorder(s1, [], true);
     r.hear({ kind: 'own', scene: s1, at: micros(7) });
     r.hear({ kind: 'own', scene: s1, at: micros(3) });

@@ -66,8 +66,12 @@ export type PlaybackEvent =
    * The scene's own blocks are done at `at`, which can be a little ahead of the picture: its
    * script and what that began, without any wait for the viewer (0097). It comes again, earlier,
    * if a listener then changes the scene first. A scene that stops with an error may not have one.
+   * If the viewer did something before `at` (`viewer`), it isn't how long the scene is: a click may
+   * have cut it short or added to it (S4's review of #1324).
    */
   | { readonly kind: 'own'; readonly scene: SceneId; readonly at: Micros }
+  /** The viewer clicked or pressed a key at `at`, whether or not a block was waiting for it. */
+  | { readonly kind: 'viewer'; readonly scene: SceneId; readonly at: Micros }
   /** The old scene fades out over the new one. The stage draws it (`LoadOptions.crossfade`). */
   | {
       readonly kind: 'crossfade';
@@ -226,6 +230,8 @@ export class Playback {
   event(event: StageEvent): void {
     if (this.over || this.awaitingLoaded || this.scene === null) return;
     this.options.port.post({ type: 'event', event });
+    if (event.kind === 'click' || event.kind === 'key' || event.kind === 'keyRelease')
+      this.emit({ kind: 'viewer', scene: this.scene, at: this.sceneStart + event.at });
   }
 
   /**
