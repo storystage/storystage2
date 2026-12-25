@@ -80,6 +80,8 @@ test('Kind of production has a row under the Arc, wide or narrow, and fits the l
   await page.reload();
   await expect(film(page)).toBeVisible();
   await under();
+  // Other devices draw the letters a little wider (GitHub's went past the edge, and this PC's not).
+  await page.addStyleTag({ content: '.fk-choice { letter-spacing: 0.4px; }' });
   const spills = await page.evaluate(() => {
     const card = document.querySelector('.sb-header')!;
     const style = getComputedStyle(card);

@@ -10,6 +10,14 @@
 .fk-choice > .fk-label {
   width: auto;
 }
+/* In the narrowest card at the largest text, the two choices stay inside it, whatever the font. */
+.fk-choice .ss-segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.fk-choice .ss-segment {
+  padding: 0 10px;
+}
 .fk-scenes {
   margin: 0;
   padding-inline-start: 24px;
