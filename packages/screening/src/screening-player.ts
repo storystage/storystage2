@@ -57,6 +57,11 @@ export interface ScreeningPlayerOptions {
   /** Starts a runtime worker (`startRuntimeWorker`). The player ends every one it starts. */
   readonly startWorker: () => RuntimeWorker;
   readonly seed: number;
+  /**
+   * Keeps the picture as it is while the film runs ahead to a moment (`true`), then lets it draw
+   * again (`false`): drawn at that speed, a light or sky change could flash.
+   */
+  readonly hold?: (held: boolean) => void;
   /** Milliseconds, for the clock: `performance.now()` unless a test gives another. */
   readonly wall?: () => number;
   /** Backstage's sound shelf (`Backstage.sounds`): how long each shelf sound lasts. */
@@ -278,6 +283,7 @@ export class ScreeningPlayer {
     const segment = sceneAt(all, t);
     if (!segment) return;
     const waits = all.some((s) => s.waits);
+    this.options.hold?.(true);
     this.busy = (async () => {
       this.playback?.dispose();
       const worker = this.options.startWorker();
@@ -305,7 +311,7 @@ export class ScreeningPlayer {
       this.clock.setTime(t);
       this.set({ time: t, error: null, ...this.liveState(t), captions: this.captionsAt(t) });
       if (this.state.playing) this.sound();
-    })();
+    })().finally(() => this.options.hold?.(false));
     await this.busy;
     this.busy = null;
   }

@@ -580,6 +580,41 @@ describe('ScreeningTab', () => {
     expect(stills[0]!.args[0]).toBeGreaterThan(500_000);
   });
 
+  it('draws nothing and makes no audio while the film runs ahead, on opening and for an arrow (S1)', async () => {
+    let drawing = true;
+    let audio = 0;
+    /** The film times the stage was sent to while it was drawing: each could be seen. */
+    const seen: number[] = [];
+    const stage: StageMaker = async (_canvas, { hidden }) => {
+      const fake = new FakeStage();
+      if (hidden) return fake as Stage;
+      const to = fake.seek.bind(fake);
+      fake.seek = (t) => {
+        if (drawing) seen.push(t);
+        to(t);
+      };
+      return Object.assign(fake, {
+        startLive: () => (drawing = true),
+        stopLive: () => (drawing = false),
+      });
+    };
+    harness({
+      stage,
+      soundOut: new StudioSoundOut(SOUND_MIX_DEFAULT, () => {
+        audio++;
+        throw new Error('No audio before Play');
+      }),
+    });
+    await screen.findByRole('button', { name: 'Play' });
+    await screen.findByRole('img', { name: /for frame 1.1$/ });
+    expect(seen.filter((t) => t > 0)).toEqual([]);
+    expect(drawing).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+    await screen.findByRole('img', { name: /for frame 2.1$/ });
+    expect(seen.filter((t) => t > 0)).toEqual([]);
+    expect([drawing, audio]).toEqual([true, 0]);
+  });
+
   it('plays a chosen frame from its start, though its still is of its end', async () => {
     harness();
     await screen.findByRole('button', { name: 'Play' });
