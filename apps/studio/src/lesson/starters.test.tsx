@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App.tsx';
 import { loadStarters } from './starters.ts';
 
-// The story starters in New film (WP16e, decision 0081): six films bundled with the app, listed in
+// The story starters in New film (WP16e, decision 0081): films bundled with the app, listed in
 // `starters/starters.json`, each opened as a copy in the learner's films.
 
 const SLOW = { timeout: 4000 };
@@ -176,6 +176,19 @@ describe('the starters’ list', () => {
     });
     expect((await loadStarters()).map((s) => s.id)).toEqual(['owl-and-the-key', 'splashdown']);
     expect(String(fetcher.mock.calls[0]![0])).toMatch(/\/starters\/starters\.json$/);
+  });
+
+  it('reads each film’s kind, and one it doesn’t know, or isn’t told, as linear', async () => {
+    serve({
+      'starters.json': [
+        { ...OWL, filmKind: 'interactive' },
+        { ...SPLASH, filmKind: 'linear' },
+        { ...OWL, filmKind: 'sideways' },
+        SPLASH,
+      ],
+    });
+    const kinds = (await loadStarters()).map((s) => s.filmKind);
+    expect(kinds).toEqual(['interactive', 'linear', 'linear', 'linear']);
   });
 
   it('is empty when the list is missing or isn’t a list', async () => {

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { soundWords } from '../sound/codeWords.ts';
 
-// The six story starters (decision 0081) open as a learner's own film, so their code is the first
+// The seven story starters (decision 0081) open as a learner's own film, so their code is the first
 // a learner sees in Tiles: every scene's code shows, reads in words, and is code the Story API
 // accepts. `starters.test.tsx` checks New film; this checks what's in the films.
 
@@ -59,8 +59,8 @@ function rows(production: Production, method: NodeId): string[] {
 }
 
 describe('the story starters’ code in Tiles', () => {
-  it('lists six', () => {
-    expect(starters).toHaveLength(6);
+  it('lists seven', () => {
+    expect(starters).toHaveLength(7);
   });
 
   for (const { id, title } of starters) {

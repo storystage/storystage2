@@ -15,7 +15,8 @@ import { LISTS } from './lists.ts';
 for (const { name, specs, out, offered } of LISTS) {
   mkdirSync(out, { recursive: true });
   const list = specs.map((spec) => {
-    const bytes = saveProduction(buildStarter(spec));
+    const film = buildStarter(spec);
+    const bytes = saveProduction(film);
     writeFileSync(join(out, `${spec.id}.storystage`), bytes);
     console.log(`${spec.id}.storystage: ${(bytes.length / 1024).toFixed(1)} KB`);
     return {
@@ -24,6 +25,8 @@ for (const { name, specs, out, offered } of LISTS) {
       ages: spec.ages,
       logline: typeset(spec.logline),
       picture: `${spec.id}.webp`,
+      // Linear or interactive (0097), as the film itself says.
+      filmKind: film.manifest.filmKind,
     };
   });
   if (!offered) {
