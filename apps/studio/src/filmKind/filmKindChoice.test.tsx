@@ -96,6 +96,71 @@ describe('the choice of film (10.12)', () => {
     expect(steps).toEqual(['Make the film linear']);
   });
 
+  it('sets the Arc to Free with Interactive, in the same step, and leaves it with Linear', async () => {
+    const user = userEvent.setup();
+    expect(base.storyboard.arc.template).toBe('threePart');
+    const films: Production[] = [base];
+    const now = () => films.at(-1)!;
+    const Watched = () => {
+      const [p, setP] = useState(base);
+      return (
+        <FilmKindChoice
+          production={p}
+          onChange={(label, next) => {
+            steps.push(label);
+            films.push(next);
+            setP(next);
+          }}
+        />
+      );
+    };
+    render(<Watched />);
+    await user.click(side('Interactive'));
+    expect(now().storyboard.arc).toEqual({ template: 'free', parts: [] });
+    expect(now().storyboard.cards.map((c) => c.arcPart)).toEqual([null, null, null]);
+    expect(steps).toEqual(['Make the film interactive']);
+    expect(said()).toMatch(/The Arc is Free now\. You can choose another Arc\.$/);
+    // Back to linear: the arc it had, with each scene in its part.
+    await user.click(side('Linear'));
+    expect(now().storyboard).toEqual(base.storyboard);
+  });
+
+  it('loses no scene’s part: Undo and the old Arc both bring them back (D)', async () => {
+    const user = userEvent.setup();
+    render(<App start={base} />);
+    const arc = () => screen.getByRole('button', { name: /Arc$/ });
+    const part = () => screen.getByRole('button', { name: /Part of the arc$/ });
+    expect(arc().textContent).toContain('3-part');
+    expect(part().textContent).toContain('Beginning');
+    await user.click(side('Interactive'));
+    expect(arc().textContent).toContain('Free');
+    // One step brings back the kind, the arc and the part.
+    await user.click(screen.getByRole('button', { name: /^Undo/ }));
+    expect(side('Linear').checked).toBe(true);
+    expect(arc().textContent).toContain('3-part');
+    expect(part().textContent).toContain('Beginning');
+    // Another arc can be chosen, and the old one has its parts.
+    await user.click(side('Interactive'));
+    await user.click(arc());
+    await user.click(screen.getByRole('option', { name: '3-part' }));
+    expect(side('Interactive').checked).toBe(true);
+    expect(part().textContent).toContain('Beginning');
+  });
+
+  it('leaves the Arc of a film that is interactive already, and says nothing if it’s Free', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App start={clicked()} />);
+    expect(screen.getByRole('button', { name: /Arc$/ }).textContent).toContain('3-part');
+    unmount();
+    const free = {
+      ...base,
+      storyboard: { ...base.storyboard, arc: { template: 'free', parts: [] } },
+    };
+    render(<Harness start={free as Production} />);
+    await user.click(side('Interactive'));
+    expect(said()).not.toMatch(/Arc/);
+  });
+
   it('says that scenes the viewer chose between may play one after another (D)', async () => {
     const user = userEvent.setup();
     // A click in scene 1 goes to scene 3, which the running order also gets to.

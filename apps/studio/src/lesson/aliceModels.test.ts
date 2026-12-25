@@ -80,7 +80,12 @@ describe('aliceModelSource', () => {
         [],
       );
     const map = await models();
-    expect(map.get('Prop/ZumaRock/DEFAULT')).toEqual({ id: 'class/Prop/zuma-rock', height: 0.5 });
+    // Its joints too, so that a block for one it hasn't got becomes a note.
+    expect(map.get('Prop/ZumaRock/DEFAULT')).toEqual({
+      id: 'class/Prop/zuma-rock',
+      height: 0.5,
+      joints: ['hips', 'head'],
+    });
     expect(map.get('Prop/ZumaRock')?.id).toBe('class/Prop/zuma-rock');
     // Both have Alice Liddell: the shipped one is kept, in every variant the import asks for.
     expect(map.get('Biped/AliceLiddell')?.id).toBe('Biped/Person/AliceLiddell');

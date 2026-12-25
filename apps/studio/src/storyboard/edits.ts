@@ -13,7 +13,7 @@ import {
   type Storyboard,
   type Transition,
 } from '@storystage/production';
-import { sameTemplate, type ArcTemplateDef } from './arc.ts';
+import { arcKey, sameTemplate, type ArcTemplateDef } from './arc.ts';
 
 /** How long each piece of text may be, and how many of each thing (`07-ux.md` section 6.9). */
 export const LIMITS = {
@@ -78,18 +78,31 @@ export const setLogline = (p: Production, logline: string): Production =>
 export const setSynopsis = (p: Production, synopsis: string): Production =>
   withStoryboard(p, { synopsis: clamp(synopsis, LIMITS.synopsis) });
 
+/** The part each scene was in, for each arc the film had before the one that keys it. */
+type Filed = ReadonlyMap<string, ReadonlyMap<SceneId, string>>;
+const filedBefore = new WeakMap<Storyboard['arc'], Filed>();
+
 /**
  * Changes the arc. A card keeps its part only if the new arc has a part of that name
- * (`07-ux.md` section 6.3).
+ * (`07-ux.md` section 6.3). Choosing an arc the film had before, while it's open, puts each scene
+ * back in the part it had there, so nothing the learner planned is lost by trying another.
  */
 export function setArc(p: Production, arc: ArcTemplateDef): Production {
-  if (sameTemplate(p.storyboard.arc.template, arc.template)) return p;
+  const { arc: old, cards } = p.storyboard;
+  if (sameTemplate(old.template, arc.template)) return p;
   const parts = new Set(arc.parts);
+  const before = filedBefore.get(old);
+  const had = before?.get(arcKey(arc.template));
+  const next = { template: arc.template, parts: [...arc.parts] };
+  const now = new Map(cards.flatMap((c) => (c.arcPart === null ? [] : [[c.id, c.arcPart]])));
+  filedBefore.set(next, new Map(before).set(arcKey(old.template), now));
   return withStoryboard(p, {
-    arc: { template: arc.template, parts: [...arc.parts] },
-    cards: p.storyboard.cards.map((c) =>
-      c.arcPart !== null && !parts.has(c.arcPart) ? { ...c, arcPart: null } : c,
-    ),
+    arc: next,
+    cards: cards.map((c) => {
+      const part =
+        c.arcPart !== null && parts.has(c.arcPart) ? c.arcPart : (had?.get(c.id) ?? null);
+      return part === c.arcPart ? c : { ...c, arcPart: part };
+    }),
   });
 }
 

@@ -464,7 +464,7 @@ describe('PrompterRunner: building (spec 04, sections 1.7, 6.4)', () => {
     });
     expect(plan).toMatchObject({ ok: false, error: 'bad_argument' });
     expect(JSON.stringify(plan)).toContain(why);
-    expect(JSON.stringify(plan)).toContain('choose Interactive under the Arc');
+    expect(JSON.stringify(plan)).toContain('choose Interactive, next to the Arc in the Storyboard');
     // And a listener for a key, even in a plan agreed some other way.
     runner.begin('go', agreed([step({ kind: 'when', actor: 'this', action: 'keyPress' })]));
     const listened = run('add_event_listener', {

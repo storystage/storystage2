@@ -169,7 +169,14 @@ export function useSpokenSteps(
 
   // Only what lands from now on is read: turning it on doesn't read the conversation back.
   const seen = useRef(entries.length);
+  const loading = on && narrator === null;
   useEffect(() => {
+    // The voice is on its way: what lands meanwhile waits for it, from the latest request on.
+    if (loading) {
+      const asked = entries.findLastIndex((e) => e.kind === 'asked');
+      seen.current = Math.max(Math.min(seen.current, entries.length), asked);
+      return;
+    }
     /**
      * A new request, or a new conversation: what's left isn't read. The queue cancels with no
      * event (its `stopped` means the learner pressed Stop), so the mark goes here (S7's review).
@@ -191,7 +198,7 @@ export function useSpokenSteps(
       said++;
     }
     seen.current = said;
-  }, [entries, queue]);
+  }, [entries, queue, loading]);
 
   return {
     on,
@@ -199,7 +206,7 @@ export function useSpokenSteps(
       setOnState(next);
       writeSpokenSteps(learner, next);
     },
-    voice: !on ? 'off' : narrator === null ? 'loading' : narrator.speaker ? 'ready' : 'none',
+    voice: !on ? 'off' : loading ? 'loading' : narrator?.speaker ? 'ready' : 'none',
     speaking,
     stop() {
       queue?.stop();

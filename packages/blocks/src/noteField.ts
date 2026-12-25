@@ -8,7 +8,7 @@ import * as Blockly from 'blockly/core';
 
 /** A note's lines are this wide at most, and never narrower than the second, in block units. */
 const WIDEST = 360;
-const NARROWEST = 200;
+const NARROWEST = 80;
 /** What's left of a note's box in the workspace: the method's edge, the notch and the AI mark. */
 const BESIDE = 130;
 /** Between one line and the next, more than the letters' own height. */
@@ -30,10 +30,16 @@ export function linesOf(text: string, room: number, widthOf: (words: string) => 
       line += word;
       while (widthOf(line.trimEnd()) > room && [...line].length > 1) {
         const letters = [...line];
-        let n = letters.length - 1;
-        while (n > 1 && widthOf(letters.slice(0, n).join('')) > room) n -= 1;
-        lines.push(letters.slice(0, n).join(''));
-        line = letters.slice(n).join('');
+        // The most letters that fit, at least one, by halving: a very long word is quick too.
+        let fits = 1;
+        let over = letters.length;
+        while (over - fits > 1) {
+          const n = (fits + over) >> 1;
+          if (widthOf(letters.slice(0, n).join('')) > room) over = n;
+          else fits = n;
+        }
+        lines.push(letters.slice(0, fits).join(''));
+        line = letters.slice(fits).join('');
       }
     }
     lines.push(line);

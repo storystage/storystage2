@@ -46,7 +46,7 @@ A computing sequence in which the storyboard is the specification and StoryStage
 ## Support and stretch
 
 - **Support:** the teacher writes the plain-words steps for scene 1; learners only build the blocks. Use the Tiles editor if dragging is hard; both editors work by keyboard.
-- **Stretch:** use **if** (for example, the fox says "Got you!" only if it is close to the rabbit) or an event (when the rabbit is clicked, it jumps). For the event, choose **Interactive** under the Arc first: the class film is linear, so click events aren't offered.
+- **Stretch:** use **if** (for example, the fox says "Got you!" only if it is close to the rabbit) or an event (when the rabbit is clicked, it jumps). The class film is linear, so click events aren't offered yet: on the Production stage, open **New** and press **Make this film interactive** first. The film keeps its 3-part arc.
 
 ## What to look for
 

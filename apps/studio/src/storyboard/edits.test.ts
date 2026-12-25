@@ -105,7 +105,17 @@ describe('the arc (10.2)', () => {
     expect(withSetup.storyboard.cards.map((c) => c.arcPart)).toEqual(['setup', null, null]);
     const back = setArc(withSetup, threePart);
     expect(back.storyboard.arc).toEqual({ template: 'threePart', parts: threePart.parts });
-    expect(back.storyboard.cards.map((c) => c.arcPart)).toEqual([null, null, null]);
+    // An arc the film had before: each scene is back in its part, and the other way too.
+    const parts = exampleProduction().storyboard.cards.map((c) => c.arcPart);
+    expect(back.storyboard.cards.map((c) => c.arcPart)).toEqual(parts);
+    expect(setArc(back, fivePart).storyboard.cards[0]!.arcPart).toBe('setup');
+    // A film opened again has only the arc it was saved with.
+    const opened = JSON.parse(JSON.stringify(withSetup)) as typeof withSetup;
+    expect(setArc(opened, threePart).storyboard.cards.map((c) => c.arcPart)).toEqual([
+      null,
+      null,
+      null,
+    ]);
   });
 
   it('keeps every part when the arc doesn’t change', () => {

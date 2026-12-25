@@ -319,7 +319,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP18b | Milestone gate tests and device runs (18.2, 18.3) | Foundations | WP7, WP7t, WP8, WP9b, WP10b, WP11b, WP13c, WP14b, WP4c, WP5b, WP15k, WP15w, WP15b, WP24b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | started 12 Nov; ends about 28 Dec |
 | WP10d | Scene lengths: planned and now, in the Storyboard and the Production stage (10.11) | Interface | WP10b, WP11e | 0.5 | wk 16.5 (12 Feb 2027) | 4.5 | 0.1 (25 Dec) |
 | WP11c | Automatic check against the storyboard (11.6) | Screening room | WP10b, WP11b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | 1.9 (10–22 Nov) |
-| WP10e | Linear film or interactive: a choice under the Arc (10.12) | Interface | WP10d, WP7t, WP8 | 1.5 | wk 17 (15 Feb 2027) | 4.5 | 0.1 (25 Dec) |
+| WP10e | Linear film or interactive: a choice next to the Arc (10.12) | Interface | WP10d, WP7t, WP8 | 1.5 | wk 17 (15 Feb 2027) | 4.5 | 0.1 (25 Dec) |
 | WP21s | AR spike 1.9: the AR contract, ARKit and ARCore prototypes, markers, recording | AR and trails | WP1, WP5a, LAUNCH | 3 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 28 Dec to 18 Jan |
 | WP22a | AR baker and AR pack export: GLB, USDZ, page, QR (22.1–22.4) | AR and trails | WP6, WP8, WP11a, RC | 4 | wk 18.5 (26 Feb 2027) | 5 | forecast: 28 Dec to 25 Jan |
 | WP25s | AR trails spike: markers, GPS zones, App Clip (25.1, 25.3) | AR and trails | RC | 2 | wk 18.5 (26 Feb 2027) | 7 | forecast: 28 Dec to 11 Jan |
@@ -420,7 +420,7 @@ gantt
     WP7v Copy and paste of blocks :WP7v, 2027-01-29, 4d
     WP7d The Pose panel's drag :WP7d, 2027-02-04, 4d
     WP10d Scene lengths - planned and now, in the Storyboard and the Production stage :WP10d, 2027-02-12, 4d
-    WP10e Linear film or interactive - a choice under the Arc :WP10e, 2027-02-15, 10d
+    WP10e Linear film or interactive - a choice next to the Arc :WP10e, 2027-02-15, 10d
     WP10f Stories to play, easier to find - New film and the starters :WP10f, 2027-02-26, 1d
     WP7g Dragging while a film plays, by mouse, touch and keyboard :WP7g, 2027-02-26, 10d
     section Spikes
@@ -862,7 +862,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
     Built: the rule and its checklist on the Production stage, and (18 Nov) the teacher's switch for imported Alice worlds.
 - [x] 10.11 **Scene lengths, planned and now** (the owner, 24 Dec 2026; [0097](decisions/0097-scene-lengths-and-film-kind.md)): the Storyboard and the Production stage show both figures, such as "planned 3 s, now 7 s", with a button that makes the plan match, and lengths can be changed in either. The film keeps only the learner's plan, and nothing but the learner changes it. S5, with S2. (C)
-- [x] 10.12 **Linear film or interactive** (the owner, 24 Dec 2026; [0097](decisions/0097-scene-lengths-and-film-kind.md)): a choice under the Arc, **Kind of production**. (C)
+- [x] 10.12 **Linear film or interactive** (the owner, 24 Dec 2026; [0097](decisions/0097-scene-lengths-and-film-kind.md)): a choice next to the Arc, **Kind of production**. (C)
     - **New films start linear.** Where click events, key events and questions to the viewer would be, the menu says they're for interactive films, with a button to switch (S5, in both editors);
     - **those already made are kept,** but events do nothing in a linear film and questions (once built, 27.6) get an empty answer, and switching to linear warns if a scene can be reached only by a click (S5, S2);
     - **the film's format** records the choice; older films and Alice worlds with any of these blocks open as interactive (S4, S6);

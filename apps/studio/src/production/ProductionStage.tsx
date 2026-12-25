@@ -30,6 +30,7 @@ import { sceneFrames } from '../storyboard/frames.ts';
 import type { Highlights } from './BlocksPanel.tsx';
 import { CodeEditor } from './CodeEditor.tsx';
 import type { RehearsalState } from './rehearsal.ts';
+import { stageFolds } from './folds.ts';
 import { NONE_REHEARSED, framesReached, withRehearsed, type Rehearsed } from './frameProgress.ts';
 import { SceneLength } from '../lengths/SceneLength.tsx';
 import {
@@ -350,14 +351,16 @@ export function storyboardChecks(p: Production, scene: SceneId) {
   ];
 }
 
-/** The scene's name on the scene view's band: "Scene 1: The kite", or "Scene 1" before it has one. */
-/** The blocks the latest request added, while it builds and once it's built: one string, so it's stable. */
+/**
+ * The blocks the latest request added, one it didn't finish too: they're still the Prompter's. One
+ * string, so it's stable.
+ */
 function usePrompterNodes(panel: PrompterPanel<StudioSource> | null): string {
   return useSyncExternalStore(
     (l) => panel?.subscribe(l) ?? (() => {}),
     () => {
       const state = panel?.state;
-      if (!state || (state.phase !== 'building' && state.phase !== 'built')) return '';
+      if (!state) return '';
       const asked = state.entries.findLastIndex((e) => e.kind === 'asked');
       return state.entries
         .slice(asked + 1)
@@ -367,6 +370,7 @@ function usePrompterNodes(panel: PrompterPanel<StudioSource> | null): string {
   );
 }
 
+/** The scene's name on the scene view's band: "Scene 1: The kite", or "Scene 1" before it has one. */
 export function sceneTitle(p: Production, scene: SceneId): string {
   const n = sceneNumber(p, scene);
   const heading = p.storyboard.cards.find((c) => c.id === scene)?.heading.trim() ?? '';
@@ -584,8 +588,11 @@ export function ProductionStage({
     onAnnounce(words.plural('production.fromStoryboard.placed', these.length));
   };
   const hasFrames = scene !== null && sceneFrames(p, scene).length > 0;
-  const choose = (target: EditTarget | null) =>
+  const choose = (target: EditTarget | null) => {
     setChoice(target && scene !== null ? { scene, target } : null);
+    // Its place, size and colour are in Objects in this scene.
+    if (target) stageFolds.open('objects', true);
+  };
   // Only a change in what's marked gives the editor new marks.
   const running = rehearsal?.running;
   const error = rehearsal?.error;

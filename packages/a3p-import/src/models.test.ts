@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { backstageId } from '@storystage/story-api';
+import { backstageId, jointName } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import { importAliceWorld } from './import.ts';
 import { aliceKeyOf, aliceModelsFrom } from './models.ts';
@@ -104,6 +104,25 @@ describe('aliceModelsFrom', () => {
     const floe = { id: 'alice/Prop/ice-floe', height: 1.05, shift: [0, 0.679, 0] };
     expect(models.get('Prop/IceFloe/ICE_FLOE1')).toEqual(floe);
     expect(models.get('Prop/IceFloe')).toEqual(floe);
+  });
+
+  it('says which joints a model has, and that a prop has none', () => {
+    const models = aliceModelsFrom({
+      items: [
+        {
+          ...item('alice/Biped/cat', 1),
+          alice: { key: 'Biped/Cat', variant: 'DEFAULT' },
+          joints: [jointName('head')],
+        },
+        {
+          ...item('alice/Transport/biplane', 3),
+          alice: { key: 'Aircraft/Biplane', variant: 'DEFAULT' },
+          joints: 'prop-only',
+        },
+      ],
+    });
+    expect(models.get('Biped/Cat')?.joints).toEqual(['head']);
+    expect(models.get('Aircraft/Biplane')?.joints).toEqual([]);
   });
 
   it('gives the models that take the place of The Sims 2’s, by their own ids, with their names', () => {

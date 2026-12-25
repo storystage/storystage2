@@ -23,10 +23,11 @@ Learners can always press **Stop**, and **Undo this request** removes everything
 |---|---|
 | **Explain** | Answers questions about StoryStage and about the learner's code: "What does do together do?" |
 | **Story coach** | Asks questions about the logline, synopsis and scenes ("What does the owl want? What stops it?"). It never writes the answers |
+| **Script check** | Compares the script with the storyboard: lines not on a frame, frames with no line or too short for their lines, and speakers missing from the scene. It asks about the gaps, and never suggests words |
 | **Show me how** | Makes a plan the learner builds step by step, learning how as they go |
 | **Build it** | Makes a plan, and builds it once the learner has checked and chosen **Build these steps** |
 
-![The Prompter's plan: four numbered steps the learner can edit before anything is built](../../docs/design/direction-a/screenshots/02-production-stage-blocks.png)
+![The Prompter's plan: numbered steps the learner can edit before anything is built](../../docs/design/direction-a/screenshots/02-production-stage-blocks.png)
 
 ## The four levels
 
@@ -35,7 +36,7 @@ The level is set by the school lock for now, so agree it with your IT manager ([
 | Level | What learners get | Good for |
 |---|---|---|
 | **Off** | No Prompter. Learners see a neutral note: "The Prompter is switched off by your school." | Assessments; lessons where learners should work unaided |
-| **Explain only** | Explain and the story coach | Younger learners; story planning lessons |
+| **Explain only** | Explain, the story coach and Script check | Younger learners; story planning lessons |
 | **Plan only** | As Explain only, plus plans, but learners build every block themselves | Computing lessons: the plan is pseudocode, and learners turn it into code |
 | **Full** | Every mode, including Build it | Older learners, and projects where the film matters more than the coding |
 

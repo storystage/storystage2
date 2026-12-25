@@ -16,7 +16,6 @@ import {
   openFromPicker,
   openProduction,
   saveCopy,
-  withFilmKind,
   type FilmKind,
   type OpenedProduction,
   type Production,
@@ -31,6 +30,7 @@ import { AliceLicences } from './lesson/AliceLicences.tsx';
 import { AliceOpening, type AliceProgress } from './lesson/AliceOpening.tsx';
 import { AliceReport } from './lesson/AliceReport.tsx';
 import { aliceModelSource, startAliceWorker, usedModelIds } from './lesson/aliceWorker.ts';
+import { filmOfKind } from './filmKind/filmKind.ts';
 import { FilmMenu, type FilmAction } from './lesson/FilmMenu.tsx';
 import { FilmList, FolderProblem, NamePage, OpenProblem } from './lesson/LessonPages.tsx';
 import { NewFilm } from './lesson/NewFilm.tsx';
@@ -460,7 +460,7 @@ export function App({
 
   const newFilm = (into: PupilFolder, kind: FilmKind = 'linear') =>
     begin(
-      withFilmKind(newProduction(), kind),
+      filmOfKind(newProduction(), kind),
       new ProductionSaver(into, { key: null }),
       NO_FILES,
       null,
