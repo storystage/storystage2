@@ -55,7 +55,8 @@ const MAX_SPEED_UP = 3;
 /**
  * A hopper's hops (the owner's choice, 20 Nov; S4's frog, whose one clip is a throat swell): how
  * far each goes and how high it rises, in its heights, walking and running. It's in the air for
- * `HOP_AIR` of each, tipping its nose up `HOP_TIP` radians as it leaves and down as it lands.
+ * `HOP_AIR` of each, tipping its nose up `HOP_TIP` radians as it leaves and down as it lands, or
+ * as far as keeps its tail and its feet off the ground.
  */
 const HOP = { walk: { length: 1.5, rise: 0.4 }, run: { length: 3, rise: 0.7 } };
 const HOP_AIR = 0.7;
@@ -166,8 +167,8 @@ export type Action =
        * keeps pace with the ground covered; one without plays at its own pace.
        */
       own: { walk: Gait; run: Gait | null } | null;
-      /** A hopper's height in metres, as it hops when it walks; null if it doesn't. */
-      hop: number | null;
+      /** A hopper's size, as it hops when it walks; null if it doesn't. */
+      hop: Hopper | null;
       /** Its height scale: a clip's own speed at scale 1 times this is the pace it keeps. */
       height: number;
       /**
@@ -468,7 +469,7 @@ function walkAction(
     clips: { walk: how.walk, run: how.run },
     body: body !== null,
     own: ownWalk ? { walk: ownWalk, run: world.gait(object, 'run') } : null,
-    hop: hopSize(world, object, body, height),
+    hop: hopSize(world, state, object, body, height),
     coded: coded
       ? {
           gait: coded,
@@ -741,12 +742,25 @@ function faded(elapsed: number, duration: number): number {
   return Math.min(1, elapsed / FADE, (duration - elapsed) / FADE);
 }
 
-/** A hopper's height in metres, if it hops when it walks: no humanoid does. */
-function hopSize(world: World, object: ObjectId, body: Body | null, height: number) {
+/** A hopper's height, and how far it reaches ahead of its middle and behind, in metres. */
+interface Hopper {
+  readonly height: number;
+  readonly ahead: number;
+  readonly behind: number;
+}
+
+/** A hopper's size, if it hops when it walks: no humanoid does. */
+function hopSize(
+  world: World,
+  state: unknown,
+  object: ObjectId,
+  body: Body | null,
+  height: number,
+): Hopper | null {
   if (body || !world.hops(object)) return null;
   const box = world.ownBox(object);
   const size = box ? (box.max.y - box.min.y) * height : 0;
-  return size > 0 ? size : null;
+  return size > 0 ? { height: size, ...reaches(world, state, object) } : null;
 }
 
 /**
@@ -758,12 +772,13 @@ function hopSize(world: World, object: ObjectId, body: Body | null, height: numb
  */
 function hopAt(
   s: Mutable,
-  size: number,
+  hopper: Hopper,
   d: number,
   total: number,
   run: number,
   moving: number,
 ): void {
+  const size = hopper.height;
   let up = 0;
   let tip = 0;
   for (const [hop, weight] of [
@@ -781,7 +796,10 @@ function hopAt(
   if (up === 0 && tip === 0) return;
   s.position = add(s.position, v(0, up * moving, 0));
   // About its own across axis: a negative turn about x lifts its nose (+Z) (`math.ts`).
-  const turn = -HOP_TIP * moving * tip;
+  // No further than its height leaves room for: a long tail, or its feet, would go into the ground.
+  const reach = tip > 0 ? hopper.behind : hopper.ahead;
+  const room = reach > 0 ? Math.asin(Math.min(1, (up * moving) / reach)) : Infinity;
+  const turn = -Math.sign(tip) * Math.min(HOP_TIP * moving * Math.abs(tip), room);
   s.rotation = mul(s.rotation, { x: Math.sin(turn / 2), y: 0, z: 0, w: Math.cos(turn / 2) });
 }
 
