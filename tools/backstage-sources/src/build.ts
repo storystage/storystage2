@@ -238,14 +238,15 @@ export async function buildSources(
       if (item.bones) renameBones(doc, item.bones);
       if (item.clips) standardClips(doc, item.clips);
       // A hopper never walks with a clip of its own (manifest 2.4.0; S3's review of #573).
-      if (
-        item.gait &&
-        doc
-          .getRoot()
-          .listAnimations()
-          .some((a) => a.getName() === 'walk')
-      )
-        throw new Error(`${item.id}: a gait is for an animal with no walk clip; its file has one.`);
+      // One with its own gait must have the clip to walk with (S3, 25 Dec 2026).
+      const walks = doc
+        .getRoot()
+        .listAnimations()
+        .some((a) => a.getName() === 'walk');
+      if (item.gait === 'hop' && walks)
+        throw new Error(`${item.id}: hop is for an animal with no walk clip; its file has one.`);
+      if (item.gait === 'own' && !walks)
+        throw new Error(`${item.id}: the gait own needs a walk clip, and its file has none.`);
       // A model whose bones its source list maps keeps every node, so no named joint is lost.
       // So does one of Alice's that would lose a joint its class needs (`skin.ts`).
       const kind = skeletonOf(item.class);

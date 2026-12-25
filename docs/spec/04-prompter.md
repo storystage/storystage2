@@ -1084,7 +1084,7 @@ Section 6.4 holds an event's objects and number to its step. Three more things:
 
 The build matches the plan (6.4) on the joint too: a step for `penguin.head` isn't built as a turn of the whole penguin, or of another joint.
 
-**Evaluation.** anim-06 gets its own start, `backstage-penguin`: the `penguin` start with Backstage's penguin (`sketchfab/Flyer/penguin`, joint set J30, with `head`). A new code check, `joint_call`, wants a `turn` on the penguin's `head`. anim-06 came over from StoryStage 1, whose rows keep their start and checks so results stay comparable. The owner allowed this one row both, because the made-up `example/Flyer/penguin` has no Backstage line and so no joints. Its camera check takes `pointAt` or `turnToFace`, as either has the camera look at the penguin: in the owner's live run of 29 Nov, Claude turned the camera to face it (the owner, 29 Nov).
+**Evaluation.** anim-06 gets its own start, `backstage-penguin`: the `penguin` start with Backstage's penguin (`sketchfab/Flyer/penguin`, whose joint set has `head`). A new code check, `joint_call`, wants a `turn` on the penguin's `head`. anim-06 came over from StoryStage 1, whose rows keep their start and checks so results stay comparable. The owner allowed this one row both, because the made-up `example/Flyer/penguin` has no Backstage line and so no joints. Its camera check takes `pointAt` or `turnToFace`, as either has the camera look at the penguin: in the owner's live run of 29 Nov, Claude turned the camera to face it (the owner, 29 Nov).
 
 | Who | What |
 |---|---|

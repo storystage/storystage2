@@ -477,12 +477,18 @@ export async function buildModel(
       lines.push(
         `Skeleton mapped: ${Math.min(found, of)} of ${of} joints, so it can walk and gesture.`,
       );
-    else
+    else {
+      // An animal has blocks to walk with whether or not it has joints: without, it glides.
+      const without =
+        skeleton === 'biped'
+          ? 'it can move and turn, but not walk or gesture'
+          : "it glides when it walks, and can't be posed";
       lines.push(
         mapping
-          ? `Prop only: it can move and turn, but not walk or gesture. Its skeleton has no ${missingWords(skeleton, mapping.missingRequired)}.`
-          : 'Prop only: it has no skeleton, so it can move and turn, but not walk or gesture.',
+          ? `Prop only: ${without}. Its skeleton has no ${missingWords(skeleton, mapping.missingRequired)}.`
+          : `Prop only: it has no skeleton, so ${without}.`,
       );
+    }
   }
   const height = item.defaultSize.height;
   lines.push(`It's ${height} ${height === 1 ? 'metre' : 'metres'} tall.`);

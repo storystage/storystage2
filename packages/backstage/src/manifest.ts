@@ -96,10 +96,23 @@ export const FACINGS = ['front', 'threeQuarter', 'side', 'back'] as const;
 /**
  * How an animal moves when it walks, in place of the stage's own choice (2.4.0; the owner's choice
  * of 20 Nov 2026, agreed with S3): `hop`, which the stage does in code, moving the whole model in
- * arcs, so a prop-only model can hop. A list, so later gaits can join it.
+ * arcs, so a prop-only model can hop. `own` is for an upright character whose file has a `walk` of
+ * its own to use in place of the walk all people share: the Chimpanzee (25 Dec 2026, with S3).
  */
-export const GAITS = ['hop'] as const;
+export const GAITS = ['hop', 'own'] as const;
 export type Gait = (typeof GAITS)[number];
+
+/** What's wrong with a gait for this section and class, or null. */
+export function gaitProblem(gait: unknown, section: unknown, cls: unknown): string | null {
+  if (!oneOf(GAITS, gait)) return `gait must be one of ${GAITS.join(', ')}, or left out.`;
+  if (gait === 'own')
+    return section === 'cast' && cls === 'Biped'
+      ? null
+      : 'the gait own is for a Biped in the cast: an animal plays its own walk without it.';
+  return section === 'cast' && cls !== 'Biped' && oneOf(STORY_CLASSES, cls) && skeletonOf(cls)
+    ? null
+    : 'the gait hop is for an animal in the cast, whose class has joints and is not Biped.';
+}
 
 /**
  * A shelf sound's kind (2.5.0), the middle part of its id: `Music` or `Effect`, shown to learners
@@ -242,8 +255,9 @@ export interface BackstageItem {
   /** Height in metres at scale 1. */
   readonly defaultSize: { readonly height: number };
   /**
-   * How it moves when it walks, in place of the stage's own choice (2.4.0): `hop` for the frog.
-   * Only for a shipped animal in the cast, whose class has joints and isn't Biped.
+   * How it moves when it walks, in place of the stage's own choice (2.4.0): `hop` for a shipped
+   * animal in the cast, whose class has joints and isn't Biped (the frog); `own` for a shipped
+   * Biped with joints and a `walk` of its own (the Chimpanzee).
    */
   readonly gait?: Gait;
   /**
@@ -381,14 +395,10 @@ export function validateManifest(json: unknown): ValidationResult {
     if (!isObject(item.budget) || !count(item.budget.triangles) || !count(item.budget.textureMaxPx))
       e('budget needs whole numbers of triangles and textureMaxPx (0 if it has no textures).');
     if (item.gait !== undefined) {
-      if (!oneOf(GAITS, item.gait)) e(`gait must be one of ${GAITS.join(', ')}, or left out.`);
-      if (
-        item.section !== 'cast' ||
-        item.class === 'Biped' ||
-        !oneOf(STORY_CLASSES, item.class) ||
-        !skeletonOf(item.class)
-      )
-        e('a gait is for an animal in the cast, whose class has joints and is not Biped.');
+      const problem = gaitProblem(item.gait, item.section, item.class);
+      if (problem) e(problem);
+      if (item.gait === 'own' && item.joints === 'prop-only')
+        e('the gait own needs a skeleton to walk with.');
       if (item.origin === 'imported') e('an imported model cannot have a gait.');
     }
     if (item.glows !== undefined) {

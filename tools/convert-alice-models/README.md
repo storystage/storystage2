@@ -30,7 +30,7 @@ node tools/convert-alice-models/src/finish-cli.ts <folder>
 - It turns every model to face +Z (Alice's face -Z), once, however often it runs.
 - It writes `alice-models.json` and `conversion-report.md`: each variant's class, home section, triangles, largest texture, and whether its skeleton maps onto the joint map.
 
-**The converted files stay private.** Carnegie Mellon allows its models in Backstage (decision 0096), so the shipped copies are public, but the files this tool writes are never committed, released or linked to. One never ships (`HELD_BACK`), and some have marks that are painted out of the shipped copy (`src/repaint.ts`).
+**The converted files stay private.** Carnegie Mellon allows its models in Backstage (decision 0096), so the shipped copies are public, but the files this tool writes are never committed, released or linked to. One never ships (`HELD_BACK`), and some have marks that are painted out of the shipped copy (`src/repaint.ts`). The snowman's pipe is taken off (`src/take-off.ts`), as app stores count any sign of tobacco in an age rating.
 
 ## The shipped models
 

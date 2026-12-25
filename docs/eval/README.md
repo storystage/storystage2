@@ -30,7 +30,7 @@ Each request names the production it starts from, in `productions/`. They're pla
 | `grass` | An empty scene |
 | `penguin` | A penguin and a tree |
 | `backstage-penguin` | `penguin`, with Backstage's own penguin (`sketchfab/Flyer/penguin`, whose joints include `head`), for anim-06 (spec 04, section 6.11) |
-| `alice-dragon` | Alice 3's green dragon (`alice/Quadruped/dragon-default-green`, joints J117, with `head` and `jaw`) and Backstage's penguin, for anim-07: a film that uses an Alice model gets its full line, though the index leaves it out |
+| `alice-dragon` | Alice 3's green dragon (`alice/Quadruped/dragon-default-green`, whose joint set has `head` and `jaw`) and Backstage's penguin, for anim-07: a film that uses an Alice model gets its full line, though the index leaves it out |
 | `two-animals` | A cat and a dog, 2 metres apart |
 | `penguin-animated` | `penguin`, plus three blocks |
 | `owl-and-key` | A full storyboard: script, frames, sketches and a flagged check. Frame `f2-3` is the workplan's example (13.9) |

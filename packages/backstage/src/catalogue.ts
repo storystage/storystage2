@@ -72,16 +72,20 @@ export interface Catalogue {
   readonly items: readonly CatalogueItem[];
 }
 
+/** An animal walks without joints, gliding (Story API 0.19.0; S6, 25 Dec 2026). */
+const NO_JOINTS =
+  "can move and turn, but not gesture. An animal without them can still walk, run, enter and exit; anything else can't.";
+
 const TEXT_HEADER = [
   'Every model shipped in Backstage, by section and class. Add one with its id exactly as written.',
   'Each line: id: name, what it looks like [themes] height at scale 1, and its joints.',
-  'A model with no joints can move and turn, but not walk or gesture. Use only the joints in its set.',
+  `A model with no joints ${NO_JOINTS} Use only the joints in its set.`,
 ];
 
 const INDEX_HEADER = [
   'Every model shipped in Backstage, by section and class: its id, its name and its joint set. Add one with its id exactly as written.',
   'What a model looks like, its themes, its height at scale 1 and the joints in its set come with its full line, in the request or from find_models.',
-  'A model with no joint set in brackets after its name, such as (J2), has no joints: it can move and turn, but not walk or gesture. Use only the joints in its set.',
+  `A model with no joint set in brackets after its name, such as (J2), has no joints: it ${NO_JOINTS} Use only the joints in its set.`,
 ];
 
 /** The index's header once Backstage has Alice 3's models, which it leaves out. */

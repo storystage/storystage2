@@ -10,7 +10,7 @@ import {
   type AliceRef,
   descriptionProblem,
   type Gait,
-  GAITS,
+  gaitProblem,
   isAliceRef,
   jointsOf,
   lightProblems,
@@ -136,8 +136,8 @@ export interface SourceItem {
   readonly globe?: Globe;
   /**
    * How it moves when it walks, in place of the stage's own choice (manifest 2.4.0): `hop` for the
-   * frog.
-   * Copied to the manifest. Not with a `walk` clip, so the two can't disagree.
+   * frog, `own` for an upright character that walks with its own `walk` clip.
+   * Copied to the manifest. `hop` isn't with a `walk` clip, so the two can't disagree.
    */
   readonly gait?: Gait;
   /**
@@ -340,16 +340,10 @@ export function validateSources(json: unknown): Result {
       if (problem) e(problem);
     }
     if (item.gait !== undefined) {
-      if (!(GAITS as readonly unknown[]).includes(item.gait))
-        e(`gait must be one of ${GAITS.join(', ')}.`);
-      if (
-        item.section !== 'cast' ||
-        item.class === 'Biped' ||
-        !skeletonOf(item.class as StoryClass)
-      )
-        e('a gait is for an animal in the cast, whose class has joints and is not Biped.');
-      if (isObject(item.clips) && 'walk' in item.clips)
-        e('a gait is for an animal with no walk clip of its own; it has one.');
+      const problem = gaitProblem(item.gait, item.section, item.class);
+      if (problem) e(problem);
+      if (item.gait === 'hop' && isObject(item.clips) && 'walk' in item.clips)
+        e('the gait hop is for an animal with no walk clip of its own; it has one.');
     }
     if (item.flames !== undefined) {
       if (!(FLAMES as readonly unknown[]).includes(item.flames))

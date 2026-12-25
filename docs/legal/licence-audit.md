@@ -102,18 +102,18 @@ What the shipped Backstage holds, source by source. Signing off this audit signs
 
 <!-- shipped -->
 
-Generated from `backstage.json` at storystage/backstage-assets 8fc0bc7 (the commit `backstage.lock.json` pins) by `tools/backstage-sources/src/audit-cli.ts`, which also checks every item against section 2. Each item's own licence, credit line, page and date are in `backstage.json`.
+Generated from `backstage.json` at storystage/backstage-assets 52d55e7 (the commit `backstage.lock.json` pins) by `tools/backstage-sources/src/audit-cli.ts`, which also checks every item against section 2. Each item's own licence, credit line, page and date are in `backstage.json`.
 
 | Source | Licence | Models | For example |
 |---|---|---|---|
-| Alice 3's gallery, Carnegie Mellon University | permission | 878 | Alice by Laura Paoletti, 2013, from Alice 3, Carnegie Mellon University, changed for StoryStage |
+| Alice 3's gallery, Carnegie Mellon University | permission | 909 | Alice by Laura Paoletti, 2013, from Alice 3, Carnegie Mellon University, changed for StoryStage |
 | Backdrops' grounds, from ambientCG and Poly Haven textures | CC0-1.0 | 31 | Bricks 105 from ambientCG.com (CC0) |
 | Blender Studio | CC-BY-4.0 | 1 | Autumn (CC) Blender Foundation \| studio.blender.org; reduced, changed for StoryStage |
 | Gobkit's free animal packs | CC0-1.0 | 30 | Bat by Gobkit, Free Animal Pack (CC0) |
 | KayKit | CC0-1.0 | 13 | Barbarian by Kay Lousberg, KayKit (CC0) |
 | KayKit Forest Nature Pack | CC0-1.0 | 28 | Tree Bare 1 A by Kay Lousberg, KayKit Forest Nature Pack (CC0) |
 | Kenney, Furniture Kit and Car Kit | CC0-1.0 | 22 | Bathtub by Kenney (CC0) |
-| Made by StoryStage's own build | CC0-1.0 | 37 | Pirate, made with MakeHuman, dressed for StoryStage (CC0) |
+| Made by StoryStage's own build | CC0-1.0 | 38 | Pirate, made with MakeHuman, dressed for StoryStage (CC0) |
 | MakeHuman people | CC-BY-4.0 | 1 | Sorcerer, made with MakeHuman; wizard robe and wizard hat by MaciekG (CC BY 4.0), via MakeHuman Community, changed for StoryStage |
 | MakeHuman people | CC0-1.0 | 45 | Alfie, made with MakeHuman (CC0) |
 | NASA's own models (public domain) | public-domain | 16 | Gemini spacesuit by NASA/Michael D. Carbajal (public domain) |
@@ -133,7 +133,7 @@ Generated from `backstage.json` at storystage/backstage-assets 8fc0bc7 (the comm
 | The Sun, the Moon and the planets, from Solar System Scope's textures | CC-BY-4.0 | 10 | Earth from a texture by Solar System Scope, CC BY 4.0, changed for StoryStage |
 | VRM Consortium (Seed-san) | VRM-PL-1.0 | 1 | Seed-san by VirtualCast, Inc. (VRM Public License 1.0), changed for StoryStage |
 | Vuena, Free Low-Poly Animals | CC0-1.0 | 3 | Owl by Popyca (Vuena), Free Low-Poly Animals (CC0) |
-| **All** | | **1572** | |
+| **All** | | **1604** | |
 
 <!-- /shipped -->
 

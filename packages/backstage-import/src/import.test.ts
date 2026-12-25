@@ -147,6 +147,19 @@ describe('importModel (spec 17, section 5)', () => {
     );
   });
 
+  it('says an animal without the joints glides, as its blocks still walk it (Story API 0.19.0)', async () => {
+    const line = async (glb: Uint8Array) =>
+      (
+        await imported({ 'dog.glb': glb }, { ...person, class: 'Quadruped', name: 'Dog' })
+      ).report.lines.find((l) => l.startsWith('Prop only'));
+    expect(await line(await glbFromMesh(box([0, 0, 0], [0.5, 0.5, 1])))).toBe(
+      "Prop only: it has no skeleton, so it glides when it walks, and can't be posed.",
+    );
+    expect(await line(await glbFromMesh(figure()))).toMatch(
+      /^Prop only: it glides when it walks, and can't be posed\. Its skeleton has no /,
+    );
+  });
+
   it('saves a VRM 0.x avatar as an ordinary glTF, turned to face the front', async () => {
     const r = await imported({ 'pip.vrm': await vrmFromMesh(figure(), '0') }, person);
     expect(r.item).not.toHaveProperty('vrm');

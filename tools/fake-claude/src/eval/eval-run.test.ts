@@ -577,7 +577,7 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
       testReply([use('p1', 'propose_plan', { steps: plan })]),
       text("Here's the plan."),
     ]);
-    // Both joints are the dragon's own (J117), so the plan is shown, not refused.
+    // Both joints are the dragon's own, so the plan is shown, not refused.
     expect(done.calls[0]?.outcome).toMatchObject({ ok: true });
   });
 
