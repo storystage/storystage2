@@ -101,3 +101,31 @@ test('Kind of production has a row under the Arc, wide or narrow, and fits the l
   expect(spills).toEqual([]);
   await none(page);
 });
+
+// An interactive film's New has the most in it. On a laptop's short window its list hung out of the
+// menu, over the button, so letting go of the mouse chose an event (found 25 Dec 2026).
+test('New only opens its menu, on a short window', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/?example');
+  await page
+    .getByRole('radiogroup', { name: 'Kind of production' })
+    .getByText('Interactive')
+    .click();
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
+  const add = page.getByRole('button', { name: /^New in scene/ });
+  await add.scrollIntoViewIfNeeded();
+  const button = (await add.boundingBox())!;
+  await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+  await page.mouse.down();
+  const list = page.locator('.pr-new-popover .sb-menu');
+  await expect(list).toBeVisible();
+  // Once it has finished opening: it slides and grows into place.
+  await expect(async () => {
+    const box = (await list.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(button.y);
+  }).toPass({ timeout: 5_000 });
+  await page.mouse.up();
+  await expect(page.getByRole('menuitem', { name: 'when the screen is clicked' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /arrow keys/ })).toHaveCount(0);
+});

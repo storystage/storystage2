@@ -354,13 +354,16 @@ export function ScreeningTab(props: ScreeningTabProps) {
     playing: state.playing,
   });
 
-  // For Learn's fifth film: the scene has come to wait for its viewer, and they've clicked it.
+  // The scene has come to wait for its viewer; and for Learn's fifth film, they've clicked it.
   // Paused, a click does nothing in the film, so it isn't an answer.
   const waitingIn = state.playing && state.waiting ? (state.showing?.scene ?? null) : null;
   useEffect(() => {
     if (waitingIn === null) return;
     screenSignals.waited(waitingIn);
     const host = canvasRef.current;
+    // The note that says so, which a short window has below its edge.
+    const note = host?.closest('.sr-rough-cut')?.querySelector('.sr-bar ~ [role="status"]');
+    note?.scrollIntoView?.({ block: 'nearest' });
     const clicked = () => screenSignals.answered(waitingIn);
     host?.addEventListener('click', clicked, true);
     return () => host?.removeEventListener('click', clicked, true);

@@ -26,6 +26,14 @@ async function step(page: Page, card: Locator, n: number, total: number, act: ()
       await expect(page.locator('.ln-spot')).toBeVisible({ timeout: 1_000 });
     }, 'Show me where rings its control').toPass({ timeout: 30_000 });
     await expect(card.getByRole('status')).toHaveText('');
+    // The middle of what it rings isn't under the card, where a learner couldn't press it.
+    await expect(async () => {
+      const ring = (await page.locator('.ln-spot').boundingBox())!;
+      const own = (await card.boundingBox())!;
+      const [x, y] = [ring.x + ring.width / 2, ring.y + ring.height / 2];
+      const over = x > own.x && x < own.x + own.width && y > own.y && y < own.y + own.height;
+      expect(over).toBe(false);
+    }, 'the card is clear of what it rings').toPass({ timeout: 5_000 });
     await act();
     await card.getByRole('button', { name: 'Check my step' }).click();
     await expect(
@@ -231,7 +239,8 @@ test('film 4, to a film saved in a folder', async ({ page }) => {
 test('film 5, to a click that the character answers', async ({ page }) => {
   test.setTimeout(240_000);
   page.setDefaultTimeout(30_000);
-  await page.setViewportSize({ width: 1366, height: 900 });
+  // What a 1366 x 768 laptop leaves for the page, under the browser's own bars.
+  await page.setViewportSize({ width: 1366, height: 650 });
   await page.goto('/?example');
   await page.evaluate(() => localStorage.clear());
   await page.getByRole('tab', { name: /Production stage/ }).click();
@@ -260,7 +269,7 @@ test('film 5, to a click that the character answers', async ({ page }) => {
     await expect(note).toBeVisible({ timeout: 60_000 });
   });
   // The scene has waited all this time, the card isn't over the note, and a click is answered.
-  await expect(note).toBeVisible();
+  await expect(note).toBeInViewport({ ratio: 1 });
   const under = (await note.boundingBox())!;
   const over = (await card.boundingBox())!;
   expect(under.x + under.width < over.x || under.y + under.height < over.y).toBe(true);
