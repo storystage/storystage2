@@ -222,9 +222,19 @@
   font-weight: 700;
 }
 .ls-starter-ages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
   font-size: calc(14px * var(--ss-text-size, 1));
   font-weight: 700;
   color: var(--ss-muted);
+}
+.ls-starter-kind {
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: var(--ss-text);
+  box-shadow: inset 0 0 0 1px var(--ss-muted);
 }
 .ls-starter-logline {
   font-size: calc(15px * var(--ss-text-size, 1));

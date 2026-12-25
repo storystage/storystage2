@@ -101,7 +101,7 @@ test('without a class list, a film goes to the bin from My films, and comes back
   await page.getByRole('menuitem', { name: 'New film' }).click();
   await page
     .getByRole('dialog', { name: 'New film' })
-    .getByRole('row', { name: /A blank film/ })
+    .getByRole('row', { name: 'A blank linear film' })
     .click();
   await page.getByRole('textbox', { name: 'Title' }).fill('Kite');
   await page.keyboard.press('Control+s');

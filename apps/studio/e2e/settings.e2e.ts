@@ -62,7 +62,7 @@ test('the teacher sets up the class from the name page', async ({ page }) => {
 
 test('a film goes to the bin and back, from Settings in the studio', async ({ page }) => {
   // New film offers the story starters (WP16e): one is served here, so the dialog shows whether
-  // or not the build carries them, and A blank film is chosen, as a learner would.
+  // or not the build carries them, and A blank linear film is chosen, as a learner would.
   await page.route('**/starters/starters.json', (route) =>
     route.fulfill({
       json: [
@@ -86,7 +86,7 @@ test('a film goes to the bin and back, from Settings in the studio', async ({ pa
   await page.getByRole('menuitem', { name: 'New film' }).click();
   await page
     .getByRole('dialog', { name: 'New film' })
-    .getByRole('row', { name: /A blank film/ })
+    .getByRole('row', { name: 'A blank linear film' })
     .click();
   await expect(page.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeVisible();
   await page.getByRole('button', { name: 'Settings' }).click();
