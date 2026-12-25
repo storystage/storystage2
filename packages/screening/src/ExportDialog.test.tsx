@@ -106,9 +106,35 @@ describe('ExportDialog', () => {
     expect(screen.getByText('The file will be about 49 MB.')).toBeTruthy();
   });
 
-  it('says first which scene waits for a click, and what the film does instead', () => {
-    setup({ timeline: timeline(true) });
-    expect(screen.getByText(/Scene 2 waits for a click/)).toBeTruthy();
+  it('says first which scene waits for a click, and when it ends instead (#1293)', () => {
+    const p = exampleProduction();
+    // The example plans 4 seconds for scene 2.
+    setup({ timeline: timeline(true), production: p });
+    expect(
+      screen.getByText(/Scene 2 waits for a click.*ends after the 4 seconds you planned/),
+    ).toBeTruthy();
+    cleanup();
+    const frames = p.frames.filter((f) => f.scene !== 's2');
+    setup({ timeline: timeline(true), production: { ...p, frames } });
+    expect(
+      screen.getByText(/Scene 2 waits for a click.*ends 5 seconds after its blocks finish/),
+    ).toBeTruthy();
+  });
+
+  it('says first which scene the film stops in, where it reaches the limit (#1293)', () => {
+    setup({ timeline: { ...timeline(), end: { kind: 'cap' } } });
+    expect(
+      screen.getByText(/Scene 2 is still playing after 10 minutes.*scenes after it won’t be/),
+    ).toBeTruthy();
+    cleanup();
+    const p = exampleProduction();
+    const two = p.manifest.runningOrder.slice(0, 2);
+    setup({
+      timeline: { ...timeline(), end: { kind: 'cap' } },
+      production: { ...p, manifest: { ...p.manifest, runningOrder: two } },
+    });
+    expect(screen.getByText(/Scene 2 is still playing after 10 minutes/)).toBeTruthy();
+    expect(screen.queryByText(/scenes after it/)).toBeNull();
   });
 
   it('refuses before it starts when a model may not leave the school, with the reasons', () => {

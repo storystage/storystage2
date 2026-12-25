@@ -109,10 +109,12 @@ export interface PlaybackOptions {
   readonly lookahead?: Micros;
   /**
    * For a run with no viewer (the export, measuring): a scene that waits on the viewer ends this
-   * long after its last stage command (`PlayerOptions.viewerWait`, spec 03 rule 11). Unset, it
-   * waits.
+   * long after its last stage command, and goes on no longer than its length
+   * (`PlayerOptions.viewerWait`, spec 03 rule 11). Unset, it waits.
    */
   readonly viewerWait?: Micros;
+  /** With `viewerWait`: clicks are played in, so a scene isn't held to its length. */
+  readonly watched?: boolean;
   /** Asks the runtime when each block starts (`ran` events), for measuring. */
   readonly trace?: boolean;
   /**
@@ -163,6 +165,7 @@ export class Playback {
       seed: options.seed,
       ...(options.from === undefined ? {} : { from: options.from }),
       ...(options.viewerWait === undefined ? {} : { viewerWait: options.viewerWait }),
+      ...(options.watched === undefined ? {} : { watched: options.watched }),
     });
     this.stopListening.push(
       options.port.listen((message) => this.handle(message)),
@@ -199,7 +202,10 @@ export class Playback {
     this.film = t;
     for (let loads = 0; loads < 8 && !this.over && this.scene !== null; loads++) {
       const sceneTime = Math.max(0, t - this.sceneStart);
-      if (this.running) await this.advance(sceneTime + this.lookahead);
+      if (this.running) {
+        const until = sceneTime + this.lookahead;
+        await this.advance(Math.min(until, this.player.runsTo() ?? until));
+      }
       if (this.over) return;
       this.options.stage.seek(sceneTime);
       const before = this.scene;

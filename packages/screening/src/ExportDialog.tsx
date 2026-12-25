@@ -1,6 +1,6 @@
 import { estimateBytes, offeredByline, type Resolution } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
-import type { Production } from '@storystage/production';
+import { plannedLength, type Production } from '@storystage/production';
 import { Button, Dialog, NeutralNote, Segmented, TextField, Toggle } from '@storystage/ui';
 import { useState, type ReactNode } from 'react';
 import type { FilmFlag } from './CheckPanel.tsx';
@@ -85,6 +85,9 @@ export function ExportDialog(props: ExportDialogProps) {
   const running = job.kind === 'running';
   const order = p.manifest.runningOrder.map((r) => r.scene);
   const waiting = (timeline?.scenes ?? []).filter((s) => s.waits);
+  // The scene still playing when the film reached its limit, by its place in the running order.
+  const last = timeline?.end.kind === 'cap' ? timeline.scenes.at(-1) : undefined;
+  const cutAt = last ? order.indexOf(last.scene) : -1;
   const seconds = (timeline?.length ?? 0) / 1_000_000 + (titleCard ? 4 : 0);
   const canStart = timeline !== null && props.refusals.length === 0 && !running;
   const steps = timeline?.lines.some((l) => l.kind === 'caption') ? VOICED_STEPS : STEPS;
@@ -143,11 +146,27 @@ export function ExportDialog(props: ExportDialogProps) {
             )}
           </NeutralNote>
         )}
-        {[...new Set(waiting.map((s) => s.scene))].map((scene) => (
-          <NeutralNote key={scene}>
-            {words.t('export.waits', { n: order.indexOf(scene) + 1 })}
+        {[...new Set(waiting.map((s) => s.scene))].map((scene) => {
+          const n = order.indexOf(scene) + 1;
+          const plan = plannedLength(p, scene);
+          return (
+            <NeutralNote key={scene}>
+              {plan === null
+                ? words.t('export.waitsUnplanned', { n })
+                : words.t('export.waits', {
+                    n,
+                    length: words.plural('export.planned', plan / 1_000_000),
+                  })}
+            </NeutralNote>
+          );
+        })}
+        {cutAt >= 0 && (
+          <NeutralNote>
+            {words.t(cutAt < order.length - 1 ? 'export.tooLongMissing' : 'export.tooLong', {
+              n: cutAt + 1,
+            })}
           </NeutralNote>
-        ))}
+        )}
 
         <Toggle isSelected={titleCard} onChange={setTitleCard} isDisabled={running}>
           {words.t('export.titleCard')}

@@ -103,8 +103,8 @@ const CUT: Transition = { kind: 'cut', duration: 0 };
 
 /**
  * Whether a scene waits on the viewer: its type has a listener for a `VIEWER_EVENTS` event. Such a scene ends only at `goToScene`, `crossfade` or `fadeToBlack`, or when play is
- * stopped. In an export, which has no viewer, it runs to the length cap, so the Screening room
- * says so.
+ * stopped. An export has no viewer, so there it ends at its length (spec 03, rule 11), and the
+ * export's window says so.
  */
 export function waitsForViewer(program: Program, p: Production, scene: SceneId): boolean {
   const method = p.scenes.find((s) => s.id === scene)?.method;

@@ -20,7 +20,6 @@ import { describe, expect, it } from 'vitest';
 import type { AudioChunk, EncoderBackend, Frame, SessionConfig } from '../encoder/backend.ts';
 import { ExportError } from '../encoder/export-mp4.ts';
 import {
-  EXPORT_VIEWER_WAIT,
   FilmRefused,
   distributionProblems,
   exportFilm,
@@ -289,8 +288,52 @@ describe('exportFilm', () => {
     expect(film.capped).toBe(true);
   });
 
-  it('waits 5 seconds for a scene that waits on the viewer', () => {
-    expect(EXPORT_VIEWER_WAIT).toBe(micros(5));
+  it('has every scene in the film, where one waits for a click with a timer going (#1293)', async () => {
+    await settle();
+    const p = exampleProduction();
+    const [type1, ...types] = p.program.types;
+    const heard = (id: string, over: Partial<ListenerDecl>): ListenerDecl => ({
+      id: nodeId(id),
+      kind: 'listener',
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+      ...over,
+    });
+    const tick: Statement = {
+      id: nodeId('waitsblk'),
+      kind: 'call',
+      target: {
+        id: nodeId('waitsref'),
+        kind: 'fieldRef',
+        target: { id: nodeId('waitsthi'), kind: 'this' },
+        field: nodeId('scene1p'),
+      },
+      callee: { kind: 'story', name: 'say' },
+      args: { text: { id: nodeId('waitstxt'), kind: 'text', value: 'Tick.' } },
+      details: {},
+    };
+    // More often than the 5 seconds a waiting scene goes on for, so it was never quiet.
+    const listeners = [
+      heard('waitsclk', {}),
+      heard('waitstim', {
+        event: 'timer',
+        args: { seconds: { id: nodeId('waitsnum'), kind: 'number', value: 2 } },
+        body: [tick],
+      }),
+    ];
+    const production: Production = {
+      ...p,
+      program: { ...p.program, types: [{ ...type1!, listeners }, ...types] },
+    };
+    const { options } = setup({ production, limit: micros(60) });
+    const timeline = await measureForExport(options);
+    expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's2', 's3']);
+    const film = await exportFilm(options);
+    expect(film.capped).toBe(false);
+    expect(film.vtt).toContain('Home! Thank you, Fox.');
   });
 });
 
@@ -571,6 +614,8 @@ describe('exportFilm: Sound FX and music (decision 0076)', () => {
     ]);
     const theme: Production = {
       ...late,
+      // Planned long enough for the music to be reached (rule 11).
+      frames: late.frames.map((f) => ({ ...f, lengthSeconds: 20 })),
       // Only the music plays it: the knock block goes.
       program: {
         ...late.program,
