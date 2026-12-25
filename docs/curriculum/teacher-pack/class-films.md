@@ -6,7 +6,7 @@ The ready-made films for the teacher pack (16.9, decision 0077). D specifies eac
 - **Where they go:** `docs/curriculum/teacher-pack/class-films/`, one `.storystage` file each, made by `pnpm starters:build`, which builds the story starters and the class films. The website's teacher-pack page links to each: they are uploaded to the site's media library under the same file names, so after a rebuild, upload the changed films again under the same names (delete the old ones first, or WordPress adds "-1"), then check the site's copies against `main`.
 - **Words:** every caption, line and reply below is final wording. Keep the curly apostrophes the builder adds (`typeset`).
 - **Staging:** as the starters (`tools/starters/README.md`): turn 180 to face the camera, the cast at a size a 6-year-old can read on a projector. A film has camera blocks only where its code below says so (the pigs' scene 1, the Gate); elsewhere it is seen from the scene's own camera, as a learner's film would be.
-- **Secs** are each frame's planned length, measured with the voices speaking: Check against the storyboard flags a frame that runs over 1.5 × its planned length + 1 second. A scene's last frame runs to the scene's end, and a game scene's last frame runs on while it waits for a key.
+- **Secs** are each frame's planned length, measured with the voices speaking: Check against the storyboard flags a frame that runs over 1.5 × its planned length + 1 second. A scene's last frame runs to the scene's end, and a game scene's last frame runs on while it waits for a key. The plans match the finished films' real lengths, so the Storyboard doesn't show a difference in an example (25 Dec 2026). A scene that waits for the viewer keeps a longer plan, because an exported film gives it that long.
 - **Models:** Backstage ids from the 5 Dec build. Where a model doesn't suit (its rig, its size, a weapon in its hand), S4 picks another from the same section and says which. **No weapons** (decision of 21 Nov).
 
 | File | Use case | What it's for |
@@ -41,8 +41,8 @@ The ready-made films for the teacher pack (16.9, decision 0077). D specifies eac
 
 | Frame | Caption | Shot | Secs | Who, and which way they face |
 |---|---|---|---|---|
-| 1.1 | Mum and her three little pigs. | wide | 4 | Mum on the left facing right; Pip, Pod and Peg in a row on the right, facing her, Peg half turned towards her (so her turn shows) |
-| 1.2 | It's time to build their own houses. | two-shot | 9 | Mum facing right; Pip facing her |
+| 1.1 | Mum and her three little pigs. | wide | 3 | Mum on the left facing right; Pip, Pod and Peg in a row on the right, facing her, Peg half turned towards her (so her turn shows) |
+| 1.2 | It's time to build their own houses. | two-shot | 7 | Mum facing right; Pip facing her |
 | 1.3 | Off they go! | wide | 4 | Mum on the left facing right; the three little pigs going away to the right |
 
 Script: Mum: "You are big now. Go and build a house each." Peg: "We will, Mum!"
@@ -53,7 +53,7 @@ Code (finished): the camera's shot for each frame; Mum speaks her line (1.2); Pe
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 2.1 | A hungry wolf lives in the wood. | wide | 4 | The wolf among the trees, facing right |
+| 2.1 | A hungry wolf lives in the wood. | wide | 3 | The wolf among the trees, facing right |
 | 2.2 | He smells little pigs. | medium | 4 | The wolf, facing the camera |
 
 Script: Wolf: "I'm hungry. I can smell little pigs!"
@@ -66,10 +66,10 @@ This is Lesson 3's modelling scene.
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 3.1 | Pip has built a house of straw. | wide | 4 | Pip in front of the straw house, facing the camera; the wolf at the right edge |
-| 3.2 | The wolf knocks. | medium | 8 | Pip facing right, towards the wolf; the wolf facing left |
-| 3.3 | He huffs and puffs three times. | wide | 10 | The wolf, the straw house |
-| 3.4 | The straw house falls down! | wide | 4 | The straw house on its side; Pip running to the left |
+| 3.1 | Pip has built a house of straw. | wide | 2 | Pip in front of the straw house, facing the camera; the wolf at the right edge |
+| 3.2 | The wolf knocks. | medium | 9 | Pip facing right, towards the wolf; the wolf facing left |
+| 3.3 | He huffs and puffs three times. | wide | 13 | The wolf, the straw house |
+| 3.4 | The straw house falls down! | wide | 3 | The straw house on its side; Pip running to the left |
 
 Script: Wolf: "Little pig, little pig, let me come in!" Pip: "Not by the hair on my chinny chin chin!" Wolf: "Then I'll huff, and I'll puff, and I'll blow your house in!"
 
@@ -79,9 +79,9 @@ Code (finished), as Lesson 3 models it: the wolf moves toward Pip; Wolf speaks l
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 4.1 | Pip runs to Pod's house of sticks. | wide | 9 | Pip and Pod in front of the stick house, facing right; the wolf arriving from the right |
-| 4.2 | The wolf huffs and puffs again. | wide | 6 | The wolf, the stick house |
-| 4.3 | The stick house falls down too! | wide | 4 | The stick house on its side; Pip and Pod running to the left |
+| 4.1 | Pip runs to Pod's house of sticks. | wide | 10 | Pip and Pod in front of the stick house, facing right; the wolf arriving from the right |
+| 4.2 | The wolf huffs and puffs again. | wide | 8 | The wolf, the stick house |
+| 4.3 | The stick house falls down too! | wide | 3 | The stick house on its side; Pip and Pod running to the left |
 
 Script: Wolf: "Little pigs, little pigs, let me come in!" Pod: "Not by the hair on our chinny chin chins!"
 
@@ -91,9 +91,9 @@ Code (finished): as scene 3, with the same **count up to 3** loop; the two pigs 
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 5.1 | All three pigs are safe in Peg's house of bricks. | wide | 4 | Pip, Pod and Peg in front of the brick house, facing right; the wolf on the right, facing left |
-| 5.2 | The wolf huffs and puffs, but the house stands. | wide | 6 | The wolf, the brick house |
-| 5.3 | The wolf gives up and runs away. | wide | 8 | The wolf at the right edge, facing right |
+| 5.1 | All three pigs are safe in Peg's house of bricks. | wide | 5 | Pip, Pod and Peg in front of the brick house, facing right; the wolf on the right, facing left |
+| 5.2 | The wolf huffs and puffs, but the house stands. | wide | 10 | The wolf, the brick house |
+| 5.3 | The wolf gives up and runs away. | wide | 11 | The wolf at the right edge, facing right |
 
 Script: Wolf: "I'll huff, and I'll puff, and I'll blow your house in!" Wolf: "I give up!" Peg: "Bricks are strong!"
 
@@ -103,7 +103,7 @@ Code (finished): the wolf's lines; the same **count up to 3** loop, and the hous
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 6.1 | The three little pigs live happily ever after. | wide | 5 | Pip, Pod and Peg in front of the brick house, facing the camera |
+| 6.1 | The three little pigs live happily ever after. | wide | 6 | Pip, Pod and Peg in front of the brick house, facing the camera |
 
 Script: Pip: "Thank you, Peg!" Pod: "Let's all live here together."
 
@@ -123,9 +123,9 @@ Two characters in every scene, and each frame's facing is plain from its sketch:
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 1.1 | A rabbit has found a fine carrot. | wide | 4 | The rabbit on the right beside the carrot, facing the camera; the fox at the left edge, facing right |
+| 1.1 | A rabbit has found a fine carrot. | wide | 3 | The rabbit on the right beside the carrot, facing the camera; the fox at the left edge, facing right |
 | 1.2 | The fox comes to the bush and sees it. | medium | 5 | The fox by the bush, facing right, towards the rabbit |
-| 1.3 | The rabbit turns round. | medium | 4 | The rabbit facing left, towards the fox |
+| 1.3 | The rabbit turns round. | medium | 3 | The rabbit facing left, towards the fox |
 
 Script: Fox: "What a fine carrot, Rabbit." Rabbit: "It's mine, Fox!"
 
@@ -147,7 +147,7 @@ Code (finished): the rabbit speaks her line; turns to face the bridge; **count u
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
 | 3.1 | The fox and the rabbit face each other. | medium | 6 | The fox on the left facing right; the rabbit on the right facing left |
-| 3.2 | They share the carrot. | wide | 4 | Both facing the camera, the carrot between them |
+| 3.2 | They share the carrot. | wide | 3 | Both facing the camera, the carrot between them |
 
 Script: Fox: "You're too quick for me, Rabbit." Rabbit: "Then let's share the carrot."
 
@@ -173,7 +173,7 @@ Spare bug ideas, for the teacher's own versions (in the use case): the rabbit sp
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
 | 1.1 | A traveller comes to the castle gate. | wide | 4 | The traveller on the left, facing right; the gatekeeper by the gate, facing the camera |
-| 1.2 | The gatekeeper stops her. | medium | 5 | The gatekeeper facing left, towards the traveller |
+| 1.2 | The gatekeeper stops her. | medium | 6 | The gatekeeper facing left, towards the traveller |
 
 Script: Gatekeeper: "Halt! Only someone who guesses my number may pass." Traveller: "I'll try!"
 
@@ -197,8 +197,8 @@ Listeners (both films below):
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 3.1 | The gate opens. | wide | 4 | The gate turned open; the traveller facing right |
-| 3.2 | The traveller goes into the castle. | wide | 4 | The traveller near the castle, facing away |
+| 3.1 | The gate opens. | wide | 6 | The gate turned open; the traveller facing right |
+| 3.2 | The traveller goes into the castle. | wide | 5 | The traveller near the castle, facing away |
 
 Script: Gatekeeper: "Well guessed. You may pass." Traveller: "Thank you!"
 
