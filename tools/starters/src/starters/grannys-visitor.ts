@@ -178,7 +178,7 @@ export const grannysVisitor: StarterSpec = {
           name: 'f2-2',
           caption: 'The real Red Riding Hood arrives.',
           shot: 'wide',
-          seconds: 8,
+          seconds: 10,
           sketches: [
             { object: 'red', x: 0.25, y: 0.6, facing: 'side', flipped: true },
             { object: 'granny', x: 0.5, y: 0.55, facing: 'side', flipped: true },

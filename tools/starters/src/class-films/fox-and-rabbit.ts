@@ -127,7 +127,7 @@ function foxAndRabbitFilm(version: Version): StarterSpec {
             name: 'f1-1',
             caption: 'A rabbit has found a fine carrot.',
             shot: 'wide',
-            seconds: 4,
+            seconds: 3,
             sketches: [
               { object: 'bush', x: 0.18, y: 0.68 },
               { object: 'fox', x: 0.12, y: 0.75, facing: 'side', flipped: true },
@@ -149,7 +149,7 @@ function foxAndRabbitFilm(version: Version): StarterSpec {
             name: 'f1-3',
             caption: 'The rabbit turns round.',
             shot: 'medium',
-            seconds: 4,
+            seconds: 3,
             sketches: [
               { object: 'rabbit', x: 0.68, y: 0.75, facing: 'side' },
               { object: 'carrot', x: 0.79, y: 0.8, scale: 0.5 },
@@ -252,7 +252,7 @@ function foxAndRabbitFilm(version: Version): StarterSpec {
             name: 'f3-2',
             caption: 'They share the carrot.',
             shot: 'wide',
-            seconds: 4,
+            seconds: 3,
             sketches: [
               { object: 'fox', x: 0.31, y: 0.75, facing: 'front' },
               { object: 'carrot', x: 0.5, y: 0.82, scale: 0.5 },

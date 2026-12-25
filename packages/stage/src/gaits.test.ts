@@ -138,11 +138,17 @@ describe("an animal's own gaits", () => {
     expect(top.position.x).toBeCloseTo(1.35, 3);
     expect(top.position.y).toBeCloseTo(0.24, 3);
     expect(top.rotation.x).toBeCloseTo(0, 3);
-    // Leaving the ground, its nose tipping up (a negative turn about its own x axis).
-    const leaving = at(1 + 0.01);
-    expect(leaving.position.y).toBeGreaterThan(0);
-    expect(leaving.position.y).toBeLessThan(0.05);
-    expect(leaving.rotation.x).toBeLessThan(-0.1);
+    // Rising, its nose tipped up (a negative turn about its own x axis).
+    expect(at(1 + 0.1).rotation.x).toBeLessThan(-0.07);
+    // Its tail and its feet stay off the ground all the way (the kangaroo's tail, 25 Dec).
+    const { min, max } = animal({}).box;
+    for (let metres = 0; metres <= 4; metres += 0.01) {
+      const { position, rotation } = at(metres);
+      // A turn about its own x axis takes +Z down by the sine of it.
+      const down = 2 * (rotation.w * rotation.x - rotation.y * rotation.z);
+      expect(position.y - down * max.z).toBeGreaterThan(-1e-6);
+      expect(position.y - down * min.z).toBeGreaterThan(-1e-6);
+    }
     // Landed, between hops: on the ground, level.
     const down = at(1 + 0.85);
     expect(down.position.y).toBe(0);
