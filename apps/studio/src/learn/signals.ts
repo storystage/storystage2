@@ -19,9 +19,25 @@ export interface Screen {
   readonly rehearsed: Readonly<Record<string, number>>;
   /** How many times the rough cut has started playing. */
   readonly played: number;
+  /** How many times the rough cut has come to wait for the viewer, by scene. */
+  readonly waited: Readonly<Record<string, number>>;
+  /** How many times its picture was clicked while it waited, by scene. */
+  readonly answered: Readonly<Record<string, number>>;
 }
 
-export const NO_SCREEN: Screen = { blocksFor: null, editor: null, rehearsed: {}, played: 0 };
+export const NO_SCREEN: Screen = {
+  blocksFor: null,
+  editor: null,
+  rehearsed: {},
+  played: 0,
+  waited: {},
+  answered: {},
+};
+
+const oneMore = (counts: Readonly<Record<string, number>>, scene: SceneId) => ({
+  ...counts,
+  [scene]: (counts[scene] ?? 0) + 1,
+});
 
 let now: Screen = NO_SCREEN;
 const listeners = new Set<() => void>();
@@ -41,10 +57,16 @@ export const screenSignals = {
     set({ ...now, blocksFor: shown?.blocksFor ?? null, editor: shown?.editor ?? null });
   },
   rehearsed(scene: SceneId): void {
-    set({ ...now, rehearsed: { ...now.rehearsed, [scene]: (now.rehearsed[scene] ?? 0) + 1 } });
+    set({ ...now, rehearsed: oneMore(now.rehearsed, scene) });
   },
   played(): void {
     set({ ...now, played: now.played + 1 });
+  },
+  waited(scene: SceneId): void {
+    set({ ...now, waited: oneMore(now.waited, scene) });
+  },
+  answered(scene: SceneId): void {
+    set({ ...now, answered: oneMore(now.answered, scene) });
   },
   /** For tests. */
   reset(): void {

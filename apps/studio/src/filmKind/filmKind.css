@@ -34,3 +34,9 @@
   gap: 12px;
   padding: 8px 0;
 }
+/* Under the New menu's "When…", in a linear film: where its clicks and keys are. */
+.fk-menu-note {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+}

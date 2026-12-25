@@ -23,8 +23,16 @@ test('a film is linear until the learner makes it interactive, from the menu', a
   await expect(makeIt).toBeVisible();
   await expect(clicked).toHaveCount(0);
   await none(page);
-  // By keyboard: End reaches it, and then the menu goes to the first event that joined it.
-  await page.keyboard.press('End');
+  // Under "When…", above the events, so it's seen without scrolling the menu (D's find, 25 Dec).
+  await expect(makeIt).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Clicks and keys are for interactive films.')).toBeInViewport({
+    ratio: 1,
+  });
+  const first = page.getByRole('menuitem', { name: 'every ??? seconds' });
+  expect((await makeIt.boundingBox())!.y).toBeLessThan((await first.boundingBox())!.y);
+  // By keyboard: its first letters reach it, and then the menu goes to the first event that
+  // joined it.
+  await page.keyboard.type('Make');
   await expect(makeIt).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(clicked).toBeVisible();

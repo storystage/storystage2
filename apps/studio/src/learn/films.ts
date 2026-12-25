@@ -6,6 +6,7 @@
 import type { Mode } from '@storystage/ui';
 import checkAndExport from '../../../../docs/learn/check-and-export.json' with { type: 'json' };
 import firstFrame from '../../../../docs/learn/first-frame.json' with { type: 'json' };
+import makeItInteractive from '../../../../docs/learn/make-it-interactive.json' with { type: 'json' };
 import makeThemSpeak from '../../../../docs/learn/make-them-speak.json' with { type: 'json' };
 import sameCodeTiles from '../../../../docs/learn/same-code-tiles.json' with { type: 'json' };
 
@@ -42,6 +43,7 @@ export const FILMS: readonly FilmEntry[] = [
   { film: makeThemSpeak, mode: 'production', offered: true },
   { film: sameCodeTiles, mode: 'production', offered: true },
   { film: checkAndExport, mode: 'screening', offered: true },
+  { film: makeItInteractive, mode: 'production', offered: true },
 ];
 
 export const filmNamed = (id: string): FilmEntry | undefined => FILMS.find((f) => f.film.id === id);

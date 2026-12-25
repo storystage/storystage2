@@ -12,7 +12,7 @@ import { words } from '../strings.ts';
 // The Screening room's own words (`@storystage/screening` doesn't export them), read as it shows
 // them, so a renamed button is still found.
 import screening from '../../../../packages/screening/src/strings/en-GB.json' with { type: 'json' };
-import { castUses, sceneOne, type LearnView } from './checks.ts';
+import { castUses, clickEvent, sceneOne, type LearnView } from './checks.ts';
 
 export type Finder = (doc: Document, view: LearnView) => Element | null;
 
@@ -86,8 +86,8 @@ const palette =
   (doc) =>
     [...doc.querySelectorAll(`[data-callee="story:${name}"]`)].find(shown) ?? null;
 
-/** The Code editor's Blocks or Tiles choice (its segmented control). */
-const editorChoice =
+/** A choice in a segmented control, by its words: Blocks or Tiles, or Linear or Interactive. */
+const choice =
   (label: string): Finder =>
   (doc) => {
     const group = [...doc.querySelectorAll('[role="radiogroup"]')].find(
@@ -115,6 +115,9 @@ function drawn(doc: Document, view: LearnView, name: string): Element | null {
 
 /** Blocks for, the picker of whose blocks the palette shows, in Blocks and in Tiles. */
 const blocksFor: Finder = (doc) => named(doc, BUTTON, words.t('production.blocksFor'), 'holds');
+
+/** Play, in the Screening room. */
+const play = button('screening.play');
 
 const rehearse: Finder = (doc) =>
   named(doc, BUTTON, words.t('production.rehearse')) ??
@@ -158,16 +161,16 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
   },
   'same-code-tiles': {
     'open-production': tab('production'),
-    switch: editorChoice(words.t('production.tiles')),
+    switch: choice(words.t('production.tiles')),
     find: (doc, view) => drawn(doc, view, 'say'),
     'blocks-for': blocksFor,
     'turn-tile': palette('turn'),
     rehearse,
-    'back-to-blocks': editorChoice(words.t('production.blocks')),
+    'back-to-blocks': choice(words.t('production.blocks')),
   },
   'check-and-export': {
     'open-screening': tab('screening'),
-    play: button('screening.play'),
+    play,
     compare: (doc) => named(doc, 'section', words.t('screening.compare')),
     // Check the whole film, under Automatic check: the Screening room's check panel's button.
     look: (doc) => {
@@ -185,6 +188,16 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
         : named(doc, BUTTON, words.t('screening.exportFilm'));
     },
   },
+  'make-it-interactive': {
+    'open-storyboard': tab('storyboard'),
+    interactive: choice(words.t('filmKind.interactive')),
+    'open-production': tab('production'),
+    event: (doc) => [...doc.querySelectorAll('.pr-new')].find(shown) ?? null,
+    'blocks-for': blocksFor,
+    answer: palette('speakLine'),
+    play: (doc, view) => (view.mode === 'screening' ? play : tab('screening'))(doc, view),
+    click: (doc) => [...doc.querySelectorAll('.sr-canvas canvas')].find(shown) ?? null,
+  },
 };
 
 /** The control a step's `where` names, if it's on the screen. */
@@ -197,12 +210,18 @@ export function findWhere(
   return WHERE[film]?.[step]?.(doc, view) ?? null;
 }
 
+/** The steps whose control the film's card hides when it's rolled up. */
+const FOLDS: Readonly<Record<string, readonly string[]>> = {
+  'first-frame': ['logline', 'synopsis'],
+  'make-it-interactive': ['interactive'],
+};
+
 /**
  * Unfold, when the step's box is in the film's card and that's rolled up: Show me where rings it,
  * and the card says to press it (D's words, 25 Dec). The title still shows on a rolled-up card.
  */
 export function foldedOver(film: string, step: string, doc = document): Element | null {
-  if (film !== 'first-frame' || (step !== 'logline' && step !== 'synopsis')) return null;
+  if (!FOLDS[film]?.includes(step)) return null;
   return named(doc, BUTTON, words.t('storyboard.unfoldFilm'));
 }
 
@@ -243,6 +262,17 @@ const DROPS: Readonly<Record<string, Readonly<Record<string, Drop>>>> = {
   },
   'same-code-tiles': {
     'turn-tile': bySay('learn.drop.turn', 'before'),
+  },
+  'make-it-interactive': {
+    answer: ({ production: p }) => {
+      const event = clickEvent(p);
+      return event
+        ? {
+            at: { parent: event.id, slot: 'body', index: event.body.length },
+            words: words.t('learn.drop.speakLine'),
+          }
+        : null;
+    },
   },
 };
 

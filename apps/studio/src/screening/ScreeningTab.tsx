@@ -354,6 +354,17 @@ export function ScreeningTab(props: ScreeningTabProps) {
     playing: state.playing,
   });
 
+  // For Learn's fifth film: the scene has come to wait for its viewer, and they've clicked it.
+  const waitingIn = state.waiting ? (state.showing?.scene ?? null) : null;
+  useEffect(() => {
+    if (waitingIn === null) return;
+    screenSignals.waited(waitingIn);
+    const host = canvasRef.current;
+    const clicked = () => screenSignals.answered(waitingIn);
+    host?.addEventListener('click', clicked, true);
+    return () => host?.removeEventListener('click', clicked, true);
+  }, [waitingIn]);
+
   // Compare (11.2): the frame chosen with its arrows, or else the frame playing now.
   const drawFrame = useMemo(() => frameDrawer(production), [production]);
   const shownFrame =

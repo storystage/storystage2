@@ -4,9 +4,22 @@
  * step began (`changed`): film 1's shot is already Medium on a new frame, so its step looks for a
  * change, and the step card remembers one it saw, even if the learner changed it back.
  */
-import { walk, type AstNode, type Call, type Expression, type NodeId } from '@storystage/ast';
+import {
+  walk,
+  type AstNode,
+  type Call,
+  type Expression,
+  type ListenerDecl,
+  type NodeId,
+} from '@storystage/ast';
 import { checkState } from '@storystage/check';
-import type { Frame, Production, SceneCard, SceneId } from '@storystage/production';
+import {
+  isInteractive,
+  type Frame,
+  type Production,
+  type SceneCard,
+  type SceneId,
+} from '@storystage/production';
 import type { ExportJobState } from '@storystage/screening';
 import { sceneType } from '@storystage/staging';
 import type { BackstageId, StandIn } from '@storystage/story-api';
@@ -85,24 +98,31 @@ interface Use {
   readonly call: Call;
 }
 
-/** The scene's code, each block run by one of its characters, in the order the code reads. */
-function usesIn(p: Production, scene: SceneId): readonly Use[] {
-  const type = sceneType(p, scene);
+/** The blocks under `root`, each run by one of the scene's characters, in the order it reads. */
+function usesUnder(root: AstNode): readonly Use[] {
   const uses: Use[] = [];
-  const visit = (node: AstNode) => {
+  walk(root, (node: AstNode) => {
     if (node.kind !== 'call' || node.callee.kind !== 'story') return;
     const t = node.target;
     if (t.kind === 'fieldRef' && t.target.kind === 'this')
       uses.push({ name: node.callee.name, field: t.field, call: node });
-  };
-  for (const m of type?.methods ?? []) walk(m, visit);
-  for (const l of type?.listeners ?? []) walk(l, visit);
+  });
   return uses;
+}
+
+/** The scene's code: its methods, then its events. */
+function usesIn(p: Production, scene: SceneId): readonly Use[] {
+  const type = sceneType(p, scene);
+  return [...(type?.methods ?? []), ...(type?.listeners ?? [])].flatMap(usesUnder);
 }
 
 /** Words in a block's gap: typed words, not just spaces, or anything else that makes some. */
 const hasWords = (e: Expression | undefined): boolean =>
   e !== undefined && (e.kind !== 'text' || filled(e.value));
+
+/** A say or speak line that has its words, or a line from the script. */
+const worded = (u: Use): boolean =>
+  hasWords(u.call.args['text']) || u.call.details['line'] !== undefined;
 
 /** A cast member's `name` block in scene 1's code, after (or before) its `other` if given. */
 export function castUses(
@@ -122,14 +142,46 @@ export function castUses(
   });
 }
 
-/** Rehearse has run scene 1 since the step began. */
-const rehearsed: StepCheck = {
+/** The event film 5 makes: "when the screen is clicked". */
+export const CLICKED = 'clickOnScreen';
+
+/** Scene 1's "when the screen is clicked", the first if there are more. */
+export function clickEvent(p: Production): ListenerDecl | undefined {
+  const scene = sceneOne(p);
+  const listeners = scene === null ? [] : (sceneType(p, scene)?.listeners ?? []);
+  return listeners.find((l) => l.event === CLICKED);
+}
+
+/** One of scene 1's cast speaks or says some words when the screen is clicked. */
+function answers(p: Production, scene: SceneId): boolean {
+  const cast = castFields(p, scene);
+  return (sceneType(p, scene)?.listeners ?? [])
+    .filter((l) => l.event === CLICKED)
+    .flatMap(usesUnder)
+    .some((u) => (u.name === 'say' || u.name === 'speakLine') && cast.has(u.field) && worded(u));
+}
+
+/** Scene 1 has done this since the step began: been rehearsed, waited, or been answered. */
+const sceneOneHas = (count: 'rehearsed' | 'waited' | 'answered'): StepCheck => ({
   kind: 'changed',
   value: ({ production: p, screen }) => {
     const scene = sceneOne(p);
-    return scene === null ? 0 : (screen.rehearsed[scene] ?? 0);
+    return scene === null ? 0 : (screen[count][scene] ?? 0);
   },
-};
+});
+const rehearsed = sceneOneHas('rehearsed');
+
+/** The palette shows the blocks for one of scene 1's cast. */
+const blocksForCast = now(({ production: p, screen }) => {
+  const scene = sceneOne(p);
+  const shown = screen.blocksFor;
+  return (
+    scene !== null &&
+    shown?.scene === scene &&
+    shown.field !== null &&
+    castFields(p, scene).has(shown.field)
+  );
+});
 
 /** Each film's checks, by step id, as D's `check` words them. */
 export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>>> = {
@@ -155,16 +207,7 @@ export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>
   'make-them-speak': {
     'open-production': now((v) => v.mode === 'production' && v.scene === sceneOne(v.production)),
     place: inScene1((p, s) => castFields(p, s).size > 0),
-    'blocks-for': now(({ production: p, screen }) => {
-      const scene = sceneOne(p);
-      const shown = screen.blocksFor;
-      return (
-        scene !== null &&
-        shown?.scene === scene &&
-        shown.field !== null &&
-        castFields(p, scene).has(shown.field)
-      );
-    }),
+    'blocks-for': blocksForCast,
     // Its words too: a dropped block is kept only once its menu is answered.
     'say-block': inScene1((p, s) =>
       castUses(p, s, 'say').some((u) => hasWords(u.call.args['text'])),
@@ -215,5 +258,18 @@ export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>
       });
     }),
     save: now((v) => v.exported === 'done'),
+  },
+  'make-it-interactive': {
+    'open-storyboard': now((v) => v.mode === 'storyboard'),
+    interactive: now((v) => isInteractive(v.production)),
+    'open-production': inScene1(
+      (p, s) => castFields(p, s).size > 0,
+      (v) => v.mode === 'production' && v.scene === sceneOne(v.production),
+    ),
+    event: now((v) => clickEvent(v.production) !== undefined),
+    'blocks-for': blocksForCast,
+    answer: inScene1(answers),
+    play: sceneOneHas('waited'),
+    click: sceneOneHas('answered'),
   },
 };

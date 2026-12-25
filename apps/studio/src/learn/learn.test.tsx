@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 
 describe('Learn’s guided films', () => {
-  it('lists the four films with their modes, steps and Start', () => {
+  it('lists the five films with their modes, steps and Start', () => {
     open();
     expect(
       within(films())
@@ -71,6 +71,7 @@ describe('Learn’s guided films', () => {
       '2 · Make your character speak',
       '3 · Same code, new look: Tiles',
       '4 · Check and export your film',
+      '5 · Make your film interactive',
     ]);
     expect(listed(4).textContent).toContain('Screening room');
     expect(listed(4).textContent).toContain('5 steps · Not started');

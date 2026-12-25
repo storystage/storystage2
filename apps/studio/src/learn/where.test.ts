@@ -118,8 +118,19 @@ describe('Show me where', () => {
     expect(foldedOver('first-frame', 'logline')?.id).toBe('unfold');
     expect(foldedOver('first-frame', 'synopsis')?.id).toBe('unfold');
     expect(foldedOver('first-frame', 'title')).toBeNull();
+    expect(foldedOver('make-it-interactive', 'interactive')?.id).toBe('unfold');
     page('<button aria-label="Roll up your film’s details">Roll up</button>');
     expect(foldedOver('first-frame', 'logline')).toBeNull();
+  });
+
+  it('finds the Screening room’s tab, then Play and its picture', () => {
+    page(`<div role="tab" id="room">Screening room</div><button id="play">Play</button>
+      <div class="sr-canvas"><canvas id="film"></canvas></div>`);
+    const step = (id: string, mode: LearnView['mode']) =>
+      found('make-it-interactive', id, view({ mode }))?.id;
+    expect(step('play', 'production')).toBe('room');
+    expect(step('play', 'screening')).toBe('play');
+    expect(step('click', 'screening')).toBe('film');
   });
 
   it('finds Choose a folder… where the browser saves into a folder', () => {

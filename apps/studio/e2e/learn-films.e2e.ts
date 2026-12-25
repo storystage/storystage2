@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blocksDrag, chooseObjectByPointer, flyoutBlock } from './parity/ways.ts';
+import { chooseObjectByPointer, flyoutBlock } from './parity/ways.ts';
 
-// Learn's four guided films, each finished by the clicks a learner makes (the owner, 25 Dec 2026):
+// Learn's guided films, each finished by the clicks a learner makes (the owner, 25 Dec 2026):
 // every step's Show me where rings something, the step is done as its words say, and Check my step
 // moves on, to the film's last words. Film 4 couldn't be finished until then, as its tests stopped
 // a step short.
@@ -49,8 +49,8 @@ const type = (page: Page, name: string, text: string) => async () => {
   await box.pressSequentially(text);
 };
 
-/** Drags a block to where Show me where says it goes: seen first, as the mark hides in a drag. */
-async function dragToMark(page: Page, from: Locator, mark: Locator) {
+/** Drags a block by its middle, as a child does, and lets go on the mark's words. */
+async function dragToMark(page: Page, from: Locator, mark: Locator, carried = true) {
   await expect(mark).toBeVisible();
   // Show me where scrolls the palette and the page to them, smoothly.
   let was = '';
@@ -60,8 +60,15 @@ async function dragToMark(page: Page, from: Locator, mark: Locator) {
     was = at;
     expect(still).toBe(true);
   }).toPass({ intervals: [200] });
+  const block = (await from.boundingBox())!;
   const to = (await mark.boundingBox())!;
-  await blocksDrag(page, from, { x: to.x + 30, y: to.y + to.height / 2 });
+  await page.mouse.move(block.x + block.width / 2, block.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(block.x + block.width / 2 + 30, block.y + 30, { steps: 5 });
+  // Tiles draws its own drop line all the way instead.
+  if (carried) await expect(mark, 'the mark stays as the block is carried').toBeVisible();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.up();
 }
 
 /** Words for a dropped block, as the film says: Other words…, then Use it. */
@@ -76,6 +83,16 @@ async function otherWords(page: Page, card: Locator, text: string) {
   await page.keyboard.type(text);
   await page.getByRole('button', { name: 'Use it' }).click();
 }
+
+/** Drags a block from the palette to the mark, and gives it its words. */
+const dropBlock = (page: Page, card: Locator, name: string, text: string) => async () => {
+  await dragToMark(
+    page,
+    flyoutBlock(page, name),
+    page.locator('.pr-workspace .ss-drop-hint .ss-drop-label'),
+  );
+  await otherWords(page, card, text);
+};
 
 const rehearse = (page: Page) => async () => {
   const button = page
@@ -135,13 +152,9 @@ test('films 1, 2 and 3, one after the other from a new film', async ({ page }) =
   await two(2, () => page.getByRole('button', { name: 'Place everything' }).click());
   await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible({ timeout: 30_000 });
   await two(3, () => chooseObjectByPointer(page, 'owl'));
-  const drop = (name: string, text: string) => async () => {
-    await dragToMark(page, flyoutBlock(page, name), page.locator('.pr-workspace .ss-drop-hint'));
-    await otherWords(page, card, text);
-  };
-  await two(4, drop('say', 'Who has my key?'));
+  await two(4, dropBlock(page, card, 'say', 'Who has my key?'));
   await two(5, rehearse(page));
-  await two(6, drop('speakLine', 'I can hear it!'));
+  await two(6, dropBlock(page, card, 'speakLine', 'I can hear it!'));
   await two(7, rehearse(page));
   await finish(card);
 
@@ -164,7 +177,7 @@ test('films 1, 2 and 3, one after the other from a new film', async ({ page }) =
   await card.getByRole('button', { name: 'Check my step' }).click();
   await three(5, async () => {
     const turn = page.locator('.pr-tiles [data-callee="story:turn"]').first();
-    await dragToMark(page, turn, page.locator('.tl-drop-hint'));
+    await dragToMark(page, turn, page.locator('.tl-drop-hint .tl-drop-label'), false);
     await page.getByRole('menu').getByRole('menuitemradio', { name: 'left', exact: true }).click();
     await page.getByRole('menu').getByRole('menuitemradio', { name: '0.25', exact: true }).click();
   });
@@ -211,6 +224,49 @@ test('film 4, to a film saved in a folder', async ({ page }) => {
     await dialog.getByRole('button', { name: 'Choose a folder…' }).click({ timeout: 150_000 });
     await expect(dialog.getByText(/is saved, with its captions beside it\./)).toBeVisible();
     await dialog.getByRole('button', { name: 'Close' }).first().click();
+  });
+  await finish(card);
+});
+
+test('film 5, to a click that the character answers', async ({ page }) => {
+  test.setTimeout(240_000);
+  page.setDefaultTimeout(30_000);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/?example');
+  await page.evaluate(() => localStorage.clear());
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await start(page, 'Make your film interactive');
+  const card = cardOf(page, 5);
+  const five = (n: number, act: () => Promise<void>) => step(page, card, n, 8, act);
+  await five(1, () => page.getByRole('tab', { name: /Storyboard/ }).click());
+  await five(2, () =>
+    page.getByRole('radiogroup', { name: 'Kind of production' }).getByText('Interactive').click(),
+  );
+  await five(3, () => page.getByRole('tab', { name: /Production stage/ }).click());
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
+  await five(4, async () => {
+    await page.getByRole('button', { name: /^New in scene/ }).click();
+    await page.getByRole('menuitem', { name: 'when the screen is clicked' }).click();
+  });
+  await five(5, () => chooseObjectByPointer(page, 'penguin'));
+  await five(6, dropBlock(page, card, 'speakLine', 'You found me!'));
+  const room = page.getByRole('region', { name: 'Rough cut' });
+  const note = room.getByText(/^This scene is waiting for the viewer/);
+  await five(7, async () => {
+    await page.getByRole('tab', { name: /Screening room/ }).click();
+    const play = room.getByRole('button', { name: 'Play', exact: true });
+    await expect(play).toBeEnabled({ timeout: 60_000 });
+    await play.click();
+    await expect(note).toBeVisible({ timeout: 60_000 });
+  });
+  // The scene has waited all this time, the card isn't over the note, and a click is answered.
+  await expect(note).toBeVisible();
+  const under = (await note.boundingBox())!;
+  const over = (await card.boundingBox())!;
+  expect(under.x + under.width < over.x || under.y + under.height < over.y).toBe(true);
+  await five(8, async () => {
+    await room.locator('canvas').click({ position: { x: 60, y: 60 } });
+    await expect(room.locator('.sr-captions')).toContainText('You found me!');
   });
   await finish(card);
 });

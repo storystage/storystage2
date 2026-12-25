@@ -1,0 +1,64 @@
+{
+  "id": "make-it-interactive",
+  "title": "Make your film interactive",
+  "intro": "In a linear film, people just watch. In an interactive film, they can join in. Let's make your character answer a click.",
+  "steps": [
+    {
+      "id": "open-storyboard",
+      "say": "Open the Storyboard.",
+      "check": "the Storyboard is the open mode",
+      "where": "the Storyboard tab",
+      "notYet": "Press the Storyboard tab at the top."
+    },
+    {
+      "id": "interactive",
+      "say": "Find Kind of production, under the Arc. Choose Interactive. Now your film can wait for its viewer.",
+      "check": "the film is interactive",
+      "where": "Interactive, under the Arc (if the card is rolled up, Unfold)",
+      "notYet": "Choose Interactive, next to Kind of production."
+    },
+    {
+      "id": "open-production",
+      "say": "Open the Production stage.",
+      "check": "the Production stage is the open mode, with scene 1 chosen, and a member of scene 1's cast is on the stage",
+      "where": "the Production stage tab",
+      "notYet": "Press the Production stage tab, and choose scene 1. Do guided film 2 first, if nobody is on your stage yet."
+    },
+    {
+      "id": "event",
+      "say": "Press New, above the code. Choose when the screen is clicked.",
+      "check": "scene 1 has a \"when the screen is clicked\" event",
+      "where": "New, above the code",
+      "notYet": "Press New, then choose when the screen is clicked. If you can't see it, press Make this film interactive first."
+    },
+    {
+      "id": "blocks-for",
+      "say": "Choose your character next to Blocks for.",
+      "check": "the palette shows the blocks for a member of scene 1's cast",
+      "where": "Blocks for, above the blocks",
+      "notYet": "Choose your character's name next to Blocks for."
+    },
+    {
+      "id": "answer",
+      "say": "Drag a speak line block into when the screen is clicked. Choose Other words… Type an answer for your viewer, then press Use it.",
+      "check": "that event has a speak line or a say for a member of scene 1's cast, with words in it",
+      "where": "the speak line block, under say, think",
+      "notYet": "Press the tab called when the screen is clicked. Drag a speak line block into it, choose Other words…, type the words, then press Use it."
+    },
+    {
+      "id": "play",
+      "say": "Open the Screening room and press Play. Watch until a note says your scene is waiting.",
+      "check": "scene 1 has waited for the viewer since this step began",
+      "where": "the Screening room tab, then Play once it is open",
+      "notYet": "Open the Screening room, press Play, and watch to the end of scene 1."
+    },
+    {
+      "id": "click",
+      "say": "Now you're the viewer. Click or tap the picture, and your character answers!",
+      "check": "the picture has been clicked while scene 1 was waiting, since this step began",
+      "where": "the film",
+      "notYet": "Press Play. When the note says the scene is waiting, click or tap the picture."
+    }
+  ],
+  "done": "Your film answers its viewer! Show it in StoryStage, because nobody can click in an exported film."
+}
