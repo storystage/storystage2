@@ -9,6 +9,7 @@ import type { EnumName, TypeName } from '@storystage/story-api';
 import type { Extra } from './mapping.ts';
 import { styleOf } from './renderer.ts';
 import { keyChoices } from './keys.ts';
+import { NoteField } from './noteField.ts';
 import { ChoiceField } from './pictures.ts';
 import { jointChoices, soundChoices, soundPicker } from './sounds.ts';
 import {
@@ -130,7 +131,9 @@ function build(block: StoryBlock, shape: Shape) {
         break;
       }
       case 'text': {
-        const f = new Blockly.FieldTextInput('');
+        // A note is as long as it likes; a value stays a chip on one line.
+        const f =
+          block.type === nodeType('comment') ? new NoteField('') : new Blockly.FieldTextInput('');
         f.name = part.field;
         pending.push(f);
         break;
