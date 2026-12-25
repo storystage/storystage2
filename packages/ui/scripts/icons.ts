@@ -53,6 +53,7 @@ export const ICON_NAMES = [
   'folder',
   'fullscreen',
   'gesture',
+  'grid_view', // a model's looks (07-ux 7.1)
   'groups',
   'handyman',
   'help', // no key (10c)

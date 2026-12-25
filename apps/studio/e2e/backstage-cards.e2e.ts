@@ -40,12 +40,23 @@ const items = [
   })),
 ];
 
-async function openProps(page: Page, size = { width: 1366, height: 768 }) {
+// Carnegie Mellon's models come in looks, up to this many (0096).
+const LOOKS = Array.from({ length: 120 }, (_, i) => ({
+  ...items[0]!,
+  id: `alice/Prop/terrain-${i + 1}`,
+  displayName: `Terrain, ${i === 90 ? 'beach' : `hill ${i + 1}`}`,
+  licence: 'permission',
+  permission: 'docs/legal/permissions/cmu-alice-models.md',
+  credit: 'Terrain by the Alice Project, Carnegie Mellon University (used with permission)',
+  alice: { key: 'Prop/Terrain', variant: `T${i + 1}` },
+}));
+
+async function openProps(page: Page, size = { width: 1366, height: 768 }, models = items) {
   await page.route(
     (url) => url.pathname.startsWith('/backstage/'),
     (route) =>
       route.request().url().endsWith('/backstage/backstage.json')
-        ? route.fulfill({ json: { manifestVersion: '2.5.0', items, sounds: [] } })
+        ? route.fulfill({ json: { manifestVersion: '2.5.0', items: models, sounds: [] } })
         : route.fulfill({ status: 404 }),
   );
   await page.setViewportSize(size);
@@ -207,24 +218,33 @@ test('moving from card to card without a keyboard, as VoiceOver does, meets each
   page,
 }) => {
   const list = await openProps(page);
-  // Each card is brought into view, and the one after it on the page is the next: a swipe at a time.
+  // Each card is brought into view, and the one beside it on the page is the next: a quick swipe
+  // at a time, down the list and then back up it.
   const met = await list.evaluate(async (l) => {
     const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
     const rows = () => [...l.querySelectorAll<HTMLElement>('[role=row]')];
-    const met: number[] = [];
-    let row = rows()[0];
-    while (row && met.length < 60) {
-      met.push(Number(row.getAttribute('aria-rowindex')));
-      const top = l.scrollTop;
-      row.scrollIntoView({ block: 'nearest' });
-      // The list puts its cards back in order on the page 0.3 s after a scroll ends.
-      await wait(l.scrollTop === top ? 20 : 400);
-      const now = rows();
-      row = now[now.indexOf(row) + 1];
-    }
-    return met;
+    const swipe = async (row: HTMLElement | undefined, by: 1 | -1) => {
+      const met: number[] = [];
+      while (row && met.length < 40) {
+        met.push(Number(row.getAttribute('aria-rowindex')));
+        row.scrollIntoView({ block: 'nearest' });
+        await wait(250);
+        const now = rows();
+        row = now[now.indexOf(row) + by];
+      }
+      return met;
+    };
+    const down = await swipe(rows()[0], 1);
+    // Further down, and at rest: the cards above are there to go back to.
+    l.scrollTop = 6000;
+    await wait(600);
+    const top = l.getBoundingClientRect().top;
+    const first = rows().find((r) => r.getBoundingClientRect().top >= top);
+    return { down, up: await swipe(first, -1) };
   });
-  expect(met).toEqual(Array.from({ length: 60 }, (_, i) => i + 1));
+  const from = (first: number, by: 1 | -1) => Array.from({ length: 40 }, (_, i) => first + i * by);
+  expect(met.down).toEqual(from(1, 1));
+  expect(met.up).toEqual(from(met.up[0]!, -1));
 });
 
 test('a line before the list says how many there are, and how to find one', async ({ page }) => {
@@ -243,4 +263,56 @@ test('a line before the list says how many there are, and how to find one', asyn
   await expect(line).toHaveCount(0);
   await page.getByRole('button', { name: 'Backdrops', exact: true }).click();
   await expect(line).toHaveText('2 backdrops. To find one, use Search Backstage.');
+});
+
+test('a model’s looks open by keys, are found, added, and give focus back', async ({ page }) => {
+  const size = { width: 1024, height: 600 };
+  const list = await openProps(page, size, [...items, ...LOOKS]);
+  await expect(list).toHaveAttribute('aria-rowcount', '301');
+  await list.getByRole('row').first().focus();
+  await page.keyboard.press('End');
+  await expect.poll(() => focused(page)).toEqual({ name: 'Terrain', inView: true });
+  const button = page.getByRole('button', { name: '120 looks for Terrain' });
+  for (let i = 0; i < 4 && !(await button.evaluate((b) => b === document.activeElement)); i++)
+    await page.keyboard.press('Tab');
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
+  const looks = page.getByRole('dialog', { name: 'Terrain: 120 looks' });
+  // Closed with nothing chosen, focus goes back to the button (D).
+  await expect(looks).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(looks).toBeHidden();
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
+  const grid = looks.getByRole('grid');
+  await expect(grid).toHaveAttribute('aria-rowcount', '120');
+  expect(await grid.getByRole('row').count()).toBeLessThan(40);
+  await expect(grid).toHaveAccessibleDescription('120 looks. To find one, use Find a look.');
+  const { violations } = await new AxeBuilder({ page })
+    .include('.ss-dialog')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  // Close, then Find, then the pictures.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(looks.getByRole('searchbox', { name: 'Find a look' })).toBeFocused();
+  await page.keyboard.type('1');
+  await expect(grid).toHaveAccessibleDescription(/^\d+ looks match\. Type more to find fewer\.$/);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('hill 10');
+  await expect(grid).toHaveAccessibleDescription('11 looks match.');
+  await expect(grid.getByRole('row')).toHaveCount(11);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('beach');
+  await expect(grid.getByRole('row')).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  await expect(looks.getByRole('row', { name: 'Add Terrain, beach to the scene' })).toBeFocused();
+  // The panel behind is scrolled away meanwhile: focus still comes back to the card, in view.
+  await page.locator('.pr-backstage .pr-backstage-items').evaluate((l) => l.scrollTo(0, 0));
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Enter');
+  await expect(looks).toBeHidden();
+  await expect(page.getByRole('button', { name: /^Undo/ })).toHaveText(/^Undo: Add terrain/);
+  await expect.poll(() => focused(page)).toEqual({ name: 'Terrain', inView: true });
 });

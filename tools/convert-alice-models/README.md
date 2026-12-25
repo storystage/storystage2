@@ -43,6 +43,10 @@ node tools/backstage-sources/src/cli.ts <backstage folder> --only alice
 - **Never commit `generated/`.** Stage `sources/`, `models/`, `thumbnails/`, `sketches/` and the build's records by name.
 - **Makers:** `src/makers.json` gives each model's maker and year as Alice's own files do, read from the models Alice 3.9.1 exports.
 
+- **Both sides:** `src/both-sides.json` lists the looks Alice draws from both sides, such as a net, leaves or a coat, as its exporter leaves that out of a `.glb` and the stage would then draw one side only. `ConvertAliceModels.java --sides` writes the list, from Alice's own models.
+
+- **See-through:** Alice's exporter marks a surface as see-through whenever its picture has a transparency channel. `src/see-through.ts` looks at the part of the picture the model uses, and makes the surface solid, cut out (leaves, nets), or leaves it as it is (smoke, and thin strands such as grass, which would vanish in the distance if cut out).
+
 ## The private test packs
 
 ```

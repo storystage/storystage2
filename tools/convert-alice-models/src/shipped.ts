@@ -24,7 +24,7 @@ export const CMU_PERMISSION = 'docs/legal/permissions/cmu-alice-models.md';
 /**
  * Left out until the owner decides (decision 0096), each with why: a gallery key, or a key and look.
  * The first six carry somebody else's mark, or Alice's own. The rest belong to living religions
- * and cultures, and wait for a check that they're shown with respect. (Three circus posters ship with
+ * and cultures, and wait for a check that they're shown with respect. (The circus posters ship with
  * new artwork, `repaint.ts`.)
  */
 export const HELD_BACK: Readonly<Record<string, string>> = {
@@ -141,6 +141,7 @@ export interface AliceSource {
   readonly licence: 'permission';
   readonly permission: string;
   readonly alice: AliceRef;
+  readonly bothSides?: true;
   readonly credit: string;
   readonly page: string;
   readonly fetch: { readonly generated: string };
@@ -156,12 +157,14 @@ export interface ShippedAlice {
 /**
  * The list, from the converter's models and who made each (`makers.json`: `[maker, year]` as Alice's
  * own files give them). `taken` is the names Backstage's sections already have, as
- * `<section>/<name in lower case>`: a model whose name is taken says it's Alice's.
+ * `<section>/<name in lower case>`: a model whose name is taken says it's Alice's. `bothSides` is the
+ * looks Alice draws from both sides (`both-sides.json`): a net, leaves, the inside of a coat.
  */
 export function planShipped(
   models: readonly FinishedModel[],
   makers: Readonly<Record<string, readonly [string, string]>>,
   taken: ReadonlySet<string>,
+  bothSides: ReadonlySet<string> = new Set(),
 ): ShippedAlice {
   const converted = models
     .filter(
@@ -222,6 +225,7 @@ export function planShipped(
       licence: 'permission',
       permission: CMU_PERMISSION,
       alice: { key: m.key, variant: m.variant, ...(turn ? { turn } : {}) },
+      ...(bothSides.has(`${m.key}/${m.variant}`) ? { bothSides: true as const } : {}),
       credit: `${by}, from Alice 3, Carnegie Mellon University, changed for StoryStage`,
       page: ALICE_PAGE,
       fetch: { generated },

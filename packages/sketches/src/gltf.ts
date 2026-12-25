@@ -16,7 +16,7 @@ import {
   type Texture,
 } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { IDENTITY, multiply, transformPoint, type Mat4, type Vec3 } from './math.ts';
+import { IDENTITY, cross, dot, multiply, transformPoint, type Mat4, type Vec3 } from './math.ts';
 import type { SketchMaterial, SketchMesh, SketchNode, SketchSurface } from './mesh.ts';
 
 /** A primitive with no material is drawn in glTF's default: white, opaque, lit. */
@@ -26,6 +26,7 @@ const DEFAULT_MATERIAL: SketchMaterial = {
   alpha: 'OPAQUE',
   cutoff: 0.5,
   unlit: false,
+  doubleSided: false,
 };
 
 export async function meshFromGlb(bytes: Uint8Array): Promise<SketchMesh> {
@@ -95,6 +96,7 @@ export function meshFromDocument(doc: Document): SketchMesh {
       alpha: m.getAlphaMode(),
       cutoff: m.getAlphaCutoff(),
       unlit: m.getExtension('KHR_materials_unlit') !== null,
+      doubleSided: m.getDoubleSided(),
       ...(light.some((c) => c > 0)
         ? {
             light: {
@@ -120,6 +122,10 @@ export function meshFromDocument(doc: Document): SketchMesh {
       const inv = ibm ? (ibm.getElement(k, el) as number[]).slice(0, 16) : [...IDENTITY];
       return multiply(world[j]!, inv);
     });
+    // A mirrored part's faces are wound the other way round (glTF 2.0, section 3.7.4). A skinned
+    // part is placed by its bones, not by its own node.
+    const [w, axis] = [world[ni]!, (i: number): Vec3 => [w[i * 4]!, w[i * 4 + 1]!, w[i * 4 + 2]!]];
+    const corners = !skin && dot(cross(axis(0), axis(1)), axis(2)) < 0 ? [0, 2, 1] : [0, 1, 2];
     for (const prim of mesh.listPrimitives()) {
       if (prim.getMode() !== Primitive.Mode.TRIANGLES) continue;
       const pos = prim.getAttribute('POSITION');
@@ -178,7 +184,7 @@ export function meshFromDocument(doc: Document): SketchMesh {
       const seeThrough = (material?.getAlphaMode() ?? 'OPAQUE') !== 'OPAQUE';
       const m = materialOf(material);
       for (let i = 0; i + 2 < count; i += 3) {
-        for (let k = 0; k < 3; k++) indices.push(base + (idx ? idx.getScalar(i + k) : i + k));
+        for (const k of corners) indices.push(base + (idx ? idx.getScalar(i + k) : i + k));
         cards.push(seeThrough ? 1 : 0);
         triangleMaterial.push(m);
       }

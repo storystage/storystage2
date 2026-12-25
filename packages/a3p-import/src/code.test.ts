@@ -605,6 +605,40 @@ describe('an event’s options (spec 19, 6)', () => {
     }
   });
 
+  it('names what a click can’t be for, and keeps the rest', () => {
+    const listOf = (...expressions: AliceNode[]) =>
+      n('ArrayInstanceCreation', { arrayType: javaType('[Lorg.lgna.story.Visual;'), expressions });
+    const clickOn = (objects: AliceNode) =>
+      event(
+        'addMouseClickOnObjectListener',
+        [],
+        [['AddMouseClickOnObjectListener', 'setOfVisuals', objects]],
+      );
+    const ghost = on(field('oldGhost', catType, create(resource('biped', 'Alice'))));
+
+    const some = clickOn(listOf(on(cat), ghost));
+    expect(some.listeners[0]!.details['setOfVisuals']).toMatchObject({
+      items: [{ kind: 'fieldRef' }],
+    });
+    expect(some.gaps).toMatchObject([
+      { kind: 'event', why: expect.stringMatching(/other objects/) },
+    ]);
+    expect(some.gaps[0]!.what).toMatch(/for a click on old ghost$/);
+
+    // Nothing to keep, or a list that isn't written out: it's for anything, and the report says so.
+    for (const { listeners, gaps } of [clickOn(listOf(ghost)), clickOn(ghost)]) {
+      expect(listeners[0]!.details).not.toHaveProperty('setOfVisuals');
+      expect(gaps).toMatchObject([
+        { kind: 'event', why: expect.stringMatching(/click on anything/) },
+      ]);
+    }
+
+    // Alice takes an empty list as anything too, so nothing is lost.
+    const empty = clickOn(listOf());
+    expect(empty.listeners[0]!.details).not.toHaveProperty('setOfVisuals');
+    expect(empty.gaps).toEqual([]);
+  });
+
   it('keeps how a held key and a second press are taken', () => {
     const { listeners, gaps } = event(
       'addKeyPressListener',
