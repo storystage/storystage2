@@ -314,9 +314,10 @@ Workplan 7.11, written by S6 on 17 Nov 2026 before its code. The switch sits in 
 6. **Each editor keeps its own name and look** (section 3i.5), from `displayName`. The Code region's name says which is showing ("Code for scene 1, in Tiles").
 7. **Study mode** (section 6) logs each switch, with which editor and when, never the program.
 8. **A part an editor can't show** (issue #1385; words by D, 25 Dec 2026). Blockly refuses a value that doesn't fit its place, as some films imported from Alice before #1386 hold. Only the code area says so, in the editor's place; the stage, the storyboard, saving and Undo go on, and the film isn't changed or refused. The editor lets go of its workspace first, so half a method is never read back as an edit.
-   - **Blocks can't show it:** the message offers **See it in Tiles**, which switches and puts focus in Tiles. It promises only that they can see it, as Tiles can't always put it right.
+   - **Blocks can't show it:** the message offers **See it in Tiles**, which switches and puts focus in Tiles. It promises only that they can see it there.
    - **The class has Blocks only:** it points to Show as text instead, unless that's on already.
-   - **Tiles, or the text, can't show it either:** the same calm message, with no button.
+   - **Tiles, or the text, can't show it either:** the same calm message, with no button. The storyboard, stage and sounds go on.
+   - **For now, each message says that none of the film's code can be changed.** While a film holds such a block, the edit session refuses every other change to its code (`validateEdited`), and the learner sees no reason. Both are for the first update (S6, S5). When a change is refused only for what it does itself, these words come out.
    - **A film from Alice** (`manifest.origin`) also says how to put it right: open the world again, which makes a new film.
    - It's tried again whenever the program, the method or the editor changes. A screen reader hears the message once as it appears, and it takes focus only if focus was in the editor or on its button.
 

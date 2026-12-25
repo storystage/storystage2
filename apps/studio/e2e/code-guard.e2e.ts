@@ -24,7 +24,7 @@ test('a part Blocks can’t show says so, and the rest of the film goes on', asy
   await openFilm(page, brokenFilm(), 'Blocks');
   await tab(page, 'nod').click();
   await expect(message(page)).toHaveText(
-    /^Blocks can’t show this part of your code\. Your film is safe, and nothing is lost\. You can still see this part in Tiles\.\s*See it in Tiles$/,
+    /^Blocks can’t show this part of your code, so none of this film’s code can be changed for now\. Your film is safe, and nothing is lost\. You can still see this part in Tiles\.\s*See it in Tiles$/,
   );
   // A screen reader hears it.
   await expect(page.locator('p[data-live-announcer]')).toHaveText(/^Blocks can’t show this part/);

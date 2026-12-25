@@ -74,8 +74,9 @@ const said = async () =>
     )
   ).textContent;
 const SAFE = 'Your film is safe, and nothing is lost.';
-const BLOCKS = `Blocks can’t show this part of your code. ${SAFE}`;
-const HERE = `This part of your code can’t be shown here. ${SAFE} You can carry on with the rest of your film.`;
+const NOW = ', so none of this film’s code can be changed for now.';
+const BLOCKS = `Blocks can’t show this part of your code${NOW} ${SAFE}`;
+const HERE = `This part of your code can’t be shown here${NOW} ${SAFE} You can carry on with your storyboard, stage and sounds.`;
 
 describe('a part of the code its editor can’t draw (#1385)', () => {
   it('offers Tiles, which shows it', async () => {
