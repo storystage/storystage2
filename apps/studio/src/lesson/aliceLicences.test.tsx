@@ -253,7 +253,7 @@ describe('Where the models came from… for a film that’s open', () => {
 describe('the report’s lists of what came in (decision 0095)', () => {
   const counts = { model: 0, setUp: 0, class: 0, block: 0, value: 0, event: 0, unknown: 0 };
   it('names each model and sound, and says nothing when there are none', () => {
-    const report = { gaps: [], counts, swaps: [] };
+    const report = { gaps: [], counts, swaps: [], dragged: false };
     const { rerender } = render(
       <AliceReport
         title="Moon walk"
@@ -286,7 +286,7 @@ describe('the report’s lists of what came in (decision 0095)', () => {
       <AliceReport
         title="Garden"
         filmKind="linear"
-        report={{ gaps: [], counts, swaps }}
+        report={{ gaps: [], counts, swaps, dragged: false }}
         onClose={() => {}}
       />,
     );
@@ -308,7 +308,7 @@ describe('the report’s lists of what came in (decision 0095)', () => {
     expect(screen.getByText('Everything else in this world came across.')).toBeTruthy();
     // With gaps as well, there's no "everything else" to say.
     const gap = { kind: 'model' as const, what: 'the gnome', where: 'Scene', why: 'Not here yet.' };
-    const both = { gaps: [gap], counts: { ...counts, model: 1 }, swaps };
+    const both = { gaps: [gap], counts: { ...counts, model: 1 }, swaps, dragged: false };
     rerender(<AliceReport title="Garden" filmKind="linear" report={both} onClose={() => {}} />);
     expect(screen.queryByText(/^Everything/)).toBeNull();
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([

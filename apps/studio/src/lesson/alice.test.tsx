@@ -64,7 +64,7 @@ function moonWalk(gaps: boolean): ImportResult {
   return {
     ok: true,
     production,
-    report: { gaps: list, counts, swaps: [] },
+    report: { gaps: list, counts, swaps: [], dragged: false },
     sizes: new Map(),
     modelFiles: new Map(),
     broughtModels: [],
