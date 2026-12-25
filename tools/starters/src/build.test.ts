@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { validateRules } from '@storystage/ast';
-import { openProduction, saveProduction } from '@storystage/production';
+import { hasInteractiveBlocks, openProduction, saveProduction } from '@storystage/production';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import { buildStarter, readingTime, turned } from './build.ts';
@@ -15,6 +15,30 @@ describe('the lists', () => {
   it('name each film once, so it is built into one folder and exported from it', () => {
     const ids = FILMS.map(([id]) => id);
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+  });
+});
+
+describe('linear or interactive (decision 0097)', () => {
+  it('is interactive for the four films with a click or a key, and linear for the rest', () => {
+    const films = FILMS.map(([id, spec]) => ({ id, film: buildStarter(spec) }));
+    expect(films).toHaveLength(15);
+    const of = (kind: string) => films.filter(({ film }) => film.manifest.filmKind === kind);
+    expect(of('interactive').map(({ id }) => id)).toEqual([
+      'who-took-the-apple',
+      'answer-back-demo',
+      'the-gate-local-count',
+      'the-gate',
+    ]);
+    for (const { id, film } of of('interactive'))
+      expect(hasInteractiveBlocks(film.program), id).toBe(true);
+    expect(of('linear')).toHaveLength(11);
+  });
+
+  it('refuses a linear film with a block that waits for its viewer', () => {
+    const [, gate] = FILMS.find(([id]) => id === 'the-gate')!;
+    expect(() => buildStarter({ ...gate, filmKind: 'linear' })).toThrow(
+      'the-gate waits for its viewer, so its filmKind must be interactive.',
+    );
   });
 });
 

@@ -2,6 +2,14 @@
 
 The versions of the `.storystage` file (`formatVersion` in `manifest.json`), newest first. The promise behind them is in `docs/spec/03-production-format.md`, section 1.2. The program inside has its own versions: `packages/ast/CHANGELOG.md`.
 
+## 1.19.0
+
+25 December 2026 (decision 0097, workplan 10.12; S6, with S4). An older file opens, is migrated, and keeps its original.
+
+- **A film is linear or interactive:** `manifest.filmKind`, `linear` or `interactive`, and always there. In a linear film, the events for a click or a key do nothing, and a question to the viewer gives an empty answer. Its blocks are kept.
+- **A build before 1.19.0** opens the film to look at, not to edit, and plays it as interactive.
+- **Migrating** makes a film interactive if it has an interactive block anywhere, and linear if it hasn't.
+
 ## 1.18.0
 
 25 December 2026, with Story API 0.19.0 (S6; spec 21 section 8). An older file opens, is migrated, and keeps its original.

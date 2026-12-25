@@ -852,6 +852,7 @@ describe('ScreeningTab', () => {
       ),
       manifest: {
         ...p.manifest,
+        filmKind: 'interactive',
         models: [
           { folder: 'gran', item: gran } as unknown as Production['manifest']['models'][number],
         ],

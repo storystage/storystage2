@@ -11,6 +11,7 @@ import { validateProgram } from '@storystage/ast';
 import { ALICE_GROUNDS } from '@storystage/backstage';
 import {
   checkReferences,
+  filmKindFor,
   FORMAT_VERSION,
   sceneId,
   type PackedModel,
@@ -215,6 +216,7 @@ export function importDecodedWorld(
       createdWith: { app: 'StoryStage', version: options.appVersion ?? '0.0.0' },
       title: titleOf(options.fileName),
       origin: 'alice',
+      filmKind: filmKindFor(built.program),
       runningOrder: [{ scene, transition: { kind: 'cut', duration: 0 } }],
       audio: [],
       models: carried.models ?? [],

@@ -120,6 +120,7 @@ export function exampleProduction(): Production {
       createdWith: { app: 'StoryStage', version: '0.0.0' },
       title: 'The Lost Penguin',
       origin: 'storystage',
+      filmKind: 'linear',
       runningOrder: [
         { scene: s1, transition: { kind: 'cut', duration: 0 } },
         { scene: s2, transition: { kind: 'fadeToBlack', duration: micros(1) } },

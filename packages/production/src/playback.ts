@@ -7,26 +7,12 @@
  * draws fades and crossfades) on 8 Nov 2026, and with S2 (the runtime's `sceneChange` message).
  */
 import type { Program } from '@storystage/ast';
-import type { Micros } from '@storystage/story-api';
+import { isViewerEvent, type Micros } from '@storystage/story-api';
+import { isInteractive } from './film-kind.ts';
 import type { Production, SceneId, Transition } from './types.ts';
 
 /** Play stops after this many scene starts: `goToScene` can go backwards, so a film might never end. */
 export const SCENE_START_LIMIT = 200;
-
-/**
- * Events that wait on the viewer. A scene with a listener for one of these doesn't end
- * when its script method finishes: "when the cat is clicked, go to scene 2" must wait for the
- * click, and "move the penguin with the arrow keys" for someone to steer it (S1, 25 Dec 2026:
- * without the last two, such a scene ended before anyone could press a key). Other listeners (timers, collisions, proximity, view) don't keep a scene going.
- */
-export const VIEWER_EVENTS = [
-  'clickOnScreen',
-  'clickOnObject',
-  'keyPress',
-  'arrowKeyPress',
-  'numberKeyPress',
-  'moveWithArrowKeys',
-] as const;
 
 /** Why a scene ended. */
 export type SceneEnding =
@@ -105,14 +91,18 @@ export function nextScene(
 const CUT: Transition = { kind: 'cut', duration: 0 };
 
 /**
- * Whether a scene waits on the viewer: its type has a listener for a `VIEWER_EVENTS` event. Such a scene ends only at `goToScene`, `crossfade` or `fadeToBlack`, or when play is
- * stopped. An export has no viewer, so there it ends at its length (spec 03, rule 11), and the
- * export's window says so.
+ * Whether a scene waits on the viewer: the film is interactive, and the scene's type listens for a
+ * click or a key (`VIEWER_EVENTS`). "When the cat is clicked, go to scene 2" must wait for the
+ * click, and "move the penguin with the arrow keys" for someone to steer it. Such a scene ends only
+ * at `goToScene`, `crossfade` or `fadeToBlack`, or when play is stopped. An export has no viewer,
+ * so there it ends at its length (spec 03, rule 11), and the export's window says so.
+ *
+ * Other events (timers, collisions, proximity, view) don't keep a scene going, and in a linear film
+ * nothing does.
  */
 export function waitsForViewer(program: Program, p: Production, scene: SceneId): boolean {
+  if (!isInteractive(p)) return false;
   const method = p.scenes.find((s) => s.id === scene)?.method;
   const type = program.types.find((t) => t.methods.some((m) => m.id === method));
-  return (type?.listeners ?? []).some((l) =>
-    (VIEWER_EVENTS as readonly string[]).includes(l.event),
-  );
+  return (type?.listeners ?? []).some((l) => isViewerEvent(l.event));
 }

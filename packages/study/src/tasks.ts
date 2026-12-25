@@ -158,6 +158,8 @@ function film(task: StudyTask, cast: readonly Cast[], body: readonly Statement[]
       createdWith: { app: 'StoryStage', version: '0.0.0' },
       title: t(`${task}.title`),
       origin: 'storystage',
+      // T4 asks for a click; every other task's film is one to watch.
+      filmKind: task === 'T4' ? 'interactive' : 'linear',
       runningOrder: [{ scene, transition: { kind: 'cut', duration: 0 } }],
       audio: [],
       models: [],

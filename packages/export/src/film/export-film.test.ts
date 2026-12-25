@@ -1,6 +1,7 @@
 import { nodeId, type ListenerDecl, type Statement } from '@storystage/ast';
 import {
   exampleProduction,
+  withFilmKind,
   withSceneMusic,
   withSound,
   type Production,
@@ -325,7 +326,7 @@ describe('exportFilm', () => {
       }),
     ];
     const production: Production = {
-      ...p,
+      ...withFilmKind(p, 'interactive'),
       program: { ...p.program, types: [{ ...type1!, listeners }, ...types] },
     };
     const { options } = setup({ production, limit: micros(60) });
@@ -601,7 +602,7 @@ describe('exportFilm: Sound FX and music (decision 0076)', () => {
       body: [],
     };
     const waiting: Production = {
-      ...p,
+      ...withFilmKind(p, 'interactive'),
       program: { ...p.program, types: [{ ...type1!, listeners: [click] }, ...types] },
     };
     const { options: first } = setup({ production: waiting });

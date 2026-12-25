@@ -231,6 +231,7 @@ const inside: SceneSpec = {
 export const answerBackDemo: StarterSpec = {
   ...STORY,
   id: 'answer-back-demo',
+  filmKind: 'interactive',
   scenes: [
     {
       name: 'gate',
@@ -276,6 +277,7 @@ export const answerBackDemo: StarterSpec = {
 export const theGateLocalCount: StarterSpec = {
   ...STORY,
   id: 'the-gate-local-count',
+  filmKind: 'interactive',
   scenes: [
     arrival,
     game(
@@ -302,6 +304,7 @@ export const theGateLocalCount: StarterSpec = {
 export const theGate: StarterSpec = {
   ...STORY,
   id: 'the-gate',
+  filmKind: 'interactive',
   scenes: [
     arrival,
     game(
