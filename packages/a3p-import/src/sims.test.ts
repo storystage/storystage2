@@ -123,25 +123,30 @@ describe('simsPerson', () => {
     );
   });
 
-  it('never makes a child in costume a grown-up', () => {
-    // Alice writes the outfit before or after the rest, so the order can't matter.
-    const pirate = part('ChildFullBodyOutfitPirate', 'RED_STRIPE');
-    for (const [sex, tone, what, first] of [
-      ['FEMALE', 'DARK', 'girl', 'p02'],
-      ['FEMALE', 'LIGHT', 'girl', 'p10'],
-      ['MALE', 'DARK', 'boy', 'p09'],
-      ['MALE', 'LIGHT', 'boy', 'p05'],
-    ] as const) {
-      const who = [part('Gender', sex), part('BaseSkinTone', tone)];
-      for (const parts of [
-        [...who, pirate],
-        [pirate, ...who],
-      ]) {
-        const match = simsPerson(person('Child', ...parts))!;
-        expect(match.what).toBe(`${what} in pirate costume`);
-        expect(match.models[0]).toBe(`makehuman/Biped/${first}`);
+  it('gives a child in costume a child of the same sex and tone in it, never a grown-up', () => {
+    for (const [sex, tone, what, who] of [
+      ['FEMALE', 'DARK', 'girl', 'amara'],
+      ['FEMALE', 'LIGHT', 'girl', 'isla'],
+      ['MALE', 'DARK', 'boy', 'kofi'],
+      ['MALE', 'LIGHT', 'boy', 'rhys'],
+    ] as const)
+      for (const costume of ['Pirate', 'Astronaut']) {
+        const rest = [part('Gender', sex), part('BaseSkinTone', tone)];
+        const outfit = part(`ChildFullBodyOutfit${costume}`, 'RED_STRIPE');
+        // Alice writes the outfit before or after the rest, so the order can't matter.
+        for (const parts of [
+          [...rest, outfit],
+          [outfit, ...rest],
+        ])
+          expect(simsPerson(person('Child', ...parts))).toMatchObject({
+            what: `${what} ${costume.toLowerCase()}`,
+            models: [`storystage/Biped/${who}-${costume.toLowerCase()}`],
+          });
       }
-    }
+    // Any other age with no costume of its own keeps its age, in everyday clothes.
+    const teen = person('Teen', part('Gender', 'MALE'), part('TeenFullBodyOutfitPirate', 'RED'));
+    expect(simsPerson(teen)).toMatchObject({ what: 'teenage boy in pirate costume' });
+    expect(simsPerson(teen)!.models[0]).toMatch(/^makehuman/);
   });
 
   it('gives a grown-up astronaut or pirate one', () => {
