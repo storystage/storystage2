@@ -231,6 +231,15 @@ describe('importModel (spec 17, section 5)', () => {
     expect(r.item.budget.textureMaxPx).toBe(1024);
   });
 
+  it('keeps a small model’s height exactly, and says it to the centimetre', async () => {
+    const r = await imported(
+      { 'rail.glb': await glbFromMesh(box([0, 0, 0], [0.5, 0.0228, 0.5])) },
+      { ...prop, name: 'Rail' },
+    );
+    expect(r.item.defaultSize.height).toBe(0.0228);
+    expect(r.report.lines).toContain("It's 0.02 metres tall.");
+  });
+
   it('flags a model that must stay in school', async () => {
     const r = await imported(
       { 'robot.glb': await glbFromMesh(box([0, 0, 0], [1, 1, 1])) },
