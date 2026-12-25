@@ -57,6 +57,32 @@ describe('planShipped (decision 0096)', () => {
     expect(files.get('alice/Biped/alice-wonderland.glb')).toBe('Biped/Alice/Alice_WONDERLAND.glb');
   });
 
+  // Alice's exporter leaves this out of a .glb, so half a bush was missing (24 Dec 2026).
+  it('draws from both sides the looks Alice does', () => {
+    const both = JSON.parse(
+      readFileSync(new URL('./both-sides.json', import.meta.url), 'utf8'),
+    ) as string[];
+    expect(both).toHaveLength(195);
+    expect(both.every((look) => ALICE_GALLERY.has(look.split('/').slice(0, 2).join('/')))).toBe(
+      true,
+    );
+    const { items } = planShipped(
+      [
+        model('Prop/FishingNet'),
+        model('Biped/Skeleton', 'DEFAULT', 'Biped'),
+        model('Biped/Skeleton', 'WITH_COAT', 'Biped'),
+      ],
+      MAKERS,
+      new Set(),
+      new Set(both),
+    );
+    expect(validateSources({ source: 'alice', items })).toMatchObject({ ok: true });
+    expect(items.filter((i) => i.bothSides).map((i) => i.id)).toEqual([
+      'alice/Biped/skeleton-with-coat',
+      'alice/Prop/fishing-net',
+    ]);
+  });
+
   it('names every look so that `aliceLook` gives its model and its look', () => {
     const { items } = planShipped(
       [...ALICE_GALLERY].flatMap((key) => [model(key, 'DEFAULT'), model(key, 'GREEN')]),

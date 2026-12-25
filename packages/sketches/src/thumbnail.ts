@@ -237,6 +237,10 @@ export async function renderThumbnail(
     const area = (px[b]! - px[a]!) * (py[c]! - py[a]!) - (px[c]! - px[a]!) * (py[b]! - py[a]!);
     if (Math.abs(area) < 1e-12) return;
     const material = materialOf(t);
+    // Down the picture is positive, so a face wound towards the viewer has a negative area. One
+    // facing away is left out unless both sides show, as on the stage: a hat wound inside out is
+    // then missing from its thumbnail too, where someone will see it.
+    if (area > 0 && material && !material.doubleSided) return;
     const texture = material && material.image >= 0 ? (textures[material.image] ?? null) : null;
     // Its own light (glTF's emissive): a surface with no lighting has none, by glTF's rules, and
     // one whose light is a picture that can't be read is drawn without it.
@@ -251,7 +255,7 @@ export async function renderThumbnail(
       const sy = y + SAMPLE_Y;
       for (let x = x0; x <= x1; x++) {
         const sx = x + SAMPLE_X;
-        // Barycentric weights; either winding is drawn, as both sides of a card can be seen.
+        // Barycentric weights; either winding works here.
         const wa = ((px[b]! - sx) * (py[c]! - sy) - (px[c]! - sx) * (py[b]! - sy)) / area;
         const wb = ((px[c]! - sx) * (py[a]! - sy) - (px[a]! - sx) * (py[c]! - sy)) / area;
         const wc = 1 - wa - wb;
