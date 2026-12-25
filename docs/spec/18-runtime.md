@@ -29,6 +29,7 @@ A value is a number, text, true or false, nothing (`none`), an object, an enum v
 - **A field with a value** is worked out the first time it's read, on each object separately.
 - **`and` and `or` stop early,** as in Alice.
 - **What a program can't do** is a `bad_value` fault at that block: divide by zero, go off the end of a list, do arithmetic on something else, call anything on nothing, count a number that isn't whole, or end a function without a return.
+- **A block nothing runs yet** is a `not_built` fault at that block: today, the four questions to the audience (spec 02, section 3).
 
 ## 3. Calls
 

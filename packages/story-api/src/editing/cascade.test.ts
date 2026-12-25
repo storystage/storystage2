@@ -142,6 +142,8 @@ describe('cascadeFor', () => {
     expect(words(choices.find((c) => c.words === 'cat')?.choices ?? [])).toContain(
       'cat is touching ???',
     );
+    // Nothing runs a question to the audience yet, so none is offered.
+    expect(JSON.stringify(choices)).not.toMatch(/FromUser/);
   });
 
   it('offers variables in scope, and not those declared later', () => {

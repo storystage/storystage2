@@ -29,6 +29,7 @@ import {
   DROPPED,
   DROPPED_VALUES,
   ENTRIES,
+  isBuilt,
   ENUMS,
   EVENTS,
   typeOfClass,
@@ -638,6 +639,12 @@ export function buildProgram(
           : `In Alice: ${what}. StoryStage doesn’t know this Alice block.`,
       };
     }
+    if (!isBuilt(entry))
+      gap({
+        kind: 'block',
+        what,
+        why: 'Questions to the audience don’t work in StoryStage yet. The block is kept, but the film stops when it gets there, so take it out or put something else in its place.',
+      });
     const args: Record<string, Expression> = {};
     required.forEach((a, i) => {
       const param = nodeProp(a, 'parameter');

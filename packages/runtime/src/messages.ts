@@ -148,6 +148,7 @@ export const RUNTIME_ERROR_CODES = [
   'stage',
   'bad_value',
   'protocol',
+  'not_built',
   'internal',
 ] as const;
 export type RuntimeErrorCode = (typeof RUNTIME_ERROR_CODES)[number];

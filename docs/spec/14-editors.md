@@ -55,7 +55,7 @@ For the object the learner has chosen (a scene object, a joint, or the scene its
     | Questions | size | `getWidth`, `getHeight`, `getDepth` |
     | Questions | appearance | `getPaint`, `getBackPaint`, `getOpacity`, `getValue` |
     | Questions | where things are | `getDistanceTo`, `isFacing`, `isCollidingWith`, `getVehicle`, and `isAbove` and its family |
-    | Questions | ask the audience | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser` |
+    | Questions | ask the audience | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser`. Not offered until something runs them (spec 02, section 3) |
     | Questions | chance | `getRandomWholeNumber` (the scene's; Story API 0.13.0) |
     | Questions | sky and light | `getAtmosphereColor`, `getFromAboveLightColor`, `getFromBelowLightColor`, `getFogDensity` |
     | Questions | light | `getBrightness`, `getColor`, `getReach` |
