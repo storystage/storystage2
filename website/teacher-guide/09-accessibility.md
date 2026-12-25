@@ -26,6 +26,7 @@ Backstage has hundreds of models, and its list holds only the ones near those on
 
 - **Search:** type what you want in **Search Backstage**. It looks through every model.
 - **Use the keyboard:** press Tab to reach the list, then use the arrow keys, **Home** or **End**, or type a model's name.
+- **Choose a look:** some models have a button, such as **10 looks**. From the model, press Tab to reach the button, then Enter. With more than 12 looks, use **Find a look** to find one by name.
 
 We've checked this with a keyboard, but not yet with a screen reader. **[Open: the screen reader test (`docs/test/editors-screen-reader.md`, section 6).]**
 

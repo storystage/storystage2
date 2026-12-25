@@ -94,6 +94,9 @@ Backstage's list draws only the models near the ones on screen (#1300). These st
 | 4 | **NVDA:** press **NVDA+Space** for browse mode, and read down the list line by line. | It's expected to stop at the models drawn at that moment. Write down where it stops, and whether anything says there are more. | |
 | 5 | **NVDA:** in **Search Backstage**, type "owl", then go to the list. | "… models match." is read, with "Type more to find fewer." after it if there are more than six. Only the models that match are in the list. | |
 | 6 | **VoiceOver on the iPad:** swipe right through **Cast**, past the last model on screen, at a normal pace. Do it again, swiping quickly. Then scroll with three fingers and carry on swiping. | "… models. To find one, use Search Backstage." is read before the first model. More models come in as you go, in order, and VoiceOver's focus isn't lost. Write down whether swiping alone brings in more, and whether swiping quickly skips any or leaves the list: a browser test suggests it might, for 0.3 seconds after the list scrolls. | |
+| 7 | **NVDA, once the build has the Alice models:** in the list, go to a model with a button for its looks, such as "10 looks". Press **Tab** until you reach the button, then **Enter**. Press **Escape**. | The button is read with the model's name ("10 looks for …"), and the pop-up with its title. After **Escape**, focus is back on the model's card, and the card's name is read. | |
+| 8 | **NVDA, the same build:** open a model with more than 12 looks. In **Find a look**, type part of a look's name, go to the look and add it. | "… looks. To find one, use Find a look." is read, then "… looks match." after the search. Adding the look is said, and focus is back on the model's card. | |
+| 9 | **VoiceOver on the iPad, the same build:** open the looks of a model with 12 or fewer, and swipe through them all. | Every look is read, in order, and the number matches the button's. | |
 
 ## Record
 
