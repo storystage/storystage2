@@ -57,6 +57,11 @@ export interface ScreeningPlayerOptions {
   /** Starts a runtime worker (`startRuntimeWorker`). The player ends every one it starts. */
   readonly startWorker: () => RuntimeWorker;
   readonly seed: number;
+  /**
+   * Keeps the picture as it is while the film runs ahead to a moment (`true`), then lets it draw
+   * again (`false`): drawn at that speed, a light or sky change could flash.
+   */
+  readonly hold?: (held: boolean) => void;
   /** Milliseconds, for the clock: `performance.now()` unless a test gives another. */
   readonly wall?: () => number;
   /** Backstage's sound shelf (`Backstage.sounds`): how long each shelf sound lasts. */
@@ -278,6 +283,7 @@ export class ScreeningPlayer {
     const segment = sceneAt(all, t);
     if (!segment) return;
     const waits = all.some((s) => s.waits);
+    this.options.hold?.(true);
     this.busy = (async () => {
       this.playback?.dispose();
       const worker = this.options.startWorker();
@@ -305,7 +311,7 @@ export class ScreeningPlayer {
       this.clock.setTime(t);
       this.set({ time: t, error: null, ...this.liveState(t), captions: this.captionsAt(t) });
       if (this.state.playing) this.sound();
-    })();
+    })().finally(() => this.options.hold?.(false));
     await this.busy;
     this.busy = null;
   }
@@ -335,10 +341,11 @@ export class ScreeningPlayer {
   }
 
   /**
-   * A still of `scene` for Compare as it follows the film, which it never moves: as the scene was
-   * at `at`, or as it is now where the film hasn't got there, or a click has made the scene its
-   * own. `null` unless that scene is the one on the stage, or once `signal` says it isn't wanted any
-   * more, as when the learner has moved on along the film: then nothing is drawn.
+   * A still of `scene` for Compare as it follows the film, which it never moves: as the scene is
+   * at `at`, from the stage where the film has got there, or else from a hidden stage that plays
+   * up to it; or as it is now, where a click has made the scene its own. `null` unless that scene
+   * is the one on the stage, or once `signal` says it isn't wanted any more, as when the learner
+   * has moved on along the film or pressed Play.
    */
   async stillHere(
     scene: SceneId,
@@ -358,9 +365,49 @@ export class ScreeningPlayer {
     if ((live ? live.scene.scene : segment?.scene) !== scene) return null;
     const now = live ? this.clock.time() - live.scene.start : time - segment!.start;
     const then = at === null || !segment || live?.touched ? null : at - segment.start;
-    const past = then !== null && then >= 0 && then <= now;
-    const image = await this.options.stage.picture(past ? then : now, width, height);
-    return { at: past ? at! : time, image };
+    if (then === null || then < 0)
+      return { at: time, image: await this.options.stage.picture(now, width, height) };
+    const image =
+      then <= now
+        ? await this.options.stage.picture(then, width, height)
+        : await this.stillAside(scene, then, width, height, signal);
+    return image && { at: at!, image };
+  }
+
+  /** The scene at its time `t`, played up to there on a hidden stage, which is then let go. */
+  private async stillAside(
+    scene: SceneId,
+    t: Micros,
+    width: number,
+    height: number,
+    signal?: AbortSignal,
+  ): Promise<FrameImage | null> {
+    const stage = await this.options.measureStage();
+    let playback: Playback | null = null;
+    const stop = () => playback?.dispose();
+    signal?.addEventListener('abort', stop);
+    try {
+      if (signal?.aborted || this.disposed) return null;
+      const worker = this.options.startWorker();
+      playback = new Playback({
+        production: this.options.production,
+        stage,
+        port: worker.port,
+        terminate: worker.terminate,
+        mode: 'production',
+        seed: this.options.seed,
+        from: scene,
+        ...(this.options.shelf ? { shelf: this.options.shelf } : {}),
+      });
+      await playback.start();
+      await fastForward(playback, 0, t);
+      if (signal?.aborted) return null;
+      return await stage.picture(t, width, height);
+    } finally {
+      signal?.removeEventListener('abort', stop);
+      stop();
+      stage.dispose();
+    }
   }
 
   /**
