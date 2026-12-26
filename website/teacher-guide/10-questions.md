@@ -15,6 +15,9 @@ No. There are no accounts, and StoryStage has no server.
 **Does it work offline?**
 The apps do, apart from the Prompter and the update check. Every model, sound and voice is part of the app, and talk to type's speech model is built in. The browser version needs the internet to open.
 
+**Will an update interrupt a lesson?**
+No. In the Windows app, someone chooses each update, or your school has them installed automatically. Either way, an update goes in only when StoryStage closes. On a computer with a class list, pupils aren't asked: a teacher finds updates in **Settings**. [Updates on Windows](../download.md#updates-on-windows)
+
 **Which devices?**
 Windows, iPad and Chromebook apps, and a browser version for anything else, including a Mac, or a Chromebook where Android apps are blocked. [Get StoryStage](../download.md)
 

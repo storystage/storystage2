@@ -43,7 +43,7 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
 | Address | What for | When |
 |---|---|---|
 | `api.anthropic.com` | The Prompter, the optional AI helper. Requests are text only, under the key of the adult who set it up | Only in the apps, and only once an adult has set up the Prompter and the school lock allows it |
-| `github.com`, and the GitHub download addresses it sends the app to (`*.githubusercontent.com`) | The Windows app's update check. The larger speech model for talk to type (78 MB), downloaded once, only if someone chooses it in Settings | The update check runs at most once a day, unless the school lock turns it off. The model downloads only when asked for |
+| `github.com`, and the GitHub download addresses it sends the app to (`*.githubusercontent.com`) | The Windows app's update check, and its updates. The larger speech model for talk to type (78 MB), downloaded once, only if someone chooses it in Settings | The app looks for updates when it opens, usually no more than once a day, unless the school lock turns that off. An update (more than 600 MB) downloads only when someone chooses it, or when updates are set to install automatically. The model downloads only when asked for |
 | Poly Pizza | Teachers' search for free models from inside StoryStage. Learners never see it **[Open: the exact addresses, when the search is built (decision 0058).]** | Only when a teacher searches, unless the school lock turns it off |
 | `app.storystage.org` | The browser version: the app, and its models, sounds and voices | Each time the browser version opens. Characters' voices (about 121 MB) download once on each device, only when someone presses **Download the voices** |
 | The App Store and Google Play | Installing and updating the iPad, Chromebook and Android apps | As your device management decides |
@@ -75,7 +75,7 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
   - choose the code editor pupils see first;
   - say who may import models;
   - turn teachers' model search off;
-  - choose the update channel.
+  - say how the Windows app updates.
 - **Where the lock goes:**
   - **Windows:** a policy file, `%PROGRAMDATA%\StoryStage\policy.properties`. Placing it needs an administrator, whichever installer you use;
   - **iPad:** managed app configuration;
@@ -88,11 +88,23 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
 ## Updates
 
 - **iPad, Chromebook and Android:** updates come through the App Store and Google Play, as your device management allows.
-- **Windows, installed with the MSI:** the app doesn't update itself on learners' or staff accounts without administrator rights, and never asks them for an administrator's password. Push each new version with your device management, as you deployed it. To stop it checking for updates at all, set `update.channel` to `off` in the school lock.
-- **Windows, installed with the setup .exe:** the app checks once a day and updates itself. It downloads an update in the background and installs it when the app is next closed, never during a lesson. The school lock can:
-  - choose the **stable** or **pilot** channel;
-  - hold a version through a term (`update.pin`);
-  - turn the check off (`update.channel`).
+- **Windows, installed with the MSI:** the app never updates itself, and never asks for an administrator's password. Push each new version with your device management, as you deployed it.
+- **Windows, installed with the setup .exe:** the app looks for a new version when it opens, usually no more than once a day. With no school lock, it only looks, and the person using it chooses when to download and install. On a computer with a class list, only the teacher's pages offer an update.
+
+**The school lock can change this.** It always wins over what anyone chooses in the app:
+
+| Setting | What it does |
+|---|---|
+| `update.channel` = `stable` or `pilot` | Your school gets updates from that channel. They download by themselves and install when the app is next closed, unless `update.automatic` is `false` |
+| `update.automatic` = `true` or `false` | Updates install automatically, or wait for someone to choose them. Nobody can change it in the app |
+| `update.pin` = a version | Holds that version, for a term for example. A device with a different version moves to it by itself |
+| `update.channel` = `off` | The app never looks for updates |
+
+**Good to know:**
+- **An update is more than 600 MB** for each computer. With a whole class on one connection, spread them out, or push the MSI from your own server.
+- **Nothing installs while Windows is shutting down,** restarting or signing out. An update goes in when StoryStage itself is closed.
+- **Each update is checked before it's installed.** StoryStage refuses one that isn't signed with the project's own update key.
+- **If a version has a fault,** StoryStage says what it is and which version to use instead.
 
 ## The Prompter's key
 

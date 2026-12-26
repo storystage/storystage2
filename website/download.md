@@ -36,6 +36,20 @@ Windows recognises an app more easily when it's signed, which means that Microso
 - **If there's no Run anyway,** the computer's settings don't allow it. Don't turn off any of Windows' security to get round this. Use the [browser version](https://app.storystage.org/), or ask your IT staff.
 - **If you'd rather not carry on,** use the browser version. There's nothing to install.
 
+## Updates on Windows
+
+The Windows app looks for a new version when you open it, usually no more than once a day. It only looks: you choose whether to update, and when.
+
+1. **A note appears** at the foot of **My films** when there's a new version. It gives the size of the download and **What's new**. Choose **Download**, or **Not now** to hide the note for a week.
+2. **Keep working while it downloads.** An update is about as big as the app itself.
+3. **When it's ready,** choose **Close and update now** or **Update when I close**. StoryStage saves your film first, and an update doesn't change your films.
+
+- **To look at any time,** go to **Settings › Updates** and choose **Check for updates**.
+- **To have updates installed for you,** turn on **Update automatically** there. StoryStage then downloads each one by itself and installs it when you close StoryStage.
+- **Close StoryStage before you shut down the computer.** An update isn't installed while Windows is shutting down.
+- **In class:** on a computer with a class list, the note doesn't appear on My films. Teachers find updates in Settings.
+- **If a version has a fault,** the note says what's wrong and which version to use instead.
+
 ## What you need
 
 - **A screen at least 1024 pixels wide.** That means a laptop, a Chromebook, or an iPad held sideways. On a narrower window StoryStage asks you to turn the iPad or widen the window.
@@ -56,7 +70,7 @@ Work in the browser version is kept in the browser on that device until it's sav
 - **Install through device management:** your usual tools (for example Microsoft Intune, Jamf or the Google Admin console) can push the apps to class devices and set the school lock. [The school lock](set-up.md#the-school-lock)
 - **Chromebooks:** if your school blocks Android apps, use the browser version; it needs nothing installed.
 - **A Mac app** comes if schools ask for one. Until then, use the browser version on a Mac.
-- **Updates:** the Windows app from the setup .exe checks once a day and updates itself; schools that install the MSI push new versions with their own tools. The school lock can choose the **stable** or **pilot** channel, hold a version through a term, or turn the check off. The iPad and Chromebook apps update through the App Store and Google Play.
+- **Updates:** on a computer where the Windows app was installed with the setup .exe, someone chooses when to update, unless the school lock says otherwise. The app installed with the MSI never updates itself: push new versions with your own tools. [How updates work, for IT staff](it-requirements.md#updates). The iPad and Chromebook apps update through the App Store and Google Play.
 
 ## Older versions
 

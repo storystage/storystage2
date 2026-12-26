@@ -85,7 +85,7 @@ When the study is on, StoryStage records, on the device: which editor is used, w
 
 ### Updates
 
-The Windows app checks for updates at most once a day, by reading a file from **GitHub**, where updates are published. The check says nothing about the device or the learner. GitHub sees the device's IP address, as any website does. A school can turn the check off. The iPad and Android apps are updated by the App Store and Google Play.
+The Windows app looks for updates when it opens, usually no more than once a day, and when someone chooses **Check for updates**. It reads a small file from **GitHub**, where updates are published. It downloads an update from there only if someone chooses to, or if updates are set to install automatically. GitHub sees the device's IP address and the time, as any website does, which file was asked for, and the name and version of the updater. It isn't told who is using StoryStage, which version they have, or anything about their films. **[Open: S8 confirms what GitHub sees, on the finished app.]** A school can turn the check off. The iPad and Android apps are updated by the App Store and Google Play.
 
 ### Problem reports
 
