@@ -12,10 +12,10 @@
     },
     {
       "id": "look-around",
-      "say": "Press Look around. Then press Zoom in, until you are where your character should stop.",
+      "say": "Press Look around. Then hold down Circle round to the right, until you see your stage from the back.",
       "check": "Look around is chosen, and the view has moved since this step began",
-      "where": "Look around, under the picture",
-      "notYet": "Press Look around, under the picture. Then press Zoom in a few times."
+      "where": "Look around, then Circle round to the right, under the picture",
+      "notYet": "Press Look around, under the picture. Then hold down Circle round to the right. Let go when you see your stage from the back."
     },
     {
       "id": "add",
@@ -33,10 +33,10 @@
     },
     {
       "id": "camera-view",
-      "say": "Press Camera view, and look for your marker. You can see it, but it won't be in your film.",
+      "say": "Press Camera view, and look for your marker. Drag it to where your character should stop. It won't show in your film.",
       "check": "Camera view is chosen",
       "where": "Camera view, under the picture",
-      "notYet": "Press Camera view, under the picture."
+      "notYet": "Press Camera view, under the picture. If your marker isn't in the picture, change its x or z in Objects in this scene."
     },
     {
       "id": "rename",
