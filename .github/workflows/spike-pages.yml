@@ -84,6 +84,11 @@ jobs:
           for model in makehuman/Biped/p01.glb kaykit/Biped/knight.glb solar-system/Prop/sun.glb polypizza/Prop/dragonflame.glb; do
             curl -fsSL --retry 5 --retry-all-errors --create-dirs -o "$site/backstage/$model" "https://raw.githubusercontent.com/storystage/backstage-assets/$commit/models/$model"
           done
+      - name: Film quality on this device (the study of 26 Dec), with its models at the pinned commit
+        run: |
+          site="$GITHUB_WORKSPACE/_site/film-quality"
+          (cd spikes/27-film-quality && pnpm exec vite build --base ./ --outDir "$site" --emptyOutDir)
+          node spikes/27-film-quality/fetch-models.mjs "$site/backstage"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
