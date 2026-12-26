@@ -22,7 +22,7 @@ We'd love to hear how StoryStage works in your classroom, club or home: what goe
 
 ## The Report a problem file
 
-In StoryStage, go to **Settings › Report a problem**. It makes a file on the device with the versions, the settings in force and the result of a quick check of the app. It leaves out the Claude key and personal details, and it doesn't include the learner's film unless you add it. Nothing is sent automatically: attach the file to your email if you're happy to.
+In StoryStage, go to **Settings › Report a problem**. It makes a file on the device with the versions, the settings in force, the result of a quick check of the app, and any recent problems. It leaves out the Claude key, pupils' names and films. Nothing is sent automatically: read it first, then attach the file to your email if you're happy to.
 
 ## Please don't send
 

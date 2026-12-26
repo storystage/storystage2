@@ -107,7 +107,7 @@ How to set it up: [Getting started](set-up.md#an-adult-adding-the-prompter).
 
 - StoryStage is provided by Sensonido Limited. The [privacy notice](privacy.md) says what is processed, and where.
 - **For your school's own assessment,** the project's data protection impact assessment (DPIA) is published with StoryStage's source code. It lists every flow of data, its lawful basis and the risks: [the DPIA on GitHub](https://github.com/storystage/storystage2/blob/main/docs/dpia.md).
-- **Problems:** **Report a problem** in Settings makes a report with the versions, the settings in force and a self-test, with the Claude key and pupils' names left out. Nothing is sent automatically. See [Feedback and problems](feedback.md).
+- **Problems:** **Report a problem** in Settings makes a report with the versions, the settings in force, a self-test and any recent problems. It leaves out the Claude key, pupils' names and films. Nothing is sent automatically. See [Feedback and problems](feedback.md).
 
 **Questions** from IT staff: email [feedback@storystage.org](mailto:feedback@storystage.org).
 
