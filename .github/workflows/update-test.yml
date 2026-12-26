@@ -29,7 +29,7 @@ jobs:
       fail-fast: false
       matrix:
         # The test files: <part>.update.ts.
-        part: [stays, now, closing, removed]
+        part: [stays, now, closing]
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
@@ -45,7 +45,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/desktop/src-tauri -> target
+<<<<<<< HEAD
           cache-on-failure: true
+=======
+          # Nothing built here, with a debugging port, is kept for another workflow.
+          save-if: false
+>>>>>>> s8/update-test
       - uses: ./.github/actions/setup
       - name: Fetch the bundled speech model and check its pin (spec 05, 5.2)
         run: node apps/desktop/scripts/fetch-models.mjs

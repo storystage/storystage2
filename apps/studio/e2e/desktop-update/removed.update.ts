@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { filmIsWhole, lastWords, prepare, write } from './steps.ts';
 import {
@@ -41,17 +42,17 @@ async function filmsStay() {
 
 async function byHand(tick: boolean, open?: Copy) {
   const picture = test.info().outputPath('remover.png');
-  const seen = await removeByHand({ tick, picture, open });
-  await test.info().attach('remover', { path: picture, contentType: 'image/png' });
-  if (open) {
-    const path = picture.replace('.png', '-open.png');
-    await test.info().attach('while open', { path, contentType: 'image/png' });
+  try {
+    expect(await removeByHand({ tick, picture, open })).toEqual({
+      words: words('deleteAppData'),
+      before: false,
+      asked: open ? words('appRunningOkKill') : null,
+    });
+  } finally {
+    for (const path of [picture, picture.replace('.png', '-open.png')])
+      if (existsSync(path))
+        await test.info().attach(basename(path), { path, contentType: 'image/png' });
   }
-  expect(seen).toEqual({
-    words: words('deleteAppData'),
-    before: 'Off',
-    asked: open ? words('appRunningOkKill') : null,
-  });
 }
 
 test('Removed without windows, a new copy opens the films', async () => {

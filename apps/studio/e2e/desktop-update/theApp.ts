@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
 import { openProduction } from '@storystage/production';
 import { release, type Version } from './pretendGitHub.ts';
@@ -22,8 +23,8 @@ export function run(program: string, args: string[], fine = [0]): string {
 }
 
 /** A script that says how far it is, and waits for `go` where it reads a line. */
-function powershell(script: string) {
-  const shell = spawn('powershell', ['-NoProfile', '-Command', script]);
+function powershell(args: string[]) {
+  const shell = spawn('powershell', ['-NoProfile', ...args]);
   let said = '';
   for (const from of [shell.stdout, shell.stderr]) {
     from.setEncoding('utf8');
@@ -75,6 +76,8 @@ let browser: Browser | undefined;
 export async function begin(version: Version) {
   await browser?.close().catch(() => {});
   endAll();
+  // A remover that a failed test left open.
+  spawnSync('taskkill', ['/IM', 'Un.exe', '/F']);
   await expect.poll(openCopies).toEqual([]);
   if (installed()?.version !== version) run(setup(version, '-setup.exe'), ['/S']);
   expect(installed()?.version).toBe(version);
@@ -109,63 +112,12 @@ export async function removeSilently() {
  */
 export async function removeByHand(how: { tick: boolean; picture: string; open?: Copy }) {
   const { tick, picture, open } = how;
-  const script = `
-    $ErrorActionPreference = 'Stop'
-    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
-    $auto = [System.Windows.Automation.AutomationElement]
-    $title = 'StoryStage 2 Uninstall'
-    $every = [System.Windows.Automation.Condition]::TrueCondition
-    # NSIS ends its windows' titles with a space.
-    function Get-Ours {
-      $auto::RootElement.FindAll('Children', $every) | Where-Object { $_.Current.Name.Trim() -eq $title }
-    }
-    function Find($with) {
-      $all = @([System.Windows.Automation.PropertyCondition]::new($auto::IsEnabledProperty, $true))
-      foreach ($key in $with.Keys) {
-        $all += [System.Windows.Automation.PropertyCondition]::new($auto::"$($key)Property", $with[$key])
-      }
-      $all = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]$all)
-      for ($i = 0; $i -lt 180; $i++) {
-        foreach ($window in Get-Ours) {
-          $found = $window.FindFirst('Descendants', $all)
-          if ($found) { return $found }
-        }
-        Start-Sleep -Milliseconds 500
-      }
-      $open = $auto::RootElement.FindAll('Children', $every) | ForEach-Object { $_.Current.Name }
-      throw "Never saw $($with.Values). Open: $($open -join ' | ')"
-    }
-    function Press($button) {
-      $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    }
-    Start-Process -FilePath '${remover()}'
-    $box = Find @{ ControlType = [System.Windows.Automation.ControlType]::CheckBox }
-    $toggle = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
-    $words = $box.Current.Name
-    $before = $toggle.Current.ToggleState.ToString()
-    if ($${tick}) { $toggle.Toggle() }
-    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $image = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
-    $graphics = [System.Drawing.Graphics]::FromImage($image)
-    function Picture($path) {
-      Start-Sleep 1
-      $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
-      $image.Save($path)
-    }
-    Picture '${picture}'
-    Press (Find @{ AutomationId = '1'; Name = 'Uninstall' })
-    if (${open ? '$true' : '$false'}) {
-      $ok = Find @{ Name = 'OK' }
-      $asked = (Find @{ AutomationId = '65535' }).Current.Name
-      Picture '${picture.replace('.png', '-open.png')}'
-      [Console]::Out.WriteLine('asked')
-      [Console]::In.ReadLine() | Out-Null
-      Press $ok
-    }
-    Press (Find @{ AutomationId = '1'; Name = 'Close' })
-    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-    @{ words = $words; before = $before; asked = $asked } | ConvertTo-Json -Compress`;
-  const shell = powershell(script);
+  const script = fileURLToPath(new URL('./remover.ps1', import.meta.url));
+  const args = ['-ExecutionPolicy', 'Bypass', '-File', script];
+  args.push('-Remover', remover(), '-Picture', picture);
+  if (tick) args.push('-Tick');
+  if (open) args.push('-Open');
+  const shell = powershell(args);
   if (open) {
     await shell.hear('asked');
     await close(open);
@@ -178,7 +130,7 @@ export async function removeByHand(how: { tick: boolean; picture: string; open?:
     .split('\n')
     .find((line) => line.startsWith('{'));
   if (!said) throw new Error(shell.said());
-  return JSON.parse(said) as { words: string; before: string; asked: string | null };
+  return JSON.parse(said) as { words: string; before: boolean; asked: string | null };
 }
 
 /** Runs msiexec as the computer's own account, as a school's management tools do. */
@@ -250,7 +202,7 @@ export async function theX(pid: number): Promise<() => Promise<void>> {
     [Console]::In.ReadLine() | Out-Null
     [W]::PostMessage($h, 0x0112, [IntPtr]0xF060, [IntPtr]0) | Out-Null
     [Console]::Out.WriteLine('pressed')`;
-  const shell = powershell(script);
+  const shell = powershell(['-Command', script]);
   await shell.hear('ready');
   return async () => {
     shell.go();
