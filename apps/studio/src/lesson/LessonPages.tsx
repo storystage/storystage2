@@ -4,7 +4,7 @@
  */
 import type { BackupInfo, ProductionInfo, Pupil, PupilId } from '@storystage/host';
 import { Button, Icon, TextField } from '@storystage/ui';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { GridList, GridListItem, type Key } from 'react-aria-components';
 import { words } from '../strings.ts';
 
@@ -105,6 +105,7 @@ export function FilmList({
   onOpen,
   onSwitch,
   onBin,
+  children,
 }: {
   /** `null` for the device's own folder. */
   pupilName: string | null;
@@ -118,6 +119,8 @@ export function FilmList({
    * choice of 8 Dec). In a class only the teacher bins films (PS1). It comes back from Settings.
    */
   onBin?: (key: string) => Promise<void>;
+  /** Last on the page: the update's row, in the apps. */
+  children?: ReactNode;
 }) {
   const [said, setSaid] = useState('');
   const bin = async (film: ProductionInfo) => {
@@ -178,6 +181,7 @@ export function FilmList({
           {words.t('film.switchPupil')}
         </Button>
       )}
+      {children}
     </main>
   );
 }
