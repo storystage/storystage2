@@ -70,6 +70,7 @@ function policyLines(p: PolicyInForce): string[] {
     `backstage.import: ${p.backstage.import}, backstage.search: ${p.backstage.search}`,
     `study.enabled: ${p.study.enabled}`,
     `update.channel: ${p.update.channel}${p.update.pin ? `, pinned to ${p.update.pin}` : ''}`,
+    `update.automatic: ${p.update.automatic ?? 'not set'}`,
     ...(p.diagnostic ? [`policy file: ${p.diagnostic}`] : []),
   ];
 }

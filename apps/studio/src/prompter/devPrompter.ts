@@ -6,6 +6,8 @@
  *     window.__storystagePrompter = { level: 'full', replies: [testReply([...]), …] };
  *     window.__storystagePrompter = { replies: [], key: 'absent' }; // the set-up wizard
  *     window.__storystageStudy = true;
+ *     window.__storystageUpdates = { phase: 'available', … }; // the apps' updates (15.10), then
+ *     window.__storystagePretendUpdates.set({ … }); // each state after it
  *     window.__storystageClosing = true; // the desktop apps' window: then
  *     await window.__storystagePretendClosing.press(); // the person's X
  *     window.__storystageReportEmails = []; // Report this reply's email, kept here, not opened
@@ -15,7 +17,13 @@
  * `testReply`. Study mode on is a policy from a trusted source with `study.enabled`, as a school's
  * would be (spec 14 section 6.1); the browser version's own policy never has it.
  */
-import { browserHost, type HostInterface, type PrompterLevel } from '@storystage/host';
+import {
+  browserHost,
+  type HostInterface,
+  type PrompterLevel,
+  type UpdateState,
+} from '@storystage/host';
+import { pretendUpdates, type PretendUpdates } from '@storystage/host/testing/pretend-updates';
 import { pretendClosing, type PretendClosing } from '@storystage/host/testing/pretend-closing';
 import {
   scriptedTransport,
@@ -41,6 +49,10 @@ declare global {
   interface Window {
     __storystagePrompter?: DevPrompter;
     __storystageStudy?: boolean;
+    /** The state the apps' updates start in. */
+    __storystageUpdates?: Partial<UpdateState>;
+    /** Those updates, for a test to step on. */
+    __storystagePretendUpdates?: PretendUpdates;
     /** A window that asks before it closes, as the desktop apps' does (spec 05 section 6.7). */
     __storystageClosing?: boolean;
     /** That window, for a test to close. */
@@ -56,6 +68,7 @@ declare global {
 export const devAsked = (): boolean =>
   globalThis.window?.__storystagePrompter !== undefined ||
   globalThis.window?.__storystageStudy === true ||
+  globalThis.window?.__storystageUpdates !== undefined ||
   globalThis.window?.__storystageClosing === true;
 
 /** The browser version's host with the scripted Prompter in it. */
@@ -100,6 +113,15 @@ export function devPrompterHost(script: DevPrompter, host = browserHost): HostIn
   };
 }
 
+/** With updates to step through, as in the Windows app, if the test asked for them. */
+function withUpdates(host: HostInterface): HostInterface {
+  const start = globalThis.window?.__storystageUpdates;
+  if (!start) return host;
+  const updates = pretendUpdates(start);
+  globalThis.window.__storystagePretendUpdates = updates;
+  return { ...host, version: '1.0.0', updates };
+}
+
 /** With a window that asks before it closes, as the desktop apps' does, if the test wants one. */
 function withClosing(host: HostInterface): HostInterface {
   if (globalThis.window?.__storystageClosing !== true) return host;
@@ -111,7 +133,7 @@ function withClosing(host: HostInterface): HostInterface {
 /** The browser version's host with what the test put on the window. */
 export function devHost(): HostInterface {
   const script = globalThis.window?.__storystagePrompter;
-  const host = withClosing(script ? devPrompterHost(script) : browserHost);
+  const host = withClosing(withUpdates(script ? devPrompterHost(script) : browserHost));
   if (globalThis.window?.__storystageStudy !== true) return host;
   return { ...host, policy: { ...host.policy, trusted: true, study: { enabled: true } } };
 }
