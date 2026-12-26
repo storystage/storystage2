@@ -1,4 +1,4 @@
-import { browserHost, type HostInterface, type UpdateState } from '@storystage/host';
+import { UpdateError, browserHost, type HostInterface, type UpdateState } from '@storystage/host';
 import { memoryClassFolders, pretendUpdates, type PretendUpdates } from '@storystage/host/testing';
 import { ProductionSaver, exampleProduction } from '@storystage/production';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
@@ -169,6 +169,28 @@ describe('an update on My films', () => {
     expect(inRow().getByText(/It needs 1\.3 GB\./)).toBeTruthy();
     await press('Try again');
     expect(updates.asked.at(-1)).toBe('download');
+  });
+
+  it('uncovers the studio and says so when Windows refuses the update', async () => {
+    const updates = pretendUpdates({ ...HERE, phase: 'ready' });
+    let refuse = () => {};
+    updates.installNow = () =>
+      new Promise((_, reject) => {
+        refuse = () => reject(new UpdateError('install_failed'));
+      });
+    const { press } = await start(updates);
+    await press('Close and update now');
+    await screen.findByRole('dialog', { name: 'Getting ready to update' });
+    // The app sends the state, then answers.
+    await act(async () => {
+      updates.set({ phase: 'failed', error: 'install_failed' });
+      refuse();
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toMatch(/^The update didn’t finish/),
+    );
+    expect(inRow().getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 });
 
