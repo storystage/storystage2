@@ -228,7 +228,7 @@ A scene object isn't marked because what the Prompter adds is somebody's model, 
 
 **Copies keep it.** `copyNode` copies every field already, so a duplicate, a paste, and a scene duplicated or brought from another film all keep the mark as it was. It goes only with its block. Nobody can switch it off.
 
-**What it doesn't prove.** It says how a block came to be, for an honest class. A block somebody builds by hand from what the Prompter suggested has no mark, and nor does a value dragged out of a marked block into their own.
+**What it doesn't prove.** It says how a block came to be, for an honest class. A block somebody builds by hand from what the Prompter suggested has no mark, and nor does a value dragged out of a marked block into their own. A film can have marks when the learner never used the Prompter, as the starters and class films carry them. "Changed" doesn't say who changed the block, or how much.
 
 **Films StoryStage makes.** Starters, class films and Learn's films whose code AI wrote are marked `made` throughout when they're built, by one helper, `markAll(program)`, which keeps to the table. The editor study's films are marked too (S1, 26 Dec), as both editors show the mark alike. But never part-way through: if the study has begun when this comes, its films and its build stay as they were.
 

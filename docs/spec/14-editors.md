@@ -310,12 +310,12 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 3. **Heard as "Made with AI" or "Made with AI, then changed",** as part of the block's name, and shown as the badge's tooltip. The words seen are in the words heard. In Tiles it comes last in the row's name, after what the block does. In Blocks it's heard where it's drawn, first, since Blockly reads a block's parts in order.
 4. **Never by colour alone.** It's a word in a box. In the block's own text colour it has the contrast that text has, in both themes and on a switched-off block.
 5. **Only to read.** It isn't a button or a tab stop, it takes no room in the menus, and there's no setting to hide it.
-6. **The words are shared:** `aiWords(node)` in `@storystage/story-api/editing` gives the badge and what's heard, or `null`, so Blocks, Tiles and the list of scene variables can't drift apart. D has the last word on them.
+6. **The words are shared:** `aiWords(node)` in `@storystage/story-api/editing` gives the badge and what's heard, or `null`, so Blocks, Tiles and the list of scene variables can't drift apart. D agreed them on 26 Dec.
 7. **From the program, not the gesture.** An editor draws the mark from the node each time it draws. A learner's change turns "AI" into "AI, then changed" in the change that comes back from the host (section 1), so Blocks redraws the badge of a block it has just changed itself, and its saved form carries the mark as it carries `copiedFrom`.
 8. **Not in the text views,** nor in a film as it plays.
 9. **Who sees it.** Anyone who opens the film's code, so a teacher sees it in a film handed in. The guide says so, and says what a class will see in the starters, the class films and Learn, whose blocks are marked (D, who also lists the slides, pictures and web pages that show blocks from those films).
 
-**How it looks with a whole film marked.** Tried on 26 Dec in both editors, in Edge at 1500 px, with every block marked. In Blocks the badge adds about 45 px to a block, and "AI, changed" (shorter than the words above) about 115 px. In Tiles a row stays one line. The dotted line round a block the frame links to still stands out. **Before Blocks is built,** S5 tries "AI, then changed" in a tablet-width window and at Android's largest text, as 115 px is a lot on a narrow screen. Not tried yet either: the light and dark themes of each editor, a screen reader.
+**How it looks with a whole film marked.** Tried on 26 Dec in both editors, in Edge at 1500 px, with every block marked. In Blocks the badge adds about 45 px to a block, and "AI, changed" (shorter than the words above) about 115 px. In Tiles a row stays one line. The dotted line round a block the frame links to still stands out. **Before Blocks is built,** S5 tries "AI, then changed" in a tablet-width window, at 200% zoom and at Android's largest text, as 115 px is a lot on a narrow screen. If it's too wide, D gives shorter words; it's never cut off. Not tried yet either: the light and dark themes of each editor, a screen reader.
 
 **Who builds what,** after the installer, in this order:
 
@@ -328,7 +328,7 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 | S7 | Setting `made` on what the Prompter builds; the test that no request carries it |
 | D | The words, the guide and the lessons; the list of slides, pictures and web pages that show marked films' blocks |
 
-**Tests to write:** in both editors through the studio, a block built by the Prompter is solid, then outlined after the next request, and outlined when the film is saved and opened; changing its value says "AI, then changed" and undo says "AI"; moving it, switching it off and putting a block in it leave "AI"; a copy keeps it; its name is heard with the mark; axe passes with every block marked.
+**Tests to write:** in both editors through the studio, a block built by the Prompter is solid, then outlined after the next request, and outlined when the film is saved and opened; changing its value says "AI, then changed" and undo says "AI"; moving it, switching it off and putting a block in it leave "AI", as when a class moves "play a soft thump" in lesson 2's film; a copy keeps it; its name is heard with the mark; axe passes with every block marked.
 
 ## 4. The switch
 
