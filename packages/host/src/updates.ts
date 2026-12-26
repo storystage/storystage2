@@ -12,7 +12,8 @@ import type { ChannelClass, Invoke } from './speech.ts';
  * - `idle`: nothing known yet, or the last thing is over.
  * - `onItsWay`: a newer build exists, but the rollout hasn't reached this device (4.3). Never say
  *   "up to date" for it.
- * - `ready`: downloaded and its signature checked, waiting to be installed.
+ * - `ready`: downloaded and its signature checked, waiting to be installed. It's kept if the app
+ *   closes without installing it, and is `ready` again after the next start's look.
  * - `failed`: see `error`. The app is as it was.
  */
 export const UPDATE_PHASES = [
