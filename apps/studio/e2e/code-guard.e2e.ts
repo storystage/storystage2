@@ -155,9 +155,13 @@ test('Undo that doesn’t help takes nothing for good, and the film is saved fro
 
   // The title wasn't what broke it: Undo tries the stage again, and Redo gives the title back.
   await said.getByRole('button', { name: /^Undo/ }).click();
-  await expect(said.getByRole('alert')).toContainText('The Screening room still can’t be shown.');
+  await expect(said.getByRole('alert')).toHaveText(
+    /^That didn’t help: .* Use Redo to get your change back\./,
+  );
   await said.getByRole('button', { name: /^Redo/ }).click();
-  await expect(said.getByRole('alert')).toContainText('The Screening room still can’t be shown.');
+  await expect(said.getByRole('alert')).toHaveText(
+    /^The Screening room still can’t be shown\. You or your teacher can tell us/,
+  );
 
   // However often it breaks, another stage opens, and its changes are saved.
   await page.getByRole('button', { name: 'Try again' }).click();

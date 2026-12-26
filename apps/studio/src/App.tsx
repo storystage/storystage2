@@ -984,7 +984,9 @@ export function App({
               ) : undefined
             }
             film={studio.production}
-            history={<StageHistory studio={studio} announce={setSaid} />}
+            history={(onStep) => (
+              <StageHistory studio={studio} announce={setSaid} onStep={onStep} />
+            )}
             mode={mode}
             onModeChange={(next) => {
               // Changing tab is a moment to save.

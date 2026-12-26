@@ -26,6 +26,11 @@ export interface StageGuardProps {
   readonly insteadFailed: boolean;
   /** Another value tries again: the film, so an Undo that puts it right shows the stage. */
   readonly again: unknown;
+  /**
+   * Changes undone from here and not yet redone, which didn't help: the message says how to get
+   * them back. 0 with all of them back, and `null` where Undo hasn't been tried on this film.
+   */
+  readonly undone: number | null;
   /** Undo and Redo, while the stage's own aren't there. */
   readonly history?: ReactNode;
   readonly onFault: (mode: Mode) => void;
@@ -76,7 +81,7 @@ export class StageGuard extends Component<StageGuardProps, { readonly failed: bo
 
   override render() {
     if (!this.state.failed) return this.props.children;
-    const { mode, faults, insteadFailed, history, onReport } = this.props;
+    const { mode, faults, insteadFailed, undone, history, onReport } = this.props;
     const stage = messages.t(`mode.${mode}`);
     const still = faults > 1;
     return (
@@ -84,7 +89,14 @@ export class StageGuard extends Component<StageGuardProps, { readonly failed: bo
         <NeutralNote>
           <span role="alert">
             {still
-              ? words.t('shell.cantShow.still', { stage })
+              ? words.t(
+                  undone === null
+                    ? 'shell.cantShow.still'
+                    : undone > 0
+                      ? 'shell.cantShow.undone'
+                      : 'shell.cantShow.redone',
+                  { stage },
+                )
               : insteadFailed
                 ? words.t('shell.cantShow.only', { stage })
                 : words.t('shell.cantShow', {

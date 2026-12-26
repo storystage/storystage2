@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { startProblemLog, stopProblemLog } from '@storystage/diagnostics';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { Shell } from './Shell.tsx';
+import { Shell, type HistoryStep } from './Shell.tsx';
 import { logFault } from './StageGuard.tsx';
 
 // A stage that can't be drawn is replaced by a message, and the rest of the studio goes on (7.20).
@@ -32,10 +32,19 @@ afterEach(() => {
 /** The shell with a film of numbered changes, and an Undo that takes the last one back. */
 function Film() {
   const [film, setFilm] = useState(2);
+  const go = (by: 1 | -1, onStep: HistoryStep) => {
+    setFilm(film - by);
+    onStep(by, film - by);
+  };
   return (
     <Shell
       film={film}
-      history={<button onClick={() => setFilm(film - 1)}>Undo</button>}
+      history={(onStep) => (
+        <>
+          <button onClick={() => go(1, onStep)}>Undo</button>
+          <button onClick={() => go(-1, onStep)}>Redo</button>
+        </>
+      )}
       panels={{
         storyboard: <Stage name="Storyboard" />,
         production: <Stage name="Production stage" />,
@@ -64,6 +73,10 @@ const FIRST = (stage: string, other: string) =>
   `Something went wrong, so the ${stage} can’t be shown. Your film is still open. Try again, or carry on in the ${other}.`;
 const STILL =
   'The Production stage still can’t be shown. If this started just after you changed something, Undo may put it right. If not, you or your teacher can tell us about it with Report a problem in Settings.';
+const UNDONE =
+  'That didn’t help: the Production stage still can’t be shown. Use Redo to get your change back. You or your teacher can tell us about it with Report a problem in Settings.';
+const REDONE =
+  'The Production stage still can’t be shown. You or your teacher can tell us about it with Report a problem in Settings.';
 
 it('says so in the stage’s place, and the other stages and Settings go on', async () => {
   const { user, tab, press } = await open();
@@ -92,11 +105,30 @@ it('is tried again when Undo changes the film, and gives the focus to its tab', 
   const { tab, press } = await open();
   // Undone once, it still can't be shown; undone again, it can.
   await press('Undo');
-  expect(message()).toBe(STILL);
+  expect(message()).toBe(UNDONE);
   broken.clear();
   await press('Undo');
   expect(screen.getByText('Production stage drawn')).toBeTruthy();
   expect(document.activeElement).toBe(tab('Production stage'));
+});
+
+it('says how to get a change back after an Undo that didn’t help, and never sends anyone round again', async () => {
+  const { user, tab, press } = await open();
+  await press('Try again');
+  expect(message()).toBe(STILL);
+  await press('Undo');
+  await press('Undo');
+  expect(message()).toBe(UNDONE);
+  await press('Try again');
+  expect(message()).toBe(UNDONE);
+  // One of the two is back, then both.
+  await press('Redo');
+  expect(message()).toBe(UNDONE);
+  await press('Redo');
+  expect(message()).toBe(REDONE);
+  await user.click(tab('Storyboard'));
+  await user.click(tab('Production stage'));
+  expect(message()).toBe(REDONE);
 });
 
 it('counts as the same trouble until the stage has been well for a while', async () => {

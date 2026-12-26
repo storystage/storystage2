@@ -16,6 +16,9 @@ import { ToggleButton } from 'react-aria-components';
 import { words } from '../strings.ts';
 import { INSTEAD, StageGuard } from './StageGuard.tsx';
 
+/** One change undone (1) or redone (-1), and the film after it. */
+export type HistoryStep = (by: 1 | -1, film: unknown) => void;
+
 /** Learn and Settings open over the current mode and close back to it (07-ux §2.1). */
 export type Overlay = 'learn' | 'settings';
 
@@ -49,7 +52,7 @@ export interface ShellProps {
   /** The open film: a stage that couldn't be shown is tried again when it changes. */
   film?: unknown;
   /** Undo and Redo, for a stage that can't be shown: each stage's own go with it. */
-  history?: ReactNode;
+  history?: (onStep: HistoryStep) => ReactNode;
 }
 
 /**
@@ -84,6 +87,9 @@ export function Shell({
   const [faults, setFaults] = useState<Partial<Record<Mode, number>>>({});
   const onFault = useCallback((m: Mode) => setFaults((f) => ({ ...f, [m]: (f[m] ?? 0) + 1 })), []);
   const onWell = useCallback((m: Mode) => setFaults((f) => ({ ...f, [m]: 0 })), []);
+  // Undo and Redo from a stage that can't be shown, while the film is as the last of them left it.
+  const [tried, setTried] = useState<{ mode: Mode; film: unknown; undone: number } | null>(null);
+  const undoneIn = (m: Mode) => (tried?.mode === m && tried.film === film ? tried.undone : null);
   // Settings opened for Report a problem: that card, in view and with the focus.
   const [reports, setReports] = useState(0);
   useEffect(() => {
@@ -154,7 +160,14 @@ export function Shell({
                     faults={faults[m] ?? 0}
                     insteadFailed={(faults[INSTEAD[m]] ?? 0) > 0}
                     again={film}
-                    history={history}
+                    undone={undoneIn(m)}
+                    history={history?.((by, next) =>
+                      setTried({
+                        mode: m,
+                        film: next,
+                        undone: Math.max(0, (undoneIn(m) ?? 0) + by),
+                      }),
+                    )}
                     onFault={onFault}
                     onWell={onWell}
                     onReport={() => {
