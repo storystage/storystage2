@@ -37,6 +37,7 @@ import {
   type StageEvent,
   type StageQuery,
   type StageQueryResult,
+  type StoryClass,
   type Transform,
   type Vec3,
 } from '@storystage/story-api';
@@ -267,6 +268,8 @@ async function runScene(
   };
 }
 
+const apart = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
 /** The sample at or just before `t`. */
 function sampleAt(samples: readonly Sample[], t: Micros): Sample | null {
   let found: Sample | null = null;
@@ -276,6 +279,11 @@ function sampleAt(samples: readonly Sample[], t: Micros): Sample | null {
   }
   return found;
 }
+
+/** The classes of people and animals; anything else in a set-up is a thing (`Seen.thing`). */
+const ALIVE: readonly StoryClass[] = ['Biped', 'Quadruped', 'Flyer', 'Swimmer', 'Slitherer'];
+/** Moved less than this, in metres, an object stayed where it was. */
+const STILL = 0.05;
 
 /** A character's name for the learner: its object id, with dashes as spaces, first letter up. */
 const nameOf = (id: string) => {
@@ -389,6 +397,11 @@ function judge(run: CheckRun, scene: SceneId, done: SceneRun): Map<FrameId, Chec
             figureOnPicture(s.camera, s.lens, c.transform.position, height).onScreen
           );
         });
+        const from = during.find((s) => s.characters.has(o.id))?.characters.get(o.id)?.transform;
+        const still = during.every((s) => {
+          const now = s.characters.get(o.id)?.transform;
+          return !from || !now || apart(from.position, now.position) < STILL;
+        });
         return [
           {
             object: o.id,
@@ -398,6 +411,9 @@ function judge(run: CheckRun, scene: SceneId, done: SceneRun): Map<FrameId, Chec
             height,
             showing: at.showing,
             seenDuring,
+            still,
+            thing: !ALIVE.includes(o.class),
+            light: o.class === 'Light',
           },
         ];
       });

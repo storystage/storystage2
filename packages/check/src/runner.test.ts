@@ -29,6 +29,7 @@ import {
   IDENTITY,
   STORY_LIBRARY,
   micros,
+  backstageId,
   objectId,
   type Quat,
   type StandIn,
@@ -315,6 +316,85 @@ describe('the automatic check (WP11 done-when)', () => {
     expect(await flagsFor(film({ body: [say('Here is the key.', 6), foxLeaves] }))).toMatchObject([
       { kind: 'offCamera', words: 'Fox walks off camera during this frame' },
     ]);
+  });
+
+  it("doesn't say one walks off that faded out where it was (S3, 26 Dec)", async () => {
+    const fades: Statement = {
+      ...foxLeaves,
+      callee: { kind: 'story', name: 'setOpacity' },
+      args: { opacity: { id: nodeId('scene1k'), kind: 'number', value: 0 } },
+    } as Statement;
+    expect(
+      await flagsFor(film({ body: [fades, say('Here is the key.', 6)], planned: 7 })),
+    ).toMatchObject([{ kind: 'onScreen', words: "Fox isn't on screen at the end of this frame" }]);
+  });
+
+  it("doesn't note a placed light, which can't be seen (S3, 26 Dec)", async () => {
+    const extras = async (objectClass: 'Light' | 'Prop') => {
+      const p = film();
+      const [scene, ...scenes] = p.scenes;
+      const [penguin] = scene!.setup.objects;
+      const lantern = {
+        ...penguin!,
+        id: objectId('lantern'),
+        model: backstageId('storystage/Light/lantern'),
+        class: objectClass,
+        // Up in the air, as a new light is put: it has no height of its own.
+        transform: { ...IDENTITY, position: { x: 0, y: 1.6, z: 0 } },
+      };
+      const objects = [...scene!.setup.objects, lantern];
+      const lit = { ...p, scenes: [{ ...scene!, setup: { ...scene!.setup, objects } }, ...scenes] };
+      const results = await checkScene({
+        production: lit,
+        stage: new FakeStage(),
+        startWorker: workers().start,
+        scene: S1,
+      });
+      return results
+        .get(F1)!
+        .items.filter((i) => i.id === 'extra:lantern')
+        .map((i) => i.words);
+    };
+    expect(await extras('Prop')).toEqual(['Lantern is on screen, but not in your sketch']);
+    expect(await extras('Light')).toEqual([]);
+  });
+
+  it('judges a wide shot by people and animals, not things (S3, 26 Dec)', async () => {
+    const close = (foxClass: 'Quadruped' | 'Prop') => {
+      const p = film();
+      const [scene, ...scenes] = p.scenes;
+      const { camera, objects } = scene!.setup;
+      // The fox right in front of the camera; the penguin where it was.
+      const near = {
+        ...camera.transform.position,
+        x: -0.2,
+        y: 1.1,
+        z: camera.transform.position.z + 1.2,
+      };
+      return {
+        ...p,
+        scenes: [
+          {
+            ...scene!,
+            setup: {
+              ...scene!.setup,
+              objects: objects.map((o) =>
+                o.id === 'fox'
+                  ? { ...o, class: foxClass, transform: { ...o.transform, position: near } }
+                  : o,
+              ),
+            },
+          },
+          ...scenes,
+        ],
+        frames: p.frames.map((f) => (f.id === F1 ? { ...f, shot: 'wide' as const } : f)),
+      };
+    };
+    const shots = async (p: Production) => (await flagsFor(p)).filter((i) => i.kind === 'shot');
+    expect(await shots(close('Quadruped'))).toMatchObject([
+      { words: 'The wide shot is too close to Fox' },
+    ]);
+    expect(await shots(close('Prop'))).toEqual([]);
   });
 });
 
