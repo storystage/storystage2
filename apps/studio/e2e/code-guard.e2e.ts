@@ -140,3 +140,36 @@ test('a stage that can’t be shown leaves the rest of the studio going', async 
   await page.getByRole('tab', { name: 'Production stage' }).click();
   await expect(blocks(page)).toBeVisible(LOADING);
 });
+
+test('Undo that doesn’t help takes nothing for good, and the film is saved from another stage', async ({
+  page,
+}) => {
+  await page.route(/ScreeningTab/, (route) => route.abort());
+  await page.goto('/');
+  const title = page.getByRole('textbox', { name: 'Title' });
+  await title.fill('Owl Night');
+  await title.press('Tab');
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  const said = page.locator('.studio-cant-show');
+  await expect(said.getByRole('alert')).toBeVisible();
+
+  // The title wasn't what broke it: Undo tries the stage again, and Redo gives the title back.
+  await said.getByRole('button', { name: /^Undo/ }).click();
+  await expect(said.getByRole('alert')).toContainText('The Screening room still can’t be shown.');
+  await said.getByRole('button', { name: /^Redo/ }).click();
+  await expect(said.getByRole('alert')).toContainText('The Screening room still can’t be shown.');
+
+  // However often it breaks, another stage opens, and its changes are saved.
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByRole('tab', { name: 'Storyboard' }).click();
+  await expect(title).toHaveValue('Owl Night');
+  await title.fill('Owl Night Two');
+  await title.press('Tab');
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  await expect(said.getByRole('alert')).toBeVisible();
+  // Saved while the broken stage is the one showing.
+  await expect(page.getByText(/^Saved/).first()).toBeVisible();
+  await page.waitForTimeout(2000);
+  await page.reload();
+  await expect(page.getByRole('row', { name: /Owl Night Two/ })).toBeVisible();
+});
