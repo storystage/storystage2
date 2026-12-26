@@ -43,7 +43,7 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
 | Address | What for | When |
 |---|---|---|
 | `api.anthropic.com` | The Prompter, the optional AI helper. Requests are text only, under the key of the adult who set it up | Only in the apps, and only once an adult has set up the Prompter and the school lock allows it |
-| `github.com`, and the GitHub download addresses it sends the app to (`*.githubusercontent.com`) | The Windows app's update check, and its updates. The larger speech model for talk to type (78 MB), downloaded once, only if someone chooses it in Settings | The app looks for updates when it opens, usually no more than once a day, unless the school lock turns that off. An update (more than 600 MB) downloads only when someone chooses it, or when updates are set to install automatically. The model downloads only when asked for |
+| `github.com`, and the GitHub download addresses it sends the app to (`*.githubusercontent.com`) | The Windows app's update check, and its updates. The larger speech model for talk to type (78 MB), downloaded once, only if someone chooses it in Settings | The app looks for updates when it opens, usually no more than once a day, unless the school lock turns that off or it was installed with the MSI. An update (more than 600 MB) downloads only when someone chooses it, or when updates are set to install automatically. The model downloads only when asked for |
 | Poly Pizza | Teachers' search for free models from inside StoryStage. Learners never see it **[Open: the exact addresses, when the search is built (decision 0058).]** | Only when a teacher searches, unless the school lock turns it off |
 | `app.storystage.org` | The browser version: the app, and its models, sounds and voices | Each time the browser version opens. Characters' voices (about 121 MB) download once on each device, only when someone presses **Download the voices** |
 | The App Store and Google Play | Installing and updating the iPad, Chromebook and Android apps | As your device management decides |
@@ -88,7 +88,7 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
 ## Updates
 
 - **iPad, Chromebook and Android:** updates come through the App Store and Google Play, as your device management allows.
-- **Windows, installed with the MSI:** the app never updates itself, and never asks for an administrator's password. Push each new version with your device management, as you deployed it.
+- **Windows, installed with the MSI:** the app never looks for updates or updates itself, whatever your school lock says, and never asks for an administrator's password. Push each new version with your device management, as you deployed it.
 - **Windows, installed with the setup .exe:** the app looks for a new version when it opens, usually no more than once a day. It also looks at the first start after its version changes, and each time it opens if its own version has a fault or a downloaded update is waiting to be installed. With no school lock, it only looks, and the person using it chooses when to download and install. On a computer with a class list, only the teacher's pages offer an update.
 
 **The school lock can change this.** It always wins over what anyone chooses in the app:
@@ -101,8 +101,8 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
 | `update.channel` = `off` | The app never looks for updates, even if `update.pin` is set |
 
 **Good to know:**
-- **An update is more than 600 MB,** and each computer downloads its own. With a whole class on one connection, spread them out, or push the MSI from your own server.
-- **On a metered connection,** such as a phone's hotspot, automatic downloads wait. Windows decides which connections are metered. An update that someone chooses downloads straight away.
+- **An update is more than 600 MB,** and each computer downloads its own. It needs room for the download and for the installer's copy of it, and StoryStage says how much if there isn't enough. With a whole class on one connection, spread them out, or push the MSI from your own server.
+- **On a metered connection,** such as a phone's hotspot, automatic downloads wait, including one for a version you hold with `update.pin`. Windows decides which connections are metered. An update that someone chooses downloads straight away.
 - **On shared computers, use the MSI.** The setup .exe installs StoryStage for one Windows account, so each account would have its own copy and download its own updates. The MSI installs one copy for everyone.
 - **Nothing installs while Windows is shutting down,** restarting or signing out. An update goes in when StoryStage itself is closed.
 - **Each update is checked before it's installed.** StoryStage refuses one that isn't signed with the project's own update key.
