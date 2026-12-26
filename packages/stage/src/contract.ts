@@ -89,8 +89,9 @@ export interface Movable {
   readonly inPicture: boolean;
   /**
    * Where its badge goes, over the top of it: fractions of the picture from its left and its top,
-   * as a page places things (a click's `y` is from the bottom, as Alice's is). Null if that's
-   * outside the picture.
+   * as a page places things (a click's `y` is from the bottom, as Alice's is). If its top is
+   * past an edge but its middle is in the picture, as in a close-up, it's at that edge. Null if
+   * neither is in the picture.
    */
   readonly badge: { readonly x: number; readonly y: number } | null;
   readonly held: boolean;
@@ -132,6 +133,12 @@ export interface ViewerMoves {
   /** Listens to `movable()` after every `seek`. Returns a function that stops listening. */
   onFrame(listener: (movable: readonly Movable[]) => void): () => void;
 
+  /**
+   * What an object can be put touching ("Move it to…"), in the scene's order: every other object,
+   * but not the camera, a light, what's hidden or what rides on it. Throws `unknown_object`.
+   */
+  neighbours(object: ObjectId): readonly ObjectId[];
+
   /** What's held, if anything. */
   held(): ObjectId | null;
 
@@ -150,7 +157,7 @@ export interface ViewerMoves {
   /**
    * "Move it to…": puts what's held touching another object, standing as high as it does, on the
    * side it's nearest to, and clear of everything else if it can be. False, and nothing moves, if
-   * there isn't room, or the other rides on it. Throws `unknown_object`.
+   * there isn't room, nothing is held, or the other isn't one of its `neighbours`. Throws `unknown_object`.
    */
   putTouching(other: ObjectId): boolean;
 

@@ -110,10 +110,15 @@ export class ViewerMover implements ViewerMoves {
         return {
           object,
           inPicture: !!this.inPicture(middle),
-          badge: this.inPicture(v(middle.x, top, middle.z)),
+          badge: this.badge(middle, v(middle.x, top, middle.z)),
           held: this.hold?.object === object,
         };
       });
+  }
+
+  neighbours(object: ObjectId): readonly ObjectId[] {
+    this.known(object);
+    return this.others(object);
   }
 
   onFrame(listener: (movable: readonly Movable[]) => void): () => void {
@@ -294,6 +299,19 @@ export class ViewerMover implements ViewerMoves {
   private inPicture(point: Vec3): { readonly x: number; readonly y: number } | null {
     const at = this.seen(point);
     return at && at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1 ? at : null;
+  }
+
+  /**
+   * Where an object's badge goes: on its top, or, when that's past an edge of the picture but its
+   * middle isn't, as in a close-up, at that edge (S5).
+   */
+  private badge(middle: Vec3, top: Vec3): { readonly x: number; readonly y: number } | null {
+    const inside = this.inPicture(middle);
+    if (!inside) return this.inPicture(top);
+    // A top beside or behind the camera is over the top of the picture.
+    const at = this.seen(top) ?? { x: inside.x, y: 0 };
+    const within = (n: number) => Math.min(Math.max(n, 0), 1);
+    return { x: within(at.x), y: within(at.y) };
   }
 
   private seen(point: Vec3) {

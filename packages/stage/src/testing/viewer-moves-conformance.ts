@@ -439,6 +439,46 @@ export function describeViewerMovesContract(name: string, make: () => Stage | Pr
       expect(heard).toHaveLength(1);
     });
 
+    it('keeps the badge of a close-up at the edge its top is past (S5)', async () => {
+      const badge = async (camera: Transform) => {
+        const { viewer } = await playing({ ...SETUP, camera: { transform: camera } });
+        return viewer.movable()[0]!;
+      };
+      // Half a metre from the cat's face, level with its middle: its top is above the picture.
+      const face = await badge(at(-1, 0.5, -0.75));
+      expect(face.inPicture).toBe(true);
+      close(face.badge!.x, 0.5);
+      expect(face.badge!.y).toBe(0);
+      // Looking down at its middle from close by, its top is behind the camera.
+      const lean = Math.atan2(0.4, 0.2) / 2;
+      const down = { x: Math.sin(lean), y: 0, z: 0, w: Math.cos(lean) };
+      const over = await badge({ ...at(-1, 0.9, -0.2), rotation: down });
+      expect(over.inPicture).toBe(true);
+      close(over.badge!.x, 0.5);
+      expect(over.badge!.y).toBe(0);
+      // Its top in the picture and its middle below it: the badge is on its top.
+      const top = await badge(at(-1, 1.1, -1.5));
+      expect(top.inPicture).toBe(false);
+      expect(top.badge!.y).toBeGreaterThan(0.5);
+      // Neither in the picture: none.
+      expect((await badge(at(-1, 5, -1.5))).badge).toBeNull();
+    });
+
+    it('lists what it can be put touching: not itself, its passengers, or what is hidden', async () => {
+      const { stage, viewer } = await playing(withCrate(at(0, 0, 2)));
+      expect(viewer.neighbours(cat)).toEqual([dog, crate]);
+      stage.schedule([
+        cmd(1, 0, { object: dog, kind: 'opacity', to: 0 }),
+        cmd(2, 0, { object: crate, kind: 'vehicle', vehicle: cat }),
+      ]);
+      stage.seek(micros(1.5));
+      expect(viewer.neighbours(cat)).toEqual([crate]);
+      stage.seek(micros(2));
+      expect(viewer.neighbours(cat)).toEqual([]);
+      expect(viewer.neighbours(crate)).toEqual([cat]);
+      expect(() => viewer.neighbours(objectId('owl'))).toThrow(StageError);
+    });
+
     it('says where something is, from the nearest thing, as the camera sees it', async () => {
       const { viewer, steps } = await playing();
       expect(viewer.where(cat)).toEqual({
