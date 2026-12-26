@@ -256,3 +256,14 @@ In the browser build at 8bbd3bc, the nine files as merged in #1081, each opened 
 - `answer-back-demo`: clicking the gatekeeper gets "Who goes there?", and the traveller "Only me, a traveller!".
 - The three Gate films were rebuilt with Niamh as the traveller (#1085) and checked again on 6 Dec, with the same results.
 - The pigs' scene 3 in `-to-code` is empty, and **Set up from storyboard** places the pig, the straw house and the wolf as in frame 3.1. It names them after their models (`pig`, `roundhouseSimple`, `wolf`), and objects can't be renamed, so Lesson 3's slides use `pig`. The other scenes' pigs are `mum`, `pip`, `pod` and `peg`.
+
+### Checked, 26 Dec 2026 (S4)
+
+After the fox's and the pigs' films were rebuilt with the animals' own walks (#1424). In the live web app (app.storystage.org, built from 9de85cd6), each of the six files was opened with **Open a copy…**. The Gate's three films didn't change. The Windows app's check is still to do.
+
+- **`three-little-pigs`, `fox-and-rabbit` and `fox-and-rabbit-bug-sound`:** the check before export says "Every frame matches its storyboard."
+- **`fox-and-rabbit-bug-turn`:** it finds one thing, "Frame 1.2: Fox faces left; your sketch has it facing right".
+- These four films were also exported, and the films watched as sheets of stills: the walks and turns read clearly, and nobody goes through anything.
+- **`fox-and-rabbit-to-code` and `three-little-pigs-to-code`:** both open ready to edit, with no blocks. As on 5 December, the check flags every frame (0 seconds, lines never said), which is right for a film with no code.
+- **The pigs' scene 3 in `-to-code`** now has its straw house, trees and bush on the stage. "Set up this scene from your storyboard?" offers only the pig and the wolf, and places them as in frame 3.1. They're named `pig` and `wolf`, as Lesson 3's slides say.
+- **The planned seconds** match how long each frame lasts with the real models, to the nearest second. That was measured on S4's computer, not in the live app.
