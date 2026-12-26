@@ -174,6 +174,25 @@ pub enum Next {
     CheckKept,
 }
 
+/// Whether an installer is being started. The update is checked and copied first, which takes a
+/// while on a slow disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Install {
+    No,
+    UnderWay,
+    /// On a Mac, where the app replaces itself and is still running.
+    Done,
+}
+
+/// What an update has to do with the app ending.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AtExit {
+    Leave,
+    /// Close and update now is under way. Ending the app would cut it off.
+    Wait,
+    Install,
+}
+
 #[derive(Debug)]
 pub struct Flow {
     installed: String,
@@ -192,6 +211,11 @@ pub struct Flow {
     asked: bool,
     /// Not now for a withdrawn version, which lasts until the next start.
     hidden_this_time: bool,
+    install: Install,
+    /// What was kept before this install, in case it isn't tried after all.
+    tried_before: Option<Trying>,
+    /// The app is ending, so Close and update now comes too late.
+    ending: bool,
 }
 
 impl Flow {
@@ -224,7 +248,7 @@ impl Flow {
             kept.on_close = false;
             error = Some(Code::InstallFailed);
         }
-        Self {
+        let mut flow = Self {
             installed: installed.to_string(),
             policy,
             managed_by,
@@ -239,7 +263,16 @@ impl Flow {
             error,
             asked: false,
             hidden_this_time: false,
+            install: Install::No,
+            tried_before: None,
+            ending: false,
+        };
+        if !flow.may_look() {
+            // Updates were turned off since, so nothing here would ever install it.
+            flow.kept.finished = None;
+            flow.kept.on_close = false;
         }
+        flow
     }
 
     pub fn kept(&self) -> &Kept {
@@ -248,6 +281,11 @@ impl Flow {
 
     pub fn downloading(&self) -> bool {
         self.phase == Phase::Downloading
+    }
+
+    /// The build found is being downloaded or installed, so what a look finds mustn't replace it.
+    pub fn holds_its_build(&self) -> bool {
+        self.downloading() || self.install != Install::No
     }
 
     /// Whether this copy may look at all. A held one does, to reach its version.
@@ -293,7 +331,7 @@ impl Flow {
 
     /// Starts a look. `false` if there mustn't be one now.
     pub fn look(&mut self) -> bool {
-        if !self.may_look() || self.looking || self.phase == Phase::Downloading {
+        if !self.may_look() || self.looking || self.holds_its_build() {
             return false;
         }
         self.looking = true;
@@ -317,7 +355,7 @@ impl Flow {
         self.kept.checked_at = Some(at);
         self.kept.checked_from.clone_from(&self.installed);
         self.kept.withdrawn = self.withdrawn.is_some();
-        if self.phase == Phase::Downloading {
+        if self.holds_its_build() {
             return Next::Nothing;
         }
         let kind = match found.offer {
@@ -361,7 +399,8 @@ impl Flow {
         if self.may_go_by_itself() { Next::Download } else { Next::Nothing }
     }
 
-    /// The download kept from an earlier start is whole (`good`), or it isn't and is about to be removed.
+    /// The download kept from an earlier start is whole (`good`), or it isn't and is about to be
+    /// removed.
     pub fn kept_checked(&mut self, good: bool) -> Next {
         // Someone pressed Download while it was being checked.
         if self.phase == Phase::Downloading {
@@ -400,8 +439,12 @@ impl Flow {
         self.received = bytes;
     }
 
-    /// `needed` goes with `NoSpace`.
+    /// `needed` goes with `NoSpace`. A build that isn't genuine counts as a try, or every device
+    /// with Update automatically on would fetch it again at every start.
     pub fn download_failed(&mut self, code: Code, needed: Option<u64>) {
+        if code == Code::CheckFailed {
+            self.count_a_try(true);
+        }
         self.phase = Phase::Failed;
         self.received = 0;
         self.needed = needed;
@@ -457,7 +500,7 @@ impl Flow {
 
     /// Whether Close and update now may go ahead. `writing`: a file is being written.
     pub fn may_install_now(&self, writing: bool, other_copy: bool) -> Result<(), Code> {
-        if self.phase != Phase::Ready || writing {
+        if self.phase != Phase::Ready || writing || self.install != Install::No || self.ending {
             return Err(Code::Busy);
         }
         if other_copy {
@@ -472,15 +515,51 @@ impl Flow {
         self.phase == Phase::Ready && !other_copy && (self.kept.on_close || self.may_go_by_itself())
     }
 
-    /// Written down before the installer starts, as the app can't see how it goes.
-    pub fn trying(&mut self) {
+    /// Close and update now goes ahead: a second press, or the app ending, finds it under way.
+    pub fn start_install(&mut self, other_copy: bool) -> Result<(), Code> {
+        self.may_install_now(false, other_copy)?;
+        self.trying();
+        Ok(())
+    }
+
+    /// Asked as the app ends, and again after `Wait`.
+    pub fn at_exit(&mut self) -> AtExit {
+        if self.install == Install::UnderWay {
+            return AtExit::Wait;
+        }
+        self.ending = true;
+        let installs = self.install == Install::No && self.installs_on_close(false);
+        if installs { AtExit::Install } else { AtExit::Leave }
+    }
+
+    fn count_a_try(&mut self, told: bool) {
         let Some(offer) = &self.offer else { return };
         let tries = self.tries(&offer.version).saturating_add(1);
-        self.kept.trying = Some(Trying { version: offer.version.clone(), tries, told: false });
+        self.kept.trying = Some(Trying { version: offer.version.clone(), tries, told });
+    }
+
+    /// Written down before the installer starts, as the app can't see how it goes.
+    pub fn trying(&mut self) {
+        self.tried_before.clone_from(&self.kept.trying);
+        self.count_a_try(false);
+        self.install = Install::UnderWay;
+    }
+
+    /// Windows began to shut down before the installer started. Nothing was tried, and the update
+    /// is still ready.
+    pub fn install_stopped(&mut self) {
+        self.kept.trying = self.tried_before.take();
+        self.install = Install::No;
+    }
+
+    /// A Mac's new version is in place.
+    pub fn installed(&mut self) {
+        self.install = Install::Done;
     }
 
     /// The installer didn't start, so the app is still here.
     pub fn install_failed(&mut self) {
+        self.install = Install::No;
         if let Some(trying) = &mut self.kept.trying {
             trying.told = true;
         }
@@ -760,6 +839,79 @@ mod tests {
         assert!(!start(flow.kept().clone()).kept().installing("1.0.0"));
         flow.install_failed();
         assert!(!flow.kept().installing("1.0.0"), "it didn't start");
+    }
+
+    #[test]
+    fn one_install_at_a_time() {
+        let mut flow = ready(Kept { on_close: true, ..Kept::default() });
+        flow.install_on_close(true).unwrap();
+        assert_eq!(flow.start_install(true), Err(Code::OtherCopy));
+        flow.start_install(false).unwrap();
+        assert_eq!(flow.start_install(false), Err(Code::Busy), "pressed twice");
+        assert!(!flow.look(), "the build being installed stays the one found");
+        assert_eq!(flow.kept().trying.as_ref().unwrap().tries, 1);
+        // The window's X as it goes: the app waits for the one under way.
+        assert_eq!(flow.at_exit(), AtExit::Wait);
+        flow.install_failed();
+        assert_eq!(flow.at_exit(), AtExit::Leave);
+    }
+
+    #[test]
+    fn a_mac_that_has_updated_itself_does_not_again() {
+        let mut flow = ready(Kept::default());
+        flow.install_on_close(true).unwrap();
+        flow.start_install(false).unwrap();
+        flow.installed();
+        assert_eq!(flow.at_exit(), AtExit::Leave);
+    }
+
+    #[test]
+    fn close_and_update_now_is_too_late_once_the_app_is_ending() {
+        let mut flow = ready(Kept::default());
+        assert_eq!(flow.at_exit(), AtExit::Leave);
+        assert_eq!(flow.start_install(false), Err(Code::Busy));
+        let mut flow = ready(Kept::default());
+        flow.install_on_close(true).unwrap();
+        assert_eq!(flow.at_exit(), AtExit::Install);
+        assert_eq!(flow.start_install(false), Err(Code::Busy));
+    }
+
+    #[test]
+    fn windows_shutting_down_is_not_a_try() {
+        let mut flow = ready(Kept::default());
+        flow.install_on_close(true).unwrap();
+        flow.start_install(false).unwrap();
+        flow.install_stopped();
+        assert_eq!(flow.kept().trying, None);
+        assert!(flow.kept().finished.is_some() && flow.kept().on_close);
+        let next = start(flow.kept().clone());
+        assert_eq!(next.state(NOW).error, None);
+    }
+
+    #[test]
+    fn a_build_that_fails_its_check_is_fetched_twice_at_most() {
+        let mut kept = by_itself();
+        for next in [Next::Download, Next::Download, Next::Nothing] {
+            let mut flow = start(kept);
+            assert_eq!(flow.state(NOW).error, None, "not taken for an install");
+            assert_eq!(look(&mut flow, "1.0.1"), next);
+            if next == Next::Download {
+                flow.download(false).unwrap();
+                flow.download_failed(Code::CheckFailed, None);
+            }
+            kept = flow.kept().clone();
+        }
+        let mut flow = start(kept);
+        assert_eq!(look(&mut flow, "1.0.2"), Next::Download, "another build");
+    }
+
+    #[test]
+    fn a_download_that_is_no_use_once_updates_are_off_is_let_go() {
+        let kept = ready(Kept::default()).kept().clone();
+        assert!(start(kept.clone()).kept().finished.is_some());
+        let off = UpdatePolicy { channel: UpdateChannel::Off, ..policy() };
+        assert!(Flow::new("1.0.0", off, false, true, kept.clone()).kept().finished.is_none());
+        assert!(Flow::new("1.0.0", policy(), false, false, kept).kept().finished.is_none());
     }
 
     #[test]

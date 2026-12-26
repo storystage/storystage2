@@ -21,10 +21,11 @@ use std::time::Duration;
 use futures_util::future::{select, Either};
 use futures_util::StreamExt;
 use memmap2::Mmap;
+use reqwest::Response;
 use sha2::{Digest, Sha256};
 use tokio::time::timeout;
 
-pub use computer::{clear_installer_copies, free_space, metered};
+pub use computer::{clear_installer_copies, free_space, installer_is_running, metered};
 pub use copies::{Alone, Copies};
 
 pub type Failure = Box<dyn Error + Send + Sync>;
@@ -92,6 +93,39 @@ fn hex(hash: Sha256) -> String {
     hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+/// Asks for `url`, and gives the answer once it has begun to arrive.
+async fn ask(url: &str, addresses: Addresses) -> Result<Response, Failure> {
+    // `reqwest` is built with no crypto provider of its own. Installing twice is harmless.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let client = reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .https_only(addresses == Addresses::HttpsOnly)
+        .build()?;
+    Ok(timeout(SILENCE_TIMEOUT, client.get(url).send()).await??.error_for_status()?)
+}
+
+/// Reads a small file, such as a manifest, into memory: at most `largest` bytes, all of it
+/// `within` that time.
+pub async fn read_small(
+    url: &str,
+    largest: usize,
+    within: Duration,
+    addresses: Addresses,
+) -> Result<Vec<u8>, Failure> {
+    let reading = async {
+        let mut stream = ask(url, addresses).await?.bytes_stream();
+        let mut bytes = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            bytes.extend_from_slice(&chunk?);
+            if bytes.len() > largest {
+                return Err("the file is too large".into());
+            }
+        }
+        Ok::<Vec<u8>, Failure>(bytes)
+    };
+    timeout(within, reading).await?
+}
+
 async fn fetch(
     url: &str,
     mut file: File,
@@ -99,13 +133,7 @@ async fn fetch(
     addresses: Addresses,
     mut progress: impl FnMut(u64),
 ) -> Result<Whole, Stopped> {
-    // `reqwest` is built with no crypto provider of its own. Installing twice is harmless.
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let client = reqwest::Client::builder()
-        .connect_timeout(CONNECT_TIMEOUT)
-        .https_only(addresses == Addresses::HttpsOnly)
-        .build()?;
-    let response = client.get(url).send().await?.error_for_status()?;
+    let response = ask(url, addresses).await.map_err(Stopped::Failed)?;
     let too_large = || Stopped::Failed("the update is too large".into());
     if response.content_length().is_some_and(|length| length > largest) {
         return Err(too_large());
@@ -228,6 +256,11 @@ impl Package {
         // itself, so this gives it nothing new.
         let bytes = unsafe { Mmap::map(&file)? };
         Ok(Self { bytes, _file: file })
+    }
+
+    /// Whether this is a Windows program, as the setup .exe is and the .msi isn't.
+    pub fn is_program(&self) -> bool {
+        self.bytes.starts_with(b"MZ")
     }
 }
 

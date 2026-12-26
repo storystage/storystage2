@@ -23,7 +23,7 @@ use storystage_classes::Code;
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, State};
 
-use crate::writing::Writing;
+use crate::writing::{Guard, Writing};
 
 #[cfg(desktop)]
 use desktop as platform;
@@ -44,20 +44,21 @@ const CANCELLED: &str = "cancelled";
 #[derive(Default)]
 pub struct Picker {
     next: AtomicU64,
-    sessions: Mutex<HashMap<String, platform::Session>>,
+    sessions: Mutex<HashMap<String, Open>>,
+}
+
+struct Open {
+    session: platform::Session,
+    /// Kept for the whole of a Collect: between two pupils' films nothing is being written, but it
+    /// isn't done.
+    _writing: Option<Guard>,
 }
 
 impl Picker {
-    /// A Collect has begun and hasn't ended: more pupils' films may be on their way.
-    #[cfg(desktop)]
-    pub fn collecting(&self) -> bool {
-        let sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
-        sessions.values().any(|session| matches!(session, platform::Session::Collect(_)))
-    }
-
-    fn start(&self, session: platform::Session) -> String {
+    fn start(&self, session: platform::Session, writing: Option<Guard>) -> String {
         let token = format!("picked-{}", self.next.fetch_add(1, Ordering::Relaxed));
-        self.sessions.lock().unwrap_or_else(|e| e.into_inner()).insert(token.clone(), session);
+        let open = Open { session, _writing: writing };
+        self.sessions.lock().unwrap_or_else(|e| e.into_inner()).insert(token.clone(), open);
         token
     }
 }
@@ -558,7 +559,7 @@ pub async fn picker_save(
     request: Request<'_>,
     writing: State<'_, Writing>,
 ) -> Result<(), &'static str> {
-    let _writing = writing.start();
+    let _writing = writing.start()?;
     let bytes = body(&request)?;
     if bytes.len() > storystage_classes::FILE_LIMIT {
         return Err(Code::TooBig.name());
@@ -581,7 +582,7 @@ pub async fn picker_save_film(
     request: Request<'_>,
     writing: State<'_, Writing>,
 ) -> Result<(), &'static str> {
-    let _writing = writing.start();
+    let _writing = writing.start()?;
     let body = body(&request)?;
     let name = header(&request, NAME_HEADER)?;
     let parts = picked::film_parts(&header(&request, FILES_HEADER)?, body.len()).map_err(Code::name)?;
@@ -610,9 +611,14 @@ pub fn picker_open(app: AppHandle) -> Result<Response, &'static str> {
 /// Collect, step 1: the teacher picks a folder, or on Android where the zip goes. Gives the
 /// session for the writes.
 #[tauri::command(async)]
-pub fn picker_collect_start(app: AppHandle, picker: State<'_, Picker>) -> Result<String, &'static str> {
+pub fn picker_collect_start(
+    app: AppHandle,
+    picker: State<'_, Picker>,
+    writing: State<'_, Writing>,
+) -> Result<String, &'static str> {
+    let writing = writing.start()?;
     let session = platform::collect_start(&app).map_err(Code::name)?.ok_or(CANCELLED)?;
-    Ok(picker.start(session))
+    Ok(picker.start(session, Some(writing)))
 }
 
 /// Collect, step 2, once a file: the bytes are the raw body, `folder/file` is in `NAME_HEADER`.
@@ -620,16 +626,14 @@ pub fn picker_collect_start(app: AppHandle, picker: State<'_, Picker>) -> Result
 pub async fn picker_collect_write(
     request: Request<'_>,
     picker: State<'_, Picker>,
-    writing: State<'_, Writing>,
 ) -> Result<(), &'static str> {
-    let _writing = writing.start();
     let bytes = body(&request)?;
     let token = header(&request, SESSION_HEADER)?;
     let name = header(&request, NAME_HEADER)?;
     let (folder, file) = name.split_once('/').ok_or(Code::Invalid.name())?;
     let mut sessions = picker.sessions.lock().unwrap_or_else(|e| e.into_inner());
-    let session = sessions.get_mut(&token).ok_or(Code::Internal.name())?;
-    platform::collect_write(session, folder, file, bytes).map_err(Code::name)
+    let open = sessions.get_mut(&token).ok_or(Code::Internal.name())?;
+    platform::collect_write(&mut open.session, folder, file, bytes).map_err(Code::name)
 }
 
 /// Collect, step 3: on Android the zip is finished and saved where the teacher picked; on iPad
@@ -639,13 +643,11 @@ pub async fn picker_collect_write(
 pub fn picker_collect_finish(
     app: AppHandle,
     picker: State<'_, Picker>,
-    writing: State<'_, Writing>,
     session: String,
 ) -> Result<(), &'static str> {
-    let _writing = writing.start();
     let taken = picker.sessions.lock().unwrap_or_else(|e| e.into_inner()).remove(&session);
-    let session = taken.ok_or(Code::Internal.name())?;
-    match platform::collect_finish(&app, session) {
+    let open = taken.ok_or(Code::Internal.name())?;
+    match platform::collect_finish(&app, open.session) {
         Ok(true) => Ok(()),
         Ok(false) => Err(CANCELLED),
         Err(code) => Err(code.name()),
@@ -657,7 +659,7 @@ pub fn picker_collect_finish(
 #[tauri::command(async)]
 pub fn picker_hand_back_start(app: AppHandle, picker: State<'_, Picker>) -> Result<HandBack, &'static str> {
     let (session, files) = platform::hand_back_start(&app).map_err(Code::name)?.ok_or(CANCELLED)?;
-    Ok(HandBack { session: picker.start(session), files })
+    Ok(HandBack { session: picker.start(session, None), files })
 }
 
 /// Hand back, step 2, once a file: its bytes, as a raw reply.
@@ -668,8 +670,8 @@ pub fn picker_hand_back_read(
     index: usize,
 ) -> Result<Response, &'static str> {
     let mut sessions = picker.sessions.lock().unwrap_or_else(|e| e.into_inner());
-    let session = sessions.get_mut(&session).ok_or(Code::Internal.name())?;
-    platform::hand_back_read(session, index).map(Response::new).map_err(Code::name)
+    let open = sessions.get_mut(&session).ok_or(Code::Internal.name())?;
+    platform::hand_back_read(&mut open.session, index).map(Response::new).map_err(Code::name)
 }
 
 /// The end of a Collect or a Hand back: the picked folder is forgotten, and anything left in the
@@ -677,7 +679,7 @@ pub fn picker_hand_back_read(
 #[tauri::command]
 pub fn picker_end(picker: State<'_, Picker>, session: String) {
     let taken = picker.sessions.lock().unwrap_or_else(|e| e.into_inner()).remove(&session);
-    if let Some(session) = taken {
-        platform::end(session);
+    if let Some(open) = taken {
+        platform::end(open.session);
     }
 }

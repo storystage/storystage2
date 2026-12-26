@@ -14,12 +14,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use storystage_policy::flow::{Code, Flow, Found, Kept, Next, State};
+use storystage_policy::flow::{AtExit, Code, Flow, Found, Kept, Next, State};
 use storystage_policy::update::{manifest_url, offer, Offer, Rollout};
 use storystage_policy::{PolicyInForce, UpdatePolicy};
 use storystage_updates::{
-    clear, clear_installer_copies, clear_part, free_space, is_still, metered, Addresses, Alone,
-    Copies, Failure, Package, Stopped, Whole, LARGEST,
+    clear, clear_installer_copies, clear_part, free_space, installer_is_running, is_still, metered,
+    read_small, Addresses, Alone, Copies, Failure, Package, Stopped, Whole, LARGEST,
 };
 use tauri::ipc::Channel;
 use tauri::utils::config::BundleType;
@@ -28,8 +28,7 @@ use tauri::{AppHandle, Manager, State as Managed, Url};
 use tauri_plugin_updater::{Update, Updater, UpdaterExt};
 use tokio::sync::watch;
 
-use crate::picker::Picker;
-use crate::writing::Writing;
+use crate::writing::{Shut, Writing};
 
 /// The updater's public key (4.5), set by the release workflow. A build without one, which
 /// means every development build, never checks.
@@ -37,6 +36,7 @@ const PUBLIC_KEY: Option<&str> = option_env!("STORYSTAGE_UPDATER_PUBKEY");
 
 /// The manifest is a small file, so a look that takes longer than this has failed.
 const LOOK_WITHIN: Duration = Duration::from_secs(60);
+const LARGEST_MANIFEST: usize = 1024 * 1024;
 
 /// How often the studio hears how far a download has come.
 const BETWEEN_NEWS: Duration = Duration::from_secs(1);
@@ -50,6 +50,8 @@ const WAIT_FOR_OTHER: Duration = Duration::from_secs(20);
 /// What the last look read, kept so that the next start can show it without asking again.
 #[derive(Serialize, Deserialize)]
 struct LastLook {
+    /// The manifest's address. A school may have moved the device to another channel since.
+    address: String,
     manifest: Value,
     /// On a held device, its channel's own file: it says whether the held version was withdrawn.
     channel: Option<Value>,
@@ -64,8 +66,9 @@ pub struct Updates {
     /// open, so nothing installs.
     copies: Option<Copies>,
     flow: Mutex<Flow>,
-    /// Held from reading what's kept until it's on the disk, so an older choice never lands last.
-    saving: Mutex<()>,
+    /// What this copy last read from the disk or wrote there. Held while it writes, so an older
+    /// choice never lands last.
+    saved: Mutex<Kept>,
     /// The build `flow`'s offer is about.
     found: Mutex<Option<Update>>,
     studio: Mutex<Option<Channel<State>>>,
@@ -92,10 +95,13 @@ impl Updates {
     /// Writes down what's kept, and tells the studio if anything it sees has changed.
     fn changed(&self) {
         {
-            let _saving = lock(&self.saving);
+            let mut saved = lock(&self.saved);
             let kept = lock(&self.flow).kept().clone();
-            // A disk that can't be written to costs a choice or a second download, never a film.
-            let _ = write(&self.folder.join("updates.json"), &kept);
+            // With nothing new here, what's on the disk may be another copy's, and newer. A disk
+            // that can't be written to costs a choice or a second download, never a film.
+            if *saved != kept && write(&self.folder.join("updates.json"), &kept).is_ok() {
+                *saved = kept;
+            }
         }
         self.tell();
     }
@@ -171,33 +177,30 @@ fn bucket(path: &Path) -> u8 {
     number
 }
 
-/// Says that this copy is open. If another is starting the installer, that would end this one, so
-/// this one closes first. The installer opens the app again, or the person does.
-///
-/// Another copy also has the lock alone for a moment as it tidies up. So this waits, and closes
-/// only if the other one wrote down that it's installing. `false` if it hasn't said so yet.
-fn say_open(copies: &Copies, kept_in: &Path, installed: &str) -> bool {
+/// How this copy came to say that it's open.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Opened {
+    AtOnce,
+    /// Another copy had the lock alone: it was tidying up, or starting the installer.
+    Waited,
+    /// Another copy still has it.
+    NotYet,
+    /// The computer can't say.
+    Unknown,
+}
+
+fn say_open(copies: &Copies) -> Opened {
     let started = Instant::now();
-    let mut waited = false;
-    let close_if_installing = || {
-        if read::<Kept>(kept_in).is_some_and(|kept| kept.installing(installed)) {
-            std::process::exit(0);
-        }
-    };
+    let mut opened = Opened::AtOnce;
     loop {
         match copies.say_open() {
+            Ok(true) => return opened,
             Ok(false) if started.elapsed() < WAIT_FOR_OTHER => {
-                waited = true;
+                opened = Opened::Waited;
                 std::thread::sleep(Duration::from_millis(100));
             }
-            Ok(said) => {
-                // On a slow disk the installer may take longer to start than this waits.
-                if waited || !said {
-                    close_if_installing();
-                }
-                return said;
-            }
-            Err(_) => return false,
+            Ok(false) => return Opened::NotYet,
+            Err(_) => return Opened::Unknown,
         }
     }
 }
@@ -215,16 +218,24 @@ pub fn start(app: &AppHandle) {
     let kept_in = folder.join("updates.json");
     let copies = Copies::new(&folder.join("updates-open")).ok();
     // Before reading what's kept, which another copy may be writing.
-    let said_open = copies.as_ref().is_some_and(|copies| say_open(copies, &kept_in, &installed));
+    let opened = copies.as_ref().map_or(Opened::Unknown, say_open);
     let kept: Kept = read(&kept_in).unwrap_or_default();
-    let flow = Flow::new(&installed, policy.clone(), from_msi, can_write_install_folder(), kept);
+    if kept.installing(&installed) {
+        let installer = || installer_is_running(&std::env::temp_dir(), &app.package_info().name);
+        if matches!(opened, Opened::Waited | Opened::NotYet) || installer() {
+            // It would end this copy without asking. It opens the app again, or the person does.
+            std::process::exit(0);
+        }
+    }
+    let can_write = can_write_install_folder();
+    let flow = Flow::new(&installed, policy.clone(), from_msi, can_write, kept.clone());
     let updates = Updates {
         key,
         policy,
         installed,
         copies,
         flow: Mutex::new(flow),
-        saving: Mutex::default(),
+        saved: Mutex::new(kept),
         found: Mutex::default(),
         studio: Mutex::default(),
         told: Mutex::default(),
@@ -233,7 +244,7 @@ pub fn start(app: &AppHandle) {
         folder,
     };
     app.manage(updates);
-    if !said_open {
+    if opened == Opened::NotYet {
         let app = app.clone();
         std::thread::spawn(move || {
             let updates = app.state::<Updates>();
@@ -274,30 +285,40 @@ fn updater(app: &AppHandle, url: &str) -> Result<Updater, Failure> {
         .updater_builder()
         .pubkey(app.state::<Updates>().key)
         .endpoints(vec![Url::parse(url)?])?
-        .timeout(LOOK_WITHIN)
+        .on_before_exit({
+            let app = app.clone();
+            move || before_the_installer(&app)
+        })
         // Everything the file says is wanted, even about the installed version. `offer` decides,
         // because this closure can't see `rollout` or `withdrawn`.
         .version_comparator(|_, _| true)
         .build()?)
 }
 
-/// Reads one manifest. The updater gives nothing only if its comparator says no.
-async fn ask(app: &AppHandle, url: &str) -> Result<Update, Failure> {
-    updater(app, url)?.check().await?.ok_or_else(|| "the manifest has no build".into())
+/// Reads one manifest. The updater's own look has no limit on size, and would follow a redirect to
+/// `http`.
+async fn manifest(url: &str) -> Result<Value, Failure> {
+    let bytes = read_small(url, LARGEST_MANIFEST, LOOK_WITHIN, Addresses::HttpsOnly).await?;
+    Ok(serde_json::from_slice(&bytes)?)
+}
+
+/// The manifest's build for this computer, whose signature must carry its version (4.5). The
+/// updater gives nothing only if its comparator says no.
+fn build_in(app: &AppHandle, url: &str, manifest: Value) -> Result<Update, Failure> {
+    updater(app, url)?.restore_update(manifest)?.ok_or_else(|| "the manifest has no build".into())
 }
 
 /// The manifests this device goes by, from their host.
 async fn look(app: &AppHandle) -> Result<(Update, Option<Value>), Failure> {
     let policy = app.state::<Updates>().policy.clone();
     let url = manifest_url(&policy).ok_or("this device doesn't look")?;
-    let update = ask(app, &url).await?;
+    let update = build_in(app, &url, manifest(&url).await?)?;
     if policy.pin.is_none() {
         return Ok((update, None));
     }
     let channel = manifest_url(&UpdatePolicy { pin: None, ..policy }).ok_or("no channel")?;
     // Without it the held version still comes: only the reason for a withdrawal is missing.
-    let channel = ask(app, &channel).await.ok().map(|update| update.raw_json);
-    Ok((update, channel))
+    Ok((update, manifest(&channel).await.ok()))
 }
 
 /// Looks now (`update_check`), or as the app starts.
@@ -309,7 +330,8 @@ pub async fn check(app: &AppHandle) -> Result<(), Code> {
     updates.changed();
     match look(app).await {
         Ok((update, channel)) => {
-            let last = LastLook { manifest: update.raw_json.clone(), channel };
+            let address = manifest_url(&updates.policy).unwrap_or_default();
+            let last = LastLook { address, manifest: update.raw_json.clone(), channel };
             let _ = write(&updates.folder.join("updates-last-look.json"), &last);
             looked(app, update, last.channel, now()).await;
         }
@@ -329,9 +351,10 @@ async fn show_last_look(app: &AppHandle) -> bool {
     let (Some(at), Some(last), Some(url)) = (at, last, manifest_url(&updates.policy)) else {
         return false;
     };
-    let restored = updater(app, &url)
-        .and_then(|updater| updater.restore_update(last.manifest).map_err(Failure::from));
-    let Ok(Some(update)) = restored else { return false };
+    if last.address != url {
+        return false;
+    }
+    let Ok(update) = build_in(app, &url, last.manifest) else { return false };
     if lock(&updates.flow).look() {
         looked(app, update, last.channel, at).await;
     }
@@ -375,8 +398,8 @@ async fn looked(app: &AppHandle, update: Update, channel: Option<Value>, at: u64
             },
             at,
         );
-        // A download that began meanwhile keeps the build it's for.
-        if !flow.downloading() {
+        // A download or an install that began meanwhile keeps the build it's for.
+        if !flow.holds_its_build() {
             let ours = matches!(offer, Offer::Move | Offer::Replace);
             *lock(&updates.found) = ours.then_some(update);
         }
@@ -418,7 +441,15 @@ fn kept_is_good(app: &AppHandle) -> bool {
 }
 
 fn is_genuine(update: &Update, package: &Path) -> bool {
-    Package::open(package).is_ok_and(|package| update.verify(package.as_ref()).is_ok())
+    Package::open(package)
+        .is_ok_and(|package| is_for_this_copy(&package) && update.verify(package.as_ref()).is_ok())
+}
+
+/// A copy installed with the .msi never comes here (4.1). So on Windows this is the setup .exe, and
+/// a changed manifest mustn't give it our .msi, which is just as genuine but asks for an
+/// administrator.
+fn is_for_this_copy(package: &Package) -> bool {
+    cfg!(not(windows)) || package.is_program()
 }
 
 /// How many bytes have to be free, if there aren't enough: for the update, and for the copy of it
@@ -433,16 +464,18 @@ fn missing_space(folder: &Path, bytes: u64) -> Option<u64> {
 /// Starts the download (`update_download`), or goes on by itself with `asked` false.
 pub fn download(app: &AppHandle, asked: bool) -> Result<(), Code> {
     let updates = here(app)?;
-    let update = lock(&updates.found).clone().ok_or(Code::Internal)?;
-    let (cancel, cancelled) = watch::channel(false);
-    {
+    let (update, cancelled) = {
+        // Held for both, so that a look can't change the build in between.
         let mut flow = lock(&updates.flow);
         if flow.downloading() {
             return Ok(());
         }
+        let update = lock(&updates.found).clone().ok_or(Code::Internal)?;
         flow.download(asked)?;
+        let (cancel, cancelled) = watch::channel(false);
         *lock(&updates.cancel) = Some(cancel);
-    }
+        (update, cancelled)
+    };
     updates.changed();
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -559,13 +592,12 @@ pub fn watch(app: &AppHandle, channel: Channel<State>) -> Result<State, Code> {
 /// again.
 pub fn install_now(app: &AppHandle) -> Result<(), Code> {
     let updates = here(app)?;
-    // Between two pupils' films, Collect isn't writing, but it isn't done.
-    let writing = || app.state::<Writing>().now() || app.state::<Picker>().collecting();
     // Asked first without the lock, so a press with nothing ready never keeps other copies out.
-    lock(&updates.flow).may_install_now(writing(), false)?;
+    lock(&updates.flow).may_install_now(false, false)?;
+    let shut = app.state::<Writing>().shut().ok_or(Code::Busy)?;
     let alone = updates.alone();
-    lock(&updates.flow).may_install_now(writing(), alone.is_none())?;
-    install(app, &updates, alone.ok_or(Code::OtherCopy)?, true)
+    lock(&updates.flow).start_install(alone.is_none())?;
+    install(app, &updates, alone.ok_or(Code::OtherCopy)?, shut, true)
 }
 
 /// The window has closed as windows do: by the person, or by another program that asked it to.
@@ -575,55 +607,83 @@ pub fn window_closed(app: &AppHandle) {
     }
 }
 
-/// Windows is shutting down, restarting or signing out. It ends apps without closing their
-/// windows, and could end an installer half-way.
+/// Windows is shutting down, restarting or signing out. It could end an installer half-way.
 #[cfg(windows)]
-fn shutting_down(updates: &Updates) -> bool {
+fn windows_is_ending() -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
     // SAFETY: it takes a number and gives one.
-    !updates.closed.load(Ordering::SeqCst) || unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0
+    unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) != 0 }
 }
 
-/// Cmd+Q ends the app without closing the window, and the app replaces itself here, with no
-/// installer for the system to end.
+/// A Mac's app replaces itself here, with no installer for the system to end.
 #[cfg(not(windows))]
-fn shutting_down(_updates: &Updates) -> bool {
+fn windows_is_ending() -> bool {
     false
 }
 
-/// Installs an update that waits for the app to close. Called as the app ends.
-pub fn install_on_exit(app: &AppHandle) {
+/// Windows ends apps without closing their windows. On a Mac, Cmd+Q does the same.
+fn shutting_down(updates: &Updates) -> bool {
+    cfg!(windows) && (!updates.closed.load(Ordering::SeqCst) || windows_is_ending())
+}
+
+/// The last thing before Windows is asked to start the installer. Checking and copying the update
+/// may have taken a while. The updater's own version of this hides the window, and nothing would
+/// show it again if Windows refused the installer.
+fn before_the_installer(app: &AppHandle) {
     let Some(updates) = app.try_state::<Updates>() else { return };
-    if shutting_down(&updates) || !lock(&updates.flow).installs_on_close(false) {
-        return;
-    }
-    let Some(alone) = updates.alone() else { return };
-    if lock(&updates.flow).installs_on_close(false) {
-        let _ = install(app, &updates, alone, false);
+    if windows_is_ending() {
+        lock(&updates.flow).install_stopped();
+        updates.changed();
+        std::process::exit(0);
     }
 }
 
-/// Starts the installer, with this copy the only one open. On Windows that ends the process, so
-/// it comes back only if it failed.
+/// Installs an update that waits for the app to close. Called as the app ends, which goes on when
+/// this returns.
+pub fn install_on_exit(app: &AppHandle) {
+    let Some(updates) = app.try_state::<Updates>() else { return };
+    loop {
+        if shutting_down(&updates) {
+            return;
+        }
+        let next = lock(&updates.flow).at_exit();
+        match next {
+            AtExit::Leave => return,
+            // Close and update now, with the window closed meanwhile. It ends the app, or fails.
+            AtExit::Wait => std::thread::sleep(Duration::from_millis(50)),
+            AtExit::Install => break,
+        }
+    }
+    let Some(shut) = app.state::<Writing>().shut() else { return };
+    let Some(alone) = updates.alone() else { return };
+    lock(&updates.flow).trying();
+    let _ = install(app, &updates, alone, shut, false);
+}
+
+/// Starts the installer, with this copy the only one open, and no file able to begin. On Windows
+/// that ends the process, so it comes back only if it failed.
 fn install(
     app: &AppHandle,
     updates: &Updates,
     alone: Alone<'_>,
+    shut: Shut,
     open_again: bool,
 ) -> Result<(), Code> {
-    // The app can't see how the installer does, so it writes down first what it's trying. A copy
-    // opened meanwhile reads that too (`say_open`).
-    lock(&updates.flow).trying();
+    // The app can't see how the installer does, so what it's trying is on the disk first. A copy
+    // opened meanwhile reads that too (`start`).
     updates.changed();
     let update = lock(&updates.found).clone();
     let started = update.is_some_and(|update| {
         // `install` checks the signature on the very bytes it installs: nothing can write to an
         // open `Package`.
-        Package::open(&updates.package())
-            .is_ok_and(|package| update.restart_after_install(open_again).install(&package).is_ok())
+        Package::open(&updates.package()).is_ok_and(|package| {
+            is_for_this_copy(&package)
+                && update.restart_after_install(open_again).install(&package).is_ok()
+        })
     });
     if started {
         // Only a Mac comes here: the new app is in place, and the old one is still running.
+        lock(&updates.flow).installed();
         if open_again {
             app.restart();
         }
@@ -634,6 +694,7 @@ fn install(
     updates.changed();
     // Only once that's on the disk, for a copy that's waiting to open.
     drop(alone);
+    drop(shut);
     Err(Code::InstallFailed)
 }
 

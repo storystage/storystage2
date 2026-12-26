@@ -41,7 +41,7 @@ pub async fn classes_write(
     classes: State<'_, Classes>,
     writing: State<'_, Writing>,
 ) -> Result<(), &'static str> {
-    let _writing = writing.start();
+    let _writing = writing.start()?;
     let InvokeBody::Raw(bytes) = request.body() else { return Err(Code::Internal.name()) };
     let path: Vec<String> = request
         .headers()

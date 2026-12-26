@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The bytes this person may still write to the disk that holds `folder`.
 #[cfg(windows)]
@@ -94,17 +94,52 @@ fn is_installer_folder(name: &str, app: &str) -> bool {
         && random.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
+fn installer_folders(temporary: &Path, app: &str) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(temporary) else { return Vec::new() };
+    let ours = |entry: &fs::DirEntry| {
+        // `file_type` doesn't follow a link, so nothing outside the folder is reached.
+        entry.file_type().is_ok_and(|kind| kind.is_dir())
+            && entry.file_name().to_str().is_some_and(|name| is_installer_folder(name, app))
+    };
+    entries.flatten().filter(ours).map(|entry| entry.path()).collect()
+}
+
 /// Removes the copies of `app`'s installer that earlier updates left in `temporary`: each is as
 /// large as the update. One that's still running stays until the next start.
 pub fn clear_installer_copies(temporary: &Path, app: &str) {
-    let Ok(entries) = fs::read_dir(temporary) else { return };
-    for entry in entries.flatten() {
-        // `file_type` doesn't follow a link, so nothing outside the folder is reached.
-        let folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        if folder && entry.file_name().to_str().is_some_and(|name| is_installer_folder(name, app)) {
-            let _ = fs::remove_dir_all(entry.path());
-        }
+    for folder in installer_folders(temporary, app) {
+        let _ = fs::remove_dir_all(folder);
     }
+}
+
+/// Whether an installer that Tauri's updater started for `app` is still running. Windows lets
+/// nobody write to a program while it runs.
+#[cfg(windows)]
+pub fn installer_is_running(temporary: &Path, app: &str) -> bool {
+    use std::time::Duration;
+    const IN_USE: i32 = 32; // ERROR_SHARING_VIOLATION
+    // Whatever else might hold an old one, the app must open again before long.
+    const LONGEST: Duration = Duration::from_secs(60 * 60);
+
+    let running = |file: fs::DirEntry| {
+        let new = file.metadata().and_then(|about| about.modified()).is_ok_and(|written| {
+            written.elapsed().is_ok_and(|age| age < LONGEST)
+        });
+        new && fs::OpenOptions::new()
+            .write(true)
+            .open(file.path())
+            .is_err_and(|error| error.raw_os_error() == Some(IN_USE))
+    };
+    installer_folders(temporary, app)
+        .iter()
+        .filter_map(|folder| fs::read_dir(folder).ok())
+        .any(|files| files.flatten().any(running))
+}
+
+/// A Mac's app replaces itself, with no installer.
+#[cfg(not(windows))]
+pub fn installer_is_running(_temporary: &Path, _app: &str) -> bool {
+    false
 }
 
 #[cfg(test)]
@@ -121,6 +156,25 @@ mod tests {
     fn asking_about_the_connection_always_answers() {
         // Nobody can say what a test computer's connection is. It mustn't panic, twice running.
         let _ = std::thread::spawn(|| (metered(), metered())).join().unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_installer_that_is_running_is_seen() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let temporary = std::env::temp_dir().join(format!("storystage-running-{}", std::process::id()));
+        let folder = temporary.join("StoryStage 2-1.0.1-updater-aB3xYz");
+        fs::create_dir_all(&folder).unwrap();
+        let installer = folder.join("StoryStage 2-1.0.1-installer.exe");
+        fs::write(&installer, "MZ").unwrap();
+        assert!(!installer_is_running(&temporary, "StoryStage 2"));
+        // As Windows holds a program that's running: others may only read it.
+        let running = fs::OpenOptions::new().read(true).share_mode(1).open(&installer).unwrap();
+        assert!(installer_is_running(&temporary, "StoryStage 2"));
+        assert!(!installer_is_running(&temporary, "Another app"));
+        drop(running);
+        assert!(!installer_is_running(&temporary, "StoryStage 2"));
+        fs::remove_dir_all(&temporary).unwrap();
     }
 
     #[test]

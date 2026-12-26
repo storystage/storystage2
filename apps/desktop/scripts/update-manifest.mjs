@@ -99,6 +99,9 @@ export function withRollback(goodManifest, badVersions, reason) {
   if (badVersions.includes(goodManifest.version)) {
     throw new Error(`${goodManifest.version} is the build being restored`);
   }
+  // `v1.4.3` would match no device, and nobody would be told.
+  const wrong = badVersions.find((version) => !/^\d+\.\d+\.\d+$/.test(version));
+  if (wrong !== undefined) throw new Error(`Write ${wrong} as numbers only, like 1.4.3`);
   const withdrawn = [...new Set([...(goodManifest.withdrawn ?? []), ...badVersions])];
   const why = plain(reason, 'the reason');
   const withdrawnReasons = { ...goodManifest.withdrawnReasons };

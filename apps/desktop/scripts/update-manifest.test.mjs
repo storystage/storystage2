@@ -128,6 +128,9 @@ test('a new build in a channel still withdraws what the channel did', () => {
 test('a rollback must name something, and not the build it restores', () => {
   assert.throws(() => withRollback(manifest, [], REASON));
   assert.throws(() => withRollback(manifest, ['1.4.2'], REASON));
+  for (const wrong of ['v1.4.3', '1.4', '1.4.3,', '1.4.3-beta']) {
+    assert.throws(() => withRollback(manifest, [wrong], REASON), /numbers only/);
+  }
 });
 
 test('a manifest says what is new, and how big each download is', () => {

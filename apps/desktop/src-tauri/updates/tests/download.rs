@@ -5,8 +5,11 @@ use std::fs;
 use std::future::{pending, ready};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
-use storystage_updates::{clear, clear_part, is_still, Addresses, Copies, Package, Stopped, Whole, LARGEST};
+use storystage_updates::{
+    clear, clear_part, is_still, read_small, Addresses, Copies, Package, Stopped, Whole, LARGEST,
+};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -247,6 +250,31 @@ async fn an_address_that_is_not_https_is_refused() {
     let dir = TempDir::new();
     assert!(download(&url, &dir.update(), LARGEST, Addresses::HttpsOnly).await.is_err());
     assert!(dir.left().is_empty(), "{:?}", dir.left());
+}
+
+#[tokio::test]
+async fn a_manifest_is_small_whole_and_soon() {
+    const SOON: Duration = Duration::from_millis(500);
+    let url = serve(&ok_with_length(5), b"hello").await;
+    assert_eq!(read_small(&url, 5, SOON, Addresses::HttpToo).await.unwrap(), b"hello");
+    assert!(read_small(&url, 4, SOON, Addresses::HttpToo).await.is_err(), "too large");
+    assert!(read_small(&url, 5, SOON, Addresses::HttpsOnly).await.is_err(), "not https");
+    let half = serve_slowly(&ok_with_length(10), b"hello").await;
+    assert!(read_small(&half, 10, SOON, Addresses::HttpToo).await.is_err(), "never ends");
+    let silent = serve_slowly("", b"").await;
+    assert!(read_small(&silent, 10, SOON, Addresses::HttpToo).await.is_err(), "never answers");
+    let missing = serve("HTTP/1.1 404 Not Found\r\ncontent-length: 5\r\n\r\n", b"hello").await;
+    assert!(read_small(&missing, 10, SOON, Addresses::HttpToo).await.is_err());
+}
+
+#[test]
+fn a_setup_program_is_told_from_an_msi() {
+    let dir = TempDir::new();
+    let msi = "not the first two letters of a program";
+    for (first, program) in [("MZ and more", true), (msi, false), ("M", false)] {
+        fs::write(dir.update(), first).unwrap();
+        assert_eq!(Package::open(&dir.update()).unwrap().is_program(), program);
+    }
 }
 
 #[test]

@@ -143,9 +143,11 @@ pub fn should_move(
     if let Some(pin) = &policy.pin {
         return offered == pin && offered != installed;
     }
+    let withdrawn = fields.withdrawn.iter().any(|version| version == installed);
     match offered_parts.cmp(&installed_parts) {
-        Ordering::Greater => bucket < fields.rollout,
-        Ordering::Less => fields.withdrawn.iter().any(|version| version == installed),
+        // A version known to be bad isn't kept waiting. 0 still holds a build back from everyone.
+        Ordering::Greater => bucket < fields.rollout || (withdrawn && fields.rollout > 0),
+        Ordering::Less => withdrawn,
         Ordering::Equal => false,
     }
 }
@@ -270,6 +272,10 @@ mod tests {
         assert_eq!(offer(&stable, "1.0.1", "1.0.0", &bad, 99), Offer::Replace);
         assert_eq!(offer(&stable, "1.0.1", "1.0.2", &bad, 99), Offer::Replace);
         assert_eq!(offer(&stable, "1.0.0", "1.0.2", &bad, 99), Offer::Move);
+        // Nobody on a bad version waits for the rollout of its replacement, but 0 stops everyone.
+        assert_eq!(offer(&stable, "1.0.1", "1.0.2", &fields(10, &["1.0.1"]), 99), Offer::Replace);
+        assert_eq!(offer(&stable, "1.0.0", "1.0.2", &fields(10, &["1.0.1"]), 99), Offer::OnItsWay);
+        assert_eq!(offer(&stable, "1.0.1", "1.0.2", &fields(0, &["1.0.1"]), 0), Offer::OnItsWay);
         let held = policy(STABLE, Some("1.0.2"));
         assert_eq!(offer(&held, "1.0.1", "1.0.2", &bad, 99), Offer::Move, "the school asked");
     }
