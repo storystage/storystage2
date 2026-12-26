@@ -54,6 +54,10 @@ The tool then prints, for each frame, how long it lasts and what moves. Use it a
 - The review page, with the drawing beside the pictures.
 - A few plain lines: what you made, what you'd still improve, and that the blocks are marked as made with AI.
 
+## If somebody rushes or crawls just after a cut
+
+Only when the film plays in StoryStage, not in the video: the computer paused for more than a quarter of a second at that cut, and StoryStage timed the walk from the shot before. The film is right. Play the scene again, with other apps closed. If it happens every time on that computer, start the walk later, with `s.at(0.5, …)`.
+
 ## When something isn't there
 
 - **No Edge or Chrome:** no pictures. Say so, and ask the person to watch the film in StoryStage and tell you what they see.
