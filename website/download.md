@@ -56,7 +56,7 @@ The Windows app looks for a new version when you open it, usually no more than o
 2. **Close StoryStage.** Then find **StoryStage 2** in Windows' list of installed apps, and choose **Uninstall**. StoryStage's own window opens.
 3. **Choose what happens to your films,** then choose **Uninstall** again. Leave the box empty to keep your films on the computer. If you tick **Also delete my films, sounds and settings**, StoryStage's own copies are deleted for good. Films you saved or exported somewhere else are kept.
 
-**If you left the box empty,** your films are there again when you install StoryStage on the same computer, with the same Windows account. To be safe, save a copy of anything important somewhere else first.
+**If you left the box empty,** your films are there again when you install StoryStage on the same computer, with the same Windows account. To be safe, first open each film that matters, choose **Save a copy…** in the Film menu, and keep the copy somewhere else.
 
 ## What you need
 
