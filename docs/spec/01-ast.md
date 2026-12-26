@@ -234,7 +234,7 @@ A scene object isn't marked because what the Prompter adds is somebody's model, 
 
 **Cheaply.** `setAi` has its own case in the cheap check (section 4.2), so a wrong value can't get through. It skips the check from outside (section 4.5), and so **no such check may read the mark**. Without that, each mark would check the whole film again: timed by S2 with `setEnabled` in its place, at 500 statements on a busy PC, a second edit adds 3.2 ms to the first one's 3.4, and adding an input would pay it for every marked call.
 
-**"Checked" stays.** A frame's saved check depends on a hash of the whole program, its version included (`packages/check/src/status.ts`). That hash leaves out `ai` and counts the version as it was. Otherwise this update would take "Checked" off every frame made before it, as S2 found on the example film.
+**"Checked" stays.** A frame's saved check depends on a hash of the whole program, its version included (`packages/check/src/status.ts`). That hash leaves out `ai` and counts the version as it was (`1.0.0`). #1433 changes the same function so that the order of the keys doesn't count, and S1 has asked for a result saved by the older rule to be accepted too: both rules leave out `ai` and count the version that way. S2 writes this into `08-export.md` section 9.6 with the code. Otherwise this update would take "Checked" off every frame made before it, as S2 found on the example film.
 
 **Copies keep it.** `copyNode` copies every field already, so a duplicate, a paste, and a scene duplicated or brought from another film all keep the mark as it was. It goes only with its block. Nobody can switch it off.
 
