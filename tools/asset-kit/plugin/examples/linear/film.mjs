@@ -163,7 +163,7 @@ export default {
       frames: {
         3.1: (s) => {
           s.camera({ push: 0.5, crane: -0.6 });
-          s.from('Seagull', { at: [3.6, 3.4], up: 2.2, turn: -30 });
+          s.from('Seagull', { at: [3.6, 3.4], up: 2.2, turn: -30, lean: 35 });
           return [
             s.effect('log2', 'smoke', { size: 0.4, seconds: 4 }),
             s.inOrder(

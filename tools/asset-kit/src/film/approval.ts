@@ -37,6 +37,8 @@ export interface Review {
   readonly code: string;
   readonly approved: boolean;
   readonly comments: readonly { readonly on: string; readonly words: string }[];
+  /** Who should be played by another model: that needs a new storyboard before any approval. */
+  readonly recast: readonly string[];
 }
 
 /** What a review page's Copy button gives, read back; or null if this isn't from one. */
@@ -52,6 +54,7 @@ export function readReview(text: string): Review | null {
     stage: head[1] as Review['stage'],
     code,
     approved: /^APPROVED\b/.test(decision),
+    recast: lines.flatMap((l) => /^\s*CAST ([^:]+): ./.exec(l)?.[1]?.trim() ?? []),
     comments: lines.flatMap((l) => {
       const c =
         /^\s*(?:COMMENT on|CAST) ([^:]+): (.+)$/.exec(l) ?? /^\s*(ANYTHING ELSE): (.+)$/.exec(l);

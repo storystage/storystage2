@@ -17,7 +17,7 @@ The tool is `node "${CLAUDE_PLUGIN_ROOT}/tools/storystage-film.mjs"` (written `F
 2. Cast it and dress it with `FILM find` and `FILM places`. Prefer people whose faces move for anybody who feels something.
 3. Write `film.json`, with every shot: who is where, the camera, the caption, and what will move, be seen and be heard.
 4. `FILM storyboard film.json`. Fix all it reports, **look at every picture sheet it names**, and put right what doesn't read.
-5. Give the person the review page and the StoryStage file. Tell them each frame has a box for comments, and that **Copy for Claude** at the end puts their review on the clipboard to paste here.
+5. Give the person the review page and the StoryStage file. Tell them each frame has a box for comments, and that **Copy my review** at the end puts their review on the clipboard to paste here.
 
 **Stop there.** Stage 2 starts only when the person has approved this storyboard. When they paste a review, save it word for word as a text file and run `FILM approve film.json <review.txt>`. If they asked for changes, make them, make the next storyboard, and stop again. Never write a review yourself, never tick approval for them, and never take "looks good so far" on part of it as approval of the whole.
 

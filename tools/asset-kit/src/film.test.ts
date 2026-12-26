@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { codeOf, readReview } from './film/approval.ts';
-import type { CatalogueItem } from './film/catalogue.ts';
+import { NO_AI, withoutNoAi, type CatalogueItem } from './film/catalogue.ts';
 import { AI_NOTE, codeFilm, type FilmScript } from './film/code.ts';
 import { draw, outsideRoom, rotationOf } from './film/layout.ts';
+import { fetchFiles } from './film/models.ts';
 import { mp4Problems, readMp4 } from './film/mp4.ts';
 import { objectName, planFilm, readScript, type FilmPlan } from './film/plan.ts';
 import { makeFilm } from './film/film.ts';
@@ -49,7 +50,7 @@ const find = (model: string): CatalogueItem | string => {
     themes: [],
     credit: '',
     file: `${model}.glb`,
-    joints: kind === 'Biped' ? ARMS : kind ? ['neck', 'head', 'tail'] : null,
+    joints: kind === 'Biped' ? ARMS : kind ? ['neck', 'head', 'tail', 'leftWingShoulder'] : null,
     ...(kind === 'Biped' ? { faces: ['happy', 'sad', 'angry', 'surprised'] } : {}),
   } as unknown as CatalogueItem;
 };
@@ -194,7 +195,10 @@ describe('the approval', () => {
       code,
       approved: true,
       comments: [{ on: '1.2', words: 'Closer, please' }],
+      recast: [],
     });
+    const recast = readReview(`${review('APPROVED')}CAST Juno: use osa/leaf-boy\n`);
+    expect(recast?.recast).toEqual(['Juno']);
     expect(readReview(review('NOT APPROVED yet'))?.approved).toBe(false);
     expect(readReview('Looks great, approved!')).toBeNull();
   });
@@ -211,6 +215,21 @@ describe('the approval', () => {
   });
 });
 
+describe('what the kit offers', () => {
+  test("leaves out what its maker doesn't want used with AI", () => {
+    const items = [...NO_AI, 'osa/Biped/juanita'].map((id) => ({ id }));
+    const kept = withoutNoAi({ items } as unknown as Parameters<typeof withoutNoAi>[0]);
+    expect(kept.items.map((i) => i.id)).toEqual(['osa/Biped/juanita']);
+  });
+  test('says to wait when GitHub is busy, and never that the internet is missing', async () => {
+    const busy = () => Promise.resolve(new Response('', { status: 429 }));
+    const c = { repository: 'a/b', commit: 'c', items: [], sounds: [] };
+    await expect(fetchFiles(['no/such.glb'], c, 'no such folder', busy)).rejects.toThrow(
+      /Wait a few minutes/,
+    );
+  });
+});
+
 describe('the production', () => {
   const coded = (e: typeof LINEAR, code = e.code) => codeFilm(planned(e).film!, code, find, sounds);
   const scene = (name: string, more: object): FilmScript => ({
@@ -223,6 +242,13 @@ describe('the production', () => {
       expect(problems).toEqual([]);
       for (const [name, r] of rich) expect(r.camera, name).not.toEqual([]);
     }
+  });
+  test('a bird spreads its wings to fly, and folds them as it lands', () => {
+    const { production } = makeFilm(planned(LINEAR).film!, coded(LINEAR));
+    const all = JSON.stringify(production);
+    // It lands in 3.1, and takes off again in 3.3.
+    expect(all.split('"spreadWings"').length - 1).toBe(2);
+    expect(all.split('"foldWings"').length - 1).toBe(1);
   });
   test('every scene and every answer to the viewer says it was made with AI', () => {
     const { production } = makeFilm(planned(PLAY).film!, coded(PLAY));

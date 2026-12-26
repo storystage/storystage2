@@ -48,9 +48,14 @@ export async function fetchFiles(
       let bytes: Uint8Array;
       try {
         const answer = await get(url, { signal: AbortSignal.timeout(60_000) });
+        if (answer.status === 429)
+          throw new Offline(
+            'GitHub is busy with too many requests from this network. Wait a few minutes and run it again: what has been fetched is kept.',
+          );
         if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
         bytes = new Uint8Array(await answer.arrayBuffer());
       } catch (e) {
+        if (e instanceof Offline) throw e;
         throw new Offline(
           `StoryStage's files couldn't be fetched from raw.githubusercontent.com (${file}: ${(e as Error).message}).`,
         );

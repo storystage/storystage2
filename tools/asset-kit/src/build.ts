@@ -11,7 +11,7 @@ import { shownHeight, type BackstageManifest } from '@storystage/backstage';
 import { facesOf } from '@storystage/stage/headless';
 import type { Shelf } from './backstage.ts';
 import { headStart, meshFromModel } from '@storystage/sketches';
-import { catalogueFrom, type CatalogueItem } from './film/catalogue.ts';
+import { catalogueFrom, withoutNoAi, type CatalogueItem } from './film/catalogue.ts';
 
 const here = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const json = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
@@ -208,7 +208,9 @@ export async function buildKit(
   await page.close();
   writeFileSync(join(out, 'THIRD-PARTY-NOTICES.txt'), notices([...folders]));
   if (backstage) {
-    const manifest = json(join(backstage.folder, 'backstage.json')) as BackstageManifest;
+    const manifest = withoutNoAi(
+      json(join(backstage.folder, 'backstage.json')) as BackstageManifest,
+    );
     const byName = (name: string, of: (item: BackstageManifest['items'][number]) => string) =>
       writeFileSync(
         join(tools, name),

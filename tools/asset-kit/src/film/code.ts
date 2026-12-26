@@ -118,6 +118,8 @@ class Maker {
   readonly objects: StagedObject[] = [];
   readonly at = new Map<string, Place | null>();
   readonly bent = new Set<string>();
+  /** Whose wings are spread. */
+  readonly spread = new Set<string>();
   readonly marks = new Map<string, string>();
   readonly used = new Set<string>();
   readonly rich = new Map<string, Richness>();
@@ -164,6 +166,8 @@ const same = (a: Place, b: Place) =>
 
 /** How far short of a thing a walk stops (`packages/stage`, actions.ts). */
 const STEP = 0.35;
+/** Lower than this, in metres, a bird is on the ground. */
+const LOW = 0.05;
 
 export interface CameraMove {
   /** Metres nearer (or, with a minus, further away) by the end. */
@@ -358,7 +362,10 @@ export class Shot {
   exit(who: string, edge: string, o: { way?: string } = {}): Code {
     return this.do(this.m.thing(who).name, 'exitTo', [edge], way(o.way));
   }
-  /** Glides or flies to where the drawing has them, or to `to`: for the air, water and things. */
+  /**
+   * Glides or flies to where the drawing has them, or to `to`: for the air, water and things. A bird
+   * in the air has its wings spread, and folds them as it lands.
+   */
   glide(
     who: string,
     o: {
@@ -368,6 +375,7 @@ export class Shot {
       style?: Move;
       bob?: number;
       smooth?: boolean;
+      wings?: boolean;
     } = {},
   ): Code {
     const t = this.m.thing(who);
@@ -392,7 +400,37 @@ export class Shot {
       animationStyle: styleOf(o.style),
       ...(o.smooth ? { pathStyle: 'smooth' } : {}),
     });
-    return o.bob ? together(go, this.hover(who, { seconds, bob: o.bob })) : go;
+    const all = [
+      go,
+      ...(o.bob ? [this.hover(who, { seconds, bob: o.bob })] : []),
+      ...(o.wings === false ? [] : this.wingsFor(t, start, end, seconds)),
+    ];
+    return all.length > 1 ? together(...all) : go;
+  }
+  private wingsFor(t: Thing, start: Place | null | undefined, end: Place, seconds: number): Code[] {
+    const { joints } = t.item;
+    if (t.item.class !== 'Flyer' || !Array.isArray(joints)) return [];
+    if (!joints.some((j) => /Wing/.test(j))) return [];
+    const [from, to] = [(start?.up ?? 0) > LOW, end.up > LOW];
+    if (!from && !to) return [];
+    const out: Code[] = [];
+    if (!this.m.spread.has(t.name)) {
+      // Already in the air as the shot opens: spread on the cut, and nobody sees it happen.
+      if (from) this.now(call(t.name, 'spreadWings', [], { duration: 0 }));
+      else out.push(call(t.name, 'spreadWings', [], { duration: round(Math.min(0.5, seconds)) }));
+    }
+    this.m.spread.add(t.name);
+    if (!to) {
+      const fold = Math.min(0.6, seconds / 2);
+      out.push(
+        inOrder(
+          this.wait(seconds - fold),
+          call(t.name, 'foldWings', [], { duration: round(fold) }),
+        ),
+      );
+      this.m.spread.delete(t.name);
+    }
+    return out;
   }
   /** Hangs in the air, rising and falling. */
   hover(who: string, o: { seconds?: number; bob?: number } = {}): Code {
@@ -952,6 +990,8 @@ function codeScene(
     const known = new Map(m.at);
     const bent = new Set(m.bent);
     m.bent.clear();
+    const folds = new Set(m.spread);
+    m.spread.clear();
     // Until the shot moves them, people are where the drawing has them.
     for (const t of scene.things.values()) m.at.set(t.name, f.places.get(t.name) ?? AWAY);
     const s = new Shot(m, f, f.plan.seconds, known);
@@ -1020,6 +1060,10 @@ function codeScene(
         }
         if (bent.has(t.name) && Array.isArray(t.item.joints))
           puts.push(call(t.name, 'straightenOutJoints', [], { duration: 0 }));
+        if (folds.has(t.name)) {
+          if (want.up <= LOW) puts.push(call(t.name, 'foldWings', [], { duration: 0 }));
+          else if (!s.touched(t.name)) m.spread.add(t.name);
+        }
         if (!has || !same(has, want))
           puts.push(
             call(
@@ -1075,12 +1119,19 @@ function codeScene(
   // Each choice's own frames straight after the scene's, to time them and photograph them.
   const before = start.slice(0, choices.length ? -1 : undefined);
   const paths = new Map<string, readonly Code[]>();
-  const after = { at: new Map(m.at), bent: new Set(m.bent), focused: m.focused };
+  const after = {
+    at: new Map(m.at),
+    bent: new Set(m.bent),
+    spread: new Set(m.spread),
+    focused: m.focused,
+  };
   const back = () => {
     m.at.clear();
     for (const [k, v] of after.at) m.at.set(k, v);
     m.bent.clear();
     for (const b of after.bent) m.bent.add(b);
+    m.spread.clear();
+    for (const w of after.spread) m.spread.add(w);
     m.focused = after.focused;
   };
   for (const v of choices) {

@@ -526,6 +526,10 @@ function approveCommand(path: string, review: string) {
   }
   if (!r.approved)
     return say('', 'It is not approved yet. Make their changes, and make the storyboard again.');
+  if (r.recast.length)
+    return tell(
+      `They approved it, and also chose somebody else to play ${r.recast.join(' and ')}. Nobody has seen that storyboard yet: change the cast in film.json, make the storyboard again, and ask them to approve that one.`,
+    );
   if (r.code !== l.code)
     return tell(
       `They approved a different storyboard: theirs is ${r.code}, and film.json now makes ${l.code}. Make the storyboard again, and ask them to look at that one.`,

@@ -29,9 +29,9 @@ Then make it, and look at the picture sheets yourself. Ask of each frame: can I 
 
 They paste the text back. Save it exactly as it is, and run `approve`. It prints the comments, frame by frame, and says whether the storyboard is approved.
 
-- Not approved: make every change they asked for, or say why not. Make the next storyboard. List what changed in a few lines. Stop.
+- Not approved, or approved with somebody recast: make every change they asked for, or say why not. Make the next storyboard. List what changed in a few lines. Stop.
 - Approved with comments: the comments are notes for stage 2.
-- After approval you can still adjust where exactly people stand, how the camera is set and how long a frame lasts. A change to the script, the cast, the set, a shot, a caption or a choice needs a new storyboard and a new approval. If you find in stage 2 that a frame can't work as drawn, say so and go back.
+- After approval you can still adjust where exactly people stand, how the camera is set, how long a frame lasts, and how its action, camera move, effects and sound are done, as long as it still does what those words said. If one of them has to change, say so when you give them the film. A change to the script, the cast, the set, a shot, a caption or a choice needs a new storyboard and a new approval. If you find in stage 2 that a frame can't work as drawn, say so and go back.
 
 ## Stage 2: the production
 

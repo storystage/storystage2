@@ -51,6 +51,20 @@ export interface Catalogue {
   readonly sounds: readonly CatalogueSound[];
 }
 
+/**
+ * Models whose makers tagged them "noai" on Sketchfab. StoryStage ships them, as it gives no model
+ * to an AI, but this kit shows Claude their pictures, so it leaves them out altogether. All 103 of
+ * Backstage's Sketchfab pages were checked by their tags on 26 Dec 2026: check new ones too.
+ */
+export const NO_AI: ReadonlySet<string> = new Set([
+  'sketchfab/Biped/red-riding-hood',
+  'sketchfab/Flyer/penguin',
+]);
+export const withoutNoAi = (m: BackstageManifest): BackstageManifest => ({
+  ...m,
+  items: m.items.filter((i) => !NO_AI.has(i.id)),
+});
+
 /** A drawing's width over its height. */
 const aspectOf = (svg: string): number => {
   const box = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);

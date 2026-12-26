@@ -20,7 +20,7 @@ For teachers and trainers who use [StoryStage](https://storystage.org) with youn
 
 Claude works in two stages, and waits for you between them.
 
-1. **The storyboard.** You get a page with a drawing of every shot, the cast to choose from, and a comment box under each frame, and a StoryStage file of the storyboard. In an interactive story, the page shows every choice and where it leads. Write your comments, press **Copy for Claude**, and paste them into the chat. Nothing is coded until you approve it.
+1. **The storyboard.** You get a page with a drawing of every shot, the cast to choose from, and a comment box under each frame, and a StoryStage file of the storyboard. In an interactive story, the page shows every choice and where it leads. Write your comments, press **Copy my review**, and paste them into the chat. Nothing is coded until you approve it.
 2. **The production.** Claude writes the blocks: how the characters move, look and speak, the camera, light, weather, effects, music and sounds. It plays the film, checks it, and gives you a second page, with real pictures of each shot beside its drawing, and the StoryStage file.
 
 In your script you can say what the viewer does: `[[Viewer: clicks the door]]`. Everything Claude writes has a note in the film saying it was made with AI. Open the film in StoryStage to see or change any block.
