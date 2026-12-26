@@ -318,9 +318,11 @@ Workplan 7.11, written by S6 on 17 Nov 2026 before its code. The switch sits in 
    - **A choice StoryStage hasn't got** (a move "sideways") is no bar: Blocks shows it as it's written, keeps it, and lists it with the others until the learner chooses another.
    - **The class has Blocks only:** it points to Show as text instead, unless that's on already.
    - **Tiles, or the text, can't show it either:** the same calm message, with no button. The storyboard, stage and sounds go on.
-   - **For now, each message says that none of the film's code can be changed.** While a film holds such a block, the edit session refuses every other change to its code (`validateEdited`), and the learner sees no reason. Both are for the first update (S6, S5). When a change is refused only for what it does itself, these words come out.
-   - **A film from Alice** (`manifest.origin`) also says how to put it right: open the world again, which makes a new film.
+   - **The rest can still be changed,** and the message says so where the scene has other code to go to. An edit is refused only for a problem it adds (spec 01, section 4.5), so one bad block doesn't lock the film's code.
+   - **A film from Alice** (`manifest.origin`) also says what to do if the learner can't put it right: open the world again, which makes a new film.
    - It's tried again whenever the program, the method or the editor changes. A screen reader hears the message once as it appears, and it takes focus only if focus was in the editor or on its button.
+9. **A change that isn't made says so** (7.20; words by D, 26 Dec 2026). A note over the code, said aloud once, reads "That change wasn’t made." and then the reason. `refusedWords` in the shared editing model puts the two together, so both editors say the same. Where the reason says enough by itself, it's shown alone. The note goes after eight seconds, or when something is moved.
+   - **A block with a problem isn't copied,** by Copy or Duplicate, as a copy would be one problem more (`copyProblem`). The learner hears it as they copy, and whether the problem is the block's own or in a block inside it. What was copied before stays to paste.
 
 ## 5. Parity through the interfaces
 

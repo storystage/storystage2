@@ -23,6 +23,7 @@ import { DETAILS } from '../catalog/details.ts';
 import { detailsToAdd } from './cascade.ts';
 import { canDrop, type ValuePlace } from './drop.ts';
 import { labelFor } from './labels.ts';
+import { copyProblem } from './refused.ts';
 import { fill, word, type WordsOptions } from './words.ts';
 
 /** What the menu offers for a statement. */
@@ -177,6 +178,8 @@ export function changeFor(
       );
     case 'duplicate': {
       if (!place) return gone();
+      const problem = copyProblem(program, node);
+      if (problem !== null) return { ok: false, reason: problem };
       const copy = copyNode(place.statement, idMinter(program));
       const drop = canDrop(
         program,

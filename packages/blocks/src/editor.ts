@@ -26,12 +26,14 @@ import {
 import { STORY_WORDS } from '@storystage/story-api';
 import {
   canDrop,
+  copyProblem,
   describer,
   fill,
   itemChange,
   namesAt,
   newAssign,
   newLocal,
+  refusedWords,
   type MenuChange,
   type NameInScope,
   type PaletteLine,
@@ -435,6 +437,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     noteTimer = setTimeout(() => showNote(null), NOTE_MS);
   }
 
+  /** A change that wasn't made: says so and why, over the code and aloud, once (7.20). */
+  const refuse = (reason: string) => showNote(refusedWords(reason));
+
   /**
    * Where a place in a list of statements is on the workspace: the connection a block put there
    * would join (the list's own, or the one under the statement before), or null if it isn't drawn.
@@ -712,8 +717,11 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (result.kind === 'putBack') return putBack();
     const applied = host.apply(result.edits, result.label, 'blocks');
     // Said aloud, as Tiles says it (14-editors 3f.5, 3i.9): "Move penguin say …".
-    host.announce(applied.ok ? result.label : applied.reason);
-    if (!applied.ok) return putBack();
+    if (!applied.ok) {
+      refuse(applied.reason);
+      return putBack();
+    }
+    host.announce(result.label);
     // A value chosen in place is a new node: drawn again with its new id, focus on it if it had it.
     if (result.renewed.size > 0) {
       const was = Blockly.getFocusManager().getFocusedNode();
@@ -777,14 +785,14 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
         options,
       );
       if (!host) return;
-      if (outcome.kind === 'refused') host.announce(outcome.reason);
+      if (outcome.kind === 'refused') refuse(outcome.reason);
       if (outcome.kind === 'edits') {
         const applied = host.apply(outcome.edits, outcome.label, 'blocks');
         if (applied.ok) {
           host.announce(outcome.label);
           const first = outcome.edits[0];
           if (first?.kind === 'insert') then = first.node.id;
-        } else host.announce(applied.reason);
+        } else refuse(applied.reason);
       }
     } finally {
       asking = false;
@@ -886,16 +894,17 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       (request) => ask({ ...request, anchor }),
       mint,
     );
-    if (refused !== null) host?.announce(refused);
+    if (refused !== null) refuse(refused);
     return value;
   }
 
   /** A shared change, applied as one step and said aloud, then the method drawn again. */
   function applyChange(change: MenuChange, then: NodeId, field?: string) {
     if (!host) return;
-    if (!change.ok) return void host.announce(change.reason);
+    if (!change.ok) return refuse(change.reason);
     const applied = host.apply(change.edits, change.label, 'blocks');
-    host.announce(applied.ok ? change.label : applied.reason);
+    if (applied.ok) host.announce(change.label);
+    else refuse(applied.reason);
     rebuild();
     focusOn(then, field);
   }
@@ -1011,9 +1020,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     }
     // The editor's words, so a label names a sound by its name (S6's #788).
     const change = changeFor(host.program(), node, action, value, options);
-    if (!change.ok) return void host.announce(change.reason);
+    if (!change.ok) return refuse(change.reason);
     const applied = host.apply(change.edits, change.label, 'blocks');
-    host.announce(applied.ok ? change.label : applied.reason);
+    if (applied.ok) host.announce(change.label);
+    else refuse(applied.reason);
     // Blockly didn't make this change, so the method is drawn again from the program.
     rebuild();
     const first = change.edits[0];
@@ -1036,6 +1046,12 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     const statement = at && isStatement(at.node) ? at : null;
     if (kind === 'copy') {
       if (!statement) return false;
+      // What was copied before stays, as nothing was copied now.
+      const problem = copyProblem(program, statement.node.id);
+      if (problem !== null) {
+        refuse(problem);
+        return true;
+      }
       clipboard = statement.node as Statement;
       host.announce(
         fill(WORDS['editor.copied']!, { what: describer(program, options)(clipboard) }),
@@ -1057,11 +1073,12 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     const copy = copyNode(clipboard, idMinter(program));
     const drop = canDrop(program, { kind: 'statement', ...place } as never, copy, options);
     if (!drop.ok) {
-      host.announce(drop.reason);
+      refuse(drop.reason);
       return false;
     }
     const applied = host.apply(drop.edits, drop.label, 'blocks');
-    host.announce(applied.ok ? drop.label : applied.reason);
+    if (applied.ok) host.announce(drop.label);
+    else refuse(applied.reason);
     rebuild();
     if (applied.ok) focusOn(copy.id);
     return applied.ok;

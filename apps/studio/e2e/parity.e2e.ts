@@ -755,6 +755,33 @@ for (const editor of ['Blocks', 'Tiles'] as const)
     );
   });
 
+test('a block with a problem isn’t copied in Blocks, which says why over the code', async ({
+  page,
+}) => {
+  await openFilm(page, withProblems, 'Blocks');
+  const says = drawnNode(page, 'Blocks', SAY);
+  const before = await page.locator('.pr-workspace .blocklyDraggable').count();
+  await blocksFocusBlock(page, SAY);
+  await page.keyboard.press('Control+c');
+  const note = page.locator('.pr-workspace .ss-drop-note');
+  await expect(note).toHaveCount(0);
+  await blocksFocusBlock(page, toMend.id);
+  await page.keyboard.press('Control+c');
+  const why =
+    'This block has a problem, so it can’t be copied yet. Put it right first, then copy it.';
+  await expect(note).toHaveText(why);
+  await expect(page.locator('p[data-live-announcer]')).toHaveText(why);
+  // Nor by Duplicate, and the film is as it was.
+  await page.keyboard.press('Control+d');
+  await expect(note).toHaveText(why);
+  expect((await history(page)).steps).toBe(0);
+  // What was copied before is still there to paste.
+  await page.keyboard.press('Control+v');
+  await expect(undoButton(page)).toHaveText(/say/);
+  expect(await page.locator('.pr-workspace .blocklyDraggable').count()).toBeGreaterThan(before);
+  await expect(says).toBeVisible();
+});
+
 // The round trip with every kind of node (section 5.5.3): S2's sample program, which Blocks'
 // mapping test uses too (3i.8), in a film of its own, shown in each editor. Every node in each
 // method and event is drawn, and every statement is switched off and on again by keyboard.
