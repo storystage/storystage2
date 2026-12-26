@@ -26,6 +26,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { dropHints, palettes, useDropHint } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import { EditorBroken } from './CantShow.tsx';
+import { paletteFold, usePaletteFold } from './folds.ts';
 import type { Handoff } from './handoff.ts';
 import type { SoundWords } from '../sound/codeWords.ts';
 
@@ -113,6 +114,7 @@ export default function BlocksPanel({
   const editor = useRef<BlocksEditor | null>(null);
   // The text size scales the blocks too; a new size draws the method again at that size.
   const scale = Number(useThemeStyle()['--ss-text-size' as keyof CSSProperties] ?? 1) || 1;
+  const [rolled] = usePaletteFold();
   // How many times the editor has been made: a new one (another method, a new text size) starts
   // on the scene's actions with nothing highlighted, so the effects below give it the palette and
   // the highlights again each time.
@@ -133,6 +135,7 @@ export default function BlocksPanel({
     const blocks = createBlocksEditor({
       scale,
       ...sounds,
+      onPaletteUnfolded: () => paletteFold.open('blocks'),
       onBroken: (error) => {
         failed = true;
         setBroken(new EditorBroken(error, own.contains(document.activeElement)));
@@ -228,6 +231,9 @@ export default function BlocksPanel({
   useEffect(() => {
     editor.current?.setPalette(target, tab);
   }, [target, tab, mounts]);
+  useEffect(() => {
+    editor.current?.foldPalette(rolled);
+  }, [rolled, mounts]);
   useEffect(() => {
     editor.current?.setScriptLines(lines);
   }, [lines, mounts]);

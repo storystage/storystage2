@@ -9,11 +9,15 @@ import { words } from './strings.ts';
 /** Which of a screen's cards are rolled up. */
 export type Folds<Card extends string> = Readonly<Record<Card, boolean>>;
 
-/** A screen's cards, kept on this device under `key`, and how each one starts. */
-export function foldsOn<Card extends string>(key: string, start: Folds<Card>) {
+/**
+ * A screen's cards, kept on this device under `key`, and how each one starts. With no key, they're
+ * kept only until the app closes.
+ */
+export function foldsOn<Card extends string>(key: string | null, start: Folds<Card>) {
   const listeners = new Set<() => void>();
   let current: Folds<Card> | null = null;
   const read = (): Folds<Card> => {
+    if (key === null) return start;
     try {
       const kept = JSON.parse(window.localStorage.getItem(key) ?? 'null') as unknown;
       if (typeof kept !== 'object' || kept === null) return start;
@@ -46,7 +50,7 @@ export function foldsOn<Card extends string>(key: string, start: Folds<Card>) {
       opened.clear();
       rolledUp.clear();
       try {
-        window.localStorage.setItem(key, JSON.stringify(next));
+        if (key !== null) window.localStorage.setItem(key, JSON.stringify(next));
       } catch {
         // Storage refused: the choice lasts until the page closes.
       }

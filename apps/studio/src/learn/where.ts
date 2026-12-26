@@ -219,8 +219,10 @@ const FOLDS: Readonly<Record<string, readonly string[]>> = {
 /**
  * Unfold, when the step's box is in the film's card and that's rolled up: Show me where rings it,
  * and the card says to press it (D's words, 25 Dec). The title still shows on a rolled-up card.
+ * The same when the step's block is in Blocks' list of blocks, and that's rolled up.
  */
 export function foldedOver(film: string, step: string, doc = document): Element | null {
+  if (dropsBlock(film, step)) return named(doc, BUTTON, words.t('production.palette.unfold'));
   if (!FOLDS[film]?.includes(step)) return null;
   return named(doc, BUTTON, words.t('storyboard.unfoldFilm'));
 }
