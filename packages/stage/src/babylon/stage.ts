@@ -79,6 +79,7 @@ import {
   type HandlePlaces,
   type Viewing,
 } from '../handles.ts';
+import { levelAhead } from '../slide.ts';
 import {
   furthestFor,
   orbitBy,
@@ -1509,7 +1510,9 @@ export class BabylonStage implements EditableStage {
     const grab = add(g.start.position, g.grab);
     const next =
       g.handle === 'move'
-        ? (g.shift ? moveUpDown : moveAlongGround)(g.start, grab, g.ray, ray)
+        ? g.shift
+          ? moveUpDown(g.start, grab, g.ray, ray)
+          : moveAlongGround(g.start, grab, g.ray, ray, levelAhead(g.view.pose.rotation))
         : g.handle === 'turn'
           ? turnAbout(g.start, g.places.ring, g.ray, ray)
           : resizeEvenly(g.start, g.places, g.view, g.x0, g.y0, x, y);

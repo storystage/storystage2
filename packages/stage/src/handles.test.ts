@@ -21,6 +21,8 @@ const VIEW: Viewing = {
   width: 640,
   height: 360,
 };
+/** The way that camera looks. */
+const AHEAD = v(0, 0, 1);
 const UNIT = { min: v(-0.5, 0, -0.5), max: v(0.5, 1, 0.5) };
 const at = (x: number, y: number, z: number): Transform => ({ ...IDENTITY, position: v(x, y, z) });
 const ray = (x: number, y: number) => viewRay(VIEW.pose, LENS, 640, 360, x, y);
@@ -71,12 +73,40 @@ describe('the scene view handles', () => {
     const from = ray(320, 250);
     const to = ray(200, 250);
     const grab = { x: 0, y: 0.5, z: 0 };
-    const moved = moveAlongGround(start, grab, from, to)!;
+    const moved = moveAlongGround(start, grab, from, to, AHEAD)!;
     expect(moved.position.y).toBe(0.5);
     // Screen-left is +X.
     expect(moved.position.x).toBeGreaterThan(0.5);
     // Back where it began, it's where it began.
-    expect(moveAlongGround(start, grab, from, from)!.position).toEqual(start.position);
+    expect(moveAlongGround(start, grab, from, from, AHEAD)!.position).toEqual(start.position);
+  });
+
+  it('moves something at exactly the camera’s height, steadily and both ways', () => {
+    const start = at(0, 2, 0);
+    const grab = start.position;
+    const drag = (x: number, y: number) =>
+      moveAlongGround(start, grab, ray(320, 180), ray(x, y), AHEAD)!.position;
+    // Across: 100 pixels at 6 m is the same as anywhere else.
+    expect(drag(220, 180).x).toBeCloseTo((6 * 100 * Math.tan(LENS * Math.PI)) / 180, 6);
+    expect(drag(220, 180).z).toBeCloseTo(0, 6);
+    // Up is away and down is nearer, never far for a small movement.
+    expect(drag(320, 170).z).toBeGreaterThan(0.5);
+    expect(drag(320, 170).z).toBeLessThan(1.5);
+    expect(drag(320, 190).z).toBeLessThan(-0.5);
+    expect(drag(320, 190).z).toBeGreaterThan(-1.5);
+    expect(drag(320, 180).z).toBeCloseTo(0, 9);
+  });
+
+  it('goes on towards the horizon and past it, but not beyond what is drawn', () => {
+    const start = at(0, 0, 0);
+    const from = ray(320, 290);
+    let last = -Infinity;
+    for (let y = 290; y > 150; y -= 5) {
+      const { z } = moveAlongGround(start, start.position, from, ray(320, y), AHEAD)!.position;
+      expect(z).toBeGreaterThan(last);
+      last = z;
+    }
+    expect(moveAlongGround(start, start.position, from, ray(320, 5), AHEAD)).toBeNull();
   });
 
   it('moves up and down with Shift, and nowhere else', () => {
