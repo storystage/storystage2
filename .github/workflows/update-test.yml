@@ -67,7 +67,9 @@ jobs:
           build() { # the version, and its kinds of installer
             pnpm --filter @storystage/desktop tauri build --bundles "$2" \
               --config ../studio/e2e/desktop/tauri.conf.json \
-              --config '{"version":"'$1'","bundle":{"createUpdaterArtifacts":true}}' -- --locked
+              --config '{"version":"'"$1"'"}' \
+              --config '{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"'"$STORYSTAGE_UPDATER_PUBKEY"'"}}}' \
+              -- --locked
             local to="$STORYSTAGE_UPDATE_TEST/releases/v$1"
             mkdir -p "$to"
             for path in apps/desktop/src-tauri/target/release/bundle/{nsis,msi}/*_"$1"_*; do
