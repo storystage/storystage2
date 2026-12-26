@@ -5,6 +5,8 @@ description: Plans and packs everything a StoryStage lesson, workshop or film ne
 
 # Plan and pack a lesson's assets
 
+**If they want the film made for them,** and not a pack to make it with, use `make-linear-film`, or `make-interactive` if the viewer takes part.
+
 Take a topic or a script to one folder the teacher can open in StoryStage. Speak plainly: the teacher may never have used a 3D file. Never show them JSON or commands, and name a file format only when they have to choose one to download.
 
 The tool is `node "${CLAUDE_PLUGIN_ROOT}/tools/storystage-assets.mjs"` (written `KIT` below). It needs Node 20 or later, works only on this computer, and never goes on the internet. Run it with no words after it to see every command. If Node is missing, say so and stop: don't install it without asking.

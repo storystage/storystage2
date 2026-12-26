@@ -1,9 +1,12 @@
 # StoryStage asset kit
 
-For teachers and trainers who use [StoryStage](https://storystage.org) with young people. Ask Claude in your own words, and it gets scripts, models, pictures and sounds ready to import.
+For teachers and trainers who use [StoryStage](https://storystage.org) with young people. Ask Claude in your own words. It makes a film or an interactive story from your script, with a storyboard for you to approve first, and it gets scripts, models, pictures and sounds ready to import.
 
 ## What to ask for
 
+- "Make this script into a StoryStage film." (attach a Fountain, Word or text script)
+- "Make this story interactive, so the viewer chooses what happens."
+- "Save the film as a video."
 - "Get everything ready for a StoryStage lesson about the seaside, for Year 5."
 - "Convert this Word script for StoryStage." (attach the .docx)
 - "Turn these drawings into characters for StoryStage." (attach photos)
@@ -12,6 +15,17 @@ For teachers and trainers who use [StoryStage](https://storystage.org) with youn
 - "Will this model work in StoryStage?"
 - "This character can't walk. Can you give it a skeleton?"
 - "StoryStage won't take this sound."
+
+## Making a film or an interactive story
+
+Claude works in two stages, and waits for you between them.
+
+1. **The storyboard.** You get a page with a drawing of every shot, the cast to choose from, and a comment box under each frame, and a StoryStage file of the storyboard. In an interactive story, the page shows every choice and where it leads. Write your comments, press **Copy for Claude**, and paste them into the chat. Nothing is coded until you approve it.
+2. **The production.** Claude writes the blocks: how the characters move, look and speak, the camera, light, weather, effects, music and sounds. It plays the film, checks it, and gives you a second page, with real pictures of each shot beside its drawing, and the StoryStage file.
+
+In your script you can say what the viewer does: `[[Viewer: clicks the door]]`. Everything Claude writes has a note in the film saying it was made with AI. Open the film in StoryStage to see or change any block.
+
+Ask for a **video** when the film is ready. Claude makes it with StoryStage's own Export film, so its soundtrack plays everywhere, and then checks the sound.
 
 ## Choosing
 
@@ -25,6 +39,8 @@ A folder with your script, one file with all the models in it, the sounds, and a
 
 | Skill            | What it does                                                                           |
 | ---------------- | -------------------------------------------------------------------------------------- |
+| make-linear-film | Makes a film to watch from a script: a storyboard to approve, then the film            |
+| make-interactive | Makes a story the viewer clicks and chooses in, in the same two stages                 |
 | plan-assets      | Works out what a lesson or film needs, looks in StoryStage first, and packs the folder |
 | find-assets      | Finds openly licensed models, pictures and sounds, and checks each licence             |
 | choose-assets | Shows the options on a contact sheet, with tick boxes and notes, and does what you chose |
@@ -37,12 +53,14 @@ A folder with your script, one file with all the models in it, the sounds, and a
 ## What it needs
 
 - **Node 20 or later.** Claude's own workspace has it. On your own computer it's free from nodejs.org.
+- **Microsoft Edge or Google Chrome**, for real pictures of a film, and to make a video. Without one, Claude still makes the film, and you watch it in StoryStage.
+- **The internet**, only to make a film or a video. See Privacy.
 - **ffmpeg**, only to convert or trim sounds. Without it, use Audacity.
 - **Blender** (free, from blender.org), only to give a character a skeleton. Claude tells you how to install it when you need it, and there's a way that needs no administrator rights.
 
 ## Privacy
 
-The kit's tool works on the files you give it, on the computer it runs on, and doesn't go online. Claude itself reads what you share in the conversation, so follow your school's policy, and leave out pupils' faces, voices and full names.
+The kit's tools work on the files you give them, on the computer they run on, and send nothing of yours anywhere. Preparing scripts, models, pictures and sounds never goes online. **Making a film does, to fetch StoryStage's own files:** its public models and drawings, from GitHub, and, for a video, its web app and voices, from app.storystage.org. As on any website, those see your internet address and which files were fetched. They never see your script or your film. Claude itself reads what you share in the conversation, so follow your school's policy, and leave out pupils' faces, voices and full names.
 
 **Which Claude account to use:**
 
@@ -54,6 +72,6 @@ The kit's tool works on the files you give it, on the computer it runs on, and d
 ## Good to know
 
 - Checking a licence is your decision in the end. The kit never guesses: if it can't tell, it says "Not sure", and StoryStage keeps that film in school.
-- It was built with the import rules of StoryStage in December 2026. If StoryStage changes, StoryStage's own answer counts.
+- It was built with the import rules, models and blocks of StoryStage in December 2026. If StoryStage changes, StoryStage's own answer counts.
 
 Apache-2.0, © 2026 Sensonido Limited. Other people's code in the tool: THIRD-PARTY-NOTICES.txt.

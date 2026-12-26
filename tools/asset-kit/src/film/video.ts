@@ -1,0 +1,383 @@
+/**
+ * An MP4 of a film, made by StoryStage's own **Export film** in a browser with nothing on the
+ * screen. The web app does the work so the sound is right: it speaks the lines, mixes them with
+ * the music and sound effects, and saves H.264 pictures with one AAC-LC track at 48 kHz, with its
+ * own AAC encoder where the browser has none. The film stays on this computer: only the web app and
+ * its voices and models are fetched.
+ */
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Readable, Writable } from 'node:stream';
+
+export const APP = 'https://app.storystage.org/';
+
+export interface SpokenCaption {
+  readonly at: number;
+  readonly words: string;
+  /** How loud its loudest moments are, 0 to 1, and how far they stand above its quietest. */
+  readonly loud: number;
+  readonly above: number;
+}
+export interface Video {
+  readonly mp4: Buffer;
+  /** The caption files, by their endings: `.vtt` and `.srt`. */
+  readonly captions: ReadonlyMap<string, Buffer>;
+  /** What StoryStage said once it was made, such as lines with no voice. */
+  readonly notes: readonly string[];
+  /** What its own check of the film against the storyboard said. */
+  readonly check: string;
+  readonly spoken: readonly SpokenCaption[];
+  /** The loudest moment in the whole film, 0 to 1. */
+  readonly peak: number;
+}
+
+/** Runs in the page. It stands in for the two boxes a person would choose a file or a folder in. */
+const STAND_INS = `(() => {
+  const saved = (window.__saved = new Map());
+  window.print = () => {};
+  window.showOpenFilePicker = async () => [
+    { kind: 'file', name: 'film.storystage', getFile: async () => new File([window.__film], 'film.storystage') },
+  ];
+  window.showDirectoryPicker = async () => ({
+    kind: 'directory',
+    name: 'film',
+    getFileHandle: async (name) => ({
+      createWritable: async () => {
+        const parts = [];
+        return {
+          write: async (part) => void parts.push(part instanceof Blob ? part : new Uint8Array(part.data ?? part).slice()),
+          close: async () => void saved.set(name.slice(name.lastIndexOf('.')).toLowerCase(), new Blob(parts)),
+        };
+      },
+    }),
+  });
+  const name = (e) => (e.getAttribute('aria-label') || e.innerText || '').replace(/\\s+/g, ' ').trim();
+  const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  window.__find = (role, words, within) => {
+    const root = within ? [...document.querySelectorAll('[role=dialog]')].filter(shown).pop() : document;
+    if (!root) return null;
+    const css = { button: 'button,[role=button]', menuitem: '[role=menuitem]', tab: '[role=tab]', radio: '[role=radio],label' }[role];
+    const want = new RegExp(words, 'i');
+    return [...root.querySelectorAll(css)].find((e) => shown(e) && want.test(name(e))) ?? null;
+  };
+  window.__dialog = () => [...document.querySelectorAll('[role=dialog]')].filter(shown).pop()?.innerText ?? '';
+})();`;
+
+/** Runs in the page: how loud each caption's words are, from the finished film's own sound. */
+const LISTEN = `(async () => {
+  const mp4 = window.__saved.get('.mp4');
+  const vtt = await (window.__saved.get('.vtt') ?? new Blob([])).text();
+  const sound = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await mp4.arrayBuffer());
+  const wave = sound.getChannelData(0);
+  const loud = (from) => {
+    let sum = 0;
+    const a = Math.floor(from * 48000), b = Math.min(wave.length, a + 4800);
+    for (let i = a; i < b; i++) sum += wave[i] * wave[i];
+    return b > a ? Math.sqrt(sum / (b - a)) : 0;
+  };
+  let peak = 0;
+  for (const v of wave) if (Math.abs(v) > peak) peak = Math.abs(v);
+  const time = (s) => s.split(':').reduce((t, n) => t * 60 + Number(n), 0);
+  const spoken = [];
+  for (const m of vtt.matchAll(/([\\d:.]+) --> ([\\d:.]+)[^\\n]*\\n([\\s\\S]*?)(?:\\n\\n|$)/g)) {
+    const from = time(m[1]), to = time(m[2]), all = [];
+    for (let t = from; t < to; t += 0.1) all.push(loud(t));
+    all.sort((a, b) => a - b);
+    const high = all[Math.floor(all.length * 0.9)] ?? 0, low = all[Math.floor(all.length * 0.1)] ?? 0;
+    spoken.push({ at: from, words: m[3].replace(/\\s+/g, ' ').trim(), loud: high, above: high / Math.max(low, 0.0001) });
+  }
+  return { peak, spoken };
+})()`;
+
+interface Answer {
+  readonly id?: number;
+  readonly method?: string;
+  readonly result?: Record<string, unknown>;
+  readonly error?: { readonly message: string };
+}
+
+/** A browser spoken to over its own two pipes, so no port is opened on this computer. */
+class Browser {
+  private readonly child;
+  private readonly profile = mkdtempSync(join(tmpdir(), 'storystage-browser-'));
+  private readonly waiting = new Map<
+    number,
+    { done: (r: Record<string, unknown>) => void; fail: (e: Error) => void }
+  >();
+  private n = 0;
+  private session: string | undefined;
+  private stopped: Error | null = null;
+
+  constructor(path: string) {
+    this.child = spawn(
+      path,
+      [
+        '--headless=new',
+        '--remote-debugging-pipe',
+        `--user-data-dir=${this.profile}`,
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        '--disable-sync',
+        '--disable-background-networking',
+        // A page nobody is looking at still has to draw at full speed.
+        '--disable-background-timer-throttling',
+        '--disable-backgrounding-occluded-windows',
+        '--disable-renderer-backgrounding',
+        '--mute-audio',
+        '--lang=en-GB',
+        '--window-size=1280,1100',
+        '--ignore-gpu-blocklist',
+        '--enable-unsafe-swiftshader',
+        ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []),
+        'about:blank',
+      ],
+      { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], windowsHide: true },
+    );
+    const end = (e: Error) => {
+      this.stopped = e;
+      for (const w of this.waiting.values()) w.fail(e);
+      this.waiting.clear();
+    };
+    this.child.on('error', end);
+    this.child.on('exit', () => end(new Error('The browser closed before the film was made.')));
+    (this.child.stdio[3] as Writable).on('error', end);
+    let had: Buffer[] = [];
+    (this.child.stdio[4] as Readable).on('data', (d: Buffer) => {
+      for (let from = 0; ;) {
+        const to = d.indexOf(0, from);
+        if (to < 0) {
+          had.push(d.subarray(from));
+          return;
+        }
+        had.push(d.subarray(from, to));
+        this.hear(JSON.parse(Buffer.concat(had).toString()) as Answer);
+        had = [];
+        from = to + 1;
+      }
+    });
+  }
+
+  private hear(a: Answer) {
+    const w = a.id === undefined ? undefined : this.waiting.get(a.id);
+    if (!w) return;
+    this.waiting.delete(a.id!);
+    if (a.error) w.fail(new Error(a.error.message));
+    else w.done(a.result ?? {});
+  }
+
+  private ask(method: string, params: object = {}): Promise<Record<string, unknown>> {
+    if (this.stopped) return Promise.reject(this.stopped);
+    const id = ++this.n;
+    return new Promise((done, fail) => {
+      this.waiting.set(id, { done, fail });
+      (this.child.stdio[3] as Writable).write(
+        `${JSON.stringify({ id, method, params, ...(this.session ? { sessionId: this.session } : {}) })}\0`,
+      );
+    });
+  }
+
+  async open(url: string) {
+    const { targetId } = await this.ask('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await this.ask('Target.attachToTarget', { targetId, flatten: true });
+    this.session = sessionId as string;
+    await this.ask('Page.enable');
+    await this.ask('Page.addScriptToEvaluateOnNewDocument', { source: STAND_INS });
+    const { errorText } = await this.ask('Page.navigate', { url });
+    if (errorText)
+      throw new Error(`StoryStage’s web app couldn’t be reached (${errorText as string}).`);
+  }
+
+  async run<T>(code: string): Promise<T> {
+    const r = await this.ask('Runtime.evaluate', {
+      expression: code,
+      awaitPromise: true,
+      returnByValue: true,
+      userGesture: true,
+    });
+    const wrong = r.exceptionDetails as
+      { text: string; exception?: { description?: string } } | undefined;
+    if (wrong) throw new Error(wrong.exception?.description ?? wrong.text);
+    return (r.result as { value: T }).value;
+  }
+
+  /** Waits for `code` to give something, and gives it back. */
+  async until<T>(code: string, seconds: number, what: string): Promise<NonNullable<T>> {
+    const end = Date.now() + seconds * 1000;
+    for (;;) {
+      const v = await this.run<T>(code).catch((e: Error) => {
+        // The page is still being opened.
+        if (/__find|__dialog|context/.test(e.message)) return null;
+        throw e;
+      });
+      if (v) return v;
+      if (Date.now() > end) throw new Error(`Waited ${seconds} seconds for ${what}.`);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
+  /** Presses a button, tab or menu item as a mouse does, once it's there. */
+  async press(role: string, words: string, o: { dialog?: boolean; seconds?: number } = {}) {
+    const where = `(() => {
+      const e = window.__find(${JSON.stringify(role)}, ${JSON.stringify(words)}, ${!!o.dialog});
+      if (!e || e.disabled || e.getAttribute('aria-disabled') === 'true') return null;
+      e.scrollIntoView({ block: 'center' });
+      const b = e.getBoundingClientRect();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    })()`;
+    await this.until(where, o.seconds ?? 60, `StoryStage’s “${words.replace(/[\^$]/g, '')}”`);
+    // Once more, now that it has stopped moving.
+    await new Promise((r) => setTimeout(r, 200));
+    const at = await this.until<{ x: number; y: number }>(where, 10, `“${words}”`);
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased'])
+      await this.ask('Input.dispatchMouseEvent', {
+        type,
+        ...at,
+        ...(type === 'mouseMoved' ? {} : { button: 'left', clickCount: 1 }),
+      });
+  }
+
+  /** What it looks like, for finding out why something couldn't be pressed. */
+  async photo(path: string) {
+    const { data } = await this.ask('Page.captureScreenshot');
+    writeFileSync(path, Buffer.from(data as string, 'base64'));
+  }
+
+  async close() {
+    if (this.child.exitCode === null && this.child.pid)
+      await new Promise<void>((gone) => {
+        const enough = setTimeout(gone, 5000);
+        this.child.once('exit', () => {
+          clearTimeout(enough);
+          gone();
+        });
+        this.child.kill();
+      });
+    try {
+      rmSync(this.profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch {
+      /* Windows clears its own temporary folder. */
+    }
+  }
+}
+
+const PIECE = 3 * 1024 * 1024;
+
+export async function makeVideo(o: {
+  readonly browser: string;
+  readonly film: Uint8Array;
+  readonly size: '720p' | '1080p';
+  readonly app?: string;
+  readonly say: (words: string) => void;
+}): Promise<Video> {
+  const b = new Browser(o.browser);
+  try {
+    await b.open(o.app ?? APP);
+    await b.until(`!!window.__find('button', '^Film: ')`, 120, 'StoryStage’s web app to open');
+    await b.run(`window.__film = new Uint8Array(0), true`);
+    for (let i = 0; i < o.film.length; i += PIECE) {
+      const piece = Buffer.from(o.film.subarray(i, i + PIECE)).toString('base64');
+      await b.run(`(() => {
+        const more = Uint8Array.from(atob(${JSON.stringify(piece)}), (c) => c.charCodeAt(0));
+        const all = new Uint8Array(window.__film.length + more.length);
+        all.set(window.__film); all.set(more, window.__film.length);
+        window.__film = all; return true;
+      })()`);
+    }
+    await b.press('button', '^Film: ');
+    await b.press('menuitem', '^Open a copy');
+    // The voices first: without them a film is saved with its spoken lines silent.
+    await b.press('tab', 'Production stage');
+    const voices = await b
+      .until(`!!window.__find('button', '^Download the voices$')`, 20, 'the voices')
+      .catch(() => false);
+    if (voices) {
+      o.say('Fetching StoryStage’s voices, about 120 MB…');
+      await b.press('button', '^Download the voices$');
+      await b.until(
+        `!/Downloading the voices/.test(document.body.innerText) && !window.__find('button', '^Download the voices$')`,
+        900,
+        'the voices to download',
+      );
+    }
+    await b.press('tab', 'Screening room');
+    await b.press('button', '^Export film$');
+    const check = await b.until<string>(
+      `/(Every frame matches its storyboard|The automatic check found|The check couldn’t finish)/.test(window.__dialog()) && window.__dialog().split(/\\n\\s*Title card/)[0]`,
+      300,
+      'StoryStage’s check of the film',
+    );
+    const refused = await b.run<string | null>(
+      `/can't be exported|can’t be exported/.test(window.__dialog()) ? window.__dialog() : null`,
+    );
+    if (refused) throw new Error(`StoryStage won’t export this film:\n${refused}`);
+    if (o.size === '1080p') {
+      await b.press('radio', '^1080p$', { dialog: true });
+    }
+    await b.press('button', '^Export film$', { dialog: true });
+    const ended = `(() => {
+      const wrong = [...document.querySelectorAll('[role=dialog] [role=alert]')].map((e) => e.innerText).join(' ').trim();
+      if (wrong) return 'STOPPED ' + wrong;
+      if (window.__find('button', '^Choose a folder', true)) return 'made';
+      return null;
+    })()`;
+    let had = 0;
+    const start = Date.now();
+    for (let end: string | null = null; !end;) {
+      end = await b.run<string | null>(ended);
+      if (end?.startsWith('STOPPED ')) throw new Error(end.slice(8));
+      if (end) break;
+      const done = await b.run<number>(
+        `Number(document.querySelector('[role=dialog] [role=progressbar]')?.getAttribute('aria-valuenow') ?? 0)`,
+      );
+      if (done >= had + 20) o.say(`${(had = Math.floor(done / 20) * 20)}% made…`);
+      if (Date.now() - start > 3_600_000) throw new Error('The film took more than an hour.');
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    await b.press('button', '^Choose a folder', { dialog: true });
+    await b.until(`window.__saved.has('.mp4') && window.__saved.has('.srt')`, 120, 'the film');
+    const notes = await b.run<string[]>(
+      `[...document.querySelectorAll('[role=dialog] [role=note]')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim()).filter((w) => w && !/The automatic check found|is saved/.test(w))`,
+    );
+    const files = new Map<string, Buffer>();
+    for (const name of await b.run<string[]>(`[...window.__saved.keys()]`)) {
+      const length = await b.run<number>(`window.__saved.get(${JSON.stringify(name)}).size`);
+      const parts: Buffer[] = [];
+      for (let i = 0; i < length; i += PIECE)
+        parts.push(
+          Buffer.from(
+            await b.run<string>(`new Promise((done, fail) => {
+              const r = new FileReader();
+              r.onload = () => done(r.result.slice(r.result.indexOf(',') + 1));
+              r.onerror = () => fail(r.error);
+              r.readAsDataURL(window.__saved.get(${JSON.stringify(name)}).slice(${i}, ${i + PIECE}));
+            })`),
+            'base64',
+          ),
+        );
+      files.set(name, Buffer.concat(parts));
+    }
+    const heard = await b
+      .run<{ peak: number; spoken: SpokenCaption[] }>(LISTEN)
+      .catch(() => ({ peak: 0, spoken: [] }));
+    const mp4 = files.get('.mp4')!;
+    files.delete('.mp4');
+    return {
+      mp4,
+      captions: files,
+      notes,
+      check: check
+        .replace(/^\s*Export film\s*/i, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      ...heard,
+    };
+  } catch (e) {
+    if (process.env.DEBUG) await b.photo(process.env.DEBUG).catch(() => undefined);
+    throw e;
+  } finally {
+    await b.close();
+  }
+}

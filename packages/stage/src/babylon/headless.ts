@@ -1,6 +1,7 @@
 /** A Babylon.js engine with no graphics, for unit tests. Real pixels are tested in `e2e/`. */
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import type { InternalTexture } from '@babylonjs/core/Materials/Textures/internalTexture.js';
+import { Logger } from '@babylonjs/core/Misc/logger.js';
 
 /** Blank pixels, the right size, wherever the stage reads some back. */
 class HeadlessEngine extends NullEngine {
@@ -21,3 +22,11 @@ export const headlessEngine = () =>
     deterministicLockstep: false,
     lockstepMaxSteps: 1,
   });
+
+/** Stops Babylon.js writing its version and its warnings, for a tool whose output people read. */
+export const quietEngine = () => {
+  Logger.LogLevels = Logger.NoneLogLevel;
+};
+
+/** Which expressions a model's face can show, read from its file, for a list of Backstage's cast. */
+export { facesOf } from './faces.ts';

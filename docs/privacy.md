@@ -103,12 +103,12 @@ Emails to us pass through **Bluehost**, which hosts our domain, and are kept in 
 
 ### The asset kit (for teachers, optional)
 
-The **asset kit** is a free add-on (a plugin) for Claude that helps teachers and trainers get scripts, drawings, models and sounds ready to import. It is separate from the StoryStage apps, learners don't use it, and StoryStage works without it.
+The **asset kit** is a free add-on (a plugin) for Claude that helps teachers and trainers get scripts, drawings, models and sounds ready to import, and make films and interactive stories from scripts. It is separate from the StoryStage apps, learners don't use it, and StoryStage works without it.
 
-- **What is sent, and to whom.** The adult uses the kit in a Claude account. Claude reads what they share in the conversation, which can include scripts and photos of children's drawings, so it goes to **Anthropic**. If they ask it to find models or sounds, Claude searches the web. The kit's own tool works on the files on the computer it runs on, and doesn't go online.
+- **What is sent, and to whom.** The adult uses the kit in a Claude account. Claude reads what they share in the conversation, which can include scripts and photos of children's drawings, so it goes to **Anthropic**. If they ask it to find models or sounds, Claude searches the web. The kit's own tools work on the files on the computer they run on, and send none of them anywhere. Only to make a film do they go online: they fetch StoryStage's public models from GitHub and, for a video, StoryStage's web app and voices from `app.storystage.org`.
 - **What Anthropic does with it** depends on the account. On a school's or company's own Claude plan (such as Team or Enterprise), Anthropic doesn't use it to train its models by default. On a personal account, it can if **Model Improvement** is on in Claude's privacy settings. [How long Anthropic keeps chats](https://privacy.claude.com/en/articles/10023548-how-long-do-you-store-my-data).
 - **What we ask teachers to do:** follow the school's policy, and leave out pupils' names, faces and voices. Use the school's own Claude plan, and a personal account only if the school doesn't have one, with Model Improvement turned off first.
-- **What we see:** nothing. The kit is downloaded from GitHub, which sees the device's IP address.
+- **What we see:** nothing. The kit is downloaded from GitHub, which sees the device's IP address. When the kit makes a film, GitHub also sees which models were fetched, and our website's host sees the IP address if a video is made.
 
 This is different from the Prompter, which never sends pictures.
 

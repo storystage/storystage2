@@ -1,0 +1,229 @@
+{
+  "title": "The Sleeping Cave",
+  "kind": "interactive",
+  "arc": "free",
+  "logline": "A rabbit wizard finds a sleeping dragon, and you decide what he does next.",
+  "synopsis": "Chester tiptoes into a cave of crystals and finds a small dragon asleep beside a chest. Wake it gently, and he makes a friend. Peek in the chest, and he has to run.",
+  "script": "The Sleeping Cave.fountain",
+  "cast": [
+    {
+      "name": "Chester",
+      "model": "osa/chester",
+      "voice": { "preset": "small-animal", "speed": 0.95 },
+      "others": ["osa/mr-squirrel"],
+      "why": "A small wizard with a face that moves."
+    },
+    { "name": "Dragon", "model": "alice/Quadruped/dragon-baby-default-green" }
+  ],
+  "scenes": [
+    {
+      "name": "cave",
+      "ground": "rockyBrown",
+      "sky": "night",
+      "fog": 0.12,
+      "set": {
+        "entrance": { "model": "sketchfab/cave-entrance", "at": [0, 6] },
+        "chest": {
+          "model": "alice/treasure-chest-default",
+          "at": [2.4, 1.6],
+          "turn": -25,
+          "height": 0.7
+        },
+        "blue crystals": { "model": "polypizza/blue-crystals", "at": [-2.6, 2.6], "height": 1.4 },
+        "purple crystals": {
+          "model": "polypizza/purple-crystals",
+          "at": [3.8, 3.2],
+          "height": 1.7
+        },
+        "stone 1": { "model": "sketchfab/stalagmite-tall", "at": [-4.2, 3.6] },
+        "stone 2": { "model": "sketchfab/stalagmite-wide", "at": [5, 2] }
+      },
+      "frames": [
+        {
+          "name": "1.1",
+          "shot": "wide",
+          "on": ["Chester"],
+          "seconds": 6,
+          "lines": [1],
+          "places": {
+            "Chester": { "at": [-1.1, 1.4], "turn": 40 },
+            "Dragon": { "at": [1.0, 1.8], "turn": -50 }
+          },
+          "camera": { "width": 8, "aim": [0.3, 2, 1.1], "above": 6 },
+          "caption": "Chester creeps in. A dragon is asleep by a chest.",
+          "action": "Chester sneaks in from the left. The crystals pulse with light.",
+          "cameraMove": "Drifts in through the mist.",
+          "effects": "Sparkles, glowing crystals, mist",
+          "sound": "Quiet cave music"
+        },
+        {
+          "name": "1.2",
+          "shot": "medium",
+          "on": ["Chester", "Dragon"],
+          "seconds": 6,
+          "lines": [2],
+          "places": { "Chester": { "at": [-0.7, 1.2], "turn": 20 } },
+          "camera": { "width": 5.6, "aim": [0.8, 1.7, 0.75], "above": 5 },
+          "caption": "\"What would you do?\" The film waits for the viewer.",
+          "action": "Chester looks at the dragon, then at us, and shrugs.",
+          "cameraMove": "A slow push in, then holds on both choices.",
+          "effects": "Light on the dragon and the chest",
+          "sound": "Music"
+        }
+      ],
+      "viewer": [
+        {
+          "name": "wake",
+          "does": "Clicks the dragon to wake it gently",
+          "event": { "click": ["Dragon"] },
+          "kind": "choice",
+          "goes": "friends",
+          "from": "script"
+        },
+        {
+          "name": "peek",
+          "does": "Clicks the chest to sneak a look inside",
+          "event": { "click": ["chest"] },
+          "kind": "choice",
+          "goes": "sneeze",
+          "from": "script"
+        },
+        {
+          "name": "chime",
+          "does": "Clicks the crystals to make them ring",
+          "event": { "click": ["blue crystals", "purple crystals"] },
+          "kind": "extra",
+          "from": "suggested"
+        }
+      ]
+    },
+    {
+      "name": "friends",
+      "ground": "rockyBrown",
+      "sky": "night",
+      "fog": 0.05,
+      "set": {
+        "entrance": { "model": "sketchfab/cave-entrance", "at": [0, 6] },
+        "chest": {
+          "model": "alice/treasure-chest-default",
+          "at": [2.4, 1.6],
+          "turn": -25,
+          "height": 0.7
+        },
+        "blue crystals": { "model": "polypizza/blue-crystals", "at": [-2.6, 2.6], "height": 1.4 },
+        "purple crystals": { "model": "polypizza/purple-crystals", "at": [3.8, 3.2], "height": 1.7 }
+      },
+      "frames": [
+        {
+          "name": "2.1",
+          "shot": "medium",
+          "on": ["Dragon"],
+          "seconds": 5,
+          "lines": [1, 2],
+          "places": {
+            "Chester": { "at": [-0.6, 1.3], "turn": "Dragon" },
+            "Dragon": { "at": [0.9, 1.6], "turn": -35 }
+          },
+          "camera": { "width": 3.6, "aim": [0.3, 1.5, 0.65] },
+          "caption": "The dragon opens one eye. It's lonely!",
+          "action": "The dragon lifts its head and wags its tail.",
+          "cameraMove": "Pushes in.",
+          "effects": "Warm light grows",
+          "sound": "Soft music"
+        },
+        {
+          "name": "2.2",
+          "shot": "wide",
+          "on": ["Chester", "Dragon"],
+          "seconds": 6,
+          "lines": [3],
+          "places": {
+            "Chester": { "at": [-0.6, 1.3], "turn": 10 },
+            "Dragon": { "at": [0.9, 1.4], "turn": -10 }
+          },
+          "camera": { "width": 6.5, "aim": [0.2, 1.4, 0.9], "above": 6 },
+          "caption": "They dance. They are friends.",
+          "action": "Chester jumps. The dragon spins round.",
+          "cameraMove": "Circles round them.",
+          "effects": "Sparkles everywhere, warm colours",
+          "sound": "Bright chimes"
+        }
+      ],
+      "viewer": [
+        {
+          "name": "again",
+          "does": "Clicks anywhere on the pair to play again",
+          "event": { "click": ["Chester", "Dragon"] },
+          "kind": "choice",
+          "goes": "cave",
+          "from": "suggested"
+        }
+      ],
+      "next": "end"
+    },
+    {
+      "name": "sneeze",
+      "ground": "rockyBrown",
+      "sky": "night",
+      "fog": 0.12,
+      "set": {
+        "entrance": { "model": "sketchfab/cave-entrance", "at": [0, 6] },
+        "chest": {
+          "model": "alice/treasure-chest-treasure-chest-open",
+          "at": [2.2, 1.4],
+          "turn": -25,
+          "height": 0.9
+        },
+        "blue crystals": { "model": "polypizza/blue-crystals", "at": [-2.6, 2.6], "height": 1.4 },
+        "purple crystals": { "model": "polypizza/purple-crystals", "at": [3.8, 3.2], "height": 1.7 }
+      },
+      "frames": [
+        {
+          "name": "3.1",
+          "shot": "closeUp",
+          "on": ["Chester"],
+          "seconds": 6,
+          "lines": [1, 2],
+          "places": {
+            "Chester": { "at": [1.1, 1.0], "turn": 35 },
+            "Dragon": { "at": [-0.4, 2.6], "turn": 20 }
+          },
+          "camera": { "round": 10 },
+          "caption": "Golden light! And one enormous sneeze.",
+          "action": "Chester peers in, then sneezes.",
+          "cameraMove": "Pushes in, then shakes with the sneeze.",
+          "effects": "Golden light, sparkles, a shake",
+          "sound": "Coins, a thump"
+        },
+        {
+          "name": "3.2",
+          "shot": "wide",
+          "on": ["Chester", "Dragon"],
+          "seconds": 4,
+          "lines": [3],
+          "places": {
+            "Chester": { "at": [-2.2, 0.8], "turn": -80 },
+            "Dragon": { "at": [0.2, 1.2], "turn": -70 }
+          },
+          "camera": { "width": 7, "aim": [-0.6, 1.2, 0.9], "above": 5 },
+          "caption": "The dragon wakes, and Chester runs!",
+          "action": "Chester runs left. The dragon bounds after him.",
+          "cameraMove": "Slides after them.",
+          "effects": "Dust, cool colours",
+          "sound": "Running feet"
+        }
+      ],
+      "viewer": [
+        {
+          "name": "retry",
+          "does": "Clicks the chest to try again",
+          "event": { "click": ["chest"] },
+          "kind": "choice",
+          "goes": "cave",
+          "from": "suggested"
+        }
+      ],
+      "next": "end"
+    }
+  ]
+}

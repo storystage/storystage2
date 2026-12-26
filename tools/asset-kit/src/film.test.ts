@@ -1,0 +1,324 @@
+/** The film tool's own steps, on the two examples the plugin ships. */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, test } from 'vitest';
+import { codeOf, readReview } from './film/approval.ts';
+import type { CatalogueItem } from './film/catalogue.ts';
+import { AI_NOTE, codeFilm, type FilmScript } from './film/code.ts';
+import { outsideRoom, rotationOf } from './film/layout.ts';
+import { mp4Problems, readMp4 } from './film/mp4.ts';
+import { objectName, planFilm, readScript, type FilmPlan } from './film/plan.ts';
+import { makeFilm } from './film/film.ts';
+
+const example = (path: string) =>
+  readFileSync(fileURLToPath(new URL(`../plugin/examples/${path}`, import.meta.url)), 'utf8');
+/** The examples' code is plain JavaScript, as Claude writes it. */
+const codeIn = async (path: string) =>
+  (
+    (await import(new URL(`../plugin/examples/${path}`, import.meta.url).href)) as {
+      default: FilmScript;
+    }
+  ).default;
+const LINEAR = {
+  plan: () => JSON.parse(example('linear/film.json')) as FilmPlan,
+  words: example('linear/The Light on the Cliff.fountain'),
+  code: await codeIn('linear/film.mjs'),
+};
+const PLAY = {
+  plan: () => JSON.parse(example('interactive/film.json')) as FilmPlan,
+  words: example('interactive/The Sleeping Cave.fountain'),
+  code: await codeIn('interactive/film.mjs'),
+};
+
+const ARMS = ['neck', 'head', 'chest', 'spine', 'leftHand', 'rightHand', 'leftFoot', 'rightFoot'];
+/** Backstage, as far as the examples need it. */
+const find = (model: string): CatalogueItem | string => {
+  const kind = /^osa\/|makehuman/.test(model)
+    ? 'Biped'
+    : (/^alice\/(Flyer|Quadruped)\//.exec(model)?.[1] ??
+      (/boat/.test(model) ? 'Transport' : /(lamp|fire|spot)light$/.test(model) ? 'Light' : null));
+  if (/nothing/.test(model)) return `There's no "${model}" in Backstage.`;
+  return {
+    id: model,
+    name: model.split('/').at(-1)!,
+    section: kind === 'Biped' ? 'cast' : 'props',
+    class: kind ?? 'Prop',
+    size: { width: 0.5, height: 1.5, depth: 0.5 },
+    poses: [],
+    about: '',
+    themes: [],
+    credit: '',
+    file: `${model}.glb`,
+    joints: kind === 'Biped' ? ARMS : kind ? ['neck', 'head', 'tail'] : null,
+    ...(kind === 'Biped' ? { faces: ['happy', 'sad', 'angry', 'surprised'] } : {}),
+  } as unknown as CatalogueItem;
+};
+const sounds = new Map(
+  [...JSON.stringify([linearText(), playText()]).matchAll(/[\w-]+\/(Effect|Music)\/[\w-]+/g)].map(
+    ([id]) => [id, /rain|sea$|\/fire$|Music/.test(id) ? 60 : 1] as const,
+  ),
+);
+function linearText() {
+  return example('linear/film.mjs');
+}
+function playText() {
+  return example('interactive/film.mjs');
+}
+
+const planned = (e: { plan: () => FilmPlan; words: string }, change?: (p: FilmPlan) => void) => {
+  const plan = e.plan();
+  change?.(plan);
+  return planFilm(plan, readScript(e.words).script!, find);
+};
+/** A plan's fields, for a test to change. */
+type Open<T> = T extends readonly (infer U)[]
+  ? Open<U>[]
+  : T extends object
+    ? { -readonly [K in keyof T]: Open<T[K]> }
+    : T;
+const open = (p: FilmPlan) => p as unknown as Open<FilmPlan>;
+
+describe('the storyboard', () => {
+  test('both examples are planned with nothing wrong', () => {
+    for (const e of [LINEAR, PLAY]) expect(planned(e).problems).toEqual([]);
+  });
+  test("the viewer's notes are read, and taken out of the script", () => {
+    const { script, notes } = readScript(PLAY.words);
+    expect(notes.map((n) => [n.scene, n.words])).toEqual([
+      [0, 'clicks the dragon to wake it gently'],
+      [0, 'clicks the chest to sneak a look inside'],
+    ]);
+    expect(JSON.stringify(script)).not.toMatch(/Viewer/);
+  });
+  test('a line of speech on no frame, and a model that is not there, are named', () => {
+    const { problems } = planned(LINEAR, (p) => {
+      open(p).cast[3]!.model = 'nothing/here';
+      open(p).scenes[0]!.frames[2]!.lines = [4];
+    });
+    expect(problems.join('\n')).toMatch(/There's no "nothing\/here"/);
+    expect(problems.join('\n')).toMatch(/line 5 \(JUNO: "Then we'll make a light/);
+  });
+  test('a narrator is heard, with no model and no place', () => {
+    const narrated = (p: FilmPlan) => {
+      open(p).cast[1] = { name: 'Nan', unseen: true, voice: { preset: 'woman' } };
+      for (const s of open(p).scenes)
+        for (const f of s.frames) {
+          delete f.places?.Nan;
+          f.on = f.on.filter((o) => o !== 'Nan');
+          if (!f.on.length) f.on = ['Juno'];
+          if (f.name === '3.1') delete f.places!.Juno;
+        }
+    };
+    const { problems, film } = planned(LINEAR, narrated);
+    expect(problems.filter((p) => /nan/i.test(p))).toEqual([]);
+    expect(film?.scenes.map((s) => s.unseen)).toEqual([['nan'], [], ['nan']]);
+  });
+  test('a camera outside the room is caught, on the drawing and at the start of its move', () => {
+    const indoors = (p: FilmPlan) => {
+      open(p).scenes[0]!.ground = 'room';
+    };
+    const { film } = planned(LINEAR, indoors);
+    const scene = film!.scenes[0]!;
+    const at = (z: number) => ({
+      position: { x: 0, y: 1.5, z },
+      rotation: { x: 0, y: 0, z: 0, w: 1 },
+      scale: { x: 1, y: 1, z: 1 },
+    });
+    expect(outsideRoom(scene, at(-4))).toBe(false);
+    expect(outsideRoom(scene, at(-6))).toBe(true);
+    const outdoors = planned(LINEAR).film!.scenes[0]!;
+    expect(outsideRoom(outdoors, at(-6))).toBe(false);
+  });
+  test('a lean tips somebody the way they face, and what they wear goes with them', () => {
+    const leaning = rotationOf(90, 30);
+    // Up, turned by it: over to the picture's right, which is the stage's -x.
+    const { x, y, z, w } = leaning;
+    const up = { x: 2 * (x * y - z * w), y: 1 - 2 * (x * x + z * z) };
+    expect(up.x).toBeCloseTo(-0.5);
+    expect(up.y).toBeCloseTo(Math.cos(Math.PI / 6));
+  });
+  test('turning to somebody is worked out from where they both are', () => {
+    const { film } = planned(LINEAR);
+    const nan = film!.scenes[0]!.frames[4]!.places.get('nan')!;
+    // From [2.5, 2] to the logs at [3.2, 1]: a little to the picture's right.
+    expect(nan.turn).toBe(35);
+  });
+  test('names in the film', () => {
+    expect(objectName('OLD TOM')).toBe('oldTom');
+    expect(objectName('blueCrystals')).toBe('blueCrystals');
+    expect(objectName('log 1')).toBe('log1');
+  });
+  test('a scene nobody can reach, an ending that runs on, and one click for two things', () => {
+    const { problems } = planned(PLAY, (p) => {
+      const cave = open(p).scenes[0]!.viewer!;
+      cave[1]!.goes = 'friends';
+      cave[1]!.event = { click: ['Dragon'] };
+      delete open(p).scenes[1]!.viewer;
+    });
+    const all = problems.join('\n');
+    expect(all).toMatch(/Scene sneeze: no path leads to it/);
+    expect(all).toMatch(/clicking dragon is wake's already/);
+    expect(all).toMatch(/is an ending with scenes after it/);
+  });
+});
+
+describe('the approval', () => {
+  const plan = LINEAR.plan();
+  const code = codeOf(plan, LINEAR.words);
+  const review = (decision: string) =>
+    `My review of the storyboard: The Light on the Cliff\nCode: ${code}\nDECISION: ${decision}\nCOMMENT on 1.2: Closer, please\n`;
+  test('is read from the page, with its comments', () => {
+    expect(readReview(review('APPROVED'))).toEqual({
+      stage: 'storyboard',
+      code,
+      approved: true,
+      comments: [{ on: '1.2', words: 'Closer, please' }],
+    });
+    expect(readReview(review('NOT APPROVED yet'))?.approved).toBe(false);
+    expect(readReview('Looks great, approved!')).toBeNull();
+  });
+  test('holds when somebody stands elsewhere, and not when the story changes', () => {
+    const other = (change: (p: Open<FilmPlan>) => void, words = LINEAR.words) => {
+      const p = LINEAR.plan();
+      change(open(p));
+      return codeOf(p, words);
+    };
+    expect(other((p) => (p.scenes[0]!.frames[0]!.seconds = 9))).toBe(code);
+    expect(other((p) => (p.scenes[0]!.frames[0]!.caption = 'Another'))).not.toBe(code);
+    expect(other((p) => (p.cast[0]!.model = 'osa/other'))).not.toBe(code);
+    expect(other(() => undefined, `${LINEAR.words}\nMore.`)).not.toBe(code);
+  });
+});
+
+describe('the production', () => {
+  const coded = (e: typeof LINEAR, code = e.code) => codeFilm(planned(e).film!, code, find, sounds);
+  const scene = (name: string, more: object): FilmScript => ({
+    ...PLAY.code,
+    scenes: { ...PLAY.code.scenes, [name]: { ...PLAY.code.scenes[name]!, ...more } },
+  });
+  test('both examples are coded, and every frame moves', () => {
+    for (const e of [LINEAR, PLAY]) {
+      const { problems, rich } = coded(e);
+      expect(problems).toEqual([]);
+      for (const [name, r] of rich) expect(r.camera, name).not.toEqual([]);
+    }
+  });
+  test('every scene and every answer to the viewer says it was made with AI', () => {
+    const { production } = makeFilm(planned(PLAY).film!, coded(PLAY));
+    // Three scenes, and the five things the viewer can do in them.
+    expect(JSON.stringify(production).split(AI_NOTE).length - 1).toBe(8);
+  });
+  test.each([
+    ['a face that cannot move', (s: never) => at(s).face('Dragon', 'happy'), /showExpression|face/],
+    [
+      'an unknown name',
+      (s: never) => at(s).effect('Ghost', 'smoke'),
+      /Frame 1\.1: there's no Ghost/,
+    ],
+    ['an unknown sound', (s: never) => at(s).sound('none/Effect/none'), /no sound "none/],
+    ['a brightness over 1', (s: never) => at(s).light('lantern', { brightness: 5 }), /brightness/],
+  ])('%s is refused, with its frame', (_, write, words) => {
+    const frames = { ...PLAY.code.scenes.cave!.frames, '1.1': (s: never) => [write(s)] };
+    expect(coded(PLAY, scene('cave', { frames })).problems.join('\n')).toMatch(words);
+  });
+  test('a long sound under a scene that waits is refused', () => {
+    const { problems } = coded(PLAY, scene('cave', { ambience: ['freesound/Effect/heavy-rain'] }));
+    expect(problems.join('\n')).toMatch(/waits for the viewer, and .* lasts 60 seconds/);
+  });
+});
+const at = (s: never) =>
+  s as unknown as Record<'face' | 'effect' | 'sound' | 'light', (...a: unknown[]) => never>;
+
+describe("a video's sound", () => {
+  const box = (type: string, ...parts: Buffer[]) => {
+    const body = Buffer.concat(parts);
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(body.length + 8);
+    head.write(type, 4, 'latin1');
+    return Buffer.concat([head, body]);
+  };
+  const bytes = (n: number, write: (b: Buffer) => void = () => undefined) => {
+    const b = Buffer.alloc(n);
+    write(b);
+    return b;
+  };
+  const track = (kind: 'vide' | 'soun', seconds: number, entry: Buffer) =>
+    box(
+      'trak',
+      box(
+        'mdia',
+        box(
+          'mdhd',
+          bytes(24, (b) => {
+            b.writeUInt32BE(1000, 12);
+            b.writeUInt32BE(seconds * 1000, 16);
+          }),
+        ),
+        box(
+          'hdlr',
+          bytes(24, (b) => b.write(kind, 8, 'latin1')),
+        ),
+        box('minf', box('stbl', box('stsd', bytes(8), entry))),
+      ),
+    );
+  const picture = (seconds = 10) =>
+    track(
+      'vide',
+      seconds,
+      box(
+        'avc1',
+        bytes(78, (b) => {
+          b.writeUInt16BE(1280, 24);
+          b.writeUInt16BE(720, 26);
+        }),
+      ),
+    );
+  /** `config` is `AudioSpecificConfig`: 0x1188 is AAC-LC, 48 kHz, one channel. */
+  const sound = (format = 'mp4a', config = [0x11, 0x88], rate = 48_000, seconds = 10) =>
+    track(
+      'soun',
+      seconds,
+      box(
+        format,
+        bytes(28, (b) => {
+          b.writeUInt16BE(1, 16);
+          b.writeUInt32BE(rate * 65536, 24);
+        }),
+        ...(format === 'mp4a'
+          ? [
+              box(
+                'esds',
+                Buffer.from([0, 0, 0, 0, 3, 22, 0, 1, 0, 4, 17, 0x40, 0x15]),
+                bytes(11),
+                Buffer.from([5, 2, ...config, 6, 1, 2]),
+              ),
+            ]
+          : []),
+      ),
+    );
+  const film = (...tracks: Buffer[]) =>
+    readMp4(Buffer.concat([box('ftyp'), box('moov', ...tracks), box('mdat')]));
+
+  test("StoryStage's own kind is right", () => {
+    const f = film(picture(), sound());
+    expect(f?.tracks).toEqual([
+      { kind: 'picture', format: 'avc1', seconds: 10, width: 1280, height: 720 },
+      { kind: 'sound', format: 'mp4a', seconds: 10, channels: 1, rate: 48_000, aac: 2 },
+    ]);
+    expect(mp4Problems(f)).toEqual([]);
+  });
+  test.each([
+    ['no sound', [picture()], /no soundtrack/],
+    ['Opus', [picture(), sound('Opus')], /Opus, not AAC-LC/],
+    ['another AAC', [picture(), sound('mp4a', [0x2b, 0x8a])], /not AAC-LC/],
+    ['a low rate', [picture(), sound('mp4a', [0x13, 0x08], 24_000)], /24000 Hz/],
+    ['two sound tracks', [picture(), sound(), sound()], /2 sound tracks/],
+    ['sound cut short', [picture(), sound('mp4a', [0x11, 0x88], 48_000, 6)], /lasts 10\.0/],
+  ])('%s is said', (_, tracks, words) => {
+    expect(mp4Problems(film(...tracks)).join('\n')).toMatch(words);
+  });
+  test('a file that is not a film', () => {
+    expect(readMp4(Buffer.from('not a film at all'))).toBeNull();
+    expect(mp4Problems(null)).toHaveLength(1);
+  });
+});
