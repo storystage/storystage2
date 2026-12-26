@@ -7,7 +7,8 @@
 //   node update-manifest.mjs carry <new manifest.json> <the channel's manifest now.json>
 //
 // What people read comes from the environment, never the command line: NOTES (what's new) for
-// `build`, and REASON (why it was withdrawn) for `rollback`.
+// `build`, and REASON (why it was withdrawn) for `rollback`. `build` also needs
+// STORYSTAGE_UPDATER_PUBKEY, the public key in the app.
 
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,6 +38,15 @@ export function signedVersion(signature) {
   return field?.slice('version:'.length);
 }
 
+/**
+ * The number of the key a signature was made with, or a public key's own. Both are Minisign's: two
+ * letters, then the number, in the second line.
+ */
+export const keyNumber = (text) =>
+  Buffer.from(Buffer.from(text, 'base64').toString('utf8').split('\n')[1] ?? '', 'base64')
+    .subarray(2, 10)
+    .toString('hex');
+
 /** The app cuts longer text (4.5), so it would end in the middle of a sentence. */
 const TEXT_LIMIT = 600;
 
@@ -50,7 +60,9 @@ function plain(text, what) {
 }
 
 /** A release's manifest from its bundles' names, and their signatures and sizes by name. */
-export function buildManifest(version, names, signatures, sizes, notes, date) {
+export function buildManifest(version, names, signatures, sizes, notes, date, publicKey) {
+  const ours = keyNumber(publicKey ?? '');
+  if (ours.length !== 16) throw new Error('Give the public key in the app');
   const platforms = {};
   for (const { suffix, platforms: keys } of BUNDLES) {
     const name = names.find((n) => n.endsWith(suffix));
@@ -62,6 +74,8 @@ export function buildManifest(version, names, signatures, sizes, notes, date) {
     // The app refuses an update signed for another version (4.5), so it would reach nobody.
     const signed = signedVersion(signature);
     if (signed !== version) throw new Error(`${name} is signed for ${signed}, not ${version}`);
+    // Tauri only warns of this, and every app would refuse the update.
+    if (keyNumber(signature) !== ours) throw new Error(`${name} is signed with another key`);
     const bytes = sizes[name];
     if (!(bytes > 0)) throw new Error(`No size for ${name}`);
     const url = `${RELEASES}/v${version}/${encodeURIComponent(name)}`;
@@ -126,7 +140,8 @@ function main([command, ...args]) {
       names.map((name) => [name, statSync(join(folder, name)).size]),
     );
     const date = new Date().toISOString();
-    write(out, buildManifest(version, names, signatures, sizes, process.env.NOTES, date));
+    const { NOTES, STORYSTAGE_UPDATER_PUBKEY: key } = process.env;
+    write(out, buildManifest(version, names, signatures, sizes, NOTES, date, key));
   } else if (command === 'rollout') {
     const [path, percent] = args;
     write(path, withRollout(read(path), Number(percent)));

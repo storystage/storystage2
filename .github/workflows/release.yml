@@ -104,8 +104,10 @@ jobs:
           test -n "$STORYSTAGE_UPDATER_PUBKEY"
           signing=()
           if [ -n "$SIGNING_CONFIG" ]; then signing=(--config "$SIGNING_CONFIG"); fi
+          # Tauri signs the update only if it has the public key too, and after building everything.
+          key='{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"'"$STORYSTAGE_UPDATER_PUBKEY"'"}}}'
           pnpm --filter @storystage/desktop tauri build ${{ matrix.args }} \
-            --config '{"bundle":{"createUpdaterArtifacts":true}}' "${signing[@]}" -- --locked
+            --config "$key" "${signing[@]}" -- --locked
       - name: Every file in the installers is signed by Sensonido Limited, with a timestamp (0085)
         if: matrix.name == 'windows' && !inputs.unsigned
         shell: pwsh
@@ -143,6 +145,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       ROLLOUT: ${{ inputs.rollout }}
       NOTES: ${{ inputs.notes }}
+      STORYSTAGE_UPDATER_PUBKEY: ${{ vars.STORYSTAGE_UPDATER_PUBKEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
