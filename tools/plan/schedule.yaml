@@ -20,7 +20,7 @@ week0: 2026-10-19
 
 # The date the actual dates below were last brought up to date. The forecast in workplan 5a
 # starts from it (WP1.12).
-as_of: 2026-12-25
+as_of: 2026-12-26
 
 # Lanes for strands that start only after the release candidate; their slack is measured to the
 # end of the whole plan rather than the end of the pilot.
@@ -54,6 +54,8 @@ bases:
   Scene lengths: S1's estimate (24 Dec 2026) for decision 0097, from S2's fault report and S5's reading of the screens; the film kind touches the format, both editors, the import, the Prompter and the lessons. S5 confirmed the film kind's 1.5 weeks on 25 Dec, as no Learn lesson needs to change.
   4K and stories to play: S1's estimate (25 Dec 2026) for decision 0103, one more size in an export that works, two cards and a label in New film, and one more short starter like the six; not yet checked with S2, S4 or S5.
   long 4K films: S2's estimate (25 Dec 2026) for 11.11, one to two days, mostly S8's security review, a build of the Windows app and a full-length export of one to two hours.
+  chosen updates: S1's first guess (26 Dec 2026) for 15.10, two to three days across the app, Settings and the words, with a real signed update to test; not yet checked with S8 or S5.
+  first update: S1's first guess (25 Dec 2026) for 7.20, 7.21 and 9.6, from S6's two issues and S5's notes, days each for S2, S4, S5, S6 and S7, partly side by side; not yet checked with them.
   dragging in play: S1's first guess (25 Dec 2026) for 7.19, half a week of design and a week across the stage, both editors, playing, the import and the Prompter; not yet checked with S3, S5 or S6.
   games and rides: The owner's answers of 25 Dec 2026 (decisions 0098 to 0101), with the leads' own estimates of that day (S2, S3, S5, S6, S7, S8 and D). They wait for what the pilot waits for, so they start when it does. WP27b is S2's half week with S4's format and migration, WP27d has S2's half week of control events before S5's two, and WP27f is half a week each for S2 and S5. A gamepad may need 0.3 more (S2). The rest of S4's parts are counted inside the others.
 
@@ -424,6 +426,14 @@ items:
     basis: first plan
     after: [WP15a]
     started: 2026-11-15
+  - id: WP15u
+    label: 'Updates people choose, in the Windows app (15.10)'
+    lane: Apps
+    who: C
+    weeks: 0.6
+    basis: chosen updates
+    after: [WP15a]
+    started: 2026-12-26
   - id: WP15c
     label: The Android app as a Play app bundle, with the Backstage in an install-time pack (15.8)
     lane: Apps
@@ -653,6 +663,20 @@ items:
     who: C
     weeks: 1.5
     basis: dragging in play
+    after: [WP10e, RC]
+  - id: WP7h
+    label: "An old problem in a film doesn't lock it, and the report names endless loops (7.20, 9.6)"
+    lane: Interface
+    who: C
+    weeks: 0.6
+    basis: first update
+    after: [WP10e, RC]
+  - id: WP7k
+    label: 'Blocks can use a marker (7.21)'
+    lane: Interface
+    who: C
+    weeks: 0.8
+    basis: first update
     after: [WP10e, RC]
   - id: WP11g
     label: '4K films up to 15 minutes, in the Windows app (11.11)'
