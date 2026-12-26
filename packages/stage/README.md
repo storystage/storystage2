@@ -270,7 +270,7 @@ On the Babylon.js stage:
 - **Sizes** are the objects' boxes, as for "touches", so a stand-in and its model may stop in slightly different places.
 - **`]` in the scene view turns an object to its own left** (`turnLeft`), and `[` to its right.
 - **A drag** starts once the pointer has gone 6 pixels, or 12 for a finger. Until then the press is a click, and after it the browser's click is left out. The object goes where the pointer is once a frame, in `seek`, so a drag is as smooth as the film and no smoother.
-- **Sliding** (`slide.ts`) keeps the object's middle exactly under the pointer, on its own level. Where the camera looks within 15 degrees of that level, a pixel could be many metres, so from there each degree goes on multiplying the distance as it did at 15.
+- **Sliding** (`slide.ts`) keeps the object's middle exactly under the pointer, on its own level. Where the camera looks within 6 degrees of that level (`LEAST_ANGLE`), a pixel could be many metres, so from there each degree goes on multiplying the distance as it did at 6.
 - **When the camera moves during a drag,** the object stays under the pointer, but not along the level or if the camera rides on it: there it stays where it is until the pointer moves.
 - **What a press takes hold of** is what's drawn there if it can be moved, then the nearest middle within 22 pixels, then a box with nothing drawn in front. `onHover` uses the same rule, but takes characters by their boxes, as posing a character's mesh for every frame of a moving mouse would be slow.
 - **Touches don't flicker.** Two things that came together while the viewer was moving one count as apart only 5 cm away (`CLEAR_GAP`).

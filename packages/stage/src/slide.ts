@@ -7,10 +7,12 @@ import type { Ray } from './editing.ts';
 import { v } from './math.ts';
 
 /**
- * Below this angle to the level, in radians (15°), the level tilts towards the camera, as Alice's
- * does. Looking along it, a pixel would otherwise be many metres, and at the horizon endless.
+ * Below this angle to the level, in radians (6°), the level tilts towards the camera, as Alice's
+ * does. Looking along it, a pixel would otherwise be many metres, and at the horizon endless. It's
+ * no more than 6° because the object is then no longer exactly under the pointer: at 15°, from a new
+ * scene's camera, a cup on a table 5 m away slipped half a drag behind.
  */
-export const LEAST_ANGLE = Math.PI / 12;
+export const LEAST_ANGLE = Math.PI / 30;
 
 const angleOf = (ray: Ray, above: boolean) => {
   const down = Math.asin(Math.min(1, Math.max(-1, -ray.direction.y)));

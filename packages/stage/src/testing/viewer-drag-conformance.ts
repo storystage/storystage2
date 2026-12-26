@@ -293,14 +293,17 @@ export function describeViewerDragContract(
         const { viewer, place, frame, middle } = await playing(setup);
         const { x, y } = middle();
         viewer.pointerDown(x, y);
-        let last = place().z;
+        const away = () => place().z + 6;
+        let last = away();
         for (let i = 1; i <= 60; i++) {
           viewer.pointerMove(x, y - i * up);
           frame();
-          expect(Math.abs(place().z - last)).toBeLessThan(i === 6 ? 1.2 : 0.3);
-          last = place().z;
+          // It moves off once it has gone 6 pixels, so that first time by six of them.
+          expect(away() / last).toBeLessThan(i === 6 ? 1.2 : 1.03);
+          last = away();
         }
-        expect(last).toBeGreaterThan(1);
+        expect(last).toBeGreaterThan(7);
+        expect(last).toBeLessThan(6 * 6);
         viewer.pointerMove(x, y);
         frame();
         close(place().z, 0);
@@ -438,7 +441,7 @@ export function describeViewerDragContract(
       low.drag(cat, 30, 0);
       const there = low.place();
       const start = low.stage.time() / 1e6;
-      const by = { x: 0, y: 0.9, z: 0 };
+      const by = { x: 0, y: 0.4, z: 0 };
       low.stage.schedule([
         cmd(start, 1, { object: CAMERA, kind: 'translate', by, space: 'scene' }),
       ]);

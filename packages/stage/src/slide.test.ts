@@ -21,7 +21,7 @@ describe('sliding along a level', () => {
   });
 
   it('comes back to where it was with the pointer, whatever the angle', () => {
-    for (const down of [80, 40, 15, 14, 5, 0]) {
+    for (const down of [80, 40, 6, 5, 2, 0]) {
       const ray = look(degrees(down));
       const point = v(0, 2 - 6 * Math.sin(degrees(down)), 6 * Math.cos(degrees(down)));
       const slide = slideFrom(ray, point);
@@ -35,18 +35,19 @@ describe('sliding along a level', () => {
     for (let down = 19.9; down > -15; down -= 0.1) {
       const { z } = slideTo(slide, look(degrees(down)), 0);
       expect(z).toBeGreaterThan(last);
-      // Never more than 1% a tenth of a degree.
-      expect(z / last).toBeLessThan(1.01);
+      // Never more than 2% a tenth of a degree.
+      expect(z / last).toBeLessThan(1.02);
       last = z;
     }
-    expect(last).toBeLessThan(100);
+    // From 5.5 m, by 35 degrees: well over half the picture's height.
+    expect(last).toBeLessThan(700);
   });
 
   it('works at exactly the camera’s height, away as the pointer goes up', () => {
     const slide = slideFrom(look(0), v(0, 2, 5));
     expect(slideTo(slide, look(degrees(-2)), 2).z).toBeGreaterThan(5.5);
-    expect(slideTo(slide, look(degrees(-2)), 2).z).toBeLessThan(6);
-    expect(slideTo(slide, look(degrees(2)), 2).z).toBeLessThan(4.6);
+    expect(slideTo(slide, look(degrees(-2)), 2).z).toBeLessThan(7.2);
+    expect(slideTo(slide, look(degrees(2)), 2).z).toBeLessThan(4);
   });
 
   it('comes nearer as the pointer goes up, for something overhead', () => {
@@ -60,6 +61,6 @@ describe('sliding along a level', () => {
     expect(slideTo(slide, look(Math.PI / 2), 0).z).toBeCloseTo(0, 9);
     const side = { origin: eye, direction: unit(v(1, -1, 0))! };
     expect(slideTo(slide, side, 0).x).toBeCloseTo(2, 9);
-    expect(LEAST_ANGLE).toBeCloseTo(degrees(15), 12);
+    expect(LEAST_ANGLE).toBeCloseTo(degrees(6), 12);
   });
 });
