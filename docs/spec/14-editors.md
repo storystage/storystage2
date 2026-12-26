@@ -321,7 +321,7 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 
 | Who | What |
 |---|---|
-| S2 | The field, `setAi`, `aiChanges`, `markAll`, the program's 1.1.0 (`01-ast.md` 4.7) |
+| S2 | The field, `setAi`, `aiChanges`, `markAll`, the program's 1.1.0, and the check's hash leaving both out (`01-ast.md` 4.7) |
 | S4 | `ProductionSession` adding `aiChanges` to its steps, scene steps too; the film format's step; marking the starters and class films |
 | S6 | `aiWords`; Tiles; the parity test; the study's films, unless the study has begun |
 | S5 | Blocks and its saved form; the list of scene variables; Learn's films |
