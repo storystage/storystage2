@@ -154,15 +154,25 @@ fn bucket(path: &Path) -> u8 {
     number
 }
 
-/// Says that this copy is open. If another is about to start the installer, that would end this
-/// one, so this one closes first. The installer opens the app again, or the person does.
-fn say_open(path: &Path) -> Option<Copies> {
+/// Says that this copy is open. If another is starting the installer, that would end this one, so
+/// this one closes first. The installer opens the app again, or the person does.
+///
+/// Another copy also has the lock to itself for a moment as it tidies up, so a wait alone isn't
+/// enough to close for. Before it installs, a copy writes down what it's trying.
+fn say_open(path: &Path, kept: &Path) -> Option<Copies> {
     let started = Instant::now();
     let mut waited = false;
     loop {
         match Copies::open(path) {
-            Ok(Some(_)) if waited => std::process::exit(0),
-            Ok(Some(copies)) => return Some(copies),
+            Ok(Some(copies)) => {
+                let trying = || read::<Kept>(kept).and_then(|kept| kept.trying);
+                // `told` is false only from then until the next start.
+                let installing = waited && trying().is_some_and(|trying| !trying.told);
+                if installing {
+                    std::process::exit(0);
+                }
+                return Some(copies);
+            }
             Ok(None) if started.elapsed() < INSTALLER_STARTS_WITHIN => {
                 waited = true;
                 std::thread::sleep(Duration::from_millis(100));
@@ -183,13 +193,16 @@ pub fn start(app: &AppHandle) {
     let installed = app.package_info().version.to_string();
     let policy = app.state::<PolicyInForce>().update.clone();
     let from_msi = matches!(bundle_type(), Some(BundleType::Msi));
-    let kept: Kept = read(&folder.join("updates.json")).unwrap_or_default();
+    let kept_in = folder.join("updates.json");
+    // Before reading what's kept, which another copy may be writing.
+    let copies = say_open(&folder.join("updates-open"), &kept_in);
+    let kept: Kept = read(&kept_in).unwrap_or_default();
     let flow = Flow::new(&installed, policy.clone(), from_msi, can_write_install_folder(), kept);
     let updates = Updates {
         key,
         policy,
         installed,
-        copies: say_open(&folder.join("updates-open")),
+        copies,
         flow: Mutex::new(flow),
         found: Mutex::default(),
         studio: Mutex::default(),
