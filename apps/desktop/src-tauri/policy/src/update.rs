@@ -101,7 +101,7 @@ mod tests {
     use super::*;
 
     fn policy(channel: UpdateChannel, pin: Option<&str>) -> UpdatePolicy {
-        UpdatePolicy { channel, pin: pin.map(str::to_string) }
+        UpdatePolicy { channel, pin: pin.map(str::to_string), automatic: None }
     }
 
     fn fields(rollout: u8, withdrawn: &[&str]) -> Rollout {
