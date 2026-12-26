@@ -13,6 +13,20 @@ import type { Shelf } from './backstage.ts';
 const here = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const json = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
 
+/**
+ * Models whose makers tagged them "noai" on Sketchfab. StoryStage ships them, but this kit can show
+ * Claude its pictures, so it leaves them out altogether. All 103 of Backstage's Sketchfab pages were
+ * checked by their tags on 26 Dec 2026: check new ones too.
+ */
+export const NO_AI: ReadonlySet<string> = new Set([
+  'sketchfab/Biped/red-riding-hood',
+  'sketchfab/Flyer/penguin',
+]);
+export const withoutNoAi = (m: BackstageManifest): BackstageManifest => ({
+  ...m,
+  items: m.items.filter((i) => !NO_AI.has(i.id)),
+});
+
 /** What `backstage` searches, cut down from Backstage's own `backstage.json`. */
 export function shelfList(b: BackstageManifest, commit: string): Shelf {
   const grounds = b.items.filter((i) => i.section === 'backdrops').length;
@@ -105,7 +119,9 @@ export async function buildKit(
       }
   writeFileSync(join(out, 'THIRD-PARTY-NOTICES.txt'), notices([...folders]));
   if (backstage) {
-    const manifest = json(join(backstage.folder, 'backstage.json')) as BackstageManifest;
+    const manifest = withoutNoAi(
+      json(join(backstage.folder, 'backstage.json')) as BackstageManifest,
+    );
     const byName = (name: string, of: (item: BackstageManifest['items'][number]) => string) =>
       writeFileSync(
         join(tools, name),

@@ -14,7 +14,15 @@ import { join } from 'node:path';
 import { unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { BackstageManifest } from '@storystage/backstage';
-import { buildKit, filesIn, packKit, pluginProblems, shelfList, type Built } from './build.ts';
+import {
+  NO_AI,
+  buildKit,
+  filesIn,
+  packKit,
+  pluginProblems,
+  shelfList,
+  type Built,
+} from './build.ts';
 import { decodePicture, encodePng } from './pixels.ts';
 import { blenderPlaces, findBlender, newer } from './blender.ts';
 import { posedViews } from './models.ts';
@@ -57,7 +65,11 @@ const BACKSTAGE = {
 beforeAll(async () => {
   mkdirSync(join(at, 'in'));
   mkdirSync(join(at, 'backstage'));
-  writeFileSync(join(at, 'backstage/backstage.json'), JSON.stringify(BACKSTAGE));
+  const noAi = [...NO_AI].map((id) => ({ ...item(`No AI ${id}`, 'a made-up one'), id }));
+  writeFileSync(
+    join(at, 'backstage/backstage.json'),
+    JSON.stringify({ ...BACKSTAGE, items: [...BACKSTAGE.items, ...noAi] }),
+  );
   writeFileSync(join(at, 'backstage/picture.webp'), webp(256, 256));
   writeFileSync(join(at, 'backstage/front.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
   built = await buildKit(plugin, { folder: join(at, 'backstage'), commit: 'abcdef0123' });
@@ -383,6 +395,15 @@ test('what Backstage has, by other words for it too', () => {
   );
   expect(kit('backstage', 'river', 'banks').said).toMatch(/River bank/);
   expect(kit('backstage', 'swoosh', '--sounds').said).toMatch(/Whoosh \(Effect, 1\.2 s\)/);
+});
+
+test("the kit leaves out what its maker doesn't want used with AI", () => {
+  expect(NO_AI.size).toBe(2);
+  for (const name of ['list', 'pictures', 'drawings']) {
+    const carried = readFileSync(join(plugin, `tools/backstage-${name}.json`), 'utf8');
+    expect(carried).toContain('River bank');
+    expect(carried).not.toContain('No AI');
+  }
 });
 
 test('a sound is checked, and a CC BY one is never cut', () => {
