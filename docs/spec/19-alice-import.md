@@ -132,7 +132,8 @@ Alice lets a `while` go round for ever with nothing in it that takes time, such 
 
 1. **What takes time:** every Story API block except the five that are over at once (`AT_ONCE`) and any given 0 seconds. A block of the learner's does if everything it can do does, and an `if` does if both its sides do. A test proves the list complete, so a new block without a duration can't be missed.
 2. **It says nothing where it isn't sure:** where the loop could change what it tests, or where two tests ask the same thing (between them they may always take time), a test reads something nothing ever changes, or an answer comes from the viewer or by chance. Rehearse still stops at such a loop if it has to.
-3. **The tests play each loop in the real runtime,** and the report and the runtime must agree.
+3. **It can't hold up an import,** whatever the file holds (S1's review). Each of the learner's blocks is worked out once, after those it starts. One that can start itself, or starts one that can, is left to Rehearse. There's a limit of a million steps on the whole, after which it says no more: the most any of 54 real worlds took was 1,227.
+4. **The tests play each loop in the real runtime,** and the report and the runtime must agree.
 
 ## 6. Events
 
@@ -175,7 +176,7 @@ The report is a list the studio shows after an import, grouped by kind (models, 
 | Section 11: sizes, stand-ins, turns and the report; and that nothing of The Sims 2's is unpacked or saved | `packages/a3p-import/src/world.test.ts`, `import-a3w.test.ts` | Unit |
 | Sections 5 and 6: calls, details, joints, values, notes for what's missing, events | `packages/a3p-import/src/code.test.ts` | Unit |
 | Section 5.4: a statement that doesn't fit, a variable and what used it, and a value left to choose | `packages/a3p-import/src/fit.test.ts` | Unit |
-| Section 5.5: loops that would stop the film, each played in the runtime too; ones that wouldn't; and which blocks are over at once | `packages/a3p-import/src/loops.test.ts` | Unit |
+| Section 5.5: loops that would stop the film, each played in the runtime too; ones that wouldn't; long chains and circles of the learner's blocks, against the clock; and which blocks are over at once | `packages/a3p-import/src/loops.test.ts` | Unit |
 | Every result passes `checkProgram` and `checkReferences` | Each of the above | Unit |
 | WP9's done-when: Alice's 34 starter projects import, with every gap reported | `packages/a3p-import/src/starters.test.ts`, with `ALICE_STARTERS` | Unit, fetched in CI |
 | `aliceModelsFrom`: an item's `alice` by key and variant and by key as its `DEFAULT`; Alice gallery ids keyed without the theme folder where no item named the key, other sources left out, the first by id kept, and the import given Backstage's model, in the variant asked for, at Alice's size; it loads nothing | `packages/a3p-import/src/models.test.ts` | Unit |

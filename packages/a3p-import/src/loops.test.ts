@@ -241,6 +241,57 @@ describe('a loop that would stop the film', () => {
   });
 });
 
+describe('a big program', () => {
+  /** Runs it, and says how long it took in milliseconds. */
+  const timed = (made: Program, most?: number) => {
+    const before = performance.now();
+    const found = endlessLoops(made, most).length;
+    return { found, took: performance.now() - before };
+  };
+  /** Each block of the learner's starts the next one twice, and the last has `end` in it. */
+  const chain = (levels: number, end: Statement[]) => {
+    const methods = [method('last', ...end)];
+    for (let n = 1; n < levels; n++)
+      methods.unshift(method(`step${n}`, start(methods[0]!), start(methods[0]!)));
+    return methods;
+  };
+
+  it('looks at each of the learner’s blocks once, however they start one another', () => {
+    const quick = chain(30, [when(above(), [say()])]);
+    const first = timed(program([loop(bool(true), start(quick[0]!))], quick));
+    expect(first.found).toBe(1);
+    expect(first.took).toBeLessThan(500);
+    const slow = chain(30, [say()]);
+    expect(timed(program([loop(bool(true), start(slow[0]!))], slow)).found).toBe(0);
+  });
+
+  it('leaves blocks that start each other in a circle to Rehearse, at once', () => {
+    const ring = Array.from({ length: 30 }, (_, n) => method(`ring${n}`));
+    const round = ring.map((m, n) => ({
+      ...m,
+      body: [
+        when(above(), [start(ring[(n + 1) % 30]!)]),
+        when(below(), [start(ring[(n + 7) % 30]!)]),
+      ],
+    }));
+    const { found, took } = timed(program([loop(bool(true), start(round[0]!))], round));
+    expect(found).toBe(0);
+    expect(took).toBeLessThan(500);
+  });
+
+  it('can’t overflow on a very long chain, nor work for ever', () => {
+    const long = chain(5000, [when(above(), [say()])]);
+    const made = program([loop(bool(true)), loop(bool(true), start(long[0]!))], long);
+    expect(timed(made).found).toBe(2);
+    // At its limit it says what it has found so far, and nothing else.
+    expect(timed(made, 100).found).toBe(0);
+    const many = Array.from({ length: 400 }, () => loop(bool(true), start(long[0]!)));
+    const { found, took } = timed(program(many, long));
+    expect(found).toBeLessThan(400);
+    expect(took).toBeLessThan(5000);
+  });
+});
+
 it('knows every block with no “how long” that’s over at once', () => {
   // A new block without a duration fails this until somebody decides which it is.
   const OWN_PACE = [

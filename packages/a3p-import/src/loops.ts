@@ -6,6 +6,9 @@
  *
  * It names a loop only when it's sure: one that can go round without taking any time, with nothing
  * in it that could change what it's waiting for. A loop it isn't sure of is left for Rehearse.
+ *
+ * A file can hold anything, so it can't be made to take long (S1's review of #1404): each of the
+ * learner's blocks is worked out once, those it starts before it, and there's a limit on the whole.
  */
 import {
   childrenOf,
@@ -48,85 +51,143 @@ const isTrue = (e: Expression) => e.kind === 'boolean' && e.value;
 const sidesOf = (s: If): readonly (readonly Statement[])[] =>
   s.condition.kind === 'boolean' ? [s.condition.value ? s.then : s.else] : [s.then, s.else];
 
-/** Every loop that would stop the film, and where it is, in the order the program has them. */
-export function endlessLoops(program: Program): { loop: While; where: string }[] {
+/** Steps of work, after which it says no more. The most any of 54 real worlds took was 1,227. */
+const MOST_WORK = 1_000_000;
+
+/** Thrown at `MOST_WORK`, and caught in `endlessLoops`. */
+class TooMuchWork extends Error {}
+
+/**
+ * Every loop that would stop the film, and where it is, in the order the program has them. In a
+ * program too big to look at in full, those it found before it stopped.
+ */
+export function endlessLoops(
+  program: Program,
+  mostWork = MOST_WORK,
+): { loop: While; where: string }[] {
+  let work = 0;
+  const step = () => {
+    if (++work > mostWork) throw new TooMuchWork();
+  };
+
   const methods = new Map<NodeId, MethodDecl>();
   for (const t of program.types) for (const m of t.methods) methods.set(m.id, m);
   /** Every variable a block somewhere gives a value to. */
   const given = new Set<NodeId>();
-  walkProgram(program, (node) => {
-    if (node.kind !== 'assign') return;
-    if (node.target.kind === 'variableRef') given.add(node.target.variable);
-    if (node.target.kind === 'fieldRef') given.add(node.target.field);
-  });
+  /**
+   * Whether each block of the learner's always takes time. One that can start itself, or that
+   * starts one that can, isn't here: it isn't sure of those.
+   */
+  const slow = new Map<NodeId, boolean>();
+  const passing = new Map<Statement, boolean>();
+  const waiting = new Map<AstNode, boolean>();
+
+  /** Those that start nothing first, then those that start only them, and so on. */
+  function workOutMethods() {
+    const starts = new Map<NodeId, Set<NodeId>>();
+    const startedBy = new Map<NodeId, NodeId[]>();
+    for (const m of methods.values()) {
+      const started = new Set<NodeId>();
+      const find = (node: AstNode) => {
+        step();
+        if ((node.kind === 'call' || node.kind === 'functionCall') && node.callee.kind === 'user')
+          if (methods.has(node.callee.method)) started.add(node.callee.method);
+        for (const c of childrenOf(node)) find(c.node);
+      };
+      find(m);
+      starts.set(m.id, started);
+      for (const id of started) {
+        const by = startedBy.get(id);
+        if (by) by.push(m.id);
+        else startedBy.set(id, [m.id]);
+      }
+    }
+    const ready = [...starts].flatMap(([id, started]) => (started.size === 0 ? [id] : []));
+    for (let id = ready.pop(); id !== undefined; id = ready.pop()) {
+      slow.set(id, runs(methods.get(id)!.body));
+      for (const by of startedBy.get(id) ?? []) {
+        const left = starts.get(by)!;
+        left.delete(id);
+        if (left.size === 0) ready.push(by);
+      }
+    }
+  }
 
   /** Whether a block, or one it starts, always takes time or leaves the loop. */
-  function passes(s: Statement, calls: ReadonlySet<NodeId>): boolean {
-    if (s.enabled === false) return false;
-    if (valuesOf(s).some((e) => waits(e, calls))) return true;
+  function passes(s: Statement): boolean {
+    const known = passing.get(s);
+    if (known !== undefined) return known;
+    step();
+    const answer = s.enabled !== false && alwaysPasses(s);
+    passing.set(s, answer);
+    return answer;
+  }
+  function alwaysPasses(s: Statement): boolean {
+    if (valuesOf(s).some((e) => waits(e))) return true;
     switch (s.kind) {
       case 'doInOrder':
       case 'doTogether':
       case 'eachTogether':
       case 'forEach':
-        return anyPasses(s.body, calls);
+        return anyPasses(s.body);
       case 'count':
-        return !isZero(s.times) && anyPasses(s.body, calls);
+        return !isZero(s.times) && anyPasses(s.body);
       case 'while':
         // One that may not go round at all is no help. One that always does is looked at itself.
         return isTrue(s.condition);
       case 'if':
-        return sidesOf(s).every((side) => anyPasses(side, calls));
+        return sidesOf(s).every((side) => anyPasses(side));
       case 'call':
-        return takesTime(s, calls);
+        return takesTime(s);
       case 'return':
         return true;
       default:
         return false;
     }
   }
-  const anyPasses = (body: readonly Statement[], calls: ReadonlySet<NodeId>): boolean =>
-    body.some((s) => passes(s, calls));
+  const anyPasses = (body: readonly Statement[]): boolean => body.some((s) => passes(s));
 
-  function takesTime(call: AnyCall, calls: ReadonlySet<NodeId>): boolean {
+  function takesTime(call: AnyCall): boolean {
     if (call.callee.kind === 'story') {
       const { name } = call.callee;
       if (ENDS_SCENE.has(name)) return true;
       if (call.kind === 'functionCall') return NEW_ANSWER.test(name);
       return !AT_ONCE.has(name) && !isZero(call.details['duration'] ?? call.args['duration']);
     }
-    // One that starts itself again stops the film its own way.
-    const method = methods.get(call.callee.method);
-    if (!method || calls.has(method.id)) return true;
-    return runs(method.body, new Set([...calls, method.id]));
+    return slow.get(call.callee.method) ?? true;
   }
 
   /** A block of the learner's: a `return` there ends the block, not the loop that started it. */
-  function runs(body: readonly Statement[], calls: ReadonlySet<NodeId>): boolean {
+  function runs(body: readonly Statement[]): boolean {
     for (const s of body) {
-      if (s.kind === 'return' && s.enabled !== false)
-        return valuesOf(s).some((e) => waits(e, calls));
-      if (leavesEarly([s], calls)) return false;
-      if (passes(s, calls)) return true;
+      if (s.kind === 'return' && s.enabled !== false) return valuesOf(s).some((e) => waits(e));
+      if (leavesEarly([s])) return false;
+      if (passes(s)) return true;
     }
     return false;
   }
 
   /** Whether an `if` here can end the learner's block before anything has taken time. */
-  function leavesEarly(body: readonly Statement[], calls: ReadonlySet<NodeId>): boolean {
+  function leavesEarly(body: readonly Statement[]): boolean {
     for (const s of body) {
       if (s.enabled === false) continue;
-      if (s.kind === 'return') return !valuesOf(s).some((e) => waits(e, calls));
-      if (s.kind === 'if' && sidesOf(s).some((side) => leavesEarly(side, calls))) return true;
-      if (passes(s, calls)) return false;
+      if (s.kind === 'return') return !valuesOf(s).some((e) => waits(e));
+      if (s.kind === 'if' && sidesOf(s).some((side) => leavesEarly(side))) return true;
+      if (passes(s)) return false;
     }
     return false;
   }
 
   /** Whether working out a value can take time: a question of the learner's, or to the viewer. */
-  const waits = (e: AstNode, calls: ReadonlySet<NodeId>): boolean =>
-    (e.kind === 'functionCall' && takesTime(e, calls)) ||
-    childrenOf(e).some((c) => waits(c.node, calls));
+  function waits(e: AstNode): boolean {
+    const known = waiting.get(e);
+    if (known !== undefined) return known;
+    step();
+    const answer =
+      (e.kind === 'functionCall' && takesTime(e)) || childrenOf(e).some((c) => waits(c.node));
+    waiting.set(e, answer);
+    return answer;
+  }
 
   /**
    * What the loop can run while no time passes: its test, its blocks, and those of every block of
@@ -136,29 +197,29 @@ export function endlessLoops(program: Program): { loop: While; where: string }[]
   function withoutTime(loop: While): AstNode[] {
     const all: AstNode[] = [];
     const seen = new Set<NodeId>();
-    const visit = (node: AstNode, mine: boolean) => {
-      if ('enabled' in node && node.enabled === false) return;
+    // A list of what's left to look at, not a function calling itself: the learner's blocks can
+    // start one another in a very long chain.
+    const left: { node: AstNode; mine: boolean }[] = [{ node: loop, mine: true }];
+    for (let at = left.pop(); at; at = left.pop()) {
+      const { node, mine } = at;
+      step();
+      if ('enabled' in node && node.enabled === false) continue;
       all.push(node);
-      const passing = (slot: string) => {
-        if (!mine) return false;
-        if (node.kind === 'if')
-          return (
-            (slot === 'then' && anyPasses(node.then, new Set())) ||
-            (slot === 'else' && anyPasses(node.else, new Set()))
-          );
-        return node.kind === 'while' && slot === 'body' && anyPasses(node.body, new Set());
-      };
-      for (const c of childrenOf(node)) if (!passing(c.slot)) visit(c.node, mine);
+      for (const c of childrenOf(node))
+        if (!mine || !isSlow(node, c.slot)) left.push({ node: c.node, mine });
       if ((node.kind !== 'call' && node.kind !== 'functionCall') || node.callee.kind !== 'user')
-        return;
+        continue;
       const method = methods.get(node.callee.method);
-      if (!method || seen.has(method.id)) return;
+      if (!method || seen.has(method.id)) continue;
       seen.add(method.id);
-      visit(method, false);
-    };
-    visit(loop, true);
+      left.push({ node: method, mine: false });
+    }
     return all;
   }
+  const isSlow = (node: AstNode, slot: string): boolean =>
+    node.kind === 'if'
+      ? (slot === 'then' && anyPasses(node.then)) || (slot === 'else' && anyPasses(node.else))
+      : node.kind === 'while' && slot === 'body' && anyPasses(node.body);
 
   /** Whether something the loop does without taking time could change what it asks. */
   function canChange(loop: While): boolean {
@@ -173,42 +234,52 @@ export function endlessLoops(program: Program): { loop: While; where: string }[]
         else if (node.target.kind === 'fieldRef') set.add(node.target.field);
         else return true;
       }
-      if (node.kind === 'call' && node.callee.kind === 'story' && !takesTime(node, new Set()))
-        stage = true;
+      if (node.kind === 'call' && node.callee.kind === 'story' && !takesTime(node)) stage = true;
     }
-    const varies = (e: AstNode, calls: ReadonlySet<NodeId>): boolean => {
-      if (e.kind === 'variableRef' && set.has(e.variable)) return true;
-      if (e.kind === 'fieldRef' && set.has(e.field)) return true;
-      if (e.kind === 'functionCall') {
-        if (e.callee.kind === 'story') {
-          if (stage || NEW_ANSWER.test(e.callee.name)) return true;
-        } else if (!calls.has(e.callee.method)) {
-          const method = methods.get(e.callee.method);
-          if (!method || varies(method, new Set([...calls, method.id]))) return true;
+    /** Looks into each of the learner's own questions once. */
+    const varies = (value: AstNode): boolean => {
+      const seen = new Set<NodeId>();
+      const left = [value];
+      for (let e = left.pop(); e; e = left.pop()) {
+        step();
+        if (e.kind === 'variableRef' && set.has(e.variable)) return true;
+        if (e.kind === 'fieldRef' && set.has(e.field)) return true;
+        if (e.kind === 'functionCall') {
+          if (e.callee.kind === 'story') {
+            if (stage || NEW_ANSWER.test(e.callee.name)) return true;
+          } else if (!seen.has(e.callee.method)) {
+            seen.add(e.callee.method);
+            const method = methods.get(e.callee.method);
+            if (!method) return true;
+            left.push(method);
+          }
         }
+        for (const c of childrenOf(e)) left.push(c.node);
       }
-      return childrenOf(e).some((c) => varies(c.node, calls));
+      return false;
     };
     // A variable made in the loop, or an input of a block it starts, changes with its value.
-    for (let more = true; more;) {
-      more = false;
-      const add = (id: NodeId, value: AstNode) => {
-        if (set.has(id) || !varies(value, new Set())) return;
+    let unsettled = all.flatMap((node): [NodeId, AstNode][] =>
+      node.kind === 'local'
+        ? [[node.id, node.value]]
+        : (node.kind === 'call' || node.kind === 'functionCall') && node.callee.kind === 'user'
+          ? Object.entries(node.args).map(([input, value]) => [input as NodeId, value])
+          : [],
+    );
+    for (let before = -1; before !== set.size;) {
+      before = set.size;
+      unsettled = unsettled.filter(([id, value]) => {
+        if (set.has(id)) return false;
+        if (!varies(value)) return true;
         set.add(id);
-        more = true;
-      };
-      for (const node of all) {
-        if (node.kind === 'local') add(node.id, node.value);
-        if ((node.kind === 'call' || node.kind === 'functionCall') && node.callee.kind === 'user')
-          for (const [input, value] of Object.entries(node.args)) add(input as NodeId, value);
-      }
+        return false;
+      });
     }
     return all.some(
       (node) =>
-        ((node.kind === 'while' || node.kind === 'if') && varies(node.condition, new Set())) ||
-        (node.kind === 'count' && varies(node.times, new Set())) ||
-        ((node.kind === 'forEach' || node.kind === 'eachTogether') &&
-          varies(node.items, new Set())),
+        ((node.kind === 'while' || node.kind === 'if') && varies(node.condition)) ||
+        (node.kind === 'count' && varies(node.times)) ||
+        ((node.kind === 'forEach' || node.kind === 'eachTogether') && varies(node.items)),
     );
   }
 
@@ -246,19 +317,30 @@ export function endlessLoops(program: Program): { loop: While; where: string }[]
   const stops = (loop: While): boolean =>
     !(loop.condition.kind === 'boolean' && !loop.condition.value) &&
     loop.condition.kind !== 'none' &&
-    !waits(loop.condition, new Set()) &&
-    !anyPasses(loop.body, new Set()) &&
+    !waits(loop.condition) &&
+    !anyPasses(loop.body) &&
     !canChange(loop);
 
   const found: { loop: While; where: string }[] = [];
   const look = (node: AstNode, where: string) => {
+    step();
     if ('enabled' in node && node.enabled === false) return;
     if (node.kind === 'while' && stops(node)) found.push({ loop: node, where });
     for (const c of childrenOf(node)) look(c.node, where);
   };
-  for (const t of program.types) {
-    for (const m of t.methods) look(m, `${t.name}.${m.name}`);
-    for (const l of t.listeners) look(l, `${t.name}.initializeEventListeners`);
+  try {
+    walkProgram(program, (node) => {
+      if (node.kind !== 'assign') return;
+      if (node.target.kind === 'variableRef') given.add(node.target.variable);
+      if (node.target.kind === 'fieldRef') given.add(node.target.field);
+    });
+    workOutMethods();
+    for (const t of program.types) {
+      for (const m of t.methods) look(m, `${t.name}.${m.name}`);
+      for (const l of t.listeners) look(l, `${t.name}.initializeEventListeners`);
+    }
+  } catch (e) {
+    if (!(e instanceof TooMuchWork)) throw e;
   }
   return found;
 }
