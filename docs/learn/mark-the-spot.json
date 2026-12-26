@@ -1,0 +1,71 @@
+{
+  "id": "mark-the-spot",
+  "title": "Mark the spot",
+  "intro": "On a real film set, a mark on the floor shows an actor where to stop. Let's put a marker on your stage, and send your character to it.",
+  "steps": [
+    {
+      "id": "open-production",
+      "say": "Open the Production stage.",
+      "check": "the Production stage is the open mode, with scene 1 chosen, and a member of scene 1's cast is on the stage",
+      "where": "the Production stage tab",
+      "notYet": "Press the Production stage tab, and choose scene 1. Do guided film 2 first, if nobody is on your stage yet."
+    },
+    {
+      "id": "look-around",
+      "say": "Press Look around. Then press Zoom in, until you are where your character should stop.",
+      "check": "Look around is chosen, and the view has moved since this step began",
+      "where": "Look around, under the picture",
+      "notYet": "Press Look around, under the picture. Then press Zoom in a few times."
+    },
+    {
+      "id": "add",
+      "say": "Press Add a marker here. The marker goes where you are.",
+      "check": "scene 1 has a marker",
+      "where": "Add a marker here, under the picture",
+      "notYet": "Press Add a marker here, under the picture."
+    },
+    {
+      "id": "ground",
+      "say": "Your marker is up in the air. Press Put on the ground.",
+      "check": "a marker in scene 1 is on the ground: height 0 and level",
+      "where": "Put on the ground, in Objects in this scene",
+      "notYet": "Choose your marker in Objects in this scene. Then press Put on the ground."
+    },
+    {
+      "id": "camera-view",
+      "say": "Press Camera view, and look for your marker. You can see it, but it won't be in your film.",
+      "check": "Camera view is chosen",
+      "where": "Camera view, under the picture",
+      "notYet": "Press Camera view, under the picture."
+    },
+    {
+      "id": "rename",
+      "say": "Give your marker a name, like by the tree. Press Rename and type the name. Then press Rename again.",
+      "check": "a marker in scene 1 has a name other than marker1, marker2 and so on",
+      "where": "Rename, in Objects in this scene",
+      "notYet": "Choose your marker in Objects in this scene. Press Rename, type a name, then press Rename again."
+    },
+    {
+      "id": "blocks-for",
+      "say": "Choose your character next to Blocks for.",
+      "check": "the palette shows the blocks for a member of scene 1's cast",
+      "where": "Blocks for, above the blocks",
+      "notYet": "Choose your character's name next to Blocks for."
+    },
+    {
+      "id": "go",
+      "say": "Find walk to, under moving about. Drag it under your last block. A list opens. Choose your marker, near the end: its name is all one word now.",
+      "check": "scene 1's code has a walk to, run to or move to block for a member of its cast that goes to a marker",
+      "where": "the walk to block, under moving about (or move to, under position, if the character has no walk to)",
+      "notYet": "Drag a walk to block into your code, then choose your marker from its list. If you can't find walk to, use move to."
+    },
+    {
+      "id": "rehearse",
+      "say": "Press Rehearse. Watch your character go to the marker.",
+      "check": "scene 1 has been rehearsed since this step began",
+      "where": "Rehearse",
+      "notYet": "Press Rehearse to see your code run."
+    }
+  ],
+  "done": "Your character found the mark! Move the marker, then rehearse again. Your character goes to the new place."
+}
