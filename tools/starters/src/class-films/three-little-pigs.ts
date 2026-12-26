@@ -132,7 +132,9 @@ export const threeLittlePigs: StarterSpec = {
         speak('mum', 1, 'f1-2'),
         call('peg', 'turnToFace', ['mum'], { duration: 0.5 }),
         speak('peg', 2, 'f1-2'),
-        call('camera', 'frameShot', ['wide', 'mum, pip, pod, peg'], { duration: 0 }, 'f1-3'),
+        // Of Mum and Pip alone: the pigs walk to the edge of the picture, which is nearer than in a
+        // shot of all four (7 seconds, not 14).
+        call('camera', 'frameShot', ['wide', 'mum, pip'], { duration: 0 }, 'f1-3'),
         together(
           call('pip', 'exitTo', ['right']),
           call('pod', 'exitTo', ['right']),
@@ -169,7 +171,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f1-3',
           caption: 'Off they go!',
           shot: 'wide',
-          seconds: 5,
+          seconds: 7,
           sketches: [
             { object: 'mum', x: 0.29, y: 0.72, facing: 'side', flipped: true, scale: 1.3 },
           ],
