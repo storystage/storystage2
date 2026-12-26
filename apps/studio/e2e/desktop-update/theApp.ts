@@ -21,6 +21,25 @@ export function run(program: string, args: string[], fine = [0]): string {
   return ran.stdout;
 }
 
+/** A script that says how far it is, and waits for `go` where it reads a line. */
+function powershell(script: string) {
+  const shell = spawn('powershell', ['-NoProfile', '-Command', script]);
+  let said = '';
+  for (const from of [shell.stdout, shell.stderr]) {
+    from.setEncoding('utf8');
+    from.on('data', (text: string) => (said += text));
+  }
+  return {
+    said: () => said,
+    go: () => shell.stdin.write('\n'),
+    async hear(word: string) {
+      const heard = () => said.includes(word) || shell.exitCode !== null;
+      await expect.poll(heard, { timeout: 180_000 }).toBe(true);
+      if (!said.includes(word)) throw new Error(`PowerShell ended: ${said}`);
+    },
+  };
+}
+
 const UNINSTALL = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\StoryStage 2`;
 
 /** The version Windows says is installed for this person, and its folder. */
@@ -79,8 +98,12 @@ export async function removeSilently() {
   await removed();
 }
 
-/** Removes the app as a person does, and says what the tick box was like before. */
-export async function removeByHand({ tick, picture }: { tick: boolean; picture: string }) {
+/**
+ * Removes the app as a person does, and says what they saw. With a copy `open`, the remover says so,
+ * and they close it with its X before they press OK.
+ */
+export async function removeByHand(how: { tick: boolean; picture: string; open?: Copy }) {
+  const { tick, picture, open } = how;
   const script = `
     $ErrorActionPreference = 'Stop'
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
@@ -112,18 +135,41 @@ export async function removeByHand({ tick, picture }: { tick: boolean; picture: 
     $words = $box.Current.Name
     $before = $toggle.Current.ToggleState.ToString()
     if ($${tick}) { $toggle.Toggle() }
-    Start-Sleep 1
     $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $image = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
-    [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
-    $image.Save('${picture}')
+    $graphics = [System.Drawing.Graphics]::FromImage($image)
+    function Picture($path) {
+      Start-Sleep 1
+      $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+      $image.Save($path)
+    }
+    Picture '${picture}'
     Press 'Uninstall'
+    if (${open ? '$true' : '$false'}) {
+      $ok = Find $window 'Descendants' $auto::NameProperty 'OK'
+      $asked = (Find $window 'Descendants' $auto::AutomationIdProperty '65535').Current.Name
+      Picture '${picture.replace('.png', '-open.png')}'
+      [Console]::Out.WriteLine('asked')
+      [Console]::In.ReadLine() | Out-Null
+      $ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    }
     Press 'Close'
     [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-    @{ words = $words; before = $before } | ConvertTo-Json -Compress`;
-  const said = run('powershell', ['-NoProfile', '-Command', script]);
+    @{ words = $words; before = $before; asked = $asked } | ConvertTo-Json -Compress`;
+  const shell = powershell(script);
+  if (open) {
+    await shell.hear('asked');
+    await close(open);
+    shell.go();
+  }
+  await shell.hear('{"');
   await removed();
-  return JSON.parse(said) as { words: string; before: string };
+  const said = shell
+    .said()
+    .split('\n')
+    .find((line) => line.startsWith('{'));
+  if (!said) throw new Error(shell.said());
+  return JSON.parse(said) as { words: string; before: string; asked: string | null };
 }
 
 /** Runs msiexec as the computer's own account, as a school's management tools do. */
@@ -195,15 +241,11 @@ export async function theX(pid: number): Promise<() => Promise<void>> {
     [Console]::In.ReadLine() | Out-Null
     [W]::PostMessage($h, 0x0112, [IntPtr]0xF060, [IntPtr]0) | Out-Null
     [Console]::Out.WriteLine('pressed')`;
-  const shell = spawn('powershell', ['-NoProfile', '-Command', script]);
-  let said = '';
-  shell.stdout.on('data', (d) => (said += d));
-  shell.stderr.on('data', (d) => (said += d));
-  const hear = (word: string) => expect.poll(() => said, { timeout: 30_000 }).toContain(word);
-  await hear('ready');
+  const shell = powershell(script);
+  await shell.hear('ready');
   return async () => {
-    shell.stdin.write('\n');
-    await hear('pressed');
+    shell.go();
+    await shell.hear('pressed');
   };
 }
 
