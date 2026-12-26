@@ -12,7 +12,7 @@ import { words } from '../strings.ts';
 // The Screening room's own words (`@storystage/screening` doesn't export them), read as it shows
 // them, so a renamed button is still found.
 import screening from '../../../../packages/screening/src/strings/en-GB.json' with { type: 'json' };
-import { castUses, clickEvent, sceneOne, type LearnView } from './checks.ts';
+import { GOES, castUses, clickEvent, markersOf, sceneOne, type LearnView } from './checks.ts';
 
 export type Finder = (doc: Document, view: LearnView) => Element | null;
 
@@ -116,6 +116,24 @@ function drawn(doc: Document, view: LearnView, name: string): Element | null {
 /** Blocks for, the picker of whose blocks the palette shows, in Blocks and in Tiles. */
 const blocksFor: Finder = (doc) => named(doc, BUTTON, words.t('production.blocksFor'), 'holds');
 
+/** Look around, then once it's chosen, one of the buttons that move its view. */
+const inLookAround =
+  (key: Parameters<typeof words.t>[0]): Finder =>
+  (doc, view) =>
+    (view.screen.view?.looking ? button(key) : choice(words.t('production.view.look')))(doc, view);
+
+/** A button for a chosen marker, or with none chosen, the first marker in the list. */
+const ofMarker =
+  (key: Parameters<typeof words.t>[0]): Finder =>
+  (doc, view) => {
+    const scene = sceneOne(view.production);
+    const first = scene === null ? undefined : markersOf(view.production, scene)[0];
+    return (
+      button(key)(doc, view) ??
+      (first ? named(doc, '.pr-objects-list [role="option"]', first.id, 'holds') : null)
+    );
+  };
+
 /** Play, in the Screening room. */
 const play = button('screening.play');
 
@@ -198,6 +216,31 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
     play: (doc, view) => (view.mode === 'screening' ? play : tab('screening'))(doc, view),
     click: (doc) => [...doc.querySelectorAll('.sr-canvas canvas')].find(shown) ?? null,
   },
+  'mark-the-spot': {
+    'open-production': tab('production'),
+    'look-around': inLookAround('production.view.step.circleRight'),
+    'zoom-in': inLookAround('production.view.step.zoomIn'),
+    add: button('production.view.addMarker'),
+    ground: ofMarker('production.objects.toGround'),
+    'camera-view': choice(words.t('production.view.camera')),
+    // In its window once that's open, as the step presses Rename twice.
+    rename: (doc, view) => {
+      const window = [...doc.querySelectorAll('[role="dialog"]')].find(shown);
+      return (
+        (window ? named(window, BUTTON, words.t('production.rename')) : null) ??
+        ofMarker('production.rename')(doc, view)
+      );
+    },
+    'blocks-for': blocksFor,
+    go: (doc, view) => {
+      for (const name of GOES) {
+        const found = palette(name)(doc, view);
+        if (found) return found;
+      }
+      return null;
+    },
+    rehearse,
+  },
 };
 
 /** The control a step's `where` names, if it's on the screen. */
@@ -210,19 +253,20 @@ export function findWhere(
   return WHERE[film]?.[step]?.(doc, view) ?? null;
 }
 
-/** The steps whose control the film's card hides when it's rolled up. */
-const FOLDS: Readonly<Record<string, readonly string[]>> = {
-  'first-frame': ['logline', 'synopsis'],
-  'make-it-interactive': ['interactive'],
+/** The steps whose control a rolled-up card hides, and that card's Unfold. */
+const FOLDS: Readonly<Record<string, Readonly<Record<string, Parameters<typeof words.t>[0]>>>> = {
+  'first-frame': { logline: 'storyboard.unfoldFilm', synopsis: 'storyboard.unfoldFilm' },
+  'make-it-interactive': { interactive: 'storyboard.unfoldFilm' },
+  'mark-the-spot': { ground: 'production.objects.unfold', rename: 'production.objects.unfold' },
 };
 
 /**
- * Unfold, when the step's box is in the film's card and that's rolled up: Show me where rings it,
+ * Unfold, when the step's control is in a card that's rolled up: Show me where rings it,
  * and the card says to press it (D's words, 25 Dec). The title still shows on a rolled-up card.
  */
 export function foldedOver(film: string, step: string, doc = document): Element | null {
-  if (!FOLDS[film]?.includes(step)) return null;
-  return named(doc, BUTTON, words.t('storyboard.unfoldFilm'));
+  const unfold = FOLDS[film]?.[step];
+  return unfold ? named(doc, BUTTON, words.t(unfold)) : null;
 }
 
 /** Where a step's block goes in scene 1's code (its drop target), if the film has that place. */
@@ -274,6 +318,7 @@ const DROPS: Readonly<Record<string, Readonly<Record<string, Drop>>>> = {
         : null;
     },
   },
+  'mark-the-spot': { go: atTheEnd('learn.drop.yours') },
 };
 
 /** Whether a step drops a block, which then asks for its values in a menu. */

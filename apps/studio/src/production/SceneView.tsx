@@ -17,6 +17,7 @@ import { Button, NeutralNote, Segmented } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
+import { movedCloser } from '../learn/closer.ts';
 import { screenSignals } from '../learn/signals.ts';
 import { useViewerKeys } from '../viewerKeys.ts';
 import { words } from '../strings.ts';
@@ -310,6 +311,24 @@ export default function SceneView(props: SceneViewProps) {
   useEffect(() => {
     editable?.editing(idle && canEdit);
   }, [editable, idle, canEdit]);
+  // Learn's guided films check which view is chosen, and that Look around's has moved.
+  useEffect(() => {
+    if (!active) return;
+    screenSignals.view({ scene, looking });
+    return () => screenSignals.view(null);
+  }, [active, scene, looking]);
+  const lookedFrom = useRef<Transform | null>(null);
+  /** After a drag, a wheel, a key or a button: tells Learn, if Look around's view has moved. */
+  const sayLooked = (nearest = false) => {
+    if (!editable || !looking) return;
+    const at = editable.viewTransform();
+    const from = lookedFrom.current;
+    // Zoom in when it's as close as it goes: the learner has done what the step asks.
+    if (from && sameTransform(from, at)) return void (nearest && screenSignals.wentCloser(scene));
+    lookedFrom.current = at;
+    screenSignals.lookedAround(scene);
+    if (from && movedCloser(from, at)) screenSignals.wentCloser(scene);
+  };
   /** Before a run: no handles, and Camera view. */
   const quiet = () => {
     editable?.editing(false);
@@ -481,7 +500,13 @@ export default function SceneView(props: SceneViewProps) {
           })();
         }}
       >
-        <div ref={canvasRef} className="pr-canvas" />
+        <div
+          ref={canvasRef}
+          className="pr-canvas"
+          onPointerUp={() => sayLooked()}
+          onKeyUp={() => sayLooked()}
+          onWheel={() => sayLooked()}
+        />
         {state.speech.length > 0 && (
           <div className="pr-captions">
             {state.speech.map((s, i) => (
@@ -519,6 +544,7 @@ export default function SceneView(props: SceneViewProps) {
           onChange={(v) => {
             editable?.lookAround(v === 'look');
             setLooking(v === 'look');
+            lookedFrom.current = editable?.viewTransform() ?? null;
           }}
         />
         {editable && idle && looking && canEdit && props.onMoveCamera && (
@@ -564,7 +590,10 @@ export default function SceneView(props: SceneViewProps) {
         isDisabled={!editable || !idle || (!looking && !(canEdit && props.onCameraStepped))}
         onMove={(step) => {
           if (!editable) return;
-          if (looking) return void editable.viewStep(step);
+          if (looking) {
+            editable.viewStep(step);
+            return sayLooked(step === 'zoomIn');
+          }
           // Camera view: the scene's camera moves live while held, and is written once let go.
           const last = carried.current;
           const still = last && sameTransform(last.transform, editable.viewTransform());

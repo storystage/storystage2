@@ -1,6 +1,8 @@
 import { exampleProduction } from '@storystage/production';
+import { IDENTITY } from '@storystage/story-api';
 import { placeBefore } from '@storystage/story-api/editing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addMarker } from '../production/markers.ts';
 import { castUses, sceneOne, type LearnView } from './checks.ts';
 import { FILMS } from './films.ts';
 import { NO_SCREEN } from './signals.ts';
@@ -121,6 +123,51 @@ describe('Show me where', () => {
     expect(foldedOver('make-it-interactive', 'interactive')?.id).toBe('unfold');
     page('<button aria-label="Roll up your film’s details">Roll up</button>');
     expect(foldedOver('first-frame', 'logline')).toBeNull();
+  });
+
+  it('finds Look around, then Circle round to the right once it’s chosen', () => {
+    page(`<div role="radiogroup"><label id="cam">Camera view</label>
+      <label id="look">Look around</label></div><button id="round" aria-label="Circle round to the right"></button>
+      <button id="zoom" aria-label="Zoom in"></button>`);
+    const scene = sceneOne(example)!;
+    const step = (id: string, looking: boolean) =>
+      found('mark-the-spot', id, view({ screen: { ...NO_SCREEN, view: { scene, looking } } }))?.id;
+    expect(step('look-around', false)).toBe('look');
+    expect(step('look-around', true)).toBe('round');
+    expect(step('zoom-in', false)).toBe('look');
+    expect(step('zoom-in', true)).toBe('zoom');
+    expect(step('camera-view', true)).toBe('cam');
+  });
+
+  it('finds the marker in the list until it’s chosen, then its button, or its card’s Unfold', () => {
+    const scene = sceneOne(example)!;
+    const added = addMarker(example, scene, IDENTITY, (name) => name);
+    if (!added.ok) throw new Error('not added');
+    const v = view({ production: added.step.production });
+    const list = `<div class="pr-objects-list"><div role="option">Penguin</div>
+      <div role="option" id="row">marker1</div></div>`;
+    page(list);
+    expect(found('mark-the-spot', 'ground', v)?.id).toBe('row');
+    expect(found('mark-the-spot', 'rename', v)?.id).toBe('row');
+    page(`${list}<button id="down">Put on the ground</button><button id="name">Rename</button>`);
+    expect(found('mark-the-spot', 'ground', v)?.id).toBe('down');
+    expect(found('mark-the-spot', 'rename', v)?.id).toBe('name');
+    page(`<button>Rename</button><div role="dialog"><button id="again">Rename</button></div>`);
+    expect(found('mark-the-spot', 'rename', v)?.id).toBe('again');
+    page('<button id="unfold" aria-label="Unfold the objects in this scene">Unfold</button>');
+    expect(found('mark-the-spot', 'ground', v)).toBeNull();
+    expect(foldedOver('mark-the-spot', 'ground')?.id).toBe('unfold');
+    expect(foldedOver('mark-the-spot', 'rename')?.id).toBe('unfold');
+    expect(foldedOver('mark-the-spot', 'add')).toBeNull();
+  });
+
+  it('finds walk to, or move to for a character with no walk to', () => {
+    page(`<div id="move" data-callee="story:moveTo"></div>
+      <div id="walk" data-callee="story:walkTo"></div>`);
+    expect(found('mark-the-spot', 'go')?.id).toBe('walk');
+    page('<div id="move" data-callee="story:moveTo"></div>');
+    expect(found('mark-the-spot', 'go')?.id).toBe('move');
+    expect(dropFor('mark-the-spot', 'go', view())?.words).toBe('Drop your block here');
   });
 
   it('finds the Screening room’s tab, then Play and its picture', () => {

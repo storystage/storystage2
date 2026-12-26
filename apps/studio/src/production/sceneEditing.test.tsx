@@ -1,7 +1,7 @@
 import type { EditorHost } from '@storystage/editor-contract';
 import { applyAll } from '@storystage/ast';
 import type { BackstageItem } from '@storystage/backstage';
-import { exampleProduction, type Production } from '@storystage/production';
+import { exampleProduction, isMarkerField, type Production } from '@storystage/production';
 import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 import type { ModelSource } from '@storystage/stage/babylon';
@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { useStudio, type Studio } from '../studio.ts';
-import { modelFields } from './characters.ts';
+import { modelFields, sceneType } from './characters.ts';
 import { ProductionStage } from './ProductionStage.tsx';
 import { stageFolds } from './folds.ts';
 
@@ -481,6 +481,81 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     expect(setupOf(studio()).markers).toEqual([]);
     expect(studio().undoLabel).toBe('Remove marker1');
     expect(within(list()).queryByRole('option', { name: /^marker1/ })).toBeNull();
+  });
+
+  it('gives a marker its field in the code, which goes with it by Undo and Remove (7.21)', async () => {
+    const user = userEvent.setup();
+    const { studio } = await stage();
+    const fields = () =>
+      sceneType(studio().production, example.scenes[0]!.id)!.fields.filter(isMarkerField);
+    await user.click(screen.getByRole('button', { name: 'Add a marker here' }));
+    expect(fields().map((x) => x.name)).toEqual(['marker1']);
+    act(() => studio().undo());
+    expect(fields()).toEqual([]);
+    act(() => studio().redo());
+    expect(fields().map((x) => x.name)).toEqual(['marker1']);
+    await user.click(within(list()).getByRole('option', { name: /^marker1/ }));
+    await user.click(screen.getByRole('button', { name: 'Remove marker1 from the scene' }));
+    expect(fields()).toEqual([]);
+  });
+
+  it('puts a marker on the ground, and says so if it’s there already (7.21)', async () => {
+    const user = userEvent.setup();
+    const { studio, onAnnounce } = await stage();
+    await user.click(screen.getByRole('button', { name: 'Add a marker here' }));
+    const at = () => setupOf(studio()).markers[0]!.transform;
+    const { x, z } = at().position;
+    await user.click(screen.getByRole('button', { name: 'Put on the ground' }));
+    expect(at().position).toEqual({ x, y: 0, z });
+    expect([at().rotation.x, at().rotation.z]).toEqual([0, 0]);
+    expect(studio().undoLabel).toBe('Put marker1 on the ground');
+    expect(onAnnounce).toHaveBeenLastCalledWith('marker1 is on the ground.');
+    expect(screen.queryByText('marker1 is already on the ground.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Put on the ground' }));
+    expect(screen.getByText('marker1 is already on the ground.')).toBeTruthy();
+    act(() => studio().undo());
+    expect(at().position.y).toBeGreaterThan(0);
+    // An object has neither button.
+    await user.click(within(list()).getByRole('option', { name: /^penguin/ }));
+    expect(screen.queryByRole('button', { name: 'Put on the ground' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
+  });
+
+  it('renames a marker, keeping it chosen, and says why a name can’t be used (7.21)', async () => {
+    const user = userEvent.setup();
+    const { fake, studio, onAnnounce } = await stage();
+    await user.click(screen.getByRole('button', { name: 'Add a marker here' }));
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename marker1' });
+    const box = within(dialog).getByRole('textbox', { name: 'Name for this marker' });
+    await user.clear(box);
+    await user.type(box, 'penguin{Enter}');
+    expect(
+      within(dialog).getByText(/already something called penguin here\. Try another name\./),
+    ).toBeTruthy();
+    await user.clear(box);
+    await user.type(box, 'by the door{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(setupOf(studio()).markers.map((m) => m.id)).toEqual(['byTheDoor']);
+    expect(studio().undoLabel).toBe('Rename marker1');
+    expect(onAnnounce).toHaveBeenLastCalledWith('marker1 is now called byTheDoor.');
+    const row = within(list()).getByRole('option', { name: /^byTheDoor/ });
+    expect(row.getAttribute('aria-selected')).toBe('true');
+    await waitFor(() => expect(fake().chosen()).toEqual({ marker: 'byTheDoor' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' })),
+    );
+    // Left as it is, or typed as words again, it's no step.
+    for (const typed of ['', 'by the door']) {
+      await user.click(screen.getByRole('button', { name: 'Rename' }));
+      const again = await screen.findByRole('textbox', { name: 'Name for this marker' });
+      if (typed) await user.clear(again);
+      await user.type(again, `${typed}{Enter}`);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+    expect(onAnnounce).toHaveBeenLastCalledWith('marker1 is now called byTheDoor.');
+    act(() => studio().undo());
+    expect(setupOf(studio()).markers.map((m) => m.id)).toEqual(['marker1']);
   });
 
   it('has no handles or Move the camera here on a film that can’t be changed', async () => {

@@ -25,6 +25,7 @@ import {
   type Transform,
 } from '@storystage/story-api';
 import { skeletonOf } from '@storystage/backstage';
+import { isCodeName } from './markers.ts';
 import { keptJoints } from './pose.ts';
 import { applyProgramEdits, type SceneRefusal, type SceneStepResult } from './scenes.ts';
 import { lightChangeProblems } from './validate.ts';
@@ -56,18 +57,7 @@ function sceneAndType(p: Production, id: SceneId): { scene: Scene; type: TypeDec
 export function objectName(p: Production, scene: SceneId, wanted: string): string | null {
   const found = sceneAndType(p, scene);
   if (!found) return null;
-  const words = wanted
-    .normalize('NFKD')
-    // Accents off ("Café" is "cafe"), and apostrophes out, so "Scott's" stays one word.
-    .replace(/\p{M}/gu, '')
-    .replace(/['’]/g, '')
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
-  let base = words
-    .map((w, i) => (i === 0 ? w.toLowerCase() : w[0]!.toUpperCase() + w.slice(1).toLowerCase()))
-    .join('')
-    .slice(0, 40);
-  if (!/^\p{L}/u.test(base)) base = `thing${base}`;
+  const base = oneWord(wanted);
   const taken = new Set(
     [...found.type.fields, ...found.type.methods, ...found.type.listeners].map((m) =>
       'name' in m ? (m.name as string).toLowerCase() : '',
@@ -75,6 +65,32 @@ export function objectName(p: Production, scene: SceneId, wanted: string): strin
   );
   if (!taken.has(base.toLowerCase())) return base;
   for (let n = 2; ; n++) if (!taken.has(`${base}${n}`.toLowerCase())) return `${base}${n}`;
+}
+
+/**
+ * The name in the code for what a learner types ("by the door" is `byTheDoor`), made as an
+ * object's is. One the code could have already is kept as typed. `null` with no letter or number.
+ */
+export function nameInCode(typed: string): string | null {
+  const wanted = typed.trim().normalize('NFC');
+  if (!/[\p{L}\p{N}]/u.test(wanted)) return null;
+  return isCodeName(wanted) ? wanted : oneWord(wanted);
+}
+
+/** Words run together as one name: a letter first, then letters and numbers, 40 at most. */
+function oneWord(wanted: string): string {
+  const words = wanted
+    .normalize('NFKD')
+    // Accents off ("Café" is "cafe"), and apostrophes out, so "Scott's" stays one word.
+    .replace(/\p{M}/gu, '')
+    .replace(/['’]/g, '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+  const base = words
+    .map((w, i) => (i === 0 ? w.toLowerCase() : w[0]!.toUpperCase() + w.slice(1).toLowerCase()))
+    .join('')
+    .slice(0, 40);
+  return /^\p{L}/u.test(base) ? base : `thing${base}`;
 }
 
 export interface NewObject {

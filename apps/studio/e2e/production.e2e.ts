@@ -4,6 +4,7 @@ import { exampleProduction } from '@storystage/production';
 import { contrastRatio } from '../../../packages/ui/src/contrast.ts';
 import {
   blocklyKey,
+  blocksDragBelow,
   blocksFocusBlock,
   flyoutBlock,
   flyoutScrolledTo,
@@ -407,6 +408,65 @@ test('Ctrl+Z changes nothing behind a dialog, and undoes again once it closes', 
   await expect(dialog).toBeHidden();
   await page.keyboard.press('Control+z');
   await expect(marker).toHaveCount(0);
+});
+
+test('a marker is put on the ground and named, and the penguin turns to face it (7.21)', async ({
+  page,
+}) => {
+  await openCode(page);
+  await page.getByRole('button', { name: 'Add a marker here' }).click();
+  const fields = page.getByRole('group', { name: 'Where marker1 is' });
+  await fields.getByRole('button', { name: 'Put on the ground' }).click();
+  await expect(fields.getByRole('textbox', { name: 'y (m)' })).toHaveValue('0');
+  await fields.getByRole('button', { name: 'Put on the ground' }).click();
+  await expect(fields.getByRole('status')).toHaveText('marker1 is already on the ground.');
+  await expect(fields.getByRole('status')).toBeInViewport();
+  await fields.getByRole('button', { name: 'Rename' }).click();
+  const box = page.getByRole('textbox', { name: 'Name for this marker' });
+  await expect(box).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  // The old name is selected, so typing takes its place.
+  await page.keyboard.type('by the door');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('p[data-live-announcer]')).toHaveText(
+    'marker1 is now called byTheDoor.',
+  );
+  await expect(
+    page.getByRole('group', { name: 'Where byTheDoor is' }).getByRole('button', { name: 'Rename' }),
+  ).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // Nothing is done by a marker, so it isn't in Blocks for.
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  const whose = page.locator('.sb-popover').getByRole('option');
+  await expect(whose.filter({ hasText: 'fox' })).toHaveCount(1);
+  await expect(whose.filter({ hasText: 'byTheDoor' })).toHaveCount(0);
+  await whose.filter({ hasText: 'penguin' }).click();
+
+  // A block goes to it by its name.
+  const turn = flyoutBlock(page, 'turnToFace');
+  await flyoutScrolledTo(page, turn);
+  await blocksDragBelow(page, turn, block(page, main.body.at(-1)!.id));
+  await page.getByRole('menuitem', { name: 'byTheDoor', exact: true }).click();
+  await expect(undoButton(page)).toHaveText(/turn to face byTheDoor/);
+
+  // It can't be removed while the block faces it.
+  await page.getByRole('button', { name: 'Remove byTheDoor from the scene' }).click();
+  await expect(page.getByText('byTheDoor stays: one block in the code uses it.')).toBeVisible();
+
+  // It plays.
+  const view = page.getByRole('region', { name: 'Scene view' });
+  await view.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('.pr-workspace .ss-highlight-rehearse')
+        ?.textContent?.includes('byTheDoor'),
+    null,
+    { polling: 'raf', timeout: 45_000 },
+  );
+  await view.getByRole('button', { name: 'Stop' }).click();
+  await expect(view.getByRole('button', { name: 'Rehearse', exact: true })).toBeVisible();
 });
 
 test('the Code editor is as tall as what it holds, however short the window', async ({ page }) => {
