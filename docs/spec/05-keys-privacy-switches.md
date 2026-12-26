@@ -413,10 +413,10 @@ Desktop only, and only where nobody else looks after updates (4.1). The studio g
 | `update_download`, `update_cancel` | Starts and stops the download |
 | `update_not_now` | Hides the notice |
 | `update_install_now` | Closes, installs and opens again. Refused with nothing ready, while a file is being written, or with another copy open |
-| `update_install_on_close` | Update when I close, on or off |
+| `update_install_on_close` | Update when I close, on or off. The app stays closed afterwards |
 | `update_automatic` | Update automatically, on or off. Refused where the school chose. Kept by the native layer, because the first look comes before the studio has loaded |
 
-**The errors,** one code per cause: `offline`, `no_space`, `check_failed`, `install_failed`, `busy`, `other_copy`, `internal`. The app works as before after each one.
+**The errors,** one code per cause: `offline`, `no_space`, `check_failed`, `install_failed`, `busy`, `other_copy`, `internal`. The app works as before after each one. A look that fails is `offline`, whatever answered instead, and leaves an update that was already available or ready as it was. `check_failed` is only for a download.
 
 **Done when** a signed copy has updated itself to a newer signed build for real, once from the notice and once on closing.
 

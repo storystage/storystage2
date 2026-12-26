@@ -29,11 +29,14 @@ export type UpdatePhase = (typeof UPDATE_PHASES)[number];
 
 /** One code per cause (4.8). D writes the words. */
 export const UPDATE_ERROR_CODES = [
-  /** No internet, or it stopped part-way. The download starts again from the beginning. */
+  /**
+   * With an `offer`, the download stopped, and starts again from the beginning. With none, the look
+   * failed: no internet, or something else answered, such as a school's filter.
+   */
   'offline',
   /** No room for the update and the copy the installer needs: `needed` says how much. */
   'no_space',
-  /** What arrived isn't a StoryStage update. It has been deleted. */
+  /** What was downloaded isn't a StoryStage update. It has been deleted. Never for a look. */
   'check_failed',
   /** The last install didn't finish: this is still the old version. */
   'install_failed',
@@ -125,7 +128,8 @@ export interface AppUpdates {
   subscribe(listener: () => void): () => void;
   /**
    * Check for updates: at once, whenever the last look was. It does nothing in `downloading`. A
-   * `ready` update stays ready unless a different build is now the right one.
+   * `ready` update stays ready unless a different build is now the right one. A look that fails
+   * leaves an `available` or `ready` update as it was, and never `failed`.
    */
   check(): Promise<void>;
   download(): Promise<void>;
