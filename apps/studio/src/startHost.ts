@@ -6,6 +6,7 @@
  * (`tauriTransport`, over S8's `prompter_send`), with the same `invoke` and `Channel` as speech;
  * the browser version's host keeps it off.
  */
+import { logProblem } from '@storystage/diagnostics';
 import {
   browserHost,
   tauriHost,
@@ -61,7 +62,7 @@ export async function startHost(
     const { invoke, Channel } = await (options.load ?? loadTauri)();
     return await tauriHost(invoke, tauriTransport(invoke, Channel), Channel);
   } catch (e) {
-    console.error(
+    logProblem(
       'StoryStage could not reach the app’s native layer; it runs as the browser version.',
       e,
     );

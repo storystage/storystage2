@@ -136,6 +136,18 @@ export function boxPoints(box: Box, t: Transform): Vec3[] {
 export const MARKER_BOX: Box = { min: v(-0.15, -0.15, -0.15), max: v(0.15, 0.15, 0.15) };
 
 /**
+ * Whether a marker at `at` is so near a view that it would fill it, top to bottom, or the view is
+ * inside it, as a marker added where the view is always is. It then isn't drawn, picked or taken
+ * hold of, or it would hide the scene and take every click.
+ */
+export function markerFillsView(view: Pose, lens: number, at: Vec3): boolean {
+  const size = MARKER_BOX.max.y - MARKER_BOX.min.y;
+  const { x, y, z } = sub(at, view.position);
+  const face = Math.hypot(x, y, z) - size / 2;
+  return face * 2 * Math.tan(lens * Math.PI) <= size;
+}
+
+/**
  * Where a point of the scene is on the view, in pixels from its top left: `viewRay` the other
  * way. Null if it's behind the camera or nearer than it can see.
  */

@@ -5,11 +5,13 @@ import {
   LINE_LENGTH,
   LOG_LINES,
   ProblemLog,
+  logProblem,
   problemLog,
   startProblemLog,
   stopProblemLog,
   type LogScope,
 } from './log.ts';
+import { fault } from './fault.ts';
 import { problemReport, reportName, type Environment } from './report.ts';
 import { scrub } from './scrub.ts';
 
@@ -54,46 +56,158 @@ describe('the problem log', () => {
     let now = 0;
     const log = new ProblemLog(() => now);
     now = 1500;
-    log.add('error', [new Error(`key ${KEY} leaked`)]);
-    log.add('warning', ['slow', { ms: 900 }]);
+    log.add('error', `key ${KEY} leaked`);
+    log.add('warning', 'slow');
     expect(log.lines()).toEqual([
-      { at: 1.5, kind: 'error', text: 'Error: key (hidden) leaked' },
-      { at: 1.5, kind: 'warning', text: 'slow {"ms":900}' },
+      { at: 1.5, kind: 'error', text: 'key (hidden) leaked' },
+      { at: 1.5, kind: 'warning', text: 'slow' },
     ]);
-    for (let i = 0; i < LOG_LINES + 5; i++) log.add('error', [`line ${i} ${'x'.repeat(600)}`]);
+    for (let i = 0; i < LOG_LINES + 5; i++) log.add('error', `line ${i} ${'x'.repeat(600)}`);
     expect(log.lines()).toHaveLength(LOG_LINES);
     expect(log.lines()[0]!.text.startsWith('line 5 ')).toBe(true);
     expect(log.lines()[0]!.text).toHaveLength(LINE_LENGTH);
   });
 
-  it('watches console.error, console.warn and uncaught errors, and still passes them on', () => {
-    const shown: string[] = [];
+  /** A page's console and events, with the log started on them. */
+  function page() {
+    const shown: unknown[][] = [];
     const listeners = new Map<string, (e: unknown) => void>();
     const scope: LogScope = {
       console: {
-        error: (...p: unknown[]) => void shown.push(`error ${p.join(' ')}`),
-        warn: (...p: unknown[]) => void shown.push(`warn ${p.join(' ')}`),
+        error: (...p: unknown[]) => void shown.push(['error', ...p]),
+        warn: (...p: unknown[]) => void shown.push(['warn', ...p]),
       },
       addEventListener: (type, l) => void listeners.set(type, l),
       removeEventListener: (type) => void listeners.delete(type),
     };
     const log = startProblemLog(scope);
+    const lines = () => log.lines().map((l) => `${l.kind}: ${l.text}`);
+    return { shown, listeners, scope, log, lines };
+  }
+  /** An error with a stack that says no place. */
+  const bare = (error: Error) => Object.assign(error, { stack: '' });
+
+  it('hears of our own problems, libraries’ and uncaught ones, and the console shows them whole', () => {
+    const { shown, listeners, scope, log, lines } = page();
     expect(problemLog()).toBe(log);
     expect(startProblemLog(scope)).toBe(log);
+    const ours = bare(new TypeError('x is undefined'));
+    logProblem('The scene view could not make its stage.', ours);
+    logProblem('The study log is full.');
     scope.console.error('It broke');
     scope.console.warn('It was slow');
-    listeners.get('error')!({ message: 'Script error', error: new TypeError('x is undefined') });
-    listeners.get('unhandledrejection')!({ reason: new Error('no WebGL') });
-    expect(shown).toEqual(['error It broke', 'warn It was slow']);
-    expect(log.lines().map((l) => `${l.kind}: ${l.text}`)).toEqual([
-      'error: It broke',
-      'warning: It was slow',
-      'error: TypeError: x is undefined',
-      'error: Error: no WebGL',
+    listeners.get('error')!({ message: 'Script error', error: bare(new TypeError('y')) });
+    listeners.get('unhandledrejection')!({ reason: bare(new Error('no WebGL')) });
+    expect(shown).toEqual([
+      ['error', 'The scene view could not make its stage.', ours],
+      ['error', 'The study log is full.'],
+      ['error', 'It broke'],
+      ['warn', 'It was slow'],
+    ]);
+    expect(lines()).toEqual([
+      'error: The scene view could not make its stage. (TypeError)',
+      'error: The study log is full.',
+      'error: A library’s error.',
+      'warning: A library’s warning.',
+      'error: An error nothing caught. (TypeError)',
+      'error: A promise nothing caught. (Error)',
     ]);
     stopProblemLog();
     expect(listeners.size).toBe(0);
     expect(problemLog()).toBeNull();
+  });
+
+  it('never holds an error’s own words, whichever way they came', () => {
+    const { listeners, scope, lines } = page();
+    const said = (kind = Error) => new kind('No voice for Marigold\n    at Marigold (the ball)');
+    const named = Object.assign(said(), { name: 'Marigold’s error' });
+    logProblem('It broke.', said());
+    logProblem('It broke.', new Error('It broke', { cause: said(RangeError) }));
+    logProblem('It broke.', named);
+    logProblem('It broke.', { name: 'Marigold', message: 'Marigold' });
+    logProblem('It broke.', 'Marigold');
+    scope.console.error('%s broke', 'Marigold', said());
+    scope.console.error({ hero: 'Marigold' });
+    scope.console.warn('Marigold has no texture');
+    listeners.get('error')!({ message: 'Marigold', error: said() });
+    listeners.get('error')!({ message: 'Marigold', filename: 'Marigold.js' });
+    listeners.get('unhandledrejection')!({ reason: 'Marigold' });
+    listeners.get('unhandledrejection')!({ reason: { hero: 'Marigold' } });
+    expect(lines()).toHaveLength(12);
+    expect(lines().join('\n')).not.toContain('Marigold');
+    expect(lines()[1]).toMatch(/^error: It broke\. \(Error at .+; from RangeError at .+\)$/);
+    expect(lines()[5]).toMatch(/^error: A library’s error\. \(Error at /);
+  });
+});
+
+describe('an error’s kind and place', () => {
+  /** An error as another browser made it. */
+  const made = (stack: string, message = 'Marigold isn’t here', name = 'TypeError') =>
+    Object.assign(new Error(message), { name, stack });
+
+  it('is read from Chrome’s and Edge’s stacks, past a message of several lines', () => {
+    const message = 'Marigold\n    at Marigold.js:1:2\nisn’t here';
+    expect(
+      fault(
+        made(
+          [
+            `TypeError: ${message}`,
+            '    at draw (https://studio.test/assets/index-B3x_9.js:10:20)',
+            '    at async Promise.all (index 0)',
+            '    at new Stage (http://tauri.localhost/assets/stage.js?v=1:3:14)',
+            '    at C:\\Users\\Sam\\studio\\src\\App.tsx:7:8',
+            '    at async file:///home/sam/log.mjs:5:6',
+            '    at fifth (https://studio.test/assets/more.js:1:1)',
+          ].join('\n'),
+          message,
+        ),
+      ),
+    ).toBe('(TypeError at index-B3x_9.js:10:20, stage.js:3:14, App.tsx:7:8, log.mjs:5:6)');
+  });
+
+  it('is read from Safari’s and Firefox’s stacks', () => {
+    expect(
+      fault(
+        made(
+          [
+            'draw@tauri://localhost/assets/index-B3x.js:10:20',
+            '[native code]',
+            '@https://studio.test/assets/stage.js:3:14',
+            'https://studio.test/assets/bare.js:5:6',
+            '',
+          ].join('\n'),
+        ),
+      ),
+    ).toBe('(TypeError at index-B3x.js:10:20, stage.js:3:14, bare.js:5:6)');
+  });
+
+  it('is the kind alone without a stack, and nothing for what isn’t an error', () => {
+    expect(fault(made(''))).toBe('(TypeError)');
+    expect(fault(made('', '', 'x'.repeat(41)))).toBe('(Error)');
+    for (const other of [undefined, null, 'Marigold', 3, { message: 'Marigold' }])
+      expect(fault(other)).toBe('');
+  });
+
+  it('stops at an error that caused itself, and one that can’t be read', () => {
+    const round = made('');
+    round.cause = round;
+    expect(fault(round)).toBe('(TypeError; from TypeError; from TypeError; from TypeError)');
+    const shut = Object.defineProperty(made(''), 'cause', {
+      get: () => {
+        throw new Error('Marigold');
+      },
+    });
+    expect(fault(shut)).toBe('(TypeError)');
+  });
+
+  it('is quick on a long, hostile stack', () => {
+    const t0 = performance.now();
+    for (const line of [
+      'at ' + 'a.'.repeat(100_000),
+      ('at ' + 'a.js'.repeat(200) + '\n').repeat(200),
+    ])
+      fault(made(line));
+    expect(performance.now() - t0).toBeLessThan(1_000);
   });
 });
 

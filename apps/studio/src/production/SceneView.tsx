@@ -6,6 +6,7 @@
  * a click chooses an object, its handles move, turn and resize it, Look around orbits a camera of
  * its own, and "In this shot:" names what the scene's camera sees. Rehearse plays in Camera view.
  */
+import { logProblem } from '@storystage/diagnostics';
 import type { NodeId } from '@storystage/ast';
 import { SPEEDS, startRuntimeWorker, type RuntimeWorker } from '@storystage/playback';
 import type { Production, SceneId } from '@storystage/production';
@@ -200,7 +201,7 @@ export default function SceneView(props: SceneViewProps) {
         setStage(s);
       },
       (e: unknown) => {
-        console.error('The scene view could not make its stage.', e);
+        logProblem('The scene view could not make its stage.', e);
         if (live) setProblem(words.t('production.sceneView.noStage'));
       },
     );
@@ -268,7 +269,7 @@ export default function SceneView(props: SceneViewProps) {
         if (shownOn) setShot(shownOn.inShot().map(String));
       })
       .catch((e: unknown) => {
-        console.error('The scene view could not show the set-up.', e);
+        logProblem('The scene view could not show the set-up.', e);
         setProblem(words.t('production.sceneView.noSetup'));
       });
     let frame = 0;

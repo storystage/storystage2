@@ -6,6 +6,7 @@
  * `sameOrNew` so a result that says the same as the one saved keeps it. Keeping a flag is the
  * learner's own undoable step. Leaving the tab stops a run, and nothing half-done is saved.
  */
+import { logProblem } from '@storystage/diagnostics';
 import { keepFlag } from '@storystage/check';
 import type { MeasuredBlock, MeasuredScene, RuntimeWorker } from '@storystage/playback';
 import type { CheckResult, FrameId, Production, SceneId } from '@storystage/production';
@@ -134,7 +135,7 @@ export function useCheckRun({
     } catch (e) {
       // Stopped by leaving the tab: nothing to say.
       if (!stop.signal.aborted) {
-        console.error('The automatic check could not finish.', e);
+        logProblem('The automatic check could not finish.', e);
         setFailed(true);
       }
     } finally {
