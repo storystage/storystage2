@@ -275,7 +275,8 @@ pub fn start(app: &AppHandle) {
 fn tidy(app: &AppHandle) {
     let updates = app.state::<Updates>();
     updates.clear_unused();
-    if let Some(_alone) = updates.alone() {
+    let alone = updates.alone();
+    if alone.is_some() {
         clear_installer_copies(&std::env::temp_dir(), &app.package_info().name);
     }
 }
@@ -597,7 +598,8 @@ pub fn install_now(app: &AppHandle) -> Result<(), Code> {
     let shut = app.state::<Writing>().shut().ok_or(Code::Busy)?;
     let alone = updates.alone();
     lock(&updates.flow).start_install(alone.is_none())?;
-    install(app, &updates, alone.ok_or(Code::OtherCopy)?, shut, true)
+    let alone = alone.ok_or(Code::OtherCopy)?;
+    install(app, &updates, alone, shut, true)
 }
 
 /// The window has closed as windows do: by the person, or by another program that asked it to.
