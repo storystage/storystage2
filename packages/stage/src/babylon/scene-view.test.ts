@@ -290,6 +290,39 @@ describe("the Babylon.js stage's scene view", () => {
     stage.dispose();
   });
 
+  it('hides only the marker the view is inside, and moves it once the view is off it', async () => {
+    const markers = [
+      { id: 'here', transform: SETUP.camera.transform },
+      { id: 'door', transform: at(0, 1, 0) },
+    ];
+    const { stage, edits, taps } = await editing({ ...SETUP, markers });
+    stage.choose({ marker: 'here' });
+    // The other one's box and nose.
+    expect(stage.editMeshes()).toBe(2);
+    // A drag there doesn't take hold of the hidden one, though it's chosen.
+    stage.pointerDown(320, 180);
+    stage.pointerMove(400, 180);
+    stage.pointerUp(400, 180);
+    expect(edits).toEqual([]);
+    // Off it and looking down a little, a tap finds it, and a drag moves it, as high as it was.
+    stage.lookAround(true);
+    for (let i = 0; i < 3; i++) stage.viewStep('zoomOut');
+    for (let i = 0; i < 2; i++) stage.viewStep('riseAndLookDown');
+    const { x, y } = onView(stage, SETUP.camera.transform.position);
+    stage.pointerDown(x, y);
+    stage.pointerUp(x, y);
+    expect(taps.at(-1)!.target).toEqual({ marker: 'here' });
+    stage.pointerDown(x, y);
+    stage.pointerMove(x - 30, y);
+    stage.pointerMove(x - 60, y);
+    stage.pointerUp(x - 60, y);
+    const last = edits.at(-1)!;
+    expect(last).toMatchObject({ target: { marker: 'here' }, final: true });
+    expect(last.transform.position.x).toBeGreaterThan(0.1);
+    expect(last.transform.position.y).toBeCloseTo(2, 9);
+    stage.dispose();
+  });
+
   it('draws a small lamp for each light, which can be chosen and has no size (26.5)', async () => {
     const lamp = objectId('lamp');
     // Inside the cat, so only what's drawn over everything can be chosen there.
