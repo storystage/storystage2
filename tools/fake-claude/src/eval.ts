@@ -81,6 +81,7 @@ export const CATEGORIES = [
   'plan',
   'own_moves',
   'effects',
+  'markers',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -136,6 +137,12 @@ export interface EvalProduction {
     readonly item: string;
     readonly position: { readonly x: number; readonly y: number; readonly z: number };
     readonly displayName?: string;
+  }[];
+  /** Places marked in every scene (spec 04, section 6.12), each turned about its upright axis. */
+  readonly markers?: readonly {
+    readonly name: string;
+    readonly position: { readonly x: number; readonly y: number; readonly z: number };
+    readonly turn_degrees?: number;
   }[];
   /** The learner's own procedures and characters' moves (spec 04, section 6.9). */
   readonly procedures?: readonly EvalProcedure[];
@@ -203,6 +210,11 @@ export function checkEvalSet(
         !production.procedures?.some((m) => m.name === check.procedure)
       )
         problems.push(`${where}: ${row.start} has no procedure ${String(check.procedure)}.`);
+      if (
+        typeof check.with === 'string' &&
+        ![...production.objects, ...(production.markers ?? [])].some((o) => o.name === check.with)
+      )
+        problems.push(`${where}: ${row.start} has nothing called ${check.with}.`);
       if (check.type === 'has_model') {
         try {
           new RegExp(String(check.match));

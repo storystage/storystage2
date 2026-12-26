@@ -10,6 +10,7 @@ import type { Expression, ListenerDecl } from '@storystage/ast';
 import type { PlanStep } from '@storystage/production';
 import {
   DETAILS,
+  canAct,
   classOfType,
   enumValues,
   findEntry,
@@ -17,9 +18,11 @@ import {
   isBuilt,
   isViewerEvent,
   isEnumName,
+  takesMarker,
   type ApiClass,
   type ApiEntry,
   type ParamDef,
+  type TypeName,
 } from '@storystage/story-api';
 import { word } from '@storystage/story-api/editing';
 import {
@@ -175,7 +178,11 @@ function whenProblem(
   if (lists > 0) {
     const { actor } = step;
     if (actor !== 'scene' && actor !== 'this' && !stage.objects.has(actor)) return missing(actor);
-    const named = eventNames(step, (name) => stage.objects.has(name)).length;
+    const names = eventNames(step, (name) => stage.objects.has(name));
+    const marker = names.find((name) => isMarker(name, stage));
+    if (marker !== undefined)
+      return `A ${step.action} event can't be about ${marker}, as a marker is only a place to go to or face.`;
+    const named = names.length;
     if (needed === 2 && named < 2)
       return `A ${step.action} event needs two objects: who, and what it meets.`;
     if (needed === 1 && named < 1) return `A ${step.action} event needs an object.`;
@@ -299,6 +306,50 @@ function wordsProblem(
     : "Words in the film come from the script or the learner's own words. Ask the learner what they should be.";
 }
 
+/** Whether a name is one of the scene's markers (section 6.12): a place, which does nothing. */
+function isMarker(name: string, stage: Stage): boolean {
+  const cls = stage.objects.get(name);
+  return cls !== undefined && cls !== null && !canAct(cls);
+}
+
+const ONLY_A_PLACE = (marker: string) =>
+  `${marker} is a marker, so it only marks a place and can't do anything.`;
+const NOT_A_THING = (block: string, marker: string) =>
+  `A ${block} block can't use ${marker}, as a marker is only a place to go to or face.`;
+
+/**
+ * Why a Story API block can't be given a marker its step names, or null (section 6.12): it goes
+ * only where `takesMarker` says. A step's target fills the block's object, whichever that is.
+ */
+function markerProblem(step: PlanStep, entry: ApiEntry, stage: Stage): string | null {
+  const things = new Map<string, boolean>();
+  for (const { name, type } of [
+    ...entry.params,
+    ...entry.details.map((name) => ({ name, type: DETAILS[name]?.type ?? 'Text' })),
+  ])
+    if (classOfType(type.replace(/\[\]$/, '') as TypeName) !== null)
+      things.set(name, takesMarker(entry.name, name));
+  const refuse = (marker: string) => NOT_A_THING(entry.name, marker);
+  const target = targetOf(step);
+  const given = (name: string) => step.details.find((d) => d.name === name)?.value;
+  if (
+    isMarker(target, stage) &&
+    ![...things].some(
+      ([name, takes]) =>
+        takes &&
+        (given(name) === target ||
+          (given(name) === undefined && entry.params.some((p) => p.name === name))),
+    )
+  )
+    return refuse(target);
+  for (const d of step.details) {
+    if (things.get(d.name) !== false) continue;
+    const marker = listItems(d.value).find((name) => isMarker(name, stage));
+    if (marker !== undefined) return refuse(marker);
+  }
+  return null;
+}
+
 /** Whether a step's value fits an input of a learner's procedure (section 6.9). */
 function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode): boolean {
   if (input.kind === 'object') {
@@ -351,7 +402,10 @@ function ownProblem(
     // A line's words can be longer than a step's value may be, so they aren't given again.
     if (given === undefined && input === lined) continue;
     const value = given ?? (input === targeted ? target : undefined);
-    if (value === undefined || !inputFits(input, value, stage, code)) return needs(input.name);
+    if (value === undefined || !inputFits(input, value, stage, code))
+      return value !== undefined && isMarker(value, stage)
+        ? NOT_A_THING(name, value)
+        : needs(input.name);
     if (input.kind === 'object') acted.push(value);
   }
   if (target !== '' && !acted.includes(target))
@@ -390,6 +444,8 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
         );
         if (problem) return problem;
       } else if (!has(step.actor)) return missing(step.actor);
+      if (isMarker(step.actor, stage))
+        return `${ONLY_A_PLACE(step.actor)} Have someone else do this, or go to the marker or face it.`;
       const move = joint ? null : stepMove(step, stage, world);
       const twice = givenTwice(step.details);
       if (twice !== undefined) {
@@ -426,6 +482,8 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
         step.details.find((d) => d.value.trim() === '')?.name ??
         entry.params.find((p) => !filled(p))?.name;
       if (needed) return `A ${step.action} block needs a value for ${settingWords(needed)}.`;
+      const marker = markerProblem(step, entry, stage);
+      if (marker) return marker;
       return WORDED.has(step.action)
         ? wordsProblem(step.details.find((d) => d.name === 'text')?.value, step, true, world)
         : null;
@@ -437,6 +495,8 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       return null;
     case 'change':
       if (!has(step.actor)) return missing(step.actor);
+      if (isMarker(step.actor, stage))
+        return `${ONLY_A_PLACE(step.actor)} The learner can move it in the scene view.`;
       if (!(SETTABLE_PROPERTIES as readonly string[]).includes(step.action))
         return `${step.action} isn't something a step can set.`;
       return changeValue(step)?.trim()
