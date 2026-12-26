@@ -290,7 +290,7 @@ Desktop only (WP15.7). The iPad and Android apps are updated by the stores and t
 1. **It looks.** At start-up the app reads one static file from the update host (4.2): at most once a day, and also at the first start after its version changes, or while it knows its own version was withdrawn. It looks with Update automatically off too, and then only looks. **Check for updates** looks at once, whenever the last look was. Nothing identifying the device or the learner is sent. The host sees an IP address, as any web host does.
 2. **It decides,** with the table in 4.3, whoever asked. The buttons get the same answer as the daily look, so they can never offer an older build in any other case. If a newer build exists that the rollout hasn't brought to this device, it says so, and never "up to date".
 3. **It downloads,** when someone chooses Download, or by itself with Update automatically on. The build goes to disk rather than memory, for the low-end devices, as an update is more than 600 MB. The app fetches it itself, as Tauri's updater downloads into memory, and stops at 2 GB, GitHub's limit for one file. It uses only `https` addresses, redirects included. Before it starts, it checks for room for the download and the copy the installer makes, and says how much is needed if there isn't enough. **Cancel** stops it and deletes it. A stopped download starts again from the beginning.
-4. **It installs,** after checking the signature (4.5): at once for **Close and update now**, which opens the app again afterwards, or when the app is next closed, for **Update when I close** or Update automatically, and then the app stays closed. The updater makes that check, and reads the file from disk as it goes. A download still there at the next start is removed, with the copy the installer left in the temporary folder.
+4. **It installs,** after checking the signature (4.5): at once for **Close and update now**, which opens the app again afterwards, or when the app is next closed, for **Update when I close** or Update automatically, and then the app stays closed. The updater makes that check, and reads the file from disk as it goes. **A finished download is kept** if the app closes without installing it, so nobody downloads it twice. At the next start, once the look has shown that it's still the right build and its size and SHA-256 are still right, it's `ready` again. Any other leftover is removed: a part-finished download, a build that's no longer the right one, and the copy the installer left in the temporary folder. **Nothing installs when Windows shuts down, restarts or signs out:** Windows could end the installer half-way, or wait for it. The update is kept, with the choice to install it on closing, for the next ordinary close.
 
 **The film comes first.** The studio saves the film and asks for the install only if that worked. The native layer refuses (`busy`) while it is writing a film, a copy or an export. An install when the app closes waits for the same save as any close.
 
@@ -334,7 +334,7 @@ Each install picks a random `bucket` from 0 to 99 the first time it runs. It is 
 | The manifest's version is older, and the installed version is in `withdrawn` | Move: this is a rollback, and `rollout` doesn't apply |
 | Anything else, including older and not withdrawn | No |
 
-A rollback is therefore one change to one file: point the channel's `latest.json` at the last good build and list the bad version in `withdrawn`. No rebuild is needed.
+A rollback is therefore one change to one file: point the channel's `latest.json` at the last good build and list the bad version in `withdrawn`. No rebuild is needed. But an older build opens a film in a newer format only to read it, or can't open it at all. So where the format has changed since, put out a fixed newer build instead. If going back can't wait, the reason says that some films can't be opened or changed until then.
 
 **What a person sees of it.** Where nobody else looks after updates, a withdrawn version is offered its replacement like any update, but with a stronger notice that says why. Not now still works, and it asks again at the next start (the owner, 26 Dec). With Update automatically on, it installs at the next close. A held version stays held: the pin wins, and Settings shows the reason so that the teacher can act. For that, a held device reads its channel's file too.
 
@@ -413,10 +413,10 @@ Desktop only, and only where nobody else looks after updates (4.1). The studio g
 | `update_download`, `update_cancel` | Starts and stops the download |
 | `update_not_now` | Hides the notice |
 | `update_install_now` | Closes, installs and opens again. Refused with nothing ready, while a file is being written, or with another copy open |
-| `update_install_on_close` | Update when I close, on or off |
+| `update_install_on_close` | Update when I close, on or off. The app stays closed afterwards |
 | `update_automatic` | Update automatically, on or off. Refused where the school chose. Kept by the native layer, because the first look comes before the studio has loaded |
 
-**The errors,** one code per cause: `offline`, `no_space`, `check_failed`, `install_failed`, `busy`, `other_copy`, `internal`. The app works as before after each one.
+**The errors,** one code per cause: `offline`, `no_space`, `check_failed`, `install_failed`, `busy`, `other_copy`, `internal`. The app works as before after each one. A look that fails is `offline`, whatever answered instead, and leaves an update that was already available or ready as it was. `check_failed` is only for a download.
 
 **Done when** a signed copy has updated itself to a newer signed build for real, once from the notice and once on closing.
 
