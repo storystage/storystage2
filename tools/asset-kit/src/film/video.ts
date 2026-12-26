@@ -21,7 +21,8 @@ const just = (words: string) => `^${words}$`;
 /** The same, as a piece of code for the page. */
 const find = (role: string, words: string, within = false) =>
   `window.__find(${JSON.stringify(role)}, ${JSON.stringify(words)}, ${within})`;
-const says = (...words: string[]) => `new RegExp(${JSON.stringify(words.join('|'))})`;
+/** Whether some of the page's text has any of these words. The page only ever hands its text over. */
+const says = (text: string, ...words: string[]) => words.some((w) => text.includes(w));
 
 export interface SpokenCaption {
   readonly at: number;
@@ -208,8 +209,13 @@ class Browser {
     return (r.result as { value: T }).value;
   }
 
-  /** Waits for `code` to give something, and gives it back. */
-  async until<T>(code: string, seconds: number, what: string): Promise<NonNullable<T>> {
+  /** Waits for `code` to give something (and for `ready` to say yes to it), and gives it back. */
+  async until<T>(
+    code: string,
+    seconds: number,
+    what: string,
+    ready: (v: NonNullable<T>) => boolean = () => true,
+  ): Promise<NonNullable<T>> {
     const end = Date.now() + seconds * 1000;
     for (;;) {
       const v = await this.run<T>(code).catch((e: Error) => {
@@ -217,7 +223,7 @@ class Browser {
         if (/__find|__dialog|context/.test(e.message)) return null;
         throw e;
       });
-      if (v) return v;
+      if (v && ready(v)) return v;
       if (Date.now() > end) throw new Error(`Waited ${seconds} seconds for ${what}.`);
       await new Promise((r) => setTimeout(r, 250));
     }
@@ -301,23 +307,24 @@ export async function makeVideo(o: {
     if (voices) {
       o.say('Fetching StoryStage’s voices, about 120 MB…');
       await b.press('button', just(W.voices));
-      await b.until(
-        `!${says(W.voicesComing)}.test(document.body.innerText) && !${find('button', just(W.voices))}`,
+      await b.until<string>(
+        `${find('button', just(W.voices))} ? null : document.body.innerText`,
         900,
         'the voices to download',
+        (page) => !says(page, W.voicesComing),
       );
     }
     await b.press('tab', W.screening);
     await b.press('button', just(W.exportFilm));
-    const check = await b.until<string>(
-      `${says(W.checkGood, W.checkFound, W.checkFailed)}.test(window.__dialog()) && window.__dialog().split(${says(`\\n\\s*${W.titleCard}`)})[0]`,
+    const checked = await b.until<string>(
+      'window.__dialog()',
       300,
       'StoryStage’s check of the film',
+      (text) => says(text, W.checkGood, W.checkFound, W.checkFailed),
     );
-    const refused = await b.run<string | null>(
-      `window.__dialog().replaceAll('’', "'").includes(${JSON.stringify(W.refused)}) ? window.__dialog() : null`,
-    );
-    if (refused) throw new Error(`StoryStage won’t export this film:\n${refused}`);
+    const check = checked.split(W.titleCard)[0]!;
+    if (says(checked.replaceAll('’', "'"), W.refused))
+      throw new Error(`StoryStage won’t export this film:\n${checked}`);
     if (o.size === '1080p') {
       await b.press('radio', just(W.big), { dialog: true });
     }
@@ -343,9 +350,12 @@ export async function makeVideo(o: {
     }
     await b.press('button', starts(W.chooseFolder), { dialog: true });
     await b.until(`window.__saved.has('.mp4') && window.__saved.has('.srt')`, 120, 'the film');
-    const notes = await b.run<string[]>(
-      `[...document.querySelectorAll('[role=dialog] [role=note]')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim()).filter((w) => w && !${says(W.checkFound, W.saved)}.test(w))`,
+    const said = await b.run<string[]>(
+      `[...document.querySelectorAll('[role=dialog] [role=note]')].map((e) => e.innerText)`,
     );
+    const notes = said
+      .map((w) => w.replace(/\s+/g, ' ').trim())
+      .filter((w) => w && !says(w, W.checkFound, W.saved));
     const files = new Map<string, Buffer>();
     for (const name of await b.run<string[]>(`[...window.__saved.keys()]`)) {
       const length = await b.run<number>(`window.__saved.get(${JSON.stringify(name)}).size`);
