@@ -7,7 +7,7 @@ import {
 } from '@storystage/production';
 import { backstageId } from '@storystage/story-api';
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTOSAVE_AFTER_MS, useSaving, type OpenFilm, type Pack } from './useSaving.ts';
 
 // Packing a film's class models before each save (S4's packModels, #261; decision 0049).
@@ -344,6 +344,36 @@ describe('saving everything before the app closes', () => {
     }
   });
 
+  it('keeps the files of a film whose save ends late out of the film open by then', async () => {
+    let finish = () => {};
+    const late = {
+      save: () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ ok: true, key: 'film-1', savedAt: '2026-12-26T12:00:00.000Z' });
+        }),
+    } as unknown as ProductionSaver;
+    const { saver, save } = fakeSaver();
+    const theirs: ProductionFiles = {
+      audio: new Map([['audio/theirs.mp3', new Uint8Array([1])]]),
+      models: new Map([['models/theirs/model.glb', new Uint8Array([1])]]),
+    };
+    const { result, rerender } = renderHook(
+      ({ production, film }: { production: Production; film: OpenFilm }) =>
+        useSaving(production, film, null),
+      { initialProps: { production: titled('Kite'), film: { saver: late, files: theirs } } },
+    );
+    await act(async () => void result.current.save('asked'));
+    const next: OpenFilm = { saver, files: OPENED };
+    rerender({ production: titled('Next'), film: next });
+    await act(async () => finish());
+    await act(() => result.current.save('asked'));
+    const [production, files] = save.mock.calls[0]!;
+    expect(production.manifest.title).toBe('Next');
+    expect([...files.audio.keys(), ...files.models.keys()]).toEqual([]);
+    expect(await result.current.saveAll()).toBe(true);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it('writes nothing when nothing has changed, and says when a save fails', async () => {
     const { hook, written, next, fail } = slow();
     expect(await hook.result.current.saveAll()).toBe(true);
@@ -354,5 +384,44 @@ describe('saving everything before the app closes', () => {
     await act(async () => void hook.result.current.saveAll().then((saved) => (done = saved)));
     await next();
     expect(done).toBe(false);
+  });
+});
+
+describe('saving as another app comes in front', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const show = (state: DocumentVisibilityState) =>
+    act(async () => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  const start = (readOnly: string | null = null, open = true) => {
+    const { saver, save } = fakeSaver();
+    const film: OpenFilm | null = open ? { saver, files: OPENED } : null;
+    const hook = renderHook(({ production }) => useSaving(production, film, readOnly), {
+      initialProps: { production: titled('Kite') },
+    });
+    return { save, change: () => hook.rerender({ production: titled('Kite 2') }) };
+  };
+
+  it('saves a change at once, and once', async () => {
+    const { save, change } = start();
+    await show('hidden');
+    expect(save).not.toHaveBeenCalled();
+    change();
+    await show('visible');
+    expect(save).not.toHaveBeenCalled();
+    await show('hidden');
+    await show('hidden');
+    expect(save.mock.calls.map(([p, , kind]) => [p.manifest.title, kind])).toEqual([
+      ['Kite 2', 'auto'],
+    ]);
+  });
+
+  it('does nothing for a film open to read only, or in a study task, which has no film', async () => {
+    for (const { save, change } of [start('Read only.'), start(null, false)]) {
+      change();
+      await show('hidden');
+      expect(save).not.toHaveBeenCalled();
+    }
   });
 });
