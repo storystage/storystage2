@@ -723,6 +723,53 @@ test('draws the scene view on the live canvas, and moves things with the mouse (
   expect(problems).toEqual([]);
 });
 
+test('the Room’s floor doesn’t cover what stands on it, from a new scene’s camera', async ({
+  page,
+}, info) => {
+  const problems = await open(page);
+  // The camera is exactly on the line of the front wall, where the floor used to end: drawn
+  // without a graphics card, the floor came out in front of everything's lower half (S4).
+  const at = (x: number, y: number, z: number) => ({
+    position: { x, y, z },
+    rotation: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
+  });
+  await call(page, 'sceneView', {
+    backdrop: { ground: 'storystage/Ground/room' },
+    objects: [{ id: 'box', model: { standIn: 'box' }, class: 'Prop', transform: at(0, 0, 0) }],
+    camera: { transform: at(0, 1.6, -5) },
+    markers: [],
+  });
+  await page.waitForFunction(
+    () => (window as unknown as { sceneView: { frames(): number } }).sceneView.frames() > 5,
+  );
+  const shot = await page.locator('#stage').screenshot({ path: info.outputPath('room-floor.png') });
+  // The front of the stand-in, from its top to the bottom of the picture: grey, never brown.
+  const brown = await page.evaluate(
+    async (png) => {
+      const bitmap = await createImageBitmap(new Blob([new Uint8Array(png)]));
+      const g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+      g.drawImage(bitmap, 0, 0);
+      const { width: w, height: h } = bitmap;
+      const d = g.getImageData(
+        Math.round(w / 2),
+        Math.round(h * 0.8),
+        1,
+        Math.round(h * 0.18),
+      ).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i]! > d[i + 2]! + 30) n++;
+      return n;
+    },
+    [...shot],
+  );
+  expect(brown).toBe(0);
+  await page.evaluate(() =>
+    (window as unknown as { sceneView: { stop(): void } }).sceneView.stop(),
+  );
+  expect(problems).toEqual([]);
+});
+
 test('imports Babylon.js by module, and loads the glTF loader only when it needs it', async ({
   page,
 }) => {
