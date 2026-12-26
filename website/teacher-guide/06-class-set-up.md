@@ -76,4 +76,4 @@ The logs record how the code editors are used, under a code for each session ins
 
 **[Open: a page for each step of the teacher's journey (WP24.7): installing through device management, setting the lock, starting a class, pupils returning to their work, collecting films, exporting study logs, and marking. They follow the journey in 24.1.]**
 
-Until then, the [use cases](08-curriculum.md#eight-use-cases) each give a lesson-by-lesson plan.
+Until then, the [use cases](08-curriculum.md#nine-use-cases) each give a lesson-by-lesson plan.
