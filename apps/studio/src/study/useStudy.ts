@@ -9,6 +9,7 @@
  * - **What:** each step the history closes (an edit), each undo and redo, the learner's switch
  *   of editor, and Learn opened. The session keeps only what its phase allows (6.6).
  */
+import { logProblem } from '@storystage/diagnostics';
 import type { HostInterface, PupilFolder } from '@storystage/host';
 import { StudySession, StudyStore, localDate } from '@storystage/study';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -83,10 +84,10 @@ export function useStudy({ host, folder, hasClass, inStudio, studio }: StudyOpti
           editorLocked: policy.editor.locked,
           editor: editorShown(editorSetting.get(), policy.editor),
         },
-        onError: (error) => console.error('The study log could not be written.', error),
+        onError: (error) => logProblem('The study log could not be written.', error),
       });
       setSession(made);
-    })().catch((error: unknown) => console.error('The study session could not start.', error));
+    })().catch((error: unknown) => logProblem('The study session could not start.', error));
     return () => {
       live = false;
       made?.close();

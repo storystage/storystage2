@@ -1,5 +1,10 @@
 import type { ProblemLog } from '@storystage/diagnostics';
-import { problemReport, startProblemLog, stopProblemLog } from '@storystage/diagnostics';
+import {
+  logProblem,
+  problemReport,
+  startProblemLog,
+  stopProblemLog,
+} from '@storystage/diagnostics';
 import { BROWSER_POLICY, browserHost, type HostInterface } from '@storystage/host';
 import { memoryClassFolders, memoryStore } from '@storystage/host/testing';
 import { checkManifestShape, exampleProduction, readJson } from '@storystage/production';
@@ -137,9 +142,9 @@ describe('names in a film’s credits stay in the film (WP11.8)', () => {
     expect(kept).toContain('"undo"');
     for (const typed of TYPED) expect(kept).not.toContain(typed);
 
-    console.error('A problem from the test.', new Error('told'));
+    logProblem('A problem from the test.', new Error('told'));
     const report = reportOf(log);
-    expect(report).toContain('A problem from the test. Error: told');
+    expect(report).toContain('A problem from the test. (Error at ');
     for (const typed of TYPED) expect(report).not.toContain(typed);
   });
 
@@ -153,7 +158,7 @@ describe('names in a film’s credits stay in the film (WP11.8)', () => {
     // A browser's own message can quote the file around the fault.
     const read = readJson(new TextEncoder().encode(text));
     expect(read.ok).toBe(false);
-    console.error('The film could not be opened.', read);
+    logProblem('The film could not be opened.', read);
     const report = reportOf(log);
     expect(report).toContain('The film could not be opened.');
     for (const typed of TYPED) expect(report).not.toContain(typed);
@@ -175,7 +180,7 @@ describe('names in a film’s credits stay in the film (WP11.8)', () => {
     for (const credits of wrong) {
       const problems = checkManifestShape({ ...manifest, ownCredits: credits });
       expect(problems).not.toEqual([]);
-      console.error('Not a film.', problems);
+      logProblem('Not a film.', problems);
     }
     const report = reportOf(log);
     expect(report).toContain('Not a film.');

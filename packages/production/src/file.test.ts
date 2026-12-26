@@ -19,8 +19,12 @@ function entriesOf(file: Uint8Array): Map<string, Uint8Array> {
 }
 const pack = (entries: Map<string, Uint8Array>): Uint8Array =>
   writeArchive([...entries].map(([name, bytes]): ArchiveEntry => ({ name, bytes })));
-const changed = (name: string, edit: (json: Record<string, unknown>) => unknown) => {
-  const entries = entriesOf(saveProduction(p));
+const changed = (
+  name: string,
+  edit: (json: Record<string, unknown>) => unknown,
+  file = saveProduction(p),
+) => {
+  const entries = entriesOf(file);
   entries.set(name, text(JSON.stringify(edit(JSON.parse(decode(entries.get(name)!))))));
   return pack(entries);
 };
@@ -189,6 +193,53 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
     expect(opened.status).toBe('readOnly');
     if (opened.status === 'broken') return;
     expect(opened.message).toMatch(/newer StoryStage/);
+  });
+
+  it("says to update, not that a film is damaged, when a newer file has something it can't read", () => {
+    const newer = (m: Record<string, unknown>) => ({ ...m, formatVersion: '9.0.0' });
+    const scene = p.scenes[0]!;
+    // A field with nothing in the set-up to match, as a marker's is to a build before 1.20.0.
+    const withField = changed(
+      'program.json',
+      (program) => ({
+        ...program,
+        types: p.program.types.map((t) =>
+          t.methods.some((m) => m.id === scene.method)
+            ? {
+                ...t,
+                fields: [
+                  ...t.fields,
+                  {
+                    id: 'markfld',
+                    kind: 'field',
+                    name: 'marker1',
+                    type: { kind: 'story', name: 'Marker' },
+                    initial: null,
+                  },
+                ],
+              }
+            : t,
+        ),
+      }),
+      changed('manifest.json', newer),
+    );
+    const shape = changed(
+      `scenes/${scene.id}.json`,
+      (s) => ({ ...s, setup: 'something new' }),
+      changed('manifest.json', newer),
+    );
+    for (const file of [withField, shape])
+      expect(openProduction(file)).toMatchObject({
+        status: 'broken',
+        message:
+          "This film was made with a newer StoryStage, and this one can't open it. Update StoryStage to open it.",
+      });
+    // The same faults in a file of this version are damage.
+    expect(
+      openProduction(
+        changed('manifest.json', (m) => ({ ...m, formatVersion: FORMAT_VERSION }), shape),
+      ),
+    ).toMatchObject({ status: 'broken', message: expect.stringMatching(/damaged/) });
   });
 
   it('opens a file whose program is newer read-only', () => {

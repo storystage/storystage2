@@ -162,17 +162,20 @@ for (const way of Object.keys(WAYS) as Way[]) {
   });
 }
 
-test('Closed as an autosave runs, the app has saved the change', async () => {
-  const { page, logline } = await openFilm();
-  const words = `Closed during a save ${Date.now()}`;
-  const close = await closer('the X');
-  await logline.fill(words);
-  // AUTOSAVE_AFTER_MS in useSaving.ts.
-  await page.waitForTimeout(1_500);
-  await close();
-  await expect.poll(closed, { timeout: 30_000 }).toBe(true);
-  expect(onDisk(words)).toBe(true);
-});
+// AUTOSAVE_AFTER_MS in useSaving.ts is 1,500. Whether a close lands before, during or after the save
+// is chance, so this tries both sides of it.
+for (const after of [1_300, 1_450, 1_500, 1_550, 1_600, 1_750]) {
+  test(`Closed as an autosave runs, ${after} ms after a change, the app has saved it`, async () => {
+    const { page, logline } = await openFilm();
+    const words = `Closed during a save ${Date.now()}`;
+    const close = await closer('the X');
+    await logline.fill(words);
+    await page.waitForTimeout(after);
+    await close();
+    await expect.poll(closed, { timeout: 30_000 }).toBe(true);
+    expect(onDisk(words)).toBe(true);
+  });
+}
 
 test('Closed after a save has failed, the app stays open with the work in it', async () => {
   const { page, logline } = await openFilm();

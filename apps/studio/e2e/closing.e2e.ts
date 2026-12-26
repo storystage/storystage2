@@ -1,8 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { DEV_STUDIO } from './devStudio.ts';
 
 // Closing the window of a desktop app keeps the last change (spec 05 section 6.7), with a stand-in
-// for the app: `desktop/closing.app.ts` closes a real one. Here each kind of box is left half-way.
+// for the app: `desktop/closing.app.ts` closes a real one. Here each kind of box is left half-way,
+// on the development server, as a release build has no way to reach the stand-in.
 
 /** The person's X, and the studio's answer. */
 const ask = (page: Page) => page.evaluate(() => window.__storystagePretendClosing!.press());
@@ -13,7 +15,7 @@ async function start(page: Page, address: string) {
   await page.addInitScript(() => {
     window.__storystageClosing = true;
   });
-  await page.goto(address);
+  await page.goto(`${DEV_STUDIO}${address}`);
   await expect(page.getByRole('tab', { name: /Storyboard/ })).toBeVisible();
 }
 
