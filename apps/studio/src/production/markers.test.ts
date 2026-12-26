@@ -4,6 +4,7 @@ import {
   aimedAt,
   exampleProduction,
   isMarkerField,
+  nameInCode,
   type Production,
   type SceneId,
 } from '@storystage/production';
@@ -133,6 +134,21 @@ describe('a scene’s markers (7.21)', () => {
       expect(renamed(taken), taken).toMatch(/already something called/);
   });
 
+  it('keeps a long name as typed, up to the 60 letters the code allows (S4)', () => {
+    const long = 'theLongNameOfAMarkerFromAnAliceWorldByTheGate';
+    const upTo = (n: number) => long.padEnd(n, 'X');
+    expect(nameInCode(long)).toBe(long);
+    expect(nameInCode(upTo(60))).toBe(upTo(60));
+    expect(nameInCode(upTo(61))).toHaveLength(40);
+  });
+
+  it('makes no edit for the name it has already, however it’s typed (S4)', () => {
+    const p = after(renameMarker(facing().p, scene, 'marker1', 'byTheDoor', 'Rename marker1'));
+    const made = renameMarker(p, scene, 'byTheDoor', 'by the door', 'Rename byTheDoor');
+    if (!made.ok) throw new Error(made.refusal.code);
+    expect([made.name, made.step.edits]).toEqual(['byTheDoor', []]);
+  });
+
   it('gives a marker from before its field as it’s renamed, and removes one with none', () => {
     const old: Production = {
       ...example,
@@ -143,6 +159,10 @@ describe('a scene’s markers (7.21)', () => {
     expect(names(old)).toEqual({ markers: ['spot'], fields: [] });
     expect(names(after(renameMarker(old, scene, 'spot', 'door', 'Rename spot')))).toEqual(
       both('door'),
+    );
+    // Its field, even with its name kept.
+    expect(names(after(renameMarker(old, scene, 'spot', 'spot', 'Rename spot')))).toEqual(
+      both('spot'),
     );
     expect(names(after(removeMarker(old, scene, 'spot', 'Remove spot')))).toEqual(both());
   });

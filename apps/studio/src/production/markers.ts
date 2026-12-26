@@ -110,7 +110,8 @@ export function removeMarker(
 /**
  * Renames a marker, and the blocks that go to it follow. What's typed is made a name the code can
  * have, as an object's is ("by the door" is `byTheDoor`), or kept if it's one already. Refused, in
- * the editors' own words, if it's no name or something else in the scene has it.
+ * the editors' own words, if it's no name or something else in the scene has it. With no edits in
+ * the step, that was its name already.
  */
 export function renameMarker(
   p: Production,
@@ -133,13 +134,18 @@ export function renameMarker(
   )
     return refused('name_taken', name);
   const field = fieldOf(p, scene, was);
+  const edits: EditOperation[] = !field
+    ? // A marker made before markers were in the code gets its field now.
+      [declared(p, scene, name, label)]
+    : name === was
+      ? []
+      : [{ kind: 'rename', label, node: field.id, name }];
   return stepOf(
     p,
     scene,
     name,
     label,
-    // A marker made before markers were in the code gets its field now.
-    [field ? { kind: 'rename', label, node: field.id, name } : declared(p, scene, name, label)],
+    edits,
     markers.map((m) => (m.id === was ? { ...m, id: name } : m)),
   );
 }

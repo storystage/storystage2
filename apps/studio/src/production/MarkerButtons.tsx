@@ -59,6 +59,8 @@ export function MarkerButtons({
       words.t('production.objects.renameStep', { name }),
     );
     if (!renamed.ok) return setProblem(refusalWords(renamed.refusal, name));
+    // The name it has, typed as words again: no undo step.
+    if (renamed.step.edits.length === 0) return setTyped(null);
     const done = studio.step(renamed.step);
     if (!done.ok) return setProblem(done.reason);
     setTyped(null);

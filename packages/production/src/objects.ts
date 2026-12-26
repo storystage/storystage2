@@ -25,6 +25,7 @@ import {
   type Transform,
 } from '@storystage/story-api';
 import { skeletonOf } from '@storystage/backstage';
+import { isCodeName } from './markers.ts';
 import { keptJoints } from './pose.ts';
 import { applyProgramEdits, type SceneRefusal, type SceneStepResult } from './scenes.ts';
 import { lightChangeProblems } from './validate.ts';
@@ -73,7 +74,7 @@ export function objectName(p: Production, scene: SceneId, wanted: string): strin
 export function nameInCode(typed: string): string | null {
   const wanted = typed.trim().normalize('NFC');
   if (!/[\p{L}\p{N}]/u.test(wanted)) return null;
-  return /^\p{L}[\p{L}\p{N}_]{0,39}$/u.test(wanted) ? wanted : oneWord(wanted);
+  return isCodeName(wanted) ? wanted : oneWord(wanted);
 }
 
 /** Words run together as one name: a letter first, then letters and numbers, 40 at most. */

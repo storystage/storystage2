@@ -545,13 +545,15 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' })),
     );
-    // Left as it is, it's no step.
-    await user.click(screen.getByRole('button', { name: 'Rename' }));
-    await user.type(
-      await screen.findByRole('textbox', { name: 'Name for this marker' }),
-      '{Enter}',
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Left as it is, or typed as words again, it's no step.
+    for (const typed of ['', 'by the door']) {
+      await user.click(screen.getByRole('button', { name: 'Rename' }));
+      const again = await screen.findByRole('textbox', { name: 'Name for this marker' });
+      if (typed) await user.clear(again);
+      await user.type(again, `${typed}{Enter}`);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+    expect(onAnnounce).toHaveBeenLastCalledWith('marker1 is now called byTheDoor.');
     act(() => studio().undo());
     expect(setupOf(studio()).markers.map((m) => m.id)).toEqual(['marker1']);
   });
