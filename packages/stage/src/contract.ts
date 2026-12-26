@@ -95,6 +95,13 @@ export interface Movable {
    */
   readonly badge: { readonly x: number; readonly y: number } | null;
   readonly held: boolean;
+  /** Whether it's held by a drag on the picture, rather than by the calls below. */
+  readonly dragged: boolean;
+  /**
+   * Whether something is in front of its middle, by their boxes, so whoever is dragging it can't
+   * see it. Only ever true of what's being dragged: it isn't worked out for anything else.
+   */
+  readonly outOfSight: boolean;
 }
 
 /** Where something is, for the sentence a screen reader hears ("... is to the left of ..."). */

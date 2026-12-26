@@ -300,6 +300,8 @@ export class ViewerMover implements ViewerMoves {
   }
 
   movable(): readonly Movable[] {
+    const { press } = this;
+    const dragged = press?.from && !press.over ? press.object : null;
     return this.allowed
       .filter((id) => !this.hidden(id))
       .map((object) => {
@@ -311,6 +313,8 @@ export class ViewerMover implements ViewerMoves {
           inPicture: !!this.inPicture(middle),
           badge: this.badge(middle, v(middle.x, top, middle.z)),
           held: this.hold?.object === object,
+          dragged: object === dragged,
+          outOfSight: object === dragged && this.behindSomething(object, middle),
         };
       });
   }
@@ -763,6 +767,20 @@ export class ViewerMover implements ViewerMoves {
     if (most === Math.abs(right)) return right < 0 ? 'left' : 'right';
     if (most === Math.abs(back)) return back < 0 ? 'inFront' : 'behind';
     return by.y < 0 ? 'below' : 'above';
+  }
+
+  /** Whether something is between the camera and an object's middle. One the camera is in doesn't count. */
+  private behindSomething(object: ObjectId, middle: Vec3): boolean {
+    const { position: origin } = this.camera();
+    const line = sub(middle, origin);
+    const direction = unit(line);
+    if (!direction) return false;
+    const far = length(line);
+    return this.others(object).some((id) => {
+      const box = this.timeline.box(id)!;
+      const away = rayHitsBox({ origin, direction }, box, this.timeline.transform(id));
+      return away !== null && away > 0 && away < far - EDGE;
+    });
   }
 
   /**
