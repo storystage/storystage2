@@ -5,6 +5,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App.tsx';
+import { CantShow } from './CantShow.tsx';
 import { editorSetting } from './editorSetting.ts';
 
 // A part of the code an editor can't draw (#1385), in D's words. Stand-in editors here say so as
@@ -74,9 +75,9 @@ const said = async () =>
     )
   ).textContent;
 const SAFE = 'Your film is safe, and nothing is lost.';
-const NOW = ', so none of this film’s code can be changed for now.';
-const BLOCKS = `Blocks can’t show this part of your code${NOW} ${SAFE}`;
-const HERE = `This part of your code can’t be shown here${NOW} ${SAFE} You can carry on with your storyboard, stage and sounds.`;
+// The example has one part to its code, so nothing is said of the rest.
+const BLOCKS = `Blocks can’t show this part of your code. ${SAFE}`;
+const HERE = `This part of your code can’t be shown here. ${SAFE} You can carry on with your storyboard, stage and sounds.`;
 
 describe('a part of the code its editor can’t draw (#1385)', () => {
   it('offers Tiles, which shows it', async () => {
@@ -94,6 +95,22 @@ describe('a part of the code its editor can’t draw (#1385)', () => {
     // It's on already, with the words beside the message.
     await user.click(screen.getByRole('switch', { name: 'Show as text' }));
     expect(await said()).toBe(BLOCKS);
+  });
+
+  it('says the rest can still be changed where there’s other code', () => {
+    const { container } = render(
+      <CantShow
+        what="here"
+        others
+        alice={false}
+        takeFocus={false}
+        onSeeInTiles={() => {}}
+        onShown={() => {}}
+      />,
+    );
+    expect(container.textContent).toBe(
+      `This part of your code can’t be shown here. You can still change the rest. ${SAFE} You can carry on with your storyboard, stage and sounds too.`,
+    );
   });
 
   it('keeps focus on the message when Tiles can’t show it either', async () => {

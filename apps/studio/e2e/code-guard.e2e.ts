@@ -24,7 +24,7 @@ test('a part Blocks can’t show says so, and the rest of the film goes on', asy
   await openFilm(page, brokenFilm(), 'Blocks');
   await tab(page, 'nod').click();
   await expect(message(page)).toHaveText(
-    /^Blocks can’t show this part of your code, so none of this film’s code can be changed for now\. Your film is safe, and nothing is lost\. You can still see this part in Tiles\.\s*See it in Tiles$/,
+    /^Blocks can’t show this part of your code\. You can still change the rest\. Your film is safe, and nothing is lost\. You can still see this part in Tiles\.\s*See it in Tiles$/,
   );
   // A screen reader hears it.
   await expect(page.locator('p[data-live-announcer]')).toHaveText(/^Blocks can’t show this part/);
@@ -66,8 +66,8 @@ test('a part Blocks can’t show says so, and the rest of the film goes on', asy
 test('it can be seen in Tiles, by keyboard, and shows in Blocks once it’s put right', async ({
   page,
 }) => {
-  // One such block only: with two, Tiles can't take either away yet (S6, for the first update).
-  await openFilm(page, brokenFilm('storystage', { sceneTwo: false }), 'Blocks');
+  // Scene 2 holds another, which stops nothing here (7.20).
+  await openFilm(page, brokenFilm(), 'Blocks');
   await tab(page, 'nod').click();
   const see = page.getByRole('button', { name: 'See it in Tiles' });
   await see.focus();
@@ -111,7 +111,7 @@ test('a film from Alice says how to put it right', async ({ page }) => {
   await openFilm(page, brokenFilm('alice'), 'Blocks');
   await tab(page, 'nod').click();
   await expect(message(page)).toContainText(
-    'This film came from Alice. To put this right, open the Alice world again from the Film menu.',
+    'If you can’t put it right yourself, open the Alice world again from the Film menu.',
   );
   await none(page);
 });

@@ -565,12 +565,10 @@ Each session keeps its own section current. Newest entries first. One line each.
 - Next: if Learn covers the camera looks (S6’s #1230): “Focus on” doesn’t turn the camera, and D’s words are “sepia: brown, like a very old photograph”.
 - **If Blockly is updated:** run “a block keeps the focus when Enter puts it down before the next frame” (`production.e2e.ts`) with `keepFocus()` taken out as well as in (S1). If it passes without, drop ours. Plain Blockly 13.4 has the fault too: reported to Blockly on 24 Dec, with the owner’s approval ([issue 10812](https://github.com/RaspberryPiFoundation/blockly/issues/10812)).
 - For the screen-reader pass (7.8): ↑ and ↓ in a number box. What the page hands a screen reader is the same as before #1235, but none was listened to. “Opening the Alice world…” too: it should say its first line, then the count about five times in all.
-- First update, with S6's fix to the edit session (one bad block has every other change to a film's code refused; `validateEdited`):
-  - Take “, so none of this film’s code can be changed for now” out of `production.cantShow.blocks` and `.here`, and look again at `.goOn` (D).
-  - Until then a refused change says nothing on screen. If it's still so, D's line is “This film’s code can’t be changed for now, because part of it can’t be shown.”, then the Alice sentence. Every step goes through `editorHost.ts`'s `apply`.
-  - A boundary round each whole stage (#1385 stays open for it).
+- First update: a boundary round each whole stage (#1385 stays open for it).
 - First update: if the window changes size while the code is hidden (a tablet turned upright and back, or Learn open), the start of the code goes under Blocks' palette (S6). It's Blockly's own window listener. Try the fix on a real tablet.
 - In review:
+  - 26 Dec (this PR; 7.20, on S2's #1405, for the first update; words by D; spec 14 sections 4.8 and 4.9) **A change to the code that isn't made says so, and why,** over the code as well as aloud. Blocks here; S6 does Tiles with the same words (`refusedWords`, `copyProblem`). A block with a problem isn't copied. The message for a part that can't be shown says that the rest can still be changed.
   - 25 Dec (this PR; #1385, found by S6, asked for by S1; words by D; spec 14 section 4.8) **A part Blocks can't show no longer blanks the studio.** Only the code area says so, with See it in Tiles, or Show as text where the class has Blocks only. Seen with a joint that moves. All 20 of S6's Alice worlds, opened afresh since #1387, show whole in Blocks, so a film from Alice is told to open its world again.
 - **Next:** if the film open before can't be saved, keep an Alice world's answers (S1, #1272).
 - Merged:
