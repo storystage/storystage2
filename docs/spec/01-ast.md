@@ -195,7 +195,7 @@ The scene set-up (`scenes/<id>.json`), storyboard frames and the script aren't i
 
 ### 4.7 The mark "made with AI"
 
-**Designed on 26 Dec 2026 by S6 for the first update; nothing is built, and no code starts until the public Windows installer is out.** The owner's choices: all the code the editors show is marked if AI made it, the mark is saved with the film, and a marked block someone then changes keeps its mark and says "Made with AI, then changed". How it's drawn is in `14-editors.md` section 3j.
+**Designed on 26 Dec 2026 by S6 for the first update; nothing is built, and no code starts until the public Windows installer is out.** The owner's choices: all the code the editors show is marked if AI made it, the mark is saved with the film, and a marked block someone then changes keeps its mark and says "Made with AI, then changed": those are the words heard and in the tooltip, and a small pencil is what's seen. How it's drawn is in `14-editors.md` section 3j.
 
 **The field.** `ai`, optional, `'made'` or `'changed'`, beside `copiedFrom`. It says nothing else: not who, when, or which model.
 
