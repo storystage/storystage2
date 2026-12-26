@@ -112,6 +112,7 @@ describe('a world’s code in Tweedle (spec 19, section 10)', () => {
     }
     while (!this.u_cat.isFacing(other: this.u_owl)) {
       u_count <- (u_count--1)%5;
+      this.u_cat.delay(duration: new Duration(seconds: 0.5));
     }
     forEach(SThing u_item in new SThing[]{this.u_alice, this.u_cat}) {
       this.u_owl.turnToFace(target: u_item);
@@ -130,7 +131,7 @@ describe('a world’s code in Tweedle (spec 19, section 10)', () => {
       'eachTogether',
       'call',
     ]);
-    expect(main[2]).toMatchObject({ body: [{ value: { op: 'remainder' } }] });
+    expect(main[2]).toMatchObject({ body: [{ value: { op: 'remainder' } }, { kind: 'call' }] });
     expect(main[5]).toMatchObject({ enabled: false });
     expect(onlyModels(gaps)).toEqual([]);
   });
