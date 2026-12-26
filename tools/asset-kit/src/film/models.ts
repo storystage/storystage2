@@ -1,7 +1,8 @@
 /**
  * The models and storyboard drawings one film uses, from StoryStage's public Backstage files on
- * GitHub. This is the kit's one use of the internet: it fetches those files by name, at a fixed
- * version, and sends nothing but their addresses. They're kept in a folder, so each is fetched once.
+ * GitHub. It fetches those files by name, at a fixed version, and sends nothing but their addresses.
+ * They're kept in a folder, so each is fetched once. The kit uses the internet for one other thing:
+ * making a video opens StoryStage's web app (`video.ts`).
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

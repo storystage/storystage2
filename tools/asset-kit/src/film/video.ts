@@ -10,8 +10,18 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
+import { APP_WORDS } from './app-words.ts';
+import { UNSEEN } from './browser.ts';
 
 export const APP = 'https://app.storystage.org/';
+const W = APP_WORDS;
+/** For `window.__find`: a name that starts with these words, and one that is just them. */
+const starts = (words: string) => `^${words}`;
+const just = (words: string) => `^${words}$`;
+/** The same, as a piece of code for the page. */
+const find = (role: string, words: string, within = false) =>
+  `window.__find(${JSON.stringify(role)}, ${JSON.stringify(words)}, ${within})`;
+const says = (...words: string[]) => `new RegExp(${JSON.stringify(words.join('|'))})`;
 
 export interface SpokenCaption {
   readonly at: number;
@@ -114,14 +124,9 @@ class Browser {
     this.child = spawn(
       path,
       [
-        '--headless=new',
+        ...UNSEEN,
         '--remote-debugging-pipe',
         `--user-data-dir=${this.profile}`,
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--disable-extensions',
-        '--disable-sync',
-        '--disable-background-networking',
         // A page nobody is looking at still has to draw at full speed.
         '--disable-background-timer-throttling',
         '--disable-backgrounding-occluded-windows',
@@ -275,7 +280,7 @@ export async function makeVideo(o: {
   const b = new Browser(o.browser);
   try {
     await b.open(o.app ?? APP);
-    await b.until(`!!window.__find('button', '^Film: ')`, 120, 'StoryStage’s web app to open');
+    await b.until(`!!${find('button', starts(W.filmMenu))}`, 120, 'StoryStage’s web app to open');
     await b.run(`window.__film = new Uint8Array(0), true`);
     for (let i = 0; i < o.film.length; i += PIECE) {
       const piece = Buffer.from(o.film.subarray(i, i + PIECE)).toString('base64');
@@ -286,41 +291,41 @@ export async function makeVideo(o: {
         window.__film = all; return true;
       })()`);
     }
-    await b.press('button', '^Film: ');
-    await b.press('menuitem', '^Open a copy');
+    await b.press('button', starts(W.filmMenu));
+    await b.press('menuitem', starts(W.openCopy));
     // The voices first: without them a film is saved with its spoken lines silent.
-    await b.press('tab', 'Production stage');
+    await b.press('tab', W.production);
     const voices = await b
-      .until(`!!window.__find('button', '^Download the voices$')`, 20, 'the voices')
+      .until(`!!${find('button', just(W.voices))}`, 20, 'the voices')
       .catch(() => false);
     if (voices) {
       o.say('Fetching StoryStage’s voices, about 120 MB…');
-      await b.press('button', '^Download the voices$');
+      await b.press('button', just(W.voices));
       await b.until(
-        `!/Downloading the voices/.test(document.body.innerText) && !window.__find('button', '^Download the voices$')`,
+        `!${says(W.voicesComing)}.test(document.body.innerText) && !${find('button', just(W.voices))}`,
         900,
         'the voices to download',
       );
     }
-    await b.press('tab', 'Screening room');
-    await b.press('button', '^Export film$');
+    await b.press('tab', W.screening);
+    await b.press('button', just(W.exportFilm));
     const check = await b.until<string>(
-      `/(Every frame matches its storyboard|The automatic check found|The check couldn’t finish)/.test(window.__dialog()) && window.__dialog().split(/\\n\\s*Title card/)[0]`,
+      `${says(W.checkGood, W.checkFound, W.checkFailed)}.test(window.__dialog()) && window.__dialog().split(${says(`\\n\\s*${W.titleCard}`)})[0]`,
       300,
       'StoryStage’s check of the film',
     );
     const refused = await b.run<string | null>(
-      `/can't be exported|can’t be exported/.test(window.__dialog()) ? window.__dialog() : null`,
+      `window.__dialog().replaceAll('’', "'").includes(${JSON.stringify(W.refused)}) ? window.__dialog() : null`,
     );
     if (refused) throw new Error(`StoryStage won’t export this film:\n${refused}`);
     if (o.size === '1080p') {
-      await b.press('radio', '^1080p$', { dialog: true });
+      await b.press('radio', just(W.big), { dialog: true });
     }
-    await b.press('button', '^Export film$', { dialog: true });
+    await b.press('button', just(W.exportFilm), { dialog: true });
     const ended = `(() => {
       const wrong = [...document.querySelectorAll('[role=dialog] [role=alert]')].map((e) => e.innerText).join(' ').trim();
       if (wrong) return 'STOPPED ' + wrong;
-      if (window.__find('button', '^Choose a folder', true)) return 'made';
+      if (${find('button', starts(W.chooseFolder), true)}) return 'made';
       return null;
     })()`;
     let had = 0;
@@ -336,10 +341,10 @@ export async function makeVideo(o: {
       if (Date.now() - start > 3_600_000) throw new Error('The film took more than an hour.');
       await new Promise((r) => setTimeout(r, 500));
     }
-    await b.press('button', '^Choose a folder', { dialog: true });
+    await b.press('button', starts(W.chooseFolder), { dialog: true });
     await b.until(`window.__saved.has('.mp4') && window.__saved.has('.srt')`, 120, 'the film');
     const notes = await b.run<string[]>(
-      `[...document.querySelectorAll('[role=dialog] [role=note]')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim()).filter((w) => w && !/The automatic check found|is saved/.test(w))`,
+      `[...document.querySelectorAll('[role=dialog] [role=note]')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim()).filter((w) => w && !${says(W.checkFound, W.saved)}.test(w))`,
     );
     const files = new Map<string, Buffer>();
     for (const name of await b.run<string[]>(`[...window.__saved.keys()]`)) {
@@ -369,7 +374,7 @@ export async function makeVideo(o: {
       captions: files,
       notes,
       check: check
-        .replace(/^\s*Export film\s*/i, '')
+        .replace(new RegExp(`^\\s*${W.exportFilm}\\s*`, 'i'), '')
         .replace(/\s+/g, ' ')
         .trim(),
       ...heard,

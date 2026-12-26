@@ -22,6 +22,7 @@ import { parseArgs } from 'node:util';
 import { openProduction, saveProduction, type Production } from '@storystage/production';
 import { search } from '../backstage.ts';
 import { decodePicture, encodePng, type Pixels } from '../pixels.ts';
+import { UNSEEN } from './browser.ts';
 import { codeOf, gate, readReview } from './approval.ts';
 import { GROUNDS, SKIES, finder, type Catalogue, type CatalogueItem } from './catalogue.ts';
 import { codeFilm, type Coded, type FilmScript, vanishes } from './code.ts';
@@ -420,9 +421,8 @@ async function drawingSheets(
         const child = spawn(
           browser,
           [
-            '--headless=new',
+            ...UNSEEN,
             `--user-data-dir=${join(temp, 'profile')}`,
-            '--no-first-run',
             '--hide-scrollbars',
             `--window-size=1530,${rows * 324 + 100}`,
             `--screenshot=${png}`,

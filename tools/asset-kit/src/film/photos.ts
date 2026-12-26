@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { join, normalize } from 'node:path';
+import { UNSEEN } from './browser.ts';
 import type { Catalogue, CatalogueItem } from './catalogue.ts';
 import { modelsAt } from './models.ts';
 import type { Job } from './page.ts';
@@ -121,13 +122,8 @@ export async function takePhotos(o: {
   const child = spawn(
     o.browser,
     [
-      '--headless=new',
+      ...UNSEEN,
       `--user-data-dir=${profile}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-extensions',
-      '--disable-sync',
-      '--disable-background-networking',
       '--mute-audio',
       '--ignore-gpu-blocklist',
       '--enable-unsafe-swiftshader',

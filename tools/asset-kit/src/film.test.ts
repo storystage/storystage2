@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
+import { APP_WORDS } from './film/app-words.ts';
 import { codeOf, gate, readReview } from './film/approval.ts';
 import { NO_AI, withoutNoAi, type CatalogueItem } from './film/catalogue.ts';
 import { AI_NOTE, SETTLE, codeFilm, vanishes, type FilmScript } from './film/code.ts';
@@ -346,6 +347,63 @@ const at = (s: never) =>
     'face' | 'effect' | 'sound' | 'light' | 'show',
     (...a: unknown[]) => never
   >;
+
+describe('the words the video step finds its way by', () => {
+  const file = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
+  const strings = Object.fromEntries(
+    ['apps/studio', 'packages/screening', 'packages/ui'].map((at) => [
+      at.split('/')[1]!,
+      JSON.parse(file(`${at}/src/strings/en-GB.json`)) as Record<string, string>,
+    ]),
+  );
+  const starts = (words: string, message: string) => message.startsWith(words);
+  const just = (words: string, message: string) => message === words;
+  const has = (words: string, message: string) => message.replaceAll('\u2019', "'").includes(words);
+  // Where the app keeps each, and how much of the message the video step looks for.
+  const WHERE: Record<
+    keyof typeof APP_WORDS,
+    [how: (words: string, message: string) => boolean, ...messages: string[]]
+  > = {
+    filmMenu: [starts, 'studio film.menu', 'studio film.menuOf'],
+    openCopy: [starts, 'studio film.openCopy'],
+    production: [just, 'ui mode.production'],
+    voices: [just, 'studio voices.download'],
+    voicesComing: [starts, 'studio voices.downloading'],
+    screening: [just, 'ui mode.screening'],
+    exportFilm: [
+      just,
+      'studio screening.export',
+      'screening export.title',
+      'screening export.start',
+    ],
+    titleCard: [starts, 'screening export.titleCard'],
+    big: [just, 'screening export.1080p'],
+    chooseFolder: [starts, 'screening export.chooseFolder'],
+    checkGood: [starts, 'screening export.noFlags'],
+    checkFound: [starts, 'screening export.flags.one', 'screening export.flags.other'],
+    checkFailed: [starts, 'screening export.checkFailed'],
+    refused: [has, 'screening export.refused'],
+    saved: [has, 'screening export.done'],
+  };
+  test.each(Object.entries(WHERE))(
+    'the app still says its %s: every kit already downloaded depends on it',
+    (word, [how, ...messages]) => {
+      for (const message of messages) {
+        const [at, key] = message.split(' ') as [string, string];
+        const words = APP_WORDS[word as keyof typeof APP_WORDS];
+        const now = strings[at]![key];
+        expect(now, message).toBeDefined();
+        expect(
+          how(words, now!),
+          `${message} is now \u201c${now}\u201d, not \u201c${words}\u201d`,
+        ).toBe(true);
+      }
+    },
+  );
+  test('it looks for no words of its own', () => {
+    expect(file('tools/asset-kit/src/film/video.ts')).not.toMatch(/(press|find)\('\w+', ['"`]/);
+  });
+});
 
 describe("a video's sound", () => {
   const box = (type: string, ...parts: Buffer[]) => {
