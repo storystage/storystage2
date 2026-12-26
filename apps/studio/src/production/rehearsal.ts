@@ -343,6 +343,7 @@ export class Rehearsal {
       port: worker.port,
       terminate: worker.terminate,
       mode: 'rehearse',
+      viewer: true,
       seed: REHEARSE_SEED,
       from: scene,
       // Every block's exact start (`ran`): Rehearse to here finds a block over in an instant.

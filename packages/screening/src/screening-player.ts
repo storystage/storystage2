@@ -296,6 +296,7 @@ export class ScreeningPlayer {
         port: worker.port,
         terminate: worker.terminate,
         mode: 'production',
+        viewer: true,
         seed: this.options.seed,
         from: segment.scene,
         // Every block's start, for the frame a click leads to.

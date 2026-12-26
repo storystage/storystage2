@@ -109,6 +109,7 @@ async function play(
     seconds?: number;
     disabled?: readonly NodeId[];
     shelf?: PlaybackOptions['shelf'];
+    viewer?: boolean;
     port?: Port<ToRuntime, FromRuntime>;
     at?: (t: number, playback: Playback, stage: FakeStage) => void | Promise<void>;
     refuses?: FakeStageOptions['refuses'];
@@ -125,6 +126,7 @@ async function play(
     ...(options.from === undefined ? {} : { from: sceneId(options.from) }),
     ...(options.disabled === undefined ? {} : { disabled: options.disabled }),
     ...(options.shelf === undefined ? {} : { shelf: options.shelf }),
+    ...(options.viewer === undefined ? {} : { viewer: options.viewer }),
   });
   const events: PlaybackEvent[] = [];
   playback.on((e) => events.push(e));
@@ -360,6 +362,100 @@ describe('the runtime’s messages', () => {
       },
     });
     expect(sent).toEqual(['keyRelease', 'click', 'key', 'keyRelease']);
+  });
+
+  describe('things the viewer moves (spec 23)', () => {
+    const penguin = objectId('penguin');
+    const fox = objectId('fox');
+    /** A scene that waits, so it's still playing when things are moved. */
+    const waiting = () => withSceneOne([say('waiting')], [listener('clickOnScreen', [])]);
+    /** Tries to pick the penguin up, and says whether it could. */
+    const pick = (stage: FakeStage) => {
+      stage.watch([{ kind: 'viewerMove', objects: [penguin] }]);
+      return stage.viewer.pickUp(penguin);
+    };
+
+    it('hears of a move as the viewer taking part, and sends the program only what is dropped', async () => {
+      const sent: string[] = [];
+      const port = runtime((m) => {
+        if (m.type === 'event') sent.push(m.event.kind);
+      });
+      const { events } = await play(waiting(), {
+        mode: 'rehearse',
+        seconds: 2,
+        viewer: true,
+        port,
+        at: (t, _, stage) => {
+          if (t !== micros(1)) return;
+          expect(pick(stage)).toBe(true);
+          stage.viewer.step('up');
+          stage.viewer.step('up');
+          expect(stage.viewer.putTouching(fox)).toBe(true);
+          stage.viewer.putDown();
+        },
+      });
+      expect(sent.filter((kind) => kind === 'drag' || kind === 'dropped')).toEqual(['dropped']);
+      const [at] = events.flatMap((e) => (e.kind === 'viewer' ? [e.at] : []));
+      expect(events.filter((e) => e.kind === 'viewer')).toHaveLength(1);
+      expect(at).toBeGreaterThan(micros(0.9));
+      expect(at).toBeLessThanOrEqual(micros(1));
+      expect(events.filter((e) => e.kind === 'error')).toEqual([]);
+    });
+
+    it('lets go on a pause, and nothing can be moved until Play', async () => {
+      const { events } = await play(waiting(), {
+        mode: 'rehearse',
+        seconds: 1,
+        viewer: true,
+        at: (t, playback, stage) => {
+          if (t !== micros(0.5)) return;
+          expect(pick(stage)).toBe(true);
+          stage.viewer.step('up');
+          playback.paused = true;
+          expect(stage.viewer.held()).toBeNull();
+          expect(pick(stage)).toBe(false);
+          playback.paused = false;
+          expect(pick(stage)).toBe(true);
+        },
+      });
+      expect(events.some((e) => e.kind === 'viewer')).toBe(true);
+    });
+
+    it('moves nothing in a run with no viewer, or once play is over', async () => {
+      const unwatched = await play(waiting(), {
+        mode: 'rehearse',
+        seconds: 1,
+        at: (_, __, stage) => expect(pick(stage)).toBe(false),
+      });
+      expect(unwatched.events.some((e) => e.kind === 'viewer')).toBe(false);
+      const ended = await play(withSceneOne([say('done')]), { mode: 'rehearse', viewer: true });
+      expect(ended.playback.ended()).toBe(true);
+      expect(pick(ended.stage)).toBe(false);
+      const stopped = await play(waiting(), { mode: 'rehearse', seconds: 1, viewer: true });
+      expect(pick(stopped.stage)).toBe(true);
+      await stopped.playback.stop();
+      expect(pick(stopped.stage)).toBe(false);
+      const left = await play(waiting(), { mode: 'rehearse', seconds: 1, viewer: true });
+      left.playback.dispose();
+      expect(pick(left.stage)).toBe(false);
+    });
+
+    it('started paused, waits for Play', async () => {
+      const stage = new FakeStage();
+      const playback = new Playback({
+        production: waiting(),
+        stage,
+        port: runtime(),
+        mode: 'rehearse',
+        seed: 1,
+        viewer: true,
+      });
+      playback.paused = true;
+      await playback.start();
+      expect(pick(stage)).toBe(false);
+      playback.paused = false;
+      expect(pick(stage)).toBe(true);
+    });
   });
 
   it('in a linear film, a click does nothing, and the scene ends by itself (0097)', async () => {
