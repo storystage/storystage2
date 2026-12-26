@@ -56,8 +56,18 @@ mod desktop {
         let close = app.state::<Closing>().lock().waiting.answered(answer);
         if close {
             close_window(app);
+        } else {
+            bring_back(app);
         }
         Ok(())
+    }
+
+    /// A minimised window can be closed from the taskbar. A question in it must be seen.
+    fn bring_back(app: &AppHandle) {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
     }
 
     /// The window, without asking the studio: `destroy` doesn't ask again, as `close` would.
@@ -99,6 +109,7 @@ mod desktop {
     /// On a thread of its own, so the window keeps drawing. **Wait, then close** is first, so Enter
     /// never loses work. **Go back to my film** is last, because Esc is always the last button.
     fn ask_person(app: &AppHandle, turn: u64) {
+        bring_back(app);
         let mut dialog = app
             .dialog()
             .message(MESSAGE)
