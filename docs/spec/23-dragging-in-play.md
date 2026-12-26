@@ -26,6 +26,7 @@ S6 read this in Alice 3's program files (story-api 9.1.0). Nobody has watched it
 
 - **The maker always lists the objects.** A list can hold any `MovableTurnable` except the camera. Two of these blocks add up, as in Alice.
 - **It counts as the viewer's** (`isViewerEvent`), so a linear film leaves it out, the Prompter refuses it there, and a scene that has it waits for the viewer (spec 03, sections 1.8 and 3.1).
+- **It holds for the whole scene,** from its start until it ends, as every "when …" block does. It isn't a step in the method, so it can't run twice, and an object listed twice counts once. **There's no way to switch it on or off part-way** in this version. A maker who needs that can put the part with things to move in a scene of its own.
 - **A scene with nothing else never ends by itself.** That's already true of "move with the arrow keys". The studio's notes on a scene that waits must cover it too.
 
 ## 3. Moving something
@@ -42,24 +43,29 @@ The same three moves, whichever way the viewer makes them:
 - **The steps and keys are the scene view's own** (07-ux, section 7.2), so a maker already knows them. An arrow goes the way it points in the picture as the camera sees it at that press.
 - **One object at a time.** A second finger does nothing.
 - **A click is still a click.** A press that moves less than 6 pixels is a click, as in the scene view, and runs "when an object is clicked". Once it has moved further it's a drag, and no click fires when it's let go.
-- **Where it can go.** It stays in the picture, on or above the ground, inside the walls of the Room, and no further from the camera than the scene is drawn. When the camera looks almost along the level it slides on, the level tilts towards the camera, as Alice's does, so a small movement doesn't send it far away.
-- **Things don't block it.** It passes through other objects, as they do when blocks move them. "When {this} touches {that}" fires as it's dragged.
+- **Where it can go.** Its middle stays in the picture. It stays on or above the ground, inside the walls of the Room, and no further from the camera than the scene is drawn. On ground you can see into, such as the sea, it can go under. The sea floor is ordinary ground.
+- **Something that starts outside those limits doesn't jump** when it's picked up. The limits stop it going further out and never pull it in, so a fish below the ground can stay at its depth or come up, and one outside the picture can come in.
+- **Looking along the level.** When the camera looks almost along the level it slides on, the level tilts towards the camera, as Alice's does, so a small movement doesn't send it far away.
+- **Things don't block it.** It passes through other objects, as they do when blocks move them. "When {this} touches {that}" fires as it's dragged, each time they start to touch. So that a wavering hand doesn't set it off again and again, two things that touched while one was held count as apart only once there are 5 cm between them. The same goes for "gets within". By the block's usual rule, a touch is ignored while its last run is still going.
+- **Hidden things can't be moved.** An object that's invisible or faded right away has no badge and no button, and a press goes through it to what's behind. If it's hidden while held, it's put down where it is. When it shows again, so do its badge and button.
 - **Riding.** An object riding on something can be moved and stays aboard, and one that carries others takes them with it. Putting something down on a boat doesn't put it aboard.
 - **When a block is moving it too.** While it's held, it stays where the viewer has it. When it's let go, whatever is left of the block's movement carries on from there. A walk to the barn that's interrupted therefore ends beside the barn, not at it. A block that starts later goes where it says.
 - **Paused, nothing can be moved,** as clicks do nothing (#1360). Pausing, stopping, a change of scene or leaving the window lets go of what's held.
-- **Nothing is saved.** Moves last until the scene ends. Each play starts from the set-up, and Rehearse never changes it.
+- **Going back undoes the moves,** as it does what a click did. The Screening room's bar plays the scene again from its start up to the point chosen, with nobody clicking or moving anything. Restart in Rehearse does the same.
+- **Moves are never saved, recorded or sent.** They last until the scene ends. Each play starts from the set-up, and Rehearse never changes it.
 
 ## 4. The keyboard way: Move things
 
 A strip of ordinary buttons under the picture, shown only while a playing scene has something to move.
 
-1. **Choose:** one button for each object, with its name ("Move the key").
+1. **Choose:** with up to eight objects, one button for each, with its name ("Move the key"). With more, one **Move things** button opens a list of the names, with a box to find one by typing.
 2. **Move:** the chosen object's name, then buttons for the four directions, up, down, turn left, turn right, **Put it back** and **Done**. The keys in section 3 work while focus is in the strip. Enter or Esc is Done.
 
 - **It isn't on the picture,** so it never covers the film or takes a click from it, and its arrow keys never reach "when an arrow key is pressed".
 - **Buttons are 44 px,** and repeat while held, but nothing needs holding.
 - **A screen reader** hears what was chosen, and where it was put down in words ("The key is to the left of the chest"), not each step.
 - **An object that's out of the picture** stays in the list, and says so.
+- **An object that's hidden** leaves the list, and comes back when it shows. If it was the one chosen, focus goes to the start of the strip, and a screen reader hears why.
 - **Where it shows:** Rehearse, the Screening room and full screen. The StoryStage Player (WP25) needs it when it plays such films.
 
 ## 5. The sign of what can be moved
@@ -67,17 +73,19 @@ A strip of ordinary buttons under the picture, shown only while a playing scene 
 - **A small round badge with a four-way arrow** at the top of each object that can be moved, in ink on amber with an outline, so it doesn't rely on colour. The studio draws it over the picture, as it does captions.
 - **The mouse pointer** is an open hand over the object, and a closed one while holding it.
 - **It shows while the scene plays and nothing is held.** It isn't drawn while the film is paused.
+- **With more than eight objects to move in the picture,** badges would cover it. Then only the object under the mouse, or the one chosen in the strip, has one, and the **Move things** button says that things can be moved.
 - **It's never in a film still or an exported film.**
 
 ## 6. In the parts
 
 - **The stage (S3).** The object follows the pointer inside the stage, with no trip to the program and back, so it doesn't lag. Each frame it's held, the stage adds a `moveTo` of its own to the timeline, so everything that asks where it is gets the right answer.
+    - **A long drag stays small.** Each new place takes over from the last one, unless another block started in between, as that block may have used it. So a drag of any length leaves one entry, plus at most one for each block that started during it.
     - **Contract:** a new kind of `Watch`, `{ kind: 'viewerMove', objects }`, says what can be moved, sent as the others are when the run starts. New calls pick up, step, put back and put down for the strip. New events say when something is picked up and put down.
-    - **Tried on the test stage on 26 Dec 2026:** an object a block was moving drifted from the pointer unless it was put back every frame, and then finished the rest of its move once let go. A 30-second drag at 60 frames a second took about 0.6 ms a frame, on S3's PC, in a scene with one object. The Chromebook isn't measured.
-- **Playing (S2).** The driver passes the watch on and ignores moves while paused. A move counts as the viewer taking part, as a click does. In a run with no viewer (an export, the check, the measuring of lengths) nothing is moved, so an exported film shows the objects where the scene has them. The export's window already says that a scene waits for its viewer.
+    - **Tried on the test stage on 26 Dec 2026:** an object a block was moving drifted from the pointer unless it was put back every frame, and then finished the rest of its move once let go. Without joining, five minutes of dragging left 18,000 entries, and each frame then took 18 ms on S3's PC in a scene of 21 objects, against 0.1 ms at the start. Joined, 180 entries became one, or two with another block in between, and everything ended in the same place. The Chromebook isn't measured.
+- **Playing (S2).** The driver passes the watch on and ignores moves while paused. A move counts as the viewer taking part, as a click does, so going back, and a still from earlier in the scene, play it again without the moves. In a run with no viewer (an export, the check, the measuring of lengths) nothing is moved, so an exported film shows the objects where the scene has them. The export's window already says that a scene waits for its viewer.
 - **The screen (S5).** The strip and the badge, shared by Rehearse and the Screening room. Look around and the scene view's handles are off during a run already, so neither can clash.
 - **The format (S4).** A new version, as an older app can't play the block.
-- **The Alice import (S6).** The block comes across. With no objects listed, it lists every model in the scene. The part that moves the camera is left out, and the report says so. The report's own line for these worlds then goes (`report.dragged`).
+- **The Alice import (S6).** The block comes across. With no objects listed, it lists the models in the scene, but not scenery such as buildings, walls and rooted plants, and the report says so. The ground, the room and the sky are our backdrop, so they're never in the list. The part that moves the camera is left out, and the report says so. The report's own line for these worlds then goes (`report.dragged`).
 - **The Prompter (S7).** Its catalogue line, the refusal in a linear film through `isViewerEvent`, a tip, and evaluation cases.
 - **The words (D).** The block, the strip, the badge's name, the guide and a class activity.
 
@@ -90,8 +98,10 @@ A strip of ordinary buttons under the picture, shown only while a playing scene 
 
 ## 8. Checks before it's finished
 
-- The stage's shared tests, on the test stage and the real one: each of the three moves, by drag and by step, ends in the same place; the limits; riding; an object a block is moving; pausing; a change of scene.
+- The stage's shared tests, on the test stage and the real one: each of the three moves, by drag and by step, ends in the same place; the limits, and starting outside them; riding; hiding what's held; one touch from a wavering hand; an object a block is moving; pausing; a change of scene.
 - A browser test each for mouse, touch and keyboard alone, and an axe check of the strip.
+- A five-minute drag leaves only the entries section 6 allows, and its last minute takes no longer a frame than its first.
+- A world with 60 objects to move: the list, by keyboard alone, and never more than one badge on the picture.
 - By hand, on the reference Chromebook, a real iPad and a Mac: dragging doesn't scroll the page, the page still scrolls from the rest of the picture, and Ctrl and drag doesn't open a Mac's menu.
 - 30 frames a second on the Chromebook with 20 characters while one is dragged.
 
@@ -109,22 +119,22 @@ S3's, on 26 Dec 2026. The other parts are S3's guesses until each session gives 
 
 | Part | Days |
 | --- | --- |
-| The stage and its tests (S3) | 3 |
+| The stage and its tests (S3) | 3.5 |
 | The strip, the badge and Blocks (S5) | 2.5 |
 | The Story API, Tiles and the import (S6) | 1.5 |
 | Playing (S2) | 1 |
 | The Prompter (S7), the words (D) and the format (S4) | 1.5 |
 | Trying it on the devices | 0.5 |
-| **All of it** | **10** |
+| **All of it** | **10.5** |
 | "When {this} is dropped on {that}" (S3, S6, S5, S7) | 1.5 more |
 
 The stage's contract comes first. After that, most of the parts can be built side by side, so it's about a week and a half from start to finish, as S1 guessed. S1's guess included the design; this doesn't.
 
 ## 11. To settle in review
 
-1. **S5:** should the strip be always open, or behind one **Move things** button? Does the badge stay for the whole scene, or fade once something has been moved?
+1. **S5:** is eight the right number for the change from open buttons to a list, and from badges to none? S1 suggests an open strip for a few objects and one button for many. Does the badge stay for the whole scene, or fade once something has been moved?
 2. **S5 and S2:** where the strip lives, so that Rehearse, the Screening room and later the Player share it. Full screen shows only the player’s own element (`RoughCut.tsx`), so the strip and the badge must be inside it.
-3. **S6:** the names in the code, and whether `from` in the catalogue becomes `drag`.
+3. **S6:** the names in the code, whether `from` in the catalogue becomes `drag`, and how the import tells scenery from the rest.
 4. **S2:** whether the program needs to hear about each pick-up, or only "dropped", if the owner wants it.
 5. **S7:** whether the catalogue line fits in its budget.
 6. **D:** the block's words, and "Move things".
