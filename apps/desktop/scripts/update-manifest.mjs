@@ -4,8 +4,11 @@
 //   node update-manifest.mjs build <version> <folder with bundles and .sig files> <out.json>
 //   node update-manifest.mjs rollout <manifest.json> <percent>
 //   node update-manifest.mjs rollback <good manifest.json> <bad version> ...
+//
+// What people read comes from the environment, never the command line: NOTES (what's new) for
+// `build`, and REASON (why it was withdrawn) for `rollback`.
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,8 +36,20 @@ export function signedVersion(signature) {
   return field?.slice('version:'.length);
 }
 
-/** A release's manifest from the names of its bundles, and their signatures by name. */
-export function buildManifest(version, names, signatures, date) {
+/** The app cuts longer text (4.5), so it would end in the middle of a sentence. */
+const TEXT_LIMIT = 600;
+
+/** Words for the person using the app: a few plain sentences, with no links or formatting. */
+function plain(text, what) {
+  const words = (text ?? '').trim();
+  if (!words) throw new Error(`Give ${what}`);
+  if ([...words].length > TEXT_LIMIT) throw new Error(`Cut ${what} to ${TEXT_LIMIT} characters`);
+  if (/https?:|[<>]/i.test(words)) throw new Error(`Take links and tags out of ${what}`);
+  return words;
+}
+
+/** A release's manifest from its bundles' names, and their signatures and sizes by name. */
+export function buildManifest(version, names, signatures, sizes, notes, date) {
   const platforms = {};
   for (const { suffix, platforms: keys } of BUNDLES) {
     const name = names.find((n) => n.endsWith(suffix));
@@ -46,10 +61,12 @@ export function buildManifest(version, names, signatures, date) {
     // The app refuses an update signed for another version (4.5), so it would reach nobody.
     const signed = signedVersion(signature);
     if (signed !== version) throw new Error(`${name} is signed for ${signed}, not ${version}`);
+    const bytes = sizes[name];
+    if (!(bytes > 0)) throw new Error(`No size for ${name}`);
     const url = `${RELEASES}/v${version}/${encodeURIComponent(name)}`;
-    for (const key of keys) platforms[key] = { signature, url };
+    for (const key of keys) platforms[key] = { signature, url, bytes };
   }
-  return { version, pub_date: date, platforms };
+  return { version, notes: plain(notes, "what's new"), pub_date: date, platforms };
 }
 
 /** The same build, offered to `percent` of devices. */
@@ -60,14 +77,20 @@ export function withRollout(manifest, percent) {
   return { ...manifest, rollout: percent };
 }
 
-/** The last good build, with the bad versions withdrawn: the whole of a rollback (4.3). */
-export function withRollback(goodManifest, badVersions) {
+/**
+ * The build to move to, with the bad versions withdrawn: the whole of a rollback (4.3). It may be
+ * a newer one that mends them, and has to be where the film format has changed since.
+ */
+export function withRollback(goodManifest, badVersions, reason) {
   if (badVersions.length === 0) throw new Error('Name the version to withdraw');
   if (badVersions.includes(goodManifest.version)) {
     throw new Error(`${goodManifest.version} is the build being restored`);
   }
   const withdrawn = [...new Set([...(goodManifest.withdrawn ?? []), ...badVersions])];
-  const restored = { ...goodManifest, withdrawn };
+  const why = plain(reason, 'the reason');
+  const withdrawnReasons = { ...goodManifest.withdrawnReasons };
+  for (const version of badVersions) withdrawnReasons[version] = why;
+  const restored = { ...goodManifest, withdrawn, withdrawnReasons };
   delete restored.rollout;
   return restored;
 }
@@ -83,13 +106,17 @@ function main([command, ...args]) {
         .filter((name) => name.endsWith('.sig'))
         .map((name) => [name.slice(0, -4), readFileSync(join(folder, name), 'utf8').trim()]),
     );
-    write(out, buildManifest(version, names, signatures, new Date().toISOString()));
+    const sizes = Object.fromEntries(
+      names.map((name) => [name, statSync(join(folder, name)).size]),
+    );
+    const date = new Date().toISOString();
+    write(out, buildManifest(version, names, signatures, sizes, process.env.NOTES, date));
   } else if (command === 'rollout') {
     const [path, percent] = args;
     write(path, withRollout(read(path), Number(percent)));
   } else if (command === 'rollback') {
     const [path, ...badVersions] = args;
-    write(path, withRollback(read(path), badVersions));
+    write(path, withRollback(read(path), badVersions, process.env.REASON));
   } else {
     throw new Error(`Unknown command: ${command}`);
   }

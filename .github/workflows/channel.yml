@@ -17,7 +17,7 @@ on:
         required: true
         options: [pilot, stable]
       version:
-        description: promote, the version to promote. rollback, the last good version
+        description: promote, the version to promote. rollback, the version to move people to
         required: false
       rollout:
         description: promote and rollout, the percentage of devices
@@ -25,6 +25,9 @@ on:
         default: '10'
       withdraw:
         description: rollback, the bad versions, separated by spaces
+        required: false
+      reason:
+        description: rollback, what is wrong with them, in plain words people will read in the app
         required: false
 
 permissions:
@@ -48,6 +51,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       ROLLOUT: ${{ inputs.rollout }}
       WITHDRAW: ${{ inputs.withdraw }}
+      REASON: ${{ inputs.reason }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Write the channel's manifest
