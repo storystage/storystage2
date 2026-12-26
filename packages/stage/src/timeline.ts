@@ -454,16 +454,21 @@ export class Timeline {
       box: (state, target) => this.subject(state as SceneState, [target]),
       ownBox: (object) => this.shapes.get(object)?.box ?? null,
       lens: (state) => (state as SceneState).get(CAMERA)?.lens ?? this.baseLens,
-      navigation: (state) => this.navigationAt(state as SceneState),
+      classOf: (object) => this.classes.get(object) ?? null,
+      obstacles: (state) => this.areaOf(state as SceneState).obstacles,
+      navigation: (state, extra) => this.navigationAt(state as SceneState, extra),
       ground: () => (this.floor ? this.floor.max.y : 0),
       isObject: (target) => typeof target === 'string' && this.start.has(target),
     };
   }
 
-  /** The walkable area round what stays put where it is in `state`, built once for each layout. */
-  private navigationAt(state: SceneState): Navigation | null {
+  /**
+   * The walkable area round what stays put where it is in `state`, built once for each layout and
+   * each `extra`: how many metres more than a person needs are left round everything.
+   */
+  private navigationAt(state: SceneState, extra: number): Navigation | null {
     if (!this.makeNavigation) return null;
-    const area = this.areaOf(state);
+    const area = roomier(this.areaOf(state), extra);
     const key = area.obstacles
       .map((b) =>
         [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map((n) => n.toFixed(2)).join(','),
@@ -1861,6 +1866,20 @@ type SceneLooks = Sky & {
 } & Looks;
 
 const notLight = (object: ObjectId) => bad(`${object} isn't a light.`);
+
+/** The area with everything in the way, and a room's walls, `extra` metres nearer. */
+function roomier(area: NavigationArea, extra: number): NavigationArea {
+  if (extra === 0) return area;
+  const grown = ({ min, max }: Box, by: number): Box => ({
+    min: v(min.x - by, min.y, min.z - by),
+    max: v(max.x + by, max.y, max.z + by),
+  });
+  return {
+    ...area,
+    obstacles: area.obstacles.map((b) => grown(b, extra)),
+    ...(area.bounds ? { bounds: grown(area.bounds, -extra) } : {}),
+  };
+}
 
 /** Classes that act, and so move about: a walking character isn't in another's way. */
 export const ACTORS: readonly StoryClass[] = [

@@ -389,6 +389,34 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
         expect(where(stage).position.x).toBeLessThan(0.35);
       });
 
+      it('walk an animal round what is in its way, with nobody else in the scene', async () => {
+        const wall = objectId('wall');
+        const stage = await loaded({
+          ...SETUP,
+          objects: [
+            { ...SETUP.objects[0]!, transform: at(-3, 0, 0) },
+            // A stand-in's block, stretched to 1 m across, 2 m high and 4 m deep.
+            {
+              id: wall,
+              model: { standIn: 'wall' },
+              class: 'Prop',
+              transform: { ...IDENTITY, scale: { x: 2, y: 2, z: 8 } },
+            },
+          ],
+          markers: [{ id: 'spot', transform: at(3, 0, 0) }],
+        });
+        const action = { object: cat, kind: 'walk', to: objectId('spot'), gait: 'walk' } as const;
+        const time = natural(stage, { kind: 'naturalDuration', action, at: 0 });
+        stage.schedule([cmd(0, time / 1e6, action)]);
+        for (let i = 0; i <= 40; i++) {
+          stage.seek(Math.round((time * i) / 40));
+          const { x, z } = where(stage).position;
+          expect(Math.abs(x) < 0.7 && Math.abs(z) < 2.2).toBe(false);
+        }
+        expect(where(stage).position.x).toBeCloseTo(3, 1);
+        expect(where(stage).position.z).toBeCloseTo(0, 1);
+      });
+
       it('walk out of the picture past an edge, and in again from another', async () => {
         const stage = await loaded();
         stage.schedule([
