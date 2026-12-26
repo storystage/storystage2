@@ -349,6 +349,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   let stopListening: (() => void) | null = null;
   /** Watches the size of the space the editor has. */
   let sized: ResizeObserver | null = null;
+  let stopKeeping: (() => void) | null = null;
   const highlights = new Map<HighlightKind, readonly HighlightMark[]>();
   let target: Expression = THE_SCENE;
   let tab: PaletteTab = 'actions';
@@ -587,6 +588,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     stopListening = null;
     sized?.disconnect();
     sized = null;
+    stopKeeping?.();
+    stopKeeping = null;
     if (ws) menuActions.delete(ws);
     hintTurn++;
     hintDrawn = null;
@@ -1159,6 +1162,17 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       // Blockly's menus stay in the workspace, where its focus rules expect them: on the page, its
       // drop-down closed as it opened. The studio's stylesheet lets them show past its edge.
       registerRenderer();
+      // Hidden (Learn is open, or a tablet is turned upright), the editor has no size. Blockly
+      // measures that too when the window changes, and loses the code's place. So it's noted first,
+      // by a listener added before Blockly's (a window's run in that order), and put back once
+      // there's a size again.
+      const hasSize = () => element.clientWidth > 0 && element.clientHeight > 0;
+      let place: { x: number; y: number } | null = null;
+      const keepPlace = () => {
+        if (ws && !hasSize()) place ??= { x: ws.scrollX, y: ws.scrollY };
+      };
+      window.addEventListener('resize', keepPlace);
+      stopKeeping = () => window.removeEventListener('resize', keepPlace);
       ws = Blockly.inject(element, {
         renderer: RENDERER,
         theme: storyTheme(),
@@ -1189,9 +1203,12 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       // scrolled too. A panel beside it can take some, and a note's lines follow the space.
       if (typeof ResizeObserver !== 'undefined') {
         sized = new ResizeObserver(() => {
-          // Hidden (Learn is open), it has no size: Blockly would lose the code's place.
-          if (!ws || !element.clientWidth || !element.clientHeight) return;
+          if (!ws) return;
+          keepPlace();
+          if (!hasSize()) return;
           Blockly.svgResize(ws);
+          if (place) ws.scroll(place.x, place.y, false);
+          place = null;
           refitNotes();
         });
         sized.observe(element);

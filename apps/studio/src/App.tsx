@@ -51,6 +51,7 @@ import { usePrompterSetup } from './prompter/usePrompterSetup.tsx';
 import { StudyBar, StudyQuestion } from './study/StudyBar.tsx';
 import { QuestionsDialog, TaskCard, TasksDialog, useStudyTasks } from './study/StudyTasks.tsx';
 import { useStudy } from './study/useStudy.ts';
+import { StageHistory } from './history.tsx';
 import { useEditorHost } from './production/editorHost.ts';
 import { ClassSetup } from './settings/ClassSetup.tsx';
 import { LearnPanel } from './learn/LearnPanel.tsx';
@@ -982,6 +983,10 @@ export function App({
                 </>
               ) : undefined
             }
+            film={studio.production}
+            history={(onStep) => (
+              <StageHistory studio={studio} announce={setSaid} onStep={onStep} />
+            )}
             mode={mode}
             onModeChange={(next) => {
               // Changing tab is a moment to save.
