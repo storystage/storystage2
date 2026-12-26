@@ -134,7 +134,7 @@ export function describeViewerDragContract(
       const prop = (id: ObjectId, size: { x: number; y: number; z: number }, t: Transform) => ({
         ...{ id, model: { standIn: id, size }, class: 'Prop' as const, transform: t },
       });
-      const { viewer, events, middle, drag } = await playing(
+      const { viewer, events, frame, middle, drag } = await playing(
         {
           ...ABOVE,
           objects: [
@@ -145,11 +145,22 @@ export function describeViewerDragContract(
         },
         [pin],
       );
-      const [from, to] = [middle(pin), middle(crate)];
-      drag(pin, to.x - from.x, to.y - from.y);
+      const to = middle(crate);
+      expect(viewer.movable()[0]).toMatchObject({ dragged: false, outOfSight: false });
+      drag(pin, 20, 0);
+      expect(viewer.movable()[0]).toMatchObject({ dragged: true, outOfSight: false });
+      viewer.pointerMove(to.x, to.y);
+      frame();
       expect(viewer.where(pin).touching).toEqual([]);
+      // Behind them both, so its badge is all there is to see.
+      expect(viewer.movable()[0]).toMatchObject({ held: true, dragged: true, outOfSight: true });
       viewer.pointerUp();
       expect(events.at(-1)).toMatchObject({ kind: 'dropped', object: pin, onto: [crate, pole] });
+      // Let go, or held by the strip, it isn't dragged, and nobody asks what's in front of it.
+      const still = { dragged: false, outOfSight: false };
+      expect(viewer.movable()[0]).toMatchObject({ held: false, ...still });
+      viewer.pickUp(pin);
+      expect(viewer.movable()[0]).toMatchObject({ held: true, ...still });
     });
 
     it('goes up and down with Shift, and turns with Ctrl, changing part-way', async () => {

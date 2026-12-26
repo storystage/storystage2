@@ -83,7 +83,7 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 
 - **The move badge,** a small round badge with four arrows, is at the top of each object that can be moved, in ink on amber with an outline, so it doesn't rely on colour. The studio draws it over the picture, as it does captions.
 - **The mouse pointer** is an open hand over the object, and a closed one while holding it.
-- **It shows for the whole scene,** as someone may move one thing and never learn that the others move too. It hides on an object while that object is held, and on all of them while the film is paused. It sits behind captions, and takes no clicks.
+- **It shows for the whole scene,** as someone may move one thing and never learn that the others move too. It hides on an object while that object is dragged, unless something is in front of it, and on all of them while the film is paused. A small thing dragged along the ground onto a bigger one goes behind it, and its badge then shows where it is (S5). It sits behind captions, and takes no clicks.
 - **With more than eight objects to move in the picture,** badges would cover it, so only the object under the mouse has one. While the **Move things** strip is open and nothing is chosen yet, they all show; once one is chosen, only that one's stays. A finger can't hover, so on a tablet that button is the sign and the way to see them. Dragging works without opening anything (S5).
 - **It's never in a film still or an exported film.**
 
