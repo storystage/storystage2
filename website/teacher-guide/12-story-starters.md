@@ -18,10 +18,10 @@ Two of them are **interactive**: the viewer clicks, and the film answers. New fi
 
 | Starter | Ages | Stage in the [teacher pack](../teacher-pack/progression-map.md) | The story | What the code uses |
 |---|---|---|---|---|
-| **The Owl and the Key** | 6–8 | A | An owl finds a key in a tree and must decide whether to give it to the cat. | move to, spread wings, say, turn to face, frame a medium shot of the owl and the cat |
+| **The Owl and the Key** | 6–8 | A | An owl finds a key in a tree and must decide whether to give it to the cat. | move to, walk to, spread wings, say, turn to face, frame a medium shot of the owl and the cat |
 | **The Balloon or the Boat?** (interactive) | 6–9 | A, or B | Rabbit must cross the sea to a birthday party, by balloon or by boat. The viewer chooses. | when … is clicked, when an arrow key is pressed, go to (a scene), ride on, move, say, do together, frame a two-shot |
-| **Who Took the Apple?** (interactive) | 6–9 | A, or B | An apple vanishes from the kitchen and Autumn the dog investigates three suspects. | when … is clicked, say, look (a face), change opacity, frame a close-up |
-| **Granny’s Visitor** | 7–10 | B | Red Riding Hood retold, with an ending the class writes. | walk to, wait, if … else: a choice of two endings |
+| **Who Took the Apple?** (interactive) | 6–9 | A, or B | An apple vanishes from the kitchen and Autumn the dog investigates three suspects. | when … is clicked, walk to, say, look (a face), change opacity, frame a close-up |
+| **Granny’s Visitor** | 7–10 | B | Red Riding Hood retold, with an ending the class writes. | walk to, run to, wait, if … else: a choice of two endings |
 | **Under the Waves** | 7–11 | B | A narwhal guides a lost shark home through a kelp forest. | move toward, count up to, do together, say, frame a follow shot |
 | **The Longship Comes Home** | 8–11 | B, or C | A Viking crew rows home with news of a new land. | count up to, move, move to along a smooth curve, do together, frame a follow shot |
 | **Splashdown** | 9–13 | C, and KS3 | An astronaut’s capsule comes home from the Moon and splashes down on Earth. | a scene variable with while and set, count up to, do together, ride on, frame a two-shot |
