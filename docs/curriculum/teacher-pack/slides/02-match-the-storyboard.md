@@ -47,16 +47,16 @@ The fox comes to the bush and sees the rabbit.
 
 > Timing: 5 minutes.
 > Say: "Each frame is a picture of what the camera sees. Look at who is there, where they are, and which way they face."
-> Do: open the class film's first scene (The meadow, morning) and look at its three frames together. Frame 1.1: the rabbit on the right beside the carrot, facing the camera, and the fox at the left edge, by the tree, facing right. The bush is between them. Frame 1.2: the fox beside the bush, facing right, towards the rabbit. Frame 1.3: the rabbit has turned round to face left, towards the fox.
+> Do: open the class film's first scene (The meadow, morning) and look at its three frames together. Frame 1.1: the rabbit on the right beside the carrot, facing the camera, and the fox on the left, by the tree, facing right. A small bush is in front of him, nearer to us. Frame 1.2: the fox at the bush, facing right, towards the rabbit. Frame 1.3: the rabbit has turned round to face left, towards the fox.
 > Ask: "In frame 1.2, which way is the fox facing? Who is he looking at?"
 > Answer: he faces right, towards the rabbit. He has seen her carrot.
 
 ## ask | What has to happen, in order, to get from the start of the scene to this picture?
 
 > Timing: 5 minutes.
-> Say: "At the start of the scene the fox is at the edge. In this picture he is at the bush. What has to happen in between?"
+> Say: "At the start of the scene the fox is by the tree. In this picture he is at the bush. What has to happen in between?"
 > Collect ideas. Push for order and detail: which way does the fox face? How far does he walk?
-> Answer: first, the fox walks from the left edge to the bush. Then he turns to face the rabbit, so he is facing right. Then he says his line, "What a fine carrot, Rabbit." For frame 1.3, the rabbit then turns round to face the fox, and says "It's mine, Fox!"
+> Answer: first, the fox walks to the bush. He walks towards us, so he ends up facing us. Then he turns to face the rabbit, so he is facing right. Then he says his line, "What a fine carrot, Rabbit." For frame 1.3, the rabbit then turns round to face the fox, and says "It's mine, Fox!"
 > Answer (how far): as far as the bush. Walking "to the bush" is more precise than guessing a number of steps.
 > Watch for: "the fox goes to the rabbit". Ask: "Where exactly does he stop? Which way is he facing when he gets there?"
 
@@ -94,7 +94,7 @@ The fox walks to the bush. The fox turns to face the rabbit…
 > Timing: 10 minutes, with pairs predicting and rehearsing their own.
 > Say: "Before you press Rehearse, tell your partner exactly what will happen, in order."
 > Pairs say their prediction out loud before rehearsing, then compare.
-> Answer: the fox walks from the edge to the bush and stops beside it, then turns to face the rabbit, then says "What a fine carrot, Rabbit." Then the rabbit turns round to face the fox, and says "It's mine, Fox!" Each block waits for the one before it to finish.
+> Answer: the fox walks towards us to the bush and stops behind it, then turns to face the rabbit, then says "What a fine carrot, Rabbit." Then the rabbit turns round to face the fox, and says "It's mine, Fox!" Each block waits for the one before it to finish.
 > Ask: "What if the rabbit's speak line were above her turn?"
 > Answer: she would say "It's mine, Fox!" while still facing the camera, and turn round afterwards. The order of the blocks is the order things happen.
 > Watch for: pairs who rehearse first and "predict" afterwards. The prediction only counts if it comes first.
@@ -115,7 +115,8 @@ picture: check-scene.png
 > Say: "The storyboard is the plan. The check tells us, frame by frame, where our film doesn't match the plan."
 > The check's own words are a little different from the slide: "Fox faces left; your sketch has it facing right".
 > Answers (what the check might say in scene 1, and the fix):
-> "Fox faces left; your sketch has it facing right": the turn to face block is missing, or it turns the fox to something other than the rabbit. Make it "fox turn to face rabbit".
+> "Fox faces the camera; your sketch has it facing right": the fox's turn is missing, so he is still facing the way he walked. Add "fox turn to face rabbit" before his speak line.
+> "Fox faces left; your sketch has it facing right": the block turns the fox to something other than the rabbit. Make it "fox turn to face rabbit".
 > "Rabbit faces the camera; your sketch has it facing left": the rabbit's turn is missing from frame 1.3. Add "rabbit turn to face fox" before her speak line.
 > "Fox walks off camera during this frame": the fox moved too far, for example move forward with a big number. Use "fox walk to bush" instead.
 > "Rabbit's words aren't the same as line 1.2 in the script": the words were typed by hand. In the speak line block, choose the line from the script.
