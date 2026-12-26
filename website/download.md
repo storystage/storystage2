@@ -8,14 +8,55 @@ order: 2
 
 StoryStage is free on every device. The apps include the optional Prompter and talk to type; the browser version doesn't.
 
-**The browser version is open now** at [app.storystage.org](https://app.storystage.org/), for anyone, with nothing to install. **The apps are available from Christmas 2026**, in the UK app stores first (decision 0084). **[Open: download links and store listings arrive with the signed builds (WP15.4–15.6).]**
+**The Windows app** can be downloaded from this page. **The browser version** is open to anyone at [app.storystage.org](https://app.storystage.org/), with nothing to install. **The iPad and Chromebook apps** are coming next, in the UK app stores first (decision 0084). **[Open: the store links, when each listing is live (15.5).]**
 
 | Device | How to get it | The Prompter | Talk to type |
 |---|---|---|---|
-| **Windows** 10 or 11 | Download the installer **[link]**. For many school computers, IT staff use the MSI: see [IT requirements](it-requirements.md#installing-and-locking-it) | Yes | Yes |
-| **iPad** (iPadOS **[version]** or later) | The App Store **[link]** | Yes | Yes |
-| **Chromebook** that can run Android apps | Google Play **[link]**; schools can use managed Google Play | Yes | Yes |
+| **Windows** 10 or 11 | **[Open: the Download for Windows link, with the version and size, once S8 confirms them.]** Then see [Installing it on Windows](#installing-it-on-windows). For many school computers, IT staff use the MSI: see [IT requirements](it-requirements.md#installing-and-locking-it) | Yes | Yes |
+| **iPad** (iPadOS **[version]** or later) | Coming soon, in the App Store **[link, once it's live]** | Yes | Yes |
+| **Chromebook** that can run Android apps | Coming soon, in Google Play **[link, once it's live]**; schools will be able to use managed Google Play | Yes | Yes |
 | **Any other device**, including a Mac, or a Chromebook where Android apps are blocked | The browser version at **[app.storystage.org](https://app.storystage.org/)** in an up-to-date Chrome, Edge, Safari or Firefox | No | No |
+
+## Installing it on Windows
+
+1. Choose **Download for Windows** on this page. The file is large (about **[Open: 615]** MB), and it comes from StoryStage's own page on GitHub, `github.com/storystage`.
+2. Open the file when it has downloaded. Its name starts with **StoryStage-2** and ends with **setup.exe**.
+3. Follow the steps on the screen. You don't need to be an administrator.
+
+**On a school computer, ask your IT staff first.** Schools often stop people installing apps themselves.
+
+### If Windows shows a warning
+
+Windows will probably say **"Windows protected your PC"**. It says this about new apps that it doesn't recognise. It doesn't mean that Windows has found something wrong.
+
+Windows recognises an app more easily when it's signed, which means that Microsoft has checked who made it. Microsoft is still checking our company's details, so this version isn't signed.
+
+- **First, check where the file came from.** If you didn't get it with the button on this page, delete it and download it again from here.
+- **To carry on,** choose **More info**, then **Run anyway**. Windows says that the publisher is unknown, because the app isn't signed.
+- **If there's no Run anyway,** the computer's settings don't allow it. Don't turn off any of Windows' security to get round this. Use the [browser version](https://app.storystage.org/), or ask your IT staff.
+- **If you'd rather not carry on,** use the browser version. There's nothing to install.
+
+## Updates on Windows
+
+The Windows app looks for a new version when you open it, usually no more than once a day. It only looks: you choose whether to update, and when.
+
+1. **A note appears** at the foot of **My films** when there's a new version. It gives the size of the download and **What's new**. Choose **Download**, or **Not now** to hide the note for a week, or until there's a newer version still.
+2. **Keep working while it downloads.** An update is about as big as the app itself.
+3. **When it's ready,** choose **Close and update now** or **Update when I close**. StoryStage saves your film first, and an update doesn't change your films.
+
+- **To look at any time,** go to **Settings › Updates** and choose **Check for updates**.
+- **To have updates installed for you,** turn on **Update automatically** there. StoryStage then downloads each one by itself and installs it when you close StoryStage.
+- **Close StoryStage before you shut down or restart the computer.** When you close StoryStage, it saves your film first, and tells you if it can't. If Windows shuts down while StoryStage is open, the last second or two of work can be lost, and an update isn't installed.
+- **In class:** on a computer with a class list, the note doesn't appear on My films. Teachers find updates in Settings.
+- **If a version has a fault,** the note says what's wrong and which version to use instead, which may be an older one. **Not now** hides that note only until you next open StoryStage.
+
+## Removing StoryStage from Windows
+
+1. **If you added a Claude key for the Prompter,** open StoryStage first, go to **Settings** and choose **Remove key**. Removing StoryStage doesn't remove the key: it stays in Windows' own password store.
+2. **Close StoryStage.** Then find **StoryStage 2** in Windows' list of installed apps, and choose **Uninstall**. StoryStage's own window opens.
+3. **Choose what happens to your films,** then choose **Uninstall** again. Leave the box empty to keep your films on the computer. If you tick **Also delete my films, sounds and settings**, StoryStage's own copies are deleted for good. Films you saved or exported somewhere else are kept.
+
+**If you left the box empty,** your films are there again when you install StoryStage on the same computer, with the same Windows account. To be safe, first open each film that matters, choose **Save a copy…** in the Film menu, and keep the copy somewhere else.
 
 ## What you need
 
@@ -37,7 +78,7 @@ Work in the browser version is kept in the browser on that device until it's sav
 - **Install through device management:** your usual tools (for example Microsoft Intune, Jamf or the Google Admin console) can push the apps to class devices and set the school lock. [The school lock](set-up.md#the-school-lock)
 - **Chromebooks:** if your school blocks Android apps, use the browser version; it needs nothing installed.
 - **A Mac app** comes if schools ask for one. Until then, use the browser version on a Mac.
-- **Updates:** the Windows app from the setup .exe checks once a day and updates itself; schools that install the MSI push new versions with their own tools. The school lock can choose the **stable** or **pilot** channel, hold a version through a term, or turn the check off. The iPad and Chromebook apps update through the App Store and Google Play.
+- **Updates:** on a computer where the Windows app was installed with the setup .exe, someone chooses when to update, unless the school lock says otherwise. The app installed with the MSI never updates itself: push new versions with your own tools. [How updates work, for IT staff](it-requirements.md#updates). The iPad and Chromebook apps update through the App Store and Google Play.
 
 ## Older versions
 
