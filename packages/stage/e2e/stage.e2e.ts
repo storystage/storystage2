@@ -706,6 +706,19 @@ test('draws the scene view on the live canvas, and moves things with the mouse (
   const keyed = await view<View>('view');
   expect(keyed.rotation).toEqual(turned.rotation);
   expect(keyed.position).not.toEqual(shifted.position);
+
+  // A marker made where the view is doesn't cover it, and what's behind it can be clicked.
+  await view('lookAround', false);
+  await view('markerHere', 'door');
+  await view('choose', { marker: 'door' });
+  expect(await amberOnPage('scene-view-marker-here.png')).toBeLessThan(50);
+  await page.mouse.click(box.x + stand.x, box.y + stand.y);
+  expect((await view<{ target: unknown }[]>('taps')).at(-1)!.target).toEqual({ object: 'box' });
+  // Once the view moves off, the marker is there to see.
+  await view('lookAround', true);
+  await canvas.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('-');
+  expect(await amberOnPage('scene-view-marker-near.png')).toBeGreaterThan(300);
   await view('stop');
   expect(problems).toEqual([]);
 });
