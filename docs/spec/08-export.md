@@ -323,7 +323,7 @@ As built (19 Nov), asking the Prompter about a flag: each flag on the frame card
 
 Each frame's latest result is saved on the frame (`Frame.check`, a production format change for S4), with the flags the learner chose to keep:
 
-- `basis`: a hash of what the result depends on: the program, the scene's set-up, the frame itself and the frames beside it, the script lines pinned to it, and the other script lines its items name (a speak line's, so a change to that line's words makes the result stale). When it no longer matches, the result is **stale**. It still shows, marked as from before the last change, but the frame isn't Checked.
+- `basis`: a hash of what the result depends on: the program, the scene's set-up, the frame itself and the frames beside it, the script lines pinned to it, and the other script lines its items name (a speak line's, so a change to that line's words makes the result stale). The order of the keys doesn't count, so a film saved and opened again keeps its results. Until #1433 the order did count, so a result saved with that older hash still fits if it matches worked out that way too; this can go after the end of 2027. When neither matches, the result is **stale**. It still shows, marked as from before the last change, but the frame isn't Checked.
 - `items`: each item's `id` (stable across runs, such as `onScreen:owl` or `line:<lineId>`), `kind`, `outcome` (`passed`, `flag` or `note`), `words`, and `node`, `sketch` and `line` where they apply.
 - `kept`: the `id`s of the flags the learner chose to keep. A kept flag stays in the checklist but doesn't hold the frame back.
 
