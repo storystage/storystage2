@@ -12,7 +12,7 @@ import {
   type UpdateState,
 } from '@storystage/host';
 import { Button, Dialog, Toggle } from '@storystage/ui';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { sinceWords } from '../lesson/LessonPages.tsx';
 import { words, type WordKey } from '../strings.ts';
 
@@ -127,6 +127,12 @@ function Choice({
   const { phase, offer, error } = state;
   const box = useRef<HTMLDivElement>(null);
   const [stop, setStop] = useState<UpdateStop | null>(null);
+  /** Times StoryStage couldn't close to update. The focus then goes to the line that says why. */
+  const [refused, setRefused] = useState(0);
+  const reason = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (refused > 0) reason.current?.focus();
+  }, [refused]);
   const [showNew, setShowNew] = useState(false);
 
   /**
@@ -142,11 +148,14 @@ function Choice({
 
   const ask = (request: () => Promise<void>) => {
     setStop(null);
+    setRefused(0);
     request().catch((e: unknown) => setStop(e instanceof UpdateError ? e.code : 'internal'));
   };
   const closeNow = async () => {
     setStop(null);
-    setStop(await onCloseToUpdate());
+    const why = await onCloseToUpdate();
+    setStop(why);
+    if (why) setRefused((times) => times + 1);
   };
 
   const notNow = onNotNow && (
@@ -213,6 +222,7 @@ function Choice({
 
   const line = headline(state);
   const replacement = offer?.kind === 'replacement' ? offer : null;
+  const saysStop = stop !== null && error === null;
   return (
     <div
       ref={box}
@@ -222,7 +232,11 @@ function Choice({
       onFocus={() => (inside.current = true)}
       onBlur={() => (inside.current = false)}
     >
-      {line && <p className="st-update-line">{line}</p>}
+      {line && (
+        <p ref={saysStop ? null : reason} tabIndex={-1} className="st-update-line">
+          {line}
+        </p>
+      )}
       {phase === 'available' && replacement && (
         <p className="st-note">
           {replacement.reason && `${replacement.reason} `}
@@ -238,8 +252,14 @@ function Choice({
       {phase === 'ready' && state.onClose && (
         <p className="st-note">{words.t('update.staysClosed')}</p>
       )}
-      {stop && error === null && (
-        <p role="alert" className="st-update-stop">
+      {saysStop && (
+        // An alert, unless the focus comes here: then it would be said twice.
+        <p
+          ref={reason}
+          tabIndex={-1}
+          role={refused > 0 ? undefined : 'alert'}
+          className="st-update-stop"
+        >
           {stopWords(stop, state)}
         </p>
       )}
@@ -451,6 +471,7 @@ export function useCloseToUpdate(from: Parameters<typeof closingToUpdate>[0]): {
   readonly cover: ReactNode;
 } {
   const [closing, setClosing] = useState(false);
+  const said = useId();
   const close = closingToUpdate(from);
   return {
     closeToUpdate: async () => {
@@ -467,8 +488,11 @@ export function useCloseToUpdate(from: Parameters<typeof closingToUpdate>[0]): {
         title={words.t('update.closingTitle')}
         icon="hourglass_empty"
         width={560}
+        describedBy={said}
       >
-        <p className="st-update-cover">{words.t('update.closing')}</p>
+        <p id={said} className="st-update-cover">
+          {words.t('update.closing')}
+        </p>
       </Dialog>
     ),
   };

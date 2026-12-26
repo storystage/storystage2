@@ -89,8 +89,10 @@ describe('an update on My films', () => {
     await waitFor(() => expect(updates.asked).toEqual(['download', 'installNow']));
     // Nothing can be changed until it closes, and Escape doesn't take that away.
     await user.keyboard('{Escape}');
-    const cover = screen.getByRole('dialog', { name: 'StoryStage is closing to update…' });
-    expect(cover.textContent).toContain('Saving your work');
+    const cover = screen.getByRole('dialog', { name: 'Getting ready to update' });
+    expect(document.activeElement).toBe(cover);
+    const said = document.getElementById(cover.getAttribute('aria-describedby') ?? '');
+    expect(said?.textContent).toContain('Saving your work');
     const films = document.querySelector<HTMLElement>('.ls-films')!;
     expect(films.closest('[inert], [aria-hidden]')).not.toBeNull();
   });
@@ -156,8 +158,9 @@ describe('an update on My films', () => {
     const { press } = await start(updates);
     updates.refuseNext('other_copy');
     await press('Close and update now');
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'Another copy of StoryStage is open',
+    // Read out by moving there: the page was hidden behind the cover as the words came.
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toMatch(/^Another copy of StoryStage is open/),
     );
     // The cover has gone, so the button is there to press again.
     expect(screen.queryByRole('dialog')).toBeNull();

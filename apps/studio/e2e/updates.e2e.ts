@@ -56,11 +56,18 @@ test('an update is chosen on My films, and waits in Settings during a film', asy
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(updates).toBeInViewport();
   expect(await issues(page)).toEqual([]);
+
+  // When it can't go ahead, the focus goes to the reason, so a screen reader says it.
+  await page.evaluate(() => window.__storystagePretendUpdates!.refuseNext('other_copy'));
+  await updates.getByRole('button', { name: 'Close and update now' }).press('Enter');
+  await expect(updates.getByText(/^Another copy of StoryStage is open/)).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(updates.getByText(/^Another copy of StoryStage is open/)).toBeFocused();
   await updates.getByRole('button', { name: 'Close and update now' }).click();
-  await expect.poll(() => asked(page)).toEqual(['download', 'installNow']);
+  await expect.poll(() => asked(page)).toEqual(['download', 'installNow', 'installNow']);
   // Covered until it closes: nothing can be changed after the save.
-  const cover = page.getByRole('dialog', { name: 'StoryStage is closing to update…' });
+  const cover = page.getByRole('dialog', { name: 'Getting ready to update' });
   await page.keyboard.press('Escape');
-  await expect(cover).toBeVisible();
+  await expect(cover).toBeFocused();
   expect(await issues(page)).toEqual([]);
 });
