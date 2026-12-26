@@ -1,4 +1,8 @@
 {
+  "log.libraryError": "A library’s error.",
+  "log.libraryWarning": "A library’s warning.",
+  "log.uncaught": "An error nothing caught.",
+  "log.unhandled": "A promise nothing caught.",
   "report.title": "StoryStage problem report, made {when}",
   "report.intro": "Made on this device. Nothing was sent anywhere. Read it before you send it: it holds no Claude key, no pupils’ names and no films.",
   "report.versions": "Versions",
