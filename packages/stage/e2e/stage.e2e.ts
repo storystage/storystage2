@@ -904,6 +904,19 @@ test('the back of a two-sided surface is lit as its front would be there', async
   expect(problems).toEqual([]);
 });
 
+test('a stage closed while it loads, or asked to load once closed, says nothing', async ({
+  page,
+}) => {
+  // "Cannot read properties of null (reading 'program')", or 'setVector2' with WebGPU, uncaught
+  // (found by S2, S4 and S6).
+  const problems = await open(page);
+  for (const after of [false, true]) {
+    const settled = await call<number>(page, 'closedEarly', after);
+    expect.soft({ after, settled, problems }).toEqual({ after, settled: 3, problems: [] });
+    problems.length = 0;
+  }
+});
+
 test("a cut-out's first faded draws in the live loop are already blended", async ({ page }) => {
   const problems = await open(page);
   // Pixels apart from the settled draw, in each of the first four (S4's review of #649). Only a
