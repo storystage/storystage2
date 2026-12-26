@@ -1,7 +1,7 @@
-import { createReadStream, readFileSync, statSync } from 'node:fs';
+import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingHttpHeaders, ServerResponse } from 'node:http';
 import { createServer, type Server } from 'node:https';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 
@@ -47,6 +47,14 @@ export class PretendGitHub {
   /** How many bytes come before the rest is held back. */
   held = 0;
   private lists = new Map<string, Manifest>();
+  /** Each release's files but its list, by name, such as `v0.0.2/…-setup.exe`: where each one is. */
+  private releases = new Map(
+    (['0.0.1', '0.0.2'] as const).flatMap((version) =>
+      readdirSync(release(version))
+        .filter((name) => name !== 'latest.json')
+        .map((name): [string, string] => [`v${version}/${name}`, join(release(version), name)]),
+    ),
+  );
   private trouble: Trouble = {};
   private server: Server;
 
@@ -55,13 +63,15 @@ export class PretendGitHub {
       { key: readFileSync(join(MADE, 'tls.key')), cert: readFileSync(join(MADE, 'tls.crt')) },
       (request, response) => {
         const host = request.headers.host ?? '';
-        // With any question after the file's name, which the app must never ask.
-        const asked = (request.url ?? '/').slice(1);
-        const path = decodeURIComponent(`/${asked}`);
+        const path = request.url ?? '/';
         this.asked.push({ host, path, headers: request.headers });
-        if (host !== FILES)
-          response.writeHead(302, { location: `https://${FILES}/${asked}` }).end();
-        else void this.send(path, response);
+        // A request is only ever compared. What's sent, and where it's sent on to, come from our own
+        // names, so a question after the file's name, which the app must never ask, finds nothing.
+        const name = this.names().find((name) => path === DOWNLOADS + name);
+        if (name === undefined) response.writeHead(404).end();
+        else if (host !== FILES)
+          response.writeHead(302, { location: `https://${FILES}${DOWNLOADS}${name}` }).end();
+        else void this.send(name, response);
       },
     );
   }
@@ -105,19 +115,19 @@ export class PretendGitHub {
   files = () =>
     this.asked.filter((a) => a.host === FILES).map((a) => a.path.replace(DOWNLOADS, ''));
 
-  private async send(path: string, response: ServerResponse) {
-    const [where = '', name = ''] = path.replace(DOWNLOADS, '').split('/');
-    if (name === 'latest.json') {
-      const manifest = this.lists.get(where);
-      response.writeHead(manifest ? 200 : 404).end(manifest && JSON.stringify(manifest));
+  /** Everything there is to ask for now. */
+  private names = () => [
+    ...[...this.lists.keys()].map((where) => `${where}/latest.json`),
+    ...this.releases.keys(),
+  ];
+
+  private async send(name: string, response: ServerResponse) {
+    const file = this.releases.get(name);
+    if (file === undefined) {
+      response.end(JSON.stringify(this.lists.get(name.replace('/latest.json', ''))));
       return;
     }
-    const file = join(MADE, 'releases', where, basename(name));
-    const size = statSync(file, { throwIfNoEntry: false })?.size;
-    if (size === undefined) {
-      response.writeHead(404).end();
-      return;
-    }
+    const { size } = statSync(file);
     response.writeHead(200, { 'content-length': size, 'content-type': 'application/octet-stream' });
     const { changed, cut, hold } = this.trouble;
     const half = Math.floor(size / 2);
