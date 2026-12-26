@@ -231,16 +231,15 @@ pub fn start(app: &AppHandle) {
 /// Removes what earlier updates left, unless another copy may be using it.
 fn tidy(app: &AppHandle) {
     let updates = app.state::<Updates>();
-    let alone = !updates.other_copy();
-    // At once: a copy opening now would take this one for an installer.
-    updates.share();
-    if alone {
+    if !updates.other_copy() {
         if lock(&updates.flow).kept().finished.is_none() {
             clear(&updates.package());
         }
         clear_part(&updates.package());
         clear_installer_copies(&std::env::temp_dir(), &app.package_info().name);
     }
+    // A copy that opened meanwhile has waited, so nothing of its was removed.
+    updates.share();
 }
 
 fn updater(app: &AppHandle, url: &str) -> Result<Updater, Failure> {
