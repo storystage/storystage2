@@ -2,6 +2,7 @@ import { EditSession, serializeProgram, type EditOperation, type NodeId } from '
 import { describe, expect, it } from 'vitest';
 import { checkProgram } from '../catalog/program-check.ts';
 import { canDrop, type Candidate, type Place } from './drop.ts';
+import { changeFor } from './menu.ts';
 import { call, choice, field, ID, mint, num, scene, text } from './testing.ts';
 
 /**
@@ -99,6 +100,18 @@ describe('a film with two old problems', () => {
       s.redo();
       expect(serializeProgram(s.program())).toBe(now);
     }
+  });
+
+  it('won’t copy a bad block, for its own problem, until it’s put right', () => {
+    const s = open();
+    const copy = () => changeFor(s.program(), SAY, { kind: 'duplicate' });
+    // Its copy would be a problem more. The reason says what to put right first.
+    expect(copy()).toEqual({ ok: false, reason: 'This block needs text. Fill that in.' });
+    expect(drop(s, arg(SAY, 'text'), text('Hello'))).toBeNull();
+    const made = copy();
+    expect(made.ok && s.apply(made.edits, made.label, 'test')).toEqual({ ok: true });
+    // The other old problem is still there, and never stopped it.
+    expect(wrong(s)).toEqual([MOVE]);
   });
 
   it('still refuses a problem an edit adds, for what that edit does', () => {
