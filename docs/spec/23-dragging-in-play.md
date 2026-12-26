@@ -3,11 +3,11 @@
 - **Covers:** letting the viewer of an interactive film move the objects its maker chooses, by mouse, touch and keyboard
 - **Work package:** WP7g (7.19)
 - **Owner:** S3, with S6 (the block, Tiles, the import), S5 (the screen, Blocks), S2 (playing), S4 (the format), S7 (the Prompter) and D (the words)
-- **Status:** reviewed by S1, S2, S4, S5, S6, S7 and D on 26 Dec 2026. Nothing is built, and no code starts until the owner has answered section 9 and the public Windows installer is out
+- **Status:** reviewed by S1, S2, S4, S5, S6, S7 and D on 26 Dec 2026. Nothing is built, and no code starts until the public Windows installer is out
 
 ## 0. Decisions this spec relies on
 
-- [0051](../decisions/0051-joints-and-optional-events.md), changed on 25 Dec 2026: dragging comes in the first update after this release, "with a keyboard way to do the same thing" (the owner).
+- [0051](../decisions/0051-joints-and-optional-events.md), changed on 25 and 26 Dec 2026: dragging comes in the first update after this release, "with a keyboard way to do the same thing" (the owner), and "when {this} is dropped on {that}" comes with it.
 - [0097](../decisions/0097-scene-lengths-and-film-kind.md): films are linear or interactive. Dragging is for interactive films only.
 - [Spec 22](22-games-and-rides.md), section 1, rule 4: nothing needs a drag. The keyboard way is also a way with plain buttons, so it works for touch, a switch and a screen reader.
 
@@ -22,7 +22,7 @@ S6 read this in Alice 3's program files (story-api 9.1.0). Nobody has watched it
 
 ## 2. The block
 
-**let the viewer move {objects}**, beside "move {object} with the arrow keys" in both editors. It has no blocks inside, and the catalogue says so with a mark (`alone`) that the editors and the Prompter share. "Move {object} with the arrow keys" gets the same mark: today both editors offer it a place for blocks that never run (S6, S7). A film that already has some there still shows them, so they can be taken out. The words are agreed with D. In the code it's `letViewerMove`, with one argument, `objects` (S6).
+**let the viewer move {objects}**, beside "move {object} with the arrow keys" in both editors. It has no blocks inside, and the catalogue says so with a mark (`alone`) that the editors and the Prompter share. "Move {object} with the arrow keys" gets the same mark: today both editors offer it a place for blocks that never run (S6, S7). A film made before this may have some there. They stay in the film and are still shown under the event in both editors, where they can be taken out or moved elsewhere, but no more can be put in. They never run, as before, and the studio says so beside them. Once the last one has gone, so has the place (S6, S5). The words are agreed with D. In the code it's `letViewerMove`, with one argument, `objects` (S6).
 
 - **The maker always lists the objects.** A list can hold any `MovableTurnable` that's drawn in the picture: not the camera, not a marker, which is a place and never moves while a film plays, and not a placed light, as there's nothing to take hold of. A light riding inside a lantern goes with it. The rule lives once, in the Story API, for both editors, the Prompter and the import (S6). Two of these blocks add up, as in Alice.
 - **It counts as the viewer's** (`isViewerEvent`), so a linear film leaves it out, the Prompter refuses it there, and a scene that has it waits for the viewer (spec 03, sections 1.8 and 3.1).
@@ -95,7 +95,7 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
     - **Tried on the test stage on 26 Dec 2026:** an object a block was moving drifted from the pointer unless it was put back every frame, and then finished the rest of its move once let go. Without joining, five minutes of dragging left 18,000 entries, and each frame then took 18 ms on S3's PC in a scene of 21 objects, against 0.1 ms at the start. Joined, 180 entries became one, or two with another block in between, and everything ended in the same place. The Chromebook isn't measured.
 - **Playing (S2).** The driver passes the watch on. Only it knows about pausing, so the stage has a call to switch the viewer's moves on and off (`viewerMoves(on)`). Off lets go of what's held, and the driver uses it on a pause, Stop and the end; loading a scene lets go by itself. The program hears nothing about moves except "dropped". A block that starts within 0.1 s of a move goes from the true place, though a walk's speed or a question about distance may be that much out of date, as for a click. A move counts as the viewer taking part, as a click does, so going back, and a still from earlier in the scene, play it again without the moves. In a run with no viewer (an export, the check, the measuring of lengths) nothing is moved, so an exported film shows the objects where the scene has them. The export's window already says that a scene waits for its viewer.
 - **The screen (S5).** The strip is a plain component in `packages/ui`, given a list of objects and callbacks, and it knows nothing of the stage. Rehearse, the Screening room and later the Player each use it, and the badge. Look around and the scene view's handles are off during a run already, so neither can clash.
-- **The format (S4).** A version of its own, 1.21.0, after the markers' 1.20.0 (#1393), with both events in it if the owner wants the second. Both versions can go out in the same update. An older app opens such a film to look at only, with nothing to drag, and a scene that waits only for dragging ends there by itself. What a scene waits for (`viewerActs`) gets a third answer, `moves`, beside clicks and keys, or such a scene would be described as waiting for a key. The notes that use it need their words (S5 and D).
+- **The format (S4).** A version of its own, 1.21.0, after the markers' 1.20.0 (#1393), with both blocks in it. Both versions can go out in the same update. An older app opens such a film to look at only, with nothing to drag, and a scene that waits only for dragging ends there by itself. What a scene waits for (`viewerActs`) gets a third answer, `moves`, beside clicks and keys, or such a scene would be described as waiting for a key. The notes that use it need their words (S5 and D).
 - **The Alice import (S6).** The block comes across. With no objects listed, it lists every object in the scene that can be on the list, 3D text included, as Alice does. That's about 35 in a typical starter world and 314 in the largest, which is why the strip and the badges have rules for many. Anything in Alice's own list that can't move here, such as the ground or a room, is left out and named in the report. A list kept in a variable doesn't come across yet, so it's reported and left to choose. The part that moves the camera is left out, and the report says so. The report's own line for these worlds then goes (`report.dragged`).
 - **The Prompter (S7).** Its catalogue line, the refusal in a linear film through `isViewerEvent`, refusing blocks inside it and objects it can't hold, a tip, and evaluation cases. Both events' lines add about 50 tokens, which fits easily.
 - **The words (D).** The block, the strip, the badge's name, the guide and a class activity.
@@ -116,17 +116,17 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 - By hand, on the reference Chromebook, a real iPad and a Mac: dragging doesn't scroll the page, the page still scrolls from the rest of the picture, and Ctrl and drag doesn't open a Mac's menu.
 - 30 frames a second on the Chromebook with 20 characters while one is dragged.
 
-## 9. For the owner: "when {this} is dropped on {that}"
+## 9. "When {this} is dropped on {that}"
 
-Alice has nothing like it, and the owner hasn't asked for it. It would run blocks once, when the viewer lets go of one object on another. {this} is what the viewer let go of, and {that} is what it's on. Unlike "touches", it isn't matched the other way round: a key dropped on a lock isn't a lock dropped on a key. It would work the same by keyboard, when the viewer presses Done. Neither {this} nor {that} can be a marker, as a marker has no size to touch.
+The owner chose on 26 Dec 2026 to have this in the same update. Alice has nothing like it. It runs blocks once, when the viewer lets go of one object on another. {this} is what the viewer let go of, and {that} is what it's on. Unlike "touches", it isn't matched the other way round: a key dropped on a lock isn't a lock dropped on a key. It works the same by keyboard, when the viewer presses Done. Neither {this} nor {that} can be a marker, as a marker has no size to touch.
 
-- **Without it,** a maker can use "when {this} touches {that}", which works today. But that fires as soon as they touch, while the viewer is still holding the object, even if it's only passing by.
-- **With it,** sorting, matching and "put the key in the lock" work as people expect.
-- **What "on" means.** It's touching {that}, or its middle is in front of {that} in the picture, as the camera sees it. Touching alone isn't enough: a slide keeps an object at its own height, so a key from a table would never touch a chest on the floor, however well it's lined up in the picture (S6). It's the same rule for the mouse, touch and the buttons, and **Move it to…** always passes it. The cost is that a chest far behind the key counts too, if the key is let go in front of it.
+- **Why "touches" isn't enough.** "When {this} touches {that}" stays as it is, but it fires as soon as they touch, while the viewer is still holding the object, even if it's only passing by.
+- **What it's for:** sorting, matching and "put the key in the lock" work as people expect.
+- **What "on" means.** It's touching {that}, or its middle is in front of {that} in the picture, as the camera sees it. Touching alone isn't enough: a slide keeps an object at its own height, so a key from a table would never touch a chest on the floor, however well it's lined up in the picture (S6). It's the same rule for the mouse, touch and the buttons, and **Move it to…** always passes it. The cost is that a chest far behind the key counts too, if the key is let go in front of it and nothing nearer counts.
 - **Only the viewer letting go counts,** or Done, and only if the object has moved. Being let go by a pause, a change of scene, leaving the window, being hidden or **Put it back** isn't a drop. One that was already on {that} when it was picked up, and is put down there again, is.
-- **Dropped on two things at once,** it runs only for the one it overlaps most, of those that such a block names. Otherwise a sorting game could say "right" and "wrong" together, or a table under the chest could win. The stage works this out as it's let go, from the objects' boxes, so the test stage agrees with the real one. It sends one event, `{ kind: 'dropped', object, onto, at }`, with `onto` in this order: what it's touching, most overlapped first, then what's behind its middle, nearest first. Ties are settled by id, so the order is always the same. It sends nothing if `onto` is empty. The runtime takes the first in `onto` that any such block names with that object, and every block naming that pair runs (S2).
+- **Dropped on two things at once,** it runs for only one, of those that such a block names: the one it's touching, or the most overlapped if it's touching two; and if it's touching none, the nearest one behind it as the camera sees it. So a sorting game can't say "right" and "wrong" together, a table under the chest can't win, and a chest in front of a house comes before the house (S6). The stage works this out as it's let go, from the objects' boxes, so the test stage agrees with the real one. It sends one event, `{ kind: 'dropped', object, onto, at }`, with `onto` in this order: what it's touching, most overlapped first, then what's behind its middle, nearest first. Ties are settled by id, so the order is always the same. It sends nothing if `onto` is empty. The runtime takes the first in `onto` that any such block names with that object, and every block naming that pair runs (S2).
 - **{this} must be something the viewer can move,** or the block can never run. The studio says so beside it, as it does for a click in a linear film (S5, S6).
-- **S1, S2, S3, S5, S6, S7 and D recommend it,** in the same update, so the format and the Prompter's catalogue change once, not twice.
+- **In the same update,** so the format and the Prompter's catalogue change once, not twice.
 
 ## 10. Estimate
 
@@ -142,10 +142,10 @@ On 26 Dec 2026. Each session gave its own figure, except S4's and the device tri
 | The words (D) | 0.1 |
 | The format (S4) | 0.5 |
 | Trying it on the devices | 0.5 |
-| **All of it** | **about 10** |
-| "When {this} is dropped on {that}" (S3, S6, S5, S7) | about 1.5 more |
+| "When {this} is dropped on {that}" (S2, S3, S5, S6, S7) | 1.5 |
+| **All of it** | **about 12** |
 
-The stage's contract comes first. After that, most of the parts can be built side by side, so it's about a week and a half from start to finish, as S1 guessed. S1's guess included the design; this doesn't.
+The stage's contract comes first. After that, most of the parts can be built side by side, so it's about a week and a half to two weeks from start to finish, a little over S1's guess of a week and a half.
 
 ## 11. To settle in review
 
