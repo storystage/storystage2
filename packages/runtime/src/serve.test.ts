@@ -353,6 +353,57 @@ describe('asking the stage', () => {
     expect(of_(w.heard, 'commands').at(-1)?.until).toBe(micros(1));
   });
 
+  describe('after commands made in the same moment (S4, 26 Dec)', () => {
+    const move: Statement = {
+      id: nodeId('moveit'),
+      kind: 'call',
+      target: of(CAT),
+      callee: { kind: 'story', name: 'move' },
+      args: { amount: num(5) },
+      details: {},
+    };
+    /** What went to the stage, in order: each message's commands ("say, translate"), and "ask". */
+    const kinds = (heard: readonly FromRuntime[]): string[] =>
+      heard.flatMap((m) => {
+        if (m.type === 'commands') return [m.commands.map((c) => c.kind).join(', ')];
+        return m.type === 'ask' ? ['ask'] : [];
+      });
+
+    it('sends them first, once, so the answer knows of them', async () => {
+      const w = await started(program([say(of(CAT), text('a')), move, say(of(CAT), distance)]));
+      await w.send({ type: 'advance', until: micros(3) });
+      expect(kinds(w.heard)).toEqual(['say, translate', 'ask']);
+      // Not all of this moment is sent yet, so nobody waiting for it may go on.
+      expect(of_(w.heard, 'commands')[0]!.until).toBeLessThan(micros(1));
+      const [ask] = of_(w.heard, 'ask');
+      await w.send({ type: 'answer', id: ask!.id, result: { kind: 'distance', value: 2.5 } });
+      expect(kinds(w.heard)).toEqual(['say, translate', 'ask', 'say']);
+      expect(of_(w.heard, 'commands').at(-1)!.until).toBe(micros(3));
+    });
+
+    it('sends which blocks started before their commands, in a traced run', async () => {
+      const w = await started(program([move, say(of(CAT), distance)]), { ...FIXED, trace: true });
+      await w.send({ type: 'advance', until: micros(1) });
+      const types = w.heard.map((m) => m.type).filter((t) => t !== 'ready' && t !== 'loaded');
+      expect(types.slice(-3)).toEqual(['ran', 'commands', 'ask']);
+      expect(of_(w.heard, 'ran')[0]!.blocks[0]).toEqual({ node: move.id, at: 0 });
+    });
+
+    it('ignores an answer that comes after stop, as when the stage refused one of them', async () => {
+      const w = await started(program([move, say(of(CAT), distance)]));
+      await w.send({ type: 'advance', until: micros(1) });
+      const [ask] = of_(w.heard, 'ask');
+      await w.send({ type: 'stop' });
+      await w.send({ type: 'answer', id: ask!.id, result: { kind: 'distance', value: 2.5 } });
+      expect(w.heard.at(-1)).toEqual({ type: 'stopped' });
+      // And the worker plays the next scene.
+      await w.send(load(program([say(of(CAT), text('next'))])));
+      await w.send({ type: 'start', mode: FIXED });
+      await w.send({ type: 'advance', until: 0 });
+      expect(said(w.heard)).toEqual(['0:cat next']);
+    });
+  });
+
   it('turns a stage error into a run error at the block', async () => {
     const w = await started(program([say(of(CAT), distance)]));
     await w.send({ type: 'advance', until: micros(1) });

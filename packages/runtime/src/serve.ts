@@ -88,12 +88,15 @@ export function serve(
     stopTicking = null;
   };
 
+  const sendRan = () => {
+    if (ran.length === 0) return;
+    post({ type: 'ran', blocks: ran });
+    ran = [];
+  };
+
   const flush = () => {
     if (!run) return;
-    if (ran.length > 0) {
-      post({ type: 'ran', blocks: ran });
-      ran = [];
-    }
+    sendRan();
     const commands = run.out.splice(0);
     if (commands.length > 0 || !pace)
       post({ type: 'commands', commands, until: run.scheduler.now, sentAt: timers.now() });
@@ -114,6 +117,14 @@ export function serve(
     const result = run.scheduler.runUntil(target);
     if (result.kind === 'asking') {
       asked = nextAsk++;
+      // The stage must know of the commands made so far in this step before it answers: a walk
+      // straight after an instant move is timed from where the move put the walker (S4, 26 Dec).
+      // A step looks ahead by 0.1 s in play, so that's more than this very moment. `until` is just before now, as the rest of this moment is still to come.
+      if (run.out.length > 0) {
+        sendRan();
+        const commands = run.out.splice(0);
+        post({ type: 'commands', commands, until: run.scheduler.now - 1, sentAt: timers.now() });
+      }
       post({ type: 'ask', id: asked, query: result.query });
       return;
     }
@@ -256,6 +267,8 @@ export function serve(
       case 'stop':
         halt();
         run?.scheduler.stop();
+        // The stage may have refused a command sent before a question: its answer is still to come.
+        asked = null;
         post({ type: 'stopped' });
         break;
       case 'event':

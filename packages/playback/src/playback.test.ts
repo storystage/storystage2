@@ -1,5 +1,6 @@
 import {
   nodeId,
+  type Args,
   type Expression,
   type ListenerDecl,
   type NodeId,
@@ -286,6 +287,46 @@ describe('Rehearse', () => {
 });
 
 describe('the runtime’s messages', () => {
+  it('times a walk from where an instant move put the walker (S4, 26 Dec)', async () => {
+    const call = (name: string, args: Args, details: Args = {}): Statement => ({
+      id: id(),
+      kind: 'call',
+      target: the(PENGUIN),
+      callee: { kind: 'story', name },
+      args,
+      details,
+    });
+    const number = (value: number): Expression => ({ id: id(), kind: 'number', value });
+    const move = () =>
+      call(
+        'move',
+        {
+          direction: { id: id(), kind: 'enum', type: 'MoveDirection', value: 'left' },
+          amount: number(20),
+        },
+        { duration: number(0) },
+      );
+    const walk = () => call('walkTo', { target: the(FOX) });
+    const walkTime = async (body: readonly Statement[]) => {
+      const { stage, events } = await play(withSceneOne(body), { mode: 'rehearse' });
+      expect(events.filter((e) => e.kind === 'error')).toEqual([]);
+      const walks = stage.calls
+        .filter((c) => c.method === 'schedule')
+        .flatMap((c) => c.args[0] as StageCommand[])
+        .filter((c) => c.kind === 'walk');
+      expect(walks).toHaveLength(1);
+      return walks[0]!.duration;
+    };
+    const delay = (seconds: number) => call('delay', { duration: number(seconds) });
+    // Long after the move, in a step of its own.
+    const apart = await walkTime([move(), delay(1), walk()]);
+    expect(await walkTime([move(), walk()])).toBe(apart);
+    // Within the runtime's lookahead, so still in the same step.
+    expect(await walkTime([move(), delay(0.05), walk()])).toBe(apart);
+    // From where it stood before the move, it's another time.
+    expect(await walkTime([walk()])).not.toBe(apart);
+  });
+
   it('answers the runtime’s questions from the stage', async () => {
     const distance: Expression = {
       id: id(),
