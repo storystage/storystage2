@@ -38,22 +38,22 @@ mod desktop {
     pub struct Closing(Mutex<Inner>);
 
     impl Closing {
-        /// A panic elsewhere mustn't keep the window open for ever.
-        fn inner(&self) -> MutexGuard<'_, Inner> {
+        /// A panic elsewhere mustn't keep the window open for ever. Not called `inner`: `State` has one.
+        fn lock(&self) -> MutexGuard<'_, Inner> {
             self.0.lock().unwrap_or_else(PoisonError::into_inner)
         }
     }
 
     pub fn watch(app: &AppHandle, channel: Channel<&'static str>) {
         let closing = app.state::<Closing>();
-        let mut inner = closing.inner();
+        let mut inner = closing.lock();
         inner.waiting.listen();
         inner.studio = Some(channel);
     }
 
     pub fn answer(app: &AppHandle, name: &str) -> Result<(), &'static str> {
         let answer = Answer::from_name(name).ok_or("internal")?;
-        let close = app.state::<Closing>().inner().waiting.answered(answer);
+        let close = app.state::<Closing>().lock().waiting.answered(answer);
         if close {
             close_window(app);
         }
@@ -72,7 +72,7 @@ mod desktop {
             return;
         }
         let app = window.app_handle();
-        let asked = app.state::<Closing>().inner().waiting.close_requested();
+        let asked = app.state::<Closing>().lock().waiting.close_requested();
         if asked == Asked::CloseNow {
             return;
         }
@@ -82,7 +82,7 @@ mod desktop {
 
     fn ask(app: &AppHandle, asked: Asked) {
         let Asked::AskStudio(turn) = asked else { return };
-        let studio = app.state::<Closing>().inner().studio.clone();
+        let studio = app.state::<Closing>().lock().studio.clone();
         if let Some(studio) = studio {
             // A page that can't be reached is asked about below, as one that doesn't answer.
             let _ = studio.send("closing");
@@ -90,7 +90,7 @@ mod desktop {
         let app = app.clone();
         std::thread::spawn(move || {
             std::thread::sleep(ANSWER_WITHIN);
-            if app.state::<Closing>().inner().waiting.late(turn) {
+            if app.state::<Closing>().lock().waiting.late(turn) {
                 ask_person(&app, turn);
             }
         });
@@ -115,16 +115,16 @@ mod desktop {
         let chosen = dialog.blocking_show_with_result();
         let closing = app.state::<Closing>();
         // The studio may have answered while the dialog was open: then there's nothing to do.
-        if !closing.inner().waiting.late(turn) {
+        if !closing.lock().waiting.late(turn) {
             return;
         }
         match chosen {
             MessageDialogResult::Yes => {
-                let again = closing.inner().waiting.ask();
+                let again = closing.lock().waiting.ask();
                 ask(app, again);
             }
             MessageDialogResult::Custom(label) if label == WAIT => {
-                let again = closing.inner().waiting.ask();
+                let again = closing.lock().waiting.ask();
                 ask(app, again);
             }
             MessageDialogResult::No => finish(app, Answer::Close),
@@ -134,7 +134,7 @@ mod desktop {
     }
 
     fn finish(app: &AppHandle, answer: Answer) {
-        let close = app.state::<Closing>().inner().waiting.answered(answer);
+        let close = app.state::<Closing>().lock().waiting.answered(answer);
         if close {
             close_window(app);
         }
