@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Film quality on this device</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        max-width: 60rem;
+        margin: 1rem auto;
+        padding: 0 1rem;
+      }
+      button {
+        font: inherit;
+        padding: 0.5rem 1rem;
+        margin: 0 0.5rem 0.5rem 0;
+      }
+      pre {
+        white-space: pre-wrap;
+        background: #f2f2f2;
+        padding: 0.75rem;
+        font-size: 13px;
+      }
+      canvas {
+        display: block;
+        max-width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Film quality on this device</h1>
+    <p>
+      The real stage, with possible picture improvements put on from outside. Nothing here is in
+      StoryStage. Press a button, keep the device plugged in and this page in view until it says
+      "Done", then copy the results into a chat with S3.
+    </p>
+    <div id="buttons"></div>
+    <p id="status" role="status">Ready.</p>
+    <button id="copy" hidden>Copy the results</button>
+    <pre id="results"></pre>
+    <div id="stage"></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
