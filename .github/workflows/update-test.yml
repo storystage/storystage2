@@ -1,0 +1,154 @@
+# A real update of the Windows app, with real installers (WP15.10, spec 05 section 4; README.md in
+# apps/studio/e2e/desktop-update). By hand only, before a release.
+#
+# It builds the same commit twice, as 0.0.1 and 0.0.2, with an update key made here and thrown away,
+# and updates one to the other. The app's update address is fixed, so on this computer alone the
+# hosts file sends github.com to the test's own server, with a certificate only this computer trusts.
+#
+# These installers open a debugging port, so they never leave this computer: everything is one job,
+# and only pictures, logs and updates.json are kept. No secrets, and no `release` environment.
+name: Update test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: update (windows)
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    env:
+      STORYSTAGE_UPDATE_TEST: ${{ github.workspace }}\update-test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - uses: ./.github/actions/setup
+      - name: Fetch the bundled speech model and check its pin (spec 05, 5.2)
+        run: node apps/desktop/scripts/fetch-models.mjs
+      - name: Fetch the shipped Backstage and check it against its lock (decision 0062)
+        run: pnpm -w run backstage:fetch
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .speech-cache
+          key: speech-kokoro-${{ hashFiles('packages/speech/scripts/fetch-kokoro-assets.mjs') }}
+      - name: Fetch speak line's engine and check each file (decision 0068)
+        run: pnpm -w run speech:fetch
+      - name: Fetch whisper.js for Talk to type and check it against its pin (spec 06, 1.11)
+        run: node apps/desktop/scripts/fetch-whisper.mjs
+
+      - name: Make two update keys, to be thrown away
+        run: |
+          mkdir -p "$STORYSTAGE_UPDATE_TEST"
+          for key in ours other; do
+            pnpm --filter @storystage/desktop exec tauri signer generate --ci -p '' -w "$STORYSTAGE_UPDATE_TEST\\$key.key" > /dev/null
+          done
+      - name: Build 0.0.1 and 0.0.2, as release.yml does
+        run: |
+          export TAURI_SIGNING_PRIVATE_KEY=$(cat "$STORYSTAGE_UPDATE_TEST/ours.key")
+          export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=''
+          export STORYSTAGE_UPDATER_PUBKEY=$(cat "$STORYSTAGE_UPDATE_TEST/ours.key.pub")
+          build() { # the version, and its kinds of installer
+            pnpm --filter @storystage/desktop tauri build --bundles "$2" \
+              --config ../studio/e2e/desktop/tauri.conf.json \
+              --config '{"version":"'$1'","bundle":{"createUpdaterArtifacts":true}}' -- --locked
+            local to="$STORYSTAGE_UPDATE_TEST/releases/v$1"
+            mkdir -p "$to"
+            for path in apps/desktop/src-tauri/target/release/bundle/{nsis,msi}/*_"$1"_*; do
+              # GitHub changes spaces in the names of release files.
+              if [ -f "$path" ]; then file=$(basename "$path"); mv "$path" "$to/${file// /-}"; fi
+            done
+          }
+          build 0.0.1 nsis,msi
+          build 0.0.2 nsis
+      - name: Make each release's list, and the signatures that must be refused
+        env:
+          NOTES: Four new animals.
+        run: |
+          cd "$STORYSTAGE_UPDATE_TEST"
+          sign() { # the key, the version to say, and the file
+            pnpm --dir "$GITHUB_WORKSPACE" --filter @storystage/desktop exec tauri signer sign \
+              -f "$STORYSTAGE_UPDATE_TEST\\$1.key" -p '' --app-version "$2" "$(cygpath -w "$PWD/$3")" > /dev/null
+          }
+          old=$(ls releases/v0.0.1/*.msi)
+          new=$(ls releases/v0.0.2/*-setup.exe)
+          cp "$new.sig" right.sig
+          sign other 0.0.2 "$new"
+          mv "$new.sig" other-key.sig
+          mv right.sig "$new.sig"
+          cp "$old.sig" right.sig
+          sign ours 0.0.2 "$old"
+          mv "$old.sig" msi-as-0.0.2.sig
+          mv right.sig "$old.sig"
+          # A list names every kind of installer. Nothing here reads these.
+          echo 'Not an installer' > releases/v0.0.2/StoryStage-2_0.0.2_x64_en-US.msi
+          sign ours 0.0.2 releases/v0.0.2/StoryStage-2_0.0.2_x64_en-US.msi
+          for version in 0.0.1 0.0.2; do
+            echo 'Not an app' > "releases/v$version/StoryStage-2.app.tar.gz"
+            sign ours "$version" "releases/v$version/StoryStage-2.app.tar.gz"
+            node "$GITHUB_WORKSPACE/apps/desktop/scripts/update-manifest.mjs" build "$version" \
+              "releases/v$version" "$version.json"
+            mv "$version.json" "releases/v$version/latest.json"
+          done
+          ls -l . releases/*
+
+      # From here until the hosts file goes back, this computer can't reach GitHub.
+      - name: Send github.com to this computer
+        shell: pwsh
+        run: |
+          $names = 'github.com', 'release-assets.githubusercontent.com'
+          $made = $env:STORYSTAGE_UPDATE_TEST
+          & "$env:ProgramFiles\Git\usr\bin\openssl.exe" req -x509 -newkey rsa:2048 -nodes -days 1 `
+            -subj '/CN=StoryStage update test' `
+            -addext "subjectAltName=$(($names | ForEach-Object { "DNS:$_" }) -join ',')" `
+            -addext 'extendedKeyUsage=serverAuth' -keyout "$made\tls.key" -out "$made\tls.crt" 2>$null
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Import-Certificate -FilePath "$made\tls.crt" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
+          Copy-Item $hosts "$made\hosts"
+          Add-Content $hosts ("`n" + (($names | ForEach-Object { "127.0.0.1 $_" }) -join "`n"))
+          ipconfig /flushdns | Out-Null
+          foreach ($name in $names) {
+            $address = [Net.Dns]::GetHostAddresses($name) -join ' '
+            if ($address -ne '127.0.0.1') { throw "$name is still at $address" }
+          }
+      - name: Update the app, in every way people do
+        run: pnpm exec playwright test -c apps/studio/e2e/desktop-update/playwright.config.ts
+      - name: Put the hosts file back
+        if: always()
+        shell: pwsh
+        run: |
+          $kept = "$env:STORYSTAGE_UPDATE_TEST\hosts"
+          if (Test-Path $kept) {
+            Copy-Item $kept "$env:SystemRoot\System32\drivers\etc\hosts"
+            ipconfig /flushdns | Out-Null
+          }
+      - name: Say what this doesn't show
+        if: always()
+        run: sed -n "/^## What it doesn't show/,\$p" apps/studio/e2e/desktop-update/README.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: update-test-report
+          path: |
+            apps/studio/e2e/desktop-update/playwright-report/
+            apps/studio/e2e/desktop-update/test-results/
+            !**/*.exe
+            !**/*.msi
+            !**/*.key
+          if-no-files-found: ignore
+          retention-days: 7
