@@ -27,6 +27,7 @@ import { tauriStore } from './tauri-store.ts';
 import { countingFor, tauriUsage, type PrompterUsage } from './usage.ts';
 import { BROWSER_POLICY, readPolicy, type PolicyInForce } from './policy.ts';
 import { tauriSpeech, type ChannelClass, type Invoke, type SpeechModels } from './speech.ts';
+import { tauriUpdates, type AppUpdates } from './updates.ts';
 
 export interface HostInterface {
   /** The policy in force, read once at start-up. */
@@ -85,6 +86,12 @@ export interface HostInterface {
    * "Email it to StoryStage" is offered. `null` in the browser version, which has no Prompter.
    */
   readonly openReportEmail: OpenReportEmail | null;
+  /**
+   * Updates people choose, in the desktop apps (15.10, spec 05 section 4). `null` wherever the app
+   * doesn't update itself: the browser version, the iPad and Android apps, a build with no update
+   * key, and an app whose native layer is older than this. Then Settings shows the version only.
+   */
+  readonly updates: AppUpdates | null;
 }
 
 const browserFiles = browserStore();
@@ -127,6 +134,7 @@ export const browserHost: HostInterface = {
   backstageFolder: browserBackstageFolder(),
   openLink: null,
   openReportEmail: null,
+  updates: null,
 };
 
 /** The Tauri command that returns the installed version. It takes no arguments. */
@@ -155,11 +163,12 @@ export async function tauriHost(
   prompter: PrompterTransport,
   Channel?: ChannelClass,
 ): Promise<HostInterface> {
-  const [policy, version, pickerKind, backstageFolder] = await Promise.all([
+  const [policy, version, pickerKind, backstageFolder, updates] = await Promise.all([
     readPolicy(invoke),
     readVersion(invoke),
     readPickerKind(invoke),
     readBackstageFolder(invoke),
+    Channel ? tauriUpdates(invoke, Channel) : null,
   ]);
   const reachable = policy.source === 'unreadable' ? offTransport : prompter;
   const speech = policy.speech.dictation && Channel ? tauriSpeech(invoke, Channel) : null;
@@ -179,5 +188,6 @@ export async function tauriHost(
     backstageFolder,
     openLink: tauriOpenLink(invoke),
     openReportEmail: tauriOpenReportEmail(invoke),
+    updates,
   };
 }

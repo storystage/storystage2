@@ -24,7 +24,7 @@ pub const MAX_POLICY_BYTES: usize = 64 * 1024;
 const MAX_DAILY_CAP: u32 = 100_000;
 
 /// Every key the policy knows (3.3). Names are case-sensitive.
-pub const KEYS: [&str; 15] = [
+pub const KEYS: [&str; 16] = [
     "prompter.enabled",
     "prompter.explainOnly",
     "prompter.planOnly",
@@ -40,6 +40,7 @@ pub const KEYS: [&str; 15] = [
     "backstage.search",
     "update.channel",
     "update.pin",
+    "update.automatic",
 ];
 
 /// Where the policy in force came from.
@@ -140,6 +141,9 @@ pub struct BackstagePolicy {
 pub struct UpdatePolicy {
     pub channel: UpdateChannel,
     pub pin: Option<String>,
+    /// Whether updates install without being asked for, where the school decides. `None` leaves it
+    /// to the person (4.1).
+    pub automatic: Option<bool>,
 }
 
 /// What the studio is told (3.8). `PolicyInForce` in `packages/host` is the same shape, and
@@ -304,7 +308,7 @@ fn widens(key: &str, value: &str) -> bool {
             value == "true"
         }
         "backstage.import" => value == "learners",
-        "editor.default" | "update.channel" | "update.pin" => true,
+        "editor.default" | "update.channel" | "update.pin" | "update.automatic" => true,
         _ => false,
     }
 }
@@ -353,6 +357,7 @@ struct Settings {
     search: bool,
     channel: UpdateChannel,
     pin: Option<String>,
+    automatic: Option<bool>,
 }
 
 impl Default for Settings {
@@ -374,6 +379,7 @@ impl Default for Settings {
             search: true,
             channel: UpdateChannel::Stable,
             pin: None,
+            automatic: None,
         }
     }
 }
@@ -426,6 +432,7 @@ impl Settings {
             }
             "update.pin" if value.is_empty() => self.pin = None,
             "update.pin" if is_version(value) => self.pin = Some(value.to_string()),
+            "update.automatic" => self.automatic = Some(parse_bool(value)?),
             _ => return None,
         }
         Some(())
@@ -444,6 +451,7 @@ impl Settings {
             },
             channel: defaults.channel,
             pin: defaults.pin,
+            automatic: defaults.automatic,
             ..self
         }
     }
@@ -468,6 +476,11 @@ impl Settings {
         diagnostic: Option<String>,
         set: Vec<String>,
     ) -> PolicyInForce {
+        // A school that names a channel looks after updates, so they come without being asked for
+        // unless it says otherwise (3.3).
+        let names_a_channel =
+            self.channel != UpdateChannel::Off && set.iter().any(|key| key == "update.channel");
+        let automatic = self.automatic.or(names_a_channel.then_some(true));
         PolicyInForce {
             source,
             trusted,
@@ -484,7 +497,7 @@ impl Settings {
             study: StudyPolicy { enabled: self.study },
             speech: SpeechPolicy { dictation: self.dictation },
             backstage: BackstagePolicy { import: self.import, search: self.search },
-            update: UpdatePolicy { channel: self.channel, pin: self.pin },
+            update: UpdatePolicy { channel: self.channel, pin: self.pin, automatic },
         }
     }
 }
@@ -520,6 +533,7 @@ mod tests {
         assert!(policy.backstage.search);
         assert_eq!(policy.update.channel, UpdateChannel::Stable);
         assert_eq!(policy.update.pin, None);
+        assert_eq!(policy.update.automatic, None);
     }
 
     #[test]
@@ -544,7 +558,8 @@ mod tests {
              backstage.import=learners\n\
              backstage.search=false\n\
              update.channel=pilot\n\
-             update.pin=1.4.2\n",
+             update.pin=1.4.2\n\
+             update.automatic=false\n",
         );
         assert_eq!(policy.source, Source::File);
         assert_eq!(policy.diagnostic, None);
@@ -560,7 +575,21 @@ mod tests {
         assert!(!policy.backstage.search);
         assert_eq!(policy.update.channel, UpdateChannel::Pilot);
         assert_eq!(policy.update.pin.as_deref(), Some("1.4.2"));
-        assert_eq!(policy.set.len(), 12);
+        assert_eq!(policy.update.automatic, Some(false));
+        assert_eq!(policy.set.len(), 13);
+    }
+
+    #[test]
+    fn a_school_that_names_a_channel_gets_updates_without_being_asked() {
+        let automatic = |policy: &str| text(policy).update.automatic;
+        assert_eq!(automatic("editor.locked=true\n"), None);
+        assert_eq!(automatic("update.channel=stable\n"), Some(true));
+        assert_eq!(automatic("update.channel=pilot\n"), Some(true));
+        assert_eq!(automatic("update.channel=off\n"), None);
+        assert_eq!(automatic("update.channel=pilot\nupdate.automatic=false\n"), Some(false));
+        assert_eq!(automatic("update.automatic=true\n"), Some(true));
+        let untrusted = PolicyInForce::from_text("update.channel=pilot\n", false);
+        assert_eq!(untrusted.update.automatic, None);
     }
 
     #[test]
@@ -643,6 +672,7 @@ mod tests {
             "update.pin=v1.4.2",
             "update.pin=1.4.2-beta",
             "update.pin=1..2",
+            "update.automatic=yes",
             "prompter.enabled=true\nprompter.enabled=false",
             "prompter.enable=false",
             "Prompter.Enabled=false",
@@ -690,7 +720,8 @@ mod tests {
              backstage.import=learners\n\
              backstage.search=true\n\
              update.channel=pilot\n\
-             update.pin=1.4.2\n",
+             update.pin=1.4.2\n\
+             update.automatic=true\n",
             false,
         );
         let defaults = PolicyInForce::no_policy();

@@ -149,6 +149,8 @@ Static files at `app.storystage.org`, in a clean folder with no WordPress (0046)
 | U5 | E | A pull request reads a secret | Only `Release` and `Channel` use the `release` environment, and they run by hand. No workflow on `push` or `pull_request` names a secret. The default token is read-only | A test that lists which workflows name a secret | Controls in place; the test with WP15b |
 | U6 | I | The update check identifies a device | A static file with nothing about the device. The rollout `bucket` stays on the device. GitHub sees an IP address, named in the DPIA (0047). A school can stop the check | A test that the URL holds only a channel or a version | Built (#99) |
 | U7 | D | A broken update reaches every school | Staged rollout, pilot first, and a rollback that needs no rebuild | The rollback drill | WP15.7 |
+| U8 | S, T | Whoever controls the host changes the words shown with an update, to mislead someone | The words aren't signed, so they're cut to 600 characters, control and text-direction characters are dropped, and they show as plain text, never as links or formatting (spec 05 §4.5). They can't change what installs: the signature decides that | Unit tests on the cleaning; the host contract refuses longer text | 15.10 |
+| U9 | D | Installing an update loses a film that isn't saved yet | The studio saves first and asks only if that worked. The native layer refuses while it writes a file, or while another copy of StoryStage is open (spec 05 §4.1) | The desktop app's closing tests; the real update before release | 15.10 |
 
 ### 2.9 Speech models
 
