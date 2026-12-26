@@ -375,6 +375,7 @@ The manifest itself isn't signed, only the builds it points to. Someone who took
 **Store builds** (WP15.5). The `Store` workflow, run by hand in the same `release` environment and with no Rust build cache, makes the Android and iPad builds the stores take. The stores update these apps, so channels and pins don't apply (section 4).
 
 - **Android.** The release app bundle is signed with Play's upload key; Play App Signing keeps the key that signs what devices install. `android-signing.mjs` has the generated Gradle script read the keystore's path, alias and passwords from the environment, so no password is written to disk, and the keystore is decoded from a secret only for the build. `android-upload-check.sh` then needs every entry verified and the bundle's one signer to be the certificate whose SHA-256 the environment names. The bundle is kept as an artifact for Play, whose first upload is by hand. Pull requests sign with a throwaway key and run the same check.
+- **Google Play's Automatic protection stays on** (the owner, 26 Dec 2026). Google adds its own code, the installer check, to the copy it delivers: if the app didn't come from Google Play, the person is asked to get it there. Our own build doesn't hold that code, so CI never sees it. Google's pages don't say what the check sends, or how it treats managed Google Play, so Google is being asked. Until it answers, nobody but the owner tests the app, and nothing we publish says what the check does or doesn't send. The setting is in Play Console, under Protected with Play.
 - **iPad.** Built with `--export-method app-store-connect`, signed with an Apple Distribution certificate and an App Store Connect profile, with Xcode 26 and the iPadOS 26 SDK, then uploaded with an App Store Connect API key that has the Developer role only. The key's file exists only during the upload.
 - **Build numbers.** Both stores need a new build number for every upload, and Tauri takes both from the version, so the version is raised before each store release.
 - **Missing settings stop the job.** Each platform's job checks its settings first and names any that are missing.
@@ -634,6 +635,24 @@ backstage/retired.json             ids emptied from the bin
 - **Paths** are the import's own, plain and relative: `/` between parts, none empty, `.` or `..`, no backslash, at most 255 characters. On disk each file has a name made here, so a path never reaches the file system.
 - **Limits:** `FILE_LIMIT` for each file (`too_big`), `BACKSTAGE_RECORD_LIMIT` (1 MiB) for a record (`too_big`), and `CLASS_BACKSTAGE_LIMIT` (2 GiB) for every item's files together, the bin's included (`full`). Records don't count towards it.
 - Changes run through the pupil folders' queue, one at a time.
+
+### 6.7 Closing the window
+
+Desktop only. The studio saves a moment after each change, so someone can close the window before that, or after a save that failed. In the browser version the page's own question before leaving covers both. A window closed in the app never asks it, so the app holds the close itself.
+
+1. The window is asked to close: by its X, Alt+F4, the taskbar, or another program. The app holds it, and sends the studio a number for this close (`close_watch`'s channel). The studio gives the number back with its answer, and only the answer to the latest close counts. Otherwise a slow save, given up on earlier, could finish and close the window on newer work.
+2. The studio leaves the box being typed in, so that its words count, and saves.
+3. **Saved, or nothing to save:** it answers `close_answer` with `close`, and the window closes.
+4. **Not saved:** it answers `stay`, and asks the person, with the reason: **Go back to my film**, or **Close anyway**, which is `close_now` and doesn't ask the studio again. An exported film that's still being made, or not saved yet, is asked about in the same way. The app brings the window back first, as it can be closed from the taskbar while it's minimised.
+5. **No answer in 5 seconds:** the app asks in a dialog of its own, as the page may have stopped: **Wait, then close** (Enter), **Close anyway**, or **Go back to my film** (Esc). If the save finishes meanwhile, the window closes, as the person asked. So the window can always be closed.
+
+A studio that hasn't started listening has nothing to lose, and the window closes at once. Pressing close again while it waits does nothing more. An update that installs on closing (section 4) comes after all this, and after `close_now` too. **Close and update now** doesn't ask the studio, which has saved before it calls that.
+
+**Windows shutting down or signing out** doesn't come this way: Windows ends the app at once, without asking the window to close. A change made in the last moment before that, and not yet saved, is lost, as it is in the browser version. No update installs then, because Windows could end the installer half-way.
+
+**On a Mac,** Cmd+Q may end the app without asking the window. That must be checked before a Mac version is public.
+
+The rules are `storystage_classes::closing`, with no window in it. `HostInterface.closing` is `null` in the browser version and on iPad and Android.
 
 ## 7. The shipped Backstage
 

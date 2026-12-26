@@ -73,6 +73,9 @@ fn main() {
         "update_install_now",
         "update_install_on_close",
         "update_automatic",
+        "close_watch",
+        "close_answer",
+        "close_now",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("failed to prepare the StoryStage 2 build");

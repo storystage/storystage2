@@ -44,6 +44,9 @@
     "allow-update-not-now",
     "allow-update-install-now",
     "allow-update-install-on-close",
-    "allow-update-automatic"
+    "allow-update-automatic",
+    "allow-close-watch",
+    "allow-close-answer",
+    "allow-close-now"
   ]
 }

@@ -9,6 +9,7 @@
 mod android_assets;
 mod backstage;
 mod classes;
+mod closing;
 mod key_dialog;
 mod links;
 mod picker;
@@ -91,15 +92,23 @@ pub fn run() {
             #[cfg(target_os = "android")]
             android_assets::remove_old_copies(app.handle());
             #[cfg(desktop)]
-            updates::start(app.handle());
+            {
+                app.manage(closing::Closing::default());
+                updates::start(app.handle());
+            }
             // Last, once every command's state is managed (links.rs).
             links::main_window(app)?;
             Ok(())
         })
         .on_window_event(|_window, _event| {
             #[cfg(desktop)]
-            if _window.label() == "main" && matches!(_event, tauri::WindowEvent::Destroyed) {
-                updates::window_closed(_window.app_handle());
+            match _event {
+                // A close waits for the film to be saved (closing.rs).
+                tauri::WindowEvent::CloseRequested { api, .. } => closing::requested(_window, api),
+                tauri::WindowEvent::Destroyed if _window.label() == "main" => {
+                    updates::window_closed(_window.app_handle());
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -144,6 +153,9 @@ pub fn run() {
             updates::update_install_now,
             updates::update_install_on_close,
             updates::update_automatic,
+            closing::close_watch,
+            closing::close_answer,
+            closing::close_now,
         ])
         .build(context)
         .expect("error while running StoryStage 2")
