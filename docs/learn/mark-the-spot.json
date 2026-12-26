@@ -18,6 +18,13 @@
       "notYet": "Press Look around, under the picture. Then hold down Circle round to the right. Let go when you see your stage from the back."
     },
     {
+      "id": "zoom-in",
+      "say": "Now press Zoom in 4 times, to get closer.",
+      "check": "Look around is chosen, and the view has moved closer since this step began",
+      "where": "Zoom in, under the picture",
+      "notYet": "Press Look around, then press Zoom in 4 times."
+    },
+    {
       "id": "add",
       "say": "Press Add a marker here. The marker goes where you are.",
       "check": "scene 1 has a marker",
@@ -33,7 +40,7 @@
     },
     {
       "id": "camera-view",
-      "say": "Press Camera view, and look for your marker. Drag it to where your character should stop. It won't show in your film.",
+      "say": "Press Camera view, and look for your marker. It helps you plan, but it won't show in your film.",
       "check": "Camera view is chosen",
       "where": "Camera view, under the picture",
       "notYet": "Press Camera view, under the picture. If your marker isn't in the picture, change its x or z in Objects in this scene."
