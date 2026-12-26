@@ -157,6 +157,30 @@ describe('compareFrame', () => {
       expect(words(run)).toContain('Tree 1 is on screen, but not in your sketch');
     });
 
+    it('still flags one on the wrong side', () => {
+      expect(flags(trees([0.25, 0.75], [tree(1, 1), tree(2, 1.9)])).map((i) => i.words)).toEqual([
+        'Tree 1 ends on the left; your sketch has it on the right',
+      ]);
+    });
+
+    it('still flags two swapped over, where their sketches tell them apart', () => {
+      // The left one is sketched facing us and the right one from behind; in the film it's the
+      // other way about.
+      const run = trees(
+        [0.25, 0.75],
+        [tree(1, -1), tree(2, 1, { transform: at(1, 6, IDENTITY.rotation) })],
+      );
+      const [left, right] = run.frame.sketches;
+      const swapped = {
+        ...run,
+        frame: { ...run.frame, sketches: [left!, { ...right!, facing: 'back' as const }] },
+      };
+      expect(flags(swapped).map((i) => i.words)).toEqual([
+        'Tree 2 faces away; your sketch has it facing the camera',
+        'Tree 1 faces the camera; your sketch has it facing away',
+      ]);
+    });
+
     it("leaves the furthest sketch without one, when there aren't enough on screen", () => {
       const run = trees([0.25, 0.75], [tree(1, -1), tree(2, 30, { seenDuring: false })]);
       expect(flags(run)).toMatchObject([
