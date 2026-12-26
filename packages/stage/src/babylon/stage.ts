@@ -96,6 +96,7 @@ import { add, mul, rotate, scale, sub, v } from '../math.ts';
 import { checkPictureSize } from '../picture.ts';
 import { LAMP_BOX, PLAIN_LIGHT, isLight } from '../lamps.ts';
 import { ACTORS, Timeline, standInBox, standInShape, type Touching } from '../timeline.ts';
+import { ViewerMover } from '../viewer-moves.ts';
 import { halve } from './halve.ts';
 import { humanoidsFor } from '../humanoid/library.ts';
 import { backdropItems, buildBackdrop, loadBackdropParts, type ShowSky } from './backdrop.ts';
@@ -223,6 +224,13 @@ export class BabylonStage implements EditableStage {
   private waited = 0;
   private watches: readonly Watch[] = [];
   /** What was true at the last check, so that events fire on a change. */
+  /** Moving things while a film plays (spec 23). */
+  readonly viewer = new ViewerMover({
+    timeline: () => this.timeline,
+    aspect: () => this.viewSize().width / this.viewSize().height,
+    fire: (event) => this.fire(event),
+    moved: () => this.show(),
+  });
   private touchingPairs = new Map<string, readonly [ObjectId, ObjectId]>();
   private nearPairs = new Map<string, Near>();
   private inView = new Set<ObjectId>();
@@ -398,6 +406,8 @@ export class BabylonStage implements EditableStage {
       this.showSky = showSky;
       this.showFade = buildFade(scene, camera);
       this.watches = [];
+      this.viewer.watch([]);
+      this.viewer.forget();
       this.views = new Map([...objects].map(([id, { view }]) => [id, view]));
       this.owners = new Map(
         [...this.views].flatMap(([id, view]) => view.meshes.map((m) => [m, id] as const)),
@@ -489,6 +499,8 @@ export class BabylonStage implements EditableStage {
     // The same models and backdrop, but the pose may have changed.
     this.lost = inOrder(setup, this.lost, (id) => this.shapes.get(id)?.joints ?? []);
     this.watches = [];
+    this.viewer.watch([]);
+    this.viewer.forget();
     this.keepSceneView();
     this.show();
     this.notice(false);
@@ -531,6 +543,7 @@ export class BabylonStage implements EditableStage {
   reset(): void {
     this.dropLeaving();
     this.timeline.reset();
+    this.viewer.forget();
     this.show();
     this.notice(false);
   }
@@ -541,6 +554,7 @@ export class BabylonStage implements EditableStage {
     this.timeline.seek(t);
     this.show();
     this.notice(forward);
+    this.viewer.frame();
   }
 
   time(): Micros {
@@ -580,7 +594,7 @@ export class BabylonStage implements EditableStage {
   watch(watches: readonly Watch[]): void {
     const objects = new Set(this.objects());
     for (const watch of watches) {
-      const ids = watch.kind === 'view' ? watch.objects : [...watch.a, ...watch.b];
+      const ids = watch.kind === 'proximity' ? [...watch.a, ...watch.b] : watch.objects;
       const missing = ids.find((id) => !objects.has(id));
       if (missing !== undefined)
         throw new StageError('unknown_object', `There is nothing called ${missing} in this scene.`);
@@ -588,6 +602,7 @@ export class BabylonStage implements EditableStage {
         throw new StageError('bad_argument', 'A distance is zero or more metres.');
     }
     this.watches = structuredClone(watches);
+    this.viewer.watch(watches);
     this.notice(false);
   }
 
@@ -733,6 +748,7 @@ export class BabylonStage implements EditableStage {
 
   dispose(): void {
     this.stopLive();
+    this.viewer.dispose();
     this.listeners.clear();
     this.editListeners.clear();
     this.tapListeners.clear();

@@ -62,6 +62,7 @@ import { Timeline, hashState, lightShape, standInShape, type Touching } from '..
 import { humanoidsFor } from '../humanoid/library.ts';
 import { resolveBackdropKnown } from '../backdrops.ts';
 import { inOrder } from '../missing.ts';
+import { ViewerMover } from '../viewer-moves.ts';
 
 export { hashState };
 
@@ -122,6 +123,12 @@ export class FakeStage implements EditableStage {
   private editListeners = new Set<(e: EditEvent) => void>();
   private tapListeners = new Set<(p: Picked) => void>();
 
+  readonly viewer = new ViewerMover({
+    timeline: () => this.timeline,
+    aspect: () => this.size().width / this.size().height,
+    fire: (event) => this.emit(event),
+  });
+
   constructor(options: FakeStageOptions = {}) {
     this.options = options;
   }
@@ -170,6 +177,8 @@ export class FakeStage implements EditableStage {
     // A newer load has its own timeline by now; this one leaves it alone.
     if (ticket !== this.loads) return;
     this.timeline.useHumanoids(humanoids.library, humanoids.navigation);
+    this.viewer.watch([]);
+    this.viewer.forget();
     // The scene view stays as it was: edit mode, what's chosen if it's still here, Look around.
     if (this.isEditing) this.timeline.reset();
     const chosen = this.chosenTarget;
@@ -194,11 +203,13 @@ export class FakeStage implements EditableStage {
   reset(): void {
     this.record('reset', []);
     this.timeline.reset();
+    this.viewer.forget();
   }
 
   seek(t: Micros): void {
     this.record('seek', [t]);
     this.timeline.seek(t);
+    this.viewer.frame();
   }
 
   time(): Micros {
@@ -223,9 +234,10 @@ export class FakeStage implements EditableStage {
     return () => this.listeners.delete(listener);
   }
 
-  /** Recorded only: a test fires proximity and view events itself, with `emit`. */
+  /** A test fires proximity and view events itself, with `emit`; what the viewer may move works. */
   watch(watches: readonly Watch[]): void {
     this.record('watch', [watches]);
+    this.viewer.watch(watches);
   }
 
   /** Test helper: fire a stage event, as a click or a collision would. */
@@ -255,6 +267,7 @@ export class FakeStage implements EditableStage {
 
   dispose(): void {
     this.record('dispose', []);
+    this.viewer.dispose();
     this.listeners.clear();
     this.editListeners.clear();
     this.tapListeners.clear();

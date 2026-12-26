@@ -68,7 +68,110 @@ export type Missing =
   | { readonly kind: 'joint'; readonly object: ObjectId; readonly joint: JointName }
   | { readonly kind: 'sound'; readonly sound: string };
 
+/**
+ * One step of an object by the viewer, for the Move things strip (spec 23, section 4).
+ * - `left`, `right`, `away`, `nearer`: level, the way that arrow points in the picture as the
+ *   camera sees it now (`away` is the up arrow). 10 cm, or 1 m for a big step.
+ * - `up`, `down`: 10 cm, or 1 m.
+ * - `turnLeft`, `turnRight`: an eighth of a turn, to the object's own left or right as Alice has
+ *   it. In the scene view, `]` is the left one and `[` the right.
+ */
+export type ViewerStep =
+  'left' | 'right' | 'away' | 'nearer' | 'up' | 'down' | 'turnLeft' | 'turnRight';
+
+/** Which way one thing is from another, as the camera sees it. */
+export type Way = 'left' | 'right' | 'inFront' | 'behind' | 'above' | 'below';
+
+/** Something the viewer can move now, for its badge and its button. */
+export interface Movable {
+  readonly object: ObjectId;
+  /** Whether its middle is in the picture. */
+  readonly inPicture: boolean;
+  /**
+   * Where its badge goes, over the top of it: fractions of the picture from its left and its top,
+   * as a page places things (a click's `y` is from the bottom, as Alice's is). Null if that's
+   * outside the picture.
+   */
+  readonly badge: { readonly x: number; readonly y: number } | null;
+  readonly held: boolean;
+}
+
+/** Where something is, for the sentence a screen reader hears ("... is to the left of ..."). */
+export interface Whereabouts {
+  readonly inPicture: boolean;
+  /** The nearest other object, and which way this one is from it. Null with nothing else there. */
+  readonly nearest: { readonly object: ObjectId; readonly way: Way } | null;
+  /** Everything it's touching, nearest first. */
+  readonly touching: readonly ObjectId[];
+}
+
+/**
+ * Moving things while a film plays (spec 23): what a `viewerMove` watch lists can be picked up,
+ * moved, put back and put down, one at a time. These calls are the Move things strip's; a drag on
+ * the picture ends in the same places. A move is seen, and answered for, at once.
+ *
+ * It stays in the picture, on or above ground that isn't seen into, inside a room's walls and
+ * within 256 m of the camera. What starts past one of those isn't pulled in, and goes no further out.
+ *
+ * Held by these calls, an object is moved only at each step: a block that's moving it too carries
+ * on from there. A pause, `load`, `reset` and being hidden let go of it, which is never a drop.
+ */
+export interface ViewerMoves {
+  /**
+   * Whether the viewer can move things now: the driver turns it off for a pause, Stop and the end,
+   * which lets go of what's held. On to begin with, and `load` leaves it as it is.
+   */
+  allow(on: boolean): void;
+
+  /**
+   * What can be moved, in the program's order: not what's hidden, and never the camera or a light,
+   * which are left out if they're listed. The same whether or not it's allowed now.
+   */
+  movable(): readonly Movable[];
+
+  /** Listens to `movable()` after every `seek`. Returns a function that stops listening. */
+  onFrame(listener: (movable: readonly Movable[]) => void): () => void;
+
+  /** What's held, if anything. */
+  held(): ObjectId | null;
+
+  /**
+   * Picks an object up, putting down what's held already. False, and nothing changes, if it can't
+   * be moved now. Throws `unknown_object` for something that isn't in the scene.
+   */
+  pickUp(object: ObjectId): boolean;
+
+  /**
+   * Moves what's held one step. True if it went the whole way; false if it was stopped, perhaps
+   * part of the way there, or if nothing is held. The first move since it was picked up fires `drag`.
+   */
+  step(step: ViewerStep, big?: boolean): boolean;
+
+  /**
+   * "Move it to…": puts what's held touching another object, standing as high as it does, on the
+   * side it's nearest to, and clear of everything else if it can be. False, and nothing moves, if
+   * there isn't room. Throws `unknown_object`.
+   */
+  putTouching(other: ObjectId): boolean;
+
+  /**
+   * Puts what's held back where it was before the viewer first moved it, or first moved it since a
+   * block last did, relative to whatever carries it. Letting go then isn't a drop. False if the
+   * viewer hasn't moved it since.
+   */
+  putBack(): boolean;
+
+  /** Done: lets go. If it had been moved, and is on something, this fires `dropped`. */
+  putDown(): void;
+
+  /** Where an object is, in facts for a sentence. Throws `unknown_object`. */
+  where(object: ObjectId): Whereabouts;
+}
+
 export interface Stage {
+  /** Moving things while a film plays (spec 23). */
+  readonly viewer: ViewerMoves;
+
   /**
    * Replaces the scene with `setup` and forgets every command. Resolves when every model has
    * loaded **and the scene is ready to draw** (shaders compiled), so the first frame is the same

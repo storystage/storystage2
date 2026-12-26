@@ -1,5 +1,6 @@
 import {
   CAMERA,
+  IDENTITY,
   StageError,
   backstageId,
   jointName,
@@ -9,9 +10,12 @@ import {
 import { describe, expect, it } from 'vitest';
 import { SETUP, cmd, describeStageContract } from './conformance.ts';
 import { describeEditableStageContract } from './editing-conformance.ts';
+import { describeViewerMovesContract } from './viewer-moves-conformance.ts';
 import { FakeStage } from './fake-stage.ts';
+import { Timeline, standInShape } from '../timeline.ts';
 
 describeStageContract('FakeStage', () => new FakeStage());
+describeViewerMovesContract('FakeStage', () => new FakeStage());
 describeEditableStageContract('FakeStage', () => new FakeStage());
 
 const cat = objectId('cat');
@@ -244,5 +248,57 @@ describe('FakeStage', () => {
         cmd(0, 1, { object: cat, kind: 'translate', by: { x: NaN, y: 0, z: 0 }, space: 'scene' }),
       ]),
     ).toThrow(StageError);
+  });
+});
+
+describe("the viewer's own moves (spec 23)", () => {
+  const moving = async () => {
+    const timeline = new Timeline();
+    timeline.load(SETUP, () => standInShape([]));
+    const place = (x: number, t: number) => {
+      timeline.seek(micros(t));
+      timeline.place(cat, { position: { x, y: 0, z: 0 }, rotation: IDENTITY.rotation });
+      return timeline.transform(cat).position.x;
+    };
+    return { timeline, place };
+  };
+
+  it('keep one entry however long a drag is, and one more for a block that starts in it', async () => {
+    const { timeline, place } = await moving();
+    for (let i = 0; i < 600; i++) expect(place(i / 100, 1 + i / 60)).toBeCloseTo(i / 100, 6);
+    expect(timeline.placingsKept()).toBe(1);
+    // A block that starts part-way may have used where it was.
+    timeline.schedule([cmd(12, 1, { object: dog, kind: 'moveTo', target: cat })]);
+    for (let i = 0; i < 60; i++) place(6 - i / 100, 12.5 + i / 60);
+    expect(timeline.placingsKept()).toBe(2);
+    expect(timeline.transform(dog).position.x).toBeCloseTo(5.99, 5);
+    timeline.reset();
+    expect(timeline.placingsKept()).toBe(0);
+  });
+
+  it('come out where they are put while a block is moving and turning the object', async () => {
+    const { timeline } = await moving();
+    timeline.schedule([
+      cmd(0, 4, { object: cat, kind: 'translate', by: { x: 4, y: 0, z: 0 }, space: 'scene' }),
+      cmd(0, 4, {
+        object: cat,
+        kind: 'rotate',
+        axis: { x: 0, y: 1, z: 0 },
+        turns: 1,
+        space: 'scene',
+      }),
+    ]);
+    const pose = { position: { x: -3, y: 1, z: 2 }, rotation: { x: 0, y: 1, z: 0, w: 0 } };
+    for (const t of [1, 1.5, 2]) {
+      timeline.seek(micros(t));
+      timeline.place(cat, pose);
+      const now = timeline.transform(cat);
+      expect(now.position.x).toBeCloseTo(-3, 6);
+      expect(now.position.z).toBeCloseTo(2, 6);
+      expect(Math.abs(now.rotation.y)).toBeCloseTo(1, 6);
+    }
+    // Half of its move and turn are left when it's let go.
+    timeline.seek(micros(4));
+    expect(timeline.transform(cat).position.x).toBeCloseTo(-1, 6);
   });
 });

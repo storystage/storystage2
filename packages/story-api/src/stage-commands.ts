@@ -459,7 +459,9 @@ export type Watch =
       readonly b: readonly ObjectId[];
       readonly distance: number;
     }
-  | { readonly kind: 'view'; readonly objects: readonly ObjectId[] };
+  | { readonly kind: 'view'; readonly objects: readonly ObjectId[] }
+  /** What the viewer may move while the scene plays (spec 23): two of these add up. */
+  | { readonly kind: 'viewerMove'; readonly objects: readonly ObjectId[] };
 
 /** What the stage and the learner do that a program's events listen for (WP6.2). */
 export type StageEvent =
@@ -495,6 +497,22 @@ export type StageEvent =
   | {
       readonly kind: 'viewEnter' | 'viewExit';
       readonly object: ObjectId;
+      readonly at: Micros;
+    }
+  /**
+   * For a `viewerMove` watch: the viewer has moved something for the first time since picking it
+   * up, by dragging it or by a step. A press alone isn't one.
+   */
+  | { readonly kind: 'drag'; readonly object: ObjectId; readonly at: Micros }
+  /**
+   * The viewer let go of something they had moved, on something else (spec 23, section 9): `onto`
+   * is what it touches, the most overlapped first, then what its middle is in front of in the
+   * picture, nearest first. It's never empty: let go on nothing, it isn't sent.
+   */
+  | {
+      readonly kind: 'dropped';
+      readonly object: ObjectId;
+      readonly onto: readonly ObjectId[];
       readonly at: Micros;
     };
 
