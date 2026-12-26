@@ -41,6 +41,8 @@ export interface Seen {
   readonly still?: boolean;
   /** Not a person or an animal: a prop, a building, a boat, words or a light. */
   readonly thing?: boolean;
+  /** A placed light: it lights the scene, but it isn't in the picture itself. */
+  readonly light?: boolean;
 }
 
 /** A speak line spoken in the scene's run: a `say` whose bubble is `caption` (spec 06 section 4.7). */
@@ -376,9 +378,9 @@ export function compareFrame(run: FrameRun): CheckItem[] {
       }
     }
 
-  // Characters on screen that the sketch hasn't got.
+  // Characters on screen that the sketch hasn't got. A light can't be seen (S3, 26 Dec).
   for (const c of unsketched)
-    if (onScreen(c))
+    if (onScreen(c) && !c.light)
       add({
         id: `extra:${c.object}`,
         kind: 'onScreen',

@@ -413,6 +413,7 @@ function judge(run: CheckRun, scene: SceneId, done: SceneRun): Map<FrameId, Chec
             seenDuring,
             still,
             thing: !ALIVE.includes(o.class),
+            light: o.class === 'Light',
           },
         ];
       });
