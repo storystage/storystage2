@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 25 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 66 of 119 items finished and 19 more started:
+**As of 26 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 66 of 122 items finished and 20 more started:
 
 - **Release candidate:** week 10 (28 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -263,6 +263,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP12b | Design system and components (12.2–12.5) | Interface | WP0, WP12a | 3 | wk 2 (2 Nov 2026) | 3 | 2.1 (25 Oct–8 Nov) |
 | WP9a | .a3p reader (9.1) | Productions | WP0, WP0s | 1 | wk 3 (9 Nov 2026) | 10.5 | 0.1 (8 Nov) |
 | WP15b | Signing and stores (15.4, 15.5) | Apps | WP15a | 3 | wk 3.5 (12 Nov 2026) | 10 | started 15 Nov; ends about 28 Dec |
+| WP15u | Updates people choose, in the Windows app (15.10) | Apps | WP15a | 0.6 | wk 3.5 (12 Nov 2026) | 20.4 | started 26 Dec; ends about 29 Dec |
 | WP15w | Browser version at app.storystage.org, open to everyone from 17 Dec (15.6; 0084 point 4) | Apps | WP15a | 1 | wk 3.5 (12 Nov 2026) | 12 | 4.7 (15 Nov–17 Dec) |
 | WP4d | Publish Story API open specification (4.8) | Language | WP4a | 1 | wk 3.5 (12 Nov 2026) | 20 | 0.1 (8 Nov) |
 | WP15k | Key store, transport and policy enforcement point (15.2) | Apps | WP15a, WP1, WP0s | 3 | wk 4.5 (20 Nov 2026) | 1.5 | 1.1 (1–8 Nov) |
@@ -332,6 +333,8 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP27h | DPIA, privacy wording and store answers for saved progress (27.2, 17.3) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 0.2 | wk 18.5 (26 Feb 2027) | 14.8 | forecast: 28 Dec to 29 Dec |
 | WP10f | Stories to play, easier to find: New film and the starters (10.13) | Interface | WP10e | 0.2 | wk 18.5 (26 Feb 2027) | 5.8 | 0.1 (25 Dec) |
 | WP7g | Dragging while a film plays, by mouse, touch and keyboard (7.19) | Interface | WP10e, RC | 1.5 | wk 18.5 (26 Feb 2027) | 4.5 | forecast: 28 Dec to 7 Jan |
+| WP7h | An old problem in a film doesn't lock it, and the report names endless loops (7.20, 9.6) | Interface | WP10e, RC | 0.6 | wk 18.5 (26 Feb 2027) | 5.4 | forecast: 28 Dec to 1 Jan |
+| WP7k | Blocks can use a marker (7.21) | Interface | WP10e, RC | 0.8 | wk 18.5 (26 Feb 2027) | 5.2 | forecast: 28 Dec to 3 Jan |
 | WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 13 | forecast: 28 Dec to 18 Jan |
 | WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 14.5 | forecast: 28 Dec to 18 Jan |
 | WP11g | 4K films up to 15 minutes, in the Windows app (11.11) | Screening room | WP11f, RC | 0.4 | wk 18.5 (26 Feb 2027) | 5.6 | forecast: 28 Dec to 31 Dec |
@@ -423,6 +426,8 @@ gantt
     WP10e Linear film or interactive - a choice next to the Arc :WP10e, 2027-02-15, 10d
     WP10f Stories to play, easier to find - New film and the starters :WP10f, 2027-02-26, 1d
     WP7g Dragging while a film plays, by mouse, touch and keyboard :WP7g, 2027-02-26, 10d
+    WP7h An old problem in a film doesn't lock it, and the report names endless loops :WP7h, 2027-02-26, 4d
+    WP7k Blocks can use a marker :WP7k, 2027-02-26, 6d
     section Spikes
     WP1.1 Choose reference devices :WP1_1, 2026-10-19, 7d
     WP1g Classroom ground truth - TR1 lessons, school IT managers :WP1g, 2026-10-19, 14d
@@ -430,6 +435,7 @@ gantt
     section Apps
     WP15a Tauri targets, policy, release channels :WP15a, 2026-10-29, 14d
     WP15b Signing and stores :WP15b, 2026-11-12, 21d
+    WP15u Updates people choose, in the Windows app :WP15u, 2026-11-12, 4d
     WP15w Browser version at app.storystage.org, open to everyone from 17 Dec :WP15w, 2026-11-12, 7d
     WP15k Key store, transport and policy enforcement point :WP15k, 2026-11-20, 21d
     WP24a Teacher journey, Prompter access model, relay spike :WP24a, 2026-11-30, 14d
@@ -757,7 +763,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** the second tab: set the scene and code it.
 **Depends on:** WP2, WP5, WP6; WP12.1 for the visual design.
 <!-- schedule:wp7 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP7c after WP2, WP4a, WP12b; WP7t after WP7, WP7c; WP7 after WP5a, WP6, WP12b, WP4b; WP7p after WP7, WP7c, WP6; WP7v after WP7, WP7c; WP7d after WP5d, WP7; WP7s after WP11s, WP7, WP7c; WP7m after WP7, WP7c; WP7g after WP10e, RC.
+**Schedule items** (`tools/plan/schedule.yaml`): WP7c after WP2, WP4a, WP12b; WP7t after WP7, WP7c; WP7 after WP5a, WP6, WP12b, WP4b; WP7p after WP7, WP7c, WP6; WP7v after WP7, WP7c; WP7d after WP5d, WP7; WP7s after WP11s, WP7, WP7c; WP7m after WP7, WP7c; WP7g after WP10e, RC; WP7h after WP10e, RC; WP7k after WP10e, RC.
 <!-- /schedule:wp7 -->
 - [x] 7.1 Scene view: the **Backstage** panel with Cast, Props, Set and Backdrops tabs (searchable across all four by class, theme and name; drag onto the stage), add, move, rotate and resize handles, x/y/z entry, joint posing, camera and markers. (C)
 - [x] 7.2 Code editor, **option B**: Blockly with typed StoryStage blocks generated from the Story API metadata. One method per tab, procedures and functions, events, the read-only text view beside it, and block highlighting during Rehearse. **New adds a procedure, a function or a listener to the scene (16 Nov); parameters, and adding to a class of the learner's own, are still to come.** (C)
@@ -789,6 +795,8 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     (C)
 
 - [ ] 7.19 **Dragging while a film plays** (the owner, 25 Dec 2026; [0051](decisions/0051-joints-and-optional-events.md), changed), **in the first update after this release:** in an interactive film the viewer can move the objects its maker chooses, by mouse, by touch and **by keyboard**, as Alice's `addDefaultModelManipulation` lets them. The design comes first, agreed by S3, S5, S6, S2 and S7: a sign of what can be moved, not by colour alone; no clash with clicks, Look around, the scene view's handles or Rehearse's controls; what the Alice import does; and what stays safe and easy to undo. It's [spec 23](spec/23-dragging-in-play.md), with "when {this} is dropped on {that}" (the owner, 26 Dec 2026). S3 leads (the stage), with S6 (the Story API and Tiles), S5 (Blocks and the screen), S2 (playing), S4 (the format), S7 (the Prompter) and D (the words, a class activity). (C)
+- [ ] 7.20 **An old problem in a film doesn't stop it being changed** (S1, 25 Dec 2026, on S6's finds from 20 Alice worlds; issues [1394](https://github.com/storystage/storystage2/issues/1394) and [1385](https://github.com/storystage/storystage2/issues/1385)), **in the first update after this release.** An edit is refused only for a problem it adds, so a film with a block that doesn't fit can be mended a block at a time (S2, `validateEdited`). When a change is still refused, the screen says so (S5, words by D), and the message where Blocks can't show a part stops saying that no code can be changed. One fault while drawing no longer blanks a whole stage: a boundary goes round each of the three (S5). And the start of the code stays clear of Blocks' palette after a tablet is turned upright and back (S5, tried on a real tablet). (C)
+- [ ] 7.21 **Blocks can use a marker** (S1, 25 Dec 2026, on S6's finds; issue [1393](https://github.com/storystage/storystage2/issues/1393)), **in the first update after this release.** Markers have been in the scene view since 5.4, but no block can move to one or face it, though spec 02 says so. Each marker becomes a field of the scene, of type `Marker`: S4's format check comes first, then S5 (the studio), S6 (the blocks' menus and the Alice import) and S7 (the Prompter) side by side, with the guide by D. (C)
 
 **Done when:** milestone M2's gate passes, with a manual test script for M2 in `docs/test/`.
 
@@ -835,6 +843,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [x] 9.3 Imported worlds are marked "imported", so the teacher's switch can relax the storyboard rule for them (WP10.8). (C)
 - [x] 9.4 **Open Alice Player exports (`.a3w`)** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md)): read the Tweedle code and `manifest.json`, map them as 9.2 does, and bring in the world's own glTF models and sounds through the import's checks, with their licences and credits. S6 led, with S4 for the models and S5 for the picker and report. The release candidate doesn't wait for it. (C) Done 24 Dec: the models (#1264), the import (#1270) and the screens (#1272). A real world hasn't been timed on the Chromebook yet.
 - [x] 9.5 **Sims 2 objects become Backstage's closest models** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md), point 3): from the owner's approved table, in `.a3w` and `.a3p` worlds alike, at the size they had in Alice, with a labelled stand-in where nothing is close. People go by age, sex and nearest skin tone. Electronic Arts' files are never unpacked, and the report names every swap. This replaces the refusal. S6 leads, with S5 for the report; new matches join the table as 3.13 delivers them. (C) Done 24 Dec: the swap (#1273), the report's list of swaps (#1281) and children in costume (#1283).
+- [ ] 9.6 **The import report names a loop that never ends** (S1, 25 Dec 2026, on one of S6's 20 worlds): a loop with nothing in it that takes time stops the film with a message in Rehearse, and the report should say so when the world is opened. S6, in the first update after this release. (C)
 
 **Done when:** Alice's 34 starter projects import with no errors, or with every gap reported. For 9.4: the same projects, exported from Alice as `.a3w`, import the same way with their models. For 9.5: the ten starters with Sims 2 models open too, with every swap in the report and nothing of Electronic Arts' in the film. (The owner dropped the TR1 evaluation worlds on 9 Nov 2026: no Alice copies of them exist, they are four small worlds the starters already cover, and the evaluation set is now StoryStage 2 productions in `docs/eval/productions/`.)
 
@@ -994,7 +1003,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** StoryStage 2 installed on every target, with the key safe and the school lock working.
 **Depends on:** WP0.3 for the targets and policy (15.1, 15.3, 15.7); WP1.6 and WP1.7 (go) for the key store and transport (15.2). Signing and store accounts (15.4, 15.5) start early, because purchases and reviews take time; submissions wait for the release candidate.
 <!-- schedule:wp15 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP15a after WP0; WP15k after WP15a, WP1, WP0s; WP15w after WP15a; WP15b after WP15a; WP15c after WP15a, WP3c.
+**Schedule items** (`tools/plan/schedule.yaml`): WP15a after WP0; WP15k after WP15a, WP1, WP0s; WP15w after WP15a; WP15b after WP15a; WP15u after WP15a; WP15c after WP15a, WP3c.
 <!-- /schedule:wp15 -->
 - [ ] 15.1 Tauri 2 targets: Windows, macOS, iOS and Android, from `apps/desktop`. (C)
 - [ ] 15.2 **Key store, Claude transport and the policy enforcement point, in Rust:**
@@ -1020,6 +1029,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [ ] 15.7 **Updates and rollback:** a pilot channel and a stable channel, chosen by policy (`update.channel`), with version pinning (`update.pin`) so a school can hold a version through a term; staged rollout; desktop auto-update only within the chosen channel; version shown in About. A rollback drill: push a broken build to the pilot channel and roll it back. Built: channels, pins, staged rollout, rollback and the `Release` and `Channel` workflows (#88, #98 to #103); the drill waits for the owner's updater key (0047). (C)
 - [x] 15.8 **The Android app as a Play app bundle, with the Backstage in an install-time asset pack** (decision 0062, update of 23 Nov 2026): Play allows 500 MB for an app bundle's base module and 100 MB for a plain APK, and the Backstage alone is 346 MB compressed. An install-time pack is installed with the app, so it still works offline from the first launch. The app finds the Backstage in the pack. CI builds the bundle, and checks each part against Play's limits. S8. (C) **Done 28 Nov (#693, #723): the Backstage is read in place from the pack on an emulator, and the release bundle is 117.4 MB to download for the base module, 231.0 MB for the pack, 348.4 MB together.**
 - [ ] 15.9 **The Microsoft Store** (decision 0085), in January 2027, after the launch and before the pilot: a Microsoft-signed MSIX build with Store updates and its own updater off (S8, with Microsoft's `winapp` packaging step); the free company account from storedeveloper.microsoft.com (U); the listing, under Education and UK only, with the IARC rating, the privacy policy URL and the generative-AI declaration (D, in `docs/store-listings.md`). Check first that schools can find a UK-only listing in Intune, and that an MSIX build reads the school lock's policy. (C; U opens the account)
+- [ ] 15.10 **Updates people choose, in the Windows app** (the owner, 26 Dec 2026, through S8), **before the public Windows installer.** The app updates itself silently today (spec 05, 4.1). The owner's decision: people can check for updates and approve them in the app, so nobody gets one without being asked. The screens, the words, whether there's an automatic choice, and what a school's held version or a withdrawn build shows are the owner's to choose, from S8's proposal. The school lock still comes first, and no lesson is interrupted. S8 leads (the app's commands, spec 05 and the host contract, whose design S1 reads first), with S5 (Settings and the notice) and D (the words, the website and the privacy page). A signed copy updates itself for real before it ships. (C)
 
 **Done when:** signed builds install on each target, the key survives restart, with the policy lock set the Prompter can't be switched on, a request with an unlisted model or system prompt is refused, 30 simulated clients hitting rate limits back off without a retry storm, and the rollback drill passes.
 
