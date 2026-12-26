@@ -169,8 +169,8 @@ function foxAndRabbitFilm(version: Version): StarterSpec {
         objects: [
           prop('tree', TREE, 2, 10, 0.6, FRONT),
           // At the right edge, behind the way they run, so they stop short of it.
-          prop('bridge', BRIDGE, -3.5, 3.5, 1, FRONT),
-          rabbit(1.6, LEFT, 2.1),
+          prop('bridge', BRIDGE, -3.6, 3.5, 0.8, FRONT),
+          rabbit(0.75, LEFT, 2.1),
           fox(2.7, RIGHT, 4.9),
         ],
         start: [

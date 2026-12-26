@@ -70,7 +70,7 @@ This is Lesson 3's modelling scene.
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
 | 3.1 | Pip has built a house of straw. | wide | 3 | Pip in front of the straw house, facing the camera; a bush at the left edge; the wolf at the right edge |
-| 3.2 | The wolf knocks. | medium | 12 | Pip facing right, towards the wolf; the wolf facing left |
+| 3.2 | The wolf knocks. | medium | 12 | Pip facing right, towards the wolf, drawn at three-quarters; the wolf facing left |
 | 3.3 | He huffs and puffs three times. | wide | 14 | The wolf, the straw house |
 | 3.4 | The straw house falls down! | wide | 3 | The straw house on its side; Pip running to the left |
 
@@ -78,7 +78,7 @@ Script: Wolf: "Little pig, little pig, let me come in!" Pip: "Not by the hair on
 
 Code (finished), as Lesson 3 models it: the wolf **enters from** the right; Wolf speaks line 1; **Pip walks to the straw house, turns to face the wolf, and speaks its line**; Wolf speaks line 3; **count up to 3**: the wolf says "Huff!", **play** the huff, the wolf moves back a little and forward again; the straw house rolls over, away from Pip, and the thud plays (do together); Pip runs to the left. He's still in the picture as the scene ends, as frame 3.4 shows, so he **runs to** the bush at the left edge.
 
-Pip starts a few steps from the house, so that his walk to it can be seen.
+Pip starts a few steps from the house, so that his walk to it can be seen. If his **turn to face** the wolf is missing, the check says "Frame 3.2: Pip faces away; your sketch has it facing sideways" ("Pig", in the class's own film): that's why frame 3.2 is drawn at three-quarters, as the check doesn't count facing away as wrong against a sketch drawn side on.
 
 ### Scene 4: The stick house, night (Three tries)
 

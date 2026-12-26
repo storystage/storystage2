@@ -267,7 +267,9 @@ export const threeLittlePigs: StarterSpec = {
           shot: 'medium',
           seconds: 12,
           sketches: [
-            { object: 'pip', x: 0.43, y: 0.78, facing: 'side', flipped: true, scale: 0.8 },
+            // Three-quarters, not side on: the check then finds him facing his house if his
+            // turn to the wolf is missing (Lesson 3).
+            { object: 'pip', x: 0.43, y: 0.78, facing: 'threeQuarter', flipped: true, scale: 0.8 },
             { object: 'wolf', x: 0.83, y: 0.75, facing: 'side' },
           ],
         },
