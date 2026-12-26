@@ -122,6 +122,8 @@ const FAR = 256;
 const MOST_WAITED = 120;
 /** How long a frame of an export waits for one, in milliseconds. */
 const LONGEST_READYING = 15_000;
+/** How long a disposed stage waits for a load under way before its engine goes, in milliseconds. */
+const LONGEST_CLOSING = 15_000;
 
 /** A pair being watched for proximity, and the distance that counts as near. */
 interface Near {
@@ -256,6 +258,9 @@ export class BabylonStage implements EditableStage {
   private gesture: Gesture | null = null;
   /** How many loads have been asked for: the newest wins (`load`). */
   private loads = 0;
+  /** Loads that haven't settled, and whether the stage has been disposed. */
+  private readonly underWay = new Set<Promise<void>>();
+  private closed = false;
   /** When each character's skin was last brought to its drawn pose, for picking. */
   private skinned = new WeakMap<AbstractMesh, string>();
 
@@ -293,6 +298,10 @@ export class BabylonStage implements EditableStage {
   }
 
   async preload(setup: SceneSetup): Promise<void> {
+    if (!this.closed) await this.building(this.prefetch(setup));
+  }
+
+  private async prefetch(setup: SceneSetup): Promise<void> {
     this.dropPreloaded();
     const scene = this.newScene();
     const library = new ModelLibrary(scene, this.models);
@@ -318,9 +327,14 @@ export class BabylonStage implements EditableStage {
   /**
    * Loads may overlap, as the studio's set-up load and Rehearse's can: the newest call wins,
    * whichever finishes first. A load overtaken by a newer one drops only the scene it was
-   * building and settles without taking over (found by S2: Rehearse stuck at starting).
+   * building and settles without taking over (found by S2: Rehearse stuck at starting). So does
+   * one asked for once the stage is disposed, as a view that has closed can still ask.
    */
   async load(setup: SceneSetup, options: LoadOptions = {}): Promise<void> {
+    if (!this.closed) await this.building(this.loadScene(setup, options));
+  }
+
+  private async loadScene(setup: SceneSetup, options: LoadOptions): Promise<void> {
     const ticket = ++this.loads;
     const overtaken = () => ticket !== this.loads;
     const placedAs = placement(setup);
@@ -731,7 +745,24 @@ export class BabylonStage implements EditableStage {
     }
   }
 
+  /** Keeps count of a load until it settles, for `dispose`. */
+  private async building(work: Promise<void>): Promise<void> {
+    this.underWay.add(work);
+    try {
+      await work;
+    } finally {
+      this.underWay.delete(work);
+    }
+  }
+
+  /**
+   * Lets everything go. A load still under way can't be stopped, and what it goes on to make needs
+   * the engine: Babylon.js unpacks a picture for its shiny materials, and failed, uncaught, on one
+   * that had gone (found by S2, S4 and S6). So the engine goes once the load has settled.
+   */
   dispose(): void {
+    if (this.closed) return;
+    this.closed = true;
     this.stopLive();
     this.listeners.clear();
     this.editListeners.clear();
@@ -741,10 +772,14 @@ export class BabylonStage implements EditableStage {
     // A load still going is overtaken, so it drops what it was building.
     this.loads++;
     this.dropLeaving();
-    this.dropPreloaded();
     this.dropScene(this.scene, this.library);
     this.scene = null;
-    this.engine.dispose();
+    const close = () => {
+      this.dropPreloaded();
+      this.engine.dispose();
+    };
+    if (this.underWay.size === 0) close();
+    else void settledWithin([...this.underWay], LONGEST_CLOSING).then(close);
   }
 
   private loaded(): Scene {
@@ -1856,6 +1891,14 @@ function readyOrGone(scene: Scene): Promise<void> {
       },
     );
   });
+}
+
+/** Waits until all of `work` has settled, or for `ms` milliseconds, whichever comes first. */
+async function settledWithin(work: readonly Promise<unknown>[], ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const long = new Promise<void>((done) => (timer = setTimeout(done, ms)));
+  await Promise.race([Promise.allSettled(work), long]);
+  clearTimeout(timer);
 }
 
 /**

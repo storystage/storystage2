@@ -20,7 +20,8 @@ const withOne = (id: string): SceneSetup => ({
 /** A stage whose models arrive only when the test opens each one's gate, and is never ready. */
 function gatedStage() {
   const gates = new Map<string, () => void>();
-  const stage = new BabylonStage(headlessEngine(), {
+  const engine = headlessEngine();
+  const stage = new BabylonStage(engine, {
     models: {
       find: (id: BackstageId) =>
         new Promise<ModelFile | null>((found) => gates.set(id, () => found(null))),
@@ -34,7 +35,7 @@ function gatedStage() {
     for (let i = 0; i < 200 && !gates.has(key); i++) await new Promise((r) => setTimeout(r, 0));
     gates.get(key)!();
   };
-  return { stage, open, readyNow: () => (ready = true) };
+  return { stage, engine, open, readyNow: () => (ready = true) };
 }
 
 /**
@@ -106,5 +107,44 @@ describe('loads that overlap', () => {
     stage.dispose();
     await open('setup');
     expect(await settled(loading)).toBe(true);
+  });
+
+  it('keeps the engine until a load or a preload under way has settled', async () => {
+    for (const start of ['load', 'preload'] as const) {
+      const { stage, engine, open } = gatedStage();
+      const loading = stage[start](withOne('setup'));
+      stage.dispose();
+      stage.dispose();
+      expect(engine.isDisposed, start).toBe(false);
+      await open('setup');
+      expect(await settled(loading), start).toBe(true);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(engine.isDisposed, start).toBe(true);
+    }
+  });
+
+  it('lets the engine go at once with nothing under way, and loads nothing after', async () => {
+    const { stage, engine } = gatedStage();
+    stage.dispose();
+    expect(engine.isDisposed).toBe(true);
+    await stage.preload(withOne('setup'));
+    await stage.load(withOne('setup'));
+    expect(engine.scenes).toHaveLength(0);
+    expect(stage.objects()).toEqual([]);
+  });
+
+  it('waits only so long for a load that never settles', async () => {
+    const { stage, engine } = gatedStage();
+    vi.useFakeTimers();
+    try {
+      void stage.load(withOne('setup'));
+      stage.dispose();
+      await vi.advanceTimersByTimeAsync(14_000);
+      expect(engine.isDisposed).toBe(false);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(engine.isDisposed).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
