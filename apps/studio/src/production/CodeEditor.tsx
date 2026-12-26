@@ -1,13 +1,19 @@
 import {
   indexProgram,
   type Expression,
+  type FieldDecl,
   type ListenerDecl,
   type MethodDecl,
   type NodeId,
   type TypeRef,
 } from '@storystage/ast';
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
-import { isInteractive, type Production, type SceneId } from '@storystage/production';
+import {
+  isInteractive,
+  isMarkerField,
+  type Production,
+  type SceneId,
+} from '@storystage/production';
 import { STORY_WORDS, isViewerEvent, type BackstageId } from '@storystage/story-api';
 import {
   PALETTE_TABS,
@@ -192,7 +198,7 @@ const isCamera = (f: { readonly type: TypeRef }) =>
  * keeps every set-up object's start in the scene's set-up, not the code (spec 03). A scene
  * variable always has one (7.18), and has no blocks of its own to offer in "Blocks for".
  */
-const isObjectField = (f: { readonly initial: unknown }) => f.initial === null;
+const isObjectField = (f: FieldDecl) => f.initial === null && !isMarkerField(f);
 
 /**
  * An object's figure in "Blocks for" (spec 14 3a.1): its model's Backstage picture, as the
@@ -312,7 +318,7 @@ export function CodeEditor({
       ]
     : [
         { id: SCENE, name: words.t('production.theScene'), picture: null, icon: 'movie' },
-        // The scene's objects and its camera, not its variables.
+        // The scene's objects and its camera, not its variables, nor its markers, which do nothing.
         ...(type?.fields ?? []).filter(isObjectField).map((f) => ({
           id: f.id as string,
           name: f.name,
