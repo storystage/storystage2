@@ -89,7 +89,7 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
 
 - **iPad, Chromebook and Android:** updates come through the App Store and Google Play, as your device management allows.
 - **Windows, installed with the MSI:** the app never updates itself, and never asks for an administrator's password. Push each new version with your device management, as you deployed it.
-- **Windows, installed with the setup .exe:** the app looks for a new version when it opens, usually no more than once a day. With no school lock, it only looks, and the person using it chooses when to download and install. On a computer with a class list, only the teacher's pages offer an update.
+- **Windows, installed with the setup .exe:** the app looks for a new version when it opens, usually no more than once a day. It also looks at the first start after its version changes, and each time it opens if its own version has a fault or a downloaded update is waiting to be installed. With no school lock, it only looks, and the person using it chooses when to download and install. On a computer with a class list, only the teacher's pages offer an update.
 
 **The school lock can change this.** It always wins over what anyone chooses in the app:
 
@@ -102,6 +102,7 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
 
 **Good to know:**
 - **An update is more than 600 MB,** and each computer downloads its own. With a whole class on one connection, spread them out, or push the MSI from your own server.
+- **On a metered connection,** such as a phone's hotspot, automatic downloads wait. Windows decides which connections are metered. An update that someone chooses downloads straight away.
 - **On shared computers, use the MSI.** The setup .exe installs StoryStage for one Windows account, so each account would have its own copy and download its own updates. The MSI installs one copy for everyone.
 - **Nothing installs while Windows is shutting down,** restarting or signing out. An update goes in when StoryStage itself is closed.
 - **Each update is checked before it's installed.** StoryStage refuses one that isn't signed with the project's own update key.
