@@ -11,6 +11,8 @@ name: Update test
 
 on:
   workflow_dispatch:
+  push:
+    branches: [s8/update-test-trial]
 
 permissions:
   contents: read
