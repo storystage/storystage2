@@ -30,7 +30,7 @@
     },
     {
       "name": "Seagull",
-      "model": "alice/Flyer/seagull",
+      "model": "gobkit/seagull",
       "height": 0.4
     },
     {

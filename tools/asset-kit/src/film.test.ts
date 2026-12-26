@@ -10,6 +10,7 @@ import { fetchFiles } from './film/models.ts';
 import { mp4Problems, readMp4 } from './film/mp4.ts';
 import { objectName, planFilm, readScript, type FilmPlan } from './film/plan.ts';
 import { makeFilm } from './film/film.ts';
+import { credits } from './film/review.ts';
 
 const example = (path: string) =>
   readFileSync(fileURLToPath(new URL(`../plugin/examples/${path}`, import.meta.url)), 'utf8');
@@ -32,12 +33,22 @@ const PLAY = {
 };
 
 const ARMS = ['neck', 'head', 'chest', 'spine', 'leftHand', 'rightHand', 'leftFoot', 'rightFoot'];
+const PAWS = ['frontLeft', 'frontRight', 'backLeft', 'backRight'].flatMap((leg) => [
+  `${leg}${leg.startsWith('front') ? 'Shoulder' : 'Hip'}`,
+  `${leg}Knee`,
+]);
 /** Backstage, as far as the examples need it. */
 const find = (model: string): CatalogueItem | string => {
   const kind = /^osa\/|makehuman/.test(model)
     ? 'Biped'
-    : (/^alice\/(Flyer|Quadruped)\//.exec(model)?.[1] ??
-      (/boat/.test(model) ? 'Transport' : /(lamp|fire|spot)light$/.test(model) ? 'Light' : null));
+    : ((
+        [
+          [/gull/, 'Flyer'],
+          [/bear$/, 'Quadruped'],
+          [/boat/, 'Transport'],
+          [/(lamp|fire|spot)light$/, 'Light'],
+        ] as const
+      ).find(([like]) => like.test(model))?.[1] ?? null);
   if (/nothing/.test(model)) return `There's no "${model}" in Backstage.`;
   return {
     id: model,
@@ -50,7 +61,7 @@ const find = (model: string): CatalogueItem | string => {
     themes: [],
     credit: '',
     file: `${model}.glb`,
-    joints: kind === 'Biped' ? ARMS : kind ? ['neck', 'head', 'tail', 'leftWingShoulder'] : null,
+    joints: kind === 'Biped' ? ARMS : kind ? [...PAWS, 'neck', 'head', 'leftWingShoulder'] : null,
     ...(kind === 'Biped' ? { faces: ['happy', 'sad', 'angry', 'surprised'] } : {}),
   } as unknown as CatalogueItem;
 };
@@ -86,8 +97,8 @@ describe('the storyboard', () => {
   test("the viewer's notes are read, and taken out of the script", () => {
     const { script, notes } = readScript(PLAY.words);
     expect(notes.map((n) => [n.scene, n.words])).toEqual([
-      [0, 'clicks the dragon to wake it gently'],
-      [0, 'clicks the chest to sneak a look inside'],
+      [0, 'clicks the bear to wake it gently'],
+      [0, 'clicks the golden stone to look closer'],
     ]);
     expect(JSON.stringify(script)).not.toMatch(/Viewer/);
   });
@@ -174,14 +185,27 @@ describe('the storyboard', () => {
     const { problems } = planned(PLAY, (p) => {
       const cave = open(p).scenes[0]!.viewer!;
       cave[1]!.goes = 'friends';
-      cave[1]!.event = { click: ['Dragon'] };
+      cave[1]!.event = { click: ['Bear'] };
       delete open(p).scenes[1]!.viewer;
     });
     const all = problems.join('\n');
     expect(all).toMatch(/Scene sneeze: no path leads to it/);
-    expect(all).toMatch(/clicking dragon is wake's already/);
+    expect(all).toMatch(/clicking bear is wake's already/);
     expect(all).toMatch(/is an ending with scenes after it/);
   });
+});
+
+test('the page for reviews credits every model once, and lights have no maker', () => {
+  const made = { credit: 'A cat & a hat by Somebody (CC0)' };
+  const html = credits([
+    { name: 'Cat', ...made },
+    { name: 'Hat', ...made },
+    { name: 'Cat', ...made },
+    { name: 'Lamplight', credit: '' },
+  ]);
+  expect(html).toContain('<b>Cat, Hat</b>: A cat &amp; a hat by Somebody (CC0)');
+  expect(html.split('<li>').length - 1).toBe(1);
+  expect(credits([])).toBe('');
 });
 
 describe('the approval', () => {
@@ -253,6 +277,14 @@ describe('the production', () => {
       for (const [name, r] of rich) expect(r.camera, name).not.toEqual([]);
     }
   });
+  test('neither example uses one of Alice\u2019s models, since anyone may see them', () => {
+    for (const e of [LINEAR, PLAY]) expect(JSON.stringify(e.plan())).not.toContain('alice/');
+  });
+  test('a starting place can leave out the spot, and give the height alone', () => {
+    const { production } = makeFilm(planned(PLAY).film!, coded(PLAY));
+    // The bear lies lower than it stands, and gets up in 2.1.
+    expect(JSON.stringify(production)).toContain('-0.37');
+  });
   test('a bird spreads its wings to fly, and folds them as it lands', () => {
     const { production } = makeFilm(planned(LINEAR).film!, coded(LINEAR));
     const all = JSON.stringify(production);
@@ -280,11 +312,11 @@ describe('the production', () => {
       const frames = { ...PLAY.code.scenes.cave!.frames, '1.1': write };
       return coded(PLAY, scene('cave', { frames })).rich.get('1.1')!.gone;
     };
-    const gone = vanish((s) => [at(s).show('Dragon', 0, 1)]);
-    expect(vanishes('Dragon walks off camera during this frame', gone)).toBe(true);
-    expect(vanishes('Dragonfly walks off camera during this frame', gone)).toBe(false);
-    const back = vanish((s) => [at(s).show('Dragon', 0, 1), at(s).show('Dragon', 1, 1)]);
-    expect(vanishes('Dragon walks off camera during this frame', back)).toBe(false);
+    const gone = vanish((s) => [at(s).show('Bear', 0, 1)]);
+    expect(vanishes('Bear walks off camera during this frame', gone)).toBe(true);
+    expect(vanishes('Beard walks off camera during this frame', gone)).toBe(false);
+    const back = vanish((s) => [at(s).show('Bear', 0, 1), at(s).show('Bear', 1, 1)]);
+    expect(vanishes('Bear walks off camera during this frame', back)).toBe(false);
   });
   test('every scene and every answer to the viewer says it was made with AI', () => {
     const { production } = makeFilm(planned(PLAY).film!, coded(PLAY));
@@ -292,7 +324,7 @@ describe('the production', () => {
     expect(JSON.stringify(production).split(AI_NOTE).length - 1).toBe(8);
   });
   test.each([
-    ['a face that cannot move', (s: never) => at(s).face('Dragon', 'happy'), /showExpression|face/],
+    ['a face that cannot move', (s: never) => at(s).face('Bear', 'happy'), /showExpression|face/],
     [
       'an unknown name',
       (s: never) => at(s).effect('Ghost', 'smoke'),

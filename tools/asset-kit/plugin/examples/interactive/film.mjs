@@ -24,6 +24,26 @@ const lights = {
     reach: 8,
   },
 };
+/** Lying down, with its legs folded and its head on the ground. */
+const asleep = (s) => {
+  const front = { forward: -70 };
+  const back = { forward: -80 };
+  const folded = { forward: -20 };
+  return s.pose(
+    'Bear',
+    {
+      frontLeftShoulder: front,
+      frontRightShoulder: front,
+      frontLeftKnee: folded,
+      frontRightKnee: folded,
+      backLeftHip: back,
+      backRightHip: back,
+      neck: { forward: 30 },
+      head: { forward: 10 },
+    },
+    0,
+  );
+};
 export default {
   mix: { music: 0.5, effects: 0.6 },
   scenes: {
@@ -35,11 +55,11 @@ export default {
         1.1: (s) => {
           s.camera({ push: 1.4, crane: -0.4 });
           s.from('Chester', { at: [-3.4, 1.2], turn: 90 });
-          s.now(s.pose('Dragon', { neck: { forward: -30 }, head: { forward: -15 } }, 0));
+          s.now(asleep(s));
           return [
             s.inOrder(
               s.walk('Chester', { way: 'sneaking' }),
-              s.look('Chester', 'Dragon'),
+              s.look('Chester', 'Bear'),
               s.face('Chester', 'surprised'),
             ),
             s.effect('blueCrystals', 'sparkles', { size: 0.8, seconds: 5 }),
@@ -48,7 +68,7 @@ export default {
         },
         1.2: (s) => {
           s.camera({ push: 0.8 });
-          s.now(s.pose('Dragon', { neck: { forward: -30 }, head: { forward: -15 } }, 0));
+          s.now(asleep(s));
           return [
             s.inOrder(
               s.together(
@@ -56,7 +76,7 @@ export default {
                 s.at(1.6, s.look('Chester', 'camera')),
                 s.at(2.4, s.gesture('Chester', 'shrug')),
               ),
-              s.effect('chest', 'sparkles', { size: 0.5, seconds: 1.5 }),
+              s.effect('golden stone', 'sparkles', { size: 0.5, seconds: 1.5 }),
             ),
           ];
         },
@@ -78,19 +98,18 @@ export default {
       frames: {
         2.1: (s) => {
           s.camera({ push: 0.6, orbit: 10 });
-          s.now(s.pose('Dragon', { neck: { forward: -30 }, head: { forward: -15 } }, 0));
+          s.from('Bear', { up: -0.37 });
+          s.now(asleep(s));
           return [
             s.light('lantern', { brightness: 1, seconds: 2 }),
             s.inOrder(
               s.wait(0.4),
-              s.relax('Dragon', 0.8),
-              s.together(
-                s.pose('Dragon', { head: { turn: 15 } }, 0.5),
-                s.repeat(
-                  3,
-                  s.pose('Dragon', { tail: { turn: 20 } }, 0.2),
-                  s.pose('Dragon', { tail: { turn: -20 } }, 0.2),
-                ),
+              s.pose('Bear', { neck: { forward: -25 }, head: { forward: -10 } }, 0.6),
+              s.together(s.relax('Bear', 1.2), s.glide('Bear', { seconds: 1.2 })),
+              s.repeat(
+                2,
+                s.pose('Bear', { neck: { forward: 20 } }, 0.25),
+                s.pose('Bear', { neck: { forward: -20 } }, 0.25),
               ),
             ),
             s.at(1.6, s.face('Chester', 'happy'), s.say(2)),
@@ -101,8 +120,8 @@ export default {
           return [
             s.sound('freesound/Effect/magic-sparkles'),
             s.act('Chester', 'jump'),
-            s.do('Dragon', 'turn', ['left', 1], { duration: 1.6 }),
-            s.effect('Dragon', 'sparkles', { size: 1.4, seconds: 5 }),
+            s.do('Bear', 'turn', ['left', 1], { duration: 1.6 }),
+            s.effect('Bear', 'sparkles', { size: 1.4, seconds: 5 }),
             s.effect('Chester', 'sparkles', { size: 1.2, seconds: 5 }),
             s.at(2, s.gesture('Chester', 'clap')),
           ];
@@ -125,12 +144,13 @@ export default {
       frames: {
         3.1: (s) => {
           s.camera({ push: 0.4 });
+          s.now(asleep(s));
           return [
-            s.effect('chest', 'sparkles', { size: 1, seconds: 5, colour: 'yellow' }),
+            s.effect('golden stone', 'sparkles', { size: 1, seconds: 5, colour: 'yellow' }),
             s.sound('kenney/Effect/coins-1'),
             s.face('Chester', 'surprised'),
             s.inOrder(
-              s.look('Chester', 'chest'),
+              s.look('Chester', 'golden stone'),
               s.wait(0.5),
               s.together(
                 s.say(2),
@@ -143,10 +163,10 @@ export default {
         3.2: (s) => {
           s.camera({ slide: -1.2 });
           s.from('Chester', { at: [1.1, 1.0], turn: -80 });
-          s.from('Dragon', { at: [1.8, 2.4], turn: -70 });
+          s.from('Bear', { at: [1.8, 2.4], turn: -70 });
           return [
             s.walk('Chester', { run: true }),
-            s.at(0.4, s.walk('Dragon', { run: true })),
+            s.at(0.4, s.walk('Bear', { run: true })),
             s.effect('Chester', 'smoke', { size: 0.5, seconds: 2 }),
           ];
         },

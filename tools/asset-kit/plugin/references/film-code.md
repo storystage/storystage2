@@ -20,7 +20,7 @@ export default {
 
 **What you return starts together.** Use `s.inOrder(…)` for one after another, `s.at(1.5, …)` for so many seconds in, `s.together(…)`, and `s.repeat(3, …)`. The shot lasts until all of it is done, and never less than its planned seconds.
 
-**Each shot opens on a cut:** everybody is put where they should be, and the camera cuts. The drawing is how it **ends**. For anyone who moves in the shot, `s.from('Juno', { at: [-2, 1], turn: 90 })` says where they start. `s.now(…)` does something on the cut itself, unseen, such as a pose already held. `s.carryOn(seconds)` in place of a cut glides the camera on from the frame before.
+**Each shot opens on a cut:** everybody is put where they should be, and the camera cuts. The drawing is how it **ends**. For anyone who moves in the shot, `s.from('Juno', { at: [-2, 1], turn: 90 })` says where they start (leave out `at` if only the height or the turn is different). `s.now(…)` does something on the cut itself, unseen, such as a pose already held. `s.carryOn(seconds)` in place of a cut glides the camera on from the frame before.
 
 ## People, animals and things
 
@@ -44,6 +44,8 @@ export default {
 | `s.show('Ghost', 0.4, 1)` | See-through (0) to solid (1) |
 
 `s.pose` bends from how they are. For arms use `s.arms`. Some animals' joints turn the other way: **look at the picture, and change the sign if a head went up in place of down.**
+
+**Some animals already move by themselves,** breathing, blinking or looking about, and that can win over a pose: Backstage's toy dragon opens its eyes again however you shut them. If a pose doesn't show in the picture, choose another animal. **To lay an animal down,** pick one with legs that bend, fold them, and lower it with `up`, as the bear in `examples/interactive` does.
 
 **If somebody opens the blocks:** on 95 of Backstage's people (`find` shows their ids starting `osa/`), StoryStage's own "turn forward" bends a joint backward, and "roll left" goes right. The tool writes the opposite word for them, so the picture is right and the words look wrong. Say so if they ask, or if they mean to change those blocks.
 

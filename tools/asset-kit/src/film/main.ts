@@ -341,6 +341,10 @@ async function page(
     file: o.file,
     cast,
     scenes,
+    models: [
+      ...film.scenes.flatMap((s) => [...s.things.values()].map((t) => t.item)),
+      ...plan.cast.flatMap((c) => (c.others ?? []).map(find)),
+    ].filter((item) => typeof item !== 'string'),
     drawings: drawings.shared(),
     notes: [
       ...o.notes,

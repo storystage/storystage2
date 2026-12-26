@@ -326,12 +326,14 @@ export class Shot {
   // ---- People, animals and things ---------------------------------------------------------------
 
   /** Where somebody is as the shot opens, when it isn't where the drawing has them at the end. */
-  from(who: string, place: PlacePlan): void {
+  from(who: string, place: Omit<PlacePlan, 'at'> & Partial<Pick<PlacePlan, 'at'>>): void {
     const name = this.m.thing(who).name;
     const drawn = this.frame?.places.get(name);
     if (typeof place.turn === 'string')
       throw new Error(`${this.here()}: s.from needs its turn in degrees.`);
-    this.starts.set(name, read(place, drawn));
+    const at = place.at ?? (drawn && ([drawn.across, drawn.back] as const));
+    if (!at) throw new Error(`${this.here()}: ${who} isn't in the drawing, so s.from needs "at".`);
+    this.starts.set(name, read({ ...place, at }, drawn));
   }
   /** Walks, with real steps, to where the drawing has them, or to `to`. Then faces that way. */
   walk(

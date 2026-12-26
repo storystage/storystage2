@@ -64,6 +64,8 @@ export interface ReviewPage {
   readonly file: string;
   readonly cast: readonly ReviewCast[];
   readonly scenes: readonly ReviewScene[];
+  /** Every model that's drawn or pictured on the page, with its maker's credit. */
+  readonly models: readonly { readonly name: string; readonly credit: string }[];
   /** The drawings, once each (`Drawings.shared`). */
   readonly drawings: string;
   /** What the person should know first, such as why there are no pictures. */
@@ -211,6 +213,22 @@ button{font:inherit;font-weight:700;padding:.6rem 1.1rem;border-radius:8px;borde
 :focus-visible{outline:3px solid #0b5cad;outline-offset:2px}
 @media print{body{background:#fff;font-size:11px}section{border:0;padding:0}.frames{grid-template-columns:1fr 1fr 1fr}.frame,.card{break-inside:avoid}button,.send>p{display:none}}`;
 
+/** Each model's credit once, under the names that share it. */
+export function credits(models: ReviewPage['models']): string {
+  const by = new Map<string, Set<string>>();
+  for (const { name, credit } of models)
+    if (credit) by.set(credit, (by.get(credit) ?? new Set()).add(name));
+  if (!by.size) return '';
+  return `<section aria-labelledby="h-credits"><h2 id="h-credits">Who made the models</h2><ul>${[
+    ...by,
+  ]
+    .map(
+      ([credit, names]) =>
+        `<li><small><b>${esc([...names].join(', '))}</b>: ${esc(credit)}</small></li>`,
+    )
+    .join('')}</ul></section>`;
+}
+
 export function reviewHtml(p: ReviewPage): string {
   const film = p.stage === 'film';
   const count = p.scenes.reduce((n, s) => n + s.frames.length, 0);
@@ -240,5 +258,6 @@ ${p.scenes.map(scene).join('\n')}
 <p id="said" role="status"></p>
 <label for="out">Your review, as Claude will read it</label><textarea id="out" rows="10" readonly></textarea>
 <p><small>The StoryStage file that goes with this page is “${esc(p.file)}”.</small></p></section>
+${credits(p.models)}
 </main><script>${SCRIPT}</script></body></html>`;
 }
