@@ -506,8 +506,8 @@ export type StageEvent =
   | { readonly kind: 'drag'; readonly object: ObjectId; readonly at: Micros }
   /**
    * The viewer let go of something they had moved, on something else (spec 23, section 9): `onto`
-   * is what it touches, the most overlapped first, then what its middle is in front of in the
-   * picture, nearest first, but never what rides on it. It's never empty: let go on nothing, it isn't sent.
+   * is what it touches, the most overlapped first, then what its middle is lined up with in the
+   * picture, in front or behind, nearest first, but never what rides on it. It's never empty: let go on nothing, it isn't sent.
    */
   | {
       readonly kind: 'dropped';

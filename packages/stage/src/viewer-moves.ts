@@ -423,7 +423,11 @@ export class ViewerMover implements ViewerMoves {
     return by.y < 0 ? 'below' : 'above';
   }
 
-  /** What an object is on, as it's let go: what it touches, then what its middle is in front of. */
+  /**
+   * What an object is on, as it's let go: what it touches, then what its middle is lined up with as
+   * the camera sees it, nearest first. That's in front of it as well as behind, as something small
+   * slid along the ground onto something bigger goes behind it.
+   */
   private under(object: ObjectId): ObjectId[] {
     const own = this.hull(object);
     const middle = this.points(object)[8]!;
@@ -432,26 +436,24 @@ export class ViewerMover implements ViewerMoves {
     const near = length(line);
     const direction = unit(line);
     const touching: { id: ObjectId; order: number }[] = [];
-    const behind: { id: ObjectId; order: number }[] = [];
+    const lined: { id: ObjectId; order: number }[] = [];
     for (const id of this.others(object)) {
       const hull = this.hull(id);
       if (within(own, hull)) {
         touching.push({ id, order: -overlap(own, hull) });
         continue;
       }
-      const hit =
-        direction && this.inPicture(middle)
-          ? rayHitsBox(
-              { origin: position, direction },
-              this.timeline.box(id)!,
-              this.timeline.transform(id),
-            )
-          : null;
-      if (hit !== null && hit >= near) behind.push({ id, order: hit });
+      if (!direction || !this.inPicture(middle)) continue;
+      const box = this.timeline.box(id)!;
+      const placed = this.timeline.transform(id);
+      const beyond = rayHitsBox({ origin: middle, direction }, box, placed);
+      const back = rayHitsBox({ origin: middle, direction: scale(direction, -1) }, box, placed);
+      const gap = Math.min(beyond ?? Infinity, back !== null && back <= near ? back : Infinity);
+      if (gap < Infinity) lined.push({ id, order: gap });
     }
     const sorted = (list: typeof touching) =>
       list.sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1)).map(({ id }) => id);
-    return [...sorted(touching), ...sorted(behind)];
+    return [...sorted(touching), ...sorted(lined)];
   }
 
   private home(object: ObjectId): { readonly pose: Pose; last: Micros } | undefined {

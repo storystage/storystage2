@@ -212,7 +212,7 @@ export function describeViewerMovesContract(name: string, make: () => Stage | Pr
       expect(events.map((e) => e.kind)).toEqual(['drag', 'dropped', 'drag']);
     });
 
-    it('drops on what is behind its middle in the picture, nearest first, after what it touches', async () => {
+    it('drops on what its middle is lined up with in the picture, nearest first, after what it touches', async () => {
       // The dog is 4 m behind the crate as the camera sees it, and the cat further still.
       const line = (z: number): Transform => at((z + 6) / 6, 0, z);
       const setup: SceneSetup = {
@@ -234,8 +234,8 @@ export function describeViewerMovesContract(name: string, make: () => Stage | Pr
         return last.kind === 'dropped' ? last.onto : null;
       };
       expect(drop(crate)).toEqual([dog, cat]);
-      // What's in front of it doesn't count.
-      expect(drop(cat)).toBeNull();
+      // In front of it counts as well as behind.
+      expect(drop(cat)).toEqual([dog, crate]);
       stage.schedule([cmd(1, 0, { object: dog, kind: 'opacity', to: 0 })]);
       stage.seek(micros(1.5));
       expect(drop(crate)).toEqual([cat]);
