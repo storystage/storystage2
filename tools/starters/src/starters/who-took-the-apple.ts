@@ -1,6 +1,6 @@
 /**
  * Who Took the Apple? (ages 6 to 9). An apple vanishes from the kitchen table, and Autumn the dog
- * asks three suspects. Blocks: say, turn to face, move toward, change opacity, look (a face),
+ * asks three suspects. Blocks: say, turn to face, walk to, change opacity, look (a face),
  * close-ups, medium shots and a follow shot, and "when … is clicked". Learning: events (each
  * suspect answers its own click); clues and a reveal.
  *
@@ -75,7 +75,7 @@ export const whoTookTheApple: StarterSpec = {
   synopsis:
     'A lovely apple sits on the kitchen table, until it vanishes. Autumn the dog sniffs for clues and asks the cat, Juanita and the rat. The rat says it knows nothing, but there is the apple, right beside it. The cook is cross, then laughs, and they share it.',
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
-  pictureAt: 35.4,
+  pictureAt: 37.6,
   backdrop: { template: 'room', ground: 'room' },
   scenes: [
     {
@@ -146,7 +146,7 @@ export const whoTookTheApple: StarterSpec = {
       ],
       start: [
         call('camera', 'frameShot', ['follow', 'autumn'], {}, 'f2-1'),
-        call('autumn', 'moveToward', ['table', 1.2], { duration: 2 }, 'f2-1'),
+        call('autumn', 'walkTo', ['table'], {}, 'f2-1'),
         call('autumn', 'say', ['Sniff, sniff…'], {}, 'f2-1'),
         call('autumn', 'turnToFace', ['cat'], {}, 'f2-2'),
         call('camera', 'frameShot', ['closeUp', 'cat'], {}, 'f2-2'),
@@ -163,7 +163,7 @@ export const whoTookTheApple: StarterSpec = {
           name: 'f2-1',
           caption: 'Autumn sniffed for clues.',
           shot: 'follow',
-          seconds: 5,
+          seconds: 7,
           sketches: [
             { object: 'table', x: 0.5, y: 0.45 },
             { object: 'autumn', x: 0.5, y: 0.75, scale: 1.4, facing: 'back' },

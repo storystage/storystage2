@@ -1,6 +1,6 @@
 /**
  * Granny's Visitor (ages 7 to 10). Red Riding Hood retold, with an ending the class writes.
- * Blocks: walk to, wait, turn to face, move toward, say, if … else on a scene variable (a choice
+ * Blocks: walk to, wait, turn to face, run to, say, if … else on a scene variable (a choice
  * of two endings), medium and wide shots, fade to black. Learning: traditional tales; selection.
  *
  * The two endings are one "if … else" in the last scene, on its scene variable `sorry`: true, the
@@ -8,7 +8,9 @@
  * other ending, then writes a third. (A "go to" scene would carry on into the next scene in the
  * film, so both endings live in the one scene.)
  *
- * Staging: as the Owl's (tools/starters/README.md). The cast are Backstage's own sizes.
+ * Staging: as the Owl's (tools/starters/README.md). The cast are Backstage's own sizes. The wolf
+ * walks and runs on his own legs, in a straight line clear of everything, and comes in a little
+ * nearer the back than Red, so the shot of the two stays on the camera's side.
  */
 import { backstageId } from '@storystage/story-api';
 import { call, variable, when, type ObjectSpec, type StarterSpec } from '../build.ts';
@@ -24,6 +26,8 @@ const woods: readonly ObjectSpec[] = [
   { name: 'fir2', model: fir, class: 'Prop', at: [4, 0, 8] },
   { name: 'fir3', model: fir, class: 'Prop', at: [-7, 0, 10], scale: 1.1 },
   { name: 'fir4', model: fir, class: 'Prop', at: [1, 0, 13], scale: 0.9 },
+  // Out of the picture, straight ahead of the wolf when he runs off.
+  { name: 'fir5', model: fir, class: 'Prop', at: [-7.5, 0, 3] },
   {
     name: 'oak',
     model: backstageId('polypizza/Prop/tree'),
@@ -62,6 +66,8 @@ const garden: readonly ObjectSpec[] = [
   },
   { name: 'fir', model: fir, class: 'Prop', at: [6, 0, 10] },
   { name: 'fir2', model: fir, class: 'Prop', at: [-7, 0, 12], scale: 1.1 },
+  // Out of the picture, straight ahead of the wolf when Granny chases him off.
+  { name: 'fir3', model: fir, class: 'Prop', at: [-9, 0, 3.5] },
   {
     name: 'stone',
     model: backstageId('polyhaven/Prop/flat-stone'),
@@ -78,7 +84,7 @@ export const grannysVisitor: StarterSpec = {
   synopsis:
     "Red Riding Hood meets a wolf on her way to Granny's cottage. The wolf runs ahead and pretends to be her, but Granny isn't fooled. What happens next is up to you: the wolf says sorry and stays for tea, or Granny chases him away.",
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
-  pictureAt: 46,
+  pictureAt: 48.6,
   backdrop: { template: 'northwestForest', ground: 'forestFloor', fog: 0.15 },
   scenes: [
     {
@@ -88,20 +94,19 @@ export const grannysVisitor: StarterSpec = {
       objects: [
         ...woods,
         { name: 'red', model: RED, class: 'Biped', at: [3, 0, 2], turn: 180 },
-        { name: 'wolf', model: WOLF, class: 'Quadruped', at: [-3, 0, 3.6], turn: 180 },
+        { name: 'wolf', model: WOLF, class: 'Quadruped', at: [-2.9, 0, 2.4], turn: 90 },
       ],
       start: [
         call('camera', 'frameShot', ['wide', 'red, stone'], {}, 'f1-1'),
         call('red', 'walkTo', ['stone'], {}, 'f1-1'),
-        call('wolf', 'turnToFace', ['red'], {}, 'f1-2'),
-        call('wolf', 'moveToward', ['red', 1.5], { duration: 1.5 }, 'f1-2'),
+        call('wolf', 'walkTo', ['stone'], {}, 'f1-2'),
         call('red', 'turnToFace', ['wolf'], {}, 'f1-2'),
         call('camera', 'frameShot', ['twoShot', 'red, wolf'], {}, 'f1-2'),
         call('wolf', 'say', ['Where are you going, little one?'], {}, 'f1-2'),
         call('red', 'say', ['To see my Granny. She lives in the cottage.'], {}, 'f1-2'),
         call('wolf', 'say', ['Then I know a short cut!'], {}, 'f1-3'),
-        call('wolf', 'turnToFace', ['fir3'], {}, 'f1-3'),
-        call('wolf', 'moveToward', ['fir3', 6], { duration: 1.5 }, 'f1-3'),
+        call('wolf', 'turnToFace', ['fir5'], {}, 'f1-3'),
+        call('wolf', 'runTo', ['fir5'], {}, 'f1-3'),
       ],
       frames: [
         {
@@ -125,7 +130,7 @@ export const grannysVisitor: StarterSpec = {
           name: 'f1-3',
           caption: 'The wolf runs ahead.',
           shot: 'medium',
-          seconds: 6,
+          seconds: 7,
           sketches: [{ object: 'red', x: 0.3, y: 0.6, facing: 'side', flipped: true }],
         },
       ],
@@ -147,12 +152,11 @@ export const grannysVisitor: StarterSpec = {
       objects: [
         ...garden,
         { name: 'granny', model: GRANNY, class: 'Biped', at: [0, 0, 4], turn: 180 },
-        { name: 'wolf', model: WOLF, class: 'Quadruped', at: [-5, 0, 2.5], turn: 180 },
+        { name: 'wolf', model: WOLF, class: 'Quadruped', at: [-4.6, 0, 3.3], turn: 90 },
         { name: 'red', model: RED, class: 'Biped', at: [6, 0, 2], turn: 180 },
       ],
       start: [
-        call('wolf', 'turnToFace', ['granny'], {}, 'f2-1'),
-        call('wolf', 'moveToward', ['granny', 3.5], { duration: 2 }, 'f2-1'),
+        call('wolf', 'walkTo', ['granny'], {}, 'f2-1'),
         call('granny', 'turnToFace', ['wolf'], {}, 'f2-1'),
         call('camera', 'frameShot', ['twoShot', 'wolf, granny'], {}, 'f2-1'),
         call('wolf', 'say', ["Hello, Granny! It's me, Red Riding Hood!"], {}, 'f2-1'),
@@ -168,7 +172,7 @@ export const grannysVisitor: StarterSpec = {
           name: 'f2-1',
           caption: 'The wolf pretends to be Red Riding Hood.',
           shot: 'twoShot',
-          seconds: 15,
+          seconds: 16,
           sketches: [
             { object: 'granny', x: 0.3, y: 0.55, facing: 'side', flipped: true },
             { object: 'wolf', x: 0.7, y: 0.7, facing: 'side' },
@@ -178,7 +182,7 @@ export const grannysVisitor: StarterSpec = {
           name: 'f2-2',
           caption: 'The real Red Riding Hood arrives.',
           shot: 'wide',
-          seconds: 10,
+          seconds: 11,
           sketches: [
             { object: 'red', x: 0.25, y: 0.6, facing: 'side', flipped: true },
             { object: 'granny', x: 0.5, y: 0.55, facing: 'side', flipped: true },
@@ -226,8 +230,8 @@ export const grannysVisitor: StarterSpec = {
           ],
           [
             call('granny', 'say', ['Out of my garden, you bad wolf!']),
-            call('wolf', 'turnToFace', ['fir2']),
-            call('wolf', 'moveToward', ['fir2', 8], { duration: 1.5 }),
+            call('wolf', 'turnToFace', ['fir3']),
+            call('wolf', 'runTo', ['fir3']),
             call('red', 'say', ['Hooray for Granny!']),
           ],
         ),
