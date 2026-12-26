@@ -36,6 +36,9 @@
     "allow-picker-collect-finish",
     "allow-picker-hand-back-start",
     "allow-picker-hand-back-read",
-    "allow-picker-end"
+    "allow-picker-end",
+    "allow-close-watch",
+    "allow-close-answer",
+    "allow-close-now"
   ]
 }

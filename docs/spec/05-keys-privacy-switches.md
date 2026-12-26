@@ -625,6 +625,24 @@ backstage/retired.json             ids emptied from the bin
 - **Limits:** `FILE_LIMIT` for each file (`too_big`), `BACKSTAGE_RECORD_LIMIT` (1 MiB) for a record (`too_big`), and `CLASS_BACKSTAGE_LIMIT` (2 GiB) for every item's files together, the bin's included (`full`). Records don't count towards it.
 - Changes run through the pupil folders' queue, one at a time.
 
+### 6.7 Closing the window
+
+Desktop only. The studio saves a moment after each change, so someone can close the window before that, or after a save that failed. In the browser version the page's own question before leaving covers both. A window closed in the app never asks it, so the app holds the close itself.
+
+1. The window is asked to close: by its X, Alt+F4, the taskbar, or another program. The app holds it, and sends the studio a number for this close (`close_watch`'s channel). The studio gives the number back with its answer, and only the answer to the latest close counts. Otherwise a slow save, given up on earlier, could finish and close the window on newer work.
+2. The studio leaves the box being typed in, so that its words count, and saves.
+3. **Saved, or nothing to save:** it answers `close_answer` with `close`, and the window closes.
+4. **Not saved:** it answers `stay`, and asks the person, with the reason: **Go back to my film**, or **Close anyway**, which is `close_now` and doesn't ask the studio again. An exported film that's still being made, or not saved yet, is asked about in the same way. The app brings the window back first, as it can be closed from the taskbar while it's minimised.
+5. **No answer in 5 seconds:** the app asks in a dialog of its own, as the page may have stopped: **Wait, then close** (Enter), **Close anyway**, or **Go back to my film** (Esc). If the save finishes meanwhile, the window closes, as the person asked. So the window can always be closed.
+
+A studio that hasn't started listening has nothing to lose, and the window closes at once. Pressing close again while it waits does nothing more. An update that installs on closing (section 4) comes after all this, and after `close_now` too. **Close and update now** doesn't ask the studio, which has saved before it calls that.
+
+**Windows shutting down or signing out** doesn't come this way: Windows ends the app at once, without asking the window to close. A change made in the last moment before that, and not yet saved, is lost, as it is in the browser version. No update installs then, because Windows could end the installer half-way.
+
+**On a Mac,** Cmd+Q may end the app without asking the window. That must be checked before a Mac version is public.
+
+The rules are `storystage_classes::closing`, with no window in it. `HostInterface.closing` is `null` in the browser version and on iPad and Android.
+
 ## 7. The shipped Backstage
 
 Decision 0062. The studio finds it at `HostInterface.backstageFolder`, a URL ending in `/`, and opens it with `openBackstage(folder)` from `@storystage/backstage`, which reads and checks `backstage.json` once. The stage fetches model files by URL from there.

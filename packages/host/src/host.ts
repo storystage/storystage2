@@ -15,6 +15,7 @@ import {
 import { browserPicker } from './browser-picker.ts';
 import { browserStore } from './browser-store.ts';
 import { storedClassFolders } from './class-folders.ts';
+import { tauriClosing, type AppClosing } from './closing.ts';
 import type { ClassFolders, FilePicker } from './files.ts';
 import {
   tauriOpenLink,
@@ -87,6 +88,12 @@ export interface HostInterface {
    */
   readonly openReportEmail: OpenReportEmail | null;
   /**
+   * Closing the window, in the desktop apps, which wait for the film to be saved first (spec 05
+   * section 6.7). `null` in the browser version, where the page's own `beforeunload` asks, and in
+   * the iPad and Android apps, which have no window to close.
+   */
+  readonly closing: AppClosing | null;
+  /**
    * Updates people choose, in the desktop apps (15.10, spec 05 section 4). `null` wherever the app
    * doesn't update itself: the browser version, the iPad and Android apps, a build with no update
    * key, and an app whose native layer is older than this. Then Settings shows the version only.
@@ -134,6 +141,7 @@ export const browserHost: HostInterface = {
   backstageFolder: browserBackstageFolder(),
   openLink: null,
   openReportEmail: null,
+  closing: null,
   updates: null,
 };
 
@@ -188,6 +196,7 @@ export async function tauriHost(
     backstageFolder,
     openLink: tauriOpenLink(invoke),
     openReportEmail: tauriOpenReportEmail(invoke),
+    closing: Channel ? tauriClosing(invoke, Channel) : null,
     updates,
   };
 }
