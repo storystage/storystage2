@@ -230,7 +230,7 @@ Enter or a click on a pill opens its cascade (section 2.3), upward if there's no
 
 ### 3g. Highlights
 
-Through the contract (7.9): Rehearse outlines the running statement (a still outline when the learner has asked for reduced motion); an error marks the statement in the stop colour with the error's words beside it; the Prompter's highlight carries its AI badge; `link` marks the blocks the current frame links to (WP10.8), in Direction A's Coded colour. Several kinds can show at once.
+Through the contract (7.9): Rehearse outlines the running statement (a still outline when the learner has asked for reduced motion); an error marks the statement in the stop colour with the error's words beside it; the Prompter's highlight carries its AI badge (the saved mark that stays afterwards is designed in 3j); `link` marks the blocks the current frame links to (WP10.8), in Direction A's Coded colour. Several kinds can show at once.
 
 The contract's `highlight(marks, kind)` takes each node with its words, `{node, message?}`, so the two can't drift apart. In Tiles an error's words sit beside its statement in a chip of the program's own colour, so the stop colour reads at 4.5:1 on any tile, and they're part of the row's name. Blocks marks the blocks, and showing the words there is S5's (3i).
 
@@ -292,6 +292,43 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 10. **Highlights** through the contract, as section 3g: Rehearse outlines the running block (a still outline with reduced motion), an error marks it in the stop colour with its words beside it, the Prompter's highlight carries its AI badge, first in the row, as a long block's end can be out of sight. A note shows all its words, on as many lines as it needs, down to under a quarter of its usual width beside the palette in a narrow window, and is typed in the same box. What the Prompter added keeps its mark when its request stops part-way, until the next request.
 11. **Touch:** Blockly's drags work by touch on the iPad and Chromebook. The long frames at the start of a drag (spike finding 6) are measured on the reference devices before a budget is set; a method of 500 statements stays responsive, as section 3h asks of Tiles.
 12. **Only Blockly's public API** (Blockly's guide, "Using Blockly APIs", docs.blockly.com/guides/programming/using_blockly_apis/): the editor uses public members, and protected ones only inside its own subclasses (the renderer extends zelos's renderer, constants and path object). It overrides only by subclassing, never patches Blockly's code, and never calls a member marked `@internal`, private or deprecated in Blockly's type definitions, nor one not exported. Where Blockly offers no public way, the editor goes without or uses one Blockly does offer (its own menu key opens a block's menu, not the internal `showContextMenu`). Its own changes to Blockly's drawing, such as hiding a connection highlight from screen readers, touch only the page, are marked "to report to Blockly", and go when Blockly is fixed. Blockly is upgraded only after checking that every member used is still public.
+
+### 3j. The mark "made with AI"
+
+**Designed on 26 Dec 2026 by S6 for the first update; nothing is built, and no code starts until the public Windows installer is out.** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
+
+1. **Two marks, never both on one block.**
+
+   | | The Prompter has just built it (3g) | Saved mark |
+   |---|---|---|
+   | When | Until the next request, as now | From then on, and whenever the film is opened |
+   | Drawn as | A solid badge in the Prompter's colour, and a dashed outline round the block | A small badge, outlined, in the block's own text colour. No fill, and nothing round the block |
+   | Badge | **AI** | **AI**, or **AI, then changed** |
+
+   The badge stays in the same place when one turns into the other, so nothing moves. A block changed while it's still new shows "AI, then changed" in the solid badge.
+2. **Where.** Where the badge is today: first in the row in Blocks, as a long block's end can be out of sight, and after the words in Tiles. Each statement has its own. A procedure's, class move's or event's is beside its title at the top of its method, not on its tab. A scene variable's is beside its name in the studio's list of them.
+3. **Heard as "Made with AI" or "Made with AI, then changed",** as part of the block's name, and shown as the badge's tooltip. The words seen are in the words heard. In Tiles it comes last in the row's name, after what the block does. In Blocks it's heard where it's drawn, first, since Blockly reads a block's parts in order.
+4. **Never by colour alone.** It's a word in a box. In the block's own text colour it has the contrast that text has, in both themes and on a switched-off block.
+5. **Only to read.** It isn't a button or a tab stop, it takes no room in the menus, and there's no setting to hide it.
+6. **The words are shared:** `aiWords(node)` in `@storystage/story-api/editing` gives the badge and what's heard, or `null`, so Blocks, Tiles and the list of scene variables can't drift apart. D has the last word on them.
+7. **From the program, not the gesture.** An editor draws the mark from the node each time it draws. A learner's change turns "AI" into "AI, then changed" in the change that comes back from the host (section 1), so Blocks redraws the badge of a block it has just changed itself, and its saved form carries the mark as it carries `copiedFrom`.
+8. **Not in the text views,** nor in a film as it plays.
+9. **Who sees it.** Anyone who opens the film's code, so a teacher sees it in a film handed in. Learn and the teacher's guide say so.
+
+**How it looks with a whole film marked.** Tried on 26 Dec in both editors, in Edge at 1500 px, with every block marked. In Blocks the badge adds about 45 px to a block, and "AI, changed" (shorter than the words above) about 115 px. In Tiles a row stays one line. The dotted line round a block the frame links to still stands out. Not tried yet: a narrow window, the light and dark themes of each editor, a screen reader.
+
+**Who builds what,** after the installer, in this order:
+
+| Who | What |
+|---|---|
+| S2 | The field, `setAi`, `aiChanges`, `markAll`, the program's 1.1.0 (`01-ast.md` 4.7) |
+| S4 | `ProductionSession` adding `aiChanges` to its steps, scene steps too; the film format's step; marking the starters and class films |
+| S6 | `aiWords`; Tiles; the parity test; the study's films, if S1 wants them marked |
+| S5 | Blocks and its saved form; the list of scene variables; Learn's films |
+| S7 | Setting `made` on what the Prompter builds; the test that no request carries it |
+| D | The words, the guide and the lessons |
+
+**Tests to write:** in both editors through the studio, a block built by the Prompter is solid, then outlined after the next request, and outlined when the film is saved and opened; changing its value says "AI, then changed" and undo says "AI"; moving it, switching it off and putting a block in it leave "AI"; a copy keeps it; its name is heard with the mark; axe passes with every block marked.
 
 ## 4. The switch
 

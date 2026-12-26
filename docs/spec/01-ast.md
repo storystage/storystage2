@@ -193,6 +193,52 @@ The scene set-up (`scenes/<id>.json`), storyboard frames and the script aren't i
 - a `Frame.link` to a removed block dangles until the block returns on undo, and the Storyboard shows the frame as unlinked (WP10.8);
 - renaming a scene object means changing the set-up in the same step. WP8.1 (`03-production-format.md`) sets out how the two undo together.
 
+### 4.7 The mark "made with AI"
+
+**Designed on 26 Dec 2026 by S6 for the first update; nothing is built, and no code starts until the public Windows installer is out.** The owner's choices: all the code the editors show is marked if AI made it, the mark is saved with the film, and a marked block someone then changes keeps its mark and says "Made with AI, then changed". How it's drawn is in `14-editors.md` section 3j.
+
+**The field.** `ai`, optional, `'made'` or `'changed'`, beside `copiedFrom`. It says nothing else: not who, when, or which model.
+
+| Node | Marked | Its own content: a change to this is a change to it |
+|---|---|---|
+| A statement | Yes, each one | Its target, values, details and operators, at any depth; a note's words; the name and type of a variable or loop item it makes |
+| A `method` (procedures, functions and class moves alike) | Yes | Its name, its inputs, what it returns |
+| A `listener` | Yes | Its event's values and details, such as the key |
+| A `field` that is a scene variable (`initial` isn't `null`) | Yes | Its name, type and starting value |
+| A `field` that is a scene object, a `type`, a `parameter`, a value | No: the schema refuses it | An input counts as its method's content, and a value as its statement's |
+| A scene's script method (`myFirstMethod`) | Never set | Every scene has one, whoever makes the film. What's in it is marked |
+
+A scene object isn't marked because what the Prompter adds is somebody's model, whose maker the credits name. Set-ups aren't code, so they aren't marked either.
+
+**What counts as a change.** A step changes a marked node if the node's own content is different after the step from before it. Ids and `copiedFrom` don't count, so a value replaced by an equal one is no change. So:
+
+- **These are changes:** a different value, target, operator or detail; a note's words; a new name for something the node itself names. They count whoever asks for them, by whatever way: Blocks, Tiles, a menu, "Use the script's words".
+- **A value StoryStage puts in for the learner is a change too.** Adding an input to a procedure gives each call a starting value, so a marked call then says "changed". It holds a value the AI didn't choose.
+- **These aren't:** moving the block; putting blocks in it, taking them out or changing them (each has its own mark, or none); switching it off or on, which the block shows already; renaming something it only uses.
+- **It never goes back to `made`** except by undo. Typing the old value again leaves "changed", as the program doesn't keep what the AI wrote.
+
+**How it's set.**
+
+1. **By what the AI builds.** The Prompter puts `ai: 'made'` on every node of the table that it makes, before it inserts or declares it, so the mark is there from the first moment, in the same undo step. A note holding words the learner wrote themself (`#learners` in the runner) gets no mark: they're the learner's words.
+2. **By a change.** A new operation, `setAi` (`node`, `ai`: `'made'`, `'changed'` or `null`; its inverse is `setAi`), and a pure function, `aiChanges(before, after, edits)`, which gives the `setAi` edits a step needs. It looks only at the nodes the edits touched. Both sessions (`EditSession`, `ProductionSession`) call it once a step's edits have been applied, and add what it gives to that same step. So undo puts the mark back byte for byte, redo sets it again, and no editor has to remember to.
+3. **By nothing else.** A block from a palette or menu, a new scene and an Alice import have no mark.
+
+**Why not inside `setArgument`.** An edit's inverse is one edit, so a `setArgument` that also changed the mark couldn't be undone exactly.
+
+**Copies keep it.** `copyNode` copies every field already, so a duplicate, a paste, and a scene duplicated or brought from another film all keep the mark as it was. It goes only with its block. Nobody can switch it off.
+
+**What it doesn't prove.** It says how a block came to be, for an honest class. A block somebody builds by hand from what the Prompter suggested has no mark, and nor does a value dragged out of a marked block into their own.
+
+**Films StoryStage makes.** Starters, class films and Learn's films whose code AI wrote are marked `made` throughout when they're built, by one helper, `markAll(program)`, which keeps to the table.
+
+**Never sent.** `programText` doesn't print it, so neither the text view nor the Prompter's project text has it. A test marks every block in a film and finds that every request the Prompter would send is the same, byte for byte, as without marks.
+
+**Old films** open without marks, and nothing guesses.
+
+**Versions.** `SCHEMA_VERSION` becomes `1.1.0`: a minor, as an older reader can skip it. No migration is needed. **It has to go up:** tried on 26 Dec on today's code, a marked film whose program still says `1.0.0` is refused by an older StoryStage as damaged, whatever its film format says, and one that says `1.1.0` opens to watch, with "This film was made with a newer StoryStage". The production's format version goes up as well, in the same release (S4), after the markers' 1.20.0 and dragging's 1.21.0.
+
+**Tests to write:** random programs with random marks and edits, undone byte for byte and redone (`properties.test.ts`); each row of the table and each line of "What counts as a change"; copies keep it; the schema refuses it where the table says no; the text view is the same with and without; a 1.0.0 program opens unmarked, and a 1.1.0 one opens read-only as an older reader sees it.
+
 ## 5. Undo
 
 `EditSession` holds the program and its history. The studio builds `EditorHost` on it.
