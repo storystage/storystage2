@@ -123,6 +123,16 @@ describe('Show me where', () => {
     expect(foldedOver('first-frame', 'logline')).toBeNull();
   });
 
+  it('finds Unfold for the list of blocks, for the steps that take a block from it', () => {
+    page('<button id="unfold" aria-label="Unfold the list of blocks">Unfold</button>');
+    expect(foldedOver('make-them-speak', 'say-block')?.id).toBe('unfold');
+    expect(foldedOver('make-them-speak', 'speak-line')?.id).toBe('unfold');
+    expect(foldedOver('make-it-interactive', 'answer')?.id).toBe('unfold');
+    expect(foldedOver('first-frame', 'logline')).toBeNull();
+    page('<button aria-label="Roll up the list of blocks">Roll up</button>');
+    expect(foldedOver('make-them-speak', 'say-block')).toBeNull();
+  });
+
   it('finds the Screening room’s tab, then Play and its picture', () => {
     page(`<div role="tab" id="room">Screening room</div><button id="play">Play</button>
       <div class="sr-canvas"><canvas id="film"></canvas></div>`);

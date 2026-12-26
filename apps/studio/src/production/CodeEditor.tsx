@@ -44,6 +44,7 @@ import {
   type Key,
 } from 'react-aria-components';
 import { useReportEditor } from '../learn/signals.ts';
+import { FoldButton } from '../folds.tsx';
 import { words } from '../strings.ts';
 import type { Highlights } from './BlocksPanel.tsx';
 import { CantShow, CodeGuard, type CantShowProps } from './CantShow.tsx';
@@ -66,6 +67,7 @@ import { NEW_VARIABLE, SceneVariables, type VariableDialog } from './SceneVariab
 import { useTextViewSetting } from './textViewSetting.ts';
 import { EditorSwitch, editorName } from './EditorSwitch.tsx';
 import { editorShown, useEditorSetting } from './editorSetting.ts';
+import { paletteFold, usePaletteFold } from './folds.ts';
 import { useHandoff } from './handoff.ts';
 import { shownSoundWords, type SoundFilm, type SoundWords } from '../sound/codeWords.ts';
 import { devicePlayer } from '../sound/player.ts';
@@ -288,6 +290,7 @@ export function CodeEditor({
   }
   const [object, setObject] = useState<Key>(SCENE);
   const [tab, setTab] = useState<PaletteTab>('actions');
+  const [rolled, roll] = usePaletteFold();
   // The scene variable dialog (7.18), opened by New's Scene variable… or the variables' menu.
   const [variableDialog, setVariableDialog] = useState<VariableDialog | null>(null);
   // Show as text, beside the code, in the wording chosen (07-ux 7.3), kept on this device.
@@ -394,7 +397,11 @@ export function CodeEditor({
         <Select
           className="pr-picker"
           selectedKey={picked}
-          onSelectionChange={(key) => key !== null && setObject(key)}
+          onSelectionChange={(key) => {
+            if (key === null) return;
+            setObject(key);
+            paletteFold.open('blocks');
+          }}
         >
           <Label className="pr-picker-label">{words.t('production.blocksFor')}</Label>
           <AriaButton className="pr-picker-button">
@@ -416,8 +423,19 @@ export function CodeEditor({
           label={words.t('production.paletteTab')}
           options={PALETTE_TABS.map((t) => ({ id: t, label: STORY[`tab.${t}`] ?? t }))}
           value={tab}
-          onChange={setTab}
+          onChange={(next) => {
+            setTab(next);
+            paletteFold.open('blocks');
+          }}
         />
+        {shown === 'blocks' && (
+          <FoldButton
+            rolled={rolled}
+            onRoll={roll}
+            rollName={words.t('production.palette.rollUp')}
+            unfoldName={words.t('production.palette.unfold')}
+          />
+        )}
         <div className="pr-text-choice">
           <Toggle isSelected={text.shown} onChange={(shown) => setText({ ...text, shown })}>
             {words.t('production.showAsText')}
