@@ -115,3 +115,28 @@ test('a film from Alice says how to put it right', async ({ page }) => {
   );
   await none(page);
 });
+
+test('a stage that can’t be shown leaves the rest of the studio going', async ({ page }) => {
+  // The Screening room's own code never arrives, so it can't be drawn.
+  await page.route(/ScreeningTab/, (route) => route.abort());
+  await openFilm(page, demoProduction().program, 'Blocks');
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  const said = page.locator('.studio-cant-show');
+  await expect(said.getByRole('alert')).toHaveText(
+    'Something went wrong, so the Screening room can’t be shown. Your film is still open. Try again, or carry on in the Storyboard.',
+  );
+  await none(page);
+  await page.getByRole('button', { name: 'Try again' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(said.getByRole('alert')).toContainText('The Screening room still can’t be shown.');
+  await none(page);
+  await said.getByRole('button', { name: 'Report a problem' }).click();
+  const make = page.locator('.st-problem').getByRole('button').first();
+  await expect(make).toBeFocused();
+  await expect(make).toBeInViewport();
+
+  await page.getByRole('tab', { name: 'Storyboard' }).click();
+  await expect(page.locator('.sb-header')).toBeVisible();
+  await page.getByRole('tab', { name: 'Production stage' }).click();
+  await expect(blocks(page)).toBeVisible(LOADING);
+});

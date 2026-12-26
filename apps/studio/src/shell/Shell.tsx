@@ -11,10 +11,10 @@ import {
   type Mode,
   type ModeBadge,
 } from '@storystage/ui';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ToggleButton } from 'react-aria-components';
 import { words } from '../strings.ts';
-import { StageGuard } from './StageGuard.tsx';
+import { INSTEAD, StageGuard } from './StageGuard.tsx';
 
 /** Learn and Settings open over the current mode and close back to it (07-ux §2.1). */
 export type Overlay = 'learn' | 'settings';
@@ -46,6 +46,10 @@ export interface ShellProps {
   onOverlayChange?: (open: boolean, overlay: Overlay | null) => void;
   /** Something going on in a mode, as a badge on its tab: an export running (S2's #317). */
   badges?: Partial<Record<Mode, ModeBadge>>;
+  /** The open film: a stage that couldn't be shown is tried again when it changes. */
+  film?: unknown;
+  /** Undo and Redo, for a stage that can't be shown: each stage's own go with it. */
+  history?: ReactNode;
 }
 
 /**
@@ -66,6 +70,8 @@ export function Shell({
   studyBar,
   onOverlayChange,
   badges,
+  film,
+  history,
 }: ShellProps) {
   const [own, setOwn] = useState<Mode>(initialMode);
   const mode = controlled ?? own;
@@ -74,6 +80,18 @@ export function Shell({
     setShown(next);
     if (next !== overlay) onOverlayChange?.(next !== null, next);
   };
+  // Faults in each stage since it was last well (7.20).
+  const [faults, setFaults] = useState<Partial<Record<Mode, number>>>({});
+  const onFault = useCallback((m: Mode) => setFaults((f) => ({ ...f, [m]: (f[m] ?? 0) + 1 })), []);
+  const onWell = useCallback((m: Mode) => setFaults((f) => ({ ...f, [m]: 0 })), []);
+  // Settings opened for Report a problem: that card, in view and with the focus.
+  const [reports, setReports] = useState(0);
+  useEffect(() => {
+    if (reports === 0) return;
+    const card = document.querySelector('.st-problem');
+    card?.scrollIntoView?.({ block: 'start' });
+    card?.querySelector('button')?.focus({ preventScroll: true });
+  }, [reports]);
   const modeName = messages.t(`mode.${mode}`);
   const toggle = (which: Overlay) => (on: boolean) => setOverlay(on ? which : null);
   const changeMode = (next: Mode) => {
@@ -131,7 +149,21 @@ export function Shell({
               {MODES.map((m) => (
                 <ModePanel key={m} mode={m}>
                   <h1 className="ss-visually-hidden">{messages.t(`mode.${m}`)}</h1>
-                  <StageGuard mode={m}>{panels[m]}</StageGuard>
+                  <StageGuard
+                    mode={m}
+                    faults={faults[m] ?? 0}
+                    insteadFailed={(faults[INSTEAD[m]] ?? 0) > 0}
+                    again={film}
+                    history={history}
+                    onFault={onFault}
+                    onWell={onWell}
+                    onReport={() => {
+                      setOverlay('settings');
+                      setReports((n) => n + 1);
+                    }}
+                  >
+                    {panels[m]}
+                  </StageGuard>
                 </ModePanel>
               ))}
             </div>

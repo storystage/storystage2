@@ -1,76 +1,127 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState, type ErrorInfo } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Shell } from './Shell.tsx';
+import { faultSaid } from './StageGuard.tsx';
 
 // A stage that can't be drawn is replaced by a message, and the rest of the studio goes on (7.20).
-let broken = true;
-function Production() {
-  if (broken) throw new Error('A stage that can’t be drawn');
-  return <p>Build and code</p>;
+let broken = new Set<string>();
+function Stage({ name }: { name: string }) {
+  if (broken.has(name)) throw new TypeError(`Ada said “${name}”`);
+  return <p>{name} drawn</p>;
 }
 
-const errors = vi.fn();
+let faults: string[] = [];
 beforeEach(() => {
-  broken = true;
-  errors.mockClear();
-  // React says each fault it hands to a boundary, which is how Report a problem hears of it.
-  vi.spyOn(console, 'error').mockImplementation(errors);
+  broken = new Set(['Production stage']);
+  faults = [];
 });
-afterEach(() => void vi.restoreAllMocks());
+afterEach(() => void vi.useRealTimers());
 
-const MESSAGE =
-  'Something went wrong, so the Production stage can’t be shown. Your film is safe. You can carry on in the Storyboard, or try again.';
-const REPORT = ' If this keeps happening, choose Report a problem in Settings.';
+/** The shell with a film of numbered changes, and an Undo that takes the last one back. */
+function Film() {
+  const [film, setFilm] = useState(2);
+  return (
+    <Shell
+      film={film}
+      history={<button onClick={() => setFilm(film - 1)}>Undo</button>}
+      panels={{
+        storyboard: <Stage name="Storyboard" />,
+        production: <Stage name="Production stage" />,
+        screening: <Stage name="Screening room" />,
+      }}
+      settings={
+        <section className="st-problem">
+          <button>Make a report</button>
+        </section>
+      }
+    />
+  );
+}
 
 async function open() {
   const user = userEvent.setup();
-  render(
-    <Shell
-      panels={{
-        storyboard: <p>Plan your film</p>,
-        production: <Production />,
-        screening: <p>Watch the rough cut</p>,
-      }}
-      learn={<p>Guided films</p>}
-      settings={<p>Class set-up</p>}
-    />,
-  );
+  render(<Film />, { onCaughtError: (e, info) => void faults.push(faultSaid(e, info)) });
   const tab = (name: string) => screen.getByRole('tab', { name });
   await user.click(tab('Production stage'));
-  return { user, tab };
+  const press = (name: string) => user.click(screen.getByRole('button', { name }));
+  return { user, tab, press };
 }
 
-it('says so in the stage’s place, and the tabs, Learn and Settings go on', async () => {
-  const { user, tab } = await open();
-  expect(screen.getByRole('alert').textContent).toBe(MESSAGE);
-  expect(screen.getByRole('heading', { level: 1, name: 'Production stage' })).toBeTruthy();
-  expect(JSON.stringify(errors.mock.calls.map(String))).toContain('A stage that can’t be drawn');
+const message = () => screen.getByRole('alert').textContent;
+const FIRST = (stage: string, other: string) =>
+  `Something went wrong, so the ${stage} can’t be shown. Your film is still open. Try again, or carry on in the ${other}.`;
+const STILL =
+  'The Production stage still can’t be shown. If this started just after you changed something, Undo may put it right. If not, you or your teacher can tell us about it with Report a problem in Settings.';
 
-  await user.click(screen.getByRole('button', { name: 'Settings' }));
-  expect(screen.getByText('Class set-up')).toBeTruthy();
+it('says so in the stage’s place, and the other stages and Settings go on', async () => {
+  const { user, tab, press } = await open();
+  expect(message()).toBe(FIRST('Production stage', 'Storyboard'));
+  expect(screen.getByRole('heading', { level: 1, name: 'Production stage' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Report a problem' })).toBeNull();
+
+  await press('Settings');
+  expect(screen.getByRole('button', { name: 'Make a report' })).toBeTruthy();
   await user.click(tab('Storyboard'));
-  expect(screen.getByText('Plan your film')).toBeTruthy();
+  expect(screen.getByText('Storyboard drawn')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
   await user.click(tab('Screening room'));
-  expect(screen.getByText('Watch the rough cut')).toBeTruthy();
+  expect(screen.getByText('Screening room drawn')).toBeTruthy();
 });
 
-it('tries again, points to Report a problem if that fails, and keeps the focus', async () => {
-  const { user, tab } = await open();
-  const again = () => user.click(screen.getByRole('button', { name: 'Try again' }));
-  await again();
-  expect(screen.getByRole('alert').textContent).toBe(MESSAGE + REPORT);
-  broken = false;
-  await again();
-  expect(screen.getByText('Build and code')).toBeTruthy();
+it('says what to do if it still can’t, and opens Report a problem', async () => {
+  const { press } = await open();
+  await press('Try again');
+  expect(message()).toBe(STILL);
+  await press('Report a problem');
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Make a report' }));
+});
+
+it('is tried again when Undo changes the film, and gives the focus to its tab', async () => {
+  const { tab, press } = await open();
+  // Undone once, it still can't be shown; undone again, it can.
+  await press('Undo');
+  expect(message()).toBe(STILL);
+  broken.clear();
+  await press('Undo');
+  expect(screen.getByText('Production stage drawn')).toBeTruthy();
   expect(document.activeElement).toBe(tab('Production stage'));
 });
 
-it('is tried afresh when the stage is opened again', async () => {
+it('counts as the same trouble until the stage has been well for a while', async () => {
   const { user, tab } = await open();
-  await user.click(tab('Storyboard'));
-  broken = false;
-  await user.click(tab('Production stage'));
-  expect(screen.getByText('Build and code')).toBeTruthy();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+  const again = async () => {
+    await user.click(tab('Storyboard'));
+    await user.click(tab('Production stage'));
+  };
+  await again();
+  expect(message()).toBe(STILL);
+  broken.clear();
+  await again();
+  expect(screen.getByText('Production stage drawn')).toBeTruthy();
+  act(() => vi.advanceTimersByTime(6000));
+  broken.add('Production stage');
+  await again();
+  expect(message()).toBe(FIRST('Production stage', 'Storyboard'));
+});
+
+it('doesn’t send anyone to a stage that can’t be shown either', async () => {
+  broken.add('Storyboard');
+  const { user, tab } = await open();
+  expect(message()).toBe(
+    'Something went wrong, so the Production stage can’t be shown. Your film is still open. Try again.',
+  );
+  await user.click(tab('Screening room'));
+  expect(screen.getByText('Screening room drawn')).toBeTruthy();
+});
+
+it('tells the problem report which stage and what kind of fault, never the fault’s own words', async () => {
+  await open();
+  expect(faults[0]).toMatch(/^The production stage could not be drawn \(TypeError\)\n +at Stage/);
+  expect(faults.join()).not.toContain('Ada');
+  expect(faultSaid('Ada', { componentStack: null } as unknown as ErrorInfo)).toBe(
+    'A part of the studio could not be drawn (string)',
+  );
 });

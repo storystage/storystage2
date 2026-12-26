@@ -1,62 +1,120 @@
 /**
  * A boundary round each whole stage (#1385, 7.20): a fault while one is drawn takes that stage's
- * place, not the studio's. The tabs, Learn, Settings, saving and Undo go on. React writes the
- * fault to the console, where Report a problem's log hears it.
+ * place, not the studio's (words by D). The tabs, Learn, Settings and saving go on. Undo belongs
+ * to each stage, so the message brings its own, and the last change is a likely cause.
  */
 import { Button, NeutralNote, messages, type Mode } from '@storystage/ui';
-import { Component, type ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { words } from '../strings.ts';
 
 /** Where the film can be carried on while a stage can't be shown. */
-const INSTEAD: Readonly<Record<Mode, Mode>> = {
+export const INSTEAD: Readonly<Record<Mode, Mode>> = {
   storyboard: 'production',
   production: 'storyboard',
   screening: 'storyboard',
 };
 
+/** Drawn for this long without a fault, a stage is well again: one can come just after drawing. */
+const WELL_AFTER_MS = 5000;
+
 export interface StageGuardProps {
   readonly mode: Mode;
+  /** Faults since this stage was last well. */
+  readonly faults: number;
+  /** The stage it sends people to can't be shown either. */
+  readonly insteadFailed: boolean;
+  /** Another value tries again: the film, so an Undo that puts it right shows the stage. */
+  readonly again: unknown;
+  /** Undo and Redo, while the stage's own aren't there. */
+  readonly history?: ReactNode;
+  readonly onFault: (mode: Mode) => void;
+  readonly onWell: (mode: Mode) => void;
+  /** Opens Report a problem, in Settings. */
+  readonly onReport: () => void;
   readonly children: ReactNode;
 }
 
-interface State {
-  readonly failed: boolean;
-  /** Try again was pressed since the stage was opened: once more, and it's worth a report. */
-  readonly tried: boolean;
-}
+export class StageGuard extends Component<StageGuardProps, { readonly failed: boolean }> {
+  override state = { failed: false };
+  private well: ReturnType<typeof setTimeout> | undefined;
 
-export class StageGuard extends Component<StageGuardProps, State> {
-  override state: State = { failed: false, tried: false };
-
-  static getDerivedStateFromError(): Partial<State> {
+  static getDerivedStateFromError() {
     return { failed: true };
   }
 
-  override componentDidUpdate(_: StageGuardProps, before: State) {
-    // Try again takes its own button away: focus goes to the stage's tab, not to nowhere.
-    if (before.failed && !this.state.failed && document.activeElement === document.body)
+  override componentDidCatch() {
+    this.props.onFault(this.props.mode);
+  }
+
+  override componentDidMount() {
+    this.watch();
+  }
+
+  override componentDidUpdate(before: StageGuardProps, was: { readonly failed: boolean }) {
+    const { failed } = this.state;
+    if (failed && was.failed && before.again !== this.props.again) this.tryAgain();
+    if (failed !== was.failed) this.watch();
+    // The message's own button had the focus, and is gone: it goes to the stage's tab, not nowhere.
+    if (was.failed && !failed && document.activeElement === document.body)
       document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
   }
 
+  override componentWillUnmount() {
+    clearTimeout(this.well);
+  }
+
+  private watch() {
+    clearTimeout(this.well);
+    if (!this.state.failed)
+      this.well = setTimeout(() => {
+        if (this.props.faults > 0) this.props.onWell(this.props.mode);
+      }, WELL_AFTER_MS);
+  }
+
+  private readonly tryAgain = () => this.setState({ failed: false });
+
   override render() {
-    const { failed, tried } = this.state;
-    if (!failed) return this.props.children;
-    const { mode } = this.props;
+    if (!this.state.failed) return this.props.children;
+    const { mode, faults, insteadFailed, history, onReport } = this.props;
+    const stage = messages.t(`mode.${mode}`);
+    const still = faults > 1;
     return (
       <div className="studio-cant-show">
         <NeutralNote>
           <span role="alert">
-            {words.t('shell.cantShow', {
-              stage: messages.t(`mode.${mode}`),
-              other: messages.t(`mode.${INSTEAD[mode]}`),
-            })}
-            {tried && ` ${words.t('shell.cantShow.report')}`}
+            {still
+              ? words.t('shell.cantShow.still', { stage })
+              : insteadFailed
+                ? words.t('shell.cantShow.only', { stage })
+                : words.t('shell.cantShow', {
+                    stage,
+                    other: messages.t(`mode.${INSTEAD[mode]}`),
+                  })}
           </span>
         </NeutralNote>
-        <Button variant="secondary" onPress={() => this.setState({ failed: false, tried: true })}>
-          {words.t('shell.cantShow.tryAgain')}
-        </Button>
+        <div className="studio-cant-show-actions">
+          <Button variant="secondary" onPress={this.tryAgain}>
+            {words.t('shell.cantShow.tryAgain')}
+          </Button>
+          {history}
+          {still && (
+            <Button variant="secondary" onPress={onReport}>
+              {words.t('problem.title')}
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
+}
+
+/**
+ * What Report a problem hears of a fault a boundary caught: which stage, the kind of fault, and
+ * where in the app it was. Not the fault's own words, which may quote a learner's film.
+ */
+export function faultSaid(error: unknown, info: ErrorInfo & { errorBoundary?: unknown }): string {
+  const at = info.errorBoundary;
+  const what = at instanceof StageGuard ? `The ${at.props.mode} stage` : 'A part of the studio';
+  const kind = error instanceof Error ? error.name : typeof error;
+  return `${what} could not be drawn (${kind})${info.componentStack ?? ''}`;
 }

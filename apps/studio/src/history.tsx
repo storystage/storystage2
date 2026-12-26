@@ -88,3 +88,14 @@ export function HistoryButtons({ history }: { history: History }) {
     </>
   );
 }
+
+/** Undo and Redo, keys and all, where a stage that has its own can't be shown (7.20). */
+export function StageHistory({
+  studio,
+  announce,
+}: {
+  studio: Studio;
+  announce: (text: string) => void;
+}) {
+  return <HistoryButtons history={useHistory(studio, announce)} />;
+}
