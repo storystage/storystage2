@@ -334,7 +334,7 @@ Each install picks a random `bucket` from 0 to 99 the first time it runs. It is 
 | The manifest's version is older, and the installed version is in `withdrawn` | Move: this is a rollback, and `rollout` doesn't apply |
 | Anything else, including older and not withdrawn | No |
 
-A rollback is therefore one change to one file: point the channel's `latest.json` at the last good build and list the bad version in `withdrawn`. No rebuild is needed. But an older build opens a film in a newer format only to read it, so where the format has changed since, put out a fixed newer build instead. If going back can't wait, the reason says that some films can't be changed until then.
+A rollback is therefore one change to one file: point the channel's `latest.json` at the last good build and list the bad version in `withdrawn`. No rebuild is needed. But an older build opens a film in a newer format only to read it, or can't open it at all. So where the format has changed since, put out a fixed newer build instead. If going back can't wait, the reason says that some films can't be opened or changed until then.
 
 **What a person sees of it.** Where nobody else looks after updates, a withdrawn version is offered its replacement like any update, but with a stronger notice that says why. Not now still works, and it asks again at the next start (the owner, 26 Dec). With Update automatically on, it installs at the next close. A held version stays held: the pin wins, and Settings shows the reason so that the teacher can act. For that, a held device reads its channel's file too.
 
