@@ -67,7 +67,7 @@ const garden: readonly ObjectSpec[] = [
   { name: 'fir', model: fir, class: 'Prop', at: [6, 0, 10] },
   { name: 'fir2', model: fir, class: 'Prop', at: [-7, 0, 12], scale: 1.1 },
   // Out of the picture, straight ahead of the wolf when Granny chases him off.
-  { name: 'fir3', model: fir, class: 'Prop', at: [-9, 0, 3.5] },
+  { name: 'fir3', model: fir, class: 'Prop', at: [-11, 0, 3.5] },
   {
     name: 'stone',
     model: backstageId('polyhaven/Prop/flat-stone'),
