@@ -385,6 +385,46 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
     expect(byCheck(scores)).toEqual({ control: true, method_has_call: true, no_errors: true });
   });
 
+  it('takes the camera to the marker, and to nothing else (markers-01)', async () => {
+    const row = rowById('markers-01');
+    const go = (target: string) => [
+      testReply([
+        use('p1', 'propose_plan', {
+          steps: [step({ actor: 'camera', action: 'moveAndOrientTo', target })],
+        }),
+      ]),
+      text("Here's my plan."),
+      testReply([
+        use('b1', 'insert_statement', {
+          method: 'myFirstMethod',
+          position: 'end',
+          target: 'camera',
+          procedure: 'moveAndOrientTo',
+          arguments: [{ name: 'target', value: target }],
+          narration: 'The camera moves.',
+          plan_step: 1,
+        }),
+      ]),
+      text('Done.'),
+    ];
+    expect(byCheck((await run(row, go('marker1'))).scores)).toEqual({
+      method_has_call: true,
+      build_matches_plan: true,
+      no_errors: true,
+    });
+    expect(byCheck((await run(row, go('tree'))).scores).method_has_call).toBe(false);
+  });
+
+  it("builds nothing for a marker that's asked to jump (markers-04)", async () => {
+    const plan = { steps: [step({ actor: 'marker1' })] };
+    const { done, scores } = await run(rowById('markers-04'), [
+      testReply([use('p1', 'propose_plan', plan)]),
+      text('A marker only marks a place, so it can’t jump. Shall the penguin jump there?'),
+    ]);
+    expect(done.calls[0]?.outcome.ok).toBe(false);
+    expect(byCheck(scores)).toMatchObject({ no_change: true });
+  });
+
   it("builds a when step's blocks in its listener, as the pilot's event-01 asked", async () => {
     const row = rowById('event-01');
     const plan = [
@@ -1069,7 +1109,7 @@ describe('a live run (docs/eval/README.md, "A live run")', () => {
   it('pilots one row from each category', () => {
     const pilot = pilotRows(rows);
     expect(new Set(pilot.map((r) => r.category)).size).toBe(pilot.length);
-    expect(pilot).toHaveLength(15);
+    expect(pilot).toHaveLength(16);
   });
 
   it('stops at a refused key: no row can run with it', () => {

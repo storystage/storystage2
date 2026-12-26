@@ -1,0 +1,10 @@
+{
+  "title": "Marked",
+  "backdrop": "grass",
+  "objects": [
+    { "name": "penguin", "class": "Flyer", "item": "example/Flyer/penguin", "position": { "x": 0, "y": 0, "z": 0 } },
+    { "name": "tree", "class": "Prop", "item": "example/Prop/tree", "position": { "x": -2, "y": 0, "z": 4 } }
+  ],
+  "markers": [{ "name": "marker1", "position": { "x": 3, "y": 1.2, "z": 2 }, "turn_degrees": -90 }],
+  "program": []
+}

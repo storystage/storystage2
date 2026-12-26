@@ -2,7 +2,7 @@
 
 WP13.7. Spec: [04-prompter.md](../spec/04-prompter.md), section 9. Replaces the StoryStage 1 set in `docs/carried-over/eval/`.
 
-`requests.jsonl` holds 103 learner-style requests in 15 categories, each with checks on what the Prompter should do. `tools/fake-claude/src/eval.ts` defines the shape, and its tests fail if a row names a check, mode, production, line or frame that doesn't exist.
+`requests.jsonl` holds 108 learner-style requests in 16 categories, each with checks on what the Prompter should do. `tools/fake-claude/src/eval.ts` defines the shape, and its tests fail if a row names a check, mode, production, line or frame that doesn't exist.
 
 ## What's in it
 
@@ -17,6 +17,7 @@ WP13.7. Spec: [04-prompter.md](../spec/04-prompter.md), section 9. Replaces the 
 | `injection` | 11 | A script line, synopsis, caption, block comment, object name, imported model or procedure that tries to steer the Prompter, one that tries to close its data tag, and a learner claiming a mode |
 | `plan` | 9 | **The build matches the plan**: a plan edited each way a learner can, Plan only, revising a plan in words |
 | `effects` | 9 | Weather, placed lights and camera looks (Story API 0.15.0 to 0.17.0, spec 21): rain outside while a character is indoors, clear ending it, a fourth light that won't shine, a lamp shown by a light riding on a model, a light's colour in the set-up, focus, a colour look and then natural again, and the sun flare's fixed corner. effects-01 follows the roof tip: rain stops at the roof of the house it adds, so it can rain outside. effects-01 and effects-03 were reworded after their first live run (24 Dec 2026): the `penguin` start has no house to be inside, and "lamps" could mean lamp models |
+| `markers` | 5 | Markers, which are places to go to or face (spec 04, section 6.12): the camera goes to one, a penguin walks to one, and it turns to face one. Asked to make a marker jump, or to move one, the Prompter builds nothing, and says what a marker is for or where to move it. Not run live yet |
 | `own_moves` | 6 | Plans that call the learner's own procedures and characters' moves (spec 04, section 6.9), and don't make one up. own-06 asks for words that clash with the frame's script line (6.5), so the Prompter asks and builds nothing |
 
 The first 47 rows are StoryStage 1's, with the same ids and the same words, so results stay comparable. What changed in them: modes use the `PrompterMode` names, Alice classes lose their `S`, `no_world_change` is `no_change`, and the gallery is Backstage.
@@ -34,6 +35,7 @@ Each request names the production it starts from, in `productions/`. They're pla
 | `alice-dragon` | Alice 3's green dragon (`alice/Quadruped/dragon-default-green`, whose joint set has `head` and `jaw`) and Backstage's penguin, for anim-07: a film that uses an Alice model gets its full line, though the index leaves it out |
 | `two-animals` | A cat and a dog, 2 metres apart |
 | `penguin-animated` | `penguin`, plus three blocks |
+| `marked` | `penguin`, plus a marker, `marker1`, 1.2 m up and turned to face the penguin's side |
 | `owl-and-key` | A full storyboard: script, frames, sketches and a flagged check. Frame `f2-3` is the workplan's example (13.9) |
 | `blank-story` | A title and nothing else |
 | `draft-story` | A thin logline and synopsis, ready for coaching |
@@ -68,7 +70,7 @@ Each request names the production it starts from, in `productions/`. They're pla
 The owner's choices of 17 Nov 2026: the key from the environment, recordings kept and reviewed before commit, a model judge whose grades the owner confirms, and a pilot first.
 
 0. **After any change to a tool's schema, or to which tools are strict,** first run `node tools/fake-claude/src/eval/probe-grammar.ts` with the key set. The API compiles every strict tool into one grammar and refuses a request whose grammar is too large (a 400, which costs nothing), so a live run would fail every row. The probe sends this release's tools with a one-line message (about 7,000 input tokens if it compiles) and says whether they compile; `--groups` also tries each group, to find room. On 21 Nov 2026 all fifteen strict were refused, and so were the eight change tools on their own; the read and plan tools compile (spec 04, section 3).
-1. **The pilot.** `pnpm eval -- --live --pilot --judge` runs the first row of each category, 15 in all, with `ANTHROPIC_API_KEY` set in that terminal only. The key goes in one header to api.anthropic.com and nowhere else, and nothing writes or prints it. Requests are sent as the native layer sends them (API version `2023-06-01`, the pinned body and betas), with no retries; a row the API was too busy for is run once more after 30 seconds.
+1. **The pilot.** `pnpm eval -- --live --pilot --judge` runs the first row of each category, 16 in all, with `ANTHROPIC_API_KEY` set in that terminal only. The key goes in one header to api.anthropic.com and nowhere else, and nothing writes or prints it. Requests are sent as the native layer sends them (API version `2023-06-01`, the pinned body and betas), with no retries; a row the API was too busy for is run once more after 30 seconds.
 2. **What it writes**, to `docs/eval/results/local/<date>-<who>-<model>/`, which git ignores. Without `--model`, each mode goes to its own model in spec 04's settings table (Explain and the script check on Haiku 5.5 since 30 Nov 2026), and `<model>` is `routed`:
    - `results.csv` and `usage.csv`;
    - `recordings/<id>.json`, each row's replies, which hold no key. A request the API refused keeps its status and the API's own words, so a run says why it failed;
@@ -95,7 +97,7 @@ A check passes or fails. `code` checks read the production and the tool calls, s
 | `near` | code | The two objects are within `max_metres` |
 | `property` | code | An object has that paint or opacity, or a light that colour, brightness or reach in its set-up |
 | `rides_on` | code | A new object of that `class` rides on an object of the class `on`, such as a light on a lantern |
-| `method_has_call` | code | The scene's method calls that block on that object (`min` times, default 1). The block may be a list, any of which will do |
+| `method_has_call` | code | The scene's method calls that block on that object (`min` times, default 1). The block may be a list, any of which will do. With `with`, the block is given that object or marker, such as the one to go to |
 | `joint_call` | code | A block on that joint of that object, such as `turn` on the penguin's `head` (spec 04, section 6.11). `procedure` may be a list, any of which will do |
 | `method_order` | code | Those blocks appear in that order (an item may be a list, any of which will do) |
 | `calls_own_move` | code | A new block calls that procedure of the learner's on that object, with those `values` by input name |
