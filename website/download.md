@@ -46,7 +46,7 @@ The Windows app looks for a new version when you open it, usually no more than o
 
 - **To look at any time,** go to **Settings › Updates** and choose **Check for updates**.
 - **To have updates installed for you,** turn on **Update automatically** there. StoryStage then downloads each one by itself and installs it when you close StoryStage.
-- **Close StoryStage before you shut down the computer.** An update isn't installed while Windows is shutting down.
+- **Close StoryStage before you shut down or restart the computer.** When you close StoryStage, it saves your film first, and tells you if it can't. If Windows shuts down while StoryStage is open, the last second or two of work can be lost, and an update isn't installed.
 - **In class:** on a computer with a class list, the note doesn't appear on My films. Teachers find updates in Settings.
 - **If a version has a fault,** the note says what's wrong and which version to use instead. **Not now** hides that note only until you next open StoryStage.
 

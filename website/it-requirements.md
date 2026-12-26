@@ -61,7 +61,7 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
 
 ## Where work is kept
 
-- **In the apps:** each pupil has a folder inside the app's own data on that device, saved automatically. A pupil can also save a film as a `.storystage` file wherever the school allows.
+- **In the apps:** each pupil has a folder inside the app's own data on that device, saved automatically. On Windows, ask pupils to close StoryStage before the computer is shut down or restarted: closing it saves the film first, but a shutdown can lose the last second or two of work. A pupil can also save a film as a `.storystage` file wherever the school allows.
 - **Moving work between devices:** the teacher uses **Collect** to copy every pupil's work into the school's own storage, such as a shared drive, OneDrive or Google Drive. **Hand back** returns it next lesson. StoryStage doesn't sign in to anything: it uses the storage the device can already reach.
 - **In the browser version:** work is kept in the browser on that device until it's saved as a file. On a shared computer, pupils should save before they go. StoryStage reminds them until they do.
 - **The class list** (pupils' first names, or a word and a picture) stays on the device. It never goes into a film, an export or a study log.
