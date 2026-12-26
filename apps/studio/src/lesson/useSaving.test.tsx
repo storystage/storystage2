@@ -334,8 +334,9 @@ describe('saving everything before the app closes', () => {
         { initialProps: { production: titled('Kite'), film: first as OpenFilm | null } },
       );
       rerender({ production: titled('Kite 2'), film: first });
-      // A study task's film, which has no saver.
+      // A study task's film, which has no saver, and a first change to it.
       rerender({ production: titled('The task'), film: null });
+      rerender({ production: titled('The task 2'), film: null });
       await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_AFTER_MS * 2));
       expect(save.mock.calls.map(([p]) => p.manifest.title)).toEqual([]);
     } finally {
