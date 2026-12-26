@@ -3,8 +3,9 @@
  * place, not the studio's (words by D). The tabs, Learn, Settings and saving go on. Undo belongs
  * to each stage, so the message brings its own, and the last change is a likely cause.
  */
+import { logProblem } from '@storystage/diagnostics';
 import { Button, NeutralNote, messages, type Mode } from '@storystage/ui';
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, type ReactNode } from 'react';
 import { words } from '../strings.ts';
 
 /** Where the film can be carried on while a stage can't be shown. */
@@ -109,12 +110,14 @@ export class StageGuard extends Component<StageGuardProps, { readonly failed: bo
 }
 
 /**
- * What Report a problem hears of a fault a boundary caught: which stage, the kind of fault, and
- * where in the app it was. Not the fault's own words, which may quote a learner's film.
+ * Keeps a fault a boundary caught for Report a problem: which stage it was, with the fault's kind
+ * and place. Never its own words, which may quote a learner's film.
  */
-export function faultSaid(error: unknown, info: ErrorInfo & { errorBoundary?: unknown }): string {
+export function logFault(error: unknown, info: { errorBoundary?: unknown }): void {
   const at = info.errorBoundary;
-  const what = at instanceof StageGuard ? `The ${at.props.mode} stage` : 'A part of the studio';
-  const kind = error instanceof Error ? error.name : typeof error;
-  return `${what} could not be drawn (${kind})${info.componentStack ?? ''}`;
+  const mode = at instanceof StageGuard ? at.props.mode : null;
+  if (mode === 'storyboard') logProblem('The Storyboard could not be drawn.', error);
+  else if (mode === 'production') logProblem('The Production stage could not be drawn.', error);
+  else if (mode === 'screening') logProblem('The Screening room could not be drawn.', error);
+  else logProblem('A part of the studio could not be drawn.', error);
 }

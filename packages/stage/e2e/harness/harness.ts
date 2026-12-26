@@ -709,6 +709,8 @@ async function sceneView(
       edits: () => edits,
       taps: () => taps,
       choose: (t: EditTarget | null) => stage.choose(t),
+      // As Add a marker does: exactly where the view is, turned the same way.
+      markerHere: (id: string) => stage.setMarker(id, stage.viewTransform()),
       lookAround: (on: boolean) => stage.lookAround(on),
       editing: (on: boolean) => stage.editing(on),
       view: () => stage.viewTransform(),

@@ -1,9 +1,10 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState, type ErrorInfo } from 'react';
+import { useState } from 'react';
+import { startProblemLog, stopProblemLog } from '@storystage/diagnostics';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Shell } from './Shell.tsx';
-import { faultSaid } from './StageGuard.tsx';
+import { logFault } from './StageGuard.tsx';
 
 // A stage that can't be drawn is replaced by a message, and the rest of the studio goes on (7.20).
 let broken = new Set<string>();
@@ -12,12 +13,21 @@ function Stage({ name }: { name: string }) {
   return <p>{name} drawn</p>;
 }
 
-let faults: string[] = [];
+/** What Report a problem would say of it. */
+const faults = () =>
+  startProblemLog()
+    .lines()
+    .map((l) => l.text);
 beforeEach(() => {
   broken = new Set(['Production stage']);
-  faults = [];
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  startProblemLog();
 });
-afterEach(() => void vi.useRealTimers());
+afterEach(() => {
+  stopProblemLog();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 /** The shell with a film of numbered changes, and an Undo that takes the last one back. */
 function Film() {
@@ -42,7 +52,7 @@ function Film() {
 
 async function open() {
   const user = userEvent.setup();
-  render(<Film />, { onCaughtError: (e, info) => void faults.push(faultSaid(e, info)) });
+  render(<Film />, { onCaughtError: logFault });
   const tab = (name: string) => screen.getByRole('tab', { name });
   await user.click(tab('Production stage'));
   const press = (name: string) => user.click(screen.getByRole('button', { name }));
@@ -118,10 +128,14 @@ it('doesn’t send anyone to a stage that can’t be shown either', async () => 
 });
 
 it('tells the problem report which stage and what kind of fault, never the fault’s own words', async () => {
-  await open();
-  expect(faults[0]).toMatch(/^The production stage could not be drawn \(TypeError\)\n +at Stage/);
-  expect(faults.join()).not.toContain('Ada');
-  expect(faultSaid('Ada', { componentStack: null } as unknown as ErrorInfo)).toBe(
-    'A part of the studio could not be drawn (string)',
-  );
+  broken.add('Storyboard');
+  const { user, tab } = await open();
+  expect(faults()[0]).toMatch(/^The Storyboard could not be drawn\. \(TypeError\b/);
+  expect(faults().at(-1)).toMatch(/^The Production stage could not be drawn\. \(TypeError\b/);
+  broken.add('Screening room');
+  await user.click(tab('Screening room'));
+  expect(faults().at(-1)).toMatch(/^The Screening room could not be drawn\. \(TypeError\b/);
+  logFault(new Error('Ada'), {});
+  expect(faults().at(-1)).toMatch(/^A part of the studio could not be drawn\. \(Error\b/);
+  expect(faults().join()).not.toContain('Ada');
 });

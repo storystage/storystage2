@@ -4,6 +4,7 @@
  * field's mic shows only where the host allows dictation (`host.speech`), the page is
  * cross-origin isolated, and Talk to type is on (section 1.1). S7's speech code loads only then.
  */
+import { logProblem } from '@storystage/diagnostics';
 import type { HostInterface } from '@storystage/host';
 import type { Dictation } from '@storystage/speech';
 import { Toggle, type FieldSpeech } from '@storystage/ui';
@@ -109,7 +110,7 @@ export function TalkToType({
         made = new Takes(dictation, () => sealing.current());
         setTakes(made);
       },
-      (e: unknown) => console.error('Talk to type could not start.', e),
+      (e: unknown) => logProblem('Talk to type could not start.', e),
     );
     return () => {
       live = false;

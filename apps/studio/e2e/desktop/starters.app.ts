@@ -117,7 +117,7 @@ test('In the desktop app, New film lists a story starter with its picture, and i
   const dialog = page.getByRole('dialog', { name: 'New film' });
   const askNewFilm = async () => {
     if (await films.isVisible()) {
-      await page.getByRole('button', { name: 'New film' }).click();
+      await page.getByRole('row', { name: 'New film' }).click();
     } else {
       await film.click();
       await page.getByRole('menuitem', { name: 'New film' }).click();
