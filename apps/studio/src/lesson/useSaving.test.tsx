@@ -7,7 +7,7 @@ import {
 } from '@storystage/production';
 import { backstageId } from '@storystage/story-api';
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSaving, type OpenFilm, type Pack } from './useSaving.ts';
 
 // Packing a film's class models before each save (S4's packModels, #261; decision 0049).
@@ -286,5 +286,44 @@ describe('saving everything before the app closes', () => {
     await act(async () => void hook.result.current.saveAll().then((saved) => (done = saved)));
     await next();
     expect(done).toBe(false);
+  });
+});
+
+describe('saving as another app comes in front', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const show = (state: DocumentVisibilityState) =>
+    act(async () => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  const start = (readOnly: string | null = null, open = true) => {
+    const { saver, save } = fakeSaver();
+    const film: OpenFilm | null = open ? { saver, files: OPENED } : null;
+    const hook = renderHook(({ production }) => useSaving(production, film, readOnly), {
+      initialProps: { production: titled('Kite') },
+    });
+    return { save, change: () => hook.rerender({ production: titled('Kite 2') }) };
+  };
+
+  it('saves a change at once, and once', async () => {
+    const { save, change } = start();
+    await show('hidden');
+    expect(save).not.toHaveBeenCalled();
+    change();
+    await show('visible');
+    expect(save).not.toHaveBeenCalled();
+    await show('hidden');
+    await show('hidden');
+    expect(save.mock.calls.map(([p, , kind]) => [p.manifest.title, kind])).toEqual([
+      ['Kite 2', 'auto'],
+    ]);
+  });
+
+  it('does nothing for a film open to read only, or in a study task, which has no film', async () => {
+    for (const { save, change } of [start('Read only.'), start(null, false)]) {
+      change();
+      await show('hidden');
+      expect(save).not.toHaveBeenCalled();
+    }
   });
 });

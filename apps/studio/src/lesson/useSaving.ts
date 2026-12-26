@@ -201,6 +201,15 @@ export function useSaving(
     [],
   );
 
+  // Another app or tab in front: a tablet may end this one without a word, before the autosave.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') void saveAll();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [saveAll]);
+
   // Ctrl+S (Cmd+S) saves now; the browser's own Save page never opens.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
