@@ -140,7 +140,7 @@ StoryStage is designed to process almost everything **on the device**. There are
 - **Conversations aren't kept:** a conversation lives in memory and ends when the production closes (spec 04 §1, "never stored in a production").
 - **Voice audio is discarded** after transcription (14.1).
 - **Study logs** carry no names, program content, camera or voice (7.13), and use a fresh random id per session.
-- **The update check** sends only a channel or a held version (spec 05 §4.1). The installed version isn't sent, though on a device whose school holds a version (`update.pin`) the held one is normally the one installed. Downloading an update shows GitHub which version it is. And the rollout bucket stays on the device.
+- **The update check** sends only a channel or a held version (spec 05 §4.1). The installed version isn't sent, though on a device whose school holds a version (`update.pin`) the held one is normally the one installed. Downloading an update shows GitHub which version it is. The rollout bucket stays on the device.
 
 ### 4.3 Accuracy
 
