@@ -11,7 +11,7 @@
  * Reached by `@storystage/story-api/program-check`, so that only what needs it depends on `ast`.
  */
 import { walk } from '@storystage/ast';
-import { indexOf } from '../editing/cache.ts';
+import { indexOf, perProgram } from '../editing/cache.ts';
 import { BOOLEAN, NUMBER, programTypes, storyType as story, WHOLE } from './program-types.ts';
 import type {
   Args,
@@ -86,10 +86,26 @@ const NOTHING_CHOSEN: Readonly<Record<string, string>> = {
  * its own, against types that are declared (a method's return type, a variable's type), so an edit
  * can only make a problem in what it changed and the statement around it. Problems elsewhere, and
  * in the types themselves, aren't looked for.
+ *
+ * A whole check with no options is kept with its program: the session compares each edit's problems
+ * with those of the program before (issue 1394), which it checked for the edit before that.
  */
 export function checkProgram(
   program: Program,
   options: ProgramCheckOptions = {},
+  only?: ReadonlySet<NodeId>,
+): readonly ProgramProblem[] {
+  // Any option given at all, so one added later can never be served from what's kept.
+  return only || Object.values(options).some((v) => v !== undefined)
+    ? findProblems(program, options, only)
+    : wholeCheck(program);
+}
+
+const wholeCheck = perProgram((program) => findProblems(program, {}));
+
+function findProblems(
+  program: Program,
+  options: ProgramCheckOptions,
   only?: ReadonlySet<NodeId>,
 ): readonly ProgramProblem[] {
   const problems: ProgramProblem[] = [];

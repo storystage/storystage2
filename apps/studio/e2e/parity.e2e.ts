@@ -722,13 +722,46 @@ test.describe('every block in both (5.6)', () => {
   });
 });
 
+// A film that already holds problems, as some imported from Alice do, can be changed and put right a
+// block at a time (issue 1394): an edit is refused only for a problem it adds (spec 01, section 4.5).
+
+/** The penguin's moves, one after another, each a way there's no choice for. */
+const badly = [1, 2].map(() => move('sideways', { id: id('n'), kind: 'number', value: 1 }) as Call);
+const [toMend, toDelete] = badly as [Call, Call];
+const withProblems = withMain(demo, [...mainOf(demo).body, ...badly]);
+
+for (const editor of ['Blocks', 'Tiles'] as const)
+  test(`a film with two old problems is changed and put right in ${editor}`, async ({ page }) => {
+    expect(checkProgram(withProblems)).toHaveLength(2);
+    await openFilm(page, withProblems, editor);
+    // A block with nothing wrong, while both problems are there.
+    await switchOffAndOn(page, editor, SAY);
+    // One is mended, then the other deleted.
+    const way = editor === 'Blocks' ? blocksChip : tilesPill;
+    await way(page, toMend.args['direction']!.id).click();
+    if (editor === 'Blocks') await blocklyOption(page, 'backward').click();
+    else await answerByPointer(page, 'direction', 'backward');
+    await expect(undoButton(page)).toHaveText(/backward/);
+    expect(checkProgram(await savedProgram(page))).toHaveLength(1);
+    if (editor === 'Blocks') await blocksFocusBlock(page, toDelete.id);
+    else await tilesRow(page, toDelete.id).focus();
+    await page.keyboard.press('Delete');
+    await expect(drawnNode(page, editor, toDelete.id)).toHaveCount(0);
+    expect(checkProgram(await savedProgram(page))).toEqual([]);
+    // Undo goes back through all of it, to the film as it was opened.
+    expect((await history(page)).steps).toBe(4);
+    expect(canonical(await savedProgram(page), withProblems)).toEqual(
+      canonical(withProblems, withProblems),
+    );
+  });
+
 // The round trip with every kind of node (section 5.5.3): S2's sample program, which Blocks'
 // mapping test uses too (3i.8), in a film of its own, shown in each editor. Every node in each
 // method and event is drawn, and every statement is switched off and on again by keyboard.
 
 /**
- * S2's sample, with its two deliberate misfits put right, since the studio takes no step that
- * leaves the Story API's check failing: "double" gives words ("a" joined to a length), and
+ * S2's sample, with its two deliberate misfits put right, since Blocks can't show a value that
+ * doesn't fit its place (section 4.8): "double" gives words ("a" joined to a length), and
  * "each in together" goes through a list of the cat, not the cat. Every kind of node is still in it.
  */
 function studioSample(): Program {

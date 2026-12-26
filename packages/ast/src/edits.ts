@@ -18,6 +18,7 @@ import { addsTooDeep, rulesStillHold } from './cheap.ts';
 import { validateSchemaPart } from './schema.ts';
 import {
   TOO_DEEP,
+  addedProblems,
   nameOf,
   shapeProblems,
   validateProgram,
@@ -537,21 +538,31 @@ function newParts(edit: EditOperation, index: Index): [unknown, string, string?]
  * or takes away: the rest is the same objects, which were valid (spec section 4.2). The schema
  * and the depth are checked against what the edit adds. The rules a schema can't state are
  * checked over the whole program unless what the edit changed can't break one (`cheap.ts`); the
- * check from outside always is.
+ * check from outside always is (`madeOutside`).
  */
-function validateEdited(
-  program: Program,
-  edit: EditOperation,
-  index: Index,
-  options: ValidateOptions,
-): Problem[] {
+function validateEdited(program: Program, edit: EditOperation, index: Index): Problem[] {
   if (addsTooDeep(edit, index)) return [TOO_DEEP];
   const shape = newParts(edit, index).flatMap(([value, def, property]) =>
     validateSchemaPart(value, def, property),
   );
   if (shape.length > 0) return shapeProblems(shape);
-  if (rulesStillHold(edit, index)) return [...(options.check?.(program) ?? [])];
-  return validateRules(program, options);
+  return rulesStillHold(edit, index) ? [] : validateRules(program);
+}
+
+/**
+ * The problems the check from outside finds that this edit made. One that was there before never
+ * refuses an edit, or a film holding one could never be changed, not even to put it right (issue
+ * 1394). The program before is checked only if the one after has a problem. It was usually the last
+ * edit's program after, so a check that keeps its answers (`checkProgram`) has that one already.
+ */
+function madeOutside(
+  before: Program,
+  after: Program,
+  edit: EditOperation,
+  check: ValidateOptions['check'],
+): readonly Problem[] {
+  const found = check?.(after) ?? [];
+  return found.length === 0 ? [] : addedProblems(check!(before), found, edit.kind === 'rename');
 }
 
 /**
@@ -583,9 +594,11 @@ export function applyEdit(
 ): Applied {
   const index = indexProgram(program);
   const result = performOnce(program, index, edit);
-  const problems = options.checkWholeShape
-    ? validateProgram(result.program, options)
-    : validateEdited(result.program, edit, index, options);
+  const broken = options.checkWholeShape
+    ? validateProgram(result.program)
+    : validateEdited(result.program, edit, index);
+  const problems =
+    broken.length > 0 ? broken : madeOutside(program, result.program, edit, options.check);
   if (problems.length > 0) throw refusalFor(edit, problems, program);
   return result;
 }
