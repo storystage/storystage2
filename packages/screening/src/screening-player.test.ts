@@ -13,7 +13,7 @@ import { STORY_LIBRARY, micros, StageError } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { Timeline } from '@storystage/playback';
 import { sceneId } from '@storystage/production';
-import { segments } from './rough-cut.ts';
+import { segments, stillMoment } from './rough-cut.ts';
 import {
   ScreeningPlayer,
   soundFrom,
@@ -280,9 +280,44 @@ describe('ScreeningPlayer', () => {
     }
   });
 
+  it('takes each scene’s last still in that scene, before a fade and before the next scene (S4)', async () => {
+    await settle();
+    // Each scene waits 0.99 s first, so its blocks end part-way between two pictures.
+    const p = exampleProduction();
+    const pause = (n: number): Statement => ({
+      id: nodeId(`stillwa${n}`),
+      kind: 'call',
+      target: { id: nodeId(`stillth${n}`), kind: 'this' },
+      callee: { kind: 'story', name: 'delay' },
+      args: { duration: { id: nodeId(`stillse${n}`), kind: 'number', value: 0.99 } },
+      details: {},
+    });
+    const types = p.program.types.map((t, n) => ({
+      ...t,
+      methods: t.methods.map((m) => ({ ...m, body: [pause(n), ...(m.body as Statement[])] })),
+    }));
+    const { player, shown } = setup({ ...p, program: { ...p.program, types } });
+    const timeline = (await player.prepare())!;
+    const [s1, s2] = timeline.scenes;
+    // Scene 1 goes on to the next picture after its blocks; scene 2 fades out for half a second.
+    expect(s1!.length - s1!.own).toBeGreaterThan(0);
+    expect(s1!.length - s1!.own).toBeLessThan(micros(1 / 30));
+    expect(s2!.length - s2!.own).toBeGreaterThanOrEqual(micros(0.5));
+    const loads = () => shown.calls.filter((c) => c.method === 'load').length;
+    for (const scene of timeline.scenes) {
+      const last = p.frames.filter((f) => f.scene === scene.scene).at(-1)!;
+      const at = stillMoment(p, timeline, last)!;
+      expect(at).toBeLessThan(scene.start + scene.own);
+      const before = loads();
+      await player.still(at, 8, 8);
+      // Only its own scene was put on the stage, not the one after it.
+      expect(loads()).toBe(before + 1);
+    }
+  });
+
   it('never moves the film for a still of the scene on the stage', async () => {
     await settle();
-    const { player, shown } = setup();
+    const { player, shown, hidden } = setup();
     const timeline = (await player.prepare())!;
     const [s1, s2] = timeline.scenes;
     const last = () => shown.calls.filter((c) => c.method === 'picture').at(-1)!.args[0];
@@ -292,24 +327,14 @@ describe('ScreeningPlayer', () => {
     // A moment it has passed.
     const past = await player.stillHere(s2!.scene, s2!.start + micros(0.3), 64, 36);
     expect([past!.at, last()]).toEqual([s2!.start + micros(0.3), micros(0.3)]);
-    // One it hasn't got to comes from a hidden stage; none at all is as it is now.
-    const pictures = shown.calls.filter((c) => c.method === 'picture').length;
-    const ahead = await player.stillHere(s2!.scene, s2!.start + micros(0.9), 8, 8);
-    expect(ahead!.at).toBe(s2!.start + micros(0.9));
-    expect(shown.calls.filter((c) => c.method === 'picture')).toHaveLength(pictures);
+    // One it hasn't got to: none, and no other stage is opened for it. `still` goes there.
+    const stages = hidden.length;
+    expect(await player.stillHere(s2!.scene, s2!.start + micros(0.9), 8, 8)).toBeNull();
+    expect(hidden).toHaveLength(stages);
+    // With no moment of its own, it's as it is now, and says so.
     const now = await player.stillHere(s2!.scene, null, 64, 36);
+    expect([past!.now, now!.now]).toEqual([false, true]);
     expect([now!.at, last()]).toEqual([s2!.start + micros(0.4), micros(0.4)]);
-    // The hidden stage shows just what the film does once it's there.
-    await player.seek(s2!.start + micros(0.9));
-    const film = await player.still(s2!.start + micros(0.9), 8, 8);
-    expect(String(ahead!.image.data)).toBe(String(film!.data));
-    await player.seek(s2!.start + micros(0.4));
-    // One not wanted any more, as when Play is pressed, gives none and lets everything go.
-    const stop = new AbortController();
-    const dropped = player.stillHere(s2!.scene, s2!.start + micros(0.9), 8, 8, stop.signal);
-    await settle();
-    stop.abort();
-    expect(await dropped).toBeNull();
     expect(await player.stillHere(s1!.scene, 0, 64, 36)).toBeNull();
     expect(player.state.time).toBe(s2!.start + micros(0.4));
   });

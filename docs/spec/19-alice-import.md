@@ -97,9 +97,11 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 4. **A member neither has nor left out** (newer Alice, or an Alice extension) leaves the same kind of note, with "StoryStage doesn't know this Alice block", and is reported.
 5. **An argument a block doesn't take,** or a value of the wrong kind, keeps the block and drops the argument, and is reported.
 
+6. **A move to a marker** keeps the block without the marker, and the report names it. The marker is in the set-up, but a program can't name one yet: `checkReferences` (spec 03) refuses a scene's field that isn't one of its objects.
+
 ### 5.2 Joints
 
-`getJoint` with Alice's `JointId` (`LEFT_SHOULDER`) becomes `getJoint` with the joint map's id, through `jointFromAlice` (`@storystage/backstage`). `getJointArray` becomes `getJointChain` where Alice's array is a chain the Story API has (`neck`, `tail`), else a note. Alice's generated joint getters (`getLeftGate`) become `getJoint` with the model's own joint, named from its Alice name (`17-backstage.md` rule 6).
+`getJoint` with Alice's `JointId` (`LEFT_SHOULDER`) becomes `getJoint` with the joint map's id, through `jointFromAlice` (`@storystage/backstage`). `getJointArray` becomes `getJointChain` where Alice's array is a chain the Story API has (`neck`, `tail`), else a note. **A block a joint hasn't got** leaves a note too: Alice's joints move as well as turn, and StoryStage's only turn (0051). Alice's generated joint getters (`getLeftGate`) become `getJoint` with the model's own joint, named from its Alice name (`17-backstage.md` rule 6). **A part Backstage's model hasn't got** leaves a note and a report too: the stage stops the film at such a block (`unknown_joint`). Alice's car has doors, and the Backstage car that takes its place has none. `aliceModelsFrom` gives each model's joints. In a class of the learner's own, the block goes only if none of its objects has the part.
 
 ### 5.3 Values
 
@@ -107,9 +109,30 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 2. **Colours:** `Color.RED` is `red`; a colour made from numbers is `#rrggbb`.
 3. **A value Alice has and the Story API left out** (`DROPPED_VALUES`) becomes the nearest the report names, or the block's default, and is reported. A colour Alice mixed becomes the Story API's nearest by family first, then by how light or pale it is, so a mid green is green and not dark grey (`colourNamed`; 25 December 2026). That's for blocks only, the sky's among them: an object's paint in the set-up keeps the colour itself.
 
+4. **Random numbers,** which are on no object in Alice, are the scene's `getRandomWholeNumber`. Its ends are both included, so one Alice leaves the end out of stops one sooner. A random true or false is "a random whole number from 0 to 1 is equal to 1". One that isn't whole is reported, and so is one in an object's own procedure, as only the scene has the block.
+
+5. **A size of 0** (`setHeight` 0, `resize` by 0), which Alice worlds hide things with, is 0.01, too small to see, and reported: the film stops at a size of 0.
+
+6. **Comparing words** (`contentEquals`, `equalsIgnoreCase`) is "is equal to". Where Alice took capital and small letters as the same, the report says StoryStage doesn't.
+
+### 5.4 The last check
+
+Everything above can still miss something, and one statement mustn't lose the learner's whole world. So the finished program is checked once more (`fitProgram`, `src/fit.ts`; 25 December 2026):
+
+1. **A statement that names something that isn't there,** or that the Story API says doesn't fit, becomes a note and is reported. Before this, the first kind had the whole world refused as damaged, and the second stopped Blocks from opening.
+2. **A variable that can't come across takes every statement that uses it with it,** each with its own note. The check runs again until nothing is left.
+3. **A value that couldn't come across is empty,** as a new block's is, for the learner to choose. It was left out at first, and then every edit to the film was refused, as the edit session (spec 01, section 4.5) makes an edit only if the whole program has no problems. So the finished program always passes `checkProgram`. An event, a class's variable and an input's default aren't statements, so they can't become notes: a value of theirs that doesn't fit is emptied too, or left out where the event can do without it (a detail, such as which keys), and reported.
+4. **An `if` whose test can't be read** becomes a note, and is reported. So does a loop whose number, test or list can't be.
+5. **What was inside a statement that becomes a note is kept** after it, switched off, so the learner can use it again. The note and the report say how many blocks there are.
+6. **A variable whose name is taken** gets a number after it (`score2`), reported. Alice's `performCustomSetup` and `myFirstMethod` become one script here, and an event's values have names of their own.
+
 ## 6. Events
 
 `initializeEventListeners`'s `add…Listener` calls become listeners on the scene: `addSceneActivationListener` is `sceneStart`, and every other is matched through the Story API's events' `alice` lists. The lambda's body becomes the listener's body. An event's details come across by name, as a block's do: which objects a click is for (`setOfVisuals`), how a held key is taken and what a second press does. If one of a click's objects can't come across, the click is still for the others and the report names it; if none can, the event answers to a click on anything, and the report says so. Alice's defaults for these are StoryStage's too. `addObjectMoverFor` is `moveWithArrowKeys`, which has no body in either. Alice's starter worlds have exactly one, `sceneStart` calling `myFirstMethod`; since the script method already runs when the scene starts, that listener goes, unreported, when it does nothing else. One that does more stays without its call to `myFirstMethod`, which would run the script a second time, and the report says so; its other blocks run alongside the script.
+
+**Which key it was:** `event.isKey(W)` becomes "key is equal to W", with the key the event gives. An arrow or a number event gives a direction or a number instead, so it's compared with that: Up is forward, 3 is 3. A key StoryStage hasn't got (F5) leaves a note, reported.
+
+**A timer with no time:** Alice's 0 seconds goes off as often as it can. StoryStage's timer needs a time, and the film stops at one without, so it's given 0.1 seconds, reported.
 
 ## 7. The report
 
@@ -143,6 +166,7 @@ The report is a list the studio shows after an import, grouped by kind (models, 
 | Section 11: the table against the licence audit and Backstage's own list, looks, people, and every way a Sims 2 model can be named | `packages/a3p-import/src/sims.test.ts` | Unit |
 | Section 11: sizes, stand-ins, turns and the report; and that nothing of The Sims 2's is unpacked or saved | `packages/a3p-import/src/world.test.ts`, `import-a3w.test.ts` | Unit |
 | Sections 5 and 6: calls, details, joints, values, notes for what's missing, events | `packages/a3p-import/src/code.test.ts` | Unit |
+| Section 5.4: a statement that doesn't fit, a variable and what used it, and a value left to choose | `packages/a3p-import/src/fit.test.ts` | Unit |
 | Every result passes `checkProgram` and `checkReferences` | Each of the above | Unit |
 | WP9's done-when: Alice's 34 starter projects import, with every gap reported | `packages/a3p-import/src/starters.test.ts`, with `ALICE_STARTERS` | Unit, fetched in CI |
 | `aliceModelsFrom`: an item's `alice` by key and variant and by key as its `DEFAULT`; Alice gallery ids keyed without the theme folder where no item named the key, other sources left out, the first by id kept, and the import given Backstage's model, in the variant asked for, at Alice's size; it loads nothing | `packages/a3p-import/src/models.test.ts` | Unit |

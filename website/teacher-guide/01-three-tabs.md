@@ -10,7 +10,7 @@ StoryStage has three tabs, always in the same order along the top. They follow h
 
 ## Storyboard: plan the film
 
-![The Storyboard for The Owl and the Key: the title, logline and arc, scene cards with their frames, the sketches to draw with, and the script](../screenshots/storyboard.png)
+![The Storyboard for The Owl and the Key: the title, logline, kind of production and arc, scene cards with their frames, the sketches to draw with, and the script](../screenshots/storyboard.png)
 
 Learners:
 
@@ -24,15 +24,17 @@ Backstage sits on the left, so learners can find the characters, props and scene
 
 ## Production stage: build and code each frame
 
-![The Production stage: the owl in her forest on the stage, the camera controls, and the objects in the scene](../screenshots/production-stage.png)
+![The Production stage: the owl in her forest on the stage, the camera controls, and the cards beside the stage, with Objects in this scene and Automatic check rolled up](../screenshots/production-stage.png)
 
 Learners:
 
 - **set the stage:** the first time a scene opens, StoryStage offers to place the cast, props, scenery and camera from the storyboard;
 - **pose** a character by dragging a hand or a foot on the stage: the arm or leg follows;
 - **look around** the scene, or line up the shot in **Camera view**, with the view buttons (**Slide**, **Circle round**, **Tilt** and **Zoom**), or with the keys, a drag, the mouse wheel or a pinch. In Camera view each move can be undone;
+- **change an object's size, colour or place:** the **Objects in this scene** card lists everything on the stage. It starts rolled up, so press **Unfold** to see the list;
 - **code** what happens in each frame, in Blocks or Tiles ([The code editors](03-code-editors.md));
 - **Rehearse** to watch the frame play, with its voices and sounds, and fix it until it does what they planned;
+- press **Check this frame** to compare the frame with its storyboard, with the same automatic check as the Screening room. Its card unfolds to show the results, and **Check this scene**;
 - switch the view from **Code** to **Sound** to add music to the scene ([Sound and voices](11-sound-and-voices.md)).
 
 Each frame shows its progress as a word and an icon: **Planned** (it has a storyboard frame), **Staged** (the actors are placed), **Coded**, **Rehearsed** (played since its last change) and **Checked** (it passed the automatic check, or its flags were kept). Changing a frame's code moves it back to Coded.

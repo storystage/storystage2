@@ -243,3 +243,22 @@ test('a keyboard user can reach the controls and sees where they are', async ({ 
   const ring = await focused.evaluate((el) => getComputedStyle(el).boxShadow);
   expect(ring).not.toBe('none');
 });
+
+// The browser draws scroll bars itself: bright white ones showed on the dark theme (the owner's
+// screenshot, 25 Dec 2026).
+for (const theme of ['dark', 'light'] as const)
+  test(`scroll bars are drawn for the ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme === 'dark' ? 'light' : 'dark' });
+    await page.addInitScript(
+      (theme) =>
+        localStorage.setItem('storystage.appearance', JSON.stringify({ theme, textSize: 1 })),
+      theme,
+    );
+    await page.goto('/?example');
+    await page.getByRole('tab', { name: 'Production stage' }).click();
+    const side = page.locator('.pr-side');
+    await expect(side).toBeVisible();
+    const scheme = (el: Element) => getComputedStyle(el).colorScheme;
+    expect(await side.evaluate(scheme)).toBe(theme);
+    expect(await page.locator('html').evaluate(scheme)).toBe(theme === 'dark' ? 'dark' : 'normal');
+  });

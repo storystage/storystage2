@@ -64,7 +64,7 @@ A production gets shared between pupils and schools, so anything in it should be
 
 - **Semantic versions.** A patch changes no meaning, a minor adds something an older reader can skip, a major changes something it can't.
 - **Migrating keeps the original.** The original file stays beside the migrated one, unchanged, in the pupil's folder, until the learner deletes it (decision 0065: `openProduction` hands it back as `original`, and the first save keeps it with `PupilFolder.keepOriginal`).
-- **An older app opens a newer file read-only,** with a plain message. It never writes back to that file.
+- **An older app opens a newer file read-only,** with a plain message. It never writes back to that file. If the file has something in it that the older app can't read, it doesn't open, and the message says to update StoryStage, not that the film is damaged (26 Dec 2026).
 - **Deprecated parts stay readable for two major versions.**
 - **A changelog,** in `packages/production/CHANGELOG.md`.
 
@@ -202,7 +202,7 @@ Sound in a film (format 1.9.0; decision 0076, the owner's choices of 21 Nov 2026
 
 ### 1.8 Linear or interactive
 
-Every film is one or the other (format 1.19.0; [decision 0097](../decisions/0097-scene-lengths-and-film-kind.md); workplan 10.12): `manifest.filmKind` is `linear`, a film to watch, or `interactive`, one that waits for its viewer. It's the learner's choice, made under the Arc (S5), and a new film is linear. `isInteractive(production)` says which it is.
+Every film is one or the other (format 1.19.0; [decision 0097](../decisions/0097-scene-lengths-and-film-kind.md); workplan 10.12): `manifest.filmKind` is `linear`, a film to watch, or `interactive`, one that waits for its viewer. It's the learner's choice, made next to the Arc (S5), and a new film is linear. `isInteractive(production)` says which it is.
 
 - **The interactive blocks** are listed once, in the Story API (`interactive.ts`): the six events for a click or a key (`VIEWER_EVENTS`), and the four questions to the viewer (`VIEWER_QUESTIONS`). Menus and the Prompter ask `isViewerEvent` and `isViewerQuestion` by name. For a block in a program, `isInteractiveBlock` (`film-kind.ts`) also makes sure that a function is the Story API's, as a learner's own can have the same name.
 - **In a linear film they do nothing, and are kept.** `playedProgram(production)` gives the program as the film plays it: without the viewer's events, and with each question as its empty answer (no, no words, or 0). The driver gives that to the runtime, so Rehearse, the Screening room, the check and the export all agree. The learner's own program isn't changed, so the blocks work again when the film is switched back.

@@ -1,10 +1,15 @@
 /**
- * The studio's recent problems, for Report a problem (WP18.5): what went to `console.error` and
- * `console.warn`, and errors nothing caught, since StoryStage started. Kept in memory only, the
- * newest 200, each line cut to 500 characters and scrubbed as it's kept. Nothing is written to
- * the device or sent anywhere.
+ * The studio's recent problems, for Report a problem (WP18.5): StoryStage's own (`logProblem`),
+ * what libraries wrote to `console.error` and `console.warn`, and errors nothing caught, since
+ * StoryStage started. Kept in memory only, the newest 200. Nothing is written to the device or
+ * sent anywhere.
+ *
+ * The report leaves films out, so no line holds an error's own words, which may quote one: only
+ * our own fixed sentences, and each error's kind and place (`fault.ts`).
  */
+import { fault } from './fault.ts';
 import { scrub } from './scrub.ts';
+import { t } from './strings.ts';
 
 export const LOG_LINES = 200;
 export const LINE_LENGTH = 500;
@@ -23,16 +28,6 @@ export interface LogScope {
   removeEventListener(type: 'error' | 'unhandledrejection', listener: (e: unknown) => void): void;
 }
 
-const words = (value: unknown): string => {
-  if (value instanceof Error) return `${value.name}: ${value.message}`;
-  if (typeof value === 'string') return value;
-  try {
-    return JSON.stringify(value) ?? String(value);
-  } catch {
-    return String(value);
-  }
-};
-
 export class ProblemLog {
   readonly #lines: LogLine[] = [];
   readonly #started: number;
@@ -43,9 +38,12 @@ export class ProblemLog {
     this.#started = now();
   }
 
-  /** Keeps one line, scrubbed and cut to length; the oldest goes once there are 200. */
-  add(kind: LogLine['kind'], parts: readonly unknown[]): void {
-    const text = scrub(parts.map(words).join(' ')).replace(/\s+/g, ' ').trim();
+  /**
+   * Keeps one line, scrubbed and cut to length; the oldest goes once there are 200. `sentence`
+   * is one of ours, whole and fixed: of `error`, only its kind and place are kept.
+   */
+  add(kind: LogLine['kind'], sentence: string, error?: unknown): void {
+    const text = scrub(`${sentence} ${fault(error)}`).trim();
     this.#lines.push({
       at: Math.round((this.#now() - this.#started) / 100) / 10,
       kind,
@@ -60,7 +58,21 @@ export class ProblemLog {
 }
 
 /** The studio's log, once `startProblemLog` has run. */
-let started: { log: ProblemLog; stop: () => void } | null = null;
+let started: { log: ProblemLog; error: Console['error']; stop: () => void } | null = null;
+
+/** The first error among what a library wrote. */
+const errorIn = (parts: readonly unknown[]) => parts.find((p) => fault(p) !== '');
+
+/**
+ * Something of StoryStage's own went wrong: `sentence` for the problem report, with the error's
+ * kind and place. The console shows the error whole, for whoever is building it. `sentence` is
+ * written out where it's called, never put together from values (eslint.config.js refuses that).
+ */
+export function logProblem(sentence: string, error?: unknown): void {
+  started?.log.add('error', sentence, error);
+  const show = started?.error ?? console.error;
+  show.call(console, sentence, ...(error === undefined ? [] : [error]));
+}
 
 /**
  * Starts keeping the studio's problems, once, as early as possible: `main.tsx` calls it before
@@ -72,23 +84,23 @@ export function startProblemLog(scope: LogScope = globalThis as unknown as LogSc
   const { error, warn } = scope.console;
   const c = scope.console as { error: Console['error']; warn: Console['warn'] };
   c.error = (...parts: unknown[]) => {
-    log.add('error', parts);
+    log.add('error', t('log.libraryError'), errorIn(parts));
     error.apply(scope.console, parts);
   };
   c.warn = (...parts: unknown[]) => {
-    log.add('warning', parts);
+    log.add('warning', t('log.libraryWarning'), errorIn(parts));
     warn.apply(scope.console, parts);
   };
   const onError = (e: unknown) => {
-    const event = e as { message?: string; error?: unknown };
-    log.add('error', [event.error ?? event.message ?? 'An error nothing caught']);
+    log.add('error', t('log.uncaught'), (e as { error?: unknown }).error);
   };
   const onRejection = (e: unknown) =>
-    log.add('error', [(e as { reason?: unknown }).reason ?? 'A promise nothing caught']);
+    log.add('error', t('log.unhandled'), (e as { reason?: unknown }).reason);
   scope.addEventListener('error', onError);
   scope.addEventListener('unhandledrejection', onRejection);
   started = {
     log,
+    error,
     stop: () => {
       c.error = error;
       c.warn = warn;

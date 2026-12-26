@@ -5,7 +5,7 @@ import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY } from '@storystage/story-api';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { StageMaker } from '../stage/makeStage.ts';
 import { SelfTestCard } from './SelfTestCard.tsx';
 
@@ -41,10 +41,12 @@ describe('Settings › Self-test', () => {
     );
   }, 30_000);
 
-  it('says SELFTEST FAIL, and which step, when one fails', async () => {
+  it('says SELFTEST FAIL, and which step, when one fails, and quotes no error', async () => {
+    // The card asks people to copy the report into a message, and an error may quote a film.
+    const shown = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const broken: StageMaker = async () => {
       const stage = new FakeStage();
-      stage.load = () => Promise.reject(new Error('no WebGL'));
+      stage.load = () => Promise.reject(new RangeError('no room for Marigold'));
       return stage as Stage;
     };
     render(<SelfTestCard models={models} makeStage={broken} startRuntime={startRuntime} />);
@@ -53,7 +55,11 @@ describe('Settings › Self-test', () => {
       timeout: 20_000,
     });
     expect(screen.getByText('Set the stage for each scene').closest('li')?.textContent).toMatch(
-      /failed.*no WebGL/,
+      /failed Something went wrong\. \(RangeError/,
     );
+    expect(screen.getByLabelText('Self-test report').textContent).toContain('(RangeError');
+    expect(document.body.textContent).not.toContain('Marigold');
+    expect(shown.mock.calls.flat().join()).toContain('Marigold');
+    shown.mockRestore();
   }, 30_000);
 });

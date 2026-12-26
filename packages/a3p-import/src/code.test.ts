@@ -309,6 +309,136 @@ describe('statements (spec 19, section 2)', () => {
     expect(built.gaps).toEqual([]);
     expect(valid(built)).toEqual([]);
   });
+
+  // A learner's quiz was refused as damaged: it kept what used a variable that hadn't come across.
+  it('open without a variable that can’t come across, a note where it was used', () => {
+    const lost = n('LocalDeclarationStatement', {
+      local,
+      initializer: invoke(self(), javaMethod('SThing', 'somethingNew'), []),
+      isEnabled: true,
+    });
+    const { built, body } = build([
+      lost,
+      statement(
+        n('AssignmentExpression', {
+          leftHandSide: read,
+          operator: 'ASSIGN',
+          rightHandSide: whole(2),
+        }),
+      ),
+      n('ConditionalStatement', {
+        booleanExpressionBodyPairs: [
+          n('BooleanExpressionBodyPair', {
+            expression: n('RelationalInfixExpression', {
+              leftOperand: read,
+              operator: 'EQUALS',
+              rightOperand: whole(1),
+            }),
+            body: n('BlockStatement', { statements: [say('one')] }),
+          }),
+        ],
+        elseBody: n('BlockStatement', { statements: [] }),
+        isEnabled: true,
+      }),
+      say('still here'),
+    ]);
+    // The `if`'s own block is kept, switched off.
+    expect(body.map((s) => s.kind)).toEqual(['comment', 'comment', 'comment', 'doInOrder', 'call']);
+    expect(valid(built)).toEqual([]);
+    expect(built.gaps.map((g) => g.what)).toContain('an if');
+  });
+
+  it('keep what was inside an if or a loop that can’t come across, switched off', () => {
+    const unknown = () => invoke(self(), javaMethod('SThing', 'somethingNew'), []);
+    const block = (...statements: AliceNode[]) => n('BlockStatement', { statements });
+    const { built, body } = build([
+      n('ConditionalStatement', {
+        booleanExpressionBodyPairs: [
+          n('BooleanExpressionBodyPair', {
+            expression: n('BooleanLiteral', { value: true }),
+            body: block(say('one')),
+          }),
+          n('BooleanExpressionBodyPair', { expression: unknown(), body: block(say('two')) }),
+        ],
+        elseBody: block(say('three')),
+        isEnabled: true,
+      }),
+      n('CountLoop', { count: unknown(), body: block(say('hop')), isEnabled: true }),
+      n('WhileLoop', { conditional: unknown(), body: block(), isEnabled: true }),
+      n('WhileLoop', {
+        conditional: unknown(),
+        body: block(n('CountLoop', { count: unknown(), body: block(say('in')), isEnabled: true })),
+        isEnabled: true,
+      }),
+    ]);
+    expect(body).toMatchObject([
+      {
+        kind: 'comment',
+        text: 'In Alice: an if. StoryStage can’t read its test. The 3 blocks inside it come next, switched off.',
+      },
+      // The test that can be read stays with its blocks.
+      { kind: 'if', enabled: false, condition: { value: true }, then: [{ kind: 'call' }] },
+      { kind: 'doInOrder', enabled: false, body: [{ kind: 'call' }] },
+      {
+        kind: 'doInOrder',
+        enabled: false,
+        body: [{ kind: 'comment', text: 'Otherwise:' }, { kind: 'call' }],
+      },
+      {
+        kind: 'comment',
+        text: 'In Alice: a count loop. StoryStage can’t read how many times it goes round. The block inside it comes next, switched off.',
+      },
+      { kind: 'doInOrder', enabled: false, body: [{ kind: 'call' }] },
+      { kind: 'comment', text: 'In Alice: a while loop. StoryStage can’t read its test.' },
+      // One inside another: only Alice's own block is counted.
+      {
+        kind: 'comment',
+        text: 'In Alice: a while loop. StoryStage can’t read its test. The block inside it comes next, switched off.',
+      },
+      {
+        kind: 'doInOrder',
+        enabled: false,
+        body: [{ kind: 'comment' }, { kind: 'doInOrder', body: [{ kind: 'call' }] }],
+      },
+    ]);
+    expect(built.gaps).toContainEqual({
+      kind: 'block',
+      what: 'an if',
+      where: 'Scene.myFirstMethod',
+      why: 'StoryStage can’t read its test, so a note takes its place. The 3 blocks inside it come after the note, switched off.',
+    });
+    expect(valid(built)).toEqual([]);
+  });
+
+  // `performCustomSetup` and `myFirstMethod` become one script here.
+  it('give a variable a number where the script has one of its name already', () => {
+    const declare = () =>
+      n('LocalDeclarationStatement', {
+        local: n('UserLocal', {
+          name: 'n',
+          valueType: javaType('java.lang.Integer'),
+          isFinal: false,
+        }),
+        initializer: whole(1),
+        isEnabled: true,
+      });
+    const { built, body } = build([declare()], {
+      methods: [method('performCustomSetup', [declare()], { level: 'MANAGED' })],
+    });
+    expect(body).toMatchObject([
+      { kind: 'local', name: 'n' },
+      { kind: 'local', name: 'n2' },
+    ]);
+    expect(built.gaps).toEqual([
+      {
+        kind: 'block',
+        what: 'the variable n',
+        where: 'Scene.myFirstMethod',
+        why: 'Something else here has the same name, so this one is called n2.',
+      },
+    ]);
+    expect(valid(built)).toEqual([]);
+  });
 });
 
 describe('values (spec 19, 5.3)', () => {
@@ -418,6 +548,32 @@ describe('values (spec 19, 5.3)', () => {
   });
 });
 
+describe('sizes of 0, which Alice hides things with (spec 19, 5.3)', () => {
+  it('become a size too small to see, reported, as the film stops at 0', () => {
+    const { built, body } = build([
+      statement(invoke(on(cat), javaMethod('SModel', 'setHeight'), [num(0)])),
+      statement(invoke(on(cat), javaMethod('SModel', 'resize'), [num(0)])),
+      statement(invoke(on(cat), javaMethod('SModel', 'resize'), [num(0.5)])),
+      statement(invoke(on(cat), javaMethod('SModel', 'setOpacity'), [num(0)])),
+    ]);
+    expect(body).toMatchObject([
+      { args: { height: { value: 0.01 } } },
+      { args: { factor: { value: 0.01 } } },
+      { args: { factor: { value: 0.5 } } },
+      { args: { opacity: { value: 0 } } },
+    ]);
+    expect(built.gaps).toMatchObject([
+      {
+        kind: 'value',
+        what: 'cat set height, height',
+        why: 'It was 0 in Alice. A size in StoryStage is more than 0, so it’s 0.01, too small to see.',
+      },
+      { kind: 'value', what: 'cat resize, factor' },
+    ]);
+    expect(valid(built)).toEqual([]);
+  });
+});
+
 describe('joints (spec 19, 5.2)', () => {
   it('become getJoint through the joint map, Alice’s generated getters too', () => {
     const elbow = invoke(on(cat), javaMethod('SJointedModel', 'getJoint'), [
@@ -459,6 +615,98 @@ describe('joints (spec 19, 5.2)', () => {
     expect(body[0]).toMatchObject({ target: { args: { joint: { value: joint } } } });
     expect(built.gaps).toEqual([]);
   });
+
+  // A Backstage car with no door stopped the whole film in Rehearse, before anybody could drive it.
+  it('leave a note where Backstage’s model hasn’t got the part, on it and in its own class', () => {
+    const turnElbow = (of: AliceNode) =>
+      statement(
+        invoke(
+          invoke(of, javaMethod('SJointedModel', 'getJoint'), [
+            constant('resources.BipedResource', 'LEFT_ELBOW'),
+          ]),
+          javaMethod('STurnable', 'turn'),
+          [constant('TurnDirection', 'LEFT'), num(0.25)],
+        ),
+      );
+    const wave = method('wave', [turnElbow(self())]);
+    const robotType = userType('Robot', javaType('SBiped'), { methods: [wave] });
+    const robot = field('robot', robotType, create(resource('biped', 'Alice')));
+    const alice = world([camera, robot], [], [method('myFirstMethod', [turnElbow(on(robot))])]);
+    const made = (joints: string[] | null) => {
+      const findModel = () => backstageId('alice/Biped/alice');
+      const built = buildProgram(
+        alice,
+        importSetUp(alice, { findModel, modelJoints: () => joints }),
+      );
+      expect(valid(built)).toEqual([]);
+      return {
+        gaps: built.gaps,
+        blocks: built.program.types.flatMap((t) => t.methods.flatMap((m) => m.body)),
+      };
+    };
+    const none = made(['head']);
+    expect(none.blocks).toMatchObject([
+      {
+        kind: 'comment',
+        text: 'In Alice: robot’s left elbow turn. Backstage’s model hasn’t got this part.',
+      },
+      { kind: 'comment' },
+    ]);
+    const why = 'Backstage’s model hasn’t got this part, so a note takes its place.';
+    expect(none.gaps).toMatchObject([
+      { kind: 'block', what: 'robot’s left elbow turn', why },
+      { kind: 'block', what: 'its left elbow turn', why },
+    ]);
+    // Where the part is what another block goes to, the block stays, for the learner to choose.
+    const elbow = invoke(on(robot), javaMethod('SJointedModel', 'getJoint'), [
+      constant('resources.BipedResource', 'LEFT_ELBOW'),
+    ]);
+    const go = statement(invoke(on(camera), javaMethod('SMovableTurnable', 'moveTo'), [elbow]));
+    const findModel = () => backstageId('alice/Biped/alice');
+    const going = world([camera, robot], [], [method('myFirstMethod', [go])]);
+    expect(
+      buildProgram(going, importSetUp(going, { findModel, modelJoints: () => [] })).gaps,
+    ).toMatchObject([
+      {
+        kind: 'value',
+        what: 'camera move to, target',
+        why: 'It was robot’s left elbow. Backstage’s model hasn’t got this part, so choose something else there.',
+      },
+      { what: 'its left elbow turn' },
+    ]);
+    // One that has it keeps the block, and so does one nobody knows the joints of.
+    for (const joints of [[jointFromAlice('biped', 'LEFT_ELBOW')], null])
+      expect(made(joints)).toMatchObject({
+        gaps: [],
+        blocks: [{ kind: 'call' }, { kind: 'call' }],
+      });
+  });
+
+  it('leave a note where Alice moves one, as ours only turn (0051)', () => {
+    const shoulder = invoke(on(cat), javaMethod('SBiped', 'getRightShoulder'));
+    const { body, built } = build([
+      statement(
+        invoke(shoulder, javaMethod('SMovableTurnable', 'move'), [
+          constant('MoveDirection', 'UP'),
+          num(0.25),
+        ]),
+      ),
+      statement(invoke(on(cat), javaMethod('SModel', 'say'), [text('Next')])),
+    ]);
+    expect(body.map((s) => s.kind)).toEqual(['comment', 'call']);
+    expect(body[0]).toMatchObject({
+      text: 'In Alice: cat’s right shoulder move. In StoryStage a joint turns, but it doesn’t move.',
+    });
+    expect(built.gaps).toEqual([
+      {
+        kind: 'block',
+        what: 'cat’s right shoulder move',
+        where: 'Scene.myFirstMethod',
+        why: 'In StoryStage a joint turns, but it doesn’t move. A note takes its place.',
+      },
+    ]);
+    expect(valid(built)).toEqual([]);
+  });
 });
 
 describe('events (spec 19, section 6)', () => {
@@ -473,6 +721,30 @@ describe('events (spec 19, section 6)', () => {
         }),
       ]),
     );
+
+  it('give a timer a time where Alice’s goes off as often as it can, as ours stops the film', () => {
+    const timer = (seconds: number) => {
+      const lambda = n('LambdaExpression', {
+        value: n('UserLambda', {
+          requiredParameters: [],
+          body: n('BlockStatement', { statements: [] }),
+        }),
+      });
+      const add = statement(
+        invoke(self(), javaMethod('SScene', 'addTimeListener'), [lambda, num(seconds)]),
+      );
+      const init = method('initializeEventListeners', [add], { level: 'MANAGED' });
+      const alice = world([camera, cat], [], [method('myFirstMethod', []), init]);
+      const built = buildProgram(alice, importSetUp(alice));
+      expect(valid(built)).toEqual([]);
+      return { gaps: built.gaps, args: built.program.types[0]!.listeners[0]!.args };
+    };
+    expect(timer(0)).toMatchObject({
+      args: { seconds: { kind: 'number', value: 0.1 } },
+      gaps: [{ kind: 'value', what: 'add time listener, seconds' }],
+    });
+    expect(timer(2)).toMatchObject({ args: { seconds: { value: 2 } }, gaps: [] });
+  });
 
   it('keep a scene-start listener that does more, without its call to the script', () => {
     const script = method('myFirstMethod', []);
@@ -551,6 +823,231 @@ describe('events (spec 19, section 6)', () => {
       callee: { name: 'say' },
       target: { kind: 'variableRef', variable: model.id },
     });
+  });
+});
+
+describe('random numbers (spec 19, 5.3)', () => {
+  const pick = (name: string, ...given: AliceNode[]) =>
+    invoke(
+      n('TypeExpression'),
+      n(
+        'JavaMethod',
+        {},
+        { java: { kind: 'method', name, declaringClass: RANDOM, parameters: [] } },
+      ),
+      given,
+    );
+  const RANDOM = 'org.lgna.common.RandomUtilities';
+  let made = 0;
+  /** A variable that starts as `value`. */
+  const using = (value: AliceNode, type = 'java.lang.Integer') => {
+    const local = n('UserLocal', {
+      name: `n${(made += 1)}`,
+      valueType: javaType(type),
+      isFinal: false,
+    });
+    return [n('LocalDeclarationStatement', { local, initializer: value, isEnabled: true })];
+  };
+  const random = (a: unknown, b: unknown) => ({
+    kind: 'functionCall',
+    target: { kind: 'this' },
+    callee: { kind: 'story', name: 'getRandomWholeNumber' },
+    args: { a, b },
+  });
+  const number = (value: number) => ({ kind: 'wholeNumber', value });
+
+  it('are the scene’s, with both ends in, whatever Alice’s had', () => {
+    const { built, body } = build([
+      ...using(pick('nextIntegerFromAToBInclusive', whole(1), whole(6))),
+      ...using(pick('nextIntegerFromAToBExclusive', whole(1), whole(6))),
+      ...using(pick('nextIntegerFrom0ToNExclusive', whole(6))),
+      ...using(pick('nextBoolean'), 'java.lang.Boolean'),
+    ]);
+    expect(body).toMatchObject([
+      { kind: 'local', value: random(number(1), number(6)) },
+      { kind: 'local', value: random(number(1), number(5)) },
+      { kind: 'local', value: random(number(0), number(5)) },
+      {
+        kind: 'local',
+        value: { kind: 'compare', left: random(number(0), number(1)), right: number(1) },
+      },
+    ]);
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('in an object’s own procedure are reported, as only the scene has the block', () => {
+    const own = userType('Seagull', javaType('SFlyer'), {
+      methods: [method('hop', using(pick('nextIntegerFromAToBInclusive', whole(1), whole(6))))],
+    });
+    const alice = world([camera, field('seagull', own)], [], [method('myFirstMethod', [])]);
+    const built = buildProgram(alice, importSetUp(alice));
+    expect(built.program.types[1]!.methods[0]!.body.map((s) => s.kind)).toEqual(['comment']);
+    expect(built.gaps).toContainEqual(
+      expect.objectContaining({ what: 'a random number', where: 'Seagull.hop' }),
+    );
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('that aren’t whole are reported', () => {
+    const { built, body } = build(using(pick('nextDoubleInRange', num(0), num(1))));
+    expect(body.map((s) => s.kind)).toEqual(['comment']);
+    expect(built.gaps[0]).toMatchObject({
+      what: 'a random number',
+      why: 'StoryStage’s random numbers are whole numbers only.',
+    });
+  });
+});
+
+describe('a move to a marker (spec 19, 5.1)', () => {
+  it('keeps the block, and says why it has no marker', () => {
+    const view = field('sideView', javaType('SCameraMarker'));
+    const go = invoke(on(camera), javaMethod('SMovableTurnable', 'moveAndOrientTo'), [on(view)]);
+    const placed = statement(invoke(on(view), javaMethod('SMarker', 'setVehicle'), [self()]));
+    const alice = world([camera, view], [placed], [method('myFirstMethod', [statement(go)])]);
+    const setUp = importSetUp(alice);
+    expect(setUp.setup.markers.map((m) => m.id)).toEqual(['sideView']);
+    const built = buildProgram(alice, setUp);
+    expect(built.program.types[0]!.methods[0]!.body).toMatchObject([
+      { kind: 'call', callee: { name: 'moveAndOrientTo' }, args: { target: { kind: 'none' } } },
+    ]);
+    expect(valid(built)).toEqual([]);
+    expect(built.gaps).toEqual([
+      {
+        kind: 'value',
+        what: 'camera move and orient to, target',
+        where: 'Scene.myFirstMethod',
+        why: 'It was the marker sideView. The marker is in the scene, but StoryStage’s blocks can’t use one yet. Choose an object there instead.',
+      },
+    ]);
+  });
+});
+
+describe('comparing words (spec 19, 5.3)', () => {
+  const asking = (name: string) => {
+    const local = n('UserLocal', {
+      name: 'answer',
+      valueType: javaType('java.lang.String'),
+      isFinal: false,
+    });
+    const same = invoke(
+      n('LocalAccess', { local }),
+      n(
+        'JavaMethod',
+        {},
+        {
+          java: { kind: 'method', name, declaringClass: 'java.lang.String', parameters: [] },
+        },
+      ),
+      [text('red')],
+    );
+    return build([
+      n('LocalDeclarationStatement', { local, initializer: text('blue'), isEnabled: true }),
+      n('WhileLoop', {
+        conditional: same,
+        body: n('BlockStatement', { statements: [] }),
+        isEnabled: true,
+      }),
+    ]);
+  };
+  const compared = {
+    kind: 'while',
+    condition: {
+      kind: 'compare',
+      op: 'equal',
+      left: { kind: 'variableRef' },
+      right: { value: 'red' },
+    },
+  };
+
+  it('is “is equal to”', () => {
+    const { built, body } = asking('contentEquals');
+    expect(body[1]).toMatchObject(compared);
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('says so where Alice took capital and small letters as the same', () => {
+    const { built, body } = asking('equalsIgnoreCase');
+    expect(body[1]).toMatchObject(compared);
+    expect(built.gaps).toHaveLength(1);
+    expect(built.gaps[0]).toMatchObject({ kind: 'value', where: 'Scene.myFirstMethod' });
+  });
+});
+
+describe('which key it was (spec 19, 6)', () => {
+  /** `if (event.isKey(KEY)) say "Go"` in a listener of Alice's, and what it becomes. */
+  const asking = (adding: string, key: string) => {
+    const event = param('event', javaType('org.lgna.story.event.AbstractKeyEvent'));
+    const ask = invoke(
+      n('ParameterAccess', { parameter: event }),
+      javaMethod('event.AbstractKeyEvent', 'isKey'),
+      [constant('Key', key)],
+    );
+    const go = statement(invoke(on(cat), javaMethod('SModel', 'say'), [text('Go')]));
+    const lambda = n('LambdaExpression', {
+      value: n('UserLambda', {
+        requiredParameters: [event],
+        body: n('BlockStatement', {
+          statements: [
+            n('ConditionalStatement', {
+              booleanExpressionBodyPairs: [
+                n('BooleanExpressionBodyPair', {
+                  expression: ask,
+                  body: n('BlockStatement', { statements: [go] }),
+                }),
+              ],
+              elseBody: n('BlockStatement', { statements: [] }),
+              isEnabled: true,
+            }),
+          ],
+        }),
+      }),
+    });
+    const { built } = build([], {
+      methods: [
+        method(
+          'initializeEventListeners',
+          [statement(invoke(self(), javaMethod('SScene', adding), [lambda]))],
+          { level: 'MANAGED' },
+        ),
+      ],
+    });
+    const listener = built.program.types[0]!.listeners[0]!;
+    return { built, listener, said: listener.body[0]! };
+  };
+
+  it.each([
+    ['addKeyPressListener', 'W', 'key', { kind: 'enum', type: 'Key', value: 'w' }],
+    ['addKeyPressListener', 'SPACE', 'key', { kind: 'enum', type: 'Key', value: 'space' }],
+    ['addNumberKeyPressListener', 'DIGIT_3', 'number', { kind: 'wholeNumber', value: 3 }],
+    [
+      'addArrowKeyPressListener',
+      'UP',
+      'moveDirection',
+      { kind: 'enum', type: 'MoveDirection', value: 'forward' },
+    ],
+  ])('%s, %s: compares what the event gives', (adding, key, gives, right) => {
+    const { built, listener, said } = asking(adding, key);
+    const given = listener.params.find((p) => p.name === gives)!;
+    expect(said).toMatchObject({
+      kind: 'if',
+      condition: {
+        kind: 'compare',
+        op: 'equal',
+        left: { kind: 'variableRef', variable: given.id },
+        right,
+      },
+      then: [{ kind: 'call', callee: { name: 'say' } }],
+    });
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('leaves a note for a key StoryStage hasn’t got', () => {
+    const { built, said } = asking('addKeyPressListener', 'F5');
+    expect(said.kind).toBe('comment');
+    expect(built.gaps.map((g) => g.what)).toEqual(['key f5', 'an if']);
   });
 });
 

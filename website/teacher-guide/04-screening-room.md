@@ -14,7 +14,11 @@ The player shows the whole film, scene by scene, with transitions, captions, the
 
 ## Compare with the storyboard
 
-For each frame, StoryStage shows the storyboard sketch beside the matching still from the film, so learners can see at a glance whether the film matches the plan.
+For each frame, StoryStage shows the storyboard sketch beside the matching still from the film, so learners can see at a glance whether the film matches the plan. The still shows how the frame **ends**, which is also what the automatic check looks at.
+
+- **The arrows** step through the frames and show each one's still. **Play** then starts from the beginning of the frame you chose.
+- **Show this frame's still** appears when the film hasn't reached the end of the frame yet. Press it, and the film stops, moves to the end of the frame and shows the still.
+- **Film still at 0:12**, or another time, appears in an interactive film when a click has changed the scene. The still then shows the film as it is at that moment.
 
 ## The automatic check
 
@@ -24,7 +28,7 @@ The **automatic check** compares every frame with its storyboard and says, in pl
 - the shot (Wide, Medium or Close-up), and the length;
 - whether each scripted line has a block that says it.
 
-![The automatic check in the Screening room: frame 1.1's sketch beside its film still, and the result: every frame matches its storyboard](../screenshots/automatic-check.png)
+![The automatic check in the Screening room: frame 1.2's sketch beside its film still, and the result: every frame matches its storyboard](../screenshots/automatic-check.png)
 
 Each result is **Matches** or **Look at**. A "Look at" flag links to the block and to the sketch, and learners can fix it or **Keep it**: flags are advice, not rules. The check needs no Prompter and no internet, so it works in every version.
 

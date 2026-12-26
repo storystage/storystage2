@@ -196,6 +196,7 @@ Every platform uses these key names. Names are case-sensitive.
 | `backstage.search` | `true`, `false`: Poly Pizza search for teachers; learners never see it (decision 0058) | `true` | `false` | Yes, for `true` |
 | `update.channel` | `stable`, `pilot`, `off` (section 4) | `stable` | `off` | Yes |
 | `update.pin` | A version, such as `1.4.2`, or empty for none | none | none | Yes |
+| `update.automatic` | `true`, `false`: whether updates install without being asked for (4.1) | the person chooses; `true` with `update.channel` set to `stable` or `pilot` | none | Yes |
 
 `update.channel=off` is an addition to the values in WP15.7: a school that deploys updates through its own tools needs a way to stop the app contacting the update host at all.
 
@@ -269,7 +270,7 @@ The policy in force reaches the studio through the host interface as one object,
   "study": { "enabled": false },
   "speech": { "dictation": true },
   "backstage": { "import": "teacher", "search": true },
-  "update": { "channel": "stable", "pin": null }
+  "update": { "channel": "stable", "pin": null, "automatic": null }
 }
 ```
 
@@ -284,11 +285,22 @@ Desktop only (WP15.7). The iPad and Android apps are updated by the stores and t
 
 ### 4.1 What the app does
 
-1. At start-up it reads one static file from the update host (4.2): at most once a day, and also at the first start after its version changes, so a device that took a broken build finds the rollback at once. Nothing identifying the device or the learner is sent. The host sees an IP address, as any web host does.
-2. If 4.3 says to move, it downloads the build in the background, to disk rather than memory, for the low-end devices. An update is more than 600 MB. The app fetches it itself, as Tauri's updater downloads into memory, and stops at 2 GB, GitHub's limit for one file. It uses only `https` addresses, redirects included.
-3. It installs when the app is next closed, never during a lesson, after checking the signature (4.5). The updater makes that check, and reads the file from disk as it goes. Learners see no prompt, and the app stays closed afterwards. A download still there at the next start is removed.
+**Nobody gets an update without being asked** (the owner, 26 Dec 2026; workplan 15.10), unless they or their school chose **Update automatically**, or their school holds a version. The screens are in 4.8.
 
-It stands down, and never asks for an administrator's password, if the current user can't write to the folder the app is installed in. On a shared school computer installed per machine, the school's deployment tools own updates. `update.channel=off` says the same thing explicitly and also stops the check.
+1. **It looks.** At start-up the app reads one static file from the update host (4.2): at most once a day, and also at the first start after its version changes, or while it knows its own version was withdrawn. It looks with Update automatically off too, and then only looks. **Check for updates** looks at once, whenever the last look was. Nothing identifying the device or the learner is sent. The host sees an IP address, as any web host does.
+2. **It decides,** with the table in 4.3, whoever asked. The buttons get the same answer as the daily look, so they can never offer an older build in any other case. If a newer build exists that the rollout hasn't brought to this device, it says so, and never "up to date".
+3. **It downloads,** when someone chooses Download, or by itself with Update automatically on. The build goes to disk rather than memory, for the low-end devices, as an update is more than 600 MB. The app fetches it itself, as Tauri's updater downloads into memory, and stops at 2 GB, GitHub's limit for one file. It uses only `https` addresses, redirects included. Before it starts, it checks for room for the download and the copy the installer makes, and says how much is needed if there isn't enough. **Cancel** stops it and deletes it. A stopped download starts again from the beginning.
+4. **It installs,** after checking the signature (4.5): at once for **Close and update now**, which opens the app again afterwards, or when the app is next closed, for **Update when I close** or Update automatically, and then the app stays closed. The updater makes that check, and reads the file from disk as it goes. **A finished download is kept** if the app closes without installing it, so nobody downloads it twice. At the next start, once the look has shown that it's still the right build and its size and SHA-256 are still right, it's `ready` again. Any other leftover is removed: a part-finished download, a build that's no longer the right one, and the copy the installer left in the temporary folder. **Nothing installs when Windows shuts down, restarts or signs out:** Windows could end the installer half-way, or wait for it. The update is kept, with the choice to install it on closing, for the next ordinary close.
+
+**The film comes first.** The studio saves the film and asks for the install only if that worked. The native layer refuses (`busy`) while it is writing a film, a copy or an export. An install when the app closes waits for the same save as any close.
+
+**An install that doesn't finish.** The app has to end before the installer can replace it, so it can't see how the install went. It writes down the version it is trying. If the next start is still the old version, it says the update didn't finish, and everything still works. After two tries at one version it stops trying by itself; the person still can.
+
+**Two copies open at once.** The installer would end the other copy with its film unsaved. So nothing installs until this is the only copy open: Close and update now says so (`other_copy`), and otherwise the last copy to close installs.
+
+**Who looks after updates.** `update.channel=off` stops the check and the buttons. So does an unreadable policy. It stands down, and never asks for an administrator's password, if the current user can't write to the folder the app is installed in: on a shared school computer installed per machine, the school's deployment tools own updates. A school that holds a version with `update.pin` gets that version by itself, with no buttons.
+
+**A school that names a channel** (`stable` or `pilot`) is looking after updates, so Update automatically is on and locked there unless its policy says `update.automatic=false`. Otherwise fixes would wait for someone to press a button on every device. With no policy, the choice is the person's, and off until they turn it on.
 
 ### 4.2 The update host
 
@@ -303,10 +315,14 @@ Each build's release keeps its own `latest.json` for ever. `channel-stable` and 
 
 ### 4.3 Which build a device should be on
 
-The manifest is Tauri's updater format, plus two fields of our own, which the updater ignores and the decision below reads:
+The manifest is Tauri's updater format, plus four fields of our own, which the updater ignores. The decision below reads the first two:
 
 - `rollout`: 0 to 100, the percentage of devices offered this build. No field means 100.
 - `withdrawn`: a list of versions pulled from the channel.
+- `withdrawnReasons`: for each of those, why, in a sentence or two for the person using it.
+- `bytes`: the download's size for each platform.
+
+Tauri's own `notes` holds what's new, also in a few plain sentences.
 
 Each install picks a random `bucket` from 0 to 99 the first time it runs. It is kept in the app's local data and never sent anywhere.
 
@@ -318,7 +334,9 @@ Each install picks a random `bucket` from 0 to 99 the first time it runs. It is 
 | The manifest's version is older, and the installed version is in `withdrawn` | Move: this is a rollback, and `rollout` doesn't apply |
 | Anything else, including older and not withdrawn | No |
 
-A rollback is therefore one change to one file: point the channel's `latest.json` at the last good build and list the bad version in `withdrawn`. No rebuild is needed.
+A rollback is therefore one change to one file: point the channel's `latest.json` at the last good build and list the bad version in `withdrawn`. No rebuild is needed. But an older build opens a film in a newer format only to read it, or can't open it at all. So where the format has changed since, put out a fixed newer build instead. If going back can't wait, the reason says that some films can't be opened or changed until then.
+
+**What a person sees of it.** Where nobody else looks after updates, a withdrawn version is offered its replacement like any update, but with a stronger notice that says why. Not now still works, and it asks again at the next start (the owner, 26 Dec). With Update automatically on, it installs at the next close. A held version stays held: the pin wins, and Settings shows the reason so that the teacher can act. For that, a held device reads its channel's file too.
 
 ### 4.4 Channels and staged rollout
 
@@ -326,11 +344,15 @@ Every build goes to `pilot` first, at the rollout the release workflow is given.
 
 A school holds a version through a term with `update.pin`. That is the only way to hold one: a pinned device installs only that version, on any channel.
 
+**Before anything is public,** `channel-stable` must have a manifest. A copy with no policy reads it, so without one Check for updates fails for everybody. The first public build is promoted to `stable` before the website links to it, and the check is tried on that build.
+
+**Each public build has its own version number,** on whichever platform it comes out. Two different builds never share one.
+
 ### 4.5 Signing
 
 Update files are signed with an updater key (Tauri's minisign format), separate from the Windows and Apple code-signing certificates (WP15.4). The public key is built into the app, and a build with none switches updates off. The private key lives in a GitHub Actions secret in a `release` environment, used only by the release workflow. It can't be rotated without reinstalling every copy of the app, so the owner keeps an offline copy.
 
-The manifest itself isn't signed, only the builds it points to. Someone who took over the host could offer an older signed build but not a tampered one. They couldn't pass it off as a newer version: each signature also covers the build's version, and the app refuses an update if that differs from the version the manifest gives, or is missing (`requireSignedVersion`). The release stops if a signature has the wrong version. A rollback still works, as its manifest gives the older version. The threat model (WP0.9) records what is left.
+The manifest itself isn't signed, only the builds it points to. Someone who took over the host could offer an older signed build but not a tampered one. They couldn't pass it off as a newer version: each signature also covers the build's version, and the app refuses an update if that differs from the version the manifest gives, or is missing (`requireSignedVersion`). They could also change the words in `notes` and `withdrawnReasons`, so the native layer cuts each to 600 characters and drops control and text-direction characters, and the studio shows them as plain text, never as links or formatting (threat U8). The release stops if a signature has the wrong version. A rollback still works, as its manifest gives the older version. The threat model (WP0.9) records what is left.
 
 **Windows code signing** (WP15.4, decision 0085). The release workflow signs the Windows app with Azure Artifact Signing, in Sensonido Limited's name. Tauri runs the sign command on every file it makes: the app's .exe, the NSIS installer's plugins and uninstaller, the installer, and the MSI. Each signature is SHA-256 with Microsoft's timestamp, because Artifact Signing's certificates last three days. The update signature is made after the code signature, over the signed installer.
 
@@ -361,6 +383,42 @@ WP15's done-when. On the pilot channel:
 4. Start the test install, close it, and confirm that the next start is the good build.
 
 The time from step 3 to step 4 is recorded in `docs/lanes.md`.
+
+### 4.8 Updates people choose
+
+Desktop only, and only where nobody else looks after updates (4.1). The studio gets it as `HostInterface.updates` (`packages/host/src/updates.ts`). It is `null` in the browser version, the iPad and Android apps, a build with no update key, and an app whose native layer has no such commands. Then Settings shows the version only.
+
+**What the owner chose** (26 Dec 2026):
+
+| Where | What it shows |
+|---|---|
+| Settings, About | The version, **Check for updates**, when it last looked, and **Update automatically** |
+| A small notice on My films, never while someone is working on a film | The new version, its size and what's new, with **Download** and **Not now**; then progress and **Cancel**; then **Close and update now** and **Update when I close** |
+| A device with a class list | No notice where pupils see it: My films there is always a pupil's. Only in Settings, by Class set-up, and a withdrawn version's notice too |
+| A withdrawn version | A stronger notice that says why (4.3) |
+| Managed by the school, or installed with the .msi | The version, who looks after updates, and no buttons |
+
+**When the notice is due:** an update is there to choose, a download someone asked for is under way or ready, or a download or an install failed. A look that failed is silent, as nobody asked for it, and Settings says so. What Update automatically does by itself is silent too. The notice waits for an open dialog. On a device with no films yet, or with a film left open for days, nobody sees My films, so Settings always says the same.
+
+**Not now** hides the notice for a week, or until a newer version than that one. For a withdrawn version it hides it until the next start. Settings still offers the update.
+
+**Turning Update automatically on** while an update is there to choose starts its download at once.
+
+**The commands** take no version, address or file, so the studio can only ask for *the* update:
+
+| Command | Does |
+|---|---|
+| `update_watch` | Gives the state, then each new one on a channel |
+| `update_check` | Looks now |
+| `update_download`, `update_cancel` | Starts and stops the download |
+| `update_not_now` | Hides the notice |
+| `update_install_now` | Closes, installs and opens again. Refused with nothing ready, while a file is being written, or with another copy open |
+| `update_install_on_close` | Update when I close, on or off. The app stays closed afterwards |
+| `update_automatic` | Update automatically, on or off. Refused where the school chose. Kept by the native layer, because the first look comes before the studio has loaded |
+
+**The errors,** one code per cause: `offline`, `no_space`, `check_failed`, `install_failed`, `busy`, `other_copy`, `internal`. The app works as before after each one. A look that fails is `offline`, whatever answered instead, and leaves an update that was already available or ready as it was. `check_failed` is only for a download.
+
+**Done when** a signed copy has updated itself to a newer signed build for real, once from the notice and once on closing.
 
 ## 5. Speech models
 

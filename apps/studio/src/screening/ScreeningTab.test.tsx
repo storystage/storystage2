@@ -93,6 +93,8 @@ const checkingWorker = (result: unknown) => (): ImportWorker => {
   } as ImportWorker;
 };
 
+const STILL_BUTTON = 'Show this frame’s still';
+
 function harness(
   over: {
     stage?: StageMaker;
@@ -306,7 +308,7 @@ describe('ScreeningTab', () => {
     expect(workers().ended).toBe(workers().started);
   });
 
-  it('says nothing of a first still that fails because the tab closed or the film changed (S6)', async () => {
+  it('says nothing of a still that fails because the tab closed or the film changed (S6)', async () => {
     const told = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const failed = 'Something went wrong getting the film ready.';
     try {
@@ -316,7 +318,7 @@ describe('ScreeningTab', () => {
         const fail: ((e: Error) => void)[] = [];
         const stage: StageMaker = async (_canvas, { hidden }) => {
           const fake = new FakeStage();
-          if (hidden)
+          if (!hidden)
             fake.picture = () =>
               new Promise((_, reject) => {
                 fail.push(reject);
@@ -327,6 +329,9 @@ describe('ScreeningTab', () => {
           stage,
           production: withFilmKind(exampleProduction(), 'interactive'),
         });
+        await userEvent.click(
+          await screen.findByRole('button', { name: STILL_BUTTON }, { timeout: 10_000 }),
+        );
         await waitFor(() => expect(fail).toHaveLength(1), { timeout: 10_000 });
         if (then === 'leave') setShown(false);
         if (then === 'edit') {
@@ -390,8 +395,7 @@ describe('ScreeningTab', () => {
     const saved: FilmExport[] = [];
     const { made, studio } = harness({ saveFilm: async (film) => void saved.push(film) });
     await screen.findByRole('button', { name: 'Play' });
-    // Its hidden stage has come and gone, so it isn't counted below.
-    await screen.findByRole('img', { name: /for frame 1.1$/ });
+    await screen.findByRole('button', { name: STILL_BUTTON });
     await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
     const dialog = await screen.findByRole('dialog', { name: 'Export film' });
     expect(dialog).toBeTruthy();
@@ -445,8 +449,7 @@ describe('ScreeningTab', () => {
       },
     });
     await screen.findByRole('button', { name: 'Play' });
-    // Its hidden stage has come and gone, so it isn't counted below.
-    await screen.findByRole('img', { name: /for frame 1.1$/ });
+    await screen.findByRole('button', { name: STILL_BUTTON });
     // Finding out takes the graphics card, so it waits for the dialog.
     expect(canMake4K).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
@@ -494,8 +497,7 @@ describe('ScreeningTab', () => {
   it('writes retake notes to the scene’s card as one undo step, without measuring the film again', async () => {
     const { studio, made } = harness();
     await screen.findByRole('button', { name: 'Play' });
-    // Its hidden stage has come and gone, so it isn't counted below.
-    await screen.findByRole('img', { name: /for frame 1.1$/ });
+    await screen.findByRole('button', { name: STILL_BUTTON });
     const measured = made.filter((m) => m.hidden).length;
     const box = screen.getByRole('textbox', { name: 'Notes for scene 1' });
     await userEvent.type(box, 'Pip slower');
@@ -554,40 +556,176 @@ describe('ScreeningTab', () => {
     expect(screen.queryByRole('img', { name: /for frame 2.1$/ })).toBeNull();
   });
 
-  it('shows the still of the frame on the stage when the film stops, and none while it plays (D)', async () => {
+  it('offers the frame’s still while the film plays, never an earlier frame’s (D, S1)', async () => {
     const { made } = harness();
     await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
     await screen.findByRole('button', { name: 'Pause' });
-    // The frame on the stage moves on; an earlier frame's still never stays beside its sketch.
-    expect(await screen.findByText('Pause the film to see this frame’s still.')).toBeTruthy();
-    expect(screen.queryByRole('img', { name: /for frame/ })).toBeNull();
     await screen.findByText('Frame 2.1', {}, { timeout: 10_000 });
-    const loads = () =>
-      made.find((m) => !m.hidden)!.stage.calls.filter((c) => c.method === 'load').length;
+    expect(screen.queryByRole('img', { name: /for frame/ })).toBeNull();
+    const pictures = () =>
+      made.flatMap((m) => m.stage.calls).filter((c) => c.method === 'picture').length;
+    // Pausing part-way through the frame: still the button, not a picture of another moment.
     await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
-    const before = loads();
-    expect(await screen.findByRole('img', { name: /for frame 2.1$/ })).toBeTruthy();
-    expect(screen.queryByText('Pause the film to see this frame’s still.')).toBeNull();
-    // Taking it left the film where the learner paused it.
-    expect(loads()).toBe(before);
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    expect(screen.getByRole('button', { name: STILL_BUTTON })).toBeTruthy();
+    expect(pictures()).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    // Pressed while the film plays, it stops it.
+    await userEvent.click(screen.getByRole('button', { name: STILL_BUTTON }));
+    expect(await screen.findByRole('img', { name: /for frame/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
   }, 20_000);
 
-  it('opens on the first frame’s still as the frame ends, with the film at its start (S4, D)', async () => {
+  it('opens with the button and no second stage, and a press gives the frame’s end (S1)', async () => {
     const { made } = harness();
     await screen.findByRole('button', { name: 'Play' });
     const bar = screen.getByRole('slider', { name: 'Where the film is' });
-    await screen.findByRole('img', { name: /for frame 1.1$/ });
-    await waitFor(() => expect(bar.getAttribute('aria-valuenow')).toBe('0'));
+    const button = await screen.findByRole('button', { name: STILL_BUTTON });
     // Longer than the film rests before a still: the film's first picture never takes its place.
     await act(() => new Promise((r) => setTimeout(r, 400)));
-    // It's taken on a hidden stage, which is let go: the one shown never leaves the start.
-    const taking = made.filter((m) => m.stage.calls.some((c) => c.method === 'picture'));
-    expect(taking.map((m) => m.hidden)).toEqual([true]);
-    const { calls } = taking[0]!.stage;
-    expect(calls.some((c) => c.method === 'dispose')).toBe(true);
-    const stills = calls.filter((c) => c.method === 'picture');
-    expect(stills).toHaveLength(1);
-    expect(stills[0]!.args[0]).toBeGreaterThan(500_000);
+    expect(bar.getAttribute('aria-valuenow')).toBe('0');
+    const pictures = () => made.flatMap((m) => m.stage.calls.filter((c) => c.method === 'picture'));
+    expect(pictures()).toHaveLength(0);
+    const stages = made.length;
+    await userEvent.click(button);
+    await screen.findByRole('img', { name: /for frame 1.1$/ });
+    expect(pictures()).toHaveLength(1);
+    expect(pictures()[0]!.args[0]).toBeGreaterThan(500_000);
+    // On the stage shown: no other was made for it, before the press or after.
+    expect(made.length).toBe(stages);
+    const end = Number(bar.getAttribute('aria-valuenow'));
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    expect(Number(bar.getAttribute('aria-valuenow'))).toBeLessThan(end - 200);
+  });
+
+  it('shows the still with no press where the film has stopped past the frame’s end', async () => {
+    const { made } = harness();
+    await screen.findByRole('button', { name: 'Play' });
+    await screen.findByRole('button', { name: STILL_BUTTON });
+    const bar = screen.getByRole('slider', { name: 'Where the film is' });
+    const loads = () =>
+      made.find((m) => !m.hidden)!.stage.calls.filter((c) => c.method === 'load').length;
+    fireEvent.keyDown(bar, { key: 'End' });
+    await waitFor(() => expect(bar.getAttribute('aria-valuenow')).not.toBe('0'));
+    const before = loads();
+    expect(await screen.findByRole('img', { name: /for frame 3.1$/ })).toBeTruthy();
+    // Taking it left the film where it was.
+    expect(loads()).toBe(before);
+  });
+
+  it('follows the film again once the learner moves along it after pressing the button', async () => {
+    harness();
+    await screen.findByRole('button', { name: 'Play' });
+    await userEvent.click(await screen.findByRole('button', { name: STILL_BUTTON }));
+    await screen.findByRole('img', { name: /for frame 1.1$/ });
+    const bar = screen.getByRole('slider', { name: 'Where the film is' });
+    fireEvent.keyDown(bar, { key: 'End' });
+    expect(await screen.findByRole('img', { name: /for frame 3.1$/ })).toBeTruthy();
+    // A frame chosen with the arrows stays, wherever the film goes.
+    await userEvent.click(screen.getByRole('button', { name: 'Previous frame' }));
+    await screen.findByRole('img', { name: /for frame 2.1$/ });
+    const was = bar.getAttribute('aria-valuenow');
+    fireEvent.keyDown(bar, { key: 'End' });
+    await waitFor(() => expect(bar.getAttribute('aria-valuenow')).not.toBe(was));
+    expect(screen.getByRole('img', { name: /for frame 2.1$/ })).toBeTruthy();
+  });
+
+  it('shows a scene the viewer’s click has changed as it is now, with its time in plain sight (S1)', async () => {
+    const base = withFilmKind(exampleProduction(), 'interactive');
+    const [first, ...types] = base.program.types;
+    const click = {
+      id: nodeId('stillclick'),
+      kind: 'listener' as const,
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    const program = { ...base.program, types: [{ ...first!, listeners: [click] }, ...types] };
+    const { made } = harness({ production: { ...base, program } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    const { stage } = made.find((m) => !m.hidden)!;
+    const loads = () => stage.calls.filter((c) => c.method === 'load').length;
+    const before = loads();
+    act(() => stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: 0 } as never));
+    // While it plays, the button: pressing it only stops the film where it is.
+    await userEvent.click(await screen.findByRole('button', { name: STILL_BUTTON }));
+    expect(await screen.findByText(/^Film still at 0:0\d$/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+    expect(loads()).toBe(before);
+  }, 20_000);
+
+  it('draws a frame’s still though it was chosen before the film was ready, and plays from it (S5)', async () => {
+    let measure = () => {};
+    const waiting = new Promise<void>((r) => (measure = r));
+    harness({
+      stage: async (_canvas, { hidden }) => {
+        if (hidden) await waiting;
+        return new FakeStage() as Stage;
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Next frame' }));
+    expect(screen.getByText('Frame 2.1')).toBeTruthy();
+    await act(async () => measure());
+    expect(await screen.findByRole('img', { name: /for frame 2.1$/ })).toBeTruthy();
+    const bar = screen.getByRole('slider', { name: 'Where the film is' });
+    const end = Number(bar.getAttribute('aria-valuenow'));
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    const from = Number(bar.getAttribute('aria-valuenow'));
+    expect(from).toBeGreaterThan(0);
+    expect(from).toBeLessThan(end - 200);
+  });
+
+  it('draws the chosen frame’s still again when the film changes, never the old film’s (S5)', async () => {
+    const { studio } = harness();
+    await screen.findByRole('button', { name: 'Play' });
+    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+    const old = await screen.findByRole('img', { name: /for frame 2.1$/ });
+    const p = studio().production;
+    act(() => studio().commit('Edit', { ...p, scenes: p.scenes.map((s) => ({ ...s })) }));
+    expect(old.isConnected).toBe(false);
+    expect(await screen.findByRole('img', { name: /for frame 2.1$/ })).toBeTruthy();
+    expect(screen.getByText('Frame 2.1')).toBeTruthy();
+  });
+
+  it('draws again if the film changes part-way through a jump, even if the new one fails (S1)', async () => {
+    const told = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      let drawing = true;
+      let stuck = false;
+      let broken = false;
+      const { studio } = harness({
+        stage: async (_canvas, { hidden }) => {
+          if (hidden && broken) throw new Error('No room for another stage');
+          const fake = new FakeStage();
+          if (hidden) return fake as Stage;
+          const load = fake.load.bind(fake);
+          fake.load = (...args) => (stuck ? new Promise(() => undefined) : load(...args));
+          return Object.assign(fake, {
+            startLive: () => (drawing = true),
+            stopLive: () => (drawing = false),
+          });
+        },
+      });
+      await screen.findByRole('button', { name: 'Play' });
+      await screen.findByRole('button', { name: STILL_BUTTON });
+      // The jump to the next frame's scene never finishes.
+      stuck = true;
+      await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+      await waitFor(() => expect(drawing).toBe(false));
+      broken = true;
+      const p = studio().production;
+      act(() => studio().commit('Edit', { ...p, scenes: p.scenes.map((x) => ({ ...x })) }));
+      await screen.findByText('Something went wrong getting the film ready.', { exact: false });
+      expect(drawing).toBe(true);
+    } finally {
+      told.mockRestore();
+    }
   });
 
   it('draws nothing and makes no audio while the film runs ahead, on opening and for an arrow (S1)', async () => {
@@ -616,6 +754,7 @@ describe('ScreeningTab', () => {
       }),
     });
     await screen.findByRole('button', { name: 'Play' });
+    await userEvent.click(await screen.findByRole('button', { name: STILL_BUTTON }));
     await screen.findByRole('img', { name: /for frame 1.1$/ });
     expect(seen.filter((t) => t > 0)).toEqual([]);
     expect(drawing).toBe(true);
@@ -645,7 +784,7 @@ describe('ScreeningTab', () => {
   it('draws one still, not one for every step, as the learner moves quickly along the film (S1)', async () => {
     const { made } = harness();
     await screen.findByRole('button', { name: 'Play' });
-    await screen.findByRole('img', { name: /for frame 1.1$/ });
+    await screen.findByRole('button', { name: STILL_BUTTON });
     const stills = () =>
       made.flatMap((m) => m.stage.calls).filter((c) => c.method === 'picture').length;
     const before = stills();
@@ -676,8 +815,7 @@ describe('ScreeningTab', () => {
   it('checks the whole film on a hidden stage it lets go, and saves the results with no undo step', async () => {
     const { studio, made } = harness();
     await screen.findByRole('button', { name: 'Play' });
-    // Its hidden stage has come and gone, so it isn't counted below.
-    await screen.findByRole('img', { name: /for frame 1.1$/ });
+    await screen.findByRole('button', { name: STILL_BUTTON });
     const undo = studio().undoLabel;
     const before = made.length;
     expect(screen.getByText(/frames haven’t been checked/)).toBeTruthy();

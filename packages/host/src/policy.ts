@@ -47,7 +47,12 @@ export interface PolicyInForce {
   /** Dictation into any text field, with or without the Prompter (decision 0060). */
   readonly speech: { readonly dictation: boolean };
   readonly backstage: { readonly import: BackstageImport; readonly search: boolean };
-  readonly update: { readonly channel: UpdateChannel; readonly pin: string | null };
+  readonly update: {
+    readonly channel: UpdateChannel;
+    readonly pin: string | null;
+    /** Whether updates install without being asked for, where the school decides; else `null`. */
+    readonly automatic: boolean | null;
+  };
 }
 
 /** The browser version's policy: no Prompter, no speech input, no updates (15.6, 0022). */
@@ -62,7 +67,7 @@ export const BROWSER_POLICY: PolicyInForce = {
   study: { enabled: false },
   speech: { dictation: false },
   backstage: { import: 'teacher', search: false },
-  update: { channel: 'off', pin: null },
+  update: { channel: 'off', pin: null, automatic: null },
 };
 
 /** The "When unreadable" column in spec 05 section 3.3: the same as the Rust side. */
@@ -122,7 +127,8 @@ export function isPolicyInForce(value: unknown): value is PolicyInForce {
     typeof backstage.search === 'boolean' &&
     isObject(update) &&
     isOneOf(UPDATE_CHANNELS, update.channel) &&
-    (update.pin === null || typeof update.pin === 'string')
+    (update.pin === null || typeof update.pin === 'string') &&
+    (update.automatic === null || typeof update.automatic === 'boolean')
   );
 }
 

@@ -5,6 +5,8 @@
 */
 
 .tl-root {
+  /* Tiles is light in every theme, so what the browser draws in it is too. */
+  color-scheme: light;
   font-family: var(--ss-font-body, system-ui, sans-serif);
   color: var(--tl-ink);
   background: var(--tl-surround);
@@ -395,6 +397,7 @@
 
 /* Menus and the typed value open in a portal, with the tile colours set on them (menus.tsx). */
 .tl-popover {
+  color-scheme: light;
   font-family: var(--ss-font-body, system-ui, sans-serif);
   background: var(--tl-program);
   border: 1px solid var(--tl-program-line);

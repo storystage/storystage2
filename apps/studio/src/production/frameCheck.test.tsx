@@ -24,7 +24,7 @@ import { ThemeRoot } from '@storystage/ui';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import type { BackstageItem } from '@storystage/backstage';
@@ -33,6 +33,10 @@ import { frameCheckFor } from '../prompter/usePrompter.ts';
 import { useStudio, type Studio, type StudioSource } from '../studio.ts';
 import { NONE_REHEARSED, type Rehearsed } from './frameProgress.ts';
 import { ProductionStage } from './ProductionStage.tsx';
+import { stageFolds } from './folds.ts';
+
+// Both cards beside the stage start rolled up; these tests use what's in them.
+beforeEach(() => stageFolds.set({ objects: false, check: false }));
 
 // The frame's automatic check on the Production stage (spec 08 sections 9.1, 9.5, 9.6): Check this
 // frame on S2's real runner, a fake stage and a real runtime; the checklist and Keep it.

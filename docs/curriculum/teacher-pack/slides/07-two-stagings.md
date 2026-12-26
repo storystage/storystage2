@@ -103,7 +103,7 @@ picture: storyboard-frame.png
 > Answer (desperate, a dark corridor at night): Entrance: Lady Macbeth hurries in from the edge of the frame. The clash: an over-the-shoulder shot from behind Macbeth, so we see her face pleading with him. Turning point: a close-up of her, facing the camera and away from Macbeth, so we see the fear he can't. Exit: Macbeth walks off, and a wide shot leaves her small and alone in the dark.
 > The set and backdrop come from Backstage: Set for buildings and furniture, Backdrops for the ground, sky, lighting and fog. A dark corridor can be night lighting, fog and a few pieces of set, rather than a perfect model.
 > Watch for: frames where everyone faces the camera in a row. Ask: "Who should the audience be watching here?"
-> Later, Check against the storyboard compares the stage with these frames, shots included: "The close-up doesn't fill the picture with Lady Macbeth", or "The wide shot shows everyone".
+> Later, the automatic check compares the stage with these frames, shots included: "The close-up doesn't fill the picture with Lady Macbeth", or "The wide shot shows everyone".
 
 ## lesson | Lesson 3: stage and direct
 
@@ -143,7 +143,7 @@ picture: production-stage.png
 > Answer: with no pause, she snaps back at once: certain, even scornful, and in control. With 1 second, she weighs it up: cool and calculating. With 2 seconds, the question seems to have hit her, so she may seem afraid and desperate. Or it is a cold pause that makes Macbeth wait, which reads as control. What she does during the pause decides it.
 > Answer (in control, in blocks): Macbeth speak line "If we should fail?", then a do together with two blocks inside: Lady Macbeth move toward Macbeth by 1, and Macbeth move backward 0.5. Then Lady Macbeth look plain, then Lady Macbeth speak line "We fail! But screw your courage to the sticking-place, and we'll not fail." No wait block.
 > Answer (desperate, in blocks): Macbeth speak line "If we should fail?", then Lady Macbeth turn left 0.5 (a half turn, away from him), then camera frame a close-up of Lady Macbeth, then Lady Macbeth look surprised, then Lady Macbeth wait 2 seconds, then Lady Macbeth turn to face Macbeth, then Lady Macbeth move toward Macbeth by 1, then Lady Macbeth speak line "We fail? But screw your courage to the sticking-place, and we'll not fail."
-> Watch for: learners typing new words into a speak line. Speak line takes the line from the script, so Check against the storyboard can confirm it, for example "Lady Macbeth says line 9 as written".
+> Watch for: learners typing new words into a speak line. Speak line takes the line from the script, so the automatic check can confirm it, for example "Lady Macbeth says line 9 as written".
 
 ## ask | Music, or silence?
 

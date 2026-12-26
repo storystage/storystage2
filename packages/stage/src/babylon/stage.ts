@@ -58,6 +58,7 @@ import { POSE_HANDLES, POSE_REACH, limbOf, onFacingPlane, poleFor } from '../pos
 import {
   FAR as VIEW_FAR,
   MARKER_BOX,
+  markerFillsView,
   boxPoints,
   groundPoint,
   rayHitsBox,
@@ -65,6 +66,7 @@ import {
   toView,
   viewRay,
   type Ray,
+  type Pose,
 } from '../editing.ts';
 import {
   handleAt,
@@ -1378,7 +1380,7 @@ export class BabylonStage implements EditableStage {
         nearest = { target: { object: this.owners.get(hit.pickedMesh)! }, distance: hit.distance };
     }
     if (this.isEditing)
-      for (const [marker, pose] of this.timeline.markerPlaces()) {
+      for (const [marker, pose] of this.markersShown()) {
         const distance = rayHitsBox(ray, MARKER_BOX, { ...pose, scale: v(1, 1, 1) });
         if (distance !== null && (!nearest || distance < nearest.distance))
           nearest = { target: { marker }, distance };
@@ -1386,12 +1388,23 @@ export class BabylonStage implements EditableStage {
     return nearest;
   }
 
-  /** Where the chosen object or marker is in the set-up, its box, and its handles. */
+  /** The markers there are to see and to pick: not one that would fill the view. */
+  private markersShown(): ReadonlyMap<string, Pose> {
+    const { pose: view, lens } = this.viewing();
+    return new Map(
+      [...this.timeline.markerPlaces()].filter(([, m]) => !markerFillsView(view, lens, m.position)),
+    );
+  }
+
+  /**
+   * Where the chosen object or marker is in the set-up, its box, and its handles. Null for a
+   * marker that isn't shown, so nothing of it is drawn or taken hold of.
+   */
   private chosenPlace(): { transform: Transform; box: Box; places: HandlePlaces } | null {
     const target = this.chosenTarget;
     if (!target) return null;
     if ('marker' in target) {
-      const pose = this.timeline.markerPlaces().get(target.marker);
+      const pose = this.markersShown().get(target.marker);
       if (!pose) return null;
       const transform = asTransform(pose);
       return { transform, box: MARKER_BOX, places: handlePlaces(MARKER_BOX, transform, false) };
@@ -1557,7 +1570,7 @@ export class BabylonStage implements EditableStage {
       poseHandles: posing
         ? this.poseHandles(posing).map((handle) => this.handlePlace(posing, handle))
         : [],
-      markers: [...this.timeline.markerPlaces()].map(([id, pose]) => ({
+      markers: [...this.markersShown()].map(([id, pose]) => ({
         id,
         position: pose.position,
         rotation: pose.rotation,

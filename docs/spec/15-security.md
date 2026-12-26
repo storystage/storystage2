@@ -65,6 +65,7 @@ Assume the webview can be compromised: the rest of this spec tries to stop that,
 | W8 | I | The key reaches a log or diagnostic bundle | The key is never formatted. Anything holding it prints `(hidden)`. Logs are scrubbed for `sk-ant-` | A unit test on the type, and a scan of logs in the leak test | WP15k |
 | W9 | D | A compromised webview floods the native layer | One request in flight at a time, plus the per-minute cap | 30 simulated clients back off without a retry storm (WP15 done-when) | WP15k |
 | W10 | I | **On a shared Windows login, the key can be read by any program running as that user.** Credential Manager protects it from other accounts, not from that account. A pupil who can run a script can read it, without going near the webview | Can't be closed by the app. So: the wizard says the adult's key belongs on the adult's login, not a shared pupil login; the wizard asks for a monthly spend limit in a StoryStage workspace; and **Remove key** works. This weighs against 24.3 option C (see section 5) | The wizard's wording, in the UX tests. A manual check, in the human review | WP15k, WP24a |
+| W11 | I | A problem report quotes a film or names a person, in an error's own words | The report keeps our own fixed sentences, and an error's kind and place, never its words. What a library writes is only "A library's error" or "A library's warning". The self-test's report does the same, and never names the open film | Tests with a film's names in an error's message, cause, stack, object and rejection, and an ESLint rule against a value in a sentence | WP18.5 |
 
 ### 2.2 The policy and the school lock
 
@@ -149,6 +150,8 @@ Static files at `app.storystage.org`, in a clean folder with no WordPress (0046)
 | U5 | E | A pull request reads a secret | Only `Release` and `Channel` use the `release` environment, and they run by hand. No workflow on `push` or `pull_request` names a secret. The default token is read-only | A test that lists which workflows name a secret | Controls in place; the test with WP15b |
 | U6 | I | The update check identifies a device | A static file with nothing about the device. The rollout `bucket` stays on the device. GitHub sees an IP address, named in the DPIA (0047). A school can stop the check | A test that the URL holds only a channel or a version | Built (#99) |
 | U7 | D | A broken update reaches every school | Staged rollout, pilot first, and a rollback that needs no rebuild | The rollback drill | WP15.7 |
+| U8 | S, T | Whoever controls the host changes the words shown with an update, to mislead someone | The words aren't signed, so they're cut to 600 characters, control and text-direction characters are dropped, and they show as plain text, never as links or formatting (spec 05 §4.5). They can't change what installs: the signature decides that | Unit tests on the cleaning; the host contract refuses longer text | 15.10 |
+| U9 | D | Installing an update loses a film that isn't saved yet | The studio saves first and asks only if that worked. The native layer refuses while it writes a file, or while another copy of StoryStage is open (spec 05 §4.1) | The desktop app's closing tests; the real update before release | 15.10 |
 
 ### 2.9 Speech models
 

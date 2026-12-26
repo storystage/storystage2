@@ -101,15 +101,16 @@ The fox moves to the bush. The fox turns to face the rabbit…
 
 ## steps | Check against the storyboard
 
-1. Press Check against the storyboard.
+1. Unfold Automatic check, and press Check this scene.
 2. Read its report together.
 3. Fix what it finds.
 
-picture: automatic-check.png
+picture: check-scene.png
 
 "Fox faces left; your sketch has it facing right."
 
 > Timing: 10 minutes.
+> Do: on the Production stage, in Automatic check, press Unfold, then Check this scene. It checks every frame in the scene. Choose a frame at the top to see what it found there.
 > The check is the test: it compares the stage with each frame. It looks at who is there, where they are and which way they face, and checks each spoken line against the script.
 > Say: "The storyboard is the plan. The check tells us, frame by frame, where our film doesn't match the plan."
 > The check's own words are a little different from the slide: "Fox faces left; your sketch has it facing right".
@@ -264,4 +265,4 @@ picture: screening-room.png
 > Answer: the same hop happens three times, so one hop inside count up to 3 is shorter, and easy to change. Do together was right at the bridge because both had to arrive at the same moment.
 > Stretch: use if (the fox says "Got you!" only if it is close to the rabbit), or an event (when the rabbit is clicked, it jumps).
 > Answer (if): if fox distance to rabbit < 1, with inside it: fox say "Got you!". Distance to is on the fox's Questions tab, and < is under compare. Use say, not speak line, because "Got you!" isn't in the script. Put it after the hops, and the fox says nothing, because the rabbit is too far away. Move the fox close to her and he says it.
-> Answer (event): first, in the Storyboard, choose Interactive under the Arc, because click events are only for interactive films. Then, from the New menu, choose When…, then when an object is clicked, and choose the rabbit. Inside the listener: rabbit hop. Rehearse, then click the rabbit: she hops each time.
+> Answer (event): click events are only for interactive films, and this one is linear. So first, on the Production stage, open New and press Make this film interactive. The film keeps its 3-part arc. The menu stays open, with the click events now in it: choose when an object is clicked, then choose the rabbit. Inside the listener: rabbit hop. Rehearse, then click the rabbit: she hops each time.

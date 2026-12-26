@@ -396,6 +396,10 @@
 .pr-workspace [class*='ss-family-'] > .blocklyTextInputField > .blocklyFieldRect ~ .blocklyText {
   fill: var(--ss-on-block-chip);
 }
+/* Blockly gives its box dark words and no background, so the browser's is the light one. */
+.pr-workspace .blocklyWidgetDiv .blocklyHtmlInput {
+  color-scheme: light;
+}
 /* Typed into as many lines as it's drawn in. */
 .pr-workspace .blocklyWidgetDiv .blocklyHtmlInput.ss-note-input {
   border-style: solid;
@@ -970,6 +974,24 @@
   gap: 4px;
 }
 
+/* Roll up or Unfold at a card's right, in the same place either way: beside its title, or beside
+   Check this frame, as the check's title leaves no room. */
+.pr-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.pr-card-head > .sb-fold,
+.pr-check-actions > .sb-fold {
+  margin-inline-start: auto;
+}
+/* Close enough to share Check this frame's line, in letters a little wider than this PC's too. */
+.pr-check-actions > .sb-fold .ss-button {
+  padding-inline: 6px;
+}
+
 /* The right-hand column: the objects in the scene, then the frame's check (07-ux 7.2). */
 .pr-side {
   display: flex;
@@ -1297,4 +1319,16 @@
  */
 .blocklyComputeCanvas {
   display: none;
+}
+
+/* In the editor's place, where it can't show this part of the code (#1385). */
+.pr-cant-show {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+}
+.pr-cant-show:focus:not(:focus-visible) {
+  outline: none;
 }

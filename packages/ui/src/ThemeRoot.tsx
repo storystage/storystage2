@@ -30,6 +30,8 @@ export function useThemeStyle(): CSSProperties {
     '--ss-font-body': fonts.body,
     '--ss-font-mono': fonts.mono,
     '--ss-text-size': String(textSize),
+    // What the browser draws itself, such as scroll bars, in the theme too.
+    colorScheme: theme,
   } as CSSProperties;
 }
 

@@ -85,7 +85,7 @@ IT managers can fix the settings so they can't be changed on the device: with a 
 | Setting | In plain words |
 |---|---|
 | `prompter.enabled` | The Prompter allowed or not. Off means off: nobody can switch it on |
-| `prompter.explainOnly` | Explain only: explanations and the story coach, no plans |
+| `prompter.explainOnly` | Explain only: explanations, the story coach and Script check, no plans |
 | `prompter.planOnly` | Plan only: plans, but pupils build every block themselves |
 | `prompter.dailyCap`, `prompter.capAction` | Requests per pupil per day, and what happens at the limit: Explain only for the rest of the day, or off |
 | `prompter.voiceInput` | Speaking a request to the Prompter |
@@ -101,4 +101,4 @@ The Prompter's four levels come from the first three: off, Explain only, Plan on
 
 ## Something wrong?
 
-**Report a problem** (in Settings) makes a report about the device: the versions, the settings in force and a self-test, with the Claude key and pupils' names left out. Copy it into an email to **feedback@storystage.org**, or save it and attach it. Nothing is sent automatically. If the Prompter ever says something worrying, stop, keep a note of the words, follow your school's safeguarding procedure, and tell us. How to send it, and what to leave out: [Feedback and problems](feedback.md).
+**Report a problem** (in Settings) makes a report about the device: the versions, the settings in force, a self-test and any recent problems. It leaves out the Claude key, pupils' names and films. Copy it into an email to **feedback@storystage.org**, or save it and attach it. Nothing is sent automatically. If the Prompter ever says something worrying, stop, keep a note of the words, follow your school's safeguarding procedure, and tell us. How to send it, and what to leave out: [Feedback and problems](feedback.md).

@@ -97,11 +97,13 @@ export interface ReadA3pOptions {
 
 /**
  * Alice 3 only: Alice 2's worlds are another format altogether (`.a2w`). An `.a3w` adds the
- * build to the version, "3.9.1.0+build1492".
+ * build to the version, "3.9.1.0+build1492", and a trial version its stage, "3.6.1.0-alpha+build.local".
  */
 export function versionOf(text: string): AliceVersion | null {
   const trimmed = text.trim();
-  const match = /^(\d{1,4})\.(\d{1,4})(\.\d{1,4}){0,4}(\+[\w.-]{1,40})?$/.exec(trimmed);
+  const match = /^(\d{1,4})\.(\d{1,4})(\.\d{1,4}){0,4}(-[\w.]{1,40})?(\+[\w.-]{1,40})?$/.exec(
+    trimmed,
+  );
   if (!match) return null;
   const major = Number(match[1]);
   const minor = Number(match[2]);

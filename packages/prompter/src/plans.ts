@@ -82,7 +82,7 @@ export interface PlanWorld {
 
 /** Why a click or a key isn't offered in a linear film (decision 0097; spec 04, section 2.6). */
 export const LINEAR_FILM =
-  'This film is linear, so nothing in it waits for a click or a key. The learner can press "Make this film interactive" in the New menu, or choose Interactive under the Arc, in the Storyboard; don\'t change it yourself.';
+  'This film is linear, so nothing in it waits for a click or a key. The learner can press "Make this film interactive" in the New menu, or choose Interactive, next to the Arc in the Storyboard; don\'t change it yourself.';
 
 /**
  * The blocks whose `text` is words in the film, held to the script or the learner's own words
@@ -452,10 +452,32 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
   }
 }
 
+/**
+ * The events that hold no blocks: the runtime does what they say, and never runs a block inside
+ * one (spec 18). A step built there would never happen, so a plan can't put one there (6.10).
+ */
+const HOLDS_NO_STEPS: ReadonlySet<string> = new Set(['moveWithArrowKeys']);
+
+/** Why each step after a when step that holds none can't go there, by step index (6.10). */
+function neverRuns(steps: readonly PlanStep[]): Map<number, string> {
+  const found = new Map<number, string>();
+  let event: string | null = null;
+  steps.forEach((s, i) => {
+    if (s.kind === 'when') event = s.action;
+    else if (event !== null && HOLDS_NO_STEPS.has(event))
+      found.set(
+        i,
+        `Nothing goes inside a ${event} event, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own.`,
+      );
+  });
+  return found;
+}
+
 /** Every step that can't be built, in order. Empty means the plan can be shown. */
 export function checkPlan(steps: readonly PlanStep[], world: PlanWorld): PlanProblem[] {
   const stage = stageNow(world);
   const repeats = repeatProblems(steps);
+  const stranded = neverRuns(steps);
   const firstWhen = steps.findIndex((s) => s.kind === 'when');
   return steps.flatMap((step, i) => {
     // A set-up step sets how the scene starts, so inside an event it would read as something the
@@ -464,7 +486,7 @@ export function checkPlan(steps: readonly PlanStep[], world: PlanWorld): PlanPro
       firstWhen >= 0 && i > firstWhen && ['add', 'change', 'stage'].includes(step.kind)
         ? 'Steps that set up the scene go before any when step.'
         : null;
-    const message = repeats.get(i) ?? late ?? stepProblem(step, stage, world);
+    const message = repeats.get(i) ?? late ?? stranded.get(i) ?? stepProblem(step, stage, world);
     return message === null ? [] : [{ step: i + 1, message }];
   });
 }
