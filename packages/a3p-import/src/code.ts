@@ -43,6 +43,7 @@ import { listProp, nodeProp, nodesOf, textProp, type AliceNode } from './decode.
 import { fitProgram, keepInside, type Inside } from './fit.ts';
 import { words, type ImportGap } from './gaps.ts';
 import { jointGetter, upperSnake } from './joints.ts';
+import { loopGaps } from './loops.ts';
 import { aliceClassOf, isLearnerMade, lineage, type WorldSetUp } from './world.ts';
 
 /** `SMovableTurnable.move`: Alice's member as the catalog's `alice` lists name it. */
@@ -1361,6 +1362,7 @@ export function buildProgram(
     mint,
     (g) => gaps.push(g),
   );
+  gaps.push(...loopGaps(program));
   return {
     program,
     sceneType: sceneTypeId,
