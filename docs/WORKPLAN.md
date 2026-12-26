@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 26 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 66 of 122 items finished and 20 more started:
+**As of 26 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 66 of 123 items finished and 20 more started:
 
 - **Release candidate:** week 10 (28 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -334,11 +334,12 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP10f | Stories to play, easier to find: New film and the starters (10.13) | Interface | WP10e | 0.2 | wk 18.5 (26 Feb 2027) | 5.8 | 0.1 (25 Dec) |
 | WP7g | Dragging while a film plays, by mouse, touch and keyboard (7.19) | Interface | WP10e, RC | 1 | wk 18.5 (26 Feb 2027) | 5 | forecast: 28 Dec to 4 Jan |
 | WP7h | An old problem in a film doesn't lock it, and the report names endless loops (7.20, 9.6) | Interface | WP10e, RC | 0.2 | wk 18.5 (26 Feb 2027) | 5.8 | forecast: 28 Dec to 29 Dec |
-| WP7k | Blocks can use a marker (7.21) | Interface | WP10e, RC | 0.4 | wk 18.5 (26 Feb 2027) | 5.6 | forecast: 28 Dec to 31 Dec |
+| WP7k | Blocks can use a marker (7.21) | Interface | WP10e, RC | 0.4 | wk 18.5 (26 Feb 2027) | 5.3 | forecast: 28 Dec to 31 Dec |
 | WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 13 | forecast: 28 Dec to 18 Jan |
 | WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 14.5 | forecast: 28 Dec to 18 Jan |
 | WP11g | Films up to 15 minutes, in the Windows app, Chrome and Edge (11.11) | Screening room | WP11f, RC | 0.5 | wk 18.5 (26 Feb 2027) | 5.5 | forecast: 28 Dec to 1 Jan |
 | WP26a | Stage effects spec 21, and the glow on marked items (26.1, 26.2) | Stage effects | LAUNCH | 1.5 | wk 18.5 (26 Feb 2027) | 6.5 | 0.3 (22–23 Dec) |
+| WP16k | Learning to use markers: a part in Learn, and slides (16.13) | Curriculum and legal | WP7k | 0.3 | wk 18.9 (28 Feb 2027) | 5.3 | forecast: 31 Dec to 2 Jan |
 | WP27c | Progress saved on the device, with a switch for schools (27.2) | Games and rides | WP27b, WP27h | 2 | wk 19.5 (4 Mar 2027) | 14 | forecast: 4 Jan to 18 Jan |
 | WP27f | The question blocks, built properly (27.6) | Games and rides | WP27b | 1 | wk 19.5 (4 Mar 2027) | 15 | forecast: 4 Jan to 11 Jan |
 | WP27v | Film variables in Blocks and the dialogs, and rehearsing with chosen values (27.1) | Games and rides | WP27b | 1.5 | wk 19.5 (4 Mar 2027) | 14.5 | forecast: 4 Jan to 15 Jan |
@@ -401,6 +402,7 @@ gantt
     WP16f Story starters by S3 - Who Took the Apple?, Splashdown, Under the Waves :WP16f, 2027-01-29, 7d
     WP16h A seventh story starter - a choose-your-path story :WP16h, 2027-02-26, 2d
     WP19 Pilot in schools :crit, WP19, 2027-02-26, 42d
+    WP16k Learning to use markers - a part in Learn, and slides :WP16k, 2027-02-28, 2d
     section Foundations
     WP0 Repo, CI, specs, interface contracts :crit, WP0, 2026-10-19, 10d
     WP0s Threat model and security spec :WP0s, 2026-10-29, 10d
@@ -796,7 +798,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
 - [ ] 7.19 **Dragging while a film plays** (the owner, 25 Dec 2026; [0051](decisions/0051-joints-and-optional-events.md), changed), **in the first update after this release:** in an interactive film the viewer can move the objects its maker chooses, by mouse, by touch and **by keyboard**, as Alice's `addDefaultModelManipulation` lets them. The design comes first, agreed by S3, S5, S6, S2 and S7: a sign of what can be moved, not by colour alone; no clash with clicks, Look around, the scene view's handles or Rehearse's controls; whether a "when … is dropped" event comes with it; what the Alice import does; and what stays safe and easy to undo. S3 leads (the stage), with S6 (the Story API and Tiles), S5 (Blocks and the screen), S2 (playing), S4 (the format), S7 (the Prompter) and D (the words, a class activity). (C)
 - [ ] 7.20 **An old problem in a film doesn't stop it being changed** (S1, 25 Dec 2026, on S6's finds from 20 Alice worlds; issues [1394](https://github.com/storystage/storystage2/issues/1394) and [1385](https://github.com/storystage/storystage2/issues/1385)), **in the first update after this release.** An edit is refused only for a problem it adds, so a film with a block that doesn't fit can be mended a block at a time (S2, `validateEdited`). When a change is still refused, the screen says so (S5, words by D), and the message where Blocks can't show a part stops saying that no code can be changed. One fault while drawing no longer blanks a whole stage: a boundary goes round each of the three (S5). And the start of the code stays clear of Blocks' palette after a tablet is turned upright and back (S5, tried on a real tablet). (C)
-- [ ] 7.21 **Blocks can use a marker** (S1, 25 Dec 2026, on S6's finds; issue [1393](https://github.com/storystage/storystage2/issues/1393)), **in the first update after this release.** Markers have been in the scene view since 5.4, but no block can move to one or face it, though spec 02 says so. Each marker becomes a field of the scene, of type `Marker`: S4's format check comes first, then S5 (the studio), S6 (the blocks' menus and the Alice import) and S7 (the Prompter) side by side, with the guide by D. (C)
+- [ ] 7.21 **Blocks can use a marker** (S1, 25 Dec 2026, on S6's finds; issue [1393](https://github.com/storystage/storystage2/issues/1393)), **in the first update after this release.** Markers have been in the scene view since 5.4, but no block can move to one or face it, though spec 02 says so. Each marker becomes a field of the scene, of type `Marker`: S4's format check comes first, then S5 (the studio), S6 (the blocks' menus and the Alice import) and S7 (the Prompter) side by side, with the guide by D. With it come two things the owner asked for on 26 Dec 2026, both S5's: **Put on the ground** for a marker, in one press, and **renaming a marker**. What learners and teachers need to use markers is 16.13. (C)
 
 **Done when:** milestone M2's gate passes, with a manual test script for M2 in `docs/test/`.
 
@@ -1037,7 +1039,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** find every touch point with the curricula of all four UK nations, and turn them into arc templates and classroom use cases.
 **Depends on:** nothing; runs from the start.
 <!-- schedule:wp16 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP16a needs nothing first; WP16b after WP16a; WP16c after WP16b; WP16d after WP16b, WP11b; WP16f after WP16b, WP11b; WP16e needs nothing first; WP16g after WP16c; WP16h after WP16d, WP16f, WP10e.
+**Schedule items** (`tools/plan/schedule.yaml`): WP16a needs nothing first; WP16b after WP16a; WP16c after WP16b; WP16d after WP16b, WP11b; WP16f after WP16b, WP11b; WP16e needs nothing first; WP16g after WP16c; WP16h after WP16d, WP16f, WP10e; WP16k after WP7k.
 <!-- /schedule:wp16 -->
 - [x] 16.1 **England:** the national curriculum programmes of study for computing (KS1–KS3), English (writing narrative, drafting, spoken language and drama, KS1–KS3), art and design, and other subjects where storytelling or modelling fits (for example history and science explanations). (C)
 - [x] 16.2 **Scotland:** Curriculum for Excellence experiences and outcomes and benchmarks, for technologies (computing science), literacy and English, and expressive arts (drama). (C)
@@ -1060,6 +1062,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - **The website's descriptions** are checked against what each starter actually uses.
     - **S4's models are in the pinned Backstage** (4 Dec, backstage-assets#47): an old brass key, a Viking tortoise brooch, kelp, and three starfish (the red starfish, the bat star and a cartoon happy starfish). In the same build both Viking longships and the log boat face forward, and the Apollo 11 command module stands level.
 - [x] 16.12 **A seventh story starter: a choose-your-path story** (the owner, 25 Dec 2026; [0103](decisions/0103-4k-films-and-stories-to-play.md)): the viewer's click chooses the path, and each path has its own ending and rejoins the others, so the exported film makes sense too. D writes it and S4 builds it. The website and the store listings get “Stories you can play” (D), live with the release and not before. In this release, before the Windows installer. (C)
+- [ ] 16.13 **Learning to use markers** (the owner, 26 Dec 2026, through S4): a resource for teachers and learners, once markers work in blocks (7.21), with a part in the app's Learn and a set of slides, as PPTX and PDF. D leads and writes it, with the rule for where a marker can go from spec 02; S5 builds the Learn part. It goes out with the first update. (C; U approves)
 - [x] 16.8 **The pathway's first rung:** map the text view to KS3 text programming and GCSE computer science (commonly Python), so the pathway guide (20.4) starts there, before Unreal and Unity. (C)
 
 **Done when:** the mapping is published as a doc, cited to the official curriculum documents, and the owner has chosen the curriculum templates to ship.
@@ -1336,6 +1339,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
     - **before a film goes to a venue:** a public showing is distribution beyond the school, so WP20’s licence rule applies (non-commercial and “not sure” items block it, with a plain-words reason), credits are on screen, the flashing check (23.8) passes, and the school has consent to show the pupils’ work.
 
     Mono first. Stereo (two eye views 6.4 cm apart, as the starter’s cameras, which the room alternates at 120 Hz) and the Unreal route (20.2’s plugin into the starter’s Deep Space level, then floor tracking) come later. (C; U asks Ars Electronica for the video format and a test slot)
+- [ ] 23.13 **An interactive film in Deep Space** (the owner, 26 Dec 2026: Deep Space is for linear and interactive films; 0086): visitors in the room set off what happens, by where they stand on the floor. **The design comes first,** agreed by the owner, and answers three things. How the film's events run in the room: 20.2 brings a scene into Unreal as recorded movement, without its events, so either they're rebuilt there, or StoryStage itself plays on the wall and the floor. What a visitor standing or walking does in the blocks, which needs its own decision (0097). And how several visitors at once, and none, are handled. Nothing says who a visitor is, and nothing about them is kept. After 23.12 and 20.2, with a test slot in the room; it has no dates until the design is agreed. (C; U agrees the design and asks Ars Electronica)
 
 **Done when:** a three-scene production is projected onto a model box in a classroom from the desktop app; Export to Pixera from the Windows app, with the guide, builds a working timeline in Pixera Creator; and the flashing check catches a test clip that flashes at 5 Hz.
 
