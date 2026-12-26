@@ -43,7 +43,7 @@ The same three moves, whichever way the viewer makes them:
 - **The steps and keys are the scene view's own** (07-ux, section 7.2), so a maker already knows them. An arrow goes the way it points in the picture as the camera sees it at that press.
 - **One object at a time.** A second finger does nothing.
 - **A click is still a click.** A press that moves less than 6 pixels is a click, as in the scene view, or 12 with a finger, which is less steady (to be tried on the devices). It runs "when an object is clicked". Once it has moved further it's a drag, and no click fires when it's let go.
-- **Small things are easy to pick up.** A drag can start anywhere within 22 pixels of an object's middle, so a small key has a 44-pixel target. The nearest object that can be moved wins. A click still has to be on the object itself.
+- **Small things are easy to pick up.** A drag can start anywhere within 22 pixels of an object's middle, so a small key has a 44-pixel target. An object that can be moved and is right under the pointer always comes first. Only if there's none does the nearest to the pointer in the picture, within those 22 pixels, win. A click still has to be on the object itself.
 - **Where it can go.** Its middle stays in the picture. It stays on or above the ground, inside the walls of the Room, and no further from the camera than the scene is drawn. On ground you can see into, such as the sea, it can go under. The sea floor is ordinary ground.
 - **Something that starts outside those limits doesn't jump** when it's picked up. The limits stop it going further out and never pull it in, so a fish below the ground can stay at its depth or come up, and one outside the picture can come in.
 - **Looking along the level.** When the camera looks almost along the level it slides on, the level tilts towards the camera, as Alice's does, so a small movement doesn't send it far away.
@@ -65,7 +65,7 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 - **Big steps** stays on until it's pressed again, and makes each step 1 m, so nobody needs Shift.
 - **Move it to…** lists the scene's other objects that aren't hidden, and puts this one touching the one chosen, at that one's height. It lists them all, so it doesn't give a game's answer away. Without it, a sorting game would be quick with a mouse and very slow without one (D).
 - **Put it back** returns it to where it was before the viewer first moved it, or first moved it since a block last did. That helps someone who has got lost, even after they've let go (S5). It doesn't count as dropping it.
-- **It isn't on the picture,** so it never covers the film or takes a click from it, and its arrow keys never reach "when an arrow key is pressed".
+- **It isn't on the picture,** so it never covers the film or takes a click from it, and no key pressed in it reaches the film: not the arrows, not Space on a button, not a letter typed in the box that finds an object.
 - **The page doesn't jump.** If any scene in the run has something to move, the button's row has its space from the start of the run. In a scene with nothing to move, the button is off.
 - **Focus isn't lost.** On a pause the strip's buttons stay, switched off in a way that keeps focus. If the scene ends with focus in the strip, it goes to the play control.
 - **Done ends the move,** and so does choosing another object.
@@ -110,7 +110,7 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 ## 8. Checks before it's finished
 
 - The stage's shared tests, on the test stage and the real one: each of the three moves, by drag and by step, ends in the same place; the limits, and starting outside them; riding; hiding what's held; one touch from a wavering hand; an object a block is moving; pausing; a change of scene.
-- A browser test each for mouse, touch, keyboard alone, and the strip's buttons alone, and an axe check of the strip. By hand, the strip with NVDA.
+- A browser test each for mouse, touch, keyboard alone, and the strip's buttons alone, and an axe check of the strip. Keys typed in the strip never set off "when a key is pressed". By hand, the strip with NVDA.
 - A ten-minute drag leaves only the entries section 6 allows, and its last minute takes no longer a frame than its first.
 - A world with 60 objects to move: the list, by keyboard alone, and never more than one badge on the picture.
 - By hand, on the reference Chromebook, a real iPad and a Mac: dragging doesn't scroll the page, the page still scrolls from the rest of the picture, and Ctrl and drag doesn't open a Mac's menu.
@@ -128,7 +128,7 @@ Alice has nothing like it, and the owner hasn't asked for it. It would run block
 
 ## 10. Estimate
 
-On 26 Dec 2026. S2, S3, S5 and S7 gave their own figures. The rest are S3's guesses until each session gives its own.
+On 26 Dec 2026. S2, S3, S5, S7 and D gave their own figures. The rest are S3's guesses until each session gives its own.
 
 | Part | Days |
 | --- | --- |
@@ -137,9 +137,10 @@ On 26 Dec 2026. S2, S3, S5 and S7 gave their own figures. The rest are S3's gues
 | The Story API, Tiles and the import (S6) | 1.5 |
 | Playing (S2) | 0.5 |
 | The Prompter (S7), besides a paid evaluation run | 0.15 |
-| The words (D) and the format (S4) | 1 |
+| The words (D) | 0.1 |
+| The format (S4) | 0.5 |
 | Trying it on the devices | 0.5 |
-| **All of it** | **about 12** |
+| **All of it** | **about 11** |
 | "When {this} is dropped on {that}" (S3, S6, S5, S7) | about 1.5 more |
 
 The stage's contract comes first. After that, most of the parts can be built side by side, so it's about a week and a half from start to finish, as S1 guessed. S1's guess included the design; this doesn't.
