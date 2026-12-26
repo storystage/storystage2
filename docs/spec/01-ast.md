@@ -222,7 +222,7 @@ A scene object isn't marked because what the Prompter adds is somebody's model, 
 
 **How it's set.**
 
-1. **By what the AI builds.** The Prompter puts `ai: 'made'` on every node of the table that it makes, before it inserts or declares it, so the mark is there from the first moment, in the same undo step. A plan step the learner typed themself is still built by the AI, so its blocks are marked. Only the note above them, when it holds the learner's own words (`#learners` in the runner), gets no mark.
+1. **By what the AI builds.** The Prompter puts `ai: 'made'` on every node of the table that it makes, before it inserts or declares it, so the mark is there from the first moment, in the same undo step. Today that's statements and listeners only. A step the learner changed or added is still built by the AI, so its blocks are marked. The note above a step's blocks is marked if the Prompter wrote its words. It isn't if all its words are in the learner's own request, or if StoryStage wrote them from a step the learner changed or added. The runner tells which by comparing the step's words with the plan as it was shown, and with the requests (S7).
 2. **By a change.** A new operation, `setAi` (`node`, `ai`: `'made'`, `'changed'` or `null`; its inverse is `setAi`), and a pure function, `aiChanges(before, after, edits)`, which gives the `setAi` edits a step needs. It looks only at the marked nodes that own what the edits touched, in `before` and `after` alike: a value's statement, an input's method (one just removed included), a loop item's loop. Both sessions (`EditSession`, `ProductionSession`) call it at the end of each `apply`, and add what it gives to that same step. So undo puts the mark back byte for byte, redo sets it again without working it out afresh, and no editor has to remember to.
 3. **If the AI changes a block that's already there.** Today the Prompter only adds blocks. If a later tool changes one, that block gets a mark too, as an unmarked block must never hold the AI's work. What it says is settled with that tool.
 4. **By nothing else.** A block from a palette or menu, a new scene and an Alice import have no mark.
@@ -239,7 +239,7 @@ A scene object isn't marked because what the Prompter adds is somebody's model, 
 
 **Films StoryStage makes.** Starters, class films and Learn's films whose code AI wrote are marked `made` throughout when they're built, by one helper, `markAll(program, except)`, which keeps to the table. `except` holds the ids of the scenes' script methods, which only the production knows (`Scene.method`), so S4's tool passes them. The editor study's films are marked too (S1, 26 Dec), as both editors show the mark alike. But never part-way through: if the study has begun when this comes, its films and its build stay as they were.
 
-**Never sent.** `programText` doesn't print it, so neither the text view nor the Prompter's project text has it. A test marks every block in a film and finds that every request the Prompter would send is the same, byte for byte, as without marks.
+**Never sent.** `programText` doesn't print it, so neither the text view nor the Prompter's project text has it, and the program reaches Claude no other way (S7). A test runs a whole conversation (ask, plan, build, ask again) over a film with and without marks, and finds every request the same, byte for byte, tool results included.
 
 **Old films** open without marks, and nothing guesses.
 
