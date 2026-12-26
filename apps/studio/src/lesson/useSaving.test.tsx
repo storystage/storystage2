@@ -344,6 +344,36 @@ describe('saving everything before the app closes', () => {
     }
   });
 
+  it('keeps the files of a film whose save ends late out of the film open by then', async () => {
+    let finish = () => {};
+    const late = {
+      save: () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ ok: true, key: 'film-1', savedAt: '2026-12-26T12:00:00.000Z' });
+        }),
+    } as unknown as ProductionSaver;
+    const { saver, save } = fakeSaver();
+    const theirs: ProductionFiles = {
+      audio: new Map([['audio/theirs.mp3', new Uint8Array([1])]]),
+      models: new Map([['models/theirs/model.glb', new Uint8Array([1])]]),
+    };
+    const { result, rerender } = renderHook(
+      ({ production, film }: { production: Production; film: OpenFilm }) =>
+        useSaving(production, film, null),
+      { initialProps: { production: titled('Kite'), film: { saver: late, files: theirs } } },
+    );
+    await act(async () => void result.current.save('asked'));
+    const next: OpenFilm = { saver, files: OPENED };
+    rerender({ production: titled('Next'), film: next });
+    await act(async () => finish());
+    await act(() => result.current.save('asked'));
+    const [production, files] = save.mock.calls[0]!;
+    expect(production.manifest.title).toBe('Next');
+    expect([...files.audio.keys(), ...files.models.keys()]).toEqual([]);
+    expect(await result.current.saveAll()).toBe(true);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it('writes nothing when nothing has changed, and says when a save fails', async () => {
     const { hook, written, next, fail } = slow();
     expect(await hook.result.current.saveAll()).toBe(true);

@@ -106,6 +106,8 @@ export function useSaving(
   // film stops using is left out of the file but stays here, for Undo to bring back: one that came
   // with the film, as an Alice world's own do, is nowhere else.
   const files = useRef<ProductionFiles | null>(null);
+  // The film those are for: a save of the film before can end after this one has opened.
+  const filmNow = useRef<OpenFilm | null>(null);
   const models = useRef<Production['manifest']['models'] | null>(null);
 
   useEffect(() => {
@@ -119,6 +121,7 @@ export function useSaving(
     timer.current = null;
     saved.current = latest.current;
     saves.current++;
+    filmNow.current = film;
     files.current = film?.files ?? null;
     models.current = film ? latest.current.manifest.models : null;
   }, [film]);
@@ -164,9 +167,11 @@ export function useSaving(
       const outcome = await film.saver.save(toWrite.production, toWrite.files, kind);
       if (outcome.ok) {
         if (turn === saves.current) saved.current = now;
-        const kept = keptWith(toWrite, models.current ?? [], files.current?.models);
-        files.current = kept.files;
-        models.current = kept.models;
+        if (filmNow.current === film) {
+          const kept = keptWith(toWrite, models.current ?? [], files.current?.models);
+          files.current = kept.files;
+          models.current = kept.models;
+        }
         setShown({
           film,
           status: { kind: 'saved', at: outcome.savedAt, missing: toWrite.missing },
