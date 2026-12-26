@@ -47,7 +47,8 @@ test('A look asks for one file, and says nothing about the person', async () => 
   await expect(says(page, NEW)).toBeVisible({ timeout: 60_000 });
   expect(github.files()).toEqual(['channel-stable/latest.json']);
   // GitHub also sees the computer's address on the network, as every site does.
-  const allowed = ['accept', 'accept-encoding', 'connection', 'host', 'referer', 'user-agent'];
+  // A name for the app would be a `user-agent`: the privacy notice says there isn't one.
+  const allowed = ['accept', 'accept-encoding', 'connection', 'host', 'referer'];
   for (const { path, headers } of github.asked) {
     expect(path).not.toContain('?');
     expect(Object.keys(headers).filter((name) => !allowed.includes(name))).toEqual([]);
