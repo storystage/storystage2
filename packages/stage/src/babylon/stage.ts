@@ -124,6 +124,13 @@ const MOST_WAITED = 120;
 const LONGEST_READYING = 15_000;
 /** How long a disposed stage waits for a load under way before its engine goes, in milliseconds. */
 const LONGEST_CLOSING = 15_000;
+/**
+ * How many disposed stages may wait at once. Somebody going quickly from tab to tab on a slow
+ * connection left 25 engines behind, each with its memory (S4 asked, 26 Dec).
+ */
+const MOST_CLOSING = 2;
+/** The disposed stages that are waiting, the oldest first: each lets its engine go. */
+const closing = new Set<() => void>();
 
 /** A pair being watched for proximity, and the distance that counts as near. */
 interface Near {
@@ -758,7 +765,8 @@ export class BabylonStage implements EditableStage {
   /**
    * Lets everything go. A load still under way can't be stopped, and what it goes on to make needs
    * the engine: Babylon.js unpacks a picture for its shiny materials, and failed, uncaught, on one
-   * that had gone (found by S2, S4 and S6). So the engine goes once the load has settled.
+   * that had gone (found by S2, S4 and S6). So the engine goes once the load has settled, or when
+   * more than `MOST_CLOSING` are waiting, which is worse than that error.
    */
   dispose(): void {
     if (this.closed) return;
@@ -778,8 +786,13 @@ export class BabylonStage implements EditableStage {
       this.dropPreloaded();
       this.engine.dispose();
     };
-    if (this.underWay.size === 0) close();
-    else void settledWithin([...this.underWay], LONGEST_CLOSING).then(close);
+    if (this.underWay.size === 0) return close();
+    const closeOnce = () => {
+      if (closing.delete(closeOnce)) close();
+    };
+    closing.add(closeOnce);
+    void settledWithin([...this.underWay], LONGEST_CLOSING).then(closeOnce);
+    if (closing.size > MOST_CLOSING) [...closing][0]!();
   }
 
   private loaded(): Scene {

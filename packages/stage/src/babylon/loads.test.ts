@@ -133,6 +133,19 @@ describe('loads that overlap', () => {
     expect(stage.objects()).toEqual([]);
   });
 
+  it('keeps only the last two disposed stages waiting', async () => {
+    const stages = Array.from({ length: 4 }, () => gatedStage());
+    const loads = stages.map(({ stage }) => stage.load(withOne('setup')));
+    for (const { stage } of stages) stage.dispose();
+    const gone = () => stages.map(({ engine }) => engine.isDisposed);
+    expect(gone()).toEqual([true, true, false, false]);
+    // The first two settle too, though their engines went before their loads did.
+    for (const { open } of stages) await open('setup');
+    await Promise.all(loads);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(gone()).toEqual([true, true, true, true]);
+  });
+
   it('waits only so long for a load that never settles', async () => {
     const { stage, engine } = gatedStage();
     vi.useFakeTimers();
