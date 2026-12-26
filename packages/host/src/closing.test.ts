@@ -18,7 +18,8 @@ function app(refuse = false) {
     if (command === 'close_answer') answers.push(args);
     return undefined;
   }, FakeChannel);
-  const close = async (message: unknown = 'closing') => {
+  let turns = 0;
+  const close = async (message: unknown = ++turns) => {
     FakeChannel.last.onmessage(message);
     await new Promise((r) => setTimeout(r, 0));
   };
@@ -34,7 +35,23 @@ describe('closing the window in the desktop apps', () => {
     expect(answers).toEqual([]);
     finish('close');
     await new Promise((r) => setTimeout(r, 0));
-    expect(answers).toEqual([{ answer: 'close' }]);
+    expect(answers).toEqual([{ turn: 1, answer: 'close' }]);
+  });
+
+  it('says which close it answers, so a slow save can’t answer a later one', async () => {
+    const { closing, answers, close } = app();
+    const finish: ((answer: CloseAnswer) => void)[] = [];
+    closing.onClose(() => new Promise((resolve) => finish.push(resolve)));
+    await close();
+    await close();
+    finish[1]?.('stay');
+    await new Promise((r) => setTimeout(r, 0));
+    finish[0]?.('close');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(answers).toEqual([
+      { turn: 2, answer: 'stay' },
+      { turn: 1, answer: 'close' },
+    ]);
   });
 
   it('stays open when saving goes wrong', async () => {
@@ -43,7 +60,7 @@ describe('closing the window in the desktop apps', () => {
       throw new Error('the disk is full');
     });
     await close();
-    expect(answers).toEqual([{ answer: 'stay' }]);
+    expect(answers).toEqual([{ turn: 1, answer: 'stay' }]);
   });
 
   it('asks the latest handler only, over one channel, and lets go when stopped', async () => {
@@ -52,17 +69,20 @@ describe('closing the window in the desktop apps', () => {
     const stopSecond = closing.onClose(async () => 'close');
     stopFirst();
     await close();
-    expect(answers).toEqual([{ answer: 'close' }]);
+    expect(answers).toEqual([{ turn: 1, answer: 'close' }]);
     expect(watched()).toBe(1);
     stopSecond();
     await close();
-    expect(answers).toEqual([{ answer: 'close' }, { answer: 'close' }]);
+    expect(answers).toEqual([
+      { turn: 1, answer: 'close' },
+      { turn: 2, answer: 'close' },
+    ]);
   });
 
   it('ignores anything else on the channel, and an app that can’t hold a close', async () => {
     const { closing, answers, close } = app();
     closing.onClose(async () => 'close');
-    await close({ type: 'closing' });
+    for (const message of ['closing', { turn: 1 }, 0, 1.5, null]) await close(message);
     expect(answers).toEqual([]);
     const older = app(true);
     expect(() => older.closing.onClose(async () => 'close')).not.toThrow();

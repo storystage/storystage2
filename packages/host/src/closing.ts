@@ -27,7 +27,11 @@ export interface AppClosing {
   closeNow(): Promise<void>;
 }
 
-/** The Tauri commands. `close_watch` takes a channel, and `close_answer` a `CloseAnswer`. */
+/**
+ * The Tauri commands. `close_watch` takes a channel, which carries a number each time the window
+ * is asked to close. `close_answer` gives that number back with a `CloseAnswer`, so the answer to an
+ * earlier close, from a slow save, can't close the window on newer work.
+ */
 export const CLOSE_COMMANDS = {
   watch: 'close_watch',
   answer: 'close_answer',
@@ -35,7 +39,8 @@ export const CLOSE_COMMANDS = {
 } as const;
 
 /** What the channel carries. Anything else is ignored. */
-export const CLOSING_MESSAGE = 'closing';
+const isTurn = (message: unknown): message is number =>
+  typeof message === 'number' && Number.isSafeInteger(message) && message > 0;
 
 export function tauriClosing(invoke: Invoke, Channel: ChannelClass): AppClosing {
   let current: (() => Promise<CloseAnswer>) | null = null;
@@ -45,8 +50,8 @@ export function tauriClosing(invoke: Invoke, Channel: ChannelClass): AppClosing 
     if (watching) return;
     watching = true;
     const channel = new Channel();
-    channel.onmessage = (message) => {
-      if (message !== CLOSING_MESSAGE) return;
+    channel.onmessage = (turn) => {
+      if (!isTurn(turn)) return;
       void (async () => {
         let answer: CloseAnswer;
         try {
@@ -54,7 +59,7 @@ export function tauriClosing(invoke: Invoke, Channel: ChannelClass): AppClosing 
         } catch {
           answer = 'stay';
         }
-        await invoke(CLOSE_COMMANDS.answer, { answer }).catch(() => {});
+        await invoke(CLOSE_COMMANDS.answer, { turn, answer }).catch(() => {});
       })();
     };
     // An app with no such command closes as it always did.

@@ -69,11 +69,15 @@ impl Waiting {
         Asked::AskStudio(self.turn)
     }
 
-    /// The studio's answer, or the person's in the app's own dialog. `true` closes the window.
-    /// An answer nobody is waiting for closes nothing.
-    pub fn answered(&mut self, answer: Answer) -> bool {
-        let waited = std::mem::take(&mut self.open);
-        waited && answer == Answer::Close
+    /// The answer to the close numbered `turn`: the studio's, or the person's in the app's own
+    /// dialog. `None` if nobody is waiting for it, and then it does nothing. A slow save may finish
+    /// long after its close was given up, when there's newer work in the window.
+    pub fn answered(&mut self, turn: u64, answer: Answer) -> Option<Answer> {
+        if !self.late(turn) {
+            return None;
+        }
+        self.open = false;
+        Some(answer)
     }
 
     /// Whether the wait that began as `turn` is still going, so the person should be asked.
@@ -101,7 +105,7 @@ mod tests {
     fn it_closes_once_the_film_is_saved() {
         let mut waiting = listening();
         assert_eq!(waiting.close_requested(), Asked::AskStudio(1));
-        assert!(waiting.answered(Answer::Close));
+        assert_eq!(waiting.answered(1, Answer::Close), Some(Answer::Close));
         assert!(!waiting.late(1));
     }
 
@@ -109,7 +113,7 @@ mod tests {
     fn it_stays_open_after_a_failed_save_and_asks_again_next_time() {
         let mut waiting = listening();
         waiting.close_requested();
-        assert!(!waiting.answered(Answer::Stay));
+        assert_eq!(waiting.answered(1, Answer::Stay), Some(Answer::Stay));
         assert!(!waiting.late(1));
         assert_eq!(waiting.close_requested(), Asked::AskStudio(2));
     }
@@ -119,7 +123,7 @@ mod tests {
         let mut waiting = listening();
         waiting.close_requested();
         assert_eq!(waiting.close_requested(), Asked::Waiting);
-        assert!(waiting.answered(Answer::Close));
+        assert_eq!(waiting.answered(1, Answer::Close), Some(Answer::Close));
     }
 
     #[test]
@@ -135,7 +139,31 @@ mod tests {
     #[test]
     fn an_answer_nobody_asked_for_closes_nothing() {
         let mut waiting = listening();
-        assert!(!waiting.answered(Answer::Close));
+        assert_eq!(waiting.answered(0, Answer::Close), None);
+        assert_eq!(waiting.answered(1, Answer::Close), None);
+    }
+
+    #[test]
+    fn a_slow_answer_never_closes_the_window_on_newer_work() {
+        let mut waiting = listening();
+        waiting.close_requested();
+        // The app's own dialog came, and the person went back to the film and changed it.
+        assert_eq!(waiting.answered(1, Answer::Stay), Some(Answer::Stay));
+        assert_eq!(waiting.answered(1, Answer::Close), None, "the first save, at last");
+        assert_eq!(waiting.close_requested(), Asked::AskStudio(2));
+        assert_eq!(waiting.answered(1, Answer::Close), None);
+        assert_eq!(waiting.answered(1, Answer::Stay), None);
+        assert!(waiting.late(2), "still waiting for the second save");
+        assert_eq!(waiting.answered(2, Answer::Close), Some(Answer::Close));
+    }
+
+    #[test]
+    fn after_wait_then_close_only_the_new_answer_counts() {
+        let mut waiting = listening();
+        waiting.close_requested();
+        waiting.ask();
+        assert_eq!(waiting.answered(1, Answer::Close), None);
+        assert_eq!(waiting.answered(2, Answer::Close), Some(Answer::Close));
     }
 
     #[test]
@@ -144,6 +172,7 @@ mod tests {
         waiting.close_requested();
         waiting.listen();
         assert!(!waiting.late(1));
+        assert_eq!(waiting.answered(1, Answer::Close), None);
         assert_eq!(waiting.close_requested(), Asked::AskStudio(2));
     }
 

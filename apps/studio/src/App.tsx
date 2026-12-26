@@ -441,7 +441,7 @@ export function App({
     studio,
     host,
     models,
-    beforeOpen: () => saving.save('auto'),
+    beforeOpen: saving.saveAll,
     onAnnounce: setSaid,
   });
 
@@ -602,12 +602,12 @@ export function App({
         if (picked.problem.code !== 'cancelled') setNote(picked.problem.message);
         return;
       }
-      if (!(await saving.save('auto'))) return;
+      if (!(await saving.saveAll())) return;
       // A copy opens as a new film in this folder, so the file picked is never changed.
       return opened(folder, picked, null);
     }
     // A film whose save failed stays open: its words show with Try again, and nothing is lost.
-    if (!(await saving.save('auto'))) return;
+    if (!(await saving.saveAll())) return;
     if (action === 'new') return askNewFilm(folder);
     if (action === 'myFilms') return showFilms(folder);
     return backToNames();
@@ -681,7 +681,7 @@ export function App({
     }));
     try {
       // This film's save failed: it stays open, and the failure's words show.
-      if (!(await saving.save('auto'))) return setAliceStep(null);
+      if (!(await saving.saveAll())) return setAliceStep(null);
       await opened(
         folder,
         { status: 'ok', production, files, message: null, original: null },

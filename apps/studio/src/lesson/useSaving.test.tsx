@@ -8,7 +8,7 @@ import {
 import { backstageId } from '@storystage/story-api';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useSaving, type OpenFilm, type Pack } from './useSaving.ts';
+import { AUTOSAVE_AFTER_MS, useSaving, type OpenFilm, type Pack } from './useSaving.ts';
 
 // Packing a film's class models before each save (S4's packModels, #261; decision 0049).
 
@@ -274,6 +274,74 @@ describe('saving everything before the app closes', () => {
     expect(done).toBe(true);
     expect(written).toEqual(['Kite 2', 'Kite 3']);
     expect(finish).toEqual([]);
+  });
+
+  // Undo and Redo give back the very same production, so what was last saved can come round again
+  // while something else is being written (S1's review of #1418).
+  it('saves again after an Undo during a save, though the film is as it was last saved', async () => {
+    const { hook, written, next } = slow();
+    const before = titled('Kite');
+    hook.rerender({ production: before });
+    await act(async () => void hook.result.current.save('auto'));
+    await next();
+    hook.rerender({ production: titled('Kite 2') });
+    await act(async () => void hook.result.current.save('auto'));
+    hook.rerender({ production: before });
+    let done: boolean | null = null;
+    await act(async () => void hook.result.current.saveAll().then((saved) => (done = saved)));
+    expect(done).toBeNull();
+    await next();
+    await next();
+    expect(done).toBe(true);
+    expect(written).toEqual(['Kite', 'Kite 2', 'Kite']);
+  });
+
+  it('saves an Undo by itself too, and a Redo while the Undo is being saved', async () => {
+    vi.useFakeTimers();
+    try {
+      const { hook, written, next } = slow();
+      const wait = () => act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_AFTER_MS));
+      const [one, two] = [titled('Kite 1'), titled('Kite 2')];
+      hook.rerender({ production: one });
+      await wait();
+      await next();
+      hook.rerender({ production: two });
+      await wait();
+      // Undo while the second is being written, then Redo while the Undo is.
+      hook.rerender({ production: one });
+      await wait();
+      await next();
+      hook.rerender({ production: two });
+      await wait();
+      await next();
+      await next();
+      expect(written).toEqual(['Kite 1', 'Kite 2', 'Kite 1', 'Kite 2']);
+      expect(await hook.result.current.saveAll()).toBe(true);
+      expect(written).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never writes the next film over the one before, whose autosave was still waiting', async () => {
+    vi.useFakeTimers();
+    try {
+      const { saver, save } = fakeSaver();
+      const first: OpenFilm = { saver, files: OPENED };
+      const { rerender } = renderHook(
+        ({ production, film }: { production: Production; film: OpenFilm | null }) =>
+          useSaving(production, film, null),
+        { initialProps: { production: titled('Kite'), film: first as OpenFilm | null } },
+      );
+      rerender({ production: titled('Kite 2'), film: first });
+      // A study task's film, which has no saver, and a first change to it.
+      rerender({ production: titled('The task'), film: null });
+      rerender({ production: titled('The task 2'), film: null });
+      await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_AFTER_MS * 2));
+      expect(save.mock.calls.map(([p]) => p.manifest.title)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('writes nothing when nothing has changed, and says when a save fails', async () => {

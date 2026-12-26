@@ -93,8 +93,11 @@ export function useSaving(
     status: { kind: 'idle' },
   });
   const status: SaveStatus = shown.film === film ? shown.status : { kind: 'idle' };
-  // The production as last saved (or as opened): a different one has changes to save.
+  // The production as last saved (or as opened): a different one has changes to save. `null` from
+  // when a save starts until the last one started has worked: what's on the disk is changing, so
+  // an Undo back to the film as last saved has to be saved again.
   const saved = useRef<Production | null>(null);
+  const saves = useRef(0);
   const latest = useRef(production);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The film's files and packed models as last written: they grow as class models are packed
@@ -111,7 +114,11 @@ export function useSaving(
 
   // A new film: what it opened with counts as saved, with the files it opened with.
   useEffect(() => {
+    // An autosave still waiting was for the film before, and would write this one over it.
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
     saved.current = latest.current;
+    saves.current++;
     files.current = film?.files ?? null;
     models.current = film ? latest.current.manifest.models : null;
   }, [film]);
@@ -150,11 +157,13 @@ export function useSaving(
         clearTimeout(timer.current);
         timer.current = null;
       }
+      saved.current = null;
+      const turn = ++saves.current;
       setShown({ film, status: { kind: 'saving' } });
       const toWrite = await packed();
       const outcome = await film.saver.save(toWrite.production, toWrite.files, kind);
       if (outcome.ok) {
-        saved.current = now;
+        if (turn === saves.current) saved.current = now;
         const kept = keptWith(toWrite, models.current ?? [], files.current?.models);
         files.current = kept.files;
         models.current = kept.models;
