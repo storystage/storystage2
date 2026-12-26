@@ -7,7 +7,7 @@ The ready-made films for the teacher pack (16.9, decision 0077). D specifies eac
 - **Words:** every caption, line and reply below is final wording. Keep the curly apostrophes the builder adds (`typeset`).
 - **Staging:** as the starters (`tools/starters/README.md`): turn 180 to face the camera, the cast at a size a 6-year-old can read on a projector. A film has camera blocks only where its code below says so (the pigs' scene 1, the Gate); elsewhere it is seen from the scene's own camera, as a learner's film would be.
 - **Secs** are each frame's planned length, measured with the voices speaking: Check against the storyboard flags a frame that runs over 1.5 × its planned length + 1 second. A scene's last frame runs to the scene's end, and a game scene's last frame runs on while it waits for a key. A scene that waits for the viewer keeps a longer plan, because an exported film stops it at its plan if that comes sooner than 5 seconds after its last action.
-- **Animals walk** (owner, 26 Dec 2026). Where a character goes somewhere, the finished films use the animals' own blocks: **walk to**, **run to**, **enter from** and **exit to** (Story API 0.19.0), so their legs move. **move forward**, **move to** and **move toward** slide a character, so they stay only for things with no legs (the carrot), for the wolf's lean as he huffs, and inside the rabbit's `hop`. A walk goes at the animal's own pace. Add **how long** only where two must arrive together, or where a walk would drag. Check that no feet slide, that nobody walks through anything, and that each animal stops where its frame's sketch has it. If a place on the stage has to change, change it in the `-to-code` film too, so that both have the same stage and storyboard.
+- **Animals walk** (owner, 26 Dec 2026). Where a character goes somewhere, the finished films use the animals' own blocks: **walk to**, **run to**, **enter from** and **exit to** (Story API 0.19.0), so their legs move. **move forward**, **move to** and **move toward** slide a character, so they stay only for things with no legs (the carrot), for the wolf's lean as he huffs, and inside the rabbit's `hop`. A walk goes at the animal's own pace: an animal's walking blocks have no **how long**, so the distance decides the time. An animal stops on the side of a thing that it comes from. Check that no feet slide, that nobody walks through anything, and that each animal stops where its frame's sketch has it. If a place on the stage has to change, change it in the `-to-code` film too, so that both have the same stage and storyboard.
 - **Models:** Backstage ids from the 5 Dec build. Where a model doesn't suit (its rig, its size, a weapon in its hand), S4 picks another from the same section and says which. **No weapons in these films** (decision of 21 Nov). That still holds, though Backstage has six from Alice 3, and a knight who wears a sword (0102).
 
 | File | Use case | What it's for |
@@ -46,7 +46,7 @@ The three films for use case 9 are **interactive**: they wait for a click or a k
 |---|---|---|---|---|
 | 1.1 | Mum and her three little pigs. | wide | 3 | Mum on the left facing right; Pip, Pod and Peg in a row on the right, facing her, Peg half turned towards her (so her turn shows) |
 | 1.2 | It's time to build their own houses. | two-shot | 7 | Mum facing right; Pip facing her |
-| 1.3 | Off they go! | wide | 4 | Mum on the left facing right; the three little pigs going away to the right |
+| 1.3 | Off they go! | wide | 5 | Mum on the left facing right; the three little pigs going away to the right |
 
 Script: Mum: "You are big now. Go and build a house each." Peg: "We will, Mum!"
 
@@ -56,7 +56,7 @@ Code (finished): the camera's shot for each frame; Mum speaks her line (1.2); Pe
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 2.1 | A hungry wolf lives in the wood. | wide | 3 | The wolf among the trees, facing right |
+| 2.1 | A hungry wolf lives in the wood. | wide | 6 | The wolf among the trees, facing right |
 | 2.2 | He smells little pigs. | medium | 4 | The wolf, facing the camera |
 
 Script: Wolf: "I'm hungry. I can smell little pigs!"
@@ -69,14 +69,14 @@ This is Lesson 3's modelling scene.
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 3.1 | Pip has built a house of straw. | wide | 2 | Pip in front of the straw house, facing the camera; the wolf at the right edge |
-| 3.2 | The wolf knocks. | medium | 9 | Pip facing right, towards the wolf; the wolf facing left |
-| 3.3 | He huffs and puffs three times. | wide | 13 | The wolf, the straw house |
+| 3.1 | Pip has built a house of straw. | wide | 3 | Pip in front of the straw house, facing the camera; a bush at the left edge; the wolf at the right edge |
+| 3.2 | The wolf knocks. | medium | 12 | Pip facing right, towards the wolf; the wolf facing left |
+| 3.3 | He huffs and puffs three times. | wide | 14 | The wolf, the straw house |
 | 3.4 | The straw house falls down! | wide | 3 | The straw house on its side; Pip running to the left |
 
 Script: Wolf: "Little pig, little pig, let me come in!" Pip: "Not by the hair on my chinny chin chin!" Wolf: "Then I'll huff, and I'll puff, and I'll blow your house in!"
 
-Code (finished), as Lesson 3 models it: the wolf **enters from** the right; Wolf speaks line 1; **Pip walks to the straw house, turns to face the wolf, and speaks its line**; Wolf speaks line 3; **count up to 3**: the wolf says "Huff!", **play** the huff, the wolf moves back a little and forward again; the straw house rolls over, away from Pip, and the thud plays (do together); Pip runs to the left. He's still in the picture as the scene ends, as frame 3.4 shows, so he **runs to** something at the left edge, such as a tree.
+Code (finished), as Lesson 3 models it: the wolf **enters from** the right; Wolf speaks line 1; **Pip walks to the straw house, turns to face the wolf, and speaks its line**; Wolf speaks line 3; **count up to 3**: the wolf says "Huff!", **play** the huff, the wolf moves back a little and forward again; the straw house rolls over, away from Pip, and the thud plays (do together); Pip runs to the left. He's still in the picture as the scene ends, as frame 3.4 shows, so he **runs to** the bush at the left edge.
 
 Pip starts a few steps from the house, so that his walk to it can be seen.
 
@@ -85,12 +85,12 @@ Pip starts a few steps from the house, so that his walk to it can be seen.
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
 | 4.1 | Pip runs to Pod's house of sticks. | wide | 10 | Pip and Pod in front of the stick house, facing right; the wolf arriving from the right |
-| 4.2 | The wolf huffs and puffs again. | wide | 8 | The wolf, the stick house |
-| 4.3 | The stick house falls down too! | wide | 3 | The stick house on its side; Pip and Pod running to the left |
+| 4.2 | The wolf huffs and puffs again. | wide | 9 | The wolf, the stick house |
+| 4.3 | The stick house falls down too! | wide | 5 | The stick house on its side; Pip and Pod running to the left |
 
 Script: Wolf: "Little pigs, little pigs, let me come in!" Pod: "Not by the hair on our chinny chin chins!"
 
-Code (finished): the wolf **enters from** the right; the two lines; the same **count up to 3** loop; the stick house rolls over; the two pigs **run to** the left together (do together), as Pip does in scene 3.
+Code (finished): the wolf **enters from** the right; the two lines; the same **count up to 3** loop; the stick house rolls over; the two pigs run to the left together (do together): Pip **runs to** the bush, as in scene 3, and Pod **runs to** the tree, so they don't stop on the same spot.
 
 ### Scene 5: The brick house, night (It works!)
 
@@ -98,11 +98,11 @@ Code (finished): the wolf **enters from** the right; the two lines; the same **c
 |---|---|---|---|---|
 | 5.1 | All three pigs are safe in Peg's house of bricks. | wide | 5 | Pip, Pod and Peg in front of the brick house, facing right; the wolf on the right, facing left |
 | 5.2 | The wolf huffs and puffs, but the house stands. | wide | 10 | The wolf, the brick house |
-| 5.3 | The wolf gives up and runs away. | wide | 11 | The wolf at the right edge, facing right |
+| 5.3 | The wolf gives up and runs away. | wide | 10 | The wolf at the right edge, facing right |
 
 Script: Wolf: "I'll huff, and I'll puff, and I'll blow your house in!" Wolf: "I give up!" Peg: "Bricks are strong!"
 
-Code (finished): the wolf's lines; the same **count up to 3** loop, and the house doesn't move; the wolf speaks "I give up!"; he **runs to** something at the right edge as the howl plays (do together), and is still in the picture as Peg speaks her line.
+Code (finished): the wolf's lines; the same **count up to 3** loop, and the house doesn't move; the wolf speaks "I give up!"; he **runs to** the fir tree at the right edge as the howl plays (do together), and is still in the picture as Peg speaks her line.
 
 ### Scene 6: The brick house, morning (Happily ever after)
 
@@ -114,11 +114,11 @@ Script: Pip: "Thank you, Peg!" Pod: "Let's all live here together."
 
 Code (finished): Pip and Pod turn to face Peg and speak their lines; all three turn to face the camera (do together).
 
-**The `-to-code` film:** the same storyboard, script and stage, with no code. If **set the stage from the storyboard** is only offered on an empty stage, leave scene 3's objects out, so the teacher can show it as Lesson 3 begins.
+**The `-to-code` film:** the same storyboard, script and stage, with no code. Scene 3 has its house (`straw`), trees and bush on the stage, but not its animals, so the studio offers **Set up this scene from your storyboard?** as Lesson 3 begins, and adds the pig (`pig`) and the wolf (`wolf`). The house stays because, placed from its sketch, it would be full size and 23 m away, over 20 seconds' walk for Pip.
 
 ## Use case 2: The Fox and the Rabbit
 
-**Title:** The Fox and the Rabbit. **Ages:** 7–9. **Template:** 3-part. **Logline:** A hungry fox wants the rabbit's carrot, but the rabbit is too quick for him. **Synopsis:** A fox finds a rabbit with a fine carrot. The rabbit hops away to the bridge, but the fox gets there at the same time. The fox admits the rabbit is too quick, and they share the carrot.
+**Title:** The Fox and the Rabbit. **Ages:** 7–9. **Template:** 3-part. **Logline:** A hungry fox wants the rabbit's carrot, but the rabbit is too quick for him. **Synopsis:** A fox finds a rabbit with a fine carrot. The rabbit hops away, and they both run to the bridge, but the rabbit gets there first. The fox admits the rabbit is too quick, and they share the carrot.
 
 **Cast:** the fox (`vuena/Quadruped/fox`), the rabbit (`sketchfab/Quadruped/rabbit`). **Props and set:** the carrot (`poly-google/Prop/carrot`), a bush (`poly-google/Prop/bush`), trees (`polypizza/Prop/tree`), the bridge (`polypizza/Prop/footbridge`). **Ground:** grass. **Sound:** the rabbit landing (`kenney/Effect/a-soft-thump-a-fall-a-landing-1`).
 
@@ -129,23 +129,23 @@ Two characters in every scene, and each frame's facing is plain from its sketch:
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
 | 1.1 | A rabbit has found a fine carrot. | wide | 3 | The rabbit on the right beside the carrot, facing the camera; the fox at the left edge, facing right |
-| 1.2 | The fox comes to the bush and sees it. | medium | 5 | The fox by the bush, facing right, towards the rabbit |
+| 1.2 | The fox comes to the bush and sees it. | medium | 8 | The fox beside the bush, which is between them, facing right, towards the rabbit |
 | 1.3 | The rabbit turns round. | medium | 3 | The rabbit facing left, towards the fox |
 
 Script: Fox: "What a fine carrot, Rabbit." Rabbit: "It's mine, Fox!"
 
-Code (finished): the fox **walks to** the bush (1.2), where he stops beside it, facing it; turns to face the rabbit; speaks his line; the rabbit turns to face the fox (1.3); speaks her line.
+Code (finished): the fox **walks to** the bush (1.2), from a tree at the left edge, and stops beside it, facing it; turns to face the rabbit; speaks his line; the rabbit turns to face the fox (1.3); speaks her line.
 
 ### Scene 2: The meadow, midday (middle)
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
 | 2.1 | The rabbit hops away, three hops. | wide | 6 | The rabbit facing right, towards the bridge; the fox behind her, facing right |
-| 2.2 | The fox and the rabbit get to the bridge at the same time. | wide | 4 | The fox and the rabbit side by side at the bridge, facing right |
+| 2.2 | The fox and the rabbit both run to the bridge. | wide | 8 | The fox and the rabbit at the bridge, facing right |
 
 Script: Rabbit: "Catch me if you can!" Fox: "Wait for me!"
 
-Code (finished): the rabbit speaks her line; turns to face the bridge; **count up to 3**: `hop`, then **play** the landing thump, **after** the hop. `hop` is the rabbit's own procedure (a learner's block, in the `-to-code` film too, so learners can use it): up and forward, then down, with move blocks; then **do together**: the fox **runs to** the bridge, and the rabbit **runs to** the bridge, each with the same **how long**, 2 seconds, so that they arrive together (2.2); the fox speaks his line. They run side by side, one nearer the camera, so neither goes through the other.
+Code (finished): the rabbit speaks her line; turns to face the bridge; **count up to 3**: `hop`, then **play** the landing thump, **after** the hop. `hop` is the rabbit's own procedure (a learner's block, in the `-to-code` film too, so learners can use it): up and forward, then down, with move blocks; then **do together**: the fox **runs to** the bridge, and the rabbit **runs to** the bridge, (2.2). They start together, but the rabbit is quicker and gets there first; the fox comes up behind and speaks his line. The rabbit is nearer the camera, so neither goes through the other.
 
 ### Scene 3: The bridge, afternoon (end)
 
@@ -162,7 +162,7 @@ Code (finished): the two turn to face each other (do together); each speaks a li
 
 Each is the finished film with **one** change. Nothing in the film says where the bug is.
 
-- **`-bug-turn`:** in scene 1, the fox turns to face the **bush** instead of the rabbit. He speaks his line facing away from her. He has just walked to it, so he stays facing it. Wherever the bush stands, the check must read as below. The check finds it, and nothing else: "Frame 1.2: Fox faces left; your sketch has it facing right."
+- **`-bug-turn`:** in scene 1, the fox turns to face the **tree** behind him instead of the rabbit. He speaks his line facing away from her. The check finds it, and nothing else: "Frame 1.2: Fox faces left; your sketch has it facing right."
 - **`-bug-sound`:** in scene 2, the landing thump plays **before** the hop, inside the loop, so the rabbit thumps as she takes off. The check doesn't find it: learners must listen (use case 2, Lesson 3).
 
 Spare bug ideas, for the teacher's own versions (in the use case): the rabbit speaks "It's mine, Fox!" **before** she turns round; the rabbit hops four times, not three.
