@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
 import { openProduction } from '@storystage/production';
 import { release, type Version } from './pretendGitHub.ts';
@@ -63,6 +63,16 @@ export async function begin(version: Version) {
     for (const name of readdirSync(DATA).filter((n) => n.startsWith('update')))
       rmSync(join(DATA, name), { recursive: true });
   for (const folder of installerCopies()) rmSync(folder, { recursive: true });
+}
+
+/** Takes the setup .exe's copy away, and what it keeps of where it was. The films stay. */
+export function uninstall() {
+  const { program } = installed()!;
+  const folder = dirname(program);
+  // With the folder named, it runs from there, and ends when it's done.
+  run(join(folder, 'uninstall.exe'), ['/S', `_?=${folder}`]);
+  run('reg', ['delete', String.raw`HKCU\Software\storystage\StoryStage 2`, '/f'], [0, 1]);
+  rmSync(folder, { recursive: true, force: true });
 }
 
 /** The page of a copy that's open, once it answers. `not`: those of the copies already known. */
@@ -187,6 +197,9 @@ export function kept(): Kept | null {
   const file = join(DATA, 'updates.json');
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Kept) : null;
 }
+
+/** How much of a download is on the disk. */
+export const arrived = () => statSync(`${PACKAGE}.part`, { throwIfNoEntry: false })?.size ?? 0;
 
 /** What a download has left on the disk. */
 export const downloads = () => [PACKAGE, `${PACKAGE}.part`].filter((path) => existsSync(path));

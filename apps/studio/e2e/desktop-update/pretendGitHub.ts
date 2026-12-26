@@ -3,6 +3,7 @@ import type { IncomingHttpHeaders, ServerResponse } from 'node:http';
 import { createServer, type Server } from 'node:https';
 import { basename, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { setTimeout as wait } from 'node:timers/promises';
 
 /** What the workflow made: the releases, the other key's signature and this server's certificate. */
 export const MADE = process.env.STORYSTAGE_UPDATE_TEST ?? '';
@@ -27,7 +28,7 @@ interface Trouble {
   changed?: boolean;
   /** The connection ends half-way. */
   cut?: boolean;
-  /** The last megabyte, or the second half, waits for this. */
+  /** It comes slowly enough to watch, and the second half, or the last megabyte, waits. */
   hold?: { from: 'half' | 'end'; until: Promise<void> };
 }
 
@@ -43,6 +44,8 @@ const PIECE = 1024 * 1024;
 export class PretendGitHub {
   /** Every request, in order. */
   asked: { host: string; path: string; headers: IncomingHttpHeaders }[] = [];
+  /** How many bytes come before the rest is held back. */
+  held = 0;
   private lists = new Map<string, Manifest>();
   private trouble: Trouble = {};
   private server: Server;
@@ -116,7 +119,7 @@ export class PretendGitHub {
     response.writeHead(200, { 'content-length': size, 'content-type': 'application/octet-stream' });
     const { changed, cut, hold } = this.trouble;
     const half = Math.floor(size / 2);
-    const held = hold?.from === 'half' ? half : size - PIECE;
+    const held = (this.held = hold?.from === 'half' ? half : size - PIECE);
     const pieces = async function* () {
       let sent = 0;
       for await (const piece of createReadStream(file, { highWaterMark: PIECE })) {
@@ -127,7 +130,7 @@ export class PretendGitHub {
           response.destroy();
           return;
         }
-        if (hold && end > held) await hold.until;
+        if (hold) await (end > held ? hold.until : wait(5));
         yield bytes;
         sent = end;
       }

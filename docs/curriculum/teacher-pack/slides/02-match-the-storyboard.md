@@ -47,17 +47,17 @@ The fox comes to the bush and sees the rabbit.
 
 > Timing: 5 minutes.
 > Say: "Each frame is a picture of what the camera sees. Look at who is there, where they are, and which way they face."
-> Do: open the class film's first scene (The meadow, morning) and look at its three frames together. Frame 1.1: the rabbit on the right beside the carrot, facing the camera, and the fox at the left edge, facing right. Frame 1.2: the fox by the bush, facing right, towards the rabbit. Frame 1.3: the rabbit has turned round to face left, towards the fox.
+> Do: open the class film's first scene (The meadow, morning) and look at its three frames together. Frame 1.1: the rabbit on the right beside the carrot, facing the camera, and the fox on the left, by the tree, facing right. A small bush is in front of him, nearer to us. Frame 1.2: the fox at the bush, facing right, towards the rabbit. Frame 1.3: the rabbit has turned round to face left, towards the fox.
 > Ask: "In frame 1.2, which way is the fox facing? Who is he looking at?"
 > Answer: he faces right, towards the rabbit. He has seen her carrot.
 
 ## ask | What has to happen, in order, to get from the start of the scene to this picture?
 
 > Timing: 5 minutes.
-> Say: "At the start of the scene the fox is at the edge. In this picture he is at the bush. What has to happen in between?"
-> Collect ideas. Push for order and detail: which way does the fox face? How far does he move?
-> Answer: first, the fox moves from the left edge to the bush. Then he turns to face the rabbit, so he is facing right. Then he says his line, "What a fine carrot, Rabbit." For frame 1.3, the rabbit then turns round to face the fox, and says "It's mine, Fox!"
-> Answer (how far): as far as the bush. Moving "to the bush" is more precise than guessing a number of steps.
+> Say: "At the start of the scene the fox is by the tree. In this picture he is at the bush. What has to happen in between?"
+> Collect ideas. Push for order and detail: which way does the fox face? How far does he walk?
+> Answer: first, the fox walks to the bush. He walks towards us, so he ends up facing us. Then he turns to face the rabbit, so he is facing right. Then he says his line, "What a fine carrot, Rabbit." For frame 1.3, the rabbit then turns round to face the fox, and says "It's mine, Fox!"
+> Answer (how far): as far as the bush. Walking "to the bush" is more precise than guessing a number of steps.
 > Watch for: "the fox goes to the rabbit". Ask: "Where exactly does he stop? Which way is he facing when he gets there?"
 
 ## steps | Write the algorithm
@@ -66,24 +66,24 @@ The fox comes to the bush and sees the rabbit.
 2. One step on each line.
 3. Read them to your partner. Is anything missing?
 
-The fox moves to the bush. The fox turns to face the rabbit…
+The fox walks to the bush. The fox turns to face the rabbit…
 
 > Timing: 5 minutes.
 > Say: "Steps in plain words, in order, are called an algorithm. Write one step on each line, so nothing gets squashed together."
-> Answer (the algorithm for scene 1): 1. The fox moves to the bush. 2. The fox turns to face the rabbit. 3. The fox says "What a fine carrot, Rabbit." 4. The rabbit turns to face the fox. 5. The rabbit says "It's mine, Fox!"
+> Answer (the algorithm for scene 1): 1. The fox walks to the bush. 2. The fox turns to face the rabbit. 3. The fox says "What a fine carrot, Rabbit." 4. The rabbit turns to face the fox. 5. The rabbit says "It's mine, Fox!"
 > Watch for: missing turns. Pairs often write "the fox speaks" and forget that he must turn first. Ask: "Which way is he facing when he speaks?"
 > Support: the teacher writes the plain-words steps for scene 1, and learners only build the blocks.
 
 ## blocks | From steps to blocks
 
-- move | fox move to bush
+- move | fox walk to bush
 - move | fox turn to face rabbit
 - speech | fox speak line "What a fine carrot, Rabbit."
 - move | rabbit turn to face fox
 - speech | rabbit speak line "It's mine, Fox!"
 
 > Timing: 10 minutes. Model the first two blocks on the board, then pairs build all five in their own copy.
-> In the editor every block starts with "this": "this fox move to bush".
+> In the editor every block starts with "this": "this fox walk to bush".
 > Say: "Each line of our algorithm becomes one block. The blocks happen in order, from the top."
 > Do: hold up the algorithm and match each line to a block as you drag it in. Don't press Rehearse yet: the class predicts first, on the next slide.
 > Use speak line for words in the script, and choose the line from the script. The check then matches each spoken line to the script.
@@ -94,7 +94,7 @@ The fox moves to the bush. The fox turns to face the rabbit…
 > Timing: 10 minutes, with pairs predicting and rehearsing their own.
 > Say: "Before you press Rehearse, tell your partner exactly what will happen, in order."
 > Pairs say their prediction out loud before rehearsing, then compare.
-> Answer: the fox moves from the edge to the bush, then turns to face the rabbit, then says "What a fine carrot, Rabbit." Then the rabbit turns round to face the fox, and says "It's mine, Fox!" Each block waits for the one before it to finish.
+> Answer: the fox walks towards us to the bush and stops behind it, then turns to face the rabbit, then says "What a fine carrot, Rabbit." Then the rabbit turns round to face the fox, and says "It's mine, Fox!" Each block waits for the one before it to finish.
 > Ask: "What if the rabbit's speak line were above her turn?"
 > Answer: she would say "It's mine, Fox!" while still facing the camera, and turn round afterwards. The order of the blocks is the order things happen.
 > Watch for: pairs who rehearse first and "predict" afterwards. The prediction only counts if it comes first.
@@ -115,9 +115,10 @@ picture: check-scene.png
 > Say: "The storyboard is the plan. The check tells us, frame by frame, where our film doesn't match the plan."
 > The check's own words are a little different from the slide: "Fox faces left; your sketch has it facing right".
 > Answers (what the check might say in scene 1, and the fix):
-> "Fox faces left; your sketch has it facing right": the turn to face block is missing, or it turns the fox to something other than the rabbit. Make it "fox turn to face rabbit".
+> "Fox faces the camera; your sketch has it facing right": the fox's turn is missing, so he is still facing the way he walked. Add "fox turn to face rabbit" before his speak line.
+> "Fox faces left; your sketch has it facing right": the block turns the fox to something other than the rabbit. Make it "fox turn to face rabbit".
 > "Rabbit faces the camera; your sketch has it facing left": the rabbit's turn is missing from frame 1.3. Add "rabbit turn to face fox" before her speak line.
-> "Fox walks off camera during this frame": the fox moved too far, for example move forward with a big number. Use "fox move to bush" instead.
+> "Fox walks off camera during this frame": the fox moved too far, for example move forward with a big number. Use "fox walk to bush" instead.
 > "Rabbit's words aren't the same as line 1.2 in the script": the words were typed by hand. In the speak line block, choose the line from the script.
 > With all five blocks right, the check finds nothing to fix in scene 1.
 > Watch for: pairs who change the storyboard to match a mistake in the code. Here the storyboard is the plan, so the code changes.
@@ -131,7 +132,7 @@ picture: check-scene.png
 > Timing: 45 to 60 minutes. Scene 2 of the class film (The meadow, midday).
 > Say: "Last time we made the fox and the rabbit meet. Today the rabbit runs away. We will make her hop, again and again, and make two things happen at once."
 > Recap: ask a pair to read their scene 1 blocks aloud, and say what each one does.
-> Do: show scene 2's frames. Frame 2.1: the rabbit hops away towards the bridge, three hops, with the fox behind her. Frame 2.2: the fox and the rabbit reach the bridge at the same time.
+> Do: show scene 2's frames. Frame 2.1: the rabbit hops away towards the bridge, three hops, with the fox behind her. Frame 2.2: they both run to the bridge, and the rabbit gets there first.
 
 ## blocks | Three hops, the long way
 
@@ -171,18 +172,19 @@ The rabbit hops three times to get away.
 ## blocks | Do in order, or do together?
 
 - control | do together
-  - move | fox move to bridge
-  - move | rabbit move to bridge
+  - move | fox run to bridge
+  - move | rabbit run to bridge
 
-Both arrive at the bridge at the same time.
+Both set off at the same time. Who gets there first?
 
 > Timing: 10 minutes.
-> Do: show do in order first: put the two move blocks inside a do in order. Ask the class to predict, then rehearse. Then swap do in order for do together. Predict first, then rehearse.
+> Do: show do in order first: put the two run to blocks inside a do in order. Ask the class to predict, then rehearse. Then swap do in order for do together. Predict first, then rehearse.
 > Ask: "With do in order, who gets to the bridge first? With do together?"
-> Answer: with do in order, the fox moves to the bridge, and only when he has arrived does the rabbit start to move. With do together, both move at the same time and arrive together.
+> Answer: with do in order, the fox gets there first: he runs to the bridge, and only when he has arrived does the rabbit set off. With do together, both set off at the same time, and the rabbit gets there first: her hops have already put her ahead, and she is quicker.
+> Watch for: pairs who think do together means finishing together. It means starting together. Each animal runs at its own speed, and the next block waits until both have finished.
 > Ask: "Which one matches frame 2.2?"
-> Answer: do together. The caption says "The fox and the rabbit get to the bridge at the same time."
-> The class film's scene 2, in order: rabbit speak line "Catch me if you can!"; rabbit turn to face the bridge; count up to 3, with inside it: rabbit hop, then play a soft thump; do together, with inside it: fox move to bridge and rabbit move to bridge; fox speak line "Wait for me!".
+> Answer: do together. The caption says "They both run to the bridge. The rabbit gets there first."
+> The class film's scene 2, in order: rabbit speak line "Catch me if you can!"; rabbit turn to face the bridge; count up to 3, with inside it: rabbit hop, then play a soft thump; fox speak line "Wait for me!"; do together, with inside it: fox run to bridge and rabbit run to bridge.
 
 ## steps | The same program as text
 
@@ -196,7 +198,7 @@ picture: blocks.png
 > The text view shows the same program as text, the first step towards text programming. Learners can read it, but can't type in it. Each line lights up as it runs.
 > Say: "Programmers often write code as text. Here is our program written that way. Can you find the blocks you made?"
 > Ask: "Which lines are the loop? Which lines are the do together?"
-> Answer: the loop starts with a line like "for _ in range(3):", and the hop is on the indented line under it. The do together starts with "do_together:", and the two moves to the bridge are the indented lines under it.
+> Answer: the loop starts with a line like "for _ in range(3):", and the hop is on the indented line under it. The do together starts with "do_together:", and the two runs to the bridge are the indented lines under it.
 > Answer (why it is indented): the lines pushed in to the right are the ones inside the loop or the do together, just as the blocks sit inside them.
 > Watch for: learners trying to type in the text. Explain it only shows the blocks: changes are made in Blocks or Tiles.
 
@@ -230,8 +232,8 @@ picture: blocks.png
 > Timing: 25 minutes.
 > Say: "Use the storyboard as your plan. If the film doesn't match the plan, that's a clue."
 > A sound in the wrong place is heard, not seen: the check doesn't find it, so learners must listen.
-> Answer (bug-turn): the bug is in scene 1. The block says "fox turn to face bush" instead of "fox turn to face rabbit", so the fox speaks his line facing away from her. Learners see it when they rehearse, and the check finds it in frame 1.2: "Fox faces left; your sketch has it facing right". That is the only thing it finds.
-> Answer (bug-turn fix): change the block to "fox turn to face rabbit". Run the check again: frame 1.2 now matches. In one sentence: "The fox turned to face the bush, not the rabbit, so he spoke with his back to her."
+> Answer (bug-turn): the bug is in scene 1. The block says "fox turn to face tree" instead of "fox turn to face rabbit", so the fox speaks his line facing away from her. Learners see it when they rehearse, and the check finds it in frame 1.2: "Fox faces left; your sketch has it facing right". That is the only thing it finds.
+> Answer (bug-turn fix): change the block to "fox turn to face rabbit". Run the check again: frame 1.2 now matches. In one sentence: "The fox turned to face the tree, not the rabbit, so he spoke with his back to her."
 > Answer (bug-sound): the bug is in scene 2. Inside count up to 3, the play block is above the hop, so the thump plays as the rabbit takes off, not when she lands. Learners hear a thump, then see a hop, three times. The check finds nothing.
 > Answer (bug-sound fix): drag play a soft thump below rabbit hop, still inside the loop: count up to 3, with inside it: rabbit hop, then play a soft thump. In one sentence: "The thump came before the hop, so the rabbit thumped as she jumped, not when she landed."
 > Watch for: pairs with bug-sound who run the check, see nothing to fix, and stop. Say: "A clean check means the pictures match. Does it sound right too?"
@@ -262,7 +264,7 @@ picture: screening-room.png
 > Timing: 5 minutes. Read each statement; children show a thumbs up, sideways or down.
 > What to look for: the learner explains what each block does and predicts the result before running it. The learner uses the check's report to find the mismatch, and fixes it without starting again. The learner can say why a loop or do together was the right choice.
 > Ask: "Why was a loop the right choice for the hops?"
-> Answer: the same hop happens three times, so one hop inside count up to 3 is shorter, and easy to change. Do together was right at the bridge because both had to arrive at the same moment.
+> Answer: the same hop happens three times, so one hop inside count up to 3 is shorter, and easy to change. Do together was right for the run to the bridge because both had to set off at the same moment.
 > Stretch: use if (the fox says "Got you!" only if it is close to the rabbit), or an event (when the rabbit is clicked, it jumps).
 > Answer (if): if fox distance to rabbit < 1, with inside it: fox say "Got you!". Distance to is on the fox's Questions tab, and < is under compare. Use say, not speak line, because "Got you!" isn't in the script. Put it after the hops, and the fox says nothing, because the rabbit is too far away. Move the fox close to her and he says it.
 > Answer (event): click events are only for interactive films, and this one is linear. So first, on the Production stage, open New and press Make this film interactive. The film keeps its 3-part arc. The menu stays open, with the click events now in it: choose when an object is clicked, then choose the rabbit. Inside the listener: rabbit hop. Rehearse, then click the rabbit: she hops each time.

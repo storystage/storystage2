@@ -9,8 +9,8 @@ The update code never runs in a test build, which has no update key, and no unit
 - **The app isn't changed.** Only the version, the update key and the DevTools port of `../desktop/tauri.conf.json` differ from a release, and all three come from outside the code.
 - **The keys** are made in the run and go with the computer. The `release` environment and our own update key aren't used, so no copy of StoryStage that anyone has could install these builds.
 - **GitHub** is `pretendGitHub.ts`, on that computer alone. The app's update address is fixed, so the hosts file sends `github.com` there, with a certificate only that computer trusts. It sends each request on to a second name, as GitHub does.
-- **Nothing is published.** The installers open a debugging port, so they're built and used in one job, and never uploaded. The report holds pictures, `updates.json` and the list of requests.
-- `theApp.ts` drives the installed app, through its DevTools port and Windows itself. `updates.update.ts` holds the tests, and each starts from 0.0.1 with nothing known of an update.
+- **Nothing is published.** The installers open a debugging port, so each job builds its own and never uploads them. The report holds pictures, `updates.json` and the list of requests.
+- `theApp.ts` drives the installed app, through its DevTools port and Windows itself, and `steps.ts` holds what the tests share. The tests are in three files, run side by side: `stays.update.ts` (cancelled, lost and refused), `now.update.ts` (Close and update now) and `closing.update.ts` (as the window closes, a school's version, and the .msi). Each test starts with one film and nothing known of an update.
 
 ## What it doesn't show
 

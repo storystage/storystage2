@@ -9,7 +9,10 @@
  * seen from its own camera, as a learner's is: at z = -5, 1.6 m up, looking along +z. +x is the
  * picture's left; a turn of 180 faces the camera, 90 faces left and -90 faces right. The fox and
  * the rabbit are two and a half times their Backstage size, so they read on a projector, and keep
- * to a line 2.4 m in, so they face each other side on.
+ * to a line 2.4 m in, so they face each other side on. They walk and run on their own legs (D's
+ * spec, 26 Dec), each at its own pace: the rabbit is the quicker, so she's first to the bridge.
+ * In scene 1 he comes towards the camera to a low bush, so his turn to the rabbit shows, and the
+ * check finds it if it's missing; in `-bug-turn` he turns to the tree beside him, away from her.
  */
 import { backstageId } from '@storystage/story-api';
 import {
@@ -73,7 +76,7 @@ function foxAndRabbitFilm(version: Version): StarterSpec {
     ages: [7, 9],
     logline: 'A hungry fox wants the rabbit’s carrot, but the rabbit is too quick for him.',
     synopsis:
-      'A fox finds a rabbit with a fine carrot. The rabbit hops away to the bridge, but the fox gets there at the same time. The fox admits the rabbit is too quick, and they share the carrot.',
+      'A fox finds a rabbit with a fine carrot. The rabbit hops away. They both run to the bridge, but the rabbit gets there first. The fox admits the rabbit is too quick, and they share the carrot.',
     arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
     backdrop: { template: 'grass', ground: 'grass' },
     classes: [
@@ -102,20 +105,19 @@ function foxAndRabbitFilm(version: Version): StarterSpec {
         heading: 'The meadow, morning',
         arcPart: 'beginning',
         objects: [
-          prop('tree', TREE, 0.5, 10, 0.6, FRONT),
-          // Just behind the fox's way in, nearly level with where he stops: in `-bug-turn` he
-          // turns to it, side on (the check's "side" is within 120° of facing the camera, 114°
-          // here) and facing away from the rabbit, so the check sees it.
-          prop('bush', BUSH, 2.5, 3, 0.7, FRONT),
-          prop('carrot', CARROT, -1.95, LINE, SIZE, FRONT),
-          rabbit(-1.2, FRONT),
-          fox(2.6, RIGHT),
+          // Its leaves are well clear of the fox's way, so he never has to go round them.
+          prop('tree', TREE, 3.2, 3.2, 0.5, FRONT),
+          // Nearer the camera than the fox, and low: he comes towards us to it, so he must turn to
+          // the rabbit before he speaks, and the check finds it if he doesn't.
+          prop('bush', BUSH, 0.8, 1.8, 0.4, FRONT),
+          prop('carrot', CARROT, -2.45, LINE, SIZE, FRONT),
+          rabbit(-1.7, FRONT),
+          fox(1.55, RIGHT, 4.4),
         ],
         start: [
           call('rabbit', 'delay', [3], {}, 'f1-1'),
-          // "The fox moves to the bush": he stops just past it.
-          call('fox', 'move', ['forward', 1.9], { duration: 2 }, 'f1-2'),
-          call('fox', 'turnToFace', [version === 'bug-turn' ? 'bush' : 'rabbit'], {
+          call('fox', 'walkTo', ['bush'], {}, 'f1-2'),
+          call('fox', 'turnToFace', [version === 'bug-turn' ? 'tree' : 'rabbit'], {
             duration: 0.5,
           }),
           speak('fox', 1, 'f1-2'),
@@ -129,20 +131,20 @@ function foxAndRabbitFilm(version: Version): StarterSpec {
             shot: 'wide',
             seconds: 3,
             sketches: [
-              { object: 'bush', x: 0.18, y: 0.68 },
-              { object: 'fox', x: 0.12, y: 0.75, facing: 'side', flipped: true },
-              { object: 'rabbit', x: 0.68, y: 0.75, facing: 'front' },
-              { object: 'carrot', x: 0.79, y: 0.8, scale: 0.5 },
+              { object: 'bush', x: 0.35, y: 0.86, scale: 0.6 },
+              { object: 'fox', x: 0.31, y: 0.68, facing: 'side', flipped: true },
+              { object: 'rabbit', x: 0.75, y: 0.75, facing: 'front' },
+              { object: 'carrot', x: 0.87, y: 0.8, scale: 0.5 },
             ],
           },
           {
             name: 'f1-2',
             caption: 'The fox comes to the bush and sees it.',
             shot: 'medium',
-            seconds: 5,
+            seconds: 9,
             sketches: [
-              { object: 'bush', x: 0.18, y: 0.68 },
-              { object: 'fox', x: 0.4, y: 0.75, facing: 'side', flipped: true },
+              { object: 'bush', x: 0.35, y: 0.86, scale: 0.6 },
+              { object: 'fox', x: 0.28, y: 0.72, facing: 'side', flipped: true },
             ],
           },
           {
@@ -151,8 +153,8 @@ function foxAndRabbitFilm(version: Version): StarterSpec {
             shot: 'medium',
             seconds: 3,
             sketches: [
-              { object: 'rabbit', x: 0.68, y: 0.75, facing: 'side' },
-              { object: 'carrot', x: 0.79, y: 0.8, scale: 0.5 },
+              { object: 'rabbit', x: 0.75, y: 0.75, facing: 'side' },
+              { object: 'carrot', x: 0.87, y: 0.8, scale: 0.5 },
             ],
           },
         ],
@@ -168,19 +170,16 @@ function foxAndRabbitFilm(version: Version): StarterSpec {
         objects: [
           prop('tree', TREE, 2, 10, 0.6, FRONT),
           // At the right edge, behind the way they run, so they stop short of it.
-          prop('bridge', BRIDGE, -3.4, 4.5, 1, FRONT),
-          rabbit(1, LEFT),
-          fox(2.9, RIGHT),
+          prop('bridge', BRIDGE, -3.6, 3.5, 0.8, FRONT),
+          rabbit(0.75, LEFT, 2.1),
+          fox(2.7, RIGHT, 4.9),
         ],
         start: [
           speak('rabbit', 1, 'f2-1'),
           call('rabbit', 'turnToFace', ['bridge'], { duration: 0.5 }),
           hops(version),
-          together(
-            call('fox', 'moveToward', ['bridge', 2.8], { duration: 2 }, 'f2-2'),
-            call('rabbit', 'moveToward', ['bridge', 0.5], { duration: 2 }),
-          ),
           speak('fox', 2, 'f2-2'),
+          together(call('fox', 'runTo', ['bridge']), call('rabbit', 'runTo', ['bridge'])),
         ],
         frames: [
           {
@@ -196,9 +195,9 @@ function foxAndRabbitFilm(version: Version): StarterSpec {
           },
           {
             name: 'f2-2',
-            caption: 'The fox and the rabbit get to the bridge at the same time.',
+            caption: 'They both run to the bridge. The rabbit gets there first.',
             shot: 'wide',
-            seconds: 4,
+            seconds: 8,
             sketches: [
               { object: 'fox', x: 0.47, y: 0.78, facing: 'side', flipped: true },
               { object: 'rabbit', x: 0.64, y: 0.75, facing: 'side', flipped: true },
