@@ -86,11 +86,16 @@ export async function begin(version: Version) {
 
 const remover = () => join(dirname(installed()!.program), 'uninstall.exe');
 
-/** The remover goes on in a copy of itself, called Un_A.exe or the like. */
+/** The remover goes on in a copy of itself, called Un.exe, or Au_.exe in older ones. */
 const removed = () =>
   expect
-    .poll(() => run('tasklist', ['/FI', 'IMAGENAME eq Un_*', '/NH']), { timeout: 120_000 })
-    .not.toContain('Un_');
+    .poll(
+      () => !installed() && !/^"(Un|Un_[A-Z]|Au_)\.exe"/m.test(run('tasklist', ['/FO', 'CSV'])),
+      {
+        timeout: 120_000,
+      },
+    )
+    .toBe(true);
 
 /** Removes the app without windows, as Windows' own tools can. */
 export async function removeSilently() {
@@ -108,29 +113,33 @@ export async function removeByHand(how: { tick: boolean; picture: string; open?:
     $ErrorActionPreference = 'Stop'
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
     $auto = [System.Windows.Automation.AutomationElement]
-    function Find($in, $scope, $property, $value) {
-      for ($i = 0; $i -lt 240; $i++) {
-        $found = $in.FindFirst($scope, [System.Windows.Automation.PropertyCondition]::new($property, $value))
-        if ($found) { return $found }
-        Start-Sleep -Milliseconds 500
-      }
-      throw "Never saw $value"
+    $title = 'StoryStage 2 Uninstall'
+    $every = [System.Windows.Automation.Condition]::TrueCondition
+    # NSIS ends its windows' titles with a space.
+    function Get-Ours {
+      $auto::RootElement.FindAll('Children', $every) | Where-Object { $_.Current.Name.Trim() -eq $title }
     }
-    # The main button, which changes its name from page to page.
-    function Press($name) {
-      for ($i = 0; $i -lt 240; $i++) {
-        $button = Find $window 'Descendants' $auto::AutomationIdProperty '1'
-        if ($button.Current.Name -eq $name -and $button.Current.IsEnabled) {
-          $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-          return
+    function Find($with) {
+      $all = @([System.Windows.Automation.PropertyCondition]::new($auto::IsEnabledProperty, $true))
+      foreach ($key in $with.Keys) {
+        $all += [System.Windows.Automation.PropertyCondition]::new($auto::"$($key)Property", $with[$key])
+      }
+      $all = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]$all)
+      for ($i = 0; $i -lt 180; $i++) {
+        foreach ($window in Get-Ours) {
+          $found = $window.FindFirst('Descendants', $all)
+          if ($found) { return $found }
         }
         Start-Sleep -Milliseconds 500
       }
-      throw "Never saw the button $name"
+      $open = $auto::RootElement.FindAll('Children', $every) | ForEach-Object { $_.Current.Name }
+      throw "Never saw $($with.Values). Open: $($open -join ' | ')"
+    }
+    function Press($button) {
+      $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     }
     Start-Process -FilePath '${remover()}'
-    $window = Find $auto::RootElement 'Children' $auto::NameProperty 'StoryStage 2 Uninstall'
-    $box = Find $window 'Descendants' $auto::ControlTypeProperty ([System.Windows.Automation.ControlType]::CheckBox)
+    $box = Find @{ ControlType = [System.Windows.Automation.ControlType]::CheckBox }
     $toggle = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
     $words = $box.Current.Name
     $before = $toggle.Current.ToggleState.ToString()
@@ -144,16 +153,16 @@ export async function removeByHand(how: { tick: boolean; picture: string; open?:
       $image.Save($path)
     }
     Picture '${picture}'
-    Press 'Uninstall'
+    Press (Find @{ AutomationId = '1'; Name = 'Uninstall' })
     if (${open ? '$true' : '$false'}) {
-      $ok = Find $window 'Descendants' $auto::NameProperty 'OK'
-      $asked = (Find $window 'Descendants' $auto::AutomationIdProperty '65535').Current.Name
+      $ok = Find @{ Name = 'OK' }
+      $asked = (Find @{ AutomationId = '65535' }).Current.Name
       Picture '${picture.replace('.png', '-open.png')}'
       [Console]::Out.WriteLine('asked')
       [Console]::In.ReadLine() | Out-Null
-      $ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+      Press $ok
     }
-    Press 'Close'
+    Press (Find @{ AutomationId = '1'; Name = 'Close' })
     [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     @{ words = $words; before = $before; asked = $asked } | ConvertTo-Json -Compress`;
   const shell = powershell(script);
