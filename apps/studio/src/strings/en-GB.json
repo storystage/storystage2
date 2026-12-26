@@ -1229,6 +1229,7 @@
   "update.notOnClose": "Don’t update when I close",
   "update.onClose": "StoryStage will update to {version} when you close it.",
   "update.staysClosed": "It won’t open again by itself. Your films aren’t changed.",
+  "update.closingTitle": "StoryStage is closing to update…",
   "update.closing": "Saving your work, then closing to update. StoryStage will open again by itself.",
   "update.tryAgain": "Try again",
   "update.automatic": "Update automatically",

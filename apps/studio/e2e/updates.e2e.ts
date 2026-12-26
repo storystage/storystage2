@@ -1,8 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { DEV_STUDIO } from './devStudio.ts';
 
 // Updates people choose, in the desktop apps (15.10; spec 05 section 4.8), against S8's pretend
-// updater: the browser version has none, so a test asks for it before the page loads.
+// updater: the browser version has none, so a test asks for it before the page loads, on the
+// development server, as a release build has no way to reach it.
 const OFFER = {
   version: '1.1.0',
   kind: 'newer' as const,
@@ -22,11 +24,11 @@ test('an update is chosen on My films, and waits in Settings during a film', asy
     window.__storystageUpdates = {};
   });
   // The first film is made and saved, so the next start is My films.
-  await page.goto('/');
+  await page.goto(`${DEV_STUDIO}/`);
   await expect(page.getByRole('tab', { name: 'Storyboard' })).toBeVisible();
   await page.keyboard.press('Control+s');
   await expect(page.getByText(/^Saved/).first()).toBeVisible();
-  await page.goto('/');
+  await page.goto(`${DEV_STUDIO}/`);
   const film = page.getByRole('grid', { name: 'My films' }).getByRole('row').nth(1);
   await expect(film).toBeVisible();
 
@@ -56,4 +58,9 @@ test('an update is chosen on My films, and waits in Settings during a film', asy
   expect(await issues(page)).toEqual([]);
   await updates.getByRole('button', { name: 'Close and update now' }).click();
   await expect.poll(() => asked(page)).toEqual(['download', 'installNow']);
+  // Covered until it closes: nothing can be changed after the save.
+  const cover = page.getByRole('dialog', { name: 'StoryStage is closing to update…' });
+  await page.keyboard.press('Escape');
+  await expect(cover).toBeVisible();
+  expect(await issues(page)).toEqual([]);
 });

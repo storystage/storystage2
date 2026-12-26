@@ -11,7 +11,7 @@ import {
   type UpdateOffer,
   type UpdateState,
 } from '@storystage/host';
-import { Button, Toggle } from '@storystage/ui';
+import { Button, Dialog, Toggle } from '@storystage/ui';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { sinceWords } from '../lesson/LessonPages.tsx';
 import { words, type WordKey } from '../strings.ts';
@@ -126,7 +126,6 @@ function Choice({
 }) {
   const { phase, offer, error } = state;
   const box = useRef<HTMLDivElement>(null);
-  const [closing, setClosing] = useState(false);
   const [stop, setStop] = useState<UpdateStop | null>(null);
   const [showNew, setShowNew] = useState(false);
 
@@ -135,7 +134,7 @@ function Choice({
    * twice isn't Cancel. The focus goes with the old button, so it comes here, for the next Tab.
    * React says nothing of a blur as it takes a focused button away, so `inside` stays true.
    */
-  const step = closing ? 'closing' : `${phase} ${state.onClose}`;
+  const step = `${phase} ${state.onClose}`;
   const inside = useRef(false);
   useEffect(() => {
     if (inside.current && document.activeElement === document.body) box.current?.focus();
@@ -147,11 +146,7 @@ function Choice({
   };
   const closeNow = async () => {
     setStop(null);
-    setClosing(true);
-    const why = await onCloseToUpdate();
-    if (!why) return;
-    setStop(why);
-    setClosing(false);
+    setStop(await onCloseToUpdate());
   };
 
   const notNow = onNotNow && (
@@ -183,8 +178,7 @@ function Choice({
   );
 
   let buttons: ReactNode = null;
-  if (closing) buttons = null;
-  else if (phase === 'available')
+  if (phase === 'available')
     buttons = (
       <>
         {download('update.download')}
@@ -217,7 +211,7 @@ function Choice({
       </>
     );
 
-  const line = closing ? words.t('update.closing') : headline(state);
+  const line = headline(state);
   const replacement = offer?.kind === 'replacement' ? offer : null;
   return (
     <div
@@ -241,15 +235,15 @@ function Choice({
       {phase === 'downloading' && offer && (
         <Progress state={state} offer={offer} onCancel={() => ask(updates.cancel)} />
       )}
-      {phase === 'ready' && state.onClose && !closing && (
+      {phase === 'ready' && state.onClose && (
         <p className="st-note">{words.t('update.staysClosed')}</p>
       )}
-      {stop && !closing && error === null && (
+      {stop && error === null && (
         <p role="alert" className="st-update-stop">
           {stopWords(stop, state)}
         </p>
       )}
-      {whatsNew && showNew && !closing && <p className="st-update-notes">{offer?.notes}</p>}
+      {whatsNew && showNew && <p className="st-update-notes">{offer?.notes}</p>}
       {buttons && (
         <div key={step} className="st-update-actions">
           {buttons}
@@ -445,3 +439,37 @@ export const closingToUpdate =
       return e instanceof UpdateError ? e.code : 'internal';
     }
   };
+
+/**
+ * Close and update now, with a cover over the whole studio from the press until StoryStage closes
+ * or says why it can't. Checking the update again takes seconds, after the film is saved, and
+ * anything changed in that time would be lost (S8's review). It's kept here, not by the button,
+ * which goes when Settings closes or the update's state changes.
+ */
+export function useCloseToUpdate(from: Parameters<typeof closingToUpdate>[0]): {
+  readonly closeToUpdate: CloseToUpdate;
+  readonly cover: ReactNode;
+} {
+  const [closing, setClosing] = useState(false);
+  const close = closingToUpdate(from);
+  return {
+    closeToUpdate: async () => {
+      setClosing(true);
+      const why = await close();
+      if (why) setClosing(false);
+      return why;
+    },
+    cover: closing && (
+      <Dialog
+        isOpen
+        onOpenChange={() => undefined}
+        isDismissable={false}
+        title={words.t('update.closingTitle')}
+        icon="hourglass_empty"
+        width={560}
+      >
+        <p className="st-update-cover">{words.t('update.closing')}</p>
+      </Dialog>
+    ),
+  };
+}

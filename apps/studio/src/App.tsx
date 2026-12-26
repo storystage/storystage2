@@ -62,7 +62,7 @@ import { HelpCard } from './settings/HelpCard.tsx';
 import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
-import { UpdateNotice, WithUpdates, closingToUpdate } from './settings/Updates.tsx';
+import { UpdateNotice, WithUpdates, useCloseToUpdate } from './settings/Updates.tsx';
 import { useAppearance } from './settings/appearance.ts';
 import type { ExportJob, ExportJobState } from '@storystage/screening';
 import { exportSlot } from './screening/exportSlot.ts';
@@ -376,7 +376,7 @@ export function App({
   const aliceModels = useMemo(() => aliceModelSource(host), [host]);
   // Nothing of a study task is saved: saving waits while one is open (spec 14 6.4).
   const saving = useSaving(studio.production, studio.inTask ? null : film, studio.readOnly, pack);
-  const closeToUpdate = closingToUpdate({
+  const { closeToUpdate, cover: updateCover } = useCloseToUpdate({
     updates: host.updates,
     exporting: exportState.kind === 'running' || exportState.kind === 'unsaved',
     save: () => saving.save('auto'),
@@ -811,6 +811,7 @@ export function App({
           )}
         </div>
         {newFilmDialog}
+        {updateCover}
         {setup.wizard}
       </ThemeRoot>
     );
@@ -1117,6 +1118,7 @@ export function App({
         </TalkToType>
       </SketchSourceProvider>
       {newFilmDialog}
+      {updateCover}
       {setup.wizard}
     </ThemeRoot>
   );

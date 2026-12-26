@@ -53,7 +53,11 @@ async function start(updates: PretendUpdates | null, ...pupils: string[]) {
   render(<App host={host} />);
   const user = userEvent.setup();
   if (first) await screen.findByRole('grid', { name: 'Names' });
-  else await screen.findByRole('grid', { name: 'My films' });
+  else {
+    // The grid shows before its rows load, as on the name page.
+    const films = await screen.findByRole('grid', { name: 'My films' });
+    await waitFor(() => expect(within(films).getAllByRole('row')).toHaveLength(2));
+  }
   const press = (name: string) => user.click(screen.getByRole('button', { name }));
   return { user, press };
 }
@@ -63,7 +67,7 @@ const inRow = () => within(row()!);
 describe('an update on My films', () => {
   it('goes from here, to downloading, to ready, and closes only once chosen', async () => {
     const updates = pretendUpdates();
-    const { press } = await start(updates);
+    const { user, press } = await start(updates);
     expect(row()).toBeNull();
     act(() => updates.set(HERE));
     expect(inRow().getByText('There’s a new version: StoryStage 1.1.0.')).toBeTruthy();
@@ -83,7 +87,12 @@ describe('an update on My films', () => {
     expect(updates.asked).toEqual(['download']);
     await press('Close and update now');
     await waitFor(() => expect(updates.asked).toEqual(['download', 'installNow']));
-    expect(row()!.textContent).toContain('then closing to update');
+    // Nothing can be changed until it closes, and Escape doesn't take that away.
+    await user.keyboard('{Escape}');
+    const cover = screen.getByRole('dialog', { name: 'StoryStage is closing to update…' });
+    expect(cover.textContent).toContain('Saving your work');
+    const films = document.querySelector<HTMLElement>('.ls-films')!;
+    expect(films.closest('[inert], [aria-hidden]')).not.toBeNull();
   });
 
   it('can wait until StoryStage closes, or not go in after all', async () => {
@@ -150,6 +159,8 @@ describe('an update on My films', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Another copy of StoryStage is open',
     );
+    // The cover has gone, so the button is there to press again.
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Close and update now' })).toBeTruthy();
     act(() => updates.set({ phase: 'failed', error: 'no_space', needed: 1_310_000_000 }));
     expect(inRow().getByText(/It needs 1\.3 GB\./)).toBeTruthy();
