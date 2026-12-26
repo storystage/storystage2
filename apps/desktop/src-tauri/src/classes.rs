@@ -6,6 +6,8 @@ use storystage_classes::{Code, Store};
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, State};
 
+use crate::writing::Writing;
+
 /// The header that carries a write's path, as safe parts joined by `/`. A safe part has no `/`.
 pub const PATH_HEADER: &str = "x-storystage-path";
 
@@ -34,7 +36,12 @@ pub fn classes_read(classes: State<'_, Classes>, path: Vec<String>) -> Result<Re
 
 /// The bytes are the raw body, and the path is in `PATH_HEADER`.
 #[tauri::command]
-pub async fn classes_write(request: Request<'_>, classes: State<'_, Classes>) -> Result<(), &'static str> {
+pub async fn classes_write(
+    request: Request<'_>,
+    classes: State<'_, Classes>,
+    writing: State<'_, Writing>,
+) -> Result<(), &'static str> {
+    let _writing = writing.start()?;
     let InvokeBody::Raw(bytes) = request.body() else { return Err(Code::Internal.name()) };
     let path: Vec<String> = request
         .headers()
