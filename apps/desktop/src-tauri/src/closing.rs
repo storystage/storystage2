@@ -31,7 +31,7 @@ mod desktop {
     #[derive(Default)]
     struct Inner {
         waiting: Waiting,
-        studio: Option<Channel<&'static str>>,
+        studio: Option<Channel<u64>>,
     }
 
     #[derive(Default)]
@@ -44,20 +44,21 @@ mod desktop {
         }
     }
 
-    pub fn watch(app: &AppHandle, channel: Channel<&'static str>) {
+    pub fn watch(app: &AppHandle, channel: Channel<u64>) {
         let closing = app.state::<Closing>();
         let mut inner = closing.lock();
         inner.waiting.listen();
         inner.studio = Some(channel);
     }
 
-    pub fn answer(app: &AppHandle, name: &str) -> Result<(), &'static str> {
+    pub fn answer(app: &AppHandle, turn: u64, name: &str) -> Result<(), &'static str> {
         let answer = Answer::from_name(name).ok_or("internal")?;
-        let close = app.state::<Closing>().lock().waiting.answered(answer);
-        if close {
-            close_window(app);
-        } else {
-            bring_back(app);
+        let answered = app.state::<Closing>().lock().waiting.answered(turn, answer);
+        match answered {
+            Some(Answer::Close) => close_window(app),
+            Some(Answer::Stay) => bring_back(app),
+            // Too late to count: the window stays as it is.
+            None => {}
         }
         Ok(())
     }
@@ -95,7 +96,7 @@ mod desktop {
         let studio = app.state::<Closing>().lock().studio.clone();
         if let Some(studio) = studio {
             // A page that can't be reached is asked about below, as one that doesn't answer.
-            let _ = studio.send("closing");
+            let _ = studio.send(turn);
         }
         let app = app.clone();
         std::thread::spawn(move || {
@@ -138,15 +139,17 @@ mod desktop {
                 let again = closing.lock().waiting.ask();
                 ask(app, again);
             }
-            MessageDialogResult::No => finish(app, Answer::Close),
-            MessageDialogResult::Custom(label) if label == CLOSE => finish(app, Answer::Close),
-            _ => finish(app, Answer::Stay),
+            MessageDialogResult::No => finish(app, turn, Answer::Close),
+            MessageDialogResult::Custom(label) if label == CLOSE => {
+                finish(app, turn, Answer::Close);
+            }
+            _ => finish(app, turn, Answer::Stay),
         }
     }
 
-    fn finish(app: &AppHandle, answer: Answer) {
-        let close = app.state::<Closing>().lock().waiting.answered(answer);
-        if close {
+    fn finish(app: &AppHandle, turn: u64, answer: Answer) {
+        let answered = app.state::<Closing>().lock().waiting.answered(turn, answer);
+        if answered == Some(Answer::Close) {
             close_window(app);
         }
     }
@@ -155,10 +158,10 @@ mod desktop {
 #[cfg(desktop)]
 pub use desktop::{requested, Closing};
 
-/// The studio starts listening. It hears `closing` each time the window is asked to close, and
-/// answers with `close_answer`.
+/// The studio starts listening. It hears a number each time the window is asked to close, and
+/// gives it back with `close_answer`.
 #[tauri::command]
-pub fn close_watch(app: AppHandle, channel: Channel<&'static str>) -> Result<(), &'static str> {
+pub fn close_watch(app: AppHandle, channel: Channel<u64>) -> Result<(), &'static str> {
     #[cfg(desktop)]
     {
         desktop::watch(&app, channel);
@@ -186,16 +189,17 @@ pub fn close_now(app: AppHandle) -> Result<(), &'static str> {
     }
 }
 
-/// The studio's answer: `close` once nothing is left to lose, or `stay`.
+/// The studio's answer to the close with that number: `close` once nothing is left to lose, or
+/// `stay`. An answer to an earlier close does nothing.
 #[tauri::command]
-pub fn close_answer(app: AppHandle, answer: String) -> Result<(), &'static str> {
+pub fn close_answer(app: AppHandle, turn: u64, answer: String) -> Result<(), &'static str> {
     #[cfg(desktop)]
     {
-        desktop::answer(&app, &answer)
+        desktop::answer(&app, turn, &answer)
     }
     #[cfg(not(desktop))]
     {
-        let _ = (app, answer);
+        let _ = (app, turn, answer);
         Err("not_here")
     }
 }
