@@ -246,6 +246,25 @@ describe('the problem report', () => {
       expect(text).toContain(line);
   });
 
+  it('says whether updates install by themselves, where the school decides', () => {
+    const line = (automatic: boolean | null) =>
+      problemReport({
+        when: '2026-12-26T10:00:00.000Z',
+        version: '1.0.0',
+        environment,
+        policy: { ...BROWSER_POLICY, update: { channel: 'stable', pin: null, automatic } },
+        selftest: null,
+        problems: null,
+      })
+        .split('\n')
+        .find((l) => l.startsWith('update.automatic'));
+    expect([line(true), line(false), line(null)]).toEqual([
+      'update.automatic: true',
+      'update.automatic: false',
+      'update.automatic: not set',
+    ]);
+  });
+
   it('holds no key and no pupil’s name, wherever they came from', () => {
     const text = problemReport({
       when: '2026-11-14T20:00:00.000Z',

@@ -77,3 +77,27 @@ test('a film that can’t be saved keeps the window open, and asks', async ({ pa
   await page.reload();
   await expect(page.getByRole('row', { name: /Owl Night/ })).toBeVisible();
 });
+
+test('the window still closes while StoryStage is getting ready to update', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__storystageUpdates = {
+      phase: 'ready',
+      offer: { kind: 'newer', version: '1.1.0', notes: '', bytes: 615_000_000, reason: '' },
+    };
+  });
+  await start(page, '/');
+  await page.getByRole('textbox', { name: 'Title' }).fill('Owl Night');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Close and update now' }).click();
+  // The pretend update never closes the app, as if it hung.
+  await expect
+    .poll(() => page.evaluate(() => window.__storystagePretendUpdates!.asked))
+    .toEqual(['installNow']);
+  const cover = page.getByRole('dialog', { name: 'Getting ready to update' });
+  await expect(cover).toBeVisible();
+  expect(await ask(page)).toBe('close');
+  // Nor does the close take the cover away, in the moment before the app goes.
+  await expect(cover).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('row', { name: /Owl Night/ })).toBeVisible();
+});
