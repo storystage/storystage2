@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
 import { openProduction } from '@storystage/production';
 import { release, type Version } from './pretendGitHub.ts';
@@ -65,14 +65,18 @@ export async function begin(version: Version) {
   for (const folder of installerCopies()) rmSync(folder, { recursive: true });
 }
 
-/** Takes the setup .exe's copy away, and what it keeps of where it was. The films stay. */
-export function uninstall() {
-  const { program } = installed()!;
-  const folder = dirname(program);
-  // With the folder named, it runs from there, and ends when it's done.
-  run(join(folder, 'uninstall.exe'), ['/S', `_?=${folder}`]);
-  run('reg', ['delete', String.raw`HKCU\Software\storystage\StoryStage 2`, '/f'], [0, 1]);
-  rmSync(folder, { recursive: true, force: true });
+/** Runs msiexec as the computer's own account, as a school's management tools do. */
+export function msiexecAsSystem(options: string) {
+  const script = `
+    $ErrorActionPreference = 'Stop'
+    $action = New-ScheduledTaskAction -Execute msiexec.exe -Argument '${options}'
+    Register-ScheduledTask -TaskName UpdateTest -Action $action -User SYSTEM -Force | Out-Null
+    Start-ScheduledTask UpdateTest
+    do { Start-Sleep 1 } while ((Get-ScheduledTask UpdateTest).State -in 'Running', 'Queued')
+    $result = (Get-ScheduledTaskInfo UpdateTest).LastTaskResult
+    Unregister-ScheduledTask UpdateTest -Confirm:$false
+    exit $result`;
+  run('powershell', ['-NoProfile', '-Command', script]);
 }
 
 /** The page of a copy that's open, once it answers. `not`: those of the copies already known. */
