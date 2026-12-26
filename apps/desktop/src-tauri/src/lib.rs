@@ -15,8 +15,8 @@ mod picker;
 mod prompter;
 mod speech;
 mod speech_files;
-#[cfg(desktop)]
 mod updates;
+mod writing;
 
 use storystage_policy::PolicyInForce;
 use tauri::{AppHandle, Manager, State};
@@ -86,17 +86,21 @@ pub fn run() {
             app.manage(speech::Speech::default());
             app.manage(classes::Classes::new(app.handle()));
             app.manage(picker::Picker::default());
+            app.manage(writing::Writing::default());
             // The cache copies of bundled files that builds before WP15c's reader left behind.
             #[cfg(target_os = "android")]
             android_assets::remove_old_copies(app.handle());
             #[cfg(desktop)]
-            {
-                app.manage(updates::Pending::default());
-                updates::start(app.handle());
-            }
+            updates::start(app.handle());
             // Last, once every command's state is managed (links.rs).
             links::main_window(app)?;
             Ok(())
+        })
+        .on_window_event(|_window, _event| {
+            #[cfg(desktop)]
+            if _window.label() == "main" && matches!(_event, tauri::WindowEvent::Destroyed) {
+                updates::window_closed(_window.app_handle());
+            }
         })
         .invoke_handler(tauri::generate_handler![
             policy_in_force,
@@ -132,13 +136,21 @@ pub fn run() {
             picker::picker_hand_back_start,
             picker::picker_hand_back_read,
             picker::picker_end,
+            updates::update_watch,
+            updates::update_check,
+            updates::update_download,
+            updates::update_cancel,
+            updates::update_not_now,
+            updates::update_install_now,
+            updates::update_install_on_close,
+            updates::update_automatic,
         ])
         .build(context)
         .expect("error while running StoryStage 2")
         .run(|_app, _event| {
             #[cfg(desktop)]
             if let tauri::RunEvent::Exit = _event {
-                updates::install_pending(_app);
+                updates::install_on_exit(_app);
             }
         });
 }

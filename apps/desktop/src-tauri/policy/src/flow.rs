@@ -7,6 +7,10 @@ use serde::{Deserialize, Serialize};
 use crate::update::{automatic, plain_text, Offer, Rollout};
 use crate::{UpdateChannel, UpdatePolicy};
 
+/// How often a device reads the manifest (4.1), so a shared computer that starts all day long
+/// doesn't check all day long.
+const BETWEEN_LOOKS: u64 = 24 * 60 * 60;
+
 /// Not now hides a newer version's notice for this long (4.8).
 const HIDDEN_FOR: u64 = 7 * 24 * 60 * 60;
 
@@ -135,6 +139,10 @@ pub struct Kept {
     pub trying: Option<Trying>,
     pub finished: Option<Finished>,
     pub checked_at: Option<u64>,
+    /// The version installed at that look.
+    pub checked_from: String,
+    /// Whether that look said the installed version was withdrawn.
+    pub withdrawn: bool,
 }
 
 /// What a look found.
@@ -229,6 +237,10 @@ impl Flow {
         &self.kept
     }
 
+    pub fn downloading(&self) -> bool {
+        self.phase == Phase::Downloading
+    }
+
     /// Whether this copy may look at all. A held one does, to reach its version.
     pub fn may_look(&self) -> bool {
         match self.managed_by {
@@ -256,6 +268,20 @@ impl Flow {
         self.by_itself() && self.tries(&offer.version) < TRIES
     }
 
+    /// Whether to look at start-up (4.1). Otherwise what the last look found still stands.
+    /// - A device that has just changed version always looks, so a broken build it took is left as
+    ///   soon as possible.
+    /// - So does one with a withdrawn version, or with an update waiting: that one may have been
+    ///   withdrawn since.
+    pub fn look_is_due(&self, now: u64) -> bool {
+        let kept = &self.kept;
+        kept.checked_from != self.installed
+            || kept.withdrawn
+            || kept.finished.is_some()
+            // Either way round, so a clock that was once far ahead doesn't stop the looks.
+            || kept.checked_at.is_none_or(|at| now.abs_diff(at) >= BETWEEN_LOOKS)
+    }
+
     /// Starts a look. `false` if there mustn't be one now.
     pub fn look(&mut self) -> bool {
         if !self.may_look() || self.looking || self.phase == Phase::Downloading {
@@ -275,10 +301,13 @@ impl Flow {
         }
     }
 
-    pub fn looked(&mut self, found: Found<'_>, now: u64) -> Next {
+    /// `at`: when the look was made. It may be an earlier start's, read from the disk.
+    pub fn looked(&mut self, found: Found<'_>, at: u64) -> Next {
         self.looking = false;
-        self.kept.checked_at = Some(now);
         self.withdrawn = found.fields.why_withdrawn(&self.installed);
+        self.kept.checked_at = Some(at);
+        self.kept.checked_from.clone_from(&self.installed);
+        self.kept.withdrawn = self.withdrawn.is_some();
         if self.phase == Phase::Downloading {
             return Next::Nothing;
         }
@@ -708,6 +737,25 @@ mod tests {
     }
 
     #[test]
+    fn it_looks_once_a_day_and_sooner_when_it_matters() {
+        let mut flow = start(Kept::default());
+        assert!(flow.look_is_due(NOW), "never looked");
+        look(&mut flow, "1.0.1");
+        assert!(!flow.look_is_due(NOW + BETWEEN_LOOKS - 1));
+        assert!(flow.look_is_due(NOW + BETWEEN_LOOKS));
+        assert!(!flow.look_is_due(NOW - 60), "a clock set back");
+        assert!(flow.look_is_due(NOW - BETWEEN_LOOKS), "a clock that was far ahead");
+        let next = |installed| Flow::new(installed, policy(), false, true, flow.kept().clone());
+        assert!(!next("1.0.0").look_is_due(NOW + 60));
+        assert!(next("1.0.1").look_is_due(NOW + 60), "just changed version");
+        assert!(start(ready(Kept::default()).kept().clone()).look_is_due(NOW + 60), "one waits");
+        let fields = Rollout { withdrawn: vec!["1.0.0".into()], ..Rollout::default() };
+        flow.look();
+        flow.looked(Found { offer: Offer::Stay, ..found("1.0.0", &fields) }, NOW);
+        assert!(flow.look_is_due(NOW + 60), "withdrawn");
+    }
+
+    #[test]
     fn a_different_build_takes_the_place_of_one_that_was_ready() {
         let mut flow = ready(Kept::default());
         look(&mut flow, "1.0.1");
@@ -725,7 +773,7 @@ mod tests {
         flow.trying();
         let next = Flow::new("1.0.1", policy(), false, true, flow.kept().clone());
         assert_eq!(next.state(NOW).phase, Phase::Idle);
-        let left = Kept { checked_at: Some(NOW), ..by_itself() };
+        let left = Kept { checked_at: Some(NOW), checked_from: "1.0.0".into(), ..by_itself() };
         assert_eq!(next.kept(), &left);
     }
 

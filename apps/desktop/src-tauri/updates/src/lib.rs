@@ -1,20 +1,31 @@
-//! An update's file (spec 05 section 4.1). An update is more than 600 MB, and Tauri's updater
-//! downloads into memory, which a 4 GB computer can't spare in a lesson. So this fetches to disk
-//! in pieces, and opens the file so that Windows or macOS reads it from there as it's needed.
+//! An update's file, and what the computer has to say about it (spec 05 section 4.1). An update is
+//! more than 600 MB, and Tauri's updater downloads into memory, which a 4 GB computer can't spare
+//! in a lesson. So this fetches to disk in pieces, and opens the file so that Windows or macOS
+//! reads it from there as it's needed.
 //!
 //! Nothing here decides whether an update is genuine: that is the updater's signature check
 //! (4.5), which the app's `updates` module runs on what `Package::open` gives.
 
+mod computer;
+mod copies;
+
 use std::error::Error;
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::future::Future;
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::pin::pin;
 use std::time::Duration;
 
+use futures_util::future::{select, Either};
 use futures_util::StreamExt;
 use memmap2::Mmap;
+use sha2::{Digest, Sha256};
 use tokio::time::timeout;
+
+pub use computer::{clear_installer_copies, free_space, metered};
+pub use copies::Copies;
 
 pub type Failure = Box<dyn Error + Send + Sync>;
 
@@ -30,6 +41,43 @@ pub enum Addresses {
     HttpToo,
 }
 
+/// Why a download isn't there.
+#[derive(Debug)]
+pub enum Stopped {
+    /// Someone chose Cancel.
+    Cancelled,
+    /// The disk filled up on the way.
+    Full,
+    /// Another copy of the app is downloading to the same file.
+    InUse,
+    /// The connection stopped, or gave something that can't be an update.
+    Failed(Failure),
+}
+
+impl From<reqwest::Error> for Stopped {
+    fn from(error: reqwest::Error) -> Self {
+        Self::Failed(error.into())
+    }
+}
+
+impl From<io::Error> for Stopped {
+    fn from(error: io::Error) -> Self {
+        if error.kind() == io::ErrorKind::StorageFull {
+            Self::Full
+        } else {
+            Self::Failed(error.into())
+        }
+    }
+}
+
+/// A whole download: enough to know at the next start that it's still the same file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Whole {
+    pub bytes: u64,
+    /// In lower-case hexadecimal.
+    pub sha256: String,
+}
+
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 const SILENCE_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -40,7 +88,17 @@ fn partial(path: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-async fn fetch(url: &str, part: &Path, largest: u64, addresses: Addresses) -> Result<(), Failure> {
+fn hex(hash: Sha256) -> String {
+    hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+async fn fetch(
+    url: &str,
+    mut file: File,
+    largest: u64,
+    addresses: Addresses,
+    mut progress: impl FnMut(u64),
+) -> Result<Whole, Stopped> {
     // `reqwest` is built with no crypto provider of its own. Installing twice is harmless.
     let _ = rustls::crypto::ring::default_provider().install_default();
     let client = reqwest::Client::builder()
@@ -48,43 +106,101 @@ async fn fetch(url: &str, part: &Path, largest: u64, addresses: Addresses) -> Re
         .https_only(addresses == Addresses::HttpsOnly)
         .build()?;
     let response = client.get(url).send().await?.error_for_status()?;
+    let too_large = || Stopped::Failed("the update is too large".into());
     if response.content_length().is_some_and(|length| length > largest) {
-        return Err("the update is too large".into());
+        return Err(too_large());
     }
 
-    let mut file = File::create(part)?;
+    let mut hash = Sha256::new();
     let mut received = 0u64;
     let mut stream = response.bytes_stream();
-    while let Some(chunk) = timeout(SILENCE_TIMEOUT, stream.next()).await? {
+    while let Some(chunk) =
+        timeout(SILENCE_TIMEOUT, stream.next()).await.map_err(|error| Stopped::Failed(error.into()))?
+    {
         let chunk = chunk?;
         received += chunk.len() as u64;
         if received > largest {
-            return Err("the update is too large".into());
+            return Err(too_large());
         }
         file.write_all(&chunk)?;
+        hash.update(&chunk);
+        progress(received);
     }
     file.sync_all()?;
-    Ok(())
+    Ok(Whole { bytes: received, sha256: hex(hash) })
+}
+
+/// Opens the part file for this copy of the app alone. Another copy's is left as it is.
+fn open_part(part: &Path) -> Result<File, Stopped> {
+    let file = OpenOptions::new().write(true).create(true).truncate(false).open(part)?;
+    if file.try_lock().is_err() {
+        return Err(Stopped::InUse);
+    }
+    file.set_len(0)?;
+    Ok(file)
 }
 
 /// Downloads `url` to `path`, holding only the piece that has just arrived in memory. `path`
-/// appears only once all of it is there. After a failure, nothing is left behind.
-pub async fn download(url: &str, path: &Path, largest: u64, addresses: Addresses) -> Result<(), Failure> {
+/// appears only once all of it is there. After a failure, or once `cancel` is ready, nothing is
+/// left behind. `progress` hears how many bytes have arrived, after each piece.
+pub async fn download(
+    url: &str,
+    path: &Path,
+    largest: u64,
+    addresses: Addresses,
+    progress: impl FnMut(u64),
+    cancel: impl Future<Output = ()>,
+) -> Result<Whole, Stopped> {
     let part = partial(path);
-    let result = match fetch(url, &part, largest, addresses).await {
-        Ok(()) => fs::rename(&part, path).map_err(Failure::from),
-        Err(error) => Err(error),
+    let file = open_part(&part)?;
+    let ended = {
+        let fetching = pin!(fetch(url, file, largest, addresses, progress));
+        let cancel = pin!(cancel);
+        let first = select(cancel, fetching).await;
+        match first {
+            Either::Left(((), _)) => Err(Stopped::Cancelled),
+            Either::Right((whole, _)) => whole,
+        }
     };
+    // The file is closed by now, whichever came first.
+    let result = ended.and_then(|whole| {
+        fs::rename(&part, path)?;
+        Ok(whole)
+    });
     if result.is_err() {
         let _ = fs::remove_file(&part);
     }
     result
 }
 
-/// Removes a download, whole or part. An update waits only for as long as the app is open, so
-/// one found at the next start is left over from an install, or from a computer switched off.
+/// Whether the file at `path` is still the download that was `whole`.
+pub fn is_still(path: &Path, whole: &Whole) -> bool {
+    let same = || -> io::Result<bool> {
+        let mut file = File::open(path)?;
+        if file.metadata()?.len() != whole.bytes {
+            return Ok(false);
+        }
+        let mut hash = Sha256::new();
+        let mut piece = vec![0u8; 1024 * 1024];
+        loop {
+            let read = file.read(&mut piece)?;
+            if read == 0 {
+                return Ok(hex(hash) == whole.sha256);
+            }
+            hash.update(&piece[..read]);
+        }
+    };
+    same().unwrap_or(false)
+}
+
+/// Removes a download, whole or part.
 pub fn clear(path: &Path) {
     let _ = fs::remove_file(path);
+    clear_part(path);
+}
+
+/// Removes only what a computer switched off half-way through a download left.
+pub fn clear_part(path: &Path) {
     let _ = fs::remove_file(partial(path));
 }
 

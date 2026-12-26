@@ -23,6 +23,8 @@ use storystage_classes::Code;
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, State};
 
+use crate::writing::Writing;
+
 #[cfg(desktop)]
 use desktop as platform;
 #[cfg(target_os = "android")]
@@ -544,7 +546,12 @@ pub fn picker_kind() -> &'static str {
 
 /// Save a copy: the bytes are the raw body and the suggested name is in `NAME_HEADER`.
 #[tauri::command]
-pub async fn picker_save(app: AppHandle, request: Request<'_>) -> Result<(), &'static str> {
+pub async fn picker_save(
+    app: AppHandle,
+    request: Request<'_>,
+    writing: State<'_, Writing>,
+) -> Result<(), &'static str> {
+    let _writing = writing.start();
     let bytes = body(&request)?;
     if bytes.len() > storystage_classes::FILE_LIMIT {
         return Err(Code::TooBig.name());
@@ -562,7 +569,12 @@ pub async fn picker_save(app: AppHandle, request: Request<'_>) -> Result<(), &'s
 /// `NAME_HEADER`. One dialog; on desktop the files go side by side where the person chose, and
 /// on Android into one zip there.
 #[tauri::command]
-pub async fn picker_save_film(app: AppHandle, request: Request<'_>) -> Result<(), &'static str> {
+pub async fn picker_save_film(
+    app: AppHandle,
+    request: Request<'_>,
+    writing: State<'_, Writing>,
+) -> Result<(), &'static str> {
+    let _writing = writing.start();
     let body = body(&request)?;
     let name = header(&request, NAME_HEADER)?;
     let parts = picked::film_parts(&header(&request, FILES_HEADER)?, body.len()).map_err(Code::name)?;
@@ -598,7 +610,12 @@ pub fn picker_collect_start(app: AppHandle, picker: State<'_, Picker>) -> Result
 
 /// Collect, step 2, once a file: the bytes are the raw body, `folder/file` is in `NAME_HEADER`.
 #[tauri::command]
-pub async fn picker_collect_write(request: Request<'_>, picker: State<'_, Picker>) -> Result<(), &'static str> {
+pub async fn picker_collect_write(
+    request: Request<'_>,
+    picker: State<'_, Picker>,
+    writing: State<'_, Writing>,
+) -> Result<(), &'static str> {
+    let _writing = writing.start();
     let bytes = body(&request)?;
     let token = header(&request, SESSION_HEADER)?;
     let name = header(&request, NAME_HEADER)?;
@@ -612,7 +629,13 @@ pub async fn picker_collect_write(request: Request<'_>, picker: State<'_, Picker
 /// it's finished, and the teacher picks where it goes now (closing that is `cancelled`). Nothing
 /// to do on desktop. The session ends either way.
 #[tauri::command(async)]
-pub fn picker_collect_finish(app: AppHandle, picker: State<'_, Picker>, session: String) -> Result<(), &'static str> {
+pub fn picker_collect_finish(
+    app: AppHandle,
+    picker: State<'_, Picker>,
+    writing: State<'_, Writing>,
+    session: String,
+) -> Result<(), &'static str> {
+    let _writing = writing.start();
     let taken = picker.sessions.lock().unwrap_or_else(|e| e.into_inner()).remove(&session);
     let session = taken.ok_or(Code::Internal.name())?;
     match platform::collect_finish(&app, session) {

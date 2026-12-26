@@ -67,23 +67,6 @@ fn parts(version: &str) -> Option<[u64; 3]> {
     Some([numbers.next()?, numbers.next()?, numbers.next()?])
 }
 
-/// How often a device reads the manifest (4.1), so a shared computer that starts all day long
-/// doesn't check all day long.
-const SECONDS_BETWEEN_CHECKS: u64 = 24 * 60 * 60;
-
-/// Whether to read the manifest now. `stamp` is what the last check wrote: `<seconds> <version>`.
-/// A device that has just changed version always checks, so a broken build it took is left as
-/// soon as possible, at its next start.
-pub fn check_is_due(stamp: Option<&str>, now: u64, installed: &str) -> bool {
-    let Some((seconds, version)) = stamp.and_then(|text| text.trim().split_once(' ')) else {
-        return true;
-    };
-    let Ok(checked) = seconds.parse::<u64>() else {
-        return true;
-    };
-    version != installed || now.saturating_sub(checked) >= SECONDS_BETWEEN_CHECKS
-}
-
 /// `UPDATE_TEXT_LIMIT` in `packages/host/src/updates.ts`.
 const TEXT_LIMIT: usize = 600;
 
@@ -181,17 +164,6 @@ mod tests {
     }
 
     const STABLE: UpdateChannel = UpdateChannel::Stable;
-
-    #[test]
-    fn a_check_is_due_once_a_day_or_after_a_version_change() {
-        let day = 24 * 60 * 60;
-        assert!(check_is_due(None, 1000, "1.0.0"), "never checked");
-        assert!(check_is_due(Some("rubbish"), 1000, "1.0.0"));
-        assert!(!check_is_due(Some("1000 1.0.0"), 1000 + day - 1, "1.0.0"));
-        assert!(check_is_due(Some("1000 1.0.0"), 1000 + day, "1.0.0"));
-        assert!(check_is_due(Some("1000 1.0.0"), 1001, "1.0.1"), "just changed version");
-        assert!(!check_is_due(Some("1000 1.0.0"), 999, "1.0.0"), "a clock set back");
-    }
 
     #[test]
     fn each_channel_has_its_own_file() {
