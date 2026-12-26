@@ -55,10 +55,12 @@ export class PretendGitHub {
       { key: readFileSync(join(MADE, 'tls.key')), cert: readFileSync(join(MADE, 'tls.crt')) },
       (request, response) => {
         const host = request.headers.host ?? '';
-        const path = decodeURIComponent(new URL(request.url ?? '/', `https://${host}`).pathname);
+        // With any question after the file's name, which the app must never ask.
+        const asked = (request.url ?? '/').slice(1);
+        const path = decodeURIComponent(`/${asked}`);
         this.asked.push({ host, path, headers: request.headers });
         if (host !== FILES)
-          response.writeHead(302, { location: `https://${FILES}${request.url}` }).end();
+          response.writeHead(302, { location: `https://${FILES}/${asked}` }).end();
         else void this.send(path, response);
       },
     );
