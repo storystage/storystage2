@@ -1,5 +1,6 @@
 import {
   nodeId,
+  type Args,
   type Expression,
   type ListenerDecl,
   type NodeId,
@@ -22,11 +23,15 @@ import {
 } from '@storystage/runtime';
 import { FakeStage, type FakeStageOptions } from '@storystage/stage/testing';
 import {
+  CAMERA,
+  IDENTITY,
+  SCENE,
   STORY_LIBRARY,
+  StageError,
   micros,
   objectId,
   type StageCommand,
-  StageError,
+  type StageQuery,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import { LiveClock } from './clock.ts';
@@ -83,10 +88,13 @@ const settle = async () => {
 };
 
 /** A runtime worker over in-memory ports. `tap` sees what the driver sends it. */
-function runtime(tap: (m: ToRuntime) => void = () => undefined) {
+function runtime(
+  tap: (m: ToRuntime) => void = () => undefined,
+  blocks: Parameters<typeof serve>[1] = STORY_LIBRARY,
+) {
   const { main, worker } = inMemoryPorts();
   const timers: Timers = { now: () => 0, every: () => () => undefined };
-  serve(worker, STORY_LIBRARY, timers);
+  serve(worker, blocks, timers);
   const port: Port<ToRuntime, FromRuntime> = {
     post: (m) => {
       tap(m);
@@ -286,6 +294,144 @@ describe('Rehearse', () => {
 });
 
 describe('the runtime’s messages', () => {
+  it('times a walk from where an instant move put the walker (S4, 26 Dec)', async () => {
+    const call = (name: string, args: Args, details: Args = {}): Statement => ({
+      id: id(),
+      kind: 'call',
+      target: the(PENGUIN),
+      callee: { kind: 'story', name },
+      args,
+      details,
+    });
+    const number = (value: number): Expression => ({ id: id(), kind: 'number', value });
+    const move = () =>
+      call(
+        'move',
+        {
+          direction: { id: id(), kind: 'enum', type: 'MoveDirection', value: 'left' },
+          amount: number(20),
+        },
+        { duration: number(0) },
+      );
+    const walk = () => call('walkTo', { target: the(FOX) });
+    const walkTime = async (body: readonly Statement[]) => {
+      const { stage, events } = await play(withSceneOne(body), { mode: 'rehearse' });
+      expect(events.filter((e) => e.kind === 'error')).toEqual([]);
+      const walks = stage.calls
+        .filter((c) => c.method === 'schedule')
+        .flatMap((c) => c.args[0] as StageCommand[])
+        .filter((c) => c.kind === 'walk');
+      expect(walks).toHaveLength(1);
+      return walks[0]!.duration;
+    };
+    const delay = (seconds: number) => call('delay', { duration: number(seconds) });
+    // Long after the move, in a step of its own.
+    const apart = await walkTime([move(), delay(1), walk()]);
+    expect(await walkTime([move(), walk()])).toBe(apart);
+    // Within the runtime's lookahead, so still in the same step.
+    expect(await walkTime([move(), delay(0.05), walk()])).toBe(apart);
+    // From where it stood before the move, it's another time.
+    expect(await walkTime([walk()])).not.toBe(apart);
+  });
+
+  describe('answers a question asked straight after an instant change with the change made', () => {
+    const penguin = objectId('penguin');
+    const fox = objectId('fox');
+    const lamp = objectId('lamp');
+    type Change = StageCommand extends infer C
+      ? C extends unknown
+        ? Omit<C, 'seq' | 'start' | 'duration' | 'style'>
+        : never
+      : never;
+    type Query = StageQuery extends infer Q ? (Q extends unknown ? Omit<Q, 'at'> : never) : never;
+    const toFox: Change = { kind: 'moveTo', object: penguin, target: fox };
+    /** For each kind of question, a change that its answer depends on. */
+    const cases: Record<
+      // A model's joints never change.
+      Exclude<StageQuery['kind'], 'jointChain'>,
+      { readonly change: Change; readonly query: Query }
+    > = {
+      transform: { change: toFox, query: { kind: 'transform', object: penguin } },
+      distance: { change: toFox, query: { kind: 'distance', from: penguin, to: fox } },
+      isColliding: { change: toFox, query: { kind: 'isColliding', a: penguin, b: fox } },
+      isVisible: {
+        change: { kind: 'opacity', object: penguin, to: 0 },
+        query: { kind: 'isVisible', object: penguin },
+      },
+      size: {
+        change: { kind: 'resize', object: penguin, factor: { x: 2, y: 2, z: 2 } },
+        query: { kind: 'size', object: penguin },
+      },
+      look: {
+        change: { kind: 'paint', object: penguin, paint: '#ff0000' },
+        query: { kind: 'look', object: penguin },
+      },
+      vehicle: {
+        change: { kind: 'vehicle', object: penguin, vehicle: fox },
+        query: { kind: 'vehicle', object: penguin },
+      },
+      sceneLook: {
+        change: { kind: 'atmosphere', object: SCENE, colour: '#ff0000' },
+        query: { kind: 'sceneLook' },
+      },
+      lamp: {
+        change: { kind: 'lamp', object: lamp, reach: 7 },
+        query: { kind: 'lamp', object: lamp },
+      },
+      lens: {
+        change: { kind: 'lens', object: CAMERA, verticalAngle: 0.05 },
+        query: { kind: 'lens' },
+      },
+      naturalDuration: {
+        change: { kind: 'moveTo', object: penguin, target: { x: 20, y: 0, z: 0 } },
+        query: {
+          kind: 'naturalDuration',
+          action: { kind: 'walk', object: penguin, to: fox, gait: 'walk' },
+        },
+      },
+    };
+
+    /** The stage's answer in a film that makes the change (or doesn't), waits, then asks. */
+    const answer = async (change: Change | null, query: Query, wait: number) => {
+      const answers: unknown[] = [];
+      const port = runtime(undefined, {
+        ...STORY_LIBRARY,
+        // Stands in for a block that changes something and one that asks, one after the other.
+        *say(_call, context) {
+          if (change)
+            context.emit({ ...change, duration: 0, style: 'beginAndEndGently' } as Parameters<
+              typeof context.emit
+            >[0]);
+          yield { kind: 'sleep', duration: micros(wait) };
+          answers.push(yield { kind: 'ask', query: { ...query, at: context.now } as StageQuery });
+          return null;
+        },
+      });
+      const p = withSceneOne([say('ask')]);
+      const [first, ...rest] = p.scenes;
+      const light = {
+        id: lamp,
+        model: { standIn: 'lamp' },
+        class: 'Light',
+        transform: IDENTITY,
+      } as const;
+      const setup = { ...first!.setup, objects: [...first!.setup.objects, light] };
+      const production = { ...p, scenes: [{ ...first!, setup }, ...rest] };
+      const { events } = await play(production, { mode: 'rehearse', port });
+      expect(events.filter((e) => e.kind === 'error')).toEqual([]);
+      expect(answers).toHaveLength(1);
+      return answers[0];
+    };
+
+    it.each(Object.entries(cases))('%s', async (_, { change, query }) => {
+      const right = await answer(change, query, 1);
+      expect(await answer(null, query, 1)).not.toEqual(right);
+      expect(await answer(change, query, 0)).toEqual(right);
+      // Within the runtime's lookahead, so still in the same step.
+      expect(await answer(change, query, 0.05)).toEqual(right);
+    });
+  });
+
   it('answers the runtime’s questions from the stage', async () => {
     const distance: Expression = {
       id: id(),
