@@ -263,12 +263,18 @@ On the Babylon.js stage:
 
 ## Moving things while a film plays (spec 23)
 
-`stage.viewer` (`ViewerMoves` in `contract.ts`) lets the viewer of an interactive film move what a `viewerMove` watch lists. `viewer-moves.ts` does it for both stages, so `FakeStage` behaves as the real one does: the steps, the limits, "Move it to…", "Put it back", and what something is dropped on. Its tests are `describeViewerMovesContract`. Dragging on the picture itself isn't built yet: these are the strip's calls.
+`stage.viewer` (`ViewerMoves` in `contract.ts`) lets the viewer of an interactive film move what a `viewerMove` watch lists. `viewer-moves.ts` does it for both stages, so `FakeStage` behaves as the real one does: the steps, the limits, "Move it to…", "Put it back", and what something is dropped on. Its tests are `describeViewerMovesContract`, for the strip's calls, and `describeViewerDragContract`, for dragging on the picture.
 
 - **A move is a command of the stage's own** (`Timeline.place`): an instant one, now, after every other at that time, so `transform` and `answer` are right at once, and a block that's moving the object too carries on from there. It takes over from the viewer's last one unless something else has started since, so a long drag leaves one entry. They're numbered from 2^52, and `schedule` refuses a program's command with such a number.
 - **The limits** (the ground, a room's walls, the picture's edges, 256 m) stop something going further out, and never pull it in. A step that would cross one goes as far as it can, and `step` gives false.
 - **Sizes** are the objects' boxes, as for "touches", so a stand-in and its model may stop in slightly different places.
 - **`]` in the scene view turns an object to its own left** (`turnLeft`), and `[` to its right.
+- **A drag** starts once the pointer has gone 6 pixels, or 12 for a finger. Until then the press is a click, and after it the browser's click is left out. The object goes where the pointer is once a frame, in `seek`, so a drag is as smooth as the film and no smoother.
+- **Sliding** (`slide.ts`) keeps the object's middle exactly under the pointer, on its own level. Where the camera looks within 15 degrees of that level, a pixel could be many metres, so from there each degree goes on multiplying the distance as it did at 15.
+- **When the camera moves during a drag,** the object stays under the pointer, but not along the level or if the camera rides on it: there it stays where it is until the pointer moves.
+- **What a press takes hold of** is what's drawn there if it can be moved, then the nearest middle within 22 pixels, then a box with nothing drawn in front. `onHover` uses the same rule, but takes characters by their boxes, as posing a character's mesh for every frame of a moving mouse would be slow.
+- **Touches don't flicker.** Two things that came together while the viewer was moving one count as apart only 5 cm away (`CLEAR_GAP`).
+- **A finger scrolls the page** except from something that can be moved, where the browser's `touchmove` is stopped.
 
 ## Shots (4.10)
 

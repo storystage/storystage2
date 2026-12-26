@@ -1,7 +1,8 @@
 /**
  * Moving things while a film plays (spec 23): what the viewer may move, the moves themselves, where
  * a thing can go, and what it's dropped on. Both stages use this one class, so they agree. It draws
- * nothing and hears no pointer: a stage gives it the timeline and the picture's shape.
+ * nothing: a stage gives it the timeline, the picture's size, what's drawn at a point and what the
+ * pointer does.
  */
 import {
   CAMERA,
@@ -14,9 +15,10 @@ import {
 } from '@storystage/story-api';
 import type { Movable, ViewerMoves, ViewerStep, Way, Whereabouts } from './contract.ts';
 import { ROOM_INSIDE } from './backdrops.ts';
-import { FAR, boxPoints, rayHitsBox, toView, type Pose } from './editing.ts';
+import { FAR, boxPoints, rayHitsBox, toView, viewRay, type Pose, type Ray } from './editing.ts';
 import { apart, footing, hullOf, overlap, within, type Hull } from './hull.ts';
-import { add, axisTurns, length, mul, rotate, scale, sub, unit, v } from './math.ts';
+import { add, axisTurns, dot, length, mul, rotate, scale, sub, unit, v } from './math.ts';
+import { slideFrom, slideTo, type Slide } from './slide.ts';
 import type { Timeline } from './timeline.ts';
 
 /** How far a step goes, in metres, and a big one; and a turn, in turns. */
@@ -24,10 +26,53 @@ export const STEP = 0.1;
 export const BIG_STEP = 1;
 export const TURN_STEP = 0.125;
 
-/** How many halvings find where a move has to stop: a big step to within a tenth of a millimetre. */
-const HALVINGS = 14;
+/** How many halvings find where a move has to stop: right across a scene to within 0.02 mm. */
+const HALVINGS = 24;
+/** How far past a limit rounding may put something, in metres or as a part of the picture. */
+const EDGE = 1e-6;
 /** Two things put touching overlap by this much, or a twentieth of their reach if that's less. */
 const TOUCH = 0.01;
+
+/** How far a press moves before it's a drag and not a click, in pixels: a finger is less steady. */
+export const DRAG_SLOP = 6;
+export const FINGER_SLOP = 12;
+/** A drag can start this near an object's middle, in pixels, so a small one has a 44-pixel target. */
+export const NEAR_ENOUGH = 22;
+
+/** What a drag does: along the ground, up and down with Shift, or a turn with Ctrl. */
+type DragWay = 'slide' | 'lift' | 'turn';
+
+/** What the pointer's place is measured from: where it was, and where the object was. */
+interface Reference {
+  readonly way: DragWay;
+  readonly x: number;
+  readonly y: number;
+  /** Where the object was. */
+  readonly start: Pose;
+  /** The point of it that follows the pointer: its middle. */
+  readonly anchor: Vec3;
+  /** Where that was from the pointer, in pixels, so it doesn't jump to it. */
+  readonly offset: { readonly x: number; readonly y: number };
+  readonly slide: Slide;
+  readonly camera: Pose;
+  readonly lens: number;
+}
+
+/** A pointer that's down on something that can be moved. */
+interface Press {
+  readonly id: number;
+  readonly object: ObjectId;
+  readonly slop: number;
+  x: number;
+  y: number;
+  way: DragWay;
+  /** Set once it has moved far enough to be a drag. */
+  from: Reference | null;
+  /** Where the drag last put it. */
+  last: Pose | null;
+  /** The stage let go of the object (a pause, or it was hidden): the rest of the press does nothing. */
+  over: boolean;
+}
 
 /** How far a place is past each limit: 0 inside it. Each only ever stops a thing going further. */
 interface Beyond {
@@ -37,14 +82,41 @@ interface Beyond {
   readonly far: number;
 }
 
+/** Which pointer, whether it's a finger, and the keys held with it. */
+export interface PointerKeys {
+  readonly id?: number;
+  readonly finger?: boolean;
+  readonly shift?: boolean;
+  readonly ctrl?: boolean;
+}
+
+const wayOf = ({ shift = false, ctrl = false }: PointerKeys): DragWay =>
+  shift ? 'lift' : ctrl ? 'turn' : 'slide';
+
+const same = (a: Pose, b: Pose): boolean =>
+  (['x', 'y', 'z'] as const).every(
+    (k) => a.position[k] === b.position[k] && a.rotation[k] === b.rotation[k],
+  ) && a.rotation.w === b.rotation.w;
+
 export interface ViewerMovesOptions {
   /** The timeline now: a stage may make a new one when it loads. */
   readonly timeline: () => Timeline;
-  /** The picture's width over its height. */
-  readonly aspect: () => number;
+  /** The picture's size, in the pixels the pointer is given in. */
+  readonly size: () => { readonly width: number; readonly height: number };
+  /**
+   * The nearest thing drawn at a point of the picture, and how far off. `exact` is for a press;
+   * without it, as the mouse passes over, a character's box will do.
+   */
+  readonly drawn: (
+    x: number,
+    y: number,
+    exact: boolean,
+  ) => { readonly object: ObjectId; readonly distance: number } | null;
   readonly fire: (event: StageEvent) => void;
-  /** Something has moved, so what's drawn is to follow. */
+  /** Something has moved between frames, so what's drawn is to follow. */
   readonly moved?: () => void;
+  /** The mouse pointer may have changed: see `hand`. */
+  readonly pointed?: () => void;
 }
 
 export class ViewerMover implements ViewerMoves {
@@ -57,6 +129,13 @@ export class ViewerMover implements ViewerMoves {
   /** Where each was before the viewer first moved it, or first moved it since a block last did. */
   private readonly homes = new Map<ObjectId, { readonly pose: Pose; last: Micros }>();
   private readonly listeners = new Set<(movable: readonly Movable[]) => void>();
+  private press: Press | null = null;
+  /** Where the press began. */
+  private origin = { x: 0, y: 0 };
+  /** Where the mouse is over the picture, if it is, and what it's over that can be moved. */
+  private mouse: { readonly x: number; readonly y: number } | null = null;
+  private over: ObjectId | null = null;
+  private readonly overListeners = new Set<(object: ObjectId | null) => void>();
 
   constructor(options: ViewerMovesOptions) {
     this.options = options;
@@ -77,20 +156,137 @@ export class ViewerMover implements ViewerMoves {
 
   /** A load or a reset: nothing is held, and nothing has been moved. */
   forget(): void {
-    this.hold = null;
+    this.letGo();
     this.homes.clear();
+    this.setOver(null);
+  }
+
+  /**
+   * Whether the viewer is moving an object, or what it rides on: two things that touch meanwhile
+   * count as apart only once there's a clear gap, so a wavering hand doesn't set it off again.
+   */
+  moving(object: ObjectId): boolean {
+    const held = this.hold?.object;
+    return held !== undefined && (object === held || this.aboard(object, held));
+  }
+
+  /**
+   * In each `seek`, before anything is drawn: what's dragged goes where the pointer is. That's one
+   * move a frame, however often the pointer moved, and it holds against a block that's moving it.
+   */
+  follow(): void {
+    const { press } = this;
+    if (!press?.from || press.over) return;
+    if (this.holding() !== press.object) {
+      press.over = true;
+      return;
+    }
+    const pose = this.dragged(press, press.from);
+    press.last = pose;
+    const now = this.pose(press.object);
+    if (same(now, pose)) return;
+    this.put(press.object, pose, false);
   }
 
   /** After each `seek`: something hidden is put down, and the screen hears where everything is. */
   frame(): void {
     if (this.hold && this.hidden(this.hold.object)) this.letGo();
+    this.lookUnder();
     if (this.listeners.size === 0) return;
     const movable = this.movable();
     for (const listener of [...this.listeners]) listener(movable);
   }
 
+  /** What the mouse pointer is: a hand over something to move, closed while it's pressed. */
+  hand(): 'open' | 'closed' | null {
+    if (this.press && !this.press.over) return 'closed';
+    return this.over === null ? null : 'open';
+  }
+
+  /** The pointer goes down on the picture. True if it's on something that can be moved. */
+  pointerDown(x: number, y: number, { id = 1, finger = false, ...keys }: PointerKeys = {}) {
+    // A press that's over may never have been heard to end, if it did so over another window.
+    if ((this.press && !this.press.over) || !this.on) return false;
+    if (finger) this.mouse = null;
+    const object = this.under(x, y, true);
+    if (object === null) return false;
+    const slop = finger ? FINGER_SLOP : DRAG_SLOP;
+    const way = wayOf(keys);
+    this.press = { id, object, slop, x, y, way, from: null, last: null, over: false };
+    this.origin = { x, y };
+    this.options.pointed?.();
+    return true;
+  }
+
+  pointerMove(x: number, y: number, { id = 1, finger = false, ...keys }: PointerKeys = {}): void {
+    if (!finger) this.mouse = { x, y };
+    const { press } = this;
+    if (!press || press.id !== id || press.over) return;
+    const way = wayOf(keys);
+    if (!press.from) {
+      if (Math.hypot(x - this.origin.x, y - this.origin.y) < press.slop) return;
+      if (!this.pickUp(press.object)) {
+        press.over = true;
+        return;
+      }
+      press.way = way;
+      press.from = this.reference(press.object, way, this.origin.x, this.origin.y);
+    } else if (press.way !== way) {
+      // Shift or Ctrl went down or up: go on from here, the other way.
+      this.follow();
+      if (press.over) return;
+      press.way = way;
+      press.from = this.reference(press.object, way, press.x, press.y);
+    }
+    press.x = x;
+    press.y = y;
+  }
+
+  /** The pointer comes up: puts down what was dragged. True if it was a drag, and so no click. */
+  pointerUp(id = 1): boolean {
+    const { press } = this;
+    if (!press || press.id !== id) return false;
+    if (press.from && !press.over) {
+      // It may have moved since the last frame, or there may not have been one.
+      this.follow();
+      this.options.moved?.();
+    }
+    const dragged = press.from !== null;
+    const held = dragged && !press.over;
+    this.press = null;
+    if (held) this.putDown();
+    this.options.pointed?.();
+    return dragged;
+  }
+
+  /** Another window has come to the front: lets go of what's dragged, and it isn't a drop. */
+  windowLeft(): void {
+    if (this.press) this.letGo();
+  }
+
+  /** The browser took the pointer back: lets go, and it isn't a drop. */
+  pointerCancel(id = 1): void {
+    const { press } = this;
+    if (!press || press.id !== id) return;
+    this.press = null;
+    if (press.from && this.hold?.object === press.object) this.letGo();
+    this.options.pointed?.();
+  }
+
+  /** Where an object's middle is in the picture, in the pointer's pixels; null behind the camera. */
+  middle(object: ObjectId): { readonly x: number; readonly y: number } | null {
+    return this.pixels(this.points(object)[8]!);
+  }
+
+  /** The mouse has left the picture. */
+  pointerLeave(): void {
+    this.mouse = null;
+    if (!this.press) this.setOver(null);
+  }
+
   dispose(): void {
     this.listeners.clear();
+    this.overListeners.clear();
     this.forget();
   }
 
@@ -98,7 +294,9 @@ export class ViewerMover implements ViewerMoves {
 
   allow(on: boolean): void {
     this.on = on;
-    if (!on) this.letGo();
+    if (on) return;
+    this.letGo();
+    this.setOver(null);
   }
 
   movable(): readonly Movable[] {
@@ -125,6 +323,11 @@ export class ViewerMover implements ViewerMoves {
   onFrame(listener: (movable: readonly Movable[]) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  onHover(listener: (object: ObjectId | null) => void): () => void {
+    this.overListeners.add(listener);
+    return () => this.overListeners.delete(listener);
   }
 
   held(): ObjectId | null {
@@ -207,7 +410,7 @@ export class ViewerMover implements ViewerMoves {
     this.hold = null;
     if (!hold?.moved) return;
     const { object } = hold;
-    const onto = this.under(object);
+    const onto = this.landedOn(object);
     if (onto.length) this.options.fire({ kind: 'dropped', object, onto, at: this.timeline.time() });
   }
 
@@ -250,7 +453,147 @@ export class ViewerMover implements ViewerMoves {
 
   /** Lets go without it being a drop: a pause, or something hidden. */
   private letGo(): void {
+    const { hold, press } = this;
     this.hold = null;
+    if (!press || (hold && hold.object !== press.object)) return;
+    press.over = true;
+    this.options.pointed?.();
+  }
+
+  private setOver(object: ObjectId | null): void {
+    if (object === this.over) return;
+    this.over = object;
+    this.options.pointed?.();
+    for (const listener of [...this.overListeners]) listener(object);
+  }
+
+  /** What the mouse is over: worked out once a frame, however often the mouse moved. */
+  private lookUnder(): void {
+    const { press, mouse } = this;
+    if (press && !press.over) this.setOver(press.object);
+    else this.setOver(mouse && this.on ? this.under(mouse.x, mouse.y, false) : null);
+  }
+
+  /**
+   * What a press takes hold of: something that can be moved and is right there, or the nearest
+   * whose middle is near enough. If neither, one whose box is there with nothing drawn in front,
+   * so the gap between a character's legs isn't a miss.
+   */
+  private under(x: number, y: number, exact: boolean): ObjectId | null {
+    if (this.allowed.length === 0) return null;
+    const { width, height } = this.options.size();
+    const ray = this.ray(x, y);
+    const seen = this.allowed
+      .filter((id) => !this.hidden(id))
+      .map((id) => {
+        const at = this.inPicture(this.points(id)[8]!);
+        const off = at ? Math.hypot(at.x * width - x, at.y * height - y) : Infinity;
+        const { timeline } = this;
+        return { id, off, box: rayHitsBox(ray, timeline.box(id)!, timeline.transform(id)) };
+      });
+    // Nothing near: there's no need to look at what's drawn, which costs more.
+    if (!exact && !seen.some((s) => s.box !== null || s.off <= NEAR_ENOUGH)) return null;
+    const drawn = this.options.drawn(x, y, exact);
+    if (drawn && seen.some((s) => s.id === drawn.object)) return drawn.object;
+    const first = (by: (s: (typeof seen)[number]) => number, most: number) =>
+      seen.filter((s) => by(s) <= most).sort((a, b) => by(a) - by(b) || (a.id < b.id ? -1 : 1))[0]
+        ?.id ?? null;
+    return (
+      first((s) => s.off, NEAR_ENOUGH) ??
+      first((s) => s.box ?? Infinity, Math.min(drawn?.distance ?? FAR, FAR))
+    );
+  }
+
+  /** The line of sight through a point of the picture. */
+  private ray(x: number, y: number): Ray {
+    const { width, height } = this.options.size();
+    return viewRay(this.camera(), this.timeline.lens(), width, height, x, y);
+  }
+
+  private pixels(point: Vec3): { readonly x: number; readonly y: number } | null {
+    const { width, height } = this.options.size();
+    return toView(this.camera(), this.timeline.lens(), width, height, point);
+  }
+
+  /** Measures a drag from here, with the pointer at `x`, `y`. */
+  private reference(object: ObjectId, way: DragWay, x: number, y: number): Reference {
+    const start = this.pose(object);
+    const middle = this.points(object)[8]!;
+    const at = this.pixels(middle);
+    const offset = at ? { x: at.x - x, y: at.y - y } : { x: 0, y: 0 };
+    const ray = this.ray(x + offset.x, y + offset.y);
+    // Very close up, its middle can be behind the camera: then what's a metre off stands for it.
+    const anchor = at ? middle : add(ray.origin, ray.direction);
+    const slide = slideFrom(ray, anchor);
+    const [camera, lens] = [this.camera(), this.timeline.lens()];
+    return { way, x, y, start, anchor, offset, slide, camera, lens };
+  }
+
+  /** Where a drag puts its object now, within the limits. */
+  private dragged(press: Press, reference: Reference): Pose {
+    const { object } = press;
+    const from = press.last ?? reference.start;
+    if (reference.way === 'turn') {
+      // Across the whole picture is once round. The side the camera sees goes with the pointer.
+      const by = (press.x - reference.x) / this.options.size().width;
+      const rotation = mul(axisTurns(v(0, 1, 0), by), reference.start.rotation);
+      return this.insideRoom(object, from, { ...from, rotation });
+    }
+    if (reference.way === 'lift') {
+      const { camera, anchor, start } = reference;
+      const depth = dot(sub(anchor, camera.position), rotate(camera.rotation, v(0, 0, 1)));
+      const metres = (2 * Math.abs(depth) * Math.tan(reference.lens * Math.PI)) / this.tall();
+      const y = start.position.y - (press.y - reference.y) * metres;
+      return this.asFar(object, from, { ...from.position, y }).pose ?? from;
+    }
+    const now = this.steady(press, reference);
+    const { width, height } = this.options.size();
+    // Its middle stays in the picture, sliding along the edge, but isn't pulled in from outside.
+    const keep = (n: number, began: number, most: number) =>
+      Math.min(Math.max(n, Math.min(0, began)), Math.max(most, began));
+    const ray = this.ray(
+      keep(press.x + now.offset.x, now.x + now.offset.x, width),
+      keep(press.y + now.offset.y, now.y + now.offset.y, height),
+    );
+    const by = sub(slideTo(now.slide, ray, now.anchor.y), now.anchor);
+    const to = add(now.start.position, by);
+    const { pose, whole } = this.asFar(object, from, to);
+    if (whole) return pose!;
+    // Stopped, perhaps by a wall: along it, one way and then the other.
+    const near = pose ?? from;
+    const across = this.asFar(object, near, { ...near.position, x: to.x }).pose ?? near;
+    return this.asFar(object, across, { ...across.position, z: to.z }).pose ?? across;
+  }
+
+  private tall(): number {
+    return this.options.size().height;
+  }
+
+  /**
+   * The reference to go by once the camera has moved: a block can move it during a drag. Seen from
+   * well above, the object stays under the pointer. Along the level that could send it far away,
+   * and a camera riding on it would chase it, so there it stays where it is until the pointer moves.
+   */
+  private steady(press: Press, reference: Reference): Reference {
+    const camera = this.camera();
+    const lens = this.timeline.lens();
+    if (same(camera, reference.camera) && lens === reference.lens) return reference;
+    const at = { x: press.x + reference.offset.x, y: press.y + reference.offset.y };
+    const { origin, direction } = this.ray(at.x, at.y);
+    const height = origin.y - reference.anchor.y;
+    const point = add(origin, scale(direction, -height / direction.y));
+    const slide = slideFrom({ origin, direction }, point);
+    const { above, exact } = reference.slide;
+    if (exact && slide.exact && height >= 0 === above && !this.aboard(CAMERA, press.object))
+      press.from = { ...reference, slide, camera, lens };
+    else {
+      const last = press.last ?? reference.start;
+      press.from = {
+        ...this.reference(press.object, reference.way, press.x, press.y),
+        start: last,
+      };
+    }
+    return press.from;
   }
 
   private hidden(object: ObjectId): boolean {
@@ -300,7 +643,10 @@ export class ViewerMover implements ViewerMoves {
   /** Where a point is in the picture, as fractions from its left and its top; null outside it. */
   private inPicture(point: Vec3): { readonly x: number; readonly y: number } | null {
     const at = this.seen(point);
-    return at && at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1 ? at : null;
+    if (!at) return null;
+    // Something stopped by the edge is in it, though rounding may put it a hair past.
+    const inside = { x: Math.min(Math.max(at.x, 0), 1), y: Math.min(Math.max(at.y, 0), 1) };
+    return Math.max(Math.abs(at.x - inside.x), Math.abs(at.y - inside.y)) <= EDGE ? inside : null;
   }
 
   /**
@@ -317,7 +663,8 @@ export class ViewerMover implements ViewerMoves {
   }
 
   private seen(point: Vec3) {
-    const across = this.options.aspect();
+    const { width, height } = this.options.size();
+    const across = width / height;
     const at = toView(this.camera(), this.timeline.lens(), across, 1, point);
     return at && { x: at.x / across, y: at.y };
   }
@@ -356,7 +703,8 @@ export class ViewerMover implements ViewerMoves {
     const fits = (pose: Pose) => {
       const now = this.beyond(object, pose);
       return (['ground', 'room', 'picture', 'far'] as const).every(
-        (limit) => now[limit] <= before[limit] + 1e-6,
+        // Not `before` and a little more: every frame of a long drag would add it again.
+        (limit) => now[limit] <= Math.max(before[limit] * (1 + 1e-9), EDGE),
       );
     };
     if (fits(at(1))) return { pose: at(1), whole: true };
@@ -428,7 +776,7 @@ export class ViewerMover implements ViewerMoves {
    * the camera sees it, nearest first. That's in front of it as well as behind, as something small
    * slid along the ground onto something bigger goes behind it.
    */
-  private under(object: ObjectId): ObjectId[] {
+  private landedOn(object: ObjectId): ObjectId[] {
     const own = this.hull(object);
     const middle = this.points(object)[8]!;
     const { position } = this.camera();
@@ -462,14 +810,14 @@ export class ViewerMover implements ViewerMoves {
   }
 
   /** Moves what's held, and says so the first time. */
-  private put(object: ObjectId, pose: Pose): void {
+  private put(object: ObjectId, pose: Pose, show = true): void {
     const { timeline } = this;
     const at = timeline.time();
     const home = this.home(object);
     if (home) home.last = at;
     else this.homes.set(object, { pose: timeline.ownPose(object), last: at });
     timeline.place(object, pose);
-    this.options.moved?.();
+    if (show) this.options.moved?.();
     const { hold } = this;
     if (!hold) return;
     hold.moved = true;

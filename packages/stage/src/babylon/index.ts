@@ -38,9 +38,17 @@ export interface BabylonStageOptions {
 const SCROLLING_KEYS: readonly string[] = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '];
 
 /** Clicks and keys on the picture. Tab still moves on, so the keyboard can leave the canvas. */
-function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage) {
+function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine: AbstractEngine) {
   if (canvas.tabIndex < 0) canvas.tabIndex = 0;
+  // Letting go of something dragged isn't a click, though the browser says it is.
+  let dragged = false;
+  // A press on something the viewer can move (spec 23).
+  let pressed = false;
   canvas.addEventListener('click', (e) => {
+    if (dragged) {
+      dragged = false;
+      return;
+    }
     const across = canvas.width / (canvas.clientWidth || canvas.width);
     const down = canvas.height / (canvas.clientHeight || canvas.height);
     stage.click(e.offsetX * across, e.offsetY * down);
@@ -59,27 +67,55 @@ function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage) {
   // A right-drag pans Look around, so its menu doesn't open when the stage took the press.
   let rightTaken = false;
   canvas.addEventListener('pointerdown', (e) => {
+    dragged = false;
     const taken = stage.pointerDown(e.offsetX, e.offsetY, {
       id: e.pointerId,
       shift: e.shiftKey,
+      ctrl: e.ctrlKey,
+      finger: e.pointerType === 'touch',
       button: e.button,
     });
-    rightTaken = taken && e.button === 2;
+    pressed = taken && stage.viewer.hand() === 'closed';
+    if (pressed) canvas.focus({ preventScroll: true });
+    // Nor does the menu that Ctrl and a press open on a Mac, or a long press with a finger.
+    rightTaken = taken && (e.button === 2 || pressed);
     if (!taken) return;
     canvas.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
   canvas.addEventListener('contextmenu', (e) => {
     if (rightTaken) e.preventDefault();
-    rightTaken = false;
+    rightTaken = pressed;
   });
   canvas.addEventListener('pointermove', (e) =>
-    stage.pointerMove(e.offsetX, e.offsetY, { id: e.pointerId, shift: e.shiftKey }),
+    stage.pointerMove(e.offsetX, e.offsetY, {
+      id: e.pointerId,
+      shift: e.shiftKey,
+      ctrl: e.ctrlKey,
+      finger: e.pointerType === 'touch',
+    }),
   );
-  canvas.addEventListener('pointerup', (e) =>
-    stage.pointerUp(e.offsetX, e.offsetY, { id: e.pointerId }),
+  canvas.addEventListener('pointerup', (e) => {
+    dragged = stage.pointerUp(e.offsetX, e.offsetY, { id: e.pointerId });
+    pressed = stage.viewer.hand() === 'closed';
+  });
+  canvas.addEventListener('pointercancel', (e) => {
+    stage.pointerCancel(e.pointerId);
+    pressed = stage.viewer.hand() === 'closed';
+  });
+  canvas.addEventListener('pointerleave', () => stage.viewer.pointerLeave());
+  // A finger on something that can be moved doesn't scroll the page; anywhere else it still does.
+  canvas.addEventListener(
+    'touchmove',
+    (e) => {
+      if (pressed && e.cancelable) e.preventDefault();
+    },
+    { passive: false },
   );
-  canvas.addEventListener('pointercancel', (e) => stage.pointerCancel(e.pointerId));
+  // Leaving the window lets go.
+  const letGo = () => stage.viewer.windowLeft();
+  window.addEventListener('blur', letGo);
+  engine.onDisposeObservable.addOnce(() => window.removeEventListener('blur', letGo));
   canvas.addEventListener(
     'wheel',
     (e) => {
@@ -142,6 +178,6 @@ export async function createBabylonStage(options: BabylonStageOptions): Promise<
   engine.setHardwareScalingLevel(offscreen ? 1 / SUPERSAMPLE : settings.scale);
   const stage = new BabylonStage(engine, { models, renderer: used, quality, offscreen, roofs });
   if (!offscreen && 'addEventListener' in canvas && 'clientWidth' in canvas)
-    listenTo(canvas, stage);
+    listenTo(canvas, stage, engine);
   return stage;
 }

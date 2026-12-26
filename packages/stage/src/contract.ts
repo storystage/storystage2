@@ -139,6 +139,13 @@ export interface ViewerMoves {
    */
   neighbours(object: ObjectId): readonly ObjectId[];
 
+  /**
+   * Listens to what the mouse is over that can be moved, or null: only when that changes, by the
+   * rule a drag uses, and never for a finger. What's being dragged counts as under the mouse.
+   * Returns a function that stops listening.
+   */
+  onHover(listener: (object: ObjectId | null) => void): () => void;
+
   /** What's held, if anything. */
   held(): ObjectId | null;
 
