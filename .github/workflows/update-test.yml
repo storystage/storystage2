@@ -97,12 +97,10 @@ jobs:
           sign ours 0.0.2 "$old"
           mv "$old.sig" msi-as-0.0.2.sig
           mv right.sig "$old.sig"
-          # A list names every kind of installer. Nothing here reads these.
+          # A list names both kinds of installer, and nothing here reads this one.
           echo 'Not an installer' > releases/v0.0.2/StoryStage-2_0.0.2_x64_en-US.msi
           sign ours 0.0.2 releases/v0.0.2/StoryStage-2_0.0.2_x64_en-US.msi
           for version in 0.0.1 0.0.2; do
-            echo 'Not an app' > "releases/v$version/StoryStage-2.app.tar.gz"
-            sign ours "$version" "releases/v$version/StoryStage-2.app.tar.gz"
             node "$GITHUB_WORKSPACE/apps/desktop/scripts/update-manifest.mjs" build "$version" \
               "releases/v$version" "$version.json"
             mv "$version.json" "releases/v$version/latest.json"
