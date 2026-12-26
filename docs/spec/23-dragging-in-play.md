@@ -123,7 +123,7 @@ Alice has nothing like it, and the owner hasn't asked for it. It would run block
 - **Without it,** a maker can use "when {this} touches {that}", which works today. But that fires as soon as they touch, while the viewer is still holding the object, even if it's only passing by.
 - **With it,** sorting, matching and "put the key in the lock" work as people expect.
 - **Only the viewer letting go counts,** or Done, and only if the object has moved. Being let go by a pause, a change of scene, leaving the window, being hidden or **Put it back** isn't a drop.
-- **Dropped on two things at once,** it runs only for the one it overlaps most, of those that such a block names. Otherwise a sorting game could say "right" and "wrong" together, or a table under the chest could win. The stage works out what's touching as it's let go, and sends one event with those objects, most overlapped first. The runtime picks the first that a block names.
+- **Dropped on two things at once,** it runs only for the one it overlaps most, of those that such a block names. Otherwise a sorting game could say "right" and "wrong" together, or a table under the chest could win. The stage works out what's touching as it's let go, and sends one event, `{ kind: 'dropped', object, onto, at }`, with `onto` most overlapped first and ties settled by id, so the order is always the same. It sends nothing if nothing is touching. The runtime takes the first in `onto` that any such block names with that object, and every block naming that pair runs (S2).
 - **S1, S3, S5, S7 and D recommend it,** in the same update, so the format and the Prompter's catalogue change once, not twice.
 
 ## 10. Estimate
