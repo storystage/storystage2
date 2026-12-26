@@ -118,7 +118,7 @@ Code (finished): Pip and Pod turn to face Peg and speak their lines; all three t
 
 ## Use case 2: The Fox and the Rabbit
 
-**Title:** The Fox and the Rabbit. **Ages:** 7–9. **Template:** 3-part. **Logline:** A hungry fox wants the rabbit's carrot, but the rabbit is too quick for him. **Synopsis:** A fox finds a rabbit with a fine carrot. The rabbit hops away, and they both run to the bridge, but the rabbit gets there first. The fox admits the rabbit is too quick, and they share the carrot.
+**Title:** The Fox and the Rabbit. **Ages:** 7–9. **Template:** 3-part. **Logline:** A hungry fox wants the rabbit's carrot, but the rabbit is too quick for him. **Synopsis:** A fox finds a rabbit with a fine carrot. The rabbit hops away. They both run to the bridge, but the rabbit gets there first. The fox admits the rabbit is too quick, and they share the carrot.
 
 **Cast:** the fox (`vuena/Quadruped/fox`), the rabbit (`sketchfab/Quadruped/rabbit`). **Props and set:** the carrot (`poly-google/Prop/carrot`), a bush (`poly-google/Prop/bush`), trees (`polypizza/Prop/tree`), the bridge (`polypizza/Prop/footbridge`). **Ground:** grass. **Sound:** the rabbit landing (`kenney/Effect/a-soft-thump-a-fall-a-landing-1`).
 
@@ -129,23 +129,23 @@ Two characters in every scene, and each frame's facing is plain from its sketch:
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
 | 1.1 | A rabbit has found a fine carrot. | wide | 3 | The rabbit on the right beside the carrot, facing the camera; the fox at the left edge, facing right |
-| 1.2 | The fox comes to the bush and sees it. | medium | 8 | The fox beside the bush, which is between them, facing right, towards the rabbit |
+| 1.2 | The fox comes to the bush and sees it. | medium | 9 | The fox behind a low bush, facing right, towards the rabbit |
 | 1.3 | The rabbit turns round. | medium | 3 | The rabbit facing left, towards the fox |
 
 Script: Fox: "What a fine carrot, Rabbit." Rabbit: "It's mine, Fox!"
 
-Code (finished): the fox **walks to** the bush (1.2), from a tree at the left edge, and stops beside it, facing it; turns to face the rabbit; speaks his line; the rabbit turns to face the fox (1.3); speaks her line.
+Code (finished): the fox **walks to** the bush (1.2), towards the camera, and stops behind it, facing us; turns to face the rabbit; speaks his line; the rabbit turns to face the fox (1.3); speaks her line.
 
 ### Scene 2: The meadow, midday (middle)
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
 | 2.1 | The rabbit hops away, three hops. | wide | 6 | The rabbit facing right, towards the bridge; the fox behind her, facing right |
-| 2.2 | The fox and the rabbit both run to the bridge. | wide | 8 | The fox and the rabbit at the bridge, facing right |
+| 2.2 | They both run to the bridge. The rabbit gets there first. | wide | 8 | The fox and the rabbit at the bridge, facing right |
 
 Script: Rabbit: "Catch me if you can!" Fox: "Wait for me!"
 
-Code (finished): the rabbit speaks her line; turns to face the bridge; **count up to 3**: `hop`, then **play** the landing thump, **after** the hop. `hop` is the rabbit's own procedure (a learner's block, in the `-to-code` film too, so learners can use it): up and forward, then down, with move blocks; then **do together**: the fox **runs to** the bridge, and the rabbit **runs to** the bridge, (2.2). They start together, but the rabbit is quicker and gets there first; the fox comes up behind and speaks his line. The rabbit is nearer the camera, so neither goes through the other.
+Code (finished): the rabbit speaks her line; turns to face the bridge; **count up to 3**: `hop`, then **play** the landing thump, **after** the hop. `hop` is the rabbit's own procedure (a learner's block, in the `-to-code` film too, so learners can use it): up and forward, then down, with move blocks; then the fox speaks his line (2.2), and **do together**: the fox **runs to** the bridge, and the rabbit **runs to** the bridge, so they start at the same time; the rabbit is quicker and gets there first, and the fox comes up behind. The rabbit is nearer the camera, so neither goes through the other.
 
 ### Scene 3: The bridge, afternoon (end)
 
@@ -162,10 +162,10 @@ Code (finished): the two turn to face each other (do together); each speaks a li
 
 Each is the finished film with **one** change. Nothing in the film says where the bug is.
 
-- **`-bug-turn`:** in scene 1, the fox turns to face the **tree** behind him instead of the rabbit. He speaks his line facing away from her. The check finds it, and nothing else: "Frame 1.2: Fox faces left; your sketch has it facing right."
+- **`-bug-turn`:** in scene 1, the fox turns to face the **tree** beside him instead of the rabbit. He speaks his line facing away from her. The check finds it, and nothing else: "Frame 1.2: Fox faces left; your sketch has it facing right."
 - **`-bug-sound`:** in scene 2, the landing thump plays **before** the hop, inside the loop, so the rabbit thumps as she takes off. The check doesn't find it: learners must listen (use case 2, Lesson 3).
 
-Spare bug ideas, for the teacher's own versions (in the use case): the rabbit speaks "It's mine, Fox!" **before** she turns round; the rabbit hops four times, not three.
+Spare bug ideas, for the teacher's own versions (in the use case): the fox's **turn to face** is missing, and the check says "Frame 1.2: Fox faces the camera; your sketch has it facing right."; the rabbit speaks "It's mine, Fox!" **before** she turns round; the rabbit hops four times, not three.
 
 ## Use case 9: The Gate
 
