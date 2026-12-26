@@ -316,6 +316,55 @@ describe('the automatic check (WP11 done-when)', () => {
       { kind: 'offCamera', words: 'Fox walks off camera during this frame' },
     ]);
   });
+
+  it("doesn't say one walks off that faded out where it was (S3, 26 Dec)", async () => {
+    const fades: Statement = {
+      ...foxLeaves,
+      callee: { kind: 'story', name: 'setOpacity' },
+      args: { opacity: { id: nodeId('scene1k'), kind: 'number', value: 0 } },
+    } as Statement;
+    expect(
+      await flagsFor(film({ body: [fades, say('Here is the key.', 6)], planned: 7 })),
+    ).toMatchObject([{ kind: 'onScreen', words: "Fox isn't on screen at the end of this frame" }]);
+  });
+
+  it('judges a wide shot by people and animals, not things (S3, 26 Dec)', async () => {
+    const close = (foxClass: 'Quadruped' | 'Prop') => {
+      const p = film();
+      const [scene, ...scenes] = p.scenes;
+      const { camera, objects } = scene!.setup;
+      // The fox right in front of the camera; the penguin where it was.
+      const near = {
+        ...camera.transform.position,
+        x: -0.2,
+        y: 1.1,
+        z: camera.transform.position.z + 1.2,
+      };
+      return {
+        ...p,
+        scenes: [
+          {
+            ...scene!,
+            setup: {
+              ...scene!.setup,
+              objects: objects.map((o) =>
+                o.id === 'fox'
+                  ? { ...o, class: foxClass, transform: { ...o.transform, position: near } }
+                  : o,
+              ),
+            },
+          },
+          ...scenes,
+        ],
+        frames: p.frames.map((f) => (f.id === F1 ? { ...f, shot: 'wide' as const } : f)),
+      };
+    };
+    const shots = async (p: Production) => (await flagsFor(p)).filter((i) => i.kind === 'shot');
+    expect(await shots(close('Quadruped'))).toMatchObject([
+      { words: 'The wide shot is too close to Fox' },
+    ]);
+    expect(await shots(close('Prop'))).toEqual([]);
+  });
 });
 
 describe('running the check', () => {

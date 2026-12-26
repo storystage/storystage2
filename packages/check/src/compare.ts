@@ -37,6 +37,10 @@ export interface Seen {
   readonly showing: boolean;
   /** On screen at some moment during the frame. */
   readonly seenDuring: boolean;
+  /** It stayed where it was all through the frame, so it can't have walked off camera. */
+  readonly still?: boolean;
+  /** Not a person or an animal: a prop, a building, a boat, words or a light. */
+  readonly thing?: boolean;
 }
 
 /** A speak line spoken in the scene's run: a `say` whose bubble is `caption` (spec 06 section 4.7). */
@@ -150,14 +154,61 @@ function nameOf(item: BackstageId | StandIn): string {
 
 const side = (x: number) => (x < 0.5 - SIDE ? 'left' : x > 0.5 + SIDE ? 'right' : null);
 
-/** The sketches of characters, each with the set-up object it stands for. */
+/** A sketch of a character, the object it stands for, and what to call it. */
+interface Pair {
+  readonly sketch: PlacedSketch;
+  readonly seen: Seen | null;
+  readonly name: string;
+}
+
+/**
+ * One model's sketches and its objects on screen, both from left to right: as many pairs as there
+ * can be, the nearest across the picture in all. Pairs never cross, as crossing two never brings
+ * them nearer.
+ */
+function nearest(
+  sketches: readonly PlacedSketch[],
+  objects: readonly Seen[],
+  x: (seen: Seen) => number,
+): Map<PlacedSketch, Seen> {
+  const fewer = Math.min(sketches.length, objects.length);
+  // best[i][j]: the least distance pairing all of the first i of the shorter list within the
+  // first j of the longer one.
+  const swap = sketches.length > objects.length;
+  const apart = (i: number, j: number) => {
+    const [s, o] = swap ? [j, i] : [i, j];
+    return Math.abs(sketches[s]!.x - x(objects[o]!));
+  };
+  const more = Math.max(sketches.length, objects.length);
+  const best = Array.from({ length: fewer + 1 }, (_, i) =>
+    new Array<number>(more + 1).fill(i === 0 ? 0 : Infinity),
+  );
+  for (let i = 1; i <= fewer; i++)
+    for (let j = i; j <= more; j++)
+      best[i]![j] = Math.min(best[i]![j - 1]!, best[i - 1]![j - 1]! + apart(i - 1, j - 1));
+  const pairs = new Map<PlacedSketch, Seen>();
+  for (let i = fewer, j = more; i > 0; j--)
+    if (best[i]![j - 1]! > best[i]![j]!) {
+      i--;
+      const [s, o] = swap ? [j - 1, i] : [i, j - 1];
+      pairs.set(sketches[s]!, objects[o]!);
+    }
+  return pairs;
+}
+
+/**
+ * The sketches of characters, each with the set-up object it stands for. Where objects share a
+ * model, a sketch doesn't say which it is: those on screen are taken first, each with the nearest
+ * sketch (S3, 26 Dec: taken from left to right, off screen or not, most were paired wrongly).
+ */
 function match(
   frame: Frame,
   characters: readonly Seen[],
   cast: readonly (BackstageId | StandIn)[],
-  pictured: Map<Seen, OnPicture>,
+  pictured: ReadonlyMap<Seen, OnPicture>,
+  onScreen: (seen: Seen) => boolean,
 ) {
-  const pairs: { sketch: PlacedSketch; seen: Seen | null }[] = [];
+  const pairs: Pair[] = [];
   const used = new Set<Seen>();
   const models = new Map<string, PlacedSketch[]>();
   for (const s of frame.sketches) {
@@ -171,17 +222,27 @@ function match(
     const key = typeof s.item === 'string' ? s.item : `standIn:${s.item.standIn}`;
     models.set(key, [...(models.get(key) ?? []), s]);
   }
-  // Where two objects share a model, they're matched to its sketches in left-to-right order.
+  const x = (c: Seen) => pictured.get(c)!.x;
   for (const sketches of models.values()) {
     const ordered = [...sketches].sort((a, b) => a.x - b.x);
     const objects = characters
       .filter((c) => sameModel(c.model, ordered[0]!.item))
-      .sort((a, b) => pictured.get(a)!.x - pictured.get(b)!.x);
-    ordered.forEach((s, i) => {
-      const seen = objects[i] ?? null;
+      .sort((a, b) => x(a) - x(b));
+    const on = nearest(ordered, objects.filter(onScreen), x);
+    // Then the others, those seen during the frame first. With more of them than sketches left,
+    // which is missing can't be told, so it goes by its model's name.
+    const off = objects
+      .filter((c) => !onScreen(c))
+      .sort((a, b) => Number(b.seenDuring) - Number(a.seenDuring));
+    const left = ordered.filter((s) => !on.has(s)).length;
+    const during = off.filter((c) => c.seenDuring).length;
+    const known = off.length <= left || during === left;
+    for (const sketch of ordered) {
+      const seen = on.get(sketch) ?? off.shift() ?? null;
       if (seen) used.add(seen);
-      pairs.push({ sketch: s, seen });
-    });
+      const named = seen && (known || on.has(sketch));
+      pairs.push({ sketch, seen, name: named ? seen.name : nameOf(sketch.item) });
+    }
   }
   return { pairs, unsketched: characters.filter((c) => !used.has(c)) };
 }
@@ -197,15 +258,14 @@ export function compareFrame(run: FrameRun): CheckItem[] {
     run.characters.map((c) => [c, figureOnPicture(camera, lens, c.transform.position, c.height)]),
   );
   const onScreen = (c: Seen) => c.showing && pictured.get(c)!.onScreen;
-  const { pairs, unsketched } = match(frame, run.characters, run.cast, pictured);
+  const { pairs, unsketched } = match(frame, run.characters, run.cast, pictured, onScreen);
 
   // Who's on screen, where, and which way they face.
-  for (const { sketch, seen } of pairs) {
-    const name = seen?.name ?? nameOf(sketch.item);
+  for (const { sketch, seen, name } of pairs) {
     const base = { sketch: sketch.id };
     if (!seen || !onScreen(seen)) {
       add(
-        seen?.seenDuring
+        seen?.seenDuring && seen.showing && !seen.still
           ? {
               id: `onScreen:${sketch.id}`,
               kind: 'offCamera',
@@ -293,7 +353,7 @@ export function compareFrame(run: FrameRun): CheckItem[] {
 
   // The order across the picture, for each pair both on screen.
   const shown = pairs.filter(
-    (p): p is { sketch: PlacedSketch; seen: Seen } => !!p.seen && onScreen(p.seen),
+    (p): p is Pair & { readonly seen: Seen } => !!p.seen && onScreen(p.seen),
   );
   for (let i = 0; i < shown.length; i++)
     for (let j = i + 1; j < shown.length; j++) {
@@ -347,9 +407,11 @@ export function compareFrame(run: FrameRun): CheckItem[] {
             sketch: first.sketch.id,
           },
     );
-  } else if (frame.shot === 'wide' && shown.length > 0) {
+  } else if (frame.shot === 'wide' && shown.some((p) => !p.seen.thing)) {
+    // By people and animals: a house or a cave's mouth can fill a wide shot (S3, 26 Dec).
     const tooClose = shown.find(
-      (p) => heightOnPicture(p.seen.height, pictured.get(p.seen)!.depth, lens) > WIDE,
+      (p) =>
+        !p.seen.thing && heightOnPicture(p.seen.height, pictured.get(p.seen)!.depth, lens) > WIDE,
     );
     add(
       tooClose
