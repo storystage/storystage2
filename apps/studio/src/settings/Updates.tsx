@@ -284,11 +284,12 @@ export function UpdateNotice({
   waits: boolean;
 }) {
   const state = useUpdateState(updates);
+  if (!updates) return null;
   const due = state?.notice && !state.managedBy && !waits ? state : null;
   return (
     <>
       <Said state={due} />
-      {updates && due && (
+      {due && (
         <section className="ls-update" aria-label={words.t('update.title')}>
           <Choice
             updates={updates}

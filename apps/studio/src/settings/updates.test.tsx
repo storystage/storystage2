@@ -66,7 +66,7 @@ describe('an update on My films', () => {
     const { press } = await start(updates);
     expect(row()).toBeNull();
     act(() => updates.set(HERE));
-    expect(inRow().getByText('StoryStage 1.1.0 is here.')).toBeTruthy();
+    expect(inRow().getByText('There’s a new version: StoryStage 1.1.0.')).toBeTruthy();
     expect(row()!.textContent).toContain('615 MB');
     expect(row()!.textContent).not.toContain('More animals');
     await press('What’s new');
@@ -135,8 +135,10 @@ describe('an update on My films', () => {
       offer: { ...OFFER, kind: 'replacement', notes: '', reason: 'Sounds <b>are</b> lost.' },
     });
     await start(updates);
-    expect(row()!.textContent).toContain('There’s a problem with this version of StoryStage.');
-    expect(row()!.textContent).toContain('Sounds <b>are</b> lost. Version 1.1.0 replaces it.');
+    expect(row()!.textContent).toContain(
+      'There’s a problem with the version of StoryStage on this device.',
+    );
+    expect(row()!.textContent).toContain('Sounds <b>are</b> lost. Use version 1.1.0 instead.');
     expect(screen.queryByRole('button', { name: 'What’s new' })).toBeNull();
   });
 
@@ -145,10 +147,12 @@ describe('an update on My films', () => {
     const { press } = await start(updates);
     updates.refuseNext('other_copy');
     await press('Close and update now');
-    expect((await screen.findByRole('alert')).textContent).toContain('StoryStage is open twice.');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Another copy of StoryStage is open',
+    );
     expect(screen.getByRole('button', { name: 'Close and update now' })).toBeTruthy();
     act(() => updates.set({ phase: 'failed', error: 'no_space', needed: 1_310_000_000 }));
-    expect(inRow().getByText(/It needs 1\.3 GB free\./)).toBeTruthy();
+    expect(inRow().getByText(/It needs 1\.3 GB\./)).toBeTruthy();
     await press('Try again');
     expect(updates.asked.at(-1)).toBe('download');
   });

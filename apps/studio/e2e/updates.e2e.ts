@@ -33,7 +33,7 @@ test('an update is chosen on My films, and waits in Settings during a film', asy
   const before = await film.boundingBox();
   await set(page, { phase: 'available', offer: OFFER, notice: true });
   const updates = page.getByRole('region', { name: 'Updates' });
-  await expect(updates.getByText('StoryStage 1.1.0 is here.')).toBeInViewport();
+  await expect(updates.getByText('There’s a new version: StoryStage 1.1.0.')).toBeInViewport();
   // It moves no film from under a finger.
   expect(await film.boundingBox()).toEqual(before);
   expect(await issues(page)).toEqual([]);
