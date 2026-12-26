@@ -3,6 +3,7 @@
  * film has a speak line, told each change to the film, and asleep (its engine let go) while the
  * learner is in neither the Production stage nor the Screening room.
  */
+import { logProblem } from '@storystage/diagnostics';
 import type { Production } from '@storystage/production';
 import { useEffect, useState } from 'react';
 import { hasSpeakLines } from './speakLines.ts';
@@ -24,7 +25,7 @@ export function useVoices(
       ({ Voices: Made }) => {
         if (live) setVoices(new Made(options));
       },
-      (e: unknown) => console.error('Speak lines could not load.', e),
+      (e: unknown) => logProblem('Speak lines could not load.', e),
     );
     return () => {
       live = false;

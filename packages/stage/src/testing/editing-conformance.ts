@@ -69,6 +69,17 @@ export function describeEditableStageContract(
       expect(stage.pick(320, y).target).toEqual({ marker: 'door' });
     });
 
+    it('picks what is behind a marker the view is inside, until the view moves off', async () => {
+      const stage = await loaded();
+      // As Add a marker makes it: exactly where the view is, turned the same way.
+      await stage.load({ ...SETUP, markers: [{ id: 'here', transform: SETUP.camera.transform }] });
+      stage.editing(true);
+      expect(stage.pick(CAT.x, CAT.y).target).toEqual({ object: cat });
+      expect(stage.pick(320, 5).target).toBeNull();
+      stage.setMarker('here', at(0, 2, -4));
+      expect(stage.pick(320, 180).target).toEqual({ marker: 'here' });
+    });
+
     it("changes an object's set-up without reloading, and keeps its commands", async () => {
       const stage = await loaded();
       stage.schedule([cmd(0, 1, { object: cat, kind: 'moveTo', target: dog })]);
