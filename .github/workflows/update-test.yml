@@ -27,7 +27,7 @@ jobs:
       fail-fast: false
       matrix:
         # The test files: <part>.update.ts.
-        part: [stays, now, closing]
+        part: [stays, now, closing, removed]
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:

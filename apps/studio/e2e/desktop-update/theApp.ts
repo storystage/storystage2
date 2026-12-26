@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
 import { openProduction } from '@storystage/production';
 import { release, type Version } from './pretendGitHub.ts';
@@ -10,7 +10,7 @@ import { release, type Version } from './pretendGitHub.ts';
 const PORT = 9223;
 const PROGRAM = 'storystage-desktop.exe';
 /** Where the app keeps its films and what it knows of updates (spec 05 sections 4.1 and 6.4). */
-const DATA = join(process.env.LOCALAPPDATA ?? '', 'org.storystage.storystage2');
+export const DATA = join(process.env.LOCALAPPDATA ?? '', 'org.storystage.storystage2');
 const FILMS = join(DATA, 'classes');
 const PACKAGE = join(DATA, 'update-download');
 
@@ -63,6 +63,67 @@ export async function begin(version: Version) {
     for (const name of readdirSync(DATA).filter((n) => n.startsWith('update')))
       rmSync(join(DATA, name), { recursive: true });
   for (const folder of installerCopies()) rmSync(folder, { recursive: true });
+}
+
+const remover = () => join(dirname(installed()!.program), 'uninstall.exe');
+
+/** The remover goes on in a copy of itself, called Un_A.exe or the like. */
+const removed = () =>
+  expect
+    .poll(() => run('tasklist', ['/FI', 'IMAGENAME eq Un_*', '/NH']), { timeout: 120_000 })
+    .not.toContain('Un_');
+
+/** Removes the app without windows, as Windows' own tools can. */
+export async function removeSilently() {
+  run(remover(), ['/S']);
+  await removed();
+}
+
+/** Removes the app as a person does, and says what the tick box was like before. */
+export async function removeByHand({ tick, picture }: { tick: boolean; picture: string }) {
+  const script = `
+    $ErrorActionPreference = 'Stop'
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+    $auto = [System.Windows.Automation.AutomationElement]
+    function Find($in, $scope, $property, $value) {
+      for ($i = 0; $i -lt 240; $i++) {
+        $found = $in.FindFirst($scope, [System.Windows.Automation.PropertyCondition]::new($property, $value))
+        if ($found) { return $found }
+        Start-Sleep -Milliseconds 500
+      }
+      throw "Never saw $value"
+    }
+    # The main button, which changes its name from page to page.
+    function Press($name) {
+      for ($i = 0; $i -lt 240; $i++) {
+        $button = Find $window 'Descendants' $auto::AutomationIdProperty '1'
+        if ($button.Current.Name -eq $name -and $button.Current.IsEnabled) {
+          $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+          return
+        }
+        Start-Sleep -Milliseconds 500
+      }
+      throw "Never saw the button $name"
+    }
+    Start-Process -FilePath '${remover()}'
+    $window = Find $auto::RootElement 'Children' $auto::NameProperty 'StoryStage 2 Uninstall'
+    $box = Find $window 'Descendants' $auto::ControlTypeProperty ([System.Windows.Automation.ControlType]::CheckBox)
+    $toggle = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    $words = $box.Current.Name
+    $before = $toggle.Current.ToggleState.ToString()
+    if ($${tick}) { $toggle.Toggle() }
+    Start-Sleep 1
+    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $image = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
+    [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+    $image.Save('${picture}')
+    Press 'Uninstall'
+    Press 'Close'
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    @{ words = $words; before = $before } | ConvertTo-Json -Compress`;
+  const said = run('powershell', ['-NoProfile', '-Command', script]);
+  await removed();
+  return JSON.parse(said) as { words: string; before: string };
 }
 
 /** Runs msiexec as the computer's own account, as a school's management tools do. */
