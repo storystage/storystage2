@@ -574,7 +574,7 @@ Desktop only. The studio saves a moment after each change, so someone can close 
 1. The window is asked to close: by its X, Alt+F4, the taskbar, or another program. The app holds it, and tells the studio (`close_watch`'s channel).
 2. The studio leaves the box being typed in, so that its words count, and saves.
 3. **Saved, or nothing to save:** it answers `close_answer` with `close`, and the window closes.
-4. **Not saved:** it answers `stay`, and asks the person, with the reason: try again, save a copy, or close without saving. Closing without saving is asking to close again, and answering `close`.
+4. **Not saved:** it answers `stay`, and asks the person, with the reason: try again, save a copy, or close without saving. Close without saving is `close_now`, which closes the window without asking the studio again.
 5. **No answer in 5 seconds:** the app asks in a dialog of its own, as the page may have stopped: Keep waiting, Close without saving, or Go back. So the window can always be closed.
 
 A studio that hasn't started listening has nothing to lose, and the window closes at once. Pressing close again while it waits does nothing more. An update that installs on closing (section 4) comes after all this.

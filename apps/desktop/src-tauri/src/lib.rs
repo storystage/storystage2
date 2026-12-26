@@ -143,6 +143,7 @@ pub fn run() {
             picker::picker_end,
             closing::close_watch,
             closing::close_answer,
+            closing::close_now,
         ])
         .build(context)
         .expect("error while running StoryStage 2")

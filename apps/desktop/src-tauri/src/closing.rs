@@ -59,8 +59,8 @@ mod desktop {
         Ok(())
     }
 
-    /// `destroy` doesn't ask again, as `close` would.
-    fn close_window(app: &AppHandle) {
+    /// The window, without asking the studio: `destroy` doesn't ask again, as `close` would.
+    pub fn close_window(app: &AppHandle) {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.destroy();
         }
@@ -155,6 +155,21 @@ pub fn close_watch(app: AppHandle, channel: Channel<&'static str>) -> Result<(),
     #[cfg(not(desktop))]
     {
         let _ = (app, channel);
+        Err("not_here")
+    }
+}
+
+/// Closes without saving, after the person chose that in the studio's own question.
+#[tauri::command]
+pub fn close_now(app: AppHandle) -> Result<(), &'static str> {
+    #[cfg(desktop)]
+    {
+        desktop::close_window(&app);
+        Ok(())
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
         Err("not_here")
     }
 }

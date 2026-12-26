@@ -67,6 +67,7 @@ fn main() {
         "picker_end",
         "close_watch",
         "close_answer",
+        "close_now",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("failed to prepare the StoryStage 2 build");

@@ -9,8 +9,7 @@
 import type { ChannelClass, Invoke } from './speech.ts';
 
 /**
- * - `close`: nothing is left to lose. The film is saved, or none needs it, or the person chose to
- *   close without saving.
+ * - `close`: nothing is left to lose. The film is saved, or none needs it.
  * - `stay`: it couldn't be saved. The studio then says why and asks the person.
  */
 export const CLOSE_ANSWERS = ['close', 'stay'] as const;
@@ -23,10 +22,16 @@ export interface AppClosing {
    * If it throws, the answer is `stay`. Returns how to stop: then a close is answered `close`.
    */
   onClose(handler: () => Promise<CloseAnswer>): () => void;
+  /** Close without saving, once the person has chosen that. The handler isn't asked again. */
+  closeNow(): Promise<void>;
 }
 
 /** The Tauri commands. `close_watch` takes a channel, and `close_answer` a `CloseAnswer`. */
-export const CLOSE_COMMANDS = { watch: 'close_watch', answer: 'close_answer' } as const;
+export const CLOSE_COMMANDS = {
+  watch: 'close_watch',
+  answer: 'close_answer',
+  now: 'close_now',
+} as const;
 
 /** What the channel carries. Anything else is ignored. */
 export const CLOSING_MESSAGE = 'closing';
@@ -62,6 +67,9 @@ export function tauriClosing(invoke: Invoke, Channel: ChannelClass): AppClosing 
       return () => {
         if (current === handler) current = null;
       };
+    },
+    async closeNow() {
+      await invoke(CLOSE_COMMANDS.now);
     },
   };
 }
