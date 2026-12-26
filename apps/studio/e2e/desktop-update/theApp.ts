@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
 import { openProduction } from '@storystage/production';
 import { release, type Version } from './pretendGitHub.ts';
@@ -10,7 +10,7 @@ import { release, type Version } from './pretendGitHub.ts';
 const PORT = 9223;
 const PROGRAM = 'storystage-desktop.exe';
 /** Where the app keeps its films and what it knows of updates (spec 05 sections 4.1 and 6.4). */
-const DATA = join(process.env.LOCALAPPDATA ?? '', 'org.storystage.storystage2');
+export const DATA = join(process.env.LOCALAPPDATA ?? '', 'org.storystage.storystage2');
 const FILMS = join(DATA, 'classes');
 const PACKAGE = join(DATA, 'update-download');
 
@@ -19,6 +19,25 @@ export function run(program: string, args: string[], fine = [0]): string {
   if (ran.error || !fine.includes(ran.status ?? -1))
     throw new Error(`${program} ${args.join(' ')}: ${ran.status} ${ran.error ?? ''}${ran.stderr}`);
   return ran.stdout;
+}
+
+/** A script that says how far it is, and waits for `go` where it reads a line. */
+function powershell(script: string) {
+  const shell = spawn('powershell', ['-NoProfile', '-Command', script]);
+  let said = '';
+  for (const from of [shell.stdout, shell.stderr]) {
+    from.setEncoding('utf8');
+    from.on('data', (text: string) => (said += text));
+  }
+  return {
+    said: () => said,
+    go: () => shell.stdin.write('\n'),
+    async hear(word: string) {
+      const heard = () => said.includes(word) || shell.exitCode !== null;
+      await expect.poll(heard, { timeout: 180_000 }).toBe(true);
+      if (!said.includes(word)) throw new Error(`PowerShell ended: ${said}`);
+    },
+  };
 }
 
 const UNINSTALL = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\StoryStage 2`;
@@ -63,6 +82,103 @@ export async function begin(version: Version) {
     for (const name of readdirSync(DATA).filter((n) => n.startsWith('update')))
       rmSync(join(DATA, name), { recursive: true });
   for (const folder of installerCopies()) rmSync(folder, { recursive: true });
+}
+
+const remover = () => join(dirname(installed()!.program), 'uninstall.exe');
+
+/** The remover goes on in a copy of itself, called Un.exe, or Au_.exe in older ones. */
+const removed = () =>
+  expect
+    .poll(
+      () => !installed() && !/^"(Un|Un_[A-Z]|Au_)\.exe"/m.test(run('tasklist', ['/FO', 'CSV'])),
+      {
+        timeout: 120_000,
+      },
+    )
+    .toBe(true);
+
+/** Removes the app without windows, as Windows' own tools can. */
+export async function removeSilently() {
+  run(remover(), ['/S']);
+  await removed();
+}
+
+/**
+ * Removes the app as a person does, and says what they saw. With a copy `open`, the remover says so,
+ * and they close it with its X before they press OK.
+ */
+export async function removeByHand(how: { tick: boolean; picture: string; open?: Copy }) {
+  const { tick, picture, open } = how;
+  const script = `
+    $ErrorActionPreference = 'Stop'
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+    $auto = [System.Windows.Automation.AutomationElement]
+    $title = 'StoryStage 2 Uninstall'
+    $every = [System.Windows.Automation.Condition]::TrueCondition
+    # NSIS ends its windows' titles with a space.
+    function Get-Ours {
+      $auto::RootElement.FindAll('Children', $every) | Where-Object { $_.Current.Name.Trim() -eq $title }
+    }
+    function Find($with) {
+      $all = @([System.Windows.Automation.PropertyCondition]::new($auto::IsEnabledProperty, $true))
+      foreach ($key in $with.Keys) {
+        $all += [System.Windows.Automation.PropertyCondition]::new($auto::"$($key)Property", $with[$key])
+      }
+      $all = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]$all)
+      for ($i = 0; $i -lt 180; $i++) {
+        foreach ($window in Get-Ours) {
+          $found = $window.FindFirst('Descendants', $all)
+          if ($found) { return $found }
+        }
+        Start-Sleep -Milliseconds 500
+      }
+      $open = $auto::RootElement.FindAll('Children', $every) | ForEach-Object { $_.Current.Name }
+      throw "Never saw $($with.Values). Open: $($open -join ' | ')"
+    }
+    function Press($button) {
+      $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    }
+    Start-Process -FilePath '${remover()}'
+    $box = Find @{ ControlType = [System.Windows.Automation.ControlType]::CheckBox }
+    $toggle = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    $words = $box.Current.Name
+    $before = $toggle.Current.ToggleState.ToString()
+    if ($${tick}) { $toggle.Toggle() }
+    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $image = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
+    $graphics = [System.Drawing.Graphics]::FromImage($image)
+    function Picture($path) {
+      Start-Sleep 1
+      $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+      $image.Save($path)
+    }
+    Picture '${picture}'
+    Press (Find @{ AutomationId = '1'; Name = 'Uninstall' })
+    if (${open ? '$true' : '$false'}) {
+      $ok = Find @{ Name = 'OK' }
+      $asked = (Find @{ AutomationId = '65535' }).Current.Name
+      Picture '${picture.replace('.png', '-open.png')}'
+      [Console]::Out.WriteLine('asked')
+      [Console]::In.ReadLine() | Out-Null
+      Press $ok
+    }
+    Press (Find @{ AutomationId = '1'; Name = 'Close' })
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    @{ words = $words; before = $before; asked = $asked } | ConvertTo-Json -Compress`;
+  const shell = powershell(script);
+  if (open) {
+    await shell.hear('asked');
+    await close(open);
+    shell.go();
+  }
+  await shell.hear('{"');
+  await removed();
+  const said = shell
+    .said()
+    .split('\n')
+    .find((line) => line.startsWith('{'));
+  if (!said) throw new Error(shell.said());
+  return JSON.parse(said) as { words: string; before: string; asked: string | null };
 }
 
 /** Runs msiexec as the computer's own account, as a school's management tools do. */
@@ -134,15 +250,11 @@ export async function theX(pid: number): Promise<() => Promise<void>> {
     [Console]::In.ReadLine() | Out-Null
     [W]::PostMessage($h, 0x0112, [IntPtr]0xF060, [IntPtr]0) | Out-Null
     [Console]::Out.WriteLine('pressed')`;
-  const shell = spawn('powershell', ['-NoProfile', '-Command', script]);
-  let said = '';
-  shell.stdout.on('data', (d) => (said += d));
-  shell.stderr.on('data', (d) => (said += d));
-  const hear = (word: string) => expect.poll(() => said, { timeout: 30_000 }).toContain(word);
-  await hear('ready');
+  const shell = powershell(script);
+  await shell.hear('ready');
   return async () => {
-    shell.stdin.write('\n');
-    await hear('pressed');
+    shell.go();
+    await shell.hear('pressed');
   };
 }
 
