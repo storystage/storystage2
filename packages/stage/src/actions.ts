@@ -12,6 +12,7 @@ import {
   type ObjectId,
   type Quat,
   type StageCommand,
+  type StoryClass,
   type Target,
   type Vec3,
 } from '@storystage/story-api';
@@ -41,7 +42,8 @@ import {
   sub,
   v,
 } from './math.ts';
-import type { Navigation } from './navigation.ts';
+import { WALKER, type Navigation } from './navigation.ts';
+import { GO_ROUND, animalWay, extraRoom, personWay, type Ground } from './walk-way.ts';
 
 const UP = v(0, 1, 0);
 const SECOND = 1_000_000;
@@ -175,7 +177,12 @@ export interface World {
   /** The object's box at scale 1, in its own axes. */
   ownBox(object: ObjectId): Box | null;
   lens(state: unknown): number;
-  navigation(state: unknown): Navigation | null;
+  /** Its class, or null for the camera. */
+  classOf(object: ObjectId): StoryClass | null;
+  /** The boxes of what stays put, which a walk goes round. */
+  obstacles(state: unknown): readonly Box[];
+  /** The walkable area, with `extra` metres more round everything than a person needs. */
+  navigation(state: unknown, extra: number): Navigation | null;
   ground(): number;
   isObject(target: Target): boolean;
 }
@@ -409,10 +416,27 @@ function edgePoint(world: World, state: unknown, object: ObjectId, edge: string,
   }
 }
 
-function walkWay(world: World, state: unknown, from: Vec3, to: Vec3): Vec3[] {
-  const nav = world.navigation(state);
-  const way = nav ? nav.toward(from, to) : [from, to];
-  return way.map((p) => flat(p, from.y));
+/** The way from `from` to `to`, on the level it starts on (`walk-way.ts`). */
+function walkWay(world: World, state: unknown, object: ObjectId, from: Vec3, to: Vec3): Vec3[] {
+  const ground: Ground = {
+    obstacles: () => world.obstacles(state),
+    navigation: (extra) => world.navigation(state, extra),
+  };
+  const cls = world.classOf(object);
+  if (cls === null || cls === 'Biped') return personWay(ground, from, to);
+  const size = world.scale(state as ReadonlyMap<ObjectId, { scale: Vec3 }>, object);
+  if (!GO_ROUND.includes(cls) || inTheAir(world, object, cls, from, size.y))
+    return [from, flat(to, from.y)];
+  return animalWay(ground, from, to, extraRoom(world.ownBox(object), size));
+}
+
+/** Whether a bird, or a dragon, at `at` is up in the air, so it goes over things. */
+function inTheAir(world: World, object: ObjectId, cls: StoryClass, at: Vec3, height: number) {
+  if (world.hops(object)) return false;
+  const up = at.y - world.ground();
+  const flight = world.flight(object);
+  // One whose wings beat wherever it goes has no flight of its own: off the ground, it's flying.
+  return flight ? up > flight.legLength * height : cls === 'Flyer' && up > WALKER.climb;
 }
 
 function speeds(
@@ -560,7 +584,7 @@ export function resolveAction(
         state,
         c.object,
         here,
-        walkWay(world, state, here.position, to),
+        walkWay(world, state, c.object, here.position, to),
         face,
         c.gait,
         false,
@@ -574,7 +598,7 @@ export function resolveAction(
         state,
         c.object,
         here,
-        walkWay(world, state, start, here.position),
+        walkWay(world, state, c.object, start, here.position),
         null,
         c.gait,
         true,
