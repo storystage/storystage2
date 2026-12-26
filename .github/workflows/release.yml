@@ -18,8 +18,15 @@ on:
         description: The percentage of pilot devices offered this build
         required: true
         default: '100'
+      notes:
+        description: What's new, in a few plain sentences people will read in the app
+        required: true
       unsigned:
         description: "Ship Windows unsigned (0085: only while Microsoft's check of Sensonido Limited isn't done)"
+        type: boolean
+        default: false
+      mac:
+        description: Build and publish the Mac app too (not before it's been tried, and Apple has checked it)
         type: boolean
         default: false
 
@@ -39,25 +46,19 @@ jobs:
       id-token: write
     strategy:
       matrix:
-        include:
-          - name: windows
-            os: windows-latest
-            args: ''
-            rust-targets: ''
-            bundles: apps/desktop/src-tauri/target/release/bundle
-          - name: macos
-            os: macos-latest
-            args: --target universal-apple-darwin
-            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-            bundles: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
-    runs-on: ${{ matrix.os }}
+        # Everything built here is public as soon as `publish` runs.
+        name: ${{ fromJSON(inputs.mac && '["windows", "macos"]' || '["windows"]') }}
+    runs-on: ${{ matrix.name }}-latest
     timeout-minutes: 60
+    env:
+      # Universal, because many schools' Macs are still Intel (15.1).
+      MAC_TARGET: ${{ matrix.name == 'macos' && 'universal-apple-darwin' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
-          targets: ${{ matrix.rust-targets }}
+          targets: ${{ matrix.name == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: ./.github/actions/setup
       - name: Fetch the bundled speech model and check its pin (spec 05, 5.2)
         run: node apps/desktop/scripts/fetch-models.mjs
@@ -101,8 +102,10 @@ jobs:
           test -n "$STORYSTAGE_UPDATER_PUBKEY"
           signing=()
           if [ -n "$SIGNING_CONFIG" ]; then signing=(--config "$SIGNING_CONFIG"); fi
-          pnpm --filter @storystage/desktop tauri build ${{ matrix.args }} \
-            --config '{"bundle":{"createUpdaterArtifacts":true}}' "${signing[@]}" -- --locked
+          # Tauri signs the update only if it has the public key too, and after building everything.
+          key='{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"'"$STORYSTAGE_UPDATER_PUBKEY"'"}}}'
+          pnpm --filter @storystage/desktop tauri build ${MAC_TARGET:+--target "$MAC_TARGET"} \
+            --config "$key" "${signing[@]}" -- --locked
       - name: Every file in the installers is signed by Sensonido Limited, with a timestamp (0085)
         if: matrix.name == 'windows' && !inputs.unsigned
         shell: pwsh
@@ -115,7 +118,7 @@ jobs:
         shell: bash
         run: |
           mkdir out
-          cd "${{ matrix.bundles }}"
+          cd "apps/desktop/src-tauri/target/${MAC_TARGET:+$MAC_TARGET/}release/bundle"
           for path in nsis/*-setup.exe nsis/*-setup.exe.sig msi/*.msi msi/*.msi.sig \
             macos/*.app.tar.gz macos/*.app.tar.gz.sig; do
             # GitHub changes spaces in the names of release files.
@@ -139,6 +142,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       ROLLOUT: ${{ inputs.rollout }}
+      MAC: ${{ inputs.mac }}
+      NOTES: ${{ inputs.notes }}
+      STORYSTAGE_UPDATER_PUBKEY: ${{ vars.STORYSTAGE_UPDATER_PUBKEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -154,6 +160,13 @@ jobs:
 
           mkdir channel
           cp dist/latest.json channel/latest.json
+          # What the channel has withdrawn stays withdrawn. If this can't be read, nothing moves.
+          tags=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -qx "channel-pilot" <<< "$tags"; then
+            mkdir now
+            gh release download "channel-pilot" --pattern latest.json --dir now
+            node apps/desktop/scripts/update-manifest.mjs carry channel/latest.json now/latest.json
+          fi
           node apps/desktop/scripts/update-manifest.mjs rollout channel/latest.json "$ROLLOUT"
           gh release view channel-pilot > /dev/null 2>&1 || gh release create channel-pilot \
             --prerelease --title "Pilot channel" --notes "Holds only the pilot channel's manifest."
