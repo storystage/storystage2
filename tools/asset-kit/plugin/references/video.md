@@ -1,20 +1,31 @@
-# Saving a video with its sound
+# Videos
 
-A StoryStage film is a `.storystage` file, which plays and can be changed in StoryStage. A video (MP4) is for sending, a website or a presentation. Make one only when the person asks.
+**The finished video is made in StoryStage, by the person.** Claude's own video is a copy to check the film by.
 
-## The right way
+## The finished film: in StoryStage
+
+Send them there, with the name of the file to open:
+
+1. Open [StoryStage](https://app.storystage.org). **Film** menu, **Open a copy…**, and choose the `.storystage` file.
+2. **Production stage**, then **Download the voices** if it's there. Without them, the film is saved with its spoken lines silent. That is the commonest fault.
+3. **Screening room**: press **Play** and watch it all. Change anything in the Production stage.
+4. **Export film**, in the Screening room. They choose 720p or 1080p, the title, what's under it, and whether the captions are on the picture. The caption files are saved beside the film (`.vtt` and `.srt`).
+
+StoryStage gives them the rest as well: **Print storyboard** and **Export the script** in the Storyboard, and **Save a copy…** in the Film menu.
+
+## A copy to check: Claude's
+
+Only for somebody who can't open StoryStage now, or to listen to the sound yourself:
 
 ```
 node "<the kit>/tools/storystage-film.mjs" video "<film>.storystage"
 ```
 
-`--size 1080p` for a big screen (720p without it), and `--out` for another folder. It opens StoryStage's own web app in Edge or Chrome with nothing on the screen, downloads the voices (about 120 MB each time), and uses **Export film**. The film isn't sent anywhere: the web app works on this computer. It takes from about one to three times the film's length.
+It's always **720p**, with **FOR INTERNAL REVIEW ONLY** in the top right of every picture, and "for internal review" in its name. Tell the person that when you give it to them. **Never crop, cover or edit the mark out,** and never give the copy as the finished film. If they want one without the mark, or bigger, they export it in StoryStage.
 
-StoryStage mixes the voices, music, sound effects and ambience into one track, adds the title, captions and credits, and saves the captions beside it (`.vtt` and `.srt`).
+`--out` puts it in another folder. The tool opens StoryStage's own web app in Edge or Chrome with nothing on the screen, downloads the voices (about 120 MB each time), and uses its **Export film**. The film isn't sent anywhere: the web app works on this computer. It takes from about one to three times the film's length.
 
-Then the tool looks inside the video and listens to it. Tell the person anything it lists. It says which spoken lines are hard to hear: lower the music in `mix`, or move an effect off the line, and make it again.
-
-**By hand, in StoryStage:** open the film, press **Download the voices** in the Production stage if it's there, then **Screening room › Export film**. Without the voices, the film is saved with its spoken lines silent. That is the commonest fault.
+StoryStage mixes the voices, music, sound effects and ambience into one track, and adds the title, captions and credits. Then the tool looks inside the video and listens to it. Tell the person anything it lists. It says which spoken lines are hard to hear: lower the music in `mix`, or move an effect off the line, and make the film again.
 
 ## What's inside, and why
 
@@ -26,9 +37,9 @@ Then the tool looks inside the video and listens to it. Tell the person anything
 
 Some browsers can't make AAC: Chrome on a Chromebook, for one. StoryStage's web app carries its own AAC encoder (FFmpeg's) for those, so it's right there too. **Don't record the screen, and don't build a video from pictures and sounds yourself:** browsers' own recorders put Opus sound in, which many players play silent.
 
-## If a video has to be changed
+## If a finished video has to be changed
 
-Use ffmpeg, and **copy the sound, don't make it again**:
+This is for a video the person exported from StoryStage. Use ffmpeg, and **copy the sound, don't make it again**:
 
 - Smaller: `ffmpeg -i film.mp4 -c:v libx264 -crf 24 -pix_fmt yuv420p -c:a copy -movflags +faststart smaller.mp4`
 - A part: `ffmpeg -ss 10 -i film.mp4 -t 20 -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac -b:a 160k -ar 48000 -movflags +faststart part.mp4`

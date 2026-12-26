@@ -25,8 +25,8 @@ Run `FILM approve film.json <review.txt>` on the review they paste back, saved w
 
 1. Write `film.mjs` a scene at a time, trying each with `--scene`. Extras (`"kind": "extra"`) have their code in the scene's `extras`.
 2. `FILM film film.json film.mjs` plays the story, then **tries every choice** and says what happened. Clear everything under "To fix".
-3. Give the person the review page and the StoryStage file. Ask them to play it in StoryStage: click everything, in every order, and twice quickly.
+3. Give the person the review page and the StoryStage file. **Send them to StoryStage to play it:** open [StoryStage](https://app.storystage.org), **Film** menu, **Open a copy…**, then the **Screening room**. Ask them to click everything, in every order, and twice quickly. They can change any block there.
 
 **Everything you write is marked as made with AI.** The tool puts the note at the top of every scene and of every click's code. Leave it there, and say so.
 
-A video of an interactive story can't be clicked, so give the StoryStage file. If they want a trailer or a video of one path as well, see `${CLAUDE_PLUGIN_ROOT}/references/video.md`.
+Nobody can click in a video, so what they share is the StoryStage file. If they want a video as well, they export it in StoryStage: **Screening room**, **Export film**. Yours is only a 720p copy to check, marked "FOR INTERNAL REVIEW ONLY": see `${CLAUDE_PLUGIN_ROOT}/references/video.md`.

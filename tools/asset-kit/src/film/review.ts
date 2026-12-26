@@ -4,6 +4,9 @@
  * internet, laid out like the kit's contact sheet.
  */
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+import { APP, APP_WORDS as W } from './app-words.ts';
+import { REVIEW_MARK } from './review-mark.ts';
+
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ESCAPES[c]!);
 
 export interface ReviewFrame {
@@ -213,6 +216,23 @@ button{font:inherit;font-weight:700;padding:.6rem 1.1rem;border-radius:8px;borde
 :focus-visible{outline:3px solid #0b5cad;outline-offset:2px}
 @media print{body{background:#fff;font-size:11px}section{border:0;padding:0}.frames{grid-template-columns:1fr 1fr 1fr}.frame,.card{break-inside:avoid}button,.send>p{display:none}}`;
 
+/** Where the person watches it, and where the finished film is made: in StoryStage, by them. */
+export function inStoryStage(p: Pick<ReviewPage, 'stage' | 'kind' | 'file'>): string {
+  const b = (words: string) => `<b>${esc(words)}</b>`;
+  const open = `<li>Open <a href="${APP}" target="_blank" rel="noopener">StoryStage</a>. Press the ${b(W.filmMenu.replace(/:\s*$/, ''))} menu at the top, then ${b(`${W.openCopy}…`)}, and choose “${esc(p.file)}”.</li>`;
+  if (p.stage === 'storyboard')
+    return `<section class="open" aria-labelledby="h-open"><h2 id="h-open">See the draft in StoryStage</h2><ol>${open}
+<li>The Storyboard has every drawing, caption and plan. Use ${b(W.print)} for a copy on paper, and ${b(W.exportScript)} for the script.</li></ol>
+<p>There’s nothing to play or export yet: the film is made after you approve this storyboard. <b>Write your changes on this page.</b> Claude works from here, and doesn’t see changes made in your StoryStage copy.</p></section>`;
+  return `<section class="open" aria-labelledby="h-open"><h2 id="h-open">Watch it in StoryStage, and export your finished film there</h2><ol>${open}
+<li>In the ${b(W.production)}, press ${b(W.voices)} if you see it. Your exported film needs them for its spoken lines.</li>
+<li>In the ${b(W.screening)}, press ${b(W.play)} and watch it all.${p.kind === 'interactive' ? ' Click everything, in every order.' : ''}</li>
+<li>Want something different? Write it under the frames below, and Claude makes a new version. Or change it yourself in the ${b(W.production)}, and carry on with that copy: Claude doesn’t see changes made there, so a new version from Claude won’t have them.</li>
+<li>When you’re happy, press ${b(W.exportFilm)} in the ${b(W.screening)}. You choose the size, the title and the captions, and get the video with its caption files.${p.kind === 'interactive' ? ' Nobody can click in a video, so to share the story to play, share the StoryStage file.' : ''}</li>
+<li>Need more? The Storyboard has ${b(W.print)} and ${b(W.exportScript)}, and the ${b(W.filmMenu.replace(/:\s*$/, ''))} menu has ${b(W.saveCopy)}</li></ol>
+<p>A video from Claude is only for checking. It says “${REVIEW_MARK}” on every picture.</p></section>`;
+}
+
 /** Each model's credit once, under the names that share it. */
 export function credits(models: ReviewPage['models']): string {
   const by = new Map<string, Set<string>>();
@@ -248,6 +268,7 @@ export function reviewHtml(p: ReviewPage): string {
   } Write what you’d like changed under any frame, then send your review to Claude with the buttons at the bottom. Leave a box empty if you’re happy.</p>
 ${suggested && !film ? `<p><b>${suggested} of the viewer’s choices ${suggested === 1 ? 'was' : 'were'} suggested by Claude</b>, not in the script. They’re marked. Say if you don’t want one.</p>` : ''}
 ${p.notes.length ? `<div class="notes">${p.notes.map((n) => `<p>${esc(n)}</p>`).join('')}</div>` : ''}
+${inStoryStage(p)}
 <section aria-labelledby="h-story"><h2 id="h-story">The story</h2><p><b>${esc(p.logline)}</b></p><p>${esc(p.synopsis)}</p>${comment('the story', 'Your comments on the story')}</section>
 <section aria-labelledby="h-cast"><h2 id="h-cast">The cast</h2><ul class="cards">${p.cast.map((c) => person(c, p.stage)).join('\n')}</ul></section>
 ${p.scenes.map(scene).join('\n')}

@@ -46,11 +46,11 @@ The tool then prints, for each frame, how long it lasts and what moves. Use it a
 
 **Every catch, hug, carry, hand-over and near miss:** look at it with `--closely <frame>`, which takes five pictures a second. The start, middle and end can all be right while somebody passes through somebody else for half a second in between. Work these out first: they take the longest.
 
-**Leave the video until the pictures are right.** It's the slowest step.
+**Leave the review video until the pictures are right,** if you make one at all. It's the slowest step, and it's only a copy to check: the person exports the finished film in StoryStage.
 
 ## What the person gets at the end
 
-- The StoryStage file. In StoryStage they can change anything: every block is there to open.
+- The StoryStage file, **and a clear push to open it in [StoryStage](https://app.storystage.org)**: Film menu, Open a copy…. They watch it in the Screening room, can change anything, as every block is there to open, and use Export film there for the finished video. **Once they've changed a film in StoryStage, that copy is the one to keep.** You can't see changes made there, so a new version from you won't have them: say so before you make one.
 - The review page, with the drawing beside the pictures.
 - A few plain lines: what you made, what you'd still improve, and that the blocks are marked as made with AI.
 

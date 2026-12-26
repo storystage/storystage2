@@ -6,7 +6,7 @@ For teachers and trainers who use [StoryStage](https://storystage.org) with youn
 
 - "Make this script into a StoryStage film." (attach a Fountain, Word or text script)
 - "Make this story interactive, so the viewer chooses what happens."
-- "Save the film as a video."
+- "Make a review copy of the film for the team to check."
 - "Get everything ready for a StoryStage lesson about the seaside, for Year 5."
 - "Convert this Word script for StoryStage." (attach the .docx)
 - "Turn these drawings into characters for StoryStage." (attach photos)
@@ -23,9 +23,11 @@ Claude works in two stages, and waits for you between them.
 1. **The storyboard.** You get a page with a drawing of every shot, the cast to choose from, and a comment box under each frame, and a StoryStage file of the storyboard. In an interactive story, the page shows every choice and where it leads. Write your comments, press **Copy my review**, and paste them into the chat. Nothing is coded until you approve it.
 2. **The production.** Claude writes the blocks: how the characters move, look and speak, the camera, light, weather, effects, music and sounds. It plays the film, checks it, and gives you a second page, with real pictures of each shot beside its drawing, and the StoryStage file.
 
-In your script you can say what the viewer does: `[[Viewer: clicks the door]]`. Everything Claude writes has a note in the film saying it was made with AI. Open the film in StoryStage to see or change any block.
+In your script you can say what the viewer does: `[[Viewer: clicks the door]]`. Everything Claude writes has a note in the film saying it was made with AI.
 
-Ask for a **video** when the film is ready. Claude makes it with StoryStage's own Export film, so its soundtrack plays everywhere, and then checks the sound.
+**Then finish it in StoryStage.** Open [StoryStage](https://app.storystage.org), choose **Open a copy…** in the **Film** menu, and pick the file Claude made. Watch it in the **Screening room**, change any block, and press **Export film** for your finished video. You can print the storyboard and export the script there too.
+
+If someone needs a quick look first, ask Claude for a **review copy**. It's a 720p video with "FOR INTERNAL REVIEW ONLY" in the top right of every picture, so nobody mistakes it for the finished film.
 
 ## Choosing
 
@@ -53,14 +55,14 @@ A folder with your script, one file with all the models in it, the sounds, and a
 ## What it needs
 
 - **Node 20 or later.** Claude's own workspace has it. On your own computer it's free from nodejs.org.
-- **Microsoft Edge or Google Chrome**, for real pictures of a film, and to make a video. Without one, Claude still makes the film, and you watch it in StoryStage.
-- **The internet**, only to make a film or a video. See Privacy.
+- **Microsoft Edge or Google Chrome**, for real pictures of a film, and to make a review copy. Without one, Claude still makes the film, and you watch it in StoryStage.
+- **The internet**, only to make a film or a review copy. See Privacy.
 - **ffmpeg**, only to convert or trim sounds. Without it, use Audacity.
 - **Blender** (free, from blender.org), only to give a character a skeleton. Claude tells you how to install it when you need it, and there's a way that needs no administrator rights.
 
 ## Privacy
 
-The kit's tools work on the files you give them, on the computer they run on, and send nothing of yours anywhere. Preparing scripts, models, pictures and sounds never goes online. **Making a film does, to fetch StoryStage's own files:** its public models and drawings, from GitHub, and, for a video, its web app and voices, from app.storystage.org. As on any website, those see your internet address and which files were fetched. They never see your script or your film. Claude itself reads what you share in the conversation, so follow your school's policy, and leave out pupils' faces, voices and full names.
+The kit's tools work on the files you give them, on the computer they run on, and send nothing of yours anywhere. Preparing scripts, models, pictures and sounds never goes online. **Making a film does, to fetch StoryStage's own files:** its public models and drawings, from GitHub, and, for a review copy, its web app and voices, from app.storystage.org. As on any website, those see your internet address and which files were fetched. They never see your script or your film. Claude itself reads what you share in the conversation, so follow your school's policy, and leave out pupils' faces, voices and full names.
 
 **Which Claude account to use:**
 

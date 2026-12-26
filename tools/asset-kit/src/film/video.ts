@@ -1,6 +1,7 @@
 /**
- * An MP4 of a film, made by StoryStage's own **Export film** in a browser with nothing on the
- * screen. The web app does the work so the sound is right: it speaks the lines, mixes them with
+ * An MP4 of a film to check it by, made by StoryStage's own **Export film** in a browser with
+ * nothing on the screen, at 720p, with a mark on every picture (`review-mark.ts`). The finished film
+ * is exported by the person, in StoryStage. The web app does the work so the sound is right: it speaks the lines, mixes them with
  * the music and sound effects, and saves H.264 pictures with one AAC-LC track at 48 kHz, with its
  * own AAC encoder where the browser has none. The film stays on this computer: only the web app and
  * its voices and models are fetched.
@@ -10,10 +11,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
-import { APP_WORDS } from './app-words.ts';
+import { APP, APP_WORDS } from './app-words.ts';
 import { UNSEEN } from './browser.ts';
+import { MARK_EVERY_PICTURE } from './review-mark.ts';
 
-export const APP = 'https://app.storystage.org/';
 const W = APP_WORDS;
 /** For `window.__find`: a name that starts with these words, and one that is just them. */
 const starts = (words: string) => `^${words}`;
@@ -33,6 +34,8 @@ export interface SpokenCaption {
 }
 export interface Video {
   readonly mp4: Buffer;
+  /** How many of its pictures were marked as being for review. */
+  readonly marked: number;
   /** The caption files, by their endings: `.vtt` and `.srt`. */
   readonly captions: ReadonlyMap<string, Buffer>;
   /** What StoryStage said once it was made, such as lines with no voice. */
@@ -191,6 +194,7 @@ class Browser {
     this.session = sessionId as string;
     await this.ask('Page.enable');
     await this.ask('Page.addScriptToEvaluateOnNewDocument', { source: STAND_INS });
+    await this.ask('Page.addScriptToEvaluateOnNewDocument', { source: MARK_EVERY_PICTURE });
     const { errorText } = await this.ask('Page.navigate', { url });
     if (errorText)
       throw new Error(`StoryStage’s web app couldn’t be reached (${errorText as string}).`);
@@ -279,7 +283,6 @@ const PIECE = 3 * 1024 * 1024;
 export async function makeVideo(o: {
   readonly browser: string;
   readonly film: Uint8Array;
-  readonly size: '720p' | '1080p';
   readonly app?: string;
   readonly say: (words: string) => void;
 }): Promise<Video> {
@@ -325,9 +328,6 @@ export async function makeVideo(o: {
     const check = checked.split(W.titleCard)[0]!;
     if (says(checked.replaceAll('’', "'"), W.refused))
       throw new Error(`StoryStage won’t export this film:\n${checked}`);
-    if (o.size === '1080p') {
-      await b.press('radio', just(W.big), { dialog: true });
-    }
     await b.press('button', just(W.exportFilm), { dialog: true });
     const ended = `(() => {
       const wrong = [...document.querySelectorAll('[role=dialog] [role=alert]')].map((e) => e.innerText).join(' ').trim();
@@ -382,6 +382,7 @@ export async function makeVideo(o: {
     return {
       mp4,
       captions: files,
+      marked: await b.run<number>('window.__marked'),
       notes,
       check: check
         .replace(new RegExp(`^\\s*${W.exportFilm}\\s*`, 'i'), '')

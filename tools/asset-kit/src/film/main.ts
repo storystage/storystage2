@@ -22,7 +22,9 @@ import { parseArgs } from 'node:util';
 import { openProduction, saveProduction, type Production } from '@storystage/production';
 import { search } from '../backstage.ts';
 import { decodePicture, encodePng, type Pixels } from '../pixels.ts';
+import { APP } from './app-words.ts';
 import { UNSEEN } from './browser.ts';
+import { REVIEW_MARK } from './review-mark.ts';
 import { codeOf, gate, readReview } from './approval.ts';
 import { GROUNDS, SKIES, finder, type Catalogue, type CatalogueItem } from './catalogue.ts';
 import { codeFilm, type Coded, type FilmScript, vanishes } from './code.ts';
@@ -59,8 +61,9 @@ const HELP = `StoryStage's film tool
                                        makes the film, plays it, checks it, photographs it, and makes its review page
   film <film.json> <film.mjs> --closely 2.3
                                        only photographs that frame, five times a second: for a catch, a hug, a hand on a cup
-  video <film.storystage> [--size 1080p] [--out folder]
-                                       makes an MP4 with its soundtrack, through StoryStage's own Export film
+  video <film.storystage> [--out folder]
+                                       makes a 720p MP4 to check the film by, with its soundtrack, marked
+                                       FOR INTERNAL REVIEW ONLY. The person exports the finished film in StoryStage
   check-video <film.mp4>               says whether an MP4's sound will play everywhere
 Also: --models folder   where StoryStage's models are kept (beside film.json without it)
       --browser path    Edge or Chrome, if it isn't where it usually is
@@ -502,6 +505,7 @@ async function storyboardCommand(path: string, o: Options) {
   say(
     '',
     'Now stop. Give the person the page and the file, and wait for their review.',
+    `Ask them to open the file in StoryStage as well (${APP}, then the Film menu, then Open a copy…): the Storyboard has every drawing, and prints. There’s nothing to play in it yet.`,
     'The Production stage starts only when they approve this storyboard.',
   );
 }
@@ -815,6 +819,15 @@ async function filmCommand(path: string, codePath: string, o: Options) {
       (checks.get(n) ?? []).filter((c) => !c.fix).map((c) => `${n}: ${c.words}`),
     ),
   );
+  if (!o.scene)
+    say(
+      '',
+      'When it’s right, give the person the review page and the StoryStage file, and ask them to open the file in StoryStage:',
+      `  1. ${APP}, then the Film menu, then Open a copy…, and the file.`,
+      `  2. Production stage, then Download the voices if it’s there. Then watch it all in the Screening room${film.plan.kind === 'interactive' ? ', clicking everything' : ''}.`,
+      '  3. When they’re happy, Export film in the Screening room. That is their finished video: they make it, not you.',
+      'If they can’t open it now, "video" makes a 720p copy to check, marked for internal review.',
+    );
 }
 
 /** One frame, five pictures to every second, to see that things touch and nobody goes through anybody. */
@@ -952,29 +965,41 @@ function linesCommand(path: string) {
 /** Words that stand less than this far above the sound behind them are hard to make out. */
 const CLEAR = 2.5;
 
-async function videoCommand(path: string, size: '720p' | '1080p', o: Options) {
+async function videoCommand(path: string, o: Options) {
   const film = existsSync(path) ? readFileSync(path) : tell(`There's no file at ${path}.`);
   const opened = await openProduction(new Uint8Array(film));
   if (!('production' in opened) || !opened.production)
     return tell(`${basename(path)} isn't a film StoryStage can open.`);
   const p = opened.production;
+  if (!p.program.types.some((t) => t.methods.some((m) => m.body.some((b) => b.kind !== 'comment'))))
+    return tell(
+      'This is a draft, with nothing to play yet: a video of it would only have a title and credits. Open it in StoryStage to see its Storyboard, or make the film first.',
+    );
   const browser =
     findBrowser(o.browser) ??
     tell(
-      'Making a video needs Microsoft Edge or Google Chrome. Without one, open the film in StoryStage and choose Export film in the Screening room.',
+      'Making a review copy needs Microsoft Edge or Google Chrome. Without one, open the film in StoryStage and watch it in the Screening room.',
     );
   const speaks = p.script.some((l) => l.kind === 'dialogue');
-  say('Making the video with StoryStage’s own Export film. The film stays on this computer.');
-  const video = await makeVideo({ browser, film: new Uint8Array(film), size, say });
+  say(
+    `Making a review copy at 720p, marked “${REVIEW_MARK}”, with StoryStage’s own Export film. The film stays on this computer.`,
+  );
+  const video = await makeVideo({ browser, film: new Uint8Array(film), say });
+  const inside = readMp4(video.mp4);
+  // Thirty pictures a second. If StoryStage ever makes them another way, no unmarked film gets out.
+  const picture = inside?.tracks.find((t) => t.kind === 'picture');
+  if (!picture || video.marked < Math.floor(picture.seconds * 30) - 1)
+    return tell(
+      'The review copy wasn’t saved, because its pictures couldn’t all be marked. Open the film in StoryStage and watch it in the Screening room.',
+    );
   const out = o.out ?? dirname(path);
   mkdirSync(out, { recursive: true });
-  const name = basename(path).replace(/\.storystage$/i, '');
+  const name = `${basename(path).replace(/\.storystage$/i, '')}, for internal review`;
   const taken = (n: string) => existsSync(join(out, `${n}.mp4`));
   let to = name;
-  for (let n = 2; taken(to); n++) to = `${name} video ${n}`;
+  for (let n = 2; taken(to); n++) to = `${name} ${n}`;
   writeFileSync(join(out, `${to}.mp4`), video.mp4);
   for (const [end, bytes] of video.captions) writeFileSync(join(out, `${to}${end}`), bytes);
-  const inside = readMp4(video.mp4);
   say(
     '',
     `Saved ${join(out, `${to}.mp4`)}, with its captions beside it.`,
@@ -1085,7 +1110,11 @@ async function main() {
         return tell(
           '--size is 720p or 1080p. 4K films are made in the StoryStage app for Windows.',
         );
-      return videoCommand(file(0), v.size === '1080p' ? '1080p' : '720p', o);
+      if (v.size && v.size !== '720p')
+        tell(
+          `The kit’s video is a 720p review copy. For ${v.size}, the person opens the film in StoryStage and uses Export film in the Screening room.`,
+        );
+      return videoCommand(file(0), o);
     case 'check-video': {
       need(1, 'an MP4');
       const film = readMp4(

@@ -1,5 +1,6 @@
 /** The film tool's own steps, on the two examples the plugin ships. */
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { APP_WORDS } from './film/app-words.ts';
@@ -11,7 +12,8 @@ import { fetchFiles } from './film/models.ts';
 import { mp4Problems, readMp4 } from './film/mp4.ts';
 import { objectName, planFilm, readScript, type FilmPlan } from './film/plan.ts';
 import { makeFilm } from './film/film.ts';
-import { credits } from './film/review.ts';
+import { credits, inStoryStage } from './film/review.ts';
+import { MARK_EVERY_PICTURE, REVIEW_MARK } from './film/review-mark.ts';
 
 const example = (path: string) =>
   readFileSync(fileURLToPath(new URL(`../plugin/examples/${path}`, import.meta.url)), 'utf8');
@@ -209,6 +211,84 @@ test('the page for reviews credits every model once, and lights have no maker', 
   expect(credits([])).toBe('');
 });
 
+describe('the finished film is made in StoryStage, by the person', () => {
+  test('both pages send them there with the file, and the second says to export it there', () => {
+    for (const kind of ['linear', 'interactive'] as const) {
+      const board = inStoryStage({ stage: 'storyboard', kind, file: 'A & B.storystage' });
+      const film = inStoryStage({ stage: 'film', kind, file: 'A & B.storystage' });
+      for (const page of [board, film]) {
+        expect(page).toContain('href="https://app.storystage.org/"');
+        expect(page).toContain('A &amp; B.storystage');
+      }
+      expect(board).not.toContain('Export film');
+      expect(film).toContain('<b>Export film</b>');
+      expect(film).toContain(REVIEW_MARK);
+    }
+  });
+  test("every picture of the kit's own video is marked in its top right corner", () => {
+    const written: { words: string; x: number; y: number; align: string }[] = [];
+    const encoded: unknown[] = [];
+    class Pen {
+      textAlign = '';
+      drawn: unknown;
+      drawImage(frame: unknown) {
+        this.drawn = frame;
+      }
+      measureText = () => ({ width: 300 });
+      fillRect() {}
+      fillText(words: string, x: number, y: number) {
+        written.push({ words, x, y, align: this.textAlign });
+      }
+    }
+    const page = {
+      __marked: -1,
+      VideoEncoder: class {
+        encode(frame: unknown, how: unknown) {
+          encoded.push([frame, how]);
+        }
+      },
+    };
+    runInNewContext(MARK_EVERY_PICTURE, {
+      window: page,
+      OffscreenCanvas: class {
+        pen = new Pen();
+        width: number;
+        height: number;
+        constructor(width: number, height: number) {
+          this.width = width;
+          this.height = height;
+        }
+        getContext = () => this.pen;
+      },
+      VideoFrame: class {
+        how: object;
+        constructor(_: unknown, how: object) {
+          this.how = how;
+        }
+        close() {}
+      },
+    });
+    const encoder = new page.VideoEncoder();
+    const frame = (timestamp: number) => ({ displayWidth: 1280, displayHeight: 720, timestamp });
+    encoder.encode(frame(0), { keyFrame: true });
+    encoder.encode(frame(33_333), { keyFrame: false });
+    expect(page.__marked).toBe(2);
+    expect(written).toHaveLength(2);
+    for (const w of written) {
+      expect(w.words).toBe(REVIEW_MARK);
+      expect(w.align).toBe('right');
+      expect(w.x).toBeGreaterThan(1200);
+      expect(w.x).toBeLessThan(1280);
+      expect(w.y).toBeLessThan(72);
+    }
+    // The marked copy is what's saved, at the same moment, never the picture it was made from.
+    expect(encoded).toMatchObject([
+      [{ how: { timestamp: 0 } }, { keyFrame: true }],
+      [{ how: { timestamp: 33_333 } }, { keyFrame: false }],
+    ]);
+  });
+});
+
 describe('the approval', () => {
   const plan = LINEAR.plan();
   const code = codeOf(plan, LINEAR.words);
@@ -377,13 +457,16 @@ describe('the words the video step finds its way by', () => {
       'screening export.start',
     ],
     titleCard: [starts, 'screening export.titleCard'],
-    big: [just, 'screening export.1080p'],
     chooseFolder: [starts, 'screening export.chooseFolder'],
     checkGood: [starts, 'screening export.noFlags'],
     checkFound: [starts, 'screening export.flags.one', 'screening export.flags.other'],
     checkFailed: [starts, 'screening export.checkFailed'],
     refused: [has, 'screening export.refused'],
     saved: [has, 'screening export.done'],
+    play: [just, 'studio screening.play', 'screening roughCut.play'],
+    saveCopy: [just, 'studio film.saveCopy'],
+    print: [just, 'studio storyboard.print'],
+    exportScript: [just, 'studio storyboard.export'],
   };
   test.each(Object.entries(WHERE))(
     'the app still says its %s: every kit already downloaded depends on it',
