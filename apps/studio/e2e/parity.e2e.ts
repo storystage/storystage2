@@ -782,6 +782,39 @@ test('a block with a problem isn’t copied in Blocks, which says why over the c
   await expect(says).toBeVisible();
 });
 
+test('a block with a problem isn’t copied in Tiles, which says why over the code', async ({
+  page,
+}) => {
+  await openFilm(page, withProblems, 'Tiles');
+  const rows = page.locator('.pr-tiles [role="treeitem"]');
+  const before = await rows.count();
+  await tilesRow(page, SAY).focus();
+  await page.keyboard.press('Control+c');
+  const note = page.locator('.pr-tiles .tl-drop-note');
+  await expect(note).toHaveCount(0);
+  const bad = tilesRow(page, toMend.id);
+  await bad.focus();
+  await page.keyboard.press('Control+c');
+  const why =
+    'This block has a problem, so it can’t be copied yet. Put it right first, then copy it.';
+  await expect(note).toHaveText(why);
+  await expect(note).toBeInViewport();
+  await expect(page.locator('p[data-live-announcer]')).toHaveText(why);
+  // Nor by Duplicate, from the keyboard or the block's menu, and the film is as it was.
+  await page.keyboard.press('Control+d');
+  await expect(note).toHaveText(why);
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(note).toHaveText(why);
+  await expect(bad).toBeFocused();
+  expect((await history(page)).steps).toBe(0);
+  // What was copied before is still there to paste.
+  await page.keyboard.press('Control+v');
+  await expect(undoButton(page)).toHaveText(/say/);
+  await expect(rows).toHaveCount(before + 1);
+});
+
 // The round trip with every kind of node (section 5.5.3): S2's sample program, which Blocks'
 // mapping test uses too (3i.8), in a film of its own, shown in each editor. Every node in each
 // method and event is drawn, and every statement is switched off and on again by keyboard.

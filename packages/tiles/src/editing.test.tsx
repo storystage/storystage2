@@ -94,7 +94,7 @@ describe('deleting, switching off, duplicating (spec 14, 3d)', () => {
     await user.keyboard('{Alt>}{ArrowDown}{/Alt}');
     expect(body(host).slice(0, 2)).toEqual([IDS.together, IDS.say]);
     await user.keyboard('{Alt>}{ArrowUp}{ArrowUp}{/Alt}');
-    expect(last(host)).toBe('That’s already at the top.');
+    expect(last(host)).toBe('It’s already at the top.');
   });
 });
 
