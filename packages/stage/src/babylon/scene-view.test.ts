@@ -60,6 +60,25 @@ describe("the Babylon.js stage's scene view", () => {
     expect(stage.transform(cat)).toEqual(put);
   });
 
+  it('drags it with the camera level with where it is taken hold of', async () => {
+    // Half a metre up: the middle of the view is the middle of the cat.
+    const cats = [{ ...SETUP.objects[0]!, transform: at(0, 0, 0) }];
+    const camera = { transform: at(0, 0.5, -6) };
+    const { stage, edits } = await editing({ ...SETUP, objects: cats, camera });
+    stage.choose({ object: cat });
+    stage.pointerDown(320, 180);
+    stage.pointerMove(260, 180);
+    const across = stage.transform(cat).position;
+    expect(across.x).toBeGreaterThan(0.45);
+    expect(across.z).toBeCloseTo(0, 6);
+    stage.pointerMove(320, 160);
+    const away = stage.transform(cat).position;
+    expect(away.z).toBeGreaterThan(1);
+    expect(away.z).toBeLessThan(6);
+    stage.pointerUp(320, 160);
+    expect(edits.at(-1)).toMatchObject({ final: true, transform: { position: { y: 0 } } });
+  });
+
   it('lifts it with Shift', async () => {
     const { stage, edits } = await editing();
     stage.choose({ object: cat });

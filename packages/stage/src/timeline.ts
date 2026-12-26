@@ -40,7 +40,14 @@ import {
   type Vec3,
   type WeatherKind,
 } from '@storystage/story-api';
-import { ROOM, ROOM_INSIDE, isRoom, resolveBackdrop, type Colour } from './backdrops.ts';
+import {
+  ROOM,
+  ROOM_INSIDE,
+  isRoom,
+  resolveBackdrop,
+  resolveBackdropKnown,
+  type Colour,
+} from './backdrops.ts';
 import type { Missing, ObjectChange, Speech } from './contract.ts';
 import { FlashLimit, type Look, type LookChange, type Looks } from './flashes.ts';
 import { filmColours, type ColourLookOn, type FilmColours, type Focus } from './film-looks.ts';
@@ -301,6 +308,21 @@ type Resolved =
   | { kind: 'sound' }
   | { kind: 'action'; action: Action };
 
+/**
+ * The viewer's own moves are numbered from here, far past any program's: two commands with one
+ * number would draw a wrong picture with no error (S2).
+ */
+const OWN_SEQ = 2 ** 52;
+/** What a command can do that leaves its object somewhere else, or on something else. */
+const PLACING_KINDS: readonly Resolved['kind'][] = [
+  'translate',
+  'rotate',
+  'shift',
+  'vehicle',
+  'shot',
+  'action',
+];
+
 const ORIGIN: Pose = { position: v(0, 0, 0), rotation: IDENTITY_Q };
 interface Pose {
   readonly position: Vec3;
@@ -392,9 +414,14 @@ export class Timeline {
   private classes = new Map<ObjectId, StoryClass>();
   private baseSky: Sky = skyOf({});
   private baseLens = ALICE_LENS;
+  /** Whether you can see into the ground, as into the sea, so things may go under it. */
+  private clearGround = false;
   /** A room's floor, which its walls stop; null for open ground. */
   private floor: Box | null = null;
   private commands: StageCommand[] = [];
+  /** The viewer's own moves among the commands (spec 23), and how many there have been. */
+  private readonly placings = new Map<number, Pose>();
+  private placed = 0;
   private resolved = new Map<number, Resolved>();
   /** Where each effect's particles began, by its `seq` and the step of `TICK` (`sourceOf`). */
   private sources = new Map<string, { readonly time: Micros; readonly source: Source }>();
@@ -513,6 +540,7 @@ export class Timeline {
     this.walkable.clear();
     this.baseSky = skyOf(setup.backdrop);
     this.floor = isRoom(setup.backdrop) ? ROOM_FLOOR : null;
+    this.clearGround = (resolveBackdropKnown(setup.backdrop).backdrop.ground?.opacity ?? 1) < 1;
     const degrees = setup.camera.fieldOfViewDegrees;
     this.baseLens = degrees === undefined ? ALICE_LENS : degrees / 360;
     this.reset();
@@ -615,6 +643,11 @@ export class Timeline {
     return this.floor ? this.floor.max.y : 0;
   }
 
+  /** Whether things may go under the ground: it's water, ice or a swamp. */
+  seeIntoGround(): boolean {
+    return this.clearGround;
+  }
+
   /** The inside of a room, or null for open ground. */
   room(): Box | null {
     return this.floor && ROOM_INSIDE;
@@ -638,7 +671,78 @@ export class Timeline {
   /** Throws a `StageError` and adds none of them if any one is invalid. */
   schedule(commands: readonly StageCommand[]): void {
     for (const c of commands) this.validate(c);
-    const added = structuredClone(commands);
+    this.add(structuredClone(commands));
+  }
+
+  /**
+   * The viewer puts an object somewhere in the scene, now (spec 23, section 6): an instant move
+   * and turn of the stage's own, after every other command there is at this time. What a block
+   * still has to move it carries on from there. It takes over from the viewer's last one, unless
+   * something else has started since, which may have used it, so a drag of any length stays small.
+   */
+  place(object: ObjectId, pose: Pose): void {
+    this.need(object);
+    const last = this.commands.findLastIndex((c) => c.start <= this.now);
+    const { seq, object: whose } = this.commands[last] ?? {};
+    if (seq !== undefined && whose === object && this.placings.has(seq)) {
+      this.commands.splice(last, 1);
+      this.placings.delete(seq);
+      this.resolved.delete(seq);
+      this.state = this.evaluate(this.now);
+    }
+    const own = OWN_SEQ + this.placed++;
+    this.placings.set(own, pose);
+    this.add([
+      {
+        seq: own,
+        object,
+        start: this.now,
+        duration: 0 as Micros,
+        style: 'beginAndEndAbruptly',
+        // What it is without its placing: `resolve` uses that, for the turn as well.
+        kind: 'moveTo',
+        target: pose.position,
+      },
+    ]);
+  }
+
+  /** How many of the viewer's own moves are kept, for a test. */
+  placingsKept(): number {
+    return this.placings.size;
+  }
+
+  /** Where an object is, relative to what carries it now. */
+  ownPose(object: ObjectId): Pose {
+    const { position, rotation } = this.need(object);
+    return { position, rotation };
+  }
+
+  /** The place in the scene of a pose relative to what carries the object now. */
+  carriedPose(object: ObjectId, pose: Pose): Pose {
+    const { vehicle } = this.need(object);
+    if (vehicle === null) return pose;
+    const carrier = scenePose(this.state, vehicle);
+    return {
+      position: add(carrier.position, rotate(carrier.rotation, pose.position)),
+      rotation: mul(carrier.rotation, pose.rotation),
+    };
+  }
+
+  /**
+   * Whether a block has moved an object itself, or changed what carries it, after the viewer moved
+   * it at `since`: a move of the viewer's comes after everything else at its time.
+   */
+  movedByBlock(object: ObjectId, since: Micros): boolean {
+    return this.commands.some((c, i) => {
+      if (c.object !== object || c.start > this.now || this.placings.has(c.seq)) return false;
+      if (c.duration === 0 ? c.start <= since : c.start + c.duration <= since || this.now <= since)
+        return false;
+      const r = this.resolve(i);
+      return PLACING_KINDS.includes(r.kind);
+    });
+  }
+
+  private add(added: readonly StageCommand[]): void {
     this.commands.push(...added);
     this.commands.sort((a, b) => a.start - b.start || a.seq - b.seq);
     // A command can change how later ones resolve, but never earlier ones.
@@ -664,6 +768,7 @@ export class Timeline {
 
   reset(): void {
     this.commands = [];
+    this.placings.clear();
     this.resolved.clear();
     this.sources.clear();
     this.flashes = null;
@@ -1322,6 +1427,13 @@ export class Timeline {
         case 'translate':
           return moveBy(rotate(axes(c.space), c.by));
         case 'moveTo': {
+          const placed = this.placings.get(c.seq);
+          if (placed)
+            return {
+              kind: 'shift',
+              delta: carried(sub(placed.position, here.position)),
+              ...turnTo(placed.rotation),
+            };
           const target = isPoint(c.target) ? c.target : at(c.target).position;
           return moveBy(sub(target, here.position));
         }
@@ -1658,6 +1770,7 @@ export class Timeline {
     const exists = (id: ObjectId) => {
       this.require(this.start, id);
     };
+    if (!(c.seq < OWN_SEQ)) throw bad("That number is kept for the stage's own moves.");
     const inSpace = (space: Space) => {
       if (typeof space === 'object') this.checkTarget(space.asSeenBy);
     };

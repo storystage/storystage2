@@ -16,7 +16,9 @@ import {
   type BackstageId,
   type LampLook,
   type LightLook,
+  type ObjectId,
   type SceneSetup,
+  type Vec3,
   type StageCommand,
   type StageEvent,
   type StageQuery,
@@ -721,6 +723,65 @@ async function sceneView(
       amberInFrame,
       pick: (x: number, y: number) => stage.pick(x, y),
       inShot: () => stage.inShot(),
+      stop: () => {
+        stage.stopLive();
+        stage.dispose();
+      },
+    },
+  });
+}
+
+/**
+ * An interactive film's scene, live on the page's canvas, with a key and a chest the viewer can
+ * move (spec 23), seen from above. The page is made long enough to scroll.
+ */
+async function viewerMoves() {
+  document.body.style.minHeight = '3000px';
+  const canvas = document.getElementById('stage') as HTMLCanvasElement;
+  const stage = await createBabylonStage({ canvas, models, renderer: 'webgl2' });
+  const [key, chest, wall] = [objectId('key'), objectId('chest'), objectId('wall')];
+  const down = Math.PI / 5;
+  const prop = (id: ObjectId, size: Vec3, x: number, z: number) => ({
+    id,
+    model: { standIn: id, size },
+    class: 'Prop' as const,
+    transform: { ...IDENTITY, position: { x, y: 0, z } },
+  });
+  await stage.load({
+    backdrop: { ground: backstageId('storystage/Ground/grass') },
+    objects: [
+      prop(key, { x: 0.12, y: 0.05, z: 0.05 }, 1.5, 0),
+      prop(chest, { x: 1, y: 0.8, z: 0.7 }, -1.5, 0),
+      prop(wall, { x: 1, y: 1.5, z: 0.2 }, 0, 2.5),
+    ],
+    camera: {
+      transform: {
+        ...IDENTITY,
+        position: { x: 0, y: 5, z: -6 },
+        rotation: { x: Math.sin(down / 2), y: 0, z: 0, w: Math.cos(down / 2) },
+      },
+    },
+    markers: [],
+  });
+  const heard: StageEvent[] = [];
+  const over: (ObjectId | null)[] = [];
+  stage.onEvent((e) => heard.push(e));
+  stage.viewer.onHover((object) => over.push(object));
+  stage.watch([{ kind: 'viewerMove', objects: [key, chest] }]);
+  const start = performance.now();
+  let frames = 0;
+  stage.startLive(() => {
+    stage.seek(((performance.now() - start) * 1000) as Micros);
+    frames++;
+  });
+  Object.assign(window, {
+    viewerMoves: {
+      frames: () => frames,
+      heard: () => heard.filter((e) => ['click', 'key', 'drag', 'dropped'].includes(e.kind)),
+      over: () => over,
+      place: (id: string) => stage.transform(objectId(id)),
+      middle: (id: string) => stage.viewer.middle(objectId(id)),
+      allow: (on: boolean) => stage.viewer.allow(on),
       stop: () => {
         stage.stopLive();
         stage.dispose();
@@ -2577,6 +2638,7 @@ Object.assign(window, {
     crossfadeSky,
     goLive,
     sceneView,
+    viewerMoves,
     scripts,
   },
 });
