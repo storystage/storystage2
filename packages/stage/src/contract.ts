@@ -99,9 +99,9 @@ export interface Movable {
 /** Where something is, for the sentence a screen reader hears ("... is to the left of ..."). */
 export interface Whereabouts {
   readonly inPicture: boolean;
-  /** The nearest other object, and which way this one is from it. Null with nothing else there. */
+  /** The nearest other object that isn't riding on it, and which way this one is from it. Null with nothing else there. */
   readonly nearest: { readonly object: ObjectId; readonly way: Way } | null;
-  /** Everything it's touching, nearest first. */
+  /** Everything it's touching, nearest first, but for what rides on it. */
   readonly touching: readonly ObjectId[];
 }
 
@@ -124,8 +124,8 @@ export interface ViewerMoves {
   allow(on: boolean): void;
 
   /**
-   * What can be moved, in the program's order: not what's hidden, and never the camera or a light,
-   * which are left out if they're listed. The same whether or not it's allowed now.
+   * What can be moved, in the program's order: not what's hidden, and never the camera, a light,
+   * a marker or a name that isn't in the scene, which are left out if they're listed. The same whether or not it's allowed now.
    */
   movable(): readonly Movable[];
 
@@ -150,7 +150,7 @@ export interface ViewerMoves {
   /**
    * "Move it to…": puts what's held touching another object, standing as high as it does, on the
    * side it's nearest to, and clear of everything else if it can be. False, and nothing moves, if
-   * there isn't room. Throws `unknown_object`.
+   * there isn't room, or the other rides on it. Throws `unknown_object`.
    */
   putTouching(other: ObjectId): boolean;
 

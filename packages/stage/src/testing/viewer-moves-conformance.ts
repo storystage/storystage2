@@ -66,6 +66,16 @@ export function describeViewerMovesContract(name: string, make: () => Stage | Pr
       expect(viewer.movable().map((m) => m.object)).toEqual([cat, dog]);
     });
 
+    it('leaves out a marker, or a name that is not in the scene, and plays on (S6)', async () => {
+      const setup = { ...SETUP, markers: [{ id: 'door', transform: at(0, 0, 0) }] };
+      const { stage, viewer } = await playing(setup, [objectId('door'), cat, objectId('owl')]);
+      const heard: number[] = [];
+      viewer.onFrame((movable) => heard.push(movable.length));
+      stage.seek(micros(2));
+      expect(heard).toEqual([1]);
+      expect(viewer.movable().map((m) => m.object)).toEqual([cat]);
+    });
+
     it('steps the way each arrow points in the picture, 10 cm or 1 m', async () => {
       const { viewer, place, steps } = await playing();
       viewer.pickUp(cat);
@@ -229,6 +239,35 @@ export function describeViewerMovesContract(name: string, make: () => Stage | Pr
       stage.schedule([cmd(1, 0, { object: dog, kind: 'opacity', to: 0 })]);
       stage.seek(micros(1.5));
       expect(drop(crate)).toEqual([cat]);
+    });
+
+    it('is never dropped on, put clear of, or placed by what rides on it (S6)', async () => {
+      const rider = objectId('rider');
+      const setup = withCrate(at(-1, 0, 2));
+      const { stage, viewer, events, steps } = await playing({
+        ...setup,
+        objects: [
+          ...setup.objects,
+          { id: rider, model: { standIn: 'rider' }, class: 'Prop', transform: at(-1, 0.9, 2) },
+        ],
+      });
+      // The rider is aboard the crate, and the crate is aboard the cat.
+      stage.schedule([
+        cmd(0, 0, { object: rider, kind: 'vehicle', vehicle: crate }),
+        cmd(0, 0, { object: crate, kind: 'moveTo', target: { x: -1, y: 0.9, z: 0 } }),
+        cmd(0, 0, { object: crate, kind: 'vehicle', vehicle: cat }),
+      ]);
+      stage.seek(micros(1));
+      viewer.pickUp(cat);
+      expect(viewer.where(cat)).toMatchObject({ nearest: { object: dog }, touching: [] });
+      steps('right', 2);
+      viewer.putDown();
+      expect(events.map((e) => e.kind)).toEqual(['drag']);
+      viewer.pickUp(cat);
+      expect(viewer.putTouching(crate)).toBe(false);
+      expect(viewer.putTouching(dog)).toBe(true);
+      viewer.putDown();
+      expect(events.at(-1)).toMatchObject({ kind: 'dropped', onto: [dog] });
     });
 
     it('puts it touching another, on the near side, as high as it stands', async () => {

@@ -594,6 +594,8 @@ export class BabylonStage implements EditableStage {
   watch(watches: readonly Watch[]): void {
     const objects = new Set(this.objects());
     for (const watch of watches) {
+      // What can't be moved is left out, as the contract says, so a film still plays.
+      if (watch.kind === 'viewerMove') continue;
       const ids = watch.kind === 'proximity' ? [...watch.a, ...watch.b] : watch.objects;
       const missing = ids.find((id) => !objects.has(id));
       if (missing !== undefined)

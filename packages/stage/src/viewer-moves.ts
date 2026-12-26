@@ -67,7 +67,10 @@ export class ViewerMover implements ViewerMoves {
   watch(watches: readonly Watch[]): void {
     const { timeline } = this;
     const asked = watches.flatMap((w) => (w.kind === 'viewerMove' ? w.objects : []));
-    this.allowed = [...new Set(asked)].filter((id) => id !== CAMERA && !timeline.isLight(id));
+    const here = new Set(timeline.objects());
+    this.allowed = [...new Set(asked)].filter(
+      (id) => here.has(id) && id !== CAMERA && !timeline.isLight(id),
+    );
     if (this.hold && !this.allowed.includes(this.hold.object)) this.letGo();
   }
 
@@ -150,7 +153,7 @@ export class ViewerMover implements ViewerMoves {
   putTouching(other: ObjectId): boolean {
     this.known(other);
     const object = this.holding();
-    if (object === null || other === object || !this.solid(other)) return false;
+    if (object === null || !this.others(object).includes(other)) return false;
     const from = this.pose(object);
     const own = this.hull(object);
     const target = this.hull(other);
@@ -252,8 +255,19 @@ export class ViewerMover implements ViewerMoves {
     return object !== CAMERA && !this.timeline.isLight(object) && !this.hidden(object);
   }
 
+  /** What an object can be by or on: not what rides on it, however many are between (S6). */
   private others(object: ObjectId): ObjectId[] {
-    return this.timeline.objects().filter((id) => id !== object && this.solid(id));
+    return this.timeline
+      .objects()
+      .filter((id) => id !== object && this.solid(id) && !this.aboard(id, object));
+  }
+
+  /** Whether something rides on `carrier`, or on something that does. */
+  private aboard(object: ObjectId, carrier: ObjectId): boolean {
+    const state = this.timeline.current();
+    let ride = state.get(object)!.vehicle;
+    while (ride !== null && ride !== carrier) ride = state.get(ride)!.vehicle;
+    return ride !== null;
   }
 
   private pose(object: ObjectId): Pose {
