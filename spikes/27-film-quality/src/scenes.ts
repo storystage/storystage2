@@ -23,15 +23,13 @@ const PEOPLE = ids('makehuman').slice(0, 5);
 /** From the palest skin to the darkest. */
 export const SKINS = ['p14', 'p19', 'p29', 'p22', 'p16', 'p17'].map((p) => `makehuman/Biped/${p}`);
 const THINGS = ids('polyhaven');
-export const TALKERS = [...ids('alice/Biped'), ...ids('osa')];
-const FOUR = [
-  'alice/Biped/alice-carnegie-mellon',
-  'alice/Biped/witch',
-  'osa/Biped/agnes',
-  'osa/Biped/kyle',
-];
-const MOUNTAIN = 'alice/Prop/ice-mountain-default';
-const FIRS = ['default', 'flipped'].map((n) => `alice/Prop/fir-tree-mountain-${n}-daylight`);
+export const TALKERS = [...ids('osa'), ...ids('vrmc')];
+const FOUR = ['osa/Biped/chester', 'vrmc/Biped/seed-san', 'osa/Biped/agnes', 'osa/Biped/kyle'];
+/** Far cliffs, and their heights at scale 1. No Alice models: this page is public (S1, 26 Dec). */
+const CLIFFS = [
+  ['sketchfab/Prop/cliff', 9],
+  ['sketchfab/Prop/cliff-low', 5.3],
+] as const;
 /** S4's ten, as they stood in a real film: across, away, height in metres, turn in degrees. */
 const S4_TEN = [
   [-52, 62, 15, 160],
@@ -45,10 +43,9 @@ const S4_TEN = [
   [30, -72, 21, 0],
   [60, -62, 15, 25],
 ] as const;
-const FIR_TALL = 7.111;
 
 export type SceneName =
-  'yard' | 'crowd' | 'talkers' | 'four' | 'close' | 'hills' | 'firs' | 'plain' | 'skins';
+  'yard' | 'crowd' | 'talkers' | 'four' | 'close' | 'cliffs' | 'plain' | 'skins';
 export interface SceneOptions {
   lamps?: number;
   blur?: boolean;
@@ -137,42 +134,24 @@ const SCENES: Record<
   yard: { camera: [0, 1.7, -6.8], tilt: 0.06, things: yard },
   close: { camera: [-1.6, 1.15, -3.6], tilt: 0.12, things: yard },
   crowd: { camera: [0, 2, -8], things: () => row(PEOPLE, 10, 1.2, 0) },
-  talkers: { camera: [0, 2.1, -7.5], tilt: 0.06, things: () => row(TALKERS, 20, 1.05, 0) },
+  talkers: { camera: [0, 2.1, -9.5], tilt: 0.06, things: () => row(TALKERS, 20, 1.05, 0) },
   four: { camera: [0, 1.3, -4.4], things: () => row(FOUR, 4, 0.95, 0) },
   skins: { camera: [0, 1.47, -2.5], things: skins },
   plain: { camera: [0, 1.7, -6.2], things: () => row(PEOPLE, 3, 1.2, 0) },
-  firs: {
+  cliffs: {
     camera: [0, 1.7, -6.2],
     things: () => [
       ...row(PEOPLE, 3, 1.2, 0),
       ...S4_TEN.map(([x, z, tall, turn], i) => ({
         id: `m${i}`,
-        model: backstageId(FIRS[i % 2]!),
+        model: backstageId(CLIFFS[i % 2]![0]),
         class: 'Prop',
         x,
         y: -1,
         z,
-        scale: tall / FIR_TALL,
+        scale: tall / CLIFFS[i % 2]![1],
         turn: turn / 360,
       })),
-    ],
-  },
-  hills: {
-    camera: [0, 1.7, -6.2],
-    things: () => [
-      ...row(PEOPLE, 3, 1.2, 0),
-      ...Array.from({ length: 10 }, (_, i) => {
-        const a = (i / 10 - 0.45) * 1.6;
-        return {
-          id: `m${i}`,
-          model: backstageId(MOUNTAIN),
-          class: 'Prop',
-          x: Math.sin(a) * 170,
-          z: Math.cos(a) * 170,
-          scale: 4 + (i % 3),
-          turn: i * 0.13,
-        };
-      }),
     ],
   },
 };
