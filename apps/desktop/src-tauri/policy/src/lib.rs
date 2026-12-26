@@ -5,6 +5,7 @@
 //! Nothing here turns anything on for a learner. The policy only ever narrows (3.1).
 
 mod file;
+pub mod flow;
 #[cfg(target_os = "ios")]
 mod ios;
 pub mod update;
