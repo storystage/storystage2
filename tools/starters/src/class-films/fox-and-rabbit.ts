@@ -105,13 +105,14 @@ function foxAndRabbitFilm(version: Version): StarterSpec {
         heading: 'The meadow, morning',
         arcPart: 'beginning',
         objects: [
-          prop('tree', TREE, 3.1, 3.2, 0.6, FRONT),
+          // Its leaves are well clear of the fox's way, so he never has to go round them.
+          prop('tree', TREE, 3.2, 3.2, 0.5, FRONT),
           // Nearer the camera than the fox, and low: he comes towards us to it, so he must turn to
           // the rabbit before he speaks, and the check finds it if he doesn't.
-          prop('bush', BUSH, 0.95, 1.8, 0.4, FRONT),
+          prop('bush', BUSH, 0.8, 1.8, 0.4, FRONT),
           prop('carrot', CARROT, -2.45, LINE, SIZE, FRONT),
           rabbit(-1.7, FRONT),
-          fox(1.75, RIGHT, 4.4),
+          fox(1.55, RIGHT, 4.4),
         ],
         start: [
           call('rabbit', 'delay', [3], {}, 'f1-1'),

@@ -128,7 +128,7 @@ Two characters in every scene, and each frame's facing is plain from its sketch:
 
 | Frame | Caption | Shot | Secs | Who |
 |---|---|---|---|---|
-| 1.1 | A rabbit has found a fine carrot. | wide | 3 | The rabbit on the right beside the carrot, facing the camera; the fox at the left edge, facing right |
+| 1.1 | A rabbit has found a fine carrot. | wide | 3 | The rabbit on the right beside the carrot, facing the camera; the fox on the left, just right of the tree, facing right |
 | 1.2 | The fox comes to the bush and sees it. | medium | 9 | The fox behind a low bush, facing right, towards the rabbit |
 | 1.3 | The rabbit turns round. | medium | 3 | The rabbit facing left, towards the fox |
 
