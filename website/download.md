@@ -53,7 +53,7 @@ The Windows app looks for a new version when you open it, usually no more than o
 ## Removing StoryStage from Windows
 
 1. **If you added a Claude key for the Prompter,** open StoryStage first, go to **Settings** and choose **Remove key**. Removing StoryStage doesn't remove the key: it stays in Windows' own password store.
-2. **Close StoryStage.** Then find it in Windows' list of installed apps, and choose **Uninstall**.
+2. **Close StoryStage.** Then find **StoryStage 2** in Windows' list of installed apps, and choose **Uninstall**.
 3. **Choose what happens to your films.** **[Open: only if the owner says yes to the tick box.]** Leave the box empty to keep them on the computer. If you tick **Also delete my films, sounds and settings**, StoryStage's own copies are deleted for good. Films you saved or exported somewhere else are kept.
 
 **[Open: whether installing StoryStage again brings the films back. S8 is testing it.]**
