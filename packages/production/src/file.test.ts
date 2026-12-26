@@ -302,21 +302,21 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
 
   it('migrates step by step, and refuses a version with no step', () => {
     const migrations = {
-      '1.19.0': { to: '1.20.0', manifest: (m: object) => m },
-      '1.20.0': { to: '2.0.0', manifest: (m: object) => ({ ...m, title: 'Moved on' }) },
+      '1.20.0': { to: '1.21.0', manifest: (m: object) => m },
+      '1.21.0': { to: '2.0.0', manifest: (m: object) => ({ ...m, title: 'Moved on' }) },
     };
     const opened = openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations });
     expect(opened.status).toBe('migrated');
     if (opened.status === 'broken') return;
     expect(opened.production.manifest).toMatchObject({ formatVersion: '2.0.0', title: 'Moved on' });
-    const stuck = { '1.19.0': { to: '1.19.0', manifest: (m: object) => m } };
+    const stuck = { '1.20.0': { to: '1.20.0', manifest: (m: object) => m } };
     expect(
       openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations: stuck }),
     ).toMatchObject({ status: 'broken' });
-    const gap = { '1.19.0': { to: '1.20.0', manifest: (m: object) => m } };
+    const gap = { '1.20.0': { to: '1.21.0', manifest: (m: object) => m } };
     expect(
       openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations: gap }),
-    ).toMatchObject({ status: 'broken', problems: ['Nothing migrates format 1.20.0 to 2.0.0.'] });
+    ).toMatchObject({ status: 'broken', problems: ['Nothing migrates format 1.21.0 to 2.0.0.'] });
   });
 
   it('keeps a scene’s shadows off (format 1.12.0), and an older film’s on', () => {
