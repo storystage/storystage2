@@ -36,6 +36,7 @@ import { FilmList, FolderProblem, NamePage, OpenProblem } from './lesson/LessonP
 import { NewFilm } from './lesson/NewFilm.tsx';
 import { loadStarters, starterBytes, type Starter } from './lesson/starters.ts';
 import { classPacking } from './lesson/packing.ts';
+import { useClosing } from './lesson/Closing.tsx';
 import { useSaving, type OpenFilm } from './lesson/useSaving.ts';
 import { useStorageKept } from './lesson/useStorageKept.ts';
 import { NONE_REHEARSED, type Rehearsed } from './production/frameProgress.ts';
@@ -379,7 +380,16 @@ export function App({
   const { closeToUpdate, cover: updateCover } = useCloseToUpdate({
     updates: host.updates,
     exporting: exportState.kind === 'running' || exportState.kind === 'unsaved',
-    save: () => saving.save('auto'),
+    save: saving.saveAll,
+  });
+  const closingQuestion = useClosing({
+    closing: host.closing,
+    save: saving.saveAll,
+    exporting: () => {
+      const kind = exports.get()?.state.kind;
+      return kind === 'running' || kind === 'unsaved';
+    },
+    problem: saving.status.kind === 'failed' ? saving.status.problem.message : null,
   });
   const storageKept = useStorageKept(host);
   const p = studio.production;
@@ -437,7 +447,7 @@ export function App({
     studio,
     host,
     models,
-    beforeOpen: () => saving.save('auto'),
+    beforeOpen: saving.saveAll,
     onAnnounce: setSaid,
   });
 
@@ -598,12 +608,12 @@ export function App({
         if (picked.problem.code !== 'cancelled') setNote(picked.problem.message);
         return;
       }
-      if (!(await saving.save('auto'))) return;
+      if (!(await saving.saveAll())) return;
       // A copy opens as a new film in this folder, so the file picked is never changed.
       return opened(folder, picked, null);
     }
     // A film whose save failed stays open: its words show with Try again, and nothing is lost.
-    if (!(await saving.save('auto'))) return;
+    if (!(await saving.saveAll())) return;
     if (action === 'new') return askNewFilm(folder);
     if (action === 'myFilms') return showFilms(folder);
     return backToNames();
@@ -677,7 +687,7 @@ export function App({
     }));
     try {
       // This film's save failed: it stays open, and the failure's words show.
-      if (!(await saving.save('auto'))) return setAliceStep(null);
+      if (!(await saving.saveAll())) return setAliceStep(null);
       await opened(
         folder,
         { status: 'ok', production, files, message: null, original: null },
@@ -812,6 +822,7 @@ export function App({
         </div>
         {newFilmDialog}
         {updateCover}
+        {closingQuestion}
         {setup.wizard}
       </ThemeRoot>
     );
@@ -1119,6 +1130,7 @@ export function App({
       </SketchSourceProvider>
       {newFilmDialog}
       {updateCover}
+      {closingQuestion}
       {setup.wizard}
     </ThemeRoot>
   );

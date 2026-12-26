@@ -9,6 +9,7 @@
 mod android_assets;
 mod backstage;
 mod classes;
+mod closing;
 mod key_dialog;
 mod links;
 mod picker;
@@ -91,12 +92,20 @@ pub fn run() {
             android_assets::remove_old_copies(app.handle());
             #[cfg(desktop)]
             {
+                app.manage(closing::Closing::default());
                 app.manage(updates::Pending::default());
                 updates::start(app.handle());
             }
             // Last, once every command's state is managed (links.rs).
             links::main_window(app)?;
             Ok(())
+        })
+        .on_window_event(|_window, _event| {
+            // A close waits for the film to be saved (closing.rs).
+            #[cfg(desktop)]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = _event {
+                closing::requested(_window, api);
+            }
         })
         .invoke_handler(tauri::generate_handler![
             policy_in_force,
@@ -132,6 +141,9 @@ pub fn run() {
             picker::picker_hand_back_start,
             picker::picker_hand_back_read,
             picker::picker_end,
+            closing::close_watch,
+            closing::close_answer,
+            closing::close_now,
         ])
         .build(context)
         .expect("error while running StoryStage 2")

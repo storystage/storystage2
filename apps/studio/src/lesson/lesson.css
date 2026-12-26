@@ -401,3 +401,12 @@
   background: var(--ss-panel-3);
   box-shadow: inset 0 0 0 1px var(--ss-line-1);
 }
+/* The question before closing with something not saved. */
+.ls-closing {
+  margin: 0 0 12px;
+}
+.ls-closing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

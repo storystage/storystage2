@@ -8,6 +8,8 @@
  *     window.__storystageStudy = true;
  *     window.__storystageUpdates = { phase: 'available', … }; // the apps' updates (15.10), then
  *     window.__storystagePretendUpdates.set({ … }); // each state after it
+ *     window.__storystageClosing = true; // the desktop apps' window: then
+ *     await window.__storystagePretendClosing.press(); // the person's X
  *     window.__storystageReportEmails = []; // Report this reply's email, kept here, not opened
  *     window.__storystagePrompterRequests = []; // each request sent, kept for a test
  *
@@ -22,6 +24,7 @@ import {
   type UpdateState,
 } from '@storystage/host';
 import { pretendUpdates, type PretendUpdates } from '@storystage/host/testing/pretend-updates';
+import { pretendClosing, type PretendClosing } from '@storystage/host/testing/pretend-closing';
 import {
   scriptedTransport,
   type KeyStatus,
@@ -50,6 +53,10 @@ declare global {
     __storystageUpdates?: Partial<UpdateState>;
     /** Those updates, for a test to step on. */
     __storystagePretendUpdates?: PretendUpdates;
+    /** A window that asks before it closes, as the desktop apps' does (spec 05 section 6.7). */
+    __storystageClosing?: boolean;
+    /** That window, for a test to close. */
+    __storystagePretendClosing?: PretendClosing;
     /** Each report's email "opened" (spec 04 section 4.6): the apps' `openReportEmail` stand-in. */
     __storystageReportEmails?: { subject: string; body: string }[];
     /** Each Prompter request sent, kept here for a test to read (spec 04 section 4.6). */
@@ -61,7 +68,8 @@ declare global {
 export const devAsked = (): boolean =>
   globalThis.window?.__storystagePrompter !== undefined ||
   globalThis.window?.__storystageStudy === true ||
-  globalThis.window?.__storystageUpdates !== undefined;
+  globalThis.window?.__storystageUpdates !== undefined ||
+  globalThis.window?.__storystageClosing === true;
 
 /** The browser version's host with the scripted Prompter in it. */
 export function devPrompterHost(script: DevPrompter, host = browserHost): HostInterface {
@@ -114,10 +122,18 @@ function withUpdates(host: HostInterface): HostInterface {
   return { ...host, version: '1.0.0', updates };
 }
 
+/** With a window that asks before it closes, as the desktop apps' does, if the test wants one. */
+function withClosing(host: HostInterface): HostInterface {
+  if (globalThis.window?.__storystageClosing !== true) return host;
+  const closing = pretendClosing();
+  globalThis.window.__storystagePretendClosing = closing;
+  return { ...host, closing };
+}
+
 /** The browser version's host with what the test put on the window. */
 export function devHost(): HostInterface {
   const script = globalThis.window?.__storystagePrompter;
-  const host = withUpdates(script ? devPrompterHost(script) : browserHost);
+  const host = withClosing(withUpdates(script ? devPrompterHost(script) : browserHost));
   if (globalThis.window?.__storystageStudy !== true) return host;
   return { ...host, policy: { ...host.policy, trusted: true, study: { enabled: true } } };
 }
