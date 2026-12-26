@@ -82,6 +82,7 @@ jobs:
           NOTES: Four new animals.
         run: |
           cd "$STORYSTAGE_UPDATE_TEST"
+          export STORYSTAGE_UPDATER_PUBKEY=$(cat ours.key.pub)
           sign() { # the key, the version to say, and the file
             pnpm --dir "$GITHUB_WORKSPACE" --filter @storystage/desktop exec tauri signer sign \
               -f "$STORYSTAGE_UPDATE_TEST/$1.key" -p '' --app-version "$2" "$(cygpath -w "$PWD/$3")" > /dev/null
