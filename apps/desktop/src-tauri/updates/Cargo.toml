@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "An update's file: fetched to disk, and read from there, never held whole in memory"
 license = "Apache-2.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.89"
 publish = false
 
 # No Tauri here, so the download is tested against a local server on any runner.
@@ -20,7 +20,16 @@ reqwest = { version = "0.13", default-features = false, features = [
   "system-proxy",
 ] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
+sha2 = "0.10"
 tokio = { version = "1", features = ["time"] }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+# Whether the connection is paid for by the amount. Tauri already brings it in.
+windows = { version = "0.62", features = ["Win32_Networking_NetworkListManager", "Win32_System_Com"] }
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+
 [dev-dependencies]
-tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }

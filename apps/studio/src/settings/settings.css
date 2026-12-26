@@ -451,3 +451,54 @@
   outline: 3px solid var(--ss-focus);
   outline-offset: 2px;
 }
+
+/* Updates people choose (15.10): the same in the Updates card and on My films. */
+.st-update {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  outline: none;
+}
+.st-update:empty {
+  display: none;
+}
+.st-update-line {
+  margin: 0;
+  font-weight: 700;
+}
+.st-update[data-strong='true'] {
+  align-self: stretch;
+  padding-left: 12px;
+  border-left: 4px solid var(--ss-amber);
+}
+.st-update-stop {
+  margin: 0;
+  max-width: 70ch;
+}
+.st-update-cover {
+  margin: 0;
+}
+.st-update-notes {
+  margin: 0;
+  max-width: 70ch;
+  white-space: pre-line;
+}
+.st-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.st-update-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  align-self: stretch;
+}
+.st-update-progress > progress {
+  flex: 1;
+  max-width: 420px;
+  height: 12px;
+  accent-color: var(--ss-amber);
+}
