@@ -288,6 +288,9 @@ export class Playback {
   /**
    * Stops listening to the worker and the stage, and ends the worker if `terminate` was given:
    * for when the learner leaves the Production stage or the Screening room.
+   *
+   * Dispose of a run before starting another on the same stage: this switches the viewer's moves off,
+   * which are the stage's (`allowMoves`), so afterwards it would stop the new run's (S3, on #1435).
    */
   dispose(): void {
     for (const stop of this.stopListening.splice(0)) stop();
