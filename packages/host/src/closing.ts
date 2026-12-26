@@ -10,7 +10,8 @@ import type { ChannelClass, Invoke } from './speech.ts';
 
 /**
  * - `close`: nothing is left to lose. The film is saved, or none needs it.
- * - `stay`: it couldn't be saved. The studio then says why and asks the person.
+ * - `stay`: it couldn't be saved, or something else isn't finished, such as an exported film that
+ *   hasn't been saved yet. The studio then says why and asks the person.
  */
 export const CLOSE_ANSWERS = ['close', 'stay'] as const;
 export type CloseAnswer = (typeof CLOSE_ANSWERS)[number];
