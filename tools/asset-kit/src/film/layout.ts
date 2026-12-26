@@ -207,9 +207,10 @@ export function draw(scene: PlannedScene, frame: PlannedFrame): DrawnFrame {
     look.push(`The camera is outside the room (${ROOM_SIZE}), so it sees only a wall.`);
   const seen: (PlacedSketch & { depth: number })[] = [];
   const on = new Set(frame.plan.on.map(objectName));
+  const hidden = new Set((frame.plan.hidden ?? []).map(objectName));
   for (const [name, place] of frame.places) {
     const thing = scene.things.get(name);
-    if (!thing || thing.item.class === 'Light') continue;
+    if (!thing || thing.item.class === 'Light' || hidden.has(name)) continue;
     const h = tall(thing, place);
     const t = transformOf(thing, place);
     const middle = { ...t.position, y: t.position.y + h / 2 };

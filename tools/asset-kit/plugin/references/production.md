@@ -2,9 +2,9 @@
 
 Two stages, and the person's approval between them. The tool won't make a film from a storyboard nobody has approved, or one that has changed since. That's on purpose: don't work round it.
 
-## Before anything: at most three questions, all at once
+## Before anything: at most four questions, all at once
 
-Ask only what the script doesn't say: is it for watching or taking part in, who will watch it, how long should it be (StoryStage stops at 10 minutes), is there a look they love? Suggest an answer to each. Carry on with your suggestions if they say "you choose".
+**Always settle this one first, unless they've said: is it a film to watch (linear), or a story to take part in (interactive)?** StoryStage keeps it as the film's own setting. Then ask only what the script doesn't say: who will watch it, how long should it be (StoryStage stops at 10 minutes), is there a look they love? Suggest an answer to each. Carry on with your suggestions if they say "you choose".
 
 Work in the script's folder, or a new folder beside it. The tool never writes over an earlier version: each is numbered.
 
@@ -16,7 +16,10 @@ Work in the script's folder, or a new folder beside it. The tool never writes ov
 - **Every line of speech is on a frame,** once. The tool says if one is missing. A line needs about a second for every two and a half words, and a breath after.
 - **Vary the shots.** Wide to show where we are, medium for doing, close-up for feeling, two-shot for talking. Two alike in a row look like a jump.
 - **Fill in `action`, `cameraMove`, `effects` and `sound` for every frame.** The person approves these too, and they're your plan for stage 2.
+- **Description nobody speaks** (storytelling paragraphs) stays silent unless they want a narrator: ask. Ask too who is in a scene when the script doesn't say.
 - **Offer casting choices.** `others` lists models that would also do, and `why` says why you chose this one. The page shows their pictures.
+
+**In a longer film, or one with several people of the same kind, settle the cast first.** Brothers and sisters shouldn't have the same face, ages should read, and clothes and hair should tell people apart. Changing the cast later means a new storyboard.
 
 Then make it, and look at the picture sheets yourself. Ask of each frame: can I tell who it is, what they're doing, and where, with the caption covered? Is anyone hidden, cut off or tiny?
 
@@ -40,6 +43,10 @@ The tool then prints, for each frame, how long it lasts and what moves. Use it a
 - A frame much longer than planned usually waits for a sound, or for blocks in order that should be together.
 
 **Under "To fix"** are faults. **Under "Worth a look"** are the automatic check's doubts: some are meant, such as someone walking out of the picture.
+
+**Every catch, hug, carry, hand-over and near miss:** look at it with `--closely <frame>`, which takes five pictures a second. The start, middle and end can all be right while somebody passes through somebody else for half a second in between. Work these out first: they take the longest.
+
+**Leave the video until the pictures are right.** It's the slowest step.
 
 ## What the person gets at the end
 

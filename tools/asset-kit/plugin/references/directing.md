@@ -17,6 +17,7 @@ Then take away what fights the story. If everything sparkles, nothing does. The 
 - Put two people who talk 1.2 to 1.5 metres apart, each turned part-way to the camera (about 35 to 55 degrees), so we see both faces. When one is much taller, stand them further apart, or the looks bend their necks.
 - Nobody walks through anything. Look at the picture in the middle of a walk. Go round the table, or start on the other side.
 - Leave space where they're looking, or where they're going.
+- Outdoors, a flat line where the ground meets the sky looks empty. Put hills, trees or roofs along it, far back, and darker than the people at night, or they take the eye.
 - Something near, someone in the middle, something far: a rock, a person, a hill. Three depths make a picture deep.
 - Things must touch. A cup stands on the table and not over it. Look from the side: a low camera shows a gap.
 - People wave, clap and point facing the camera, or side on. From behind nobody sees it.
@@ -31,6 +32,8 @@ Then take away what fights the story. If everything sparkles, nothing does. The 
 - Let a joke or a shock have half a second of nothing before anyone answers.
 - Start the reaction before the line ends.
 - Vary it: a quick run of 3-second shots, then a slow one of 7.
+- The last shot shouldn't stand still for long. End it, or keep something moving.
+- Say every line before a fade to black: it ends the scene, and what follows is never heard.
 - A walk of 3 metres takes about 3 seconds. If it holds the shot up, start them nearer.
 
 ## Light and effects that work
@@ -50,7 +53,7 @@ Then take away what fights the story. If everything sparkles, nothing does. The 
 
 ## Sound
 
-Speech 1, music about 0.5 to 0.7, effects about 0.5. StoryStage turns the music down under speech by itself. Ambience under everything outdoors, or the silence sounds like a fault. End the music, or fade it, on the picture's own ending.
+Speech 1, music about 0.5 to 0.7, effects about 0.5. StoryStage turns the music down under speech by itself. Ambience under everything outdoors, or the silence sounds like a fault. An effect has no volume of its own, only the film's. So keep thunder, wind and rumbles out from under a line, or leave them out. End the music, or fade it, on the picture's own ending.
 
 ## Acting without a face that moves
 

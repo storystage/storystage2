@@ -53,7 +53,7 @@ One JSON file, beside the Fountain script. `storyboard` reads it, checks it agai
   "effects": "Rain", "sound": "Wind" }
 ```
 
-- **The drawing shows how the shot ends.** `places` has only those who have moved, or are new. Everybody else stays. `gone` lists who has left.
+- **The drawing shows how the shot ends.** `places` has only those who have moved, or are new. Everybody else stays. `gone` lists who has left. `hidden` lists what is there but can't be seen in this frame, such as a fire that isn't lit yet: give it in every frame where that's so, and hide it with `s.show(name, 0, 0)` in the code.
 - `shot`: wide, medium, closeUp, overTheShoulder, follow, twoShot. `on`: whom it's of, the main one first.
 - `lines`: line numbers from `lines`. Each line of speech goes on one frame. `caption`: up to 200 characters.
 - `camera` is for when the shot's own framing isn't what you want:

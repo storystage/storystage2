@@ -56,6 +56,8 @@ const HELP = `StoryStage's film tool
   approve <film.json> <review.txt>     reads the person's review; "film" needs their approval first
   film <film.json> <film.mjs> [--scene name] [--out folder]
                                        makes the film, plays it, checks it, photographs it, and makes its review page
+  film <film.json> <film.mjs> --closely 2.3
+                                       only photographs that frame, five times a second: for a catch, a hug, a hand on a cup
   video <film.storystage> [--size 1080p] [--out folder]
                                        makes an MP4 with its soundtrack, through StoryStage's own Export film
   check-video <film.mp4>               says whether an MP4's sound will play everywhere
@@ -443,6 +445,8 @@ interface Options {
   readonly models?: string;
   readonly browser?: string;
   readonly scene?: string;
+  /** Only photograph this frame, five times a second. */
+  readonly closely?: string;
   readonly pictures: boolean;
 }
 const modelsOf = (l: Loaded, o: Options) => o.models ?? join(l.folder, 'StoryStage models');
@@ -576,6 +580,11 @@ async function filmCommand(path: string, codePath: string, o: Options) {
   const { plan, film } = l;
   const out = o.out ?? l.folder;
   mkdirSync(out, { recursive: true });
+  if (o.closely) {
+    const scene = film.scenes.find((s) => s.frames.some((f) => f.plan.name === o.closely));
+    if (!scene) tell(`There's no frame ${o.closely}.`);
+    o = { ...o, scene: scene!.plan.name };
+  }
   if (o.scene && !film.scenes.some((s) => s.plan.name === o.scene))
     tell(`There's no scene ${o.scene}.`);
   text(codePath);
@@ -635,6 +644,18 @@ async function filmCommand(path: string, codePath: string, o: Options) {
   const mainNames = shown.flatMap((s) =>
     s.frames.filter((f) => !f.plan.after).map((f) => f.plan.name),
   );
+  if (o.closely) {
+    const own = [{ production: made.production, played: main, names: mainNames }, ...played];
+    return closely(
+      o.closely,
+      own.find((j) => j.names.includes(o.closely!))!,
+      join(
+        out,
+        `${safeName(plan.title)} (${o.closely} closely ${nextVersion(out, plan.title, `${o.closely} closely`)})`,
+      ),
+      { items, models, browser: findBrowser(o.browser) },
+    );
+  }
   const seconds = new Map<string, number>();
   const checks = new Map<string, { fix: boolean; words: string }[]>();
   for (const { played: run, names: own } of [{ played: main, names: mainNames }, ...played])
@@ -789,6 +810,38 @@ async function filmCommand(path: string, codePath: string, o: Options) {
       (checks.get(n) ?? []).filter((c) => !c.fix).map((c) => `${n}: ${c.words}`),
     ),
   );
+}
+
+/** One frame, five pictures to every second, to see that things touch and nobody goes through anybody. */
+async function closely(
+  frame: string,
+  job: { production: Production; played: Played },
+  name: string,
+  o: { items: readonly CatalogueItem[]; models: string; browser: string | null },
+) {
+  const f = job.played.frames.get(frame);
+  if (!f) return tell(`Frame ${frame} is never shown.`);
+  if (!o.browser) return tell('Pictures need Edge or Chrome, and neither was found here.');
+  const at = Array.from({ length: Math.max(1, Math.floor(f.seconds * 5)) }, (_, i) => i / 5);
+  const photos = await takePhotos({
+    browser: o.browser,
+    script: beside('film-page.js'),
+    film: saveProduction(job.production),
+    items: o.items,
+    models: o.models,
+    catalogue: catalogue(),
+    at: at.map((t) => f.start + t + 0.02),
+  });
+  if (photos.problem) say(`Some pictures are missing: ${photos.problem}`);
+  const shots = at.flatMap((_, i) => {
+    const jpeg = photos.pictures.get(i);
+    return jpeg ? [{ name: `${(at[i - (i % 3)] ?? 0).toFixed(1)} s`, jpeg }] : [];
+  });
+  if (shots.length)
+    list(
+      `Frame ${frame}, ${f.seconds.toFixed(1)} seconds, five pictures a second, left to right and then down:`,
+      pictureSheets(shots, dirname(name), basename(name)),
+    );
 }
 
 /** Three pictures to a row, six rows to a sheet. */
@@ -957,6 +1010,7 @@ async function main() {
       models: { type: 'string' },
       browser: { type: 'string' },
       scene: { type: 'string' },
+      closely: { type: 'string' },
       limit: { type: 'string' },
       size: { type: 'string' },
       'no-pictures': { type: 'boolean' },
@@ -972,6 +1026,7 @@ async function main() {
     ...(v.models ? { models: resolve(native(v.models)) } : {}),
     ...(v.browser ? { browser: native(v.browser) } : {}),
     ...(v.scene ? { scene: v.scene } : {}),
+    ...(v.closely ? { closely: v.closely } : {}),
   };
   const file = (n: number) => resolve(native(rest[n]!));
   const limit = Math.min(60, Math.max(1, Number(v.limit) || 12));

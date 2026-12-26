@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { codeOf, readReview } from './film/approval.ts';
 import type { CatalogueItem } from './film/catalogue.ts';
 import { AI_NOTE, codeFilm, type FilmScript } from './film/code.ts';
-import { outsideRoom, rotationOf } from './film/layout.ts';
+import { draw, outsideRoom, rotationOf } from './film/layout.ts';
 import { mp4Problems, readMp4 } from './film/mp4.ts';
 import { objectName, planFilm, readScript, type FilmPlan } from './film/plan.ts';
 import { makeFilm } from './film/film.ts';
@@ -97,6 +97,27 @@ describe('the storyboard', () => {
     });
     expect(problems.join('\n')).toMatch(/There's no "nothing\/here"/);
     expect(problems.join('\n')).toMatch(/line 5 \(JUNO: "Then we'll make a light/);
+  });
+  test('what is hidden in a frame is left out of its drawing, and a wrong name is caught', () => {
+    const hide = (name: string) => (p: FilmPlan) => {
+      for (const f of open(p).scenes[0]!.frames) f.hidden = [name];
+    };
+    const fires = (change?: (p: FilmPlan) => void) => {
+      const scene = planned(LINEAR, change).film!.scenes[0]!;
+      return scene.frames
+        .filter((f) => draw(scene, f).sketches.some((s) => s.id.endsWith('-flames')))
+        .map((f) => f.plan.name);
+    };
+    const showAll = (p: FilmPlan) => {
+      for (const f of open(p).scenes[0]!.frames) delete f.hidden;
+    };
+    // The example's fire is lit in 1.5.
+    expect(fires()).toEqual(fires(showAll).filter((n) => n >= '1.5'));
+    expect(fires(showAll)).toContain('1.1');
+    expect(planned(LINEAR, hide('no such')).problems.join()).toMatch(/hides no such/);
+    expect(planned(LINEAR, hide('Juno')).problems.join()).toMatch(
+      /is a shot of Juno, who is hidden/,
+    );
   });
   test('a narrator is heard, with no model and no place', () => {
     const narrated = (p: FilmPlan) => {

@@ -73,6 +73,8 @@ export interface FramePlan {
   readonly places?: Readonly<Record<string, PlacePlan>>;
   /** Who is out of the picture from here on. */
   readonly gone?: readonly string[];
+  /** There, and hidden at the end of this frame: a fire not lit yet. The drawing leaves it out. */
+  readonly hidden?: readonly string[];
   /** The script's lines in this scene, by number, that this frame shows. */
   readonly lines?: readonly number[];
   readonly seconds: number;
@@ -417,6 +419,13 @@ export function planFilm(
           });
       }
       for (const g of f.gone ?? []) places.delete(objectName(g));
+      for (const h of f.hidden ?? []) {
+        const name = objectName(h);
+        if (!cast.has(name) && !things.has(name))
+          wrong(at, `hides ${h}, who isn't in the cast or the set.`);
+        else if ((f.on ?? []).some((o) => objectName(o) === name))
+          wrong(at, `is a shot of ${h}, who is hidden in it.`);
+      }
       // Somebody's wings and hat go where they go.
       for (const c of cast.values()) {
         if (!c.on) continue;

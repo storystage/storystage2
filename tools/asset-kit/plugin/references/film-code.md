@@ -45,6 +45,8 @@ export default {
 
 `s.pose` bends from how they are. For arms use `s.arms`. Some animals' joints turn the other way: **look at the picture, and change the sign if a head went up in place of down.**
 
+**If somebody opens the blocks:** on 95 of Backstage's people (`find` shows their ids starting `osa/`), StoryStage's own "turn forward" bends a joint backward, and "roll left" goes right. The tool writes the opposite word for them, so the picture is right and the words look wrong. Say so if they ask, or if they mean to change those blocks.
+
 ## Camera
 
 `s.camera({ push, slide, crane, orbit, seconds, style })`, once for each shot. Metres nearer, metres to the picture's right, metres up, and degrees round, all **ending on the drawing**. `style`: gentle (the usual), even, easeIn, easeOut. `s.hold()` keeps it still on purpose.
