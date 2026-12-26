@@ -20,12 +20,13 @@ mod desktop {
         DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
     };
 
-    const TITLE: &str = "StoryStage 2";
-    const MESSAGE: &str = "Your film is taking a long time to save. If you close StoryStage now, \
-                           you could lose your last changes.";
-    const WAIT: &str = "Keep waiting";
-    const CLOSE: &str = "Close without saving";
-    const STAY: &str = "Go back";
+    // D's words. The last save that finished is still there: only the latest changes are at risk.
+    const TITLE: &str = "Still saving your film";
+    const MESSAGE: &str = "This is taking longer than usual. If you close StoryStage now, you \
+                           could lose your latest changes.";
+    const WAIT: &str = "Wait, then close";
+    const CLOSE: &str = "Close anyway";
+    const STAY: &str = "Go back to my film";
 
     #[derive(Default)]
     struct Inner {
@@ -95,8 +96,8 @@ mod desktop {
         });
     }
 
-    /// On a thread of its own, so the window keeps drawing. **Keep waiting** is first, so Enter
-    /// never loses work, and Esc goes back to the film.
+    /// On a thread of its own, so the window keeps drawing. **Wait, then close** is first, so Enter
+    /// never loses work. **Go back to my film** is last, because Esc is always the last button.
     fn ask_person(app: &AppHandle, turn: u64) {
         let mut dialog = app
             .dialog()

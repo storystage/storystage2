@@ -575,7 +575,7 @@ Desktop only. The studio saves a moment after each change, so someone can close 
 2. The studio leaves the box being typed in, so that its words count, and saves.
 3. **Saved, or nothing to save:** it answers `close_answer` with `close`, and the window closes.
 4. **Not saved:** it answers `stay`, and asks the person, with the reason: try again, save a copy, or close without saving. Close without saving is `close_now`, which closes the window without asking the studio again.
-5. **No answer in 5 seconds:** the app asks in a dialog of its own, as the page may have stopped: Keep waiting, Close without saving, or Go back. So the window can always be closed.
+5. **No answer in 5 seconds:** the app asks in a dialog of its own, as the page may have stopped: **Wait, then close** (Enter), **Close anyway**, or **Go back to my film** (Esc). If the save finishes meanwhile, the window closes, as the person asked. So the window can always be closed.
 
 A studio that hasn't started listening has nothing to lose, and the window closes at once. Pressing close again while it waits does nothing more. An update that installs on closing (section 4) comes after all this.
 
