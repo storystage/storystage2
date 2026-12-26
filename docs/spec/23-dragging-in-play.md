@@ -63,7 +63,7 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 2. **Move:** the chosen object's name, then buttons for the four directions, up, down, turn left, turn right, **Big steps**, **Move it to…**, **Put it back** and **Done**. The keys in section 3 work while focus is in the strip. Enter is Done. So is Esc, but not in full screen, where the browser uses it to leave full screen.
 
 - **Big steps** stays on until it's pressed again, and makes each step 1 m, so nobody needs Shift.
-- **Move it to…** lists the scene's other objects that aren't hidden, and puts this one touching the one chosen, at that one's height. It lists them all, so it doesn't give a game's answer away. Without it, a sorting game would be quick with a mouse and very slow without one (D).
+- **Move it to…** shows the scene's other objects that aren't hidden as another row of buttons inside the strip, or as the list with its box when there are more than eight. It isn't a menu, as a menu opens outside the player and nobody would see it in full screen (S5). It puts this object touching the one chosen, at that one's height, within the same limits as a drag, and says so if there isn't room. It lists them all, so it doesn't give a game's answer away. Without it, a sorting game would be quick with a mouse and very slow without one (D).
 - **Put it back** returns it to where it was before the viewer first moved it, or first moved it since a block last did. That helps someone who has got lost, even after they've let go (S5). It doesn't count as dropping it.
 - **It isn't on the picture,** so it never covers the film or takes a click from it, and no key pressed in it reaches the film: not the arrows, not Space on a button, not a letter typed in the box that finds an object.
 - **The page doesn't jump.** If any scene in the run has something to move, the button's row has its space from the start of the run. In a scene with nothing to move, the button is off.
@@ -71,9 +71,9 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 - **Done ends the move,** and so does choosing another object.
 - **Buttons are 44 px,** and repeat while held, but nothing needs holding.
 - **A screen reader** hears:
-    - at the start of the scene, that things can be moved, and which: "You can move things in this scene: Old brass key, Treasure chest." With more than eight, it hears how many;
+    - at the start of the scene, that things can be moved, and which: "You can move things in this scene: Old brass key, Treasure chest." With more than eight, it hears how many. It's said once for each scene in a run, and it's also the **Move things** button's description, so it can be heard again if the film's own voices cover it;
     - where the object is, once the presses have stopped for about a second ("Old brass key is to the left of Treasure chest"), and again at Done, but not each step;
-    - when it can't go any further that way, and when it touches something.
+    - when it can't go any further that way. What it's touching is said with where it is, once the presses stop, so pushing it along a wall doesn't repeat it.
 - **The buttons are enough by themselves,** as NVDA and JAWS often keep the arrow keys for reading the page.
 - **An object that's out of the picture** stays in the list, and says so.
 - **An object that's hidden** leaves the list, and comes back when it shows. If it was the one chosen, focus goes to the start of the strip, and a screen reader hears why.
@@ -91,7 +91,7 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 
 - **The stage (S3).** The object follows the pointer inside the stage, with no trip to the program and back, so it doesn't lag. On each frame it's held, the stage adds one `moveTo` of its own to the timeline, in `seek`, however many times the pointer moved. So everything that asks where it is gets the right answer.
     - **A long drag stays small.** Each new place takes over from the last one, unless another block started in between, as that block may have used it. So a drag of any length leaves one entry, plus at most one for each block that started during it. The stage's own entries have sequence numbers that neither the worker nor the player can ever use, as a clash would draw a wrong picture with no error (S2).
-    - **Contract:** a new kind of `Watch`, `{ kind: 'viewerMove', objects }`, says what can be moved, sent as the others are when the run starts. New calls pick up, step, put back and put down for the strip. A new event, `drag`, says when something first moves, past the 6 pixels or on the first step, not on the press. The other new one is `dropped` (section 9). In the catalogue the two blocks are `from` these, and `VIEWER_EVENTS` and its test take in both, or they wouldn't count as the viewer's (S6, S7). For the screen, a callback on each frame, not kept as page state, gives each object's name, whether it's in the picture, and where its badge goes as a fraction of the picture. Where an object is comes as facts for the sentence: the nearest object, the direction from it as the camera sees it, and what it's touching.
+    - **Contract:** a new kind of `Watch`, `{ kind: 'viewerMove', objects }`, says what can be moved, sent as the others are when the run starts. New calls pick up, step, put back and put down for the strip. One more puts an object touching another, as one move, and answers whether it could. A new event, `drag`, says when something first moves, past the 6 pixels or on the first step, not on the press. The other new one is `dropped` (section 9). In the catalogue the two blocks are `from` these, and `VIEWER_EVENTS` and its test take in both, or they wouldn't count as the viewer's (S6, S7). For the screen, a callback on each frame, not kept as page state, gives each object's name, whether it's in the picture, and where its badge goes as a fraction of the picture. Where an object is comes as facts for the sentence: the nearest object, the direction from it as the camera sees it, and what it's touching.
     - **Tried on the test stage on 26 Dec 2026:** an object a block was moving drifted from the pointer unless it was put back every frame, and then finished the rest of its move once let go. Without joining, five minutes of dragging left 18,000 entries, and each frame then took 18 ms on S3's PC in a scene of 21 objects, against 0.1 ms at the start. Joined, 180 entries became one, or two with another block in between, and everything ended in the same place. The Chromebook isn't measured.
 - **Playing (S2).** The driver passes the watch on. Only it knows about pausing, so the stage has a call to switch the viewer's moves on and off (`viewerMoves(on)`). Off lets go of what's held, and the driver uses it on a pause, Stop and the end; loading a scene lets go by itself. The program hears nothing about moves except "dropped". A block that starts within 0.1 s of a move goes from the true place, though a walk's speed or a question about distance may be that much out of date, as for a click. A move counts as the viewer taking part, as a click does, so going back, and a still from earlier in the scene, play it again without the moves. In a run with no viewer (an export, the check, the measuring of lengths) nothing is moved, so an exported film shows the objects where the scene has them. The export's window already says that a scene waits for its viewer.
 - **The screen (S5).** The strip is a plain component in `packages/ui`, given a list of objects and callbacks, and it knows nothing of the stage. Rehearse, the Screening room and later the Player each use it, and the badge. Look around and the scene view's handles are off during a run already, so neither can clash.
@@ -135,7 +135,7 @@ On 26 Dec 2026. Each session gave its own figure, except S4's and the device tri
 | Part | Days |
 | --- | --- |
 | The stage and its tests (S3) | 4 |
-| The strip, the badge, both screens and Blocks (S5) | 4 |
+| The strip, the badge, both screens and Blocks (S5) | 5 |
 | The Story API, Tiles and the import (S6) | 0.5 |
 | Playing (S2) | 0.5 |
 | The Prompter (S7), besides a paid evaluation run | 0.15 |
@@ -143,9 +143,9 @@ On 26 Dec 2026. Each session gave its own figure, except S4's and the device tri
 | The format (S4) | 0.5 |
 | Trying it on the devices | 0.5 |
 | "When {this} is dropped on {that}" (S2, S3, S5, S6, S7) | 1.5 |
-| **All of it** | **about 12** |
+| **All of it** | **about 13** |
 
-The stage's contract comes first. After that, most of the parts can be built side by side, so it's about a week and a half to two weeks from start to finish, a little over S1's guess of a week and a half.
+The stage's contract comes first. After that, most of the parts can be built side by side, so it's about about two weeks from start to finish. S1's guess was a week and a half.
 
 ## 11. To settle in review
 
