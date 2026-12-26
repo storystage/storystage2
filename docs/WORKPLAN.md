@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 25 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 66 of 121 items finished and 19 more started:
+**As of 26 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 66 of 122 items finished and 20 more started:
 
 - **Release candidate:** week 10 (28 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -263,6 +263,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP12b | Design system and components (12.2–12.5) | Interface | WP0, WP12a | 3 | wk 2 (2 Nov 2026) | 3 | 2.1 (25 Oct–8 Nov) |
 | WP9a | .a3p reader (9.1) | Productions | WP0, WP0s | 1 | wk 3 (9 Nov 2026) | 10.5 | 0.1 (8 Nov) |
 | WP15b | Signing and stores (15.4, 15.5) | Apps | WP15a | 3 | wk 3.5 (12 Nov 2026) | 10 | started 15 Nov; ends about 28 Dec |
+| WP15u | Updates people choose, in the Windows app (15.10) | Apps | WP15a | 0.6 | wk 3.5 (12 Nov 2026) | 20.4 | started 26 Dec; ends about 29 Dec |
 | WP15w | Browser version at app.storystage.org, open to everyone from 17 Dec (15.6; 0084 point 4) | Apps | WP15a | 1 | wk 3.5 (12 Nov 2026) | 12 | 4.7 (15 Nov–17 Dec) |
 | WP4d | Publish Story API open specification (4.8) | Language | WP4a | 1 | wk 3.5 (12 Nov 2026) | 20 | 0.1 (8 Nov) |
 | WP15k | Key store, transport and policy enforcement point (15.2) | Apps | WP15a, WP1, WP0s | 3 | wk 4.5 (20 Nov 2026) | 1.5 | 1.1 (1–8 Nov) |
@@ -434,6 +435,7 @@ gantt
     section Apps
     WP15a Tauri targets, policy, release channels :WP15a, 2026-10-29, 14d
     WP15b Signing and stores :WP15b, 2026-11-12, 21d
+    WP15u Updates people choose, in the Windows app :WP15u, 2026-11-12, 4d
     WP15w Browser version at app.storystage.org, open to everyone from 17 Dec :WP15w, 2026-11-12, 7d
     WP15k Key store, transport and policy enforcement point :WP15k, 2026-11-20, 21d
     WP24a Teacher journey, Prompter access model, relay spike :WP24a, 2026-11-30, 14d
@@ -1001,7 +1003,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** StoryStage 2 installed on every target, with the key safe and the school lock working.
 **Depends on:** WP0.3 for the targets and policy (15.1, 15.3, 15.7); WP1.6 and WP1.7 (go) for the key store and transport (15.2). Signing and store accounts (15.4, 15.5) start early, because purchases and reviews take time; submissions wait for the release candidate.
 <!-- schedule:wp15 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP15a after WP0; WP15k after WP15a, WP1, WP0s; WP15w after WP15a; WP15b after WP15a; WP15c after WP15a, WP3c.
+**Schedule items** (`tools/plan/schedule.yaml`): WP15a after WP0; WP15k after WP15a, WP1, WP0s; WP15w after WP15a; WP15b after WP15a; WP15u after WP15a; WP15c after WP15a, WP3c.
 <!-- /schedule:wp15 -->
 - [ ] 15.1 Tauri 2 targets: Windows, macOS, iOS and Android, from `apps/desktop`. (C)
 - [ ] 15.2 **Key store, Claude transport and the policy enforcement point, in Rust:**
@@ -1027,6 +1029,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [ ] 15.7 **Updates and rollback:** a pilot channel and a stable channel, chosen by policy (`update.channel`), with version pinning (`update.pin`) so a school can hold a version through a term; staged rollout; desktop auto-update only within the chosen channel; version shown in About. A rollback drill: push a broken build to the pilot channel and roll it back. Built: channels, pins, staged rollout, rollback and the `Release` and `Channel` workflows (#88, #98 to #103); the drill waits for the owner's updater key (0047). (C)
 - [x] 15.8 **The Android app as a Play app bundle, with the Backstage in an install-time asset pack** (decision 0062, update of 23 Nov 2026): Play allows 500 MB for an app bundle's base module and 100 MB for a plain APK, and the Backstage alone is 346 MB compressed. An install-time pack is installed with the app, so it still works offline from the first launch. The app finds the Backstage in the pack. CI builds the bundle, and checks each part against Play's limits. S8. (C) **Done 28 Nov (#693, #723): the Backstage is read in place from the pack on an emulator, and the release bundle is 117.4 MB to download for the base module, 231.0 MB for the pack, 348.4 MB together.**
 - [ ] 15.9 **The Microsoft Store** (decision 0085), in January 2027, after the launch and before the pilot: a Microsoft-signed MSIX build with Store updates and its own updater off (S8, with Microsoft's `winapp` packaging step); the free company account from storedeveloper.microsoft.com (U); the listing, under Education and UK only, with the IARC rating, the privacy policy URL and the generative-AI declaration (D, in `docs/store-listings.md`). Check first that schools can find a UK-only listing in Intune, and that an MSIX build reads the school lock's policy. (C; U opens the account)
+- [ ] 15.10 **Updates people choose, in the Windows app** (the owner, 26 Dec 2026, through S8), **before the public Windows installer.** The app updates itself silently today (spec 05, 4.1). Settings gets Check for updates, with the version shown; a quiet notice gives the size and what's new, with Download or Not now; and a finished download offers Close and update now, or Update when I close. An Update automatically choice stays. The school lock still comes first, and no lesson is interrupted. S8 leads (the app's commands, spec 05 and the host contract, whose design S1 reads first), with S5 (Settings and the notice) and D (the words, the website and the privacy page). A signed copy updates itself for real before it ships. (C)
 
 **Done when:** signed builds install on each target, the key survives restart, with the policy lock set the Prompter can't be switched on, a request with an unlisted model or system prompt is refused, 30 simulated clients hitting rate limits back off without a retry storm, and the rollback drill passes.
 
