@@ -219,9 +219,10 @@ A scene object isn't marked because what the Prompter adds is somebody's model, 
 
 **How it's set.**
 
-1. **By what the AI builds.** The Prompter puts `ai: 'made'` on every node of the table that it makes, before it inserts or declares it, so the mark is there from the first moment, in the same undo step. A note holding words the learner wrote themself (`#learners` in the runner) gets no mark: they're the learner's words.
+1. **By what the AI builds.** The Prompter puts `ai: 'made'` on every node of the table that it makes, before it inserts or declares it, so the mark is there from the first moment, in the same undo step. A plan step the learner typed themself is still built by the AI, so its blocks are marked. Only the note above them, when it holds the learner's own words (`#learners` in the runner), gets no mark.
 2. **By a change.** A new operation, `setAi` (`node`, `ai`: `'made'`, `'changed'` or `null`; its inverse is `setAi`), and a pure function, `aiChanges(before, after, edits)`, which gives the `setAi` edits a step needs. It looks only at the nodes the edits touched. Both sessions (`EditSession`, `ProductionSession`) call it once a step's edits have been applied, and add what it gives to that same step. So undo puts the mark back byte for byte, redo sets it again, and no editor has to remember to.
-3. **By nothing else.** A block from a palette or menu, a new scene and an Alice import have no mark.
+3. **If the AI changes a block that's already there.** Today the Prompter only adds blocks. If a later tool changes one, that block gets a mark too, as an unmarked block must never hold the AI's work. What it says is settled with that tool.
+4. **By nothing else.** A block from a palette or menu, a new scene and an Alice import have no mark.
 
 **Why not inside `setArgument`.** An edit's inverse is one edit, so a `setArgument` that also changed the mark couldn't be undone exactly.
 
@@ -229,13 +230,15 @@ A scene object isn't marked because what the Prompter adds is somebody's model, 
 
 **What it doesn't prove.** It says how a block came to be, for an honest class. A block somebody builds by hand from what the Prompter suggested has no mark, and nor does a value dragged out of a marked block into their own.
 
-**Films StoryStage makes.** Starters, class films and Learn's films whose code AI wrote are marked `made` throughout when they're built, by one helper, `markAll(program)`, which keeps to the table.
+**Films StoryStage makes.** Starters, class films and Learn's films whose code AI wrote are marked `made` throughout when they're built, by one helper, `markAll(program)`, which keeps to the table. The editor study's films are marked too (S1, 26 Dec), as both editors show the mark alike. But never part-way through: if the study has begun when this comes, its films and its build stay as they were.
 
 **Never sent.** `programText` doesn't print it, so neither the text view nor the Prompter's project text has it. A test marks every block in a film and finds that every request the Prompter would send is the same, byte for byte, as without marks.
 
 **Old films** open without marks, and nothing guesses.
 
 **Versions.** `SCHEMA_VERSION` becomes `1.1.0`: a minor, as an older reader can skip it. No migration is needed. **It has to go up:** tried on 26 Dec on today's code, a marked film whose program still says `1.0.0` is refused by an older StoryStage as damaged, whatever its film format says, and one that says `1.1.0` opens to watch, with "This film was made with a newer StoryStage". The production's format version goes up as well, in the same release (S4), after the markers' 1.20.0 and dragging's 1.21.0.
+
+**Every film the new version saves says `1.1.0`,** marked or not. Raising it only for a film with a mark would gain nothing: every saved film already carries the build's own film format version, and an older StoryStage opens any film with a newer one only to watch (`03-production-format.md` section 1.2).
 
 **Tests to write:** random programs with random marks and edits, undone byte for byte and redone (`properties.test.ts`); each row of the table and each line of "What counts as a change"; copies keep it; the schema refuses it where the table says no; the text view is the same with and without; a 1.0.0 program opens unmarked, and a 1.1.0 one opens read-only as an older reader sees it.
 

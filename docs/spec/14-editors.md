@@ -313,9 +313,9 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 6. **The words are shared:** `aiWords(node)` in `@storystage/story-api/editing` gives the badge and what's heard, or `null`, so Blocks, Tiles and the list of scene variables can't drift apart. D has the last word on them.
 7. **From the program, not the gesture.** An editor draws the mark from the node each time it draws. A learner's change turns "AI" into "AI, then changed" in the change that comes back from the host (section 1), so Blocks redraws the badge of a block it has just changed itself, and its saved form carries the mark as it carries `copiedFrom`.
 8. **Not in the text views,** nor in a film as it plays.
-9. **Who sees it.** Anyone who opens the film's code, so a teacher sees it in a film handed in. Learn and the teacher's guide say so.
+9. **Who sees it.** Anyone who opens the film's code, so a teacher sees it in a film handed in. The guide says so, and says what a class will see in the starters, the class films and Learn, whose blocks are marked (D, who also lists the slides, pictures and web pages that show blocks from those films).
 
-**How it looks with a whole film marked.** Tried on 26 Dec in both editors, in Edge at 1500 px, with every block marked. In Blocks the badge adds about 45 px to a block, and "AI, changed" (shorter than the words above) about 115 px. In Tiles a row stays one line. The dotted line round a block the frame links to still stands out. Not tried yet: a narrow window, the light and dark themes of each editor, a screen reader.
+**How it looks with a whole film marked.** Tried on 26 Dec in both editors, in Edge at 1500 px, with every block marked. In Blocks the badge adds about 45 px to a block, and "AI, changed" (shorter than the words above) about 115 px. In Tiles a row stays one line. The dotted line round a block the frame links to still stands out. **Before Blocks is built,** S5 tries "AI, then changed" in a tablet-width window and at Android's largest text, as 115 px is a lot on a narrow screen. Not tried yet either: the light and dark themes of each editor, a screen reader.
 
 **Who builds what,** after the installer, in this order:
 
@@ -323,10 +323,10 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 |---|---|
 | S2 | The field, `setAi`, `aiChanges`, `markAll`, the program's 1.1.0 (`01-ast.md` 4.7) |
 | S4 | `ProductionSession` adding `aiChanges` to its steps, scene steps too; the film format's step; marking the starters and class films |
-| S6 | `aiWords`; Tiles; the parity test; the study's films, if S1 wants them marked |
+| S6 | `aiWords`; Tiles; the parity test; the study's films, unless the study has begun |
 | S5 | Blocks and its saved form; the list of scene variables; Learn's films |
 | S7 | Setting `made` on what the Prompter builds; the test that no request carries it |
-| D | The words, the guide and the lessons |
+| D | The words, the guide and the lessons; the list of slides, pictures and web pages that show marked films' blocks |
 
 **Tests to write:** in both editors through the studio, a block built by the Prompter is solid, then outlined after the next request, and outlined when the film is saved and opened; changing its value says "AI, then changed" and undo says "AI"; moving it, switching it off and putting a block in it leave "AI"; a copy keeps it; its name is heard with the mark; axe passes with every block marked.
 
