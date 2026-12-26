@@ -289,7 +289,7 @@ Desktop only (WP15.7). The iPad and Android apps are updated by the stores and t
 
 1. **It looks.** At start-up the app reads one static file from the update host (4.2): at most once a day, and also at the first start after its version changes, or while it knows its own version was withdrawn. It looks with Update automatically off too, and then only looks. **Check for updates** looks at once, whenever the last look was. Nothing identifying the device or the learner is sent. The host sees an IP address, as any web host does.
 2. **It decides,** with the table in 4.3, whoever asked. The buttons get the same answer as the daily look, so they can never offer an older build in any other case. If a newer build exists that the rollout hasn't brought to this device, it says so, and never "up to date".
-3. **It downloads,** when someone chooses Download, or by itself with Update automatically on. The build goes to disk rather than memory, for the low-end devices, as an update is more than 600 MB. The app fetches it itself, as Tauri's updater downloads into memory, and stops at 2 GB, GitHub's limit for one file. It uses only `https` addresses, redirects included. Before it starts, it checks for room for the download and the copy the installer makes. **Cancel** stops it and deletes it. A stopped download starts again from the beginning.
+3. **It downloads,** when someone chooses Download, or by itself with Update automatically on. The build goes to disk rather than memory, for the low-end devices, as an update is more than 600 MB. The app fetches it itself, as Tauri's updater downloads into memory, and stops at 2 GB, GitHub's limit for one file. It uses only `https` addresses, redirects included. Before it starts, it checks for room for the download and the copy the installer makes, and says how much is needed if there isn't enough. **Cancel** stops it and deletes it. A stopped download starts again from the beginning.
 4. **It installs,** after checking the signature (4.5): at once for **Close and update now**, which opens the app again afterwards, or when the app is next closed, for **Update when I close** or Update automatically, and then the app stays closed. The updater makes that check, and reads the file from disk as it goes. A download still there at the next start is removed, with the copy the installer left in the temporary folder.
 
 **The film comes first.** The studio saves the film and asks for the install only if that worked. The native layer refuses (`busy`) while it is writing a film, a copy or an export. An install when the app closes waits for the same save as any close.
@@ -394,11 +394,15 @@ Desktop only, and only where nobody else looks after updates (4.1). The studio g
 |---|---|
 | Settings, About | The version, **Check for updates**, when it last looked, and **Update automatically** |
 | A small notice on My films, never while someone is working on a film | The new version, its size and what's new, with **Download** and **Not now**; then progress and **Cancel**; then **Close and update now** and **Update when I close** |
-| A device with a class list | No notice where pupils see it: only in Settings and where the teacher manages the class. A withdrawn version's notice too |
+| A device with a class list | No notice where pupils see it: My films there is always a pupil's. Only in Settings, by Class set-up, and a withdrawn version's notice too |
 | A withdrawn version | A stronger notice that says why (4.3) |
 | Managed by the school, or installed with the .msi | The version, who looks after updates, and no buttons |
 
+**When the notice is due:** an update is there to choose, a download someone asked for is under way or ready, or a download or an install failed. A look that failed is silent, as nobody asked for it, and Settings says so. What Update automatically does by itself is silent too. The notice waits for an open dialog. On a device with no films yet, or with a film left open for days, nobody sees My films, so Settings always says the same.
+
 **Not now** hides the notice for a week, or until a newer version than that one. For a withdrawn version it hides it until the next start. Settings still offers the update.
+
+**Turning Update automatically on** while an update is there to choose starts its download at once.
 
 **The commands** take no version, address or file, so the studio can only ask for *the* update:
 

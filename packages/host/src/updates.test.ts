@@ -96,10 +96,17 @@ describe('updates in the desktop apps', () => {
     await expect(updates.installNow()).rejects.toMatchObject({ code: 'internal' });
   });
 
-  it('refuse text longer than the limit', () => {
-    const state = (notes: string) => ({ ...IDLE, offer: { ...OFFER, notes } });
-    expect(isUpdateState(state('a'.repeat(UPDATE_TEXT_LIMIT)))).toBe(true);
-    expect(isUpdateState(state('a'.repeat(UPDATE_TEXT_LIMIT + 1)))).toBe(false);
+  it('cut long text, counting an emoji as one character, and never refuse it', async () => {
+    const shown = async (notes: string) => {
+      const reply = { ...IDLE, phase: 'available', offer: { ...OFFER, notes }, withdrawn: notes };
+      const updates = await tauriUpdates(async () => reply, FakeChannel);
+      return updates?.state();
+    };
+    const full = '🦉'.repeat(UPDATE_TEXT_LIMIT);
+    expect((await shown(full))?.offer?.notes).toBe(full);
+    const state = await shown(`${full}and more`);
+    expect(state?.offer?.notes).toBe(full);
+    expect(state?.withdrawn).toBe(full);
   });
 });
 

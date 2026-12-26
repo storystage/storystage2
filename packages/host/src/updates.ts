@@ -31,15 +31,17 @@ export type UpdatePhase = (typeof UPDATE_PHASES)[number];
 export const UPDATE_ERROR_CODES = [
   /** No internet, or it stopped part-way. The download starts again from the beginning. */
   'offline',
-  /** No room for the update and the copy the installer needs. */
+  /** No room for the update and the copy the installer needs: `needed` says how much. */
   'no_space',
   /** What arrived isn't a StoryStage update. It has been deleted. */
   'check_failed',
   /** The last install didn't finish: this is still the old version. */
   'install_failed',
-  /** `installNow` while a file is being written, or with nothing ready. Nothing closed. */
+  /** `installNow` while a file is being written, or with nothing ready. Nothing closed, and an
+   * update that was `ready` still is. */
   'busy',
-  /** Another copy of StoryStage is open, and installing would end it with its film unsaved. */
+  /** `installNow` with another copy of StoryStage open, which installing would end with its film
+   * unsaved. The update is still `ready`. */
   'other_copy',
   'internal',
 ] as const;
@@ -60,7 +62,10 @@ export const UPDATE_MANAGERS = ['school', 'installer'] as const;
 /** `school`: its settings turn updates off or hold a version. `installer`: the .msi was used. */
 export type UpdateManager = (typeof UPDATE_MANAGERS)[number];
 
-/** The longest `notes` or `reason`, in characters. The manifest isn't signed (4.5). */
+/**
+ * The longest `notes` or `reason`, in characters as `Array.from` counts them, so an emoji is one
+ * here and in Rust. The manifest isn't signed (4.5). Anything longer is cut, never refused.
+ */
 export const UPDATE_TEXT_LIMIT = 600;
 
 export interface UpdateOffer {
@@ -83,23 +88,33 @@ export interface UpdateState {
   readonly heldAt: string | null;
   /** Why the installed version was withdrawn, or `null` if it wasn't. Kept with `heldAt` too. */
   readonly withdrawn: string | null;
-  /** Update automatically. */
+  /**
+   * Update automatically. Turned on while an update is `available`, it starts the download at
+   * once.
+   */
   readonly automatic: boolean;
   /** The school chose `automatic`: show the control disabled. */
   readonly automaticLocked: boolean;
-  /** Update when I close, chosen for the update that's `ready`. */
+  /** Whether the update that's `ready` installs when the app closes: chosen, or `automatic`. */
   readonly onClose: boolean;
   /**
-   * Whether the notice is due: something is `available`, `ready` or `failed`, and Not now isn't in
-   * force for it. The studio still decides where and when it may show (4.8).
+   * Whether the notice is due: an update is `available`, a download someone asked for is under way
+   * or `ready`, or a download or an install `failed`; and Not now isn't in force for it. Never for
+   * a look that failed, nor for what `automatic` does by itself. The studio still decides where and
+   * when it may show (4.8).
    */
   readonly notice: boolean;
-  /** When the last check finished, as an ISO date and time, or `null`. */
+  /** When the last look that worked finished, as an ISO date and time, or `null`. */
   readonly checkedAt: string | null;
-  /** In `available`, `downloading`, `ready`, and `failed` after either; otherwise `null`. */
+  /**
+   * In `available`, `downloading` and `ready`, and in `failed` after a download. `null` otherwise,
+   * so with `install_failed` it's `null` until the next look has finished.
+   */
   readonly offer: UpdateOffer | null;
   /** Bytes so far, in `downloading`. About once a second. */
   readonly received: number;
+  /** With `no_space`, how many bytes have to be free in all; otherwise `null`. */
+  readonly needed: number | null;
   readonly error: UpdateErrorCode | null;
 }
 
@@ -108,7 +123,10 @@ export interface AppUpdates {
   state(): UpdateState;
   /** Calls `listener` after each change. Returns how to stop. */
   subscribe(listener: () => void): () => void;
-  /** Check for updates: at once, whenever the last check was. */
+  /**
+   * Check for updates: at once, whenever the last look was. It does nothing in `downloading`. A
+   * `ready` update stays ready unless a different build is now the right one.
+   */
   check(): Promise<void>;
   download(): Promise<void>;
   cancel(): Promise<void>;
@@ -142,8 +160,8 @@ export const UPDATE_COMMANDS = {
 const isOneOf = <T>(list: readonly T[], value: unknown): value is T => list.includes(value as T);
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
-const isText = (value: unknown): value is string =>
-  typeof value === 'string' && value.length <= UPDATE_TEXT_LIMIT;
+const cut = (text: string): string =>
+  text.length <= UPDATE_TEXT_LIMIT ? text : [...text].slice(0, UPDATE_TEXT_LIMIT).join('');
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
@@ -156,8 +174,8 @@ function isOffer(value: unknown): value is UpdateOffer {
     isVersion(value.version) &&
     isOneOf(['newer', 'replacement'] as const, value.kind) &&
     (value.bytes === null || isCount(value.bytes)) &&
-    isText(value.notes) &&
-    isText(value.reason)
+    typeof value.notes === 'string' &&
+    typeof value.reason === 'string'
   );
 }
 
@@ -168,7 +186,7 @@ export function isUpdateState(value: unknown): value is UpdateState {
     isOneOf(UPDATE_PHASES, value.phase) &&
     (value.managedBy === null || isOneOf(UPDATE_MANAGERS, value.managedBy)) &&
     (value.heldAt === null || isVersion(value.heldAt)) &&
-    (value.withdrawn === null || isText(value.withdrawn)) &&
+    (value.withdrawn === null || typeof value.withdrawn === 'string') &&
     typeof value.automatic === 'boolean' &&
     typeof value.automaticLocked === 'boolean' &&
     typeof value.onClose === 'boolean' &&
@@ -176,8 +194,20 @@ export function isUpdateState(value: unknown): value is UpdateState {
     (value.checkedAt === null || typeof value.checkedAt === 'string') &&
     (value.offer === null || isOffer(value.offer)) &&
     isCount(value.received) &&
+    (value.needed === null || isCount(value.needed)) &&
     (value.error === null || isOneOf(UPDATE_ERROR_CODES, value.error))
   );
+}
+
+/** The state in a reply, with any long text cut, or `null` if it isn't one. */
+function readState(value: unknown): UpdateState | null {
+  if (!isUpdateState(value)) return null;
+  const { offer, withdrawn } = value;
+  return {
+    ...value,
+    withdrawn: withdrawn === null ? null : cut(withdrawn),
+    offer: offer && { ...offer, notes: cut(offer.notes), reason: cut(offer.reason) },
+  };
 }
 
 /** A command that failed answers with its code as text. Anything else is `internal`. */
@@ -196,14 +226,15 @@ export async function tauriUpdates(
   let heard: UpdateState | null = null;
   const channel = new Channel();
   channel.onmessage = (message) => {
-    if (!isUpdateState(message)) return;
-    heard = message;
+    const state = readState(message);
+    if (!state) return;
+    heard = state;
     for (const listener of [...listeners]) listener();
   };
   let first: UpdateState;
   try {
-    const reply = await invoke(UPDATE_COMMANDS.watch, { channel });
-    if (!isUpdateState(reply)) return null;
+    const reply = readState(await invoke(UPDATE_COMMANDS.watch, { channel }));
+    if (!reply) return null;
     first = reply;
   } catch {
     return null;

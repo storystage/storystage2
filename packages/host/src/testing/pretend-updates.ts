@@ -31,6 +31,7 @@ const START: UpdateState = {
   checkedAt: null,
   offer: null,
   received: 0,
+  needed: null,
   error: null,
 };
 
