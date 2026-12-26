@@ -956,18 +956,39 @@ importers:
       '@gltf-transform/extensions':
         specifier: ^4.5.1
         version: 4.5.1
+      '@storystage/ast':
+        specifier: workspace:*
+        version: link:../../packages/ast
       '@storystage/backstage':
         specifier: workspace:*
         version: link:../../packages/backstage
       '@storystage/backstage-import':
         specifier: workspace:*
         version: link:../../packages/backstage-import
+      '@storystage/check':
+        specifier: workspace:*
+        version: link:../../packages/check
+      '@storystage/playback':
+        specifier: workspace:*
+        version: link:../../packages/playback
       '@storystage/production':
         specifier: workspace:*
         version: link:../../packages/production
+      '@storystage/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
       '@storystage/sketches':
         specifier: workspace:*
         version: link:../../packages/sketches
+      '@storystage/stage':
+        specifier: workspace:*
+        version: link:../../packages/stage
+      '@storystage/staging':
+        specifier: workspace:*
+        version: link:../../packages/staging
+      '@storystage/starters':
+        specifier: workspace:*
+        version: link:../starters
       '@storystage/story-api':
         specifier: workspace:*
         version: link:../../packages/story-api

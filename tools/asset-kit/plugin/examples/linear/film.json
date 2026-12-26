@@ -1,0 +1,542 @@
+{
+  "title": "The Light on the Cliff",
+  "kind": "linear",
+  "logline": "When the lighthouse goes dark in a storm, a girl and her nan must find another way to save a boat.",
+  "synopsis": "On a stormy night the lighthouse on the cliff goes out while a boat is still at sea. Juno and her nan build a bonfire, and its light guides the boat away from the rocks. At sunrise they wave it safely home.",
+  "arc": "threePart",
+  "script": "The Light on the Cliff.fountain",
+  "cast": [
+    {
+      "name": "Juno",
+      "model": "osa/juanita",
+      "height": 1.25,
+      "voice": {
+        "preset": "girl"
+      },
+      "others": ["osa/leaf-boy", "makehuman/p04"],
+      "why": "Her face can show surprise and joy, which this story needs."
+    },
+    {
+      "name": "Nan",
+      "model": "osa/eugenia",
+      "height": 1.6,
+      "voice": {
+        "preset": "woman",
+        "pitch": 0.93,
+        "speed": 0.95
+      },
+      "others": ["makehuman/p30"],
+      "why": "An older woman whose face moves too."
+    },
+    {
+      "name": "Seagull",
+      "model": "gobkit/seagull",
+      "height": 0.4
+    },
+    {
+      "name": "Boat",
+      "model": "poly-google/sailing-boat"
+    }
+  ],
+  "scenes": [
+    {
+      "name": "cliff",
+      "part": "beginning",
+      "ground": "darkGrass",
+      "sky": "night",
+      "fog": 0.05,
+      "set": {
+        "lighthouse": {
+          "model": "polypizza/lighthouse",
+          "at": [-7, 16]
+        },
+        "crag 1": {
+          "model": "kaykit-forest/rock-3-r",
+          "at": [5, 46],
+          "turn": 0,
+          "height": 6,
+          "paint": "#39465c"
+        },
+        "crag 2": {
+          "model": "kaykit-forest/rock-3-q",
+          "at": [14, 50],
+          "turn": 30,
+          "height": 8.5,
+          "paint": "#39465c"
+        },
+        "crag 3": {
+          "model": "kaykit-forest/rock-3-r",
+          "at": [24, 48],
+          "turn": 100,
+          "height": 7,
+          "paint": "#39465c"
+        },
+        "crag 4": {
+          "model": "kaykit-forest/rock-3-q",
+          "at": [-24, 50],
+          "turn": 60,
+          "height": 6.5,
+          "paint": "#39465c"
+        },
+        "far tree 1": {
+          "model": "polypizza/fir-tree",
+          "at": [9, 43],
+          "height": 8
+        },
+        "far tree 2": {
+          "model": "polypizza/fir-tree",
+          "at": [11.5, 44],
+          "height": 6
+        },
+        "far tree 3": {
+          "model": "polypizza/fir-tree",
+          "at": [18.5, 45],
+          "height": 8.5
+        },
+        "far tree 4": {
+          "model": "polypizza/fir-tree",
+          "at": [28, 43],
+          "height": 7
+        },
+        "log 1": {
+          "model": "polyhaven/fallen-log",
+          "at": [3.2, 0.72],
+          "turn": 4,
+          "height": 0.2
+        },
+        "log 2": {
+          "model": "polyhaven/fallen-log",
+          "at": [3.2, 1.28],
+          "turn": -5,
+          "height": 0.2
+        },
+        "log 3": {
+          "model": "polyhaven/fallen-log",
+          "at": [3.2, 1.0],
+          "turn": 88,
+          "height": 0.2,
+          "up": 0.14
+        },
+        "flames": {
+          "model": "storystage/fireball",
+          "at": [3.2, 1.0],
+          "turn": 0,
+          "up": 0.28,
+          "height": 0.9
+        },
+        "rock 1": {
+          "model": "kaykit-forest/rock-3-a",
+          "at": [6.2, 4.5]
+        },
+        "rock 2": {
+          "model": "kaykit-forest/rock-3-b",
+          "at": [-3.2, 3.6]
+        },
+        "fence 1": {
+          "model": "polypizza/wooden-fence",
+          "at": [0.4, 5.6]
+        },
+        "fence 2": {
+          "model": "polypizza/wooden-fence",
+          "at": [2.7, 5.6]
+        }
+      },
+      "frames": [
+        {
+          "name": "1.1",
+          "hidden": ["flames"],
+          "shot": "wide",
+          "on": ["lighthouse"],
+          "seconds": 5,
+          "lines": [1],
+          "camera": {
+            "width": 14,
+            "aim": [-2.6, 1, 3.6],
+            "above": -15
+          },
+          "places": {
+            "Juno": {
+              "at": [-0.6, 0.6],
+              "turn": 150
+            },
+            "Nan": {
+              "at": [0.5, 0.8],
+              "turn": 170
+            }
+          },
+          "caption": "The lighthouse goes dark in the storm.",
+          "action": "Its lamp flickers and dies. Juno and Nan are small, on the cliff.",
+          "cameraMove": "Rises slowly, and drifts in.",
+          "effects": "Heavy rain, cold colours, the lamp flickering out",
+          "sound": "Rain, thunder"
+        },
+        {
+          "name": "1.2",
+          "hidden": ["flames"],
+          "shot": "twoShot",
+          "on": ["Juno", "Nan"],
+          "seconds": 7,
+          "lines": [2, 3],
+          "places": {
+            "Juno": {
+              "at": [-0.65, 0.9],
+              "turn": 55
+            },
+            "Nan": {
+              "at": [0.7, 1.15],
+              "turn": -45
+            }
+          },
+          "camera": {
+            "round": -8
+          },
+          "caption": "Juno turns to Nan: the light has gone out.",
+          "action": "Juno runs in to Nan and points back.",
+          "cameraMove": "Pushes in as they talk.",
+          "effects": "Rain",
+          "sound": "Wind"
+        },
+        {
+          "name": "1.3",
+          "hidden": ["flames"],
+          "shot": "closeUp",
+          "on": ["Juno"],
+          "seconds": 5,
+          "lines": [4, 5],
+          "places": {
+            "Juno": {
+              "at": [-0.65, 0.9],
+              "turn": 25
+            }
+          },
+          "camera": {
+            "round": 15
+          },
+          "caption": "Juno has an idea.",
+          "action": "She looks at the woodpile, and smiles.",
+          "cameraMove": "A slow push in.",
+          "effects": "Background blurred",
+          "sound": "Music lifts"
+        },
+        {
+          "name": "1.4",
+          "hidden": ["flames"],
+          "shot": "follow",
+          "on": ["Juno", "Nan"],
+          "seconds": 4,
+          "lines": [6],
+          "places": {
+            "Juno": {
+              "at": [2.0, 0.7],
+              "turn": 80
+            },
+            "Nan": {
+              "at": [1.1, 1.3],
+              "turn": 80
+            }
+          },
+          "caption": "They run to the woodpile.",
+          "action": "Both run across the wet grass.",
+          "cameraMove": "Runs along with them.",
+          "effects": "Rain, splashes at their feet",
+          "sound": "Footsteps"
+        },
+        {
+          "name": "1.5",
+          "shot": "medium",
+          "on": ["Nan"],
+          "seconds": 6,
+          "lines": [7],
+          "places": {
+            "Nan": {
+              "at": [2.5, 2.0],
+              "turn": "log 3"
+            },
+            "Juno": {
+              "at": [1.7, 0.6],
+              "turn": "log 3"
+            }
+          },
+          "camera": {
+            "round": 20,
+            "width": 3.6,
+            "aim": [2.7, 1.2, 0.85]
+          },
+          "caption": "Nan coaxes the damp wood to light.",
+          "action": "Nan leans over the logs. A first spark, then smoke.",
+          "cameraMove": "Swings round the logs.",
+          "effects": "Smoke, then embers and a first glow",
+          "sound": "Fire catching"
+        },
+        {
+          "name": "1.6",
+          "shot": "wide",
+          "on": ["Juno", "Nan"],
+          "seconds": 6,
+          "lines": [8],
+          "places": {
+            "Nan": {
+              "at": [4.5, 1.9],
+              "turn": "Juno"
+            },
+            "Juno": {
+              "at": [1.6, 0.7],
+              "turn": "log 3"
+            }
+          },
+          "camera": {
+            "width": 7,
+            "aim": [3, 1.4, 1.2],
+            "above": 5
+          },
+          "caption": "The bonfire blazes. Sparks fly up into the rain.",
+          "action": "Juno jumps for joy. Nan claps.",
+          "cameraMove": "Pulls back and up to show the light.",
+          "effects": "Embers, firelight flickering, warm colours",
+          "sound": "Fire, music swells"
+        }
+      ]
+    },
+    {
+      "name": "sea",
+      "part": "middle",
+      "ground": "oceanNight",
+      "sky": "night",
+      "fog": 0.06,
+      "set": {
+        "island": {
+          "model": "poly-google/island",
+          "at": [-26, 60]
+        },
+        "sea rock 1": {
+          "model": "kaykit-forest/rock-3-a",
+          "at": [6, 9],
+          "height": 2.6
+        },
+        "sea rock 2": {
+          "model": "kaykit-forest/rock-3-b",
+          "at": [8.6, 11],
+          "height": 3.4
+        }
+      },
+      "frames": [
+        {
+          "name": "2.1",
+          "shot": "wide",
+          "on": ["Boat"],
+          "seconds": 5,
+          "lines": [1],
+          "places": {
+            "Boat": {
+              "at": [0, 6],
+              "turn": 90
+            }
+          },
+          "camera": {
+            "width": 20,
+            "aim": [-1, 6, 3.4],
+            "above": 3
+          },
+          "caption": "The boat rolls towards the rocks. A far light appears.",
+          "action": "The boat rocks. An orange glow grows on the island.",
+          "cameraMove": "Drifts with the waves.",
+          "effects": "Rain, distant fire glow",
+          "sound": "Sea, wind"
+        },
+        {
+          "name": "2.2",
+          "shot": "medium",
+          "on": ["Boat"],
+          "seconds": 6,
+          "lines": [2],
+          "places": {
+            "Boat": {
+              "at": [-4, 7],
+              "turn": -90
+            }
+          },
+          "camera": {
+            "width": 17,
+            "aim": [-3, 7, 3.2]
+          },
+          "caption": "It sounds its horn, and turns for home.",
+          "action": "The boat swings round, away from the rocks.",
+          "cameraMove": "Circles as the boat turns.",
+          "effects": "Splashes at the bow",
+          "sound": "Foghorn"
+        }
+      ]
+    },
+    {
+      "name": "morning",
+      "part": "end",
+      "ground": "grass",
+      "sky": "sunset",
+      "fog": 0.05,
+      "set": {
+        "lighthouse": {
+          "model": "polypizza/lighthouse",
+          "at": [-7, 16]
+        },
+        "crag 1": {
+          "model": "kaykit-forest/rock-3-r",
+          "at": [5, 46],
+          "turn": 0,
+          "height": 6
+        },
+        "crag 2": {
+          "model": "kaykit-forest/rock-3-q",
+          "at": [14, 50],
+          "turn": 30,
+          "height": 8.5
+        },
+        "crag 3": {
+          "model": "kaykit-forest/rock-3-r",
+          "at": [24, 48],
+          "turn": 100,
+          "height": 7
+        },
+        "crag 4": {
+          "model": "kaykit-forest/rock-3-q",
+          "at": [-24, 50],
+          "turn": 60,
+          "height": 6.5
+        },
+        "far tree 1": {
+          "model": "polypizza/fir-tree",
+          "at": [9, 43],
+          "height": 8
+        },
+        "far tree 2": {
+          "model": "polypizza/fir-tree",
+          "at": [11.5, 44],
+          "height": 6
+        },
+        "far tree 3": {
+          "model": "polypizza/fir-tree",
+          "at": [18.5, 45],
+          "height": 8.5
+        },
+        "far tree 4": {
+          "model": "polypizza/fir-tree",
+          "at": [28, 43],
+          "height": 7
+        },
+        "log 1": {
+          "model": "polyhaven/fallen-log",
+          "at": [2.4, 1.3],
+          "turn": 20,
+          "height": 0.2,
+          "paint": "#3a3230"
+        },
+        "log 2": {
+          "model": "polyhaven/fallen-log",
+          "at": [2.5, 1.9],
+          "turn": -12,
+          "height": 0.2,
+          "paint": "#3a3230"
+        },
+        "rock 2": {
+          "model": "kaykit-forest/rock-3-b",
+          "at": [-3.2, 3.6]
+        },
+        "fence 1": {
+          "model": "polypizza/wooden-fence",
+          "at": [0.4, 5.6]
+        },
+        "fence 2": {
+          "model": "polypizza/wooden-fence",
+          "at": [2.7, 5.6]
+        }
+      },
+      "frames": [
+        {
+          "name": "3.1",
+          "shot": "medium",
+          "on": ["Seagull"],
+          "seconds": 4,
+          "lines": [1],
+          "places": {
+            "Seagull": {
+              "at": [1.7, 0.9],
+              "turn": -30
+            },
+            "Juno": {
+              "at": [-0.5, 2.4],
+              "turn": 40
+            },
+            "Nan": {
+              "at": [0.4, 2.6],
+              "turn": 10
+            }
+          },
+          "camera": {
+            "width": 3.4,
+            "aim": [1.2, 0.9, 0.7],
+            "above": 4
+          },
+          "caption": "A seagull lands by the embers.",
+          "action": "The gull glides down and folds its wings.",
+          "cameraMove": "Follows it down.",
+          "effects": "Thin smoke, sun flare",
+          "sound": "Seagull"
+        },
+        {
+          "name": "3.2",
+          "shot": "twoShot",
+          "on": ["Juno", "Nan"],
+          "seconds": 7,
+          "lines": [2, 3],
+          "places": {
+            "Juno": {
+              "at": [-0.6, 2.4],
+              "turn": 40
+            },
+            "Nan": {
+              "at": [0.65, 2.6],
+              "turn": -35
+            }
+          },
+          "caption": "\"We were the lighthouse, Nan.\"",
+          "action": "They look at each other. Nan nods.",
+          "cameraMove": "A gentle push in.",
+          "effects": "Warm light, sun flare",
+          "sound": "Music, soft"
+        },
+        {
+          "name": "3.3",
+          "shot": "wide",
+          "on": ["Juno", "Nan"],
+          "seconds": 6,
+          "lines": [4],
+          "places": {
+            "Juno": {
+              "at": [-0.6, 2.4],
+              "turn": 8
+            },
+            "Nan": {
+              "at": [0.65, 2.6],
+              "turn": -8
+            },
+            "Seagull": {
+              "at": [2.6, 1.2],
+              "up": 2.1,
+              "turn": 40,
+              "lean": 35
+            }
+          },
+          "camera": {
+            "width": 7.5,
+            "aim": [0.4, 2.6, 1.5],
+            "above": -3
+          },
+          "caption": "They wave. Out at sea, the boat sounds its horn.",
+          "action": "Both wave. The gull flies off over the sea.",
+          "cameraMove": "Pulls back from them, and rises.",
+          "effects": "Sun flare, fade out",
+          "sound": "A far horn, music ends"
+        }
+      ]
+    }
+  ]
+}
