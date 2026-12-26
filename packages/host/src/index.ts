@@ -7,6 +7,7 @@ export * from './browser-picker.ts';
 export * from './browser-store.ts';
 export * from './class-backstage.ts';
 export * from './class-folders.ts';
+export * from './closing.ts';
 export * from './files.ts';
 export * from './host.ts';
 export * from './links.ts';

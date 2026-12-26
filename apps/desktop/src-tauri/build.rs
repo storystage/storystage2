@@ -65,6 +65,8 @@ fn main() {
         "picker_hand_back_start",
         "picker_hand_back_read",
         "picker_end",
+        "close_watch",
+        "close_answer",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("failed to prepare the StoryStage 2 build");

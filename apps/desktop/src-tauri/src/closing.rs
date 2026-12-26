@@ -1,0 +1,174 @@
+//! Closing the window keeps the learner's last change (spec 05 section 6.7). A page's own
+//! `beforeunload` question never comes when the window is closed, so the app holds the close and
+//! tells the studio, which saves and answers. If it doesn't answer, the app asks the person in a
+//! dialog of its own: the page may have stopped. The rules are `storystage_classes::closing`.
+//!
+//! Desktop only: iPad and Android don't close a window. There the commands answer an error, and
+//! the studio is told nothing.
+
+use tauri::ipc::Channel;
+use tauri::AppHandle;
+
+#[cfg(desktop)]
+mod desktop {
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+
+    use storystage_classes::closing::{Answer, Asked, Waiting, ANSWER_WITHIN};
+    use tauri::ipc::Channel;
+    use tauri::{AppHandle, CloseRequestApi, Manager, Window};
+    use tauri_plugin_dialog::{
+        DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
+    };
+
+    const TITLE: &str = "StoryStage 2";
+    const MESSAGE: &str = "Your film is taking a long time to save. If you close StoryStage now, \
+                           you could lose your last changes.";
+    const WAIT: &str = "Keep waiting";
+    const CLOSE: &str = "Close without saving";
+    const STAY: &str = "Go back";
+
+    #[derive(Default)]
+    struct Inner {
+        waiting: Waiting,
+        studio: Option<Channel<&'static str>>,
+    }
+
+    #[derive(Default)]
+    pub struct Closing(Mutex<Inner>);
+
+    impl Closing {
+        /// A panic elsewhere mustn't keep the window open for ever.
+        fn inner(&self) -> MutexGuard<'_, Inner> {
+            self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+    }
+
+    pub fn watch(app: &AppHandle, channel: Channel<&'static str>) {
+        let closing = app.state::<Closing>();
+        let mut inner = closing.inner();
+        inner.waiting.listen();
+        inner.studio = Some(channel);
+    }
+
+    pub fn answer(app: &AppHandle, name: &str) -> Result<(), &'static str> {
+        let answer = Answer::from_name(name).ok_or("internal")?;
+        let close = app.state::<Closing>().inner().waiting.answered(answer);
+        if close {
+            close_window(app);
+        }
+        Ok(())
+    }
+
+    /// `destroy` doesn't ask again, as `close` would.
+    fn close_window(app: &AppHandle) {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.destroy();
+        }
+    }
+
+    pub fn requested(window: &Window, api: &CloseRequestApi) {
+        if window.label() != "main" {
+            return;
+        }
+        let app = window.app_handle();
+        let asked = app.state::<Closing>().inner().waiting.close_requested();
+        if asked == Asked::CloseNow {
+            return;
+        }
+        api.prevent_close();
+        ask(app, asked);
+    }
+
+    fn ask(app: &AppHandle, asked: Asked) {
+        let Asked::AskStudio(turn) = asked else { return };
+        let studio = app.state::<Closing>().inner().studio.clone();
+        if let Some(studio) = studio {
+            // A page that can't be reached is asked about below, as one that doesn't answer.
+            let _ = studio.send("closing");
+        }
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(ANSWER_WITHIN);
+            if app.state::<Closing>().inner().waiting.late(turn) {
+                ask_person(&app, turn);
+            }
+        });
+    }
+
+    /// On a thread of its own, so the window keeps drawing. **Keep waiting** is first, so Enter
+    /// never loses work, and Esc goes back to the film.
+    fn ask_person(app: &AppHandle, turn: u64) {
+        let mut dialog = app
+            .dialog()
+            .message(MESSAGE)
+            .title(TITLE)
+            .kind(MessageDialogKind::Warning)
+            .buttons(MessageDialogButtons::YesNoCancelCustom(
+                WAIT.into(),
+                CLOSE.into(),
+                STAY.into(),
+            ));
+        if let Some(window) = app.get_webview_window("main") {
+            dialog = dialog.parent(&window);
+        }
+        let chosen = dialog.blocking_show_with_result();
+        let closing = app.state::<Closing>();
+        // The studio may have answered while the dialog was open: then there's nothing to do.
+        if !closing.inner().waiting.late(turn) {
+            return;
+        }
+        match chosen {
+            MessageDialogResult::Yes => {
+                let again = closing.inner().waiting.ask();
+                ask(app, again);
+            }
+            MessageDialogResult::Custom(label) if label == WAIT => {
+                let again = closing.inner().waiting.ask();
+                ask(app, again);
+            }
+            MessageDialogResult::No => finish(app, Answer::Close),
+            MessageDialogResult::Custom(label) if label == CLOSE => finish(app, Answer::Close),
+            _ => finish(app, Answer::Stay),
+        }
+    }
+
+    fn finish(app: &AppHandle, answer: Answer) {
+        let close = app.state::<Closing>().inner().waiting.answered(answer);
+        if close {
+            close_window(app);
+        }
+    }
+}
+
+#[cfg(desktop)]
+pub use desktop::{requested, Closing};
+
+/// The studio starts listening. It hears `closing` each time the window is asked to close, and
+/// answers with `close_answer`.
+#[tauri::command]
+pub fn close_watch(app: AppHandle, channel: Channel<&'static str>) -> Result<(), &'static str> {
+    #[cfg(desktop)]
+    {
+        desktop::watch(&app, channel);
+        Ok(())
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, channel);
+        Err("not_here")
+    }
+}
+
+/// The studio's answer: `close` once nothing is left to lose, or `stay`.
+#[tauri::command]
+pub fn close_answer(app: AppHandle, answer: String) -> Result<(), &'static str> {
+    #[cfg(desktop)]
+    {
+        desktop::answer(&app, &answer)
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, answer);
+        Err("not_here")
+    }
+}

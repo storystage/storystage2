@@ -15,6 +15,7 @@ import {
 import { browserPicker } from './browser-picker.ts';
 import { browserStore } from './browser-store.ts';
 import { storedClassFolders } from './class-folders.ts';
+import { tauriClosing, type AppClosing } from './closing.ts';
 import type { ClassFolders, FilePicker } from './files.ts';
 import {
   tauriOpenLink,
@@ -85,6 +86,12 @@ export interface HostInterface {
    * "Email it to StoryStage" is offered. `null` in the browser version, which has no Prompter.
    */
   readonly openReportEmail: OpenReportEmail | null;
+  /**
+   * Closing the window, in the desktop apps, which wait for the film to be saved first (spec 05
+   * section 6.7). `null` in the browser version, where the page's own `beforeunload` asks, and in
+   * the iPad and Android apps, which have no window to close.
+   */
+  readonly closing: AppClosing | null;
 }
 
 const browserFiles = browserStore();
@@ -127,6 +134,7 @@ export const browserHost: HostInterface = {
   backstageFolder: browserBackstageFolder(),
   openLink: null,
   openReportEmail: null,
+  closing: null,
 };
 
 /** The Tauri command that returns the installed version. It takes no arguments. */
@@ -179,5 +187,6 @@ export async function tauriHost(
     backstageFolder,
     openLink: tauriOpenLink(invoke),
     openReportEmail: tauriOpenReportEmail(invoke),
+    closing: Channel ? tauriClosing(invoke, Channel) : null,
   };
 }
