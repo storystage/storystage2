@@ -9,7 +9,7 @@ import {
   type Production,
 } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
-import { basisFor, checkState, frameStatus, keepFlag } from './status.ts';
+import { basisBefore, basisFor, checkState, frameStatus, keepFlag } from './status.ts';
 
 const flag = (id: string) => ({
   id,
@@ -91,24 +91,58 @@ describe('frame status', () => {
     expect(switched({ ...p, program: { ...p.program, types } })).toBe(true);
   });
 
-  it('stays Checked when the film is saved and opened again', () => {
-    const p = checked();
-    // Pinned lines and lines a result names are part of what it depends on too.
-    const line = p.script.find((l) => l.pinnedFrame !== p.frames[0]!.id)!;
-    const items = [{ ...passed('words'), line: line.id }];
-    const named: Production = {
-      ...p,
-      frames: p.frames.map((f) => ({
-        ...f,
-        check: { basis: basisFor(p, f, items), items, kept: [] },
-      })),
+  describe('saved and opened again', () => {
+    const reopened = (p: Production): Production => {
+      const opened = openProduction(saveProduction(p));
+      if (opened.status === 'broken') throw new Error(opened.message);
+      return opened.production;
     };
-    const opened = openProduction(saveProduction(named));
-    if (opened.status === 'broken') throw new Error(opened.message);
-    const again = opened.production;
-    expect(again.frames.map((f) => frameStatus(f, again))).toEqual(
-      named.frames.map(() => 'checked'),
-    );
+    /** Every frame checked by `rule`, each result naming a line of the script. */
+    const allChecked = (p: Production, rule: typeof basisFor): Production => {
+      const line = p.script.find((l) => l.pinnedFrame !== p.frames[0]!.id)!;
+      const items = [{ ...passed('words'), line: line.id }];
+      const check = (f: Frame) => ({ basis: rule(p, f, items), items, kept: [] });
+      return { ...p, frames: p.frames.map((f) => ({ ...f, check: check(f) })) };
+    };
+    /** Built just now, with lines pinned: its keys are in the order they were written. */
+    const built = (): Production => {
+      const p = exampleProduction();
+      expect(p.script.some((l) => l.pinnedFrame !== null)).toBe(true);
+      return p;
+    };
+    const statuses = (p: Production) => p.frames.map((f) => frameStatus(f, p));
+    const all = (p: Production, status: 'checked' | null) => p.frames.map(() => status);
+
+    it('stays Checked after something was built or changed', () => {
+      const p = built();
+      expect(statuses(reopened(allChecked(p, basisFor)))).toEqual(all(p, 'checked'));
+    });
+
+    it('stays Checked if it was checked before the keys were sorted (S1, on #1433)', () => {
+      const p = reopened(built());
+      const before = allChecked(p, basisBefore);
+      // The two rules differ here, as the script's lines are made afresh when a film opens.
+      expect(before.frames.some((f) => f.check!.basis !== basisFor(before, f))).toBe(true);
+      expect(statuses(before)).toEqual(all(p, 'checked'));
+      expect(statuses(reopened(before))).toEqual(all(p, 'checked'));
+    });
+
+    it('is still stale once the code or a pinned line has changed, by either rule', () => {
+      for (const rule of [basisFor, basisBefore]) {
+        const p = reopened(allChecked(reopened(built()), rule));
+        const [type, ...rest] = p.program.types;
+        const types = [{ ...type!, methods: [{ ...type!.methods[0]!, body: [] }] }, ...rest];
+        const coded = { ...p, program: { ...p.program, types } };
+        expect(statuses(coded)).toEqual(all(p, null));
+        const line = p.script.find((l) => l.pinnedFrame !== null)!;
+        const said = {
+          ...p,
+          script: p.script.map((l) => (l === line ? { ...l, text: `${l.text}!` } : l)),
+        };
+        const frame = said.frames.find((f) => f.id === line.pinnedFrame)!;
+        expect(frameStatus(frame, said)).toBeNull();
+      }
+    });
   });
 
   it("doesn't count the result itself in the basis", () => {

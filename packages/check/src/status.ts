@@ -28,35 +28,37 @@ function hash(text: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
 }
 
-const programs = new WeakMap<Program, string>();
-const setups = new WeakMap<Scene, string>();
+/** How a value is written to be hashed, with each program's and set-up's hash kept. */
+interface Rule {
+  readonly write: (value: unknown) => string;
+  readonly kept: WeakMap<object, string>;
+}
 
-const programHash = (p: Program) => {
-  let h = programs.get(p);
-  if (h === undefined) programs.set(p, (h = hash(stableJson(p))));
-  return h;
-};
-const setupHash = (s: Scene) => {
-  let h = setups.get(s);
-  if (h === undefined) setups.set(s, (h = hash(stableJson(s))));
+/** With its keys sorted, as a film is saved: opened again, a film has them in another order. */
+const SORTED: Rule = { write: stableJson, kept: new WeakMap() };
+
+/**
+ * As it was until #1433, in the order the keys came. Results saved then still count, or an update
+ * would take Checked off films that hadn't changed (S1). It can go after the end of 2027.
+ */
+const AS_WRITTEN: Rule = { write: (value) => JSON.stringify(value), kept: new WeakMap() };
+
+const hashOnce = (value: Program | Scene, { write, kept }: Rule): string => {
+  let h = kept.get(value);
+  if (h === undefined) kept.set(value, (h = hash(write(value))));
   return h;
 };
 
 /** What a frame's check result depends on, without the result itself. */
 const frameWithoutCheck = ({ check: _, ...rest }: Frame) => rest;
 
-/**
- * The frame's `basis`: the program as the film plays it, the scene's set-up, the frame and the frames beside it, the
- * script lines pinned to it, and the other script lines its result's items name (a speak line's).
- * Each is hashed with its keys sorted (`stableJson`), as a film is saved: opened again, it has the
- * same content with its keys in another order, and its results still fit.
- * A result whose `basis` differs is stale. `items` are the result's: the saved ones by default.
- */
-export function basisFor(
+function basisBy(
+  rule: Rule,
   production: Production,
   frame: Frame,
-  items: readonly CheckItem[] = frame.check?.items ?? [],
+  items: readonly CheckItem[],
 ): string {
+  const { write } = rule;
   const scene = production.scenes.find((s) => s.id === frame.scene);
   const siblings = production.frames
     .filter((f) => f.scene === frame.scene)
@@ -68,15 +70,34 @@ export function basisFor(
   const others = production.script.filter((l) => named.has(l.id) && l.pinnedFrame !== frame.id);
   return hash(
     [
-      programHash(playedProgram(production)),
-      scene ? setupHash(scene) : '',
-      stableJson(near),
-      stableJson(lines),
+      hashOnce(playedProgram(production), rule),
+      scene ? hashOnce(scene, rule) : '',
+      write(near),
+      write(lines),
       // Only when there are any, so a result without speak lines keeps the basis it had.
-      ...(others.length > 0 ? [stableJson(others)] : []),
+      ...(others.length > 0 ? [write(others)] : []),
     ].join('|'),
   );
 }
+
+/**
+ * The frame's `basis`: the program as the film plays it, the scene's set-up, the frame and the
+ * frames beside it, the script lines pinned to it, and the other script lines its result's items
+ * name (a speak line's). A result whose `basis` differs is stale (`checkState`). `items` are the
+ * result's: the saved ones by default.
+ */
+export const basisFor = (
+  production: Production,
+  frame: Frame,
+  items: readonly CheckItem[] = frame.check?.items ?? [],
+): string => basisBy(SORTED, production, frame, items);
+
+/** The `basis` as results saved before #1433 have it (`AS_WRITTEN`). New ones never do. */
+export const basisBefore = (
+  production: Production,
+  frame: Frame,
+  items: readonly CheckItem[] = frame.check?.items ?? [],
+): string => basisBy(AS_WRITTEN, production, frame, items);
 
 export interface CheckState {
   /** The saved result no longer fits what's there. */
@@ -94,7 +115,8 @@ export function checkState(frame: Frame, production: Production): CheckState | n
   const kept = new Set(check.kept);
   const flags = check.items.filter((i) => i.outcome === 'flag');
   return {
-    stale: check.basis !== basisFor(production, frame),
+    stale:
+      check.basis !== basisFor(production, frame) && check.basis !== basisBefore(production, frame),
     flags: flags.filter((i) => !kept.has(i.id)).length,
     kept: flags.filter((i) => kept.has(i.id)).length,
   };
