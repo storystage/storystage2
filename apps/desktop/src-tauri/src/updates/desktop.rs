@@ -660,15 +660,31 @@ pub fn install_on_exit(app: &AppHandle) {
     let _ = install(app, &updates, alone, shut, false);
 }
 
+/// However an install ends, short of ending the app, a panic included, it's no longer under way.
+/// Otherwise closing the app would wait for it for ever.
+struct UnderWay<'a>(&'a Updates);
+
+impl Drop for UnderWay<'_> {
+    fn drop(&mut self) {
+        if lock(&self.0.flow).install_ended() {
+            clear(&self.0.package());
+            self.0.changed();
+        }
+    }
+}
+
 /// Starts the installer, with this copy the only one open, and no file able to begin. On Windows
 /// that ends the process, so it comes back only if it failed.
 fn install(
     app: &AppHandle,
     updates: &Updates,
-    alone: Alone<'_>,
-    shut: Shut,
+    // Both let go as this returns, after `UnderWay` has written down how it ended, for a copy
+    // that's waiting to open.
+    _alone: Alone<'_>,
+    _shut: Shut,
     open_again: bool,
 ) -> Result<(), Code> {
+    let _under_way = UnderWay(updates);
     // The app can't see how the installer does, so what it's trying is on the disk first. A copy
     // opened meanwhile reads that too (`start`).
     updates.changed();
@@ -689,12 +705,6 @@ fn install(
         }
         return Ok(());
     }
-    clear(&updates.package());
-    lock(&updates.flow).install_failed();
-    updates.changed();
-    // Only once that's on the disk, for a copy that's waiting to open.
-    drop(alone);
-    drop(shut);
     Err(Code::InstallFailed)
 }
 

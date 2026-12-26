@@ -552,6 +552,16 @@ impl Flow {
         self.install = Install::No;
     }
 
+    /// The install is over and the app is still here. `true` if it was still under way: then the
+    /// installer didn't start.
+    pub fn install_ended(&mut self) -> bool {
+        let failed = self.install == Install::UnderWay;
+        if failed {
+            self.install_failed();
+        }
+        failed
+    }
+
     /// A Mac's new version is in place.
     pub fn installed(&mut self) {
         self.install = Install::Done;
@@ -852,7 +862,9 @@ mod tests {
         assert_eq!(flow.kept().trying.as_ref().unwrap().tries, 1);
         // The window's X as it goes: the app waits for the one under way.
         assert_eq!(flow.at_exit(), AtExit::Wait);
-        flow.install_failed();
+        assert!(flow.install_ended());
+        assert_eq!(flow.state(NOW).error, Some(Code::InstallFailed));
+        assert!(!flow.install_ended(), "once");
         assert_eq!(flow.at_exit(), AtExit::Leave);
     }
 
@@ -862,6 +874,7 @@ mod tests {
         flow.install_on_close(true).unwrap();
         flow.start_install(false).unwrap();
         flow.installed();
+        assert!(!flow.install_ended());
         assert_eq!(flow.at_exit(), AtExit::Leave);
     }
 
