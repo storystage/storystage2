@@ -75,7 +75,7 @@ export const whoTookTheApple: StarterSpec = {
   synopsis:
     'A lovely apple sits on the kitchen table, until it vanishes. Autumn the dog sniffs for clues and asks the cat, Juanita and the rat. The rat says it knows nothing, but there is the apple, right beside it. The cook is cross, then laughs, and they share it.',
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
-  pictureAt: 37.6,
+  pictureAt: 37.63,
   backdrop: { template: 'room', ground: 'room' },
   scenes: [
     {

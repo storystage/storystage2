@@ -79,7 +79,7 @@ export const owlAndTheKey: StarterSpec = {
   synopsis:
     'An owl finds a shiny key in her tree. A cat comes by, looking for the key she has lost. The owl is a little scared of cats, but she flies down and gives the key back, and the cat says thank you.',
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
-  pictureAt: 29.8,
+  pictureAt: 29.77,
   backdrop: { template: 'northwestForest', ground: 'forestFloor', fog: 0.15 },
   scenes: [
     {
