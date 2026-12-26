@@ -134,7 +134,7 @@ const SCENES: Record<
   yard: { camera: [0, 1.7, -6.8], tilt: 0.06, things: yard },
   close: { camera: [-1.6, 1.15, -3.6], tilt: 0.12, things: yard },
   crowd: { camera: [0, 2, -8], things: () => row(PEOPLE, 10, 1.2, 0) },
-  talkers: { camera: [0, 2.1, -9.5], tilt: 0.06, things: () => row(TALKERS, 20, 1.05, 0) },
+  talkers: { camera: [0, 2.1, -11.5], tilt: 0.06, things: () => row(TALKERS, 20, 1.05, 0) },
   four: { camera: [0, 1.3, -4.4], things: () => row(FOUR, 4, 0.95, 0) },
   skins: { camera: [0, 1.47, -2.5], things: skins },
   plain: { camera: [0, 1.7, -6.2], things: () => row(PEOPLE, 3, 1.2, 0) },
