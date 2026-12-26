@@ -15,6 +15,7 @@ import {
   micros,
   objectId,
   type StageEvent,
+  type StageQuery,
   type StageQueryResult,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
@@ -354,14 +355,15 @@ describe('asking the stage', () => {
   });
 
   describe('after commands made in the same moment (S4, 26 Dec)', () => {
-    const move: Statement = {
-      id: nodeId('moveit'),
+    const aMove = (): Statement => ({
+      id: id(),
       kind: 'call',
       target: of(CAT),
       callee: { kind: 'story', name: 'move' },
       args: { amount: num(5) },
       details: {},
-    };
+    });
+    const move = aMove();
     /** What went to the stage, in order: each message's commands ("say, translate"), and "ask". */
     const kinds = (heard: readonly FromRuntime[]): string[] =>
       heard.flatMap((m) => {
@@ -379,6 +381,90 @@ describe('asking the stage', () => {
       await w.send({ type: 'answer', id: ask!.id, result: { kind: 'distance', value: 2.5 } });
       expect(kinds(w.heard)).toEqual(['say, translate', 'ask', 'say']);
       expect(of_(w.heard, 'commands').at(-1)!.until).toBe(micros(3));
+    });
+
+    const cat = objectId('cat');
+    const dog = objectId('dog');
+    /** Every kind of question: the type makes a new one join this list. */
+    const QUERIES: {
+      readonly [K in StageQuery['kind']]: (at: number) => StageQuery & { kind: K };
+    } = {
+      transform: (at) => ({ kind: 'transform', object: cat, at }),
+      distance: (at) => ({ kind: 'distance', from: cat, to: dog, at }),
+      isColliding: (at) => ({ kind: 'isColliding', a: cat, b: dog, at }),
+      isVisible: (at) => ({ kind: 'isVisible', object: cat, at }),
+      size: (at) => ({ kind: 'size', object: cat, at }),
+      look: (at) => ({ kind: 'look', object: cat, at }),
+      vehicle: (at) => ({ kind: 'vehicle', object: cat, at }),
+      sceneLook: (at) => ({ kind: 'sceneLook', at }),
+      lamp: (at) => ({ kind: 'lamp', object: cat, at }),
+      lens: (at) => ({ kind: 'lens', at }),
+      naturalDuration: (at) => ({
+        kind: 'naturalDuration',
+        action: { kind: 'walk', object: cat, to: dog, gait: 'walk' },
+        at,
+      }),
+      jointChain: (at) => ({ kind: 'jointChain', object: cat, chain: 'tail', at }),
+    };
+    const LIVE: RunMode = { kind: 'live', t0: 0, lookahead: micros(0.1), speed: 1 };
+
+    describe.each([
+      ['fixed', FIXED],
+      ['live', LIVE],
+    ] as const)('%s', (_, mode) => {
+      it.each(Object.keys(QUERIES) as StageQuery['kind'][])(
+        'posts each command once, in order, before a %s question',
+        async (kind) => {
+          const w = worker({
+            ...library,
+            *turn(_call, context) {
+              yield { kind: 'ask', query: QUERIES[kind](context.now) };
+              return null;
+            },
+          });
+          const ask = (): Statement => ({
+            id: id(),
+            kind: 'call',
+            target: of(CAT),
+            callee: { kind: 'story', name: 'turn' },
+            args: {},
+            details: {},
+          });
+          await w.settle();
+          await w.send(
+            load(program([aMove(), ask(), aMove(), aMove(), ask(), say(of(CAT), text('a'))])),
+          );
+          await w.send({ type: 'start', mode });
+          if (mode.kind === 'fixed') await w.send({ type: 'advance', until: micros(0.1) });
+          for (let n = 0; n < 2; n++) {
+            const asked = of_(w.heard, 'ask');
+            expect(asked.map((m) => m.query.kind)).toEqual(Array(n + 1).fill(kind));
+            // The runtime only hands the answer on, so any will do.
+            const result = { kind: 'distance', value: 0 } as StageQueryResult;
+            await w.send({ type: 'answer', id: asked[n]!.id, result });
+          }
+          expect(kinds(w.heard)).toEqual([
+            'translate',
+            'ask',
+            'translate, translate',
+            'ask',
+            'say',
+          ]);
+          expect(of_(w.heard, 'commands').flatMap((m) => m.commands.map((c) => c.seq))).toEqual([
+            0, 1, 2, 3,
+          ]);
+          // `until` is a promise: nothing sent later starts at or before it.
+          const sent = of_(w.heard, 'commands');
+          sent.forEach((m, i) =>
+            sent
+              .slice(i + 1)
+              .forEach((later) =>
+                later.commands.forEach((c) => expect(c.start).toBeGreaterThan(m.until)),
+              ),
+          );
+          expect(sent.at(-1)!.until).toBe(micros(0.1));
+        },
+      );
     });
 
     it('sends which blocks started before their commands, in a traced run', async () => {
