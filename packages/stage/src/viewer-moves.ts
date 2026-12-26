@@ -18,7 +18,7 @@ import { ROOM_INSIDE } from './backdrops.ts';
 import { FAR, boxPoints, rayHitsBox, toView, viewRay, type Pose, type Ray } from './editing.ts';
 import { apart, footing, hullOf, overlap, within, type Hull } from './hull.ts';
 import { add, axisTurns, dot, length, mul, rotate, scale, sub, unit, v } from './math.ts';
-import { slideFrom, slideTo, type Slide } from './slide.ts';
+import { levelAhead, slideFrom, slideTo, type Slide } from './slide.ts';
 import type { Timeline } from './timeline.ts';
 
 /** How far a step goes, in metres, and a big one; and a turn, in turns. */
@@ -524,7 +524,7 @@ export class ViewerMover implements ViewerMoves {
     const ray = this.ray(x + offset.x, y + offset.y);
     // Very close up, its middle can be behind the camera: then what's a metre off stands for it.
     const anchor = at ? middle : add(ray.origin, ray.direction);
-    const slide = slideFrom(ray, anchor);
+    const slide = slideFrom(ray, anchor, this.away());
     const [camera, lens] = [this.camera(), this.timeline.lens()];
     return { way, x, y, start, anchor, offset, slide, camera, lens };
   }
@@ -582,7 +582,7 @@ export class ViewerMover implements ViewerMoves {
     const { origin, direction } = this.ray(at.x, at.y);
     const height = origin.y - reference.anchor.y;
     const point = add(origin, scale(direction, -height / direction.y));
-    const slide = slideFrom({ origin, direction }, point);
+    const slide = slideFrom({ origin, direction }, point, this.away());
     const { above, exact } = reference.slide;
     if (exact && slide.exact && height >= 0 === above && !this.aboard(CAMERA, press.object))
       press.from = { ...reference, slide, camera, lens };
@@ -750,13 +750,7 @@ export class ViewerMover implements ViewerMoves {
 
   /** Level, the way the camera looks; looking straight down or up, the way the top of the picture is. */
   private away(): Vec3 {
-    const { rotation } = this.camera();
-    const level = (p: Vec3) => v(p.x, 0, p.z);
-    const looks = rotate(rotation, v(0, 0, 1));
-    const flat = level(looks);
-    if (length(flat) > 0.05) return unit(flat)!;
-    const top = level(rotate(rotation, v(0, 1, 0)));
-    return unit(top) ?? v(0, 0, 1);
+    return levelAhead(this.camera().rotation);
   }
 
   /** Which way `to` is from `from` as the camera sees it. */

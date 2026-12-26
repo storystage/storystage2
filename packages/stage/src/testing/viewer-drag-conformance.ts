@@ -307,6 +307,11 @@ export function describeViewerDragContract(
         viewer.pointerMove(x, y);
         frame();
         close(place().z, 0);
+        // Straight across, it stays as far ahead, whatever the camera's height.
+        viewer.pointerMove(x - 200, y);
+        frame();
+        close(place().z, 0);
+        expect(place().x).toBeGreaterThan(0.5);
       }
     });
 
