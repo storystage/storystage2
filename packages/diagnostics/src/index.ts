@@ -25,4 +25,5 @@ export {
   type ReportInput,
   type Timings,
 } from './report.ts';
+export { fault } from './fault.ts';
 export { scrub } from './scrub.ts';

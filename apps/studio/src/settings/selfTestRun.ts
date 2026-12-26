@@ -3,6 +3,7 @@
  * the browser can encode, a real five-second MP4. Settings › Self-test and Report a problem
  * (WP18.5) both run it this way. The self-test, Babylon.js and the export load only when it runs.
  */
+import { fault, logProblem } from '@storystage/diagnostics';
 import type { Production } from '@storystage/production';
 import type { SelfTestRenderer, SelfTestRuntime, StepResult } from '@storystage/selftest';
 import { micros } from '@storystage/story-api';
@@ -76,9 +77,9 @@ export async function runStudioSelfTest(o: StudioSelfTestOptions): Promise<Studi
     );
     return { text: selftest.reportText(outcome), passed: outcome.passed };
   } catch (e) {
-    const why = e instanceof Error ? e.message : String(e);
+    logProblem('The self-test could not start.', e);
     return {
-      text: `${words.t('selftest.couldNotStart', { why })}\n\nSELFTEST FAIL`,
+      text: `${words.t('selftest.couldNotStart', { why: fault(e) }).trim()}\n\nSELFTEST FAIL`,
       passed: false,
     };
   }
