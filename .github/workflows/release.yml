@@ -158,6 +158,13 @@ jobs:
 
           mkdir channel
           cp dist/latest.json channel/latest.json
+          # What the channel has withdrawn stays withdrawn. If this can't be read, nothing moves.
+          tags=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -qx "channel-pilot" <<< "$tags"; then
+            mkdir now
+            gh release download "channel-pilot" --pattern latest.json --dir now
+            node apps/desktop/scripts/update-manifest.mjs carry channel/latest.json now/latest.json
+          fi
           node apps/desktop/scripts/update-manifest.mjs rollout channel/latest.json "$ROLLOUT"
           gh release view channel-pilot > /dev/null 2>&1 || gh release create channel-pilot \
             --prerelease --title "Pilot channel" --notes "Holds only the pilot channel's manifest."

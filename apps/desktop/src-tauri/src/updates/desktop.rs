@@ -18,8 +18,8 @@ use storystage_policy::flow::{Code, Flow, Found, Kept, Next, State};
 use storystage_policy::update::{manifest_url, offer, Offer, Rollout};
 use storystage_policy::{PolicyInForce, UpdatePolicy};
 use storystage_updates::{
-    clear, clear_installer_copies, clear_part, free_space, is_still, metered, Addresses, Copies,
-    Failure, Package, Stopped, Whole, LARGEST,
+    clear, clear_installer_copies, clear_part, free_space, is_still, metered, Addresses, Alone,
+    Copies, Failure, Package, Stopped, Whole, LARGEST,
 };
 use tauri::ipc::Channel;
 use tauri::utils::config::BundleType;
@@ -28,6 +28,7 @@ use tauri::{AppHandle, Manager, State as Managed, Url};
 use tauri_plugin_updater::{Update, Updater, UpdaterExt};
 use tokio::sync::watch;
 
+use crate::picker::Picker;
 use crate::writing::Writing;
 
 /// The updater's public key (4.5), set by the release workflow. A build without one, which
@@ -43,8 +44,8 @@ const BETWEEN_NEWS: Duration = Duration::from_secs(1);
 /// Room to leave on the disk besides the update and the installer's copy of it.
 const SPARE: u64 = 200 * 1024 * 1024;
 
-/// How long a copy waits for another one that's about to start the installer.
-const INSTALLER_STARTS_WITHIN: Duration = Duration::from_secs(20);
+/// How long a copy that has just been opened waits for another one's tidying, or its installer.
+const WAIT_FOR_OTHER: Duration = Duration::from_secs(20);
 
 /// What the last look read, kept so that the next start can show it without asking again.
 #[derive(Serialize, Deserialize)]
@@ -63,6 +64,8 @@ pub struct Updates {
     /// open, so nothing installs.
     copies: Option<Copies>,
     flow: Mutex<Flow>,
+    /// Held from reading what's kept until it's on the disk, so an older choice never lands last.
+    saving: Mutex<()>,
     /// The build `flow`'s offer is about.
     found: Mutex<Option<Update>>,
     studio: Mutex<Option<Channel<State>>>,
@@ -88,9 +91,12 @@ impl Updates {
 
     /// Writes down what's kept, and tells the studio if anything it sees has changed.
     fn changed(&self) {
-        let kept = lock(&self.flow).kept().clone();
-        // A disk that can't be written to costs a choice or a second download, never a film.
-        let _ = write(&self.folder.join("updates.json"), &kept);
+        {
+            let _saving = lock(&self.saving);
+            let kept = lock(&self.flow).kept().clone();
+            // A disk that can't be written to costs a choice or a second download, never a film.
+            let _ = write(&self.folder.join("updates.json"), &kept);
+        }
         self.tell();
     }
 
@@ -107,20 +113,31 @@ impl Updates {
         *told = Some(state);
     }
 
-    fn other_copy(&self) -> bool {
-        !self.copies.as_ref().is_some_and(Copies::only)
+    /// `None` if another copy is open, or may be. Never ask while holding `flow`.
+    fn alone(&self) -> Option<Alone<'_>> {
+        self.copies.as_ref()?.only()
     }
 
-    fn share(&self) {
-        if let Some(copies) = &self.copies {
-            copies.share();
+    /// Removes a download this copy has no use for, unless it may be another copy's.
+    fn clear_unused(&self) {
+        let Some(_alone) = self.alone() else { return };
+        // Held as it's removed, so that no download begins meanwhile.
+        let flow = lock(&self.flow);
+        if flow.downloading() {
+            return;
+        }
+        if flow.kept().finished.is_none() {
+            clear(&self.package());
+        } else {
+            clear_part(&self.package());
         }
     }
 }
 
 /// Whole or not at all, so a computer switched off half-way doesn't leave half a file.
 fn write(path: &Path, value: &impl Serialize) -> Result<(), Failure> {
-    let part = path.with_extension("part");
+    // Another copy may be writing the same file.
+    let part = path.with_extension(format!("{}.part", std::process::id()));
     fs::write(&part, serde_json::to_vec(value)?)?;
     fs::rename(&part, path)?;
     Ok(())
@@ -157,28 +174,30 @@ fn bucket(path: &Path) -> u8 {
 /// Says that this copy is open. If another is starting the installer, that would end this one, so
 /// this one closes first. The installer opens the app again, or the person does.
 ///
-/// Another copy also has the lock to itself for a moment as it tidies up, so a wait alone isn't
-/// enough to close for. Before it installs, a copy writes down what it's trying.
-fn say_open(path: &Path, kept: &Path) -> Option<Copies> {
+/// Another copy also has the lock alone for a moment as it tidies up. So this waits, and closes
+/// only if the other one wrote down that it's installing. `false` if it hasn't said so yet.
+fn say_open(copies: &Copies, kept_in: &Path, installed: &str) -> bool {
     let started = Instant::now();
     let mut waited = false;
+    let close_if_installing = || {
+        if read::<Kept>(kept_in).is_some_and(|kept| kept.installing(installed)) {
+            std::process::exit(0);
+        }
+    };
     loop {
-        match Copies::open(path) {
-            Ok(Some(copies)) => {
-                let trying = || read::<Kept>(kept).and_then(|kept| kept.trying);
-                // `told` is false only from then until the next start.
-                let installing = waited && trying().is_some_and(|trying| !trying.told);
-                if installing {
-                    std::process::exit(0);
-                }
-                return Some(copies);
-            }
-            Ok(None) if started.elapsed() < INSTALLER_STARTS_WITHIN => {
+        match copies.say_open() {
+            Ok(false) if started.elapsed() < WAIT_FOR_OTHER => {
                 waited = true;
                 std::thread::sleep(Duration::from_millis(100));
             }
-            // It never let go, so it isn't installing. The person still gets their app.
-            _ => return None,
+            Ok(said) => {
+                // On a slow disk the installer may take longer to start than this waits.
+                if waited || !said {
+                    close_if_installing();
+                }
+                return said;
+            }
+            Err(_) => return false,
         }
     }
 }
@@ -194,8 +213,9 @@ pub fn start(app: &AppHandle) {
     let policy = app.state::<PolicyInForce>().update.clone();
     let from_msi = matches!(bundle_type(), Some(BundleType::Msi));
     let kept_in = folder.join("updates.json");
+    let copies = Copies::new(&folder.join("updates-open")).ok();
     // Before reading what's kept, which another copy may be writing.
-    let copies = say_open(&folder.join("updates-open"), &kept_in);
+    let said_open = copies.as_ref().is_some_and(|copies| say_open(copies, &kept_in, &installed));
     let kept: Kept = read(&kept_in).unwrap_or_default();
     let flow = Flow::new(&installed, policy.clone(), from_msi, can_write_install_folder(), kept);
     let updates = Updates {
@@ -204,6 +224,7 @@ pub fn start(app: &AppHandle) {
         installed,
         copies,
         flow: Mutex::new(flow),
+        saving: Mutex::default(),
         found: Mutex::default(),
         studio: Mutex::default(),
         told: Mutex::default(),
@@ -212,12 +233,23 @@ pub fn start(app: &AppHandle) {
         folder,
     };
     app.manage(updates);
+    if !said_open {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let updates = app.state::<Updates>();
+            if let Some(copies) = &updates.copies {
+                let _ = copies.wait_to_say_open();
+            }
+        });
+    }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
+        let updates = app.state::<Updates>();
+        // Before tidying: a copy that opens during it reads whether an install is starting, and
+        // the last start's may still be on the disk.
+        updates.changed();
         let tidying = app.clone();
         let _ = tauri::async_runtime::spawn_blocking(move || tidy(&tidying)).await;
-        let updates = app.state::<Updates>();
-        updates.changed();
         let due = {
             let flow = lock(&updates.flow);
             flow.may_look() && flow.look_is_due(now())
@@ -231,15 +263,10 @@ pub fn start(app: &AppHandle) {
 /// Removes what earlier updates left, unless another copy may be using it.
 fn tidy(app: &AppHandle) {
     let updates = app.state::<Updates>();
-    if !updates.other_copy() {
-        if lock(&updates.flow).kept().finished.is_none() {
-            clear(&updates.package());
-        }
-        clear_part(&updates.package());
+    updates.clear_unused();
+    if let Some(_alone) = updates.alone() {
         clear_installer_copies(&std::env::temp_dir(), &app.package_info().name);
     }
-    // A copy that opened meanwhile has waited, so nothing of its was removed.
-    updates.share();
 }
 
 fn updater(app: &AppHandle, url: &str) -> Result<Updater, Failure> {
@@ -350,15 +377,13 @@ async fn looked(app: &AppHandle, update: Update, channel: Option<Value>, at: u64
         );
         // A download that began meanwhile keeps the build it's for.
         if !flow.downloading() {
-            if flow.kept().finished.is_none() {
-                clear(&updates.package());
-            }
             let ours = matches!(offer, Offer::Move | Offer::Replace);
             *lock(&updates.found) = ours.then_some(update);
         }
         next
     };
     updates.changed();
+    updates.clear_unused();
     go_on(app, next).await;
 }
 
@@ -369,11 +394,9 @@ async fn go_on(app: &AppHandle, mut next: Next) {
         let checking = app.clone();
         let good = tauri::async_runtime::spawn_blocking(move || kept_is_good(&checking)).await;
         let good = good.unwrap_or(false);
-        if !good {
-            clear(&updates.package());
-        }
         next = lock(&updates.flow).kept_checked(good);
         updates.changed();
+        updates.clear_unused();
     }
     if next == Next::Download {
         // Nobody asked for this one, so it waits for a connection that isn't paid for by the amount.
@@ -435,6 +458,7 @@ pub fn download(app: &AppHandle, asked: bool) -> Result<(), Code> {
             *lock(&updates.cancel) = None;
         }
         updates.changed();
+        updates.clear_unused();
     });
     Ok(())
 }
@@ -480,13 +504,12 @@ async fn fetch(
         Err(Stopped::InUse) => return Err((Code::Internal, None)),
         Err(Stopped::Failed(_)) => return Err((Code::Offline, None)),
     };
-    // `install` checks the signature again. This drops a bad build now, not as the app closes.
+    // `install` checks the signature again. This finds a bad build now, not as the app closes.
     let checking = (update.clone(), path.clone());
     let genuine =
         tauri::async_runtime::spawn_blocking(move || is_genuine(&checking.0, &checking.1)).await;
     let stopped = *cancelled.borrow();
     if stopped || !genuine.unwrap_or(false) {
-        clear(&path);
         return if stopped { Ok(None) } else { Err((Code::CheckFailed, None)) };
     }
     Ok(Some(whole))
@@ -536,15 +559,13 @@ pub fn watch(app: &AppHandle, channel: Channel<State>) -> Result<State, Code> {
 /// again.
 pub fn install_now(app: &AppHandle) -> Result<(), Code> {
     let updates = here(app)?;
-    let writing = app.state::<Writing>().now();
+    // Between two pupils' films, Collect isn't writing, but it isn't done.
+    let writing = || app.state::<Writing>().now() || app.state::<Picker>().collecting();
     // Asked first without the lock, so a press with nothing ready never keeps other copies out.
-    lock(&updates.flow).may_install_now(writing, false)?;
-    let allowed = lock(&updates.flow).may_install_now(writing, updates.other_copy());
-    if let Err(code) = allowed {
-        updates.share();
-        return Err(code);
-    }
-    install(app, &updates, true)
+    lock(&updates.flow).may_install_now(writing(), false)?;
+    let alone = updates.alone();
+    lock(&updates.flow).may_install_now(writing(), alone.is_none())?;
+    install(app, &updates, alone.ok_or(Code::OtherCopy)?, true)
 }
 
 /// The window has closed as windows do: by the person, or by another program that asked it to.
@@ -576,16 +597,22 @@ pub fn install_on_exit(app: &AppHandle) {
     if shutting_down(&updates) || !lock(&updates.flow).installs_on_close(false) {
         return;
     }
-    let other_copy = updates.other_copy();
-    if lock(&updates.flow).installs_on_close(other_copy) {
-        let _ = install(app, &updates, false);
+    let Some(alone) = updates.alone() else { return };
+    if lock(&updates.flow).installs_on_close(false) {
+        let _ = install(app, &updates, alone, false);
     }
 }
 
 /// Starts the installer, with this copy the only one open. On Windows that ends the process, so
 /// it comes back only if it failed.
-fn install(app: &AppHandle, updates: &Updates, open_again: bool) -> Result<(), Code> {
-    // The app can't see how the installer does, so it writes down first what it's trying.
+fn install(
+    app: &AppHandle,
+    updates: &Updates,
+    alone: Alone<'_>,
+    open_again: bool,
+) -> Result<(), Code> {
+    // The app can't see how the installer does, so it writes down first what it's trying. A copy
+    // opened meanwhile reads that too (`say_open`).
     lock(&updates.flow).trying();
     updates.changed();
     let update = lock(&updates.found).clone();
@@ -604,8 +631,9 @@ fn install(app: &AppHandle, updates: &Updates, open_again: bool) -> Result<(), C
     }
     clear(&updates.package());
     lock(&updates.flow).install_failed();
-    updates.share();
     updates.changed();
+    // Only once that's on the disk, for a copy that's waiting to open.
+    drop(alone);
     Err(Code::InstallFailed)
 }
 

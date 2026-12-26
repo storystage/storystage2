@@ -58,18 +58,27 @@ jobs:
         run: |
           manifest=apps/desktop/scripts/update-manifest.mjs
           mkdir channel
+          if [ "$ACTION" = promote ]; then CHANNEL=stable; fi
           case "$ACTION" in
-            promote)
-              CHANNEL=stable
+            promote | rollback)
               gh release download "v$VERSION" --pattern latest.json --dir channel
-              node "$manifest" rollout channel/latest.json "$ROLLOUT"
+              # What the channel has withdrawn stays withdrawn. If this can't be read, nothing moves.
+              tags=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+              if grep -qx "channel-$CHANNEL" <<< "$tags"; then
+                mkdir now
+                gh release download "channel-$CHANNEL" --pattern latest.json --dir now
+                node "$manifest" carry channel/latest.json now/latest.json
+              fi
               ;;
             rollout)
               gh release download "channel-$CHANNEL" --pattern latest.json --dir channel
+              ;;
+          esac
+          case "$ACTION" in
+            promote | rollout)
               node "$manifest" rollout channel/latest.json "$ROLLOUT"
               ;;
             rollback)
-              gh release download "v$VERSION" --pattern latest.json --dir channel
               # shellcheck disable=SC2086
               node "$manifest" rollback channel/latest.json $WITHDRAW
               ;;

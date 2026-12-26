@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { buildManifest, signedVersion, withRollback, withRollout } from './update-manifest.mjs';
+import {
+  buildManifest,
+  signedVersion,
+  withRollback,
+  withRollout,
+  withWithdrawn,
+} from './update-manifest.mjs';
 
 /** A signature laid out as Tauri's CLI writes it, with stand-ins for the signed parts. */
 const sign = (file, comment = `timestamp:1700000000\tfile:${file}\tversion:1.4.2`) =>
@@ -106,6 +112,17 @@ test('a second rollback keeps the first', () => {
   );
   assert.deepEqual(restored.withdrawn, ['1.4.3', '1.4.4']);
   assert.deepEqual(restored.withdrawnReasons, { '1.4.3': 'An older fault.', '1.4.4': REASON });
+});
+
+test('a new build in a channel still withdraws what the channel did', () => {
+  const now = withRollback(manifest, ['1.4.3'], REASON);
+  const next = withWithdrawn({ ...manifest, version: '1.4.4' }, now);
+  assert.equal(next.version, '1.4.4');
+  assert.deepEqual(next.withdrawn, ['1.4.3']);
+  assert.deepEqual(next.withdrawnReasons, { '1.4.3': REASON });
+  assert.equal('withdrawn' in withWithdrawn(manifest, manifest), false);
+  // The bad version again, by mistake.
+  assert.throws(() => withWithdrawn({ ...manifest, version: '1.4.3' }, now), /was withdrawn/);
 });
 
 test('a rollback must name something, and not the build it restores', () => {

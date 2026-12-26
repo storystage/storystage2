@@ -4,6 +4,7 @@
 //   node update-manifest.mjs build <version> <folder with bundles and .sig files> <out.json>
 //   node update-manifest.mjs rollout <manifest.json> <percent>
 //   node update-manifest.mjs rollback <good manifest.json> <bad version> ...
+//   node update-manifest.mjs carry <new manifest.json> <the channel's manifest now.json>
 //
 // What people read comes from the environment, never the command line: NOTES (what's new) for
 // `build`, and REASON (why it was withdrawn) for `rollback`.
@@ -69,6 +70,18 @@ export function buildManifest(version, names, signatures, sizes, notes, date) {
   return { version, notes: plain(notes, "what's new"), pub_date: date, platforms };
 }
 
+/**
+ * `manifest`, still withdrawing what the channel's manifest `now` withdraws. A device may be on a
+ * bad version for months, and a release's own manifest knows nothing of it.
+ */
+export function withWithdrawn(manifest, now) {
+  const withdrawn = [...new Set([...(now.withdrawn ?? []), ...(manifest.withdrawn ?? [])])];
+  if (withdrawn.length === 0) return manifest;
+  if (withdrawn.includes(manifest.version)) throw new Error(`${manifest.version} was withdrawn`);
+  const withdrawnReasons = { ...now.withdrawnReasons, ...manifest.withdrawnReasons };
+  return { ...manifest, withdrawn, withdrawnReasons };
+}
+
 /** The same build, offered to `percent` of devices. */
 export function withRollout(manifest, percent) {
   if (!Number.isInteger(percent) || percent < 0 || percent > 100) {
@@ -117,6 +130,9 @@ function main([command, ...args]) {
   } else if (command === 'rollback') {
     const [path, ...badVersions] = args;
     write(path, withRollback(read(path), badVersions, process.env.REASON));
+  } else if (command === 'carry') {
+    const [path, now] = args;
+    write(path, withWithdrawn(read(path), read(now)));
   } else {
     throw new Error(`Unknown command: ${command}`);
   }

@@ -168,19 +168,49 @@ async fn two_copies_never_write_the_same_file() {
     download(&url, &dir.update(), LARGEST, Addresses::HttpToo).await.unwrap();
 }
 
+/// A copy of the app that has said it's open.
+fn a_copy(path: &Path) -> Copies {
+    let copy = Copies::new(path).unwrap();
+    assert!(copy.say_open().unwrap());
+    copy
+}
+
 #[test]
 fn only_the_last_copy_may_install() {
     let dir = TempDir::new();
     let path = dir.0.join("open");
-    let first = Copies::open(&path).unwrap().unwrap();
-    let second = Copies::open(&path).unwrap().unwrap();
-    assert!(!first.only());
-    assert!(!second.only(), "asking didn't let go of the first one's");
+    let first = a_copy(&path);
+    let second = a_copy(&path);
+    assert!(first.only().is_none());
+    assert!(second.only().is_none(), "asking didn't let go of the first one's");
     drop(second);
-    assert!(first.only());
-    assert!(Copies::open(&path).unwrap().is_none(), "none may open as it installs");
-    first.share();
-    assert!(Copies::open(&path).unwrap().is_some(), "the installer didn't start");
+    let alone = first.only().unwrap();
+    let third = Copies::new(&path).unwrap();
+    assert!(!third.say_open().unwrap(), "none may open as it installs");
+    assert!(third.only().is_none());
+    drop(alone);
+    assert!(third.say_open().unwrap(), "the installer didn't start");
+    assert!(third.only().is_none(), "the first has its share back");
+}
+
+#[test]
+fn copies_that_ask_together_all_keep_their_share() {
+    let dir = TempDir::new();
+    let path = dir.0.join("open");
+    let (first, second) = (a_copy(&path), a_copy(&path));
+    std::thread::scope(|scope| {
+        for copy in [&first, &second] {
+            scope.spawn(move || (0..500).for_each(|_| assert!(copy.only().is_none())));
+        }
+    });
+    let third = a_copy(&path);
+    drop(first);
+    assert!(third.only().is_none(), "the second lost its share");
+    let first = a_copy(&path);
+    drop(second);
+    assert!(third.only().is_none(), "the first lost its share");
+    drop(first);
+    assert!(third.only().is_some());
 }
 
 #[tokio::test]

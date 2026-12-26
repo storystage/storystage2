@@ -48,6 +48,13 @@ pub struct Picker {
 }
 
 impl Picker {
+    /// A Collect has begun and hasn't ended: more pupils' films may be on their way.
+    #[cfg(desktop)]
+    pub fn collecting(&self) -> bool {
+        let sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        sessions.values().any(|session| matches!(session, platform::Session::Collect(_)))
+    }
+
     fn start(&self, session: platform::Session) -> String {
         let token = format!("picked-{}", self.next.fetch_add(1, Ordering::Relaxed));
         self.sessions.lock().unwrap_or_else(|e| e.into_inner()).insert(token.clone(), session);

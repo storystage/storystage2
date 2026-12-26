@@ -25,7 +25,7 @@ use sha2::{Digest, Sha256};
 use tokio::time::timeout;
 
 pub use computer::{clear_installer_copies, free_space, metered};
-pub use copies::Copies;
+pub use copies::{Alone, Copies};
 
 pub type Failure = Box<dyn Error + Send + Sync>;
 

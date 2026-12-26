@@ -145,6 +145,15 @@ pub struct Kept {
     pub withdrawn: bool,
 }
 
+impl Kept {
+    /// Another copy, of the version `installed`, is starting the installer: it writes down what
+    /// it's trying, and `told` is false only from then until the next start. Not so once the new
+    /// version has arrived.
+    pub fn installing(&self, installed: &str) -> bool {
+        self.trying.as_ref().is_some_and(|trying| !trying.told && trying.version != installed)
+    }
+}
+
 /// What a look found.
 #[derive(Debug, Clone)]
 pub struct Found<'a> {
@@ -352,8 +361,12 @@ impl Flow {
         if self.may_go_by_itself() { Next::Download } else { Next::Nothing }
     }
 
-    /// The download kept from an earlier start is whole (`good`), or it isn't and has been removed.
+    /// The download kept from an earlier start is whole (`good`), or it isn't and is about to be removed.
     pub fn kept_checked(&mut self, good: bool) -> Next {
+        // Someone pressed Download while it was being checked.
+        if self.phase == Phase::Downloading {
+            return Next::Nothing;
+        }
         self.error = None;
         if good {
             self.phase = Phase::Ready;
@@ -734,6 +747,31 @@ mod tests {
         assert_eq!(look(&mut old, "1.0.2"), Next::Nothing);
         assert_eq!(old.kept().finished, None);
         assert_eq!(old.state(NOW).phase, Phase::Available);
+    }
+
+    #[test]
+    fn another_copy_can_tell_that_an_install_is_starting() {
+        let mut flow = ready(Kept::default());
+        assert!(!flow.kept().installing("1.0.0"));
+        flow.trying();
+        assert!(flow.kept().installing("1.0.0"));
+        assert!(!flow.kept().installing("1.0.1"), "the new version, opened by the installer");
+        // The next start, on the old version, tells the person that it didn't finish.
+        assert!(!start(flow.kept().clone()).kept().installing("1.0.0"));
+        flow.install_failed();
+        assert!(!flow.kept().installing("1.0.0"), "it didn't start");
+    }
+
+    #[test]
+    fn a_download_that_began_during_the_check_of_a_kept_one_goes_on() {
+        for good in [true, false] {
+            let mut flow = start(ready(Kept::default()).kept().clone());
+            assert_eq!(look(&mut flow, "1.0.1"), Next::CheckKept);
+            flow.phase = Phase::Available;
+            flow.download(true).unwrap();
+            assert_eq!(flow.kept_checked(good), Next::Nothing);
+            assert!(flow.downloading());
+        }
     }
 
     #[test]
