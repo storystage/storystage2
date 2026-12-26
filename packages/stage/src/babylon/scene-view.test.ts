@@ -267,6 +267,29 @@ describe("the Babylon.js stage's scene view", () => {
     expect(stage.editMeshes()).toBe(0);
   });
 
+  it('draws nothing of a marker the view is inside, or that would fill it', async () => {
+    const here = { ...SETUP, markers: [{ id: 'here', transform: SETUP.camera.transform }] };
+    const stage = new BabylonStage(headlessEngine());
+    await stage.load(here);
+    stage.editing(true);
+    // Chosen, as a marker just added is: no box, nose, outline or ring round the view.
+    stage.choose({ marker: 'here' });
+    expect(stage.editMeshes()).toBe(0);
+    // Look around starts in the same place, and the marker shows once it has moved off.
+    stage.lookAround(true);
+    expect(stage.editMeshes()).toBe(0);
+    for (let i = 0; i < 3; i++) stage.viewStep('zoomOut');
+    expect(stage.editMeshes()).toBe(15);
+    stage.lookAround(false);
+    expect(stage.editMeshes()).toBe(0);
+    // Straight ahead, half a metre off it fills the view, and a metre off it doesn't.
+    stage.setMarker('here', at(0, 2, -5.5));
+    expect(stage.editMeshes()).toBe(0);
+    stage.setMarker('here', at(0, 2, -5));
+    expect(stage.editMeshes()).toBe(15);
+    stage.dispose();
+  });
+
   it('draws a small lamp for each light, which can be chosen and has no size (26.5)', async () => {
     const lamp = objectId('lamp');
     // Inside the cat, so only what's drawn over everything can be chosen there.
