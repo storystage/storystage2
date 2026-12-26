@@ -6,6 +6,7 @@
 import type { Program } from '@storystage/ast';
 import {
   playedProgram,
+  stableJson,
   type CheckItem,
   type Frame,
   type FrameId,
@@ -32,12 +33,12 @@ const setups = new WeakMap<Scene, string>();
 
 const programHash = (p: Program) => {
   let h = programs.get(p);
-  if (h === undefined) programs.set(p, (h = hash(JSON.stringify(p))));
+  if (h === undefined) programs.set(p, (h = hash(stableJson(p))));
   return h;
 };
 const setupHash = (s: Scene) => {
   let h = setups.get(s);
-  if (h === undefined) setups.set(s, (h = hash(JSON.stringify(s))));
+  if (h === undefined) setups.set(s, (h = hash(stableJson(s))));
   return h;
 };
 
@@ -47,6 +48,8 @@ const frameWithoutCheck = ({ check: _, ...rest }: Frame) => rest;
 /**
  * The frame's `basis`: the program as the film plays it, the scene's set-up, the frame and the frames beside it, the
  * script lines pinned to it, and the other script lines its result's items name (a speak line's).
+ * Each is hashed with its keys sorted (`stableJson`), as a film is saved: opened again, it has the
+ * same content with its keys in another order, and its results still fit.
  * A result whose `basis` differs is stale. `items` are the result's: the saved ones by default.
  */
 export function basisFor(
@@ -67,10 +70,10 @@ export function basisFor(
     [
       programHash(playedProgram(production)),
       scene ? setupHash(scene) : '',
-      JSON.stringify(near),
-      JSON.stringify(lines),
+      stableJson(near),
+      stableJson(lines),
       // Only when there are any, so a result without speak lines keeps the basis it had.
-      ...(others.length > 0 ? [JSON.stringify(others)] : []),
+      ...(others.length > 0 ? [stableJson(others)] : []),
     ].join('|'),
   );
 }

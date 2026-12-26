@@ -1,6 +1,8 @@
 import { nodeId, type ListenerDecl } from '@storystage/ast';
 import {
   exampleProduction,
+  openProduction,
+  saveProduction,
   withFilmKind,
   type CheckItem,
   type Frame,
@@ -87,6 +89,26 @@ describe('frame status', () => {
     const [first, ...rest] = p.program.types;
     const types = [{ ...first!, listeners: [click] }, ...rest];
     expect(switched({ ...p, program: { ...p.program, types } })).toBe(true);
+  });
+
+  it('stays Checked when the film is saved and opened again', () => {
+    const p = checked();
+    // Pinned lines and lines a result names are part of what it depends on too.
+    const line = p.script.find((l) => l.pinnedFrame !== p.frames[0]!.id)!;
+    const items = [{ ...passed('words'), line: line.id }];
+    const named: Production = {
+      ...p,
+      frames: p.frames.map((f) => ({
+        ...f,
+        check: { basis: basisFor(p, f, items), items, kept: [] },
+      })),
+    };
+    const opened = openProduction(saveProduction(named));
+    if (opened.status === 'broken') throw new Error(opened.message);
+    const again = opened.production;
+    expect(again.frames.map((f) => frameStatus(f, again))).toEqual(
+      named.frames.map(() => 'checked'),
+    );
   });
 
   it("doesn't count the result itself in the basis", () => {
