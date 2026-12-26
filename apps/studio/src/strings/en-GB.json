@@ -1282,7 +1282,7 @@
   "selftest.notReady": "not ready yet",
   "selftest.copy": "To report a problem, copy this report into your message.",
   "selftest.report": "Self-test report",
-  "selftest.couldNotStart": "The self-test couldn’t start: {why}",
+  "selftest.couldNotStart": "The self-test couldn’t start. {why}",
   "problem.title": "Report a problem",
   "problem.help": "Makes a report of this device for your feedback email: the versions, the settings in force, the self-test, and any recent problems. It leaves out the Claude key, pupils’ names and films. Nothing is sent: read it, then copy or save it and attach it yourself.",
   "problem.make": "Make the report",

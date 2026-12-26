@@ -217,6 +217,24 @@ describe('the backdrop', () => {
     expect(names('room')).toEqual(['ground', 'wall', 'wall', 'wall', 'wall', 'ceiling']);
   });
 
+  it('ends the room’s surfaces past its walls, not level with a new scene’s camera', () => {
+    const scene = backdropScene('room');
+    // The camera starts at z = -5, on the front wall's own line.
+    for (const mesh of scene.meshes) {
+      mesh.computeWorldMatrix(true);
+      const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox;
+      const deep = maximumWorld.z - minimumWorld.z > 1;
+      if (deep) expect(minimumWorld.z).toBeCloseTo(-5.02, 6);
+    }
+    // A texture on the floor lies where it did: one whole width of it from wall to wall.
+    const floor = scene.getMeshByName('ground')!;
+    const x = floor.getVerticesData('position')!.map((p) => p * floor.scaling.x);
+    const uv = floor.getVerticesData('uv')!;
+    const acrossX = (uv[2]! - uv[0]!) / (x[3]! - x[0]!);
+    expect(acrossX * 10).toBeCloseTo(1, 6);
+    expect(uv[0]! + acrossX * (-5 - x[0]!)).toBeCloseTo(0, 6);
+  });
+
   it('grows the open ground with how far the camera sees, its tiles as they were', () => {
     const backdrop = resolveBackdrop(BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop);
     const scene = new Scene(headlessEngine());

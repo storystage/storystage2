@@ -4,6 +4,7 @@
  * after every task. S6's `@storystage/study` has the tasks, their films, their success tests and
  * their words; this draws them and runs them.
  */
+import { logProblem } from '@storystage/diagnostics';
 import type { HostInterface } from '@storystage/host';
 import type { RuntimeWorker } from '@storystage/playback';
 import {
@@ -136,7 +137,7 @@ export function useStudyTasks({
     try {
       if (!(await beforeOpen())) return;
     } catch (e) {
-      console.error('The film could not be saved before the study task.', e);
+      logProblem('The film could not be saved before the study task.', e);
       return;
     }
     const def = studyTask(task);
@@ -199,7 +200,7 @@ export function useStudyTasks({
       onAnnounce(next.kind === 'error' ? next.words : t('check.notYet'));
     } catch (e) {
       if (!stop.signal.aborted) {
-        console.error('Check my step could not finish.', e);
+        logProblem('Check my step could not finish.', e);
         setSaid({ kind: 'error', words: words.t('study.checkFailed') });
       }
     } finally {
