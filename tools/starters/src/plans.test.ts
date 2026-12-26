@@ -35,6 +35,17 @@ const shelf = Object.entries(SOUNDS).map(([id, length]) => ({ id, length }));
 const WALKS: Readonly<Record<string, readonly number[]>> = {
   'grannys-visitor path': [4, 12, 6],
   'grannys-visitor door': [15, 10],
+  'three-little-pigs farm': [3, 7, 5],
+  'three-little-pigs wood': [6, 4],
+  'three-little-pigs straw': [3, 12, 14, 3],
+  'three-little-pigs sticks': [10, 9, 5],
+  'three-little-pigs bricks': [5, 10, 10],
+  'fox-and-rabbit meadow': [3, 8, 3],
+  'fox-and-rabbit chase': [6, 8],
+  'fox-and-rabbit-bug-turn meadow': [3, 8, 3],
+  'fox-and-rabbit-bug-turn chase': [6, 8],
+  'fox-and-rabbit-bug-sound meadow': [3, 8, 3],
+  'fox-and-rabbit-bug-sound chase': [6, 8],
 };
 /** The blocks whose pace is the model's own. */
 const WALKING = new Set(['walkTo', 'runTo', 'enterFrom', 'exitTo']);

@@ -2,8 +2,8 @@
  * The Three Little Pigs (use case 1, ages 6 to 8): the class production, finished, as the
  * teacher's model answer and the film screened in Lesson 4. D's spec:
  * `docs/curriculum/teacher-pack/class-films.md`. Blocks: speak line, say, play, count up to 3,
- * do together, move, turn, roll, turn to face. `-to-code` is the same storyboard, script and
- * stage with no code, and scene 3 left for "Set up this scene from your storyboard?".
+ * do together, walk to, run to, enter, exit, move, roll, turn to face. `-to-code` is the same storyboard, script and
+ * stage with no code, and scene 3's animals left for "Set up this scene from your storyboard?".
  *
  * On the Traditional tale arc (`{ curriculum: 'tale' }`, D, 5 Dec): once upon a time, a problem,
  * three tries, it works! and happily ever after. The studio's Arc menu offers it from #1072.
@@ -12,7 +12,9 @@
  * scene's own camera, as a learner's are: at z = -5, 1.6 m up, looking along +z. +x is the
  * picture's left; a turn of 180 faces the camera, 90 faces left and -90 faces right. Scene 1's
  * shots lead with Mum and Pip, who face each other, so the camera stays on its side of them. The
- * pig has no joints, so the pigs move and turn but don't walk.
+ * pigs and the wolf walk and run on their own legs (D's spec, 26 Dec), each at its own pace: only
+ * the wolf's lean as he huffs still slides. When a house falls, Pip runs to the bush and Pod to
+ * the tree, so they don't stop on the same spot.
  */
 import { backstageId } from '@storystage/story-api';
 import {
@@ -34,6 +36,7 @@ const STICKS = backstageId('polypizza/Prop/barn');
 const BRICKS = backstageId('polypizza/Prop/house');
 const TREE = backstageId('polypizza/Prop/tree');
 const FIR = backstageId('polypizza/Prop/fir-tree');
+const BUSH = backstageId('poly-google/Prop/bush');
 // The shelf has no short whoosh; D chose this for the huff (5 Dec).
 const HUFF = 'kenney/Effect/a-force-field-1';
 const THUD = 'kenney/Effect/a-wooden-thud-1';
@@ -67,6 +70,8 @@ const trees: readonly ObjectSpec[] = [
   prop('fir', FIR, -6, 12, 0.5),
   prop('fir2', FIR, 1, 15, 0.6),
 ];
+/** At the picture's left edge, for Pip to run to when a house falls. */
+const bush = prop('bush', BUSH, 4.6, 6, 0.7, FRONT);
 
 /**
  * "count up to 3": the wolf says Huff!, the huff plays, and he leans back and forward again.
@@ -129,14 +134,9 @@ export const threeLittlePigs: StarterSpec = {
         speak('peg', 2, 'f1-2'),
         call('camera', 'frameShot', ['wide', 'mum, pip, pod, peg'], { duration: 0 }, 'f1-3'),
         together(
-          call('pip', 'turn', ['left', 0.5], { duration: 0.75 }),
-          call('pod', 'turn', ['left', 0.5], { duration: 0.75 }),
-          call('peg', 'turn', ['left', 0.5], { duration: 0.75 }),
-        ),
-        together(
-          call('pip', 'move', ['forward', 6], { duration: 3 }),
-          call('pod', 'move', ['forward', 6], { duration: 3 }),
-          call('peg', 'move', ['forward', 6], { duration: 3 }),
+          call('pip', 'exitTo', ['right']),
+          call('pod', 'exitTo', ['right']),
+          call('peg', 'exitTo', ['right']),
         ),
       ],
       frames: [
@@ -169,7 +169,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f1-3',
           caption: 'Off they go!',
           shot: 'wide',
-          seconds: 4,
+          seconds: 5,
           sketches: [
             { object: 'mum', x: 0.29, y: 0.72, facing: 'side', flipped: true, scale: 1.3 },
           ],
@@ -192,10 +192,10 @@ export const threeLittlePigs: StarterSpec = {
         prop('fir2', FIR, 6, 11, 0.6),
         prop('fir3', FIR, -5, 12, 0.6),
         // In front of the trees, so none hides him as he comes out.
-        wolf(3, 4.5, RIGHT),
+        wolf(0, 4.5, RIGHT),
       ],
       start: [
-        call('wolf', 'move', ['forward', 3], { duration: 3 }, 'f2-1'),
+        call('wolf', 'enterFrom', ['left'], {}, 'f2-1'),
         call('wolf', 'turnToFace', ['camera'], { duration: 0.75 }, 'f2-2'),
         speak('wolf', 1, 'f2-2'),
       ],
@@ -204,7 +204,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f2-1',
           caption: 'A hungry wolf lives in the wood.',
           shot: 'wide',
-          seconds: 3,
+          seconds: 6,
           sketches: [
             { object: 'tree', x: 0.16, y: 0.5, scale: 1.4 },
             { object: 'wolf', x: 0.5, y: 0.78, facing: 'side', flipped: true },
@@ -228,14 +228,16 @@ export const threeLittlePigs: StarterSpec = {
       backdrop: { template: 'sunset', ground: 'grass' },
       objects: [
         ...trees,
+        bush,
         prop('straw', STRAW, 0.5, 8.5, 0.4, FRONT),
-        pig('pip', 0.5, 3.4, FRONT),
-        wolf(-4, 3.4, LEFT),
+        // A few steps from his door, so his walk to it shows.
+        pig('pip', 0.6, 1.9, FRONT),
+        wolf(-2.4, 3.4, LEFT),
       ],
       start: [
-        call('wolf', 'moveToward', ['pip', 1.5], { duration: 2 }, 'f3-1'),
+        call('wolf', 'enterFrom', ['right'], {}, 'f3-1'),
         speak('wolf', 1, 'f3-2'),
-        call('pip', 'move', ['forward', 0.5], { duration: 0.5 }),
+        call('pip', 'walkTo', ['straw']),
         call('pip', 'turnToFace', ['wolf'], { duration: 0.5 }),
         speak('pip', 2, 'f3-2'),
         speak('wolf', 3, 'f3-3'),
@@ -244,18 +246,18 @@ export const threeLittlePigs: StarterSpec = {
           call('straw', 'roll', ['left', 0.25], { duration: 1 }, 'f3-4'),
           play('straw', THUD),
         ),
-        call('pip', 'turn', ['left', 0.5], { duration: 0.5 }),
-        call('pip', 'move', ['forward', 2.5], { duration: 1.25 }),
+        call('pip', 'runTo', ['bush']),
       ],
       frames: [
         {
           name: 'f3-1',
           caption: 'Pip has built a house of straw.',
           shot: 'wide',
-          seconds: 2,
+          seconds: 3,
           sketches: [
             { object: 'straw', x: 0.46, y: 0.5, scale: 1.4 },
-            { object: 'pip', x: 0.43, y: 0.78, facing: 'front', scale: 0.8 },
+            { object: 'bush', x: 0.05, y: 0.68, scale: 0.8 },
+            { object: 'pip', x: 0.42, y: 0.84, facing: 'front', scale: 0.8 },
             { object: 'wolf', x: 0.83, y: 0.75, facing: 'side' },
           ],
         },
@@ -263,7 +265,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f3-2',
           caption: 'The wolf knocks.',
           shot: 'medium',
-          seconds: 9,
+          seconds: 12,
           sketches: [
             { object: 'pip', x: 0.43, y: 0.78, facing: 'side', flipped: true, scale: 0.8 },
             { object: 'wolf', x: 0.83, y: 0.75, facing: 'side' },
@@ -273,7 +275,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f3-3',
           caption: 'He huffs and puffs three times.',
           shot: 'wide',
-          seconds: 13,
+          seconds: 14,
           sketches: [
             { object: 'straw', x: 0.46, y: 0.5, scale: 1.4 },
             { object: 'wolf', x: 0.83, y: 0.75, facing: 'side' },
@@ -308,13 +310,14 @@ export const threeLittlePigs: StarterSpec = {
       backdrop: { template: 'night', ground: 'grass' },
       objects: [
         ...trees,
+        bush,
         prop('sticks', STICKS, 0.8, 8, 0.4, FRONT),
         pig('pip', 1.9, 3.4, RIGHT),
         pig('pod', 0.3, 3.4, RIGHT),
-        wolf(-7, 3.4, LEFT),
+        wolf(-2.6, 3.4, LEFT),
       ],
       start: [
-        call('wolf', 'moveToward', ['pod', 4], { duration: 2.5 }, 'f4-1'),
+        call('wolf', 'enterFrom', ['right'], {}, 'f4-1'),
         speak('wolf', 1, 'f4-1'),
         speak('pod', 2, 'f4-1'),
         huffs('f4-2'),
@@ -322,14 +325,7 @@ export const threeLittlePigs: StarterSpec = {
           call('sticks', 'roll', ['left', 0.25], { duration: 1 }, 'f4-3'),
           play('sticks', THUD),
         ),
-        together(
-          call('pip', 'turn', ['left', 0.5], { duration: 0.5 }),
-          call('pod', 'turn', ['left', 0.5], { duration: 0.5 }),
-        ),
-        together(
-          call('pip', 'move', ['forward', 1.2], { duration: 0.75 }),
-          call('pod', 'move', ['forward', 1.2], { duration: 0.75 }),
-        ),
+        together(call('pip', 'runTo', ['bush']), call('pod', 'runTo', ['tree'])),
       ],
       frames: [
         {
@@ -348,7 +344,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f4-2',
           caption: 'The wolf huffs and puffs again.',
           shot: 'wide',
-          seconds: 8,
+          seconds: 9,
           sketches: [
             { object: 'sticks', x: 0.43, y: 0.5, scale: 1.4 },
             { object: 'wolf', x: 0.88, y: 0.75, facing: 'side' },
@@ -358,7 +354,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f4-3',
           caption: 'The stick house falls down too!',
           shot: 'wide',
-          seconds: 3,
+          seconds: 5,
           sketches: [
             { object: 'sticks', x: 0.43, y: 0.6, scale: 1.4 },
             { object: 'pip', x: 0.1, y: 0.78, facing: 'side', scale: 0.8 },
@@ -389,9 +385,7 @@ export const threeLittlePigs: StarterSpec = {
         speak('wolf', 1, 'f5-1'),
         huffs('f5-2'),
         speak('wolf', 2, 'f5-2'),
-        call('wolf', 'turn', ['left', 0.5], { duration: 0.75 }, 'f5-3'),
-        // He runs to the edge of the picture, so he's still in it as Peg answers.
-        together(call('wolf', 'move', ['forward', 1], { duration: 0.75 }), play('wolf', HOWL)),
+        together(call('wolf', 'runTo', ['fir'], {}, 'f5-3'), play('wolf', HOWL)),
         speak('peg', 3, 'f5-3'),
       ],
       frames: [
@@ -422,7 +416,7 @@ export const threeLittlePigs: StarterSpec = {
           name: 'f5-3',
           caption: 'The wolf gives up and runs away.',
           shot: 'wide',
-          seconds: 11,
+          seconds: 10,
           sketches: [
             { object: 'bricks', x: 0.41, y: 0.5, scale: 1.4 },
             { object: 'wolf', x: 0.92, y: 0.75, facing: 'side', flipped: true },
@@ -499,7 +493,11 @@ export const threeLittlePigs: StarterSpec = {
   ],
 };
 
-/** The class production on the board, with scene 3 left for the teacher to set up in Lesson 3. */
-export const threeLittlePigsToCode = toCode(threeLittlePigs, 'three-little-pigs-to-code', [
-  'straw',
-]);
+/**
+ * The class production on the board, with scene 3's animals left for the teacher to set up from
+ * the storyboard in Lesson 3. The house stays on the stage: set up from the storyboard, it would be
+ * its full size and 23 m away, too far for Pip to walk to.
+ */
+export const threeLittlePigsToCode = toCode(threeLittlePigs, 'three-little-pigs-to-code', {
+  straw: ['pip', 'wolf'],
+});
