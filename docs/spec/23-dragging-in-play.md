@@ -83,7 +83,7 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 - **The move badge,** a small round badge with four arrows, is at the top of each object that can be moved, in ink on amber with an outline, so it doesn't rely on colour. The studio draws it over the picture, as it does captions.
 - **The mouse pointer** is an open hand over the object, and a closed one while holding it.
 - **It shows for the whole scene,** as someone may move one thing and never learn that the others move too. It hides on an object while that object is held, and on all of them while the film is paused. It sits behind captions, and takes no clicks.
-- **With more than eight objects to move in the picture,** badges would cover it. Then only the object under the mouse, or the one chosen in the strip, has one, and the **Move things** button says that things can be moved.
+- **With more than eight objects to move in the picture,** badges would cover it. Then only the object under the mouse, or the one chosen in the strip, has one, and the **Move things** button says that things can be moved. A finger can't hover, so on a tablet that button is the only sign until something is chosen. Dragging works there all the same.
 - **It's never in a film still or an exported film.**
 
 ## 6. In the parts
@@ -144,6 +144,7 @@ The stage's contract comes first. After that, most of the parts can be built sid
 
 ## 11. To settle in review
 
+1. **S5:** with more than eight objects, should the badges show for a moment as the scene starts (S1)?
 1. **S2:** whether the strip can sit as a row inside `.sr-player` in `RoughCut.tsx`, as full screen shows only that element.
 2. **S2:** whether the stage may add commands of its own, which the worker never sent, and whether the program needs to hear about each pick-up, or only "dropped".
 3. **S6:** the names in the code, the shared rule for what can be on the list, the "takes no blocks" mark, and how the import tells scenery from the rest. If `from` in the catalogue becomes `drag`, `VIEWER_EVENTS` and its test must both change, as today they pick out only `click` and `key` and the test wouldn't notice (S7).
