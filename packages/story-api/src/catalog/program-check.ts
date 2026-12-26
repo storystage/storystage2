@@ -34,6 +34,7 @@ import {
   isStoryType,
 } from './catalog.ts';
 import type { CallProblem } from './catalog.ts';
+import { canAct, takesMarker } from './markers.ts';
 import { STORY_CLASSES } from '../vocabulary.ts';
 import words from '../strings/en-GB.json' with { type: 'json' };
 
@@ -125,8 +126,32 @@ export function checkProgram(
   };
 
   const fit = (e: Expression, wanted: TypeRef, self: TypeRef, at: NodeId) => {
-    if (!typeFits(typeOf(e, self), wanted))
-      add(at, 'wrongHere', `This doesn't fit a ${JSON.stringify(wanted)}.`);
+    const type = typeOf(e, self);
+    if (typeFits(type, wanted)) return;
+    add(
+      at,
+      isMarker(type) ? 'noMarkerHere' : 'wrongHere',
+      `This doesn't fit a ${JSON.stringify(wanted)}.`,
+    );
+  };
+
+  /** A marker, or a list of them. */
+  const isMarker = (type: TypeRef | null): boolean =>
+    type?.kind === 'array' ? isMarker(type.of) : classOf(type) === 'Marker';
+
+  /** A marker in an input or detail that needs something in the scene (spec 02, section 2a). */
+  const markersIn = (
+    at: NodeId,
+    name: string,
+    values: Args,
+    self: TypeRef,
+    takes: (param: string) => boolean,
+  ) => {
+    for (const [param, value] of Object.entries(values)) {
+      const type = typeOf(value, self);
+      if (isMarker(type) && (type?.kind === 'array' || !takes(param)))
+        add(at, 'noMarkerHere', `${name} takes no marker in ${param}.`, param);
+    }
   };
 
   const storyCall = (node: Call | FunctionCall, name: string, self: TypeRef) => {
@@ -138,6 +163,10 @@ export function checkProgram(
       add(node.id, 'unknownBlock', `${cls ?? 'This'} has no ${name}.`, name, '');
       return;
     }
+    if (!canAct(cls)) {
+      add(node.id, 'markerActs', `A marker can't ${name}.`, name, '');
+      return;
+    }
     if (entry.kind === 'function' && node.kind === 'call')
       add(node.id, 'givesAValue', `${name} is a function, so it needs a place to go.`, name, '');
     if (entry.kind === 'procedure' && node.kind === 'functionCall')
@@ -147,6 +176,8 @@ export function checkProgram(
       checkValues(entry.params, entry.details, named(node.args, self), named(node.details, self)),
       name,
     );
+    for (const values of [node.args, node.details])
+      markersIn(node.id, name, values, self, (param) => takesMarker(name, param));
     const joint = node.args['joint'];
     if (
       name === 'getJoint' &&
@@ -180,10 +211,11 @@ export function checkProgram(
       );
     for (const parameter of found.method.params) {
       const value = node.args[parameter.id];
-      if (value && !typeFits(typeOf(value, self), parameter.type))
+      const type = value ? typeOf(value, self) : null;
+      if (!typeFits(type, parameter.type))
         add(
           node.id,
-          'wrongType',
+          isMarker(type) ? 'noMarkerHere' : 'wrongType',
           `${parameter.name} is the wrong type.`,
           parameter.name,
           parameter.name,
@@ -202,6 +234,8 @@ export function checkProgram(
       checkValues(event.args, event.details, named(node.args, self), named(node.details, self)),
       node.event,
     );
+    for (const values of [node.args, node.details])
+      markersIn(node.id, node.event, values, self, () => false);
     // Each key event takes only its own keys: an arrow listener can't be for A (spec 02, 6a).
     const keys = Object.hasOwn(node.details, 'keys') ? node.details['keys'] : undefined;
     if (event.keys && keys?.kind === 'arrayOf')
