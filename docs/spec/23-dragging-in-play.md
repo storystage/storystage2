@@ -24,7 +24,7 @@ S6 read this in Alice 3's program files (story-api 9.1.0). Nobody has watched it
 
 **let the viewer move {objects}**, beside "move {object} with the arrow keys" in both editors. It has no blocks inside. D has the last say on the words, and S6 on its name in the code; here it's `viewerMove`.
 
-- **The maker always lists the objects.** A list can hold any `MovableTurnable` except the camera. Two of these blocks add up, as in Alice.
+- **The maker always lists the objects.** A list can hold any `MovableTurnable` except the camera or a marker, which is a place and never moves while a film plays. Two of these blocks add up, as in Alice.
 - **It counts as the viewer's** (`isViewerEvent`), so a linear film leaves it out, the Prompter refuses it there, and a scene that has it waits for the viewer (spec 03, sections 1.8 and 3.1).
 - **It holds for the whole scene,** from its start until it ends, as every "when …" block does. It isn't a step in the method, so it can't run twice, and an object listed twice counts once. **There's no way to switch it on or off part-way** in this version. A maker who needs that can put the part with things to move in a scene of its own.
 - **A scene with nothing else never ends by itself.** That's already true of "move with the arrow keys". The studio's notes on a scene that waits must cover it too.
@@ -84,7 +84,7 @@ A strip of ordinary buttons under the picture, shown only while a playing scene 
     - **Tried on the test stage on 26 Dec 2026:** an object a block was moving drifted from the pointer unless it was put back every frame, and then finished the rest of its move once let go. Without joining, five minutes of dragging left 18,000 entries, and each frame then took 18 ms on S3's PC in a scene of 21 objects, against 0.1 ms at the start. Joined, 180 entries became one, or two with another block in between, and everything ended in the same place. The Chromebook isn't measured.
 - **Playing (S2).** The driver passes the watch on and ignores moves while paused. A move counts as the viewer taking part, as a click does, so going back, and a still from earlier in the scene, play it again without the moves. In a run with no viewer (an export, the check, the measuring of lengths) nothing is moved, so an exported film shows the objects where the scene has them. The export's window already says that a scene waits for its viewer.
 - **The screen (S5).** The strip and the badge, shared by Rehearse and the Screening room. Look around and the scene view's handles are off during a run already, so neither can clash.
-- **The format (S4).** A new version, as an older app can't play the block.
+- **The format (S4).** A version of its own, 1.21.0, after the markers' 1.20.0 (#1393), with both events in it if the owner wants the second. Both versions can go out in the same update. An older app opens such a film to look at only, with nothing to drag, and a scene that waits only for dragging ends there by itself.
 - **The Alice import (S6).** The block comes across. With no objects listed, it lists the models in the scene, but not scenery such as buildings, walls and rooted plants, and the report says so. The ground, the room and the sky are our backdrop, so they're never in the list. The part that moves the camera is left out, and the report says so. The report's own line for these worlds then goes (`report.dragged`).
 - **The Prompter (S7).** Its catalogue line, the refusal in a linear film through `isViewerEvent`, a tip, and evaluation cases.
 - **The words (D).** The block, the strip, the badge's name, the guide and a class activity.
@@ -107,7 +107,7 @@ A strip of ordinary buttons under the picture, shown only while a playing scene 
 
 ## 9. For the owner: "when {this} is dropped on {that}"
 
-Alice has nothing like it, and the owner hasn't asked for it. It would run blocks once, when the viewer lets go of one object while it's touching another. It would work the same by keyboard, when the viewer presses Done.
+Alice has nothing like it, and the owner hasn't asked for it. It would run blocks once, when the viewer lets go of one object while it's touching another. It would work the same by keyboard, when the viewer presses Done. Neither {this} nor {that} can be a marker, as a marker has no size to touch.
 
 - **Without it,** a maker can use "when {this} touches {that}", which works today. But that fires as soon as they touch, while the viewer is still holding the object, even if it's only passing by.
 - **With it,** sorting, matching and "put the key in the lock" work as people expect.
