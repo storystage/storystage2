@@ -123,7 +123,8 @@ describe('the same edit made twice', () => {
     const program = sampleProgram();
     applyEdit(program, edit);
     const outside: Problem = { code: 'outside', message: 'No.', node: null, reason: 'Not now.' };
-    expect(() => applyEdit(program, edit, { check: () => [outside] })).toThrow(EditRefused);
+    const check = (p: Program) => (p === program ? [] : [outside]);
+    expect(() => applyEdit(program, edit, { check })).toThrow(EditRefused);
   });
 
   it('is a new edit when it is a new object, even with the same words', () => {

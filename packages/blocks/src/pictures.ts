@@ -10,6 +10,7 @@ import * as Blockly from 'blockly/core';
 import { indexProgram, type NodeId, type Program } from '@storystage/ast';
 import { ENUMS } from '@storystage/story-api';
 import {
+  splitWords,
   wantedAt,
   word,
   type CascadeOptions,
@@ -26,8 +27,26 @@ export function picturesFor(workspace: Blockly.Workspace, open: OpenPictured): v
   OPENERS.set(workspace, open);
 }
 
-/** A choice block's ▾: the shared menu when its choices need it, or else Blockly's. */
+/**
+ * A choice block's ▾: the shared menu when its choices need it, or else Blockly's.
+ *
+ * A film can hold a choice StoryStage hasn't got (issue 1394). Blockly would show its first choice
+ * in that one's place, and the next edit would write it to the film. So it's kept and listed, shown
+ * as it's written, as a joint its model hasn't got is, until the learner chooses another.
+ */
 export class ChoiceField extends Blockly.FieldDropdown {
+  override getOptions(useCache?: boolean): Blockly.MenuOption[] {
+    const all = super.getOptions(useCache);
+    const held = this.getValue();
+    return typeof held !== 'string' || all.some((o) => Array.isArray(o) && o[1] === held)
+      ? all
+      : [...all, [splitWords(held), held]];
+  }
+
+  protected override doClassValidation_(value?: string): string | null {
+    return typeof value === 'string' ? value : null;
+  }
+
   protected override showEditor_(e?: MouseEvent) {
     const block = this.getSourceBlock();
     if (block && OPENERS.get(block.workspace)?.(block)) return;

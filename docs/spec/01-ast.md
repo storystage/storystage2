@@ -184,7 +184,14 @@ A refused edit throws `EditRefused`, with `reason`, in plain words for the learn
 
 ### 4.5 Checks from outside
 
-`validateProgram` and the session take an optional `check(program)`, whose problems refuse an edit just as this package's do, and can give their own `reason`. WP4.2 supplies the Story API check here: procedures exist, argument types fit. WP8 supplies the production check: a scene's script method can't be removed.
+`validateProgram` and the session take an optional `check(program)`, whose problems can give their own `reason`. WP4.2 supplies the Story API check here: procedures exist, argument types fit. WP8 supplies the production check: a scene's script method can't be removed.
+
+**An edit is refused only for a problem it adds** (issue 1394). A film can hold problems already, as some imported from Alice do. If those refused an edit, none of its code could be changed, not even to put it right. So when the check finds anything after an edit, it also looks at the program before, and only what's new refuses the edit, with its own reason. The editors' own test of a drop (`canDrop`, spec 14) compares in the same way, so the two agree.
+
+- **The same problem** is one the same rule finds on the same node, about the same value (`addedProblems`). They're counted, since one node can have two alike. A rename changes the names that problems mention, so after one, only how many each node has is compared.
+- **This package's own rules aren't compared.** They still refuse any edit that breaks one, as every program a session holds keeps them.
+- **Undo and redo** never run the check, so they go through every step, old problems or not.
+- **It's no slower.** `checkProgram` keeps its answer for each program, and the program before an edit is the one after the edit before it.
 
 ### 4.6 What isn't in the program
 
