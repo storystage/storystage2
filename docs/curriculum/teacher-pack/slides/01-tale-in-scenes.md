@@ -221,8 +221,8 @@ picture: check-scene.png
 > The check compares the stage with each frame: who is there, where they stand and which way they face. It also checks that each spoken line matches the script.
 > Say: "Now StoryStage checks our film against our plan, frame by frame. A tick means it matches. Anything else tells us what to fix."
 > Answers (what the check might say, and the fix):
-> "Pig faces the camera; your sketch has it facing right": the pig hasn't moved or turned yet. Add the walk to straw and turn to face wolf blocks before it speaks.
-> If only the turn is missing, the check finds nothing, because it allows for small differences. The pig speaks to its house, with its back to us. So ask the class to look as well: "Who is Pip talking to?"
+> "Pig faces away; your sketch has it facing sideways": the turn is missing, so the pig speaks to its house with its back to us. Add a turn to face wolf block before it speaks.
+> The check allows for small differences, so it doesn't find every mistake. Ask the class to look as well: "Who is Pip talking to?"
 > "Pig walks off camera during this frame": choose something nearer for it to walk to, or add a frame for the pigs leaving.
 > "Pig's words aren't the same as line 3.2 in the script": in the speak line block, choose the line from the script, so the words match.
 > "This frame lasts 12 seconds; you planned 4": fine if it looks right; change the frame's seconds in the storyboard to match.
