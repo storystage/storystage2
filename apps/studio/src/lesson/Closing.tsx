@@ -9,8 +9,11 @@ import { Button, Dialog } from '@storystage/ui';
 import { useEffect, useRef, useState } from 'react';
 import { words } from '../strings.ts';
 
-/** What would be lost: the film's last changes, or an exported film. */
-type Unfinished = 'film' | 'export';
+/** What would be lost: the film's last changes, an exported film, or both. */
+interface Unfinished {
+  readonly film: boolean;
+  readonly export: boolean;
+}
 
 /**
  * How long the words of a box just left may take to reach the film. Blocks looks every 50 ms
@@ -55,10 +58,11 @@ export function useClosing({
       closing?.onClose(async () => {
         await leaveBox();
         // The film first, so that closing anyway for an export's sake never loses the film too.
-        const saved = await now.current.save().catch(() => false);
-        const left = !saved ? 'film' : now.current.exporting() ? 'export' : null;
-        setAsking(left);
-        return left ? 'stay' : 'close';
+        const film = !(await now.current.save().catch(() => false));
+        const left = { film, export: now.current.exporting() };
+        const stay = left.film || left.export;
+        setAsking(stay ? left : null);
+        return stay ? 'stay' : 'close';
       }),
     [closing],
   );
@@ -68,15 +72,18 @@ export function useClosing({
     <Dialog
       isOpen
       onOpenChange={(open) => !open && goBack()}
-      title={words.t(asking === 'film' ? 'closing.film.title' : 'closing.export.title')}
+      title={words.t(asking.film ? 'closing.film.title' : 'closing.export.title')}
       icon="error"
       width={560}
     >
-      <p className="ls-closing">{words.t(asking === 'film' ? 'closing.film' : 'closing.export')}</p>
-      {asking === 'film' && problem && <p className="ls-closing">{problem}</p>}
+      <p className="ls-closing">{words.t(asking.film ? 'closing.film' : 'closing.export')}</p>
+      {asking.film && asking.export && (
+        <p className="ls-closing">{words.t('closing.film.exportToo')}</p>
+      )}
+      {asking.film && problem && <p className="ls-closing">{problem}</p>}
       <div className="ls-closing-actions">
         <Button variant="strong" autoFocus onPress={goBack}>
-          {words.t(asking === 'film' ? 'closing.film.back' : 'closing.export.back')}
+          {words.t(asking.film ? 'closing.film.back' : 'closing.export.back')}
         </Button>
         <Button onPress={() => void closing.closeNow().catch(() => undefined)}>
           {words.t('closing.anyway')}

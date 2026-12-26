@@ -4,12 +4,14 @@ import { expect, test, type Page } from '@playwright/test';
 // Closing the window of a desktop app keeps the last change (spec 05 section 6.7), with a stand-in
 // for the app: `desktop/closing.app.ts` closes a real one. Here each kind of box is left half-way.
 
-const ask = (page: Page) => page.evaluate(() => window.__storystageClosing!.ask!());
+/** The person's X, and the studio's answer. */
+const ask = (page: Page) => page.evaluate(() => window.__storystagePretendClosing!.press());
+const closed = (page: Page) => page.evaluate(() => window.__storystagePretendClosing!.closed());
 
 async function start(page: Page, address: string) {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.addInitScript(() => {
-    window.__storystageClosing = {};
+    window.__storystageClosing = true;
   });
   await page.goto(address);
   await expect(page.getByRole('tab', { name: /Storyboard/ })).toBeVisible();
@@ -56,11 +58,12 @@ test('a film that can’t be saved keeps the window open, and asks', async ({ pa
   await page.keyboard.press('Enter');
   await expect(question).toHaveCount(0);
   await expect(title).toHaveValue('Owl Night');
+  expect(await closed(page)).toBe(false);
 
   // Closed again, and the person has had enough.
   expect(await ask(page)).toBe('stay');
   await question.getByRole('button', { name: 'Close anyway' }).click();
-  expect(await page.evaluate(() => window.__storystageClosing!.closed)).toBe(true);
+  expect(await closed(page)).toBe(true);
   await page.keyboard.press('Escape');
 
   // With room again, the same words save, and it closes.

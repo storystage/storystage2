@@ -378,8 +378,7 @@ export function App({
   const saving = useSaving(studio.production, studio.inTask ? null : film, studio.readOnly, pack);
   const closingQuestion = useClosing({
     closing: host.closing,
-    // Twice, for a change made during the first: with none, the second has nothing to do.
-    save: async () => (await saving.save('auto')) && saving.save('auto'),
+    save: saving.saveAll,
     exporting: () => {
       const kind = exports.get()?.state.kind;
       return kind === 'running' || kind === 'unsaved';

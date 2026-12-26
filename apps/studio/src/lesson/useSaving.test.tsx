@@ -236,3 +236,55 @@ describe('useSaving with packing', () => {
     expect(copy.production.manifest.title).toBe('Kite (packed)');
   });
 });
+
+describe('saving everything before the app closes', () => {
+  function slow() {
+    const finish: (() => void)[] = [];
+    const written: string[] = [];
+    let ok = true;
+    const save = (p: Production) =>
+      new Promise((resolve) =>
+        finish.push(() => {
+          written.push(p.manifest.title);
+          resolve(
+            ok
+              ? { ok, key: 'film-1', savedAt: '2026-12-26T12:00:00.000Z' }
+              : { ok, problem: { message: 'No room.' } },
+          );
+        }),
+      );
+    const film: OpenFilm = { saver: { save } as unknown as ProductionSaver, files: OPENED };
+    const hook = renderHook(({ production }) => useSaving(production, film, null), {
+      initialProps: { production: titled('Kite') },
+    });
+    const next = () => act(async () => finish.shift()!());
+    return { hook, finish, written, next, fail: () => (ok = false) };
+  }
+
+  it('saves again when the film changes during a slow save', async () => {
+    const { hook, finish, written, next } = slow();
+    hook.rerender({ production: titled('Kite 2') });
+    let done: boolean | null = null;
+    await act(async () => void hook.result.current.saveAll().then((saved) => (done = saved)));
+    // The first save is still being written, and someone goes on typing.
+    hook.rerender({ production: titled('Kite 3') });
+    await next();
+    expect(done).toBeNull();
+    await next();
+    expect(done).toBe(true);
+    expect(written).toEqual(['Kite 2', 'Kite 3']);
+    expect(finish).toEqual([]);
+  });
+
+  it('writes nothing when nothing has changed, and says when a save fails', async () => {
+    const { hook, written, next, fail } = slow();
+    expect(await hook.result.current.saveAll()).toBe(true);
+    expect(written).toEqual([]);
+    fail();
+    hook.rerender({ production: titled('Kite 2') });
+    let done: boolean | null = null;
+    await act(async () => void hook.result.current.saveAll().then((saved) => (done = saved)));
+    await next();
+    expect(done).toBe(false);
+  });
+});

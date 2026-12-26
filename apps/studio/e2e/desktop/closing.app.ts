@@ -186,5 +186,8 @@ test('Closed after a save has failed, the app stays open with the work in it', a
   )();
   await new Promise((r) => setTimeout(r, 8_000));
   expect(closed()).toBe(false);
+  // It asks, over the film, which is as it was.
+  const question = page.getByRole('dialog', { name: 'Your film isn’t saved' });
+  await question.getByRole('button', { name: 'Go back to my film' }).click();
   await expect(logline).toHaveValue(words);
 });

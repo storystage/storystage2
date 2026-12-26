@@ -6,7 +6,8 @@
  *     window.__storystagePrompter = { level: 'full', replies: [testReply([...]), …] };
  *     window.__storystagePrompter = { replies: [], key: 'absent' }; // the set-up wizard
  *     window.__storystageStudy = true;
- *     window.__storystageClosing = {}; // the desktop apps' close: then `await …Closing.ask()`
+ *     window.__storystageClosing = true; // the desktop apps' window: then
+ *     await window.__storystagePretendClosing.press(); // the person's X
  *     window.__storystageReportEmails = []; // Report this reply's email, kept here, not opened
  *     window.__storystagePrompterRequests = []; // each request sent, kept for a test
  *
@@ -14,12 +15,8 @@
  * `testReply`. Study mode on is a policy from a trusted source with `study.enabled`, as a school's
  * would be (spec 14 section 6.1); the browser version's own policy never has it.
  */
-import {
-  browserHost,
-  type CloseAnswer,
-  type HostInterface,
-  type PrompterLevel,
-} from '@storystage/host';
+import { browserHost, type HostInterface, type PrompterLevel } from '@storystage/host';
+import { pretendClosing, type PretendClosing } from '@storystage/host/testing/pretend-closing';
 import {
   scriptedTransport,
   type KeyStatus,
@@ -44,8 +41,10 @@ declare global {
   interface Window {
     __storystagePrompter?: DevPrompter;
     __storystageStudy?: boolean;
-    /** The desktop apps' window (spec 05 section 6.7): `ask` closes it, `closed` says it was. */
-    __storystageClosing?: { ask?: () => Promise<CloseAnswer>; closed?: boolean };
+    /** A window that asks before it closes, as the desktop apps' does (spec 05 section 6.7). */
+    __storystageClosing?: boolean;
+    /** That window, for a test to close. */
+    __storystagePretendClosing?: PretendClosing;
     /** Each report's email "opened" (spec 04 section 4.6): the apps' `openReportEmail` stand-in. */
     __storystageReportEmails?: { subject: string; body: string }[];
     /** Each Prompter request sent, kept here for a test to read (spec 04 section 4.6). */
@@ -57,7 +56,7 @@ declare global {
 export const devAsked = (): boolean =>
   globalThis.window?.__storystagePrompter !== undefined ||
   globalThis.window?.__storystageStudy === true ||
-  globalThis.window?.__storystageClosing !== undefined;
+  globalThis.window?.__storystageClosing === true;
 
 /** The browser version's host with the scripted Prompter in it. */
 export function devPrompterHost(script: DevPrompter, host = browserHost): HostInterface {
@@ -103,18 +102,10 @@ export function devPrompterHost(script: DevPrompter, host = browserHost): HostIn
 
 /** With a window that asks before it closes, as the desktop apps' does, if the test wants one. */
 function withClosing(host: HostInterface): HostInterface {
-  const app = globalThis.window?.__storystageClosing;
-  if (!app) return host;
-  return {
-    ...host,
-    closing: {
-      onClose: (handler) => {
-        app.ask = handler;
-        return () => delete app.ask;
-      },
-      closeNow: async () => void (app.closed = true),
-    },
-  };
+  if (globalThis.window?.__storystageClosing !== true) return host;
+  const closing = pretendClosing();
+  globalThis.window.__storystagePretendClosing = closing;
+  return { ...host, closing };
 }
 
 /** The browser version's host with what the test put on the window. */

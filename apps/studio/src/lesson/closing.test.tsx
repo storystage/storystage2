@@ -1,4 +1,4 @@
-import type { AppClosing, CloseAnswer } from '@storystage/host';
+import { pretendClosing } from '@storystage/host/testing/pretend-closing';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
@@ -6,22 +6,14 @@ import { useClosing } from './Closing.tsx';
 
 /** A window that asks, as the desktop apps' does (spec 05 section 6.7). */
 function open(save: () => Promise<boolean>, exporting: () => boolean) {
-  let ask: (() => Promise<CloseAnswer>) | null = null;
-  const closed: string[] = [];
-  const closing: AppClosing = {
-    onClose: (handler) => {
-      ask = handler;
-      return () => void (ask = null);
-    },
-    closeNow: async () => void closed.push('closed'),
-  };
+  const closing = pretendClosing();
   function Window({ problem = null }: { problem?: string | null }) {
     return useClosing({ closing, save, exporting, problem });
   }
   const { rerender } = render(<Window />);
   return {
-    ask: () => act(() => ask!()),
-    closed,
+    ask: () => act(() => closing.press()),
+    closed: closing.closed,
     fail: (problem: string) => rerender(<Window problem={problem} />),
   };
 }
@@ -43,9 +35,9 @@ it('saves the film before asking about an exported film', async () => {
   );
   expect(await ask()).toBe('stay');
   expect(done).toEqual(['saved', 'looked']);
-  expect(screen.getByRole('dialog').textContent).toContain('Your film itself is saved.');
+  expect(screen.getByRole('dialog').textContent).toContain('is already saved.');
   await userEvent.click(screen.getByRole('button', { name: 'Close anyway' }));
-  expect(closed).toEqual(['closed']);
+  expect(closed()).toBe(true);
 });
 
 it('stays open when the save fails or breaks, and says why', async () => {
@@ -59,11 +51,22 @@ it('stays open when the save fails or breaks, and says why', async () => {
   expect(screen.getByRole('dialog').textContent).toContain('This device is out of room.');
   await userEvent.click(screen.getByRole('button', { name: 'Go back to my film' }));
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(closed).toEqual([]);
+  expect(closed()).toBe(false);
   save = () => Promise.reject(new Error('broken'));
   expect(await ask()).toBe('stay');
   // Saved the next time: the question goes, and the window can.
   save = async () => true;
   expect(await ask()).toBe('close');
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('says so when both the film and an exported film would be lost', async () => {
+  const { ask } = open(
+    async () => false,
+    () => true,
+  );
+  expect(await ask()).toBe('stay');
+  expect(screen.getByRole('dialog', { name: 'Your film isn’t saved' }).textContent).toContain(
+    'You’ll also lose your exported film',
+  );
 });

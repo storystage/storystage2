@@ -52,6 +52,11 @@ export interface Saving {
   readonly status: SaveStatus;
   /** Saves now, unless nothing changed since the last save (an asked save always runs). */
   save(kind: 'auto' | 'asked'): Promise<boolean>;
+  /**
+   * Saves until nothing has changed since, before the app closes: a save writes the film as it was
+   * when it started, and someone can still change it meanwhile. False if a save fails.
+   */
+  saveAll(): Promise<boolean>;
   /** The film as a save would write it, for Save a copy: models packed, files up to date. */
   packed(): Promise<Packed>;
 }
@@ -165,6 +170,20 @@ export function useSaving(
     [film, readOnly, packed],
   );
 
+  // The film can change hands while a save runs, so each turn asks the save now in use.
+  const saveNow = useRef(save);
+  useEffect(() => {
+    saveNow.current = save;
+  });
+  const saveAll = useCallback(async () => {
+    let asked: Production;
+    do {
+      asked = latest.current;
+      if (!(await saveNow.current('auto'))) return false;
+    } while (latest.current !== asked);
+    return true;
+  }, []);
+
   // Autosave a moment after the learner stops.
   useEffect(() => {
     if (!film || readOnly !== null || production === saved.current) return;
@@ -206,5 +225,5 @@ export function useSaving(
     return () => window.removeEventListener('beforeunload', onLeave);
   }, [film, readOnly, failed]);
 
-  return { status, save, packed };
+  return { status, save, saveAll, packed };
 }
