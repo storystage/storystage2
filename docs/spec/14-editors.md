@@ -230,7 +230,7 @@ Enter or a click on a pill opens its cascade (section 2.3), upward if there's no
 
 ### 3g. Highlights
 
-Through the contract (7.9): Rehearse outlines the running statement (a still outline when the learner has asked for reduced motion); an error marks the statement in the stop colour with the error's words beside it; the Prompter's highlight carries its AI badge; `link` marks the blocks the current frame links to (WP10.8), in Direction A's Coded colour. Several kinds can show at once.
+Through the contract (7.9): Rehearse outlines the running statement (a still outline when the learner has asked for reduced motion); an error marks the statement in the stop colour with the error's words beside it; the Prompter's highlight carries its AI badge (the saved mark that stays afterwards is designed in 3j); `link` marks the blocks the current frame links to (WP10.8), in Direction A's Coded colour. Several kinds can show at once.
 
 The contract's `highlight(marks, kind)` takes each node with its words, `{node, message?}`, so the two can't drift apart. In Tiles an error's words sit beside its statement in a chip of the program's own colour, so the stop colour reads at 4.5:1 on any tile, and they're part of the row's name. Blocks marks the blocks, and showing the words there is S5's (3i).
 
@@ -292,6 +292,60 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 10. **Highlights** through the contract, as section 3g: Rehearse outlines the running block (a still outline with reduced motion), an error marks it in the stop colour with its words beside it, the Prompter's highlight carries its AI badge, first in the row, as a long block's end can be out of sight. A note shows all its words, on as many lines as it needs, down to under a quarter of its usual width beside the palette in a narrow window, and is typed in the same box. What the Prompter added keeps its mark when its request stops part-way, until the next request.
 11. **Touch:** Blockly's drags work by touch on the iPad and Chromebook. The long frames at the start of a drag (spike finding 6) are measured on the reference devices before a budget is set; a method of 500 statements stays responsive, as section 3h asks of Tiles.
 12. **Only Blockly's public API** (Blockly's guide, "Using Blockly APIs", docs.blockly.com/guides/programming/using_blockly_apis/): the editor uses public members, and protected ones only inside its own subclasses (the renderer extends zelos's renderer, constants and path object). It overrides only by subclassing, never patches Blockly's code, and never calls a member marked `@internal`, private or deprecated in Blockly's type definitions, nor one not exported. Where Blockly offers no public way, the editor goes without or uses one Blockly does offer (its own menu key opens a block's menu, not the internal `showContextMenu`). Its own changes to Blockly's drawing, such as hiding a connection highlight from screen readers, touch only the page, are marked "to report to Blockly", and go when Blockly is fixed. Blockly is upgraded only after checking that every member used is still public.
+
+### 3j. The mark "made with AI"
+
+**Designed on 26 Dec 2026 by S6 for the first update; nothing is built, and no code starts until the public Windows installer is out.** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
+
+1. **Two marks, never both on one block.**
+
+   | | The Prompter has just built it (3g) | Saved mark |
+   |---|---|---|
+   | When | Until the next request, as now | From then on, and whenever the film is opened |
+   | Drawn as | A solid badge in the Prompter's colour, and a dashed outline round the block | A small badge, outlined, in the block's own text colour. No fill, and nothing round the block |
+   | Badge | **AI** | **AI**, or **AI** and a small pencil once it's changed |
+
+   The badge stays in the same place when one turns into the other, so nothing moves. A block changed while it's still new has the pencil in the solid badge.
+
+   **The pencil is the owner's choice** (26 Dec: "Agree, go with the small pencil instead in both the Blocks and Tiles modes"), as "AI, then changed" was too wide for Blocks (the sizes are below). Nothing is written after it in either editor. It's one drawing for both, hidden from screen readers: a single path in one colour, so it takes the block's text colour. It isn't a font character, which can look different on each device.
+2. **Where.** Where the badge is today: first in the row in Blocks, as a long block's end can be out of sight, and after the words in Tiles. Each statement has its own. A procedure's, class move's or event's is beside its title at the top of its method, not on its tab. A scene variable's is beside its name in the studio's list of them.
+3. **Heard as "Made with AI" or "Made with AI, then changed",** as part of the block's name, and shown as the badge's tooltip. A finger gets no tooltip, so Learn's tip and the guide say what the pencil means (D). In Tiles it comes last in the row's name, after what the block does. **In Blocks it's to be heard last too,** as hearing it first on every block of a starter would be tiring. Blockly reads a block's parts in order, so the badge gives no words of its own (`computeAriaLabel`), and they go after the block's kind: "statement, Made with AI" (`setAriaRoleDescriptionProvider`; both are public, tried by S5 on 26 Dec). A screen reader can leave that part out, so it's only kept if NVDA, VoiceOver and TalkBack are each heard to say it. If not, it's part of the name and heard first, as the badge is today.
+4. **Never by colour alone.** It's a word in a box, and the pencil is a shape. In the block's own text colour it has the contrast that text has, in both themes and on a switched-off block.
+5. **Only to read.** The app's Edit and Rename buttons have a pencil too, so the badge mustn't look like one: the pencil is inside the same outline as the plain "AI", the pointer stays the ordinary one, and nothing changes when it's over the badge. It isn't a button or a tab stop, it takes no room in the menus, and there's no setting to hide it.
+6. **The words are shared:** `aiWords(node)` in `@storystage/story-api/editing` gives what's heard and whether the pencil is drawn, or `null`, so Blocks, Tiles and the list of scene variables can't drift apart. D agreed them on 26 Dec.
+7. **From the program, not the gesture.** An editor draws the mark from the node. A learner's change adds the pencil in the change that comes back from the host (section 1). Blocks doesn't redraw after its own changes, so it needs two rules (S5):
+   - **For a node the program already has, `editsFor` takes `ai` from the program, never from the block.** The block's `extraState` carries it as it carries `copiedFrom`, but it counts only for a node that's new to the program, such as a pasted copy. Otherwise a block still saying "made" would differ from the program, and the learner's next change would be put back, as S5 found by trying it.
+   - **After each of its own steps, Blocks refreshes the mark and the badge** on the blocks whose mark changed, without rebuilding them, so focus stays.
+8. **Not in the text views,** nor in a film as it plays.
+9. **Who sees it.** Anyone who opens the film's code, so a teacher sees it in a film handed in. The guide says so, and says what a class will see in the starters and the class films, whose blocks are marked (D, who also lists the slides, pictures and web pages that show blocks from those films).
+
+**How it looks with a whole film marked.** Tried on 26 Dec in both editors, in Edge at 1500 px, with every block marked. In Blocks the badge adds about 45 px to a block, and "AI, changed", tried then, about 115 px. In Tiles a row stays one line. The dotted line round a block the frame links to still stands out.
+
+**Why a pencil** (S5, 26 Dec, in the real editors in Edge, with the badge on every statement of the starters' first scenes). This is how much of the longest block's own words is in sight in Blocks without scrolling, in The Owl and the Key:
+
+| Window and text size | No badge | AI | AI and a pencil | AI, then changed |
+|---|---|---|---|---|
+| 1024 px, 100% | 59% | 57% | 54% | 42% |
+| 1024 px, 150% | 19% | 15% | 13% | 1% |
+| 1180 px, 150% | 32% | 29% | 26% | 14% |
+| 1180 px, 200%, as Android's largest text | 25% | 21% | 18% | 3% |
+
+At 100% text the badge is 35 px wide, 56 px with a pencil and 146 px with the words. The pencil measured was a font character, so S5 measures the drawn one when Blocks is built. The last row assumes that Android enlarges the blocks' own words, which nobody has checked. A 1366 px window at 200% zoom shows the "too narrow" note, so there are no blocks to see. In Tiles every badge fitted at every size tried, on a second line where it had to.
+
+**Not tried yet:** a real tablet, a screen reader, the light theme, notes, the badge beside a procedure's title, and the pencil in Tiles. The pencil must stay clear at 150% and 200% text, in both themes and on a switched-off block.
+
+**Who builds what,** after the installer, in this order:
+
+| Who | What |
+|---|---|
+| S2 | The field, `setAi`, `aiChanges`, `markAll`, the program's 1.1.0, and the check's hash leaving both out (`01-ast.md` 4.7) |
+| S4 | `ProductionSession.apply` adding `aiChanges`, and the test that scene steps never need it; the film format's step; marking the starters and class films |
+| S6 | `aiWords`; Tiles; the parity test; the study's films, unless the study has begun |
+| S5 | The pencil, as a small PR of its own in `@storystage/story-api/editing`, before S6 starts Tiles; Blocks and its saved form, with one badge for both marks; the list of scene variables; Learn's tip (D's words) |
+| S7 | Setting `made` on what the Prompter builds; the test that no request carries it |
+| D | The words, the guide and the lessons; the list of slides, pictures and web pages that show marked films' blocks |
+
+**Tests to write:** in both editors through the studio, a block built by the Prompter is solid, then outlined after the next request, and outlined when the film is saved and opened; changing its value adds the pencil and undo takes it away; moving it, switching it off and putting a block in it leave "AI" alone, as when a class moves "play a soft thump" in lesson 2's film; a copy keeps it; in Blocks, a marked block changed and then moved stays moved, and keeps focus; the mark is heard; axe passes with every block marked.
 
 ## 4. The switch
 
