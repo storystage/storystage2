@@ -320,6 +320,45 @@ export function describeViewerMovesContract(name: string, make: () => Stage | Pr
       expect(events).toHaveLength(said);
     });
 
+    it('says once that something moved, however often it is moved and put back (S2)', async () => {
+      const { viewer, events, steps } = await playing();
+      viewer.pickUp(cat);
+      steps('left', 2);
+      viewer.putBack();
+      steps('left', 16);
+      viewer.putDown();
+      expect(events.map((e) => e.kind)).toEqual(['drag', 'dropped']);
+    });
+
+    it('can be let go by whatever hears that it moved (S2)', async () => {
+      const { stage, viewer, place, steps } = await playing();
+      viewer.pickUp(cat);
+      steps('left', 2);
+      viewer.putDown();
+      viewer.pickUp(cat);
+      stage.onEvent((e) => {
+        if (e.kind === 'drag') viewer.allow(false);
+      });
+      expect(viewer.putBack()).toBe(true);
+      expect(viewer.held()).toBeNull();
+      close(place().x, -1);
+    });
+
+    it('puts it back past a block at the very time it was moved, before or part-way (S2)', async () => {
+      const { stage, viewer, place, steps } = await playing();
+      const by = { x: 0, y: 0, z: 4 };
+      stage.schedule([
+        cmd(1, 0, { object: cat, kind: 'moveTo', target: { x: -2, y: 0, z: 0 } }),
+        cmd(0, 2, { object: cat, kind: 'translate', by, space: 'scene' }),
+      ]);
+      const { z } = place();
+      viewer.pickUp(cat);
+      steps('left', 3);
+      expect(viewer.putBack()).toBe(true);
+      close(place().x, -2);
+      close(place().z, z);
+    });
+
     it('puts it back where a block last put it, if one has moved it since', async () => {
       const { stage, viewer, place, steps } = await playing();
       viewer.pickUp(cat);

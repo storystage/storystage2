@@ -52,7 +52,8 @@ export class ViewerMover implements ViewerMoves {
   /** What the program lets the viewer move, in the order it was asked for. */
   private allowed: readonly ObjectId[] = [];
   private on = true;
-  private hold: { readonly object: ObjectId; moved: boolean } | null = null;
+  /** What's held; whether letting go would be a drop; and whether `drag` has been fired for it. */
+  private hold: { readonly object: ObjectId; moved: boolean; told: boolean } | null = null;
   /** Where each was before the viewer first moved it, or first moved it since a block last did. */
   private readonly homes = new Map<ObjectId, { readonly pose: Pose; last: Micros }>();
   private readonly listeners = new Set<(movable: readonly Movable[]) => void>();
@@ -135,7 +136,7 @@ export class ViewerMover implements ViewerMoves {
     if (!this.on || !this.allowed.includes(object) || this.hidden(object)) return false;
     if (this.hold?.object === object) return true;
     this.putDown();
-    this.hold = { object, moved: false };
+    this.hold = { object, moved: false, told: false };
     return true;
   }
 
@@ -194,8 +195,9 @@ export class ViewerMover implements ViewerMoves {
     const { timeline } = this;
     this.put(object, timeline.carriedPose(object, home.pose));
     this.homes.delete(object);
-    // Putting it back is not dropping it, unless it's moved again.
-    this.hold!.moved = false;
+    // Putting it back is not dropping it, unless it's moved again. Whatever heard it move may have
+    // let go of it meanwhile.
+    if (this.hold?.object === object) this.hold.moved = false;
     return true;
   }
 
@@ -466,8 +468,11 @@ export class ViewerMover implements ViewerMoves {
     else this.homes.set(object, { pose: timeline.ownPose(object), last: at });
     timeline.place(object, pose);
     this.options.moved?.();
-    if (this.hold!.moved) return;
-    this.hold!.moved = true;
+    const { hold } = this;
+    if (!hold) return;
+    hold.moved = true;
+    if (hold.told) return;
+    hold.told = true;
     this.options.fire({ kind: 'drag', object, at });
   }
 }

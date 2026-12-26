@@ -728,11 +728,15 @@ export class Timeline {
     };
   }
 
-  /** Whether a block has moved an object itself, or changed what carries it, after `since`. */
+  /**
+   * Whether a block has moved an object itself, or changed what carries it, after the viewer moved
+   * it at `since`: a move of the viewer's comes after everything else at its time.
+   */
   movedByBlock(object: ObjectId, since: Micros): boolean {
     return this.commands.some((c, i) => {
       if (c.object !== object || c.start > this.now || this.placings.has(c.seq)) return false;
-      if (c.start < since && c.start + c.duration <= since) return false;
+      if (c.duration === 0 ? c.start <= since : c.start + c.duration <= since || this.now <= since)
+        return false;
       const r = this.resolve(i);
       return PLACING_KINDS.includes(r.kind);
     });
