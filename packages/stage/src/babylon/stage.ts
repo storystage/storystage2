@@ -96,6 +96,7 @@ import { add, mul, rotate, scale, sub, v } from '../math.ts';
 import { checkPictureSize } from '../picture.ts';
 import { LAMP_BOX, PLAIN_LIGHT, isLight } from '../lamps.ts';
 import { ACTORS, Timeline, standInBox, standInShape, type Touching } from '../timeline.ts';
+import { ViewerMover } from '../viewer-moves.ts';
 import { halve } from './halve.ts';
 import { humanoidsFor } from '../humanoid/library.ts';
 import { backdropItems, buildBackdrop, loadBackdropParts, type ShowSky } from './backdrop.ts';
@@ -223,7 +224,18 @@ export class BabylonStage implements EditableStage {
   private waited = 0;
   private watches: readonly Watch[] = [];
   /** What was true at the last check, so that events fire on a change. */
+  /** Moving things while a film plays (spec 23). */
+  readonly viewer = new ViewerMover({
+    timeline: () => this.timeline,
+    size: () => this.viewSize(),
+    drawn: (x, y, exact) => this.drawnAt(x, y, exact),
+    fire: (event) => this.fire(event),
+    moved: () => this.show(),
+    pointed: () => this.showHand(),
+  });
   private touchingPairs = new Map<string, readonly [ObjectId, ObjectId]>();
+  /** Pairs that touched, or were near, while the viewer was moving one: apart only once well apart. */
+  private wavering = new Set<string>();
   private nearPairs = new Map<string, Near>();
   private inView = new Set<ObjectId>();
   private drawing: (() => void) | null = null;
@@ -398,6 +410,8 @@ export class BabylonStage implements EditableStage {
       this.showSky = showSky;
       this.showFade = buildFade(scene, camera);
       this.watches = [];
+      this.viewer.watch([]);
+      this.viewer.forget();
       this.views = new Map([...objects].map(([id, { view }]) => [id, view]));
       this.owners = new Map(
         [...this.views].flatMap(([id, view]) => view.meshes.map((m) => [m, id] as const)),
@@ -489,6 +503,8 @@ export class BabylonStage implements EditableStage {
     // The same models and backdrop, but the pose may have changed.
     this.lost = inOrder(setup, this.lost, (id) => this.shapes.get(id)?.joints ?? []);
     this.watches = [];
+    this.viewer.watch([]);
+    this.viewer.forget();
     this.keepSceneView();
     this.show();
     this.notice(false);
@@ -531,6 +547,7 @@ export class BabylonStage implements EditableStage {
   reset(): void {
     this.dropLeaving();
     this.timeline.reset();
+    this.viewer.forget();
     this.show();
     this.notice(false);
   }
@@ -539,8 +556,10 @@ export class BabylonStage implements EditableStage {
   seek(t: Micros): void {
     const forward = t >= this.timeline.time();
     this.timeline.seek(t);
+    this.viewer.follow();
     this.show();
     this.notice(forward);
+    this.viewer.frame();
   }
 
   time(): Micros {
@@ -580,7 +599,9 @@ export class BabylonStage implements EditableStage {
   watch(watches: readonly Watch[]): void {
     const objects = new Set(this.objects());
     for (const watch of watches) {
-      const ids = watch.kind === 'view' ? watch.objects : [...watch.a, ...watch.b];
+      // What can't be moved is left out, as the contract says, so a film still plays.
+      if (watch.kind === 'viewerMove') continue;
+      const ids = watch.kind === 'proximity' ? [...watch.a, ...watch.b] : watch.objects;
       const missing = ids.find((id) => !objects.has(id));
       if (missing !== undefined)
         throw new StageError('unknown_object', `There is nothing called ${missing} in this scene.`);
@@ -588,6 +609,7 @@ export class BabylonStage implements EditableStage {
         throw new StageError('bad_argument', 'A distance is zero or more metres.');
     }
     this.watches = structuredClone(watches);
+    this.viewer.watch(watches);
     this.notice(false);
   }
 
@@ -733,6 +755,7 @@ export class BabylonStage implements EditableStage {
 
   dispose(): void {
     this.stopLive();
+    this.viewer.dispose();
     this.listeners.clear();
     this.editListeners.clear();
     this.tapListeners.clear();
@@ -773,25 +796,33 @@ export class BabylonStage implements EditableStage {
       [...this.views].map(([id, view]) => [id, hullOf(view.box, this.timeline.transform(id))]),
     );
     const ids = [...hulls.keys()];
+    const near = new Map<string, Near>();
+    const wavering = new Set<string>();
+    // Two things that came together in the viewer's hand stay so until there's a clear gap.
+    const together = (pair: string, a: ObjectId, b: ObjectId, gap: number): boolean => {
+      const [ha, hb] = [hulls.get(a)!, hulls.get(b)!];
+      const wavers = this.wavering.has(pair) && within(ha, hb, gap + CLEAR_GAP);
+      if (!wavers && !within(ha, hb, gap)) return false;
+      if (wavers || this.viewer.moving(a) || this.viewer.moving(b)) wavering.add(pair);
+      return true;
+    };
     const touching = new Map<string, readonly [ObjectId, ObjectId]>();
     // A light is only light: nothing bumps into it, and it can ride inside a lantern.
     const solid = ids.filter((id) => !this.timeline.isLight(id));
     solid.forEach((a, i) => {
       for (const b of solid.slice(i + 1))
-        if (within(hulls.get(a)!, hulls.get(b)!)) touching.set(`${a}\n${b}`, [a, b]);
+        if (together(`${a}\n${b}`, a, b, 0)) touching.set(`${a}\n${b}`, [a, b]);
     });
-    const near = new Map<string, Near>();
     for (const watch of this.watches) {
       if (watch.kind !== 'proximity') continue;
       for (const a of watch.a)
         for (const b of watch.b) {
-          const ha = hulls.get(a);
-          const hb = hulls.get(b);
-          if (a === b || !ha || !hb || !within(ha, hb, watch.distance)) continue;
+          if (a === b || !hulls.has(a) || !hulls.has(b)) continue;
           // One event for a pair at a distance, whichever watches find it, whichever way round:
           // the runtime sends a watch for each listener, and matches a pair either way round.
           const pair = `${a < b ? `${a}\n${b}` : `${b}\n${a}`}\n${watch.distance}`;
-          if (!near.has(pair)) near.set(pair, { a, b, distance: watch.distance });
+          if (!near.has(pair) && together(pair, a, b, watch.distance))
+            near.set(pair, { a, b, distance: watch.distance });
         }
     }
     const seen = this.visible(
@@ -813,6 +844,7 @@ export class BabylonStage implements EditableStage {
     }
     this.touchingPairs = touching;
     this.nearPairs = near;
+    this.wavering = wavering;
     this.inView = seen;
   }
 
@@ -1006,9 +1038,18 @@ export class BabylonStage implements EditableStage {
   pointerDown(
     x: number,
     y: number,
-    { id = 1, shift = false, button = 0 }: { id?: number; shift?: boolean; button?: number } = {},
+    {
+      id = 1,
+      shift = false,
+      ctrl = false,
+      finger = false,
+      button = 0,
+    }: { id?: number; shift?: boolean; ctrl?: boolean; finger?: boolean; button?: number } = {},
   ): boolean {
-    if (!this.scene || !(this.isEditing || this.around)) return false;
+    if (!this.scene) return false;
+    // While a film plays, the viewer may be able to move things (spec 23).
+    if (!(this.isEditing || this.around))
+      return button === 0 && this.viewer.pointerDown(x, y, { id, finger, shift, ctrl });
     // The right button pans Look around's camera, and does nothing else.
     if (button === 2 && !this.around) return false;
     this.pointers.set(id, { x, y });
@@ -1036,7 +1077,13 @@ export class BabylonStage implements EditableStage {
     return true;
   }
 
-  pointerMove(x: number, y: number, { id = 1, shift = false } = {}): void {
+  pointerMove(
+    x: number,
+    y: number,
+    { id = 1, shift = false, ctrl = false, finger = false } = {},
+  ): void {
+    if (!(this.isEditing || this.around))
+      this.viewer.pointerMove(x, y, { id, finger, shift, ctrl });
     if (!this.pointers.has(id)) return;
     this.pointers.set(id, { x, y });
     const g = this.gesture;
@@ -1092,7 +1139,14 @@ export class BabylonStage implements EditableStage {
     this.dragTo(g, x, y, shift);
   }
 
-  pointerUp(x: number, y: number, { id = 1 } = {}): void {
+  /** True if the viewer had dragged something, so this isn't a click. */
+  pointerUp(x: number, y: number, { id = 1 } = {}): boolean {
+    const dragged = this.viewer.pointerUp(id);
+    if (!dragged) this.sceneViewUp(x, y, id);
+    return dragged;
+  }
+
+  private sceneViewUp(x: number, y: number, id: number): void {
     if (!this.pointers.delete(id)) return;
     const g = this.gesture;
     if (!g) return;
@@ -1126,6 +1180,7 @@ export class BabylonStage implements EditableStage {
 
   /** A pointer the browser took back: a drag ends where it got to. */
   pointerCancel(id = 1): void {
+    this.viewer.pointerCancel(id);
     const g = this.gesture;
     this.pointers.delete(id);
     if (g && g.kind === 'drag' && g.id === id) {
@@ -1367,17 +1422,8 @@ export class BabylonStage implements EditableStage {
     if (nearest) return nearest;
     if (this.scene) {
       this.placeForPicking(this.scene, ray);
-      const { origin: o, direction: d } = ray;
-      const hit = this.scene.pickWithRay(
-        new PickRay(
-          new Vector3(o.x, o.y, o.z),
-          new Vector3(d.x, d.y, d.z),
-          this.scene.activeCamera?.maxZ ?? VIEW_FAR,
-        ),
-        (m) => m.isEnabled() && m.isPickable && m.visibility > 0 && this.owners.has(m),
-      );
-      if (hit?.pickedMesh)
-        nearest = { target: { object: this.owners.get(hit.pickedMesh)! }, distance: hit.distance };
+      const hit = this.meshHit(this.scene, ray);
+      if (hit) nearest = { target: { object: hit.object }, distance: hit.distance };
     }
     if (this.isEditing)
       for (const [marker, pose] of this.markersShown()) {
@@ -1581,6 +1627,62 @@ export class BabylonStage implements EditableStage {
     this.editView.draw(drawing);
   }
 
+  /** A hand over what the viewer can move, closed while it's held. */
+  private showHand(): void {
+    const canvas = this.engine.getRenderingCanvas();
+    const hand = this.viewer.hand();
+    if (canvas && 'style' in canvas)
+      canvas.style.cursor = hand === null ? '' : hand === 'open' ? 'grab' : 'grabbing';
+  }
+
+  /**
+   * The nearest object drawn at a point of the picture. A press needs it `exact`. As the mouse
+   * passes over, a character counts by its box, as posing its mesh every frame would be slow.
+   */
+  private drawnAt(
+    x: number,
+    y: number,
+    exact: boolean,
+  ): { object: ObjectId; distance: number } | null {
+    const ray = this.rayAt(x, y);
+    if (exact) {
+      const hit = this.hit(ray);
+      return hit && 'object' in hit.target
+        ? { object: hit.target.object, distance: hit.distance }
+        : null;
+    }
+    if (!this.scene) return null;
+    placeAll(this.scene);
+    let nearest = this.meshHit(this.scene, ray, (m) => !m.skeleton);
+    const posed = new Set([...this.owners].flatMap(([m, id]) => (m.skeleton ? [id] : [])));
+    for (const object of posed) {
+      const box = this.timeline.box(object);
+      if (!box || this.timeline.current().get(object)!.opacity <= 0) continue;
+      const distance = rayHitsBox(ray, box, this.timeline.transform(object));
+      if (distance !== null && (!nearest || distance < nearest.distance))
+        nearest = { object, distance };
+    }
+    return nearest;
+  }
+
+  private meshHit(
+    scene: Scene,
+    { origin: o, direction: d }: Ray,
+    which: (mesh: AbstractMesh) => boolean = () => true,
+  ): { object: ObjectId; distance: number } | null {
+    const hit = scene.pickWithRay(
+      new PickRay(
+        new Vector3(o.x, o.y, o.z),
+        new Vector3(d.x, d.y, d.z),
+        scene.activeCamera?.maxZ ?? VIEW_FAR,
+      ),
+      (m) => m.isEnabled() && m.isPickable && m.visibility > 0 && this.owners.has(m) && which(m),
+    );
+    return hit?.pickedMesh
+      ? { object: this.owners.get(hit.pickedMesh)!, distance: hit.distance }
+      : null;
+  }
+
   /** Touch drags belong to the stage while it's editing or looking around, not to the page. */
   private touchAction(): void {
     const canvas = this.engine.getRenderingCanvas();
@@ -1598,6 +1700,11 @@ function grown(box: Box): Box {
 
 /** How far a press can move and still be a tap, in CSS pixels. */
 const TAP_SLOP = 6;
+/**
+ * How far apart, in metres, two things must be to count as apart again, if they came together while
+ * the viewer was moving one (spec 23, section 3).
+ */
+const CLEAR_GAP = 0.05;
 /** How much one notch of the wheel (100) brings Look around nearer: about a tenth. */
 const WHEEL = 0.001;
 /** Look around's keys, and the steps they take. */

@@ -220,7 +220,7 @@ Measured on the owner's PC, 9 Nov 2026 (Edge, 640 × 360), in milliseconds a fra
 - **A model's colours.** Every surface is a plain, matt material, as in Alice. A model's colours and pictures show as its file means them: glTF's linear colour is turned to sRGB, and pictures are read without sRGB buffers, so their pixels reach the plain material as they are. Until 10 Nov 2026 both came out darker (the owner chose the fix from before and after pictures).
 - **Two-sided surfaces** (glTF's `doubleSided`). The back is drawn, and lit as facing back, as glTF has it: a leaf's underside is in shade, and a shell whose faces turn inwards is lit from outside (S4's crab, #1298). A see-through one (`BLEND`) lets light through, so its back is lit as its front is: Saturn's rings are as bright from below as from above. Until 24 Dec 2026 every back was lit as its front.
 - **Facing the camera.** A camera with no rotation and a model with no rotation both face +Z, so the camera sees the model's back. To face the camera, a model needs half a turn.
-- **Events.** Each fires once, at the change: two things start or stop touching, a watched pair comes within or goes beyond its distance, a watched object comes into or leaves the picture. Nothing fires for what was already so when listening or watching starts, and rewinding fires nothing. An object faded to nothing is out of the picture.
+- **Events.** Except `drag` and `dropped`, which are the viewer's (spec 23), each fires once, at the change: two things start or stop touching, a watched pair comes within or goes beyond its distance, a watched object comes into or leaves the picture. Nothing fires for what was already so when listening or watching starts, and rewinding fires nothing. An object faded to nothing is out of the picture.
 - **Taking paint off.** `paint: null`, in a command or in `setObject`, is the model's own colours: a command blends back to them over its duration. White isn't the same: it whitens a model with plain colours (spec 17, "How a paint looks").
 - **Hashes.** What only the newer commands set (paint part-way through a blend, back paint, words, the lens, the sky) is in `stateHash` only once something sets it, so older scenes hash as they did.
 - **Budgets.** Spike 1.2 is waiting for its device runs, so nothing here is held to a budget yet.
@@ -260,6 +260,21 @@ On the Babylon.js stage:
 - **The pointer:** the canvas's listeners give `pointerDown`, `pointerMove`, `pointerUp`, `pointerCancel`, `wheel` and `viewKey` CSS pixels and keys, and a test can call them too. While editing or looking around, the canvas takes touch drags from the page (`touch-action: none`).
 - **Picking a character** uses the pose it's drawn in, not its rest pose (a T-pose for most), for taps in the scene view and clicks while a scene plays. Its skin is worked out again on the CPU only when the scene has changed, and only for characters the ray passes near (about 30 ms each on a desktop).
 - **A load that changes only places, paint or fading** keeps the scene and builds nothing again (`loadInPlace`), so the studio can load the set-up after every change without the picture flickering. Another model or backdrop builds the scene again.
+
+## Moving things while a film plays (spec 23)
+
+`stage.viewer` (`ViewerMoves` in `contract.ts`) lets the viewer of an interactive film move what a `viewerMove` watch lists. `viewer-moves.ts` does it for both stages, so `FakeStage` behaves as the real one does: the steps, the limits, "Move it to…", "Put it back", and what something is dropped on. Its tests are `describeViewerMovesContract`, for the strip's calls, and `describeViewerDragContract`, for dragging on the picture.
+
+- **A move is a command of the stage's own** (`Timeline.place`): an instant one, now, after every other at that time, so `transform` and `answer` are right at once, and a block that's moving the object too carries on from there. It takes over from the viewer's last one unless something else has started since, so a long drag leaves one entry. They're numbered from 2^52, and `schedule` refuses a program's command with such a number.
+- **The limits** (the ground, a room's walls, the picture's edges, 256 m) stop something going further out, and never pull it in. A step that would cross one goes as far as it can, and `step` gives false.
+- **Sizes** are the objects' boxes, as for "touches", so a stand-in and its model may stop in slightly different places.
+- **`]` in the scene view turns an object to its own left** (`turnLeft`), and `[` to its right.
+- **A drag** starts once the pointer has gone 6 pixels, or 12 for a finger. Until then the press is a click, and after it the browser's click is left out. The object goes where the pointer is once a frame, in `seek`, so a drag is as smooth as the film and no smoother.
+- **Sliding** (`slide.ts`) keeps the object's middle exactly under the pointer, on its own level. Where the camera looks within 6 degrees of that level (`LEAST_ANGLE`), a pixel could be many metres, so from there each degree goes on multiplying the distance as it did at 6.
+- **When the camera moves during a drag,** the object stays under the pointer, but not along the level or if the camera rides on it: there it stays where it is until the pointer moves.
+- **What a press takes hold of** is what's drawn there if it can be moved, then the nearest middle within 22 pixels, then a box with nothing drawn in front. `onHover` uses the same rule, but takes characters by their boxes, as posing a character's mesh for every frame of a moving mouse would be slow.
+- **Touches don't flicker.** Two things that came together while the viewer was moving one count as apart only 5 cm away (`CLEAR_GAP`).
+- **A finger scrolls the page** except from something that can be moved, where the browser's `touchmove` is stopped.
 
 ## Shots (4.10)
 
