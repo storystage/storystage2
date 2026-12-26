@@ -11,7 +11,7 @@ The words for Learn's guided films and first-time tips (decision 0077), written 
 | [same-code-tiles.json](same-code-tiles.json) | 3 Same code, new look: Tiles | Draft, 29 Nov 2026 |
 | [check-and-export.json](check-and-export.json) | 4 Check and export your film | Draft, 29 Nov 2026 |
 | [make-it-interactive.json](make-it-interactive.json) | 5 Make your film interactive | Draft, 25 Dec 2026 |
-| [mark-the-spot.json](mark-the-spot.json) | 6 Mark the spot (markers, 7.21) | Draft, 26 Dec 2026, for the first update. Not offered until S5 has written its checks |
+| [mark-the-spot.json](mark-the-spot.json) | 6 Mark the spot (markers, 7.21) | Draft, 26 Dec 2026, for the first update. Its checks are written (S5, #1427); no recordings yet |
 
 The fields in each step:
 

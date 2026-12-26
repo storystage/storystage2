@@ -1261,6 +1261,7 @@
   "learn.drop.say": "Drop the say block here",
   "learn.drop.speakLine": "Drop the speak line block here",
   "learn.drop.turn": "Drop the turn tile here",
+  "learn.drop.yours": "Drop your block here",
   "learn.back": "Back",
   "learn.close": "Close the guided film",
   "learn.finished": "You’ve finished this guided film.",

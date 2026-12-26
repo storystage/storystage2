@@ -7,6 +7,7 @@ import {
   type Production,
 } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
+import { addMarker, groundedPlace, renameMarker } from '../production/markers.ts';
 import { newProduction } from '../storyboard/edits.ts';
 import { CHECKS, passes, type LearnView } from './checks.ts';
 import { FILMS, filmNamed } from './films.ts';
@@ -46,13 +47,14 @@ const withFirstFrame = (p: Production, frame: Partial<Production['frames'][numbe
 };
 
 describe('the guided films', () => {
-  it('are D’s five, in order, each with its steps', () => {
+  it('are D’s six, in order, each with its steps', () => {
     expect(FILMS.map((f) => f.film.id)).toEqual([
       'first-frame',
       'make-them-speak',
       'same-code-tiles',
       'check-and-export',
       'make-it-interactive',
+      'mark-the-spot',
     ]);
     for (const { film } of FILMS) expect(film.steps.length).toBeGreaterThan(0);
   });
@@ -401,6 +403,95 @@ describe('film 5, Make your film interactive', () => {
       expect(check(step, at(scene1(p)), at(scene1(p))), step).toBe(false);
       expect(check(step, at(other), view(p)), step).toBe(false);
     }
+  });
+});
+
+describe('film 6, Mark the spot', () => {
+  const check = (step: string, v: LearnView, start?: LearnView, seen = false) =>
+    passes(CHECKS['mark-the-spot']![step]!, v, start ?? v, seen);
+  const second = (p: Production) => p.manifest.runningOrder[1]!.scene;
+  const UP = {
+    position: { x: 1, y: 1.6, z: 2 },
+    rotation: { x: 0.2, y: 0, z: 0, w: Math.sqrt(1 - 0.04) },
+    scale: { x: 1, y: 1, z: 1 },
+  };
+  const marked = (p: Production, place = UP, scene = scene1(p)) => {
+    const added = addMarker(p, scene, place, (name) => name);
+    if (!added.ok) throw new Error('not added');
+    return added.step.production;
+  };
+  const markerField = (p: Production) =>
+    p.program.types.flatMap((t) => t.fields).find((x) => x.name === 'marker1')!.id;
+
+  it('checks the Production stage is on scene 1, with one of its cast there', () => {
+    const p = example();
+    const at = (scene: string) => view(p, { mode: 'production', scene: scene as never });
+    expect(check('open-production', at(scene1(p)))).toBe(true);
+    expect(check('open-production', at(second(p)))).toBe(false);
+  });
+
+  it('checks Look around is chosen, and its view has moved since the step began', () => {
+    const p = example();
+    const at = (looking: boolean, moves: number, scene = scene1(p)) =>
+      view(p, { screen: screen({ view: { scene, looking }, lookedAround: { [scene]: moves } }) });
+    expect(check('look-around', at(false, 0))).toBe(false);
+    expect(check('look-around', at(true, 0), at(false, 0))).toBe(false);
+    expect(check('look-around', at(true, 1), at(false, 0))).toBe(true);
+    // It had moved before the step began, and not since.
+    expect(check('look-around', at(true, 1))).toBe(false);
+    // Moved, then back in Camera view: a marker added there would be at the camera.
+    expect(check('look-around', at(false, 1), at(false, 0), true)).toBe(false);
+    expect(check('look-around', at(true, 1, second(p)), at(false, 0))).toBe(false);
+  });
+
+  it('checks Camera view is chosen again', () => {
+    const p = example();
+    const at = (looking: boolean) =>
+      view(p, { screen: screen({ view: { scene: scene1(p), looking } }) });
+    expect(check('camera-view', at(true))).toBe(false);
+    expect(check('camera-view', at(false))).toBe(true);
+    expect(check('camera-view', view(p))).toBe(false);
+  });
+
+  it('checks scene 1 has a marker, on the ground, with a name of its own', () => {
+    const p = example();
+    expect(check('add', view(p))).toBe(false);
+    expect(check('add', view(marked(p, UP, second(p))))).toBe(false);
+    const up = marked(p);
+    expect(check('add', view(up))).toBe(true);
+    expect(check('ground', view(up))).toBe(false);
+    expect(check('ground', view(marked(p, groundedPlace(UP)!)))).toBe(true);
+    expect(check('rename', view(up))).toBe(false);
+    const named = renameMarker(up, scene1(p), 'marker1', 'by the tree', 'Rename');
+    if (!named.ok) throw new Error('not renamed');
+    expect(check('rename', view(named.step.production))).toBe(true);
+  });
+
+  it('checks one of the cast goes to a marker, not to somewhere else', () => {
+    const going = (name: string, who: NodeId, to?: NodeId) => {
+      const p = marked(coded());
+      const target = to ?? markerField(p);
+      const method = p.scenes.find((x) => x.id === scene1(p))!.method;
+      const types = p.program.types.map((t) => ({
+        ...t,
+        methods: t.methods.map((m) =>
+          m.id === method ? { ...m, body: [call(who, name, { target: on(target) })] } : m,
+        ),
+      }));
+      return view({ ...p, program: { ...p.program, types } });
+    };
+    for (const name of ['walkTo', 'runTo', 'moveTo'])
+      expect(check('go', going(name, PENGUIN)), name).toBe(true);
+    expect(check('go', going('turnToFace', PENGUIN))).toBe(false);
+    expect(check('go', going('walkTo', FOX))).toBe(false);
+    expect(check('go', going('walkTo', PENGUIN, FOX))).toBe(false);
+    expect(check('go', view(marked(coded())))).toBe(false);
+  });
+
+  it('checks scene 1 was rehearsed since the step began', () => {
+    const p = example();
+    expect(check('rehearse', view(p))).toBe(false);
+    expect(check('rehearse', view(p, { screen: rehearsedOnce(p) }), view(p))).toBe(true);
   });
 });
 
