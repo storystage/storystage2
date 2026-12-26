@@ -106,7 +106,13 @@ export interface Richness {
   readonly acting: Set<string>;
   readonly effects: string[];
   readonly sounds: string[];
+  /** Who vanishes in it: made wholly see-through, and not brought back. */
+  readonly gone: Set<string>;
 }
+
+/** Whether a note about somebody out of sight is about somebody who vanishes on purpose. */
+export const vanishes = (words: string, gone: ReadonlySet<string> = new Set()): boolean =>
+  [...gone].some((name) => words.toLowerCase().startsWith(`${name.toLowerCase()} `));
 
 /** Blocks that leave somebody somewhere else, or turned, or bent. */
 const MOVES =
@@ -115,10 +121,12 @@ const MOVES =
 const WALKS = /^(walkTo|runTo|enterFrom|exitTo)$/;
 /**
  * How long a cut stands before anybody in it walks, in seconds. StoryStage's player asks how long a
- * walk takes before it has sent on the cut that put the walker there (#1444), so without a step of
- * its clock between them the walk is timed from the shot before.
+ * walk takes before it has sent on the cut that put the walker there (#1444), if both fall in one
+ * step of its clock: then the walk is timed from the shot before. A step is one picture, times the
+ * speed of play, so this is right down to 4 pictures a second, or 8 at double speed. It can go when
+ * #1444's fix is live.
  */
-export const SETTLE = 0.1;
+export const SETTLE = 0.25;
 const BENDS = /^(lookAt|reachFor|touch|gesture)$/;
 
 /** One scene's staging as its code is written, and the hidden marks people and the camera go to. */
@@ -224,7 +232,14 @@ export class Shot {
     this.m = m;
     this.frame = frame;
     this.seconds = seconds;
-    this.rich = { camera: [], moving: new Set(), acting: new Set(), effects: [], sounds: [] };
+    this.rich = {
+      camera: [],
+      moving: new Set(),
+      acting: new Set(),
+      effects: [],
+      sounds: [],
+      gone: new Set(),
+    };
     if (frame) m.rich.set(frame.plan.name, this.rich);
   }
 
@@ -256,6 +271,7 @@ export class Shot {
       );
     if (name !== 'this' && name !== 'camera') {
       if (WALKS.test(block)) this.walks = true;
+      if (block === 'setOpacity') this.rich.gone[values[0] === 0 ? 'add' : 'delete'](name);
       if (MOVES.test(block)) {
         this.m.at.set(name, null);
         this.rich.moving.add(name);

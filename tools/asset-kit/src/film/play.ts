@@ -19,6 +19,7 @@ import {
   type StageCommand,
   type StageEvent,
 } from '@storystage/story-api';
+import { SETTLE } from './code.ts';
 import type { Catalogue } from './catalogue.ts';
 import { frameOf } from './film.ts';
 import { objectName, type ViewerPlan } from './plan.ts';
@@ -138,10 +139,13 @@ export interface PlayedFrame {
 export interface Played {
   readonly seconds: number;
   readonly frames: ReadonlyMap<string, PlayedFrame>;
-  /** What to fix and what to look at, by frame, in the automatic check's words. */
+  /**
+   * What to fix and what to look at, by frame, in the automatic check's words. `left`: it says
+   * somebody seen in the frame is out of sight when it ends.
+   */
   readonly checks: ReadonlyMap<
     string,
-    readonly { readonly fix: boolean; readonly words: string }[]
+    readonly { readonly fix: boolean; readonly words: string; readonly left?: boolean }[]
   >;
   /** Why it stopped, if it did. */
   readonly stopped?: string;
@@ -227,7 +231,7 @@ export async function playFilm(
       );
     };
     const second = new BabylonStage(headlessEngine(), { models });
-    const checks = new Map<string, { fix: boolean; words: string }[]>();
+    const checks = new Map<string, { fix: boolean; words: string; left?: boolean }[]>();
     try {
       const results = await checkFilm({ production: p, stage: second, startWorker: player, shelf });
       for (const [id, r] of results) {
@@ -237,7 +241,11 @@ export async function playFilm(
             name,
             r.items
               .filter((i) => i.outcome !== 'passed' && !beside(id, i))
-              .map((i) => ({ fix: i.outcome === 'flag', words: i.words })),
+              .map((i) => ({
+                fix: i.outcome === 'flag',
+                words: i.words,
+                ...(i.kind === 'offCamera' ? { left: true } : {}),
+              })),
           );
       }
     } finally {
@@ -251,7 +259,7 @@ export async function playFilm(
         ...(checks.get(own) ?? []),
         {
           fix: true,
-          words: `${w.object} walks for ${w.given.toFixed(1)} seconds, and that way takes ${w.own.toFixed(1)}. Start the walk a moment after the cut, with s.at(0.1, …).`,
+          words: `${w.object} walks for ${w.given.toFixed(1)} seconds, and that way takes ${w.own.toFixed(1)}. Start the walk a moment after the cut, with s.at(${SETTLE}, …).`,
         },
       ]);
     }

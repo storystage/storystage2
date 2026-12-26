@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { codeOf, gate, readReview } from './film/approval.ts';
 import { NO_AI, withoutNoAi, type CatalogueItem } from './film/catalogue.ts';
-import { AI_NOTE, SETTLE, codeFilm, type FilmScript } from './film/code.ts';
+import { AI_NOTE, SETTLE, codeFilm, vanishes, type FilmScript } from './film/code.ts';
 import { draw, outsideRoom, rotationOf } from './film/layout.ts';
 import { fetchFiles } from './film/models.ts';
 import { mp4Problems, readMp4 } from './film/mp4.ts';
@@ -275,6 +275,17 @@ describe('the production', () => {
     expect(waits[1]).toBeLessThan(runs[1]!);
     expect(waits[1]).toBeGreaterThan(runs[0]!);
   });
+  test('somebody who vanishes on purpose has not walked off by mistake', () => {
+    const vanish = (write: (s: never) => unknown[]) => {
+      const frames = { ...PLAY.code.scenes.cave!.frames, '1.1': write };
+      return coded(PLAY, scene('cave', { frames })).rich.get('1.1')!.gone;
+    };
+    const gone = vanish((s) => [at(s).show('Dragon', 0, 1)]);
+    expect(vanishes('Dragon walks off camera during this frame', gone)).toBe(true);
+    expect(vanishes('Dragonfly walks off camera during this frame', gone)).toBe(false);
+    const back = vanish((s) => [at(s).show('Dragon', 0, 1), at(s).show('Dragon', 1, 1)]);
+    expect(vanishes('Dragon walks off camera during this frame', back)).toBe(false);
+  });
   test('every scene and every answer to the viewer says it was made with AI', () => {
     const { production } = makeFilm(planned(PLAY).film!, coded(PLAY));
     // Three scenes, and the five things the viewer can do in them.
@@ -299,7 +310,10 @@ describe('the production', () => {
   });
 });
 const at = (s: never) =>
-  s as unknown as Record<'face' | 'effect' | 'sound' | 'light', (...a: unknown[]) => never>;
+  s as unknown as Record<
+    'face' | 'effect' | 'sound' | 'light' | 'show',
+    (...a: unknown[]) => never
+  >;
 
 describe("a video's sound", () => {
   const box = (type: string, ...parts: Buffer[]) => {

@@ -24,7 +24,7 @@ import { search } from '../backstage.ts';
 import { decodePicture, encodePng, type Pixels } from '../pixels.ts';
 import { codeOf, gate, readReview } from './approval.ts';
 import { GROUNDS, SKIES, finder, type Catalogue, type CatalogueItem } from './catalogue.ts';
-import { codeFilm, type Coded, type FilmScript } from './code.ts';
+import { codeFilm, type Coded, type FilmScript, vanishes } from './code.ts';
 import { Drawings, drawingFile } from './drawing.ts';
 import { makeFilm, type SceneCode } from './film.ts';
 import type { DrawnFrame } from './layout.ts';
@@ -662,7 +662,11 @@ async function filmCommand(path: string, codePath: string, o: Options) {
       // A frame's length is set to what it really takes, so only a big difference matters.
       checks.set(
         n,
-        (run.checks.get(n) ?? []).filter((c) => !/seconds? long|lasts|planned/i.test(c.words)),
+        (run.checks.get(n) ?? []).filter(
+          (c) =>
+            !/seconds? long|lasts|planned/i.test(c.words) &&
+            !(c.left && vanishes(c.words, coded.rich.get(n)?.gone)),
+        ),
       );
       const want = film.scenes.flatMap((s) => s.frames).find((f) => f.plan.name === n)!.plan
         .seconds;
