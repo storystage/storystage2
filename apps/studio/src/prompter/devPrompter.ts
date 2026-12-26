@@ -6,6 +6,8 @@
  *     window.__storystagePrompter = { level: 'full', replies: [testReply([...]), …] };
  *     window.__storystagePrompter = { replies: [], key: 'absent' }; // the set-up wizard
  *     window.__storystageStudy = true;
+ *     window.__storystageUpdates = { phase: 'available', … }; // the apps' updates (15.10), then
+ *     window.__storystagePretendUpdates.set({ … }); // each state after it
  *     window.__storystageReportEmails = []; // Report this reply's email, kept here, not opened
  *     window.__storystagePrompterRequests = []; // each request sent, kept for a test
  *
@@ -13,7 +15,13 @@
  * `testReply`. Study mode on is a policy from a trusted source with `study.enabled`, as a school's
  * would be (spec 14 section 6.1); the browser version's own policy never has it.
  */
-import { browserHost, type HostInterface, type PrompterLevel } from '@storystage/host';
+import {
+  browserHost,
+  type HostInterface,
+  type PrompterLevel,
+  type UpdateState,
+} from '@storystage/host';
+import { pretendUpdates, type PretendUpdates } from '@storystage/host/testing/pretend-updates';
 import {
   scriptedTransport,
   type KeyStatus,
@@ -38,6 +46,10 @@ declare global {
   interface Window {
     __storystagePrompter?: DevPrompter;
     __storystageStudy?: boolean;
+    /** The state the apps' updates start in. */
+    __storystageUpdates?: Partial<UpdateState>;
+    /** Those updates, for a test to step on. */
+    __storystagePretendUpdates?: PretendUpdates;
     /** Each report's email "opened" (spec 04 section 4.6): the apps' `openReportEmail` stand-in. */
     __storystageReportEmails?: { subject: string; body: string }[];
     /** Each Prompter request sent, kept here for a test to read (spec 04 section 4.6). */
@@ -48,7 +60,8 @@ declare global {
 /** Whether a test has asked for anything here. */
 export const devAsked = (): boolean =>
   globalThis.window?.__storystagePrompter !== undefined ||
-  globalThis.window?.__storystageStudy === true;
+  globalThis.window?.__storystageStudy === true ||
+  globalThis.window?.__storystageUpdates !== undefined;
 
 /** The browser version's host with the scripted Prompter in it. */
 export function devPrompterHost(script: DevPrompter, host = browserHost): HostInterface {
@@ -92,10 +105,19 @@ export function devPrompterHost(script: DevPrompter, host = browserHost): HostIn
   };
 }
 
+/** With updates to step through, as in the Windows app, if the test asked for them. */
+function withUpdates(host: HostInterface): HostInterface {
+  const start = globalThis.window?.__storystageUpdates;
+  if (!start) return host;
+  const updates = pretendUpdates(start);
+  globalThis.window.__storystagePretendUpdates = updates;
+  return { ...host, version: '1.0.0', updates };
+}
+
 /** The browser version's host with what the test put on the window. */
 export function devHost(): HostInterface {
   const script = globalThis.window?.__storystagePrompter;
-  const host = script ? devPrompterHost(script) : browserHost;
+  const host = withUpdates(script ? devPrompterHost(script) : browserHost);
   if (globalThis.window?.__storystageStudy !== true) return host;
   return { ...host, policy: { ...host.policy, trusted: true, study: { enabled: true } } };
 }

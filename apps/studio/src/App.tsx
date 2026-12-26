@@ -62,6 +62,7 @@ import { HelpCard } from './settings/HelpCard.tsx';
 import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
+import { UpdateNotice, WithUpdates, closingToUpdate } from './settings/Updates.tsx';
 import { useAppearance } from './settings/appearance.ts';
 import type { ExportJob, ExportJobState } from '@storystage/screening';
 import { exportSlot } from './screening/exportSlot.ts';
@@ -375,6 +376,11 @@ export function App({
   const aliceModels = useMemo(() => aliceModelSource(host), [host]);
   // Nothing of a study task is saved: saving waits while one is open (spec 14 6.4).
   const saving = useSaving(studio.production, studio.inTask ? null : film, studio.readOnly, pack);
+  const closeToUpdate = closingToUpdate({
+    updates: host.updates,
+    exporting: exportState.kind === 'running' || exportState.kind === 'unsaved',
+    save: () => saving.save('auto'),
+  });
   const storageKept = useStorageKept(host);
   const p = studio.production;
   // The film's own models, for **Where the models came from…**: all but the class's, and none
@@ -735,8 +741,14 @@ export function App({
               >
                 {words.t('lesson.backToNames')}
               </Button>
-              {setup.card}
-              <ClassSetup host={host} />
+              <WithUpdates
+                version={host.version}
+                updates={host.updates}
+                onCloseToUpdate={closeToUpdate}
+              >
+                {setup.card}
+                <ClassSetup host={host} />
+              </WithUpdates>
             </main>
           )}
           {phase.kind === 'unavailable' && (
@@ -770,7 +782,15 @@ export function App({
                       setPhase({ kind: 'films', films: await folder.list() });
                     }
               }
-            />
+            >
+              {!hasClass && (
+                <UpdateNotice
+                  updates={host.updates}
+                  onCloseToUpdate={closeToUpdate}
+                  waits={choosing !== null}
+                />
+              )}
+            </FilmList>
           )}
           {phase.kind === 'problem' && folder && (
             <OpenProblem
@@ -961,7 +981,18 @@ export function App({
               setMode(next);
             }}
             settings={
-              <>
+              <WithUpdates
+                version={host.version}
+                updates={host.updates}
+                onCloseToUpdate={closeToUpdate}
+                last={
+                  <AboutCard
+                    version={host.version}
+                    credits={models.credits}
+                    openLink={host.openLink}
+                  />
+                }
+              >
                 <AccessibilityCard />
                 <TalkToTypeCard host={host} />
                 <VoicesCard studio={phase.kind === 'studio' ? studio : null} voices={voices} />
@@ -976,12 +1007,7 @@ export function App({
                   {...(phase.kind === 'studio' ? { film: () => studio.session.production() } : {})}
                 />
                 <ReportProblemCard host={host} models={models} />
-                <AboutCard
-                  version={host.version}
-                  credits={models.credits}
-                  openLink={host.openLink}
-                />
-              </>
+              </WithUpdates>
             }
             panels={{
               storyboard: (

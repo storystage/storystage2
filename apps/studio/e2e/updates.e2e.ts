@@ -1,0 +1,59 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+// Updates people choose, in the desktop apps (15.10; spec 05 section 4.8), against S8's pretend
+// updater: the browser version has none, so a test asks for it before the page loads.
+const OFFER = {
+  version: '1.1.0',
+  kind: 'newer' as const,
+  bytes: 615_000_000,
+  notes: 'Four new animals.',
+  reason: '',
+};
+
+const set = (page: Page, state: object) =>
+  page.evaluate((next) => window.__storystagePretendUpdates!.set(next), state);
+const asked = (page: Page) => page.evaluate(() => window.__storystagePretendUpdates!.asked);
+const issues = async (page: Page) =>
+  (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id);
+
+test('an update is chosen on My films, and waits in Settings during a film', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__storystageUpdates = {};
+  });
+  // The first film is made and saved, so the next start is My films.
+  await page.goto('/');
+  await expect(page.getByRole('tab', { name: 'Storyboard' })).toBeVisible();
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText(/^Saved/).first()).toBeVisible();
+  await page.goto('/');
+  const film = page.getByRole('grid', { name: 'My films' }).getByRole('row').nth(1);
+  await expect(film).toBeVisible();
+
+  const before = await film.boundingBox();
+  await set(page, { phase: 'available', offer: OFFER, notice: true });
+  const updates = page.getByRole('region', { name: 'Updates' });
+  await expect(updates.getByText('StoryStage 1.1.0 is here.')).toBeInViewport();
+  // It moves no film from under a finger.
+  expect(await film.boundingBox()).toEqual(before);
+  expect(await issues(page)).toEqual([]);
+
+  // By keyboard, from Download to the button that comes next.
+  await updates.getByRole('button', { name: 'Download' }).focus();
+  await page.keyboard.press('Enter');
+  await set(page, { phase: 'downloading', received: 200_000_000 });
+  await expect(updates.getByText('200 MB of 615 MB')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(updates.getByRole('button', { name: 'Cancel' })).toBeFocused();
+
+  // Nothing about it while someone works on a film, but Settings has it, first.
+  await film.click();
+  await expect(page.getByRole('tab', { name: 'Storyboard' })).toBeVisible();
+  await set(page, { phase: 'ready' });
+  await expect(updates).toHaveCount(0);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(updates).toBeInViewport();
+  expect(await issues(page)).toEqual([]);
+  await updates.getByRole('button', { name: 'Close and update now' }).click();
+  await expect.poll(() => asked(page)).toEqual(['download', 'installNow']);
+});

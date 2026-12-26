@@ -43,12 +43,14 @@ export async function startHost(
   options: { window?: object; load?: () => Promise<TauriCore> } = {},
 ): Promise<HostInterface> {
   if (!inTauri(options.window)) {
-    // A scripted Prompter, or study mode on, for the browser tests, in development only: a
+    // A scripted Prompter, study mode on, or updates to step through, for the browser tests, in development only: a
     // release build drops it.
     if (
       import.meta.env.DEV &&
       globalThis.window &&
-      ('__storystagePrompter' in globalThis.window || '__storystageStudy' in globalThis.window)
+      ('__storystagePrompter' in globalThis.window ||
+        '__storystageStudy' in globalThis.window ||
+        '__storystageUpdates' in globalThis.window)
     ) {
       const { devAsked, devHost } = await import('./prompter/devPrompter.ts');
       if (devAsked()) return devHost();
