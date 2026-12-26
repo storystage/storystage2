@@ -63,6 +63,7 @@ function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage) {
       id: e.pointerId,
       shift: e.shiftKey,
       button: e.button,
+      finger: e.pointerType === 'touch',
     });
     rightTaken = taken && e.button === 2;
     if (!taken) return;

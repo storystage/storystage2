@@ -69,14 +69,19 @@ import {
   type Pose,
 } from '../editing.ts';
 import {
+  FINGER_REACH,
+  MOUSE_REACH,
   handleAt,
   handlePlaces,
   moveAlongGround,
   moveUpDown,
+  onKnob,
+  onSmall,
   resizeEvenly,
   turnAbout,
   type Handle,
   type HandlePlaces,
+  type Reach,
   type Viewing,
 } from '../handles.ts';
 import {
@@ -250,6 +255,8 @@ export class BabylonStage implements EditableStage {
   private readonly editListeners = new Set<(e: EditEvent) => void>();
   private readonly tapListeners = new Set<(p: Picked) => void>();
   private readonly poseListeners = new Set<(e: PoseEvent) => void>();
+  /** How near a press must be: a finger's or a mouse's, whichever pressed last. */
+  private reach: Reach = MOUSE_REACH;
   /** The object whose pose handles are shown (the Pose panel's), or none. */
   private posing: ObjectId | null = null;
   private readonly pointers = new Map<number, { x: number; y: number }>();
@@ -1006,11 +1013,17 @@ export class BabylonStage implements EditableStage {
   pointerDown(
     x: number,
     y: number,
-    { id = 1, shift = false, button = 0 }: { id?: number; shift?: boolean; button?: number } = {},
+    {
+      id = 1,
+      shift = false,
+      button = 0,
+      finger = false,
+    }: { id?: number; shift?: boolean; button?: number; finger?: boolean } = {},
   ): boolean {
     if (!this.scene || !(this.isEditing || this.around)) return false;
     // The right button pans Look around's camera, and does nothing else.
     if (button === 2 && !this.around) return false;
+    this.reach = finger ? FINGER_REACH : MOUSE_REACH;
     this.pointers.set(id, { x, y });
     if (this.pointers.size === 2 && this.around) {
       const [a, b] = [...this.pointers.values()];
@@ -1407,7 +1420,8 @@ export class BabylonStage implements EditableStage {
       const pose = this.markersShown().get(target.marker);
       if (!pose) return null;
       const transform = asTransform(pose);
-      return { transform, box: MARKER_BOX, places: handlePlaces(MARKER_BOX, transform, false) };
+      const places = handlePlaces(MARKER_BOX, transform, false, this.viewing(), this.reach);
+      return { transform, box: MARKER_BOX, places };
     }
     const view = this.views.get(target.object);
     if (!view) return null;
@@ -1415,7 +1429,8 @@ export class BabylonStage implements EditableStage {
     // A light has no size of its own to change.
     const light = this.timeline.isLight(target.object);
     const at = light ? { ...transform, scale: v(1, 1, 1) } : transform;
-    return { transform: at, box: view.box, places: handlePlaces(view.box, at, !light) };
+    const places = handlePlaces(view.box, at, !light, this.viewing(), this.reach);
+    return { transform: at, box: view.box, places };
   }
 
   /** A press on one of the chosen thing's handles, or on it, starts a drag. */
@@ -1444,11 +1459,18 @@ export class BabylonStage implements EditableStage {
       view,
       moved: false,
     });
-    const handle = handleAt(chosen.places, view, x, y);
-    if (handle) return begin(handle, chosen.places.ring.centre);
+    // The knob as drawn, then the thing itself, then the handles' reach, from outside the thing.
+    if (onKnob(chosen.places, view, x, y)) return begin('resize', chosen.places.ring.centre);
     const hit = this.hit(ray);
-    if (!hit || !sameTarget(hit.target, target)) return null;
-    return begin('move', add(ray.origin, scale(ray.direction, hit.distance)));
+    if (hit && sameTarget(hit.target, target))
+      return begin('move', add(ray.origin, scale(ray.direction, hit.distance)));
+    if (onSmall(chosen.box, chosen.transform, view, x, y, this.reach)) {
+      const middle = boxPoints(chosen.box, chosen.transform)[8]!;
+      const { x: dx, y: dy, z: dz } = sub(middle, ray.origin);
+      return begin('move', add(ray.origin, scale(ray.direction, Math.hypot(dx, dy, dz))));
+    }
+    const handle = handleAt(chosen.places, view, x, y, this.reach);
+    return handle && begin(handle, chosen.places.ring.centre);
   }
 
   /** A drag that has moved: the set-up follows it at once, and listeners hear of it. */

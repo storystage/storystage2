@@ -601,6 +601,71 @@ test('takes clicks and keys on the live canvas, and lets Tab move on', async ({ 
   expect(problems).toEqual([]);
 });
 
+test('moves something small on the view with the mouse or a finger, and never by its handles (S5)', async ({
+  page,
+}) => {
+  const problems = await open(page);
+  const still = { rotation: { x: 0, y: 0, z: 0, w: 1 }, scale: { x: 1, y: 1, z: 1 } };
+  // A box 10 cm across, 6 m off: smaller than the resize knob.
+  await call(page, 'sceneView', {
+    backdrop: {},
+    objects: [
+      {
+        id: 'cup',
+        model: { standIn: 'cup' },
+        class: 'Prop',
+        transform: { ...still, position: { x: 0, y: 1, z: 0 }, scale: { x: 0.1, y: 0.1, z: 0.1 } },
+      },
+    ],
+    camera: { transform: { ...still, position: { x: 0, y: 2, z: -6 } } },
+    markers: [],
+  });
+  const view = <T>(name: string, ...args: unknown[]) =>
+    page.evaluate(
+      ([name, args]) => {
+        type Calls = Record<string, (...args: unknown[]) => unknown>;
+        const { sceneView } = window as unknown as { sceneView: Calls };
+        return sceneView[name as string]!(...(args as unknown[]));
+      },
+      [name, args] as const,
+    ) as Promise<T>;
+  await expect.poll(() => view<number>('frames')).toBeGreaterThan(5);
+  const box = (await page.locator('#stage').boundingBox())!;
+  type Placed = { position: { x: number }; rotation: { y: number }; scale: { x: number } };
+  const cup = () => view<Placed>('transform', 'cup');
+  const middle = async () => {
+    const { x } = (await cup()).position;
+    const p = (await view<{ x: number; y: number }>('onView', x, 1.05, 0))!;
+    return { x: box.x + p.x, y: box.y + p.y };
+  };
+
+  const m = await middle();
+  await page.mouse.move(m.x, m.y - 3);
+  await page.mouse.down();
+  await page.mouse.move(m.x - 40, m.y - 3, { steps: 4 });
+  await page.mouse.up();
+  const byMouse = await cup();
+  expect(byMouse.position.x).toBeGreaterThan(0.2);
+  expect(byMouse).toMatchObject({ rotation: { y: 0 }, scale: { x: 0.1 } });
+
+  // A finger 18 pixels off its middle, which would be too far for a mouse.
+  const f = await middle();
+  const finger = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number) =>
+    finger.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y: f.y }],
+    });
+  await touch('touchStart', f.x + 18);
+  for (let i = 1; i <= 4; i++) await touch('touchMove', f.x + 18 + i * 10);
+  await touch('touchEnd', f.x + 58);
+  const byFinger = await cup();
+  expect(byFinger.position.x).toBeLessThan(byMouse.position.x - 0.2);
+  expect(byFinger).toMatchObject({ rotation: { y: 0 }, scale: { x: 0.1 } });
+  await view('stop');
+  expect(problems).toEqual([]);
+});
+
 test('draws the scene view on the live canvas, and moves things with the mouse (07-ux 7.2)', async ({
   page,
 }, info) => {
