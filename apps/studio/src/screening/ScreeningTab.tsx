@@ -5,6 +5,7 @@
  * on a hidden stage it makes only for that, then plays it live; every runtime worker ends with
  * the tab.
  */
+import { logProblem } from '@storystage/diagnostics';
 import type { NodeId } from '@storystage/ast';
 import {
   RESOLUTIONS,
@@ -239,7 +240,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
       },
       (e: unknown) => {
         // For whoever looks into it; the learner gets plain words.
-        console.error('The Screening tab could not make its stage.', e);
+        logProblem('The Screening tab could not make its stage.', e);
         if (live) setProblem(words.t('screening.noStage'));
       },
     );
@@ -275,7 +276,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
   });
 
   const stillFailed = (e: unknown) => {
-    console.error('The Screening tab could not draw a still.', e);
+    logProblem('The Screening tab could not draw a still.', e);
     setProblem(words.t('screening.notReady'));
   };
 
@@ -344,7 +345,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
       .catch((e: unknown) => {
         // The learner left, or changed the film, part-way: nothing is wrong (S6's find).
         if (stop.signal.aborted) return;
-        console.error('The Screening tab could not measure the film.', e);
+        logProblem('The Screening tab could not measure the film.', e);
         setProblem(words.t('screening.notReady'));
       });
     let frame = 0;

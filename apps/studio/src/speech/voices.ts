@@ -10,6 +10,7 @@
  * the learner's agreement and a progress bar, before anything is made (section 4.6); the apps
  * bundle them.
  */
+import { logProblem } from '@storystage/diagnostics';
 import type { NodeId } from '@storystage/ast';
 import type { Production, SceneId } from '@storystage/production';
 import {
@@ -357,7 +358,7 @@ ull where they're bundled. */
       this.#outFor()?.play(samples, engine.sampleRate);
       return true;
     } catch (e) {
-      console.error('The sample could not be made.', e);
+      logProblem('The sample could not be made.', e);
       return false;
     }
   }
@@ -439,7 +440,7 @@ ull where they're bundled. */
         silent: failures.length,
       });
     } catch (e) {
-      console.error('Speak lines could not be prepared.', e);
+      logProblem('Speak lines could not be prepared.', e);
       this.#set({ status: 'unavailable', silent: lines.length });
     }
   }
@@ -459,7 +460,7 @@ ull where they're bundled. */
       if (this.#state.status !== 'downloading')
         this.#set({ status: 'ask', silent: lines, download: { done: 0, total: bytes } });
     } catch (e) {
-      console.error('The voices’ files could not be checked.', e);
+      logProblem('The voices’ files could not be checked.', e);
       this.#set({ status: 'unavailable', silent: lines });
     } finally {
       this.#checking = false;
@@ -471,7 +472,7 @@ ull where they're bundled. */
       try {
         this.#engine = this.#options.engine?.() ?? new KokoroEngine(KOKORO_PLACES);
       } catch (e) {
-        console.error('The speak line engine could not start.', e);
+        logProblem('The speak line engine could not start.', e);
         return null;
       }
     }
@@ -492,7 +493,7 @@ ull where they're bundled. */
       try {
         this.#out = this.#options.out?.() ?? webAudioOut(this.#options.context?.() ?? undefined);
       } catch (e) {
-        console.error('Speak lines could not be played.', e);
+        logProblem('Speak lines could not be played.', e);
         return null;
       }
     }

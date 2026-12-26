@@ -571,6 +571,7 @@ Each session keeps its own section current. Newest entries first. One line each.
   - A boundary round each whole stage (#1385 stays open for it).
 - First update: if the window changes size while the code is hidden (a tablet turned upright and back, or Learn open), the start of the code goes under Blocks' palette (S6). It's Blockly's own window listener. Try the fix on a real tablet.
 - In review:
+  - 26 Dec (this PR; 18.5; found by D, asked for by **S1**, before the public Windows installer) **A problem report never quotes an error's own words** (`packages/diagnostics`, spec 15 section 2), which could name a film's characters. It keeps our own fixed sentences, and each error's kind and place. Everyone: our code says a problem with `logProblem('…', error)`, not `console.error` or `console.warn`; ESLint says so. The self-test's report does the same, and says "the open film", not its title, as **Settings › Self-test** checks that film too. The policy file's message never quoted the file.
   - 25 Dec (this PR; #1385, found by S6, asked for by S1; words by D; spec 14 section 4.8) **A part Blocks can't show no longer blanks the studio.** Only the code area says so, with See it in Tiles, or Show as text where the class has Blocks only. Seen with a joint that moves. All 20 of S6's Alice worlds, opened afresh since #1387, show whole in Blocks, so a film from Alice is told to open its world again.
 - **Next:** if the film open before can't be saved, keep an Alice world's answers (S1, #1272).
 - Merged:
