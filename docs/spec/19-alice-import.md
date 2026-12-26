@@ -97,7 +97,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 4. **A member neither has nor left out** (newer Alice, or an Alice extension) leaves the same kind of note, with "StoryStage doesn't know this Alice block", and is reported.
 5. **An argument a block doesn't take,** or a value of the wrong kind, keeps the block and drops the argument, and is reported.
 
-6. **A move to a marker** keeps the block without the marker, and the report names it. The marker is in the set-up, but a program can't name one yet: `checkReferences` (spec 03) refuses a scene's field that isn't one of its objects.
+6. **A marker is a field of the scene** (spec 03, format 1.20.0), after the objects, so a block that goes to one or faces it comes across whole. Which blocks take one is spec 02, section 2a. **A block or a question on a marker** leaves a note, as Alice's markers move and ours don't. **A marker anywhere else** is left out and the block kept: the report names the marker, and says to choose an object there instead. A list of things goes on without it.
 
 ### 5.2 Joints
 

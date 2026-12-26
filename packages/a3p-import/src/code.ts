@@ -22,6 +22,7 @@ import type {
   TypeRef,
 } from '@storystage/ast';
 import { jointFromAlice, skeletonOf, type Skeleton } from '@storystage/backstage';
+import { MARKER_TYPE } from '@storystage/production';
 import {
   CLASS_MAP,
   COLOR_BYTES,
@@ -33,6 +34,7 @@ import {
   ENUMS,
   EVENTS,
   findEntry,
+  takesMarker,
   typeOfClass,
   type ApiEntry,
   type EventDef,
@@ -275,7 +277,7 @@ export function buildProgram(
   };
 
   // ---- Fields ----
-  // The scene's: the camera and each object (the ground is the backdrop, markers are the set-up's).
+  // The scene's: the camera, each object, then each marker (the ground is the backdrop).
   const objectIds = new Set(world.setup.objects.map((o) => o.id as string));
   const sceneFields: FieldDecl[] = [];
   for (const f of world.fields) {
@@ -300,6 +302,21 @@ export function buildProgram(
       type: { kind: 'story', name: 'Camera' },
       initial: null,
     });
+
+  /** What holds a marker: a marker's own field, or an input, variable or loop's item for one. */
+  const holdsMarker = new Set<NodeId>();
+  const isMarkerType = (t: TypeRef) => t.kind === 'story' && t.name === 'Marker';
+  for (const { id: name } of world.setup.markers) {
+    const alice = world.markerFields.get(name);
+    if (!alice) continue;
+    const id = mint();
+    ids.set(alice, id);
+    holdsMarker.add(id);
+    sceneFields.push({ id, kind: 'field', name, type: MARKER_TYPE, initial: null });
+  }
+  const isMarker = (e: Expression | null): boolean =>
+    (e?.kind === 'fieldRef' && holdsMarker.has(e.field)) ||
+    (e?.kind === 'variableRef' && holdsMarker.has(e.variable));
 
   // Methods get their ids first: a call may come before the method it calls.
   const learnerMethods = (t: AliceNode, isScene: boolean) =>
@@ -339,7 +356,9 @@ export function buildProgram(
           why: 'StoryStage has no type like it, so the input takes an object instead.',
         });
       }
-      return { id, kind: 'parameter', name, type: typeOf(aliceType), default: null };
+      const type = typeOf(aliceType);
+      if (isMarkerType(type)) holdsMarker.add(id);
+      return { id, kind: 'parameter', name, type, default: null };
     });
   for (const [t, ms] of methodsOf)
     for (const m of ms) {
@@ -749,14 +768,20 @@ export function buildProgram(
       }
       case 'ArrayInstanceCreation': {
         const type = typeOf(nodeProp(e, 'arrayType'));
-        const items = listProp(e, 'expressions').map(expression);
-        if (items.some((x) => !x)) return null;
-        return {
-          id: mint(),
-          kind: 'arrayOf',
-          of: type.kind === 'array' ? type.of : type,
-          items: items as Expression[],
-        };
+        const of = type.kind === 'array' ? type.of : type;
+        const given = listProp(e, 'expressions');
+        const items = given.map(expression).filter((x) => x !== null);
+        if (items.length < given.length) return null;
+        // A list of things goes on without its markers, as anything can be done with each of them.
+        const markers = isMarkerType(of) ? [] : given.filter((_, i) => isMarker(items[i]!));
+        if (markers.length > 0)
+          gap({
+            kind: 'value',
+            what: `${markers.map(describe).join(', ')}, in a list`,
+            why: 'In StoryStage a marker is only a place to go to or face, so it can’t be in a list of things. It’s left out, and the rest of the list is kept.',
+          });
+        const kept = markers.length > 0 ? items.filter((x) => !isMarker(x)) : items;
+        return { id: mint(), kind: 'arrayOf', of, items: kept };
       }
       case 'ArrayAccess': {
         const array = expression(nodeProp(e, 'array'));
@@ -787,12 +812,9 @@ export function buildProgram(
     const field = e?.type === 'FieldAccess' ? nodeProp(e, 'field') : null;
     return world.fields.find((f) => f.alice === field)?.name ?? null;
   };
-  const markers: ReadonlySet<string> = new Set(world.setup.markers.map((m) => m.id));
-  /** The name of the marker an expression is, or null. A program has no way to name one. */
-  const markerNamed = (e: AliceNode | null): string | null => {
-    const name = e?.type === 'FieldAccess' ? textProp(nodeProp(e, 'field') ?? e, 'name') : null;
-    return name !== null && markers.has(name) ? name : null;
-  };
+  /** Why a value was left out: it was a marker, where StoryStage takes none (spec 02, 2a). */
+  const noMarkerWhy = (given: AliceNode | null, instead: string) =>
+    `It was the marker ${describe(given)}. In StoryStage a marker is only a place to go to or face, so ${instead}`;
   /** Turned objects already reported. */
   const told = new Set<string>();
   /** Reports, once, an object a block goes by the front of, if its model faces another way. */
@@ -856,7 +878,7 @@ export function buildProgram(
     for (const e of each) {
       // A list kept in a variable can't be taken apart here.
       const item = argument && !written ? null : expression(e);
-      if (item) items.push(item);
+      if (item && !isMarker(item)) items.push(item);
       else missing.push(describe(e));
     }
     if (missing.length > 0)
@@ -885,6 +907,12 @@ export function buildProgram(
       gap({ kind: 'block', what, why: `${why}, so a note takes its place.` });
       return { note: `In Alice: ${what}. ${why}.` };
     }
+    // Alice's markers move, turn and answer questions as objects do. Ours only mark a place.
+    if (isMarker(target)) {
+      const why = 'In StoryStage a marker only marks a place, so it can’t do anything';
+      gap({ kind: 'block', what, why: `${why}. A note takes its place.` });
+      return { note: `In Alice: ${what}. ${why}.` };
+    }
     const required = listProp(e, 'requiredArguments');
     const keyed = listProp(e, 'keyedArguments');
 
@@ -902,16 +930,23 @@ export function buildProgram(
       for (const a of required) {
         const param = nodeProp(a, 'parameter');
         const pid = param ? ids.get(param) : undefined;
-        const value = expression(nodeProp(a, 'expression'));
+        const given = nodeProp(a, 'expression');
+        const value = expression(given);
         if (!pid) continue;
-        if (value) args[pid] = value;
+        const noMarker = isMarker(value) && !holdsMarker.has(pid);
+        if (value && !noMarker) args[pid] = value;
         else {
           // A call gives every input a value, or the program isn't one: an empty one, reported.
           args[pid] = { id: mint(), kind: 'none' };
           gap({
             kind: 'value',
             what: `${what}, ${words(textProp(param!, 'name') ?? 'value')}`,
-            why: 'Its value couldn’t come across, so it needs choosing again.',
+            why: noMarker
+              ? noMarkerWhy(
+                  given,
+                  'an input takes one only if it’s for markers. Choose an object there instead.',
+                )
+              : 'Its value couldn’t come across, so it needs choosing again.',
           });
         }
       }
@@ -974,7 +1009,7 @@ export function buildProgram(
         !isStandIn(nodeProp(e, 'expression'))
           ? originalColours()
           : expression(given);
-      const marker = markerNamed(given);
+      const noMarker = def !== undefined && isMarker(value) && !takesMarker(entry.name, def.name);
       // Alice hides a thing by making it 0 high. The film stops at a size of 0.
       if (def && SIZES.has(def.name) && value?.kind === 'number' && value.value <= 0) {
         args[def.name] = { ...value, value: SMALLEST_SIZE };
@@ -983,13 +1018,13 @@ export function buildProgram(
           what: `${what}, ${words(def.name)}`,
           why: `It was ${value.value} in Alice. A size in StoryStage is more than 0, so it’s ${SMALLEST_SIZE}, too small to see.`,
         });
-      } else if (def && value) args[def.name] = value;
+      } else if (def && value && !noMarker) args[def.name] = value;
       else if (def)
         gap({
           kind: 'value',
           what: `${what}, ${words(def.name)}`,
-          why: marker
-            ? `It was the marker ${marker}. The marker is in the scene, but StoryStage’s blocks can’t use one yet. Choose an object there instead.`
+          why: noMarker
+            ? noMarkerWhy(given, 'this block can’t use one. Choose an object there instead.')
             : given && noPart.has(given)
               ? `It was ${describe(given)}. Backstage’s model hasn’t got this part, so choose something else there.`
               : 'Its value couldn’t come across, so it needs choosing again.',
@@ -1026,11 +1061,9 @@ export function buildProgram(
   const local = (l: AliceNode | null) => {
     const id = mint();
     if (l) ids.set(l, id);
-    return {
-      id,
-      name: textProp(l ?? ({ props: {} } as AliceNode), 'name') ?? 'item',
-      type: typeOf(nodeProp(l ?? ({ props: {} } as AliceNode), 'valueType')),
-    };
+    const type = typeOf(nodeProp(l ?? ({ props: {} } as AliceNode), 'valueType'));
+    if (isMarkerType(type)) holdsMarker.add(id);
+    return { id, name: textProp(l ?? ({ props: {} } as AliceNode), 'name') ?? 'item', type };
   };
 
   /** A note for a statement that holds others, which come after it, switched off. */
@@ -1262,7 +1295,9 @@ export function buildProgram(
       .filter((x) => x?.type !== 'LambdaExpression')
       .forEach((x, i) => {
         const def = event.args[i];
-        const value = expression(x);
+        const found = expression(x);
+        const noMarker = isMarker(found);
+        const value = noMarker ? null : found;
         // Alice's 0 seconds is "as often as possible". The film stops at a timer that has no time.
         const tooOften =
           event.name === 'timer' && value?.kind === 'number' && value.value < SHORTEST_TIMER;
@@ -1277,7 +1312,9 @@ export function buildProgram(
           gap({
             kind: 'value',
             what: `${words(added)}, ${words(def.name)}`,
-            why: 'Its value couldn’t come across, so it needs choosing again.',
+            why: noMarker
+              ? noMarkerWhy(x, 'no event can use one. Choose an object there instead.')
+              : 'Its value couldn’t come across, so it needs choosing again.',
           });
       });
     if (event.name === 'moveWithArrowKeys') goesByFrontOf(required[0] ?? null);
