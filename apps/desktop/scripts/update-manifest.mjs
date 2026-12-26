@@ -8,7 +8,8 @@
 //
 // What people read comes from the environment, never the command line: NOTES (what's new) for
 // `build`, and REASON (why it was withdrawn) for `rollback`. `build` also needs
-// STORYSTAGE_UPDATER_PUBKEY, the public key in the app.
+// STORYSTAGE_UPDATER_PUBKEY, the public key in the app, and MAC, which is `true` if this release
+// has a Mac app.
 
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,7 +25,7 @@ const RELEASES = 'https://github.com/storystage/storystage2/releases/download';
 const BUNDLES = [
   { suffix: '-setup.exe', platforms: ['windows-x86_64', 'windows-x86_64-nsis'] },
   { suffix: '.msi', platforms: ['windows-x86_64-msi'] },
-  { suffix: '.app.tar.gz', platforms: ['darwin-aarch64', 'darwin-x86_64'] },
+  { suffix: '.app.tar.gz', platforms: ['darwin-aarch64', 'darwin-x86_64'], mac: true },
 ];
 
 /**
@@ -60,12 +61,17 @@ function plain(text, what) {
 }
 
 /** A release's manifest from its bundles' names, and their signatures and sizes by name. */
-export function buildManifest(version, names, signatures, sizes, notes, date, publicKey) {
+export function buildManifest(version, names, signatures, sizes, notes, date, publicKey, withMac) {
   const ours = keyNumber(publicKey ?? '');
   if (ours.length !== 16) throw new Error('Give the public key in the app');
   const platforms = {};
-  for (const { suffix, platforms: keys } of BUNDLES) {
+  for (const { suffix, platforms: keys, mac } of BUNDLES) {
     const name = names.find((n) => n.endsWith(suffix));
+    // Everything in the folder is published, so what nobody asked for stops the release.
+    if (mac && !withMac) {
+      if (name) throw new Error(`${name} isn't part of this release`);
+      continue;
+    }
     if (!name) throw new Error(`No bundle ending ${suffix}`);
     // GitHub changes spaces in the names of release files, so the URL would point at nothing.
     if (name.includes(' ')) throw new Error(`Rename ${name}: release files have no spaces`);
@@ -140,8 +146,8 @@ function main([command, ...args]) {
       names.map((name) => [name, statSync(join(folder, name)).size]),
     );
     const date = new Date().toISOString();
-    const { NOTES, STORYSTAGE_UPDATER_PUBKEY: key } = process.env;
-    write(out, buildManifest(version, names, signatures, sizes, NOTES, date, key));
+    const { NOTES, STORYSTAGE_UPDATER_PUBKEY: key, MAC } = process.env;
+    write(out, buildManifest(version, names, signatures, sizes, NOTES, date, key, MAC === 'true'));
   } else if (command === 'rollout') {
     const [path, percent] = args;
     write(path, withRollout(read(path), Number(percent)));

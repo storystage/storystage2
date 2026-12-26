@@ -25,6 +25,10 @@ on:
         description: "Ship Windows unsigned (0085: only while Microsoft's check of Sensonido Limited isn't done)"
         type: boolean
         default: false
+      mac:
+        description: Build and publish the Mac app too (not before it's been tried, and Apple has checked it)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,25 +46,19 @@ jobs:
       id-token: write
     strategy:
       matrix:
-        include:
-          - name: windows
-            os: windows-latest
-            args: ''
-            rust-targets: ''
-            bundles: apps/desktop/src-tauri/target/release/bundle
-          - name: macos
-            os: macos-latest
-            args: --target universal-apple-darwin
-            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-            bundles: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
-    runs-on: ${{ matrix.os }}
+        # Everything built here is public as soon as `publish` runs.
+        name: ${{ fromJSON(inputs.mac && '["windows", "macos"]' || '["windows"]') }}
+    runs-on: ${{ matrix.name }}-latest
     timeout-minutes: 60
+    env:
+      # Universal, because many schools' Macs are still Intel (15.1).
+      MAC_TARGET: ${{ matrix.name == 'macos' && 'universal-apple-darwin' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
-          targets: ${{ matrix.rust-targets }}
+          targets: ${{ matrix.name == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: ./.github/actions/setup
       - name: Fetch the bundled speech model and check its pin (spec 05, 5.2)
         run: node apps/desktop/scripts/fetch-models.mjs
@@ -106,7 +104,7 @@ jobs:
           if [ -n "$SIGNING_CONFIG" ]; then signing=(--config "$SIGNING_CONFIG"); fi
           # Tauri signs the update only if it has the public key too, and after building everything.
           key='{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"'"$STORYSTAGE_UPDATER_PUBKEY"'"}}}'
-          pnpm --filter @storystage/desktop tauri build ${{ matrix.args }} \
+          pnpm --filter @storystage/desktop tauri build ${MAC_TARGET:+--target "$MAC_TARGET"} \
             --config "$key" "${signing[@]}" -- --locked
       - name: Every file in the installers is signed by Sensonido Limited, with a timestamp (0085)
         if: matrix.name == 'windows' && !inputs.unsigned
@@ -120,7 +118,7 @@ jobs:
         shell: bash
         run: |
           mkdir out
-          cd "${{ matrix.bundles }}"
+          cd "apps/desktop/src-tauri/target/${MAC_TARGET:+$MAC_TARGET/}release/bundle"
           for path in nsis/*-setup.exe nsis/*-setup.exe.sig msi/*.msi msi/*.msi.sig \
             macos/*.app.tar.gz macos/*.app.tar.gz.sig; do
             # GitHub changes spaces in the names of release files.
@@ -144,6 +142,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       ROLLOUT: ${{ inputs.rollout }}
+      MAC: ${{ inputs.mac }}
       NOTES: ${{ inputs.notes }}
       STORYSTAGE_UPDATER_PUBKEY: ${{ vars.STORYSTAGE_UPDATER_PUBKEY }}
     steps:

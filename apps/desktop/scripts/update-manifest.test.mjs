@@ -41,8 +41,15 @@ const sizes = {
   'StoryStage-2.app.tar.gz': 610_000_000,
 };
 const NOTES = 'Longer films in 4K. You can drag things while a film plays.';
-const build = (version, n = names, s = signatures, notes = NOTES, z = sizes, key = PUBLIC_KEY) =>
-  buildManifest(version, n, s, z, notes, '2026-11-01T00:00:00.000Z', key);
+const build = (
+  version,
+  n = names,
+  s = signatures,
+  notes = NOTES,
+  z = sizes,
+  key = PUBLIC_KEY,
+  mac = true,
+) => buildManifest(version, n, s, z, notes, '2026-11-01T00:00:00.000Z', key, mac);
 const manifest = build('1.4.2');
 const REASON = 'Some films lost their music when they were exported.';
 
@@ -73,6 +80,19 @@ test('an MSI install is updated with the MSI, never the per-user setup .exe (008
     manifest.platforms['windows-x86_64-msi'].url,
     'https://github.com/storystage/storystage2/releases/download/v1.4.2/StoryStage-2_1.4.2_x64_en-US.msi',
   );
+});
+
+test('a release for Windows alone has nothing for a Mac, and stops if it finds something', () => {
+  const windows = names.filter((name) => !name.includes('.app.tar.gz'));
+  const alone = (n) => build('1.4.2', n, signatures, NOTES, sizes, PUBLIC_KEY, false);
+  assert.deepEqual(Object.keys(alone(windows).platforms).sort(), [
+    'windows-x86_64',
+    'windows-x86_64-msi',
+    'windows-x86_64-nsis',
+  ]);
+  assert.throws(() => alone(names), /isn't part of this release/);
+  // And a Mac release without its Mac app stops too.
+  assert.throws(() => build('1.4.2', windows), /No bundle ending .app.tar.gz/);
 });
 
 test('a missing bundle or signature stops the release', () => {
