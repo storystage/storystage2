@@ -55,7 +55,7 @@ jobs:
         run: |
           mkdir -p "$STORYSTAGE_UPDATE_TEST"
           for key in ours other; do
-            pnpm --filter @storystage/desktop exec tauri signer generate --ci -p '' -w "$STORYSTAGE_UPDATE_TEST\\$key.key" > /dev/null
+            pnpm --filter @storystage/desktop exec tauri signer generate --ci -p '' -w "$STORYSTAGE_UPDATE_TEST/$key.key" > /dev/null
           done
       - name: Build 0.0.1 and 0.0.2, as release.yml does
         run: |
@@ -82,7 +82,7 @@ jobs:
           cd "$STORYSTAGE_UPDATE_TEST"
           sign() { # the key, the version to say, and the file
             pnpm --dir "$GITHUB_WORKSPACE" --filter @storystage/desktop exec tauri signer sign \
-              -f "$STORYSTAGE_UPDATE_TEST\\$1.key" -p '' --app-version "$2" "$(cygpath -w "$PWD/$3")" > /dev/null
+              -f "$STORYSTAGE_UPDATE_TEST/$1.key" -p '' --app-version "$2" "$(cygpath -w "$PWD/$3")" > /dev/null
           }
           old=$(ls releases/v0.0.1/*.msi)
           new=$(ls releases/v0.0.2/*-setup.exe)
