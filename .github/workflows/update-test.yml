@@ -5,8 +5,9 @@
 # and updates one to the other. The app's update address is fixed, so on this computer alone the
 # hosts file sends github.com to the test's own server, with a certificate only this computer trusts.
 #
-# These installers open a debugging port, so they never leave this computer: everything is one job,
-# and only pictures, logs and updates.json are kept. No secrets, and no `release` environment.
+# These installers open a debugging port, so they never leave this computer, and only pictures, logs
+# and updates.json are kept. Each part of the test is a job that builds its own, rather than hand
+# them on: anyone can download a workflow's files. No secrets, and no `release` environment.
 name: Update test
 
 on:
@@ -21,9 +22,14 @@ concurrency:
 
 jobs:
   update:
-    name: update (windows)
+    name: update (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # The test files: <part>.update.ts.
+        part: [stays, now, closing]
     runs-on: windows-latest
-    timeout-minutes: 150
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -128,7 +134,7 @@ jobs:
             if ($address -ne '127.0.0.1') { throw "$name is still at $address" }
           }
       - name: Update the app, in every way people do
-        run: pnpm exec playwright test -c apps/studio/e2e/desktop-update/playwright.config.ts
+        run: pnpm exec playwright test -c apps/studio/e2e/desktop-update/playwright.config.ts ${{ matrix.part }}.update.ts
       - name: Put the hosts file back
         if: always()
         shell: pwsh
@@ -139,12 +145,12 @@ jobs:
             ipconfig /flushdns | Out-Null
           }
       - name: Say what this doesn't show
-        if: always()
+        if: always() && matrix.part == 'stays'
         run: sed -n "/^## What it doesn't show/,\$p" apps/studio/e2e/desktop-update/README.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: update-test-report
+          name: update-test-report-${{ matrix.part }}
           path: |
             apps/studio/e2e/desktop-update/playwright-report/
             apps/studio/e2e/desktop-update/test-results/
