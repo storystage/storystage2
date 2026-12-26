@@ -125,14 +125,17 @@ describe('Show me where', () => {
     expect(foldedOver('first-frame', 'logline')).toBeNull();
   });
 
-  it('finds Look around, then Zoom in once it’s chosen', () => {
+  it('finds Look around, then Circle round to the right once it’s chosen', () => {
     page(`<div role="radiogroup"><label id="cam">Camera view</label>
-      <label id="look">Look around</label></div><button id="zoom" aria-label="Zoom in"></button>`);
+      <label id="look">Look around</label></div><button id="round" aria-label="Circle round to the right"></button>
+      <button id="zoom" aria-label="Zoom in"></button>`);
     const scene = sceneOne(example)!;
     const step = (id: string, looking: boolean) =>
       found('mark-the-spot', id, view({ screen: { ...NO_SCREEN, view: { scene, looking } } }))?.id;
     expect(step('look-around', false)).toBe('look');
-    expect(step('look-around', true)).toBe('zoom');
+    expect(step('look-around', true)).toBe('round');
+    expect(step('zoom-in', false)).toBe('look');
+    expect(step('zoom-in', true)).toBe('zoom');
     expect(step('camera-view', true)).toBe('cam');
   });
 

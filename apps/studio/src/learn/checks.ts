@@ -168,9 +168,9 @@ function answers(p: Production, scene: SceneId): boolean {
     .some((u) => (u.name === 'say' || u.name === 'speakLine') && cast.has(u.field) && worded(u));
 }
 
-/** Scene 1 has done this since the step began: been rehearsed, waited, been answered or looked around. */
+/** Scene 1 has done this since the step began: been rehearsed, waited, been answered, looked around or seen closer. */
 const sceneOneHas = (
-  count: 'rehearsed' | 'waited' | 'answered' | 'lookedAround',
+  count: 'rehearsed' | 'waited' | 'answered' | 'lookedAround' | 'wentCloser',
 ): Extract<StepCheck, { kind: 'changed' }> => ({
   kind: 'changed',
   value: ({ production: p, screen }) => {
@@ -316,6 +316,7 @@ export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>
   'mark-the-spot': {
     'open-production': castOnStage,
     'look-around': { ...sceneOneHas('lookedAround'), and: viewIs(true) },
+    'zoom-in': { ...sceneOneHas('wentCloser'), and: viewIs(true) },
     add: inScene1((p, s) => markersOf(p, s).length > 0),
     ground: inScene1((p, s) => markersOf(p, s).some((m) => groundedPlace(m.transform) === null)),
     'camera-view': now(viewIs(false)),

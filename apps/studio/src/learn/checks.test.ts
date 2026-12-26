@@ -444,6 +444,23 @@ describe('film 6, Mark the spot', () => {
     expect(check('look-around', at(true, 1, second(p)), at(false, 0))).toBe(false);
   });
 
+  it('checks the view has gone closer since the step began, in Look around', () => {
+    const p = example();
+    const at = (looking: boolean, closer: number) =>
+      view(p, {
+        screen: screen({
+          view: { scene: scene1(p), looking },
+          lookedAround: { [scene1(p)]: closer + 1 },
+          wentCloser: { [scene1(p)]: closer },
+        }),
+      });
+    // Moved, but not closer.
+    expect(check('zoom-in', at(true, 0), view(p))).toBe(false);
+    expect(check('zoom-in', at(true, 1), at(true, 0))).toBe(true);
+    expect(check('zoom-in', at(true, 1))).toBe(false);
+    expect(check('zoom-in', at(false, 1), at(true, 0))).toBe(false);
+  });
+
   it('checks Camera view is chosen again', () => {
     const p = example();
     const at = (looking: boolean) =>

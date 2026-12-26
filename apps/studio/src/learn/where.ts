@@ -116,6 +116,12 @@ function drawn(doc: Document, view: LearnView, name: string): Element | null {
 /** Blocks for, the picker of whose blocks the palette shows, in Blocks and in Tiles. */
 const blocksFor: Finder = (doc) => named(doc, BUTTON, words.t('production.blocksFor'), 'holds');
 
+/** Look around, then once it's chosen, one of the buttons that move its view. */
+const inLookAround =
+  (key: Parameters<typeof words.t>[0]): Finder =>
+  (doc, view) =>
+    (view.screen.view?.looking ? button(key) : choice(words.t('production.view.look')))(doc, view);
+
 /** A button for a chosen marker, or with none chosen, the first marker in the list. */
 const ofMarker =
   (key: Parameters<typeof words.t>[0]): Finder =>
@@ -212,11 +218,8 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
   },
   'mark-the-spot': {
     'open-production': tab('production'),
-    // Look around, then Zoom in, as the step says.
-    'look-around': (doc, view) =>
-      (view.screen.view?.looking
-        ? button('production.view.step.zoomIn')
-        : choice(words.t('production.view.look')))(doc, view),
+    'look-around': inLookAround('production.view.step.circleRight'),
+    'zoom-in': inLookAround('production.view.step.zoomIn'),
     add: button('production.view.addMarker'),
     ground: ofMarker('production.objects.toGround'),
     'camera-view': choice(words.t('production.view.camera')),

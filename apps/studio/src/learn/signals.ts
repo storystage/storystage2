@@ -19,6 +19,8 @@ export interface Screen {
   readonly view: { readonly scene: SceneId; readonly looking: boolean } | null;
   /** How many times Look around's view has been moved, by scene. */
   readonly lookedAround: Readonly<Record<string, number>>;
+  /** How many of those moves went closer to what it looks at, by scene. */
+  readonly wentCloser: Readonly<Record<string, number>>;
   /** How many times Rehearse has started, by scene. */
   readonly rehearsed: Readonly<Record<string, number>>;
   /** How many times the rough cut has started playing. */
@@ -34,6 +36,7 @@ export const NO_SCREEN: Screen = {
   editor: null,
   view: null,
   lookedAround: {},
+  wentCloser: {},
   rehearsed: {},
   played: 0,
   waited: {},
@@ -68,6 +71,9 @@ export const screenSignals = {
   },
   lookedAround(scene: SceneId): void {
     set({ ...now, lookedAround: oneMore(now.lookedAround, scene) });
+  },
+  wentCloser(scene: SceneId): void {
+    set({ ...now, wentCloser: oneMore(now.wentCloser, scene) });
   },
   rehearsed(scene: SceneId): void {
     set({ ...now, rehearsed: oneMore(now.rehearsed, scene) });

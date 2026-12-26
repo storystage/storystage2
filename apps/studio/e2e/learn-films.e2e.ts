@@ -289,7 +289,7 @@ test('film 6, to a character walking to a marker', async ({ page }) => {
   await page.evaluate(() => localStorage.clear());
   await start(page, 'Mark the spot');
   const card = cardOf(page, 6);
-  const six = (n: number, act: () => Promise<void>) => step(page, card, n, 9, act);
+  const six = (n: number, act: () => Promise<void>) => step(page, card, n, 10, act);
   const view = page.getByRole('radiogroup', { name: 'View' });
   await six(1, () => page.getByRole('tab', { name: /Production stage/ }).click());
   await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
@@ -297,11 +297,16 @@ test('film 6, to a character walking to a marker', async ({ page }) => {
     await view.getByText('Look around').click();
     // Look around alone isn't enough: the marker would go where the camera is.
     await card.getByRole('button', { name: 'Check my step' }).click();
-    await expect(card.getByRole('status')).toContainText('Then press Zoom in a few times.');
-    const zoom = page.getByRole('button', { name: 'Zoom in', exact: true });
-    for (let i = 0; i < 3; i++) await zoom.click();
+    await expect(card.getByRole('status')).toContainText('Then hold down Circle round');
+    // Twelve presses are half a turn: the stage from the back.
+    const round = page.getByRole('button', { name: 'Circle round to the right', exact: true });
+    for (let i = 0; i < 12; i++) await round.click();
   });
-  await six(3, () => page.getByRole('button', { name: 'Add a marker here' }).click());
+  await six(3, async () => {
+    const zoom = page.getByRole('button', { name: 'Zoom in', exact: true });
+    for (let i = 0; i < 4; i++) await zoom.click();
+  });
+  await six(4, () => page.getByRole('button', { name: 'Add a marker here' }).click());
   // Rolled up, the card hides the marker: Show me where rings Unfold and says so.
   const unfold = page.getByRole('button', { name: 'Unfold the objects in this scene' });
   const rollUp = page.getByRole('button', { name: 'Roll up the objects in this scene' });
@@ -310,17 +315,17 @@ test('film 6, to a character walking to a marker', async ({ page }) => {
   await card.getByRole('button', { name: 'Show me where' }).click();
   await expect(card.getByRole('status')).toContainText('Press Unfold to see it.');
   await unfold.click();
-  await six(4, () => page.getByRole('button', { name: 'Put on the ground' }).click());
-  await six(5, () => view.getByText('Camera view').click());
-  await six(6, async () => {
+  await six(5, () => page.getByRole('button', { name: 'Put on the ground' }).click());
+  await six(6, () => view.getByText('Camera view').click());
+  await six(7, async () => {
     await page.getByRole('button', { name: 'Rename', exact: true }).click();
     const box = page.getByRole('textbox', { name: 'Name for this marker' });
     await box.fill('by the tree');
     await page.getByRole('dialog').getByRole('button', { name: 'Rename', exact: true }).click();
     await expect(box).toBeHidden();
   });
-  await six(7, () => chooseObjectByPointer(page, 'penguin'));
-  await six(8, async () => {
+  await six(8, () => chooseObjectByPointer(page, 'penguin'));
+  await six(9, async () => {
     await dragToMark(
       page,
       flyoutBlock(page, 'walkTo'),
@@ -330,6 +335,6 @@ test('film 6, to a character walking to a marker', async ({ page }) => {
     await expect(menu).toBeVisible();
     await menu.getByRole('menuitem', { name: 'byTheTree', exact: true }).click();
   });
-  await six(9, rehearse(page));
+  await six(10, rehearse(page));
   await finish(card);
 });
