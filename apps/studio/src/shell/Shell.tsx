@@ -14,6 +14,7 @@ import {
 import { useState, type ReactNode } from 'react';
 import { ToggleButton } from 'react-aria-components';
 import { words } from '../strings.ts';
+import { StageGuard } from './StageGuard.tsx';
 
 /** Learn and Settings open over the current mode and close back to it (07-ux §2.1). */
 export type Overlay = 'learn' | 'settings';
@@ -130,7 +131,7 @@ export function Shell({
               {MODES.map((m) => (
                 <ModePanel key={m} mode={m}>
                   <h1 className="ss-visually-hidden">{messages.t(`mode.${m}`)}</h1>
-                  {panels[m]}
+                  <StageGuard mode={m}>{panels[m]}</StageGuard>
                 </ModePanel>
               ))}
             </div>
