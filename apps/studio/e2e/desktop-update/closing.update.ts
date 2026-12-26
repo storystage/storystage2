@@ -23,6 +23,7 @@ import {
   installed,
   installerCopies,
   kept,
+  msiexecAsSystem,
   onDisk,
   openCopies,
   openFilm,
@@ -30,7 +31,6 @@ import {
   run,
   setup,
   start,
-  uninstall,
   updates,
 } from './theApp.ts';
 
@@ -110,13 +110,12 @@ test('A school that holds a version gets that one, with nothing to press', async
   }
 });
 
-// Last, as it takes the other installation away.
-test('Installed with the .msi, it never looks', async () => {
+// The setup .exe's copy stays, for this one person. By hand on their account, the .msi would go into
+// that copy's folder.
+test('Installed by a school with the .msi, it never looks', async () => {
   await begin('0.0.1');
-  // The .msi would go into the same folder.
-  uninstall();
   const msi = setup('0.0.1', '.msi');
-  run('msiexec', ['/i', msi, '/qn', '/norestart']);
+  msiexecAsSystem(`/i "${msi}" /qn /norestart`);
   try {
     const program = 'C:\\Program Files\\StoryStage 2\\storystage-desktop.exe';
     expect(existsSync(program)).toBe(true);
@@ -131,6 +130,6 @@ test('Installed with the .msi, it never looks', async () => {
     expect(github.asked).toEqual([]);
   } finally {
     endAll();
-    run('msiexec', ['/x', msi, '/qn', '/norestart']);
+    msiexecAsSystem(`/x "${msi}" /qn /norestart`);
   }
 });
