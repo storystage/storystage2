@@ -19,7 +19,9 @@ export const MODELS = chosen as unknown as Record<string, Chosen>;
 
 const BASE = new URLSearchParams(location.search).get('models') ?? './backstage/';
 const ids = (kind: string) => Object.keys(MODELS).filter((id) => id.startsWith(kind));
-const PEOPLE = ids('makehuman');
+const PEOPLE = ids('makehuman').slice(0, 5);
+/** From the palest skin to the darkest. */
+export const SKINS = ['p14', 'p19', 'p29', 'p22', 'p16', 'p17'].map((p) => `makehuman/Biped/${p}`);
 const THINGS = ids('polyhaven');
 export const TALKERS = [...ids('alice/Biped'), ...ids('osa')];
 const FOUR = [
@@ -46,12 +48,14 @@ const S4_TEN = [
 const FIR_TALL = 7.111;
 
 export type SceneName =
-  'yard' | 'crowd' | 'talkers' | 'four' | 'close' | 'hills' | 'firs' | 'plain';
+  'yard' | 'crowd' | 'talkers' | 'four' | 'close' | 'hills' | 'firs' | 'plain' | 'skins';
 export interface SceneOptions {
   lamps?: number;
   blur?: boolean;
   backdrop?: string;
   shadows?: boolean;
+  /** Which way people look, in turns: 0.5 is at the camera. */
+  facing?: number;
 }
 
 type Placed = {
@@ -122,6 +126,10 @@ const yard = (): Placed[] => [
   },
 ];
 
+/** Six people with their heads side by side, whatever their height. */
+const TALL = [1.431, 1.701, 1.676, 1.884, 1.408, 1.774];
+const skins = (): Placed[] => row(SKINS, 6, 0.37, 0).map((p, i) => ({ ...p, y: 1.6 - TALL[i]! }));
+
 const SCENES: Record<
   SceneName,
   { camera: [number, number, number]; tilt?: number; things: () => Placed[] }
@@ -131,6 +139,7 @@ const SCENES: Record<
   crowd: { camera: [0, 2, -8], things: () => row(PEOPLE, 10, 1.2, 0) },
   talkers: { camera: [0, 2.1, -7.5], tilt: 0.06, things: () => row(TALKERS, 20, 1.05, 0) },
   four: { camera: [0, 1.3, -4.4], things: () => row(FOUR, 4, 0.95, 0) },
+  skins: { camera: [0, 1.47, -2.5], things: skins },
   plain: { camera: [0, 1.7, -6.2], things: () => row(PEOPLE, 3, 1.2, 0) },
   firs: {
     camera: [0, 1.7, -6.2],
@@ -181,7 +190,7 @@ export async function openScene(
   renderer: 'webgpu' | 'webgl2',
   quality: 'low' | 'standard',
   offscreen: boolean,
-  { lamps = 0, blur = false, backdrop = 'grass', shadows = true }: SceneOptions = {},
+  { lamps = 0, blur = false, backdrop = 'grass', shadows = true, facing }: SceneOptions = {},
 ): Promise<BabylonStage> {
   const models: ModelSource = {
     find: (id) => {
@@ -217,7 +226,14 @@ export async function openScene(
             lighting: backstageId('storystage/Lighting/grass'),
             fog: 0.12,
           }
-        : BACKDROP_TEMPLATES.find((t) => t.id === backdrop)!.backdrop,
+        : backdrop === 'night'
+          ? {
+              ground: backstageId('storystage/Ground/grass'),
+              sky: backstageId('storystage/Sky/swamp'),
+              lighting: backstageId('storystage/Lighting/night'),
+              fog: 0.05,
+            }
+          : BACKDROP_TEMPLATES.find((t) => t.id === backdrop)!.backdrop,
     objects: placed.map((p) => ({
       id: objectId(p.id),
       model: p.model,
@@ -225,7 +241,7 @@ export async function openScene(
       transform: {
         ...IDENTITY,
         position: { x: p.x, y: p.y ?? 0, z: p.z },
-        rotation: turned(p.turn ?? 0),
+        rotation: turned(p.class === 'Biped' && facing !== undefined ? facing : (p.turn ?? 0)),
         scale: { x: p.scale ?? 1, y: p.scale ?? 1, z: p.scale ?? 1 },
       },
     })),

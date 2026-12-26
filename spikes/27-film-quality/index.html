@@ -33,15 +33,20 @@
   <body>
     <h1>Film quality on this device</h1>
     <p>
-      The real stage, with possible picture improvements put on from outside. Nothing here is in
-      StoryStage. Press a button, keep the device plugged in and this page in view until it says
-      "Done", then copy the results into a chat with S3.
+      This times possible improvements to how StoryStage films look, so we know what this device can
+      draw. Nothing here is in StoryStage, and nothing is sent anywhere.
     </p>
-    <div id="buttons"></div>
-    <p id="status" role="status">Ready.</p>
+    <ol>
+      <li>Plug the device in, and close other tabs and apps.</li>
+      <li>Press Start. It takes a few minutes. Keep this page in view, and don't touch it.</li>
+      <li>When it says "Done", press "Copy the results" and paste them to Claude.</li>
+    </ol>
+    <p>If the page closes or reloads, open it again and press "Carry on".</p>
+    <button id="go">Start</button>
     <button id="copy" hidden>Copy the results</button>
-    <pre id="results"></pre>
+    <p id="status" role="status">Ready.</p>
     <div id="stage"></div>
+    <pre id="results"></pre>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { BabylonStage } from '@storystage/stage/babylon';
 import { micros } from '@storystage/story-api';
-import { inside, rememberFiles, STUDY, type Variant } from './improve.ts';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { inside, rememberFiles, DEVICE, STUDY, type Variant } from './improve.ts';
 import { openScene } from './scenes.ts';
 
 declare const PAGE_COMMIT: string;
@@ -177,6 +178,60 @@ async function repeat(v: Variant, renderer: Renderer, seconds = 1.6) {
   return { pixels, most, of: twice[0]!.length / 4 };
 }
 
+/**
+ * Each face's lightness, 0 to 100, in one 720p frame: its middle, its darkest and lightest tenths,
+ * and how much detail there is (how far each point is from the ones beside it).
+ */
+async function skins(v: Variant, renderer: Renderer) {
+  const { stage } = await open(v, renderer, 'standard', true);
+  stage.seek(micros(1.6e6));
+  const { width, height, data } = (await stage.renderFrame()) as any;
+  const s = inside(stage);
+  const heads: { x: number; y: number; size: number }[] = [];
+  for (const [id, view] of s.views)
+    if (/^p\d/.test(id)) {
+      const at = view.jointNodes.get('head').getAbsolutePosition();
+      const put = (dy: number) =>
+        Vector3.Project(
+          at.add(new Vector3(0, dy, 0)),
+          Matrix.IdentityReadOnly,
+          s.scene.getTransformMatrix(),
+          s.camera.viewport.toGlobal(width, height),
+        );
+      const [mid, top] = [put(0.045), put(0.105)];
+      heads.push({ x: mid.x, y: mid.y, size: Math.abs(top.y - mid.y) });
+    }
+  stage.dispose();
+  const light = (x: number, y: number) => {
+    const i = (Math.round(y) * width + Math.round(x)) * 4;
+    const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const Y =
+      0.2126 * lin(data[i] / 255) +
+      0.7152 * lin(data[i + 1] / 255) +
+      0.0722 * lin(data[i + 2] / 255);
+    return Y > 0.008856 ? 116 * Math.cbrt(Y) - 16 : 903.3 * Y;
+  };
+  return heads.map(({ x, y, size }) => {
+    const all: number[] = [];
+    let detail = 0;
+    for (let dy = -size; dy <= size; dy++)
+      for (let dx = -size * 0.8; dx <= size * 0.8; dx++) {
+        const l = light(x + dx, y + dy);
+        all.push(l);
+        detail += Math.abs(l - light(x + dx + 2, y + dy)) + Math.abs(l - light(x + dx, y + dy + 2));
+      }
+    all.sort((a, b) => a - b);
+    const share = (k: number) => Math.round(all[Math.floor((all.length - 1) * k)]!);
+    return {
+      middle: share(0.5),
+      dark: share(0.1),
+      light: share(0.9),
+      detail: +(detail / all.length / 2).toFixed(2),
+      at: [Math.round(x), Math.round(y), Math.round(size)],
+    };
+  });
+}
+
 /** One 720p frame as an export draws it. */
 async function picture(v: Variant, renderer: Renderer, seconds = 1.6) {
   const { stage, note } = await open(v, renderer, 'standard', true);
@@ -200,64 +255,101 @@ Object.assign(window, {
       time(at(item, i), r, q, frames, live, true),
     film: (item: string, i: number, r: Renderer, frames = 30) => film(at(item, i), r, frames),
     repeat: (item: string, i: number, r: Renderer) => repeat(at(item, i), r),
+    skins: (item: string, i: number, r: Renderer) => skins(at(item, i), r),
     picture: (item: string, i: number, r: Renderer, seconds?: number) =>
       picture(at(item, i), r, seconds),
   },
 });
 
-// The page itself, for a person on a device.
-const LABELS: Record<string, string> = {
-  light: 'Light',
-  lamps: 'Light with lamps',
-  surfaces: 'Surfaces',
-  corners: 'Dark corners',
-  distance: 'Haze and mountains',
-  faces: 'Faces',
+// The page itself, for a person on a device: one button, every scene in turn, then one result.
+const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const [go, status, results, copy] = [
+  el<HTMLButtonElement>('go'),
+  el('status'),
+  el('results'),
+  el<HTMLButtonElement>('copy'),
+];
+const KEPT = `film quality ${PAGE_COMMIT}`;
+const JOBS = (['standard', 'low'] as const).flatMap((q) => DEVICE.map((v) => [v, q] as const));
+interface Got {
+  name: string;
+  quality: Quality;
+  [more: string]: unknown;
+}
+/** What has been timed so far, kept so a page that closes can carry on where it stopped. */
+const got: Got[] = JSON.parse(localStorage.getItem(KEPT) ?? '[]');
+const done = () => got.filter((g) => !('started' in g));
+const show = () => {
+  localStorage.setItem(KEPT, JSON.stringify(got));
+  results.textContent = JSON.stringify({
+    page: PAGE_COMMIT,
+    device: navigator.userAgent,
+    screen: [screen.width, screen.height, devicePixelRatio],
+    done: `${done().length} of ${JOBS.length}`,
+    all: got,
+  });
+  copy.hidden = got.length === 0;
 };
-const status = document.getElementById('status')!;
-const results = document.getElementById('results')!;
-const copy = document.getElementById('copy')!;
-const all: unknown[] = [];
-async function press(item: string) {
-  const buttons = [...document.querySelectorAll<HTMLButtonElement>('#buttons button')];
-  for (const b of buttons) b.disabled = true;
-  const renderers: Renderer[] =
-    'gpu' in navigator && (await (navigator as any).gpu.requestAdapter())
-      ? ['webgpu', 'webgl2']
-      : ['webgl2'];
-  for (const renderer of renderers)
-    for (const quality of ['low', 'standard'] as const)
-      for (const v of STUDY[item]!) {
-        status.textContent = `${LABELS[item]}: ${v.name}, ${quality}, ${renderer}…`;
-        let got: object;
-        try {
-          const { ms, cpu, fps } = await time(v, renderer, quality, 20, 3);
-          got = { ms: +ms.toFixed(1), cpu: +cpu.toFixed(1), fps: +fps!.toFixed(1) };
-        } catch (e) {
-          got = { failed: String(e) };
-        }
-        all.push({ item, name: v.name, renderer, quality, ...got });
-        results.textContent = JSON.stringify(
-          {
-            page: PAGE_COMMIT,
-            device: navigator.userAgent,
-            screen: [screen.width, screen.height, devicePixelRatio],
-            all,
-          },
-          null,
-          1,
-        );
-      }
-  document.getElementById('stage')!.replaceChildren();
-  status.textContent = 'Done. Copy the results into a chat with S3.';
-  copy.hidden = false;
-  for (const b of buttons) b.disabled = false;
+const words = () => {
+  const left = JOBS.length - got.length;
+  go.textContent = left === 0 ? 'Start again' : got.length ? 'Carry on' : 'Start';
+  if (left === 0) status.textContent = 'Done. Press "Copy the results" and paste them to Claude.';
+  else if (got.length)
+    status.textContent = `${got.length} of ${JOBS.length} done. Press "Carry on" for the rest.`;
+};
+
+async function run() {
+  if (got.length === JOBS.length) got.length = 0;
+  go.disabled = true;
+  const awake = await (navigator as any).wakeLock?.request('screen').catch(() => null);
+  const renderer: Renderer =
+    'gpu' in navigator && (await (navigator as any).gpu.requestAdapter().catch(() => null))
+      ? 'webgpu'
+      : 'webgl2';
+  // The first scene in a new page is slower than it will be again: one that isn't counted.
+  status.textContent = 'Getting ready. The models are about 45 MB the first time…';
+  await time(DEVICE[0]!, renderer, 'standard', 10, 0).catch(() => null);
+  const from = got.length;
+  const start = performance.now();
+  while (got.length < JOBS.length) {
+    const [v, quality] = JOBS[got.length]!;
+    const each = (performance.now() - start) / (got.length - from);
+    const left = Math.ceil((each * (JOBS.length - got.length)) / 60000);
+    const wait = got.length > from ? ` About ${left} minute${left === 1 ? '' : 's'} left.` : '';
+    status.textContent = `${got.length + 1} of ${JOBS.length}: ${v.name}, ${quality}.${wait}`;
+    // Written down first, so a scene that closes the page is skipped when it opens again.
+    const entry: Got = { name: v.name, quality, renderer, started: true };
+    got.push(entry);
+    show();
+    try {
+      const { ms, cpu, fps, triangles } = await time(v, renderer, quality, 20, 3);
+      Object.assign(entry, {
+        ms: +ms.toFixed(1),
+        cpu: +cpu.toFixed(1),
+        fps: +fps!.toFixed(1),
+        triangles,
+      });
+    } catch (e) {
+      entry['failed'] = String(e).slice(0, 200);
+    }
+    delete entry['started'];
+    show();
+  }
+  el('stage').replaceChildren();
+  await awake?.release();
+  go.disabled = false;
+  words();
 }
-for (const item of Object.keys(STUDY)) {
-  const b = document.createElement('button');
-  b.textContent = LABELS[item]!;
-  b.onclick = () => void press(item);
-  document.getElementById('buttons')!.append(b);
-}
-copy.onclick = () => void navigator.clipboard.writeText(results.textContent!);
+go.onclick = () => void run();
+copy.onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(results.textContent!);
+    status.textContent = 'Copied. Paste it to Claude.';
+  } catch {
+    getSelection()!.selectAllChildren(results);
+    status.textContent = 'The results are selected: copy them, then paste them to Claude.';
+  }
+};
+if (got.length) show();
+words();
 document.title = 'Film quality: ready';

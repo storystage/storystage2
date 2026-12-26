@@ -8,6 +8,7 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js';
 import '@babylonjs/core/Materials/Textures/baseTexture.polynomial.js';
 import '@babylonjs/core/Rendering/geometryBufferRendererSceneComponent.js';
 import '@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent.js';
+import '@babylonjs/core/Culling/ray.js';
 import { Constants } from '@babylonjs/core/Engines/constants.js';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
@@ -26,8 +27,8 @@ import { MODELS, type SceneName, type SceneOptions } from './scenes.ts';
 export const inside = (stage: BabylonStage) => stage as any;
 
 /** How much of today's light the key light takes over, and how strong it is. */
-const FILL = 0.62;
-const KEY = 0.68;
+const SOFT = 0.62;
+const MAIN = 0.68;
 
 /** The way today's shadows fall: 40 degrees to the side, from 55 degrees up. */
 const LOW_KEY = [-0.369, -0.819, 0.439] as const;
@@ -38,7 +39,13 @@ type ShadowKind = 'ours' | 'pcf' | 'contact';
  * One main light, from where today's shadows already say it is. `lights: 5` turns today's five
  * down beside it; `lights: 1` puts one soft light from above and below in their place.
  */
-export function keyLight(stage: BabylonStage, lights: 5 | 1, kind: ShadowKind) {
+export function keyLight(
+  stage: BabylonStage,
+  lights: 5 | 1,
+  kind: ShadowKind,
+  FILL = SOFT,
+  KEY = MAIN,
+) {
   const s = inside(stage);
   const scene: Scene = s.scene;
   const named = (n: string) => scene.lights.find((l) => l.name.startsWith(n))!;
@@ -96,8 +103,45 @@ export function keyLight(stage: BabylonStage, lights: 5 | 1, kind: ShadowKind) {
   for (const mesh of scene.meshes) if (mesh.getTotalVertices() > 0) mesh.receiveShadows = true;
 }
 
-/** A little of the sky's own colour in the key light, mostly white. */
-const soften = (scene: Scene) => Color3.Lerp(Color3.White(), scene.fogColor, 0.12);
+const peopleOf = (stage: BabylonStage) =>
+  [...inside(stage).views].filter(([id]) => /^p\d/.test(id)).flatMap(([, v]) => v.meshes);
+
+/** A weak light from beside the camera, on people only, as a film crew's reflector gives. */
+export function reflector(stage: BabylonStage, power: number) {
+  const { scene, camera } = inside(stage);
+  const light = new DirectionalLight('front', Vector3.Forward(), scene);
+  light.intensity = power;
+  light.diffuse = soften(scene);
+  light.specular = Color3.Black();
+  light.includedOnlyMeshes = peopleOf(stage);
+  scene.onBeforeRenderObservable.add(() =>
+    light.direction.copyFrom(
+      camera
+        .getForwardRay()
+        .direction.add(new Vector3(0, -0.15, 0))
+        .normalize(),
+    ),
+  );
+}
+
+/** More of the soft light on people than on everything else. */
+export function softerPeople(stage: BabylonStage, more: number) {
+  const { scene } = inside(stage) as { scene: Scene };
+  const soft = scene.lights.find((l) => l.name === 'soft') as HemisphericLight;
+  const theirs = soft.clone('soft, people') as HemisphericLight;
+  theirs.intensity = soft.intensity * more;
+  theirs.includedOnlyMeshes = soft.excludedMeshes = peopleOf(stage);
+}
+
+/** The backdrop's own light, as the ambient has it, with a little of the sky's colour. */
+function soften(scene: Scene) {
+  const given = (scene.lights.find((l) => /^(ambient|soft)$/.test(l.name)) as HemisphericLight)
+    .diffuse;
+  return Color3.Lerp(Color3.White(), scene.fogColor, 0.12 * Math.min(1, luma(given))).multiply(
+    given,
+  );
+}
+const luma = (c: Color3) => 0.3 * c.r + 0.6 * c.g + 0.1 * c.b;
 
 /** Each surface and the glTF one it was made from. */
 function* surfaces(
@@ -403,7 +447,38 @@ export interface Variant {
   put?: (stage: BabylonStage) => unknown;
 }
 
+const WAYS: [string, Variant['put']?][] = [
+  ['today'],
+  ['main light as measured', (s) => keyLight(s, 1, 'pcf')],
+  ['softer main light', (s) => keyLight(s, 1, 'pcf', 0.8, 0.45)],
+  ['more soft light on people', (s) => (keyLight(s, 1, 'pcf'), softerPeople(s, 1.35))],
+  ['a reflector for people', (s) => (keyLight(s, 1, 'pcf'), reflector(s, 0.3))],
+];
+/** The same with each model's own surfaces. */
+const OWN: [string, Variant['put']?][] = [
+  ['today'],
+  ['main light, own surfaces', (s) => (keyLight(s, 1, 'pcf'), physical(s, true, true))],
+  ...[0.2, 0.3, 0.45].map((power): [string, Variant['put']] => [
+    `own surfaces, reflector ${power}`,
+    (s) => (keyLight(s, 1, 'pcf'), physical(s, true, true), reflector(s, power)),
+  ]),
+];
+/** Each way of lighting, with people looking at the camera, towards the light and away from it. */
+const skins = (ways: typeof WAYS, backdrop?: string): Variant[] =>
+  [0.5, 0.62, 0.38].flatMap((facing) =>
+    ways.map(([name, put]) => ({
+      name: `${name}, ${facing}`,
+      scene: 'skins' as const,
+      options: { facing, ...(backdrop ? { backdrop } : {}) },
+      ...(put ? { put } : {}),
+    })),
+  );
+
 export const STUDY: Record<string, Variant[]> = {
+  skins: skins(WAYS),
+  'skins own': skins(OWN),
+  'skins at night': skins(WAYS, 'night'),
+  'skins own at night': skins(OWN, 'night'),
   light: [
     { name: 'today', scene: 'yard' },
     {
@@ -509,3 +584,25 @@ export const STUDY: Record<string, Variant[]> = {
     },
   ],
 };
+
+const lit = (kind: ShadowKind) => (s: BabylonStage) => (keyLight(s, 1, kind), reflector(s, 0.3));
+const own = (kind: ShadowKind) => (s: BabylonStage) => (
+  keyLight(s, 1, kind),
+  physical(s, true, true),
+  reflector(s, 0.2)
+);
+/** What the device page times, in turn. The first comes again last, to show a device slowing. */
+export const DEVICE: Variant[] = [
+  { name: 'today', scene: 'yard' },
+  { name: 'main light', scene: 'yard', put: (s) => keyLight(s, 1, 'pcf') },
+  { name: 'main light, reflector for people', scene: 'yard', put: lit('pcf') },
+  { name: 'main light, reflector, soft-edged shadow', scene: 'yard', put: lit('contact') },
+  { name: 'main light, reflector, own surfaces', scene: 'yard', put: own('pcf') },
+  { name: 'dark corners alone', scene: 'yard', put: corners },
+  { name: 'all of it', scene: 'yard', put: (s) => (own('contact')(s), corners(s)) },
+  { name: 'a lake', scene: 'plain', options: { backdrop: 'lake' } },
+  { name: 'a lake, ten mountains', scene: 'firs', options: { backdrop: 'lake' } },
+  { name: '20 people, still faces', scene: 'talkers' },
+  { name: '20 people, faces moving', scene: 'talkers', put: (s) => faces(s, true) },
+  { name: 'today, again', scene: 'yard' },
+];
