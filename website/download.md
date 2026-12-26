@@ -40,7 +40,7 @@ Windows recognises an app more easily when it's signed, which means that Microso
 
 The Windows app looks for a new version when you open it, usually no more than once a day. It only looks: you choose whether to update, and when.
 
-1. **A note appears** at the foot of **My films** when there's a new version. It gives the size of the download and **What's new**. Choose **Download**, or **Not now** to hide the note for a week.
+1. **A note appears** at the foot of **My films** when there's a new version. It gives the size of the download and **What's new**. Choose **Download**, or **Not now** to hide the note for a week, or until there's a newer version still.
 2. **Keep working while it downloads.** An update is about as big as the app itself.
 3. **When it's ready,** choose **Close and update now** or **Update when I close**. StoryStage saves your film first, and an update doesn't change your films.
 
@@ -48,7 +48,7 @@ The Windows app looks for a new version when you open it, usually no more than o
 - **To have updates installed for you,** turn on **Update automatically** there. StoryStage then downloads each one by itself and installs it when you close StoryStage.
 - **Close StoryStage before you shut down the computer.** An update isn't installed while Windows is shutting down.
 - **In class:** on a computer with a class list, the note doesn't appear on My films. Teachers find updates in Settings.
-- **If a version has a fault,** the note says what's wrong and which version to use instead.
+- **If a version has a fault,** the note says what's wrong and which version to use instead. **Not now** hides that note only until you next open StoryStage.
 
 ## What you need
 

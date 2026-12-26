@@ -98,10 +98,11 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
 | `update.channel` = `stable` or `pilot` | Your school gets updates from that channel. They download by themselves and install when the app is next closed, unless `update.automatic` is `false` |
 | `update.automatic` = `true` or `false` | Updates install automatically, or wait for someone to choose them. Nobody can change it in the app |
 | `update.pin` = a version | Holds that version, for a term for example. A device with a different version moves to it by itself |
-| `update.channel` = `off` | The app never looks for updates |
+| `update.channel` = `off` | The app never looks for updates, even if `update.pin` is set |
 
 **Good to know:**
-- **An update is more than 600 MB** for each computer. With a whole class on one connection, spread them out, or push the MSI from your own server.
+- **An update is more than 600 MB,** and each computer downloads its own. With a whole class on one connection, spread them out, or push the MSI from your own server.
+- **On shared computers, use the MSI.** The setup .exe installs StoryStage for one Windows account, so each account would have its own copy and download its own updates. The MSI installs one copy for everyone.
 - **Nothing installs while Windows is shutting down,** restarting or signing out. An update goes in when StoryStage itself is closed.
 - **Each update is checked before it's installed.** StoryStage refuses one that isn't signed with the project's own update key.
 - **If a version has a fault,** StoryStage says what it is and which version to use instead.
