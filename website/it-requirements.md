@@ -113,6 +113,7 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
 
 The Prompter is off until an adult adds a Claude key from their own Anthropic account. Do this on the adult's own login on the device, not one that pupils share.
 - **Where the key is kept:** the device's secure store (Windows Credential Manager, the iPad Keychain or the Android Keystore).
+- **Before you share, pass on or reset a Windows computer,** choose **Remove key** in StoryStage's Settings. Removing StoryStage itself leaves the key in Credential Manager.
 - **Where it never goes:** it is never shown again, and never saved in films, exports or logs.
 - **Its use:** Anthropic bills the key's owner for what the Prompter uses. StoryStage gets nothing.
 

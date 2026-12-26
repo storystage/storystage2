@@ -50,6 +50,14 @@ The Windows app looks for a new version when you open it, usually no more than o
 - **In class:** on a computer with a class list, the note doesn't appear on My films. Teachers find updates in Settings.
 - **If a version has a fault,** the note says what's wrong and which version to use instead, which may be an older one. **Not now** hides that note only until you next open StoryStage.
 
+## Removing StoryStage from Windows
+
+1. **If you added a Claude key for the Prompter,** open StoryStage first, go to **Settings** and choose **Remove key**. Removing StoryStage doesn't remove the key: it stays in Windows' own password store.
+2. **Close StoryStage.** Then find it in Windows' list of installed apps, and choose **Uninstall**.
+3. **Choose what happens to your films.** **[Open: only if the owner says yes to the tick box.]** Leave the box empty to keep them on the computer. If you tick **Also delete my films, sounds and settings**, StoryStage's own copies are deleted for good. Films you saved or exported somewhere else are kept.
+
+**[Open: whether installing StoryStage again brings the films back. S8 is testing it.]**
+
 ## What you need
 
 - **A screen at least 1024 pixels wide.** That means a laptop, a Chromebook, or an iPad held sideways. On a narrower window StoryStage asks you to turn the iPad or widen the window.
