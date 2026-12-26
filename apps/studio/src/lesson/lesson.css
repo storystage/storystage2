@@ -384,3 +384,13 @@
   display: flex;
   justify-content: flex-end;
 }
+
+/* The question before closing with something not saved. */
+.ls-closing {
+  margin: 0 0 12px;
+}
+.ls-closing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

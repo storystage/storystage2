@@ -48,7 +48,9 @@ export async function startHost(
     if (
       import.meta.env.DEV &&
       globalThis.window &&
-      ('__storystagePrompter' in globalThis.window || '__storystageStudy' in globalThis.window)
+      ('__storystagePrompter' in globalThis.window ||
+        '__storystageStudy' in globalThis.window ||
+        '__storystageClosing' in globalThis.window)
     ) {
       const { devAsked, devHost } = await import('./prompter/devPrompter.ts');
       if (devAsked()) return devHost();

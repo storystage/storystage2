@@ -36,6 +36,7 @@ import { FilmList, FolderProblem, NamePage, OpenProblem } from './lesson/LessonP
 import { NewFilm } from './lesson/NewFilm.tsx';
 import { loadStarters, starterBytes, type Starter } from './lesson/starters.ts';
 import { classPacking } from './lesson/packing.ts';
+import { useClosing } from './lesson/Closing.tsx';
 import { useSaving, type OpenFilm } from './lesson/useSaving.ts';
 import { useStorageKept } from './lesson/useStorageKept.ts';
 import { NONE_REHEARSED, type Rehearsed } from './production/frameProgress.ts';
@@ -375,6 +376,16 @@ export function App({
   const aliceModels = useMemo(() => aliceModelSource(host), [host]);
   // Nothing of a study task is saved: saving waits while one is open (spec 14 6.4).
   const saving = useSaving(studio.production, studio.inTask ? null : film, studio.readOnly, pack);
+  const closingQuestion = useClosing({
+    closing: host.closing,
+    // Twice, for a change made during the first: with none, the second has nothing to do.
+    save: async () => (await saving.save('auto')) && saving.save('auto'),
+    exporting: () => {
+      const kind = exports.get()?.state.kind;
+      return kind === 'running' || kind === 'unsaved';
+    },
+    problem: saving.status.kind === 'failed' ? saving.status.problem.message : null,
+  });
   const storageKept = useStorageKept(host);
   const p = studio.production;
   // The film's own models, for **Where the models came from…**: all but the class's, and none
@@ -791,6 +802,7 @@ export function App({
           )}
         </div>
         {newFilmDialog}
+        {closingQuestion}
         {setup.wizard}
       </ThemeRoot>
     );
@@ -1091,6 +1103,7 @@ export function App({
         </TalkToType>
       </SketchSourceProvider>
       {newFilmDialog}
+      {closingQuestion}
       {setup.wizard}
     </ThemeRoot>
   );
