@@ -6,12 +6,12 @@
 
 Send them there, with the name of the file to open:
 
-1. Open [StoryStage](https://app.storystage.org). **Film** menu, **Open a copy…**, and choose the `.storystage` file.
-2. **Production stage**, then **Download the voices** if it's there. Without them, the film is saved with its spoken lines silent. That is the commonest fault.
-3. **Screening room**: press **Play** and watch it all. Change anything in the Production stage.
-4. **Export film**, in the Screening room. They choose 720p or 1080p, the title, what's under it, and whether the captions are on the picture. The caption files are saved beside the film (`.vtt` and `.srt`).
+1. Open [StoryStage](https://app.storystage.org). Press the film's name at the top ("Untitled film" the first time), then **Open a copy…**, and choose the `.storystage` file.
+2. **Screening room**: press **Download the voices** if it's there, and wait for it to finish. Without them, the film is saved with its spoken lines silent. That is the commonest fault.
+3. Press **Play** and watch it all. They can change anything in the Production stage. If it offers to set up a scene from the storyboard, they choose **Not now**, because you've done it: **Place everything** would change the opening. **Save a copy…** keeps their changes safe, as a browser can clear the films kept in it.
+4. **Export film**, in the Screening room. They choose 720p or 1080p, the title card and what's under the title, and whether the captions are on the picture. Then **Export film** again, and **Choose a folder…** when it's made. The caption files are saved beside the film (`.vtt` and `.srt`).
 
-StoryStage gives them the rest as well: **Print storyboard** and **Export the script** in the Storyboard, and **Save a copy…** in the Film menu.
+StoryStage gives them the rest as well: **Print storyboard** and **Export the script** in the Storyboard, and **Save a copy…** under the film's name.
 
 ## A copy to check: Claude's
 

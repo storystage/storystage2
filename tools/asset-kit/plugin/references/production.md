@@ -23,7 +23,7 @@ Work in the script's folder, or a new folder beside it. The tool never writes ov
 
 Then make it, and look at the picture sheets yourself. Ask of each frame: can I tell who it is, what they're doing, and where, with the caption covered? Is anyone hidden, cut off or tiny?
 
-**Give the person two files:** the review page (`….html`, opens in any browser) and the StoryStage file (`….storystage`, opens with **Film menu › Open a copy…**). Say what you'd like them to look at. Then stop.
+**Give the person two files:** the review page (`….html`, opens in any browser) and the StoryStage file (`….storystage`, opens in StoryStage: the film's name at the top, then **Open a copy…**). Say what you'd like them to look at. Then stop.
 
 ## Reading a review
 
@@ -50,7 +50,7 @@ The tool then prints, for each frame, how long it lasts and what moves. Use it a
 
 ## What the person gets at the end
 
-- The StoryStage file, **and a clear push to open it in [StoryStage](https://app.storystage.org)**: Film menu, Open a copy…. They watch it in the Screening room, can change anything, as every block is there to open, and use Export film there for the finished video. **Once they've changed a film in StoryStage, that copy is the one to keep.** You can't see changes made there, so a new version from you won't have them: say so before you make one.
+- The StoryStage file, **and a clear push to open it in [StoryStage](https://app.storystage.org)**: the film's name at the top, then Open a copy…. They watch it in the Screening room, can change anything, as every block is there to open, and use Export film for the finished video. If the Production stage offers to set up a scene from the storyboard, they choose Not now: you've done it. **Once they've changed a film in StoryStage, that copy is the one to keep.** You can't see changes made there, so a new version from you won't have them: say so before you make one.
 - The review page, with the drawing beside the pictures.
 - A few plain lines: what you made, what you'd still improve, and that the blocks are marked as made with AI.
 

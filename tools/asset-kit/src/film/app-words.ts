@@ -9,7 +9,7 @@
  */
 export const APP = 'https://app.storystage.org/';
 export const APP_WORDS = {
-  /** The Film menu's button, before the film's title. */
+  /** The film menu's button, to a screen reader, before the film's title. On the screen it's the title alone. */
   filmMenu: 'Film: ',
   openCopy: 'Open a copy',
   production: 'Production stage',
@@ -29,6 +29,8 @@ export const APP_WORDS = {
   refused: "can't be exported",
   saved: 'is saved',
   // These are only on the kit's pages, which tell people what to press.
+  untitled: 'Untitled film',
+  notNow: 'Not now',
   play: 'Play',
   saveCopy: 'Save a copy…',
   print: 'Print storyboard',

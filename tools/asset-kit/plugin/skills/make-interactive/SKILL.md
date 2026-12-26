@@ -25,7 +25,7 @@ Run `FILM approve film.json <review.txt>` on the review they paste back, saved w
 
 1. Write `film.mjs` a scene at a time, trying each with `--scene`. Extras (`"kind": "extra"`) have their code in the scene's `extras`.
 2. `FILM film film.json film.mjs` plays the story, then **tries every choice** and says what happened. Clear everything under "To fix".
-3. Give the person the review page and the StoryStage file. **Send them to StoryStage to play it:** open [StoryStage](https://app.storystage.org), **Film** menu, **Open a copy…**, then the **Screening room**. Ask them to click everything, in every order, and twice quickly. They can change any block there.
+3. Give the person the review page and the StoryStage file. **Send them to StoryStage to play it:** open [StoryStage](https://app.storystage.org), press the film's name at the top ("Untitled film" the first time), then **Open a copy…**, then the **Screening room**, **Download the voices** if it's there, and **Play**. Ask them to click everything, in every order, and twice quickly. They can change any block there.
 
 **Everything you write is marked as made with AI.** The tool puts the note at the top of every scene and of every click's code. Leave it there, and say so.
 

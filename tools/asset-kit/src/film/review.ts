@@ -219,17 +219,17 @@ button{font:inherit;font-weight:700;padding:.6rem 1.1rem;border-radius:8px;borde
 /** Where the person watches it, and where the finished film is made: in StoryStage, by them. */
 export function inStoryStage(p: Pick<ReviewPage, 'stage' | 'kind' | 'file'>): string {
   const b = (words: string) => `<b>${esc(words)}</b>`;
-  const open = `<li>Open <a href="${APP}" target="_blank" rel="noopener">StoryStage</a>. Press the ${b(W.filmMenu.replace(/:\s*$/, ''))} menu at the top, then ${b(`${W.openCopy}…`)}, and choose “${esc(p.file)}”.</li>`;
+  const menu = `Press the film’s name at the top, beside the StoryStage logo (it says “${esc(W.untitled)}” the first time)`;
+  const open = `<li>Open <a href="${APP}" target="_blank" rel="noopener">StoryStage</a>. ${menu}, then ${b(`${W.openCopy}…`)}, and choose “${esc(p.file)}”.</li>`;
   if (p.stage === 'storyboard')
     return `<section class="open" aria-labelledby="h-open"><h2 id="h-open">See the draft in StoryStage</h2><ol>${open}
 <li>The Storyboard has every drawing, caption and plan. Use ${b(W.print)} for a copy on paper, and ${b(W.exportScript)} for the script.</li></ol>
 <p>There’s nothing to play or export yet: the film is made after you approve this storyboard. <b>Write your changes on this page.</b> Claude works from here, and doesn’t see changes made in your StoryStage copy.</p></section>`;
   return `<section class="open" aria-labelledby="h-open"><h2 id="h-open">Watch it in StoryStage, and export your finished film there</h2><ol>${open}
-<li>In the ${b(W.production)}, press ${b(W.voices)} if you see it. Your exported film needs them for its spoken lines.</li>
-<li>In the ${b(W.screening)}, press ${b(W.play)} and watch it all.${p.kind === 'interactive' ? ' Click everything, in every order.' : ''}</li>
-<li>Want something different? Write it under the frames below, and Claude makes a new version. Or change it yourself in the ${b(W.production)}, and carry on with that copy: Claude doesn’t see changes made there, so a new version from Claude won’t have them.</li>
-<li>When you’re happy, press ${b(W.exportFilm)} in the ${b(W.screening)}. You choose the size, the title and the captions, and get the video with its caption files.${p.kind === 'interactive' ? ' Nobody can click in a video, so to share the story to play, share the StoryStage file.' : ''}</li>
-<li>Need more? The Storyboard has ${b(W.print)} and ${b(W.exportScript)}, and the ${b(W.filmMenu.replace(/:\s*$/, ''))} menu has ${b(W.saveCopy)}</li></ol>
+<li>In the ${b(W.screening)}, press ${b(W.voices)} if you see it, and wait for it to finish. Then press ${b(W.play)} and watch it all.${p.kind === 'interactive' ? ' Click everything, in every order.' : ''}</li>
+<li>Want something different? Write it under the frames below, and Claude makes a new version. Or change it yourself in the ${b(W.production)}. If StoryStage offers to set up a scene from your storyboard, choose ${b(W.notNow)}: Claude has already done it. Then press the film’s name again and use ${b(W.saveCopy)} to keep your changes safe. Carry on with that copy: Claude doesn’t see changes made there, so a new version from Claude won’t have them.</li>
+<li>When you’re happy, press ${b(W.exportFilm)} in the ${b(W.screening)}. Choose the size, the title card and the captions, and press ${b(W.exportFilm)} again. When it’s made, use ${b(`${W.chooseFolder}…`)} to save the video, with its caption files beside it.${p.kind === 'interactive' ? ' Nobody can click in a video, so to share the story to play, share the StoryStage file.' : ''}</li>
+<li>Need more? The Storyboard has ${b(W.print)} and ${b(W.exportScript)}.</li></ol>
 <p>A video from Claude is only for checking. It says “${REVIEW_MARK}” on every picture.</p></section>`;
 }
 

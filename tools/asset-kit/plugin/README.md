@@ -25,7 +25,7 @@ Claude works in two stages, and waits for you between them.
 
 In your script you can say what the viewer does: `[[Viewer: clicks the door]]`. Everything Claude writes has a note in the film saying it was made with AI.
 
-**Then finish it in StoryStage.** Open [StoryStage](https://app.storystage.org), choose **Open a copy…** in the **Film** menu, and pick the file Claude made. Watch it in the **Screening room**, change any block, and press **Export film** for your finished video. You can print the storyboard and export the script there too.
+**Then finish it in StoryStage.** Open [StoryStage](https://app.storystage.org), press the film's name at the top ("Untitled film" the first time), then **Open a copy…**, and pick the file Claude made. In the **Screening room**, press **Download the voices** if you see it, then **Play**. When you're happy, press **Export film** there for your finished video. You can change any block in the **Production stage**. If it offers to set up a scene from your storyboard, choose **Not now**: Claude has already done it. **Save a copy…** keeps your changes safe. You can print the storyboard and export the script there too.
 
 If someone needs a quick look first, ask Claude for a **review copy**. It's a 720p video with "FOR INTERNAL REVIEW ONLY" in the top right of every picture, so nobody mistakes it for the finished film.
 

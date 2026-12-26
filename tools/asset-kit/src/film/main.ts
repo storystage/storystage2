@@ -505,7 +505,7 @@ async function storyboardCommand(path: string, o: Options) {
   say(
     '',
     'Now stop. Give the person the page and the file, and wait for their review.',
-    `Ask them to open the file in StoryStage as well (${APP}, then the Film menu, then Open a copy…): the Storyboard has every drawing, and prints. There’s nothing to play in it yet.`,
+    `Ask them to open the file in StoryStage as well (${APP}, then the film’s name at the top, then Open a copy…): the Storyboard has every drawing, and prints. There’s nothing to play in it yet.`,
     'The Production stage starts only when they approve this storyboard.',
   );
 }
@@ -823,9 +823,9 @@ async function filmCommand(path: string, codePath: string, o: Options) {
     say(
       '',
       'When it’s right, give the person the review page and the StoryStage file, and ask them to open the file in StoryStage:',
-      `  1. ${APP}, then the Film menu, then Open a copy…, and the file.`,
-      `  2. Production stage, then Download the voices if it’s there. Then watch it all in the Screening room${film.plan.kind === 'interactive' ? ', clicking everything' : ''}.`,
-      '  3. When they’re happy, Export film in the Screening room. That is their finished video: they make it, not you.',
+      `  1. ${APP}, then the film’s name at the top (“Untitled film” the first time), then Open a copy…, and the file.`,
+      `  2. Screening room: Download the voices if it’s there, wait for it to finish, then Play, and watch it all${film.plan.kind === 'interactive' ? ', clicking everything' : ''}.`,
+      '  3. When they’re happy, Export film, there too. That is their finished video: they make it, not you.',
       'If they can’t open it now, "video" makes a 720p copy to check, marked for internal review.',
     );
 }

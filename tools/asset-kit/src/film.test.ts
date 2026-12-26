@@ -463,6 +463,8 @@ describe('the words the video step finds its way by', () => {
     checkFailed: [starts, 'screening export.checkFailed'],
     refused: [has, 'screening export.refused'],
     saved: [has, 'screening export.done'],
+    untitled: [just, 'studio storyboard.untitled'],
+    notNow: [just, 'studio production.fromStoryboard.notNow'],
     play: [just, 'studio screening.play', 'screening roughCut.play'],
     saveCopy: [just, 'studio film.saveCopy'],
     print: [just, 'studio storyboard.print'],

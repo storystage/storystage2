@@ -27,7 +27,7 @@ The tool is `node "${CLAUDE_PLUGIN_ROOT}/tools/storystage-film.mjs"` (written `F
 2. Aim for cinema, not slides: something moves in every frame, the camera moves with a reason, faces and heads act, and light, effects and sound land on the beat. `directing.md` says how.
 3. `FILM film film.json film.mjs` makes the whole film, plays it, checks it and photographs it. Clear everything under "To fix". Read "Worth a look" and decide each one.
 4. Give the person the second review page, with the drawing beside the real pictures, and the StoryStage file. Take their comments the same way, and make the next version.
-5. **Send them to StoryStage every time.** The page has the steps, but say them in your message as well, with the file's name: open [StoryStage](https://app.storystage.org), **Film** menu, **Open a copy…**, watch it in the **Screening room**, change what they like, and use **Export film** there for the finished video. The script, a printed storyboard and a copy of the film come from StoryStage too.
+5. **Send them to StoryStage every time.** The page has the steps, but say them in your message as well, with the file's name: open [StoryStage](https://app.storystage.org), press the film's name at the top ("Untitled film" the first time), then **Open a copy…**, go to the **Screening room**, **Download the voices** if it's there, and **Play**. When they're happy, **Export film** there makes the finished video. The script, a printed storyboard and a copy of the film come from StoryStage too.
 
 **Everything you write is marked as made with AI.** The tool puts the note at the top of each scene's code. Leave it there, and tell the person it's there.
 
