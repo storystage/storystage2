@@ -60,7 +60,7 @@ A production gets shared between pupils and schools, so anything in it should be
 
 ### 1.2 Versions
 
-`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.19.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
+`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.20.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
 
 - **Semantic versions.** A patch changes no meaning, a minor adds something an older reader can skip, a major changes something it can't.
 - **Migrating keeps the original.** The original file stays beside the migrated one, unchanged, in the pupil's folder, until the learner deletes it (decision 0065: `openProduction` hands it back as `original`, and the first save keeps it with `PupilFolder.keepOriginal`).
@@ -70,10 +70,11 @@ A production gets shared between pupils and schools, so anything in it should be
 
 A reader takes the older-is-migrated, newer-is-read-only decision on `formatVersion` first, then opens the program with `openProgram`. If either is newer, the whole production is read-only.
 
-**Format migrations** (`FORMAT_MIGRATIONS`, `file.ts`) go one version at a time, each step keyed by the version it starts from. A migrated file is checked against the version it was migrated to, so its fields must all be ones that version names. An older version with no step to the next is refused in plain words. A step can change the manifest, each frame file before its shape is checked (`frame`), and the opened program, with the scenes beside it, before the references between them are checked (`program`). Then, with the program known, it can change the manifest again (`film`). A minor version that only adds optional fields has a step that changes nothing but `formatVersion`: 1.0.0 to 1.1.0, 1.1.0 to 1.2.0, 1.2.0 to 1.3.0, 1.3.0 to 1.4.0, and 1.4.0 to 1.5.0, are five.
+**Format migrations** (`FORMAT_MIGRATIONS`, `file.ts`) go one version at a time, each step keyed by the version it starts from. A migrated file is checked against the version it was migrated to, so its fields must all be ones that version names. An older version with no step to the next is refused in plain words. A step can change the manifest, each frame file before its shape is checked (`frame`), and the opened program, with the scenes beside it, before the references between them are checked (`program`, or `parts` for a step that changes the scenes too). Then, with the program known, it can change the manifest again (`film`). A minor version that only adds optional fields has a step that changes nothing but `formatVersion`: 1.0.0 to 1.1.0, 1.1.0 to 1.2.0, 1.2.0 to 1.3.0, 1.3.0 to 1.4.0, and 1.4.0 to 1.5.0, are five.
 
 **What each version added** (newest first; the details are in the changelog):
 
+- **1.20.0** (26 Dec 2026, workplan 7.21, issue 1393): **a scene's markers are fields of its type**, so blocks can use them (section 2). The migration gives each marker its field; one whose name something else in the scene has gets the next free name. A build before it can't open a film with a marker in its code.
 - **1.19.0** (25 Dec 2026, decision 0097, with S6): **a film is linear or interactive**, `manifest.filmKind` (section 1.8). The migration makes a film with an interactive block interactive, and any other linear. A build before it opens the film to look at.
 - **1.18.0** (25 Dec 2026, with S6): it marks Story API 0.19.0's blocks, an animal's `walkTo`, `runTo`, `enterFrom` and `exitTo`, so an older build opens a film with them to look at, not to edit. The migration changes nothing else.
 - **1.17.0** (24 Dec 2026, with S6): it marks Story API 0.18.0's new value, `ModelPaint.original` ("original colours"), so an older build opens a film with it to look at, not to edit. The migration changes nothing else.
@@ -216,12 +217,13 @@ Every film is one or the other (format 1.19.0; [decision 0097](../decisions/0097
 A scene is two things, kept in step:
 
 - **`scenes/<id>.json`** says how it starts: backdrop, cast, camera, markers, and whether everything casts a shadow (`SceneSetup`). Each `transform` is where the thing is **in the scene, even when it rides on something** (`vehicle`): the stage works out its place on what it rides on.
-- **In `program.json`** it is a `type` extending `Scene`, holding its objects as fields, its script method and its listeners. `Scene.method` points at the script method, which is how a scene finds its type.
+- **In `program.json`** it is a `type` extending `Scene`, holding its objects and markers as fields, its script method and its listeners. `Scene.method` points at the script method, which is how a scene finds its type.
 
 **In step** means, and `checkReferences` confirms:
 
 - each scene's method exists, in a type extending `Scene`, and no two scenes share a type;
-- each object in the set-up has a field of that name with `initial: null`, and each such field has an object, except `camera`, whose start is in `SceneSetup.camera`;
+- each object in the set-up has a field of that name with `initial: null`, and each such field has an object, except `camera`, whose start is in `SceneSetup.camera`, and the markers' fields;
+- each field of type `Marker` with `initial: null` has a marker of that name in the set-up (format 1.20.0), and no two of a scene's markers share a name. A marker with no field is allowed, though no block can use it: `withMarkerFields` (`markers.ts`) gives a production's markers the fields they lack;
 - where the field's type is a Story API class, it is the object's `class`.
 
 **Stand-ins** (WP10.9): an object, a card's cast member or a sketch can be a `StandIn` (`{ standIn }`) where Backstage has no model. Since format 1.2.0 a stand-in may carry `size` (S6, for imported Alice worlds): its box in metres at scale 1, each side more than 0 and at most 1,000 (`STAND_IN_SIZE_MAX`), standing on its origin as a model does. The stage draws a set-up's stand-in at that size; without it, the usual box.
@@ -235,7 +237,7 @@ So the production has its own session, `ProductionSession` (`session.ts`, WP8.2)
 - A **step** holds its program edits with the edits that undo them, and **the rest of the production before and after**: set-ups, cards, frames, lines and the running order. They are immutable, so holding two copies is cheap; they share everything that didn't change.
 - **Undo** runs the program's inverses and restores the "before"; redo the reverse.
 - **`apply`, `begin`, `commit`, `cancel`, `undo`, `redo`, `history` and `goTo` behave as `EditSession`'s do,** so the code editors' host uses the production session in its place. `step` takes a step from the scene functions below, and `change` takes a change to anything but the program, such as moving an object on the stage, which then appears in the history like any other. A group (`begin` to `commit`) can mix all three: a whole Prompter request is one undo step.
-- **Renaming a scene object** is one step: a `rename` edit, and the set-up with that object's `id` changed, along with any `vehicle` pointing at it. A rename typed in the code editor does the same: the session renames the object in its scene's set-up in the same step. **Removing** the field takes the object out of the set-up, and whatever rode on it rides on the scene.
+- **Renaming a scene object** is one step: a `rename` edit, and the set-up with that object's `id` changed, along with any `vehicle` pointing at it. A rename typed in the code editor does the same: the session renames the object in its scene's set-up in the same step. **Removing** the field takes the object out of the set-up, and whatever rode on it rides on the scene. A marker's field does the same for its marker.
 - **A scene's script method can't be removed** (`sceneMethodCheck`), and a production opened read-only refuses every change, with the reason.
 - **Renaming a scene object renames its voice too** (section 1.6), in the same step.
 - **A frame's automatic check goes around the history** (`annotate`; spec 08 section 9.6). Running a check isn't the learner's change, so it's no undo step: `annotate` saves each frame's latest result (its `basis` and `items`) on the frame, and undo and redo keep it, laid over what they put back. That stays right because the result's `basis` says whether it still fits what's there. The flags kept are the learner's choice: keeping one is an ordinary `change`, and a new result keeps the frame's `kept`. `null` removes a frame's result, a frame that isn't there is skipped, and opening another production forgets them all. Listeners hear it with the source `check`.

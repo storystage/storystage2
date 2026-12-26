@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { nodeId, type EditOperation } from '@storystage/ast';
-import { objectId } from '@storystage/story-api';
+import { IDENTITY, objectId } from '@storystage/story-api';
 import { exampleProduction } from './example.ts';
+import { withMarkerFields } from './markers.ts';
 import { addScene, deleteScene, duplicateScene, moveScene, renameScene } from './scenes.ts';
 import { ProductionSession, type CheckResult, type ProductionChange } from './session.ts';
 import {
@@ -205,6 +206,36 @@ describe('ProductionSession', () => {
     expect(checkReferences(s.production())).toEqual([]);
     s.undo();
     expect(s.production()).toEqual(exampleProduction());
+  });
+
+  it('renames or takes away a marker with its field, in one step (format 1.20.0)', () => {
+    const p = exampleProduction();
+    const scenes = p.scenes.map((sc) =>
+      sc.id === s1
+        ? { ...sc, setup: { ...sc.setup, markers: [{ id: 'marker1', transform: IDENTITY }] } }
+        : sc,
+    );
+    const start = { ...p, ...withMarkerFields(p.program, scenes) };
+    const field = start.program.types.flatMap((t) => t.fields).find((f) => f.name === 'marker1')!;
+    const s = new ProductionSession<Source>(start);
+    const markers = () => setupOf(s.production()).markers.map((m) => m.id);
+    const rename: EditOperation = {
+      kind: 'rename',
+      label: 'Rename marker1',
+      node: field.id,
+      name: 'landing',
+    };
+    expect(s.apply([rename], 'Rename marker1', 'code')).toEqual({ ok: true });
+    expect(markers()).toEqual(['landing']);
+    expect(checkReferences(s.production())).toEqual([]);
+    const remove: EditOperation = { kind: 'remove', label: 'Remove landing', node: field.id };
+    expect(s.apply([remove], 'Remove landing', 'code')).toEqual({ ok: true });
+    expect(markers()).toEqual([]);
+    expect(checkReferences(s.production())).toEqual([]);
+    s.undo();
+    expect(markers()).toEqual(['landing']);
+    s.undo();
+    expect(s.production()).toEqual(start);
   });
 
   it("refuses removing a scene's script method, in plain words", () => {

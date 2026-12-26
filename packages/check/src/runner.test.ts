@@ -12,6 +12,7 @@ import {
   lineId,
   sceneId,
   withFilmKind,
+  withMarkerFields,
   type Frame,
   type Production,
   type SceneId,
@@ -32,6 +33,7 @@ import {
   objectId,
   type Quat,
   type StandIn,
+  type Transform,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import { checkFilm, checkFrame, checkScene, sameOrNew, traceScene } from './runner.ts';
@@ -553,6 +555,66 @@ describe('traceScene, the run without the comparison (spec 14, 6.4)', () => {
     expect(run.error).toBeNull();
     expect(run.samples[0]!.characters.get('fox')?.transform.position.x).toBe(-1);
     expect(run.length).toBeGreaterThanOrEqual(micros(6));
+  });
+
+  it('goes to a marker, and to a place beside one, by its field (format 1.20.0)', async () => {
+    const p = film();
+    const at = { position: { x: 3, y: 1, z: 2 }, rotation: FACING_CAMERA, scale: IDENTITY.scale };
+    const scenes = p.scenes.map((s) =>
+      s.id === S1
+        ? { ...s, setup: { ...s.setup, markers: [{ id: 'marker1', transform: at }] } }
+        : s,
+    );
+    const marked = withMarkerFields(p.program, scenes);
+    const type = marked.program.types[0]!;
+    const ref = (n: string, name: string) => ({
+      id: nodeId(`mark${n}r`),
+      kind: 'fieldRef' as const,
+      target: { id: nodeId(`mark${n}s`), kind: 'this' as const },
+      field: type.fields.find((f) => f.name === name)!.id,
+    });
+    const goes = (n: string, who: string, name: string, args = {}): Statement => ({
+      id: nodeId(`mark${n}b`),
+      kind: 'call',
+      target: ref(`${n}a`, who),
+      callee: { kind: 'story', name },
+      args: { ...args, target: ref(`${n}t`, 'marker1') },
+      details: {},
+    });
+    const above = {
+      id: nodeId('markabove'),
+      kind: 'enum',
+      type: 'SpatialRelation',
+      value: 'above',
+    };
+    const body = [
+      goes('1', 'camera', 'moveAndOrientTo'),
+      goes('2', 'penguin', 'moveTo'),
+      goes('3', 'fox', 'place', { spatialRelation: above }),
+    ];
+    const run = await trace({
+      ...p,
+      scenes: marked.scenes,
+      program: {
+        ...marked.program,
+        types: marked.program.types.map((t) =>
+          t === type
+            ? { ...t, methods: t.methods.map((m, i) => (i === 0 ? { ...m, body } : m)) }
+            : t,
+        ),
+      },
+    });
+    expect(run.error).toBeNull();
+    const end = run.samples.at(-1)!;
+    const close = (got: Transform['position'] | undefined, x: number, y: number, z: number) => {
+      expect(got?.x).toBeCloseTo(x);
+      expect(got?.y).toBeCloseTo(y);
+      expect(got?.z).toBeCloseTo(z);
+    };
+    close(end.camera.position, 3, 1, 2);
+    expect(Math.abs(end.camera.rotation.y)).toBeCloseTo(1);
+    close(end.characters.get('penguin')?.transform.position, 3, 1, 2);
+    close(end.characters.get('fox')?.transform.position, 3, 1, 2);
   });
 
   it('plays a click in at its time, as the learner’s would be', async () => {

@@ -29,6 +29,7 @@ import {
 } from './archive.ts';
 import { filmKindFor } from './film-kind.ts';
 import { readFountain, writeFountain, type FountainProblem } from './fountain.ts';
+import { withMarkerFields } from './markers.ts';
 import {
   FORMAT_VERSION,
   SAFE_ID,
@@ -294,13 +295,20 @@ const TOO_BIG = 'This film is too big to open.';
 const NEWER =
   'This film was made with a newer StoryStage. You can watch it and read its code, but not change it. Update StoryStage to change it.';
 
+/** A film's program and its scenes, which a step up may have to change together. */
+export interface ProgramAndScenes {
+  readonly program: Program;
+  readonly scenes: readonly Scene[];
+}
+
 /**
  * One step up the format's versions: from the version it's keyed by, `to` the next. `manifest`
  * changes the manifest as read, before its shape is checked; `formatVersion` is set to `to` after.
  * `frame`, where a step has one, changes each frame file as read, before its shape is checked.
  * `program`, where a step has one, changes the opened program, with the scenes beside it, once
- * every part's shape has been checked and before the references between them are. `film`, where a
- * step has one, changes the manifest again once the program is known.
+ * every part's shape has been checked and before the references between them are. `parts` is the
+ * same for a step that changes the scenes too. `film`, where a step has one, changes the manifest
+ * again once the program is known.
  * Each version that adds only optional fields has a step that changes nothing else.
  */
 export interface FormatMigration {
@@ -308,6 +316,7 @@ export interface FormatMigration {
   readonly manifest: (m: Partial<ProductionManifest>) => Partial<ProductionManifest>;
   readonly frame?: (f: Readonly<Record<string, unknown>>) => Record<string, unknown>;
   readonly program?: (program: Program, scenes: readonly Scene[]) => Program;
+  readonly parts?: (program: Program, scenes: readonly Scene[]) => ProgramAndScenes;
   readonly film?: (m: ProductionManifest, program: Program) => ProductionManifest;
 }
 
@@ -423,6 +432,9 @@ export const FORMAT_MIGRATIONS: FormatMigrations = {
     manifest: (m) => ({ ...m, filmKind: 'linear' }),
     film: (m, program) => ({ ...m, filmKind: filmKindFor(program) }),
   },
+  // 1.20.0 has each marker of a scene as a field of its type, `Marker`, so blocks can use it
+  // (WP7.21): an older film's markers get theirs.
+  '1.19.0': { to: '1.20.0', manifest: (m) => m, parts: withMarkerFields },
 };
 
 /** 1.15.0 to 1.16.0: `credits.names` becomes the first heading of `ownCredits`. */
@@ -631,7 +643,7 @@ export function openProduction(
   let upgraded: Partial<ProductionManifest> = m;
   let formatMigrated = false;
   const frameSteps: NonNullable<FormatMigration['frame']>[] = [];
-  const programSteps: NonNullable<FormatMigration['program']>[] = [];
+  const programSteps: NonNullable<FormatMigration['parts']>[] = [];
   const filmSteps: NonNullable<FormatMigration['film']>[] = [];
   const migrations = options.migrations ?? FORMAT_MIGRATIONS;
   while (order < 0) {
@@ -643,7 +655,9 @@ export function openProduction(
       return broken(TOO_OLD, [`The migration from format ${from} doesn't go to a newer one.`]);
     upgraded = { ...step.manifest(upgraded), formatVersion: step.to };
     if (step.frame) frameSteps.push(step.frame);
-    if (step.program) programSteps.push(step.program);
+    const { program: up, parts } = step;
+    if (up) programSteps.push((program, scenes) => ({ program: up(program, scenes), scenes }));
+    if (parts) programSteps.push(parts);
     if (step.film) filmSteps.push(step.film);
     formatMigrated = true;
     order = compareVersions(step.to, current);
@@ -654,7 +668,7 @@ export function openProduction(
   const problems: string[] = [...checkManifestShape(upgraded, shape)];
   let manifest = upgraded as ProductionManifest;
 
-  const scenes: Scene[] = [];
+  const readScenes: Scene[] = [];
   const frames: Frame[] = [];
   const dropped: string[] = [];
   for (const name of [...entries.keys()].sort()) {
@@ -677,7 +691,7 @@ export function openProduction(
     if (!SAFE_ID.test(id) || v?.id !== id) found.push(`${name}: its id doesn't match its name.`);
     problems.push(...found);
     if (found.length > 0) continue;
-    if (scene) scenes.push(withReadablePoses(v as Scene, name, dropped));
+    if (scene) readScenes.push(withReadablePoses(v as Scene, name, dropped));
     else
       frames.push(
         withReadablePlan(withReadableCheck(v as Frame, name, shape, dropped), name, shape, dropped),
@@ -723,7 +737,12 @@ export function openProduction(
   if (problems.length > 0 || program === null) return broken(DAMAGED, problems);
   // The program of an older file is brought up to date as its frames were, with its scenes
   // beside it, before the references between them are checked.
-  program = programSteps.reduce((prog, up) => up(prog, scenes), program);
+  const upToDate = programSteps.reduce<ProgramAndScenes>((at, up) => up(at.program, at.scenes), {
+    program,
+    scenes: readScenes,
+  });
+  program = upToDate.program;
+  const { scenes } = upToDate;
   for (const up of filmSteps) manifest = up(manifest, program);
 
   // Voices are a cache of the learner's choices: one that doesn't fit, or whose character no

@@ -2,6 +2,14 @@
 
 The versions of the `.storystage` file (`formatVersion` in `manifest.json`), newest first. The promise behind them is in `docs/spec/03-production-format.md`, section 1.2. The program inside has its own versions: `packages/ast/CHANGELOG.md`.
 
+## 1.20.0
+
+26 December 2026 (workplan 7.21, issue 1393). An older file opens, is migrated, and keeps its original.
+
+- **A scene's markers are in its code:** a marker of the set-up can have a field of the scene's type, of type `Marker`, with the marker's name. A block can then go to it or face it. A `Marker` field with no marker of its name is refused, and so are two markers with one name.
+- **Migrating** gives each marker its field. A marker whose name something else in the scene has, or that couldn't be a name in code, gets the next free one (`marker3`): nothing could name a marker before, so nothing else changes.
+- **A build before 1.20.0** can't open a film with a marker in its code. 1.19.0 says the file is damaged. A film with no markers opens to look at, not to edit.
+
 ## 1.19.0
 
 25 December 2026 (decision 0097, workplan 10.12; S6, with S4). An older file opens, is migrated, and keeps its original.
