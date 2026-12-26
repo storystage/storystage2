@@ -49,6 +49,12 @@
       "resources/speech/ggml-tiny.en-q5_1.bin": "speech/ggml-tiny.en-q5_1.bin",
       "../../../.backstage/": "backstage/",
       "../../../.speech/": "speech/"
+    },
+    "windows": {
+      "nsis": {
+        "languages": ["English"],
+        "customLanguageFiles": { "English": "windows/English.nsh" }
+      }
     }
   }
 }

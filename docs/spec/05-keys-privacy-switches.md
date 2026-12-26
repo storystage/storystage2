@@ -551,6 +551,8 @@ A crash before step 2 leaves the last whole version and stray files, which the n
 
 ### 6.4 The native store's commands
 
+On Windows, removing the app leaves this folder alone. The remover has a tick box, off by default, that deletes it and says it means the person's films (`windows/English.nsh`). An update, and a removal without windows, never delete it. Neither way takes the Claude key out of Credential Manager (2.1): remove it in the app first.
+
 `classes_read`, `classes_write`, `classes_remove`, `classes_list` and `classes_move` each take paths of safe parts, under `<local app data>/classes/` only, and each has its own permission. The rules are in the `storystage-classes` crate, which has no Tauri in it. Local app data is used rather than roaming, so a roaming profile doesn't carry every film at each sign-in.
 
 Writes carry raw bytes, not JSON, with the path in an `x-storystage-path` header as its parts joined by `/`, which no safe part contains. They're refused over `FILE_LIMIT` before anything is written. A write goes to a temporary file in the same folder, whose name starts with a dot so it's never listed, is flushed to disk, then renamed over the old file. Reads come back as raw bytes too, and nothing there is `not_found`, which the studio reads as no file. Symbolic links, and junctions on Windows, are never followed: one on the way is `unreadable`, one in a folder isn't listed, and removing a folder removes the links in it, never what they point at. Errors are `FileError` codes: `full` when the disk is full, `locked` when another program holds the file, and `unreadable` otherwise.
