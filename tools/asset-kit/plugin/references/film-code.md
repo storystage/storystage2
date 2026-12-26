@@ -26,7 +26,7 @@ export default {
 
 | | |
 | --- | --- |
-| `s.walk('Juno', { run, way, to })` | Real steps, to where the drawing has them, or to `to`: `[across, back]` or a name. Ways: briskly, slowly, sneaking, crawling, backwards |
+| `s.walk('Juno', { run, way, to })` | Real steps, to where the drawing has them, or to `to`: `[across, back]` or a name. Ways: briskly, slowly, sneaking, crawling, backwards. How long it takes is worked out from the way there |
 | `s.enter('Juno', 'left')`, `s.exit('Juno', 'right')` | In or out past the edge of the picture |
 | `s.glide('Boat', { seconds, bob, style, smooth })` | For boats, birds and things: floats to where the drawing has it. `bob` rises and falls, in metres. A bird spreads its wings in the air and folds them as it lands (`wings: false` if not). Give it a `lean` of about 35 up there, or it hangs upright. To see it beat them, `s.walk` flies it at the height it has |
 | `s.hover('Fairy', { bob })`, `s.turn('Juno', 'Nan')`, `s.tip('Tree', 20)` | On the spot |

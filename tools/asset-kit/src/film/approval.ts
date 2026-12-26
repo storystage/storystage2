@@ -9,8 +9,8 @@ import type { FilmPlan } from './plan.ts';
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /**
- * The storyboard's code: the story, the cast, the scenes, and each frame's shot, people, lines and
- * caption, and the viewer's choices. Where exactly someone stands, and how long a frame lasts, can
+ * The storyboard's code: the story, the cast, the scenes, and each frame's shot, people, lines,
+ * caption and what's kept out of its drawing, and the viewer's choices. Where exactly someone stands, and how long a frame lasts, can
  * be adjusted as the film is made without asking again.
  */
 export function codeOf(plan: FilmPlan, script: string): string {
@@ -23,7 +23,15 @@ export function codeOf(plan: FilmPlan, script: string): string {
       s.sky,
       s.next ?? null,
       Object.entries(s.set ?? {}).map(([k, v]) => [k, v.model]),
-      s.frames.map((f) => [f.name, f.shot, f.on, f.lines ?? [], f.caption, f.after ?? null]),
+      s.frames.map((f) => [
+        f.name,
+        f.shot,
+        f.on,
+        f.lines ?? [],
+        f.caption,
+        f.after ?? null,
+        f.hidden ?? [],
+      ]),
       (s.viewer ?? []).map((v) => [v.name, v.does, v.event, v.kind, v.goes ?? null]),
     ]),
   ];
@@ -61,4 +69,27 @@ export function readReview(text: string): Review | null {
       return c ? [{ on: c[1]!.trim(), words: c[2]!.trim() }] : [];
     }),
   };
+}
+
+/**
+ * What a storyboard's review does to the gate: opens it, or says why not. `withdraw` is when an
+ * approval they gave before no longer stands, because this is what they say now of the same one.
+ */
+export function gate(
+  r: Review,
+  code: string,
+): { readonly open: boolean; readonly withdraw: boolean; readonly why: string } {
+  const withdraw = r.code === code;
+  const shut = (why: string) => ({ open: false, withdraw, why });
+  if (!r.approved)
+    return shut('It is not approved yet. Make their changes, and make the storyboard again.');
+  if (r.recast.length)
+    return shut(
+      `They approved it, and also chose somebody else to play ${r.recast.join(' and ')}. Nobody has seen that storyboard yet: change the cast in film.json, make the storyboard again, and ask them to approve that one.`,
+    );
+  if (r.code !== code)
+    return shut(
+      `They approved a different storyboard: theirs is ${r.code}, and film.json now makes ${code}. Make the storyboard again, and ask them to look at that one.`,
+    );
+  return { open: true, withdraw: false, why: '' };
 }

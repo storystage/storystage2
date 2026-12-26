@@ -12,7 +12,13 @@ import { inMemoryPorts, serve } from '@storystage/runtime';
 import type { ModelSource } from '@storystage/stage/babylon';
 import { BabylonStage } from '@storystage/stage/babylon';
 import { headlessEngine, quietEngine } from '@storystage/stage/headless';
-import { STORY_LIBRARY, StageError, type ObjectId, type StageEvent } from '@storystage/story-api';
+import {
+  STORY_LIBRARY,
+  StageError,
+  type ObjectId,
+  type StageCommand,
+  type StageEvent,
+} from '@storystage/story-api';
 import type { Catalogue } from './catalogue.ts';
 import { frameOf } from './film.ts';
 import { objectName, type ViewerPlan } from './plan.ts';
@@ -36,8 +42,46 @@ async function quietly<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** A stage that remembers, in its own words, why it last refused a block. */
-function telling(models: ModelSource): { stage: BabylonStage; why: () => string } {
+/** A walk that isn't as long as its way: how long it was given, and how long it should take. */
+interface Mistimed {
+  readonly object: string;
+  /** Which scene the stage had, counted from the first it opened, and seconds into it. */
+  readonly scene: number;
+  readonly at: number;
+  readonly given: number;
+  readonly own: number;
+}
+
+/**
+ * A stage that remembers, in its own words, why it last refused a block, and which walks were
+ * given the wrong time.
+ */
+function telling(models: ModelSource): {
+  stage: BabylonStage;
+  why: () => string;
+  mistimed: Mistimed[];
+} {
+  const mistimed: Mistimed[] = [];
+  let scene = -1;
+  /** Hands the stage its commands, and asks how long each walk should take just before it has it. */
+  const timed = (commands: readonly StageCommand[]) => {
+    let from = 0;
+    commands.forEach((c, i) => {
+      if (c.kind !== 'walk' && c.kind !== 'enter') return;
+      real.schedule(commands.slice(from, i));
+      from = i;
+      const own = real.answer({ kind: 'naturalDuration', action: c, at: c.start }).value as number;
+      if (Math.max(c.duration, own) > 1.3 * Math.min(c.duration, own) + 0.2 * SECOND)
+        mistimed.push({
+          object: c.object,
+          scene,
+          at: c.start / SECOND,
+          given: c.duration / SECOND,
+          own: own / SECOND,
+        });
+    });
+    real.schedule(commands.slice(from));
+  };
   const real = new BabylonStage(headlessEngine(), { models });
   let last = '';
   const stage = new Proxy(real, {
@@ -50,6 +94,8 @@ function telling(models: ModelSource): { stage: BabylonStage; why: () => string 
           throw e;
         };
         try {
+          if (name === 'load') scene++;
+          if (name === 'schedule') return timed(args[0] as readonly StageCommand[]);
           const made = (value as (...a: unknown[]) => unknown).apply(target, args);
           return made instanceof Promise ? made.catch(note) : made;
         } catch (e) {
@@ -58,7 +104,7 @@ function telling(models: ModelSource): { stage: BabylonStage; why: () => string 
       };
     },
   });
-  return { stage, why: () => last };
+  return { stage, why: () => last, mistimed };
 }
 
 /** Which block it was: "in frame 1.2, juno's walkTo". */
@@ -110,7 +156,7 @@ export async function playFilm(
 ): Promise<Played> {
   const shelf = c.sounds.map((s) => ({ id: s.id, length: s.length }));
   return quietly(async () => {
-    const { stage, why } = telling(models);
+    const { stage, why, mistimed } = telling(models);
     let line: Timeline;
     try {
       line = await measure({ production: p, stage, port: player().port, seed: 1, shelf });
@@ -196,6 +242,18 @@ export async function playFilm(
       }
     } finally {
       second.dispose();
+    }
+    for (const w of mistimed) {
+      const at = (line.scenes[w.scene]?.start ?? 0) / SECOND + w.at;
+      const own = [...frames].filter(([, f]) => f.start <= at + 0.001).at(-1)?.[0];
+      if (!own) continue;
+      checks.set(own, [
+        ...(checks.get(own) ?? []),
+        {
+          fix: true,
+          words: `${w.object} walks for ${w.given.toFixed(1)} seconds, and that way takes ${w.own.toFixed(1)}. Start the walk a moment after the cut, with s.at(0.1, …).`,
+        },
+      ]);
     }
     const { end } = line;
     const stoppedAt = line.scenes.at(-1) && line.length;

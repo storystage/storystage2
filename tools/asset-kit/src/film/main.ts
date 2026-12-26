@@ -22,7 +22,7 @@ import { parseArgs } from 'node:util';
 import { openProduction, saveProduction, type Production } from '@storystage/production';
 import { search } from '../backstage.ts';
 import { decodePicture, encodePng, type Pixels } from '../pixels.ts';
-import { codeOf, readReview } from './approval.ts';
+import { codeOf, gate, readReview } from './approval.ts';
 import { GROUNDS, SKIES, finder, type Catalogue, type CatalogueItem } from './catalogue.ts';
 import { codeFilm, type Coded, type FilmScript } from './code.ts';
 import { Drawings, drawingFile } from './drawing.ts';
@@ -126,7 +126,7 @@ function load(path: string): Loaded {
 /** The next version's number: films already there are never written over. */
 function nextVersion(out: string, title: string, stage: string): number {
   const name = new RegExp(
-    `^${safeName(title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(${stage} (\\d+)\\)\\.`,
+    `^${safeName(title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(${stage} (\\d+)\\)[. ]`,
   );
   const had = existsSync(out) ? readdirSync(out).flatMap((f) => name.exec(f)?.[1] ?? []) : [];
   return Math.max(0, ...had.map(Number)) + 1;
@@ -524,16 +524,9 @@ function approveCommand(path: string, review: string) {
     );
     return;
   }
-  if (!r.approved)
-    return say('', 'It is not approved yet. Make their changes, and make the storyboard again.');
-  if (r.recast.length)
-    return tell(
-      `They approved it, and also chose somebody else to play ${r.recast.join(' and ')}. Nobody has seen that storyboard yet: change the cast in film.json, make the storyboard again, and ask them to approve that one.`,
-    );
-  if (r.code !== l.code)
-    return tell(
-      `They approved a different storyboard: theirs is ${r.code}, and film.json now makes ${l.code}. Make the storyboard again, and ask them to look at that one.`,
-    );
+  const now = gate(r, l.code);
+  if (now.withdraw) rmSync(approvalFile(l), { force: true });
+  if (!now.open) return r.approved ? tell(now.why) : say('', now.why);
   writeFileSync(
     approvalFile(l),
     JSON.stringify(

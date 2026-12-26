@@ -2,9 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { codeOf, readReview } from './film/approval.ts';
+import { codeOf, gate, readReview } from './film/approval.ts';
 import { NO_AI, withoutNoAi, type CatalogueItem } from './film/catalogue.ts';
-import { AI_NOTE, codeFilm, type FilmScript } from './film/code.ts';
+import { AI_NOTE, SETTLE, codeFilm, type FilmScript } from './film/code.ts';
 import { draw, outsideRoom, rotationOf } from './film/layout.ts';
 import { fetchFiles } from './film/models.ts';
 import { mp4Problems, readMp4 } from './film/mp4.ts';
@@ -202,6 +202,15 @@ describe('the approval', () => {
     expect(readReview(review('NOT APPROVED yet'))?.approved).toBe(false);
     expect(readReview('Looks great, approved!')).toBeNull();
   });
+  test('is taken back when they say something else of the same storyboard', () => {
+    const said = (more: object) => gate({ ...readReview(review('APPROVED'))!, ...more }, code);
+    expect(said({})).toMatchObject({ open: true, withdraw: false });
+    expect(said({ approved: false })).toMatchObject({ open: false, withdraw: true });
+    expect(said({ recast: ['Juno'] })).toMatchObject({ open: false, withdraw: true });
+    // What they said of an older one changes nothing about this one.
+    expect(said({ code: 'AAAA-AAAA' })).toMatchObject({ open: false, withdraw: false });
+    expect(said({ code: 'AAAA-AAAA', approved: false })).toMatchObject({ withdraw: false });
+  });
   test('holds when somebody stands elsewhere, and not when the story changes', () => {
     const other = (change: (p: Open<FilmPlan>) => void, words = LINEAR.words) => {
       const p = LINEAR.plan();
@@ -210,6 +219,7 @@ describe('the approval', () => {
     };
     expect(other((p) => (p.scenes[0]!.frames[0]!.seconds = 9))).toBe(code);
     expect(other((p) => (p.scenes[0]!.frames[0]!.caption = 'Another'))).not.toBe(code);
+    expect(other((p) => (p.scenes[0]!.frames[0]!.hidden = ['Juno']))).not.toBe(code);
     expect(other((p) => (p.cast[0]!.model = 'osa/other'))).not.toBe(code);
     expect(other(() => undefined, `${LINEAR.words}\nMore.`)).not.toBe(code);
   });
@@ -249,6 +259,21 @@ describe('the production', () => {
     // It lands in 3.1, and takes off again in 3.3.
     expect(all.split('"spreadWings"').length - 1).toBe(2);
     expect(all.split('"foldWings"').length - 1).toBe(1);
+  });
+  test('a cut stands for a moment before anybody walks in it', () => {
+    const { production } = makeFilm(planned(LINEAR).film!, coded(LINEAR));
+    const calls = [...JSON.stringify(production).matchAll(/"name":"(\w+)"|"value":([\d.]+)/g)].map(
+      (m) => m[1] ?? m[2]!,
+    );
+    const waits = calls.flatMap((c, i) =>
+      c === 'delay' && calls[i + 1] === `${SETTLE}` ? [i] : [],
+    );
+    // Juno and Nan run in 1.2 and 1.4: S4 saw one take no time at all, and the other 0.1 seconds.
+    const runs = calls.flatMap((c, i) => (c === 'runTo' ? [i] : []));
+    expect(runs).toHaveLength(3);
+    expect(waits[0]).toBeLessThan(runs[0]!);
+    expect(waits[1]).toBeLessThan(runs[1]!);
+    expect(waits[1]).toBeGreaterThan(runs[0]!);
   });
   test('every scene and every answer to the viewer says it was made with AI', () => {
     const { production } = makeFilm(planned(PLAY).film!, coded(PLAY));

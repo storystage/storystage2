@@ -111,6 +111,14 @@ export interface Richness {
 /** Blocks that leave somebody somewhere else, or turned, or bent. */
 const MOVES =
   /^(move|turn|roll|walkTo|runTo|sitOn|standUp|lieDown|fall|enterFrom|exitTo|place|orient|pointAt|setVehicle|pickUp|putDown|doMove)/;
+/** Blocks that take as long as the way there. */
+const WALKS = /^(walkTo|runTo|enterFrom|exitTo)$/;
+/**
+ * How long a cut stands before anybody in it walks, in seconds. StoryStage's player asks how long a
+ * walk takes before it has sent on the cut that put the walker there (#1444), so without a step of
+ * its clock between them the walk is timed from the shot before.
+ */
+export const SETTLE = 0.1;
 const BENDS = /^(lookAt|reachFor|touch|gesture)$/;
 
 /** One scene's staging as its code is written, and the hidden marks people and the camera go to. */
@@ -195,6 +203,8 @@ export class Shot {
   private readonly m: Maker;
   private readonly frame: PlannedFrame | null;
   private readonly rich: Richness;
+  /** Whether anybody walks in this shot. */
+  walks = false;
   readonly starts = new Map<string, Place>();
   readonly onCut: Code[] = [];
   move: CameraMove | null = null;
@@ -245,6 +255,7 @@ export class Shot {
         `${this.here()}: ${object}'s face doesn't move. Act it with s.gesture and s.pose.`,
       );
     if (name !== 'this' && name !== 'camera') {
+      if (WALKS.test(block)) this.walks = true;
       if (MOVES.test(block)) {
         this.m.at.set(name, null);
         this.rich.moving.add(name);
@@ -348,6 +359,7 @@ export class Shot {
       ),
     );
     this.rich.moving.add(t.name);
+    this.walks = true;
     this.m.at.set(t.name, end);
     return inOrder(
       call(t.name, block, [mark], how),
@@ -1081,6 +1093,7 @@ function codeScene(
       out.push(call('camera', 'moveAndOrientTo', [startMark], { duration: 0 }, f.plan.name));
       const cut = [...puts, ...s.onCut];
       if (cut.length) out.push(cut.length === 1 ? cut[0]! : together(...cut));
+      if (cut.length && s.walks) out.push(s.wait(SETTLE));
       out.push(
         together(
           ...(moves ? glide(m, f, move, end, endMark, seconds, s) : []),
