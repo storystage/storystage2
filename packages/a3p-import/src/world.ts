@@ -53,7 +53,7 @@ export interface AliceSwap {
   readonly model: string;
 }
 
-/** A scene field: an object, the camera, the ground or a marker. */
+/** A scene field: an object, the camera or the ground. */
 export interface WorldField {
   readonly name: string;
   readonly alice: AliceNode;
@@ -68,6 +68,8 @@ export interface WorldSetUp {
   readonly sceneType: AliceNode;
   readonly setup: SceneSetup;
   readonly fields: readonly WorldField[];
+  /** Alice's field for each of the set-up's markers, by its name. */
+  readonly markerFields: ReadonlyMap<string, AliceNode>;
   /** Calls from Alice's set-up that the set-up can't hold, to keep as code (spec 19, 4.4). */
   readonly asCode: readonly AliceNode[];
   /** The objects whose Backstage model faces another way from Alice's (`WorldOptions.modelTurn`). */
@@ -348,7 +350,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     swaps.push({ what: match.what, model: options.swapModel?.(id)?.name ?? id });
     return id as BackstageId;
   };
-  const markerNames = new Set<string>();
+  const markerNames = new Map<string, AliceNode>();
   /** Models already reported: the report names each once (spec 19, 4.2). */
   const reported = new Set<string>();
   let cameraName: string | null = null;
@@ -362,7 +364,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     if (apiClass === 'Camera') cameraName = name;
     else if (apiClass === 'Ground') groundName = name;
     else if (apiClass === 'Marker') {
-      markerNames.add(name);
+      markerNames.set(name, f);
       continue;
     }
     if (!apiClass || !(STORY_CLASSES as readonly string[]).includes(apiClass)) {
@@ -722,6 +724,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     sceneType,
     setup,
     fields,
+    markerFields: markerNames,
     asCode,
     turned: new Set(turned.keys()),
     joints,
