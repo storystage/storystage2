@@ -22,7 +22,7 @@ S6 read this in Alice 3's program files (story-api 9.1.0). Nobody has watched it
 
 ## 2. The block
 
-**let the viewer move {objects}**, beside "move {object} with the arrow keys" in both editors. It has no blocks inside, and the catalogue says so with a mark (`alone`) that the editors and the Prompter share. "Move {object} with the arrow keys" gets the same mark: today both editors offer it a place for blocks that never run (S6, S7). A film made before this may have some there. They stay in the film and are still shown under the event in both editors, where they can be taken out or moved elsewhere, but no more can be put in. They never run, as before, and the studio says so beside them. Once the last one has gone, so has the place (S6, S5). The words are agreed with D. In the code it's `letViewerMove`, with one argument, `objects` (S6).
+**let the viewer move {objects}**, beside "move {object} with the arrow keys" in both editors. It has no blocks inside, and the catalogue says so with a mark (`alone`) that the editors and the Prompter share. "Move {object} with the arrow keys" gets the same mark: today both editors offer it a place for blocks that never run (S6, S7). A film made before this may have some there. They stay in the film and are still shown under the event in both editors, where they can be taken out or moved elsewhere, but no more can be put in. They never run, as before, and one line beside them, the same in both editors, says so (words by D). Once the last one has gone, so has the place (S6, S5). The words are agreed with D. In the code it's `letViewerMove`, with one argument, `objects` (S6).
 
 - **The maker always lists the objects.** A list can hold any `MovableTurnable` that's drawn in the picture: not the camera, not a marker, which is a place and never moves while a film plays, and not a placed light, as there's nothing to take hold of. A light riding inside a lantern goes with it. The rule lives once, in the Story API, for both editors, the Prompter and the import (S6). Two of these blocks add up, as in Alice.
 - **It counts as the viewer's** (`isViewerEvent`), so a linear film leaves it out, the Prompter refuses it there, and a scene that has it waits for the viewer (spec 03, sections 1.8 and 3.1).
@@ -84,7 +84,7 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 - **The move badge,** a small round badge with four arrows, is at the top of each object that can be moved, in ink on amber with an outline, so it doesn't rely on colour. The studio draws it over the picture, as it does captions.
 - **The mouse pointer** is an open hand over the object, and a closed one while holding it.
 - **It shows for the whole scene,** as someone may move one thing and never learn that the others move too. It hides on an object while that object is held, and on all of them while the film is paused. It sits behind captions, and takes no clicks.
-- **With more than eight objects to move in the picture,** badges would cover it. Then only the object under the mouse, or the one chosen in the strip, has one, and the **Move things** button says that things can be moved. A finger can't hover, so on a tablet that button is the only sign until something is chosen. Dragging works there all the same.
+- **With more than eight objects to move in the picture,** badges would cover it, so only the object under the mouse has one. While the **Move things** strip is open and nothing is chosen yet, they all show; once one is chosen, only that one's stays. A finger can't hover, so on a tablet that button is the sign and the way to see them. Dragging works without opening anything (S5).
 - **It's never in a film still or an exported film.**
 
 ## 6. In the parts
@@ -130,23 +130,17 @@ The owner chose on 26 Dec 2026 to have this in the same update. Alice has nothin
 
 ## 10. Estimate
 
-On 26 Dec 2026. Each session gave its own figure, except S4's and the device trials, which are S3's guesses. Waiting for reviews and checks isn't counted.
+On 26 Dec 2026, in each session's own working time with its test runs. Waiting for reviews, GitHub's checks and the devices isn't counted. These are rough guesses, and some sessions gave parts of a day, turned into hours here.
 
-| Part | Days |
-| --- | --- |
-| The stage and its tests (S3) | 4 |
-| The strip, the badge, both screens and Blocks (S5) | 5 |
-| The Story API, Tiles and the import (S6) | 0.5 |
-| Playing (S2) | 0.5 |
-| The Prompter (S7), besides a paid evaluation run | 0.15 |
-| The words (D) | 0.1 |
-| The format (S4) | 0.5 |
-| Trying it on the devices | 0.5 |
-| "When {this} is dropped on {that}" (S2, S3, S5, S6, S7) | 1.5 |
-| **All of it** | **about 13** |
+| Part | Hours | With "when {this} is dropped on {that}" |
+| --- | --- | --- |
+| The stage and its tests (S3) | 3 to 5 | 1 more |
+| The strip, the badge, both screens and Blocks (S5) | 6 to 10 | 1 more |
+| The Story API, Tiles and the import (S6) | 3 | 1 more |
+| Playing (S2) | 4 at most | 1 more |
+| The Prompter (S7), besides a paid evaluation run | 1 | 1 more |
+| The words and an activity (D) | under 1 | |
+| The format (S4; S3's guess) | 1 | |
+| **All of it** | **about 18 to 25** | **about 5 more** |
 
-The stage's contract comes first. After that, most of the parts can be built side by side, so it's about about two weeks from start to finish. S1's guess was a week and a half.
-
-## 11. To settle in review
-
-1. **S5:** with more than eight objects, should the badges show for a moment as the scene starts (S1)?
+The stage's contract comes first. After that, most of the parts can be built side by side. How long it takes from start to finish depends mostly on reviews, merges and trying it on real devices, which needs a person, so that's the plan's figure (S1), not this table's.
