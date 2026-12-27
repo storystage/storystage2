@@ -132,7 +132,8 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **A variable that holds a number, or yes or no,** is never saved if the value of a typed answer can reach it: directly, or through other variables, inputs, functions' answers, lists or sums.
 - **Testing an answer is fine.** "If the answer = 'Paris', add 1 to score" and "set right to answer = 'Paris'" are saved, so quizzes keep their scores.
-- **Counting up to an answer isn't (S6).** "Count {answer} times: add 1 to score" copies the number exactly. So a variable that's changed inside a "count" loop whose number comes from a typed answer isn't saved. Nor is one changed inside a "while" loop that tests a typed number, unless the loop asks for that number again. So a guessing game still keeps its number of tries.
+- **Counting up to an answer isn't (S6, S8).** "Count {answer} times: add 1 to score" copies the number exactly, and so does "count 100 times: if score is less than answer, add 1 to score". So a variable isn't saved if it's changed inside a loop whose count, or any test around the change, uses a typed number. The exception is a loop that asks for that number again, so a guessing game still keeps its number of tries.
+- **"A loop" here is any of them:** "count", "while", a "for each" over a list whose length comes from a typed number, and an event that repeats by itself, such as one that runs every second.
 - **"Ask yes or no"** counts as a choice of two, not as a typed answer. So its answer can be saved, and the line about not asking about the player appears beside that block as well as the choice from a list: "Ask about the story, not the player. Don't ask for somebody's name, age, health or anything else about them." (D)
 
 **The maker is told,** where the variable is made, with the first of these that's true (D's words):
@@ -147,11 +148,16 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **The fingerprint** is made from the whole program as it's played, words and their order included, never from a date or a version. It's checked before anything else is read. It also holds a number for the way places are counted. Otherwise, if an update to StoryStage collected the words in another order, the same film would give the same fingerprint and its places would mean other words.
 
-**What this doesn't hide:** "if the answer = 'Sam', set who to 'Sam'" saves which way the story went, and that can show what was typed. So can a score. S8 accepts that. The DPIA should say plainly that typed answers are never saved, but what the film did because of them can be (D).
+**What this doesn't hide:** "if the answer = 'Sam', set who to 'Sam'" saves which way the story went, and that can show what was typed. So can a score. S8 accepts that.
+
+**What it can't stop:** a maker who sets out to copy a typed number, with a long row of "if"s or a timer that runs through "wait {answer} seconds". The rule is there so that nobody saves one by accident, and what's saved stays on the device. So the DPIA says (S8, D):
+- typed **words** are never saved, as the file has no place for them;
+- StoryStage is **built not to save** typed **numbers**, but a determined maker could get round it;
+- what the film did because of an answer can be saved, and that can show what was typed.
 
 **Where it lives:** one function in `@storystage/story-api` (S6), which the runtime uses as it saves, and the dialog as it tells the maker. It gives the reason as well as the answer.
 
-**To settle:** counting up to an answer, and "ask yes or no" as a choice of two (S8, S2). D agrees with the second.
+**To settle:** whether a typed answer can reach a variable by any route not named here (S2).
 
 ## 4. Tracks (27.3, S3)
 
@@ -339,7 +345,7 @@ Each of these specs except 01, 05, 07 and 20 has a "planned" note now. Each lead
 | A three-scene treasure hunt keeps its score and items from scene to scene, and carries on after the app is closed and opened again | End to end |
 | "Start again" clears it, and a second pupil's folder doesn't show it | End to end |
 | The shared `.storystage` file, the export, the diagnostic bundle and the Prompter's request don't hold it | Unit |
-| Words and numbers someone typed are never written to the device: one test for each route in 3.1 | Unit |
+| A variable that a typed answer reaches is never written to the device: one test for each route in 3.1, and one with a kind of block the check doesn't know | Unit |
 | A quiz's score and a guessing game's number of tries are still there after "Carry on" | End to end |
 | Damaged or out-of-date progress starts the film again, with a message | Unit |
 | A train goes round a looped track at a steady speed with a passenger and a camera on board, and two exports of it are the same | Browser |
