@@ -40,3 +40,54 @@ jobs:
             real/
             apps/studio/e2e/desktop-update/test-results/
           retention-days: 7
+
+  msi:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FROM: 0.1.1
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: As a school does it, the .msi the pilot channel's version has goes over the older one
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Install-Msi($version) {
+            gh release download "v$version" -p '*.msi' -D "msi-$version"
+            if ($LASTEXITCODE) { throw "v$version has no .msi" }
+            $file = (Get-ChildItem "msi-$version/*.msi").FullName
+            $ran = Start-Process msiexec -ArgumentList "/i `"$file`" /qn /norestart /l* msi-$version.log" -Wait -PassThru
+            "$version ended with $($ran.ExitCode)"
+            if ($ran.ExitCode) { throw "msiexec said $($ran.ExitCode)" }
+          }
+          function Get-Copies {
+            $places = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+            @(Get-ItemProperty $places -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'StoryStage*' | ForEach-Object DisplayVersion)
+          }
+          $films = "$env:LOCALAPPDATA\org.storystage.storystage2"
+          $school = 'C:\ProgramData\StoryStage'
+          function Get-Kept { Get-ChildItem $films, $school -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" } }
+
+          gh release download channel-pilot -p latest.json
+          $want = (Get-Content latest.json | ConvertFrom-Json).version
+          Install-Msi $env:FROM
+          "Installed: $(Get-Copies)"
+          New-Item -ItemType Directory -Force "$films\classes\pupils\device", $school | Out-Null
+          Copy-Item -Recurse apps/studio/e2e/made-in-0.1.1/* "$films\classes\pupils\device"
+          Set-Content "$school\policy.properties" "update.channel=off"
+          $before = Get-Kept
+          Install-Msi $want
+          $copies = Get-Copies
+          "Installed: $copies"
+          if ($copies.Count -ne 1 -or $copies[0] -ne $want) { throw 'Not one copy of the new version' }
+          $app = 'C:\Program Files\StoryStage 2\storystage-desktop.exe'
+          "The app says it is $((Get-Item $app).VersionInfo.ProductVersion)"
+          if (Compare-Object $before (Get-Kept)) { throw 'The films or the school policy changed' }
+          "$($before.Count) files of films and policy are as they were"
+          $p = Start-Process $app -PassThru; Start-Sleep 15
+          if ($p.HasExited) { throw "The app closed by itself: $($p.ExitCode)" }
+          'The app opens'
+          Stop-Process $p.Id
