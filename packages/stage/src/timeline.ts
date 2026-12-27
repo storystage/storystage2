@@ -130,6 +130,8 @@ export interface Shape {
   readonly jointPlaces: ReadonlyMap<JointName, Vec3>;
   /** Which way each joint faces at rest, in the model's axes; as the model faces, if not given. */
   readonly jointTurns?: ReadonlyMap<JointName, Quat>;
+  /** What each joint hangs from; as its class's joints do, if not given. */
+  readonly jointParents?: ReadonlyMap<JointName, JointName | null>;
   /** The model's own clips, by name, and how long each is in seconds. */
   readonly clips?: ReadonlyMap<string, number>;
   /** Its own clips for walking, running and standing, if it isn't a humanoid (`gaits.ts`). */
@@ -627,6 +629,7 @@ export class Timeline {
       cls: this.classes.get(object)!,
       rest: shape.jointPlaces,
       facing: shape.jointTurns ?? new Map(),
+      ...(shape.jointParents ? { parents: shape.jointParents } : {}),
       turned: shown.joints ?? s.joints,
       body: this.bodies.get(object) ?? null,
       shown,

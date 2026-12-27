@@ -288,6 +288,7 @@ export class ModelLibrary {
         box,
         jointPlaces,
         jointTurns: view.jointTurns(),
+        jointParents: parentsOf(joints),
         rods: () => rods.rods(),
         jointBoxes: () => rods.boxes(),
         clips,
@@ -308,6 +309,20 @@ export class ModelLibrary {
         () => {},
       );
   }
+}
+
+/** The joint each one hangs from, past any bones between that aren't joints. */
+function parentsOf(
+  joints: ReadonlyMap<JointName, TransformNode>,
+): ReadonlyMap<JointName, JointName | null> {
+  const at = new Map<unknown, JointName>([...joints].map(([joint, node]) => [node, joint]));
+  return new Map(
+    [...joints].map(([joint, node]) => {
+      let above = node.parent;
+      while (above && !at.has(above)) above = above.parent;
+      return [joint, at.get(above) ?? null];
+    }),
+  );
 }
 
 /**

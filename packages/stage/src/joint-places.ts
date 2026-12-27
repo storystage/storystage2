@@ -23,6 +23,8 @@ export interface JointsNow {
   /** Where each joint rests, and which way it faces there, in the model's axes at scale 1. */
   readonly rest: ReadonlyMap<JointName, Vec3>;
   readonly facing: Turns;
+  /** What each joint hangs from in the model; as its class's joints do, if not given. */
+  readonly parents?: ReadonlyMap<JointName, JointName | null>;
   /** The learner's turns so far, each in the joint's own axes. */
   readonly turned: Turns;
   readonly body: Body | null;
@@ -73,7 +75,8 @@ function swung(
 ): (joint: JointName) => Frame | null {
   const { rest, facing, turned, shown } = now;
   const skeleton = skeletonOf(cls);
-  const parents = new Map((skeleton ? jointsOf(skeleton) : []).map((d) => [d.id, d.parent]));
+  const parents =
+    now.parents ?? new Map((skeleton ? jointsOf(skeleton) : []).map((d) => [d.id, d.parent]));
   return (joint) => {
     const here = rest.get(joint);
     if (!here) return null;
