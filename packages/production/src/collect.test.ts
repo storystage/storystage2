@@ -43,6 +43,9 @@ function fakeClass(pupils: { id: string; name: string; films: string[] }[]) {
         async list() {
           return [...store].map(([key, { name }]) => ({ key, name }));
         },
+        async unread() {
+          return [];
+        },
         async read(key) {
           return store.get(key)!.bytes;
         },
@@ -95,7 +98,12 @@ describe('collectClass', () => {
       { id: 'b', name: 'Kai', films: ['Space'] },
     ]);
     const { picker, collected } = fakePicker();
-    expect(await collectClass(classes, picker)).toEqual({ ok: true, count: 3 });
+    expect(await collectClass(classes, picker)).toEqual({
+      ok: true,
+      count: 3,
+      unopened: [],
+      unchecked: false,
+    });
     expect(collected.map((f) => `${f.folder}/${f.file}`)).toEqual([
       'Amara/The Ice.storystage',
       'Amara/Lost.storystage',
@@ -150,6 +158,40 @@ describe('collectClass', () => {
     expect(handedBack).toMatchObject({ written: 1 });
   });
 
+  // Issue 1496: a film that can't be opened was left behind without a word.
+  it("says which films it left because they can't be opened, and collects the rest", async () => {
+    const { classes } = fakeClass([
+      { id: 'a', name: 'Amara', films: ['The Ice'] },
+      { id: 'b', name: 'Kai', films: ['Space'] },
+      { id: 'c', name: 'Mei', films: ['Lost'] },
+    ]);
+    const listed = (await (await classes.folder('a')).list())[0]!.key;
+    const wrapped: CollectClass = {
+      ...classes,
+      async folder(id) {
+        const folder = await classes.folder(id);
+        if (id === 'c') return { ...folder, unread: () => Promise.reject(new Error('locked')) };
+        if (id === 'b') return folder;
+        return {
+          ...folder,
+          // The second can be opened by the time the films are listed, so it's collected.
+          unread: async () => [
+            { key: 'gone', state: 'damaged' },
+            { key: listed, state: 'held' },
+          ],
+        };
+      },
+    };
+    const { picker, collected } = fakePicker();
+    expect(await collectClass(wrapped, picker)).toEqual({
+      ok: true,
+      count: 3,
+      unopened: [{ pupil: 'Amara', state: 'damaged' }],
+      unchecked: true,
+    });
+    expect(collected).toHaveLength(3);
+  });
+
   it("gives the host's error code back", async () => {
     const { classes } = fakeClass([{ id: 'a', name: 'Amara', films: ['x'] }]);
     const picker: CollectPicker = {
@@ -169,7 +211,12 @@ describe('handBackClass', () => {
       { id: 'b', name: 'sam', films: [] },
     ]);
     const { picker, collected } = fakePicker();
-    expect(await collectClass(classes, picker)).toEqual({ ok: true, count: 3 });
+    expect(await collectClass(classes, picker)).toEqual({
+      ok: true,
+      count: 3,
+      unopened: [],
+      unchecked: false,
+    });
     const back = fakePicker(collected.map((f) => ({ ...f }))).picker;
     expect(await handBackClass(classes, back)).toEqual({ written: 3, skipped: [] });
     const names = [...folders.get('a')!.values()].map((v) => v.name);

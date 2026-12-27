@@ -134,7 +134,7 @@ describe('the host and production agree', () => {
 
     const picker = memoryFilePicker({ handBack: () => picker.collected });
     const collected = await collectClass(classes, picker);
-    expect(collected).toEqual({ ok: true, count: 4 });
+    expect(collected).toEqual({ ok: true, count: 4, unopened: [], unchecked: false });
 
     const report = await handBackClass(classes, picker);
     expect(report).toMatchObject({ written: 4, skipped: [] });
