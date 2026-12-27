@@ -886,6 +886,42 @@ test('with Show as text, Rehearse keeps the scene view in sight: only the text s
   await expect(view.locator('canvas')).toBeInViewport({ ratio: 1 });
 });
 
+// The controls took another line as the scene started, and one fewer as it ended, so the picture
+// went down by 58 px and then up by 93 under the eyes of whoever was watching it (27 Dec 2026).
+test('nothing on the page moves as a scene is rehearsed (07-ux 7.4)', async ({ page }) => {
+  test.setTimeout(60_000);
+  await openCode(page);
+  const view = page.getByRole('region', { name: 'Scene view' });
+  const press = (name: string) => view.getByRole('button', { name, exact: true }).click();
+  const shows = (name: string) =>
+    expect(view.getByRole('button', { name, exact: true })).toBeVisible({ timeout: 15_000 });
+  // From the scene view's own top, as a press can scroll the page.
+  const places = () =>
+    page.evaluate(() => {
+      const top = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect().top;
+      return ['.pr-scene-view', '.pr-scene-tools', '.pr-code'].map((selector) =>
+        Math.round(top(selector) - top('.pr-scene')),
+      );
+    });
+  await expect(view.getByRole('button', { name: 'Rehearse to here' })).toBeEnabled();
+  for (const width of [1024, 1180, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    await shows('Rehearse');
+    const before = await places();
+    const still = (when: string) => expect.poll(places, `${when} at ${width} px`).toEqual(before);
+    await press('Rehearse');
+    await shows('Pause');
+    await still('playing');
+    // Ended: Restart and Stop, and no Pause.
+    await expect(view.getByRole('button', { name: 'Pause' })).toHaveCount(0, { timeout: 15_000 });
+    await still('ended');
+    await press('Stop');
+    await shows('Rehearse');
+    await still('stopped');
+  }
+});
+
 test('Rehearse pauses, plays on at half speed and starts again (07-ux 7.4)', async ({ page }) => {
   await openCode(page);
   const view = page.getByRole('region', { name: 'Scene view' });

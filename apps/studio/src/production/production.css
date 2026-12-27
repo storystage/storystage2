@@ -678,6 +678,15 @@
   align-items: center;
   gap: 8px;
 }
+/* One place for controls that take turns, as wide as the widest. */
+.pr-scene-swap {
+  display: grid;
+  align-items: center;
+  justify-items: start;
+}
+.pr-scene-swap > * {
+  grid-area: 1 / 1;
+}
 /* Set up this scene from your storyboard? (WP10.10) */
 .pr-from-storyboard {
   display: flex;
