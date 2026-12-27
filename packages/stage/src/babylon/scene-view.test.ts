@@ -13,7 +13,7 @@ import {
   type Transform,
 } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
-import type { EditEvent, Picked } from '../contract.ts';
+import type { EditEvent, EditTarget, Picked } from '../contract.ts';
 import { BACKDROP_TEMPLATES } from '../backdrops.ts';
 import { toView } from '../editing.ts';
 import { handlePlaces } from '../handles.ts';
@@ -60,6 +60,50 @@ describe("the Babylon.js stage's scene view", () => {
     expect(stage.transform(cat)).toEqual(put);
   });
 
+  it('moves a thing by any part of it, however small it is on the view (S5)', async () => {
+    // A mug, 12 cm tall, 6 m off: smaller than the knob, which used to take every press.
+    const mug = objectId('mug');
+    const small = { ...at(0, 0, 0), scale: v(0.12, 0.12, 0.12) };
+    const setup: SceneSetup = {
+      ...SETUP,
+      objects: [{ id: mug, model: { standIn: 'mug' }, class: 'Prop', transform: small }],
+      markers: [{ id: 'far', transform: at(2, 0, 14) }],
+    };
+    const drag = async (target: EditTarget, x: number, y: number, finger = false) => {
+      const { stage, edits } = await editing(setup);
+      stage.choose(target);
+      stage.pointerDown(x, y, { finger });
+      stage.pointerMove(x - 20, y + 8);
+      stage.pointerUp(x - 20, y + 8);
+      const last = edits.at(-1)?.transform;
+      const start = 'marker' in target ? at(2, 0, 14) : small;
+      stage.dispose();
+      if (!last) return 'nothing';
+      if (last.scale.x !== start.scale.x) return 'resized';
+      return last.position.x === start.position.x ? 'turned' : 'moved';
+    };
+    const { stage } = await editing(setup);
+    const m = onView(stage, v(0, 0.06, 0));
+    const f = onView(stage, v(2, 0, 14));
+    stage.dispose();
+    for (const [dx, dy] of [
+      [0, 0],
+      [4, 0],
+      [0, -8],
+      [-9, 9],
+    ] as const) {
+      expect(await drag({ object: mug }, m.x + dx, m.y + dy)).toBe('moved');
+      expect(await drag({ marker: 'far' }, f.x + dx, f.y + dy)).toBe('moved');
+    }
+    // A finger's middle is seldom where it's meant to be.
+    expect(await drag({ object: mug }, m.x + 18, m.y - 18, true)).toBe('moved');
+    // Its handles are clear of it: the knob above, and the ring at each side.
+    expect(await drag({ object: mug }, m.x, m.y - 28)).toBe('resized');
+    expect(await drag({ object: mug }, m.x + 24, m.y)).toBe('turned');
+    expect(await drag({ object: mug }, m.x, m.y - 44, true)).toBe('resized');
+    expect(await drag({ marker: 'far' }, f.x + 24, f.y)).toBe('turned');
+  });
+
   it('lifts it with Shift', async () => {
     const { stage, edits } = await editing();
     stage.choose({ object: cat });
@@ -74,7 +118,13 @@ describe("the Babylon.js stage's scene view", () => {
   it('turns it by its ring, and resizes it by its knob', async () => {
     const { stage, edits } = await editing();
     stage.choose({ object: cat });
-    const places = handlePlaces(STAND_IN_BOX, stage.transform(cat), true);
+    const view = {
+      pose: stage.viewTransform(),
+      lens: 0.5 / (2 * Math.PI),
+      width: 640,
+      height: 360,
+    };
+    const places = handlePlaces(STAND_IN_BOX, stage.transform(cat), true, view);
     const r = places.ring.radius;
     const front = onView(stage, v(-1, 0, -r));
     const side = onView(stage, v(-1 - r, 0, 0));

@@ -17,7 +17,7 @@
 - Every run has a total order, **(time, thread number)**, so a program always gives the same commands, whether it's paced by the wall clock or by `advance`.
 - A thread is a strand of the program. The entry method is one, each child of a `doTogether` or `eachTogether` is one, and each run of a listener is one. Children start in list order at the moment their parent reaches them. `doTogether` ends when its last child ends.
 - Time passes only when a thread sleeps, in a Story API call. Everything else takes no scene time.
-- **Asking the stage stops everything.** When a thread asks a question ("distance to"), no thread runs until the answer comes. It's slower than letting others run on, but the answer can't then depend on the order of messages, so runs repeat.
+- **Asking the stage stops everything.** When a thread asks a question ("distance to"), no thread runs until the answer comes. It's slower than letting others run on, but the answer can't then depend on the order of messages, so runs repeat. The commands made so far go to the stage before the question, so the answer knows of them: a walk straight after an instant move is timed from where the move put the walker.
 - **Which blocks are running.** `highlight` says which blocks are running whenever that changes, as of the end of an advance, for highlighting. It misses a block that starts and ends between two frames. For measuring (spec 08, section 1), a fixed-step run started with `trace` also sends `ran`: every block (call statement) that started since the last message, at the scene time it started, before that advance's `commands`.
 
 ## 2. Values
