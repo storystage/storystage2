@@ -484,8 +484,9 @@ test('a marker is put on the ground and named, and the penguin turns to face it 
 
   // It plays.
   const view = page.getByRole('region', { name: 'Scene view' });
-  await view.getByRole('button', { name: 'Rehearse', exact: true }).click();
-  await page.waitForFunction(
+  // Watched from before the press: the scene takes 3 s, and can be over on a busy machine before a
+  // watch begun after it (27 Dec 2026).
+  const turned = page.waitForFunction(
     () =>
       document
         .querySelector('.pr-workspace .ss-highlight-rehearse')
@@ -493,6 +494,7 @@ test('a marker is put on the ground and named, and the penguin turns to face it 
     null,
     { polling: 'raf', timeout: 45_000 },
   );
+  await Promise.all([turned, view.getByRole('button', { name: 'Rehearse', exact: true }).click()]);
   await view.getByRole('button', { name: 'Stop' }).click();
   await expect(view.getByRole('button', { name: 'Rehearse', exact: true })).toBeVisible();
 });
