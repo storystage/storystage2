@@ -210,6 +210,7 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 - **Each choice is a button,** in the maker's order, the same size whatever its words. A screen reader hears the question, then each choice with its place: "2 of 3".
 - **When nobody answers,** in an export or a linear film, the answer is empty text. An "if" with an "else" then takes the "else".
 - **It can be saved with a player's progress,** as its place in the list, which typed words never are (section 3).
+- **The menus offer the choices themselves.** Where an answer is compared with words, and its choices are fixed, Blocks and Tiles offer those choices, so a typing slip can't make an "if" that's never true (S7). The program check doesn't refuse other words: it runs at every edit, so it could lock a film while its choices are being changed. The Prompter's own check of a plan does refuse them.
 
 **In the catalogue (spec 02):** a function of `Thing`, as the four are: `getChoiceFromUser(message: Text, choices: Text[])`, which gives `Text`. The program check refuses an empty choice and two that are the same, when the choices are fixed words.
 
@@ -245,6 +246,7 @@ A random number is a block of the scene today, so it's hard to find, and an obje
 
 - **The same every time where it must be.** It uses the run's own seed, as the block does now, so a rehearsal can be repeated and two exports are the same.
 - **It works in linear films,** as the block does now.
+- **Words in a "one of" list are the learner's,** as a question's are (7.1). "The owl says one of …" would otherwise let the Prompter write the lines (spec 04, section 6.5; S7).
 - **Today's block keeps working** in films that have it. The menus offer the new one instead, and no film is rewritten.
 - **An imported Alice world's random numbers** come in as these, whichever object uses them.
 
