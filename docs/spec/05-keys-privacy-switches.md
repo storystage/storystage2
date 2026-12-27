@@ -640,7 +640,7 @@ backstage/retired.json             ids emptied from the bin
 - **Ids are never reused,** live, binned or emptied from the bin, because productions carry imported models by id (decision 0049). The ids emptied are written to `retired.json` before the bin is emptied.
 - **Paths** are the import's own, plain and relative: `/` between parts, none empty, `.` or `..`, no backslash, at most 255 characters. On disk each file has a name made here, so a path never reaches the file system.
 - **Limits:** `FILE_LIMIT` for each file (`too_big`), `BACKSTAGE_RECORD_LIMIT` (1 MiB) for a record (`too_big`), and `CLASS_BACKSTAGE_LIMIT` (2 GiB) for every item's files together, the bin's included (`full`). Records don't count towards it.
-- Changes run through the pupil folders' queue, one at a time.
+- Changes run through the pupil folders' queue, one at a time. Reading a model's file waits in it too, so it looks first in the folder where the model last was, and lists every model only if it isn't there.
 
 ### 6.7 Closing the window
 

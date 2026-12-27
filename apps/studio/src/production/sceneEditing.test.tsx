@@ -144,11 +144,15 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
   it('leaves the view’s buttons off until the set-up is on the stage', async () => {
     let arrive = () => {};
     const held = new Promise<void>((resolve) => (arrive = resolve));
+    const prepared = vi.fn(() => held);
     const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
     const look = () => screen.getByRole<HTMLInputElement>('radio', { name: 'Look around' });
-    await stage(example, { ...models, prepare: () => held }, async () => {
+    await stage(example, { ...models, prepare: prepared }, async () => {
+      // There before the stage is: coming later, it took a line of its own at some widths, and the
+      // page moved under a press on the way (27 Dec 2026).
+      expect(button('Add a marker here').disabled).toBe(true);
       // The stage is made, and still empty.
-      await screen.findByRole('button', { name: 'Add a marker here' });
+      await waitFor(() => expect(prepared).toHaveBeenCalled());
       expect(look().disabled).toBe(true);
       expect(button('Zoom in').disabled).toBe(true);
       expect(button('Add a marker here').disabled).toBe(true);
