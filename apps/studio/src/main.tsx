@@ -18,7 +18,7 @@ import { startAacFallback } from './aacFallback.ts';
 
 // Report a problem's recent problems, kept in memory from the start (WP18.5).
 startProblemLog();
-// Sound in films on a browser without AAC, in the browser version only (WP11.5, decision 0094).
+// Sound in films where the web view has no AAC: the browser version and the Mac app (0094, 0106).
 startAacFallback();
 
 const root = document.getElementById('root');

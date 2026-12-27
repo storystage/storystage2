@@ -6,6 +6,10 @@
 //! SHA-256 every time, as the speech model is (section 1.4). A file that isn't pinned, or doesn't
 //! match, isn't served. Being the app's own origin, nothing changes in the content security policy
 //! or cross-origin isolation, and the studio needs no other address.
+//!
+//! On a Mac, the browser version's AAC encoder is served the same way, at `aac-encoder/...`
+//! (decisions 0094 and 0106): macOS 15's web view can't encode AAC. It has no pin, because its
+//! licence lets anyone put their own build of the file in its place.
 
 use std::borrow::Cow;
 use std::sync::OnceLock;
@@ -76,6 +80,16 @@ impl<R: Runtime> SpeechAssets<R> {
     }
 }
 
+#[cfg(target_os = "macos")]
+impl<R: Runtime> SpeechAssets<R> {
+    /// One of the encoder's files, as it is in the app's Resources folder now.
+    fn read_encoder(&self, path: &str) -> Option<Vec<u8>> {
+        let resolved =
+            self.app.get()?.path().resolve(format!("aac-encoder/{path}"), BaseDirectory::Resource).ok()?;
+        std::fs::symlink_metadata(&resolved).ok()?.is_file().then(|| std::fs::read(&resolved).ok())?
+    }
+}
+
 impl<R: Runtime> Assets<R> for SpeechAssets<R> {
     fn setup(&self, app: &App<R>) {
         let _ = self.app.set(app.handle().clone());
@@ -90,6 +104,10 @@ impl<R: Runtime> Assets<R> for SpeechAssets<R> {
                     return Some(Cow::Owned(bytes));
                 }
             }
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(rest) = path.strip_prefix("aac-encoder/") {
+            return if is_served(rest) { self.read_encoder(rest).map(Cow::Owned) } else { None };
         }
         self.embedded.get(key)
     }

@@ -2,8 +2,9 @@ StoryStage: the AAC encoder in this folder
 ==========================================
 
 mediabunny-aac-encoder.worker.js makes the sound in films exported from the browser version of
-StoryStage, on a browser that can't encode AAC itself, such as Chrome on a Chromebook. Other
-browsers, and the StoryStage apps, use their own encoder and never load it.
+StoryStage, on a browser that can't encode AAC itself, such as Chrome on a Chromebook, and from the
+Mac app on macOS 15. Other browsers, later versions of macOS and the other StoryStage apps use their
+own encoder and never load it.
 
 What it is
 - @mediabunny/aac-encoder 1.66.8, by Vanilagy and contributors, unmodified.

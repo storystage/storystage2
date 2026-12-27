@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   AAC_WORKER,
@@ -108,6 +108,32 @@ describe('shippedAacEncoder (11.5, decision 0094)', () => {
 
   it('copies nothing when Tauri builds the apps, which leave the encoder out', () => {
     expect(existsSync(join(build(true), 'aac-encoder'))).toBe(false);
+  });
+
+  it('goes in the Mac app as files of its own, the same four, and in no other app (0106)', () => {
+    const app = resolve(import.meta.dirname, '../../desktop/src-tauri');
+    const resources = (name: string) => {
+      const config = JSON.parse(readFileSync(join(app, name), 'utf8')) as {
+        bundle?: { resources?: Record<string, string | null> };
+      };
+      return Object.entries(config.bundle?.resources ?? {}).filter(([, to]) =>
+        to?.startsWith('aac-encoder/'),
+      );
+    };
+    const mac = resources('tauri.macos.conf.json');
+    expect(
+      Object.fromEntries(mac.map(([from, to]) => [to, sha256(readFileSync(join(app, from)))])),
+    ).toEqual(
+      Object.fromEntries(
+        Object.entries(aacEncoderFiles()).map(([name, from]) => [
+          `aac-encoder/${name}`,
+          sha256(readFileSync(from)),
+        ]),
+      ),
+    );
+    const others = readdirSync(app).filter((f) => /\.conf\.json$/.test(f) && !f.includes('macos'));
+    expect(others).toContain('tauri.conf.json');
+    for (const other of others) expect(resources(other)).toEqual([]);
   });
 
   it('finds the encoder in a build by its own WebAssembly, and only where it is', () => {
