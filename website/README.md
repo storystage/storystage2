@@ -70,7 +70,7 @@ The drafts here map onto it like this:
 
 These are on the live site already, built by the website session from the site plan, so they may need no draft here. The Screening room page, "StoryStage and other tools" and the policy pages (19.10) are drafted.
 
-**Releases:** label each feature with its release. Films are in the first release. Export for MapMap comes in the first update after the release candidate (0078). AR and the rest of projection mapping come in release 1.1.
+**Releases:** say what works now, and call the rest "next" or "later", without a release number or a date. The owner's plan of 27 December 2026: the Android app next, then the iPad app and AR, then projection (Export for MapMap first) and Welsh. Only the page Where your story can go lists what's coming.
 
 ## Where it goes (decision 0046)
 

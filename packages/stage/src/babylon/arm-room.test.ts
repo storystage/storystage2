@@ -116,6 +116,40 @@ describe("how low a humanoid's arms can hang beside its body (owner's choice, 24
     );
   });
 
+  it('as if its wings were not there, on a person with wings on the back', () => {
+    const plain = body(0.3);
+    const hang = armHang(plain.meshes, plain.joints, plain.places)!;
+    const winged = (name: string) => {
+      const { meshes, joints, places } = body(0.3);
+      const scene = meshes[0]!.getScene();
+      const wing = new TransformNode(name, scene);
+      wing.parent = joints.get(jointName('spine'))!;
+      // Many rings, as a real wing's mesh is dense: a box's corners alone would miss the arms.
+      const feathers = CreateCylinder(
+        'feathers',
+        { diameter: 0.9, height: 0.6, subdivisions: 30, tessellation: 24 },
+        scene,
+      );
+      feathers.parent = wing;
+      return armHang([...meshes, feathers], joints, places)!;
+    };
+    expect(winged('leftWingShoulder')).toBeCloseTo(hang, 9);
+    expect(winged('bn_bot_wings_L_01')).toBeCloseTo(hang, 9);
+    // Anything else as wide is body, whose arms stay out of it.
+    expect(winged('cape_swing')).toBeLessThan(hang - 0.2);
+  });
+
+  it('by its arms still, on a creature whose wings are its arms', () => {
+    const plain = body(0.3);
+    const bat = body(0.3);
+    bat.joints.get(jointName('leftUpperArm'))!.name = 'LEFT_WING';
+    bat.joints.get(jointName('rightUpperArm'))!.name = 'RIGHT_WING';
+    expect(armHang(bat.meshes, bat.joints, bat.places)).toBeCloseTo(
+      armHang(plain.meshes, plain.joints, plain.places)!,
+      9,
+    );
+  });
+
   it("can't say for a model with no trunk", () => {
     const { meshes, joints, places } = body(0.3);
     expect(armHang(meshes.slice(1), joints, places)).toBeUndefined();

@@ -12,13 +12,26 @@
 import type { Transform, Vec3 } from '@storystage/story-api';
 import { FAR, boxPoints, toView, type Pose, type Ray } from './editing.ts';
 import type { Box } from './hull.ts';
-import { add, axisTurns, dot, mul, scale, sub, v } from './math.ts';
+import { add, axisTurns, dot, mul, rotate, scale, sub, v } from './math.ts';
 
 export type Handle = 'move' | 'turn' | 'resize';
 
-/** How near the pointer must be, in CSS pixels, to take hold of the ring or the knob. */
-export const RING_REACH = 12;
-export const KNOB_REACH = 18;
+/**
+ * How near the pointer must be to take hold of each part, in CSS pixels. The object itself comes
+ * first: however small it is on the view, it can be taken hold of within `body` of its middle, and
+ * the ring and the knob are drawn clear of that. A finger covers what it presses, so it has more.
+ */
+export interface Reach {
+  readonly body: number;
+  readonly ring: number;
+  readonly knob: number;
+}
+export const MOUSE_REACH: Reach = { body: 10, ring: 12, knob: 18 };
+/** A target 44 pixels across for the object, and as much for the knob. */
+export const FINGER_REACH: Reach = { body: 22, ring: 16, knob: 22 };
+/** The knob, across, in CSS pixels, and how far clear of the object's outline it stands. */
+export const KNOB_SIZE = 14;
+const KNOB_GAP = 4;
 /** The ring stands this much clear of the box, as a share of its size. */
 const RING_CLEARANCE = 1.15;
 /** How many straight pieces the ring is drawn with, and hit-tested against. */
@@ -31,27 +44,105 @@ const LARGEST = 1000;
 export interface HandlePlaces {
   /** The turn ring: level with the bottom of the box, round the object's own place. */
   readonly ring: { readonly centre: Vec3; readonly radius: number };
-  /** The resize knob, on top of the box; null for a marker. */
+  /** The resize knob, above the box as the view shows it; null for a marker. */
   readonly knob: Vec3 | null;
   /** The bottom of the box, under its middle: what resizing is measured from. */
   readonly base: Vec3;
 }
 
-export function handlePlaces(box: Box, t: Transform, resizable: boolean): HandlePlaces {
+/**
+ * The handles of a box placed by `t`. Through a `view`, they stand clear of the object on it: the
+ * knob above its outline, and neither nearer its middle than `reach` allows, however small it is.
+ */
+export function handlePlaces(
+  box: Box,
+  t: Transform,
+  resizable: boolean,
+  view: Viewing | null = null,
+  reach: Reach = MOUSE_REACH,
+): HandlePlaces {
   const points = boxPoints(box, t);
   const corners = points.slice(0, 8);
   const middle = points[8]!;
   const bottom = Math.min(...corners.map((p) => p.y));
   const top = Math.max(...corners.map((p) => p.y));
   const centre = v(t.position.x, bottom, t.position.z);
-  const radius =
+  let radius =
     Math.max(...corners.map((p) => Math.hypot(p.x - centre.x, p.z - centre.z)), 0.05) *
     RING_CLEARANCE;
+  let knob = v(middle.x, top, middle.z);
+  const shown = view && onViewBox(box, t, view);
+  const k = shown && onView(view, knob);
+  if (shown && k) {
+    radius = Math.max(radius, (reach.body + reach.ring) * metresPerPixel(view, centre));
+    const clear = KNOB_SIZE / 2 + KNOB_GAP;
+    // Never raised off the top of the view: over something big, it's taken hold of by `onKnob`.
+    const above = Math.max(
+      Math.min(shown.y0 - clear, (shown.y0 + shown.y1) / 2 - reach.body - reach.knob),
+      Math.min(k.y, clear),
+    );
+    // Straight up the view, so it's right from above as well as from the side.
+    const up = rotate(view.pose.rotation, v(0, 1, 0));
+    knob = add(knob, scale(up, Math.max(k.y - above, 0) * metresPerPixel(view, knob)));
+  }
   return {
     ring: { centre, radius },
-    knob: resizable ? v(middle.x, top, middle.z) : null,
+    knob: resizable ? knob : null,
     base: v(middle.x, bottom, middle.z),
   };
+}
+
+/**
+ * Whether a point of the view is on the knob as it's drawn, which counts before the object behind
+ * it. Only something that nearly fills the view is ever behind it: the knob is clear of the rest.
+ */
+export function onKnob(places: HandlePlaces, view: Viewing, x: number, y: number): boolean {
+  const k = places.knob && onView(view, places.knob);
+  return !!k && Math.hypot(k.x - x, k.y - y) < KNOB_SIZE / 2 + KNOB_GAP;
+}
+
+/** The rectangle a box placed by `t` fills on the view; null if any of it is behind the camera. */
+function onViewBox(box: Box, t: Transform, view: Viewing) {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const corner of boxPoints(box, t).slice(0, 8)) {
+    const p = onView(view, corner);
+    if (!p) return null;
+    xs.push(p.x);
+    ys.push(p.y);
+  }
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
+/**
+ * Whether a point of the view is on an object too small or too thin there to press exactly: within
+ * the rectangle it fills, made at least twice `reach.body` each way. False for a bigger one, which
+ * is taken hold of by what's drawn of it.
+ */
+export function onSmall(
+  box: Box,
+  t: Transform,
+  view: Viewing,
+  x: number,
+  y: number,
+  reach: Reach = MOUSE_REACH,
+): boolean {
+  const r = onViewBox(box, t, view);
+  if (!r) return false;
+  const wide = (r.x1 - r.x0) / 2;
+  const tall = (r.y1 - r.y0) / 2;
+  if (wide >= reach.body && tall >= reach.body) return false;
+  return (
+    Math.abs(x - (r.x0 + r.x1) / 2) <= Math.max(wide, reach.body) &&
+    Math.abs(y - (r.y0 + r.y1) / 2) <= Math.max(tall, reach.body)
+  );
+}
+
+/** How many metres one CSS pixel of the view is, at a point's distance. */
+export function metresPerPixel(view: Viewing, p: Vec3): number {
+  const forward = rotate(view.pose.rotation, v(0, 0, 1));
+  const depth = Math.max(dot(sub(p, view.pose.position), forward), 0.125);
+  return (2 * depth * Math.tan(view.lens * Math.PI)) / view.height;
 }
 
 /** The points the ring is drawn through, the first again at the end. */
@@ -80,16 +171,17 @@ export function handleAt(
   view: Viewing,
   x: number,
   y: number,
+  reach: Reach = MOUSE_REACH,
 ): 'turn' | 'resize' | null {
   if (places.knob) {
     const k = onView(view, places.knob);
-    if (k && Math.hypot(k.x - x, k.y - y) <= KNOB_REACH) return 'resize';
+    if (k && Math.hypot(k.x - x, k.y - y) <= reach.knob) return 'resize';
   }
   const ring = ringPoints(places.ring).map((p) => onView(view, p));
   for (let i = 1; i < ring.length; i++) {
     const a = ring[i - 1];
     const b = ring[i];
-    if (a && b && toSegment(x, y, a, b) <= RING_REACH) return 'turn';
+    if (a && b && toSegment(x, y, a, b) <= reach.ring) return 'turn';
   }
   return null;
 }

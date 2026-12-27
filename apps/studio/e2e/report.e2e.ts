@@ -1,20 +1,26 @@
 import { expect, test } from '@playwright/test';
 
 // Settings › Report a problem (WP18.5) in a real browser: the report is made on the device with
-// the self-test on the real stage, shown in full, and saved as a text file. A problem the page
-// logs, with a key-shaped string in it, shows in the report scrubbed.
+// the self-test on the real stage, shown in full, and saved as a text file. What went wrong shows
+// in the report without the words it came with, which could hold a key or quote a film.
 
 // Key-shaped strings are made at run time, never written out (CLAUDE.md, the key rule).
 const KEY = ['sk', 'ant', 'api03', 'x'.repeat(16) + '9Q'].join('-');
 
-test('Settings › Report a problem makes the report here, scrubbed, and saves it as a file', async ({
+test('Settings › Report a problem makes the report here, quoting no error, and saves it as a file', async ({
   page,
 }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/?example');
-  // Something goes wrong after StoryStage starts, with a key-shaped string in its words.
-  await page.evaluate((key) => console.error(`The request with ${key} failed`), KEY);
+  // Three things go wrong after StoryStage starts, with a key-shaped string or a name in them.
+  await page.evaluate((key) => {
+    console.error(`The request with ${key} failed`);
+    setTimeout(() => {
+      throw new TypeError('Marigold isn’t here');
+    });
+    void Promise.reject(new RangeError('Marigold is too big'));
+  }, KEY);
   await page.getByRole('button', { name: 'Settings' }).click();
   const card = page.getByRole('region', { name: 'Report a problem' });
   await card.getByRole('button', { name: 'Make the report' }).click();
@@ -24,8 +30,11 @@ test('Settings › Report a problem makes the report here, scrubbed, and saves i
   expect(text).toMatch(/^StoryStage problem report, made /);
   expect(text).toContain('StoryStage: the browser version');
   expect(text).toContain('SELFTEST PASS');
-  expect(text).toContain('error: The request with (hidden) failed');
+  expect(text).toMatch(/s, error: A library’s error\.$/m);
+  expect(text).toMatch(/s, error: An error nothing caught\. \(TypeError/);
+  expect(text).toMatch(/s, error: A promise nothing caught\. \(RangeError/);
   expect(text).not.toContain(KEY);
+  expect(text).not.toContain('Marigold');
 
   const download = page.waitForEvent('download');
   await card.getByRole('button', { name: 'Save the report' }).click();

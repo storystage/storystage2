@@ -16,6 +16,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import {
@@ -32,7 +33,7 @@ import {
 import { words } from '../strings.ts';
 import { BackstageThumb } from './BackstageThumb.tsx';
 import { LooksDialog } from './LooksDialog.tsx';
-import { cardsOf, type BackstageCard } from './looks.ts';
+import { cardsOf, picksOf, type BackstageCard } from './looks.ts';
 import { NearLayout } from './nearLayout.ts';
 
 /** A Backstage item dragged from the rail: its id. */
@@ -63,6 +64,8 @@ const CARDS = { minItemSize: new Size(150, 210), minSpace: new Size(6, 6) };
 const DRAWN_AT_ONCE = 6;
 
 export interface BackstageRailProps {
+  /** The open film, which keeps the looks picked in it: its session. */
+  readonly film: object;
   readonly catalogue: readonly BackstageItem[];
   thumbnail(id: BackstageItem['id']): string | null;
   /** Add a model to the scene, or set a backdrop. */
@@ -78,6 +81,7 @@ export interface BackstageRailProps {
 }
 
 export function BackstageRail({
+  film,
   catalogue,
   thumbnail,
   onUse,
@@ -113,13 +117,16 @@ export function BackstageRail({
       document.addEventListener('focusin', () => requestAnimationFrame(bringBack), { once: true });
     };
   }, [looksOf]);
+  const picks = picksOf(film);
+  const picked = useSyncExternalStore(picks.subscribe, picks.get);
   const openLooks = useCallback((card: BackstageCard, button: Element) => {
     opener.current = button;
     setLooksOf(card);
   }, []);
   const shown = useMemo(
-    () => cardsOf(catalogue, (i) => (looked.trim() ? matches(i, looked) : i.section === open)),
-    [catalogue, looked, open],
+    () =>
+      cardsOf(catalogue, (i) => (looked.trim() ? matches(i, looked) : i.section === open), picked),
+    [catalogue, looked, open, picked],
   );
   const countId = useId();
   const count = shown.length;
@@ -203,6 +210,8 @@ export function BackstageRail({
           addLabel={addLabel ?? addWords}
           onUse={(item) => {
             opener.current = null;
+            // The card shows it from now on, and Add adds it (the owner, 27 Dec).
+            picks.pick(looksOf, item);
             onUse(item);
           }}
           onClose={() => setLooksOf(null)}
@@ -235,14 +244,13 @@ const Cards = memo(function Cards({
   addLabel: BackstageRailProps['addLabel'];
   draggable: boolean;
 }) {
-  const items = useMemo(() => cards.map((c) => ({ ...c, id: c.item.id })), [cards]);
+  const items = useMemo(() => cards.map((c) => ({ ...c, id: c.key })), [cards]);
   // An item dragged onto the scene view lands where it's dropped (07-ux section 7.2).
   const { dragAndDropHooks } = useDragAndDrop({
     getItems: (keys) =>
-      [...keys].map((key) => ({
-        [MODEL_DRAG_TYPE]: String(key),
-        'text/plain': items.find((i) => i.id === key)?.item.displayName ?? String(key),
-      })),
+      items
+        .filter((i) => [...keys].includes(i.id))
+        .map(({ item }) => ({ [MODEL_DRAG_TYPE]: item.id, 'text/plain': item.displayName })),
     getAllowedDropOperations: () => ['copy'],
   });
   return (

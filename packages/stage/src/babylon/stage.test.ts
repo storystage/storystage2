@@ -13,12 +13,14 @@ import { describe, expect, it } from 'vitest';
 import { BACKDROP_TEMPLATES, resolveBackdrop } from '../backdrops.ts';
 import { SETUP, cmd, describeStageContract } from '../testing/conformance.ts';
 import { describeEditableStageContract } from '../testing/editing-conformance.ts';
+import { describeViewerMovesContract } from '../testing/viewer-moves-conformance.ts';
 import { FakeStage } from '../testing/fake-stage.ts';
 import { buildBackdrop } from './backdrop.ts';
 import { headlessEngine } from './headless.ts';
 import { BabylonStage } from './stage.ts';
 
 describeStageContract('BabylonStage', () => new BabylonStage(headlessEngine()));
+describeViewerMovesContract('BabylonStage', () => new BabylonStage(headlessEngine()));
 describeEditableStageContract('BabylonStage', () => new BabylonStage(headlessEngine()));
 
 const cat = objectId('cat');
@@ -215,6 +217,33 @@ describe('the backdrop', () => {
     const names = (id: string) => backdropScene(id).meshes.map((m) => m.name);
     expect(names('grass')).toEqual(['ground']);
     expect(names('room')).toEqual(['ground', 'wall', 'wall', 'wall', 'wall', 'ceiling']);
+  });
+
+  it('draws the ground a hair lower than it is, so what lies flat on it shows whole', () => {
+    for (const id of ['grass', 'room', 'seaSurface']) {
+      const floor = backdropScene(id).getMeshByName('ground')!;
+      expect(floor.position.y).toBe(0);
+      expect(floor.material!.zOffset).toBeGreaterThan(0);
+      expect(floor.material!.zOffsetUnits).toBeGreaterThan(0);
+    }
+  });
+
+  it('ends the room’s surfaces past its walls, not level with a new scene’s camera', () => {
+    const scene = backdropScene('room');
+    // The camera starts at z = -5, on the front wall's own line.
+    for (const mesh of scene.meshes) {
+      mesh.computeWorldMatrix(true);
+      const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox;
+      const deep = maximumWorld.z - minimumWorld.z > 1;
+      if (deep) expect(minimumWorld.z).toBeCloseTo(-5.02, 6);
+    }
+    // A texture on the floor lies where it did: one whole width of it from wall to wall.
+    const floor = scene.getMeshByName('ground')!;
+    const x = floor.getVerticesData('position')!.map((p) => p * floor.scaling.x);
+    const uv = floor.getVerticesData('uv')!;
+    const acrossX = (uv[2]! - uv[0]!) / (x[3]! - x[0]!);
+    expect(acrossX * 10).toBeCloseTo(1, 6);
+    expect(uv[0]! + acrossX * (-5 - x[0]!)).toBeCloseTo(0, 6);
   });
 
   it('grows the open ground with how far the camera sees, its tiles as they were', () => {

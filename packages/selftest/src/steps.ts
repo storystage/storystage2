@@ -205,9 +205,8 @@ function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 }
 
-/** What stopped the film, in the runtime's own plain words. */
-const endWords = (end: Timeline['end']) =>
-  'words' in end ? end.words : 'message' in end ? end.message : end.kind;
+/** What stopped the sample film, in the runtime's own plain words, never an error's. */
+const endWords = (end: Timeline['end']) => ('words' in end ? end.words : end.kind);
 
 export const STEPS: readonly SelfTestStep<SelfTestContext>[] = [
   {
@@ -307,17 +306,19 @@ export const STEPS: readonly SelfTestStep<SelfTestContext>[] = [
       // With one renderer, it's run twice: the same frames, at least.
       const runs = renderers.length > 1 ? renderers : [renderers[0]!, renderers[0]!];
       for (const film of films) {
+        // Never by its title: people copy the report into a message.
+        const which = t(film === demo ? 'film.sample' : 'film.open');
         // One at a time, so a 4 GB Chromebook holds one stage, not two.
         const all: number[][] = [];
         for (const r of runs) all.push(await statesOf(c, r, film));
         const [first, ...others] = all;
-        check(first!.length > 0, t('problem.noFrames', { film: film.manifest.title }));
+        check(first!.length > 0, t('problem.noFrames', { film: which }));
         others.forEach((states, i) => {
           const frame = firstDifference(first!, states);
           check(
             frame === -1,
             t('problem.stateDiffered', {
-              film: film.manifest.title,
+              film: which,
               renderer: runs[i + 1]!.name,
               first: runs[0]!.name,
               frame,
