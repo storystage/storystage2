@@ -29,6 +29,7 @@ import {
 import {
   canDrop,
   changeFor,
+  copyProblem,
   describer,
   emptySlots,
   namesAt,
@@ -52,6 +53,7 @@ import {
   type ValuePlace,
   questionPlaces,
   readyFor,
+  refusedWords,
   valuePlacesIn,
   word,
 } from '@storystage/story-api/editing';
@@ -238,7 +240,7 @@ export class TileEditor implements CodeEditor {
   private picking = false;
   /** Learn's "Show me where": a dashed drop line and its words (decision 0077). */
   private hint: DropHint | null = null;
-  /** Why a question went back, shown over the code until `NOTE_MS` pass or something is moved. */
+  /** Why a question went back or a change wasn't made, shown over the code until `NOTE_MS` pass or something is moved. */
   private note: string | null = null;
   private noteTimer: ReturnType<typeof setTimeout> | null = null;
   /** The objects that had joints when the rows were last drawn (`refreshJoints`). */
@@ -380,18 +382,30 @@ export class TileEditor implements CodeEditor {
     const host = this.host;
     if (!host) return false;
     if (!change.ok) {
-      if (change.reason) host.announce(change.reason);
+      if (change.reason) this.refuse(change.reason);
       return false;
     }
+    const was = this.focusKey;
     if (change.focus) this.focusKey = change.focus;
     this.refocus = true;
     const before = host.program();
     const result = host.apply(change.edits, change.label, this.id);
-    host.announce(result.ok ? change.label : result.reason);
+    if (!result.ok) {
+      // Nothing went anywhere, so neither does the learner.
+      this.focusKey = was;
+      this.refuse(result.reason);
+      return false;
+    }
+    host.announce(change.label);
     // A change reaches the editor as the host's notice, which draws it; drawing again here would
-    // draw a long method twice for one edit (spec 14, 3h). Only a refusal is drawn here.
+    // draw a long method twice for one edit (spec 14, 3h).
     if (host.program() === before) this.render();
-    return result.ok;
+    return true;
+  }
+
+  /** A change that wasn't made: says so and why, over the code and aloud, once (spec 14, 4.9). */
+  private refuse(reason: string): void {
+    this.say(refusedWords(reason));
   }
 
   private statementAt(key: FocusKey): Statement | null {
@@ -405,6 +419,8 @@ export class TileEditor implements CodeEditor {
    */
   private rowAction(node: NodeId, action: MenuAction, anchor: Element): void {
     this.menu = null;
+    // Back to the row, whether or not the change can be made.
+    this.refocus = true;
     switch (action.kind) {
       case 'switch':
         void this.act('toggle', node);
@@ -450,11 +466,18 @@ export class TileEditor implements CodeEditor {
           !!statement &&
           this.apply(moveBy(program, statement.id, action === 'moveUp' ? -1 : 1, this.options))
         );
-      case 'copy':
+      case 'copy': {
         if (!statement) return false;
+        const problem = copyProblem(program, statement.id);
+        if (problem !== null) {
+          // What was copied before stays, as nothing was copied now.
+          this.refuse(problem);
+          return true;
+        }
         this.clipboard = statement;
         host.announce(t('copied', { what: describer(program, this.options)(statement) }));
         return true;
+      }
       case 'paste': {
         if (!this.clipboard) {
           host.announce(t('nothingCopied'));

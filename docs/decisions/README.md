@@ -84,3 +84,5 @@ Settled decisions change only by the owner. To propose a change, open an issue l
 | [0102](0102-alice-held-back-models.md) | The Alice models held back go into Backstage, but the cola bottle; and seven models with weapons | 25 Dec 2026 |
 | [0103](0103-4k-films-and-stories-to-play.md) | 4K films from the Windows app and stories to play easier to find, in this release; an 8K trial and a web page pack on the roadmap | 25 Dec 2026 |
 | [0104](0104-updates-people-choose.md) | Updates that people choose, in the Windows app, before its public installer | 26 Dec 2026 |
+| [0105](0105-release-plan-of-27-december.md) | The release plan of 27 December 2026: what goes in each release | 27 Dec 2026 |
+| [0106](0106-mac-app.md) | A Mac app, for a tester first and for everyone once Apple has checked it (changes 0080, point 3) | 27 Dec 2026 |

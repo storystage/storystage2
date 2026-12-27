@@ -206,6 +206,42 @@ describe('openClassBackstage (decision 0066)', () => {
     expect(view.backstage.find('class/Prop/crate' as BackstageItem['id'])!.url).toBe(crateUrl);
   });
 
+  it('lists the store again when asked, and still finds a model that has gone (S8, 27 Dec)', async () => {
+    const crate = { id: 'class/Prop/crate', record: record('class/Prop/crate') };
+    const duck = { id: 'class/Prop/duck', record: record('class/Prop/duck') };
+    let stored = [crate];
+    let broken = false;
+    const s: ClassModelStore = {
+      list: async () => {
+        if (broken) throw new Error('locked');
+        return [...stored];
+      },
+      read: async () => bytes(4),
+    };
+    const view = await openClassBackstage(s, fakeUrls().urls);
+    const { items, item, find } = view.backstage;
+    const shown = () => items.map((i) => i.id);
+    await view.prepare([crate.id]);
+    const url = find(crate.id as BackstageItem['id'])!.url;
+    stored = [crate, duck];
+    await view.relist();
+    expect(shown()).toEqual([crate.id, duck.id]);
+    // The crate goes to the bin. It leaves the list, and a film already open keeps it.
+    stored = [duck];
+    await view.relist();
+    expect(shown()).toEqual([duck.id]);
+    expect(item(crate.id as BackstageItem['id'])?.displayName).toBe('crate');
+    expect(find(crate.id as BackstageItem['id'])!.url).toBe(url);
+    // Back from the bin, as it was.
+    stored = [crate, duck];
+    await view.relist();
+    expect(shown()).toEqual([crate.id, duck.id]);
+    // A store that can't be read leaves what was listed.
+    broken = true;
+    await view.relist();
+    expect(shown()).toEqual([crate.id, duck.id]);
+  });
+
   it('reads a model’s sketches when it’s prepared; one it can’t read stays null, the model found', async () => {
     const drawn = record('class/Prop/crate', {
       sketches: [

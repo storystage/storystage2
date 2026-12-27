@@ -1,0 +1,8 @@
+id,mode,requests,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens
+markers-01,buildIt,4,20,805,218064,74274
+markers-02,buildIt,4,20,739,292258,5298
+markers-03,showMeHow,5,24,1649,396148,13524
+markers-04,buildIt,1,4,336,70236,4990
+markers-05,buildIt,1,4,230,70236,3766
+markers-06,buildIt,1,4,220,70236,2434
+markers-07,buildIt,6,28,1886,456792,9600

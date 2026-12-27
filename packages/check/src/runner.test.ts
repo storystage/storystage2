@@ -12,6 +12,7 @@ import {
   lineId,
   sceneId,
   withFilmKind,
+  withMarkerFields,
   type Frame,
   type Production,
   type SceneId,
@@ -29,9 +30,11 @@ import {
   IDENTITY,
   STORY_LIBRARY,
   micros,
+  backstageId,
   objectId,
   type Quat,
   type StandIn,
+  type Transform,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import { checkFilm, checkFrame, checkScene, sameOrNew, traceScene } from './runner.ts';
@@ -316,6 +319,85 @@ describe('the automatic check (WP11 done-when)', () => {
       { kind: 'offCamera', words: 'Fox walks off camera during this frame' },
     ]);
   });
+
+  it("doesn't say one walks off that faded out where it was (S3, 26 Dec)", async () => {
+    const fades: Statement = {
+      ...foxLeaves,
+      callee: { kind: 'story', name: 'setOpacity' },
+      args: { opacity: { id: nodeId('scene1k'), kind: 'number', value: 0 } },
+    } as Statement;
+    expect(
+      await flagsFor(film({ body: [fades, say('Here is the key.', 6)], planned: 7 })),
+    ).toMatchObject([{ kind: 'onScreen', words: "Fox isn't on screen at the end of this frame" }]);
+  });
+
+  it("doesn't note a placed light, which can't be seen (S3, 26 Dec)", async () => {
+    const extras = async (objectClass: 'Light' | 'Prop') => {
+      const p = film();
+      const [scene, ...scenes] = p.scenes;
+      const [penguin] = scene!.setup.objects;
+      const lantern = {
+        ...penguin!,
+        id: objectId('lantern'),
+        model: backstageId('storystage/Light/lantern'),
+        class: objectClass,
+        // Up in the air, as a new light is put: it has no height of its own.
+        transform: { ...IDENTITY, position: { x: 0, y: 1.6, z: 0 } },
+      };
+      const objects = [...scene!.setup.objects, lantern];
+      const lit = { ...p, scenes: [{ ...scene!, setup: { ...scene!.setup, objects } }, ...scenes] };
+      const results = await checkScene({
+        production: lit,
+        stage: new FakeStage(),
+        startWorker: workers().start,
+        scene: S1,
+      });
+      return results
+        .get(F1)!
+        .items.filter((i) => i.id === 'extra:lantern')
+        .map((i) => i.words);
+    };
+    expect(await extras('Prop')).toEqual(['Lantern is on screen, but not in your sketch']);
+    expect(await extras('Light')).toEqual([]);
+  });
+
+  it('judges a wide shot by people and animals, not things (S3, 26 Dec)', async () => {
+    const close = (foxClass: 'Quadruped' | 'Prop') => {
+      const p = film();
+      const [scene, ...scenes] = p.scenes;
+      const { camera, objects } = scene!.setup;
+      // The fox right in front of the camera; the penguin where it was.
+      const near = {
+        ...camera.transform.position,
+        x: -0.2,
+        y: 1.1,
+        z: camera.transform.position.z + 1.2,
+      };
+      return {
+        ...p,
+        scenes: [
+          {
+            ...scene!,
+            setup: {
+              ...scene!.setup,
+              objects: objects.map((o) =>
+                o.id === 'fox'
+                  ? { ...o, class: foxClass, transform: { ...o.transform, position: near } }
+                  : o,
+              ),
+            },
+          },
+          ...scenes,
+        ],
+        frames: p.frames.map((f) => (f.id === F1 ? { ...f, shot: 'wide' as const } : f)),
+      };
+    };
+    const shots = async (p: Production) => (await flagsFor(p)).filter((i) => i.kind === 'shot');
+    expect(await shots(close('Quadruped'))).toMatchObject([
+      { words: 'The wide shot is too close to Fox' },
+    ]);
+    expect(await shots(close('Prop'))).toEqual([]);
+  });
 });
 
 describe('running the check', () => {
@@ -553,6 +635,66 @@ describe('traceScene, the run without the comparison (spec 14, 6.4)', () => {
     expect(run.error).toBeNull();
     expect(run.samples[0]!.characters.get('fox')?.transform.position.x).toBe(-1);
     expect(run.length).toBeGreaterThanOrEqual(micros(6));
+  });
+
+  it('goes to a marker, and to a place beside one, by its field (format 1.20.0)', async () => {
+    const p = film();
+    const at = { position: { x: 3, y: 1, z: 2 }, rotation: FACING_CAMERA, scale: IDENTITY.scale };
+    const scenes = p.scenes.map((s) =>
+      s.id === S1
+        ? { ...s, setup: { ...s.setup, markers: [{ id: 'marker1', transform: at }] } }
+        : s,
+    );
+    const marked = withMarkerFields(p.program, scenes);
+    const type = marked.program.types[0]!;
+    const ref = (n: string, name: string) => ({
+      id: nodeId(`mark${n}r`),
+      kind: 'fieldRef' as const,
+      target: { id: nodeId(`mark${n}s`), kind: 'this' as const },
+      field: type.fields.find((f) => f.name === name)!.id,
+    });
+    const goes = (n: string, who: string, name: string, args = {}): Statement => ({
+      id: nodeId(`mark${n}b`),
+      kind: 'call',
+      target: ref(`${n}a`, who),
+      callee: { kind: 'story', name },
+      args: { ...args, target: ref(`${n}t`, 'marker1') },
+      details: {},
+    });
+    const above = {
+      id: nodeId('markabove'),
+      kind: 'enum',
+      type: 'SpatialRelation',
+      value: 'above',
+    };
+    const body = [
+      goes('1', 'camera', 'moveAndOrientTo'),
+      goes('2', 'penguin', 'moveTo'),
+      goes('3', 'fox', 'place', { spatialRelation: above }),
+    ];
+    const run = await trace({
+      ...p,
+      scenes: marked.scenes,
+      program: {
+        ...marked.program,
+        types: marked.program.types.map((t) =>
+          t === type
+            ? { ...t, methods: t.methods.map((m, i) => (i === 0 ? { ...m, body } : m)) }
+            : t,
+        ),
+      },
+    });
+    expect(run.error).toBeNull();
+    const end = run.samples.at(-1)!;
+    const close = (got: Transform['position'] | undefined, x: number, y: number, z: number) => {
+      expect(got?.x).toBeCloseTo(x);
+      expect(got?.y).toBeCloseTo(y);
+      expect(got?.z).toBeCloseTo(z);
+    };
+    close(end.camera.position, 3, 1, 2);
+    expect(Math.abs(end.camera.rotation.y)).toBeCloseTo(1);
+    close(end.characters.get('penguin')?.transform.position, 3, 1, 2);
+    close(end.characters.get('fox')?.transform.position, 3, 1, 2);
   });
 
   it('plays a click in at its time, as the learner’s would be', async () => {

@@ -4,6 +4,7 @@ import { exampleProduction } from '@storystage/production';
 import { contrastRatio } from '../../../packages/ui/src/contrast.ts';
 import {
   blocklyKey,
+  blocksDragBelow,
   blocksFocusBlock,
   flyoutBlock,
   flyoutScrolledTo,
@@ -68,28 +69,53 @@ test('the scene’s method opens in the Blocks editor, one tab per method', asyn
   for (const s of main.body) await expect(block(page, s.id)).toBeVisible();
 });
 
-// Learn hides the stage but keeps it, so the editor has no size for a while. Fitting the code to
-// that left its start under the palette.
-test('the code is where it was after a look at Learn', async ({ page }) => {
-  await openCode(page);
-  const first = block(page, main.body[0]!.id);
-  const area = page.locator('.pr-workspace');
-  // Where the block is in the editor, however far down the page the editor is.
-  const place = async () => {
-    const [at, box] = [(await first.boundingBox())!, (await area.boundingBox())!];
-    return [Math.round(at.x - box.x), Math.round(at.y - box.y)];
-  };
-  const before = await place();
-  await page.getByRole('button', { name: 'Learn' }).click();
-  await expect(area).toBeHidden();
-  await page.getByRole('tab', { name: /Production stage/ }).click();
-  await expect(area).toBeVisible();
-  // Two frames: the size is heard of after the first.
-  await page.evaluate(
+const learn = (page: Page) => page.getByRole('button', { name: 'Learn' }).click();
+const stage = (page: Page) => page.getByRole('tab', { name: /Production stage/ }).click();
+/** Two frames: the editor hears of its size after the first. */
+const frames = (page: Page) =>
+  page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
-  expect(await place()).toEqual(before);
-});
+
+// Learn hides the stage but keeps it, so the editor has no size for a while. Fitting the code to
+// that left its start under the palette.
+for (const [how, away, back] of [
+  ['a look at Learn', learn, stage],
+  // Blockly measures its space whenever the window changes, shown or not (S6's find, 26 Dec 2026).
+  [
+    'the window changes under Learn',
+    async (page: Page) => {
+      await learn(page);
+      await page.setViewportSize({ width: 1180, height: 820 });
+      await page.setViewportSize({ width: 1366, height: 900 });
+    },
+    stage,
+  ],
+  // As a tablet turned upright, where the studio asks for more room, and back.
+  [
+    'the window is narrow for a while',
+    (page: Page) => page.setViewportSize({ width: 820, height: 1180 }),
+    (page: Page) => page.setViewportSize({ width: 1366, height: 900 }),
+  ],
+] as const)
+  test(`the code is where it was after ${how}`, async ({ page }) => {
+    await openCode(page);
+    const first = block(page, main.body[0]!.id);
+    const area = page.locator('.pr-workspace');
+    // Where the block is in the editor, however far down the page the editor is.
+    const place = async () => {
+      const [at, box] = [(await first.boundingBox())!, (await area.boundingBox())!];
+      return [Math.round(at.x - box.x), Math.round(at.y - box.y)];
+    };
+    const before = await place();
+    await away(page);
+    await expect(area).toBeHidden();
+    await frames(page);
+    await back(page);
+    await expect(area).toBeVisible();
+    await frames(page);
+    expect(await place()).toEqual(before);
+  });
 
 test('a value changed in a block is one undo step in the studio’s history', async ({ page }) => {
   await openCode(page);
@@ -407,6 +433,65 @@ test('Ctrl+Z changes nothing behind a dialog, and undoes again once it closes', 
   await expect(dialog).toBeHidden();
   await page.keyboard.press('Control+z');
   await expect(marker).toHaveCount(0);
+});
+
+test('a marker is put on the ground and named, and the penguin turns to face it (7.21)', async ({
+  page,
+}) => {
+  await openCode(page);
+  await page.getByRole('button', { name: 'Add a marker here' }).click();
+  const fields = page.getByRole('group', { name: 'Where marker1 is' });
+  await fields.getByRole('button', { name: 'Put on the ground' }).click();
+  await expect(fields.getByRole('textbox', { name: 'y (m)' })).toHaveValue('0');
+  await fields.getByRole('button', { name: 'Put on the ground' }).click();
+  await expect(fields.getByRole('status')).toHaveText('marker1 is already on the ground.');
+  await expect(fields.getByRole('status')).toBeInViewport();
+  await fields.getByRole('button', { name: 'Rename' }).click();
+  const box = page.getByRole('textbox', { name: 'Name for this marker' });
+  await expect(box).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  // The old name is selected, so typing takes its place.
+  await page.keyboard.type('by the door');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('p[data-live-announcer]')).toHaveText(
+    'marker1 is now called byTheDoor.',
+  );
+  await expect(
+    page.getByRole('group', { name: 'Where byTheDoor is' }).getByRole('button', { name: 'Rename' }),
+  ).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // Nothing is done by a marker, so it isn't in Blocks for.
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  const whose = page.locator('.sb-popover').getByRole('option');
+  await expect(whose.filter({ hasText: 'fox' })).toHaveCount(1);
+  await expect(whose.filter({ hasText: 'byTheDoor' })).toHaveCount(0);
+  await whose.filter({ hasText: 'penguin' }).click();
+
+  // A block goes to it by its name.
+  const turn = flyoutBlock(page, 'turnToFace');
+  await flyoutScrolledTo(page, turn);
+  await blocksDragBelow(page, turn, block(page, main.body.at(-1)!.id));
+  await page.getByRole('menuitem', { name: 'byTheDoor', exact: true }).click();
+  await expect(undoButton(page)).toHaveText(/turn to face byTheDoor/);
+
+  // It can't be removed while the block faces it.
+  await page.getByRole('button', { name: 'Remove byTheDoor from the scene' }).click();
+  await expect(page.getByText('byTheDoor stays: one block in the code uses it.')).toBeVisible();
+
+  // It plays.
+  const view = page.getByRole('region', { name: 'Scene view' });
+  await view.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('.pr-workspace .ss-highlight-rehearse')
+        ?.textContent?.includes('byTheDoor'),
+    null,
+    { polling: 'raf', timeout: 45_000 },
+  );
+  await view.getByRole('button', { name: 'Stop' }).click();
+  await expect(view.getByRole('button', { name: 'Rehearse', exact: true })).toBeVisible();
 });
 
 test('the Code editor is as tall as what it holds, however short the window', async ({ page }) => {

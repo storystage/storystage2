@@ -13,5 +13,6 @@
   { "control": "Tiles", "say": "Tiles show the same code in a different way. Your code stays the same." },
   { "control": "Sound", "say": "Choose music for your scene, and make it louder or quieter." },
   { "control": "Add music…", "say": "Pick a piece from the shelf. Press Play to hear it first." },
+  { "control": "Add a marker here", "say": "A marker is a place on your stage. Your character can go to it, or turn to face it." },
   { "control": "the mic", "say": "Tap the mic, say your words, then tap it again." }
 ]
