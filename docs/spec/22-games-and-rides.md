@@ -188,7 +188,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **In the runtime,** the message at a scene's end marks which film variables may be saved, and the saving code takes only those (S2, S8).
 
-**Agreed by S8,** 27 Dec 2026, the timing of "You said 37" and the keypad included, and by S2 with four fixes, which are in. S8 reads those next. S2 has run thirteen programs that show how a typed number gets through without the rule. The rule itself has only been reasoned through. When it's built, its tests are those thirteen, S8's two (a random number and a list's item, each steered by the score), one with 3D text, and the four games it should keep. D's text for the DPIA and the teachers' guide is drafted.
+**Agreed by S8 and S2,** 27 Dec 2026, S2's four fixes, the timing of "You said 37" and the keypad included. S2 has run thirteen programs that show how a typed number gets through without the rule. The rule itself has only been reasoned through. When it's built, its tests are those thirteen, S8's two (a random number and a list's item, each steered by the score), one with 3D text, and the four games it should keep. D's text for the DPIA and the teachers' guide is drafted.
 
 ## 4. Tracks (27.3, S3)
 
