@@ -3,7 +3,7 @@
 - **Covers:** letting the viewer of an interactive film move the objects its maker chooses, by mouse, touch and keyboard
 - **Work package:** WP7g (7.19)
 - **Owner:** S3, with S6 (the block, Tiles, the import), S5 (the screen, Blocks), S2 (playing), S4 (the format), S7 (the Prompter) and D (the words)
-- **Status:** reviewed by S1, S2, S4, S5, S6, S7 and D on 26 Dec 2026. The stage's contract and the strip's calls are built (`stage.viewer`); nothing else is yet
+- **Status:** reviewed by S1, S2, S4, S5, S6, S7 and D on 26 Dec 2026. The stage's part is built (`stage.viewer`), but for its timing on the Chromebook; nothing else is yet
 
 ## 0. Decisions this spec relies on
 
@@ -46,7 +46,7 @@ The same three moves, whichever way the viewer makes them:
 - **Small things are easy to pick up.** A drag can start anywhere within 22 pixels of an object's middle, so a small key has a 44-pixel target. An object that can be moved and is right under the pointer always comes first. Only if there's none does the nearest to the pointer in the picture, within those 22 pixels, win. A click still has to be on the object itself.
 - **Where it can go.** Its middle stays in the picture. It stays on or above the ground, inside the walls of the Room, and no further from the camera than the scene is drawn. On ground you can see into, such as the sea, it can go under. The sea floor is ordinary ground.
 - **Something that starts outside those limits doesn't jump** when it's picked up. The limits stop it going further out and never pull it in, so a fish below the ground can stay at its depth or come up, and one outside the picture can come in.
-- **Looking along the level.** When the camera looks almost along the level it slides on, the level tilts towards the camera, as Alice's does, so a small movement doesn't send it far away.
+- **Looking along the level.** When the camera looks almost along the level it slides on, the level tilts towards the camera, as Alice's does, so a small movement doesn't send it far away. That's within 6 degrees of the level; seen from further above or below, the object stays exactly under the pointer. **A tall thing comes nearer as it's dragged down, wherever it's held.** What counts is its foot: if the camera is above that, or level with it, down in the picture is nearer, even for a tree held by its top. Its middle, or where it's held, is then not exactly under the pointer when it's above the camera. Something wholly overhead, such as a bird, comes nearer as it's dragged up. The scene view's drag follows the same rules, so what a maker sees while setting up is what a viewer gets.
 - **Things don't block it.** It passes through other objects, as they do when blocks move them. "When {this} touches {that}" fires as it's dragged, each time they start to touch. So that a wavering hand doesn't set it off again and again, two things that touched while the viewer was moving one count as apart only once there are 5 cm between them. The same goes for "gets within". By the block's usual rule, a touch is ignored while its last run is still going.
 - **Hidden things can't be moved.** An object that's invisible or faded right away has no badge and no button, and a press goes through it to what's behind. If it's hidden while held, it's put down where it is. When it shows again, so do its badge and button.
 - **Riding.** An object riding on something can be moved and stays aboard, and one that carries others takes them with it. Putting something down on a boat doesn't put it aboard.
@@ -83,7 +83,7 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 
 - **The move badge,** a small round badge with four arrows, is at the top of each object that can be moved, in ink on amber with an outline, so it doesn't rely on colour. The studio draws it over the picture, as it does captions.
 - **The mouse pointer** is an open hand over the object, and a closed one while holding it.
-- **It shows for the whole scene,** as someone may move one thing and never learn that the others move too. It hides on an object while that object is held, and on all of them while the film is paused. It sits behind captions, and takes no clicks.
+- **It shows for the whole scene,** as someone may move one thing and never learn that the others move too. It hides on an object while that object is dragged, unless something is in front of it, and on all of them while the film is paused. A small thing dragged along the ground onto a bigger one goes behind it, and its badge then shows where it is (S5). It sits behind captions, and takes no clicks.
 - **With more than eight objects to move in the picture,** badges would cover it, so only the object under the mouse has one. While the **Move things** strip is open and nothing is chosen yet, they all show; once one is chosen, only that one's stays. A finger can't hover, so on a tablet that button is the sign and the way to see them. Dragging works without opening anything (S5).
 - **It's never in a film still or an exported film.**
 

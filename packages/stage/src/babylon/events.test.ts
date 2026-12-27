@@ -251,3 +251,73 @@ describe('live play', () => {
     stage.dispose();
   });
 });
+
+describe('what the viewer is moving (spec 23)', () => {
+  /** The cat is dragged to a gap this wide, in metres, from the dog, on its left. */
+  const wavering = async (distance?: number) => {
+    const { stage, heard } = await listening({
+      ...SETUP,
+      camera: {
+        transform: {
+          position: { x: 0, y: 6, z: -6 },
+          rotation: { x: Math.sin(Math.PI / 8), y: 0, z: 0, w: Math.cos(Math.PI / 8) },
+          scale: { x: 1, y: 1, z: 1 },
+        },
+      },
+    });
+    stage.watch([
+      { kind: 'viewerMove', objects: [cat] },
+      ...(distance === undefined
+        ? []
+        : [{ kind: 'proximity' as const, a: [cat], b: [dog], distance }]),
+    ]);
+    let now = 0;
+    const frame = () => stage.seek(micros((now += 0.1)));
+    frame();
+    const from = stage.viewer.middle(cat)!;
+    const width = from.x - stage.viewer.middle(dog)!.x;
+    stage.viewer.pointerDown(from.x, from.y);
+    const gap = (metres: number) => {
+      // They're half a metre across and start two metres apart.
+      stage.viewer.pointerMove(from.x - (width * (1.5 - metres)) / 2, from.y);
+      frame();
+      return stage.transform(cat).position.x;
+    };
+    const kinds = () => heard.map((e) => e.kind).filter((k) => /^(collision|proximity)/.test(k));
+    return { stage, gap, kinds, frame };
+  };
+
+  it('touch once, though the hand wavers, until they are 5 cm apart', async () => {
+    const { stage, gap, kinds, frame } = await wavering();
+    expect(gap(-0.02)).toBeCloseTo(0.52, 4);
+    for (const metres of [0.02, -0.01, 0.045, -0.02, 0.04]) gap(metres);
+    expect(kinds()).toEqual(['collisionStart']);
+    // It doesn't change when it's let go there.
+    stage.viewer.pointerUp();
+    frame();
+    expect(kinds()).toEqual(['collisionStart']);
+    const again = stage.viewer.middle(cat)!;
+    stage.viewer.pointerDown(again.x, again.y);
+    stage.viewer.pointerMove(again.x + 60, again.y);
+    frame();
+    expect(kinds()).toEqual(['collisionStart', 'collisionEnd']);
+  });
+
+  it('come within a distance once too', async () => {
+    const { gap, kinds } = await wavering(0.5);
+    for (const metres of [0.49, 0.52, 0.49, 0.54, 0.48]) gap(metres);
+    expect(kinds()).toEqual(['proximityEnter']);
+    gap(0.56);
+    gap(0.51);
+    expect(kinds()).toEqual(['proximityEnter', 'proximityExit']);
+  });
+
+  it('has no such gap for what a block moves', async () => {
+    const { stage, heard } = await listening();
+    const to = (at: number, x: number) =>
+      cmd(at, 0, { object: cat, kind: 'moveTo', target: { x, y: 0, z: 0 } });
+    stage.schedule([to(1, 0.52), to(2, 0.48), to(3, 0.52)]);
+    for (const t of [0, 1, 2, 3]) stage.seek(micros(t));
+    expect(heard.map((e) => e.kind)).toEqual(['collisionStart', 'collisionEnd', 'collisionStart']);
+  });
+});

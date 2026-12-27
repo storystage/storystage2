@@ -14,6 +14,7 @@ import {
   isKindOf,
 } from '../catalog/catalog.ts';
 import { DETAILS } from '../catalog/details.ts';
+import { canAct, takesMarker } from '../catalog/markers.ts';
 import { BODY_MOVE_GROUPS, BODY_MOVES } from '../catalog/moves.ts';
 import { BOOLEAN, NUMBER, storyType, TEXT, WHOLE } from '../catalog/program-types.ts';
 import { indexOf, typesOf } from './cache.ts';
@@ -378,9 +379,18 @@ export function cascadeFor(
   const tests = (): Choice[] => testGroups(mint).map(group);
   const joined = (): Choice => joinChoice(mint);
 
+  // A marker is offered only where a block can go to it or face it (spec 02, section 2a).
+  const markerFits =
+    (node.kind === 'call' || node.kind === 'functionCall') &&
+    node.callee.kind === 'story' &&
+    place.param !== undefined &&
+    takesMarker(node.callee.name, place.param);
+  const goesHere = (type: TypeRef, wanted: TypeRef) =>
+    types.typeFits(type, wanted) || (markerFits && types.classOf(type) === 'Marker');
+
   const variablesFor = (type: TypeRef) =>
     scopeAt(program, place.node)
-      .filter((v) => types.typeFits(v.type, type))
+      .filter((v) => goesHere(v.type, type))
       .map((v): Choice => ({ words: v.name, value: variableValue(v, mint) }));
 
   const suggestedNumber = () => {
@@ -450,7 +460,7 @@ export function cascadeFor(
       const objects: Choice[] = [];
       for (const field of scene?.fields ?? []) {
         const cls = types.classOf(field.type);
-        if (!cls) continue;
+        if (!cls || !canAct(cls)) continue;
         const questions = entriesOf(cls)
           .filter((e) => e.kind === 'function' && e.returns === 'Boolean' && isBuilt(e))
           .map((e): Choice => {
@@ -507,7 +517,7 @@ export function cascadeFor(
     const objects: Choice[] = [];
     for (const field of scene?.fields ?? []) {
       const fieldClass = types.classOf(field.type);
-      const fitsWhole = types.typeFits(field.type, wanted);
+      const fitsWhole = goesHere(field.type, wanted);
       const joints =
         fieldClass && isKindOf(fieldClass, 'JointedModel') && isKindOf('Joint', wantedClass)
           ? jointsIn(field.id)

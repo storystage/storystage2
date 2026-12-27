@@ -932,15 +932,14 @@ export function TilesView(props: ViewProps) {
   }, [hint, moving, program, method]);
 
   // A new hint is scrolled into view once it's drawn, so in a long method "Show me where" never
-  // points below the fold (S5's ask): to the nearest edge, smoothly unless motion is reduced.
+  // points below the fold (S5's ask): to the nearest edge, and at once, since a smooth scroll can
+  // start late and slide the palette from under a press (27 Dec 2026).
   useLayoutEffect(() => {
     if (!hint) scrolledTo.current = null;
     const label = hintLabel.current;
     if (!hint || !hinted || !label || scrolledTo.current === hint) return;
     scrolledTo.current = hint;
-    const still =
-      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    label.scrollIntoView?.({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+    label.scrollIntoView?.({ block: 'nearest' });
   }, [hint, hinted]);
 
   // A dragged question outlines the value it would replace: drawn over the pill, so nothing
