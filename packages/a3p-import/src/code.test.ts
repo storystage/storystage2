@@ -1,5 +1,6 @@
 import { validateProgram, type Statement } from '@storystage/ast';
 import { jointFromAlice } from '@storystage/backstage';
+import { isMarkerField, withMarkerFields, type Scene } from '@storystage/production';
 import { backstageId } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
@@ -899,27 +900,186 @@ describe('random numbers (spec 19, 5.3)', () => {
   });
 });
 
-describe('a move to a marker (spec 19, 5.1)', () => {
-  it('keeps the block, and says why it has no marker', () => {
-    const view = field('sideView', javaType('SCameraMarker'));
-    const go = invoke(on(camera), javaMethod('SMovableTurnable', 'moveAndOrientTo'), [on(view)]);
-    const placed = statement(invoke(on(view), javaMethod('SMarker', 'setVehicle'), [self()]));
-    const alice = world([camera, view], [placed], [method('myFirstMethod', [statement(go)])]);
-    const setUp = importSetUp(alice);
-    expect(setUp.setup.markers.map((m) => m.id)).toEqual(['sideView']);
-    const built = buildProgram(alice, setUp);
-    expect(built.program.types[0]!.methods[0]!.body).toMatchObject([
-      { kind: 'call', callee: { name: 'moveAndOrientTo' }, args: { target: { kind: 'none' } } },
+describe('markers in blocks (spec 19, 5.1)', () => {
+  const view = field('sideView', javaType('SCameraMarker'));
+  const spot = field('spot', javaType('SThingMarker'));
+  const standing = [view, spot].map((m) =>
+    statement(invoke(on(m), javaMethod('SMarker', 'setVehicle'), [self()])),
+  );
+  const marked = (script: AliceNode[], methods: AliceNode[] = []) => {
+    const alice = world([camera, view, spot, cat], standing, [
+      method('myFirstMethod', script),
+      ...methods,
     ]);
+    const setUp = importSetUp(alice);
+    const built = buildProgram(alice, setUp);
     expect(valid(built)).toEqual([]);
-    expect(built.gaps).toEqual([
+    const scene = built.program.types[0]!;
+    const id = (name: string) => scene.fields.find((f) => f.name === name)!.id;
+    const body = scene.methods.find((m) => m.id === built.sceneMethod)!.body;
+    return { built, setUp, scene, id, body, gaps: built.gaps };
+  };
+  const does = (o: AliceNode, cls: string, name: string, args: AliceNode[] = []) =>
+    statement(invoke(on(o), javaMethod(cls, name), args));
+
+  it('makes each marker a field of the scene, after the objects, as the format does', () => {
+    const { built, setUp, scene } = marked([]);
+    expect(setUp.setup.markers.map((m) => m.id)).toEqual(['sideView', 'spot']);
+    expect(scene.fields.map((f) => f.name)).toEqual(['camera', 'cat', 'sideView', 'spot']);
+    expect(scene.fields.filter(isMarkerField)).toHaveLength(2);
+    // So opening the film finds nothing to add.
+    const scenes = [{ method: built.sceneMethod, setup: setUp.setup }] as unknown as Scene[];
+    expect(withMarkerFields(built.program, scenes).program).toBe(built.program);
+  });
+
+  it('keeps a block that goes to one or faces it, whole', () => {
+    const { body, id, gaps } = marked([
+      does(camera, 'SMovableTurnable', 'moveAndOrientTo', [on(view)]),
+      does(cat, 'SMovableTurnable', 'moveTo', [on(spot)]),
+      does(cat, 'STurnable', 'turnToFace', [on(spot)]),
+    ]);
+    expect(gaps).toEqual([]);
+    expect(body).toMatchObject([
+      { callee: { name: 'moveAndOrientTo' }, args: { target: { field: id('sideView') } } },
+      { callee: { name: 'moveTo' }, args: { target: { field: id('spot') } } },
+      { callee: { name: 'turnToFace' }, args: { target: { field: id('spot') } } },
+    ]);
+  });
+
+  it('leaves a note for a block on one, and the blocks around it stay', () => {
+    const { body, gaps } = marked([
+      does(cat, 'SMovableTurnable', 'moveTo', [on(spot)]),
+      does(spot, 'SMovableTurnable', 'moveTo', [on(cat)]),
+      does(cat, 'SModel', 'say', [text('Here')]),
+    ]);
+    expect(body.map((s) => s.kind)).toEqual(['call', 'comment', 'call']);
+    expect(body[1]).toMatchObject({
+      text: 'In Alice: spot move to. In StoryStage a marker only marks a place, so it can’t do anything.',
+    });
+    expect(gaps).toEqual([
       {
-        kind: 'value',
-        what: 'camera move and orient to, target',
+        kind: 'block',
+        what: 'spot move to',
         where: 'Scene.myFirstMethod',
-        why: 'It was the marker sideView. The marker is in the scene, but StoryStage’s blocks can’t use one yet. Choose an object there instead.',
+        why: 'In StoryStage a marker only marks a place, so it can’t do anything. A note takes its place.',
       },
     ]);
+  });
+
+  it('empties a value that can’t be one, keeps the block, and says why', () => {
+    const { body, gaps } = marked([does(cat, 'SModel', 'setVehicle', [on(spot)])]);
+    expect(body).toMatchObject([
+      { callee: { name: 'setVehicle' }, args: { vehicle: { kind: 'none' } } },
+    ]);
+    expect(gaps).toEqual([
+      {
+        kind: 'value',
+        what: 'cat set vehicle, vehicle',
+        where: 'Scene.myFirstMethod',
+        why: 'It was the marker spot. In StoryStage a marker is only a place to go to or face, so this block can’t use one. Choose an object there instead.',
+      },
+    ]);
+  });
+
+  /** A learner's procedure that sends the cat to its input, of Alice's class `cls`. */
+  const visit = (cls: string) => {
+    const place = param('place', javaType(cls));
+    const inside = n('ParameterAccess', { parameter: place });
+    const go = method(
+      'visit',
+      [
+        does(cat, 'SMovableTurnable', 'moveTo', [inside]),
+        statement(invoke(inside, javaMethod('STurnable', 'turnToFace'), [on(cat)])),
+      ],
+      { params: [place] },
+    );
+    const call = invoke(self(), go, []);
+    (call.props as Record<string, unknown>)['requiredArguments'] = [arg(on(spot), place)];
+    return marked([statement(call)], [go]);
+  };
+
+  it('gives one to a procedure’s input for markers, which is a marker inside it too', () => {
+    const { scene, body, id, gaps } = visit('SThingMarker');
+    const made = scene.methods.find((m) => m.name === 'visit')!;
+    expect(made.params[0]!.type).toEqual({ kind: 'story', name: 'Marker' });
+    expect(body).toMatchObject([{ args: { [made.params[0]!.id]: { field: id('spot') } } }]);
+    expect(made.body.map((s) => s.kind)).toEqual(['call', 'comment']);
+    expect(gaps.map((g) => g.what)).toEqual(['place turn to face']);
+  });
+
+  it('empties an input for any object, as the procedure could do anything with it', () => {
+    const { scene, body, gaps } = visit('SMovableTurnable');
+    const made = scene.methods.find((m) => m.name === 'visit')!;
+    expect(body).toMatchObject([{ args: { [made.params[0]!.id]: { kind: 'none' } } }]);
+    expect(made.body.map((s) => s.kind)).toEqual(['call', 'call']);
+    expect(gaps).toMatchObject([
+      { what: 'this visit, place', why: expect.stringMatching(/^It was the marker spot\./) },
+    ]);
+  });
+
+  it('goes round a list of markers, and round a list of things without one', () => {
+    const round = (cls: string, items: AliceNode[]) => {
+      const each = n('UserLocal', { name: 'stop', valueType: javaType(cls) });
+      return marked([
+        n('ForEachInArrayLoop', {
+          item: each,
+          array: n('ArrayInstanceCreation', {
+            arrayType: javaType(`[Lorg.lgna.story.${cls};`),
+            expressions: items,
+          }),
+          body: n('BlockStatement', {
+            statements: [
+              does(cat, 'SMovableTurnable', 'moveTo', [n('LocalAccess', { local: each })]),
+            ],
+          }),
+        }),
+      ]);
+    };
+    const markers = round('SMarker', [on(spot), on(view)]);
+    expect(markers.gaps).toEqual([]);
+    expect(markers.body).toMatchObject([{ kind: 'forEach', body: [{ kind: 'call' }] }]);
+    const mixed = round('SThing', [on(cat), on(spot)]);
+    expect(mixed.body).toMatchObject([
+      { kind: 'forEach', items: { items: [{ field: mixed.id('cat') }] }, body: [{ kind: 'call' }] },
+    ]);
+    expect(mixed.gaps.map((g) => g.what)).toEqual(['spot, in a list']);
+  });
+
+  it('leaves one out of an event’s things, which is for the others', () => {
+    const list = (...items: AliceNode[]) =>
+      n('ArrayInstanceCreation', {
+        arrayType: javaType('[Lorg.lgna.story.SThing;'),
+        expressions: items,
+      });
+    const lambda = n('LambdaExpression', {
+      value: n('UserLambda', {
+        requiredParameters: [],
+        body: n('BlockStatement', { statements: [does(cat, 'SModel', 'say', [text('Oh')])] }),
+      }),
+    });
+    const { scene, gaps } = marked(
+      [],
+      [
+        method(
+          'initializeEventListeners',
+          [
+            statement(
+              invoke(self(), javaMethod('SScene', 'addCollisionStartListener'), [
+                lambda,
+                list(on(cat), on(spot)),
+                list(on(camera)),
+              ]),
+            ),
+            statement(invoke(self(), javaMethod('SScene', 'addObjectMoverFor'), [on(spot)])),
+          ],
+          { level: 'MANAGED' },
+        ),
+      ],
+    );
+    expect(scene.listeners[0]!.args['setA']).toMatchObject({ items: [{ kind: 'fieldRef' }] });
+    expect(scene.listeners[1]!.args).toMatchObject({ object: { kind: 'none' } });
+    expect(gaps.map((g) => g.what)).toEqual(['spot, in a list', 'add object mover for, object']);
+    for (const g of gaps) expect(g.why).toMatch(/only a place to go to or face/);
   });
 });
 
