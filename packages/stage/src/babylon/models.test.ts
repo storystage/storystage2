@@ -69,6 +69,63 @@ describe('models', () => {
     expect(body(ann)).toBeDefined();
   });
 
+  it('say how far one is in another, by the body, as they are now', async () => {
+    const { stage, root } = await loaded({ ...setup, objects: [place(ann, 0), place(bob, 3)] });
+    // The tiny model is flat, with too few points for a shape: each gets a head and a long arm.
+    const rods = vi.spyOn(ObjectView.prototype, 'rods').mockImplementation(function (
+      this: ObjectView,
+    ) {
+      const { x } = root(this === views()[0] ? ann : bob).position;
+      const at = { x, y: 1, z: 0 };
+      const size = { thick: 0.2, skin: 0.3 };
+      return [
+        { joint: head, from: at, to: at, ...size },
+        { joint: jointName('leftHand'), from: at, to: { ...at, x: x + 9 }, ...size },
+      ];
+    });
+    const views = () => [
+      ...(stage as unknown as { views: Map<ObjectId, ObjectView> }).views.values(),
+    ];
+    try {
+      // Ann's arm goes right through Bob, which isn't one body in another.
+      expect(stage.overlap(ann, bob)).toBeNull();
+      const to = (at: number, x: number) =>
+        cmd(at, 1, { object: bob, kind: 'moveTo', target: { x, y: 0, z: 0 } });
+      stage.schedule([to(0, 0.3), to(1, 3)]);
+      stage.seek(micros(1));
+      expect(stage.overlap(ann, bob)).toMatchObject({ a: head, b: head });
+      expect(stage.overlap(ann, bob)!.depth).toBeCloseTo(0.1, 6);
+      expect(stage.overlap(ann, bob)!.share).toBeCloseTo(0.5, 6);
+      // Worked out once for a moment, however often it's asked.
+      expect(rods).toHaveBeenCalledTimes(4);
+      stage.seek(micros(2));
+      expect(stage.overlap(ann, bob)).toBeNull();
+      // Faded out, one can't be seen to be in the other.
+      const fade = cmd(3, 1, { object: bob, kind: 'opacity', to: 0 });
+      stage.schedule([to(2, 0.3), fade]);
+      stage.seek(micros(3.5));
+      expect(stage.overlap(ann, bob)).not.toBeNull();
+      stage.seek(micros(4));
+      expect(stage.overlap(ann, bob)).toBeNull();
+      expect(stage.overlap(bob, ann)).toBeNull();
+    } finally {
+      rods.mockRestore();
+    }
+    expect(stage.overlap(ann, objectId('nobody'))).toBeNull();
+  });
+
+  it("work out one's shape at a time, asked about it and itself (S2's check)", async () => {
+    const { stage } = await loaded({ ...setup, objects: [place(ann, 0), place(bob, 0)] });
+    const rods = vi.spyOn(ObjectView.prototype, 'rods');
+    try {
+      const { views } = stage as unknown as { views: Map<ObjectId, ObjectView> };
+      stage.overlap(ann, ann);
+      expect(rods.mock.contexts).toEqual([views.get(ann)]);
+    } finally {
+      rods.mockRestore();
+    }
+  });
+
   it('that Backstage does not have, or that will not load, show as stand-ins (spec 03, 1.3)', async () => {
     const ghost = backstageId('test/Biped/ghost');
     const missing = new BabylonStage(headlessEngine(), { models: source });

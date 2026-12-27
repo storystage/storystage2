@@ -11,7 +11,7 @@ StoryStage is built to the Web Content Accessibility Guidelines (WCAG) 2.2 at le
 | Need | What StoryStage does |
 |---|---|
 | **Keyboard only** | Everything in all three tabs can be done from the keyboard. Every drag has a keyboard alternative: select it, choose **Move to…**, and use the arrow keys. Focus is always clearly shown. Keyboard shortcuts are listed in **Learn**. |
-| **Larger text** | **Settings › Accessibility › Text size**: 100%, 125% or 150%, without shrinking the working area. Settings, Learn and dialogs also reflow when the browser is zoomed. |
+| **Larger text** | **Settings › Accessibility › Text size**: 100%, 125% or 150%, without shrinking the working area. Settings, Learn and dialogs also reflow when the browser is zoomed. In Blocks, **Roll up** puts the list of blocks away, to give the code more room, and **Unfold** brings it back. |
 | **Reading** | Tips and guided steps can be **read aloud**. Words are short and plain, and every main control has an icon as well as a label. |
 | **Writing** | **Talk to type** (in Settings) puts a mic beside every place a learner writes: tap it, say the words, tap it again. Speech becomes text on the device, in the apps (not the browser version), with or without the Prompter. The one exception is the Claude key, which is never spoken. |
 | **Hearing** | All speech has **captions**, always, in the app and in exported films, even when a voice can't play. A film's **Speech**, **Music** and **Sound FX** have their own volumes, and music is quieter under speech. |

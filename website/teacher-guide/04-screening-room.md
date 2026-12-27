@@ -12,6 +12,8 @@ The Screening room is where a film comes together: learners watch the rough cut,
 
 The player shows the whole film, scene by scene, with transitions, captions, the characters' voices and the music. Learners can reorder scenes by dragging them in the **running order**.
 
+**Full screen** makes the film fill the screen or the window. To leave, press **Esc**, or choose **Leave full screen** if you see that button. If the film doesn't fill the window, press **Full screen** again.
+
 ## Compare with the storyboard
 
 For each frame, StoryStage shows the storyboard sketch beside the matching still from the film, so learners can see at a glance whether the film matches the plan. The still shows how the frame **ends**, which is also what the automatic check looks at.
