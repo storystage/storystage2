@@ -155,8 +155,9 @@ jobs:
         run: |
           version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
           node apps/desktop/scripts/update-manifest.mjs build "$version" dist dist/latest.json
+          # A pre-release until channel.yml promotes it to stable.
           gh release create "v$version" dist/* --prerelease --target "$GITHUB_SHA" \
-            --title "StoryStage 2 $version" --notes "On the pilot channel."
+            --title "StoryStage 2 $version" --notes "$NOTES"
 
           mkdir channel
           cp dist/latest.json channel/latest.json
