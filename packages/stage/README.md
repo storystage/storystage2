@@ -229,6 +229,7 @@ Measured on the owner's PC, 9 Nov 2026 (Edge, 640 × 360), in milliseconds a fra
 
 A production plays its scenes in running order (spec 03 section 3.1). The player decides what comes next; the stage gets it ready and draws the change.
 
+- **Closing.** `dispose` lets everything go at once, unless a `load` or `preload` is still under way. That can't be stopped, and Babylon.js fails, uncaught, if it goes on making things with no engine, so the engine goes once the load has settled, or after 15 s. A load asked for after `dispose` does nothing.
 - **Preloading.** `stage.preload(setup)` gets a scene that will probably come next ready while this one plays: it makes its Babylon.js scene and fetches and reads its models. Nothing changes on screen, and it never rejects. The next `load` takes that scene and whatever it has loaded, whether or not it's the scene preloaded, so models the two share load at once. A second `preload` replaces the first.
 - **Crossfading.** `stage.load(setup, { crossfade })` keeps the old scene and draws it over the new one, fading out over `crossfade` microseconds of the new scene's time. Each frame the old scene is drawn into a picture of its own, laid over the new one.
   - It moves on as far as the new scene has come, from where it was when the new one began. A stage drawing live at "low" quality holds it still, which costs one scene's drawing rather than two (spec 03 section 3.1, rule 7). An export always shows it moving.
