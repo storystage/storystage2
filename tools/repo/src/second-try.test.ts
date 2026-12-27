@@ -42,7 +42,9 @@ describe('Tests that pass only on their second try', () => {
   });
 
   it('keeps a table row whole', () => {
-    const page = summary([{ title: 'a | b', file: 'x.e2e.ts', line: 3, error: 'one\ntwo' }]);
-    expect(page).toContain('| a \\| b | x.e2e.ts:3 | one two |');
+    const page = summary([
+      { title: 'a | b', file: 'x.e2e.ts', line: 3, error: 'one\ntwo \\| three' },
+    ]);
+    expect(page).toContain('| a \\| b | x.e2e.ts:3 | one two \\\\\\| three |');
   });
 });

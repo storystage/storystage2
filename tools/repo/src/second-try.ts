@@ -28,7 +28,7 @@ export function warnings(tests: readonly SecondTry[]): string[] {
 /** The list for the run's summary page. */
 export function summary(tests: readonly SecondTry[]): string {
   if (tests.length === 0) return '';
-  const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\s+/g, ' ');
+  const cell = (text: string) => text.replace(/[\\|]/g, '\\$&').replace(/\s+/g, ' ');
   return [
     '### Passed only on the second try',
     '',
