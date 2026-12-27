@@ -438,6 +438,9 @@ test('Ctrl+Z changes nothing behind a dialog, and undoes again once it closes', 
 test('a marker is put on the ground and named, and the penguin turns to face it (7.21)', async ({
   page,
 }) => {
+  // 23 to 26 s on GitHub, most of it two accessibility checks and a rehearsal: a slower machine
+  // passed the usual 30 s.
+  test.setTimeout(90_000);
   await openCode(page);
   await page.getByRole('button', { name: 'Add a marker here' }).click();
   const fields = page.getByRole('group', { name: 'Where marker1 is' });
