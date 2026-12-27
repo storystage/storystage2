@@ -105,6 +105,8 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 `getJoint` with Alice's `JointId` (`LEFT_SHOULDER`) becomes `getJoint` with the joint map's id, through `jointFromAlice` (`@storystage/backstage`). `getJointArray` becomes `getJointChain` where Alice's array is a chain the Story API has (`neck`, `tail`), else a note. **A block a joint hasn't got** leaves a note too: Alice's joints move as well as turn, and StoryStage's only turn (0051). Alice's generated joint getters (`getLeftGate`) become `getJoint` with the model's own joint, named from its Alice name (`17-backstage.md` rule 6). **A part Backstage's model hasn't got** leaves a note and a report too: the stage stops the film at such a block (`unknown_joint`). Alice's car has doors, and the Backstage car that takes its place has none. `aliceModelsFrom` gives each model's joints. In a class of the learner's own, the block goes only if none of its objects has the part.
 
+**`place` beside a joint** differs from Alice in two ways (spec 02, section 2b, rule 11). Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways; StoryStage does only for the head, and by the way the object faces for the rest. Alice lines the thing up with the joint itself; StoryStage lines it up with the middle of the joint's skin.
+
 ### 5.3 Values
 
 1. **Alice's enum values** become the Story API value of the same meaning, by the table in `src/values.ts` (`MoveDirection.FORWARD` is `forward`, `TurnDirection.LEFT` is `left`). Alice's names never reach the program. Directions keep their meaning, not their axis: Alice's forward is StoryStage's forward.
