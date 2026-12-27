@@ -5,6 +5,7 @@
  */
 import {
   BACKUPS_KEPT,
+  BinChangedError,
   DEVICE_PUPIL,
   FILE_LIMIT,
   FileError,
@@ -349,8 +350,8 @@ export function storedClassFolders(
    * What a production's folder holds (spec 05 section 6.2): its record; or, if that isn't a whole
    * one, a film that can't be read; or `null` for a first save that never finished, which has no
    * `meta.json`, or an empty one in the browser, and one version at most. It's a film if there's
-   * something in the file, or two versions or more, or if the file or its folder can't be read
-   * just now.
+   * something in the file, or two versions or more, or an original, which only a film that had a
+   * record can have (S4's review of #1515), or if the file or its folder can't be read just now.
    */
   const lookIn = async (
     folder: StorePath,
@@ -364,7 +365,8 @@ export function storedClassFolders(
     const versions = versionsIn(names ?? []);
     if (bytes === undefined || names === undefined) return { state: 'held', versions };
     const written = bytes !== null && bytes.length > 0;
-    if (!written && names.filter((name) => VERSION_FILE.test(name)).length < 2) return null;
+    const saved = names.filter((name) => VERSION_FILE.test(name)).length;
+    if (!written && saved < 2 && !names.includes(ORIGINAL)) return null;
     return { state: isNewer(meta) ? 'newer' : 'damaged', versions };
   };
 
@@ -826,8 +828,16 @@ export function storedClassFolders(
       });
     },
 
-    emptyBin() {
+    emptyBin(shown) {
       return queue(async () => {
+        if (shown) {
+          // In the queue, so a film on its way to the bin is there by now.
+          const known = new Set(shown.map(({ pupil, key }) => `${pupil}/${key}`));
+          const { unread } = await look('bin');
+          if (unread.some(({ pupil, key }) => !known.has(`${pupil}/${key}`))) {
+            throw new BinChangedError();
+          }
+        }
         // Everything goes, films that can't be read too: it's the teacher's word that they should.
         // Each film's meta.json goes last, so if another program holds one of its files, this
         // fails with the film still in the bin's list, to be emptied again.

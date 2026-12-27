@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Invoke } from './speech.ts';
-import { describeClassFoldersContract } from './testing/conformance.ts';
-import { memoryClassFolders } from './testing/memory-files.ts';
+import {
+  describeClassFoldersContract,
+  describeUnreadFilmsContract,
+} from './testing/conformance.ts';
+import { memoryClassFolders, memoryStore } from './testing/memory-files.ts';
 import { countingFor, tauriUsage, USAGE_COMMANDS } from './usage.ts';
 
 /** Records whose folder the native layer was told is open. */
@@ -18,6 +21,10 @@ function native() {
 
 describeClassFoldersContract('the class folders, counting for the Prompter', () =>
   countingFor(memoryClassFolders(), native().invoke),
+);
+
+describeUnreadFilmsContract('the class folders, counting', memoryStore, (folders) =>
+  countingFor(folders, native().invoke),
 );
 
 describe('whom the Prompter counts against (spec 05 section 2.4)', () => {

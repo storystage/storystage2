@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { storedClassFolders } from '../class-folders.ts';
 import {
   BACKUPS_KEPT,
+  BinChangedError,
   DEVICE_PUPIL,
   FileError,
   type ClassFolders,
@@ -583,9 +584,14 @@ export function describeClassFoldersContract(
 
 /**
  * Films that are there but can't be read (issue 1496, spec 05 section 6.2), over a host's own
- * store: this damages files behind the folders' back, so it needs the store itself.
+ * store: this damages files behind the folders' back, so it needs the store itself. `wrap` is for
+ * folders a host puts something round, as the Tauri apps do to count the Prompter's use.
  */
-export function describeUnreadFilmsContract(name: string, makeStore: () => FileStore) {
+export function describeUnreadFilmsContract(
+  name: string,
+  makeStore: () => FileStore,
+  wrap: (folders: ClassFolders) => ClassFolders = (folders) => folders,
+) {
   describe(`${name} says which films can’t be read (spec 05 section 6.2)`, () => {
     const setUp = async () => {
       const inner = makeStore();
@@ -602,7 +608,7 @@ export function describeUnreadFilmsContract(name: string, makeStore: () => FileS
         move: (from, to) => inner.move(from, to),
       };
       let time = Date.parse('2026-12-27T10:00:00Z');
-      const folders = storedClassFolders(store, { clock: () => new Date(time) });
+      const folders = wrap(storedClassFolders(store, { clock: () => new Date(time) }));
       const pupil = await folders.addPupil('Ava');
       const folder = await folders.open(pupil.id);
       /** A film with two versions, saved at the times given back, newest first. */
@@ -660,6 +666,20 @@ export function describeUnreadFilmsContract(name: string, makeStore: () => FileS
       expect(await folder.unread()).toEqual([]);
     });
 
+    it('one with an original, which proves it was a film (S4’s review)', async () => {
+      const { inner, folders, folder, pupil } = await setUp();
+      const { key } = await folder.write(null, 'Old', bytes('one'));
+      await folder.keepOriginal(key, bytes('as it was'));
+      for (const empty of [true, false]) {
+        const meta = ['pupils', pupil.id, key, 'meta.json'];
+        await (empty ? inner.write(meta, bytes('')) : inner.remove(meta));
+        expect(await folder.unread()).toMatchObject([{ key, state: 'damaged' }]);
+      }
+      await folders.removePupil(pupil.id);
+      expect(await folders.unreadInBin()).toMatchObject([{ key }]);
+      expect(await inner.read(['bin', pupil.id, key, 'original.storystage'])).not.toBeNull();
+    });
+
     it('one from a newer StoryStage, which isn’t damaged', async () => {
       const made = await setUp();
       const { key, meta } = await made.film('Newer');
@@ -714,9 +734,32 @@ export function describeUnreadFilmsContract(name: string, makeStore: () => FileS
       expect(await folders.unreadInBin()).toEqual([]);
     });
 
+    it('and the bin isn’t emptied of one the teacher wasn’t shown', async () => {
+      const { inner, held, folders, folder, pupil, film } = await setUp();
+      const { key: shownKey, meta: shownMeta } = await film('Shown');
+      const { key, meta } = await film('Not shown');
+      const fine = await folder.write(null, 'Fine', bytes('fine'));
+      await folder.remove(fine.key);
+      for (const path of [shownMeta, meta]) await inner.write(path, bytes('{'));
+      await folders.removePupil(pupil.id);
+      const shown = [{ pupil: pupil.id, key: shownKey }];
+      const all = async () => [await folders.bin(), await folders.unreadInBin()].flat().length;
+
+      await expect(folders.emptyBin(shown)).rejects.toBeInstanceOf(BinChangedError);
+      await expect(folders.emptyBin([])).rejects.toBeInstanceOf(BinChangedError);
+      held.add('bin');
+      await failsWith('locked', () => folders.emptyBin([...shown, { pupil: pupil.id, key }]));
+      held.clear();
+      expect(await all()).toBe(3);
+      expect((await folders.binnedPupils()).length).toBe(1);
+
+      await folders.emptyBin(await folders.unreadInBin());
+      expect(await all()).toBe(0);
+    });
+
     it('for the device’s own folder too', async () => {
       const store = makeStore();
-      const device = await storedClassFolders(store).openDevice();
+      const device = await wrap(storedClassFolders(store)).openDevice();
       const { key } = await device.write(null, 'Film', bytes('x'));
       await store.write(['pupils', DEVICE_PUPIL.id, key, 'meta.json'], bytes('{'));
       expect(await device.unread()).toMatchObject([{ pupil: DEVICE_PUPIL.id, key }]);

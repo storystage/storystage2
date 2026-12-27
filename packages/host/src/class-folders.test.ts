@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { storedClassFolders } from './class-folders.ts';
-import { FileError } from './files.ts';
+import { BinChangedError, FileError } from './files.ts';
 import { checkPath, isSafePart, type FileStore } from './store.ts';
 import { memoryStore } from './testing/memory-files.ts';
 
@@ -695,7 +695,7 @@ describe('counting films that can’t be read doesn’t hold up a save, or guess
       return () => open();
     };
     const partWay = new Promise<void>((resolve) => (halfMoved = resolve));
-    return { folders, folder, key, shut, partWay };
+    return { store: inner, folders, folder, key, shut, partWay };
   };
 
   it('answers while a save is still going on', async () => {
@@ -705,6 +705,21 @@ describe('counting films that can’t be read doesn’t hold up a save, or guess
     expect(await folder.unread()).toEqual([]);
     open();
     await saving;
+  });
+
+  it('doesn’t empty the bin of a film that was on its way there (S4’s review)', async () => {
+    const { store, folders, folder, key, shut, partWay } = await setUp();
+    await store.write(['pupils', folder.pupil.id, key, 'meta.json'], bytes('{'));
+    const open = shut('move');
+    const removing = folders.removePupil(folder.pupil.id);
+    // Asked before the film arrives, so the teacher is told of none.
+    expect(await folders.unreadInBin()).toEqual([]);
+    const emptying = folders.emptyBin([]);
+    await partWay;
+    open();
+    await removing;
+    await expect(emptying).rejects.toBeInstanceOf(BinChangedError);
+    expect(await folders.unreadInBin()).toMatchObject([{ key }]);
   });
 
   it('waits for a film that’s being moved, rather than call it damaged', async () => {
