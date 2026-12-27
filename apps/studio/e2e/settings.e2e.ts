@@ -201,7 +201,7 @@ test('About StoryStage gives the version and every shipped credit, with its link
   await page.goto('/?example');
   await page.getByRole('button', { name: 'Settings' }).click();
   const about = page.getByRole('region', { name: 'About StoryStage' });
-  await expect(about.getByText('The browser version')).toBeVisible();
+  await expect(about.getByText(/^The browser version, \d+\.\d+\.\d+$/)).toBeVisible();
   // The stores ask for the privacy notice inside the app (#993): a link out, never a page in it.
   await expect(about.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute(
     'href',

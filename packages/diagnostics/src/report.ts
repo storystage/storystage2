@@ -41,6 +41,8 @@ export interface ReportInput {
   readonly when: string;
   /** The installed version in the apps; `null` in the browser version. */
   readonly version: string | null;
+  /** The browser version's own number, said when there's no installed version. */
+  readonly browserVersion: string;
   /** The build it came from, if the build says. */
   readonly build?: string | null;
   readonly environment: Environment;
@@ -81,7 +83,9 @@ export function problemReport(input: ReportInput): string {
     t('report.title', { when: input.when }),
     t('report.intro'),
     ...section(t('report.versions')),
-    t('report.app', { version: input.version ?? t('report.browserVersion') }),
+    t('report.app', {
+      version: input.version ?? t('report.browserVersion', { version: input.browserVersion }),
+    }),
     ...(input.build ? [t('report.build', { build: input.build })] : []),
     t('report.browser', { agent: e.userAgent }),
     t('report.language', { language: e.language }),
