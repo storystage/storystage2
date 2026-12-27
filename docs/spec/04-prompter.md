@@ -1199,30 +1199,33 @@ Nothing is built here until 27.6 is. Then:
     - each question with the answer no ("If the penguin isn't facing the tree:");
     - each value an event gives ("the number pressed", "whichever was clicked");
     - a yes-or-no question to the viewer, after "If";
-    - one word for `otherwise`, as the block says "else" today.
+    - help on the block that joins the two words: "else means otherwise: what happens when the answer is no." The plan says "Otherwise" and the block says "else", on purpose (D, 27 Dec 2026): Lesson 9 plans in plain words and then teaches "if" and "else" as the coding words, which Python uses too.
 - **A learner's braces are never a phrase.** The catalogue's `fill()` turns a name it doesn't know into "???", so words such as "You took {guesses} guesses" are only ever passed to it as a value. A test holds this in `stepWords` and in everything that wraps its result.
 
 #### The panel (S5 draws it; agreed on 27 Dec 2026; the edits' rules are S7's, in `repeats.ts`)
 
 - **The look:** an `if` and an `otherwise` are drawn as a repeat is, their steps indented once. A when step's steps aren't indented, as now, so there is never a second level: the panel is 320 to 340 px wide. The rows of a chain (`if`, "Otherwise, if …", "Otherwise") share a left edge, and one line runs down the whole chain, in the colour questions have. S5 tries the longest sentence at 150% text and with the browser's zoom.
-- **For screen readers:** "Step 6: If the number pressed is equal to secret, holding steps 7 and 8", and "Step 7, inside the if: …". `heldBy` says who holds a step, and `PlanSteps` says which kind: a repeat, an if or an otherwise (D's words).
+- **For screen readers (D's words):** "Step 6: If the number pressed is equal to secret, with steps 7 and 8 inside", "Step 7, inside step 6: …" and "Step 12, inside step 11: …". The number says which, as a plan can have more than one "Otherwise". `heldBy` says who holds a step.
 - **Change step** is a form of plain lists, as now, with the editors' choices and words but not their menus:
     - **Who or what:** objects, variables, then what the event gives, as three groups in one list;
     - **Question**, and **On what** where it needs one;
     - **Yes or no** for a true-or-false question, or **Comparison** and **Value** for the rest;
     - **Value** is typed, or a name picked from a list, so nobody types braces;
     - **Steps inside**, as for a repeat;
-    - an "Otherwise, if" has one more question, "anything else", which makes it a plain "Otherwise";
+    - an "Otherwise, if" has one more question, "No question: just “Otherwise”", which makes it a plain one;
     - a `set` step asks which of its forms, then its one or two values.
 - **S7 gives the panel** the questions each actor can be asked, as `stepBlocks` gives blocks, and the names in scope at a step.
 - **Moving:**
     - an `if` carries its whole chain;
     - an `otherwise` can't be moved by itself, and nothing can stand between a chain's parts, so a step dropped there goes inside the part above;
-    - moving the last step out of an `otherwise` removes it, as with a repeat. Moving the last out of an `if` that has an `otherwise` is refused: "An if needs a step inside. Delete the if instead."
-- **Deleting asks first when steps would go too,** as nothing in the panel brings a deleted step back:
-    - an `if` with no `otherwise` goes at once and keeps its steps, as a repeat does;
-    - an `if` with an `otherwise` keeps its own steps, and asks about the rest: "Delete step 6, and steps 9 to 12 with it?";
-    - an `otherwise` asks, and goes with its steps. Kept, they would always happen: The Gate would say "Lower!" after a right answer. A learner who wants one moves it out first. D writes both questions.
+    - moving the last step out of an `otherwise` removes it, as with a repeat. Moving the last out of an `if` that has an `otherwise` is refused: "An “If” needs at least one step inside. Move another step in first, or delete the “If”."
+- **Deleting asks first when steps would go too,** as nothing in the panel brings a deleted step back. D's words, with the buttons **Delete** and **Keep**:
+    - an `if` with no `otherwise` goes at once and keeps its steps, as a repeat does, and the panel says "Step 6 deleted. Steps 7 and 8 will always happen.";
+    - an `if` with an `otherwise` keeps its own steps: "Delete step 6?", then "Steps 9 to 12 go too. Steps 7 and 8 stay, and will always happen. You can't undo this.";
+    - an `otherwise` goes with its steps: "Delete step 11?", then "Step 12 goes too. To keep it, move it out first. You can't undo this." Kept, they would always happen: The Gate would say "Lower!" after a right answer;
+    - an "Otherwise, if" deleted from above a plain "Otherwise" adds "Step 11, Otherwise, will cover those answers too." In The Gate, a guess that's too low would then be told "Lower!".
+
+  "You can't undo this" goes if the panel ever gets an undo.
 - **Left for later:** adding an `if` or an "Otherwise" by hand. Learners can change, move and delete what the Prompter suggested.
 
 #### Tests and test rows
@@ -1230,12 +1233,6 @@ Nothing is built here until 27.6 is. Then:
 1. Unit tests for each rule, and The Gate as a whole: its plan is shown, builds, and gives code that `checkProgram` passes and that plays as the class film does.
 2. About ten rows, each for one thing: a question that's true, one that's false, an "otherwise", *when* rather than *if* (above), a distance, a score that counts, a random number, "whichever is clicked", a request in a linear film, and The Gate.
 3. One paid run, which the owner approves on a card first.
-
-#### To settle
-
-| Question | Who | S7 suggests |
-|---|---|---|
-| "Otherwise" in a plan and "else" on the block: one word for both? | D, with S6 | "Otherwise", if it fits on the block |
 
 ## 7. Errors
 
