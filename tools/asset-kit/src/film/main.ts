@@ -26,7 +26,14 @@ import { APP } from './app-words.ts';
 import { UNSEEN } from './browser.ts';
 import { REVIEW_MARK } from './review-mark.ts';
 import { codeOf, gate, readReview } from './approval.ts';
-import { GROUNDS, SKIES, finder, type Catalogue, type CatalogueItem } from './catalogue.ts';
+import {
+  GROUNDS,
+  SKIES,
+  finder,
+  readCatalogue,
+  type Catalogue,
+  type CatalogueItem,
+} from './catalogue.ts';
 import { codeFilm, type Coded, type FilmScript, vanishes } from './code.ts';
 import { Drawings, drawingFile } from './drawing.ts';
 import { makeFilm, type SceneCode } from './film.ts';
@@ -95,8 +102,7 @@ const safeName = (s: string) =>
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 let shelf: Catalogue | null = null;
-const catalogue = (): Catalogue =>
-  (shelf ??= JSON.parse(text(beside('film-catalogue.json'))) as Catalogue);
+const catalogue = (): Catalogue => (shelf ??= readCatalogue(text(beside('film-catalogue.json'))));
 
 // ---- Reading a plan ----------------------------------------------------------------------------
 
