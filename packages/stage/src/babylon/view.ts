@@ -19,7 +19,7 @@ import type { Blend, ObjectState } from '../timeline.ts';
 import type { FaceTarget, FaceTexture } from './faces.ts';
 import { HumanoidRig } from './humanoid-rig.ts';
 import { color3 } from './materials.ts';
-import type { HipsOff } from './in-view.ts';
+import type { HipsOff, TurnedBox } from './in-view.ts';
 import type { ModelRods } from './rods.ts';
 
 /** Metres between the top of an object and its label. */
@@ -245,6 +245,7 @@ export class ObjectView {
   /** Its humanoid bones, if it has them. */
   private readonly rig: HumanoidRig | null;
   private readonly modelRods: ModelRods | null;
+  private hipsRest: Vector3 | null = null;
   private humanPosed = false;
   private readonly faces: ReadonlyMap<string, readonly FaceTarget[]>;
   /** The shape sets its faces are in. */
@@ -359,45 +360,61 @@ export class ObjectView {
   /** How its hips are, next to where standing has them. Null for anything but a person. */
   hipsOff(): HipsOff | null {
     const node = this.jointNodes.get(HIPS);
-    const from = node && this.modelRods?.toJoint.get(HIPS);
+    const rods = this.modelRods;
+    const from = node && rods?.toJoint.get(HIPS);
     if (!from) return null;
-    const now = from.multiply(placer()(node));
+    const placed = placer();
+    const now = from.multiply(placed(node));
     const root = this.root.getWorldMatrix();
-    const rest = Vector3.TransformCoordinates(Vector3.Zero(), Matrix.Invert(from));
-    const at = (m: Matrix) => Vector3.TransformCoordinates(rest, m);
-    const up = (m: Matrix) => Vector3.TransformNormal(Vector3.Up(), m).normalize();
-    const tall = Vector3.TransformNormal(new Vector3(0, rest.y, 0), root).length();
-    const by = at(now).subtract(at(root));
-    const rise = Vector3.Dot(by, up(root));
-    const lean = Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(up(now), up(root)))));
+    this.hipsRest ??= rods!.placeOf(HIPS);
+    const at = Vector3.TransformCoordinates(this.hipsRest, now);
+    const by = at.subtract(Vector3.TransformCoordinates(this.hipsRest, root));
+    // Which way is up, for the hips and for the whole model, and how tall 1 m of it is now.
+    const [up, own] = [root, now].map((m) => Vector3.TransformNormal(Vector3.UpReadOnly, m));
+    const size = up!.length();
+    const tall = this.hipsRest.y * size;
+    const rise = Vector3.Dot(by, up!) / size;
+    const lean = Math.acos(
+      Math.max(-1, Math.min(1, Vector3.Dot(own!, up!) / (own!.length() * size))),
+    );
     return {
       along: tall > 0 ? Math.sqrt(Math.max(0, by.lengthSquared() - rise * rise)) / tall : 0,
       lean: lean / (2 * Math.PI),
       tall,
+      within: () => {
+        const grown = Math.cbrt(Math.abs(root.determinant()));
+        const far = [...rods!.reaches()].map(([joint, reach]) => {
+          const top = joint === null ? this.root : this.jointNodes.get(joint)!;
+          return Vector3.Distance(at, placed(top).getTranslation()) + reach * grown;
+        });
+        return { middle: at, radius: Math.max(...far) };
+      },
     };
   }
 
   /**
-   * The corners of a box round all that each joint carries, where it is in the scene now. The first
-   * time reads the model's points: about 5 ms.
+   * A box round all that each joint carries, where it is in the scene now, the hips' first. Each is
+   * worked out as it's asked for. The very first reads the model's points: about 5 ms.
    */
-  jointBoxes(): Vec3[][] {
+  *jointBoxes(): Generator<TurnedBox> {
     const placed = placer();
-    return [...(this.modelRods?.boxes() ?? [])].map(([joint, { min, max }]) => {
+    for (const [joint, { min, max }] of this.modelRods?.boxes() ?? []) {
       const now =
         joint === null
           ? placed(this.root)
           : this.modelRods!.toJoint.get(joint)!.multiply(placed(this.jointNodes.get(joint)!));
-      const to = new Vector3();
-      return [min.x, max.x].flatMap((x) =>
-        [min.y, max.y].flatMap((y) =>
-          [min.z, max.z].map((z) => {
-            Vector3.TransformCoordinatesFromFloatsToRef(x, y, z, now, to);
-            return { x: to.x, y: to.y, z: to.z };
-          }),
-        ),
+      const turned = (x: number, y: number, z: number) =>
+        vec(Vector3.TransformNormalFromFloatsToRef(x, y, z, now, new Vector3()));
+      const middle = Vector3.TransformCoordinatesFromFloatsToRef(
+        (min.x + max.x) / 2,
+        (min.y + max.y) / 2,
+        (min.z + max.z) / 2,
+        now,
+        new Vector3(),
       );
-    });
+      const [x, y, z] = [(max.x - min.x) / 2, (max.y - min.y) / 2, (max.z - min.z) / 2];
+      yield { middle: vec(middle), halves: [turned(x, 0, 0), turned(0, y, 0), turned(0, 0, z)] };
+    }
   }
 
   /** Its body as rods, where they are in the scene as it's posed now. None if it has no joints. */

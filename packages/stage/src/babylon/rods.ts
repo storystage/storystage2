@@ -52,6 +52,9 @@ export class ModelRods {
   private readonly across: number;
   private fitted: readonly Rod[] | null = null;
   private around: ReadonlyMap<JointName | null, Box> | null = null;
+  private farthest: ReadonlyMap<JointName | null, number> | null = null;
+  /** The joint each hangs from that hangs from none itself, and how far from it, by the bones. */
+  private readonly hangs: ReadonlyMap<JointName, { readonly top: JointName; readonly far: number }>;
 
   /** The model must be at rest, with its root at the origin, unturned, as it's just been placed. */
   constructor(
@@ -70,6 +73,18 @@ export class ModelRods {
       [...joints].map(([j, node]) => [j, Matrix.Invert(node.getWorldMatrix())]),
     );
     const jointOf = new Map<Node, JointName>([...joints].map(([j, n]) => [n, j]));
+    this.hangs = new Map(
+      [...joints].map(([j, node]) => {
+        let [top, far, along] = [j, 0, 0];
+        for (let n: Node = node; n.parent; n = n.parent) {
+          const [from, to] = [n, n.parent].map((m) => m.getWorldMatrix().getTranslation());
+          along += Vector3.Distance(from!, to!);
+          const above = jointOf.get(n.parent);
+          if (above) [top, far] = [above, along];
+        }
+        return [j, { top, far }];
+      }),
+    );
     const carrier = (node: Node | null, toModel: Matrix): Carrier => {
       const joint = (from: Node | null) => {
         for (let n = from; n; n = n.parent) {
@@ -114,8 +129,36 @@ export class ModelRods {
    * out, such as loose hair. None if it has no joints.
    */
   boxes(): ReadonlyMap<JointName | null, Box> {
-    this.around ??= new Map([...this.points().all].map(([j, points]) => [j, boxOf(points)]));
+    this.around ??= new Map(
+      [...this.points().all]
+        .map(([j, points]) => [j, boxOf(points)] as const)
+        .sort(([a], [b]) => Number(b === 'hips') - Number(a === 'hips')),
+    );
     return this.around;
+  }
+
+  /**
+   * How far anything the model carries can get from the joint it hangs from in the end, however the
+   * model is posed, at scale 1. For most it's all from the hips; Alice's people's chests hang beside
+   * theirs. From the model's root for what no joint carries.
+   */
+  reaches(): ReadonlyMap<JointName | null, number> {
+    if (this.farthest) return this.farthest;
+    const out = new Map<JointName | null, number>();
+    for (const [joint, { min, max }] of this.boxes()) {
+      const { top, far } = joint === null ? { top: null, far: 0 } : this.hangs.get(joint)!;
+      const at = joint === null ? Vector3.Zero() : this.placeOf(joint);
+      const from = (k: 'x' | 'y' | 'z') => Math.max(at[k] - min[k], max[k] - at[k]);
+      const reach = far + Math.hypot(from('x'), from('y'), from('z'));
+      out.set(top, Math.max(reach, out.get(top) ?? 0));
+    }
+    this.farthest = out;
+    return out;
+  }
+
+  /** Where a joint is, as the model rests. */
+  placeOf(joint: JointName): Vector3 {
+    return Matrix.Invert(this.toJoint.get(joint)!).getTranslation();
   }
 
   /** The model's points, as it rests, by the joint that moves each most: all, and its own only. */

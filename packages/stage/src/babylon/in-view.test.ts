@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { v } from '../math.ts';
 import { cmd } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
-import { showsInView, unlikeStanding, type Ball, type Side } from './in-view.ts';
+import { showsInView, unlikeStanding, type Ball, type Side, type TurnedBox } from './in-view.ts';
 import { BabylonStage } from './stage.ts';
 import { tinyHumanUrl } from './tiny-model.ts';
 
@@ -21,15 +21,18 @@ const seeing = (x0: number, x1: number, y0: number, y1: number): Side[] => [
   { normal: v(0, 1, 0), d: -y0 },
   { normal: v(0, -1, 0), d: y1 },
 ];
-const box = (x0: number, x1: number, y0: number, y1: number) =>
-  [x0, x1].flatMap((x) => [y0, y1].map((y) => v(x, y, 0)));
+const box = (x0: number, x1: number, y0: number, y1: number): TurnedBox => ({
+  middle: v((x0 + x1) / 2, (y0 + y1) / 2, 0),
+  halves: [v((x1 - x0) / 2, 0, 0), v(0, (y1 - y0) / 2, 0), v(0, 0, 0.1)],
+});
 
 /** Somebody 1.6 m tall at 0, whose head goes to 1.6 m along as they lie down. */
-const STANDING: Ball[] = [{ middle: v(0, 0.8, 0), radius: 0.8 }];
-const upright = { along: 0, lean: 0, tall: 0.8 };
-const lying = { along: 0.3, lean: 0.25, tall: 0.8 };
+const within = (): Ball => ({ middle: v(0, 0.2, 0), radius: 1.7 });
+const STANDING = (): Ball[] => [{ middle: v(0, 0.8, 0), radius: 0.8 }];
+const upright = { along: 0, lean: 0, tall: 0.8, within };
+const lying = { along: 0.3, lean: 0.25, tall: 0.8, within };
 /** Part of the way from standing to lying. */
-const partly = (k: number) => ({ along: 0.3 * k, lean: 0.25 * k, tall: 0.8 });
+const partly = (k: number) => ({ along: 0.3 * k, lean: 0.25 * k, tall: 0.8, within });
 const LAID = [box(0, 0.8, 0, 0.3), box(0.8, 1.6, 0, 0.3)];
 
 const AIR = seeing(-0.3, 0.3, 1, 1.5);
@@ -38,7 +41,7 @@ const HEAD = seeing(1.2, 3, 0, 1);
 describe('somebody in the picture', () => {
   it('goes by how they stand while they stand, walk or run', () => {
     // The most any walk, run or gesture moved the hips of a dozen of Backstage's people.
-    for (const off of [upright, { along: 0.001, lean: 0.034, tall: 0.8 }]) {
+    for (const off of [upright, { along: 0.001, lean: 0.034, tall: 0.8, within }]) {
       expect(unlikeStanding(off)).toBe(0);
       expect(showsInView(AIR, STANDING, LAID, off)).toBe(true);
       expect(showsInView(HEAD, STANDING, LAID, off)).toBe(false);
@@ -48,8 +51,8 @@ describe('somebody in the picture', () => {
   it('goes by where their body is once they sit or lie', () => {
     // Sitting on a chair, sitting on the ground, and lying, as measured.
     for (const off of [
-      { along: 0.978, lean: 0.017, tall: 0.8 },
-      { along: 0.294, lean: 0.056, tall: 0.8 },
+      { along: 0.978, lean: 0.017, tall: 0.8, within },
+      { along: 0.294, lean: 0.056, tall: 0.8, within },
       lying,
     ]) {
       expect(unlikeStanding(off)).toBe(1);
@@ -65,6 +68,20 @@ describe('somebody in the picture', () => {
     const changes = (seen: boolean[]) => seen.filter((s, i) => i > 0 && s !== seen[i - 1]).length;
     expect([changes(air), changes(head)]).toEqual([1, 1]);
     expect(head.indexOf(true)).toBeLessThan(air.indexOf(false));
+  });
+
+  it('needs one box for somebody well in it, or well out of it', () => {
+    let asked = 0;
+    function* boxes() {
+      for (const each of LAID) {
+        asked++;
+        yield each;
+      }
+    }
+    expect(showsInView(seeing(-9, 9, -9, 9), () => [], boxes(), lying)).toBe(true);
+    expect(asked).toBe(1);
+    expect(showsInView(seeing(3, 9, 0, 1), () => [], boxes(), lying)).toBe(false);
+    expect(asked).toBe(2);
   });
 
   it('stays in it until they are clearly out, for the events', () => {

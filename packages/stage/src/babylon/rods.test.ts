@@ -138,10 +138,7 @@ describe('a model’s rods', () => {
       expect([...boxes.keys()].sort()).toEqual(['chest', 'head']);
       // The pole on its back, half a metre behind it, is the chest's.
       expect(boxes.get(jointName('chest'))!.min.z).toBeLessThan(-0.5);
-      const middle = (i: number) => {
-        const corners = view.jointBoxes()[i]!;
-        return corners.reduce((sum, p) => sum + p.y, 0) / corners.length;
-      };
+      const middle = (i: number) => [...view.jointBoxes()][i]!.middle.y;
       const i = [...boxes.keys()].indexOf(jointName('head'));
       const before = middle(i);
       head.position.z -= 0.4;

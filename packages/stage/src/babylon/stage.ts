@@ -637,7 +637,7 @@ export class BabylonStage implements EditableStage {
     this.watches = structuredClone(watches);
     // Measured now, not in the middle of the film as they first sit down.
     for (const w of watches)
-      if (w.kind === 'view') for (const id of w.objects) this.views.get(id)?.jointBoxes();
+      if (w.kind === 'view') for (const id of w.objects) this.views.get(id)?.jointBoxes().next();
     this.notice(false);
   }
 
@@ -920,10 +920,11 @@ export class BabylonStage implements EditableStage {
         off && unlikeStanding(off) > 0
           ? showsInView(
               planes,
-              drawn.map((m) => {
-                const { centerWorld, radiusWorld } = m.getBoundingInfo().boundingSphere;
-                return { middle: centerWorld, radius: radiusWorld };
-              }),
+              () =>
+                drawn.map((m) => {
+                  const { centerWorld, radiusWorld } = m.getBoundingInfo().boundingSphere;
+                  return { middle: centerWorld, radius: radiusWorld };
+                }),
               view.jointBoxes(),
               off,
               held?.has(id),
