@@ -1,0 +1,150 @@
+/**
+ * Several who set off together aren't in step (S4, 27 Dec): each begins at a point of their own in
+ * the step, by their id, so a film is the same in Rehearse, an export and on another device.
+ */
+import {
+  IDENTITY,
+  jointName,
+  micros,
+  objectId,
+  type JointName,
+  type StageCommand,
+  type Vec3,
+} from '@storystage/story-api';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Body } from './humanoid/body.ts';
+import { loadHumanLibrary, type HumanLibrary } from './humanoid/library.ts';
+import { length, sub, v } from './math.ts';
+import { cmd } from './testing/conformance.ts';
+import { Timeline, type Shape } from './timeline.ts';
+
+const PERSON: readonly [string, number, number, number][] = [
+  ['hips', 0, 1, 0],
+  ['spine', 0, 1.1, 0],
+  ['chest', 0, 1.3, 0],
+  ['neck', 0, 1.5, 0],
+  ['head', 0, 1.6, 0],
+  ...(['left', 'right'] as const).flatMap((side): [string, number, number, number][] => {
+    const s = side === 'left' ? 1 : -1;
+    return [
+      [`${side}Shoulder`, s * 0.05, 1.45, 0],
+      [`${side}UpperArm`, s * 0.2, 1.45, 0],
+      [`${side}LowerArm`, s * 0.5, 1.45, 0],
+      [`${side}Hand`, s * 0.75, 1.45, 0],
+      [`${side}UpperLeg`, s * 0.1, 0.95, 0],
+      [`${side}LowerLeg`, s * 0.1, 0.5, 0],
+      [`${side}Foot`, s * 0.1, 0.1, 0],
+    ];
+  }),
+];
+const places = new Map(PERSON.map(([j, x, y, z]) => [jointName(j), v(x, y, z)]));
+const body = Body.of(places)!;
+const box = { min: v(-0.8, 0, -0.2), max: v(0.8, 1.8, 0.2) };
+const person: Shape = { joints: [...places.keys()], box, jointPlaces: places };
+const PEOPLE = ['ann', 'ben', 'cat', 'dev', 'eve', 'fay', 'gus', 'hal'].map(objectId);
+
+let library: HumanLibrary;
+beforeAll(async () => {
+  library = await loadHumanLibrary();
+});
+
+/** Eight people in a row, all walking 4 m straight on. */
+function crowd(shape: Shape = person, gait: 'walk' | 'run' = 'walk') {
+  const t = new Timeline();
+  const cls = shape === person ? ('Biped' as const) : ('Quadruped' as const);
+  t.load(
+    {
+      backdrop: {},
+      objects: PEOPLE.map((id, i) => ({
+        ...{ id, model: { standIn: id }, class: cls },
+        transform: { ...IDENTITY, position: v(3 * i, 0, 0) },
+      })),
+      camera: { transform: { ...IDENTITY, position: v(0, 1.5, -8) } },
+      markers: PEOPLE.map((id, i) => ({
+        id: objectId(`${id}'s`),
+        transform: { ...IDENTITY, position: v(3 * i, 0, 4) },
+      })),
+    },
+    () => shape,
+  );
+  t.useHumanoids(library, null);
+  const seconds = gait === 'walk' ? 4 : 2;
+  t.schedule(
+    PEOPLE.map(
+      (object, i) =>
+        ({
+          ...cmd(1, seconds, { object, kind: 'walk', to: objectId(`${object}'s`), gait }),
+          ...{ seq: i + 1, style: 'beginAndEndGently' },
+        }) as StageCommand,
+    ),
+  );
+  return t;
+}
+
+const foot = (t: Timeline, who: (typeof PEOPLE)[number]): Vec3 =>
+  body.places(t.shown(who).human!).get(jointName('leftFoot'))!;
+
+describe('several who set off together', () => {
+  it("aren't in step, and each is the same every time", () => {
+    const [t, again] = [crowd(), crowd()];
+    t.seek(micros(2.5));
+    t.seek(micros(3));
+    again.seek(micros(3));
+    const feet = PEOPLE.map((p) => foot(t, p));
+    expect(PEOPLE.map((p) => foot(again, p))).toEqual(feet);
+    // All at the same point before: now from well in front to well behind.
+    const ahead = feet.map((p) => p.z);
+    expect(Math.max(...ahead) - Math.min(...ahead)).toBeGreaterThan(0.5);
+    // And they're all as far on their way.
+    for (const p of PEOPLE) expect(t.transform(p).position.z).toBeCloseTo(2, 5);
+  });
+
+  it.each(['walk', 'run'] as const)("don't jump into or out of a %s", (gait) => {
+    const t = crowd(person, gait);
+    let most = 0;
+    let last: ReadonlyMap<JointName, Vec3>[] | null = null;
+    // From just before they set off to just after they stop.
+    for (let i = 54; i < 320; i++) {
+      t.seek(micros(i / 60));
+      const now = PEOPLE.map((p) => body.places(t.shown(p).human!));
+      last?.forEach((was, k) => {
+        for (const [j, at] of was) most = Math.max(most, length(sub(at, now[k]!.get(j)!)));
+      });
+      last = now;
+    }
+    // In metres a second, by the body: 5.1 and 6.2 when all began at the same point.
+    expect(60 * most).toBeLessThan(8);
+  });
+
+  it('are not in step as animals either, with clips of their own or in code', () => {
+    const clip: Shape = {
+      ...{ joints: [], box, jointPlaces: new Map() },
+      gaits: { walk: { clip: 'walk', speed: 1 }, run: { clip: 'run', speed: 2 } },
+      clips: new Map([
+        ['walk', 1.5],
+        ['run', 0.8],
+      ]),
+    };
+    const t = crowd(clip);
+    t.seek(micros(3));
+    // Each is 2 m on, so 2 s into its walk, and less than one time through it more.
+    const times = PEOPLE.map((p) => t.shown(p).own.find((l) => l.name === 'walk')!.time);
+    for (const time of times) {
+      expect(time).toBeGreaterThanOrEqual(2);
+      expect(time).toBeLessThan(3.5);
+    }
+    expect(new Set(times).size).toBe(PEOPLE.length);
+
+    const legs = [0.1, -0.1].flatMap((x, k) =>
+      (['front', 'back'] as const).flatMap((end) => {
+        const [side, z] = [k ? 'Right' : 'Left', end === 'front' ? 0.3 : -0.3];
+        const names = end === 'front' ? ['Shoulder', 'Knee', 'Ankle'] : ['Hip', 'Knee', 'Hock'];
+        return names.map((n, i) => [jointName(`${end}${side}${n}`), v(x, 0.4 - 0.18 * i, z)]);
+      }),
+    ) as [JointName, Vec3][];
+    const coded = crowd({ joints: legs.map(([j]) => j), box, jointPlaces: new Map(legs) });
+    coded.seek(micros(3));
+    const hips = PEOPLE.map((p) => coded.shown(p).turns!.get(jointName('backLeftHip'))!.x);
+    expect(new Set(hips).size).toBe(PEOPLE.length);
+  });
+});

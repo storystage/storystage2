@@ -37,7 +37,7 @@ const LEAN = 0.0013;
 const HEAD = 0.002;
 
 /** Numbers from 0 to 1 of an object's own, always the same for its id (FNV-1a, then mixed). */
-function ownNumbers(id: ObjectId, count: number): number[] {
+export function ownNumbers(id: ObjectId, count: number): number[] {
   let h = 0x811c9dc5;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
   return Array.from({ length: count }, (_, i) => {
