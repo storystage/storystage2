@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mac-blank
+  group: mac-use
   cancel-in-progress: true
 jobs:
   app:
@@ -16,7 +16,7 @@ jobs:
       matrix:
         os: [macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
@@ -33,9 +33,7 @@ jobs:
       - run: cargo test -p storystage-classes app_pages --locked
         working-directory: apps/desktop/src-tauri
       - run: pnpm --filter @storystage/desktop tauri build --debug --no-bundle -- --locked
-      - run: |
-          apps/desktop/src-tauri/target/debug/storystage-desktop > app.log 2>&1 & sleep 45
-          mkdir seen; screencapture -x seen/app.png; pkill -x storystage-desktop; cat app.log
+      - run: bash .github/mac-trial/use.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
