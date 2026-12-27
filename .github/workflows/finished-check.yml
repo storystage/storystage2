@@ -15,12 +15,21 @@ env:
   MSI_SHA: d65733e5c9ba96fe4019228149eb154bdbec29a3a01c499314cd9066dd46d5a8
 jobs:
   swap:
-    name: ${{ matrix.how }}
+    name: ${{ matrix.version }} ${{ matrix.how }}
     runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        how: [same person, by the system, folder named, note removed, copy still there]
+        version: [0.1.1, 0.1.2]
+        how:
+          [
+            same person,
+            by the system,
+            folder named,
+            note removed,
+            copy still there,
+            by the system with copy there,
+          ]
     timeout-minutes: 30
     defaults:
       run:
@@ -30,7 +39,12 @@ jobs:
       - name: A person's own copy goes, the school's comes, and the films open
         run: |
           $ErrorActionPreference = 'Stop'
-          gh run download $env:RUN -n update-windows -D new
+          $version = '${{ matrix.version }}'
+          if ($version -eq '0.1.1') {
+            gh release download v0.1.1 -p '*.msi' -p '*-setup.exe' -D new
+            $env:MSI_SHA = '5386be02ff4556d71622fd68712a33bfe6f04f59fb0a2e7721b7953b52a1e630'
+            $env:SETUP_SHA = 'da9c7254aff8c351f10b50ad638c8afa99de19b688301e03343070c7fdb56a70'
+          } else { gh run download $env:RUN -n update-windows -D new }
           if ((Get-FileHash new/*.msi).Hash -ne $env:MSI_SHA) { throw 'Not the finished .msi' }
           if ((Get-FileHash new/*-setup.exe).Hash -ne $env:SETUP_SHA) { throw 'Not the finished setup .exe' }
           function Get-Copies($places) {
@@ -59,14 +73,14 @@ jobs:
             @(Get-ChildItem 'C:\Program Files', $env:LOCALAPPDATA -Directory -Filter 'StoryStage*' -ErrorAction SilentlyContinue |
               Get-ChildItem -File -Filter storystage-desktop.exe).FullName
           }
-          if ($how -ne 'copy still there') { Remove-Own }
+          if ($how -notlike '*copy*there') { Remove-Own }
           $note = 'HKCU:\Software\storystage\StoryStage 2'
           "The note left behind: $((Get-ItemProperty $note -ErrorAction SilentlyContinue).'(default)')"
           if ($how -eq 'note removed') { Remove-Item $note -Recurse }
           $msi = (Get-ChildItem new/*.msi).FullName
           $say = "/i `"$msi`" /qn /norestart"
           if ($how -eq 'folder named') { $say += ' INSTALLDIR="C:\Program Files\StoryStage 2"' }
-          if ($how -eq 'by the system') {
+          if ($how -like 'by the system*') {
             $do = New-ScheduledTaskAction -Execute msiexec.exe -Argument $say
             Register-ScheduledTask -TaskName school -Action $do -User 'NT AUTHORITY\SYSTEM' -RunLevel Highest | Out-Null
             Start-ScheduledTask school
@@ -76,28 +90,41 @@ jobs:
           } else { $code = (Start-Process msiexec -ArgumentList $say -Wait -PassThru).ExitCode }
           if ($code) { throw "msiexec said $code" }
           "RESULT The school's copy: $((Get-Copies $all).DisplayVersion); the app is at: $((Get-Apps) -join ', ')"
-          if ($how -eq 'copy still there') {
+          foreach ($one in Get-Apps) {
+            $open = (Get-Acl (Split-Path $one)).Access | Where-Object { "$($_.IdentityReference)" -match 'Users|Everyone|ALL APPLICATION' }
+            "RESULT Other people may open $one : $([bool]$open)"
+          }
+          if ($how -like '*copy*there') {
             Remove-Own
             "RESULT After their own copy is removed, Windows lists: $((Get-Copies $all).DisplayVersion); the app is at: $((Get-Apps) -join ', ')"
           }
           if (Compare-Object $before (Get-Kept)) { throw 'The films changed' }
           "RESULT $($before.Count) files of films are as they were"
-          $app = (Get-Apps)[0]
-          if (!$app) { throw 'RESULT There is no app left to open' }
+          $left = @(Get-Apps)
+          if (!$left.Count) {
+            'RESULT There is no app left to open. Putting it right: remove it, clear the note, and install again'
+            $gone = (Start-Process msiexec -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru).ExitCode
+            if (Test-Path $note) { Remove-Item $note -Recurse }
+            $code = (Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru).ExitCode
+            $left = @(Get-Apps)
+            "RESULT Removing said $gone, installing said $code; the app is at: $($left -join ', ')"
+            if (!$left.Count) { throw 'RESULT Still no app' }
+            if (Compare-Object $before (Get-Kept)) { throw 'The films changed' }
+          }
           New-Item -ItemType Directory seen | Out-Null
           $screen = Resolve-Path apps/studio/e2e/desktop-update/screen.ps1
           foreach ($title in 'Splashdown', 'The Three Little Pigs') {
-            $p = Start-Process $app -PassThru
-            powershell -NoProfile -ExecutionPolicy Bypass -File $screen -App $p.Id -Name $title -Do click -Within 120
-            if ($LASTEXITCODE) { throw "$title is not in My films" }
+            $p = Start-Process $left[0] -PassThru
+            powershell -NoProfile -ExecutionPolicy Bypass -File $screen -App $p.Id -Name $title -Do click -Within 120 -Picture "$PWD\seen\$title before.png"
+            if ($LASTEXITCODE) { throw "RESULT $title is not in My films" }
             powershell -NoProfile -ExecutionPolicy Bypass -File $screen -App $p.Id -Name "^Film: $title" -Picture "$PWD\seen\$title.png"
-            if ($LASTEXITCODE) { throw "$title did not open" }
-            "RESULT $title opens in the school's copy"
+            if ($LASTEXITCODE) { throw "RESULT $title did not open" }
+            "RESULT $title opens from $($left[0])"
             Stop-Process $p.Id; Start-Sleep 3
           }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: seen-${{ matrix.how }}
+          name: seen-${{ matrix.version }}-${{ matrix.how }}
           path: seen/
           retention-days: 7
