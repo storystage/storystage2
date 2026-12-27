@@ -594,11 +594,12 @@ export class BabylonStage implements EditableStage {
     return overlap(this.coreOf(a), this.coreOf(b));
   }
 
-  /** The head, neck and trunk of a character, as it's posed now. */
+  /** The head, neck and trunk of a character, as it's posed now. None if it can't be seen. */
   private coreOf(object: ObjectId): readonly Rod[] {
     let core = this.cores.get(object);
     if (!core) {
-      core = (this.views.get(object)?.rods() ?? []).filter(isCore);
+      const view = this.views.get(object);
+      core = view?.shows() ? view.rods().filter(isCore) : [];
       this.cores.set(object, core);
     }
     return core;

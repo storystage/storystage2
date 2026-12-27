@@ -100,10 +100,30 @@ describe('models', () => {
       expect(rods).toHaveBeenCalledTimes(4);
       stage.seek(micros(2));
       expect(stage.overlap(ann, bob)).toBeNull();
+      // Faded out, one can't be seen to be in the other.
+      const fade = cmd(3, 1, { object: bob, kind: 'opacity', to: 0 });
+      stage.schedule([to(2, 0.3), fade]);
+      stage.seek(micros(3.5));
+      expect(stage.overlap(ann, bob)).not.toBeNull();
+      stage.seek(micros(4));
+      expect(stage.overlap(ann, bob)).toBeNull();
+      expect(stage.overlap(bob, ann)).toBeNull();
     } finally {
       rods.mockRestore();
     }
     expect(stage.overlap(ann, objectId('nobody'))).toBeNull();
+  });
+
+  it("work out one's shape at a time, asked about it and itself (S2's check)", async () => {
+    const { stage } = await loaded({ ...setup, objects: [place(ann, 0), place(bob, 0)] });
+    const rods = vi.spyOn(ObjectView.prototype, 'rods');
+    try {
+      const { views } = stage as unknown as { views: Map<ObjectId, ObjectView> };
+      stage.overlap(ann, ann);
+      expect(rods.mock.contexts).toEqual([views.get(ann)]);
+    } finally {
+      rods.mockRestore();
+    }
   });
 
   it('that Backstage does not have, or that will not load, show as stand-ins (spec 03, 1.3)', async () => {

@@ -334,6 +334,11 @@ export class ObjectView {
     );
   }
 
+  /** Whether any of it can be seen: it, or what it rides on, hasn't faded out. */
+  shows(): boolean {
+    return this.root.isEnabled();
+  }
+
   /** Its body as rods, where they are in the scene as it's posed now. None if it has no joints. */
   rods(): Rod[] {
     const fresh = new Set<Node>();
