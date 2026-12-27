@@ -18,7 +18,7 @@ StoryStage has two code editors. They show **the same code** in two ways, and le
 
 The first time a learner switches, StoryStage explains that the program stays the same, "like one story in a picture book or a chapter book". The school sets the **default editor**, and can **lock** it so pupils can't switch ([Class set-up](06-class-set-up.md)).
 
-**The pilot study.** In the pilot, StoryStage studies which editor works better for which learners (WP19.5). Your class may be given one default, and another class the other. The study measures what learners achieve, not just which they prefer.
+**The pilot study.** In the pilot, StoryStage studies which editor works better for which learners. Your class may be given one default, and another class the other. The study measures what learners achieve, not just which they prefer.
 
 **More room for the code:** in Blocks, choose **Roll up** to put the list of blocks away, and **Unfold** to bring it back. It helps with large text or a small screen.
 
