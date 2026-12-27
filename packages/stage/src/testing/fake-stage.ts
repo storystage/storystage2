@@ -233,6 +233,11 @@ export class FakeStage implements EditableStage {
     for (const l of [...this.listeners]) l(event);
   }
 
+  /** Its characters are blocks, with no bodies to go by. */
+  overlap(): null {
+    return null;
+  }
+
   stateHash(): number {
     return this.timeline.stateHash();
   }

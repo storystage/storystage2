@@ -7,16 +7,19 @@ import type { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { MorphTargetManager } from '@babylonjs/core/Morph/morphTargetManager.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Node } from '@babylonjs/core/node.js';
 import type { JointName, Quat, Transform, Vec3 } from '@storystage/story-api';
 import type { Box } from '../hull.ts';
 import type { HumanClip, HumanPose } from '../humanoid/pose.ts';
 import { localAfter, lookTurn, reachTurns } from '../ik.ts';
 import { conjugate, mul, rotate, v } from '../math.ts';
 import { paintColour, shaded } from '../paint.ts';
+import type { Rod } from '../rods.ts';
 import type { Blend, ObjectState } from '../timeline.ts';
 import type { FaceTarget, FaceTexture } from './faces.ts';
 import { HumanoidRig } from './humanoid-rig.ts';
 import { color3 } from './materials.ts';
+import type { ModelRods } from './rods.ts';
 
 /** Metres between the top of an object and its label. */
 const LABEL_GAP = 0.2;
@@ -52,6 +55,8 @@ export interface ViewParts {
   readonly mainLightness?: number | null;
   /** The model's nodes for its joints. */
   readonly joints?: ReadonlyMap<JointName, TransformNode>;
+  /** Its body as rods, one for each joint. */
+  readonly rods?: ModelRods;
   /**
    * A label over the object, `above` metres up at scale 1. It isn't part of the object, so it
    * stays upright and keeps its shape however the object is turned or resized.
@@ -222,6 +227,7 @@ export class ObjectView {
   private readonly rests: ReadonlyMap<TransformNode, NodeRest>;
   /** Its humanoid bones, if it has them. */
   private readonly rig: HumanoidRig | null;
+  private readonly modelRods: ModelRods | null;
   private humanPosed = false;
   private readonly faces: ReadonlyMap<string, readonly FaceTarget[]>;
   /** The shape sets its faces are in. */
@@ -251,6 +257,7 @@ export class ObjectView {
     paintable,
     mainLightness = null,
     joints,
+    rods,
     label,
     animations = [],
     faces = new Map(),
@@ -273,6 +280,7 @@ export class ObjectView {
       return { joint, node, rest: { x, y, z, w } };
     });
     this.jointNodes = joints ?? new Map();
+    this.modelRods = rods ?? null;
     // The model is still where it was made, so a joint's turn in the scene is its turn in it.
     this.restTurns = new Map(
       this.bones.map(({ joint, node }) => {
@@ -324,6 +332,38 @@ export class ObjectView {
           { u: t.uOffset, v: t.vOffset, uScale: t.uScale, vScale: t.vScale },
         ]),
     );
+  }
+
+  /** Its body as rods, where they are in the scene as it's posed now. None if it has no joints. */
+  rods(): Rod[] {
+    const fresh = new Set<Node>();
+    const refreshed = (node: TransformNode) => {
+      const chain: TransformNode[] = [];
+      for (let n: Node | null = node; n && !fresh.has(n); n = n.parent)
+        chain.unshift(n as TransformNode);
+      for (const n of chain) {
+        n.computeWorldMatrix(true);
+        fresh.add(n);
+      }
+      return node.getWorldMatrix();
+    };
+    return (this.modelRods?.rods() ?? []).map((rod) => {
+      const { joint } = rod;
+      const node = joint === null ? this.root : this.jointNodes.get(joint)!;
+      const now = refreshed(node);
+      const moved = joint === null ? now : this.modelRods!.toJoint.get(joint)!.multiply(now);
+      const place = (p: Vec3) => {
+        const to = new Vector3();
+        Vector3.TransformCoordinatesFromFloatsToRef(p.x, p.y, p.z, moved, to);
+        return { x: to.x, y: to.y, z: to.z };
+      };
+      const size = Math.cbrt(Math.abs(moved.determinant()));
+      const { thick, skin } = rod;
+      return {
+        ...{ joint, from: place(rod.from), to: place(rod.to) },
+        ...{ thick: thick * size, skin: skin * size },
+      };
+    });
   }
 
   /** The names of the model's clips. */

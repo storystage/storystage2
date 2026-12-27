@@ -26,6 +26,7 @@ import type {
   Vec3,
   Watch,
 } from '@storystage/story-api';
+import type { Overlap } from './rods.ts';
 
 export interface Speech {
   readonly text: string;
@@ -124,6 +125,15 @@ export interface Stage {
 
   /** Answers a question at `query.at`, without moving the scene from its last `seek`. */
   answer(query: StageQuery): StageQueryResult;
+
+  /**
+   * How far two characters are in each other after the last `seek`, by the head, neck and trunk of
+   * each: a hand held, or an arm round somebody, doesn't count. Null if they aren't, or if either
+   * has no joints of its own to go by, such as a prop or a stand-in. For the automatic check's
+   * note; the scene isn't changed, and no program can ask it. Working out a model's shape is left
+   * until the first time it's asked for, so ask only about two that are touching.
+   */
+  overlap(a: ObjectId, b: ObjectId): Overlap | null;
 
   /** Listens for clicks, keys, collisions and proximity. Returns a function that stops listening. */
   onEvent(listener: (event: StageEvent) => void): () => void;
