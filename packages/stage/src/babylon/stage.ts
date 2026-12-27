@@ -1533,6 +1533,8 @@ export class BabylonStage implements EditableStage {
     const ray = this.rayAt(x, y);
     const target = this.chosenTarget;
     const start = 'object' in target ? this.timeline.placeInSetUp(target.object) : chosen.transform;
+    const heights = boxPoints(chosen.box, chosen.transform).map((p) => p.y);
+    const foot = Math.min(...heights) - chosen.transform.position.y;
     const begin = (handle: Handle, grab: Vec3): Gesture => ({
       kind: 'drag',
       id,
@@ -1541,6 +1543,7 @@ export class BabylonStage implements EditableStage {
       start,
       last: start,
       grab: sub(grab, start.position),
+      foot,
       ray,
       x0: x,
       y0: y,
@@ -1577,7 +1580,14 @@ export class BabylonStage implements EditableStage {
       g.handle === 'move'
         ? g.shift
           ? moveUpDown(g.start, grab, g.ray, ray)
-          : moveAlongGround(g.start, grab, g.ray, ray, levelAhead(g.view.pose.rotation))
+          : moveAlongGround(
+              g.start,
+              grab,
+              g.ray,
+              ray,
+              levelAhead(g.view.pose.rotation),
+              g.start.position.y + g.foot,
+            )
         : g.handle === 'turn'
           ? turnAbout(g.start, g.places.ring, g.ray, ray)
           : resizeEvenly(g.start, g.places, g.view, g.x0, g.y0, x, y);
@@ -1804,6 +1814,8 @@ interface Drag {
   last: Transform;
   /** Where it was taken hold of, from its place. */
   readonly grab: Vec3;
+  /** How much higher than its place its lowest part is. */
+  readonly foot: number;
   /** The line of sight when this stretch began. */
   ray: Ray;
   readonly x0: number;

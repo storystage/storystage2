@@ -37,8 +37,12 @@ export interface BabylonStageOptions {
 /** Keys that would scroll the page while a learner is using them in a scene. */
 const SCROLLING_KEYS: readonly string[] = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '];
 
-/** Clicks and keys on the picture. Tab still moves on, so the keyboard can leave the canvas. */
-function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine: AbstractEngine) {
+/**
+ * Clicks and keys on the picture. Tab still moves on, so the keyboard can leave the canvas. Until
+ * a program lists something the viewer can move, a press, a swipe and the mouse pointer are left to
+ * the page (`listening.test.ts`).
+ */
+export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine: AbstractEngine) {
   if (canvas.tabIndex < 0) canvas.tabIndex = 0;
   // Letting go of something dragged isn't a click, though the browser says it is.
   let dragged = false;

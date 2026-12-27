@@ -38,7 +38,10 @@ function reachAt(angle: number): number {
   return Math.exp((LEAST_ANGLE - angle) * rate) / Math.tan(LEAST_ANGLE);
 }
 
-/** How a slide began: whether the camera is above the level, and metres for each of `reachAt`'s. */
+/**
+ * How a slide began: whether the camera is above the foot of what's slid, so that down in the
+ * picture is nearer, and metres for each of `reachAt`'s.
+ */
 export interface Slide {
   /** The way the camera looks, level, 1 m long: something slid straight across stays as far ahead. */
   readonly forward: Vec3;
@@ -48,11 +51,18 @@ export interface Slide {
   readonly exact: boolean;
 }
 
-/** Starts a slide of `point`, which `ray` passes through. */
-export function slideFrom(ray: Ray, point: Vec3, forward: Vec3): Slide {
+/** Level with the camera is as good as below it, whatever the rounding. */
+const LEVEL = 1e-6;
+
+/**
+ * Starts a slide of `point`, which `ray` passes through. `foot` is the height of the lowest part of
+ * the thing it's on. If the camera is above that, down in the picture is nearer wherever it's taken
+ * hold of. Otherwise a tree would come nearer held by its trunk, and go away held by its top.
+ */
+export function slideFrom(ray: Ray, point: Vec3, forward: Vec3, foot = point.y): Slide {
   const { origin } = ray;
   const height = origin.y - point.y;
-  const above = height >= 0;
+  const above = origin.y >= foot - LEVEL;
   const { ahead, down } = going(ray, forward, above);
   const angle = Math.atan2(down, ahead);
   if (angle >= LEAST_ANGLE) return { forward, above, metres: Math.abs(height), exact: true };

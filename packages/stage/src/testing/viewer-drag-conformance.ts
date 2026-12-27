@@ -90,6 +90,39 @@ export function describeViewerDragContract(
       expect(events.map((e) => e.kind)).toEqual(['drag']);
     });
 
+    it('brings a tall thing nearer as it goes down, though its middle is over the camera', async () => {
+      const size = { x: 0.5, y: 8, z: 0.5 };
+      const setup = {
+        ...withCrate(at(0, 0, 6), size),
+        camera: { transform: down(-10, at(0, 1.6, -6)) },
+      };
+      for (const [y, nearer] of [
+        [30, true],
+        [-30, false],
+      ] as const) {
+        const { place, middle, drag } = await playing(setup, [crate]);
+        expect(middle(crate).y).toBeGreaterThan(0);
+        drag(crate, 0, y);
+        if (nearer) expect(place(crate).z).toBeLessThan(5.5);
+        else expect(place(crate).z).toBeGreaterThan(6.5);
+        expect(place(crate).y).toBe(0);
+        // From 12 m away, by about half as much again, or a third less, for a twelfth of the picture.
+        expect(place(crate).z + 6).toBeGreaterThan(7.5);
+        expect(place(crate).z + 6).toBeLessThan(19);
+      }
+    });
+
+    it('brings something wholly overhead nearer as it goes up', async () => {
+      const setup = {
+        ...withCrate(at(0, 4, 0), { x: 1, y: 1, z: 1 }),
+        camera: { transform: down(-20, at(0, 1.6, -6)) },
+      };
+      const { place, middle, drag } = await playing(setup, [crate]);
+      const to = drag(crate, 0, -30);
+      expect(place(crate).z).toBeLessThan(-0.3);
+      close(middle(crate).y, to.y, 6);
+    });
+
     it('is still a click until it has gone 6 pixels, or 12 with a finger', async () => {
       for (const [finger, slop] of [
         [false, 6],
@@ -295,11 +328,8 @@ export function describeViewerDragContract(
     });
 
     it('never sends it far when the camera looks along its level', async () => {
-      for (const [height, up] of [
-        [0.5, 1],
-        [0.6, 1],
-        [0.4, -1],
-      ] as const) {
+      // Up is away while the camera is above its foot, though at 0.4 m it's below its middle.
+      for (const height of [0.6, 0.5, 0.4]) {
         const setup = { ...SETUP, camera: { transform: at(0, height, -6) } };
         const { viewer, place, frame, middle } = await playing(setup);
         const { x, y } = middle();
@@ -307,7 +337,7 @@ export function describeViewerDragContract(
         const away = () => place().z + 6;
         let last = away();
         for (let i = 1; i <= 60; i++) {
-          viewer.pointerMove(x, y - i * up);
+          viewer.pointerMove(x, y - i);
           frame();
           // It moves off once it has gone 6 pixels, so that first time by six of them.
           expect(away() / last).toBeLessThan(i === 6 ? 1.2 : 1.03);

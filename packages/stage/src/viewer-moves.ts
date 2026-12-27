@@ -528,7 +528,7 @@ export class ViewerMover implements ViewerMoves {
     const ray = this.ray(x + offset.x, y + offset.y);
     // Very close up, its middle can be behind the camera: then what's a metre off stands for it.
     const anchor = at ? middle : add(ray.origin, ray.direction);
-    const slide = slideFrom(ray, anchor, this.away());
+    const slide = slideFrom(ray, anchor, this.away(), this.foot(object));
     const [camera, lens] = [this.camera(), this.timeline.lens()];
     return { way, x, y, start, anchor, offset, slide, camera, lens };
   }
@@ -586,9 +586,10 @@ export class ViewerMover implements ViewerMoves {
     const { origin, direction } = this.ray(at.x, at.y);
     const height = origin.y - reference.anchor.y;
     const point = add(origin, scale(direction, -height / direction.y));
-    const slide = slideFrom({ origin, direction }, point, this.away());
+    const slide = slideFrom({ origin, direction }, point, this.away(), this.foot(press.object));
     const { above, exact } = reference.slide;
-    if (exact && slide.exact && height >= 0 === above && !this.aboard(CAMERA, press.object))
+    const alike = exact && slide.exact && slide.above === above && height >= 0 === above;
+    if (alike && !this.aboard(CAMERA, press.object))
       press.from = { ...reference, slide, camera, lens };
     else {
       const last = press.last ?? reference.start;
@@ -633,6 +634,11 @@ export class ViewerMover implements ViewerMoves {
   private points(object: ObjectId, pose: Pose = this.pose(object)): Vec3[] {
     const { scale: size } = this.timeline.transform(object);
     return boxPoints(this.timeline.box(object)!, { ...pose, scale: size });
+  }
+
+  /** How high its lowest part is. */
+  private foot(object: ObjectId): number {
+    return Math.min(...this.points(object).map((p) => p.y));
   }
 
   private hull(object: ObjectId, pose: Pose = this.pose(object)): Hull {

@@ -213,7 +213,7 @@ function onLevel(ray: Ray, height: number): Vec3 | null {
  * Moves along the ground, level with `grab`, where the object was taken hold of: by how far the
  * pointer's line of sight has gone on that level, from `from` to `to`. It's the viewer's own slide
  * (`slide.ts`), so something level with the camera moves too. `forward` is the way the view looks,
- * level. Null past what's drawn.
+ * level, and `foot` the height of its lowest part. Null past what's drawn.
  */
 export function moveAlongGround(
   start: Transform,
@@ -221,8 +221,9 @@ export function moveAlongGround(
   from: Ray,
   to: Ray,
   forward: Vec3,
+  foot = grab.y,
 ): Transform | null {
-  const slide = slideFrom(from, grab, forward);
+  const slide = slideFrom(from, grab, forward, foot);
   const a = slideTo(slide, from, grab.y);
   const b = slideTo(slide, to, grab.y);
   if (length(sub(b, to.origin)) > FAR) return null;

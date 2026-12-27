@@ -71,6 +71,33 @@ describe('sliding along a level', () => {
     expect(slideTo(slide, look(degrees(-50)), 6).z).toBeCloseTo(4 / Math.tan(degrees(50)), 9);
   });
 
+  it('comes nearer as the pointer goes down, wherever a tall thing is held', () => {
+    // A tree 8 m tall and 10 m away, from a camera 2 m up.
+    let last = Infinity;
+    for (const y of [0.5, 1.9, 2, 2.1, 4, 8]) {
+      const point = v(0, y, 10);
+      const down = Math.atan2(2 - y, 10);
+      const slide = slideFrom(look(down), point, ahead, 0);
+      expect(slide.above).toBe(true);
+      expect(slideTo(slide, look(down), y).z).toBeCloseTo(10, 9);
+      const lower = slideTo(slide, look(down + degrees(1)), y).z;
+      const higher = slideTo(slide, look(down - degrees(1)), y).z;
+      expect(lower).toBeLessThan(9);
+      expect(lower).toBeGreaterThan(8);
+      expect(higher).toBeGreaterThan(11);
+      expect(higher).toBeLessThan(12.5);
+      // No jump between one hold and the next.
+      if (last < Infinity) expect(Math.abs(lower - last)).toBeLessThan(0.6);
+      last = lower;
+    }
+  });
+
+  it('counts level with the camera as below it, whatever the rounding', () => {
+    const slide = slideFrom(look(-1e-9), v(0, 2 + 1e-9, 5), ahead);
+    expect(slide.above).toBe(true);
+    expect(slideTo(slide, look(degrees(2)), 2).z).toBeLessThan(4);
+  });
+
   it('is right under the camera when the pointer looks straight down', () => {
     const slide = slideFrom({ origin: eye, direction: v(0, -1, 0) }, v(0, 0, 0), ahead);
     expect(slideTo(slide, look(Math.PI / 2), 0).z).toBeCloseTo(0, 9);
