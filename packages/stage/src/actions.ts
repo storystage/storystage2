@@ -622,9 +622,13 @@ export function resolveAction(
     case 'posture':
       return postureAction(world, c, state, here, was, body, size, ground);
     case 'reach': {
-      const hand = body
+      const near = body
         ? body.nearerHand(toModel(here, size, pointOf(world, state, c.target, here.position)))
         : null;
+      // With its free hand, or what it holds would be left in the air.
+      const full = (h: Hand) => was.holding.some((held) => (held.hand ?? 'right') === h);
+      const other = near === 'left' ? 'right' : 'left';
+      const hand = near && full(near) && !full(other) ? other : near;
       return {
         kind: 'reach',
         target: c.target,
@@ -1320,17 +1324,18 @@ function hugged(
       return { hand, round };
     });
   // Both arms or neither: one round and one in front is no hug.
-  const weight = hug.weight * Math.min(1, ...arms.map((a) => a.round?.weight ?? 0));
+  const weight = reach.weight * hug.weight * Math.min(1, ...arms.map((a) => a.round?.weight ?? 0));
   if (weight <= 0 || arms.length === 0) return apart;
-  let round = pose;
-  for (const { hand, round: to } of arms) {
-    const on = {
-      into: rotate(conjugate(here.rotation), to!.into),
-      ...{ flat: 1, pole: toModel(here, s, to!.pole) },
-    };
-    round = shape.reach(round, hand, toModel(here, s, to!.point), reach.weight, on);
+  let round = apart;
+  for (const { hand, round: arm } of arms) {
+    const { point, into, pole } = arm!.slid(scene(shape.hand(apart, hand)), weight);
+    round = shape.reach(round, hand, toModel(here, s, point), 1, {
+      into: rotate(conjugate(here.rotation), into),
+      ...{ flat: Math.min(1, 2 * weight), pole: toModel(here, s, pole) },
+    });
   }
-  return overlay(apart, round, weight, true);
+  // The hands are already part way, so the elbows and wrists soon follow.
+  return overlay(apart, round, Math.min(1, 3 * weight), true);
 }
 
 /** A humanoid's pose at a moment, from what its body is doing. */

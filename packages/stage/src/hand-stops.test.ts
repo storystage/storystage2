@@ -17,11 +17,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Body } from './humanoid/body.ts';
 import { loadHumanLibrary, type HumanLibrary } from './humanoid/library.ts';
 import { modelTurns } from './humanoid/pose.ts';
-import { add, axisTurns, length, rotate, sub, v } from './math.ts';
+import { add, axisTurns, length, rotate, scale, sub, v } from './math.ts';
 import { loadNavigation, type NavigationMaker } from './navigation.ts';
 import type { Rod } from './rods.ts';
 import { cmd } from './testing/conformance.ts';
-import { Timeline, type Shape } from './timeline.ts';
+import { STAND_IN_BOX, Timeline, type Shape } from './timeline.ts';
 
 const PERSON: readonly [string, number, number, number][] = [
   ['hips', 0, 1, 0],
@@ -89,6 +89,7 @@ function scene(
   shape: Shape,
   commands: StageCommand[],
   goalAt: Vec3 = v(0, 0, 0),
+  benSize = 1,
 ): Timeline {
   const setup: SceneSetup = {
     backdrop: {},
@@ -98,7 +99,7 @@ function scene(
         id: ben,
         model: { standIn: 'ben' },
         class: 'Biped',
-        transform: { ...IDENTITY, position: benAt, rotation: ROUND },
+        transform: { position: benAt, rotation: ROUND, scale: v(benSize, benSize, benSize) },
       },
     ],
     camera: { transform: { ...IDENTITY, position: v(0, 1.5, -8) } },
@@ -119,9 +120,10 @@ const reach = (joint: string | null = 'chest', from = ann, to = ben) =>
     target: joint ? { object: to, joint: J(joint) } : to,
   });
 
-const jointAt = (t: Timeline, who: typeof ann, joint: string) => {
+const jointAt = (t: Timeline, who: typeof ann, joint: string, size = 1) => {
   const { position, rotation } = t.transform(who);
-  return add(position, rotate(rotation, body.places(t.shown(who).human!).get(J(joint))!));
+  const place = body.places(t.shown(who).human!).get(J(joint))!;
+  return add(position, rotate(rotation, scale(place, size)));
 };
 /** How far a point is from the skin of somebody's body, upright; less than 0 inside. */
 const off = (t: Timeline, who: typeof ann, p: Vec3) => {
@@ -187,6 +189,54 @@ describe('a hand reaching for somebody', () => {
       });
       expect(now).toEqual(before);
     }
+  });
+
+  it('goes where it did for a thing, one with moving parts, and a stand-in', () => {
+    const lid = jointName('lid');
+    const chest: Shape = {
+      ...{ joints: [lid], box: STAND_IN_BOX, jointPlaces: new Map([[lid, v(0, 0.9, 0)]]) },
+      rods: () => [
+        { joint: null, from: v(0, 0.2, 0), to: v(0, 0.6, 0), thick: 0.2, skin: 0.25 },
+        { joint: lid, from: v(0, 0.9, 0), to: v(0, 0.9, 0), thick: 0.1, skin: 0.2 },
+      ],
+    };
+    const block: Shape = { joints: [], box: STAND_IN_BOX, jointPlaces: new Map() };
+    const poses = (thing: Shape, command: Omit<StageCommand, 'seq'>, hand: Shape) => {
+      const t = new Timeline();
+      const box = { id: ben, model: { standIn: 'box' }, class: 'Prop' as const };
+      t.load(
+        {
+          backdrop: {},
+          objects: [
+            { id: ann, model: { standIn: 'ann' }, class: 'Biped', transform: IDENTITY },
+            { ...box, transform: { ...IDENTITY, position: v(0.1, 0.4, 0.5) } },
+          ],
+          camera: { transform: { ...IDENTITY, position: v(0, 1.5, -8) } },
+          markers: [],
+        },
+        (o) => (o.id === ann ? hand : thing),
+      );
+      t.useHumanoids(library, navigation);
+      t.schedule([{ ...command, seq: 1 } as StageCommand]);
+      return [0.2, 0.6, 1.5].map((at) => {
+        t.seek(micros(at));
+        return t.shown(ann).human;
+      });
+    };
+    const kinds = [
+      reach(null),
+      reach('lid'),
+      cmd(0, 1, { object: ann, kind: 'pickUp', target: ben }),
+    ];
+    const still: Shape = {
+      ...{ joints: [lid], box: STAND_IN_BOX },
+      jointPlaces: chest.jointPlaces,
+    };
+    for (const command of kinds) {
+      const before = poses(still, command, plain);
+      expect(poses(chest, command, person)).toEqual(before);
+    }
+    expect(poses(block, reach(null), person)).toEqual(poses(block, reach(null), plain));
   });
 
   it('works when both reach for each other', () => {
@@ -263,6 +313,71 @@ describe('a hand reaching for somebody', () => {
       none(scene(v(0, 0, 0.9), person, both()));
       none(scene(v(0, 0, 0.32), person, both('head')));
       none(scene(v(0, 0, 0.32), person, [reach('chest')]));
+    });
+
+    it('is the same however its moment is reached, as one of them goes off part way', () => {
+      const film = () => scene(v(0, 0, 0.32), person, [...both(), go(ben)], v(0, 0, 1.5));
+      const look = (t: Timeline, frame: number) => {
+        t.seek(micros(frame / 30));
+        return [ann, ben].map((who) => [t.shown(who).human, t.transform(who)]);
+      };
+      const frames = Array.from({ length: 84 }, (_, i) => i);
+      // Played through, as Rehearse and the check do.
+      const played = film();
+      const seen = frames.map((i) => look(played, i));
+      // Backwards, and one at a time in a film just opened, as an export or a still may.
+      const back = film();
+      for (const i of [...frames].reverse()) expect(look(back, i)).toEqual(seen[i]);
+      for (const i of [3, 13, 18, 24, 40, 80]) expect(look(film(), i)).toEqual(seen[i]);
+    });
+
+    it.each([0.45, 0.7])('goes round somebody %s times their size, and they round it', (size) => {
+      const t = scene(v(0, 0, 0.3), person, both(), v(0, 0, 0), size);
+      t.seek(micros(0.6));
+      for (const joint of ['leftHand', 'rightHand', 'leftLowerArm', 'rightLowerArm'])
+        expect(off(t, ann, jointAt(t, ben, joint, size))).toBeGreaterThan(-0.005);
+      const [left, right] = ['leftHand', 'rightHand'].map((j) => jointAt(t, ben, j, size));
+      // One hand each side, and no higher than its arms easily lift, but not below the hips.
+      expect(Math.abs(left!.x - right!.x)).toBeGreaterThan(0.1);
+      expect(Math.max(left!.y, right!.y)).toBeLessThan(Math.max(1.45 * size, 0.85) + 0.15);
+    });
+
+    it('goes round with its free arm only, if it holds something', () => {
+      const cup = objectId('cup');
+      const t = new Timeline();
+      const people = [
+        { id: ann, position: v(0, 0, 0), rotation: IDENTITY.rotation },
+        { id: ben, position: v(0, 0, 0.32), rotation: ROUND },
+      ].map(({ id, ...at }) => ({
+        ...{ id, model: { standIn: id }, class: 'Biped' as const },
+        transform: { ...IDENTITY, ...at },
+      }));
+      const thing = { id: cup, model: { standIn: 'cup' }, class: 'Prop' as const };
+      const held = { ...thing, transform: { ...IDENTITY, position: v(-0.3, 1, 0.3) } };
+      t.load(
+        {
+          ...{ backdrop: {}, objects: [...people, held], markers: [] },
+          camera: { transform: { ...IDENTITY, position: v(0, 1.5, -8) } },
+        },
+        (o) => (o.id === cup ? { joints: [], box: STAND_IN_BOX, jointPlaces: new Map() } : person),
+      );
+      t.useHumanoids(library, navigation);
+      const pick = cmd(0, 0.4, { object: ann, kind: 'pickUp', target: cup });
+      const later = both().map(
+        (c, i) => ({ ...c, start: micros(0.5), seq: 2 + i }) as StageCommand,
+      );
+      t.schedule([pick, ...later]);
+      t.seek(micros(0.49));
+      const [arms, holds] = [
+        ['leftHand', 'rightHand'].map((j) => jointAt(t, ann, j)),
+        t.transform(cup).position,
+      ];
+      const full = length(sub(arms[0]!, holds)) < length(sub(arms[1]!, holds)) ? 0 : 1;
+      t.seek(micros(1.2));
+      const after = ['leftHand', 'rightHand'].map((j) => jointAt(t, ann, j));
+      // What it holds stays in its hand, and its other hand is round their back.
+      expect(length(sub(after[full]!, arms[full]!))).toBeLessThan(0.02);
+      expect(after[1 - full]!.z - t.transform(ben).position.z).toBeGreaterThan(0.03);
     });
 
     it.each(runs)("doesn't jump as %s", (_, benAt, who, to) => {

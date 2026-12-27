@@ -485,7 +485,8 @@ export class Timeline {
     const object = typeof target === 'string' ? target : target.object;
     const s = state.get(object as ObjectId);
     const shape = this.shapes.get(object as ObjectId);
-    if (!s || !shape?.rods) return [];
+    // A cup or a door is held and pushed, with moving parts or without.
+    if (!s || !shape?.rods || !ACTORS.includes(this.classes.get(object as ObjectId)!)) return [];
     const joint = typeof target === 'string' ? null : target.joint;
     const rods = shape.rods().filter((r) => isCore(r) || r.joint === joint);
     if (rods.length === 0) return [];
