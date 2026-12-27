@@ -9,19 +9,13 @@ concurrency:
   group: mac-blank
   cancel-in-progress: true
 jobs:
-  studio:
-    name: the studio's page alone
-    runs-on: macos-26
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-      - run: pnpm --filter @storystage/studio build
-      - run: |
-          cp -R apps/studio/dist page; swiftc .github/mac-trial/probe.swift -o probe; ./probe "" 45 || true
   app:
-    name: the app, saying what's wrong
-    runs-on: macos-26
+    name: the app (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,13 +30,15 @@ jobs:
       - run: pnpm -w run backstage:fetch
       - run: pnpm -w run speech:fetch
       - run: node apps/desktop/scripts/fetch-whisper.mjs
+      - run: cargo test -p storystage-classes app_pages --locked
+        working-directory: apps/desktop/src-tauri
       - run: pnpm --filter @storystage/desktop tauri build --debug --no-bundle -- --locked
       - run: |
-          apps/desktop/src-tauri/target/debug/storystage-desktop > app.log 2>&1 & sleep 40
+          apps/desktop/src-tauri/target/debug/storystage-desktop > app.log 2>&1 & sleep 45
           mkdir seen; screencapture -x seen/app.png; pkill -x storystage-desktop; cat app.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: seen-app
+          name: seen-app-${{ matrix.os }}
           path: seen/
           retention-days: 7
