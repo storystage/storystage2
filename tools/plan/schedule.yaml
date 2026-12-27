@@ -703,6 +703,7 @@ items:
     basis: first update
     after: [WP10e]
     started: 2026-12-26
+    finished: 2026-12-27
   - id: WP7k
     label: 'Blocks can use a marker (7.21)'
     lane: Interface
@@ -711,6 +712,7 @@ items:
     basis: first update
     after: [WP10e]
     started: 2026-12-26
+    finished: 2026-12-27
   - id: WP7n
     label: 'Small fixes and finished work of the first update (4.11, 5.10, 7.23, 9.7, 11.14, 13.11)'
     lane: Interface
@@ -719,6 +721,7 @@ items:
     basis: release plan of 27 Dec
     after: [WP10e]
     started: 2026-12-26
+    finished: 2026-12-27
   - id: UPDATE1
     label: 'The first update, 0.1.2: the web app, Windows and Google Play’s test (0105)'
     lane: Games and rides

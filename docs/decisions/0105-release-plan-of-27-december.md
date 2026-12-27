@@ -27,8 +27,9 @@ The owner, on the order: "Three quick fixes plus improvements already finished a
    - **later:** any colour for the sky and the lights (F); a trial of joints that move, by S3 (G); lists that a scene keeps (H), not yet.
 6. **The Prompter may plan a decision** (spec 04): up to 16 steps in a plan with an "if", 12 in any other. It may suggest a variable the learner didn't name, as a step for them to agree.
 7. **Backstage's Add gives the look in the picture:** the one the learner picked in Looks. This replaces the choice of 24 Dec. Blocks' list of blocks can roll up, in the first update.
-8. **StoryStage's asset kit 0.4.0 comes out on its own,** not in a release.
+8. **StoryStage's asset kit 0.4.0 comes out on its own,** not in a release, once 0.1.2 is on the web app: its films need this version.
 9. **Chance in games is "New each time"** (the owner, on S6's card the same day): an interactive film gets new chances each time it's played from the beginning, in the Screening room or the Player. Rehearse, the automatic check, exports and linear films stay the same every time. Spec 22 will say how.
+10. **In the bigger release, three things change in every film, those already made included** (the owner, on S1’s cards the same day): a bird up in the air beats its wings on every move block (issue [1485](https://github.com/storystage/storystage2/issues/1485)); “place” no longer puts things into each other; and a block aimed at a head or a hand goes to where it really is, raised arms and seated people included (issue [1488](https://github.com/storystage/storystage2/issues/1488)). A film says so once, as it opens.
 
 ## What follows
 
