@@ -15,6 +15,12 @@ export interface Screen {
   readonly blocksFor: { readonly scene: SceneId; readonly field: NodeId | null } | null;
   /** Blocks or Tiles, while the Code editor is showing. */
   readonly editor: EditorId | null;
+  /** The scene view, while it's showing: Look around, or Camera view. */
+  readonly view: { readonly scene: SceneId; readonly looking: boolean } | null;
+  /** How many times Look around's view has been moved, by scene. */
+  readonly lookedAround: Readonly<Record<string, number>>;
+  /** How many of those moves went closer to what it looks at, by scene. */
+  readonly wentCloser: Readonly<Record<string, number>>;
   /** How many times Rehearse has started, by scene. */
   readonly rehearsed: Readonly<Record<string, number>>;
   /** How many times the rough cut has started playing. */
@@ -28,6 +34,9 @@ export interface Screen {
 export const NO_SCREEN: Screen = {
   blocksFor: null,
   editor: null,
+  view: null,
+  lookedAround: {},
+  wentCloser: {},
   rehearsed: {},
   played: 0,
   waited: {},
@@ -55,6 +64,16 @@ export const screenSignals = {
   /** The Code editor's Blocks for and editor, or `null` as it closes. */
   editor(shown: Pick<Screen, 'blocksFor' | 'editor'> | null): void {
     set({ ...now, blocksFor: shown?.blocksFor ?? null, editor: shown?.editor ?? null });
+  },
+  /** The scene view's Look around or Camera view, or `null` as it goes. */
+  view(shown: Screen['view']): void {
+    set({ ...now, view: shown });
+  },
+  lookedAround(scene: SceneId): void {
+    set({ ...now, lookedAround: oneMore(now.lookedAround, scene) });
+  },
+  wentCloser(scene: SceneId): void {
+    set({ ...now, wentCloser: oneMore(now.wentCloser, scene) });
   },
   rehearsed(scene: SceneId): void {
     set({ ...now, rehearsed: oneMore(now.rehearsed, scene) });
