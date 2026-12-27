@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mac-spoken
+  group: mac-encoder
   cancel-in-progress: true
 jobs:
   app:
