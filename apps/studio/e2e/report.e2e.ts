@@ -1,4 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+/** The version that's built, as the page says it. */
+const { version: VERSION } = JSON.parse(
+  readFileSync(new URL('../../desktop/src-tauri/tauri.conf.json', import.meta.url), 'utf8'),
+) as { version: string };
 
 // Settings › Report a problem (WP18.5) in a real browser: the report is made on the device with
 // the self-test on the real stage, shown in full, and saved as a text file. What went wrong shows
@@ -28,7 +34,7 @@ test('Settings › Report a problem makes the report here, quoting no error, and
   await expect(report).toBeVisible({ timeout: 200_000 });
   const text = (await report.textContent()) ?? '';
   expect(text).toMatch(/^StoryStage problem report, made /);
-  expect(text).toContain('StoryStage: the browser version');
+  expect(text).toContain(`StoryStage: the browser version, ${VERSION}\n`);
   expect(text).toContain('SELFTEST PASS');
   expect(text).toMatch(/s, error: A library’s error\.$/m);
   expect(text).toMatch(/s, error: An error nothing caught\. \(TypeError/);

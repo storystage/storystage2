@@ -1,5 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+/** The version that's built, as the page says it. */
+const { version: VERSION } = JSON.parse(
+  readFileSync(new URL('../../desktop/src-tauri/tauri.conf.json', import.meta.url), 'utf8'),
+) as { version: string };
 
 // Settings › Class set-up in a real browser (docs/spec/07-ux.md section 9.4): reached from the
 // name page's corner, pupils added and imported into the browser's own storage, a film moved to
@@ -201,7 +207,7 @@ test('About StoryStage gives the version and every shipped credit, with its link
   await page.goto('/?example');
   await page.getByRole('button', { name: 'Settings' }).click();
   const about = page.getByRole('region', { name: 'About StoryStage' });
-  await expect(about.getByText(/^The browser version, \d+\.\d+\.\d+$/)).toBeVisible();
+  await expect(about.getByText(`The browser version, ${VERSION}`, { exact: true })).toBeVisible();
   // The stores ask for the privacy notice inside the app (#993): a link out, never a page in it.
   await expect(about.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute(
     'href',
