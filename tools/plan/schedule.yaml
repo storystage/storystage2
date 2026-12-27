@@ -20,7 +20,7 @@ week0: 2026-10-19
 
 # The date the actual dates below were last brought up to date. The forecast in workplan 5a
 # starts from it (WP1.12).
-as_of: 2026-12-26
+as_of: 2026-12-27
 
 # Lanes for strands that start only after the release candidate; their slack is measured to the
 # end of the whole plan rather than the end of the pilot.
@@ -59,6 +59,7 @@ bases:
   markers resource: S1's first guess (26 Dec 2026) for 16.13, a short Learn film and a set of slides like the teacher pack's, with the owner's review; not yet checked with D or S5.
   dragging in play: the sessions' own working time for 7.19 (spec 23, 26 Dec 2026), about 18 to 25 hours, and about 5 more for "when it is dropped on that", which the owner chose the same day. From start to finish it is S1's figure, a week, for the reviews, the merges and trying it on real devices.
   games and rides: The owner's answers of 25 Dec 2026 (decisions 0098 to 0101), with the leads' own estimates of that day (S2, S3, S5, S6, S7, S8 and D). They wait for what the pilot waits for, so they start when it does. WP27b is S2's half week with S4's format and migration, WP27d has S2's half week of control events before S5's two, and WP27f is half a week each for S2 and S5. A gamepad may need 0.3 more (S2). The rest of S4's parts are counted inside the others.
+  release plan of 27 Dec: S1's first guesses (27 Dec 2026) for the work decision 0105 names, in the sessions' own working time plus reviews, from how long the same leads took over things of a similar size on 23 to 27 Dec. WP4e, WP11h and WP13d are S3's, S2's and S7's own figures (in WP4e, S4 puts the moving parts on Alice's props at an hour or two); the others aren't yet checked with their leads.
 
 items:
   - id: WP0
@@ -442,6 +443,21 @@ items:
     basis: chosen updates
     after: [WP15a]
     started: 2026-12-26
+  - id: WP15d
+    label: 'A signed installer, and smaller Windows updates (15.4, 15.11)'
+    lane: Games and rides
+    who: C+U
+    weeks: 1
+    basis: release plan of 27 Dec
+    after: [UPDATE1, WP15b]
+  - id: WP15m
+    label: 'The Mac app: Apple silicon and Intel in one (15.12)'
+    lane: Apps
+    who: C+U
+    weeks: 1
+    basis: release plan of 27 Dec
+    after: [WP15a]
+    started: 2026-12-27
   - id: WP15c
     label: The Android app as a Play app bundle, with the Backstage in an install-time pack (15.8)
     lane: Apps
@@ -478,6 +494,13 @@ items:
     after: [WP9c]
     started: 2026-12-24
     finished: 2026-12-24
+  - id: WP9e
+    label: 'An interrupted import keeps its answers, and offers a short wait (9.8)'
+    lane: Games and rides
+    who: C
+    weeks: 0.2
+    basis: release plan of 27 Dec
+    after: [UPDATE1]
   - id: WP4b
     label: Story API procedures, new blocks, shot types (4.3, 4.4, 4.10)
     lane: Language
@@ -671,28 +694,62 @@ items:
     who: C
     weeks: 1
     basis: dragging in play
-    after: [WP10e, RC]
+    after: [WP10e, UPDATE1]
   - id: WP7h
     label: "An old problem in a film doesn't lock it, and the report names endless loops (7.20, 9.6)"
     lane: Interface
     who: C
     weeks: 0.2
     basis: first update
-    after: [WP10e, RC]
+    after: [WP10e]
+    started: 2026-12-26
+    finished: 2026-12-27
   - id: WP7k
     label: 'Blocks can use a marker (7.21)'
     lane: Interface
     who: C
     weeks: 0.4
     basis: first update
-    after: [WP10e, RC]
+    after: [WP10e]
+    started: 2026-12-26
+    finished: 2026-12-27
+  - id: WP7n
+    label: 'Small fixes and finished work of the first update (4.11, 5.10, 7.23, 9.7, 11.14, 13.11)'
+    lane: Interface
+    who: C
+    weeks: 0.2
+    basis: release plan of 27 Dec
+    after: [WP10e]
+    started: 2026-12-26
+    finished: 2026-12-27
+  - id: UPDATE1
+    label: 'The first update, 0.1.2: the web app, Windows and Google Play’s test (0105)'
+    lane: Games and rides
+    who: —
+    weeks: 0
+    basis: release plan of 27 Dec
+    after: [WP7h, WP7k, WP7n, WP15u]
+  - id: WP7i
+    label: '"Made with AI" is saved with the film; markers and blocks easier to reach (7.22, 7.23)'
+    lane: Interface
+    who: C
+    weeks: 0.5
+    basis: release plan of 27 Dec
+    after: [UPDATE1]
   - id: WP11g
     label: 'Films up to 15 minutes, in the Windows app, Chrome and Edge (11.11)'
     lane: Screening room
     who: C
     weeks: 0.5
     basis: long 4K films
-    after: [WP11f, RC]
+    after: [WP11f, UPDATE1]
+  - id: WP11h
+    label: 'The check spots characters overlapping, and sound effects (11.12, 11.13)'
+    lane: Screening room
+    who: C
+    weeks: 0.9
+    basis: release plan of 27 Dec
+    after: [WP4e, UPDATE1]
   - id: WP17b
     label: DPIA and privacy notice (17.3, 17.4)
     lane: Curriculum and legal
@@ -755,6 +812,13 @@ items:
     after: [WP13b, WP10a, WP7]
     started: 2026-11-17
     finished: 2026-12-06
+  - id: WP13d
+    label: 'The Prompter plans decisions, event values and variables (13.10)'
+    lane: Games and rides
+    who: C
+    weeks: 0.5
+    basis: release plan of 27 Dec
+    after: [UPDATE1]
   - id: WP14b
     label: Speak line and narration (14.3)
     lane: Prompter and speech
@@ -808,13 +872,12 @@ items:
     started: 2026-12-17
     finished: 2026-12-17
   - id: APPS
-    label: 'The apps in the stores: Windows, iPad, Android, from Christmas 2026 (0084 point 4)'
-    lane: Foundations
+    label: 'The apps in the stores: Google Play, the Microsoft Store and the App Store (0084, 0105)'
+    lane: Beyond
     who: —
     weeks: 0
     basis: first plan
-    after: [RC, WP15b]
-    due: 2026-12-25
+    after: [RC, WP15b, GAMES]
   - id: WP19
     label: Pilot in schools (19.3, 19.4)
     lane: Curriculum and legal
@@ -828,7 +891,7 @@ items:
     who: C+U
     weeks: 6
     basis: first plan
-    after: [WP4a, WP8, RC]
+    after: [WP4a, WP8, R11]
   - id: WP21s
     label: 'AR spike 1.9: the AR contract, ARKit and ARCore prototypes, markers, recording'
     lane: AR and trails
@@ -870,7 +933,7 @@ items:
     who: C+U
     weeks: 2
     basis: first plan
-    after: [WP22b]
+    after: [WP22b, M13]
   - id: WP23a
     label: 'Projection spike: surface bake renderer, Pixera build script (23.1, 23.2)'
     lane: Projection
@@ -886,7 +949,7 @@ items:
     who: C
     weeks: 3
     basis: first plan
-    after: [WP23a, WP8, WP12b, RC]
+    after: [WP23a, WP8, WP12b, WP23f]
   - id: WP23c
     label: 'Classroom projection: full-screen warped output (23.5)'
     lane: Projection
@@ -900,7 +963,7 @@ items:
     who: C+U
     weeks: 3
     basis: first plan
-    after: [WP23b, WP11a, WP11b]
+    after: [WP23b, WP11a, WP11b, M13]
   - id: WP23e
     label: 'MapMap spike: as well as, or instead of, Pixera (23.10)'
     lane: Projection
@@ -916,14 +979,14 @@ items:
     who: C
     weeks: 3
     basis: MapMap export
-    after: [WP23e, WP5a, WP11a, RC]
+    after: [WP23e, WP5a, WP11a, R11]
   - id: WP23g
     label: 'Deep Space room: wall and floor video export (23.12)'
     lane: Projection
     who: C
     weeks: 1.5
     basis: Deep Space room
-    after: [WP23f]
+    after: [WP23f, M13]
 
   - id: WP25s
     label: 'AR trails spike: markers, GPS zones, App Clip (25.1, 25.3)'
@@ -931,7 +994,7 @@ items:
     who: C+U
     weeks: 2
     basis: trails plan
-    after: [RC]
+    after: [RC, R11]
   - id: WP25a
     label: StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player, with its screen layer (25.2, 25.8)
     lane: AR and trails
@@ -961,12 +1024,12 @@ items:
     basis: trails plan
     after: [WP25s]
   - id: M13
-    label: 'M13 Trails and the Player (release 2)'
+    label: 'M13 Trails and the Player (release 1.3)'
     lane: AR and trails
     who: —
     weeks: 0
     basis: trails plan
-    after: [WP25a, WP25c, WP25d]
+    after: [WP25a, WP25c, WP25d, R12]
   - id: WP25e
     label: 'Trails directory on storystage.org (25.12–25.15)'
     lane: AR and trails
@@ -975,7 +1038,7 @@ items:
     basis: trails plan
     after: [M13, WP19b]
   - id: M14
-    label: 'M14 Trails directory (upgrade)'
+    label: 'M14 Trails directory (release 2)'
     lane: AR and trails
     who: —
     weeks: 0
@@ -1031,7 +1094,14 @@ items:
     who: C
     weeks: 3
     basis: games and rides
-    after: [RC, WP16b, WP17b, WP19a, WP16c, WP19b]
+    after: [UPDATE1]
+  - id: WP4e
+    label: 'Joints turn the right way, hands and wings stay put, animals’ feet, skylines (4.12 to 4.14, 5.10, 5.11)'
+    lane: Games and rides
+    who: C
+    weeks: 1
+    basis: release plan of 27 Dec
+    after: [UPDATE1]
   - id: WP27t
     label: Drawing a track in the scene view (27.3)
     lane: Games and rides
@@ -1045,7 +1115,7 @@ items:
     who: C
     weeks: 1
     basis: games and rides
-    after: [RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e]
+    after: [UPDATE1, WP10e]
   - id: WP27v
     label: 'Film variables in Blocks and the dialogs, and rehearsing with chosen values (27.1)'
     lane: Games and rides
@@ -1059,7 +1129,7 @@ items:
     who: C+U
     weeks: 0.2
     basis: games and rides
-    after: [RC, WP16b, WP17b, WP19a, WP16c, WP19b]
+    after: [UPDATE1]
   - id: WP27c
     label: 'Progress saved on the device, with a switch for schools (27.2)'
     lane: Games and rides
@@ -1073,14 +1143,14 @@ items:
     who: C
     weeks: 2.5
     basis: games and rides
-    after: [RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e]
+    after: [UPDATE1, WP10e]
   - id: WP27e
     label: Tilt steering trial (27.5)
     lane: Games and rides
     who: C+U
     weeks: 1
     basis: games and rides
-    after: [WP27d]
+    after: [WP27d, R11]
   - id: WP27f
     label: 'The question blocks, built properly (27.6)'
     lane: Games and rides
@@ -1089,10 +1159,10 @@ items:
     basis: games and rides
     after: [WP27b]
   - id: WP27w
-    label: 'Story API and Tiles, first release: film variables and questions (27.1, 27.6)'
+    label: 'Story API and Tiles, first release: film variables, questions, chance and words that match (27.1, 27.6, 27.8)'
     lane: Games and rides
     who: C
-    weeks: 1.5
+    weeks: 2
     basis: games and rides
     after: [WP27b]
   - id: WP27x
@@ -1116,6 +1186,27 @@ items:
     weeks: 0.4
     basis: games and rides
     after: [WP27t, WP27v, WP27c, WP27d, WP27f, WP27x]
+  - id: GAMES
+    label: 'The bigger release, with games and rides (0105)'
+    lane: Games and rides
+    who: —
+    weeks: 0
+    basis: release plan of 27 Dec
+    after: [WP27g, WP27l, WP7g, WP7i, WP11g, WP11h, WP4e, WP13d, WP15d, WP9e, WP16k]
+  - id: R11
+    label: 'Release 1.1: the Microsoft Store, the iPad app and AR (0105)'
+    lane: AR and trails
+    who: —
+    weeks: 0
+    basis: release plan of 27 Dec
+    after: [GAMES, APPS, WP22b]
+  - id: R12
+    label: 'Release 1.2: projection, Unreal, Unity and Godot (0105)'
+    lane: Projection
+    who: —
+    weeks: 0
+    basis: release plan of 27 Dec
+    after: [R11, WP23f, WP23b, WP23c, WP20, WP27e]
 
 # The session roster (handover/README.md): each session works its items one at a time, in this
 # order; `later` items start after the release candidate.
@@ -1124,17 +1215,17 @@ sessions:
     brief: S1-platform-quality.md
     area: Platform and quality
     first_release: [WP0, WP1, WP18a, WP11a, WP23a, WP14b, WP18b, WP23e, WP16d]
-    later: [WP23f, WP23g, WP21s, WP21, WP22b, WP25a, WP25e]
+    later: [WP21s, WP21, WP22b, WP23f, WP25a, WP23g, WP25e]
   S2:
     brief: S2-language-runtime-screening.md
     area: Language, runtime and Screening room
     first_release: [WP2, WP8f, WP6, WP11b, WP11c, WP11m, WP11d, WP11e, WP11f]
-    later: [WP11g, WP27b, WP27f, WP20]
+    later: [WP11g, WP27b, WP27f, WP11h, WP20]
   S3:
     brief: S3-stage-story-api.md
     area: Stage and Story API procedures
     first_release: [WP5a, WP4b, WP5b, WP4c, WP5d, WP16f]
-    later: [WP7g, WP26b, WP26c, WP26d, WP26e, WP27a, WP23b, WP23d]
+    later: [WP26b, WP26c, WP26d, WP26e, WP4e, WP7g, WP27a, WP23b, WP23d]
   S4:
     brief: S4-backstage-productions.md
     area: Backstage and Productions
@@ -1166,17 +1257,17 @@ sessions:
     brief: S6-story-api-spec-tiles-import.md
     area: Story API spec, Tile editor and Alice import
     first_release: [WP4a, WP4d, WP7c, WP9a, WP9b, WP7t]
-    later: [WP27w, WP27x, WP25c]
+    later: [WP9e, WP7i, WP27w, WP27x, WP25c]
   S7:
     brief: S7-prompter-speech.md
     area: Prompter and speech
     first_release: [WP13a, WP14a, WP13b, WP13c]
-    later: [WP27g]
+    later: [WP13d, WP27g]
   S8:
     brief: S8-apps-security-class-setup.md
     area: Apps, security and class set-up
     first_release: [WP15a, WP0s, WP15k, WP24a, WP15w, WP15b, WP24b, WP15c]
-    later: [WP27c, WP27e, WP21a, WP25s, WP22c]
+    later: [WP15d, WP27c, WP21a, WP27e, WP25s, WP22c]
   D:
     brief: D-documents.md
     area: 'Documents: curriculum, legal, privacy, website'

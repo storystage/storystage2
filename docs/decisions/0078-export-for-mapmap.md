@@ -1,6 +1,6 @@
 # 0078 Export for MapMap, in the first update after the release candidate
 
-- **Status:** settled
+- **Status:** settled. Point 2 changed on 27 Dec 2026: it ships in release 1.2, with the rest of the projection work ([0105](0105-release-plan-of-27-december.md))
 - **Decided:** 2 Dec 2026, by the owner
 - **Source:** the owner's answers in the S1 session, after spike 23.10 (`docs/spikes/REPORT.md`, section 23.10; [spike-23.10-mapmap](spike-23.10-mapmap.md))
 

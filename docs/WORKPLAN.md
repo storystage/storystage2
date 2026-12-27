@@ -46,7 +46,7 @@ A production can also be shown **in AR as a play**: on a table or life-size, wit
 | Product | StoryStage 2: a rewrite on web technology, keeping the ideas, the Prompter design and (subject to licence) Alice's own models | 17 Oct 2026 |
 | Start | Immediately | 17 Oct 2026 |
 | Delivery | Tauri 2 apps on Windows, macOS, iPad (iOS) and Chromebook (Android, where allowed), all with the Prompter. A browser version on any device, with the Prompter switched off. Linux is not in the first release (decided 18 Oct 2026) | 17 Oct 2026; Linux dropped 18 Oct 2026 |
-| Not before the release candidate | WP20 (pathway), WP21 (AR design mode), WP22 (AR for audiences) and WP23 (projection mapping) start only after the release candidate. Their spikes (1.9, 23.1, 23.2, 23.10) may run earlier, and Export for MapMap (23.11) comes in the first release's first update after the release candidate (0078) | 18 Oct 2026 |
+| Not before the release candidate | WP20 (pathway), WP21 (AR design mode), WP22 (AR for audiences) and WP23 (projection mapping) start only after the release candidate. Their spikes (1.9, 23.1, 23.2, 23.10) may run earlier, and Export for MapMap (23.11) comes first of WP23, in release 1.2 (0078, changed by 0105) | 18 Oct 2026 |
 | API key | The user's or school's own key, in the OS secure store (Credential Manager, Keychain, Android Keystore). Claude requests are sent from the app's native layer, so web code never sees the key. Never stored in a settings file. No StoryStage server | 17 Oct 2026 |
 | UI | React + TypeScript | 17 Oct 2026 |
 | 3D | Babylon.js (Apache-2.0), WebGL2, with WebGPU where available | 17 Oct 2026 |
@@ -137,20 +137,20 @@ docs/
 | **M3 Productions** | WP8, WP9, WP11 (rough cut) | Several scenes in one `.storystage` file play in order with cuts and fades |
 | **M4 Storyboard** | WP10, WP12 | A production is planned in the Storyboard, frames link to code, the cast is placed from frames |
 | **M5 Prompter and speech** | WP13, WP14 | The Prompter works in the desktop app with the owner's key; voice in and out work on the device |
-| **M6 Distribution** | WP11 (export), WP15, WP18 | Signed apps for Windows, iPad and Android (a Mac app only if schools ask, 0080); the browser version is live; MP4 export works |
-| **Public launch, 18 Dec 2026** (0080) | WP11 (export), WP15.4–15.6, WP16.10, WP19.1, WP19.9–19.11 | The apps for Windows, iPad and Android, and the browser version, are public. **Changed 17 Dec (0084 point 4):** the browser version went public on 17 Dec 2026 (milestone LAUNCH); the apps follow "from Christmas 2026" (milestone APPS, due 25 Dec). storystage.org has its pages, the teacher guide and the teacher pack at their fixed addresses, the story starters and its policy pages |
+| **M6 Distribution** | WP11 (export), WP15, WP18 | Signed apps for Windows, iPad and Android and the Mac (0106); the browser version is live; MP4 export works |
+| **Public launch, 18 Dec 2026** (0080) | WP11 (export), WP15.4–15.6, WP16.10, WP19.1, WP19.9–19.11 | The apps for Windows, iPad and Android, and the browser version, are public. **Changed 17 Dec (0084 point 4):** the browser version went public on 17 Dec 2026 (milestone LAUNCH). **Changed 27 Dec (0105):** the Windows app is on the website since 27 Dec; Google Play opens to everyone with the bigger release (milestone GAMES), and the Microsoft Store and the iPad app come in 1.1 (milestones APPS and R11). storystage.org has its pages, the teacher guide and the teacher pack at their fixed addresses, the story starters and its policy pages |
 | **M7 Pilot ready** | WP16, WP17, WP19.1–19.6, WP24 | Curriculum mapping published; DPIA done; pilot schools recruited; a class can be set up (WP24) |
 | **M8 Pathway** | WP20 | A production opens in Unreal and Unity; pathway guide published |
 | **M9 AR design mode** | WP21 | A scene placed and rehearsed on a real table on Android and iPad |
 | **M10 AR for audiences** | WP22 | A production plays in AR in the StoryStage apps; its AR pack opens on an Android phone and an iPad without StoryStage |
 | **M11 Projection mapping** | WP23 | A production is projected onto a model in a classroom from the desktop app, and Export to Pixera from the Windows app builds a working Pixera timeline |
 | **M12 Pilot complete** | WP19.7–19.8 | The pilot has run, feedback is triaged, and the code editor is chosen |
-| **M13 Trails and the Player** | WP25.1–25.11 | A five-stop trail, hosted by a venue, plays offline in the StoryStage Player on iPhone, iPad and Android (release 2) |
+| **M13 Trails and the Player** | WP25.1–25.11 | A five-stop trail, hosted by a venue, plays offline in the StoryStage Player on iPhone, iPad and Android (release 1.3) |
 | **M14 Trails directory** (upgrade) | WP25.12–25.15 | storystage.org lists approved public trails from partner venues, with review, consent and takedown working (after M13) |
 
-M13 is release 2; M14 is an upgrade after M13, once partner venues are publishing trails. WP25, M13 and M14 appear in every schedule, Gantt chart, RAG report and product roadmap (13 Dec 2026).
+**The order of the releases is decision [0105](decisions/0105-release-plan-of-27-december.md)** (27 Dec 2026), and the schedule has a milestone for each: UPDATE1 (0.1.2), GAMES (the bigger release), R11 (1.1), R12 (1.2) and M13 (1.3). M14, the trails directory, is in release 2, once partner venues are publishing trails. WP25, M13 and M14 appear in every schedule, Gantt chart, RAG report and product roadmap (13 Dec 2026).
 
-Milestones are **gates, not phases**. Work does not wait for the previous milestone: each WP starts as soon as its own dependencies are met (section 5a), so several milestones are in progress at once. WP16 (curriculum mapping) and WP17 (legal and privacy) run alongside everything from the start. M8 to M11 start after the release candidate (only their spikes run earlier) and ship in release 1.1.
+Milestones are **gates, not phases**. Work does not wait for the previous milestone: each WP starts as soon as its own dependencies are met (section 5a), so several milestones are in progress at once. WP16 (curriculum mapping) and WP17 (legal and privacy) run alongside everything from the start. M8 to M11 start after the release candidate (only their spikes run earlier). M9 and M10 ship in release 1.1, M8 and classroom projection in 1.2, and Export to Pixera in release 2 (0105).
 
 ## 5a. Dependencies and the parallel sequence
 
@@ -181,8 +181,8 @@ The same dependencies, scheduled with a cap on parallel Claude Code sessions. Ow
 | **9 (recommended)** | **week 18.5** | **week 24.5** |
 | 8 | week 21 | week 29 |
 | 6 | week 27.5 | week 33.5 |
-| 5 | week 31.5 | week 39 |
-| 4 | week 40.5 | week 47.5 |
+| 5 | week 32 | week 39.5 |
+| 4 | week 41 | week 48.5 |
 
 <!-- /schedule:lanes -->
 
@@ -196,13 +196,12 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 26 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 66 of 123 items finished and 20 more started:
+**As of 27 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 69 of 131 items finished and 21 more started:
 
-- **Release candidate:** week 10 (28 Dec 2026). The plan above says week 18.5 (26 Feb 2027).
+- **Release candidate:** week 10.5 (1 Jan 2027). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
-- **The apps in the stores: Windows, iPad, Android, from Christmas 2026 (0084 point 4):** forecast week 10 (28 Dec 2026), due 25 Dec 2026: **0.5 weeks late**. What sets it: WP15b → APPS.
-- **Pilot ends:** week 16 (8 Feb 2027). The plan says week 24.5 (9 Apr 2027).
-- **Later strands done:** week 29 (10 May 2027). The plan says week 37.5 (8 Jul 2027).
+- **Pilot ends:** week 16.5 (12 Feb 2027). The plan says week 24.5 (9 Apr 2027).
+- **Later strands done:** week 34.5 (18 Jun 2027). The plan says week 42.5 (13 Aug 2027).
 - **What now sets the pilot's end:** WP17b → WP19.
 
 Finished items keep their actual dates; started ones run for their estimate from their start, but end no sooner than half a week after the as-of date; the rest start when what they wait for has finished. The estimates themselves are still the first plan's, apart from items added since (their basis in `tools/plan/schedule.yaml` says whose): they're recalibrated at M1 (WP1.12), and dates the sessions haven't recorded aren't counted.
@@ -231,7 +230,7 @@ Every item starts as soon as its dependencies are done, so the waves overlap.
 On these estimates:
 - **Both code editors** are ready for the release candidate. The tile editor (WP7c) has about 3 weeks of slack, and the editor switch after it (7.11–7.13) only half a week: if they run late, release with Tiles switched on only for study schools, and finish it in release 1.1.
 - **Class set-up (WP24)** has about 2 weeks of slack; its decisions (24.2, 24.3) are due at M1, because saving (8.4) depends on them.
-- **The later strands** (AR design mode, AR for audiences, projection mapping, pathway) start after the release candidate and finish by about 13 May 2027 (week 29.5), for release 1.1.
+- **The later strands** (AR design mode, AR for audiences, projection mapping, pathway) start after the release candidate. Their releases are in 0105, and the forecast above has the date they finish.
 - Slack for first-release work is measured to the end of the pilot; slack for the later strands is measured to the end of the whole plan.
 
 ### Dependency table
@@ -247,23 +246,24 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP16e | Story starters in New film, bundled with the app (0081) | Curriculum and legal | — | 0.5 | wk 0 (19 Oct 2026) | 18 | 0.4 (3–5 Dec) |
 | WP17a | CMU/EA letters, rights checks, contract (17.1, 17.5–17.9) | Curriculum and legal | — | 3 | wk 0 (19 Oct 2026) | 11.5 | 2.1 (25 Oct–8 Nov) |
 | WP0 | Repo, CI, specs, interface contracts (0.1–0.8) | Foundations | — | 1.5 | wk 0 (19 Oct 2026) | **0 (critical)** | 0.3 (20–21 Oct) |
-| WP12a | Interface mock-ups (12.1) | Interface | — | 2 | wk 0 (19 Oct 2026) | 3 | started 23 Oct; ends about 28 Dec |
-| WP1.1 | Choose reference devices (1.1) | Spikes | — | 1 | wk 0 (19 Oct 2026) | 0.5 | started 21 Oct; ends about 28 Dec |
-| WP1g | Classroom ground truth: TR1 lessons, school IT managers (1.11) | Spikes | — | 2 | wk 0 (19 Oct 2026) | 9.5 | started 21 Oct; ends about 28 Dec |
+| WP12a | Interface mock-ups (12.1) | Interface | — | 2 | wk 0 (19 Oct 2026) | 3 | started 23 Oct; ends about 1 Jan |
+| WP1.1 | Choose reference devices (1.1) | Spikes | — | 1 | wk 0 (19 Oct 2026) | 0.5 | started 21 Oct; ends about 1 Jan |
+| WP1g | Classroom ground truth: TR1 lessons, school IT managers (1.11) | Spikes | — | 2 | wk 0 (19 Oct 2026) | 9.5 | started 21 Oct; ends about 1 Jan |
 | WP15a | Tauri targets, policy, release channels (15.1, 15.3, 15.7) | Apps | WP0 | 2 | wk 1.5 (29 Oct 2026) | 2.5 | 1.1 (31 Oct–7 Nov) |
 | WP10s | Sketch library tool (10.5) | Backstage | WP0, WP3a | 2 | wk 1.5 (29 Oct 2026) | 7 | 2 (25 Oct–7 Nov) |
-| WP3b | Model pipelines: Alice converter, MakeHuman, Kenney, museum (3.2, 3.5, 3.7) | Backstage | WP0, WP3a | 4 | wk 1.5 (29 Oct 2026) | 5 | started 25 Oct; ends about 28 Dec |
+| WP3b | Model pipelines: Alice converter, MakeHuman, Kenney, museum (3.2, 3.5, 3.7) | Backstage | WP0, WP3a | 4 | wk 1.5 (29 Oct 2026) | 5 | started 25 Oct; ends about 1 Jan |
 | WP0s | Threat model and security spec (0.9) | Foundations | WP0 | 1.5 | wk 1.5 (29 Oct 2026) | 3 | 0.1 (1 Nov) |
 | WP18a | Test harness, fake stage, self-test skeleton (18.1, 18.4) | Foundations | WP0 | 2 | wk 1.5 (29 Oct 2026) | 21 | 0.1 (21 Oct) |
 | WP2 | AST and edit operations | Language | WP0 | 3 | wk 1.5 (29 Oct 2026) | 2 | 0.3 (31 Oct–1 Nov) |
 | WP4a | Story API spec, types, crosswalk fields (4.1, 4.2, 4.7) | Language | WP0, WP3a | 2 | wk 1.5 (29 Oct 2026) | 3 | 1 (1–7 Nov) |
 | WP13a | Prompter spec, fake Claude, system prompt, eval set (13.1, 13.7, 13.8) | Prompter and speech | WP0 | 3 | wk 1.5 (29 Oct 2026) | 4.5 | 1.3 (31 Oct–8 Nov) |
-| WP1 | Spikes 1.2–1.9, go/no-go per spike (1.10) | Spikes | WP0, WP1.1 | 3 | wk 1.5 (29 Oct 2026) | **0 (critical)** | started 21 Oct; ends about 28 Dec |
+| WP1 | Spikes 1.2–1.9, go/no-go per spike (1.10) | Spikes | WP0, WP1.1 | 3 | wk 1.5 (29 Oct 2026) | **0 (critical)** | started 21 Oct; ends about 1 Jan |
 | WP19a | Website and teacher guide drafts (19.1, 19.2) | Curriculum and legal | WP12a | 3 | wk 2 (2 Nov 2026) | 11.5 | 2.1 (25 Oct–8 Nov) |
 | WP12b | Design system and components (12.2–12.5) | Interface | WP0, WP12a | 3 | wk 2 (2 Nov 2026) | 3 | 2.1 (25 Oct–8 Nov) |
 | WP9a | .a3p reader (9.1) | Productions | WP0, WP0s | 1 | wk 3 (9 Nov 2026) | 10.5 | 0.1 (8 Nov) |
-| WP15b | Signing and stores (15.4, 15.5) | Apps | WP15a | 3 | wk 3.5 (12 Nov 2026) | 10 | started 15 Nov; ends about 28 Dec |
-| WP15u | Updates people choose, in the Windows app (15.10) | Apps | WP15a | 0.6 | wk 3.5 (12 Nov 2026) | 20.4 | started 26 Dec; ends about 29 Dec |
+| WP15b | Signing and stores (15.4, 15.5) | Apps | WP15a | 3 | wk 3.5 (12 Nov 2026) | 10 | started 15 Nov; ends about 1 Jan |
+| WP15m | The Mac app: Apple silicon and Intel in one (15.12) | Apps | WP15a | 1 | wk 3.5 (12 Nov 2026) | 20 | started 27 Dec; ends about 4 Jan |
+| WP15u | Updates people choose, in the Windows app (15.10) | Apps | WP15a | 0.6 | wk 3.5 (12 Nov 2026) | 20.4 | started 26 Dec; ends about 1 Jan |
 | WP15w | Browser version at app.storystage.org, open to everyone from 17 Dec (15.6; 0084 point 4) | Apps | WP15a | 1 | wk 3.5 (12 Nov 2026) | 12 | 4.7 (15 Nov–17 Dec) |
 | WP4d | Publish Story API open specification (4.8) | Language | WP4a | 1 | wk 3.5 (12 Nov 2026) | 20 | 0.1 (8 Nov) |
 | WP15k | Key store, transport and policy enforcement point (15.2) | Apps | WP15a, WP1, WP0s | 3 | wk 4.5 (20 Nov 2026) | 1.5 | 1.1 (1–8 Nov) |
@@ -274,30 +274,30 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP5a | Stage core: scene, models, camera, picking, offscreen (5.1–5.5) | Stage | WP0, WP1 | 3 | wk 4.5 (20 Nov 2026) | **0 (critical)** | 1 (1–7 Nov) |
 | WP3d | Storybook cast, from open models: nothing commissioned (3.6) | Backstage | WP16a, WP17a | 10 | wk 5 (23 Nov 2026) | 9.5 | 2.4 (14–30 Nov) |
 | WP16b | Curriculum templates and use cases (16.6) | Curriculum and legal | WP16a | 3 | wk 5 (23 Nov 2026) | 7.5 | 2.1 (25 Oct–8 Nov) |
-| WP19b | Website build, policy pages and mailing list (19.9–19.11) | Curriculum and legal | WP19a | 2 | wk 5 (23 Nov 2026) | 11.5 | started 2 Dec; ends about 28 Dec |
-| WP7c | Alice-style tile editor, full (option C) | Tile editor | WP2, WP4a, WP12b | 7 | wk 5 (23 Nov 2026) | 3 | started 8 Nov; ends about 28 Dec |
+| WP19b | Website build, policy pages and mailing list (19.9–19.11) | Curriculum and legal | WP19a | 2 | wk 5 (23 Nov 2026) | 11.5 | started 2 Dec; ends about 1 Jan |
+| WP7c | Alice-style tile editor, full (option C) | Tile editor | WP2, WP4a, WP12b | 7 | wk 5 (23 Nov 2026) | 3 | started 8 Nov; ends about 1 Jan |
 | WP3c | Manifest, budgets, lazy loading (3.4, 3.9) | Backstage | WP1, WP3b | 2 | wk 5.5 (26 Nov 2026) | 5 | 0.3 (7–8 Nov) |
-| WP24a | Teacher journey, Prompter access model, relay spike (24.1–24.3) | Apps | WP1g, WP15a, WP8f | 2 | wk 6 (30 Nov 2026) | 5.5 | started 8 Nov; ends about 28 Dec |
+| WP24a | Teacher journey, Prompter access model, relay spike (24.1–24.3) | Apps | WP1g, WP15a, WP8f | 2 | wk 6 (30 Nov 2026) | 5.5 | started 8 Nov; ends about 1 Jan |
 | WP10a | Storyboard: script, arcs, cards, frame canvas, PDF | Interface | WP8f, WP12b, WP10s | 4 | wk 6 (30 Nov 2026) | 4.5 | 1.3 (7–15 Nov) |
 | WP15c | The Android app as a Play app bundle, with the Backstage in an install-time pack (15.8) | Apps | WP15a, WP3c | 1.5 | wk 7.5 (10 Dec 2026) | 9.5 | 0.6 (25–28 Nov) |
 | WP3s | Models for the objects Alice took from The Sims 2 (3.13) | Backstage | WP3c | 1 | wk 7.5 (10 Dec 2026) | 16 | started 24 Dec; ends about 1 Jan |
 | WP4b | Story API procedures, new blocks, shot types (4.3, 4.4, 4.10) | Language | WP4a, WP5a | 3 | wk 7.5 (10 Dec 2026) | **0 (critical)** | 1.3 (7–15 Nov) |
 | WP9b | Map Alice worlds onto the AST (9.2, 9.3) | Productions | WP9a, WP2, WP4a, WP3c | 2 | wk 7.5 (10 Dec 2026) | 7 | 0.3 (8–9 Nov) |
 | WP13b | Prompter core: transport, context, AST tools, modes, plan before change, wizard | Prompter and speech | WP13a, WP2, WP4a, WP15k | 4.5 | wk 7.5 (10 Dec 2026) | 1.5 | 2 (8–21 Nov) |
-| WP5b | Stage extras: WebGPU, quality, scene picture, character machinery (5.6–5.8) | Stage | WP5a | 2 | wk 7.5 (10 Dec 2026) | 3 | started 8 Nov; ends about 28 Dec |
-| WP16c | KS1–KS2 teacher pack (16.9) | Curriculum and legal | WP16b | 3 | wk 8 (14 Dec 2026) | 7.5 | started 29 Nov; ends about 28 Dec |
+| WP5b | Stage extras: WebGPU, quality, scene picture, character machinery (5.6–5.8) | Stage | WP5a | 2 | wk 7.5 (10 Dec 2026) | 3 | started 8 Nov; ends about 1 Jan |
+| WP16c | KS1–KS2 teacher pack (16.9) | Curriculum and legal | WP16b | 3 | wk 8 (14 Dec 2026) | 7.5 | started 29 Nov; ends about 1 Jan |
 | WP8 | Scenes, running order, save and open (8.2–8.5) | Productions | WP8f, WP5a, WP6, WP0s | 3 | wk 8.5 (18 Dec 2026) | 2 | 0.1 (8 Nov) |
-| WP23a | Projection spike: surface bake renderer, Pixera build script (23.1, 23.2) | Projection | WP5a, WP6 | 2 | wk 8.5 (18 Dec 2026) | 21 | 2 (8–21 Nov) |
+| WP23a | Projection spike: surface bake renderer, Pixera build script (23.1, 23.2) | Projection | WP5a, WP6 | 2 | wk 8.5 (18 Dec 2026) | 20.5 | 2 (8–21 Nov) |
 | WP7 | Production stage and Code editor, Blockly option B | Interface | WP5a, WP6, WP12b, WP4b | 4 | wk 10.5 (1 Jan 2027) | **0 (critical)** | 1.4 (8–17 Nov) |
-| WP23e | MapMap spike: as well as, or instead of, Pixera (23.10) | Projection | WP23a | 1 | wk 10.5 (1 Jan 2027) | 21.5 | 0.1 (2 Dec) |
+| WP23e | MapMap spike: as well as, or instead of, Pixera (23.10) | Projection | WP23a | 1 | wk 10.5 (1 Jan 2027) | 20.5 | 0.1 (2 Dec) |
 | WP14b | Speak line and narration (14.3) | Prompter and speech | WP14a, WP4b | 3 | wk 10.5 (1 Jan 2027) | 3 | 3.6 (8 Nov–2 Dec) |
 | WP4c | Character actions, animation, faces (4.5, 4.6) | Stage | WP4b, WP5b, WP3c | 4 | wk 10.5 (1 Jan 2027) | 2 | 1 (8–14 Nov) |
 | WP16g | A StoryStage textbook: brief, outline and a sample chapter (16.11) | Curriculum and legal | WP16c | 6 | wk 11 (4 Jan 2027) | 7.5 | started 21 Dec; ends about 1 Feb |
 | WP11s | Sound: the Backstage shelf and importing sound files (11.7) | Backstage | WP3c, WP8 | 2 | wk 11.5 (7 Jan 2027) | 3 | 1.4 (21–30 Nov) |
-| WP3i | Import into Backstage, in-app sketches, licence capture (3.11, 3.12) | Backstage | WP3c, WP10s, WP8 | 3 | wk 11.5 (7 Jan 2027) | 2.5 | started 8 Nov; ends about 28 Dec |
+| WP3i | Import into Backstage, in-app sketches, licence capture (3.11, 3.12) | Backstage | WP3c, WP10s, WP8 | 3 | wk 11.5 (7 Jan 2027) | 2.5 | started 8 Nov; ends about 1 Jan |
 | WP11b | Screening room: rough cut, compare, titles, credits, captions | Screening room | WP8, WP11a, WP12b | 3 | wk 11.5 (7 Jan 2027) | 2 | 0.4 (8–10 Nov) |
-| WP24b | Class set-up: pupil folders, class caps, log export (24.4–24.7) | Apps | WP24a, WP8, WP15k, WP13b | 3 | wk 12 (11 Jan 2027) | 1.5 | started 8 Nov; ends about 28 Dec |
-| WP17b | DPIA and privacy notice (17.3, 17.4) | Curriculum and legal | WP13b, WP14a | 3 | wk 12 (11 Jan 2027) | 3.5 | started 8 Nov; ends about 28 Dec |
+| WP24b | Class set-up: pupil folders, class caps, log export (24.4–24.7) | Apps | WP24a, WP8, WP15k, WP13b | 3 | wk 12 (11 Jan 2027) | 1.5 | started 8 Nov; ends about 1 Jan |
+| WP17b | DPIA and privacy notice (17.3, 17.4) | Curriculum and legal | WP13b, WP14a | 3 | wk 12 (11 Jan 2027) | 3.5 | started 8 Nov; ends about 1 Jan |
 | WP16d | Story starters by S1: the builder, The Owl and the Key, Granny's Visitor, The Longship Comes Home (16.10) | Curriculum and legal | WP16b, WP11b | 1.5 | wk 14.5 (29 Jan 2027) | 2.5 | 0.4 (2–4 Dec) |
 | WP16f | Story starters by S3: Who Took the Apple?, Splashdown, Under the Waves (16.10) | Curriculum and legal | WP16b, WP11b | 1 | wk 14.5 (29 Jan 2027) | 3 | 0.3 (3–4 Dec) |
 | WP10b | Frames to code links, storyboard rule | Interface | WP10a, WP7, WP8 | 2 | wk 14.5 (29 Jan 2027) | **0 (critical)** | 0.9 (14–19 Nov) |
@@ -312,59 +312,66 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP11d | Credits in the Screening room: your own headings and names, saved in the film (11.8) | Screening room | WP11b, WP8 | 0.5 | wk 14.5 (29 Jan 2027) | 9.5 | 0.3 (24–25 Dec) |
 | WP11e | A scene that waits for a click ends at its own length in an exported film (11.9) | Screening room | WP11b, WP8 | 0.3 | wk 14.5 (29 Jan 2027) | 6.7 | 0.1 (25 Dec) |
 | WP11f | 4K films, from the Windows app (11.10) | Screening room | WP11b, WP15w | 0.2 | wk 14.5 (29 Jan 2027) | 9.3 | 0.1 (25 Dec) |
-| WP11m | Sound: three tracks, playing, and the export's mix (11.7) | Screening room | WP11s, WP11b, WP6 | 2 | wk 14.5 (29 Jan 2027) | 2 | started 27 Nov; ends about 28 Dec |
+| WP11m | Sound: three tracks, playing, and the export's mix (11.7) | Screening room | WP11s, WP11b, WP6 | 2 | wk 14.5 (29 Jan 2027) | 2 | started 27 Nov; ends about 1 Jan |
 | WP5d | Drag posing: hand and foot handles, by inverse kinematics (5.9) | Stage | WP4c | 1 | wk 14.5 (29 Jan 2027) | 2.5 | 0.1 (26 Nov) |
 | WP7t | Editor switch, parity tests, study build (7.11–7.13) | Tile editor | WP7, WP7c | 1.5 | wk 14.5 (29 Jan 2027) | 0.5 | 0.1 (17 Nov) |
 | WP9d | Sims 2 objects become Backstage's closest models (9.5) | Productions | WP9c | 0.5 | wk 15 (1 Feb 2027) | 9 | 0.1 (24 Dec) |
 | WP7d | The Pose panel's drag (7.16) | Interface | WP5d, WP7 | 0.5 | wk 15.5 (4 Feb 2027) | 2.5 | 0.1 (26 Nov) |
-| WP18b | Milestone gate tests and device runs (18.2, 18.3) | Foundations | WP7, WP7t, WP8, WP9b, WP10b, WP11b, WP13c, WP14b, WP4c, WP5b, WP15k, WP15w, WP15b, WP24b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | started 12 Nov; ends about 28 Dec |
+| WP18b | Milestone gate tests and device runs (18.2, 18.3) | Foundations | WP7, WP7t, WP8, WP9b, WP10b, WP11b, WP13c, WP14b, WP4c, WP5b, WP15k, WP15w, WP15b, WP24b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | started 12 Nov; ends about 1 Jan |
 | WP10d | Scene lengths: planned and now, in the Storyboard and the Production stage (10.11) | Interface | WP10b, WP11e | 0.5 | wk 16.5 (12 Feb 2027) | 5 | 0.1 (25 Dec) |
 | WP11c | Automatic check against the storyboard (11.6) | Screening room | WP10b, WP11b | 2 | wk 16.5 (12 Feb 2027) | **0 (critical)** | 1.9 (10–22 Nov) |
 | WP10e | Linear film or interactive: a choice next to the Arc (10.12) | Interface | WP10d, WP7t, WP8 | 1.5 | wk 17 (15 Feb 2027) | 5 | 0.1 (25 Dec) |
-| WP21s | AR spike 1.9: the AR contract, ARKit and ARCore prototypes, markers, recording | AR and trails | WP1, WP5a, LAUNCH | 3 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 28 Dec to 18 Jan |
-| WP22a | AR baker and AR pack export: GLB, USDZ, page, QR (22.1–22.4) | AR and trails | WP6, WP8, WP11a, RC | 4 | wk 18.5 (26 Feb 2027) | 5 | forecast: 28 Dec to 25 Jan |
-| WP25s | AR trails spike: markers, GPS zones, App Clip (25.1, 25.3) | AR and trails | RC | 2 | wk 18.5 (26 Feb 2027) | 7 | forecast: 28 Dec to 11 Jan |
-| WP20 | Pathway: Unreal, Unity, Godot export; guide; MetaHuman trial | Beyond | WP4a, WP8, RC | 6 | wk 18.5 (26 Feb 2027) | 13 | forecast: 28 Dec to 8 Feb |
+| WP21s | AR spike 1.9: the AR contract, ARKit and ARCore prototypes, markers, recording | AR and trails | WP1, WP5a, LAUNCH | 3 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 1 Jan to 21 Jan |
+| WP22a | AR baker and AR pack export: GLB, USDZ, page, QR (22.1–22.4) | AR and trails | WP6, WP8, WP11a, RC | 4 | wk 18.5 (26 Feb 2027) | 5 | forecast: 1 Jan to 29 Jan |
 | WP16h | A seventh story starter: a choose-your-path story (16.12) | Curriculum and legal | WP16d, WP16f, WP10e | 0.3 | wk 18.5 (26 Feb 2027) | 5.7 | 0.1 (25 Dec) |
-| WP19 | Pilot in schools (19.3, 19.4) | Curriculum and legal | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 28 Dec to 8 Feb |
-| WP27a | Tracks: the curve, the set-up and the follow the track block (27.3) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 3 | wk 18.5 (26 Feb 2027) | 11.75 | forecast: 28 Dec to 18 Jan |
-| WP27b | Variables for the whole film, in the program, the format and playing (27.1) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e | 1 | wk 18.5 (26 Feb 2027) | 12.25 | forecast: 28 Dec to 4 Jan |
-| WP27d | On-screen and gamepad controls (27.4) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e | 2.5 | wk 18.5 (26 Feb 2027) | 14.5 | forecast: 28 Dec to 15 Jan |
-| WP27h | DPIA, privacy wording and store answers for saved progress (27.2, 17.3) | Games and rides | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 0.2 | wk 18.5 (26 Feb 2027) | 14.8 | forecast: 28 Dec to 29 Dec |
+| WP19 | Pilot in schools (19.3, 19.4) | Curriculum and legal | RC, WP16b, WP17b, WP19a, WP16c, WP19b | 6 | wk 18.5 (26 Feb 2027) | **0 (critical)** | forecast: 1 Jan to 12 Feb |
 | WP10f | Stories to play, easier to find: New film and the starters (10.13) | Interface | WP10e | 0.2 | wk 18.5 (26 Feb 2027) | 5.8 | 0.1 (25 Dec) |
-| WP7g | Dragging while a film plays, by mouse, touch and keyboard (7.19) | Interface | WP10e, RC | 1 | wk 18.5 (26 Feb 2027) | 5 | forecast: 28 Dec to 4 Jan |
-| WP7h | An old problem in a film doesn't lock it, and the report names endless loops (7.20, 9.6) | Interface | WP10e, RC | 0.2 | wk 18.5 (26 Feb 2027) | 5.8 | forecast: 28 Dec to 29 Dec |
-| WP7k | Blocks can use a marker (7.21) | Interface | WP10e, RC | 0.4 | wk 18.5 (26 Feb 2027) | 5.3 | forecast: 28 Dec to 31 Dec |
-| WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, RC | 3 | wk 18.5 (26 Feb 2027) | 13 | forecast: 28 Dec to 18 Jan |
-| WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, RC | 3 | wk 18.5 (26 Feb 2027) | 14.5 | forecast: 28 Dec to 18 Jan |
-| WP11g | Films up to 15 minutes, in the Windows app, Chrome and Edge (11.11) | Screening room | WP11f, RC | 0.5 | wk 18.5 (26 Feb 2027) | 5.5 | forecast: 28 Dec to 1 Jan |
-| WP26a | Stage effects spec 21, and the glow on marked items (26.1, 26.2) | Stage effects | LAUNCH | 1.5 | wk 18.5 (26 Feb 2027) | 6.5 | 0.3 (22–23 Dec) |
-| WP16k | Learning to use markers: a part in Learn, and slides (16.13) | Curriculum and legal | WP7k | 0.3 | wk 18.9 (28 Feb 2027) | 5.3 | forecast: 31 Dec to 2 Jan |
-| WP27c | Progress saved on the device, with a switch for schools (27.2) | Games and rides | WP27b, WP27h | 2 | wk 19.5 (4 Mar 2027) | 14 | forecast: 4 Jan to 18 Jan |
-| WP27f | The question blocks, built properly (27.6) | Games and rides | WP27b | 1 | wk 19.5 (4 Mar 2027) | 15 | forecast: 4 Jan to 11 Jan |
-| WP27v | Film variables in Blocks and the dialogs, and rehearsing with chosen values (27.1) | Games and rides | WP27b | 1.5 | wk 19.5 (4 Mar 2027) | 14.5 | forecast: 4 Jan to 15 Jan |
-| WP27w | Story API and Tiles, first release: film variables and questions (27.1, 27.6) | Games and rides | WP27b | 1.5 | wk 19.5 (4 Mar 2027) | 12.25 | forecast: 4 Jan to 15 Jan |
-| WP26b | Shadows, with a low version (26.3) | Stage effects | WP26a | 2 | wk 20 (8 Mar 2027) | 6.5 | 0.1 (23 Dec) |
-| WP25d | Hosting guide (option A), public-trail rules, DPIA (25.10, 25.11) | AR and trails | WP25s | 2 | wk 20.5 (12 Mar 2027) | 12 | forecast: 11 Jan to 25 Jan |
-| WP27e | Tilt steering trial (27.5) | Games and rides | WP27d | 1 | wk 21 (15 Mar 2027) | 15.5 | forecast: 15 Jan to 21 Jan |
-| WP21 | AR design mode | AR and trails | WP21s, WP8, WP15a, RC | 6 | wk 21.5 (18 Mar 2027) | **0 (critical)** | forecast: 18 Jan to 1 Mar |
-| WP21a | Android ARCore plugin (21.2) | AR and trails | WP21s | 3 | wk 21.5 (18 Mar 2027) | 3 | forecast: 18 Jan to 8 Feb |
-| WP27t | Drawing a track in the scene view (27.3) | Games and rides | WP27a | 1.5 | wk 21.5 (18 Mar 2027) | 12.5 | forecast: 18 Jan to 29 Jan |
-| WP27x | Story API and Tiles, second release: tracks, controls and saved progress (27.2–27.4) | Games and rides | WP27w, WP27a | 2.25 | wk 21.5 (18 Mar 2027) | 11.75 | forecast: 18 Jan to 3 Feb |
-| WP23c | Classroom projection: full-screen warped output (23.5) | Projection | WP23b, WP15a | 1.5 | wk 21.5 (18 Mar 2027) | 14.5 | forecast: 18 Jan to 29 Jan |
-| WP23d | Export for projection and Export to Pixera, flash check, guide (23.6–23.9) | Projection | WP23b, WP11a, WP11b | 3 | wk 21.5 (18 Mar 2027) | 13 | forecast: 18 Jan to 8 Feb |
-| WP23g | Deep Space room: wall and floor video export (23.12) | Projection | WP23f | 1.5 | wk 21.5 (18 Mar 2027) | 14.5 | forecast: 18 Jan to 29 Jan |
-| WP26c | Particle effects: smoke, sparkles, snow, rain, embers, splash, bubbles (26.4) | Stage effects | WP26b | 4 | wk 22 (22 Mar 2027) | 6.5 | 0.3 (23–24 Dec) |
-| WP25b | Trail editor and trail pack (25.4) | AR and trails | WP25s, WP22a | 3 | wk 22.5 (26 Mar 2027) | 5 | forecast: 25 Jan to 15 Feb |
-| WP27g | Prompter: catalogue, tips and evaluation rows for games and rides (27.7) | Games and rides | WP27t, WP27v, WP27c, WP27d, WP27f, WP27x | 2 | wk 23.75 (3 Apr 2027) | 11.75 | forecast: 3 Feb to 17 Feb |
-| WP27l | Learn pages and teacher notes for games and rides (27.7) | Games and rides | WP27t, WP27v, WP27c, WP27d, WP27f, WP27x | 0.4 | wk 23.75 (3 Apr 2027) | 13.35 | forecast: 3 Feb to 6 Feb |
-| WP26d | Lights you can place (26.5) | Stage effects | WP26c | 3 | wk 26 (19 Apr 2027) | 6.5 | 0.3 (23–24 Dec) |
-| WP22b | AR player, AR staging, Export for AR (22.5–22.7) | AR and trails | WP22a, WP21, WP21a, WP11b, WP10a | 3 | wk 27.5 (29 Apr 2027) | **0 (critical)** | forecast: 1 Mar to 22 Mar |
-| WP26e | Camera looks: focus blur, colour looks, darkened corners, sun flare (26.6, 26.7) | Stage effects | WP26d | 2 | wk 29 (10 May 2027) | 6.5 | started 23 Dec; ends about 7 Jan |
-| WP22c | Mixed-reality film and safeguards (22.8, 22.9) | AR and trails | WP22b | 2 | wk 30.5 (21 May 2027) | 5 | forecast: 22 Mar to 5 Apr |
-| WP25a | StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player, with its screen layer (25.2, 25.8) | AR and trails | WP25s, WP22b, WP21a, WP15b | 3 | wk 30.5 (21 May 2027) | 1 | forecast: 22 Mar to 12 Apr |
-| WP25c | Cards, labels, stops, quizzes, the non-AR route (25.5–25.7, 25.9) | AR and trails | WP22b, WP25b | 4 | wk 30.5 (21 May 2027) | **0 (critical)** | forecast: 22 Mar to 19 Apr |
-| WP25e | Trails directory on storystage.org (25.12–25.15) | AR and trails | M13, WP19b | 3 | wk 34.5 (18 Jun 2027) | **0 (critical)** | forecast: 19 Apr to 10 May |
+| WP7h | An old problem in a film doesn't lock it, and the report names endless loops (7.20, 9.6) | Interface | WP10e | 0.2 | wk 18.5 (26 Feb 2027) | 5.8 | 0.3 (26–27 Dec) |
+| WP7k | Blocks can use a marker (7.21) | Interface | WP10e | 0.4 | wk 18.5 (26 Feb 2027) | 5.3 | 0.3 (26–27 Dec) |
+| WP7n | Small fixes and finished work of the first update (4.11, 5.10, 7.23, 9.7, 11.14, 13.11) | Interface | WP10e | 0.2 | wk 18.5 (26 Feb 2027) | 5.8 | 0.3 (26–27 Dec) |
+| WP26a | Stage effects spec 21, and the glow on marked items (26.1, 26.2) | Stage effects | LAUNCH | 1.5 | wk 18.5 (26 Feb 2027) | 11.5 | 0.3 (22–23 Dec) |
+| WP16k | Learning to use markers: a part in Learn, and slides (16.13) | Curriculum and legal | WP7k | 0.3 | wk 18.9 (28 Feb 2027) | 5.3 | forecast: 28 Dec to 30 Dec |
+| WP13d | The Prompter plans decisions, event values and variables (13.10) | Games and rides | UPDATE1 | 0.5 | wk 18.9 (28 Feb 2027) | 11.1 | forecast: 1 Jan to 4 Jan |
+| WP15d | A signed installer, and smaller Windows updates (15.4, 15.11) | Games and rides | UPDATE1, WP15b | 1 | wk 18.9 (28 Feb 2027) | 10.6 | forecast: 1 Jan to 7 Jan |
+| WP27a | Tracks: the curve, the set-up and the follow the track block (27.3) | Games and rides | UPDATE1 | 3 | wk 18.9 (28 Feb 2027) | 4.35 | forecast: 1 Jan to 21 Jan |
+| WP27b | Variables for the whole film, in the program, the format and playing (27.1) | Games and rides | UPDATE1, WP10e | 1 | wk 18.9 (28 Feb 2027) | 4.35 | forecast: 1 Jan to 7 Jan |
+| WP27d | On-screen and gamepad controls (27.4) | Games and rides | UPDATE1, WP10e | 2.5 | wk 18.9 (28 Feb 2027) | 7.1 | forecast: 1 Jan to 18 Jan |
+| WP27h | DPIA, privacy wording and store answers for saved progress (27.2, 17.3) | Games and rides | UPDATE1 | 0.2 | wk 18.9 (28 Feb 2027) | 7.4 | forecast: 1 Jan to 2 Jan |
+| WP4e | Joints turn the right way, hands and wings stay put, animals’ feet, skylines (4.12 to 4.14, 5.10, 5.11) | Games and rides | UPDATE1 | 1 | wk 18.9 (28 Feb 2027) | 9.7 | forecast: 1 Jan to 7 Jan |
+| WP9e | An interrupted import keeps its answers, and offers a short wait (9.8) | Games and rides | UPDATE1 | 0.2 | wk 18.9 (28 Feb 2027) | 11.4 | forecast: 1 Jan to 2 Jan |
+| WP7g | Dragging while a film plays, by mouse, touch and keyboard (7.19) | Interface | WP10e, UPDATE1 | 1 | wk 18.9 (28 Feb 2027) | 4.6 | forecast: 1 Jan to 7 Jan |
+| WP7i | "Made with AI" is saved with the film; markers and blocks easier to reach (7.22, 7.23) | Interface | UPDATE1 | 0.5 | wk 18.9 (28 Feb 2027) | 5.1 | forecast: 1 Jan to 4 Jan |
+| WP11g | Films up to 15 minutes, in the Windows app, Chrome and Edge (11.11) | Screening room | WP11f, UPDATE1 | 0.5 | wk 18.9 (28 Feb 2027) | 5.1 | forecast: 1 Jan to 4 Jan |
+| WP27c | Progress saved on the device, with a switch for schools (27.2) | Games and rides | WP27b, WP27h | 2 | wk 19.9 (7 Mar 2027) | 6.6 | forecast: 7 Jan to 21 Jan |
+| WP27f | The question blocks, built properly (27.6) | Games and rides | WP27b | 1 | wk 19.9 (7 Mar 2027) | 7.6 | forecast: 7 Jan to 15 Jan |
+| WP27v | Film variables in Blocks and the dialogs, and rehearsing with chosen values (27.1) | Games and rides | WP27b | 1.5 | wk 19.9 (7 Mar 2027) | 7.1 | forecast: 7 Jan to 18 Jan |
+| WP27w | Story API and Tiles, first release: film variables, questions, chance and words that match (27.1, 27.6, 27.8) | Games and rides | WP27b | 2 | wk 19.9 (7 Mar 2027) | 4.35 | forecast: 7 Jan to 21 Jan |
+| WP11h | The check spots characters overlapping, and sound effects (11.12, 11.13) | Screening room | WP4e, UPDATE1 | 0.9 | wk 19.9 (7 Mar 2027) | 3.7 | forecast: 7 Jan to 14 Jan |
+| WP26b | Shadows, with a low version (26.3) | Stage effects | WP26a | 2 | wk 20 (8 Mar 2027) | 11.5 | 0.1 (23 Dec) |
+| WP21 | AR design mode | AR and trails | WP21s, WP8, WP15a, RC | 6 | wk 21.5 (18 Mar 2027) | **0 (critical)** | forecast: 21 Jan to 4 Mar |
+| WP21a | Android ARCore plugin (21.2) | AR and trails | WP21s | 3 | wk 21.5 (18 Mar 2027) | 3 | forecast: 21 Jan to 12 Feb |
+| WP27t | Drawing a track in the scene view (27.3) | Games and rides | WP27a | 1.5 | wk 21.9 (21 Mar 2027) | 5.1 | forecast: 21 Jan to 1 Feb |
+| WP27x | Story API and Tiles, second release: tracks, controls and saved progress (27.2–27.4) | Games and rides | WP27w, WP27a | 2.25 | wk 21.9 (21 Mar 2027) | 4.35 | forecast: 21 Jan to 6 Feb |
+| WP26c | Particle effects: smoke, sparkles, snow, rain, embers, splash, bubbles (26.4) | Stage effects | WP26b | 4 | wk 22 (22 Mar 2027) | 11.5 | 0.3 (23–24 Dec) |
+| WP27g | Prompter: catalogue, tips and evaluation rows for games and rides (27.7) | Games and rides | WP27t, WP27v, WP27c, WP27d, WP27f, WP27x | 2 | wk 24.15 (6 Apr 2027) | 4.35 | forecast: 6 Feb to 20 Feb |
+| WP27l | Learn pages and teacher notes for games and rides (27.7) | Games and rides | WP27t, WP27v, WP27c, WP27d, WP27f, WP27x | 0.4 | wk 24.15 (6 Apr 2027) | 5.95 | forecast: 6 Feb to 9 Feb |
+| WP26d | Lights you can place (26.5) | Stage effects | WP26c | 3 | wk 26 (19 Apr 2027) | 11.5 | 0.3 (23–24 Dec) |
+| WP22b | AR player, AR staging, Export for AR (22.5–22.7) | AR and trails | WP22a, WP21, WP21a, WP11b, WP10a | 3 | wk 27.5 (29 Apr 2027) | **0 (critical)** | forecast: 4 Mar to 26 Mar |
+| WP26e | Camera looks: focus blur, colour looks, darkened corners, sun flare (26.6, 26.7) | Stage effects | WP26d | 2 | wk 29 (10 May 2027) | 11.5 | started 23 Dec; ends about 7 Jan |
+| WP25s | AR trails spike: markers, GPS zones, App Clip (25.1, 25.3) | AR and trails | RC, R11 | 2 | wk 30.5 (21 May 2027) | **0 (critical)** | forecast: 26 Mar to 9 Apr |
+| WP20 | Pathway: Unreal, Unity, Godot export; guide; MetaHuman trial | Beyond | WP4a, WP8, R11 | 6 | wk 30.5 (21 May 2027) | 3 | forecast: 26 Mar to 7 May |
+| WP27e | Tilt steering trial (27.5) | Games and rides | WP27d, R11 | 1 | wk 30.5 (21 May 2027) | 8 | forecast: 26 Mar to 1 Apr |
+| WP23f | Export for MapMap, with a first projection stage (23.11) | Projection | WP23e, WP5a, WP11a, R11 | 3 | wk 30.5 (21 May 2027) | 1.5 | forecast: 26 Mar to 15 Apr |
+| WP25a | StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player, with its screen layer (25.2, 25.8) | AR and trails | WP25s, WP22b, WP21a, WP15b | 3 | wk 32.5 (4 Jun 2027) | 4 | forecast: 9 Apr to 29 Apr |
+| WP25b | Trail editor and trail pack (25.4) | AR and trails | WP25s, WP22a | 3 | wk 32.5 (4 Jun 2027) | **0 (critical)** | forecast: 9 Apr to 29 Apr |
+| WP25d | Hosting guide (option A), public-trail rules, DPIA (25.10, 25.11) | AR and trails | WP25s | 2 | wk 32.5 (4 Jun 2027) | 5 | forecast: 9 Apr to 23 Apr |
+| WP23b | Projection stage: surfaces, virtual projectors, preview (23.3, 23.4) | Projection | WP23a, WP8, WP12b, WP23f | 3 | wk 33.5 (10 Jun 2027) | 1.5 | forecast: 15 Apr to 7 May |
+| WP25c | Cards, labels, stops, quizzes, the non-AR route (25.5–25.7, 25.9) | AR and trails | WP22b, WP25b | 4 | wk 35.5 (24 Jun 2027) | **0 (critical)** | forecast: 29 Apr to 27 May |
+| WP23c | Classroom projection: full-screen warped output (23.5) | Projection | WP23b, WP15a | 1.5 | wk 36.5 (2 Jul 2027) | 1.5 | forecast: 7 May to 17 May |
+| WP22c | Mixed-reality film and safeguards (22.8, 22.9) | AR and trails | WP22b, M13 | 2 | wk 39.5 (22 Jul 2027) | 1 | forecast: 27 May to 10 Jun |
+| WP25e | Trails directory on storystage.org (25.12–25.15) | AR and trails | M13, WP19b | 3 | wk 39.5 (22 Jul 2027) | **0 (critical)** | forecast: 27 May to 18 Jun |
+| WP23d | Export for projection and Export to Pixera, flash check, guide (23.6–23.9) | Projection | WP23b, WP11a, WP11b, M13 | 3 | wk 39.5 (22 Jul 2027) | **0 (critical)** | forecast: 27 May to 18 Jun |
+| WP23g | Deep Space room: wall and floor video export (23.12) | Projection | WP23f, M13 | 1.5 | wk 39.5 (22 Jul 2027) | 1.5 | forecast: 27 May to 7 Jun |
 
 <!-- /schedule:dependency-table -->
 
@@ -408,7 +415,6 @@ gantt
     WP0s Threat model and security spec :WP0s, 2026-10-29, 10d
     WP18a Test harness, fake stage, self-test skeleton :WP18a, 2026-10-29, 14d
     WP18b Milestone gate tests and device runs :crit, WP18b, 2027-02-12, 14d
-    The apps in the stores - Windows, iPad, Android, from Christmas 2026 :milestone, APPS, 2027-02-26, 0d
     Public launch - the browser version, 17 Dec 2026 :milestone, LAUNCH, 2027-02-26, 0d
     Release candidate :milestone, crit, RC, 2027-02-26, 0d
     section Interface
@@ -427,9 +433,11 @@ gantt
     WP10d Scene lengths - planned and now, in the Storyboard and the Production stage :WP10d, 2027-02-12, 4d
     WP10e Linear film or interactive - a choice next to the Arc :WP10e, 2027-02-15, 10d
     WP10f Stories to play, easier to find - New film and the starters :WP10f, 2027-02-26, 1d
-    WP7g Dragging while a film plays, by mouse, touch and keyboard :WP7g, 2027-02-26, 7d
     WP7h An old problem in a film doesn't lock it, and the report names endless loops :WP7h, 2027-02-26, 1d
     WP7k Blocks can use a marker :WP7k, 2027-02-26, 3d
+    WP7n Small fixes and finished work of the first update :WP7n, 2027-02-26, 1d
+    WP7g Dragging while a film plays, by mouse, touch and keyboard :WP7g, 2027-02-28, 7d
+    WP7i "Made with AI" is saved with the film; markers and blocks easier to reach :WP7i, 2027-02-28, 4d
     section Spikes
     WP1.1 Choose reference devices :WP1_1, 2026-10-19, 7d
     WP1g Classroom ground truth - TR1 lessons, school IT managers :WP1g, 2026-10-19, 14d
@@ -437,6 +445,7 @@ gantt
     section Apps
     WP15a Tauri targets, policy, release channels :WP15a, 2026-10-29, 14d
     WP15b Signing and stores :WP15b, 2026-11-12, 21d
+    WP15m The Mac app - Apple silicon and Intel in one :WP15m, 2026-11-12, 7d
     WP15u Updates people choose, in the Windows app :WP15u, 2026-11-12, 4d
     WP15w Browser version at app.storystage.org, open to everyone from 17 Dec :WP15w, 2026-11-12, 7d
     WP15k Key store, transport and policy enforcement point :WP15k, 2026-11-20, 21d
@@ -470,7 +479,8 @@ gantt
     WP11f 4K films, from the Windows app :WP11f, 2027-01-29, 1d
     WP11m Sound - three tracks, playing, and the export's mix :WP11m, 2027-01-29, 14d
     WP11c Automatic check against the storyboard :crit, WP11c, 2027-02-12, 14d
-    WP11g Films up to 15 minutes, in the Windows app, Chrome and Edge :WP11g, 2027-02-26, 4d
+    WP11g Films up to 15 minutes, in the Windows app, Chrome and Edge :WP11g, 2027-02-28, 4d
+    WP11h The check spots characters overlapping, and sound effects :WP11h, 2027-03-07, 6d
     section Stage
     WP5a Stage core - scene, models, camera, picking, offscreen :crit, WP5a, 2026-11-20, 21d
     WP5b Stage extras - WebGPU, quality, scene picture, character machinery :WP5b, 2026-12-10, 14d
@@ -482,48 +492,57 @@ gantt
     section Projection
     WP23a Projection spike - surface bake renderer, Pixera build script :WP23a, 2026-12-18, 14d
     WP23e MapMap spike - as well as, or instead of, Pixera :WP23e, 2027-01-01, 7d
-    WP23b Projection stage - surfaces, virtual projectors, preview :WP23b, 2027-02-26, 21d
-    WP23f Export for MapMap, with a first projection stage :WP23f, 2027-02-26, 21d
-    WP23c Classroom projection - full-screen warped output :WP23c, 2027-03-18, 10d
-    WP23d Export for projection and Export to Pixera, flash check, guide :WP23d, 2027-03-18, 21d
-    WP23g Deep Space room - wall and floor video export :WP23g, 2027-03-18, 10d
+    WP23f Export for MapMap, with a first projection stage :WP23f, 2027-05-21, 21d
+    WP23b Projection stage - surfaces, virtual projectors, preview :WP23b, 2027-06-10, 21d
+    WP23c Classroom projection - full-screen warped output :WP23c, 2027-07-02, 10d
+    Release 1.2 - projection, Unreal, Unity and Godot :milestone, R12, 2027-07-12, 0d
+    WP23d Export for projection and Export to Pixera, flash check, guide :crit, WP23d, 2027-07-22, 21d
+    WP23g Deep Space room - wall and floor video export :WP23g, 2027-07-22, 10d
     section AR and trails
     WP21s AR spike 1.9 - the AR contract, ARKit and ARCore prototypes, markers, recording :crit, WP21s, 2027-02-26, 21d
     WP22a AR baker and AR pack export - GLB, USDZ, page, QR :WP22a, 2027-02-26, 28d
-    WP25s AR trails spike - markers, GPS zones, App Clip :WP25s, 2027-02-26, 14d
-    WP25d Hosting guide (option A), public-trail rules, DPIA :WP25d, 2027-03-12, 14d
     WP21 AR design mode :crit, WP21, 2027-03-18, 42d
     WP21a Android ARCore plugin :WP21a, 2027-03-18, 21d
-    WP25b Trail editor and trail pack :WP25b, 2027-03-26, 21d
     WP22b AR player, AR staging, Export for AR :crit, WP22b, 2027-04-29, 21d
-    WP22c Mixed-reality film and safeguards :WP22c, 2027-05-21, 14d
-    WP25a StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player, with its screen layer :WP25a, 2027-05-21, 21d
-    WP25c Cards, labels, stops, quizzes, the non-AR route :crit, WP25c, 2027-05-21, 28d
-    M13 Trails and the Player :milestone, crit, M13, 2027-06-18, 0d
-    WP25e Trails directory on storystage.org :crit, WP25e, 2027-06-18, 21d
-    M14 Trails directory :milestone, crit, M14, 2027-07-08, 0d
-    section Beyond
-    WP20 Pathway - Unreal, Unity, Godot export; guide; MetaHuman trial :WP20, 2027-02-26, 42d
-    section Games and rides
-    WP27a Tracks - the curve, the set-up and the follow the track block :WP27a, 2027-02-26, 21d
-    WP27b Variables for the whole film, in the program, the format and playing :WP27b, 2027-02-26, 7d
-    WP27d On-screen and gamepad controls :WP27d, 2027-02-26, 18d
-    WP27h DPIA, privacy wording and store answers for saved progress :WP27h, 2027-02-26, 1d
-    WP27c Progress saved on the device, with a switch for schools :WP27c, 2027-03-04, 14d
-    WP27f The question blocks, built properly :WP27f, 2027-03-04, 7d
-    WP27v Film variables in Blocks and the dialogs, and rehearsing with chosen values :WP27v, 2027-03-04, 10d
-    WP27w Story API and Tiles, first release - film variables and questions :WP27w, 2027-03-04, 10d
-    WP27e Tilt steering trial :WP27e, 2027-03-15, 7d
-    WP27t Drawing a track in the scene view :WP27t, 2027-03-18, 10d
-    WP27x Story API and Tiles, second release - tracks, controls and saved progress :WP27x, 2027-03-18, 16d
-    WP27g Prompter - catalogue, tips and evaluation rows for games and rides :WP27g, 2027-04-03, 14d
-    WP27l Learn pages and teacher notes for games and rides :WP27l, 2027-04-03, 3d
+    Release 1.1 - the Microsoft Store, the iPad app and AR :milestone, crit, R11, 2027-05-21, 0d
+    WP25s AR trails spike - markers, GPS zones, App Clip :crit, WP25s, 2027-05-21, 14d
+    WP25a StoryStage Player for iPhone, iPad and Android, packaging WP22.5's player, with its screen layer :WP25a, 2027-06-04, 21d
+    WP25b Trail editor and trail pack :crit, WP25b, 2027-06-04, 21d
+    WP25d Hosting guide (option A), public-trail rules, DPIA :WP25d, 2027-06-04, 14d
+    WP25c Cards, labels, stops, quizzes, the non-AR route :crit, WP25c, 2027-06-24, 28d
+    M13 Trails and the Player :milestone, crit, M13, 2027-07-22, 0d
+    WP22c Mixed-reality film and safeguards :WP22c, 2027-07-22, 14d
+    WP25e Trails directory on storystage.org :crit, WP25e, 2027-07-22, 21d
+    M14 Trails directory :milestone, crit, M14, 2027-08-13, 0d
     section Stage effects
     WP26a Stage effects spec 21, and the glow on marked items :WP26a, 2027-02-26, 10d
     WP26b Shadows, with a low version :WP26b, 2027-03-08, 14d
     WP26c Particle effects - smoke, sparkles, snow, rain, embers, splash, bubbles :WP26c, 2027-03-22, 28d
     WP26d Lights you can place :WP26d, 2027-04-19, 21d
     WP26e Camera looks - focus blur, colour looks, darkened corners, sun flare :WP26e, 2027-05-10, 14d
+    section Games and rides
+    The first update, 0.1.2 - the web app, Windows and Google Play’s test :milestone, UPDATE1, 2027-02-28, 0d
+    WP13d The Prompter plans decisions, event values and variables :WP13d, 2027-02-28, 4d
+    WP15d A signed installer, and smaller Windows updates :WP15d, 2027-02-28, 7d
+    WP27a Tracks - the curve, the set-up and the follow the track block :WP27a, 2027-02-28, 21d
+    WP27b Variables for the whole film, in the program, the format and playing :WP27b, 2027-02-28, 7d
+    WP27d On-screen and gamepad controls :WP27d, 2027-02-28, 18d
+    WP27h DPIA, privacy wording and store answers for saved progress :WP27h, 2027-02-28, 1d
+    WP4e Joints turn the right way, hands and wings stay put, animals’ feet, skylines :WP4e, 2027-02-28, 7d
+    WP9e An interrupted import keeps its answers, and offers a short wait :WP9e, 2027-02-28, 1d
+    WP27c Progress saved on the device, with a switch for schools :WP27c, 2027-03-07, 14d
+    WP27f The question blocks, built properly :WP27f, 2027-03-07, 7d
+    WP27v Film variables in Blocks and the dialogs, and rehearsing with chosen values :WP27v, 2027-03-07, 10d
+    WP27w Story API and Tiles, first release - film variables, questions, chance and words that match :WP27w, 2027-03-07, 14d
+    WP27t Drawing a track in the scene view :WP27t, 2027-03-21, 10d
+    WP27x Story API and Tiles, second release - tracks, controls and saved progress :WP27x, 2027-03-21, 16d
+    WP27g Prompter - catalogue, tips and evaluation rows for games and rides :WP27g, 2027-04-06, 14d
+    WP27l Learn pages and teacher notes for games and rides :WP27l, 2027-04-06, 3d
+    The bigger release, with games and rides :milestone, GAMES, 2027-04-20, 0d
+    WP27e Tilt steering trial :WP27e, 2027-05-21, 7d
+    section Beyond
+    The apps in the stores - Google Play, the Microsoft Store and the App Store :milestone, APPS, 2027-04-20, 0d
+    WP20 Pathway - Unreal, Unity, Godot export; guide; MetaHuman trial :WP20, 2027-05-21, 42d
 ```
 
 <!-- /schedule:chart -->
@@ -689,7 +708,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** the StoryStage 2 Story API: the procedures, functions, details and events learners use, with Alice's vocabulary.
 **Depends on:** WP0.8, WP3.3 for the spec and metadata (4.1, 4.2, 4.7); WP5a for the implementation (4.3, 4.4, 4.10, developed against the fake stage first); WP5b and WP3.9 for the character actions (4.5, 4.6).
 <!-- schedule:wp4 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP4a after WP0, WP3a; WP4d after WP4a; WP4b after WP4a, WP5a; WP4c after WP4b, WP5b, WP3c.
+**Schedule items** (`tools/plan/schedule.yaml`): WP4a after WP0, WP3a; WP4d after WP4a; WP4b after WP4a, WP5a; WP4c after WP4b, WP5b, WP3c; WP4e after UPDATE1.
 <!-- /schedule:wp4 -->
 - [x] 4.1 Spec `docs/spec/02-story-api.md`, generated from Alice's `PRIME_TIME` methods (StoryStage 1's `ApiCatalog` output). It covers:
     - classes (Scene, Camera, Biped, Quadruped, Flyer, Swimmer, Slitherer, Prop, Transport, Ground, Billboard, Text);
@@ -721,6 +740,10 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [x] 4.8 **Open specification:** publish the Story API as an open specification (JSON Schema plus a readable reference, under an open licence), with the crosswalk as an annex. It states the same versioning promise as 2.6, and a short governance note: who maintains it, how anyone (teachers, the Alice community, other implementers) proposes a change, and how changes are decided. (C drafts; U approves the licence and governance)
 - [ ] 4.9 **Later, for older learners** (after the first release): broadcast messages between objects, simple records (own data types), maps, switch, breakpoints and value watching, and an easing-curve editor. These are the concepts a learner meets next in Unreal Blueprints. (C)
 - [x] 4.10 **Smart-camera shot types:** camera blocks for shot types (wide, medium, close-up, over-the-shoulder, follow, two-shot) that frame their targets automatically, like Unity's Cinemachine. The same shot types are a field on storyboard frames (WP10.6). (C)
+- [x] 4.11 **People stand still** (the owner, 27 Dec 2026: "When a lot of characters are standing on the spot they bob up and down"), **in the first update:** they breathe and shift their weight very slightly over feet that stay put, each at their own time (S3; S4 checks the starters and class films). With it, a four-legged animal's front paws come down under it as it walks. Done on 27 Dec 2026 (#1450, #1454, #1462). (C)
+- [ ] 4.12 **Joints turn the right way on 284 characters** (issue [1441](https://github.com/storystage/storystage2/issues/1441); 0105, point 4), in the bigger release: 95 of the older-style avatars and Alice's 189, animals, birds and fish among them. The file format gets a step that adjusts films already made, so they look the same. S3 leads, with S6 (the Alice import), S2 and S4. Tried on real saved films first. (C)
+- [ ] 4.13 **Hands and wings that stay where they should** (the owner, 27 Dec 2026), in the bigger release: a reaching hand stops at the other person's surface, hugs are as the owner chooses from pictures, and worn wings stay on the wearer's back. S3, after S1 has read the design for the bodies' rods. (C)
+- [ ] 4.14 **A trial of joints that move** (the Alice review, choice G; 0051 has joints turning only), and **more moving parts on Alice's props:** 85 have doors, lids and the like that StoryStage doesn't list, about 45 different things. Treasure chests, the castle gate, the haunted house, wagons and books come first; stairs, track pieces and flames stay unlisted. A prop may not list joints today (spec 17, section 2a), so it needs a small format change. S4 leads, with S6 for the menus and S3 to try the turning. (C)
 
 **Done when:** a conformance test runs every procedure on every model class and checks the end state against expected transforms.
 
@@ -744,6 +767,8 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
     Performance is checked on the reference devices. (C)
 - [x] 5.9 **Drag posing (0073):** a hand and foot handle on `EditableStage`, and a drag that turns the arm's or leg's joints by inverse kinematics (`ik.ts`), so the hand or foot follows the pointer; joints still only turn (0051). S3; the Pose panel's side is 7.16 (S5). (C)
+- [ ] 5.10 **Animals walk round things in their way,** as people do (the owner, 26 Dec 2026), in the first update; and in the bigger release, birds walk on decks, bridges and roofs, and feet don't slide. One rule for every film. S3. (C)
+- [ ] 5.11 **Skylines and distant haze** behind a set, from the film quality study ([spikes/27-film-quality](../spikes/27-film-quality/)), in the bigger release. S3, with S4 for the models. (C)
 
 **Done when:** the reference scenes in `tests/scenes/` render at 30 fps or better on both reference devices at "low", and the offscreen render is deterministic.
 
@@ -765,7 +790,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** the second tab: set the scene and code it.
 **Depends on:** WP2, WP5, WP6; WP12.1 for the visual design.
 <!-- schedule:wp7 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP7c after WP2, WP4a, WP12b; WP7t after WP7, WP7c; WP7 after WP5a, WP6, WP12b, WP4b; WP7p after WP7, WP7c, WP6; WP7v after WP7, WP7c; WP7d after WP5d, WP7; WP7s after WP11s, WP7, WP7c; WP7m after WP7, WP7c; WP7g after WP10e, RC; WP7h after WP10e, RC; WP7k after WP10e, RC.
+**Schedule items** (`tools/plan/schedule.yaml`): WP7c after WP2, WP4a, WP12b; WP7t after WP7, WP7c; WP7 after WP5a, WP6, WP12b, WP4b; WP7p after WP7, WP7c, WP6; WP7v after WP7, WP7c; WP7d after WP5d, WP7; WP7s after WP11s, WP7, WP7c; WP7m after WP7, WP7c; WP7g after WP10e, UPDATE1; WP7h after WP10e; WP7k after WP10e; WP7n after WP10e; WP7i after UPDATE1.
 <!-- /schedule:wp7 -->
 - [x] 7.1 Scene view: the **Backstage** panel with Cast, Props, Set and Backdrops tabs (searchable across all four by class, theme and name; drag onto the stage), add, move, rotate and resize handles, x/y/z entry, joint posing, camera and markers. (C)
 - [x] 7.2 Code editor, **option B**: Blockly with typed StoryStage blocks generated from the Story API metadata. One method per tab, procedures and functions, events, the read-only text view beside it, and block highlighting during Rehearse. **New adds a procedure, a function or a listener to the scene (16 Nov); parameters, and adding to a class of the learner's own, are still to come.** (C)
@@ -796,9 +821,11 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
     (C)
 
-- [ ] 7.19 **Dragging while a film plays** (the owner, 25 Dec 2026; [0051](decisions/0051-joints-and-optional-events.md), changed), **in the first update after this release:** in an interactive film the viewer can move the objects its maker chooses, by mouse, by touch and **by keyboard**, as Alice's `addDefaultModelManipulation` lets them. The design comes first, agreed by S3, S5, S6, S2 and S7: a sign of what can be moved, not by colour alone; no clash with clicks, Look around, the scene view's handles or Rehearse's controls; what the Alice import does; and what stays safe and easy to undo. It's [spec 23](spec/23-dragging-in-play.md), with "when {this} is dropped on {that}" (the owner, 26 Dec 2026). S3 leads (the stage), with S6 (the Story API and Tiles), S5 (Blocks and the screen), S2 (playing), S4 (the format), S7 (the Prompter) and D (the words, a class activity). (C)
-- [ ] 7.20 **An old problem in a film doesn't stop it being changed** (S1, 25 Dec 2026, on S6's finds from 20 Alice worlds; issues [1394](https://github.com/storystage/storystage2/issues/1394) and [1385](https://github.com/storystage/storystage2/issues/1385)), **in the first update after this release.** An edit is refused only for a problem it adds, so a film with a block that doesn't fit can be mended a block at a time (S2, `validateEdited`). When a change is still refused, the screen says so (S5, words by D), and the message where Blocks can't show a part stops saying that no code can be changed. One fault while drawing no longer blanks a whole stage: a boundary goes round each of the three (S5). And the start of the code stays clear of Blocks' palette after a tablet is turned upright and back (S5, tried on a real tablet). (C)
-- [ ] 7.21 **Blocks can use a marker** (S1, 25 Dec 2026, on S6's finds; issue [1393](https://github.com/storystage/storystage2/issues/1393)), **in the first update after this release.** Markers have been in the scene view since 5.4, but no block can move to one or face it, though spec 02 says so. Each marker becomes a field of the scene, of type `Marker`: S4's format check comes first, then S5 (the studio), S6 (the blocks' menus and the Alice import) and S7 (the Prompter) side by side, with the guide by D. With it come two things the owner asked for on 26 Dec 2026, both S5's: **Put on the ground** for a marker, in one press, and **renaming a marker**. What learners and teachers need to use markers is 16.13. (C)
+- [ ] 7.19 **Dragging while a film plays** (the owner, 25 Dec 2026; [0051](decisions/0051-joints-and-optional-events.md), changed), **in the bigger release after the first update** (0105): in an interactive film the viewer can move the objects its maker chooses, by mouse, by touch and **by keyboard**, as Alice's `addDefaultModelManipulation` lets them. The design comes first, agreed by S3, S5, S6, S2 and S7: a sign of what can be moved, not by colour alone; no clash with clicks, Look around, the scene view's handles or Rehearse's controls; what the Alice import does; and what stays safe and easy to undo. It's [spec 23](spec/23-dragging-in-play.md), with "when {this} is dropped on {that}" (the owner, 26 Dec 2026). S3 leads (the stage), with S6 (the Story API and Tiles), S5 (Blocks and the screen), S2 (playing), S4 (the format), S7 (the Prompter) and D (the words, a class activity). (C)
+- [x] 7.20 **An old problem in a film doesn't stop it being changed** (S1, 25 Dec 2026, on S6's finds from 20 Alice worlds; issues [1394](https://github.com/storystage/storystage2/issues/1394) and [1385](https://github.com/storystage/storystage2/issues/1385)), **in the first update after this release.** An edit is refused only for a problem it adds, so a film with a block that doesn't fit can be mended a block at a time (S2, `validateEdited`). When a change is still refused, the screen says so (S5, words by D), and the message where Blocks can't show a part stops saying that no code can be changed. One fault while drawing no longer blanks a whole stage: a boundary goes round each of the three (S5). And the start of the code stays clear of Blocks' palette after a tablet is turned upright and back (S5, tried on a real tablet). Done on 27 Dec 2026 (#1405, #1423, #1426). Still to try on a real tablet: turned upright and back. (C)
+- [x] 7.21 **Blocks can use a marker** (S1, 25 Dec 2026, on S6's finds; issue [1393](https://github.com/storystage/storystage2/issues/1393)), **in the first update after this release.** Markers have been in the scene view since 5.4, but no block can move to one or face it, though spec 02 says so. Each marker becomes a field of the scene, of type `Marker`: S4's format check comes first, then S5 (the studio), S6 (the blocks' menus and the Alice import) and S7 (the Prompter) side by side, with the guide by D. With it come two things the owner asked for on 26 Dec 2026, both S5's: **Put on the ground** for a marker, in one press, and **renaming a marker**. What learners and teachers need to use markers is 16.13. Done on 27 Dec 2026 (#1401, #1407, #1409, #1427); the guide’s words are D’s #1465. (C)
+- [ ] 7.22 **"Made with AI" is saved with the film** (the owner, 26 Dec 2026), in the bigger release: every block and tile that the Prompter made carries the AI mark, kept in the file, with a small pencil once a learner changes it, in Blocks and in Tiles. S6 leads, with S5, S7, S4 (a format step, after dragging's) and D. (C)
+- [ ] 7.23 **The rest of the finished work, in the first update** (0105): small, distant and level things are easy to move (S3), Backstage's skies and a look's own picture (S5), Blocks' list rolls up (S5), clearer words when the window is too small (S5, D), and finished scenes aren't offered a fresh set-up (S5). In the bigger release: a marker behind something can be chosen, and blocks show without scrolling on more screens. (C)
 
 **Done when:** milestone M2's gate passes, with a manual test script for M2 in `docs/test/`.
 
@@ -838,14 +865,16 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** open existing Alice worlds as one-scene productions, so Alice's lessons and teachers still have a route in.
 **Depends on:** WP0 and the threat model (0.9) for the reader (9.1); WP2, WP4.1–4.2 and WP3.4 for the mapping (9.2, 9.3).
 <!-- schedule:wp9 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP9a after WP0, WP0s; WP9b after WP9a, WP2, WP4a, WP3c; WP9c after WP9b, WP3i; WP9d after WP9c.
+**Schedule items** (`tools/plan/schedule.yaml`): WP9a after WP0, WP0s; WP9b after WP9a, WP2, WP4a, WP3c; WP9c after WP9b, WP3i; WP9d after WP9c; WP9e after UPDATE1.
 <!-- /schedule:wp9 -->
 - [x] 9.1 Read `.a3p` (zip, `programType.xml`, `type.xml`, `resources.xml`, `version.txt`; XML encoded UTF-8 before 3.7, UTF-16 from 3.7), with the same import hardening as 8.4. (C)
 - [x] 9.2 Map Alice types, fields, methods, statements and events onto the StoryStage 2 AST. Map Alice gallery fields onto the converted models in Backstage. Report anything that can't be mapped (for example Sims models) in plain words. (C)
 - [x] 9.3 Imported worlds are marked "imported", so the teacher's switch can relax the storyboard rule for them (WP10.8). (C)
 - [x] 9.4 **Open Alice Player exports (`.a3w`)** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md)): read the Tweedle code and `manifest.json`, map them as 9.2 does, and bring in the world's own glTF models and sounds through the import's checks, with their licences and credits. S6 led, with S4 for the models and S5 for the picker and report. The release candidate doesn't wait for it. (C) Done 24 Dec: the models (#1264), the import (#1270) and the screens (#1272). A real world hasn't been timed on the Chromebook yet.
 - [x] 9.5 **Sims 2 objects become Backstage's closest models** (the owner, 24 Dec 2026; [0095](decisions/0095-alice-player-exports.md), point 3): from the owner's approved table, in `.a3w` and `.a3p` worlds alike, at the size they had in Alice, with a labelled stand-in where nothing is close. People go by age, sex and nearest skin tone. Electronic Arts' files are never unpacked, and the report names every swap. This replaces the refusal. S6 leads, with S5 for the report; new matches join the table as 3.13 delivers them. (C) Done 24 Dec: the swap (#1273), the report's list of swaps (#1281) and children in costume (#1283).
-- [ ] 9.6 **The import report names a loop that never ends** (S1, 25 Dec 2026, on one of S6's 20 worlds): a loop with nothing in it that takes time stops the film with a message in Rehearse, and the report should say so when the world is opened. S6, in the first update after this release. (C)
+- [x] 9.6 **The import report names a loop that never ends** (S1, 25 Dec 2026, on one of S6's 20 worlds): a loop with nothing in it that takes time stops the film with a message in Rehearse, and the report should say so when the world is opened. S6, in the first update after this release. Done on 27 Dec 2026 (#1404). (C)
+- [x] 9.7 **An imported Alice world keeps its ground, sky, lights and sizes** (S6's review, 27 Dec 2026), in the first update: all 30 of Alice's grounds, and exact skies, lights and fog where Backstage has them. S6; S3 reads the test that ties them to the stage's. Done on 27 Dec 2026 (#1459). (C)
+- [ ] 9.8 **An interrupted import keeps its answers,** and **the loop warning offers to add a short wait,** in the bigger release. S6 and S5, words by D: it must not say that the world is fixed. (C)
 
 **Done when:** Alice's 34 starter projects import with no errors, or with every gap reported. For 9.4: the same projects, exported from Alice as `.a3w`, import the same way with their models. For 9.5: the ten starters with Sims 2 models open too, with every swap in the report and nothing of Electronic Arts' in the film. (The owner dropped the TR1 evaluation worlds on 9 Nov 2026: no Alice copies of them exist, they are four small worlds the starters already cover, and the evaluation set is now StoryStage 2 productions in `docs/eval/productions/`.)
 
@@ -887,7 +916,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** the third tab: watch the rough cut and export the finished film.
 **Depends on:** WP1.8 (go) for the encoder (11.3, 11.5), tested with synthetic frames first; WP5.5, WP6.5, WP8 and WP12 for the Screening room (11.1, 11.2, 11.4); WP10.8 (frame-to-block links) for the automatic check (11.6).
 <!-- schedule:wp11 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6; WP11d after WP11b, WP8; WP11e after WP11b, WP8; WP11f after WP11b, WP15w; WP11g after WP11f, RC.
+**Schedule items** (`tools/plan/schedule.yaml`): WP11a after WP1; WP11b after WP8, WP11a, WP12b; WP11c after WP10b, WP11b; WP11s after WP3c, WP8; WP11m after WP11s, WP11b, WP6; WP11d after WP11b, WP8; WP11e after WP11b, WP8; WP11f after WP11b, WP15w; WP11g after WP11f, UPDATE1; WP11h after WP4e, UPDATE1.
 <!-- /schedule:wp11 -->
 - [x] 11.1 Rough-cut playback of the whole running order with transitions; jump between scenes; frame strip alongside showing the current frame. (C)
 - [x] 11.2 **Compare:** a frame's sketch layout beside a still from the rough cut; notes per scene for retakes. (C)
@@ -922,7 +951,10 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     (C) Done 25 Dec: the format (#1288), the panel and the roll (#1284), and the privacy pages and the guide (#1280). Not tried on the Chromebook yet.
 - [x] 11.9 **A scene that waits for a click ends at its own length in an exported film** (issue 1293; the owner, 24 Dec 2026; [0097](decisions/0097-scene-lengths-and-film-kind.md)): today a short repeating timer in such a scene stops the export at 10 minutes, with the later scenes missing. The scene ends at its planned length, or when its own blocks finish if that's later. One rule serves the export, the credits' measuring and the check, and the export dialog says so beforehand. S2 builds it and S4 reviews `player.ts`. Before the next release. (C)
 - [x] 11.10 **4K films, from the Windows app** (the owner, 25 Dec 2026; [0103](decisions/0103-4k-films-and-stories-to-play.md)): Export film offers 3840 × 2160 beside 720p and 1080p, only in the Windows app and only where the computer can encode it. A film too long for the apps' 512 MB limit is told so before the export starts. Captions, title, credits and film looks are checked at that size. S2 builds it; S1 times it. In this release, before the Windows installer. (C)
-- [ ] 11.11 **Films up to 15 minutes, in the Windows app, Chrome and Edge** (the owner, 25 and 26 Dec 2026; [0103](decisions/0103-4k-films-and-stories-to-play.md), point 7), **in the first update after this release.** 4K stays in the Windows app only; Chromebooks have 15 minutes at 720p, and at 1080p only once a real export that long passes on one. Firefox, Safari, Android and the iPad stay at 10 minutes and say so before an export starts; they follow in a later update. The film is written to disk as it's made, not held in memory (S2 leads): in Chrome and Edge, straight into the folder the learner picks. S8 adds the app's part-file, with its own limit, a check for free space, tidying after a crash, and keeping the PC awake; S1 gives its security a second read. S5 moves the save dialog to before the export, in the browser too, and the words are D's. The sound is mixed in pieces, and the device is kept awake while a film is made. Each version is announced only after a real 15-minute export passes on it: at 4K, one to two hours long. (C)
+- [ ] 11.11 **Films up to 15 minutes, in the Windows app, Chrome and Edge** (the owner, 25 and 26 Dec 2026; [0103](decisions/0103-4k-films-and-stories-to-play.md), point 7), **in the bigger release after the first update** (0105). 4K stays in the Windows app only; Chromebooks have 15 minutes at 720p, and at 1080p only once a real export that long passes on one. Firefox, Safari, Android and the iPad stay at 10 minutes and say so before an export starts; they follow in a later update. The film is written to disk as it's made, not held in memory (S2 leads): in Chrome and Edge, straight into the folder the learner picks. S8 adds the app's part-file, with its own limit, a check for free space, tidying after a crash, and keeping the PC awake; S1 gives its security a second read. S5 moves the save dialog to before the export, in the browser too, and the words are D's. The sound is mixed in pieces, and the device is kept awake while a film is made. Each version is announced only after a real 15-minute export passes on it: at 4K, one to two hours long. (C)
+- [ ] 11.12 **The automatic check says which frame has two characters overlapping** (the owner, 27 Dec 2026), in the bigger release. S2, on the bodies' rods that S3 builds in `packages/stage` (4.13); it leaves out riders and passengers, and ignores arms, legs and light contact, so a hug isn't noted. (C)
+- [ ] 11.13 **Better control of sound effects,** from the film quality study (5.11): volume, fades and trimming on the play sound block, and background sounds that loop and drop under speech. In the bigger release. A trimmed sound makes its block shorter, so scene lengths follow it. Background sounds need a short design first, for the owner to choose: on the Sound view beside the music, or a block of their own. S2 leads (the export), with S3 (playing sounds in Rehearse), S6 (both editors), S5, S7 (the Prompter) and S4 (the format). (C)
+- [x] 11.14 **Full screen in the Android app** (the owner, 27 Dec 2026): the button does nothing there, as the app's web view cancels it. The Screening room fills the window instead (S2), in the first update if it's ready in time; hiding the system's bars is S8's, later. The window fills in 0.1.2 (#1463, #1478); #1491 follows, for a page that’s held up. (C)
 
 **Done when:** a three-scene production exports to an MP4 that plays in the default player on Windows, macOS, iPad and ChromeOS, with captions and credits; and the automatic check flags each of five planted differences (a missing character, a mirrored position, an unsaid line, a frame twice its planned length, a character off camera) with no false flags on a matching frame.
 
@@ -945,7 +977,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** the Prompter from StoryStage 1, rebuilt over the StoryStage 2 AST, with the storyboard tools added.
 **Depends on:** WP0 for the spec, fake Claude server, system prompt and evaluation set (13.1, 13.7, 13.8), which start early; WP2, WP4.1–4.2 and WP15.2 for the core (13.2–13.6 with the AST tools); WP7, WP10.1–10.6 for the Prompter panel, the storyboard tools and the story coach.
 <!-- schedule:wp13 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP13a after WP0; WP13b after WP13a, WP2, WP4a, WP15k; WP13c after WP13b, WP10a, WP7.
+**Schedule items** (`tools/plan/schedule.yaml`): WP13a after WP0; WP13b after WP13a, WP2, WP4a, WP15k; WP13c after WP13b, WP10a, WP7; WP13d after UPDATE1.
 <!-- /schedule:wp13 -->
 - [x] 13.1 Spec `docs/spec/04-prompter.md`, adapted from StoryStage 1 spec 01. It covers request shape, streaming, strict tools, caching, refusal fallback, error messages and the 25-tool-call limit, with differences listed. (C)
 - [x] 13.2 **Transport:** the request body is built in TypeScript without the key. It goes to the native layer through a Tauri command, which **checks it against the policy enforcement point (15.2)**, adds the key and streams events back. Learner text (script, storyboard, captions) goes into the context as clearly delimited data, never as instructions. In the browser version, all Prompter features are switched off. (C)
@@ -986,6 +1018,9 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
     (C)
 
+- [ ] 13.10 **The Prompter plans decisions, event values and variables** (the owner's yes, 27 Dec 2026; [spec 04](spec/04-prompter.md)), in the bigger release: an "if" with its "otherwise" steps, "whichever was clicked", and a count or a score kept in a variable, all as steps to read, change and agree. Up to 16 steps in such a plan, 12 in any other. S7 leads, with S5 for the panel, S6 for the words, S4 for the format and D. Showing the score on the screen is 27.8. (C)
+- [x] 13.11 **A plan's settings are checked by the build's own rule** (S7), in the first update: a step with a value the build couldn't use, such as an amount of "score", is refused in the plan, not after the learner has agreed it. Done on 27 Dec 2026 (#1453). (C)
+
 **Done when:** on recorded responses, at least 85% of evaluation checks pass; the owner's live run scores at least 75% with no failures in the refusal, "doesn't write the story" and "build matches the plan" categories; and a learner can edit a plan, build it, and undo the whole build in one step.
 
 ### WP14: Speech
@@ -1005,7 +1040,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** StoryStage 2 installed on every target, with the key safe and the school lock working.
 **Depends on:** WP0.3 for the targets and policy (15.1, 15.3, 15.7); WP1.6 and WP1.7 (go) for the key store and transport (15.2). Signing and store accounts (15.4, 15.5) start early, because purchases and reviews take time; submissions wait for the release candidate.
 <!-- schedule:wp15 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP15a after WP0; WP15k after WP15a, WP1, WP0s; WP15w after WP15a; WP15b after WP15a; WP15u after WP15a; WP15c after WP15a, WP3c.
+**Schedule items** (`tools/plan/schedule.yaml`): WP15a after WP0; WP15k after WP15a, WP1, WP0s; WP15w after WP15a; WP15b after WP15a; WP15u after WP15a; WP15d after UPDATE1, WP15b; WP15m after WP15a; WP15c after WP15a, WP3c.
 <!-- /schedule:wp15 -->
 - [ ] 15.1 Tauri 2 targets: Windows, macOS, iOS and Android, from `apps/desktop`. (C)
 - [ ] 15.2 **Key store, Claude transport and the policy enforcement point, in Rust:**
@@ -1025,13 +1060,15 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - a malformed policy means the Prompter is off.
 
     Built: the policy crate (#87) with every key above, the desktop file, and managed configuration on iPad and Android (#98 to #103). The owner's real push through managed Google Play and iPad device management is a device check (spec 05). (C)
-- [ ] 15.4 Code signing: Windows (certificate), by the public launch on 18 Dec 2026. macOS notarisation only if schools ask for a Mac app; until then a Mac uses the browser version (0080). (C sets up CI; U buys certificate) **Route (0085, 4 Dec 2026):** Azure Artifact Signing in Sensonido Limited's name; the owner signs up (a paid Azure subscription, a mailbox on the company's domain; the organisation check takes 1–30 business days), and S8 signs the MSI, the NSIS installer and their executables in CI, as "Sensonido Limited".
-- [ ] 15.5 Apple developer account and App Store listing (iPad only, 0080); Google Play listing with managed Play for schools. Live by the public launch on 18 Dec 2026, allowing for store review. (U; C prepares listings and privacy labels) **Drafted** (4 Dec 2026): `docs/store-listings.md`, listed under Education (the owner's choice), with the app changes the stores' rules need first.
+- [ ] 15.4 Code signing: Windows (certificate), by the public launch on 18 Dec 2026. The Mac app has its own item, 15.12 (0106). (C sets up CI; U buys certificate) **Route (0085, 4 Dec 2026):** Azure Artifact Signing in Sensonido Limited's name; the owner signs up (a paid Azure subscription, a mailbox on the company's domain; the organisation check takes 1–30 business days), and S8 signs the MSI, the NSIS installer and their executables in CI, as "Sensonido Limited".
+- [ ] 15.5 Apple developer account and App Store listing (iPad; the Mac app is a download, 15.12); Google Play listing with managed Play for schools. Live by the public launch on 18 Dec 2026, allowing for store review. (U; C prepares listings and privacy labels) **Drafted** (4 Dec 2026): `docs/store-listings.md`, listed under Education (the owner's choice), with the app changes the stores' rules need first.
 - [x] 15.6 **Browser version:** the same `apps/studio` build, hosted as static files at `app.storystage.org` (decision 0046), with the Prompter, key and speech-input features hidden. No server code. Built: the `browser` workflow's zip and its `.htaccess` (#427); waits for the owner to upload it. Live for the public launch on 18 Dec 2026 (0080). **Done 17 Dec 2026:** app.storystage.org is open to everyone, with no demo password (#1133; 0084 point 4), and on main 61f0429f from 18 Dec. (C; U hosts)
 - [ ] 15.7 **Updates and rollback:** a pilot channel and a stable channel, chosen by policy (`update.channel`), with version pinning (`update.pin`) so a school can hold a version through a term; staged rollout; desktop auto-update only within the chosen channel; version shown in About. A rollback drill: push a broken build to the pilot channel and roll it back. Built: channels, pins, staged rollout, rollback and the `Release` and `Channel` workflows (#88, #98 to #103); the drill waits for the owner's updater key (0047). (C)
 - [x] 15.8 **The Android app as a Play app bundle, with the Backstage in an install-time asset pack** (decision 0062, update of 23 Nov 2026): Play allows 500 MB for an app bundle's base module and 100 MB for a plain APK, and the Backstage alone is 346 MB compressed. An install-time pack is installed with the app, so it still works offline from the first launch. The app finds the Backstage in the pack. CI builds the bundle, and checks each part against Play's limits. S8. (C) **Done 28 Nov (#693, #723): the Backstage is read in place from the pack on an emulator, and the release bundle is 117.4 MB to download for the base module, 231.0 MB for the pack, 348.4 MB together.**
 - [ ] 15.9 **The Microsoft Store** (decision 0085), in January 2027, after the launch and before the pilot: a Microsoft-signed MSIX build with Store updates and its own updater off (S8, with Microsoft's `winapp` packaging step); the free company account from storedeveloper.microsoft.com (U); the listing, under Education and UK only, with the IARC rating, the privacy policy URL and the generative-AI declaration (D, in `docs/store-listings.md`). Check first that schools can find a UK-only listing in Intune, and that an MSIX build reads the school lock's policy. (C; U opens the account)
 - [ ] 15.10 **Updates people choose, in the Windows app** (the owner, 26 Dec 2026, through S8), **before the public Windows installer.** The app updates itself silently today (spec 05, 4.1). The owner's decision: people can check for updates and approve them in the app, so nobody gets one without being asked. The screens, the words, whether there's an automatic choice, and what a school's held version or a withdrawn build shows are the owner's to choose, from S8's proposal. The school lock still comes first, and no lesson is interrupted. S8 leads (the app's commands, spec 05 and the host contract, whose design S1 reads first), with S5 (Settings and the notice) and D (the words, the website and the privacy page). A signed copy updates itself for real before it ships. (C)
+- [ ] 15.11 **Smaller Windows updates** (S8's option A, 27 Dec 2026), in the bigger release: an update that changes only the app sends a small installer, not the whole 600 MB, and only when the Backstage on the computer matches exactly. S8, tried on a real update first. (C)
+- [ ] 15.12 **The Mac app** ([0106](decisions/0106-mac-app.md); the owner, 27 Dec 2026): one universal app for Apple silicon and Intel. A test copy, signed ad hoc, goes to the owner's volunteer tester first. The website offers the app once it's signed with a Developer ID and checked by Apple, and it has passed: films with their sound, Talk to type, the key kept through an update, Cmd+Q, the oldest macOS it's offered for, and both kinds of processor, by hand on the owner's two Macs too. It isn't in 0.1.2. S8, with D's words. (C+U)
 
 **Done when:** signed builds install on each target, the key survives restart, with the policy lock set the Prompter can't be switched on, a request with an unlisted model or system prompt is refused, 30 simulated clients hitting rate limits back off without a retry storm, and the rollback drill passes.
 
@@ -1169,7 +1206,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** make StoryStage 2 a first step towards professional tools, with Unreal Engine as the flagship destination, while keeping the core engine-neutral.
 **Depends on:** WP4.7, WP8, the release candidate; starts after the release candidate.
 <!-- schedule:wp20 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP20 after WP4a, WP8, RC.
+**Schedule items** (`tools/plan/schedule.yaml`): WP20 after WP4a, WP8, R11.
 <!-- /schedule:wp20 -->
 **The website article:** [From StoryStage to Unreal Engine](https://storystage.org/resources/storystage-and-unreal-engine/), the teachers' page on storystage.org (19b; checked against Epic's documentation on 6 Dec 2026), explains what carries over from StoryStage to Unreal. It describes no export yet. WP20 builds on it, and updates it as WP20 completes (20.7) (the owner, 13 Dec 2026).
 
@@ -1221,7 +1258,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** let audiences watch a finished production in AR, as a play on a table or life-size, inside StoryStage or with no StoryStage at all, and let learners share it as an AR pack or a mixed-reality film.
 **Depends on:** the release candidate; WP6.5, WP8 and WP11.3 for the baker and AR pack (22.1–22.4); WP21.2–21.3, WP10 and WP11.1 for the player's AR mode, AR staging and Export for AR (22.5–22.7). Shares WP21's spike, placement code and safeguards.
 <!-- schedule:wp22 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP22a after WP6, WP8, WP11a, RC; WP22b after WP22a, WP21, WP21a, WP11b, WP10a; WP22c after WP22b.
+**Schedule items** (`tools/plan/schedule.yaml`): WP22a after WP6, WP8, WP11a, RC; WP22b after WP22a, WP21, WP21a, WP11b, WP10a; WP22c after WP22b, M13.
 <!-- /schedule:wp22 -->
 
 **The audience experiences:**
@@ -1240,7 +1277,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 | Format | Opens on | Keeps | Limits |
 |---|---|---|---|
 | `.storystage` in StoryStage (play-only) | Android: the Android app (ARCore plugin, WP21.2), or the browser version in Chrome (WebXR); iPad: the iOS app (ARKit plugin, WP21.3). Other devices: on screen only | Everything: interactivity, branching, all scenes, voices, captions | Needs StoryStage, or Chrome on Android |
-| **StoryStage Player** (play-only app, WP25, 0088) | iPhone, iPad and Android phones and tablets | Everything, as in StoryStage, from the same player (22.5) | Release 2; the app is installed (on iPhone and iPad an App Clip may open it without installing, 25.3) |
+| **StoryStage Player** (play-only app, WP25, 0088) | iPhone, iPad and Android phones and tablets | Everything, as in StoryStage, from the same player (22.5) | Release 1.3; the app is installed (on iPhone and iPad an App Clip may open it without installing, 25.3) |
 | **AR pack** (zip) | Android: one GLB per scene in Google's Scene Viewer; iPad and iPhone: one USDZ per scene in Apple's AR Quick Look; a model-viewer web page (Apache-2.0) linking them; a printable QR sheet | Cast, set, baked animation, sound, credits | Linear only, no taps; each scene a looping clip. Scene Viewer plays only the first animation, needs an HTTPS link, and recommends at most about 10 MB and 100,000 triangles; no morph targets |
 | **Mixed-reality film** (MP4) | Anything | A recorded performance | Not 3D; shows the real room and possibly people |
 | Headsets (Quest browser, Vision Pro) | Later (section 6b) | As for `.storystage`, through WebXR | Few schools have them |
@@ -1271,9 +1308,9 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 
 ### WP23: Projection mapping and Export to Pixera
 **Objective:** a projection mapping pathway: learners stage their production on a real object (a model, a wall, a building front), preview it with virtual projectors, project it in the classroom, and export it for professional software, with Pixera as the flagship destination.
-**Depends on:** WP5a and WP6.5 for the spikes (23.1, 23.2), and spike 23.1 for the MapMap spike (23.10), which may run before the release candidate; spikes 23.1 and 23.10, WP5a and WP11.3 for Export for MapMap (23.11), in the first update after the release candidate (0078); 23.11 for the Deep Space room (23.12, 0086); the release candidate, WP8 and WP12 for the Projection stage (23.3, 23.4); WP15.1 for classroom output (23.5); WP11.3 and WP11.1 for the exports (23.6–23.9).
+**Depends on:** WP5a and WP6.5 for the spikes (23.1, 23.2), and spike 23.1 for the MapMap spike (23.10), which may run before the release candidate; spikes 23.1 and 23.10, WP5a and WP11.3 for Export for MapMap (23.11), in release 1.2 (0078, 0105); 23.11 for the Deep Space room (23.12, 0086); the release candidate, WP8 and WP12 for the Projection stage (23.3, 23.4); WP15.1 for classroom output (23.5); WP11.3 and WP11.1 for the exports (23.6–23.9).
 <!-- schedule:wp23 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP23a after WP5a, WP6; WP23b after WP23a, WP8, WP12b, RC; WP23c after WP23b, WP15a; WP23d after WP23b, WP11a, WP11b; WP23e after WP23a; WP23f after WP23e, WP5a, WP11a, RC; WP23g after WP23f.
+**Schedule items** (`tools/plan/schedule.yaml`): WP23a after WP5a, WP6; WP23b after WP23a, WP8, WP12b, WP23f; WP23c after WP23b, WP15a; WP23d after WP23b, WP11a, WP11b, M13; WP23e after WP23a; WP23f after WP23e, WP5a, WP11a, R11; WP23g after WP23f, M13.
 <!-- /schedule:wp23 -->
 
 **What Pixera needs** (from its documentation, October 2026):
@@ -1322,7 +1359,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
     - **Licence:** StoryStage ships none of MapMap's code and links none, and writes only a project file and media; D checks that position, and the licence audit records it.
 
     The report goes in `docs/decisions/spike-23.10-mapmap.md`, with a box from 23.1's renderer mapped and played from MapMap on a second display, each finding against Pixera's, and a recommendation for the owner's decision record: Export for MapMap in 23.6, 23.7 and 23.9, MapMap instead of Pixera for some versions, or MapMap only in the pathway guide. (C; U provides the PC, a second display or projector, and a Mac if one is to hand)
-- [ ] 23.11 **Export for MapMap** (0078; S1, in the first release's first update after the release candidate; S3 reviews the stage parts), with the first projection stage it needs:
+- [ ] 23.11 **Export for MapMap** (0078; S1, first of the projection work in release 1.2, 0105; S3 reviews the stage parts), with the first projection stage it needs:
     - surfaces: a box and a wall, in metres, with the texture layout of 23.1 (the rest of 23.3 waits);
     - one virtual projector: position, aim, throw ratio and a 16:9 resolution, and which faces it lights (the rest of 23.4 waits);
     - the bake from 23.1, frame by frame as the film plays, into one video per projector holding every face it lights, with the soundtrack, at the film's frame rate (H.264 in MP4);
@@ -1366,11 +1403,11 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 
 **Done when:** in a test with 30 devices, a teacher sets up a class in under 15 minutes, every pupil reopens their own production next lesson and no one else's, the chosen Prompter route works within its caps, and the study logs export.
 
-### WP25: Trails and the Player (release 2)
+### WP25: Trails and the Player (release 1.3)
 **Objective:** productions pinned to places, watched by learners and the public, with the information and interaction a trail needs, and a simple, private way to publish them.
-**Depends on:** WP22 (player AR mode, AR pack, safeguards), WP21 (placement, and the ARCore plugin 21.2 for Android, 0092), WP15 (apps, stores, policy), WP17.3 (DPIA); the AR trails spike (section 6b). Scheduled in section 5a in the AR and trails lane; planned for release 2 (0087–0091). S1 leads (13 Dec 2026) and builds the Player with its screen layer (25.2, 25.8) and the directory (25.12–25.15); S8 runs the trails spike (25.1, 25.3) and the store listings; S5 builds the trail editor (25.4); S6 the cards, labels, stops, quizzes and the non-AR route (25.5–25.7, 25.9); D writes the hosting guide, the public-trail rules and the DPIA update (25.10, 25.11). **Run in parallel** (the owner's card, 13 Dec 2026): the spike starts after the release candidate, alongside WP21 and WP22, as a throwaway spike in `spikes/`; the blocks (WP25c) wait for the shared player (WP22b) and the trail editor, not the Player app; the rules and DPIA follow the spike; M13 waits for the Player, the blocks and the rules.
+**Depends on:** WP22 (player AR mode, AR pack, safeguards), WP21 (placement, and the ARCore plugin 21.2 for Android, 0092), WP15 (apps, stores, policy), WP17.3 (DPIA); the AR trails spike (section 6b). Scheduled in section 5a in the AR and trails lane; planned for release 1.3, with the directory (25.12–25.15) in release 2 (0087–0091, 0105). S1 leads (13 Dec 2026) and builds the Player with its screen layer (25.2, 25.8) and the directory (25.12–25.15); S8 runs the trails spike (25.1, 25.3) and the store listings; S5 builds the trail editor (25.4); S6 the cards, labels, stops, quizzes and the non-AR route (25.5–25.7, 25.9); D writes the hosting guide, the public-trail rules and the DPIA update (25.10, 25.11). **Run in parallel** (the owner's card, 13 Dec 2026): the spike starts after the release candidate, alongside WP21 and WP22, as a throwaway spike in `spikes/`; the blocks (WP25c) wait for the shared player (WP22b) and the trail editor, not the Player app; the rules and DPIA follow the spike; M13 waits for the Player, the blocks and the rules.
 <!-- schedule:wp25 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP25s after RC; WP25a after WP25s, WP22b, WP21a, WP15b; WP25b after WP25s, WP22a; WP25c after WP22b, WP25b; WP25d after WP25s; WP25e after M13, WP19b.
+**Schedule items** (`tools/plan/schedule.yaml`): WP25s after RC, R11; WP25a after WP25s, WP22b, WP21a, WP15b; WP25b after WP25s, WP22a; WP25c after WP22b, WP25b; WP25d after WP25s; WP25e after M13, WP19b.
 <!-- /schedule:wp25 -->
 - [ ] 25.1 Spec `docs/spec/20-trails.md`: stops, pinning (markers, GPS zones, visual positioning if approved), the trail pack format, cards, labels, quizzes, the screen layer, publishing and safeguards. (C)
 - [ ] 25.2 **StoryStage Player** (0088): a play-only app for iPhone, iPad and Android, built from the same code with all creation features, the Prompter and the key store left out. It packages WP22.5's AR player (one shared player, 13 Dec 2026) and adds what trails need: it downloads a trail pack, recognises markers, triggers GPS zones, plays scenes with taps, choices, captions and audio, and works offline. App Store and Google Play privacy labels aim for "no data collected". (C; U publishes to the stores)
@@ -1419,17 +1456,18 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 
 ### WP27: Games and rides
 **Objective:** treasure hunts, escape rooms, quizzes, train sets and simple rides: scores and items that last from scene to scene, progress that carries on next time, tracks to follow, and controls that work on every device (0098).
-**Depends on:** the start of the pilot (0098), and 10.12 (linear or interactive), as games are interactive films. 27.1 also follows 10.12 because both change the format. 27.2 needs 27.1 and the owner's approval of the updated DPIA (17.3); 27.5 needs 27.4. Tracks (27.3) need none of the others.
+**Depends on:** the first update, 0.1.2, being out (0105; until 27 Dec 2026 it was the start of the pilot, 0098), and 10.12 (linear or interactive), as games are interactive films. 27.1 also follows 10.12 because both change the format. 27.2 needs 27.1 and the owner's approval of the updated DPIA (17.3); 27.5 needs 27.4. Tracks (27.3) need none of the others.
 <!-- schedule:wp27 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP27a after RC, WP16b, WP17b, WP19a, WP16c, WP19b; WP27t after WP27a; WP27b after RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e; WP27v after WP27b; WP27h after RC, WP16b, WP17b, WP19a, WP16c, WP19b; WP27c after WP27b, WP27h; WP27d after RC, WP16b, WP17b, WP19a, WP16c, WP19b, WP10e; WP27e after WP27d; WP27f after WP27b; WP27w after WP27b; WP27x after WP27w, WP27a; WP27g after WP27t, WP27v, WP27c, WP27d, WP27f, WP27x; WP27l after WP27t, WP27v, WP27c, WP27d, WP27f, WP27x.
+**Schedule items** (`tools/plan/schedule.yaml`): WP27a after UPDATE1; WP27t after WP27a; WP27b after UPDATE1, WP10e; WP27v after WP27b; WP27h after UPDATE1; WP27c after WP27b, WP27h; WP27d after UPDATE1, WP10e; WP27e after WP27d, R11; WP27f after WP27b; WP27w after WP27b; WP27x after WP27w, WP27a; WP27g after WP27t, WP27v, WP27c, WP27d, WP27f, WP27x; WP27l after WP27t, WP27v, WP27c, WP27d, WP27f, WP27x.
 <!-- /schedule:wp27 -->
 - [ ] 27.1 **Variables for the whole film:** a score, an item or a choice lasts from scene to scene, starts afresh each time the film is played from the beginning, and is always at its start value in an export and in the automatic check. Rehearse can try a scene with chosen values. A new format version and a migration. S2 leads, with S4, S5 and S6. (C)
 - [ ] 27.2 **Progress saved on the device** ([0099](decisions/0099-saved-progress.md)): the scene reached, numbers, yes or no, choices from a list, and a trail's finished stops, quiz answers and scores; never words someone typed. "Carry on" or "Start again" when the film opens. Kept in the pupil's folder, apart from the `.storystage` file, until it's cleared; never sent, exported or shown to the Prompter; a school can switch it off. **Not built until the owner has approved the updated DPIA.** S8 leads, with S4, S5 and D. (C+U)
 - [ ] 27.3 **Tracks:** a line through several points, open or looped, drawn in the scene view by pointer and by keyboard, and a "follow the track" block for anything that moves, the camera included, at a steady speed. S3 leads, with S4, S5 and S6. (C)
 - [ ] 27.4 **Controls:** an on-screen joystick and up to two buttons, shown only when a scene uses them, and gamepads, through the same events as the keyboard; and a way to play without holding or dragging. S5 leads, with S2 and S6. (C)
-- [ ] 27.5 **Tilt steering trial,** after 27.4: an iPad, an iPhone and an Android phone, in the browser and in the apps. Never the only way to play; readings never stored or sent. S8. (C+U)
+- [ ] 27.5 **Tilt steering trial,** after 27.4, in release 1.2 (0105): an iPad, an iPhone and an Android phone, in the browser and in the apps. Never the only way to play; readings never stored or sent. S8. (C+U)
 - [ ] 27.6 **The question blocks, built properly** ([0100](decisions/0100-question-blocks-hidden.md)): yes or no, words, a number and a whole number, by keyboard, touch and screen reader. S2 leads, with S5 and S6. Until then the menus don't offer them: S6 hides them before the next release. With them, the warning before a switch to linear (10.12) must count a scene that only one answer reaches, as a linear film always gets the empty one (S5; S2's find). (C)
 - [ ] 27.7 **Learn, the Prompter and the teacher's notes** for all of it (D, S5, S7), with the check against the Children's code ([0101](decisions/0101-safety-in-games.md)). (C)
+- [ ] 27.8 **Five things from the review of what we left out of Alice** (the owner's yes, 27 Dec 2026; [0105](decisions/0105-release-plan-of-27-december.md), point 5): one question box, with a choice from a list, for all of 27.6; a score shown on the screen; "is the same word as"; chance for any value, and one of a list; and on-screen buttons for the keys a scene uses, with 27.4. One version of the file format for them all. S6 leads, with S2, S5, S7 and S4. An interactive film gets new chances each time it's played from the beginning (0105, point 9). (C)
 
 **Not adopted yet:** solid objects, driving, flying and physics. The owner decides after the pilot.
 
@@ -1441,28 +1479,28 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 
 | Item | What it adds | Builds on | Earliest |
 |---|---|---|---|
-| AR design mode and AR for audiences | If not ready for the pilot release | WP21, WP22 | Release 1.1 |
-| Pathway to industry tools | Export to Unreal, Unity and Godot; pathway guide | WP20 | Release 1.1–1.2 |
-| Projection mapping | Projection stage, classroom projection, Export to Pixera | WP23 | Release 1.1 if not ready for the pilot |
-| The chosen code editor | Remove or keep supporting the other editor, after the study | WP19.8 | Release 1.1 |
-| AR design mode, AR for audiences, projection mapping, pathway | Held until after the release candidate | WP20 to WP23 | Release 1.1 |
+| AR design mode and AR for audiences | A production staged and watched in AR; filming it (22.8, 22.9) comes later | WP21, WP22 | Release 1.1; filming in release 2 |
+| Pathway to industry tools | Export to Unreal, Unity and Godot; pathway guide | WP20 | Release 1.2 |
+| Projection mapping | Export for MapMap first, then classroom projection and the projection stage; Export to Pixera and the Deep Space room later | WP23 | Release 1.2; Pixera and Deep Space in release 2 |
+| The chosen code editor | Remove or keep supporting the other editor, after the study | WP19.8 | After the pilot |
+| Welsh | The first language after English (0040) | The translation file | Release 1.2 |
 | Linux desktop app | Dropped from the first release | WP15.1 | If schools ask for it |
 | Classroom relay for the Prompter | If option A or C is chosen first (24.3) | WP24.3 | Release 1.1 |
 | Signed-in cloud saving | Google Drive and OneDrive save and open, signed in from StoryStage (8.5) | 0065; files in the school's own storage already reach both | If schools ask, and the DPIA can carry it |
 | Multi-projector projection | Several projectors with blending, run from StoryStage rather than Pixera | WP23 | Release 2, if schools ask for it |
-| **AR trails** | Productions pinned to places: a history trail round the school grounds, a museum or heritage-site trail, a literacy trail for an open evening. Visitors find a printed marker (poster, plaque or QR code) or reach a location, and the scene plays there in AR. A trail editor maps scenes to markers or places; trails download as offline packs. Markers first, then GPS zones; visual positioning only if the DPIA accepts it. Watched in the StoryStage apps on phones and tablets | WP25 (Player, trail editor, cards, quizzes); WP22 player and AR pack; museum scans (WP3.7); curriculum use cases (WP16) | Release 2 |
-| **Games and rides** | Scores and items that last between scenes, progress saved on the device, tracks for trains and rides, and on-screen and gamepad controls ([0098](decisions/0098-games-and-rides.md)) | WP27, after the pilot starts | Release 1.1 |
+| **AR trails** | Productions pinned to places: a history trail round the school grounds, a museum or heritage-site trail, a literacy trail for an open evening. Visitors find a printed marker (poster, plaque or QR code) or reach a location, and the scene plays there in AR. A trail editor maps scenes to markers or places; trails download as offline packs. Markers first, then GPS zones; visual positioning only if the DPIA accepts it. Watched in the StoryStage apps on phones and tablets | WP25 (Player, trail editor, cards, quizzes); WP22 player and AR pack; museum scans (WP3.7); curriculum use cases (WP16) | Release 1.3; the directory in release 2 |
+| **Games and rides** | Scores and items that last between scenes, progress saved on the device, tracks for trains and rides, and on-screen and gamepad controls ([0098](decisions/0098-games-and-rides.md)) | WP27, after the first update | The bigger release after 0.1.2 |
 | 8K films, a trial | Whether the Windows app can make a 7680 × 4320 film, as HEVC or a folder of still frames: the encoder, its licence, the time, the file's size, and what it adds on a big screen ([0103](decisions/0103-4k-films-and-stories-to-play.md)) | 11.10 (4K); useful to 23.12 (Deep Space), whose surfaces are about 6,500 pixels wide | Release 1.1 |
-| Web page pack | A folder that a school puts on its own website, so an interactive production opens in any browser with nothing to install; perhaps a button to watch in a VR headset ([0103](decisions/0103-4k-films-and-stories-to-play.md)). To settle: its size, the licence rule for a film that leaves the school, what the page may hold about the makers, and older browsers | 22.5 (one shared player); headset viewing, for VR | After the pilot starts, once designed |
+| Web page pack | A folder that a school puts on its own website, so an interactive production opens in any browser with nothing to install; perhaps a button to watch in a VR headset ([0103](decisions/0103-4k-films-and-stories-to-play.md)). To settle: its size, the licence rule for a film that leaves the school, what the page may hold about the makers, and older browsers | 22.5 (one shared player); headset viewing, for VR | Release 1.2, once designed |
 | Solid objects, driving, flying and physics | Objects that block the way; arcade driving and flying with a chase camera; a physics trial (Havok, if its licence, size and repeatability pass) | WP27.4. The owner decides after the pilot (0098) | Release 1.2, if adopted |
 | Headset viewing | Watch productions in Quest's browser or on Vision Pro through WebXR | WP22.5 | Release 2 |
-| Making music | A simple loop maker, music from free tools such as Chrome Music Lab or BandLab, or AI-generated music; music shown in captions. To settle: commercial music (school licences may cover class use but not films shared beyond the school), AI music licences and safeguarding. The Backstage sound shelf, your own sound files and the three tracks are in this version (0076, 11.7) | 11.7 | Release 1.1 or later; plan with voice-over |
-| Voice-over and lip sync | Recorded voice per script line; Rhubarb Lip Sync | WP14.4 | Release 1.2 |
-| Concepts for older learners | Broadcast messages, records, maps, switch, breakpoints, easing curves | WP4.9 | Release 1.2 |
+| Making music | A simple loop maker, music from free tools such as Chrome Music Lab or BandLab, or AI-generated music; music shown in captions. To settle: commercial music (school licences may cover class use but not films shared beyond the school), AI music licences and safeguarding. The Backstage sound shelf, your own sound files and the three tracks are in this version (0076, 11.7) | 11.7 | Release 2 |
+| Voice-over and lip sync | Recorded voice per script line; Rhubarb Lip Sync | WP14.4 | Release 1.3; simple moving mouths in 1.1 |
+| Concepts for older learners | Broadcast messages, records, maps, switch, breakpoints, easing curves | WP4.9 | Release 2 |
 | BML-style sync points | Actions timed to words | WP4, WP14 | Release 2 |
 | Public showcase | Sharing productions beyond the school | — | Not planned: it needs a server, moderation and heavier Children's code duties. Public trails at partner venues are the exception (WP25), hosted by the venue |
 
-**AR trails: what to settle first** (a spike before release 2; agreed 13 Dec 2026: markers first, then GPS zones, and visual positioning only if the DPIA accepts it; 0087):
+**AR trails: what to settle first** (a spike before release 1.3; agreed 13 Dec 2026: markers first, then GPS zones, and visual positioning only if the DPIA accepts it; 0087):
 
 | How a stop is pinned | Precision | Where it works | Fit with StoryStage's rules | Order |
 |---|---|---|---|---|

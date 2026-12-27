@@ -81,17 +81,46 @@ const screenIs = (width: number, height: number) => {
 };
 const later = (ms: number) =>
   act(async () => {
-    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(ms);
+    if (vi.isFakeTimers())
+      for (let left = ms; left >= 0; left -= FRAME_MS) {
+        await passes(Math.min(left, FRAME_MS));
+        draws();
+      }
     else await new Promise<void>((done) => setTimeout(done, ms));
   });
-/** For what takes seconds: they pass at once. */
-const pretendClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+/** The page is held up, as when a stage starts on a slow device: timers run late, nothing is drawn. */
+const heldUp = (ms: number) => act(() => passes(ms));
+
+/** For what takes seconds: they pass at once, with what's drawn drawn by `later`. */
+const pretendClock = () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const view = document.defaultView!;
+  vi.spyOn(view, 'requestAnimationFrame').mockImplementation((draw) => {
+    drawing.set(++asked, draw);
+    return asked;
+  });
+  vi.spyOn(view, 'cancelAnimationFrame').mockImplementation((id) => void drawing.delete(id));
+};
+const FRAME_MS = 20;
+const drawing = new Map<number, FrameRequestCallback>();
+let asked = 0;
+let now = 0;
+const passes = async (ms: number) => {
+  now += ms;
+  await vi.advanceTimersByTimeAsync(ms);
+};
+const draws = () => {
+  const due = [...drawing.values()];
+  drawing.clear();
+  for (const draw of due) draw(now);
+};
 
 beforeEach(() => {
   real = null;
   Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => real });
 });
 afterEach(() => {
+  drawing.clear();
   vi.useRealTimers();
   Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen');
   Reflect.deleteProperty(document, 'fullscreenElement');
@@ -183,6 +212,39 @@ describe('Full screen', () => {
     real = null;
     await later(SMALL_WITHIN_MS - DROPPED_WITHIN_MS);
     expect(filled()).toBe(true);
+  });
+
+  it('fills the window when the page is held up as the request is dropped', async () => {
+    pretendClock();
+    screenIs(1920, 1080);
+    gives(function () {
+      becomes(this);
+      return Promise.resolve();
+    });
+    film();
+    await press();
+    await later(DROPPED_WITHIN_MS + 100);
+    // Timers go off first after a wait; only then does the page hear that full screen has gone.
+    await heldUp(SMALL_WITHIN_MS);
+    act(() => becomes(null));
+    expect(filled()).toBe(true);
+    expect(leaveButton()).not.toBeNull();
+  });
+
+  it('stops looking in the end where the window never covers the screen', async () => {
+    pretendClock();
+    screenIs(1920, 1080);
+    gives(function () {
+      becomes(this);
+      return Promise.resolve();
+    });
+    film();
+    await press();
+    await later(SMALL_WITHIN_MS + 200);
+    act(() => becomes(null));
+    await later(SMALL_WITHIN_MS);
+    expect(filled()).toBe(false);
+    expect(drawing.size).toBe(0);
   });
 
   it('goes back to the page for a viewer who soon leaves real full screen', async () => {
