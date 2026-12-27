@@ -19,11 +19,6 @@ import { describe, expect, it } from 'vitest';
 import { buildStarter } from './build.ts';
 import { LISTS } from './lists.ts';
 
-/** Until the narwhal and the shark are moved apart (#1401). */
-const KNOWN: Readonly<Record<string, readonly string[]>> = {
-  'under-the-waves': ['Shark and Narwhal are partly inside each other at the end of this frame'],
-};
-
 const folder = process.env.BACKSTAGE_DIR;
 quietEngine();
 
@@ -67,6 +62,6 @@ describe.skipIf(!folder)('characters in each other', () => {
   const models = folder ? shippedModels(folder) : null;
   for (const spec of LISTS.flatMap((list) => list.specs))
     it(`${spec.id} has none`, { timeout: 120_000 }, async () => {
-      expect(await overlaps(buildStarter(spec), models!)).toEqual(KNOWN[spec.id] ?? []);
+      expect(await overlaps(buildStarter(spec), models!)).toEqual([]);
     });
 });
