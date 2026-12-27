@@ -94,6 +94,7 @@ function scene(
   commands: StageCommand[],
   goalAt: Vec3 = v(0, 0, 0),
   benSize = 1,
+  t = new Timeline(),
 ): Timeline {
   const setup: SceneSetup = {
     backdrop: {},
@@ -112,7 +113,6 @@ function scene(
       { id: goal, transform: { ...IDENTITY, position: goalAt } },
     ],
   };
-  const t = new Timeline();
   t.load(setup, () => shape);
   t.useHumanoids(library, navigation);
   t.schedule(commands);
@@ -454,6 +454,56 @@ describe('a hand reaching for somebody', () => {
       const back = film();
       for (const i of [...frames].reverse()) expect(look(back, i)).toEqual(seen[i]);
       for (const i of [3, 13, 18, 24, 40, 80]) expect(look(film(), i)).toEqual(seen[i]);
+    });
+
+    describe('worked out once for each moment', () => {
+      const both = () => [reach('chest'), { ...reach('chest', ben, ann), seq: 2 }];
+      const near = v(0, 0, 0.32);
+      const now = (t: Timeline) => [t.shown(ann).human!.turns, t.shown(ben).human!.turns];
+
+      it('is worked out again when something changes and the time stays', () => {
+        const paused = scene(near, person, both());
+        paused.seek(micros(1));
+        const before = now(paused);
+        // As a learner moves, resizes and bends somebody while it's paused.
+        const change = {
+          transform: { position: v(0.03, 0, 0.36), rotation: ROUND, scale: v(0.9, 0.9, 0.9) },
+          joints: { [J('chest')]: axisTurns(v(1, 0, 0), 0.04) },
+        };
+        paused.setObject(ben, change);
+        const fresh = scene(near, person, both());
+        fresh.setObject(ben, change);
+        fresh.seek(micros(1));
+        expect(now(paused)).toEqual(now(fresh));
+        expect(now(paused)).not.toEqual(before);
+        // Another block at the same moment, then another model.
+        const shrug = {
+          ...cmd(0.5, 0.2, { object: ben, kind: 'gesture', gesture: 'shrug' }),
+          seq: 3,
+        };
+        for (const t of [paused, fresh]) t.schedule([shrug as StageCommand]);
+        fresh.seek(micros(1.2));
+        fresh.seek(micros(1));
+        expect(now(paused)).toEqual(now(fresh));
+        const wide = RODS.map((r) => ({ ...r, thick: r.thick * 1.3, skin: r.skin * 1.3 }));
+        const other = { ...person, rods: () => wide };
+        const reloaded = scene(near, other, both(), v(0, 0, 0), 1, paused);
+        const wider = scene(near, other, both());
+        for (const t of [reloaded, wider]) t.seek(micros(1));
+        expect(now(reloaded)).toEqual(now(wider));
+        expect(now(wider)).not.toEqual(before);
+      });
+
+      it('is right for any moment asked about, in any order', () => {
+        const times = [0.1, 0.3, 0.9, 1.4].map(micros);
+        const played = scene(near, person, both());
+        const wanted = times.map((at) => (played.seek(at), now(played)));
+        const asked = scene(near, person, both());
+        for (const i of [3, 0, 2, 1, 0, 3]) {
+          asked.seek(times[i]!);
+          expect(now(asked)).toEqual(wanted[i]);
+        }
+      });
     });
 
     it.each([0.45, 0.7])('goes round somebody %s times their size, and they round it', (size) => {
