@@ -46,7 +46,7 @@ The three films for use case 9 are **interactive**: they wait for a click or a k
 |---|---|---|---|---|
 | 1.1 | Mum and her three little pigs. | wide | 3 | Mum on the left facing right; Pip, Pod and Peg in a row on the right, facing her, Peg half turned towards her (so her turn shows) |
 | 1.2 | It's time to build their own houses. | two-shot | 7 | Mum facing right; Pip facing her |
-| 1.3 | Off they go! | wide | 5 | Mum on the left facing right; the three little pigs going away to the right |
+| 1.3 | Off they go! | wide | 7 | Mum on the left facing right; the three little pigs going away to the right |
 
 Script: Mum: "You are big now. Go and build a house each." Peg: "We will, Mum!"
 

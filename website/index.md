@@ -41,7 +41,7 @@ Most films play straight through. In StoryStage, learners can also make films th
 ## Made for classrooms
 
 - **Free,** with no accounts, no adverts and no tracking. StoryStage has no server, and nothing a learner makes is sent to us.
-- **Works on the devices schools have:** Windows, iPad and Chromebook apps, and a browser version for any other device, including a Mac. [Get StoryStage](download.md)
+- **Works on the devices schools have:** a Windows app, and a browser version for other computers and large tablets, including Chromebooks, iPads and Macs. [Get StoryStage](download.md)
 - **Works offline:** in the apps, every model, sound and voice is part of the app. Only the Prompter and the update check use the internet.
 - **Fits the curriculum** in England, Scotland, Wales and Northern Ireland: computing, English and literacy, drama, and more. [For teachers](teacher-guide/index.md)
 - **Accessible:** everything works from the keyboard, speech always has captions, text can be made larger, and learners can talk instead of typing.

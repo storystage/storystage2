@@ -22,6 +22,7 @@ const { standIn } = vi.hoisted(() => ({
     unmount: () => ({ method: null, selection: [], focus: null }),
     openMethod: () => {},
     setPalette: () => {},
+    foldPalette: () => {},
     setScriptLines: () => {},
     refreshJoints: () => {},
     dropHint: () => {},
