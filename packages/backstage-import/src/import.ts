@@ -29,6 +29,7 @@ import {
   DESCRIPTION_MAX,
   ITEM_BUDGETS,
   MANIFEST_VERSION,
+  TURN_NODE,
   jointWord,
   jointsOf,
   mapSkeleton,
@@ -181,7 +182,7 @@ function faceFront(doc: Document): void {
   const root = doc.getRoot();
   const scene = root.getDefaultScene() ?? root.listScenes()[0];
   if (!scene) return;
-  const turn = doc.createNode('storystage-face-plus-z').setRotation([0, 1, 0, 0]);
+  const turn = doc.createNode(TURN_NODE).setRotation([0, 1, 0, 0]);
   for (const child of scene.listChildren()) {
     scene.removeChild(child);
     turn.addChild(child);

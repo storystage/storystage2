@@ -1,10 +1,17 @@
 /**
  * Which of a joint's own words bend it which way. A joint's blocks turn it in its own axes, and
- * every maker's skeleton has its own: "turn forward" on the head of one of Backstage's VRM 0.x
- * people tips it back, and on an arm it may only twist it. Read from the model's file as the kit
- * is built, so `s.pose` and `s.arms` bend everyone the same way.
+ * every maker's skeleton has its own: "turn forward" on an arm may swing it back, or only twist it.
+ * Read from the model's file as the kit is built, so `s.pose` and `s.arms` bend everyone the same
+ * way. The stage changed this for models that face away (issue 1441), so a kit built before that
+ * bends their joints the wrong way.
  */
-import { jointsOf, mapSkeleton, skeletonOf, vrmBoneTable } from '@storystage/backstage';
+import {
+  isTurnedRound,
+  jointsOf,
+  mapSkeleton,
+  skeletonOf,
+  vrmBoneTable,
+} from '@storystage/backstage';
 import type { StoryClass } from '@storystage/story-api';
 import { PLAIN, type Words } from './catalogue.ts';
 
@@ -170,7 +177,9 @@ export function bendingOf(
   for (const joint of listed) {
     const node = nodeOf.get(joint);
     if (node === undefined) throw new Error(`${id} has no ${joint} in its file.`);
-    const { turn } = places.get(node)!;
+    // The stage turns the axes of a model that faces away back again, half a turn about Y.
+    const own = places.get(node)!.turn;
+    const turn = isTurnedRound(gltf) ? mul(own, [0, 1, 0, 0]) : own;
     const h = hung(joint);
     const words = wordsFor(h ? mul(h, turn) : turn);
     if (words.some((w, i) => w !== PLAIN[i])) out[joint] = words;

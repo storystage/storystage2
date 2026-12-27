@@ -10,7 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import type { Picked, PoseEvent } from '../contract.ts';
 import { toView } from '../editing.ts';
-import { length, sub, v } from '../math.ts';
+import { axisTurns, length, sub, v } from '../math.ts';
 import { SETUP } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
 import { BabylonStage } from './stage.ts';
@@ -71,6 +71,43 @@ async function posing(model: Parameters<typeof tinyHumanUrl>[0] = {}) {
 }
 
 const near = (a: Vec3, b: Vec3, within = 1e-3) => expect(length(sub(a, b))).toBeLessThan(within);
+
+describe("a joint's turn, on a model that was turned round to face the front (issue 1441)", () => {
+  const chest = jointName('chest');
+  const ways = [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0.48, 0.6, 0.64)];
+  const joints = ['chest', 'head', 'leftUpperArm', 'rightLowerArm', 'leftUpperLeg'].map(jointName);
+
+  it('goes the same way as on one that always did', async () => {
+    const [front, back] = [await posing(), await posing({ facing: 'back' })];
+    const ends = ['head', 'leftHand', 'rightHand', 'leftFoot'];
+    for (const joint of joints)
+      for (const way of ways.slice(2)) {
+        const pose = { [joint]: axisTurns(way, 0.12) };
+        for (const { stage } of [front, back]) stage.setObject(pat, { joints: pose });
+        for (const j of ends) near(back.place(j), front.place(j));
+      }
+    // And it does turn: the hand goes with the chest.
+    const before = back.place('leftHand');
+    back.stage.setObject(pat, { joints: { [chest]: axisTurns(ways[0]!, 0.12) } });
+    expect(length(sub(back.place('leftHand'), before))).toBeGreaterThan(0.05);
+  });
+
+  for (const facing of ['front', 'back'] as const)
+    it(`takes an effect on a joint with it (${facing})`, async () => {
+      const { stage, place } = await posing({ facing });
+      const { timeline } = stage as unknown as {
+        timeline: {
+          current(): unknown;
+          effectSource(state: unknown, effect: object, time: number): { at: Vec3 };
+        };
+      };
+      for (const way of ways) {
+        stage.setObject(pat, { joints: { [chest]: axisTurns(way, 0.12) } });
+        const effect = { object: pat, joint: 'leftHand', effect: 'sparkle', size: 1 };
+        near(timeline.effectSource(timeline.current(), effect, 0).at, place('leftHand'), 0.01);
+      }
+    });
+});
 
 describe('drag posing, by a hand or foot (5.9, decision 0073)', () => {
   for (const [name, model] of [

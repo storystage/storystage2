@@ -17,6 +17,7 @@ export { demoProduction, exampleProduction } from './example.ts';
 export * from './scenes.ts';
 export * from './objects.ts';
 export * from './markers.ts';
+export * from './turned-round.ts';
 export * from './aim.ts';
 export * from './archive.ts';
 export * from './session.ts';
