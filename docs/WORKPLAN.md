@@ -330,6 +330,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP7n | Small fixes and finished work of the first update (4.11, 5.10, 7.23, 9.7, 11.14, 13.11) | Interface | WP10e | 0.2 | wk 18.5 (26 Feb 2027) | 5.8 | started 26 Dec; ends about 1 Jan |
 | WP26a | Stage effects spec 21, and the glow on marked items (26.1, 26.2) | Stage effects | LAUNCH | 1.5 | wk 18.5 (26 Feb 2027) | 11.5 | 0.3 (22–23 Dec) |
 | WP16k | Learning to use markers: a part in Learn, and slides (16.13) | Curriculum and legal | WP7k | 0.3 | wk 18.9 (28 Feb 2027) | 5.3 | forecast: 1 Jan to 3 Jan |
+| WP13d | The Prompter plans decisions, event values and variables (13.10) | Games and rides | UPDATE1 | 0.5 | wk 18.9 (28 Feb 2027) | 11.1 | forecast: 1 Jan to 4 Jan |
 | WP15d | A signed installer, and smaller Windows updates (15.4, 15.11) | Games and rides | UPDATE1, WP15b | 1 | wk 18.9 (28 Feb 2027) | 10.6 | forecast: 1 Jan to 7 Jan |
 | WP27a | Tracks: the curve, the set-up and the follow the track block (27.3) | Games and rides | UPDATE1 | 3 | wk 18.9 (28 Feb 2027) | 4.35 | forecast: 1 Jan to 21 Jan |
 | WP27b | Variables for the whole film, in the program, the format and playing (27.1) | Games and rides | UPDATE1, WP10e | 1 | wk 18.9 (28 Feb 2027) | 4.35 | forecast: 1 Jan to 7 Jan |
@@ -340,7 +341,6 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP7g | Dragging while a film plays, by mouse, touch and keyboard (7.19) | Interface | WP10e, UPDATE1 | 1 | wk 18.9 (28 Feb 2027) | 4.6 | forecast: 1 Jan to 7 Jan |
 | WP7i | "Made with AI" is saved with the film; markers and blocks easier to reach (7.22, 7.23) | Interface | UPDATE1 | 0.5 | wk 18.9 (28 Feb 2027) | 5.1 | forecast: 1 Jan to 4 Jan |
 | WP11g | Films up to 15 minutes, in the Windows app, Chrome and Edge (11.11) | Screening room | WP11f, UPDATE1 | 0.5 | wk 18.9 (28 Feb 2027) | 5.1 | forecast: 1 Jan to 4 Jan |
-| WP13d | The Prompter plans decisions, event values and variables (13.10) | Games and rides | UPDATE1, WP27b | 1 | wk 19.9 (7 Mar 2027) | 9.6 | forecast: 7 Jan to 15 Jan |
 | WP27c | Progress saved on the device, with a switch for schools (27.2) | Games and rides | WP27b, WP27h | 2 | wk 19.9 (7 Mar 2027) | 6.6 | forecast: 7 Jan to 21 Jan |
 | WP27f | The question blocks, built properly (27.6) | Games and rides | WP27b | 1 | wk 19.9 (7 Mar 2027) | 7.6 | forecast: 7 Jan to 15 Jan |
 | WP27v | Film variables in Blocks and the dialogs, and rehearsing with chosen values (27.1) | Games and rides | WP27b | 1.5 | wk 19.9 (7 Mar 2027) | 7.1 | forecast: 7 Jan to 18 Jan |
@@ -520,6 +520,7 @@ gantt
     WP26e Camera looks - focus blur, colour looks, darkened corners, sun flare :WP26e, 2027-05-10, 14d
     section Games and rides
     The first update, 0.1.2 - the web app, Windows and Google Play’s test :milestone, UPDATE1, 2027-02-28, 0d
+    WP13d The Prompter plans decisions, event values and variables :WP13d, 2027-02-28, 4d
     WP15d A signed installer, and smaller Windows updates :WP15d, 2027-02-28, 7d
     WP27a Tracks - the curve, the set-up and the follow the track block :WP27a, 2027-02-28, 21d
     WP27b Variables for the whole film, in the program, the format and playing :WP27b, 2027-02-28, 7d
@@ -527,7 +528,6 @@ gantt
     WP27h DPIA, privacy wording and store answers for saved progress :WP27h, 2027-02-28, 1d
     WP4e Joints turn the right way, hands and wings stay put, animals’ feet, skylines :WP4e, 2027-02-28, 10d
     WP9e An interrupted import keeps its answers, and offers a short wait :WP9e, 2027-02-28, 1d
-    WP13d The Prompter plans decisions, event values and variables :WP13d, 2027-03-07, 7d
     WP27c Progress saved on the device, with a switch for schools :WP27c, 2027-03-07, 14d
     WP27f The question blocks, built properly :WP27f, 2027-03-07, 7d
     WP27v Film variables in Blocks and the dialogs, and rehearsing with chosen values :WP27v, 2027-03-07, 10d
@@ -975,7 +975,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** the Prompter from StoryStage 1, rebuilt over the StoryStage 2 AST, with the storyboard tools added.
 **Depends on:** WP0 for the spec, fake Claude server, system prompt and evaluation set (13.1, 13.7, 13.8), which start early; WP2, WP4.1–4.2 and WP15.2 for the core (13.2–13.6 with the AST tools); WP7, WP10.1–10.6 for the Prompter panel, the storyboard tools and the story coach.
 <!-- schedule:wp13 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP13a after WP0; WP13b after WP13a, WP2, WP4a, WP15k; WP13c after WP13b, WP10a, WP7; WP13d after UPDATE1, WP27b.
+**Schedule items** (`tools/plan/schedule.yaml`): WP13a after WP0; WP13b after WP13a, WP2, WP4a, WP15k; WP13c after WP13b, WP10a, WP7; WP13d after UPDATE1.
 <!-- /schedule:wp13 -->
 - [x] 13.1 Spec `docs/spec/04-prompter.md`, adapted from StoryStage 1 spec 01. It covers request shape, streaming, strict tools, caching, refusal fallback, error messages and the 25-tool-call limit, with differences listed. (C)
 - [x] 13.2 **Transport:** the request body is built in TypeScript without the key. It goes to the native layer through a Tauri command, which **checks it against the policy enforcement point (15.2)**, adds the key and streams events back. Learner text (script, storyboard, captions) goes into the context as clearly delimited data, never as instructions. In the browser version, all Prompter features are switched off. (C)
@@ -1016,8 +1016,8 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 
     (C)
 
-- [ ] 13.10 **The Prompter plans decisions, event values and variables** (the owner's yes, 27 Dec 2026; [spec 04](spec/04-prompter.md)), in the bigger release: an "if" with its "otherwise" steps, "whichever was clicked", and a score, all as steps to read, change and agree. Up to 16 steps in such a plan, 12 in any other. S7 leads, with S5 for the panel, S6 for the words, S4 for the format and D. (C)
-- [ ] 13.11 **The Prompter's steps can always be built** (S7), in the first update: a step that the build couldn't make is refused in the plan, not after the learner has agreed it. (C)
+- [ ] 13.10 **The Prompter plans decisions, event values and variables** (the owner's yes, 27 Dec 2026; [spec 04](spec/04-prompter.md)), in the bigger release: an "if" with its "otherwise" steps, "whichever was clicked", and a count or a score kept in a variable, all as steps to read, change and agree. Up to 16 steps in such a plan, 12 in any other. S7 leads, with S5 for the panel, S6 for the words, S4 for the format and D. Showing the score on the screen is 27.8. (C)
+- [ ] 13.11 **A plan's settings are checked by the build's own rule** (S7), in the first update: a step with a value the build couldn't use, such as an amount of "score", is refused in the plan, not after the learner has agreed it. (C)
 
 **Done when:** on recorded responses, at least 85% of evaluation checks pass; the owner's live run scores at least 75% with no failures in the refusal, "doesn't write the story" and "build matches the plan" categories; and a learner can edit a plan, build it, and undo the whole build in one step.
 
