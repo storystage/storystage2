@@ -262,10 +262,13 @@ export default function SceneView(props: SceneViewProps) {
       );
     slot.set(rehearsal);
     const setup = production.scenes.find((s) => s.id === scene)?.setup;
+    // The learner has gone to another scene, or changed this one: what's still loading isn't shown.
+    let gone = false;
     void models
       .prepare(setup ? setupModels(setup) : [])
-      .then(() => rehearsal.showSetup())
+      .then(() => (gone ? undefined : rehearsal.showSetup()))
       .then(() => {
+        if (gone) return;
         setShown((n) => n + 1);
         setShownScene(scene);
         // "In this shot:", asked again each time the set-up is shown.
@@ -273,6 +276,7 @@ export default function SceneView(props: SceneViewProps) {
         if (shownOn) setShot(shownOn.inShot().map(String));
       })
       .catch((e: unknown) => {
+        if (gone) return;
         logProblem('The scene view could not show the set-up.', e);
         setProblem(words.t('production.sceneView.noSetup'));
       });
@@ -283,6 +287,7 @@ export default function SceneView(props: SceneViewProps) {
     };
     frame = requestAnimationFrame(tick);
     return () => {
+      gone = true;
       changed.current = { scene, running: rehearsal.active, production };
       cancelAnimationFrame(frame);
       if (slot.get() === rehearsal) slot.set(null);
