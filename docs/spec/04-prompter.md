@@ -1152,8 +1152,8 @@ A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). T
 
 - **Comparing:** `is` is one of `equal`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual`, as the code has them, and `value` is what it's compared with. The left side is a function that gives a value (`penguin`, `getDistanceTo`, `tree`, "is less than", `2`), or a name in braces as the `actor`, with no `action`.
 - **`variable`** makes a scene variable (spec 14, section 2.7): `type` is one of its four, and `value` a plain starting value. It sets the scene up, so it comes before the first when step. The name follows `sceneVariableNameProblem`. The learner sees it in the plan and can change it there. A step can also use a variable the scene already has.
-- **`set`** takes one of three forms: `to`, a value or a name; `by`, a number to add; or `lowest` and `highest`, for a random whole number.
-- **Types are checked in the plan,** by the build's own rule (6.3): words can't be added to, a number can't be set to true, and only numbers can be "less than" or "greater than", as the program check says. "Is equal to" needs two sides of the same kind: the program check lets a number stand beside a word, and the answer is then always no.
+- **`set`** takes one of three forms: `to`, a value or a name; `by`, a number to add; or `lowest` and `highest`, for a random whole number. The last is built in one place, as random numbers may move from the scene's block to the maths menu (S6's Alice review, choice D).
+- **Types are checked in the plan,** by the build's own rule (6.3): words can't be added to, a number can't be set to true, and only numbers can be "less than" or "greater than", as the program check says. "Is equal to" needs two sides of the same kind: the program check lets a number stand beside a word, and the answer is then always no. Only the plan check refuses that (S6): the studio runs the program check on every edit, so a film that already has one could then not be edited at all. A whole number and a number are the same kind.
 - **Film variables** (27.1) are used the same way, once they're built.
 
 **Words stay the learner's.** Every value of type `Text` follows section 6.5: a variable's starting words, words it's set to, words it's compared with, and the words around a name in braces. Otherwise "Set reply to …, then say {reply}" would let the Prompter write a child's line. A question to the viewer (27.6) follows it too, with its choices. Today the blocks this covers are a list in `plans.ts` (`WORDED`). S6's review asks for a mark in the catalogue in its place.
@@ -1161,6 +1161,9 @@ A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). T
 #### Part C: what an event gives
 
 - **The names are the catalogue's** (`EventDef.gives`): `{model}` for a click, `{a}` and `{b}` for touching, `{number}` for a number key, and so on. The build already makes the listener with them. They're in scope only for the steps in that when step's event.
+- **One name, one thing (S6).** A variable called `number` and a number key's `{number}` would look the same in the plan and in both editors, and `sceneVariableNameProblem` can't see it, as a plan makes its variable before its event. So these are refused, in any mix of capitals:
+    - a `variable` step named after a value that any event in the plan gives: "A number key event already gives a value called number. Choose another name.";
+    - a step in an event that uses such a name, where the scene already has a variable called that: "This scene has a variable called number, and this event gives a number too. Rename the variable first."
 - **As who acts:** "Whichever one is clicked says ouch" is one when step about several objects, and a step whose `actor` is `{model}`.
 - **What it can do** is what its type can, so `{model}`, a `Model`, can say, move and turn, but not walk. The message says why: "Whatever is clicked could be a thing or a person, so it can't walk. Name who walks." A learner who wants that gets a when step for each.
 - **As a value:** `{number}` in an `if` or a `set`.
@@ -1185,7 +1188,13 @@ Nothing is built here until 27.6 is. Then:
     - **It has its own format version,** not shared with 27.1 or 27.6, so neither waits for the other. Its migration changes nothing, but without the raise an older StoryStage would open the film to edit, drop the plan, and lose it on the next save. If A comes out before B, B raises it again.
     - **Part C needs no raise:** it adds no kind, and a kept plan doesn't come back into the panel, is never ticked or changed there, and is never sent (6.6), so an older StoryStage only keeps its words.
     - **The Prompter gets its own list of kinds first.** `tools.ts` offers Claude `PLAN_STEP_KINDS` as it stands, so the format's new kinds would reach the Prompter before the plan check and the build know them. With its own list, the format can go in early and nothing changes until S7's part is ready.
-- **The plan's own words** for each new step are written by code (`stepWords`), from the words the menus use for each question and comparison.
+- **The plan's own words** for each new step are written by code (`stepWords`), from one set of words in the catalogue, which screen readers can use too. The questions about objects have theirs ("is facing the tree"). S6 adds the rest, and D checks them, as the menus show only symbols and code names:
+    - each comparison ("is equal to", "is less than");
+    - each question with the answer no ("If the penguin isn't facing the tree:");
+    - each value an event gives ("the number pressed", "whichever was clicked");
+    - a yes-or-no question to the viewer, after "If";
+    - one word for `otherwise`, as the block says "else" today.
+- **A learner's braces are never a phrase.** The catalogue's `fill()` turns a name it doesn't know into "???", so words such as "You took {guesses} guesses" are only ever passed to it as a value. A test holds this in `stepWords` and in everything that wraps its result.
 
 #### The panel (S5)
 
@@ -1206,7 +1215,8 @@ Nothing is built here until 27.6 is. Then:
 |---|---|---|
 | The Gate is 15 steps, and a plan from the Prompter has at most 12. It can't be made in two goes, as a later plan can't add to an event that's already there (6.10) | The owner, on S1's card | Up to 16 steps in a plan with a decision in it; 12 for the rest |
 | May the Prompter suggest a variable the learner didn't ask for by name ("count the guesses")? | The owner, on the same card | Yes, as a step the learner reads and agrees, as with adding a model |
-| The words for each function as a question, and for each comparison | S6 | The menus' own words |
+| "Otherwise" in a plan and "else" on the block: one word for both? | D, with S6 | "Otherwise", if it fits on the block |
+| "Is the same word as", if the owner says yes to it (S6's Alice review, choice C) | S6 | One more comparison, `sameWord`, with words on both sides |
 | How "Otherwise, if" reads and is changed on a small screen | S5 | |
 
 ## 7. Errors
