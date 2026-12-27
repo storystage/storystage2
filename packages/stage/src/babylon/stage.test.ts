@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { BACKDROP_TEMPLATES, resolveBackdrop } from '../backdrops.ts';
 import { SETUP, cmd, describeStageContract } from '../testing/conformance.ts';
 import { describeEditableStageContract } from '../testing/editing-conformance.ts';
+import { describeViewerDragContract } from '../testing/viewer-drag-conformance.ts';
 import { describeViewerMovesContract } from '../testing/viewer-moves-conformance.ts';
 import { FakeStage } from '../testing/fake-stage.ts';
 import { buildBackdrop } from './backdrop.ts';
@@ -21,6 +22,7 @@ import { BabylonStage } from './stage.ts';
 
 describeStageContract('BabylonStage', () => new BabylonStage(headlessEngine()));
 describeViewerMovesContract('BabylonStage', () => new BabylonStage(headlessEngine()));
+describeViewerDragContract('BabylonStage', () => new BabylonStage(headlessEngine()));
 describeEditableStageContract('BabylonStage', () => new BabylonStage(headlessEngine()));
 
 const cat = objectId('cat');

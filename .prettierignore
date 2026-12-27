@@ -15,3 +15,5 @@ handover/
 CLAUDE.md
 *.md
 .claude/
+# Films as an older StoryStage left them.
+apps/studio/e2e/made-in-*/
