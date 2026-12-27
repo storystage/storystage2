@@ -38,11 +38,17 @@ jobs:
         run: |
           ! grep -rn "remote-debugging\|mac-trial" apps/desktop/src-tauri/tauri.conf.json apps/desktop/src-tauri/src
           test -z "${STORYSTAGE_UPDATER_PUBKEY:-}"
-      - name: Build, for macOS 26 and later
+      - name: Build, for macOS 15 and later
         run: >-
           pnpm --filter @storystage/desktop tauri build --target universal-apple-darwin --bundles dmg
-          --config '{"version":"${{ env.VERSION }}","bundle":{"macOS":{"minimumSystemVersion":"26.0"}}}'
+          --config '{"version":"${{ env.VERSION }}","bundle":{"macOS":{"minimumSystemVersion":"15.0"}}}'
           -- --locked
+      - name: The sound encoder is a file of its own, and not in the program (0094)
+        run: |
+          node apps/studio/build/aac-encoder-check.ts absent apps/studio/dist
+          hdiutil attach apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg -nobrowse -mountpoint /tmp/dmg > /dev/null
+          node apps/studio/build/aac-encoder-check.ts present "/tmp/dmg/StoryStage 2.app/Contents/Resources"
+          hdiutil detach /tmp/dmg > /dev/null
       - run: |
           mkdir out; mv apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/StoryStage-2-mac-test-1.dmg
           ls -l out; shasum -a 256 out/*
@@ -58,7 +64,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-26-intel, xcode-27, macos-15]
+        os: [macos-26, macos-26-intel, xcode-27, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -74,3 +80,15 @@ jobs:
           name: seen-${{ matrix.os }}
           path: seen/
           retention-days: 14
+  inside:
+    name: what the finished file holds
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-test
+          path: dmg
+      - run: bash .github/mac-trial/inside.sh
