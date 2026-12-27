@@ -799,7 +799,7 @@ describe('two characters in each other (the owner, 27 Dec 2026)', () => {
         id: 'overlap:penguin+fox',
         kind: 'position',
         outcome: 'note',
-        words: 'Penguin and Fox overlap at the end of this frame',
+        words: 'Penguin and Fox are partly inside each other at the end of this frame',
       },
     ]);
   });

@@ -21,7 +21,7 @@ import { LISTS } from './lists.ts';
 
 /** Until the narwhal and the shark are moved apart (#1401). */
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
-  'under-the-waves': ['Shark and Narwhal overlap at the end of this frame'],
+  'under-the-waves': ['Shark and Narwhal are partly inside each other at the end of this frame'],
 };
 
 const folder = process.env.BACKSTAGE_DIR;

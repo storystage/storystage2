@@ -32,7 +32,7 @@ function checked(kept: string[] = []): Production {
   };
 }
 
-const IN_IT = 'Pip and Fox overlap at the end of this frame';
+const IN_IT = 'Pip and Fox are partly inside each other at the end of this frame';
 /** Nothing flagged, and two notes on the first frame. */
 function overlapping(): Production {
   const p = checked();
