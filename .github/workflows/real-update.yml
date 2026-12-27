@@ -15,8 +15,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       FROM: 0.1.1
-      # On this computer alone, so that the test can see the app's page. The app is the public one.
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9223
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -28,6 +26,10 @@ jobs:
           gh release download channel-pilot -p latest.json -D real
           want=$(node -p "JSON.parse(fs.readFileSync('real/latest.json')).version")
           echo "The pilot channel offers $want"
+          gh release download "v$want" -p '*.msi' -D old
+          msiexec //a "$(cygpath -w "$(ls "$PWD"/old/*.msi)")" //qn "TARGETDIR=$(cygpath -w "$PWD/unpacked")"
+          here=$(dirname "$(find "$PWD/unpacked" -name storystage-desktop.exe)")
+          echo "UNPACKED=$(cygpath -w "$here")" >> "$GITHUB_ENV"
           { echo "WANT=$want"; echo "SETUP=$(cygpath -w "$PWD/$(ls old/*.exe)")"; } >> "$GITHUB_ENV"
       - run: pnpm exec playwright test -c apps/studio/e2e/desktop-update/playwright.config.ts real.update.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
