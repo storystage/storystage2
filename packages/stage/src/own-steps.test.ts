@@ -54,13 +54,18 @@ const thing = (i: number) => ({
   transform: { ...IDENTITY, position: v(3 * i, 0, -20) },
 });
 /** Eight people in a row, all walking 4 m straight on. */
-function crowd(shape: Shape = person, gait: 'walk' | 'run' = 'walk', things = false) {
+function crowd(
+  shape: Shape = person,
+  gait: 'walk' | 'run' = 'walk',
+  things = false,
+  people: readonly (typeof PEOPLE)[number][] = PEOPLE,
+) {
   const t = new Timeline();
   const cls = shape === person ? ('Biped' as const) : ('Quadruped' as const);
   t.load(
     {
       backdrop: {},
-      objects: PEOPLE.flatMap((id, i) => [
+      objects: people.flatMap((id, i) => [
         ...(things ? [thing(i)] : []),
         {
           ...{ id, model: { standIn: id }, class: cls },
@@ -68,7 +73,7 @@ function crowd(shape: Shape = person, gait: 'walk' | 'run' = 'walk', things = fa
         },
       ]),
       camera: { transform: { ...IDENTITY, position: v(0, 1.5, -8) } },
-      markers: PEOPLE.map((id, i) => ({
+      markers: people.map((id, i) => ({
         id: objectId(`${id}'s`),
         transform: { ...IDENTITY, position: v(3 * i, 0, 4) },
       })),
@@ -78,7 +83,7 @@ function crowd(shape: Shape = person, gait: 'walk' | 'run' = 'walk', things = fa
   t.useHumanoids(library, null);
   const seconds = gait === 'walk' ? 4 : 2;
   t.schedule(
-    PEOPLE.map(
+    people.map(
       (object, i) =>
         ({
           ...cmd(1, seconds, { object, kind: 'walk', to: objectId(`${object}'s`), gait }),
@@ -109,6 +114,45 @@ describe('where a step begins', () => {
 });
 
 describe('several who set off together', () => {
+  it("go by the set-up's order, so adding somebody at the end moves nobody else's steps", () => {
+    const feet = (people: typeof PEOPLE, of = people) => {
+      const t = crowd(person, 'walk', false, people);
+      t.seek(micros(3));
+      return of.map((p) => sub(foot(t, p), v(3 * people.indexOf(p), 0, 0)));
+    };
+    const three = PEOPLE.slice(0, 3);
+    for (const n of [4, 8]) expect(feet(PEOPLE.slice(0, n), three)).toEqual(feet(three));
+    // By their places, not by who they are.
+    expect(feet([...three].reverse())).toEqual(feet(three));
+  });
+
+  it.each(['walk', 'run'] as const)('of four, no two are nearly in step at a %s', (gait) => {
+    const four = PEOPLE.slice(0, 4);
+    const t = crowd(person, gait, false, four);
+    const start = gait === 'walk' ? 2.5 : 1.7;
+    // How far apart the ankles of each two are, from the side, whichever foot is which.
+    const apart = new Map<string, number[]>();
+    for (let k = 0; k < 40; k++) {
+      t.seek(micros(start + k / 40));
+      const feet = four.map((p) => {
+        const at = body.places(t.shown(p).human!);
+        return (['leftFoot', 'rightFoot'] as const).map((f) => at.get(jointName(f))!);
+      });
+      const flat = (a: Vec3, b: Vec3) => Math.hypot(a.y - b.y, a.z - b.z);
+      feet.forEach(([l, r], i) =>
+        feet.slice(i + 1).forEach(([l2, r2], j) => {
+          const same = Math.max(flat(l!, l2!), flat(r!, r2!));
+          const crossed = Math.max(flat(l!, r2!), flat(r!, l2!));
+          const pair = `${i}-${i + 1 + j}`;
+          apart.set(pair, [...(apart.get(pair) ?? []), Math.min(same, crossed)]);
+        }),
+      );
+    }
+    const mean = [...apart.values()].map((d) => d.reduce((a, b) => a + b, 0) / d.length);
+    expect(mean).toHaveLength(6);
+    expect(Math.min(...mean)).toBeGreaterThan(0.08);
+  });
+
   it("count only those that can walk, so a thing in the scene doesn't change a step", () => {
     const [t, more] = [crowd(), crowd(person, 'walk', true)];
     for (const each of [t, more]) each.seek(micros(3));
