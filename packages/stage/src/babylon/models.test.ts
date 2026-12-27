@@ -522,6 +522,29 @@ describe("a VRM's own bone table", () => {
   });
 });
 
+describe('a bone and a mesh of the same name', () => {
+  it.each(['Tail', 'tail', 'TAIL'])(
+    'takes the bone for the joint, not %s (issue 1441)',
+    async (meshName) => {
+      const url = tinySkeletonUrl([{ name: 'tail', at: [0, 3, 0] }], { meshName });
+      const library = new ModelLibrary(new Scene(headlessEngine()), {
+        find: () => ({ url, joints: [jointName('tail')] }),
+      });
+      const { shape } = await library.place(ann, robot, 'Quadruped');
+      expect(shape.jointPlaces.get(jointName('tail'))!.y).toBeCloseTo(3, 5);
+    },
+  );
+
+  it('still takes a mesh for a joint that has no bone', async () => {
+    const url = tinySkeletonUrl([{ name: 'hips', at: [0, 1, 0] }], { meshName: 'Tail' });
+    const library = new ModelLibrary(new Scene(headlessEngine()), {
+      find: () => ({ url, joints: [jointName('tail')] }),
+    });
+    const { shape } = await library.place(ann, robot, 'Quadruped');
+    expect(shape.jointPlaces.has(jointName('tail'))).toBe(true);
+  });
+});
+
 describe('a joint listed under its own name', () => {
   it("is never a node that is already another joint (S4's review of #648)", async () => {
     const library = new ModelLibrary(new Scene(headlessEngine()), {
