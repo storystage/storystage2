@@ -150,7 +150,10 @@ export type StageCommand =
       readonly goodView?: boolean;
       readonly pathStyle?: EnumOf<'PathStyle'>;
     })
-  /** Move beside a target, by both objects' boxes, leaving `gap` metres; worked out at `start`. */
+  /**
+   * Move beside a target, by both objects' boxes, or the skin a joint moves, leaving `gap` metres;
+   * worked out at `start`. Its own is as it will face once any turn that starts with it is done.
+   */
   | (Timed & {
       readonly kind: 'place';
       readonly relation: EnumOf<'SpatialRelation'>;

@@ -202,9 +202,12 @@ const go = (who: typeof ann): StageCommand => ({
   ...{ seq: 3, style: 'beginAndEndAbruptly' },
 });
 
+/** A little to Ann's left, so that her left hand is the nearer one however Ben sways. */
+const LEFT = 0.03;
+
 describe('a hand reaching for somebody', () => {
   it('stops at their chest, with its palm on it', () => {
-    const t = scene(v(0, 0, 0.5), person, [reach('chest')]);
+    const t = scene(v(LEFT, 0, 0.5), person, [reach('chest')]);
     t.seek(micros(0.6));
     const gap = off(t, ben, jointAt(t, ann, 'leftHand'));
     expect(gap).toBeGreaterThan(PALM - 0.02);
@@ -216,7 +219,7 @@ describe('a hand reaching for somebody', () => {
   });
 
   it('went into them before', () => {
-    const t = scene(v(0, 0, 0.5), plain, [reach('chest')]);
+    const t = scene(v(LEFT, 0, 0.5), plain, [reach('chest')]);
     t.seek(micros(0.6));
     expect(off(t, ben, jointAt(t, ann, 'leftHand'))).toBeLessThan(-0.05);
   });
@@ -378,7 +381,8 @@ describe('a hand reaching for somebody', () => {
     ['it goes past them', v(0, 0, 0.4), ann, v(1, 0, 0)],
     ['it comes right up', v(0, 0, 1), ann, v(0, 0, 1)],
     ['it starts inside them', v(0, 0, 0.05), ben, v(0, 0, 1)],
-    ['it leaves from inside them', v(0, 0, 0), ann, v(1, 0, 0)],
+    // On the side of the hand that reaches: across their neck, it can jump (spec 17).
+    ['it leaves from inside them', v(LEFT, 0, 0), ann, v(1, 0, 0)],
   ];
   it.each(runs)("doesn't jump as %s", (_, benAt, who, to) => {
     for (const joint of ['chest', 'head', null]) {

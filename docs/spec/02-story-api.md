@@ -146,6 +146,24 @@ A marker is a place to go to or face. It never acts, it's never asked a question
 
 **Where it lives:** `canAct(cls)` and `takesMarker(name, param)` (`src/catalog/markers.ts`), and rule 6 in `typeFits`. The program check refuses the rest in plain words, the editors' menus don't offer it, and the Alice import and the Prompter ask the same two.
 
+### 2b. Blocks aimed at a joint, and `place`
+
+The owner's choices of 27 December 2026, in every film (issue 1488).
+
+1. **A block goes to where a joint really is,** such as a raised hand or the head of somebody sitting, with everything that moves it counted: the pose, the animation and every joint above it. This is so for `lookAt`, `moveTo`, `moveToward`, `moveAwayFrom`, `moveAndOrientTo`, `pointAt`, `turnToFace`, `orientTo`, `place`, `walkTo`, `runTo`, `reachFor` and `touch`. Before, they went to where it is at rest.
+2. **`orientTo` and `moveAndOrientTo` a joint** face the way the joint faces now, with the turns of the joints above it counted too.
+3. **`place` puts two outsides `alongAxisOffset` apart.** The placed thing is measured as it will really face, once any `turn`, `roll`, `orientTo` or `orientToUpright` of its own that starts at the same moment is done, whichever was written first. `place` turns nothing itself.
+4. **`place` beside a joint** measures from the skin which that joint moves: a hand's with its fingers, a foot's with its toes, and a head's with its mouth, eyes, ears and horns, but not long hair or a trunk. The two line up middle to middle. A joint that moves no skin is a point.
+5. **Which way is "in front of" a joint:** the way its object faces, so "above" a raised hand is up. A head has a front of its own, so there it's the way the head faces.
+6. **Only `lookAt`, `reachFor` and `touch` follow a joint that moves.** The others go by where it is as the block starts.
+7. **Two people who look at or reach for each other** each go by where the other would be without looking back, or without reaching. Otherwise each would wait for the other.
+8. **Limits.**
+    - An animal moved by its own animation, such as a horse's own walk: the joint is where the learner's turns alone put it, as for particle effects.
+    - `pointAt` and `turnToFace` written after a `place` that starts at the same moment aren't counted in rule 3. They go by where the thing will be, so each would wait for the other.
+    - `moveTo` a joint goes to the joint itself, so a ball ends partly inside a hand. `place` rests something against it.
+9. **As before:** the camera's shots, `moveAndOrientToAGoodVantagePointOf`, `asSeenBy` and the questions in section 3.
+10. **Two differences from Alice in `place` beside a joint** (S1's choice, 27 December 2026). Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways; here only the head's own count. Alice lines the thing up with the joint; here it's with the middle of the joint's skin.
+
 ## 3. Functions
 
 <!-- catalog:functions -->
@@ -674,6 +692,7 @@ How each rule in this spec is tested, and at which level (`09-testing.md`).
 | Every `needs:` is explained; every entry has a crosswalk field (4.7) | `src/catalog/catalog.test.ts` | Unit |
 | The catalog text stays under the Prompter's budget (spec 04, section 3) | `src/catalog/catalog.test.ts` | Unit |
 | This spec's tables match the metadata | `scripts/spec.test.ts` | Unit |
+| Section 2b: each block goes to a raised hand where it's drawn; `place` touches, square on, side on and part turned, with a turn written before or after it; two people who look at or reach for each other look the same whichever moment came before | `packages/stage/src/joint-targets.test.ts` | Unit |
 | Every procedure on every model class reaches the expected end state (WP4 done-when) | With WP4.3, against the fake stage | Conformance |
 
 ## 12. Open points for other sessions

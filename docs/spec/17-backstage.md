@@ -159,7 +159,7 @@ The owner's choices of 27 Dec: "hands stop", and for hugs "arms go round". Both 
 5. **Known, and left for now:**
     - When somebody walks out of the middle of a person while still reaching for their far hand, across their neck, the arm folds quickly, at up to 15 m/s.
     - Hugging a copy of themselves, 15 of 243 people's arms still go in by more than 3% of their height. The three deepest are round or bulky bodies, where it can't be seen: Mr Bush is the most, at 10.5%.
-    - Somebody who reaches for a joint, such as a hand, still reaches for where the model has it at rest, not where it is now.
+    - Two people who reach for each other's hands each reach for where the other's would be if they weren't reaching (spec 02, section 2b).
     - "Walk to" leaves two people too far apart to hug: about 66 cm for MakeHuman's people, whose arms go round within about 40 cm. One of them has to move about 30 cm forward first. People with short arms or wide clothes, such as Agnes or KayKit's knight, never get their arms round, and their hands stop at the other's sides or front.
     - Red Riding Hood's arms are hidden under her cloak, so a reach shows nothing on her.
 
