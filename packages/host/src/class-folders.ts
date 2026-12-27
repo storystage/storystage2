@@ -190,6 +190,13 @@ export function storedClassFolders(
   let current: PupilFolder | null = null;
   let writing: Promise<unknown> = Promise.resolve();
 
+  /**
+   * A list made the first time it's needed is empty if the page closed during that first write:
+   * the browser makes the file, then fills it as it's closed (spec 05 section 6.3). That's no list
+   * yet, and not a damaged one. A later write that's cut off leaves the list as it was.
+   */
+  const neverFilled = async (path: StorePath) => (await store.read(checkPath(path)))?.length === 0;
+
   const readJson = async (path: StorePath): Promise<unknown> => {
     const bytes = await store.read(checkPath(path));
     if (bytes === null) return null;
@@ -200,7 +207,14 @@ export function storedClassFolders(
     }
   };
 
+  /** A pupil's folder is only ever made with a class list, so one means there was a list. */
+  const hadClass = async () => {
+    const folders = [...(await store.list(['pupils'])), ...(await store.list(['bin']))];
+    return folders.some((id) => id !== DEVICE_PUPIL.id);
+  };
+
   const readClass = async (): Promise<readonly Pupil[]> => {
+    if ((await neverFilled(CLASS_FILE)) && !(await hadClass())) return [];
     const value = await readJson(CLASS_FILE);
     if (value === null) return [];
     if (!isObject(value) || !Array.isArray(value.pupils) || !value.pupils.every(isPupil)) {
@@ -213,6 +227,7 @@ export function storedClassFolders(
     store.write(CLASS_FILE, toJson({ version: 1, pupils } satisfies ClassFile));
 
   const readBinnedPupils = async (): Promise<readonly BinnedPupil[]> => {
+    if (await neverFilled(BINNED_PUPILS)) return [];
     const value = await readJson(BINNED_PUPILS);
     if (value === null) return [];
     if (

@@ -549,6 +549,8 @@ Pupil ids and keys are random (`pupil-` or `production-`, then 12 letters and di
 
 A crash before step 2 leaves the last whole version and stray files, which the next save deletes, or adds again with the same bytes if it needs them. A first save that crashes there leaves a folder with no `meta.json`. It isn't listed, and opening the pupil's folder removes it once its version files are a minute old, with any kept files beside them, so a save still going on in another window is left alone. Reads wait for saves in progress, so a read never finds a file a save has just tidied away. A crash after step 2 leaves the new version. So a production is never half-written (threat PS4). A store's `write` is itself atomic: a temporary file then a rename on the native side, and `createWritable`, which commits on close, in the browser.
 
+In the browser a new file is made empty and filled as it's closed, so a page that closes during a file's very first write leaves it empty; a later write that's cut off leaves the file as it was. An empty `class.json`, `binned-pupils.json` or Backstage `retired.json` is therefore a list not made yet, not a damaged one. The exception is `class.json` where `pupils` or `bin` has a pupil's folder: there was a class, so it's `unreadable`, and the device isn't opened as one with no class. Every other empty file is treated as before.
+
 ### 6.4 The native store's commands
 
 On Windows, removing the app leaves this folder alone. The remover has a tick box, off by default, that deletes it and says it means the person's films (`windows/English.nsh`). An update, and a removal without windows, never delete it. Neither way takes the Claude key out of Credential Manager (2.1): remove it in the app first.
