@@ -128,8 +128,9 @@ export interface Stage {
 
   /**
    * How far two characters are in each other after the last `seek`, by the head, neck and trunk of
-   * each: a hand held, or an arm round somebody, doesn't count. Null if they aren't, or if either
-   * has no joints of its own to go by, such as a prop or a stand-in. For the automatic check's
+   * each: a hand held, or an arm round somebody, doesn't count. Null if they aren't, if either has
+   * no joints of its own to go by, such as a prop or a stand-in, or if either has faded out, as
+   * nobody can see it. For the automatic check's
    * note; the scene isn't changed, and no program can ask it. Working out a model's shape is left
    * until the first time it's asked for, so ask only about two that are touching.
    */
