@@ -57,10 +57,24 @@ const type = (page: Page, name: string, text: string) => async () => {
   await box.pressSequentially(text);
 };
 
+/**
+ * A smooth scroll begins half a second late, as on a busy computer. The page sliding after Show me
+ * where had shown its marks put the block below under the pointer (27 Dec 2026).
+ */
+async function lateSmoothScrolls(page: Page) {
+  await page.addInitScript(() => {
+    const scroll = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, how) {
+      if (typeof how !== 'object' || how.behavior !== 'smooth') return scroll.call(this, how);
+      setTimeout(() => scroll.call(this, { ...how, behavior: 'auto' }), 500);
+    };
+  });
+}
+
 /** Drags a block by its middle, as a child does, and lets go on the mark's words. */
 async function dragToMark(page: Page, from: Locator, mark: Locator, carried = true) {
   await expect(mark).toBeVisible();
-  // Show me where scrolls the palette and the page to them, smoothly.
+  // Show me where scrolls the palette and the page to them.
   let was = '';
   await expect(async () => {
     const at = JSON.stringify([await from.boundingBox(), await mark.boundingBox()]);
@@ -114,6 +128,7 @@ test('films 1, 2 and 3, one after the other from a new film', async ({ page }) =
   test.setTimeout(240_000);
   page.setDefaultTimeout(30_000);
   await page.setViewportSize({ width: 1366, height: 650 });
+  await lateSmoothScrolls(page);
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
