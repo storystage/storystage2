@@ -60,8 +60,13 @@ export interface ModelSourceHandle {
    * Backstage's on this device, each once. Empty until they open; a new list when one does.
    */
   readonly catalogue: readonly BackstageItem[];
-  /** An item's thumbnail picture, as a URL, or `null`. */
+  /** An item's thumbnail picture, as a URL, or `null`. A class model's is `null` until it's read. */
   thumbnail(id: BackstageId): string | null;
+  /**
+   * Reads a class model's thumbnail, and not the model, for its card in Backstage: its URL, or
+   * `null` if there's none.
+   */
+  readThumbnail?(id: BackstageId): Promise<string | null>;
   /**
    * An item's own sketch for the Storyboard (WP10.9), as a URL, or `null`: from `facing`, in
    * `pose` or standing. A class model's is `null` until it's prepared.
@@ -315,6 +320,7 @@ export function useModelSource(
         classView.current?.backstage.item(id),
       thumbnail: (id: BackstageId) =>
         shipped.current?.thumbnail(id) ?? classView.current?.backstage.thumbnail(id) ?? null,
+      readThumbnail: async (id: BackstageId) => (await classView.current?.picture(id)) ?? null,
       sketch: (id: BackstageId, facing: Facing, pose: string | null) =>
         shipped.current?.sketch(id, facing, pose) ??
         film.current?.sketch(id, facing, pose) ??
