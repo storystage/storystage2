@@ -53,10 +53,11 @@ bases:
   Screening credits: S1's estimate (24 Dec 2026) for the owner's request of 24 Dec (11.8), a small format change (S4), a panel and a preview over the export's own credits (S2), saving and undo (S5) and the words (D), from how long WP11b and the sound panel's changes took.
   Scene lengths: S1's estimate (24 Dec 2026) for decision 0097, from S2's fault report and S5's reading of the screens; the film kind touches the format, both editors, the import, the Prompter and the lessons. S5 confirmed the film kind's 1.5 weeks on 25 Dec, as no Learn lesson needs to change.
   4K and stories to play: S1's estimate (25 Dec 2026) for decision 0103, one more size in an export that works, two cards and a label in New film, and one more short starter like the six; not yet checked with S2, S4 or S5.
-  long 4K films: S2's estimate (25 Dec 2026) for 11.11, one to two days, mostly S8's security review, a build of the Windows app and a full-length export of one to two hours.
+  long 4K films: S2's estimate (25 Dec 2026) for 11.11, one to two days, mostly S8's security review, a build of the Windows app and a full-length export of one to two hours; and half a day more for Chrome, Edge and Chromebooks (26 Dec), with an hour or two for S5.
   chosen updates: S1's first guess (26 Dec 2026) for 15.10, two to three days across the app, Settings and the words, with a real signed update to test; not yet checked with S8 or S5.
-  first update: S1's first guess (25 Dec 2026) for 7.20, 7.21 and 9.6, from S6's two issues and S5's notes, days each for S2, S4, S5, S6 and S7, partly side by side; not yet checked with them.
-  dragging in play: S1's first guess (25 Dec 2026) for 7.19, half a week of design and a week across the stage, both editors, playing, the import and the Prompter; not yet checked with S3, S5 or S6.
+  first update: the lanes' own estimates (26 Dec 2026) for 7.20, 7.21 and 9.6. S2's part of 7.20, S6's 9.6 and S4's part of 7.21 were built that day, as drafts. Left are one to two hours for S5 on 7.20, and for 7.21 two to three hours each for S5 and S6 and an hour for S7, with reviews and the wait for main.
+  markers resource: S1's first guess (26 Dec 2026) for 16.13, a short Learn film and a set of slides like the teacher pack's, with the owner's review; not yet checked with D or S5.
+  dragging in play: the sessions' own working time for 7.19 (spec 23, 26 Dec 2026), about 18 to 25 hours, and about 5 more for "when it is dropped on that", which the owner chose the same day. From start to finish it is S1's figure, a week, for the reviews, the merges and trying it on real devices.
   games and rides: The owner's answers of 25 Dec 2026 (decisions 0098 to 0101), with the leads' own estimates of that day (S2, S3, S5, S6, S7, S8 and D). They wait for what the pilot waits for, so they start when it does. WP27b is S2's half week with S4's format and migration, WP27d has S2's half week of control events before S5's two, and WP27f is half a week each for S2 and S5. A gamepad may need 0.3 more (S2). The rest of S4's parts are counted inside the others.
 
 items:
@@ -304,6 +305,13 @@ items:
     after: [WP16d, WP16f, WP10e]
     started: 2026-12-25
     finished: 2026-12-25
+  - id: WP16k
+    label: 'Learning to use markers: a part in Learn, and slides (16.13)'
+    lane: Curriculum and legal
+    who: C+U
+    weeks: 0.3
+    basis: markers resource
+    after: [WP7k]
   - id: WP3d
     label: 'Storybook cast, from open models: nothing commissioned (3.6)'
     lane: Backstage
@@ -661,28 +669,28 @@ items:
     label: 'Dragging while a film plays, by mouse, touch and keyboard (7.19)'
     lane: Interface
     who: C
-    weeks: 1.5
+    weeks: 1
     basis: dragging in play
     after: [WP10e, RC]
   - id: WP7h
     label: "An old problem in a film doesn't lock it, and the report names endless loops (7.20, 9.6)"
     lane: Interface
     who: C
-    weeks: 0.6
+    weeks: 0.2
     basis: first update
     after: [WP10e, RC]
   - id: WP7k
     label: 'Blocks can use a marker (7.21)'
     lane: Interface
     who: C
-    weeks: 0.8
+    weeks: 0.4
     basis: first update
     after: [WP10e, RC]
   - id: WP11g
-    label: '4K films up to 15 minutes, in the Windows app (11.11)'
+    label: 'Films up to 15 minutes, in the Windows app, Chrome and Edge (11.11)'
     lane: Screening room
     who: C
-    weeks: 0.4
+    weeks: 0.5
     basis: long 4K films
     after: [WP11f, RC]
   - id: WP17b
@@ -1173,4 +1181,4 @@ sessions:
     brief: D-documents.md
     area: 'Documents: curriculum, legal, privacy, website'
     first_release: [WP17a, WP16a, WP16b, WP19a, WP17b, WP16c, WP19b]
-    later: [WP27h, WP27l, WP25d]
+    later: [WP16k, WP27h, WP27l, WP25d]

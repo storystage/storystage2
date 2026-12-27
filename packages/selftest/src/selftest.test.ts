@@ -2,7 +2,7 @@ import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY, micros } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { demoProduction, sceneId } from '@storystage/production';
 import { reportText } from './report.ts';
 import { SelfTestFailure, check, runSelfTest, type SelfTestStep } from './runner.ts';
@@ -17,6 +17,8 @@ function startRuntime() {
 }
 
 const fake: SelfTestContext = { makeStage: () => new FakeStage(), startRuntime };
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('the self-test on the fake stage', () => {
   it('passes every step', async () => {
@@ -77,14 +79,18 @@ describe('the self-test finds problems', () => {
       startRuntime,
       makeStage: () => {
         const stage = new FakeStage();
-        stage.load = () => Promise.reject(new Error('no WebGL'));
+        stage.load = () => Promise.reject(new Error('no room for Marigold'));
         return stage as Stage;
       },
     };
+    const shown = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const report = await runSelfTest(STEPS, broken);
-    expect(report.results.find((r) => r.id === 'stage')!.detail).toBe(
-      'Something went wrong: no WebGL',
+    // Its kind and place: an error's own words may quote a film, so they stay in the console.
+    expect(report.results.find((r) => r.id === 'stage')!.detail).toMatch(
+      /^Something went wrong\. \(Error at [\w.-]+:\d+:\d+.*\)$/,
     );
+    expect(reportText(report)).not.toContain('Marigold');
+    expect(shown.mock.calls.flat().join()).toContain('Marigold');
     expect(report.results.find((r) => r.id === 'undo')!.status).toBe('pass');
   });
 
@@ -200,11 +206,11 @@ describe('scene state on every renderer (WP18.2)', () => {
     });
     expect(state.status).toBe('fail');
     expect(state.detail).toMatch(
-      /^On WebGPU, “The Lost Penguin \(demo\)” differed from WebGL2 at frame \d+\.$/,
+      /^On WebGPU, the sample film differed from WebGL2 at frame \d+\.$/,
     );
   });
 
-  it('checks the film open in the studio as well as the demo', async () => {
+  it('checks the film open in the studio as well as the demo, and never names it', async () => {
     const demo = demoProduction();
     const open = { ...demo, manifest: { ...demo.manifest, title: 'Owl’s first flight' } };
     let made = 0;
@@ -217,7 +223,7 @@ describe('scene state on every renderer (WP18.2)', () => {
         { name: 'WebGPU', makeStage: () => (made++ === 1 ? drifting() : new FakeStage()) },
       ],
     });
-    expect(state.detail).toMatch(/^On WebGPU, “Owl’s first flight” differed from WebGL2/);
+    expect(state.detail).toMatch(/^On WebGPU, the open film differed from WebGL2/);
   });
 
   it('plays the demo once a renderer when the open film is the demo', async () => {

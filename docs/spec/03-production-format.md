@@ -64,7 +64,7 @@ A production gets shared between pupils and schools, so anything in it should be
 
 - **Semantic versions.** A patch changes no meaning, a minor adds something an older reader can skip, a major changes something it can't.
 - **Migrating keeps the original.** The original file stays beside the migrated one, unchanged, in the pupil's folder, until the learner deletes it (decision 0065: `openProduction` hands it back as `original`, and the first save keeps it with `PupilFolder.keepOriginal`).
-- **An older app opens a newer file read-only,** with a plain message. It never writes back to that file.
+- **An older app opens a newer file read-only,** with a plain message. It never writes back to that file. If the file has something in it that the older app can't read, it doesn't open, and the message says to update StoryStage, not that the film is damaged (26 Dec 2026).
 - **Deprecated parts stay readable for two major versions.**
 - **A changelog,** in `packages/production/CHANGELOG.md`.
 

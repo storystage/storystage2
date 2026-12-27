@@ -990,6 +990,8 @@ Steps 1 and 2 go side by side in "When the scene starts". Step 3 is a listener, 
 
 A plan that puts an `add`, `change` or `stage` step after a when step isn't shown: "Steps that set up the scene go before any when step." Each sets how the scene starts, so inside an event it would read as something that happens on the event, and not be.
 
+**An event that holds no steps** (S7, 26 Dec 2026). The runtime moves the object itself for `moveWithArrowKeys`, and never runs a block inside it (spec 18). So a plan with a `do` or `repeat` step straight after one, before the next when step, isn't shown: "Nothing goes inside a moveWithArrowKeys event, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own." Such a step was built inside the event before, and never happened. The rule is one list in `plans.ts`, for any later event of this kind.
+
 **No other method.** Blocks go only in the scene's script method and the plan's listeners: never in another of the scene's methods, a learner's procedure or a character's move (7.14). Their bodies are the learner's (6.9).
 
 **A frame's listener.** `code_frame`'s place is always in the script method, so in a frame's plan, the steps after a when step go in that step's listener, not at that place. Each block built there is linked to the frame, as a block the frame built (10.8), though it's inside a listener the build made. The listener itself isn't linked, as links are blocks in a statement list. Until this is built, a block in a new listener isn't linked: the runner counts the new listener as covering it.

@@ -2,6 +2,7 @@
  * Opening an Alice world (spec 19; spec 15, section 3): a fresh worker for each import, which S6's
  * client ends after 60 seconds. The importer loads only inside it.
  */
+import { logProblem } from '@storystage/diagnostics';
 import type { AliceModel } from '@storystage/a3p-import';
 import { aliceModelsFrom } from '@storystage/a3p-import/models';
 import type { ImportWorker } from '@storystage/a3p-import/worker-client';
@@ -66,7 +67,7 @@ export async function usedModelIds(host: HostInterface): Promise<readonly string
     const [live, binned] = await Promise.all([store.list(), store.bin()]);
     return [...live, ...binned].map((m) => m.id);
   } catch (error) {
-    console.error('The class’s models could not be read.', error);
+    logProblem('The class’s models could not be read.', error);
     return null;
   }
 }

@@ -48,3 +48,16 @@
 - **Android via Chrome**, a web app installed from Chrome. Android's Player would then be a different app from iOS's, and markers would rely on finding the QR code in the browser.
 - **Keep WebXR in the Android app (21.2 as written).** It wouldn't run in the WebView.
 - **Draw AR scenes natively** (RealityKit, SceneView). That would be a second renderer, and taps, branching and captions would have to be built again.
+
+## Added 26 Dec 2026: Babylon Native and Babylon React Native
+
+The owner asked whether these had been studied. They hadn't, so S1 read both projects' documents and parts of Babylon Native's source that day (at `4e2b8b31`; Babylon React Native 2.0.10). Neither has been tried. Both are MIT. **The owner then agreed two points:**
+
+1. **Neither is used for the apps.**
+   - **They draw without a web page.** Blocks, the Storyboard and every other screen are web pages, so those would have to be built again, or sit in a web view over the scene. Babylon React Native also needs a React Native app, and ours are Tauri's.
+   - **Babylon Native has gaps that matter here:** no sound, one finger only, and only some picture effects.
+   - **It isn't settled.** It calls itself a public preview, in source form only, whose contract can still change.
+   - **It may be no faster.** On an iPad a web view compiles JavaScript as it runs, and React Native may not. Babylon's own guide says that only measuring both would tell.
+2. **Babylon Native is the fallback for drawing AR scenes,** if the see-through web view can't keep the scene and the camera picture together (spec 11, section 3.2). It isn't the second renderer set aside above, as it runs Babylon.js, so much of the stage's code could be used again. It has its own ARKit and ARCore support, printed images included. Babylon's guide names AR on iPad as the strongest case for Babylon React Native, for the same reason.
+
+**It's tried only if it's needed.** Spike 1.9 measures the web view first. If that passes, nothing more is done. If it fails, S1 brings the owner the figures, and what a trial of Babylon Native would cost, before any is built. No dates change.

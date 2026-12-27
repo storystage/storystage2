@@ -4,6 +4,7 @@
  * studio's menu item, in CI (`selftest.test.ts`), and inside each app build (WP18b).
  */
 
+import { fault, logProblem } from '@storystage/diagnostics';
 import { t } from './strings.ts';
 
 export type StepStatus = 'pass' | 'fail' | 'notReady';
@@ -109,10 +110,12 @@ export async function runSelfTest<C>(
           standIn: outcome?.standIn ?? null,
         };
       } catch (e) {
+        if (!(e instanceof SelfTestFailure)) logProblem('A step of the self-test stopped.', e);
+        // The report quotes no error's own words, which may name a film's: they're in the console.
         const detail =
           e instanceof SelfTestFailure
             ? e.message
-            : t('problem.wentWrong', { why: e instanceof Error ? e.message : String(e) });
+            : t('problem.wentWrong', { why: fault(e) }).trim();
         result = {
           id: step.id,
           title: step.title,
