@@ -563,13 +563,16 @@ export class Timeline {
     const all = shape.rods();
     const thickest = (joint: string) =>
       Math.max(0, ...all.filter((r) => r.joint === joint).map((r) => r.skin));
-    const palm = thickest(`${hand}Hand`);
     const own = new RegExp(`^${hand}(Hand|Thumb|Index|Middle|Ring|Little)`);
+    const arm = thickest(`${hand}LowerArm`);
+    // Some have only fingers (Bat Pot), and some an arm with no hand drawn (Cool Bee).
+    const fingers = all.filter((r) => r.joint !== null && own.test(r.joint)).map((r) => r.skin);
+    const palm = thickest(`${hand}Hand`) || Math.max(0, ...fingers) || arm;
     const ends = all
       .filter((r) => r.joint !== null && own.test(r.joint))
       .flatMap((r) => [r.from, r.to].map((p) => length(sub(p, wrist)) + r.thick));
     return {
-      thick: Math.max(palm, (palm + thickest(`${hand}LowerArm`)) / 2),
+      thick: Math.max(palm, (palm + arm) / 2),
       long: Math.max(0, ...ends),
     };
   }
