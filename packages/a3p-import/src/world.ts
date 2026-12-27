@@ -9,6 +9,7 @@
  */
 import {
   CLASS_MAP,
+  COLOR_BYTES,
   ENUMS,
   IDENTITY,
   STORY_CLASSES,
@@ -43,6 +44,10 @@ export interface WorldOptions {
   readonly whyNoModel?: (key: string, variant: string) => string | null;
   /** Backstage's ground for each of Alice's `SurfaceAppearance` names (`ALICE_GROUNDS`). */
   readonly grounds?: Readonly<Record<string, BackstageId>>;
+  /** Backstage's sky of each colour it has one in, by `#rrggbb` (`ALICE_SKIES`). */
+  readonly skies?: Readonly<Record<string, BackstageId>>;
+  /** Backstage's lighting for each pair of lights, `#above #below` (`ALICE_LIGHTING`). */
+  readonly lighting?: Readonly<Record<string, BackstageId>>;
 }
 
 /** One of The Sims 2's models, and Backstage's in its place (decision 0095, point 3). */
@@ -70,6 +75,11 @@ export interface WorldSetUp {
   readonly fields: readonly WorldField[];
   /** Calls from Alice's set-up that the set-up can't hold, to keep as code (spec 19, 4.4). */
   readonly asCode: readonly AliceNode[];
+  /**
+   * What the report says of a call in `asCode`: that it's a block at the start of the scene. The
+   * code may have no block for it either, so `importDecodedWorld` puts that right (`WHY_NOTE`).
+   */
+  readonly asCodeGaps: ReadonlyMap<AliceNode, ImportGap>;
   /** The objects whose Backstage model faces another way from Alice's (`WorldOptions.modelTurn`). */
   readonly turned: ReadonlySet<string>;
   /** The joints each object's Backstage model has, where they're known (`WorldOptions.modelJoints`). */
@@ -80,6 +90,10 @@ export interface WorldSetUp {
   /** Each object whose model was swapped, in the order the scene has them. */
   readonly swaps: readonly AliceSwap[];
 }
+
+/** Why a call of the set-up's that no block could hold either is a note (`asCodeGaps`). */
+export const WHY_NOTE =
+  'The scene’s set-up can’t hold it, and it couldn’t be a block either, so a note takes its place.';
 
 const STORY = 'org.lgna.story.';
 
@@ -213,6 +227,14 @@ function paintOf(e: AliceNode | null): string | null {
   return null;
 }
 
+/** A colour as `#rrggbb`, whether Alice names it or it's mixed. */
+function hexOf(e: AliceNode | null): string | null {
+  const paint = paintOf(e);
+  if (paint === null || paint.startsWith('#')) return paint;
+  const bytes = COLOR_BYTES[paint as keyof typeof COLOR_BYTES];
+  return bytes ? `#${bytes.map((v) => v.toString(16).padStart(2, '0')).join('')}` : null;
+}
+
 /** An Alice enum value by name: `SurfaceAppearance.MOON` is `MOON`. */
 function enumName(e: AliceNode | null): string | null {
   const field = e?.type === 'FieldAccess' ? nodeProp(e, 'field') : null;
@@ -313,6 +335,8 @@ interface ObjectState {
   position: Vec3 | null;
   rotation: Quat | null;
   size: Vec3 | null;
+  /** How many times its model's own size it is, each way: Alice 3.4 and 3.5 write this for a size. */
+  scale: Vec3 | null;
   paint: string | null;
   opacity: number | null;
 }
@@ -429,13 +453,26 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   const stateIn = (map: Map<string, ObjectState>, name: string) => {
     let s = map.get(name);
     if (!s) {
-      s = { vehicle: null, position: null, rotation: null, size: null, paint: null, opacity: null };
+      s = {
+        vehicle: null,
+        position: null,
+        rotation: null,
+        size: null,
+        scale: null,
+        paint: null,
+        opacity: null,
+      };
       map.set(name, s);
     }
     return s;
   };
   const asCode: AliceNode[] = [];
-  let groundAppearance: string | null = null;
+  const asCodeGaps = new Map<AliceNode, ImportGap>();
+  /** The ground's appearance, `null` for a colour or picture of its own; unset with no paint. */
+  let groundAppearance: string | null | undefined;
+  let groundSeen = true;
+  /** The scene's sky, lights and fog, by the call that sets each. */
+  const sceneCalls = new Map<string, { statement: AliceNode; value: AliceNode | null }[]>();
 
   const setUp = listProp(sceneType, 'methods').find(
     (m) => textProp(m, 'name') === 'performGeneratedSetUp',
@@ -524,6 +561,21 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       const z = numbersOf(argument(0), 'Size');
       if (z) {
         s.size = { x: z[0]!, y: z[1]!, z: z[2]! };
+        s.scale = null;
+        continue;
+      }
+    }
+    if (s && name === 'setScale') {
+      const z = numbersOf(argument(0), 'Scale');
+      if (z && z.length === 3 && z.every((v) => v > 0)) {
+        s.scale = { x: z[0]!, y: z[1]!, z: z[2]! };
+        continue;
+      }
+    }
+    if (s && name === 'setRadius' && method.java.declaringClass === `${STORY}SSphere`) {
+      const r = numberOf(argument(0));
+      if (r !== null && r > 0) {
+        s.size = { x: 2 * r, y: 2 * r, z: 2 * r };
         continue;
       }
     }
@@ -533,7 +585,9 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     }
     if (s && onField === groundName && (name === 'setOpacity' || name === 'setVehicle')) {
       const opacity = numberOf(argument(0));
-      if (name === 'setOpacity' && opacity !== null && opacity !== 1)
+      // One made see-through isn't there to look at, so the scene has none.
+      if (name === 'setOpacity' && opacity === 0) groundSeen = false;
+      else if (name === 'setOpacity' && opacity !== null && opacity !== 1)
         gap({
           kind: 'setUp',
           what: 'the ground’s opacity',
@@ -557,19 +611,48 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       }
     }
     if (isMarker && name === 'setColorId') continue;
-    // The scene's sky, light and fog are blocks at the start of the script (spec 19, 4.4).
+    // The scene's sky, light and fog are the backdrop's where Backstage has them, and otherwise
+    // blocks at the start of the script (spec 19, 4.4).
     if (onScene) {
       asCode.push(statement);
+      sceneCalls.set(name, [...(sceneCalls.get(name) ?? []), { statement, value: argument(0) }]);
       continue;
     }
     asCode.push(statement);
-    gap({
+    const kept: ImportGap = {
       kind: 'setUp',
       what: `${onField ? words(onField) : onScene ? 'the scene' : 'a joint or part'}: Alice's ${name}`,
       where,
       why: 'The scene’s set-up can’t hold it, so it’s a block at the start of the scene instead.',
-    });
+    };
+    asCodeGaps.set(statement, kept);
+    gap(kept);
   }
+
+  // ---- The sky, lights and fog ----
+  /** Calls the backdrop holds after all, so they're no longer code. */
+  const held = new Set<AliceNode>();
+  const theOne = (name: string) => {
+    const calls = sceneCalls.get(name) ?? [];
+    return calls.length === 1 ? calls[0]! : null;
+  };
+  const atmosphere = theOne('setAtmosphereColor');
+  const sky = atmosphere ? options.skies?.[hexOf(atmosphere.value) ?? ''] : undefined;
+  if (atmosphere && sky) held.add(atmosphere.statement);
+  // Alice's lights are white from above and none from below until a world says otherwise.
+  const lights = [
+    { name: 'setFromAboveLightColor', usual: '#ffffff' },
+    { name: 'setFromBelowLightColor', usual: '#000000' },
+  ].map(({ name, usual }) => (sceneCalls.has(name) ? hexOf(theOne(name)?.value ?? null) : usual));
+  const lit = sceneCalls.has('setFromAboveLightColor') || sceneCalls.has('setFromBelowLightColor');
+  const lighting = lit ? options.lighting?.[lights.join(' ')] : undefined;
+  if (lighting)
+    for (const name of ['setFromAboveLightColor', 'setFromBelowLightColor'])
+      for (const { statement } of sceneCalls.get(name) ?? []) held.add(statement);
+  const density = theOne('setFogDensity');
+  const fog = density ? numberOf(density.value) : null;
+  const foggy = fog !== null && fog >= 0 && fog <= 1;
+  if (density && foggy) held.add(density.statement);
 
   // ---- The set-up ----
   /** Where something is in its vehicle's space, as Alice has it. */
@@ -645,7 +728,17 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     let model = found;
     const has = typeof found === 'string' ? options.modelJoints?.(found) : null;
     if (has) joints.set(name, has);
-    if (s?.size) {
+    if (s?.scale) {
+      // A ball's radius is its size before Alice scales it. Anything else goes by its own model,
+      // which Backstage has at Alice's size, or by the usual stand-in.
+      const { x, y, z } = s.scale;
+      if (s.size && typeof model !== 'string')
+        model = {
+          ...model,
+          size: clampSize({ x: s.size.x * x, y: s.size.y * y, z: s.size.z * z }),
+        };
+      else scale = typeof model === 'string' ? { x: y, y, z: y } : { x, y, z };
+    } else if (s?.size) {
       const height = typeof model === 'string' ? (options.modelHeight?.(model) ?? null) : null;
       const k =
         typeof model !== 'string'
@@ -703,16 +796,23 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     });
 
   const ground = groundAppearance ? options.grounds?.[groundAppearance] : undefined;
-  if (groundAppearance && !ground)
+  if (groundAppearance !== undefined && !ground && groundSeen)
     gap({
       kind: 'setUp',
-      what: `the ground, ${words(groundAppearance)}`,
+      what: groundAppearance
+        ? `the ground, ${words(groundAppearance)}`
+        : 'the ground’s own colour or picture',
       where,
-      why: 'Backstage doesn’t have this ground yet, so the scene has the usual ground.',
+      why: 'StoryStage doesn’t have a ground like it, so the scene has none. You can choose one in Backdrops.',
     });
 
   const setup: SceneSetup = {
-    backdrop: ground ? { ground } : {},
+    backdrop: {
+      ...(ground && groundSeen ? { ground } : {}),
+      ...(sky ? { sky } : {}),
+      ...(lighting ? { lighting } : {}),
+      ...(foggy && fog > 0 ? { fog } : {}),
+    },
     objects: objectSetups,
     camera: { transform: inScene(cameraName ? state.get(cameraName) : undefined) },
     markers: [...markers].map(([id, s]) => ({ id, transform: inScene(s) })),
@@ -722,7 +822,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     sceneType,
     setup,
     fields,
-    asCode,
+    asCode: asCode.filter((s) => !held.has(s)),
+    asCodeGaps,
     turned: new Set(turned.keys()),
     joints,
     sizes: unsized,

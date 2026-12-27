@@ -630,6 +630,84 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     expect(noHeight.gaps.filter((g) => g.what.includes('size'))).toHaveLength(1);
   });
 
+  it('takes a size Alice 3.4 and 3.5 write as a scale, and a ball’s radius', () => {
+    const cats = { findModel: () => backstageId('Quadruped/Cat/AbyssinianCat') };
+    const scaled = (...by: [number, number, number]) => [
+      call(on(cat), 'SModel', 'setScale', make('Scale', ...by)),
+    ];
+    // A scale is of the model's own size, so its height isn't needed.
+    const w = importSetUp(world([cat], scaled(7, 7, 7)), cats);
+    near(w.setup.objects[0]!.transform.scale, { x: 7, y: 7, z: 7 });
+    expect(w.asCode).toEqual([]);
+    expect(w.gaps).toEqual([]);
+    // A stand-in is that many times its usual size.
+    near(importSetUp(world([cat], scaled(2, 3, 4))).setup.objects[0]!.transform.scale, {
+      x: 2,
+      y: 3,
+      z: 4,
+    });
+    // No model can be nothing across, or less.
+    const none = importSetUp(world([cat], scaled(0, 1, 1)), cats);
+    near(none.setup.objects[0]!.transform.scale, { x: 1, y: 1, z: 1 });
+    expect(none.asCode).toHaveLength(1);
+
+    const ball = field('ball', javaType('SSphere'), create(javaType('SSphere')));
+    const radius = call(on(ball), 'SSphere', 'setRadius', n('DoubleLiteral', { value: 0.25 }));
+    const size = (...more: AliceNode[]) =>
+      importSetUp(world([ball], [radius, ...more])).setup.objects[0]!.model;
+    expect(size()).toMatchObject({ size: { x: 0.5, y: 0.5, z: 0.5 } });
+    expect(size(call(on(ball), 'SModel', 'setScale', make('Scale', 2, 2, 2)))).toMatchObject({
+      size: { x: 1, y: 1, z: 1 },
+    });
+  });
+
+  it('gives the backdrop a sky, lighting and fog Backstage has, and keeps others as code', () => {
+    const scene = (name: string, value: AliceNode) =>
+      call(n('ThisExpression'), 'SScene', name, value);
+    const grass = scene('setAtmosphereColor', make('Color', 0.588, 0.886, 0.988));
+    const above = scene('setFromAboveLightColor', constant('Color', 'WHITE'));
+    const below = scene('setFromBelowLightColor', constant('Color', 'BLACK'));
+    const fog = (value: number) => scene('setFogDensity', n('DoubleLiteral', { value }));
+    const got = (...statements: AliceNode[]) => {
+      const w = importSetUp(world([cat], statements), {
+        skies: { '#96e2fc': backstageId('Sky/Grass') },
+        lighting: { '#ffffff #000000': backstageId('Lighting/Grass') },
+      });
+      expect(w.gaps.filter((g) => g.kind === 'setUp')).toEqual([]);
+      return [w.setup.backdrop, w.asCode];
+    };
+    const usual = { sky: 'Sky/Grass', lighting: 'Lighting/Grass' };
+    expect(got(grass, above, below, fog(0.25))).toEqual([{ ...usual, fog: 0.25 }, []]);
+    // One light alone goes with Alice's usual for the other. No fog is no fog.
+    expect(got(grass, below, fog(0))).toEqual([usual, []]);
+    // Another colour stays a block, and so do both lights if either is another.
+    const red = scene('setAtmosphereColor', constant('Color', 'RED'));
+    const redBelow = scene('setFromBelowLightColor', constant('Color', 'RED'));
+    expect(got(red, above, redBelow)).toEqual([{}, [red, above, redBelow]]);
+    // Two of the same call aren't Alice's own set-up, so they're left as they are.
+    expect(got(grass, grass)).toEqual([{}, [grass, grass]]);
+  });
+
+  it('has no ground for one nobody could see, or of its own colour or picture, and says which', () => {
+    const painted = (paint: AliceNode, opacity = 1) =>
+      importSetUp(
+        world(
+          [ground],
+          [
+            call(on(ground), 'SGround', 'setPaint', paint),
+            call(on(ground), 'SGround', 'setOpacity', n('DoubleLiteral', { value: opacity })),
+          ],
+        ),
+        { grounds: { MOON: backstageId('Ground/Moon') } },
+      );
+    const moon = constant('SGround$SurfaceAppearance', 'MOON');
+    expect(painted(moon).setup.backdrop).toEqual({ ground: 'Ground/Moon' });
+    expect(painted(moon, 0)).toMatchObject({ setup: { backdrop: {} }, gaps: [] });
+    const own = painted(make('Color', 0.1, 0.2, 0.3));
+    expect(own.setup.backdrop).toEqual({});
+    expect(own.gaps.map((g) => g.what)).toEqual(['the ground’s own colour or picture']);
+  });
+
   it('scales flat terrain by its width, as it has no height, and never to nothing', () => {
     const terrain = (look: string) =>
       field('floor', propType, create(propType, resource('prop', 'Terrain', look)));
