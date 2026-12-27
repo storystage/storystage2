@@ -1151,12 +1151,12 @@ A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). T
 **A name in braces is a value to look up:** `{score}`. It can stand wherever a step gives a value, and inside words: `Right! You took {guesses} guesses.` Braces keep the word *score* and the variable apart. In words, braces around anything that isn't a name in scope stay as the learner typed them.
 
 - **Comparing:** `is` is one of `equal`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual`, as the code has them, or S6's `sameWord` once it's built ("is the same word as", whatever the capitals, with words on both sides; choice C, the owner's yes of 27 Dec 2026), and `value` is what it's compared with. The left side is a function that gives a value (`penguin`, `getDistanceTo`, `tree`, "is less than", `2`), or a name in braces as the `actor`, with no `action`.
-- **`variable`** makes a scene variable (spec 14, section 2.7): `type` is one of its four, and `value` a plain starting value. It sets the scene up, so it comes before the first when step. The name follows `sceneVariableNameProblem`. The learner sees it in the plan and can change it there. A step can also use a variable the scene already has.
+- **`variable`** makes a scene variable (spec 14, section 2.7): `type` is one of its four, and `value` a plain starting value. It sets the scene up, so it comes before the first when step. The name follows `sceneVariableNameProblem`. The learner sees it in the plan and can change it there. A step can also use a variable the scene already has. In an interactive film, a third setting, `shown`, puts it on the screen (spec 22, section 2.1): "Make a variable, score, a whole number that starts at 0, and show it on the screen." For a variable that's already there, that's a `change` step.
 - **`set`** takes one of three forms: `to`, a value or a name; `by`, a number to add; or `lowest` and `highest`, for a random whole number. The last is built in one place, as random numbers move from the scene's block to the maths menu, with "any number" and "one of" a list beside the whole number (S6's Alice review, choice D, the owner's yes of 27 Dec 2026). Those two come to a step after that is built.
 - **Types are checked in the plan,** by the build's own rule (6.3): words can't be added to, a number can't be set to true, and only numbers can be "less than" or "greater than", as the program check says. "Is equal to" needs two sides of the same kind: the program check lets a number stand beside a word, and the answer is then always no. Only the plan check refuses that (S6): the studio runs the program check on every edit, so a film that already has one could then not be edited at all. A whole number and a number are the same kind.
 - **Film variables** (27.1) are used the same way, once they're built.
 
-**Words stay the learner's.** Every value of type `Text` follows section 6.5: a variable's starting words, words it's set to, words it's compared with, and the words around a name in braces. Otherwise "Set reply to …, then say {reply}" would let the Prompter write a child's line. A question to the viewer (27.6) follows it too, with its choices. Today the blocks this covers are a list in `plans.ts` (`WORDED`). S6's review asks for a mark in the catalogue in its place.
+**Words stay the learner's.** Every value of type `Text` follows section 6.5: a variable's starting words, words it's set to, words it's compared with, the words in a "one of" list, and the words around a name in braces. Otherwise "Set reply to …, then say {reply}" would let the Prompter write a child's line. A question to the viewer (27.6) follows it too, with its choices. Today the blocks this covers are a list in `plans.ts` (`WORDED`). S6's review asks for a mark in the catalogue in its place.
 
 #### Part C: what an event gives
 
@@ -1174,7 +1174,9 @@ A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). T
 Nothing is built here until 27.6 is. Then:
 
 - a yes-or-no question is part A's `if`, with `getBooleanFromUser` as its question and the words as `message`;
-- the others are a fourth form of `set`: "Set answer to what the viewer types";
+- the others are a fourth form of `set`: "Set answer to what the viewer types", or "Set door to the viewer's choice: the left door, or the right door" (`getChoiceFromUser`, spec 22, section 7.1);
+- each choice is a setting of its own (`choice1`, `choice2` and so on), not one list, as a step's lists are split at commas and a choice may have one ("Yes, please");
+- a plan that compares such an answer with words that aren't one of its choices is refused, as that `if` could never be true: "'the let door' isn't one of the choices.";
 - a linear film refuses them, as it does a click (`isViewerQuestion`, `LINEAR_FILM`), and still takes `if`, variables and chance;
 - the prompt says to offer a choice before a typed answer, and never to ask about the player.
 
