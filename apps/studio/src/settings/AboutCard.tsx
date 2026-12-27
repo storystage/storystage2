@@ -25,6 +25,7 @@ import type { OpenLink } from '@storystage/host';
 import { Button, Dialog } from '@storystage/ui';
 import { useState } from 'react';
 import type { ShippedCredits } from '../stage/useModelSource.ts';
+import { inMacApp } from '../startHost.ts';
 import { words } from '../strings.ts';
 import HELP_LINKS from './help-links.json';
 import { LinkOut } from './LinkOut.tsx';
@@ -68,7 +69,8 @@ const VOICE_LINES = linesOf('voices', VOICES_CREDITS);
 
 /**
  * The AAC encoder the browser version carries for a browser without one, such as Chrome on a
- * Chromebook (decision 0094). The apps don't carry it, so they never list it.
+ * Chromebook (decision 0094), and the Mac app for macOS 15 (0106). The other apps don't carry it, so
+ * they never list it.
  */
 const ENCODER_LINES = linesOf('encoder', AAC_ENCODER_CREDITS);
 
@@ -211,7 +213,7 @@ export function AboutCard({ version, credits, openLink }: AboutCardProps) {
             lines={VOICE_LINES}
             openLink={openLink}
           />
-          {version === null && (
+          {(version === null || inMacApp()) && (
             <Credits
               id="st-credits-encoder"
               title={words.t('about.encoder')}

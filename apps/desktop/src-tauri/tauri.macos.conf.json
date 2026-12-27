@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "../../studio/node_modules/@mediabunny/aac-encoder/dist/bundles/mediabunny-aac-encoder.worker.js": "aac-encoder/mediabunny-aac-encoder.worker.js",
+      "../../studio/node_modules/@mediabunny/aac-encoder/licenses/ffmpeg/COPYING.LGPLv2.1": "aac-encoder/COPYING.LGPLv2.1.txt",
+      "../../studio/node_modules/@mediabunny/aac-encoder/LICENSE": "aac-encoder/LICENSE-MPL-2.0.txt",
+      "../../studio/build/aac-encoder-source.txt": "aac-encoder/SOURCE.txt"
+    }
+  }
+}

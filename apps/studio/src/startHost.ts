@@ -31,6 +31,16 @@ export const inWindowsApp = (
   userAgent: string = navigator.userAgent,
 ): boolean => inTauri(window) && /\bWindows NT\b/.test(userAgent);
 
+/**
+ * Whether the studio is running in the Mac app. An iPad's web view calls itself a Macintosh too, so
+ * the touch screen tells them apart: no Mac has one.
+ */
+export const inMacApp = (
+  window: object = globalThis,
+  device: { readonly userAgent: string; readonly maxTouchPoints: number } = navigator,
+): boolean =>
+  inTauri(window) && /\bMacintosh\b/.test(device.userAgent) && device.maxTouchPoints === 0;
+
 const loadTauri = async (): Promise<TauriCore> => {
   const core = await import('@tauri-apps/api/core');
   return { invoke: core.invoke as Invoke, Channel: core.Channel as unknown as ChannelClass };

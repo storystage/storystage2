@@ -297,6 +297,28 @@ describe('AboutCard', () => {
     expect(within(dialog()).queryByRole('list', { name: 'Sound in exported films' })).toBeNull();
   });
 
+  it('lists it in the Mac app, which carries it for macOS 15 (0106), and not on the iPad', async () => {
+    const user = userEvent.setup();
+    const listed = async (touch: number) => {
+      vi.stubGlobal('__TAURI_INTERNALS__', {});
+      const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15';
+      Object.defineProperty(navigator, 'userAgent', { value: mac, configurable: true });
+      Object.defineProperty(navigator, 'maxTouchPoints', { value: touch, configurable: true });
+      try {
+        await user.click(within(open(CREDITS, '1.2.3')).getByRole('button', { name: 'Credits…' }));
+        return within(dialog()).queryByRole('list', { name: 'Sound in exported films' }) !== null;
+      } finally {
+        cleanup();
+        vi.unstubAllGlobals();
+        // Its own two go, so the browser's show again.
+        Reflect.deleteProperty(navigator, 'userAgent');
+        Reflect.deleteProperty(navigator, 'maxTouchPoints');
+      }
+    };
+    expect(await listed(0)).toBe(true);
+    expect(await listed(5)).toBe(false);
+  });
+
   it('says the credits come once the models have loaded, and closes', async () => {
     const user = userEvent.setup();
     await user.click(
