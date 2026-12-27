@@ -95,7 +95,26 @@ const all: Record<string, () => unknown> = {
   export720raw: () => raw(1280, 720, 2, true),
   export2160raw: () => raw(3840, 2160, 2, true),
 };
-const name = location.search.slice(1);
-if (name === '') post(Object.keys(all).join(' '));
+// A busy picture, so the file is as big as a real film's: moving noise drawn into 4K.
+all.long2160 = async () => {
+  const w = 3840, h = 2160;
+  const compositor = canvasCompositor({ width: w, height: h });
+  const data = new Uint8ClampedArray(w * h * 4);
+  const pixels = new Uint32Array(data.buffer);
+  for (let i = 0; i < pixels.length; i++) pixels[i] = 0xff000000 | (Math.random() * 0xffffff);
+  const t = performance.now();
+  const seconds = Number(new URLSearchParams(location.search).get('s'));
+  const made = await exportMp4({
+    seconds, width: w, height: h, steadyBitrate: true, audio: tone(seconds),
+    renderFrame: (i: number) => {
+      if (i % 600 === 0) post(`  frame ${i} at ${Math.round((performance.now() - t) / 1000)} s`);
+      pixels.copyWithin(0, w * (1 + (i % 7)));
+      return compositor.frame({ kind: 'scene' } as any, { data, width: w, height: h } as any);
+    },
+  } as any);
+  return `${seconds} s of film, ${Math.round(made.bytes.byteLength / 1e6)} MB, sound ${made.audioCodec}`;
+};
+const name = location.search.slice(1).split('&')[0]!;
+if (name === '') post(Object.keys(all).filter((n) => n !== 'long2160').join(' '));
 else await run(name, all[name]!);
 post('DONE');

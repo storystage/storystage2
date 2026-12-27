@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mac-export
+  group: mac-long
   cancel-in-progress: true
 jobs:
   webview:
@@ -14,9 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, xcode-27]
+        os: [macos-26]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -24,7 +24,6 @@ jobs:
       - run: |
           sw_vers; uname -m
           swiftc .github/mac-trial/probe.swift -o probe
-          for w in $(./probe | head -n 1); do ./probe "$w" || true; done
-          system_profiler SPDisplaysDataType | head -n 30
-          screencapture -x screen.png || true
-          log show --last 10m --predicate 'process CONTAINS "WebKit" AND (messageType == error OR messageType == fault)' --style compact 2>/dev/null | grep -i "gpu\|iosurface\|canvas\|imagebuffer\|terminat\|crash" | cut -c1-260 | tail -n 40
+          sysctl -n hw.memsize
+          (while true; do ps -axo rss,comm | grep -i "WebKit" | awk '{n=split($2,a,"/"); m[a[n]]+=$1} END {for (k in m) printf "%s %d MB  ", k, m[k]/1024; print ""}'; sleep 1; done) > memory.txt &
+          for s in 30 150 300; do : > memory.txt; ./probe "long2160&s=$s" 420 || true; echo "most memory:"; for k in WebContent GPU; do grep -o "WebKit.$k [0-9]* MB" memory.txt | sort -k2 -n | tail -n 1; done; done

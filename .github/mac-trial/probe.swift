@@ -29,5 +29,5 @@ let view = WKWebView(frame: window.contentView!.bounds, configuration: config)
 window.contentView!.addSubview(view)
 window.makeKeyAndOrderFront(nil)
 view.load(URLRequest(url: URL(string: "tauri://localhost/" + (CommandLine.arguments.count > 1 ? "?" + CommandLine.arguments[1] : ""))!))
-DispatchQueue.main.asyncAfter(deadline: .now() + 40) { print("stopped after 40 seconds"); exit(1) }
+DispatchQueue.main.asyncAfter(deadline: .now() + (CommandLine.arguments.count > 2 ? Double(CommandLine.arguments[2])! : 40)) { print("stopped after 40 seconds"); exit(1) }
 app.run()
