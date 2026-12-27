@@ -419,8 +419,13 @@ export async function dropLineIn(page: Page, box: Locator) {
   return mid >= b.y - 2 && mid <= b.y + b.height + 2;
 }
 
-/** The flyout scrolled with the mouse wheel, as a learner scrolls it, until `wanted` shows. */
+/**
+ * The flyout scrolled with the mouse wheel, as a learner scrolls it, until `wanted` shows. The
+ * editor is brought into the window first: a wheel turned below the window's edge reaches nothing,
+ * and a new marker's fields can push the flyout there while its bar still shows (27 Dec 2026).
+ */
 export async function flyoutScrolledTo(page: Page, wanted: Locator) {
+  await inView(page);
   const flyout = (await page.locator('.pr-workspace .blocklyFlyout').first().boundingBox())!;
   const bottom = Math.min(flyout.y + flyout.height, page.viewportSize()!.height);
   for (let i = 0; i < 40; i++) {

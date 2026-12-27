@@ -59,7 +59,7 @@ function overBytes(
   items: readonly BackstageItem[],
   bytesOf: (item: BackstageItem, path: string) => Uint8Array | undefined,
   urls: ObjectUrls,
-): DisposableBackstage & { add(item: BackstageItem): void } {
+): DisposableBackstage & { list(items: readonly BackstageItem[]): void } {
   const byId = new Map(items.map((i) => [i.id, i]));
   const made = new Map<string, string>();
   let disposed = false;
@@ -79,7 +79,7 @@ function overBytes(
     made.set(key, url);
     return url;
   };
-  // Kept as one list, which `add` grows in place, so `items` always shows every model.
+  // Kept as one list, which `list` changes in place, so `items` always shows what's listed now.
   const list: BackstageItem[] = [...byId.values()];
   const backstage: Backstage = {
     items: list,
@@ -108,10 +108,10 @@ function overBytes(
   };
   return {
     backstage,
-    add(item) {
-      if (byId.has(item.id)) return;
-      byId.set(item.id, item);
-      list.push(item);
+    // One no longer listed is still found, for a film that uses it.
+    list(items) {
+      for (const item of items) byId.set(item.id, item);
+      list.splice(0, list.length, ...items);
     },
     dispose() {
       disposed = true;
@@ -190,6 +190,12 @@ export interface ClassBackstageView extends DisposableBackstage {
    * those models stay not found.
    */
   prepare(ids: readonly string[]): Promise<void>;
+  /**
+   * Lists the store again: a model added since is in `items`, and one removed isn't. A removed one
+   * is still found by its id, so a film open now keeps it. If the store can't be read, `items`
+   * stays as it was. Never rejects.
+   */
+  relist(): Promise<void>;
 }
 
 /**
@@ -200,18 +206,18 @@ export async function openClassBackstage(
   store: ClassModelStore,
   urls: ObjectUrls = browserUrls,
 ): Promise<ClassBackstageView> {
-  /** The store's valid imported records that aren't known yet. */
-  const fresh = async (known: ReadonlyMap<Id, BackstageItem>): Promise<BackstageItem[]> => {
-    const found: BackstageItem[] = [];
-    for (const stored of await store.list()) {
-      const item = importedRecord(stored.record);
-      if (!item || item.id !== stored.id || known.has(item.id)) continue;
-      if (found.some((f) => f.id === item.id)) continue;
-      found.push(item);
+  const byId = new Map<Id, BackstageItem>();
+  /** The store's valid imported records now, each once. One known already keeps its record. */
+  const stored = async (): Promise<BackstageItem[]> => {
+    const now = new Map<Id, BackstageItem>();
+    for (const { id, record } of await store.list()) {
+      const item = byId.get(id as Id) ?? importedRecord(record);
+      if (item && item.id === id && !now.has(item.id)) now.set(item.id, item);
     }
-    return found;
+    for (const [id, item] of now) byId.set(id, item);
+    return [...now.values()];
   };
-  const items = await fresh(new Map());
+  const items = await stored();
   // Files read and not yet made into a URL. Once a URL is made, the Blob holds the only copy, so
   // the bytes are let go: each prepared model is held once, not twice (S2's review).
   const read = new Map<string, Uint8Array>();
@@ -228,7 +234,6 @@ export async function openClassBackstage(
     },
     urls,
   );
-  const byId = new Map(items.map((i) => [i.id, i]));
   // A model imported since the view was made (Settings, while the Screening tab stays mounted):
   // `prepare` lists the store again when it's asked for a class id it doesn't know (S2, S5).
   let listing: Promise<void> | null = null;
@@ -236,13 +241,9 @@ export async function openClassBackstage(
   // that carries some doesn't make every `prepare` list again (S2's review).
   let notFound = new Set<string>();
   const relist = () =>
-    (listing ??= fresh(byId)
-      .then((found) => {
-        if (disposed) return;
-        for (const item of found) {
-          byId.set(item.id, item);
-          view.add(item);
-        }
+    (listing ??= stored()
+      .then((now) => {
+        if (!disposed) view.list(now);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -250,6 +251,11 @@ export async function openClassBackstage(
       }));
   return {
     backstage: view.backstage,
+    relist: async () => {
+      // One under way may have read the store before the change that this is asked for.
+      await listing;
+      if (!disposed) await relist();
+    },
     dispose() {
       disposed = true;
       read.clear();

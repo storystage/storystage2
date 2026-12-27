@@ -37,10 +37,11 @@ import type {
 } from '@storystage/story-api';
 import { newObjectType } from './models.ts';
 import {
+  BACKDROP_PARTS,
   STANDARD_HEIGHT,
-  backdropPartOf,
+  partOfBackdrop,
   sceneFrames,
-  withBackdrop,
+  withChosenBackdrop,
   withCamera,
   type BackdropPart,
 } from './scene.ts';
@@ -119,6 +120,14 @@ const keyOf = (item: BackstageId | StandIn) =>
 
 /** Which model an object placement is of, whichever frame it came from: for "new cast". */
 export const modelKey = (p: Extract<Placement, { kind: 'object' }>) => keyOf(p.model);
+
+/** The models a scene's storyboard shows, in any of its frames, as `modelKey` names them. */
+export const sketchedModels = (p: Production, scene: SceneId): ReadonlySet<string> =>
+  new Set(
+    sceneFrames(p, scene).flatMap((f) =>
+      f.sketches.filter((s) => !isMark(s.item)).map((s) => keyOf(s.item)),
+    ),
+  );
 
 /** How far round from facing the camera each view is, in radians. */
 const TURN: Record<View, number> = {
@@ -276,11 +285,12 @@ export function headingBackdrops(
   const best = new Map<BackdropPart, { item: BackstageItem; score: number; unsaid: number }>();
   if (said.length === 0) return new Map();
   for (const item of backdrops) {
-    const part = backdropPartOf(item.class);
+    const part = partOfBackdrop(item);
     if (!part) continue;
     const name = new Set(wordsOf(item.displayName).map(stem));
     const themes = new Set(item.themes.flatMap(wordsOf).map(stem));
-    const about = new Set(wordsOf(item.description ?? '').map(stem));
+    // A sky is a time of day: "the White House" isn't Cloudy, for its white clouds.
+    const about = new Set(part === 'sky' ? [] : wordsOf(item.description ?? '').map(stem));
     let score = 0;
     for (const w of said) score += name.has(w) ? 3 : themes.has(w) ? 2 : about.has(w) ? 1 : 0;
     const unsaid = [...name].filter((w) => !said.includes(w)).length;
@@ -289,6 +299,16 @@ export function headingBackdrops(
       best.set(part, { item, score, unsaid });
   }
   return new Map([...best].map(([part, { item }]) => [part, item]));
+}
+
+/**
+ * The storyboard sketch that stands for a backdrop on the stage, or `null` if there's no telling. A
+ * template's own sky isn't in Backstage: it's a day one, unless its name says night ("marsNight").
+ */
+function sketchOf(id: string, part: BackdropPart, backstage: PlanBackstage): string | null {
+  const item = backstage.item(id);
+  if (item) return backdropSketchFor(item).id;
+  return part === 'sky' ? (/night|moon/i.test(id) ? 'backdrop/night' : 'backdrop/day') : null;
 }
 
 // The camera, for the first frame's shot.
@@ -463,39 +483,50 @@ export function storyboardPlan(
       });
     }
 
-  // The backdrop: for each part, the first Backstage backdrop whose sketch is the one drawn.
+  // The backdrop: for each part, the first Backstage backdrop whose sketch is the one drawn. One
+  // sketch stands for several ("hills" is every kind of grass), so a part whose backdrop has a
+  // drawn sketch is right already. "Night" stands for skies and grounds, and the sky shows it, so it
+  // never changes a ground that's set. It lays the dark one only where nothing else gives a ground:
+  // trees drawn at night stand on their own ground. A dark ground doesn't stand in for the night in the sky.
   const drawn = new Set<string>(
     first.sketches.flatMap((s) =>
       typeof s.item === 'string' && s.item.startsWith('backdrop/') ? [s.item] : [],
     ),
   );
-  const parts = new Set<BackdropPart>();
-  for (const item of backstage.backdrops) {
-    const part = backdropPartOf(item.class);
-    if (!part || parts.has(part) || !drawn.has(backdropSketchFor(item).id)) continue;
-    parts.add(part);
-    if (setup.backdrop[part] === item.id) continue;
-    plan.push({
-      kind: 'backdrop',
-      key: `backdrop:${part}`,
-      name: item.displayName,
-      part,
-      id: item.id as BackstageId,
-      from: 'sketch',
-    });
-  }
-  // Then the heading, for a part that neither the sketches nor the stage has.
   const heading = p.storyboard.cards.find((c) => c.id === scene)?.heading ?? '';
-  for (const [part, item] of headingBackdrops(heading, backstage.backdrops))
-    if (!parts.has(part) && setup.backdrop[part] === undefined)
+  const said = headingBackdrops(heading, backstage.backdrops);
+  const chosen = new Map<BackdropPart, { item: BackstageItem; from: 'sketch' | 'heading' }>();
+  for (const part of BACKDROP_PARTS) {
+    const id = setup.backdrop[part];
+    const now = id === undefined ? null : sketchOf(id, part, backstage);
+    if (now !== null && drawn.has(now)) continue;
+    const like = said.get(part);
+    const likely = backstage.backdrops.filter(
+      (i) => partOfBackdrop(i) === part && drawn.has(backdropSketchFor(i).id),
+    );
+    const item =
+      likely.find((i) => part === 'sky' || backdropSketchFor(i).id !== 'backdrop/night') ??
+      (id === undefined && !like ? likely[0] : undefined);
+    if (item) {
+      if (id !== item.id) chosen.set(part, { item, from: 'sketch' });
+      continue;
+    }
+    // Then the heading, for a part that neither the sketches nor the stage has.
+    if (like && id === undefined) chosen.set(part, { item: like, from: 'heading' });
+  }
+  for (const from of ['sketch', 'heading'] as const)
+    for (const part of BACKDROP_PARTS) {
+      const choice = chosen.get(part);
+      if (choice?.from !== from) continue;
       plan.push({
         kind: 'backdrop',
         key: `backdrop:${part}`,
-        name: item.displayName,
+        name: choice.item.displayName,
         part,
-        id: item.id as BackstageId,
-        from: 'heading',
+        id: choice.item.id as BackstageId,
+        from,
       });
+    }
 
   if (moved)
     plan.push({
@@ -525,7 +556,7 @@ export function placeFromStoryboard(
   let inverses: SceneStep['inverses'][number][] = [];
   for (const place of plan) {
     if (place.kind === 'backdrop') {
-      now = withBackdrop(now, scene, place.part, place.id);
+      now = withChosenBackdrop(now, scene, place.part, place.id);
       continue;
     }
     if (place.kind === 'camera') {

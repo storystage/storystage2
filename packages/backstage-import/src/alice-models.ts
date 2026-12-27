@@ -109,10 +109,10 @@ export interface AliceModelOptions {
 }
 
 const DAMAGED = 'Its record in the Alice file is damaged.';
-const MISSING = "Its 3D model isn't in the Alice file.";
-const REPLACED = "It has a well-known brand's look, so StoryStage uses its own instead.";
-const SIMS = "It's from The Sims 2, whose copyright doesn't let StoryStage use it.";
-const BROKE = "It couldn't be checked.";
+const MISSING = 'Its 3D model isn’t in the Alice file.';
+const REPLACED = 'It has a well-known brand’s look, so StoryStage uses its own instead.';
+const SIMS = 'It’s from The Sims 2, whose copyright doesn’t let StoryStage use it.';
+const BROKE = 'It couldn’t be checked.';
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

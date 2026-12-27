@@ -23,10 +23,10 @@ Teachers set up the class on each device in **Settings › Class set-up**. Chang
 
 - **Add the class once:** **Add pupil** for each name, or **Import class list** and paste the names, one a line. Use first names, or a name the class knows them by. The list stays on the device and never goes into a film, an export or a study log. **[Open: a picture for each pupil, once the set is drawn.]**
 - **Each lesson,** StoryStage opens on "Who's making films today?". A pupil chooses their name and their own work opens. Autosave keeps it there. A pupil sees only their own films.
-- **The bin:** a film a pupil deletes goes to the bin, which only you see, with **Restore**. Removing a pupil puts their films in the bin with them, and restoring the pupil brings them back. **Empty the bin** can't be undone.
+- **The bin:** a film a pupil deletes goes to the bin, which only you see, with **Restore**. Removing a pupil puts their films in the bin with them, and restoring the pupil brings them back. **Before you remove a pupil,** choose their name in **Pupils and folders** and check that all their films are there. Very rarely, StoryStage can't read a film's details, so the film isn't shown. Removing the pupil would then delete that film for good. If a film is missing, close StoryStage and open it again. If it's still missing, don't remove the pupil: email feedback@storystage.org. **Empty the bin** can't be undone.
 - **Films from before the class list:** if the device was used before you added names, its films are listed with **Move these films to…** a pupil.
 - **Shared computer logins:** folders stop slips and casual looking, not a determined pupil looking for files on the computer itself. If your school can give each pupil their own sign-in on the device, use it.
-- StoryStage has no accounts and never signs in to Google or Microsoft (decision 0065).
+- StoryStage has no accounts and never signs in to Google or Microsoft.
 
 ## Class models
 
@@ -42,7 +42,7 @@ If the school lets learners import, a pupil's own import stays theirs until you 
 
 ## The Prompter's use today
 
-Each pupil's requests today against the daily limit, with requests made with no folder open counted as "this device". Counts start again at midnight. It's for this device; class-wide totals come with how the Prompter reaches a whole class (WP24.3).
+Each pupil's requests today against the daily limit, with requests made with no folder open counted as "this device". Counts start again at midnight. It's for this device; class-wide totals come with how the Prompter reaches a whole class.
 
 ## The school lock
 
@@ -59,7 +59,7 @@ The lock is set with a policy file on Windows, and through device management on 
 
 ## The study (pilot schools only)
 
-In the pilot, schools taking part in the editor study (WP19.5) see a **Study** card here, once the school lock switches the study on.
+In the pilot, schools taking part in the editor study see a **Study** card here, once the school lock switches the study on.
 
 - **Tick each pupil taking part:** "Taking part in the study". Tick only pupils whose parent or carer has agreed, as the study's information sheets explain, and who say yes on the day. The ticks stay out of pupils' folders and out of the logs.
 - **Study class code** and **age band:** the study team gives you these. Never use the class's name.
@@ -76,4 +76,4 @@ The logs record how the code editors are used, under a code for each session ins
 
 **[Open: a page for each step of the teacher's journey (WP24.7): installing through device management, setting the lock, starting a class, pupils returning to their work, collecting films, exporting study logs, and marking. They follow the journey in 24.1.]**
 
-Until then, the [use cases](08-curriculum.md#eight-use-cases) each give a lesson-by-lesson plan.
+Until then, the [use cases](08-curriculum.md#nine-use-cases) each give a lesson-by-lesson plan.

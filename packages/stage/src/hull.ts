@@ -71,7 +71,7 @@ export function hullOf(box: Box, t: Transform): Hull {
 const TINY = 1e-9;
 
 /** How far a footprint reaches from its centre along a direction. */
-function reach(hull: Hull, x: number, z: number): number {
+export function footing(hull: Hull, x: number, z: number): number {
   const size = Math.hypot(x, z);
   const { outline } = hull;
   if (size === 0) return Math.max(0, ...outline.map((p) => Math.hypot(p.x, p.z)));
@@ -102,6 +102,28 @@ export function within(a: Hull, b: Hull, gap = 0): boolean {
   if (bTop + gap <= a.base.y || b.base.y - gap >= aTop) return false;
   const x = b.base.x - a.base.x;
   const z = b.base.z - a.base.z;
-  const allowed = reach(a, x, z) + reach(b, -x, -z) + gap;
+  const allowed = footing(a, x, z) + footing(b, -x, -z) + gap;
   return x * x + z * z < allowed * allowed;
+}
+
+/** The gaps between two hulls: level, between their footprints, and up and down. Below 0, they overlap. */
+function gaps(a: Hull, b: Hull): { readonly level: number; readonly upright: number } {
+  const x = b.base.x - a.base.x;
+  const z = b.base.z - a.base.z;
+  return {
+    level: Math.hypot(x, z) - footing(a, x, z) - footing(b, -x, -z),
+    upright: Math.max(b.base.y - (a.base.y + a.height), a.base.y - (b.base.y + b.height)),
+  };
+}
+
+/** How far apart two hulls are, in metres: 0 if they touch. */
+export function apart(a: Hull, b: Hull): number {
+  const { level, upright } = gaps(a, b);
+  return Math.hypot(Math.max(0, level), Math.max(0, upright));
+}
+
+/** How far two hulls are into each other, whichever way is least; 0 if they don't touch. */
+export function overlap(a: Hull, b: Hull): number {
+  const { level, upright } = gaps(a, b);
+  return Math.max(0, Math.min(-level, -upright));
 }

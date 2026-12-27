@@ -139,6 +139,30 @@ export class Body {
     return { turns: pose.turns, hips: v(pose.hips.x, pose.hips.y - drop, pose.hips.z) };
   }
 
+  /**
+   * The pose with both legs leaning to one side by `turns`, the feet flat and where they were, and
+   * the body carried across above them: its weight on one leg, then the other.
+   */
+  lean(pose: HumanPose, turns: number): HumanPose {
+    const model = modelTurns(pose);
+    const by = axisTurns(v(0, 0, 1), turns);
+    const at = this.places(pose);
+    const next = new Map(pose.turns);
+    let back = v(0, 0, 0);
+    for (const side of ['left', 'right'] as const) {
+      const upper = J(`${side}UpperLeg`);
+      const lower = J(`${side}LowerLeg`);
+      const foot = J(`${side}Foot`);
+      next.set(upper, localAfter(by, model.get(upper)!, model.get(HIPS)!));
+      next.set(foot, mul(conjugate(mul(by, model.get(lower)!)), model.get(foot)!));
+      // How far the lean takes this foot, which the hips then make up.
+      const leg = sub(at.get(foot)!, at.get(upper)!);
+      back = add(back, sub(leg, rotate(by, leg)));
+    }
+    const h = 2 * this.hipsHeight;
+    return { turns: next, hips: add(pose.hips, v(back.x / h, back.y / h, back.z / h)) };
+  }
+
   /** Where a hand is in a pose. */
   hand(pose: HumanPose, hand: Hand): Vec3 {
     return this.places(pose).get(J(`${hand}Hand`))!;

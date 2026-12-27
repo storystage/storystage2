@@ -1,0 +1,19 @@
+{
+ "layout": 2,
+ "name": "The Three Little Pigs",
+ "current": {
+  "file": "v-my5xhnvc-p5z1j9ta8nvc.storystage",
+  "savedAt": "2026-12-27T14:13:11.832Z",
+  "bytes": 11855,
+  "kept": []
+ },
+ "backups": [
+  {
+   "file": "v-my5x0000-threepigs0001.storystage",
+   "savedAt": "2026-12-27T14:00:00.000Z",
+   "bytes": 11712,
+   "kept": []
+  }
+ ],
+ "original": null
+}

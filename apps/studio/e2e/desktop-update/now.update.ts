@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { asLeft, changeOlderFilm, OLDER_FILMS, readFiles } from '../olderFilm.ts';
 import { release, type Manifest } from './pretendGitHub.ts';
 import {
   DOWNLOADED,
@@ -20,6 +21,7 @@ import {
 import {
   begin,
   close,
+  DEVICE,
   ended,
   installed,
   installerCopies,
@@ -37,6 +39,11 @@ import {
 // Close and update now: the app closes, the installer runs, and it opens the app again.
 
 prepare();
+
+// The films made in 0.1.1, which only their own test has.
+test.afterEach(() => {
+  for (const { key } of OLDER_FILMS) rmSync(join(DEVICE, key), { recursive: true, force: true });
+});
 
 test('Close and update now keeps the last words, and opens the new version', async () => {
   await begin('0.0.1');
@@ -61,6 +68,27 @@ test('Close and update now keeps the last words, and opens the new version', asy
     await close({ page, pid: openCopies()[0]! });
     await start();
     await expect.poll(installerCopies, { timeout: 60_000 }).toEqual([]);
+  }
+});
+
+test('Films made in 0.1.1 are there after the update, to change and open again', async () => {
+  await begin('0.0.1');
+  for (const film of OLDER_FILMS) {
+    mkdirSync(join(DEVICE, film.key), { recursive: true });
+    for (const [name, bytes] of asLeft(film)) writeFileSync(join(DEVICE, film.key, name), bytes);
+  }
+  const app = await start();
+  await download(app.page);
+  await press(app.page, 'Close and update now');
+  let page = await openedAgain('0.0.2');
+  const again = async () => {
+    await close({ page, pid: openCopies()[0]! });
+    return (page = (await start()).page);
+  };
+  for (const film of OLDER_FILMS) {
+    const files = () => Promise.resolve(readFiles(join(DEVICE, film.key)));
+    await changeOlderFilm(film, page, files, again);
+    await again();
   }
 });
 
