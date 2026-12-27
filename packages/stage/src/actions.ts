@@ -1288,6 +1288,8 @@ export function bodyPose(
   if (!b.seated && !airborne) pose = shape.ground(pose);
   const here = world.pose(state, object);
   const model = (p: Vec3) => toModel(here, s.scale, p);
+  // On a low seat the knees come up, or the feet would be in the ground.
+  if (b.seated) pose = shape.feetUp(pose, model({ ...here.position, y: world.ground() }).y);
   const scene = (p: Vec3) =>
     add(here.position, rotate(here.rotation, v(p.x * s.scale.x, p.y * s.scale.y, p.z * s.scale.z)));
   const reaching = new Set<Hand>();

@@ -25,6 +25,11 @@ export const ARMS_HELD = (29 * Math.PI) / 180;
 const DOWN = (10 * Math.PI) / 180;
 const RAISED = (-20 * Math.PI) / 180;
 
+/** How far forward a foot goes on a low seat, for each metre it's raised. */
+const FEET_FORWARD = 0.4;
+/** How far a foot is below the ground, in hips' heights, when it's raised the whole way. */
+const FEET_EASE = 0.06;
+
 /** How far eyes turn in their head, in turns: about 25 degrees. */
 const EYE_LIMIT = 0.07;
 
@@ -147,6 +152,44 @@ export class Body {
     }
     const h = 2 * this.hipsHeight;
     return { turns: next, hips: add(pose.hips, v(back.x / h, back.y / h, back.z / h)) };
+  }
+
+  /**
+   * The pose with any foot that's below the ground, at height `floor`, raised to stand on it: the
+   * knees come up, and the feet go a little forward, as on a low stool. For somebody on a seat, as
+   * the clip for sitting on a chair needs one as high as their own knees.
+   */
+  feetUp(pose: HumanPose, floor: number): HumanPose {
+    const at = this.places(pose);
+    const model = modelTurns(pose);
+    const next = new Map(pose.turns);
+    let raised = false;
+    for (const side of ['left', 'right'] as const) {
+      const [upper, lower, foot, toes] = ['UpperLeg', 'LowerLeg', 'Foot', 'Toes'].map((part) =>
+        J(side + part),
+      ) as [JointName, JointName, JointName, JointName];
+      const middle = at.get(lower);
+      if (!middle) continue;
+      // Each rests as high above its sole as it is above the ground when standing.
+      const under = (j: JointName) =>
+        at.has(j) ? floor + this.rest.get(j)!.y - at.get(j)!.y : -Infinity;
+      const below = Math.max(under(foot), under(toes));
+      if (below <= 0) continue;
+      // Standing has them a centimetre or two low, so it comes in gently as somebody sits down.
+      const k = Math.min(1, below / (FEET_EASE * this.hipsHeight));
+      const up = below * k * k * (3 - 2 * k);
+      const limb = { root: at.get(upper)!, middle, end: at.get(foot)! };
+      const target = add(limb.end, v(0, up, FEET_FORWARD * up));
+      const bend = reachTurns(limb, target, add(middle, v(0, up, 0)));
+      const upperNow = mul(bend.root, model.get(upper)!);
+      const lowerNow = mul(bend.middle, mul(bend.root, model.get(lower)!));
+      next.set(upper, mul(conjugate(model.get(PARENT.get(upper)!)!), upperNow));
+      next.set(lower, mul(conjugate(upperNow), lowerNow));
+      // The foot stays as flat as it was.
+      next.set(foot, mul(conjugate(lowerNow), model.get(foot)!));
+      raised = true;
+    }
+    return raised ? { turns: next, hips: pose.hips } : pose;
   }
 
   /** Where a hand is in a pose. */
