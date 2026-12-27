@@ -66,14 +66,36 @@ const film = async (w: number, h: number, seconds: number, sound: boolean) => {
   return `${v?.codedWidth}x${v?.codedHeight} ${v?.codec}, ${(await v!.computePacketStats()).packetCount} frames, sound ${a?.codec ?? 'none'}, ${made.bytes.byteLength} bytes`;
 };
 
-post(`isolated ${crossOriginIsolated}, ${navigator.userAgent}`);
-for (const h of [720, 2160]) {
-  const w = (h * 16) / 9;
-  for (const [name, make] of Object.entries(ways)) await run(`${name} ${h}`, () => encodeOne(() => make(w, h), w, h));
-}
-await run('offscreen2d 720 again, after 2 s', async () => { await wait(2000); return encodeOne(() => ways.offscreen2d!(1280, 720), 1280, 720); });
-await run('our export 720, no sound', () => film(1280, 720, 2, false));
-await run('our export 720, sound', () => film(1280, 720, 2, true));
-await run('our export 2160, no sound', () => film(3840, 2160, 2, false));
-await run('our export 2160, sound', () => film(3840, 2160, 5, true));
+const reads = (g: any, w: number, h: number) => { const d = g.getImageData(w - 1, h - 1, 1, 1).data; return [...d].join(','); };
+const software = (w: number, h: number, seconds: number, sound: boolean) => {
+  // Our exporter as it would be with its canvas kept in ordinary memory.
+  const own = OffscreenCanvas.prototype.getContext as any;
+  (OffscreenCanvas.prototype as any).getContext = function (kind: string, o: any) { return own.call(this, kind, kind === '2d' ? { ...o, willReadFrequently: true } : o); };
+  return film(w, h, seconds, sound);
+};
+const raw = async (w: number, h: number, seconds: number, sound: boolean) => {
+  const data = new Uint8ClampedArray(w * h * 4);
+  const pixels = new Uint32Array(data.buffer);
+  const made = await exportMp4({ seconds, width: w, height: h, steadyBitrate: true,
+    renderFrame: (i: number) => { pixels.fill(0xff000000 | ((i * 0x030711) & 0xffffff)); return { kind: 'rgba', width: w, height: h, data }; },
+    ...(sound ? { audio: tone(seconds) } : {}) } as any);
+  return `${made.bytes.byteLength} bytes, sound ${made.audioCodec}`;
+};
+const glPixels = (w: number, h: number) => { const c = new OffscreenCanvas(w, h); const g = c.getContext('webgl2')!; g.clearColor(1, 0.5, 0, 1); g.clear(g.COLOR_BUFFER_BIT); const d = new Uint8Array(4); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, d); return [...d].join(',') + ' error ' + g.getError(); };
+const all: Record<string, () => unknown> = {
+  read2d: () => { const g = new OffscreenCanvas(1280, 720).getContext('2d')!; paint(g, 1280, 720, 3); return reads(g, 1280, 720); },
+  readElement2d: () => { const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const g = c.getContext('2d')!; paint(g, 1280, 720, 3); return reads(g, 1280, 720); },
+  webglPixels: () => glPixels(1280, 720),
+  ...Object.fromEntries(Object.entries(ways).map(([n, make]) => [n, () => encodeOne(() => make(1280, 720), 1280, 720)])),
+  rgbaPlain: () => encodeOne(() => new VideoFrame(new Uint8ClampedArray(1280 * 720 * 4).fill(120), { format: 'RGBA', codedWidth: 1280, codedHeight: 720, timestamp: 0 }), 1280, 720),
+  offscreen2dTwice: async () => { await run('  first', all.offscreen2d!); await wait(3000); return all.offscreen2d!(); },
+  export720: () => film(1280, 720, 2, true),
+  export720software: () => software(1280, 720, 2, true),
+  export2160software: () => software(3840, 2160, 2, true),
+  export720raw: () => raw(1280, 720, 2, true),
+  export2160raw: () => raw(3840, 2160, 2, true),
+};
+const name = location.search.slice(1);
+if (name === '') post(Object.keys(all).join(' '));
+else await run(name, all[name]!);
 post('DONE');

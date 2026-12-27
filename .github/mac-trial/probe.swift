@@ -28,6 +28,6 @@ let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), 
 let view = WKWebView(frame: window.contentView!.bounds, configuration: config)
 window.contentView!.addSubview(view)
 window.makeKeyAndOrderFront(nil)
-view.load(URLRequest(url: URL(string: "tauri://localhost/")!))
-DispatchQueue.main.asyncAfter(deadline: .now() + 240) { print("stopped after 240 seconds"); exit(1) }
+view.load(URLRequest(url: URL(string: "tauri://localhost/" + (CommandLine.arguments.count > 1 ? "?" + CommandLine.arguments[1] : ""))!))
+DispatchQueue.main.asyncAfter(deadline: .now() + 40) { print("stopped after 40 seconds"); exit(1) }
 app.run()

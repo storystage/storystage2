@@ -24,4 +24,7 @@ jobs:
       - run: |
           sw_vers; uname -m
           swiftc .github/mac-trial/probe.swift -o probe
-          ./probe
+          for w in $(./probe | head -n 1); do ./probe "$w" || true; done
+          system_profiler SPDisplaysDataType | head -n 30
+          screencapture -x screen.png || true
+          log show --last 10m --predicate 'process CONTAINS "WebKit" AND (messageType == error OR messageType == fault)' --style compact 2>/dev/null | grep -i "gpu\|iosurface\|canvas\|imagebuffer\|terminat\|crash" | cut -c1-260 | tail -n 40
