@@ -115,13 +115,13 @@ describe('openProduction refuses', () => {
     const opened = openProduction(text('not a zip at all, just words'));
     expect(opened).toMatchObject({
       status: 'broken',
-      message: "This isn't a file StoryStage can open.",
+      message: 'This isn’t a file StoryStage can open.',
     });
   });
 
   it("a zip that isn't a film", () => {
     const opened = openProduction(writeArchive([{ name: 'notes.txt', bytes: text('hello') }]));
-    expect(opened).toMatchObject({ status: 'broken', message: "This isn't a StoryStage film." });
+    expect(opened).toMatchObject({ status: 'broken', message: 'This isn’t a StoryStage film.' });
   });
 
   it("a field this version doesn't know, so nothing can ride through a save (spec 03, 1.1)", () => {
@@ -171,7 +171,7 @@ describe('openProduction refuses', () => {
     entries.set('script.fountain', text(`.ICE [[scene:s1]]\n\n${'x'.repeat(600)} [[line:l1]]\n`));
     expect(openProduction(pack(entries))).toMatchObject({
       status: 'broken',
-      message: "This film can't be opened: a line in its script is too long.",
+      message: 'This film can’t be opened: a line in its script is too long.',
     });
   });
 
@@ -232,7 +232,7 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
       expect(openProduction(file)).toMatchObject({
         status: 'broken',
         message:
-          "This film was made with a newer StoryStage, and this one can't open it. Update StoryStage to open it.",
+          'This film was made with a newer StoryStage, and this one can’t open it. Update StoryStage to open it.',
       });
     // The same faults in a file of this version are damage.
     expect(

@@ -59,6 +59,7 @@ import {
 } from '@storystage/staging';
 import { StoryboardSetup } from './StoryboardSetup.tsx';
 import { liveLinks, withLink } from './links.ts';
+import { addMarker } from './markers.ts';
 import { MARKER_KEY, ObjectsPanel } from './ObjectsPanel.tsx';
 import { SceneSettings } from './SceneSettings.tsx';
 import { poseJoints } from './pose.ts';
@@ -71,7 +72,6 @@ import {
   inFrontOfCamera,
   withCamera,
   withMarker,
-  addMarker,
 } from './setup.ts';
 import { addObject, objectName, withObject } from '@storystage/production';
 import type { EditTarget, EditableStage } from '@storystage/stage';
@@ -805,10 +805,12 @@ export function ProductionStage({
                   }}
                   onAddMarker={(transform) => {
                     if (!studio) return;
-                    const { production: next, id } = addMarker(studio.production, scene, transform);
-                    studio.commit(words.t('production.view.addMarkerStep', { name: id }), next);
-                    choose({ marker: id });
-                    onAnnounce(words.t('production.view.markerAdded', { name: id }));
+                    const added = addMarker(studio.production, scene, transform, (name) =>
+                      words.t('production.view.addMarkerStep', { name }),
+                    );
+                    if (!added.ok || !studio.step(added.step).ok) return;
+                    choose({ marker: added.name });
+                    onAnnounce(words.t('production.view.markerAdded', { name: added.name }));
                   }}
                   onCameraStepped={(transform, step) => {
                     if (!studio) return;
