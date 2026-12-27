@@ -1150,9 +1150,9 @@ A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). T
 
 **A name in braces is a value to look up:** `{score}`. It can stand wherever a step gives a value, and inside words: `Right! You took {guesses} guesses.` Braces keep the word *score* and the variable apart. In words, braces around anything that isn't a name in scope stay as the learner typed them.
 
-- **Comparing:** `is` is one of `equal`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual`, as the code has them, and `value` is what it's compared with. The left side is a function that gives a value (`penguin`, `getDistanceTo`, `tree`, "is less than", `2`), or a name in braces as the `actor`, with no `action`.
+- **Comparing:** `is` is one of `equal`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual`, as the code has them, or S6's `sameWord` once it's built ("is the same word as", whatever the capitals, with words on both sides; choice C, the owner's yes of 27 Dec 2026), and `value` is what it's compared with. The left side is a function that gives a value (`penguin`, `getDistanceTo`, `tree`, "is less than", `2`), or a name in braces as the `actor`, with no `action`.
 - **`variable`** makes a scene variable (spec 14, section 2.7): `type` is one of its four, and `value` a plain starting value. It sets the scene up, so it comes before the first when step. The name follows `sceneVariableNameProblem`. The learner sees it in the plan and can change it there. A step can also use a variable the scene already has.
-- **`set`** takes one of three forms: `to`, a value or a name; `by`, a number to add; or `lowest` and `highest`, for a random whole number. The last is built in one place, as random numbers may move from the scene's block to the maths menu (S6's Alice review, choice D).
+- **`set`** takes one of three forms: `to`, a value or a name; `by`, a number to add; or `lowest` and `highest`, for a random whole number. The last is built in one place, as random numbers move from the scene's block to the maths menu, with "any number" and "one of" a list beside the whole number (S6's Alice review, choice D, the owner's yes of 27 Dec 2026). Those two come to a step after that is built.
 - **Types are checked in the plan,** by the build's own rule (6.3): words can't be added to, a number can't be set to true, and only numbers can be "less than" or "greater than", as the program check says. "Is equal to" needs two sides of the same kind: the program check lets a number stand beside a word, and the answer is then always no. Only the plan check refuses that (S6): the studio runs the program check on every edit, so a film that already has one could then not be edited at all. A whole number and a number are the same kind.
 - **Film variables** (27.1) are used the same way, once they're built.
 
@@ -1216,7 +1216,6 @@ Nothing is built here until 27.6 is. Then:
 | The Gate is 15 steps, and a plan from the Prompter has at most 12. It can't be made in two goes, as a later plan can't add to an event that's already there (6.10) | The owner, on S1's card | Up to 16 steps in a plan with a decision in it; 12 for the rest |
 | May the Prompter suggest a variable the learner didn't ask for by name ("count the guesses")? | The owner, on the same card | Yes, as a step the learner reads and agrees, as with adding a model |
 | "Otherwise" in a plan and "else" on the block: one word for both? | D, with S6 | "Otherwise", if it fits on the block |
-| "Is the same word as", if the owner says yes to it (S6's Alice review, choice C) | S6 | One more comparison, `sameWord`, with words on both sides |
 | How "Otherwise, if" reads and is changed on a small screen | S5 | |
 
 ## 7. Errors
