@@ -7,7 +7,7 @@
   "report.intro": "Made on this device. Nothing was sent anywhere. Read it before you send it: it holds no Claude key, no pupils’ names and no films.",
   "report.versions": "Versions",
   "report.app": "StoryStage: {version}",
-  "report.browserVersion": "the browser version",
+  "report.browserVersion": "the browser version, {version}",
   "report.build": "Build: {build}",
   "report.browser": "Browser: {agent}",
   "report.language": "Language: {language}",
