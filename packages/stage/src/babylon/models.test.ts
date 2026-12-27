@@ -365,6 +365,19 @@ describe('a mesh on several nodes', () => {
   });
 });
 
+describe('somebody who sits or kneels', () => {
+  it("is drawn whole, though Babylon.js thinks they're where they stood", async () => {
+    const scene = new Scene(headlessEngine());
+    const library = new ModelLibrary(scene, { find: () => ({ url: tinyHumanUrl(), joints: [] }) });
+    const { view } = await library.place(ann, robot, 'Biped');
+    const skinned = view.meshes.filter((m) => m.skeleton);
+    expect(skinned.length).toBeGreaterThan(0);
+    for (const mesh of skinned) expect(mesh.alwaysSelectAsActiveMesh).toBe(true);
+    for (const mesh of view.meshes)
+      if (!mesh.skeleton) expect(mesh.alwaysSelectAsActiveMesh).toBe(false);
+  });
+});
+
 describe("a VRM's own bone table", () => {
   const placed = async (url: string) => {
     const library = new ModelLibrary(new Scene(headlessEngine()), {

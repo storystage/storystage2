@@ -259,6 +259,10 @@ export class ObjectView {
   }: ViewParts) {
     this.root = root;
     this.meshes = meshes;
+    // Babylon.js leaves out a mesh that isn't in the picture, but goes by where a skinned one is at
+    // rest. Somebody who sat or knelt lost their hair and wings as the camera moved in, as those
+    // would have been out of the picture if they were standing up.
+    for (const mesh of meshes) if (mesh.skeleton) mesh.alwaysSelectAsActiveMesh = true;
     this.box = box;
     this.label = label;
     this.surfaces = paintable.map((material) => ({
