@@ -28,7 +28,7 @@ This page is for the people who look after a school's devices and network. In sh
 - **Headphones** in class, so pupils can hear their characters' voices and music without disturbing each other.
 - **A microphone, for talk to type** (in the apps). The device must allow StoryStage to use it.
 
-There is a Mac app only if schools ask for one. Until then, a Mac uses the browser version.
+A Mac app is planned. For now, a Mac uses the browser version.
 
 ## Space on the device
 

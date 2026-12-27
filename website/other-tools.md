@@ -28,7 +28,7 @@ order: 13
 - **No typed code.** Learners code with Blocks or Tiles. The text view is a bridge to typed code, not a place to write it.
 - **A smaller library** of models than the biggest platforms.
 - **No AR or game-engine export yet.** AR comes in a later release, and export to game engines after that.
-- **No Mac app.** On a Mac, use the browser version.
+- **No Mac app yet.** One is planned. For now, use the browser version on a Mac.
 
 ## At a glance
 
