@@ -13,7 +13,9 @@ export interface Look {
 }
 
 export interface BackstageCard {
-  /** What the card shows, and Add adds: the model's usual look, or the one searched for. */
+  /** The same whichever look the card shows, so focus stays on it. */
+  readonly key: string;
+  /** What the card shows, and Add adds: the look picked last, the usual one, or one searched for. */
   readonly item: BackstageItem;
   /** "Dragon", or with its look, "Dragon, green", if that was searched for or the name is taken. */
   readonly name: string;
@@ -36,10 +38,43 @@ const modelOf = (looks: readonly BackstageItem[]) => {
 };
 const place = (section: string, name: string) => `${section} ${name.toLowerCase()}`;
 
+/** The look picked last of each model, by its card's key. */
+export type PickedLooks = ReadonlyMap<string, BackstageItem['id']>;
+
+const NONE: PickedLooks = new Map();
+const films = new WeakMap<object, ReturnType<typeof newPicks>>();
+const newPicks = () => {
+  let picked = NONE;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => picked,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    pick(card: BackstageCard, item: BackstageItem) {
+      picked = new Map(picked).set(card.key, item.id);
+      for (const l of [...listeners]) l();
+    },
+  };
+};
+
+/**
+ * The looks picked in a film, for as long as it's open (the owner, 27 Dec): the Storyboard's
+ * Backstage and the Production stage's show the same ones. `film` is anything that stands for the
+ * open film, such as its session.
+ */
+export function picksOf(film: object): ReturnType<typeof newPicks> {
+  const picks = films.get(film) ?? newPicks();
+  films.set(film, picks);
+  return picks;
+}
+
 /** A card for each model with an item that's `wanted`, in the order of the list. */
 export function cardsOf(
   items: readonly BackstageItem[],
   wanted: (item: BackstageItem) => boolean,
+  picked: PickedLooks = NONE,
 ): readonly BackstageCard[] {
   const groups = new Map<string, BackstageItem[]>();
   for (const item of items) {
@@ -54,17 +89,19 @@ export function cardsOf(
     const at = place(looks[0]!.section, modelOf(looks));
     named.set(at, (named.get(at) ?? 0) + 1);
   }
-  return [...groups.values()].flatMap((looks): BackstageCard[] => {
+  return [...groups].flatMap(([key, looks]): BackstageCard[] => {
     const usual = usualOf(looks);
-    const item = wanted(usual) ? usual : looks.find(wanted);
+    const last = looks.find((i) => i.id === picked.get(key));
+    const item = [last, usual, ...looks].find((i) => i && wanted(i));
     if (!item) return [];
     if (looks.length === 1)
-      return [{ item, name: item.displayName, model: item.displayName, looks: [] }];
+      return [{ key, item, name: item.displayName, model: item.displayName, looks: [] }];
     const model = modelOf(looks);
     // No two cards in a section share a name: "Chicken, plain", beside StoryStage's own Chicken.
     const alone = named.get(place(item.section, model)) === 1;
     return [
       {
+        key,
         item,
         name: item === usual && alone ? model : item.displayName,
         model,
