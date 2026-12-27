@@ -68,7 +68,7 @@ export class Roofs {
     const up = camera.getDirection(Vector3.Up());
     this.region = fitShadow(
       this.light.direction,
-      solid.flatMap(({ object, reach }) => boxPoints(reach, timeline.transform(object))),
+      solid.flatMap(({ object, reach }) => boxPoints(reach, timeline.drawn(object))),
       {
         at: camera.position,
         forward,

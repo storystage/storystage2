@@ -282,9 +282,7 @@ export class MappedShadows implements Shadows {
     this.region = fitShadow(
       light.direction,
       this.casters.flatMap(({ object, reach }) =>
-        timeline.current().get(object)!.opacity > 0
-          ? boxPoints(reach, timeline.transform(object))
-          : [],
+        timeline.current().get(object)!.opacity > 0 ? boxPoints(reach, timeline.drawn(object)) : [],
       ),
       { at, forward, up, right, tall: Math.tan(camera.fov / 2), wide: width / height },
       MAP,

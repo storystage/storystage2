@@ -91,7 +91,7 @@ import {
 import { codedGait, LEG_SHARE, type CodedGait } from './coded-gait.ts';
 import { beatAt, heldSpans, isWornPair, type Span, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
-import { jointNow } from './joint-places.ts';
+import { backNow, jointNow } from './joint-places.ts';
 import {
   SCENE_MOST,
   TICK,
@@ -376,6 +376,12 @@ function scenePose(state: SceneState, id: ObjectId): Pose {
   return { position, rotation };
 }
 
+/** Where something at `pose` from `carrier` is, in whatever `carrier` is in. */
+const carriedBy = (carrier: Pose, pose: Pose): Pose => ({
+  position: add(carrier.position, rotate(carrier.rotation, pose.position)),
+  rotation: mul(carrier.rotation, pose.rotation),
+});
+
 /** The pose that puts something at `pose` when it's carried by `carrier`. */
 function relativeTo(carrier: Pose, pose: Pose): Pose {
   const back = conjugate(carrier.rotation);
@@ -440,6 +446,8 @@ export class Timeline {
   private shining: ObjectId[] = [];
   /** Pairs of wings to wear, which beat while whoever they ride on moves (`worn-wings.ts`). */
   private wornPairs: ObjectId[] = [];
+  /** How far each worn pair's wearer has moved its back since it was put on (`withBack`). */
+  private backs = new WeakMap<SceneState, Map<ObjectId, Pose | null>>();
   /** How each bird that walks on the ground flies up in the air. */
   private flights = new Map<ObjectId, Flight>();
   /**
@@ -458,6 +466,7 @@ export class Timeline {
     this.library = library;
     this.makeNavigation = navigation;
     this.walkable.clear();
+    this.backs = new WeakMap();
   }
 
   /** What a character shows after the last `seek`: its pose, its own clips and its face. */
@@ -1073,7 +1082,7 @@ export class Timeline {
   ): Source {
     const s = state.get(c.object)!;
     const shape = this.shapes.get(c.object)!;
-    const pose = scenePose(state, c.object);
+    const pose = this.drawnPose(state, c.object, time);
     const inScene = (p: Vec3) => add(pose.position, rotate(pose.rotation, times(p, s.scale)));
     const size = times(extents(shape.box), s.scale);
     // What suits the object: the middle of its two longest sides, so a long boat's splash is big
@@ -1112,6 +1121,83 @@ export class Timeline {
   /** An object's transform in the scene after the last `seek`. */
   transform(object: ObjectId): Transform {
     return sceneTransform(this.state, this.require(this.state, object));
+  }
+
+  /**
+   * Where an object is drawn after the last `seek`: its `transform`, but for worn wings, which go
+   * with their wearer's back as it bows, sits or breathes (the owner's report, 26 Dec 2026).
+   * Distances, touching and blocks go by `transform`, as they always have.
+   */
+  drawn(object: ObjectId): Transform {
+    const pose = this.drawnPose(this.state, this.require(this.state, object), this.now);
+    return { ...pose, scale: this.state.get(object)!.scale };
+  }
+
+  private drawnPose(
+    state: SceneState,
+    id: ObjectId,
+    t: Micros,
+    limit = this.commands.length,
+  ): Pose {
+    const { position, rotation, vehicle } = state.get(id)!;
+    if (vehicle === null) return { position, rotation };
+    const back = this.withBack(state, id, t, limit);
+    const own = back ? carriedBy(back, { position, rotation }) : { position, rotation };
+    return carriedBy(this.drawnPose(state, vehicle, t, limit), own);
+  }
+
+  /**
+   * How a worn pair's wearer has moved its back since the pair was put on, in the wearer's own
+   * axes; null for anything else. So a pair stays just where it was put, on the wearer as it
+   * stood at that moment, however the scene is played or sought. The wearer's looking and
+   * reaching don't turn its back, so they're left out.
+   */
+  private withBack(state: SceneState, id: ObjectId, t: Micros, limit: number): Pose | null {
+    if (!this.wornPairs.includes(id)) return null;
+    let known = this.backs.get(state);
+    if (!known) this.backs.set(state, (known = new Map()));
+    if (known.has(id)) return known.get(id)!;
+    const wearer = state.get(id)!.vehicle!;
+    const now = this.back(state, wearer, t);
+    const then = now && this.backWhenPutOn(id, wearer, t, limit);
+    let moved: Pose | null = null;
+    if (now && then) {
+      const rotation = mul(now.rotation, conjugate(then.rotation));
+      moved = { position: sub(now.position, rotate(rotation, then.position)), rotation };
+    }
+    known.set(id, moved);
+    return moved;
+  }
+
+  /** The wearer's back at the moment `id` last got onto it, which may be the scene's start. */
+  private backWhenPutOn(id: ObjectId, wearer: ObjectId, t: Micros, limit: number): Pose | null {
+    for (let i = limit - 1; i >= 0; i--) {
+      const c = this.commands[i]!;
+      if (c.start > t || c.object !== id || c.kind !== 'vehicle') continue;
+      const r = this.resolve(i);
+      // A ride that would loop back changed nothing (`boarding`).
+      if (r.kind === 'vehicle' && r.vehicle === c.vehicle)
+        return this.back(this.evaluate(c.start, i), wearer, c.start);
+    }
+    return this.back(this.start, wearer, 0);
+  }
+
+  /** Where someone's upper back is from their own place, at their size; null if they've no body. */
+  private back(state: SceneState, wearer: ObjectId, t: Micros): Pose | null {
+    const body = this.bodies.get(wearer);
+    if (!body) return null;
+    const s = state.get(wearer)!;
+    const upright = s.body && { ...s.body, reach: null, look: null, holding: [] };
+    const shape = this.shapes.get(wearer)!;
+    const back = backNow({
+      cls: this.classes.get(wearer)!,
+      rest: shape.jointPlaces,
+      facing: shape.jointTurns ?? new Map(),
+      turned: s.joints,
+      body,
+      shown: bodyPose(this.world, state, wearer, { ...s, body: upright }, t),
+    });
+    return back && { position: times(back.position, s.scale), rotation: back.rotation };
   }
 
   speech(object: ObjectId): Speech | null {
@@ -1417,6 +1503,18 @@ export class Timeline {
     return { middle, size: Math.max(size.x * scaled.x, size.y * scaled.y, size.z * scaled.z) };
   }
 
+  /**
+   * What carries an object as it's drawn, so that worn wings taken off or handed to someone else
+   * in the middle of a bow stay where they are.
+   */
+  private carrierDrawn(before: SceneState, c: StageCommand, i: number): Pose {
+    const { vehicle } = before.get(c.object)!;
+    if (vehicle === null) return ORIGIN;
+    const back = this.withBack(before, c.object, c.start, i);
+    const carrier = scenePose(before, vehicle);
+    return back ? carriedBy(carrier, back) : carrier;
+  }
+
   /** Works out what command `i` means in scene terms, from the scene just before it starts. */
   private resolve(i: number): Resolved {
     const c = this.commands[i]!;
@@ -1559,7 +1657,7 @@ export class Timeline {
             },
           };
         case 'vehicle':
-          return boarding(before, c.object, c.vehicle, carrier);
+          return boarding(before, c.object, c.vehicle, this.carrierDrawn(before, c, i));
         case 'shot': {
           const lens = self.lens ?? this.baseLens;
           const { pose, follow } = this.shotPose(before, here, c.shot, c.targets, lens);
