@@ -71,18 +71,18 @@ These need no new blocks and no choice by the owner. S6 can put them right as on
 
 ## 6. What to bring back, change or leave out
 
-Sizes: **S** is a small change to something that's there, **M** is a new part, **L** is a design and several weeks' work, and – is nothing. Each session confirms its own size before it's planned. **The Prompter's column is only for teaching it the new words.** Using them in an interactive story also needs the work in section 7.
+Sizes: **S** is a small change to something that's there, **M** is a new part, **L** is a design and several weeks' work, and – is nothing. Each session confirms its own size before it's planned. **The Prompter's column is only for teaching it the new words.** Using them in an interactive story also needs the work in section 7, and B and H need nothing until then. S7 has confirmed this column.
 
 | | Change | Blocks | Tiles | Prompter | Playing | Stage | Format |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A | Questions, with a choice from a list | M | M | S | M | – | S |
-| B | Show a score on the screen | S | S | S | M | – | S |
+| B | Show a score on the screen | S | S | S, later | M | – | S |
 | C | "Is the same word as", whatever the capitals | S | S | S | S | – | S |
 | D | Chance anywhere | S | S | S | S | – | S |
-| E | On-screen buttons for the keys a scene uses | S | S | – | M | – | – |
+| E | On-screen buttons for the keys a scene uses | S | S | One line | M | – | – |
 | F | Any colour for the sky and lights | M | M | S | S | S | S |
 | G | Joints that move | S | S | S | S | M | – |
-| H | A list the scene keeps | M | M | S | S | – | S |
+| H | A list the scene keeps | M | M | S, later | S | – | S |
 
 **A to E are for interactive stories, and are designed together with spec 22** (section 7). F to H are for every film.
 
@@ -97,7 +97,7 @@ Sizes: **S** is a small change to something that's there, **M** is a new part, *
 4. **D. Let any object use chance?**
    - **Recommended: yes.** Random numbers move into the maths menu, where they belong to nobody: a whole number, any number, and "one of" a list of things. Today's scene block keeps working in films that have it.
 5. **E. Turn a scene's keys into buttons on a tablet?** Key events already say which keys they answer to.
-   - **Recommended: yes, for the few keys a scene names.** S5 settles how many fit. An interactive film made with keys, an Alice world included, could then be played on a tablet with no change to its code.
+   - **Recommended: yes, for the few keys a scene names.** S5 settles how many fit. An interactive film made with keys, an Alice world included, could then be played on a tablet with no change to its code. An event for "any key" names none, so it gives no buttons.
 6. **F. Any colour for the sky and lights?** An object's paint can be any colour already.
    - **Recommended: yes, but after the interactive work.** It's the commonest loss, in all 54 worlds. Until then, the import could choose a name that looks nearer than purple: small, and S6's.
 7. **G. Let joints move?**
@@ -127,17 +127,22 @@ Each idea has one design, used everywhere:
 
 These are two separate steps, and a choice in section 6 promises only the first. S7 checked the Prompter's code on 27 Dec (bf970fcf). It builds only from a plan the learner has agreed, and a step in that plan can't yet say:
 
-- **"If" or "while".** The only control blocks a step can have are "do together" and "count".
+- **"If", "while", "for each" or "each together".** The only control blocks a step can have are "do together" and "count".
 - **What an event gives,** such as the object that was clicked. "Whichever one is clicked says ouch" is refused, so the Prompter writes one event for each object.
 - **A question's answer, a scene's variable, or a comparison.**
 
-So a learner could build a quiz in Blocks or Tiles, but couldn't ask the Prompter for one. S7 would write the design in spec 04 first, for the bigger release, in this order: asking the viewer a question, then what an event gives, then comparisons and variables.
+So a learner could build a quiz in Blocks or Tiles, but couldn't ask the Prompter for one. S7 would write the design in spec 04 first, for the bigger release, in this order:
+
+1. **A decision step:** "if", with a true or false question. It's useful at once with questions we have, such as "is the penguin facing the tree". A yes or no question to the viewer fits straight in.
+2. **Comparisons and variables,** which scores and all the other answers need.
+3. **What an event gives.**
 
 **To make each new block cheap for the Prompter,** the catalogue should say these things itself, so no package keeps its own list:
 
 1. Whether an event waits for the viewer, whether it takes no blocks, whether it works both ways round, and which classes it can't be about.
 2. For each question block, whether it's true or false or gives a value, and its words as a question: "if the penguin is facing the tree".
 3. A name and a type for each value an event gives.
+4. Which settings are words the viewer sees or hears. The Prompter may only use the script's words or the learner's own for those (spec 04, section 6.5). **A question's wording and its choices must follow that rule too,** or the Prompter could write a child's quiz for them.
 
 Where it reads as well, a new setting on an event we have is better than a new event. The number of blocks isn't a reason to leave one out: each costs the Prompter about a line.
 
