@@ -117,7 +117,9 @@ export function CheckPanel(props: CheckPanelProps) {
         </ul>
       )}
       {!running && frames > 0 && unchecked === 0 && flags.every((f) => f.note) && (
-        <p className="sr-side-note">{words.t('check.allGood')}</p>
+        <p className="sr-side-note">
+          {words.t(flags.length > 0 ? 'check.goodWithNotes' : 'check.allGood')}
+        </p>
       )}
     </section>
   );

@@ -22,7 +22,10 @@ import { plural, t } from './strings.ts';
 /** Flags first, then notes, then passed items, so every view lists them the same way. */
 export const ITEM_ORDER: readonly CheckOutcome[] = ['flag', 'note', 'passed'];
 
-/** How the id of a note about two characters in each other starts. */
+/**
+ * How the id of a note about two characters in each other starts. Saved films hold it, and only it
+ * tells the note from other positions, so it mustn't change.
+ */
 const OVERLAP = 'overlap:';
 /** It's that note, which the Screening room lists with the flags. */
 export const isOverlap = (item: Pick<CheckItem, 'id' | 'outcome'>): boolean =>

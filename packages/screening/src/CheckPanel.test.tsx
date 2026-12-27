@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { CheckPanel, filmFlags } from './CheckPanel.tsx';
+import { words } from './strings.ts';
 
 const flag = (id: string, words: string): CheckItem => ({
   id,
@@ -91,13 +92,14 @@ describe('filmFlags', () => {
 });
 
 describe('CheckPanel', () => {
-  it('shows an overlap with nothing to keep, and still says every frame matches', () => {
+  it('shows an overlap with nothing to keep, and says there’s something to look at (S1)', () => {
     render(
       <CheckPanel production={overlapping()} running={null} onCheck={vi.fn()} onKeep={vi.fn()} />,
     );
     expect(screen.queryByText(`Frame 1.1: ${IN_IT}`)).not.toBeNull();
     expect(screen.queryByRole('button', { name: /flag on frame/ })).toBeNull();
-    expect(screen.queryByText('Every frame matches its storyboard.')).not.toBeNull();
+    expect(screen.queryByText(words.t('check.goodWithNotes'))).not.toBeNull();
+    expect(screen.queryByText(words.t('check.allGood'))).toBeNull();
   });
 
   it('checks the whole film on request', async () => {
