@@ -474,8 +474,8 @@ export function storyboardPlan(
 
   // The backdrop: for each part, the first Backstage backdrop whose sketch is the one drawn. One
   // sketch stands for several ("hills" is every kind of grass), so a part whose backdrop has a
-  // drawn sketch is right already; and a sketch the stage shows in one part (a night sky) doesn't
-  // change another that's set.
+  // drawn sketch is right already; and a sketch the stage shows already (a night sky) doesn't change
+  // a ground that's set. A dark ground doesn't show the night, though, so the sky still changes.
   const drawn = new Set<string>(
     first.sketches.flatMap((s) =>
       typeof s.item === 'string' && s.item.startsWith('backdrop/') ? [s.item] : [],
@@ -495,7 +495,7 @@ export function storyboardPlan(
     const part = backdropPartOf(item.class);
     const sketch = backdropSketchFor(item).id;
     if (!part || parts.has(part) || !drawn.has(sketch)) continue;
-    if (setup.backdrop[part] !== undefined && shown.has(sketch)) continue;
+    if (part !== 'sky' && setup.backdrop[part] !== undefined && shown.has(sketch)) continue;
     parts.add(part);
     if (setup.backdrop[part] === item.id) continue;
     plan.push({

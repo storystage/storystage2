@@ -228,6 +228,7 @@ describe('setting the stage from the storyboard', () => {
       item('storystage/Ground/dark-floor', 'backdrops', 'Ground', 1.6, ['night']),
       item('storystage/Ground/forest-floor', 'backdrops', 'Ground'),
       item('storystage/Sky/night', 'backdrops', 'Sky', 1.6, ['night']),
+      item('storystage/Sky/clear-day', 'backdrops', 'Sky', 1.6, ['day']),
     ];
     const shelf = { item: (id: string) => items.find((i) => i.id === id), backdrops: items };
     const drawn = (id: string, backdrop: Record<string, string>) => {
@@ -247,6 +248,9 @@ describe('setting the stage from the storyboard', () => {
     // The night sky shows the night already, so the ground there stays.
     const night = { ground: 'storystage/Ground/grass', sky: 'storystage/Sky/night' };
     expect(drawn('night', night)).toEqual([]);
+    // A dark ground doesn't show it, so a day sky still gives way to the night (S7).
+    const day = { ground: 'storystage/Ground/dark-floor', sky: 'storystage/Sky/clear-day' };
+    expect(drawn('night', day)).toEqual(['storystage/Sky/night']);
     // A different place drawn is still offered.
     expect(drawn('trees', { ground: 'storystage/Ground/grass' })).toEqual([
       'storystage/Ground/forest-floor',
