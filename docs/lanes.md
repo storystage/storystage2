@@ -578,6 +578,7 @@ Each session keeps its own section current. Newest entries first. One line each.
   - A boundary round each whole stage (#1385 stays open for it).
 - First update: if the window changes size while the code is hidden (a tablet turned upright and back, or Learn open), the start of the code goes under Blocks' palette (S6). It's Blockly's own window listener. Try the fix on a real tablet.
 - In review:
+  - 27 Dec (this PR; found by S6; spec 17 section 2) **Use on a sky sets it.** Clear day, Cloudy, Sunset and Night did nothing, since a shipped sky’s class is `Scene`, and the studio knew only `Sky`. It sets the lighting that comes with the sky too. Set up from storyboard still offers no sky: that’s for the first update, with #1448.
   - 26 Dec (this PR; 15.10, on S8's #1410; words by D; spec 07 section 9.6c) **The update screens in the desktop apps.** A row on My films and an Updates card in Settings. They're tried against S8's pretend updater, not yet a real update.
   - 26 Dec (this PR; after #1418, S8's idea; spec 07 section 9.2) **A waiting change is saved as another app or tab comes in front.** For tablets, which may end StoryStage without telling it. No loss has been shown there: S1 will ask S8 to try it on the Android test build. It doesn't hold up the installer.
   - 26 Dec (this PR; 15.10, the studio's half of S8's #1408; spec 07 section 9.2) **Closing the window saves the film first.** Words still in a block's box count. If the film can't be saved, or an exported film isn't finished or saved, StoryStage stays open and asks (D's words).

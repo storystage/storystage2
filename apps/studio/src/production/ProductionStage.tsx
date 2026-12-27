@@ -58,15 +58,14 @@ import { liveLinks, withLink } from './links.ts';
 import { MARKER_KEY, ObjectsPanel } from './ObjectsPanel.tsx';
 import { SceneSettings } from './SceneSettings.tsx';
 import { poseJoints } from './pose.ts';
+import { partOfBackdrop, withChosenBackdrop } from './backdrops.ts';
 import { BackstageRail } from './BackstageRail.tsx';
 import { refusalWords } from './refusals.ts';
 import {
-  backdropPartOf,
   dragKind,
   asNewLight,
   facingCamera,
   inFrontOfCamera,
-  withBackdrop,
   withCamera,
   withMarker,
   addMarker,
@@ -641,14 +640,15 @@ export function ProductionStage({
     const setup = now.scenes.find((s) => s.id === scene)?.setup;
     if (!setup) return;
     if (item.section === 'backdrops') {
-      const part = backdropPartOf(item.class);
-      if (!part) return;
+      const part = partOfBackdrop(item);
+      // No shipped backdrop comes here (`backdrops.test.ts`); a new kind mustn't pass in silence.
+      if (!part) return setStageNote(words.t('production.objects.notDone'));
       studio.commit(
         words.t('production.backstage.useStep', {
           name: item.displayName,
           part: words.t(`production.backstage.part.${part}`),
         }),
-        withBackdrop(now, scene, part, item.id),
+        withChosenBackdrop(now, scene, part, item.id),
       );
       setStageNote(null);
       return;
