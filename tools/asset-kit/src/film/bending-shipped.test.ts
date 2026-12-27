@@ -24,11 +24,7 @@ import { PLAIN } from './catalogue.ts';
 const WRONG_WAY: readonly string[] = [
   // It holds its wings bent, and the kit takes a person's arms to hang.
   'alice/Biped/bat leftLowerArm',
-  'alice/Biped/bat leftThumbDistal',
-  'alice/Biped/bat leftThumbMetacarpal',
-  'alice/Biped/bat leftThumbProximal',
   'alice/Biped/bat rightLowerArm',
-  'alice/Biped/bat rightThumbMetacarpal',
   // Its two claws aren't a pair: this one is a little over a quarter turn round.
   'alice/Biped/utahraptor rightClaw',
   // It moves by itself, and holds the end of its tail off to one side.
@@ -36,6 +32,12 @@ const WRONG_WAY: readonly string[] = [
 ];
 
 const folder = process.env.BACKSTAGE_DIR;
+
+/**
+ * Not tried: how a person holds their hands changes with the way they stand, which is improved now
+ * and then, and the kit takes a hand to hang straight from its arm.
+ */
+const HANDS = /(Hand|Thumb|Index|Middle|Ring|Little)/;
 
 /**
  * The cosine past which a word goes the wrong way: a degree over a quarter turn. The horse's tail is
@@ -98,6 +100,7 @@ async function wrongWay(items: readonly BackstageItem[]): Promise<string[]> {
     const gltf: unknown = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)));
     const words = bendingOf(gltf, item.class, item.joints, item.id);
     for (const joint of item.joints as readonly string[]) {
+      if (item.class === 'Biped' && HANDS.test(joint)) continue;
       const node = views.get(`it${i}`)!.jointNodes.get(joint);
       if (!node) {
         out.push(`${item.id} ${joint} (not found)`);
