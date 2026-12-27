@@ -71,7 +71,9 @@ test('the player fills the window where full screen is accepted and dropped', as
   const leave = button('Leave full screen');
   const size = page.viewportSize()!;
   const filled = async () => {
-    await expect(leave).toBeFocused();
+    // Under GitHub's software drawing the page has been held up for 4.5 s as a stage starts, and the
+    // window can't fill until the page draws again.
+    await expect(leave).toBeFocused({ timeout: 20_000 });
     await expect.poll(() => isFullScreen(page)).toBe(false);
     expect(await player.boundingBox()).toEqual({ x: 0, y: 0, ...size });
   };
