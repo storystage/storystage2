@@ -38,7 +38,7 @@ The owner, on the order: "Three quick fixes plus improvements already finished a
 - **Question blocks** ([0100](0100-question-blocks-hidden.md)): "no Alice file needs them" was true of the 121 worlds searched then. Two of the 20 worlds that S6 tried in December do: both are quizzes. They come with the bigger release.
 - **The stores:** Google Play opens to everyone with the bigger release. The Microsoft Store and the iPad app come in 1.1. They have no dates yet, so the schedule's milestone for the store apps no longer has one.
 - **The website** says "next" and "later", with no release numbers.
-- **The Mac app** joins 0.1.2 when it has passed its checks ([0106](0106-mac-app.md), the same day).
+- **The Mac app** comes once Apple has checked it, with a test copy for one tester first ([0106](0106-mac-app.md), the same day).
 - **Not planned:** a Linux app, unless schools ask; playing together online; a public gallery.
 
 ## Options set aside

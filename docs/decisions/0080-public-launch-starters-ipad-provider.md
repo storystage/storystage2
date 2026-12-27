@@ -10,7 +10,7 @@
 
 **Changed 17 Dec 2026 (owner, decision 0084 point 4):** the browser version at `app.storystage.org` is public from 17 Dec, with no password, and films are never saved on a StoryStage server. The apps (Windows, iPad, and Android for Chromebooks) are "Available from Christmas 2026", not 18 Dec. Point 1 below keeps its first wording as the record of what was decided on 2 Dec.
 
-**Changed 27 Dec 2026 (owner, decision [0106](0106-mac-app.md)):** a Mac app comes in the next version, without waiting for schools to ask. Point 3 below is the record of what was decided on 2 Dec.
+**Changed 27 Dec 2026 (owner, decision [0106](0106-mac-app.md)):** a Mac app is being made, without waiting for schools to ask. It's offered once Apple has checked it. Point 3 below is the record of what was decided on 2 Dec.
 
 1. **StoryStage launches to the public on 18 December 2026.**
    - The apps (Windows, iPad, and Android for Chromebooks) and the browser version at `app.storystage.org` are public from that day. The website says so.

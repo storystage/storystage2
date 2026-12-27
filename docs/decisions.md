@@ -113,7 +113,7 @@ What is settled, and what the owner still has to decide. Settled decisions chang
 | Question blocks | The four blocks that ask the viewer a question are hidden before the next release, as nothing runs them, and built with games and rides ([0100](decisions/0100-question-blocks-hidden.md)) | 25 Dec 2026 |
 | Safety in games | StoryStage itself adds no leaderboards, streaks, reminders to come back or rewards for time spent: a fixed rule. Tabletop-only rides in AR and a steady view for reduced motion are guidance ([0101](decisions/0101-safety-in-games.md)) | 25 Dec 2026 |
 | The release plan | **0.1.2:** three quick fixes and everything already built. **Then a bigger release** with games and rides, dragging, 15-minute films and the Prompter's decisions. **1.1:** the Microsoft Store, the iPad app and AR. **1.2:** projection, from Export for MapMap, and Welsh. **1.3:** trails and recorded voices. **2:** Pixera, Deep Space and the rest ([0105](decisions/0105-release-plan-of-27-december.md)) | 27 Dec 2026 |
-| The Mac app | One universal app for Apple silicon and Intel, downloaded from storystage.org, checked by Apple once the developer account is live. It joins 0.1.2 when it has passed its checks and holds nothing up ([0106](decisions/0106-mac-app.md)) | 27 Dec 2026 |
+| The Mac app | One universal app for Apple silicon and Intel. A test copy goes to the owner's volunteer tester first; the website offers it once Apple has checked it. It isn't in 0.1.2, and holds nothing up ([0106](decisions/0106-mac-app.md)) | 27 Dec 2026 |
 
 ## Still to decide (owner)
 
