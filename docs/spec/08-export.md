@@ -87,7 +87,7 @@ Once the scene's code has stopped (a `stop`, a `sceneChange` or an `error`), the
 
 The worker's own file is `packages/runtime/src/worker.ts`: `serve(self, STORY_LIBRARY)`. The driver starts it with `new Worker(new URL(…), { type: 'module' })`.
 
-**Planned for release 1.1 (WP27, [spec 22](22-games-and-rides.md)), not built:** an export has no player, so film variables begin at their start values, and saved progress is never read. Questions get an empty answer, and the maker is told before exporting.
+**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** an export has no player, so film variables begin at their start values, and saved progress is never read. Questions get an empty answer, and the maker is told before exporting.
 
 ## 2. The rough cut (11.1)
 

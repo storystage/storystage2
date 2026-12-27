@@ -325,7 +325,7 @@ Agreed with S6 (the Story API) and S3 (the stage) on 8 Nov 2026 (WP8.3). `playba
 - **The player** passes the ending to `nextScene`. It also derives `{ kind: 'finished' }` itself, from the runtime's `finished` message (the script method has ended): unless the scene waits on the viewer (`waitsForViewer`), it waits for the last stage command to end, sends `stop`, and asks `nextScene`.
 - The same worker takes a fresh `load` for the next scene, from scene time 0 with that scene's own seed. Going to the scene already playing restarts it.
 
-**Planned for release 1.1 (WP27, [spec 22](22-games-and-rides.md)), not built:** variables that belong to the whole film, the one thing that will carry over from scene to scene; and tracks in a scene's set-up. Progress saved on the device is kept apart from the `.storystage` file, and never goes in it ([0099](../decisions/0099-saved-progress.md)).
+**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** variables that belong to the whole film, the one thing that will carry over from scene to scene; and tracks in a scene's set-up. Progress saved on the device is kept apart from the `.storystage` file, and never goes in it ([0099](../decisions/0099-saved-progress.md)).
 
 ### 3.2 The player
 

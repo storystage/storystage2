@@ -302,7 +302,7 @@ An event kind is the `event` of a `listener` in the AST.
 4. **`multipleEventPolicy`** says what happens if the event fires again while its handler is running. The default, as in Alice, is to ignore it.
 5. **`viewEnter` and `viewExit`** fire when a model comes into or leaves the camera's view. They're additions to workplan 6.2 (decision 0051). Like `isVisible`, they use the stage's view test, and their cost isn't measured yet, so rule 6 applies.
 
-**Planned for release 1.1 (WP27, [spec 22](22-games-and-rides.md)), not built:** one set of control events for keyboard, touch and gamepad; a "follow the track" block; and the four "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
+**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** one set of control events for keyboard, touch and gamepad; a "follow the track" block; and the four "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
 
 ### 6a. Which keys (approved, 23 Nov 2026)
 

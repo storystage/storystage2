@@ -1,6 +1,6 @@
 # 0103 4K films from the Windows app, and stories to play made easier to find, in this release; an 8K trial and a web page pack on the roadmap
 
-- **Status:** settled
+- **Status:** settled. Changed on 27 Dec 2026 ([0105](0105-release-plan-of-27-december.md)): games (point 5) and films of up to 15 minutes (point 7) come in the bigger release after the first update, the 8K trial in 1.1 and the web page pack in 1.2
 - **Decided:** 25 Dec 2026, by the owner
 - **Source:** the owner's answers in the S1 session to slide 22 of the Master deck ("Linear or interactive: how each production reaches its audience"), and to S1's card on interactive stories
 
