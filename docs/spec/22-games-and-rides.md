@@ -80,7 +80,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 | Saved | Not saved |
 | --- | --- |
 | The scene reached | Words someone typed |
-| Film variables that are numbers, or yes or no, unless the film uses a typed answer for more than checking and showing it (3.1) | Any other text |
+| Film variables that are numbers, or yes or no, unless the film uses a typed answer for more than checking and saying it (3.1) | Any other text |
 | Choices from a list the maker wrote, and variables set only to the maker's own words (3.1) | Numbers someone typed, and anything about who is playing |
 | In a trail: finished stops, quiz answers and scores | Where the visitor is |
 
@@ -130,7 +130,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 - **A kind of setting that the check doesn't know** means never saved, so a new block can't open a hole by being forgotten.
 - **It's saved as its place** among those words. As it's saved, its value is looked up among them, and if it isn't there, it isn't saved. "Nobody answered" gives empty text, so that has a place of its own.
 
-**Variables that hold a number, or yes or no,** are saved only if the film uses what somebody types for nothing but checking it and showing it (S6's proposal, 27 Dec 2026, after S2's tests). **One other use anywhere, and none of the film's numbers, or its yes or no, are saved.**
+**Variables that hold a number, or yes or no,** are saved only if the film uses what somebody types for nothing but checking it and saying it (S6's rule, 27 Dec 2026, after S2's tests). **One other use anywhere, and none of the film's numbers, or its yes or no, are saved.**
 
 *Why the whole film:* S2 ran ten small programs, each with a typed 37, and the score ended at 37 in all ten. A plain "if" was enough: "count 120 times: if score is less than answer, add 1 to score". So did a "return", a method that calls itself, a place in a list, two names for one list, and how long a block takes. Following each of those through a program is hard to get right. Every one of them starts with a use that isn't on this short list, so the check looks for that instead.
 
@@ -138,12 +138,21 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **The uses that are fine:**
 1. **Kept in a variable** that nothing sets but such questions and fixed words or numbers, such as setting it back to 0. That variable is never saved.
-2. **Tested, just as it was typed, against something the maker fixed:** words or numbers written in the blocks, random numbers, items of a fixed list, sums of those, or a variable that only those set. Never a variable that's set from itself, as a score is, directly or through another one. **Every part of it must be fixed in the same way** (S8): a random number only if both its ends are, and an item of a list only if its place is, or is picked at random between fixed ends. Otherwise "random number from {score} to {score}" would be the score under another name.
-3. **In the words of a block that says, thinks or shows them:** "You said 37". How long that takes gives only a rough hint.
+2. **Tested, just as it was typed, against something the maker fixed.** Another answer is fine too.
+3. **In the words that somebody says or thinks, or that a question asks:** "You said 37". How long that takes gives only a rough hint.
 
-**Everything else is another use,** a kind of block that the check doesn't know included: a "count" of that many times, a sum, a place in a list, a block's amount or time, an end of a random number, an input of the maker's own method, or a test against a score.
+**What counts as fixed:**
+- words and numbers written in the blocks;
+- a random number, if both its ends are fixed (S8);
+- an item of a fixed list, if its place is fixed, or picked at random between fixed ends (S8). **A fixed list** is written in that very block. One held in a variable never is, as a second name for the same list could change it (S2);
+- the item of a "for each" over a fixed list;
+- sums of those, and a variable that only those set. Never a variable that's set from itself, as a score is, directly or through another one.
 
-**What an answer is tested against** can end up the same as the answer: "while secret isn't answer: pick another". So a variable that's tested against one isn't saved, and any use of it but these three counts as another use too. It's saved after all if nothing sets it but its starting value, which comes before any answer.
+**Everything else is another use,** a kind of block that the check doesn't know included: a "count" of that many times, a sum, a place in a list, a block's amount or time, an end of a random number, an input or an answer of the maker's own method, a test against a score, or the words of 3D text, which another block can read back (S2).
+
+**What an answer is tested against** can end up the same as the answer: "while secret isn't answer: pick another". So it counts as tested, and so does everything it's worked out from, through every variable, sum and loop's item on the way (S2).
+- **A tested variable isn't saved,** unless nothing sets it but its starting value, which comes before any answer.
+- **It may be used only in the ways above, or to work out what's tested.** Anything else is another use. So "for each n from 1 to 60: if n = answer, set score to n" is another use. If a copy of the score is tested in its place, the score counts as tested, so it isn't saved.
 
 | Still saved | Not saved |
 | --- | --- |
@@ -157,7 +166,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 | When | The line |
 | --- | --- |
 | It holds a typed answer, or is tested against one | "When a viewer carries on later, this goes back to its starting value, because it depends on something they type." |
-| It holds a number, and the film uses a typed answer in another way | "When a viewer carries on later, this goes back to its starting value. This film does more with a typed answer than check it or show it, so StoryStage doesn't save its numbers." |
+| It holds a number, and the film uses a typed answer in another way | "When a viewer carries on later, this goes back to its starting value. This film does more with a typed answer than check it or say it, so StoryStage doesn't save its numbers." |
 | The same, for yes or no | The same, ending "so StoryStage doesn't save its yes or no answers." |
 | It holds words that aren't all fixed | "When a viewer carries on later, this goes back to its starting value. StoryStage can only save words that are written in the blocks." |
 | The check can't tell why, or meets a kind of setting it doesn't know | "When a viewer carries on later, this goes back to its starting value." |
@@ -170,7 +179,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **What this doesn't hide:** "if the answer = 'Sam', set who to 'Sam'" saves which way the story went, and that can show what was typed. So can a score. S8 accepts that.
 
-**What it can't stop:** a maker who sets out to keep a typed number, with a long row of "if"s, a long list of numbers, or a keypad of objects to click ("code = code × 10 + 3"), which asks no question at all. The rule is there so that nobody saves one by accident, and what's saved stays on the device. So the DPIA says (S8, D):
+**What it can't stop:** a maker who sets out to keep a typed number, with a long row of "if"s, lists of numbers to count through, or a keypad of objects to click ("code = code × 10 + 3"), which asks no question at all. The rule is there so that nobody saves one by accident, and what's saved stays on the device. So the DPIA says (S8, D):
 - typed **words** are never saved, as the file has no place for them;
 - StoryStage is **built not to save** typed **numbers**, but a determined maker could get round it;
 - what the film did because of an answer, or of what somebody clicked, can be saved, and that can show what was typed or meant.
@@ -179,9 +188,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **In the runtime,** the message at a scene's end marks which film variables may be saved, and the saving code takes only those (S2, S8).
 
-**Agreed by S8,** 27 Dec 2026, the timing of "You said 37" and the keypad included. It's been reasoned through against S2's ten programs, S8's two (a random number and a list's item, each steered by the score) and the four games it should keep, and not run. All sixteen become tests when it's built.
-
-**To settle:** S2's agreement. D's text for the DPIA and the teachers' guide is drafted, and waits for it.
+**Agreed by S8,** 27 Dec 2026, the timing of "You said 37" and the keypad included, and by S2 with four fixes, which are in. S8 reads those next. S2 has run thirteen programs that show how a typed number gets through without the rule. The rule itself has only been reasoned through. When it's built, its tests are those thirteen, S8's two (a random number and a list's item, each steered by the score), one with 3D text, and the four games it should keep. D's text for the DPIA and the teachers' guide is drafted.
 
 ## 4. Tracks (27.3, S3)
 
@@ -369,7 +376,7 @@ Each of these specs except 01, 05, 07 and 20 has a "planned" note now. Each lead
 | A three-scene treasure hunt keeps its score and items from scene to scene, and carries on after the app is closed and opened again | End to end |
 | "Start again" clears it, and a second pupil's folder doesn't show it | End to end |
 | The shared `.storystage` file, the export, the diagnostic bundle and the Prompter's request don't hold it | Unit |
-| A typed answer never reaches the device: S2's ten programs and S8's two, one test for each other use in 3.1, and one with a kind of block the check doesn't know | Unit |
+| A typed answer never reaches the device: S2's thirteen programs and S8's two, one test for each other use in 3.1, and one with a kind of block the check doesn't know | Unit |
 | A quiz's score and a guessing game's number of tries are still there after "Carry on" | End to end |
 | Damaged or out-of-date progress starts the film again, with a message | Unit |
 | A train goes round a looped track at a steady speed with a passenger and a camera on board, and two exports of it are the same | Browser |
