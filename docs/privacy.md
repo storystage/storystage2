@@ -85,7 +85,7 @@ When the study is on, StoryStage records, on the device: which editor is used, w
 
 ### Updates
 
-The Windows app checks for updates at most once a day, by reading a file from **GitHub**, where updates are published. The check says nothing about the device or the learner. GitHub sees the device's IP address, as any website does. A school can turn the check off. The iPad and Android apps are updated by the App Store and Google Play.
+The Windows app looks for updates when it opens, usually no more than once a day, and when someone chooses **Check for updates**. A copy that a school installed with the MSI installer never looks. It looks more often if its own version has a fault, or while a downloaded update is waiting to be installed. It reads a small file from **GitHub**, where updates are published. It downloads an update from there only if someone chooses to, or if updates are set to install automatically. GitHub sees the device's IP address and the time, as any website does, and which file was asked for. It isn't told who is using StoryStage, or anything about their films. It isn't told which version the device has either, unless a school holds StoryStage at one version: then the request names that version. When someone downloads an update, GitHub sees which one. A school can turn the check off. The iPad and Android apps are updated by the App Store and Google Play.
 
 ### Problem reports
 
@@ -103,12 +103,12 @@ Emails to us pass through **Bluehost**, which hosts our domain, and are kept in 
 
 ### The asset kit (for teachers, optional)
 
-The **asset kit** is a free add-on (a plugin) for Claude that helps teachers and trainers get scripts, drawings, models and sounds ready to import. It is separate from the StoryStage apps, learners don't use it, and StoryStage works without it.
+The **asset kit** is a free add-on (a plugin) for Claude that helps teachers and trainers get scripts, drawings, models and sounds ready to import, and make films and interactive stories from scripts. It is separate from the StoryStage apps, learners don't use it, and StoryStage works without it.
 
-- **What is sent, and to whom.** The adult uses the kit in a Claude account. Claude reads what they share in the conversation, which can include scripts and photos of children's drawings, so it goes to **Anthropic**. If they ask it to find models or sounds, Claude searches the web. The kit's own tool works on the files on the computer it runs on, and doesn't go online.
+- **What is sent, and to whom.** The adult uses the kit in a Claude account. Claude reads what they share in the conversation, which can include scripts and photos of children's drawings, so it goes to **Anthropic**. If they ask it to find models or sounds, Claude searches the web. The kit's own tools work on the files on the computer they run on, and send none of them anywhere. Only to make a film do they go online: they fetch StoryStage's public models from GitHub and, for a video, StoryStage's web app and voices from `app.storystage.org`.
 - **What Anthropic does with it** depends on the account. On a school's or company's own Claude plan (such as Team or Enterprise), Anthropic doesn't use it to train its models by default. On a personal account, it can if **Model Improvement** is on in Claude's privacy settings. [How long Anthropic keeps chats](https://privacy.claude.com/en/articles/10023548-how-long-do-you-store-my-data).
 - **What we ask teachers to do:** follow the school's policy, and leave out pupils' names, faces and voices. Use the school's own Claude plan, and a personal account only if the school doesn't have one, with Model Improvement turned off first.
-- **What we see:** nothing. The kit is downloaded from GitHub, which sees the device's IP address.
+- **What we see:** nothing. The kit is downloaded from GitHub, which sees the device's IP address. When the kit makes a film, GitHub also sees which models were fetched, and our website's host sees the IP address if a video is made.
 
 This is different from the Prompter, which never sends pictures.
 

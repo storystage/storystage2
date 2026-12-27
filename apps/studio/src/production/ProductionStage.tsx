@@ -45,31 +45,33 @@ import { ProductionFrames } from './ProductionFrames.tsx';
 import { HistoryButtons, useHistory } from '../history.tsx';
 import { FrameCheck } from './FrameCheck.tsx';
 import { FrameLinks } from './FrameLinks.tsx';
+import { setUpOffers } from './setUpOffers.ts';
 import {
   chosenPlan,
   modelKey,
   newObjectType,
   placeFromStoryboard,
+  sketchedModels,
   storyboardPlan,
   type PlanBackstage,
+  partOfBackdrop,
+  withChosenBackdrop,
 } from '@storystage/staging';
 import { StoryboardSetup } from './StoryboardSetup.tsx';
 import { liveLinks, withLink } from './links.ts';
+import { addMarker } from './markers.ts';
 import { MARKER_KEY, ObjectsPanel } from './ObjectsPanel.tsx';
 import { SceneSettings } from './SceneSettings.tsx';
 import { poseJoints } from './pose.ts';
 import { BackstageRail } from './BackstageRail.tsx';
 import { refusalWords } from './refusals.ts';
 import {
-  backdropPartOf,
   dragKind,
   asNewLight,
   facingCamera,
   inFrontOfCamera,
-  withBackdrop,
   withCamera,
   withMarker,
-  addMarker,
 } from './setup.ts';
 import { addObject, objectName, withObject } from '@storystage/production';
 import type { EditTarget, EditableStage } from '@storystage/stage';
@@ -247,13 +249,6 @@ const NO_MARKS: Highlights = { rehearse: [], error: [] };
 
 /** The panel's phases in which it waits for a question. */
 const ASKABLE: readonly PanelPhase[] = ['ready', 'planned', 'built', 'problem'];
-
-/**
- * The scenes whose "Set up this scene from your storyboard?" the learner has answered, for each
- * film's session, with the cast it offered then: it's offered once a session, then waits behind
- * Set up from storyboard, unless the storyboard gains cast of its own.
- */
-const answered = new WeakMap<object, Map<SceneId, Set<string>>>();
 
 const DRAG_STEP = {
   move: 'production.objects.moveStep',
@@ -549,23 +544,20 @@ export function ProductionStage({
   // The offer, asked again by Set up from storyboard, for the scene it was asked in.
   const [asking, setAsking] = useState<SceneId | null>(null);
   const [, setAnswers] = useState(0);
-  const offered = studio && scene !== null ? answered.get(studio.session)?.get(scene) : undefined;
-  // Cast the storyboard has gained since the offer was answered: offered again, on their own.
-  const newCast = offered
-    ? plan.filter((x) => x.kind === 'object' && x.section === 'cast' && !offered.has(modelKey(x)))
+  // Not asked about a scene that's settled: answered, or finished work (`setUpOffers`).
+  const settled = studio && scene !== null ? setUpOffers(studio.session).get(scene) : undefined;
+  // Cast the storyboard has gained since then: offered on their own.
+  const newCast = settled
+    ? plan.filter((x) => x.kind === 'object' && x.section === 'cast' && !settled.has(modelKey(x)))
     : [];
   // Offered unasked only for something the stage doesn't have (07-ux section 4): the camera alone
   // waits for Set up from storyboard, as a coded film's first shot often moves it (a story starter's).
   const lacks = plan.some((x) => x.kind !== 'camera');
-  const offer = asking === scene || (!offered && lacks) ? plan : newCast;
+  const offer = asking === scene || (!settled && lacks) ? plan : newCast;
   const again = offer === newCast;
   const answer = () => {
     if (!studio || scene === null) return;
-    const scenes = answered.get(studio.session) ?? new Map<SceneId, Set<string>>();
-    const cast = new Set(scenes.get(scene));
-    for (const x of plan) if (x.kind === 'object') cast.add(modelKey(x));
-    scenes.set(scene, cast);
-    answered.set(studio.session, scenes);
+    setUpOffers(studio.session).set(scene, sketchedModels(p, scene));
     setAsking(null);
     setAnswers((n) => n + 1);
   };
@@ -641,14 +633,15 @@ export function ProductionStage({
     const setup = now.scenes.find((s) => s.id === scene)?.setup;
     if (!setup) return;
     if (item.section === 'backdrops') {
-      const part = backdropPartOf(item.class);
-      if (!part) return;
+      const part = partOfBackdrop(item);
+      // No shipped backdrop comes here (`backdrops.test.ts`); a new kind mustn't pass in silence.
+      if (!part) return setStageNote(words.t('production.objects.notDone'));
       studio.commit(
         words.t('production.backstage.useStep', {
           name: item.displayName,
           part: words.t(`production.backstage.part.${part}`),
         }),
-        withBackdrop(now, scene, part, item.id),
+        withChosenBackdrop(now, scene, part, item.id),
       );
       setStageNote(null);
       return;
@@ -714,6 +707,7 @@ export function ProductionStage({
           <div className="pr-top">
             {studio && models && scene !== null && (
               <BackstageRail
+                film={studio.session}
                 catalogue={models.catalogue}
                 thumbnail={(id) => models.thumbnail(id)}
                 canAdd={studio.readOnly === null}
@@ -811,10 +805,12 @@ export function ProductionStage({
                   }}
                   onAddMarker={(transform) => {
                     if (!studio) return;
-                    const { production: next, id } = addMarker(studio.production, scene, transform);
-                    studio.commit(words.t('production.view.addMarkerStep', { name: id }), next);
-                    choose({ marker: id });
-                    onAnnounce(words.t('production.view.markerAdded', { name: id }));
+                    const added = addMarker(studio.production, scene, transform, (name) =>
+                      words.t('production.view.addMarkerStep', { name }),
+                    );
+                    if (!added.ok || !studio.step(added.step).ok) return;
+                    choose({ marker: added.name });
+                    onAnnounce(words.t('production.view.markerAdded', { name: added.name }));
                   }}
                   onCameraStepped={(transform, step) => {
                     if (!studio) return;

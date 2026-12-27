@@ -103,6 +103,7 @@ test('a film goes to the bin and back, from Settings in the studio', async ({ pa
 test('the teacher imports a model through the real worker, and it joins the class', async ({
   page,
 }) => {
+  test.setTimeout(150_000);
   const { box, glbFromMesh } = await import('@storystage/sketches/testing');
   const glb = await glbFromMesh(box([0, 0, 0], [1, 1, 1]));
   await startWithClass(page, ['Sam']);
@@ -128,6 +129,29 @@ test('the teacher imports a model through the real worker, and it joins the clas
   expect(await seriousIssues(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Add to class models' }).click();
   await expect(models.getByText('Wooden crate', { exact: true })).toBeVisible();
+
+  // In Props as soon as Settings closes: it used to take a restart (S8, 27 Dec).
+  await page.getByRole('button', { name: 'Back to the names' }).click();
+  await page.getByRole('row', { name: 'Sam' }).click();
+  for (const name of ['Title', 'Logline', 'Synopsis'])
+    await page.getByRole('textbox', { name, exact: true }).fill('The lost crate');
+  await page.getByRole('button', { name: 'Add a scene' }).click();
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await page.getByRole('button', { name: 'Props', exact: true }).click();
+  const add = page.getByRole('button', { name: 'Add Wooden crate to the scene' });
+  await add.click();
+  const objects = page.getByRole('listbox', { name: 'Objects in this scene' });
+  const crate = objects.getByRole('option', { name: /^woodenCrate/ });
+  await expect(crate).toBeVisible();
+
+  // Moved to the bin, it leaves Props, and the film open now keeps its own.
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const toBin = page.getByRole('button', { name: 'Move to the bin: Wooden crate' });
+  await toBin.click();
+  await expect(toBin).toBeHidden();
+  await page.getByRole('button', { name: 'Back to Production stage' }).click();
+  await expect(crate).toBeVisible();
+  await expect(add).toBeHidden();
 });
 
 test('About StoryStage gives the version and every shipped credit, with its links', async ({

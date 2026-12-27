@@ -75,15 +75,17 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
     | `setPositionRelativeToVehicle` | `transform.position`, worked out **in the scene's space**, through everything it rides on, as the stage reads a rider's place too |
     | `setOrientationRelativeToVehicle` | `transform.rotation`, likewise |
     | `setSize` | `transform.scale`: the size over the model's own size from Backstage, by height. Alice's flat terrain, and its blanket laid flat, have no height, so they go by width. For a stand-in, the size itself (see "Needs") |
+    | `setScale` (Alice 3.4 and 3.5 write it for a size) | `transform.scale`: it's how many times the model's own size the object is, and Backstage has Alice's models at Alice's size. One of ours in place of a Sims 2 model is scaled from its own size. One scale each way, from the height, as for `setSize`; a model stretched in Alice is reported. A stand-in keeps all three |
+    | `SSphere.setRadius` | A ball's size: twice its radius each way, times its `setScale` |
     | `setPaint` (a `Color`) | `paint`: the colour's name in the Story API's list, else `#rrggbb`. White is left out for a model, as Alice's white leaves it as it was made, and kept for a stand-in. In code the same white becomes "original colours" (`ModelPaint.original`), also where it's compared with `getPaint`. A white held in a variable, or given to a learner's own method, stays white, as it may be meant for the sky or a light |
     | `setOpacity` | `opacity` |
     | `setName` | Nothing: the field's name is the object's id |
     | The camera's vehicle, position and orientation | `camera.transform`, in the scene's space. A ride with the camera, either way round, is a `setVehicle` block at the start of the script method, reported, as a set-up has no place for it |
-    | `SGround.setPaint` (a `SurfaceAppearance`) | `backdrop.ground`, if Backstage has a ground for it; else the default ground, reported |
-    | `SGround.setOpacity`, `SGround.setVehicle` | Nothing, at their defaults; reported otherwise |
-    | `SScene.setAtmosphereColor`, `setFromAboveLightColor`, `setFromBelowLightColor`, `setFogDensity` | Statements at the start of the script method, using the Story API's blocks (`setAtmosphereColor` and the rest), since the backdrop names Backstage items rather than colours. Not reported: nothing is lost |
+    | `SGround.setPaint` (a `SurfaceAppearance`) | `backdrop.ground`: Backstage has all 30 of Alice's (`ALICE_GROUNDS`). A ground with a colour or picture of its own is left out, reported, so the maker can choose one in Backdrops |
+    | `SGround.setOpacity`, `SGround.setVehicle` | Nothing, at their defaults; reported otherwise. A ground at opacity 0 can't be seen, so the scene has none |
+    | `SScene.setAtmosphereColor`, `setFromAboveLightColor`, `setFromBelowLightColor`, `setFogDensity` | `backdrop.sky` and `backdrop.lighting`, where Backstage has that very colour or pair of lights: it has those of Alice's own starting scenes (`ALICE_SKIES`, `ALICE_LIGHTING`). So the colour is exact, and it's there before the film plays. `backdrop.fog`, always. Any other colour is a statement at the start of the script method, in the nearest colour the Story API names (5.3). Not reported: nothing is lost |
     | `SMarker.setVehicle`, its position and orientation, `setColorId` | A marker in `markers`, named as the field. Its ride, or one on it, is left out, reported: markers stay where they are |
-    | Any other call | Kept as a statement at the start of the script method, and reported (0069) |
+    | Any other call | Kept as a statement at the start of the script method, and reported (0069). If no block can hold it either, it's a note there, and the report says that instead |
 
 5. **Axes.** Alice's forward is -Z and StoryStage's is +Z (`02-story-api.md` section 1). The whole world turns half a turn about Y: a position `(x, y, z)` becomes `(-x, y, -z)`, and an orientation `q` becomes `h q h⁻¹`, where `h` is the half turn. Each model is already turned to face +Z (`17-backstage.md`, rule 3), so an object that faced the camera in Alice faces it in StoryStage. A test checks it with a known world.
 
@@ -97,7 +99,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 4. **A member neither has nor left out** (newer Alice, or an Alice extension) leaves the same kind of note, with "StoryStage doesn't know this Alice block", and is reported.
 5. **An argument a block doesn't take,** or a value of the wrong kind, keeps the block and drops the argument, and is reported.
 
-6. **A move to a marker** keeps the block without the marker, and the report names it. The marker is in the set-up, but a program can't name one yet: `checkReferences` (spec 03) refuses a scene's field that isn't one of its objects.
+6. **A marker is a field of the scene** (spec 03, format 1.20.0), after the objects, so a block that goes to one or faces it comes across whole. Which blocks take one is spec 02, section 2a. **A block or a question on a marker** leaves a note, as Alice's markers move and ours don't. **A marker anywhere else** is left out and the block kept: the report names the marker, and says to choose an object there instead. A list of things goes on without it.
 
 ### 5.2 Joints
 
@@ -126,6 +128,15 @@ Everything above can still miss something, and one statement mustn't lose the le
 5. **What was inside a statement that becomes a note is kept** after it, switched off, so the learner can use it again. The note and the report say how many blocks there are.
 6. **A variable whose name is taken** gets a number after it (`score2`), reported. Alice's `performCustomSetup` and `myFirstMethod` become one script here, and an event's values have names of their own.
 
+### 5.5 Loops that would stop the film
+
+Alice lets a `while` go round for ever with nothing in it that takes time, such as "while true, if the cat is touching the dog, say Hello". StoryStage stops a film at a loop like that (spec 18, `infinite_loop`). So the finished program's loops are looked at (`loopGaps`, `src/loops.ts`; 26 December 2026), and the report names each one that can go round without taking any time. The loop itself is left as it was, for the learner to put a short wait in.
+
+1. **What takes time:** every Story API block except the five that are over at once (`AT_ONCE`) and any given 0 seconds. A block of the learner's does if everything it can do does, and an `if` does if both its sides do. A test proves the list complete, so a new block without a duration can't be missed.
+2. **It says nothing where it isn't sure:** where the loop could change what it tests, or where two tests ask the same thing (between them they may always take time), a test reads something nothing ever changes, or an answer comes from the viewer or by chance. Rehearse still stops at such a loop if it has to.
+3. **It can't hold up an import,** whatever the file holds (S1's review). Each of the learner's blocks is worked out once, after those it starts. One that can start itself, or starts one that can, is left to Rehearse. There's a limit of a million steps on the whole, after which it says no more: the most any of 54 real worlds took was 1,227.
+4. **The tests play each loop in the real runtime,** and the report and the runtime must agree.
+
 ## 6. Events
 
 `initializeEventListeners`'s `add…Listener` calls become listeners on the scene: `addSceneActivationListener` is `sceneStart`, and every other is matched through the Story API's events' `alice` lists. The lambda's body becomes the listener's body. An event's details come across by name, as a block's do: which objects a click is for (`setOfVisuals`), how a held key is taken and what a second press does. If one of a click's objects can't come across, the click is still for the others and the report names it; if none can, the event answers to a click on anything, and the report says so. Alice's defaults for these are StoryStage's too. `addObjectMoverFor` is `moveWithArrowKeys`, which has no body in either. Alice's starter worlds have exactly one, `sceneStart` calling `myFirstMethod`; since the script method already runs when the scene starts, that listener goes, unreported, when it does nothing else. One that does more stays without its call to `myFirstMethod`, which would run the script a second time, and the report says so; its other blocks run alongside the script.
@@ -149,7 +160,7 @@ The report is a list the studio shows after an import, grouped by kind (models, 
 ## Needs from other sessions
 
 - **`StandIn.size`** (agreed with S4, 9 Nov 2026): a stand-in has no size of its own, so Alice's `setSize` has nowhere to go for a model not in Backstage. `StandIn` gains `size?: Vec3`, in metres, for its box (the contract, in `@storystage/story-api`). Then S4's production format 1.2.0 accepts it, and S3's stage draws and sizes the box from it. Both are in (#287, #288), so the import fills it in, each side clamped to at least 1 cm (Alice gives flat terrain a height of 0) and at most `STAND_IN_SIZE_MAX`.
-- **S4 (Backstage):** ground appearances (`SurfaceAppearance.MOON`) as backdrop items, so a world keeps its ground. Until then, the default ground, reported.
+- **S4 (Backstage):** ground appearances (`SurfaceAppearance.MOON`) as backdrop items, so a world keeps its ground. Done for all 30.
 - **S4 (Backstage), after its story-starter models** (the owner, 4 Dec 2026): `alice` on each item of the Alice test packs and from the converter, from the key and variant its conversion list already has. Until then a pack's models aren't found, and an Alice world comes in with stand-ins.
 
 ## 9. Tests
@@ -167,6 +178,7 @@ The report is a list the studio shows after an import, grouped by kind (models, 
 | Section 11: sizes, stand-ins, turns and the report; and that nothing of The Sims 2's is unpacked or saved | `packages/a3p-import/src/world.test.ts`, `import-a3w.test.ts` | Unit |
 | Sections 5 and 6: calls, details, joints, values, notes for what's missing, events | `packages/a3p-import/src/code.test.ts` | Unit |
 | Section 5.4: a statement that doesn't fit, a variable and what used it, and a value left to choose | `packages/a3p-import/src/fit.test.ts` | Unit |
+| Section 5.5: loops that would stop the film, each played in the runtime too; ones that wouldn't; long chains and circles of the learner's blocks, against the clock; and which blocks are over at once | `packages/a3p-import/src/loops.test.ts` | Unit |
 | Every result passes `checkProgram` and `checkReferences` | Each of the above | Unit |
 | WP9's done-when: Alice's 34 starter projects import, with every gap reported | `packages/a3p-import/src/starters.test.ts`, with `ALICE_STARTERS` | Unit, fetched in CI |
 | `aliceModelsFrom`: an item's `alice` by key and variant and by key as its `DEFAULT`; Alice gallery ids keyed without the theme folder where no item named the key, other sources left out, the first by id kept, and the import given Backstage's model, in the variant asked for, at Alice's size; it loads nothing | `packages/a3p-import/src/models.test.ts` | Unit |

@@ -14,6 +14,7 @@ import { ProductionSession } from '@storystage/production';
 import type { EditorId } from '@storystage/editor-contract';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { setUpOffers } from './production/setUpOffers.ts';
 
 /** Who made a change, as the session records it. */
 export type StudioSource = EditorId | 'storyboard' | 'prompter' | 'stage';
@@ -59,10 +60,13 @@ const restOf = ({ program: _, ...rest }: Production): ProductionRest => rest;
 
 /** A session for one film, with the Story API's rules on every program edit. */
 function sessionFor(production: Production, readOnly: string | null) {
-  return new ProductionSession<StudioSource>(production, {
+  const session = new ProductionSession<StudioSource>(production, {
     check: (p) => checkProgram(p),
     ...(readOnly ? { readOnly } : {}),
   });
+  // Before any change: which scenes came with code, for the Production stage's set-up offer.
+  setUpOffers(session);
+  return session;
 }
 
 export function useStudio(start: Production): Studio {

@@ -183,6 +183,20 @@ describe('checkEvalSet', () => {
     expect(checkEvalSet([good, good], { p }).join()).toMatch(/two rows/);
   });
 
+  it("finds a check with something the production hasn't got", () => {
+    const row = (name: string) => ({
+      ...good,
+      checks: [{ type: 'method_has_call', procedure: 'walkTo', target: 'penguin', with: name }],
+    });
+    const marked = {
+      ...p,
+      markers: [{ name: 'marker1', position: { x: 0, y: 0, z: 0 } }],
+    };
+    const problems = (name: string) => checkEvalSet([row(name) as never], { p: marked }).join();
+    expect(problems('marker2')).toMatch(/nothing called marker2/);
+    expect(problems('marker1')).not.toMatch(/nothing called/);
+  });
+
   it('finds a production pointing at a missing frame', () => {
     const broken = { ...p, script: [{ id: 'l1', scene: 's1', text: 'Hi', pinnedFrame: 'f9' }] };
     expect(checkEvalSet([good], { p: broken }).join()).toMatch(/missing frame/);

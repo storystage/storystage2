@@ -26,12 +26,14 @@ import {
 import { STORY_WORDS } from '@storystage/story-api';
 import {
   canDrop,
+  copyProblem,
   describer,
   fill,
   itemChange,
   namesAt,
   newAssign,
   newLocal,
+  refusedWords,
   type MenuChange,
   type NameInScope,
   type PaletteLine,
@@ -164,7 +166,25 @@ function registerKeys() {
       keyCodes: [...keyCodes],
     });
   }
+  // Blockly's T goes to the palette: rolled up, that comes back first, or focus would go nowhere.
+  const toPalette = keys.getRegistry()[TO_PALETTE];
+  if (!toPalette?.callback || toPalette === ourToPalette) return;
+  const go = toPalette.callback;
+  ourToPalette = {
+    ...toPalette,
+    callback: (ws, ...rest) => {
+      rolledUp.get(ws)?.();
+      return go(ws, ...rest);
+    },
+  };
+  keys.unregister(TO_PALETTE);
+  keys.register(ourToPalette);
 }
+/** Blockly's own shortcut for its palette. */
+const TO_PALETTE = Blockly.ShortcutItems.names.FOCUS_TOOLBOX;
+let ourToPalette: Blockly.ShortcutRegistry.KeyboardShortcut | null = null;
+/** The workspaces whose palette is rolled up, and what unfolds each. */
+const rolledUp = new WeakMap<Blockly.WorkspaceSvg, () => void>();
 
 /** Every method and listener in a program, by id. */
 function ownerIn(program: Program, id: NodeId | null): MethodDecl | ListenerDecl | null {
@@ -196,6 +216,8 @@ export interface BlocksEditorOptions extends FilmSoundWords {
    * a method is never read back as the learner's edit. Without it, the error is thrown.
    */
   readonly onBroken?: (error: unknown) => void;
+  /** Told when T, Blockly's key for the palette, has unfolded it (`foldPalette`). */
+  readonly onPaletteUnfolded?: () => void;
   /**
    * Asks the learner for one value of a block just dropped (the shared cascade, section 2.3),
    * shown at `anchor`, the block's own element. Resolves to `null` for Escape, which cancels
@@ -239,6 +261,11 @@ export type VariableType = (typeof VARIABLE_TYPES)[number];
 /** The Blocks editor, with the palette's object and tab, which the studio's picker sets. */
 export interface BlocksEditor extends CodeEditor {
   setPalette(target: Expression, tab: PaletteTab): void;
+  /**
+   * Rolls the palette up, so the code has its room, or unfolds it. It stays as it is while the
+   * palette's blocks change.
+   */
+  foldPalette(folded: boolean): void;
   /**
    * The open scene's dialogue lines, in script order, from the studio: the palette offers each as
    * a ready-made speak line under "from the script" (spec 06, 4.1). Give the same array until the
@@ -349,6 +376,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   let stopListening: (() => void) | null = null;
   /** Watches the size of the space the editor has. */
   let sized: ResizeObserver | null = null;
+  let stopKeeping: (() => void) | null = null;
   const highlights = new Map<HighlightKind, readonly HighlightMark[]>();
   let target: Expression = THE_SCENE;
   let tab: PaletteTab = 'actions';
@@ -434,6 +462,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     note = p;
     noteTimer = setTimeout(() => showNote(null), NOTE_MS);
   }
+
+  /** A change that wasn't made: says so and why, over the code and aloud, once (7.20). */
+  const refuse = (reason: string) => showNote(refusedWords(reason));
 
   /**
    * Where a place in a list of statements is on the workspace: the connection a block put there
@@ -525,10 +556,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       const box = drawn.getBoundingClientRect();
       if (box.top < view.top || box.bottom > view.bottom)
         ws.scroll(ws.scrollX, HINT_ROOM - at.y * ws.scale);
-      const still = drawn.ownerDocument.defaultView?.matchMedia?.(
-        '(prefers-reduced-motion: reduce)',
-      );
-      drawn.scrollIntoView?.({ block: 'nearest', behavior: still?.matches ? 'auto' : 'smooth' });
+      // At once: a smooth scroll starts late on a busy computer, and the page then slides as the
+      // learner presses the palette, so they pick up the block below (27 Dec 2026).
+      drawn.scrollIntoView?.({ block: 'nearest' });
     });
   }
 
@@ -565,6 +595,31 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     quietPalette(ws);
   }
 
+  /**
+   * The palette rolled up or not. Blockly leaves room for a flyout that isn't its `autoClose` kind,
+   * so that's what a rolled-up one is; its container is hidden, which showing new blocks in it
+   * leaves alone.
+   */
+  function foldPalette(folded: boolean) {
+    const flyout = ws?.getFlyout();
+    if (!ws || !flyout || folded === rolledUp.has(ws)) return;
+    if (folded)
+      rolledUp.set(ws, () => {
+        foldPalette(false);
+        options.onPaletteUnfolded?.();
+      });
+    else rolledUp.delete(ws);
+    flyout.autoClose = folded;
+    if (!folded) flyout.setVisible(true);
+    flyout.setContainerVisible(!folded);
+    // Blockly gives the list its `region` role as it shows the blocks, and not to an `autoClose` one.
+    if (!folded) updatePalette();
+    ws.recordDragTargets();
+    ws.resize();
+    refitNotes();
+    drawHint();
+  }
+
   /** Shows the open method as the program has it now, or tells `onBroken` that Blockly can't. */
   function rebuild() {
     if (!options.onBroken) return draw();
@@ -587,6 +642,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     stopListening = null;
     sized?.disconnect();
     sized = null;
+    stopKeeping?.();
+    stopKeeping = null;
     if (ws) menuActions.delete(ws);
     hintTurn++;
     hintDrawn = null;
@@ -712,8 +769,11 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (result.kind === 'putBack') return putBack();
     const applied = host.apply(result.edits, result.label, 'blocks');
     // Said aloud, as Tiles says it (14-editors 3f.5, 3i.9): "Move penguin say …".
-    host.announce(applied.ok ? result.label : applied.reason);
-    if (!applied.ok) return putBack();
+    if (!applied.ok) {
+      refuse(applied.reason);
+      return putBack();
+    }
+    host.announce(result.label);
     // A value chosen in place is a new node: drawn again with its new id, focus on it if it had it.
     if (result.renewed.size > 0) {
       const was = Blockly.getFocusManager().getFocusedNode();
@@ -777,14 +837,14 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
         options,
       );
       if (!host) return;
-      if (outcome.kind === 'refused') host.announce(outcome.reason);
+      if (outcome.kind === 'refused') refuse(outcome.reason);
       if (outcome.kind === 'edits') {
         const applied = host.apply(outcome.edits, outcome.label, 'blocks');
         if (applied.ok) {
           host.announce(outcome.label);
           const first = outcome.edits[0];
           if (first?.kind === 'insert') then = first.node.id;
-        } else host.announce(applied.reason);
+        } else refuse(applied.reason);
       }
     } finally {
       asking = false;
@@ -886,16 +946,17 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       (request) => ask({ ...request, anchor }),
       mint,
     );
-    if (refused !== null) host?.announce(refused);
+    if (refused !== null) refuse(refused);
     return value;
   }
 
   /** A shared change, applied as one step and said aloud, then the method drawn again. */
   function applyChange(change: MenuChange, then: NodeId, field?: string) {
     if (!host) return;
-    if (!change.ok) return void host.announce(change.reason);
+    if (!change.ok) return refuse(change.reason);
     const applied = host.apply(change.edits, change.label, 'blocks');
-    host.announce(applied.ok ? change.label : applied.reason);
+    if (applied.ok) host.announce(change.label);
+    else refuse(applied.reason);
     rebuild();
     focusOn(then, field);
   }
@@ -1011,9 +1072,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     }
     // The editor's words, so a label names a sound by its name (S6's #788).
     const change = changeFor(host.program(), node, action, value, options);
-    if (!change.ok) return void host.announce(change.reason);
+    if (!change.ok) return refuse(change.reason);
     const applied = host.apply(change.edits, change.label, 'blocks');
-    host.announce(applied.ok ? change.label : applied.reason);
+    if (applied.ok) host.announce(change.label);
+    else refuse(applied.reason);
     // Blockly didn't make this change, so the method is drawn again from the program.
     rebuild();
     const first = change.edits[0];
@@ -1036,6 +1098,12 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     const statement = at && isStatement(at.node) ? at : null;
     if (kind === 'copy') {
       if (!statement) return false;
+      // What was copied before stays, as nothing was copied now.
+      const problem = copyProblem(program, statement.node.id);
+      if (problem !== null) {
+        refuse(problem);
+        return true;
+      }
       clipboard = statement.node as Statement;
       host.announce(
         fill(WORDS['editor.copied']!, { what: describer(program, options)(clipboard) }),
@@ -1057,11 +1125,12 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     const copy = copyNode(clipboard, idMinter(program));
     const drop = canDrop(program, { kind: 'statement', ...place } as never, copy, options);
     if (!drop.ok) {
-      host.announce(drop.reason);
+      refuse(drop.reason);
       return false;
     }
     const applied = host.apply(drop.edits, drop.label, 'blocks');
-    host.announce(applied.ok ? drop.label : applied.reason);
+    if (applied.ok) host.announce(drop.label);
+    else refuse(applied.reason);
     rebuild();
     if (applied.ok) focusOn(copy.id);
     return applied.ok;
@@ -1159,6 +1228,17 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       // Blockly's menus stay in the workspace, where its focus rules expect them: on the page, its
       // drop-down closed as it opened. The studio's stylesheet lets them show past its edge.
       registerRenderer();
+      // Hidden (Learn is open, or a tablet is turned upright), the editor has no size. Blockly
+      // measures that too when the window changes, and loses the code's place. So it's noted first,
+      // by a listener added before Blockly's (a window's run in that order), and put back once
+      // there's a size again.
+      const hasSize = () => element.clientWidth > 0 && element.clientHeight > 0;
+      let place: { x: number; y: number } | null = null;
+      const keepPlace = () => {
+        if (ws && !hasSize()) place ??= { x: ws.scrollX, y: ws.scrollY };
+      };
+      window.addEventListener('resize', keepPlace);
+      stopKeeping = () => window.removeEventListener('resize', keepPlace);
       ws = Blockly.inject(element, {
         renderer: RENDERER,
         theme: storyTheme(),
@@ -1189,9 +1269,12 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       // scrolled too. A panel beside it can take some, and a note's lines follow the space.
       if (typeof ResizeObserver !== 'undefined') {
         sized = new ResizeObserver(() => {
-          // Hidden (Learn is open), it has no size: Blockly would lose the code's place.
-          if (!ws || !element.clientWidth || !element.clientHeight) return;
+          if (!ws) return;
+          keepPlace();
+          if (!hasSize()) return;
           Blockly.svgResize(ws);
+          if (place) ws.scroll(place.x, place.y, false);
+          place = null;
           refitNotes();
         });
         sized.observe(element);
@@ -1219,6 +1302,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       tab = nextTab;
       updatePalette();
     },
+
+    foldPalette,
 
     setScriptLines(next: readonly PaletteLine[]) {
       if (next === lines) return;

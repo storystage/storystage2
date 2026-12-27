@@ -312,6 +312,30 @@ export function validateProgram(value: unknown, options: ValidateOptions = {}): 
   return validateRules(value as Program, options);
 }
 
+/**
+ * The problems in `after` that weren't in `before`: those an edit made (spec 01, section 4.5). A
+ * problem is the same one when the same rule finds it on the same node about the same value, and
+ * they're counted, as one node can have two alike. `renamed`: the edit gave something another name,
+ * which a problem may say, so then only how many each node has is compared.
+ */
+export function addedProblems<P extends Problem>(
+  before: readonly Problem[],
+  after: readonly P[],
+  renamed = false,
+): P[] {
+  const key = (p: Problem) =>
+    JSON.stringify(
+      renamed ? [p.node, p.code] : [p.node, p.code, p.name ?? null, p.reason ?? p.message],
+    );
+  const had = new Map<string, number>();
+  for (const p of before) had.set(key(p), (had.get(key(p)) ?? 0) + 1);
+  return after.filter((p) => {
+    const left = had.get(key(p)) ?? 0;
+    if (left > 0) had.set(key(p), left - 1);
+    return left === 0;
+  });
+}
+
 /** The node's name, if it has one: a declaration, a local or a loop item. */
 export const nameOf = (node: AstNode): string | null =>
   'name' in node && typeof node.name === 'string' ? node.name : null;

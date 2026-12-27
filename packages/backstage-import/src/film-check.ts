@@ -182,7 +182,7 @@ export async function checkFilmModels(
       !item.id.startsWith('class/') ||
       SHIPPED_ONLY_LICENCES.includes(item.licence)
     ) {
-      refuse("It isn't a class's imported model.");
+      refuse('It isn’t a class’s imported model.');
       continue;
     }
     if (item.licence === 'alice-gallery' && !galleryShown) {
@@ -239,7 +239,7 @@ export async function checkFilmModels(
       }
       checked.push(folder);
     } catch {
-      refuse("It couldn't be checked, so it's shown as an outline.");
+      refuse('It couldn’t be checked, so it’s shown as an outline.');
     }
   }
   return { checked, refused };

@@ -12,6 +12,7 @@ import {
   type ObjectId,
   type Quat,
   type StageCommand,
+  type StoryClass,
   type Target,
   type Vec3,
 } from '@storystage/story-api';
@@ -29,6 +30,7 @@ import type { Box } from './hull.ts';
 import type { Body, Hand } from './humanoid/body.ts';
 import type { HumanLibrary } from './humanoid/library.ts';
 import { overlay, sample, slerp, type HumanClip, type HumanPose } from './humanoid/pose.ts';
+import { standing } from './humanoid/stand.ts';
 import {
   add,
   axisTurns,
@@ -41,7 +43,8 @@ import {
   sub,
   v,
 } from './math.ts';
-import type { Navigation } from './navigation.ts';
+import { WALKER, type Navigation } from './navigation.ts';
+import { GO_ROUND, animalWay, extraRoom, personWay, type Ground } from './walk-way.ts';
 
 const UP = v(0, 1, 0);
 const SECOND = 1_000_000;
@@ -99,8 +102,6 @@ export interface Layer {
 export interface BodyState {
   rest: Rest;
   restSince: Micros;
-  /** When it last finished doing something with its body: its second idle waits on this. */
-  stillSince: Micros;
   /** On something: its hips are on a seat, not its feet on the ground. */
   seated: boolean;
   layers: Layer[];
@@ -116,7 +117,6 @@ export interface BodyState {
 export const freshBody = (): BodyState => ({
   rest: 'stand',
   restSince: 0,
-  stillSince: 0,
   seated: false,
   layers: [],
   reach: null,
@@ -175,7 +175,12 @@ export interface World {
   /** The object's box at scale 1, in its own axes. */
   ownBox(object: ObjectId): Box | null;
   lens(state: unknown): number;
-  navigation(state: unknown): Navigation | null;
+  /** Its class, or null for the camera. */
+  classOf(object: ObjectId): StoryClass | null;
+  /** The boxes of what stays put, which a walk goes round. */
+  obstacles(state: unknown): readonly Box[];
+  /** The walkable area, with `extra` metres more round everything than a person needs. */
+  navigation(state: unknown, extra: number): Navigation | null;
   ground(): number;
   isObject(target: Target): boolean;
 }
@@ -332,6 +337,12 @@ function lengthOf(world: World, clip: string): number {
   return world.library?.get(clip)?.duration ?? 0;
 }
 
+/**
+ * How long a posture's clip takes to come in, in seconds: from standing, the arms come from beside
+ * the body to where the clip begins; from sitting or lying, it begins as they are.
+ */
+const FROM_STANDING = 0.3;
+const FROM_REST = 0.15;
 /** How far from a thing's nearest side a person stops, in metres. */
 const STEP = 0.35;
 /** How far past the picture's edge a walk out of it ends, at least, in metres. */
@@ -409,10 +420,27 @@ function edgePoint(world: World, state: unknown, object: ObjectId, edge: string,
   }
 }
 
-function walkWay(world: World, state: unknown, from: Vec3, to: Vec3): Vec3[] {
-  const nav = world.navigation(state);
-  const way = nav ? nav.toward(from, to) : [from, to];
-  return way.map((p) => flat(p, from.y));
+/** The way from `from` to `to`, on the level it starts on (`walk-way.ts`). */
+function walkWay(world: World, state: unknown, object: ObjectId, from: Vec3, to: Vec3): Vec3[] {
+  const ground: Ground = {
+    obstacles: () => world.obstacles(state),
+    navigation: (extra) => world.navigation(state, extra),
+  };
+  const cls = world.classOf(object);
+  if (cls === null || cls === 'Biped') return personWay(ground, from, to);
+  const size = world.scale(state as ReadonlyMap<ObjectId, { scale: Vec3 }>, object);
+  if (!GO_ROUND.includes(cls) || inTheAir(world, object, cls, from, size.y))
+    return [from, flat(to, from.y)];
+  return animalWay(ground, from, to, extraRoom(world.ownBox(object), size));
+}
+
+/** Whether a bird, or a dragon, at `at` is up in the air, so it goes over things. */
+function inTheAir(world: World, object: ObjectId, cls: StoryClass, at: Vec3, height: number) {
+  if (world.hops(object)) return false;
+  const up = at.y - world.ground();
+  const flight = world.flight(object);
+  // One whose wings beat wherever it goes has no flight of its own: off the ground, it's flying.
+  return flight ? up > flight.legLength * height : cls === 'Flyer' && up > WALKER.climb;
 }
 
 function speeds(
@@ -560,7 +588,7 @@ export function resolveAction(
         state,
         c.object,
         here,
-        walkWay(world, state, here.position, to),
+        walkWay(world, state, c.object, here.position, to),
         face,
         c.gait,
         false,
@@ -574,7 +602,7 @@ export function resolveAction(
         state,
         c.object,
         here,
-        walkWay(world, state, start, here.position),
+        walkWay(world, state, c.object, start, here.position),
         null,
         c.gait,
         true,
@@ -915,9 +943,6 @@ export function applyAction(
   const x = c.duration === 0 ? 1 : Math.min(1, (t - c.start) / c.duration);
   const going = t < c.start + c.duration;
   const body = (s.body ??= freshBody());
-  // A change of face or of where it looks leaves it standing still; anything else moves it.
-  if (a.kind !== 'expression' && a.kind !== 'lookAt')
-    body.stillSince = Math.max(body.stillSince, c.start + c.duration);
   switch (a.kind) {
     case 'walk': {
       const d = a.total * p;
@@ -974,17 +999,19 @@ export function applyAction(
       body.reach = null;
       if (going) {
         body.seated = a.seatedDuring;
+        const fade = body.rest === 'stand' ? FROM_STANDING : FROM_REST;
         if (a.clip)
           body.layers.push({
             clip: a.clip,
             time: x * a.length,
-            weight: Math.min(1, elapsed / 0.15),
+            weight: Math.min(1, elapsed / Math.min(fade, duration / 3)),
             whole: true,
             own: false,
           });
       } else {
+        // Standing up when already standing changes nothing, so there's nothing to come in from.
+        if (a.clip || body.rest !== a.rest) body.restSince = c.start + c.duration;
         body.rest = a.rest;
-        body.restSince = c.start + c.duration;
         body.seated = a.seatedAfter;
       }
       return;
@@ -1117,11 +1144,6 @@ const REST_CLIP: Record<Rest, string> = {
   lie: 'lying',
 };
 
-/** How long a person stands still before its second idle (`idleB`) plays, and between them. */
-const IDLE_B_AFTER = 8;
-/** How long the second idle takes to come in and go out, in seconds. */
-const IDLE_B_FADE = 0.4;
-
 /** A way of going (Story API 0.14.0, the owner's cards of 17 Dec 2026): absent means `usual`. */
 export type Way = NonNullable<Extract<StageCommand, { kind: 'walk' }>['way']>;
 
@@ -1249,18 +1271,11 @@ export function bodyPose(
     return clip.armsHeld ? shape.settleArms(p) : p;
   };
   const rest = library.get(REST_CLIP[b.rest])!;
-  let pose = posed(rest, (t - b.restSince) / SECOND, true);
-  const second = b.rest === 'stand' ? library.get('idleB') : undefined;
-  if (second) {
-    // Standing still, a person shifts its weight now and then (the owner's card, 17 Dec 2026):
-    // its second idle once, after IDLE_B_AFTER seconds of standing and every time after that.
-    const still = (t - Math.max(b.restSince, b.stillSince)) / SECOND - IDLE_B_AFTER;
-    const at = still >= 0 ? still % (second.duration + IDLE_B_AFTER) : -1;
-    if (at >= 0 && at < second.duration) {
-      const weight = Math.min(1, at / IDLE_B_FADE, (second.duration - at) / IDLE_B_FADE);
-      pose = overlay(pose, posed(second, at, false), weight, true);
-    }
-  }
+  const rested = (t - b.restSince) / SECOND;
+  let pose =
+    b.rest === 'stand'
+      ? standing(rest, shape, object, t / SECOND, b.restSince === 0 ? Infinity : rested)
+      : posed(rest, rested, true);
   for (const layer of b.layers) {
     if (layer.own || layer.coded) continue;
     const clip = humanClip(world, object, layer.clip);
