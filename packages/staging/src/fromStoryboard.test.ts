@@ -27,6 +27,7 @@ import {
   storyboardPlan,
   type Placement,
 } from './fromStoryboard.ts';
+import { withBackdrop } from './scene.ts';
 
 // Set the stage from the storyboard (WP10.10; M4 gate section 4): the check's geometry backwards.
 
@@ -231,10 +232,11 @@ describe('setting the stage from the storyboard', () => {
       item('storystage/Sky/clear-day', 'backdrops', 'Scene', 1.6, ['day']),
     ];
     const shelf = { item: (id: string) => items.find((i) => i.id === id), backdrops: items };
-    const drawn = (id: string, backdrop: Record<string, string>) => {
-      const p = storyboarded([sketch('b', { item: `backdrop/${id}` as BackstageId })], [], 'wide', {
-        heading: '',
-      });
+    const drawn = (ids: string, backdrop: Record<string, string>) => {
+      const sketches = ids
+        .split('+')
+        .map((id) => sketch(id, { item: `backdrop/${id}` as BackstageId }));
+      const p = storyboarded(sketches, [], 'wide', { heading: '' });
       const on = {
         ...p,
         scenes: p.scenes.map((s) =>
@@ -256,6 +258,14 @@ describe('setting the stage from the storyboard', () => {
     expect(drawn('night', { ground: grass })).toEqual(['storystage/Sky/night']);
     // With no ground, there's a dark one to stand on.
     expect(drawn('night', {})).toEqual(['storystage/Ground/dark-floor', 'storystage/Sky/night']);
+    // Even with a day drawn too, which the sky shows already (S7).
+    const grassy = { ground: grass, sky: 'storystage/Sky/clear-day' };
+    expect(drawn('day+night', grassy)).toEqual([]);
+    expect(drawn('day+night', { ground: grass })).toEqual(['storystage/Sky/night']);
+    // Trees at night stand on the trees' ground: the dark one is for a night on its own (S6).
+    const woods = ['storystage/Ground/forest-floor', 'storystage/Sky/night'];
+    expect(drawn('trees+night', {})).toEqual(woods);
+    expect(drawn('night+trees', {})).toEqual(woods);
     // A template's own sky isn't in Backstage: it's a day one, unless its name says night.
     expect(drawn('day', { ground: grass, sky: 'storystage/Sky/seaSurface' })).toEqual([]);
     expect(drawn('night', { ground: grass, sky: 'storystage/Sky/seaSurfaceNight' })).toEqual([]);
@@ -263,9 +273,8 @@ describe('setting the stage from the storyboard', () => {
       'storystage/Sky/night',
     ]);
     // A different place drawn is still offered.
-    expect(drawn('trees', { ground: 'storystage/Ground/grass' })).toEqual([
-      'storystage/Ground/forest-floor',
-    ]);
+    expect(drawn('trees', { ground: grass })).toEqual(['storystage/Ground/forest-floor']);
+    expect(drawn('trees+night', { ground: grass })).toEqual(woods);
   });
 
   it('leaves out what the stage has already, and plans nothing for a scene with no frame', () => {
@@ -437,6 +446,13 @@ describe('the backdrop from the scene’s heading', () => {
       lighting: 'storystage/Lighting/night',
     });
     expect(storyboardPlan(after, scene, shelf)).toEqual([]);
+    // The sky's own light replaces one chosen by hand, as Use on a sky does.
+    const byHand = withBackdrop(p, scene, 'lighting', 'storystage/Lighting/sunset');
+    const lit = placeFromStoryboard(byHand, scene, storyboardPlan(byHand, scene, shelf), 'Set up');
+    if (!lit.ok) throw new Error('refused');
+    expect(lit.step.production.scenes.find((s) => s.id === scene)!.setup.backdrop.lighting).toBe(
+      'storystage/Lighting/night',
+    );
   });
 
   it('sets only what neither a sketch nor the stage has', () => {

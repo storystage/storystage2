@@ -485,8 +485,9 @@ export function storyboardPlan(
 
   // The backdrop: for each part, the first Backstage backdrop whose sketch is the one drawn. One
   // sketch stands for several ("hills" is every kind of grass), so a part whose backdrop has a
-  // drawn sketch is right already. "Night" stands for skies and grounds, and the sky shows it: a
-  // ground that's set stays, but a dark ground doesn't stand in for the night.
+  // drawn sketch is right already. "Night" stands for skies and grounds, and the sky shows it, so it
+  // never changes a ground that's set. It lays the dark one only where nothing else gives a ground:
+  // the sea drawn at night is a beach. A dark ground doesn't stand in for the night in the sky.
   const drawn = new Set<string>(
     first.sketches.flatMap((s) =>
       typeof s.item === 'string' && s.item.startsWith('backdrop/') ? [s.item] : [],
@@ -494,27 +495,23 @@ export function storyboardPlan(
   );
   const heading = p.storyboard.cards.find((c) => c.id === scene)?.heading ?? '';
   const said = headingBackdrops(heading, backstage.backdrops);
-  /** The sketches the sky shows, or will. */
-  const inSky = new Set<string>();
-  // The sky first, as the ground depends on it.
   const chosen = new Map<BackdropPart, { item: BackstageItem; from: 'sketch' | 'heading' }>();
-  for (const part of ['sky', 'ground', 'lighting'] as const) {
+  for (const part of BACKDROP_PARTS) {
     const id = setup.backdrop[part];
     const now = id === undefined ? null : sketchOf(id, part, backstage);
-    if (now !== null && part === 'sky') inSky.add(now);
     if (now !== null && drawn.has(now)) continue;
-    const item = backstage.backdrops.find((i) => {
-      const sketch = backdropSketchFor(i).id;
-      if (partOfBackdrop(i) !== part || !drawn.has(sketch)) return false;
-      return part === 'sky' || !inSky.has(sketch) || (id === undefined && !said.has(part));
-    });
+    const like = said.get(part);
+    const likely = backstage.backdrops.filter(
+      (i) => partOfBackdrop(i) === part && drawn.has(backdropSketchFor(i).id),
+    );
+    const item =
+      likely.find((i) => part === 'sky' || backdropSketchFor(i).id !== 'backdrop/night') ??
+      (id === undefined && !like ? likely[0] : undefined);
     if (item) {
-      if (part === 'sky') inSky.add(backdropSketchFor(item).id);
       if (id !== item.id) chosen.set(part, { item, from: 'sketch' });
       continue;
     }
     // Then the heading, for a part that neither the sketches nor the stage has.
-    const like = said.get(part);
     if (like && id === undefined) chosen.set(part, { item: like, from: 'heading' });
   }
   for (const from of ['sketch', 'heading'] as const)

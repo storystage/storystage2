@@ -49,6 +49,8 @@ function Harness({ blocked = false }: { blocked?: boolean }) {
 }
 
 const tip = (name: string) => screen.queryByRole('region', { name: `Tip · ${name}` });
+/** A tip is hidden until its first animation frame has placed it, so the first look for one waits. */
+const shownTip = (name: string) => screen.findByRole('region', { name: `Tip · ${name}` });
 
 beforeEach(() => {
   localStorage.clear();
@@ -76,8 +78,7 @@ describe('first-time tips', () => {
     render(<Harness />);
     const rehearse = screen.getByRole('button', { name: 'Rehearse' });
     await user.click(rehearse);
-    const shown = tip('Rehearse')!;
-    expect(shown).not.toBeNull();
+    const shown = await shownTip('Rehearse');
     expect(within(shown).getByText(/^Rehearse plays your code\./)).toBeTruthy();
     expect(within(shown).getByText('New for you')).toBeTruthy();
     expect(document.activeElement).toBe(rehearse);
@@ -100,11 +101,11 @@ describe('first-time tips', () => {
     const user = userEvent.setup();
     render(<Harness />);
     await user.click(screen.getByRole('radio', { name: 'Wide' }));
-    expect(tip('Shot')).not.toBeNull();
+    await shownTip('Shot');
     await user.click(screen.getByRole('button', { name: 'Somewhere else' }));
     expect(tip('Shot')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Rehearse' }));
-    expect(tip('Rehearse')).not.toBeNull();
+    await shownTip('Rehearse');
     await user.keyboard('{Escape}');
     expect(tip('Rehearse')).toBeNull();
   });
@@ -125,7 +126,7 @@ describe('first-time tips', () => {
     expect(tip('Rehearse')).toBeNull();
     view.rerender(<Harness />);
     await user.click(screen.getByRole('button', { name: 'Rehearse' }));
-    expect(tip('Rehearse')).not.toBeNull();
+    await shownTip('Rehearse');
   });
 
   it('waits for a dialog to close, then shows', async () => {
@@ -137,7 +138,7 @@ describe('first-time tips', () => {
     await user.click(screen.getByRole('button', { name: 'Rehearse' }));
     expect(tip('Rehearse')).toBeNull();
     act(() => scrim.remove());
-    expect(await screen.findByRole('region', { name: 'Tip · Rehearse' })).toBeTruthy();
+    await shownTip('Rehearse');
   });
 
   it('loads nothing for reading while no tip is showing (S1, #876)', async () => {
