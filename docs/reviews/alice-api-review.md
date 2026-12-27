@@ -64,7 +64,7 @@ These aren't on the list above. They're limits of ours, found by importing.
 
 None needs a new block. S1 has agreed that S6 puts 1, 2, 4 and 5 right in one small pull request for the first update, if it's ready in time. 3 is for the bigger release. 6 is in the stage, and S3 leads it.
 
-1. **No ground, in 12 of the 20.** `ALICE_GROUNDS` has 10 of Alice's 29 grounds, and ordinary grass isn't one of them, though the stage now has a match for all 29. The scene gets no ground, so things float in the sky, and the report wrongly says it has "the usual ground". S4 owns the table.
+1. **No ground, in 12 of the 20.** `ALICE_GROUNDS` has 10 of Alice's 30 grounds, and ordinary grass isn't one of them, though the stage now has a match for all 30. The scene gets no ground, so things float in the sky, and the report wrongly says it has "the usual ground". S4 owns the table.
 2. **The wrong sizes, in 4 of the 20.** Worlds made in Alice 3.4 and 3.5 set sizes with `setScale`. The import leaves a note instead, so 100 objects are at their model's own size. Some should be seven times bigger. A ball's radius (1 world) is lost the same way.
 3. **Lists, variables and the room.** StoryStage can already loop through objects named in the loop, keep a number for a scene, and stand a scene in a room. The import doesn't use any of them yet.
 4. **The report is wrong about these.** For a size it says that "it's a block at the start of the scene instead", when it's a note that does nothing.
