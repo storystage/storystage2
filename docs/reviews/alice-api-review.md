@@ -2,7 +2,20 @@
 
 - **Asked for by:** the owner, 27 Dec 2026: "review what parts of the Alice API we retired and imports are teaching us we need to make part of the StoryStage API, particularly for the interactive pathway"
 - **Written by:** S6, 27 Dec 2026. S1 reviews it, as the crosswalk is S1's (`docs/spec/10-crosswalk.md`)
-- **Status:** draft, for the owner to choose from (section 6). Nothing here is built, and no games code starts before the first update is out
+- **Status:** agreed. On 27 Dec 2026 the owner answered "Agree to all eight" (section 6), through S1. Nothing here is built, and no games code starts before the first update is out
+
+| Choice | Agreed | When |
+| --- | --- | --- |
+| A. A question with a choice from a list | Yes | The bigger release, with the games work |
+| B. Show a score on the screen | Yes | The same |
+| C. "Is the same word as" | Yes | The same |
+| D. Chance anywhere | Yes | The same |
+| E. On-screen buttons for a scene's keys | Yes | The same |
+| F. Any colour for the sky and lights | Yes | After A to E |
+| G. Joints that move | A short trial by S3 first | After the first update |
+| H. A list the scene keeps | Not yet | – |
+
+A to E are worked out in spec 22. The owner also said yes to turning the joints of Alice's 189 characters the right way (section 5, fault 6), with older films adjusted as they open.
 
 ## 1. In short
 
@@ -69,7 +82,7 @@ None needs a new block. S1 has agreed that S6 puts 1, 2, 4 and 5 right in one sm
 3. **Lists, variables and the room.** StoryStage can already loop through objects named in the loop, keep a number for a scene, and stand a scene in a room. The import doesn't use any of them yet.
 4. **The report is wrong about these.** For a size it says that "it's a block at the start of the scene instead", when it's a note that does nothing.
 5. **The wrong sky.** The import sets a scene's sky with a block at the start of its script, in the nearest colour we have a name for. So until the film plays, the stage shows our default sky, a violet blue, and then a colour that isn't quite Alice's. The stage already has the skies, lights and fog of Alice's own starting scenes. Where a world uses one, the import can put it in the scene's set-up instead: the exact colour, from the start.
-6. **Joints turn the wrong way, in 6 of the 20** (44 blocks). On every Alice character, turning a joint forward bends it backward, and rolling it right rolls it left. Turning left and right is correct. S6 compared 7,827 joints on all 189 characters with Alice's own code: all of them are wrong today, and all would match with the half-turn S3 has planned (storystage/storystage2#1441). That fix was approved for 95 other people, so the owner decides whether it covers Alice's characters too.
+6. **Joints turn the wrong way, in 6 of the 20** (44 blocks). On every Alice character, turning a joint forward bends it backward, and rolling it right rolls it left. Turning left and right is correct. S6 compared 7,827 joints on all 189 characters with Alice's own code: all of them are wrong today, and all would match with the half-turn S3 has planned (storystage/storystage2#1441). That fix was approved for 95 other people. On 27 Dec 2026 the owner said yes to Alice's characters too.
 
 ## 6. What to bring back, change or leave out
 
@@ -88,7 +101,7 @@ Sizes: **S** is a small change to something that's there, **M** is a new part, *
 
 **A to E are for interactive stories, and are designed together with spec 22** (section 7). F to H are for every film.
 
-### The choices for the owner
+### The choices, all agreed
 
 1. **A. A choice from a list, beside the four questions?** Alice has yes or no, words, a number and a whole number. Trails already plan a multiple-choice question (25.7).
    - **Recommended: yes, one question box for all of them.** A choice can be answered by a tap, and it can be saved with a player's progress, which typed words never are (0099).
@@ -107,7 +120,7 @@ Sizes: **S** is a small change to something that's there, **M** is a new part, *
 8. **H. Let a scene keep a list?**
    - **Recommended: not yet.** Fixing the import (section 5) brings the seven worlds across without it.
 
-**Leave out for good:** everything in section 3 marked "leave out". If the owner agrees, spec 02 can say so.
+**Leave out for good:** everything in section 3 marked "leave out". The owner has agreed, so spec 02 can say so.
 
 ## 7. How this fits games and rides (spec 22)
 
@@ -148,7 +161,7 @@ So a learner could build a quiz in Blocks or Tiles, but couldn't ask the Prompte
 
 Where it reads as well, a new setting on an event we have is better than a new event. The number of blocks isn't a reason to leave one out: each costs the Prompter about a line.
 
-## 8. To settle with others, if the owner says yes
+## 8. To settle with others
 
 - **S2:** where a value of chance runs when no object owns it; and how a change to a shown score reaches the page.
 - **S3:** whether the sky and light commands take any colour today; the trial in G.
