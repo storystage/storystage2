@@ -7,9 +7,9 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 
 /** Full screen that goes again this soon was dropped, not left by the viewer. */
 export const DROPPED_WITHIN_MS = 500;
-/** How long a request may go without an answer. */
 /** The same, where the window never became as big as the screen: a slow device takes longer. */
 export const SMALL_WITHIN_MS = 3_000;
+/** How long a request may go without an answer. */
 export const NO_ANSWER_MS = 2_000;
 
 /** Sizes are rounded where the screen's scale isn't a whole number. */
