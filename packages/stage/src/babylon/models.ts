@@ -286,6 +286,7 @@ export class ModelLibrary {
         box,
         jointPlaces,
         jointTurns: view.restTurns,
+        rods: () => rods.rods(),
         clips,
         ...(gaits ? { gaits } : {}),
         ...(ownWalk ? { ownWalk: { walk: ownWalk, run: ownRun } } : {}),

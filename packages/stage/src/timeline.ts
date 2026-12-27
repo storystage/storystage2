@@ -60,7 +60,7 @@ import {
   type Shown,
   type World,
 } from './actions.ts';
-import { Body } from './humanoid/body.ts';
+import { Body, type Hand } from './humanoid/body.ts';
 import type { HumanLibrary } from './humanoid/library.ts';
 import {
   IDENTITY_Q,
@@ -84,7 +84,8 @@ import {
 import { codedGait, LEG_SHARE, type CodedGait } from './coded-gait.ts';
 import { beatAt, heldSpans, isWornPair, type Span, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
-import { jointNow } from './joint-places.ts';
+import { jointNow, rodsNow, type JointsNow } from './joint-places.ts';
+import { isCore, type HandSize, type Rod } from './rods.ts';
 import {
   SCENE_MOST,
   TICK,
@@ -135,6 +136,11 @@ export interface Shape {
    * its mesh (`babylon/arm-room.ts`). Without it, its arms are held as KayKit's clips hold them.
    */
   readonly armHang?: number;
+  /**
+   * Its body as rods, as it rests at scale 1 (`rods.ts`): what a reaching hand stops at. Worked out
+   * when it's first asked for. Without it, a hand goes where it's told.
+   */
+  readonly rods?: () => readonly Rod[];
   /** For a placed light: what it gives out, before the set-up's own values (`lamps.ts`). */
   readonly light?: LightLook;
 }
@@ -458,7 +464,67 @@ export class Timeline {
       obstacles: (state) => this.areaOf(state as SceneState).obstacles,
       navigation: (state, extra) => this.navigationAt(state as SceneState, extra),
       ground: () => (this.floor ? this.floor.max.y : 0),
+      rods: (state, target, t) => this.rodsOf(state as SceneState, target, t),
+      handSize: (object, hand) => this.handSize(object, hand),
       isObject: (target) => typeof target === 'string' && this.start.has(target),
+    };
+  }
+
+  /**
+   * The body of the character a target is, or is a joint of, where it is in the scene: its head,
+   * neck and trunk, and the joint. As if it weren't reaching itself, or two people reaching for
+   * each other would each wait on the other.
+   */
+  private rodsOf(state: SceneState, target: Target, t: Micros): readonly Rod[] {
+    const object = typeof target === 'string' ? target : target.object;
+    const s = state.get(object as ObjectId);
+    const shape = this.shapes.get(object as ObjectId);
+    if (!s || !shape?.rods) return [];
+    const joint = typeof target === 'string' ? null : target.joint;
+    const rods = shape.rods().filter((r) => isCore(r) || r.joint === joint);
+    if (rods.length === 0) return [];
+    const body = s.body && { ...s.body, reach: null, holding: [], look: null };
+    const shown = bodyPose(this.world, state, object as ObjectId, { ...s, body }, t);
+    const pose = scenePose(state, object as ObjectId);
+    const inScene = (p: Vec3) => add(pose.position, rotate(pose.rotation, times(p, s.scale)));
+    const size = Math.cbrt(s.scale.x * s.scale.y * s.scale.z);
+    return rodsNow(rods, this.jointsNow(object as ObjectId, s, shown)).map((r) => ({
+      ...{ joint: r.joint, from: inScene(r.from), to: inScene(r.to) },
+      ...{ thick: r.thick * size, skin: r.skin * size },
+    }));
+  }
+
+  /**
+   * How big a hand is, at scale 1. Its thickness allows for the cuff at its wrist, half way between
+   * the hand's own and the arm's, or a coat's sleeve goes in.
+   */
+  private handSize(object: ObjectId, hand: Hand): HandSize {
+    const shape = this.shapes.get(object);
+    const wrist = shape?.jointPlaces.get(`${hand}Hand` as JointName);
+    if (!wrist || !shape?.rods) return { thick: 0, long: 0 };
+    const all = shape.rods();
+    const thickest = (joint: string) =>
+      Math.max(0, ...all.filter((r) => r.joint === joint).map((r) => r.skin));
+    const palm = thickest(`${hand}Hand`);
+    const own = new RegExp(`^${hand}(Hand|Thumb|Index|Middle|Ring|Little)`);
+    const ends = all
+      .filter((r) => r.joint !== null && own.test(r.joint))
+      .flatMap((r) => [r.from, r.to].map((p) => length(sub(p, wrist)) + r.thick));
+    return {
+      thick: Math.max(palm, (palm + thickest(`${hand}LowerArm`)) / 2),
+      long: Math.max(0, ...ends),
+    };
+  }
+
+  private jointsNow(object: ObjectId, s: ObjectState, shown: Shown): JointsNow {
+    const shape = this.shapes.get(object)!;
+    return {
+      cls: this.classes.get(object)!,
+      rest: shape.jointPlaces,
+      facing: shape.jointTurns ?? new Map(),
+      turned: shown.joints ?? s.joints,
+      body: this.bodies.get(object) ?? null,
+      shown,
     };
   }
 
@@ -961,14 +1027,7 @@ export class Timeline {
     const suits = Math.max(EFFECT_LEAST, (middle! + longest!) / 2) * c.size;
     if (c.joint !== undefined) {
       const shown = bodyPose(this.world, state, c.object, s, time);
-      const at = jointNow(c.joint, {
-        cls: this.classes.get(c.object)!,
-        rest: shape.jointPlaces,
-        facing: shape.jointTurns ?? new Map(),
-        turned: shown.joints ?? s.joints,
-        body: this.bodies.get(c.object) ?? null,
-        shown,
-      });
+      const at = jointNow(c.joint, this.jointsNow(c.object, s, shown));
       return { at: inScene(at ?? centre(shape.box)), size: suits, wide: 0, tall: 0 };
     }
     const wide = (size.x + size.z) / 4;

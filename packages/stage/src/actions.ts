@@ -36,6 +36,7 @@ import {
   conjugate,
   heading,
   IDENTITY_Q,
+  length,
   mul,
   rotate,
   scale,
@@ -43,6 +44,7 @@ import {
   v,
 } from './math.ts';
 import { WALKER, type Navigation } from './navigation.ts';
+import { stopAt, type HandSize, type Rod } from './rods.ts';
 import { GO_ROUND, animalWay, extraRoom, personWay, type Ground } from './walk-way.ts';
 
 const UP = v(0, 1, 0);
@@ -82,6 +84,8 @@ const FADE = 0.2;
 const SURPRISE_LIFT = 0.025;
 /** How far a head turns to look, in turns. */
 const LOOK_LIMIT = 0.2;
+/** How near its shoulder an arm easily brings its hand, in its lengths. Nearer, it lets go. */
+const EASY = 0.35;
 
 export type Rest = 'stand' | 'sit' | 'sitFloor' | 'lie';
 
@@ -185,6 +189,10 @@ export interface World {
   navigation(state: unknown, extra: number): Navigation | null;
   ground(): number;
   isObject(target: Target): boolean;
+  /** The body of the character a target is, or is a joint of, in the scene. None for a thing. */
+  rods(state: unknown, target: Target, t: Micros): readonly Rod[];
+  /** How big a character's hand is, at scale 1. Nothing if its model can't say. */
+  handSize(object: ObjectId, hand: Hand): HandSize;
 }
 
 export type Action =
@@ -1228,6 +1236,52 @@ function codedLayers(
   else layer('run', cycles(coded.runStride), at.moving * at.run);
 }
 
+interface Reaching {
+  readonly state: unknown;
+  readonly object: ObjectId;
+  readonly scale: Vec3;
+  readonly shape: Body;
+  /** Its pose before it reaches. */
+  readonly pose: HumanPose;
+  readonly hand: Hand;
+  readonly target: Target | Vec3;
+  /** Where the target is in the scene. */
+  readonly point: Vec3;
+  /** From the model's axes to the scene. */
+  readonly scene: (p: Vec3) => Vec3;
+  readonly t: Micros;
+}
+
+/**
+ * Where a hand reaching for somebody stops: at their body, instead of going in (the owner's choice,
+ * 27 Dec). As they come so near that the arm can't fold up between them, it lets go of its reach.
+ */
+function handTo(
+  world: World,
+  { state, object, scale: s, shape, pose, hand, target, point, scene, t }: Reaching,
+): { point: Vec3; weight: number; on?: { into: Vec3; flat: number } } {
+  const aim = { point, weight: 1 };
+  if (typeof target === 'object' && 'x' in target) return aim;
+  // A hand to one's own face, or back.
+  if ((typeof target === 'string' ? target : target.object) === object) return aim;
+  const body = world.rods(state, target, t);
+  if (body.length === 0) return aim;
+  const size = Math.cbrt(s.x * s.y * s.z);
+  const from = scene(shape.shoulder(pose, hand));
+  const way = sub(point, from);
+  const own = world.handSize(object, hand);
+  const stop = stopAt(from, point, body, {
+    thick: own.thick * size,
+    long: own.long * size,
+  });
+  if (!stop) return aim;
+  const { free, flat, into } = stop;
+  const room = (free * length(way)) / (shape.armLength(hand) * size);
+  const open = Math.min(1, room / EASY);
+  const weight = open * open * (3 - 2 * open);
+  return { point: add(from, scale(way, free)), weight, on: { into, flat } };
+}
+
 /** A humanoid's pose at a moment, from what its body is doing. */
 export function bodyPose(
   world: World,
@@ -1304,7 +1358,16 @@ export function bodyPose(
     const hand0 = b.reach.hand ?? 'right';
     const point = pointOf(world, state, b.reach.target, scene(shape.hand(pose, hand0)));
     const hand = b.reach.hand ?? shape.nearerHand(model(point));
-    pose = shape.reach(pose, hand, model(point), b.reach.weight);
+    const to = handTo(world, {
+      ...{ state, object, scale: s.scale, shape, pose, hand, point, scene, t },
+      target: b.reach.target,
+    });
+    // A direction, in the model's axes.
+    const on = to.on && {
+      ...to.on,
+      into: rotate(conjugate(here.rotation), to.on.into),
+    };
+    pose = shape.reach(pose, hand, model(to.point), b.reach.weight * to.weight, on);
     reaching.add(hand);
   }
   for (const held of b.holding) {
