@@ -273,9 +273,9 @@ function along(delta: Vec3, bend: Bend | undefined, p: number): Vec3 {
 
 /** A command reduced to scene terms, worked out once at its start time. */
 type Resolved =
-  | { kind: 'translate'; delta: Vec3; bend?: Bend }
+  | { kind: 'translate'; delta: Vec3; bend?: Bend; flies?: boolean }
   | { kind: 'rotate'; axis: Vec3; turns: number }
-  | { kind: 'shift'; delta: Vec3; axis: Vec3; turns: number; bend?: Bend }
+  | { kind: 'shift'; delta: Vec3; axis: Vec3; turns: number; bend?: Bend; flies?: boolean }
   | { kind: 'resize'; factor: Vec3 }
   | { kind: 'joints'; turns: readonly { joint: JointName; axis: Vec3; turns: number }[] }
   | { kind: 'opacity'; from: number; to: number }
@@ -442,6 +442,11 @@ export class Timeline {
   private wornPairs: ObjectId[] = [];
   /** How each bird that walks on the ground flies up in the air. */
   private flights = new Map<ObjectId, Flight>();
+  /**
+   * Those that fly in code when a block of their own moves them, and how long their legs are: the
+   * birds that fly up in the air in code, and flyers with wings and no legs, but no pair to wear.
+   */
+  private lifted = new Map<ObjectId, number>();
   private readonly world: World = this.makeWorld();
 
   /**
@@ -542,6 +547,17 @@ export class Timeline {
           isWornPair(this.shapes.get(o.id)!.joints, this.codedGaits.get(o.id) ?? null),
       )
       .map((o) => o.id);
+    this.lifted = new Map(
+      setup.objects.flatMap(({ id, class: cls }) => {
+        const flight = this.flights.get(id);
+        if (flight) return flight.own ? [] : [[id, flight.legLength] as const];
+        const shape = this.shapes.get(id)!;
+        const coded = this.codedGaits.get(id);
+        const winged = cls === 'Flyer' && coded && coded.wings.length > 1 && !coded.legs.length;
+        if (!winged || shape.gaits?.move || this.wornPairs.includes(id)) return [];
+        return [[id, (shape.box.max.y - shape.box.min.y) * LEG_SHARE] as const];
+      }),
+    );
     this.walkable.clear();
     this.baseSky = skyOf(setup.backdrop);
     this.floor = isRoom(setup.backdrop) ? ROOM_FLOOR : null;
@@ -1231,7 +1247,7 @@ export class Timeline {
       this.flying(state.get(c.object)!, r, t, c);
     }
     for (const id of this.wornPairs) this.beating(state.get(id)!, id, t, limit);
-    for (const [id, { own }] of this.flights) if (!own) this.airborne(state.get(id)!, id, t, limit);
+    for (const id of this.lifted.keys()) this.airborne(state.get(id)!, id, t, limit);
     return state;
   }
 
@@ -1302,36 +1318,55 @@ export class Timeline {
   /**
    * A bird walking, running, coming on or going off up in the air flies in code (the owner's
    * choice, 25 Dec): its legs trail, and its wings spread and beat, unless the learner's own
-   * spread, fold or turn has them, as with worn wings. One after another is one flight.
+   * spread, fold or turn has them, as with worn wings. So does one that a move takes through the
+   * air (`fliesBy`, issue 1477). One after another is one flight.
    */
   private airborne(s: ObjectState, id: ObjectId, t: Micros, limit: number): void {
     const flights: Span[] = [];
     for (let i = 0; i < limit; i++) {
       const c = this.commands[i]!;
       if (c.start > t) break;
-      if (c.object !== id || (c.kind !== 'walk' && c.kind !== 'enter')) continue;
+      if (c.object !== id || c.duration === 0) continue;
       const r = this.resolve(i);
-      if (r.kind === 'action' && r.action.kind === 'walk' && r.action.flies && r.action.total > 0)
+      const flies =
+        r.kind === 'translate' || r.kind === 'shift'
+          ? r.flies
+          : r.kind === 'action' && r.action.kind === 'walk' && r.action.flies && r.action.total > 0;
+      if (flies)
         flights.push({ start: c.start / 1_000_000, end: (c.start + c.duration) / 1_000_000 });
     }
     if (flights.length === 0) return;
-    const flight = this.flights.get(id)!;
-    if (flight.own) return;
+    const flight = this.flights.get(id);
+    // With no legs, its wings beat from where they rest, as they do on a `walk`: once if on both.
+    const { gait } = flight?.own === null ? flight : { gait: this.codedGaits.get(id)! };
+    if (!flight && s.body?.layers.some((l) => l.coded)) return;
     const now = t / 1_000_000;
     const layers = (s.body ??= freshBody()).layers;
-    const add = (clip: 'fly' | 'trail', beat: ReturnType<typeof beatAt>) => {
+    const add = (clip: 'fly' | 'trail' | 'walk', beat: ReturnType<typeof beatAt>) => {
       if (beat)
         layers.push({
           clip,
-          time: beat.elapsed * flight.gait.beat,
+          time: beat.elapsed * gait.beat,
           weight: beat.weight,
           whole: true,
           own: false,
           coded: true,
         });
     };
-    add('trail', beatAt(flights, [], now));
-    add('fly', beatAt(flights, this.heldWings(id, t, limit), now));
+    if (flight) add('trail', beatAt(flights, [], now));
+    add(flight ? 'fly' : 'walk', beatAt(flights, this.heldWings(id, t, limit), now));
+  }
+
+  /**
+   * Whether a move has a bird fly (issue 1477): one that starts up in the air, higher above the
+   * ground than its legs are long, or takes it up or down by more than that. So a nudge on the
+   * ground is no flight, nor is being carried, which is no move of its own.
+   */
+  private fliesBy(id: ObjectId, tall: number, from: Pose, move: Vec3): boolean {
+    const legs = this.lifted.get(id);
+    if (legs === undefined || length(move) < 1e-6) return false;
+    const ground = this.floor ? this.floor.max.y : 0;
+    return Math.max(from.position.y - ground, Math.abs(move.y)) > legs * tall;
   }
 
   /**
@@ -1581,7 +1616,12 @@ export class Timeline {
       // Only the character actions are left (WP4c).
       return { kind: 'action', action: resolveAction(this.world, c, before, here) };
     };
-    const r = resolved();
+    let r = resolved();
+    if (
+      (r.kind === 'translate' || r.kind === 'shift') &&
+      this.fliesBy(c.object, self.scale.y, here, rotate(carrier.rotation, r.delta))
+    )
+      r = { ...r, flies: true };
     this.resolved.set(c.seq, r);
     return r;
   }
