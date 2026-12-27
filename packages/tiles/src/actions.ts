@@ -8,11 +8,13 @@ import { applyAll, copyNode, EditRefused, idMinter, isStatement } from '@storyst
 import type { EditOperation, Expression, NodeId, Program, Statement } from '@storystage/ast';
 import {
   canDrop,
+  copyProblem,
   itemChange,
   labelFor,
   type StatementPlace,
   type ValuePlace,
   type WordsOptions,
+  word,
 } from '@storystage/story-api/editing';
 import { indexOf, place, whereIs } from './places.ts';
 import { t } from './words.ts';
@@ -102,10 +104,13 @@ export function copyOf(program: Program, statement: Statement): Statement {
   return copyNode(statement, idMinter(program));
 }
 
+/** Refused if the statement has a problem: a copy would be one problem more (spec 14, 4.9). */
 export function duplicate(program: Program, id: NodeId, words: WordsOptions = {}): Change {
   const node = statementOf(program, id);
   const where = whereIs(program, id);
   if (!node || !where) return gone();
+  const problem = copyProblem(program, id);
+  if (problem !== null) return refused(problem);
   return putAt(
     program,
     place(where.parent, where.slot, where.index + 1),
@@ -126,8 +131,8 @@ export function moveBy(
   const holder = indexOf(program).get(where.parent)?.node as unknown as Record<string, Statement[]>;
   const length = holder[where.slot]?.length ?? 0;
   const index = where.index + delta;
-  if (index < 0) return refused(t('top'));
-  if (index >= length) return refused(t('bottom'));
+  if (index < 0) return refused(word('menu.top'));
+  if (index >= length) return refused(word('menu.bottom'));
   return single(
     program,
     { kind: 'move', node: id, parent: where.parent, slot: where.slot, index },

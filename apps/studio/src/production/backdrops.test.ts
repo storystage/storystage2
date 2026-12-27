@@ -2,9 +2,9 @@ import { exampleProduction } from '@storystage/production';
 import { SHIPPED_CATALOGUE } from '@storystage/prompter';
 import { GROUND_TYPES, PICTURE_SKY_TYPES } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
+import { partOfBackdrop, withChosenBackdrop } from '@storystage/staging';
 import { backstageId } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { partOfBackdrop, withChosenBackdrop } from './backdrops.ts';
 
 // The real list, as Backstage ships it: a made-up sky of a class of our own hid this fault (S6).
 const shipped = SHIPPED_CATALOGUE.items.filter((i) => i.section === 'backdrops');

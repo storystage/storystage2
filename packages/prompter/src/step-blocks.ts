@@ -3,7 +3,14 @@
  * for the panel's step editor: the learner's own first, then the Story API's, each with its
  * settings and, where a setting is an object, the objects that fit it.
  */
-import { classOfType, entriesOf, isKindOf, type TypeName } from '@storystage/story-api';
+import {
+  canAct,
+  classOfType,
+  entriesOf,
+  isKindOf,
+  takesMarker,
+  type TypeName,
+} from '@storystage/story-api';
 import { word } from '@storystage/story-api/editing';
 import { defaultText, ownMove, ownNames, typesIn, unplannable } from './own-moves.ts';
 import type { Stage } from './plan-stage.ts';
@@ -75,7 +82,7 @@ function ownBlocks(actor: string, stage: Stage, world: PlanWorld): StepBlock[] {
 function builtInBlocks(actor: string, stage: Stage): StepBlock[] {
   // One of an object's joints does a Joint's blocks: it turns, but doesn't move (6.11).
   const cls = splitJoint(actor) ? 'Joint' : stage.objects.get(actor);
-  if (!cls) return [];
+  if (!cls || !canAct(cls)) return [];
   return entriesOf(cls)
     .filter((e) => e.kind === 'procedure')
     .map((entry) => {
@@ -89,7 +96,12 @@ function builtInBlocks(actor: string, stage: Stage): StepBlock[] {
           type: p.type,
           objects: wanted
             ? [...stage.objects]
-                .filter(([, has]) => has !== null && isKindOf(has, wanted))
+                .filter(
+                  ([, has]) =>
+                    has !== null &&
+                    isKindOf(has, wanted) &&
+                    (canAct(has) || takesMarker(entry.name, p.name)),
+                )
                 .map(([who]) => who)
             : null,
           filledBy: wanted ? 'target' : p.name === 'text' ? 'line' : null,
@@ -105,8 +117,12 @@ function builtInBlocks(actor: string, stage: Stage): StepBlock[] {
     });
 }
 
-/** Who can do a step: the scene (`this`), its objects, and those the steps before it add. */
-export const stepActors = (stage: Stage): string[] => [...stage.objects.keys()];
+/**
+ * Who can do a step: the scene (`this`), its objects, and those the steps before it add. Never a
+ * marker, which is only a place (section 6.12).
+ */
+export const stepActors = (stage: Stage): string[] =>
+  [...stage.objects].filter(([, cls]) => cls === null || canAct(cls)).map(([name]) => name);
 
 /** Every block a `do` step of `actor`'s can use, with the stage as it is at that step. */
 export const stepBlocks = (actor: string, stage: Stage, world: PlanWorld): StepBlock[] => [

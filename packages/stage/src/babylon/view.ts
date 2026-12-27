@@ -241,8 +241,7 @@ export class ObjectView {
   >;
   /** The face last shown, so an unchanged one costs nothing. */
   private faceShown = '';
-  /** The model's own clips moved its nodes last time. */
-  private clipsPosed = false;
+  /** Its nodes were moved last time: by a clip, a turn, reaching or looking. */
   private posed = false;
   /** Each joint's turn under its parent before the set-up's own turn, as last posed. */
   private readonly bases = new Map<JointName, Quat>();
@@ -266,6 +265,10 @@ export class ObjectView {
   }: ViewParts) {
     this.root = root;
     this.meshes = meshes;
+    // Babylon.js leaves out a mesh that isn't in the picture, but goes by where a skinned one is at
+    // rest. Somebody who sat or knelt lost their hair and wings as the camera moved in, as those
+    // would have been out of the picture if they were standing up.
+    for (const mesh of meshes) if (mesh.skeleton) mesh.alwaysSelectAsActiveMesh = true;
     this.box = box;
     this.label = label;
     this.surfaces = paintable.map((material) => ({
@@ -332,6 +335,11 @@ export class ObjectView {
           { u: t.uOffset, v: t.vOffset, uScale: t.uScale, vScale: t.vScale },
         ]),
     );
+  }
+
+  /** Whether any of it can be seen: it, or what it rides on, hasn't faded out. */
+  shows(): boolean {
+    return this.root.isEnabled();
   }
 
   /** Its body as rods, where they are in the scene as it's posed now. None if it has no joints. */
@@ -548,9 +556,9 @@ export class ObjectView {
    * clips, a joint's turn is on top of the pose it has in the model.
    */
   private pose(state: ObjectState, motion: Motion, moving: boolean): void {
-    // Each frame starts from rest: the model's own clips leave their nodes, and the humanoid pose
-    // its bones, wherever they last put them.
-    if (this.clipsPosed) this.restore();
+    // Each frame starts from rest: clips, turns, reaching and looking leave their nodes wherever
+    // they last put them, and a clip fading in is blended with its node as it is (`blend`).
+    if (this.posed) this.restore();
     if (this.humanPosed && !motion.human) this.rig!.rest();
     const animated = new Map<TransformNode, Quat>();
     this.humanPosed = !!(motion.human && this.rig);
@@ -583,7 +591,6 @@ export class ObjectView {
       node.scaling.copyFrom(rest.scaling);
       setRotation(node, quat(rest.rotation));
     }
-    this.clipsPosed = false;
   }
 
   /**
@@ -599,7 +606,6 @@ export class ObjectView {
       return clip && pose.weight > 0 ? [{ clip, pose }] : [];
     });
     if (playing.length === 0) return turns;
-    this.clipsPosed = true;
     const total = Math.max(
       1,
       playing.reduce((sum, p) => sum + p.pose.weight, 0),

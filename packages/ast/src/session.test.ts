@@ -47,7 +47,7 @@ describe('apply', () => {
     const before = bytes(s);
     expect(s.apply([rename('tom'), bad], 'Step', 'blocks')).toEqual({
       ok: false,
-      reason: "That block isn't there any more.",
+      reason: 'That block isn’t there any more.',
     });
     expect(bytes(s)).toBe(before);
     expect(s.undoLabel()).toBeNull();
