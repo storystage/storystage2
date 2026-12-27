@@ -28,6 +28,7 @@ The owner, on the order: "Three quick fixes plus improvements already finished a
 6. **The Prompter may plan a decision** (spec 04): up to 16 steps in a plan with an "if", 12 in any other. It may suggest a variable the learner didn't name, as a step for them to agree.
 7. **Backstage's Add gives the look in the picture:** the one the learner picked in Looks. This replaces the choice of 24 Dec. Blocks' list of blocks can roll up, in the first update.
 8. **StoryStage's asset kit 0.4.0 comes out on its own,** not in a release.
+9. **Chance in games is "New each time"** (the owner, on S6's card the same day): an interactive film gets new chances each time it's played from the beginning, in the Screening room or the Player. Rehearse, the automatic check, exports and linear films stay the same every time. Spec 22 will say how.
 
 ## What follows
 
@@ -37,7 +38,8 @@ The owner, on the order: "Three quick fixes plus improvements already finished a
 - **Question blocks** ([0100](0100-question-blocks-hidden.md)): "no Alice file needs them" was true of the 121 worlds searched then. Two of the 20 worlds that S6 tried in December do: both are quizzes. They come with the bigger release.
 - **The stores:** Google Play opens to everyone with the bigger release. The Microsoft Store and the iPad app come in 1.1. They have no dates yet, so the schedule's milestone for the store apps no longer has one.
 - **The website** says "next" and "later", with no release numbers.
-- **Not planned:** a Mac app or a Linux app, unless schools ask; playing together online; a public gallery.
+- **The Mac app** joins 0.1.2 when it has passed its checks ([0106](0106-mac-app.md), the same day).
+- **Not planned:** a Linux app, unless schools ask; playing together online; a public gallery.
 
 ## Options set aside
 

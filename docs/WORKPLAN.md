@@ -137,7 +137,7 @@ docs/
 | **M3 Productions** | WP8, WP9, WP11 (rough cut) | Several scenes in one `.storystage` file play in order with cuts and fades |
 | **M4 Storyboard** | WP10, WP12 | A production is planned in the Storyboard, frames link to code, the cast is placed from frames |
 | **M5 Prompter and speech** | WP13, WP14 | The Prompter works in the desktop app with the owner's key; voice in and out work on the device |
-| **M6 Distribution** | WP11 (export), WP15, WP18 | Signed apps for Windows, iPad and Android (a Mac app only if schools ask, 0080); the browser version is live; MP4 export works |
+| **M6 Distribution** | WP11 (export), WP15, WP18 | Signed apps for Windows, iPad and Android and the Mac (0106); the browser version is live; MP4 export works |
 | **Public launch, 18 Dec 2026** (0080) | WP11 (export), WP15.4–15.6, WP16.10, WP19.1, WP19.9–19.11 | The apps for Windows, iPad and Android, and the browser version, are public. **Changed 17 Dec (0084 point 4):** the browser version went public on 17 Dec 2026 (milestone LAUNCH). **Changed 27 Dec (0105):** the Windows app is on the website since 27 Dec; Google Play opens to everyone with the bigger release (milestone GAMES), and the Microsoft Store and the iPad app come in 1.1 (milestones APPS and R11). storystage.org has its pages, the teacher guide and the teacher pack at their fixed addresses, the story starters and its policy pages |
 | **M7 Pilot ready** | WP16, WP17, WP19.1–19.6, WP24 | Curriculum mapping published; DPIA done; pilot schools recruited; a class can be set up (WP24) |
 | **M8 Pathway** | WP20 | A production opens in Unreal and Unity; pathway guide published |
@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 27 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 66 of 130 items finished and 23 more started:
+**As of 27 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 66 of 131 items finished and 24 more started:
 
 - **Release candidate:** week 10.5 (1 Jan 2027). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -262,6 +262,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP12b | Design system and components (12.2–12.5) | Interface | WP0, WP12a | 3 | wk 2 (2 Nov 2026) | 3 | 2.1 (25 Oct–8 Nov) |
 | WP9a | .a3p reader (9.1) | Productions | WP0, WP0s | 1 | wk 3 (9 Nov 2026) | 10.5 | 0.1 (8 Nov) |
 | WP15b | Signing and stores (15.4, 15.5) | Apps | WP15a | 3 | wk 3.5 (12 Nov 2026) | 10 | started 15 Nov; ends about 1 Jan |
+| WP15m | The Mac app: Apple silicon and Intel in one (15.12) | Apps | WP15a | 1 | wk 3.5 (12 Nov 2026) | 20 | started 27 Dec; ends about 4 Jan |
 | WP15u | Updates people choose, in the Windows app (15.10) | Apps | WP15a | 0.6 | wk 3.5 (12 Nov 2026) | 20.4 | started 26 Dec; ends about 1 Jan |
 | WP15w | Browser version at app.storystage.org, open to everyone from 17 Dec (15.6; 0084 point 4) | Apps | WP15a | 1 | wk 3.5 (12 Nov 2026) | 12 | 4.7 (15 Nov–17 Dec) |
 | WP4d | Publish Story API open specification (4.8) | Language | WP4a | 1 | wk 3.5 (12 Nov 2026) | 20 | 0.1 (8 Nov) |
@@ -444,6 +445,7 @@ gantt
     section Apps
     WP15a Tauri targets, policy, release channels :WP15a, 2026-10-29, 14d
     WP15b Signing and stores :WP15b, 2026-11-12, 21d
+    WP15m The Mac app - Apple silicon and Intel in one :WP15m, 2026-11-12, 7d
     WP15u Updates people choose, in the Windows app :WP15u, 2026-11-12, 4d
     WP15w Browser version at app.storystage.org, open to everyone from 17 Dec :WP15w, 2026-11-12, 7d
     WP15k Key store, transport and policy enforcement point :WP15k, 2026-11-20, 21d
@@ -1038,7 +1040,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** StoryStage 2 installed on every target, with the key safe and the school lock working.
 **Depends on:** WP0.3 for the targets and policy (15.1, 15.3, 15.7); WP1.6 and WP1.7 (go) for the key store and transport (15.2). Signing and store accounts (15.4, 15.5) start early, because purchases and reviews take time; submissions wait for the release candidate.
 <!-- schedule:wp15 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP15a after WP0; WP15k after WP15a, WP1, WP0s; WP15w after WP15a; WP15b after WP15a; WP15u after WP15a; WP15d after UPDATE1, WP15b; WP15c after WP15a, WP3c.
+**Schedule items** (`tools/plan/schedule.yaml`): WP15a after WP0; WP15k after WP15a, WP1, WP0s; WP15w after WP15a; WP15b after WP15a; WP15u after WP15a; WP15d after UPDATE1, WP15b; WP15m after WP15a; WP15c after WP15a, WP3c.
 <!-- /schedule:wp15 -->
 - [ ] 15.1 Tauri 2 targets: Windows, macOS, iOS and Android, from `apps/desktop`. (C)
 - [ ] 15.2 **Key store, Claude transport and the policy enforcement point, in Rust:**
@@ -1058,14 +1060,15 @@ Borderline items get one home section by how they're usually used (a vehicle is 
     - a malformed policy means the Prompter is off.
 
     Built: the policy crate (#87) with every key above, the desktop file, and managed configuration on iPad and Android (#98 to #103). The owner's real push through managed Google Play and iPad device management is a device check (spec 05). (C)
-- [ ] 15.4 Code signing: Windows (certificate), by the public launch on 18 Dec 2026. macOS notarisation only if schools ask for a Mac app; until then a Mac uses the browser version (0080). (C sets up CI; U buys certificate) **Route (0085, 4 Dec 2026):** Azure Artifact Signing in Sensonido Limited's name; the owner signs up (a paid Azure subscription, a mailbox on the company's domain; the organisation check takes 1–30 business days), and S8 signs the MSI, the NSIS installer and their executables in CI, as "Sensonido Limited".
-- [ ] 15.5 Apple developer account and App Store listing (iPad only, 0080); Google Play listing with managed Play for schools. Live by the public launch on 18 Dec 2026, allowing for store review. (U; C prepares listings and privacy labels) **Drafted** (4 Dec 2026): `docs/store-listings.md`, listed under Education (the owner's choice), with the app changes the stores' rules need first.
+- [ ] 15.4 Code signing: Windows (certificate), by the public launch on 18 Dec 2026. The Mac app has its own item, 15.12 (0106). (C sets up CI; U buys certificate) **Route (0085, 4 Dec 2026):** Azure Artifact Signing in Sensonido Limited's name; the owner signs up (a paid Azure subscription, a mailbox on the company's domain; the organisation check takes 1–30 business days), and S8 signs the MSI, the NSIS installer and their executables in CI, as "Sensonido Limited".
+- [ ] 15.5 Apple developer account and App Store listing (iPad; the Mac app is a download, 15.12); Google Play listing with managed Play for schools. Live by the public launch on 18 Dec 2026, allowing for store review. (U; C prepares listings and privacy labels) **Drafted** (4 Dec 2026): `docs/store-listings.md`, listed under Education (the owner's choice), with the app changes the stores' rules need first.
 - [x] 15.6 **Browser version:** the same `apps/studio` build, hosted as static files at `app.storystage.org` (decision 0046), with the Prompter, key and speech-input features hidden. No server code. Built: the `browser` workflow's zip and its `.htaccess` (#427); waits for the owner to upload it. Live for the public launch on 18 Dec 2026 (0080). **Done 17 Dec 2026:** app.storystage.org is open to everyone, with no demo password (#1133; 0084 point 4), and on main 61f0429f from 18 Dec. (C; U hosts)
 - [ ] 15.7 **Updates and rollback:** a pilot channel and a stable channel, chosen by policy (`update.channel`), with version pinning (`update.pin`) so a school can hold a version through a term; staged rollout; desktop auto-update only within the chosen channel; version shown in About. A rollback drill: push a broken build to the pilot channel and roll it back. Built: channels, pins, staged rollout, rollback and the `Release` and `Channel` workflows (#88, #98 to #103); the drill waits for the owner's updater key (0047). (C)
 - [x] 15.8 **The Android app as a Play app bundle, with the Backstage in an install-time asset pack** (decision 0062, update of 23 Nov 2026): Play allows 500 MB for an app bundle's base module and 100 MB for a plain APK, and the Backstage alone is 346 MB compressed. An install-time pack is installed with the app, so it still works offline from the first launch. The app finds the Backstage in the pack. CI builds the bundle, and checks each part against Play's limits. S8. (C) **Done 28 Nov (#693, #723): the Backstage is read in place from the pack on an emulator, and the release bundle is 117.4 MB to download for the base module, 231.0 MB for the pack, 348.4 MB together.**
 - [ ] 15.9 **The Microsoft Store** (decision 0085), in January 2027, after the launch and before the pilot: a Microsoft-signed MSIX build with Store updates and its own updater off (S8, with Microsoft's `winapp` packaging step); the free company account from storedeveloper.microsoft.com (U); the listing, under Education and UK only, with the IARC rating, the privacy policy URL and the generative-AI declaration (D, in `docs/store-listings.md`). Check first that schools can find a UK-only listing in Intune, and that an MSIX build reads the school lock's policy. (C; U opens the account)
 - [ ] 15.10 **Updates people choose, in the Windows app** (the owner, 26 Dec 2026, through S8), **before the public Windows installer.** The app updates itself silently today (spec 05, 4.1). The owner's decision: people can check for updates and approve them in the app, so nobody gets one without being asked. The screens, the words, whether there's an automatic choice, and what a school's held version or a withdrawn build shows are the owner's to choose, from S8's proposal. The school lock still comes first, and no lesson is interrupted. S8 leads (the app's commands, spec 05 and the host contract, whose design S1 reads first), with S5 (Settings and the notice) and D (the words, the website and the privacy page). A signed copy updates itself for real before it ships. (C)
 - [ ] 15.11 **Smaller Windows updates** (S8's option A, 27 Dec 2026), in the bigger release: an update that changes only the app sends a small installer, not the whole 600 MB, and only when the Backstage on the computer matches exactly. S8, tried on a real update first. (C)
+- [ ] 15.12 **The Mac app** ([0106](decisions/0106-mac-app.md); the owner, 27 Dec 2026): one universal app for Apple silicon and Intel, downloaded from storystage.org, signed with a Developer ID and checked by Apple if the developer account is live, otherwise signed ad hoc, with a plain note on the Download page. It joins 0.1.2 when it has passed: films with their sound, Talk to type, the key kept through an update, Cmd+Q, the oldest macOS it's offered for, and both kinds of processor, by hand on the owner's two Macs too. S8, with D's words. (C+U)
 
 **Done when:** signed builds install on each target, the key survives restart, with the policy lock set the Prompter can't be switched on, a request with an unlisted model or system prompt is refused, 30 simulated clients hitting rate limits back off without a retry storm, and the rollback drill passes.
 
@@ -1464,7 +1467,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 - [ ] 27.5 **Tilt steering trial,** after 27.4, in release 1.2 (0105): an iPad, an iPhone and an Android phone, in the browser and in the apps. Never the only way to play; readings never stored or sent. S8. (C+U)
 - [ ] 27.6 **The question blocks, built properly** ([0100](decisions/0100-question-blocks-hidden.md)): yes or no, words, a number and a whole number, by keyboard, touch and screen reader. S2 leads, with S5 and S6. Until then the menus don't offer them: S6 hides them before the next release. With them, the warning before a switch to linear (10.12) must count a scene that only one answer reaches, as a linear film always gets the empty one (S5; S2's find). (C)
 - [ ] 27.7 **Learn, the Prompter and the teacher's notes** for all of it (D, S5, S7), with the check against the Children's code ([0101](decisions/0101-safety-in-games.md)). (C)
-- [ ] 27.8 **Five things from the review of what we left out of Alice** (the owner's yes, 27 Dec 2026; [0105](decisions/0105-release-plan-of-27-december.md), point 5): one question box, with a choice from a list, for all of 27.6; a score shown on the screen; "is the same word as"; chance for any value, and one of a list; and on-screen buttons for the keys a scene uses, with 27.4. One version of the file format for them all. S6 leads, with S2, S5, S7 and S4. (C)
+- [ ] 27.8 **Five things from the review of what we left out of Alice** (the owner's yes, 27 Dec 2026; [0105](decisions/0105-release-plan-of-27-december.md), point 5): one question box, with a choice from a list, for all of 27.6; a score shown on the screen; "is the same word as"; chance for any value, and one of a list; and on-screen buttons for the keys a scene uses, with 27.4. One version of the file format for them all. S6 leads, with S2, S5, S7 and S4. An interactive film gets new chances each time it's played from the beginning (0105, point 9). (C)
 
 **Not adopted yet:** solid objects, driving, flying and physics. The owner decides after the pilot.
 
