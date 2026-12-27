@@ -1,17 +1,22 @@
-import { IDENTITY, type Transform } from '@storystage/story-api';
+import { IDENTITY, type Transform, type Vec3 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { MARKER_BOX, toView, viewRay } from './editing.ts';
+import { MARKER_BOX, boxPoints, toView, viewRay } from './editing.ts';
 import {
+  FINGER_REACH,
+  KNOB_SIZE,
+  MOUSE_REACH,
   handleAt,
   handlePlaces,
   moveAlongGround,
   moveUpDown,
+  onKnob,
+  onSmall,
   resizeEvenly,
   ringPoints,
   turnAbout,
   type Viewing,
 } from './handles.ts';
-import { heading, v } from './math.ts';
+import { axisTurns, heading, v } from './math.ts';
 
 /** Alice's lens, and a camera 6 m back and 2 m up looking along +Z, on a 640 by 360 view. */
 const LENS = 0.5 / (2 * Math.PI);
@@ -64,6 +69,69 @@ describe('the scene view handles', () => {
     const front = onView(v(0, 0, -places.ring.radius));
     expect(handleAt(places, VIEW, front.x, front.y + 3)).toBe('turn');
     expect(handleAt(places, VIEW, 20, 20)).toBeNull();
+  });
+
+  it('keeps the handles clear of the object on the view, near or far', () => {
+    for (const reach of [MOUSE_REACH, FINGER_REACH])
+      for (const [size, away] of [
+        [0.1, 0],
+        [0.1, 30],
+        [1, 0],
+        [1, 60],
+        [3, 6],
+      ] as const) {
+        const t = { ...at(0, 0, away), scale: v(size, size, size) };
+        const places = handlePlaces(UNIT, t, true, VIEW, reach);
+        const ys = boxPoints(UNIT, t).map((p) => onView(p).y);
+        const knob = onView(places.knob!);
+        // The whole of the knob is above the outline, and its reach is off the object's middle.
+        expect(knob.y + KNOB_SIZE / 2).toBeLessThan(Math.min(...ys));
+        const middle = onView(v(0, size / 2, away));
+        expect(middle.y - knob.y).toBeGreaterThan(reach.body + reach.knob - 1);
+        const side = onView(v(places.ring.radius, 0, away));
+        expect(Math.abs(side.x - middle.x)).toBeGreaterThan(reach.body + reach.ring - 1);
+      }
+    // Looking straight down too, where up in the scene is towards the camera.
+    const down = { ...VIEW, pose: { position: v(0, 6, 0), rotation: axisTurns(v(1, 0, 0), 0.25) } };
+    const seen = (p: Vec3) => toView(down.pose, LENS, 640, 360, p)!;
+    const { knob } = handlePlaces(UNIT, at(0, 0, 0), true, down);
+    const ys = boxPoints(UNIT, at(0, 0, 0)).map((p) => seen(p).y);
+    expect(seen(knob!).y).toBeLessThan(Math.min(...ys));
+  });
+
+  it('never raises the knob off the view, and takes hold of it over something big', () => {
+    let over = 0;
+    for (const reach of [MOUSE_REACH, FINGER_REACH])
+      for (const size of [0.1, 0.5, 1, 1.7, 3, 6])
+        for (let away = -4; away < 40; away += 0.5) {
+          const t = { ...at(0, 0, away), scale: v(size, size, size) };
+          const plain = toView(VIEW.pose, LENS, 640, 360, handlePlaces(UNIT, t, true).knob!);
+          const places = handlePlaces(UNIT, t, true, VIEW, reach);
+          const knob = toView(VIEW.pose, LENS, 640, 360, places.knob!);
+          // Wherever it was on the view before being raised, it still is.
+          if (!plain || plain.y < 0 || plain.y > 360) continue;
+          expect(knob!.y).toBeGreaterThanOrEqual(Math.min(plain.y, 11) - 0.5);
+          expect(onKnob(places, VIEW, knob!.x, knob!.y + 6)).toBe(true);
+          expect(onKnob(places, VIEW, knob!.x, knob!.y + 12)).toBe(false);
+          const ys = boxPoints(UNIT, t).map((p) => toView(VIEW.pose, LENS, 640, 360, p)?.y ?? 0);
+          if (knob!.y > Math.min(...ys)) over++;
+        }
+    expect(over).toBeGreaterThan(0);
+  });
+
+  it('counts a press near something small or thin as on it, and not near something big', () => {
+    const mug = { ...at(0, 0, 0), scale: v(0.1, 0.1, 0.1) };
+    const m = onView(v(0, 0.05, 0));
+    expect(onSmall(UNIT, mug, VIEW, m.x + 9, m.y - 9)).toBe(true);
+    expect(onSmall(UNIT, mug, VIEW, m.x + 14, m.y)).toBe(false);
+    expect(onSmall(UNIT, mug, VIEW, m.x + 14, m.y, FINGER_REACH)).toBe(true);
+    // A pole: anywhere up it, and as near to each side.
+    const pole = { ...at(0, 0, 0), scale: v(0.05, 2, 0.05) };
+    const p = onView(v(0, 1.8, 0));
+    expect(onSmall(UNIT, pole, VIEW, p.x + 9, p.y)).toBe(true);
+    expect(onSmall(UNIT, pole, VIEW, p.x + 14, p.y)).toBe(false);
+    // Something big is taken hold of by what's drawn of it, so an arch's gap isn't on it.
+    expect(onSmall(UNIT, at(0, 0, 0), VIEW, 320, onView(v(0, 0.5, 0)).y)).toBe(false);
   });
 
   it('moves along the ground with the pointer, keeping the height', () => {

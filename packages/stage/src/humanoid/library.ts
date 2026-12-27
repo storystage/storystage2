@@ -4,8 +4,9 @@
  * `gestures.ts`. They're loaded when a scene first has a humanoid in it, so a page that never has
  * one doesn't download them.
  */
-import type { SceneSetup } from '@storystage/story-api';
+import type { SceneSetup, StoryClass } from '@storystage/story-api';
 import { loadNavigation, type NavigationMaker } from '../navigation.ts';
+import { GO_ROUND } from '../walk-way.ts';
 import { codedClips } from './gestures.ts';
 import { unpack } from './packed.ts';
 import type { HumanClip } from './pose.ts';
@@ -48,13 +49,17 @@ export function loadHumanLibrary(): Promise<HumanLibrary> {
 }
 
 /**
- * What a scene's characters need, loaded for a scene with a biped in it: the shared clips, and
- * a maker of walkable areas. A scene without one loads neither.
+ * What a scene's characters need: the shared clips, for a scene with a biped in it, and a maker of
+ * walkable areas, for one with anyone who goes round things. A scene without loads neither.
  */
 export async function humanoidsFor(
   setup: SceneSetup,
 ): Promise<{ library: HumanLibrary | null; navigation: NavigationMaker | null }> {
-  if (!setup.objects.some((o) => o.class === 'Biped')) return { library: null, navigation: null };
-  const [library, navigation] = await Promise.all([loadHumanLibrary(), loadNavigation()]);
+  const has = (classes: readonly StoryClass[]) =>
+    setup.objects.some((o) => classes.includes(o.class));
+  const [library, navigation] = await Promise.all([
+    has(['Biped']) ? loadHumanLibrary() : null,
+    has(GO_ROUND) ? loadNavigation() : null,
+  ]);
   return { library, navigation };
 }

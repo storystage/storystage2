@@ -31,6 +31,7 @@ vi.mock('@storystage/blocks', () => ({
     unmount: () => ({ method: null, selection: [], focus: null }),
     openMethod: () => {},
     setPalette: () => {},
+    foldPalette: () => {},
     setScriptLines: () => {},
     highlight: () => {},
     focus: () => {},

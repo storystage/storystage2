@@ -62,6 +62,7 @@ import { liveLinks, withLink } from './links.ts';
 import { MARKER_KEY, ObjectsPanel } from './ObjectsPanel.tsx';
 import { SceneSettings } from './SceneSettings.tsx';
 import { poseJoints } from './pose.ts';
+import { partOfBackdrop, withChosenBackdrop } from './backdrops.ts';
 import { BackstageRail } from './BackstageRail.tsx';
 import { refusalWords } from './refusals.ts';
 import {
@@ -707,6 +708,7 @@ export function ProductionStage({
           <div className="pr-top">
             {studio && models && scene !== null && (
               <BackstageRail
+                film={studio.session}
                 catalogue={models.catalogue}
                 thumbnail={(id) => models.thumbnail(id)}
                 canAdd={studio.readOnly === null}

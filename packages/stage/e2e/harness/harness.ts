@@ -80,6 +80,36 @@ function offscreenStage() {
   return createBabylonStage({ canvas, models, offscreen: true, renderer: 'webgl2' });
 }
 
+/**
+ * Three stages disposed while a model is on its way, or (`after`) asked to load once disposed, as a
+ * view that closes can. What they went on to make failed, uncaught, once their engine had gone.
+ * Says how many of the loads settled without failing.
+ */
+async function closedEarly(after: boolean) {
+  const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+  const late: ModelSource = { find: (id) => pause(30).then(() => models.find(id)) };
+  const setup = {
+    backdrop: {},
+    objects: [{ id: objectId('robot'), model: robot, class: 'Biped', transform: IDENTITY }],
+    camera: { transform: { ...IDENTITY, position: { x: 0, y: 1, z: -4 } } },
+    markers: [],
+  } as SceneSetup;
+  let settled = 0;
+  for (let i = 0; i < 3; i++) {
+    const canvas = document.createElement('canvas');
+    const stage = await createBabylonStage({ canvas, models: late, renderer: 'webgl2' });
+    if (after) stage.dispose();
+    const loading = stage.load(setup).then(
+      () => settled++,
+      () => {},
+    );
+    if (!after) stage.dispose();
+    await loading;
+    await pause(300);
+  }
+  return settled;
+}
+
 function fnv(bytes: Uint8ClampedArray) {
   let hash = 0x811c9dc5;
   for (let i = 0; i < bytes.length; i++) {
@@ -2543,6 +2573,7 @@ function scripts() {
 
 Object.assign(window, {
   stageHarness: {
+    closedEarly,
     determinism,
     direction,
     skies,

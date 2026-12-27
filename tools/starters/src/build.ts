@@ -133,6 +133,8 @@ export interface LineSpec {
 
 export interface ListenerSpec {
   readonly event: string;
+  /** What the event needs, by name: a timer's `seconds`. */
+  readonly args?: Readonly<Record<string, Value>>;
   readonly details?: Readonly<Record<string, Value>>;
   readonly body: readonly Code[];
 }
@@ -625,6 +627,56 @@ export const note =
   (text: string): Code =>
   (c) => ({ id: c.mint(), kind: 'comment', text });
 
+/** One of a scene's listeners, with its body: "when an object is clicked". */
+export const listener =
+  (l: ListenerSpec) =>
+  (c: Context): ListenerDecl => {
+    const event = findEvent(l.event);
+    if (!event) throw new Error(`${c.type.name}: no event ${l.event}.`);
+    const { mint } = c;
+    const details: Record<string, Expression> = {};
+    for (const [name, value] of Object.entries(l.details ?? {})) {
+      const def = DETAILS[name];
+      if (!def || !event.details.includes(name))
+        throw new Error(`${l.event} has no detail ${name}.`);
+      details[name] = valueOf(c, value, def.type, `${l.event} ${name}`);
+    }
+    const id = mint();
+    const args = Object.fromEntries(
+      event.args.map((a) => [
+        a.name,
+        l.args && a.name in l.args
+          ? valueOf(c, l.args[a.name]!, a.type, `${l.event} ${a.name}`)
+          : ({ id: mint(), kind: 'none' } as Expression),
+      ]),
+    );
+    const params: ListenerDecl['params'] = event.gives.map((g) => ({
+      id: mint(),
+      kind: 'parameter',
+      name: g.name,
+      type: g.type.endsWith('[]')
+        ? { kind: 'array', of: { kind: 'story', name: g.type.slice(0, -2) } }
+        : { kind: 'story', name: g.type },
+      default: null,
+    }));
+    // The values the event gives (the number key's `number`), for its body's blocks.
+    const scope = new Map(
+      params.map((g, i) => [
+        g.name,
+        { id: g.id, kind: 'given', type: event.gives[i]!.type as TypeName } as Named,
+      ]),
+    );
+    return {
+      id,
+      kind: 'listener',
+      event: l.event,
+      args,
+      details,
+      params,
+      body: body({ ...c, scope }, l.body),
+    };
+  };
+
 // ---- The film --------------------------------------------------------------------------------
 
 const ONE = { x: 1, y: 1, z: 1 };
@@ -868,46 +920,7 @@ export function buildStarter(spec: StarterSpec): Production {
       );
     }
     for (const l of scene.listeners ?? []) {
-      const event = findEvent(l.event);
-      if (!event) throw new Error(`${scene.name}: no event ${l.event}.`);
-      const mint = idMinter(p.program, random);
-      const c = context(p.program, mint);
-      const details: Record<string, Expression> = {};
-      for (const [name, value] of Object.entries(l.details ?? {})) {
-        const def = DETAILS[name];
-        if (!def || !event.details.includes(name))
-          throw new Error(`${l.event} has no detail ${name}.`);
-        details[name] = valueOf(c, value, def.type, `${l.event} ${name}`);
-      }
-      const id = mint();
-      const args = Object.fromEntries(
-        event.args.map((a) => [a.name, { id: mint(), kind: 'none' } as Expression]),
-      );
-      const params: ListenerDecl['params'] = event.gives.map((g) => ({
-        id: mint(),
-        kind: 'parameter',
-        name: g.name,
-        type: g.type.endsWith('[]')
-          ? { kind: 'array', of: { kind: 'story', name: g.type.slice(0, -2) } }
-          : { kind: 'story', name: g.type },
-        default: null,
-      }));
-      // The values the event gives (the number key's `number`), for its body's blocks.
-      const scope = new Map(
-        params.map((g, i) => [
-          g.name,
-          { id: g.id, kind: 'given', type: event.gives[i]!.type as TypeName } as Named,
-        ]),
-      );
-      const node: ListenerDecl = {
-        id,
-        kind: 'listener',
-        event: l.event,
-        args,
-        details,
-        params,
-        body: body({ ...c, scope }, l.body),
-      };
+      const node = listener(l)(context(p.program, idMinter(p.program, random)));
       p = edit(
         p,
         [
