@@ -9,7 +9,8 @@
 1. **The list of what we retired is sound.** Nothing on it is missed by any of the 54 worlds, except the size of a ball in one of them. Dragging, which is on that list, is already coming back.
 2. **What worlds lose is something else:** blocks we kept but don't run yet, limits we added ourselves, and faults in the import.
 3. **For interactive stories, five things matter:** questions, a score the viewer can see, comparing typed words fairly, chance, and playing without a keyboard. Spec 22 plans the first and last. This paper adds the other three, and some detail to those two.
-4. **Four faults in the import make worlds look or play worse than they should.** They need no new blocks. The worst: a world on Alice's ordinary grass opens with no ground at all (section 5).
+4. **A block can come back to the editors before the Prompter can use it.** For interactive stories, the Prompter needs new kinds of plan step first (section 7).
+5. **Four faults in the import make worlds look or play worse than they should.** They need no new blocks. The worst: a world on Alice's ordinary grass opens with no ground at all (section 5).
 
 ## 2. What was counted
 
@@ -70,7 +71,7 @@ These need no new blocks and no choice by the owner. S6 can put them right as on
 
 ## 6. What to bring back, change or leave out
 
-Sizes: **S** is a small change to something that's there, **M** is a new part, **L** is a design and several weeks' work, and – is nothing. Each session confirms its own size before it's planned.
+Sizes: **S** is a small change to something that's there, **M** is a new part, **L** is a design and several weeks' work, and – is nothing. Each session confirms its own size before it's planned. **The Prompter's column is only for teaching it the new words.** Using them in an interactive story also needs the work in section 7.
 
 | | Change | Blocks | Tiles | Prompter | Playing | Stage | Format |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -122,12 +123,30 @@ Each idea has one design, used everywhere:
 - **Releases:** A to D belong with film variables in the first of spec 22's two Story API releases, as they share its menus and its format version. E goes with controls in the second. F and G wait.
 - **Exports and linear films:** nobody answers, presses or sees a score. A question gives its empty answer, as spec 22 says.
 
+### The editors first, then the Prompter
+
+These are two separate steps, and a choice in section 6 promises only the first. S7 checked the Prompter's code on 27 Dec (bf970fcf). It builds only from a plan the learner has agreed, and a step in that plan can't yet say:
+
+- **"If" or "while".** The only control blocks a step can have are "do together" and "count".
+- **What an event gives,** such as the object that was clicked. "Whichever one is clicked says ouch" is refused, so the Prompter writes one event for each object.
+- **A question's answer, a scene's variable, or a comparison.**
+
+So a learner could build a quiz in Blocks or Tiles, but couldn't ask the Prompter for one. S7 would write the design in spec 04 first, for the bigger release, in this order: asking the viewer a question, then what an event gives, then comparisons and variables.
+
+**To make each new block cheap for the Prompter,** the catalogue should say these things itself, so no package keeps its own list:
+
+1. Whether an event waits for the viewer, whether it takes no blocks, whether it works both ways round, and which classes it can't be about.
+2. For each question block, whether it's true or false or gives a value, and its words as a question: "if the penguin is facing the tree".
+3. A name and a type for each value an event gives.
+
+Where it reads as well, a new setting on an event we have is better than a new event. The number of blocks isn't a reason to leave one out: each costs the Prompter about a line.
+
 ## 8. To settle with others, if the owner says yes
 
 - **S2:** where a value of chance runs when no object owns it; and how a change to a shown score reaches the page.
 - **S3:** whether the sky and light commands take any colour today; the trial in G.
 - **S4:** the grounds table; the format steps for A to D as one version.
 - **S5:** where the score and the key buttons sit, with captions and the strip of spec 23 on a small screen.
-- **S7:** how the Prompter chooses between a typed question and a choice.
+- **S7:** the new plan steps (section 7), and how the Prompter chooses between a typed question and a choice.
 - **D:** the words for all of it, and the warning not to ask about the player.
 - **S1:** the crosswalk's rows for A to D, once chosen.
