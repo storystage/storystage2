@@ -5,31 +5,44 @@ on:
     branches: [s8/mac-probe]
 permissions:
   contents: read
-  actions: read
 concurrency:
-  group: mac-app-look
+  group: mac-blank
   cancel-in-progress: true
 jobs:
-  app:
-    name: app (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15-intel, macos-15, macos-26, xcode-27]
-    runs-on: ${{ matrix.os }}
+  studio:
+    name: the studio's page alone
+    runs-on: macos-26
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @storystage/studio build
+      - run: |
+          cp -R apps/studio/dist page; swiftc .github/mac-trial/probe.swift -o probe; ./probe "" 45 || true
+  app:
+    name: the app, saying what's wrong
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          name: mac-trial
-          path: dmg
-          run-id: 52122120506
-          github-token: ${{ github.token }}
-      - run: bash .github/mac-trial/try.sh
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - uses: ./.github/actions/setup
+      - run: node apps/desktop/scripts/fetch-models.mjs
+      - run: pnpm -w run backstage:fetch
+      - run: pnpm -w run speech:fetch
+      - run: node apps/desktop/scripts/fetch-whisper.mjs
+      - run: pnpm --filter @storystage/desktop tauri build --debug --no-bundle -- --locked
+      - run: |
+          apps/desktop/src-tauri/target/debug/storystage-desktop > app.log 2>&1 & sleep 40
+          mkdir seen; screencapture -x seen/app.png; pkill -x storystage-desktop; cat app.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: seen-${{ matrix.os }}
+          name: seen-app
           path: seen/
           retention-days: 7

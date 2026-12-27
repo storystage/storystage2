@@ -81,11 +81,16 @@ pub fn main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     let builder = WebviewWindowBuilder::from_config(app.handle(), config)?.on_navigation(move |url| {
         let allowed = may_navigate(url.as_str(), dev_origin.as_deref());
+        eprintln!("navigate {url} {allowed}");
         if !allowed {
             open_if_credit(&handle, url.to_string());
         }
         allowed
     });
+    let builder = builder
+        .initialization_script(include_str!("../../../../.github/mac-trial/look.js"))
+        .on_page_load(|_, page| eprintln!("page {:?} {}", page.event(), page.url()))
+        .on_document_title_changed(|_, title| eprintln!("{title}"));
     #[cfg(desktop)]
     let builder = {
         let app = app.handle().clone();
