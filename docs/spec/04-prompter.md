@@ -1111,14 +1111,14 @@ A step can hold only plain values and the names of objects, so a learner can bui
 > 2. Make a variable, guesses, a whole number that starts at 0.
 > 3. Set secret to a random whole number from 1 to 9.
 > 4. When you press a number key from 1 to 9…
-> 5. &nbsp;&nbsp;&nbsp;Add 1 to guesses.
-> 6. &nbsp;&nbsp;&nbsp;If the number pressed is equal to secret:
-> 7. &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;The gatekeeper says "Right! You took {guesses} guesses."
-> 8. &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Go to Inside the castle.
-> 9. &nbsp;&nbsp;&nbsp;Otherwise, if the number pressed is less than secret:
-> 10. &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;The gatekeeper says "Higher!"
-> 11. &nbsp;&nbsp;&nbsp;Otherwise:
-> 12. &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;The gatekeeper says "Lower!"
+> 5. Add 1 to guesses.
+> 6. If the number pressed is equal to secret:
+> 7. &nbsp;&nbsp;&nbsp;The gatekeeper says "Right! You took {guesses} guesses."
+> 8. &nbsp;&nbsp;&nbsp;Go to Inside the castle.
+> 9. Otherwise, if the number pressed is less than secret:
+> 10. &nbsp;&nbsp;&nbsp;The gatekeeper says "Higher!"
+> 11. Otherwise:
+> 12. &nbsp;&nbsp;&nbsp;The gatekeeper says "Lower!"
 
 With its three sounds, as the film has them, it's 15 steps.
 
@@ -1202,12 +1202,28 @@ Nothing is built here until 27.6 is. Then:
     - one word for `otherwise`, as the block says "else" today.
 - **A learner's braces are never a phrase.** The catalogue's `fill()` turns a name it doesn't know into "???", so words such as "You took {guesses} guesses" are only ever passed to it as a value. A test holds this in `stepWords` and in everything that wraps its result.
 
-#### The panel (S5)
+#### The panel (S5 draws it; agreed on 27 Dec 2026; the edits' rules are S7's, in `repeats.ts`)
 
-- An `if` and an `otherwise` are drawn as a repeat is: their steps indented, with a line down the left in the `if` block's colour. For screen readers: "Step 6: If the number pressed is equal to secret, holding steps 7 and 8", and "Step 7, inside the if: …".
-- **Change step** offers the question, the comparison and the value from the menus the editors use, and **Steps inside**, as a repeat does.
-- A name in braces is shown as the editors show a variable, not with its braces.
-- Deleting an `if` keeps its steps and removes its `otherwise` steps with what they hold, after saying so. Deleting an `otherwise` keeps its steps, after the `if`.
+- **The look:** an `if` and an `otherwise` are drawn as a repeat is, their steps indented once. A when step's steps aren't indented, as now, so there is never a second level: the panel is 320 to 340 px wide. The rows of a chain (`if`, "Otherwise, if …", "Otherwise") share a left edge, and one line runs down the whole chain, in the colour questions have. S5 tries the longest sentence at 150% text and with the browser's zoom.
+- **For screen readers:** "Step 6: If the number pressed is equal to secret, holding steps 7 and 8", and "Step 7, inside the if: …". `heldBy` says who holds a step, and `PlanSteps` says which kind: a repeat, an if or an otherwise (D's words).
+- **Change step** is a form of plain lists, as now, with the editors' choices and words but not their menus:
+    - **Who or what:** objects, variables, then what the event gives, as three groups in one list;
+    - **Question**, and **On what** where it needs one;
+    - **Yes or no** for a true-or-false question, or **Comparison** and **Value** for the rest;
+    - **Value** is typed, or a name picked from a list, so nobody types braces;
+    - **Steps inside**, as for a repeat;
+    - an "Otherwise, if" has one more question, "anything else", which makes it a plain "Otherwise";
+    - a `set` step asks which of its forms, then its one or two values.
+- **S7 gives the panel** the questions each actor can be asked, as `stepBlocks` gives blocks, and the names in scope at a step.
+- **Moving:**
+    - an `if` carries its whole chain;
+    - an `otherwise` can't be moved by itself, and nothing can stand between a chain's parts, so a step dropped there goes inside the part above;
+    - moving the last step out of an `otherwise` removes it, as with a repeat. Moving the last out of an `if` that has an `otherwise` is refused: "An if needs a step inside. Delete the if instead."
+- **Deleting asks first when steps would go too,** as nothing in the panel brings a deleted step back:
+    - an `if` with no `otherwise` goes at once and keeps its steps, as a repeat does;
+    - an `if` with an `otherwise` keeps its own steps, and asks about the rest: "Delete step 6, and steps 9 to 12 with it?";
+    - an `otherwise` asks, and goes with its steps. Kept, they would always happen: The Gate would say "Lower!" after a right answer. A learner who wants one moves it out first. D writes both questions.
+- **Left for later:** adding an `if` or an "Otherwise" by hand. Learners can change, move and delete what the Prompter suggested.
 
 #### Tests and test rows
 
@@ -1220,7 +1236,6 @@ Nothing is built here until 27.6 is. Then:
 | Question | Who | S7 suggests |
 |---|---|---|
 | "Otherwise" in a plan and "else" on the block: one word for both? | D, with S6 | "Otherwise", if it fits on the block |
-| How "Otherwise, if" reads and is changed on a small screen | S5 | |
 
 ## 7. Errors
 
