@@ -31,7 +31,7 @@ import {
   useDragAndDrop,
 } from 'react-aria-components';
 import { words } from '../strings.ts';
-import { BackstageThumb } from './BackstageThumb.tsx';
+import { BackstageThumb, type Thumbnails } from './BackstageThumb.tsx';
 import { LooksDialog } from './LooksDialog.tsx';
 import { cardsOf, picksOf, type BackstageCard } from './looks.ts';
 import { NearLayout } from './nearLayout.ts';
@@ -63,11 +63,10 @@ const CARDS = { minItemSize: new Size(150, 210), minSpace: new Size(6, 6) };
 /** About as many as are drawn at once. With more, a search says it can be narrowed. */
 const DRAWN_AT_ONCE = 6;
 
-export interface BackstageRailProps {
+export interface BackstageRailProps extends Thumbnails {
   /** The open film, which keeps the looks picked in it: its session. */
   readonly film: object;
   readonly catalogue: readonly BackstageItem[];
-  thumbnail(id: BackstageItem['id']): string | null;
   /** Add a model to the scene, or set a backdrop. */
   onUse(item: BackstageItem): void;
   /** False for a read-only film, or before the scene can be set: nothing is added. */
@@ -84,6 +83,7 @@ export function BackstageRail({
   film,
   catalogue,
   thumbnail,
+  readThumbnail,
   onUse,
   canAdd,
   addLabel,
@@ -192,6 +192,7 @@ export function BackstageRail({
                 label={words.t(`production.backstage.${open}`)}
                 cards={shown}
                 thumbnail={thumbnail}
+                readThumbnail={readThumbnail}
                 onUse={onUse}
                 onLooks={openLooks}
                 canAdd={canAdd}
@@ -207,6 +208,7 @@ export function BackstageRail({
         <LooksDialog
           card={looksOf}
           thumbnail={thumbnail}
+          readThumbnail={readThumbnail}
           addLabel={addLabel ?? addWords}
           onUse={(item) => {
             opener.current = null;
@@ -231,12 +233,13 @@ const Cards = memo(function Cards({
   describedBy,
   cards,
   thumbnail,
+  readThumbnail,
   onUse,
   onLooks,
   canAdd,
   addLabel = addWords,
   draggable,
-}: Pick<BackstageRailProps, 'thumbnail' | 'onUse' | 'canAdd'> & {
+}: Pick<BackstageRailProps, 'thumbnail' | 'readThumbnail' | 'onUse' | 'canAdd'> & {
   label: string;
   describedBy: string | undefined;
   cards: readonly BackstageCard[];
@@ -262,7 +265,7 @@ const Cards = memo(function Cards({
         items={items}
         // Rows are drawn again when what they do changes: a cached row would add to the
         // film as it was, losing what was added since.
-        dependencies={[onUse, addLabel, canAdd, draggable, thumbnail]}
+        dependencies={[onUse, addLabel, canAdd, draggable, thumbnail, readThumbnail]}
         layout="grid"
         disabledBehavior="all"
         disabledKeys={canAdd ? [] : items.map((i) => i.id)}
@@ -276,7 +279,7 @@ const Cards = memo(function Cards({
           const { item, name, model, looks } = card;
           return (
             <GridListItem className="pr-backstage-item" textValue={name}>
-              <BackstageThumb picture={thumbnail(item.id)} />
+              <BackstageThumb id={item.id} thumbnail={thumbnail} readThumbnail={readThumbnail} />
               {canAdd && draggable && (
                 <Button
                   slot="drag"

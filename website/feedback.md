@@ -14,7 +14,7 @@ We'd love to hear how StoryStage works in your classroom, club or home: what goe
 
 | You want to tell us about | Please include |
 |---|---|
-| **Something that went wrong** | What you were doing, what happened, and what you expected. The device (for example "Chromebook", "iPad", "Windows laptop"), and whether it was the app or the browser version. **The Report a problem file,** if you can (below) |
+| **Something that went wrong** | What you were doing, what happened, and what you expected. The device (for example "Chromebook", "iPad", "Windows laptop"), and whether it was the app or the browser version. **Settings › About StoryStage** shows which version you have. **The Report a problem file,** if you can (below) |
 | **Something that gets in a learner's way** (accessibility) | What the learner was trying to do, and what stopped them: for example the keyboard, reading, hearing, colours, or the size of things on screen. Which assistive technology, if any |
 | **A lesson, or the curriculum** | Which use case or story template, the age group and nation, and what worked or what you'd change |
 | **An idea** | What you'd like StoryStage to do, and why it would help your learners |

@@ -44,9 +44,9 @@ Windows recognises an app more easily when it's signed, which means that Microso
 
 <a id="known-problems"></a>
 
-## Known problems in version 0.1.2
+## Known problems in the Windows app, version 0.1.2
 
-We plan to fix these in the next version.
+We plan to fix these in the next version. The browser version already has fixes for removing a pupil, Rehearse to here and Full screen.
 
 - **Before you remove a pupil from the class list,** go to **Settings › Class set-up › Pupils and folders**, choose their name, and check that all their films are there. Very rarely, StoryStage can't read a film's details, so the film isn't shown. Removing the pupil would then delete that film for good. If a film is missing, close StoryStage and open it again. If it's still missing, don't remove the pupil: email feedback@storystage.org. We don't know of anyone who has lost a film this way.
 - **Shutting down:** if Windows shuts down or signs you out while StoryStage is open, you may lose your last change. Close StoryStage first: it saves your film as it closes.

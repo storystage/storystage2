@@ -105,6 +105,7 @@
   "check.unchecked.one": "One frame hasn’t been checked since it last changed.",
   "check.unchecked.other": "{count} frames haven’t been checked since they last changed.",
   "check.allGood": "Every frame matches its storyboard.",
+  "check.goodWithNotes": "Every frame matches its storyboard. The list above has something else to look at.",
   "check.failed": "The check couldn’t finish. You can try again.",
   "check.flag": "Frame {frame}: {words}",
   "check.keep": "Keep",
