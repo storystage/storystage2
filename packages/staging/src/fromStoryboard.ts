@@ -487,7 +487,7 @@ export function storyboardPlan(
   // sketch stands for several ("hills" is every kind of grass), so a part whose backdrop has a
   // drawn sketch is right already. "Night" stands for skies and grounds, and the sky shows it, so it
   // never changes a ground that's set. It lays the dark one only where nothing else gives a ground:
-  // the sea drawn at night is a beach. A dark ground doesn't stand in for the night in the sky.
+  // trees drawn at night stand on their own ground. A dark ground doesn't stand in for the night in the sky.
   const drawn = new Set<string>(
     first.sketches.flatMap((s) =>
       typeof s.item === 'string' && s.item.startsWith('backdrop/') ? [s.item] : [],
