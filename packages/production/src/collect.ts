@@ -132,7 +132,7 @@ export async function handBackClass(
     const skip = (reason: string) => skipped.push({ folder, file, reason });
     const pupil = byFolder.get(folder.toLowerCase());
     if (!pupil) {
-      skip(`There's no pupil called ${folder} in this class.`);
+      skip(`There’s no pupil called ${folder} in this class.`);
       continue;
     }
     const opened = openProduction(bytes);
@@ -163,7 +163,7 @@ export async function handBackClass(
       written++;
     } catch (error) {
       const code = (error as { code?: unknown } | null)?.code;
-      skip(code === 'full' ? "There's no room left on this device." : "It couldn't be saved.");
+      skip(code === 'full' ? 'There’s no room left on this device.' : 'It couldn’t be saved.');
     }
   }
   return { written, skipped };

@@ -137,7 +137,7 @@ test('Open an Alice world… runs S6’s worker, which refuses a file that isn�
     mimeType: 'application/octet-stream',
     buffer: Buffer.from('not a zip'),
   });
-  await expect(page.getByText("This isn't a file StoryStage can open.")).toBeVisible({
+  await expect(page.getByText('This isn’t a file StoryStage can open.')).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeVisible();

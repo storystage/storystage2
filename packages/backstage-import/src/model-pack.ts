@@ -48,7 +48,7 @@ export type OpenedModelPack =
 
 const NOT_A_PACK: ImportProblem = {
   code: 'notAModel',
-  message: "This isn't a StoryStage model pack.",
+  message: 'This isn’t a StoryStage model pack.',
 };
 
 const major = (version: string) => Number(version.split('.')[0]);
@@ -128,16 +128,16 @@ export async function openModelPack(
       SHIPPED_ONLY_LICENCES.includes(item.licence) ||
       !LICENCES.includes(item.licence)
     ) {
-      leave("It isn't a class's imported model.");
+      leave('It isn’t a class’s imported model.');
       continue;
     }
     // A gallery model stays in the film it came with (decision 0095).
     if (item.licence === 'alice-gallery') {
-      leave("It's from Alice's gallery, so it stays in the film it came with.");
+      leave('It’s from Alice’s gallery, so it stays in the film it came with.');
       continue;
     }
     if (taken.has(item.id) || seen.has(item.id)) {
-      leave("This class's Backstage already has it.");
+      leave('This class’s Backstage already has it.');
       continue;
     }
     const model = read.entries.get(ZIP_LAYOUT.model(folder, item.files.model));
@@ -168,7 +168,7 @@ export async function openModelPack(
       leave(
         built && 'problems' in built
           ? built.problems.map((p) => p.message).join(' ')
-          : "It couldn't be checked.",
+          : 'It couldn’t be checked.',
       );
       continue;
     }

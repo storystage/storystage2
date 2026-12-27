@@ -156,8 +156,8 @@ describe('the model pack (spec 17, section 5)', () => {
     if (!opened.ok) throw new Error(opened.problem.message);
     expect(opened.models).toEqual([]);
     expect(opened.leftOut).toEqual([
-      { name: 'Crate', reason: "This class's Backstage already has it." },
-      { name: 'Pip', reason: "This file is damaged, or it isn't a model." },
+      { name: 'Crate', reason: 'This class’s Backstage already has it.' },
+      { name: 'Pip', reason: 'This file is damaged, or it isn’t a model.' },
     ]);
   });
 
@@ -194,7 +194,7 @@ describe('the model pack (spec 17, section 5)', () => {
     };
     const opened = await openModelPack(writeModelPack([shipped]), counting().tools);
     expect(opened.ok && opened.leftOut).toEqual([
-      { name: 'Crate', reason: "It isn't a class's imported model." },
+      { name: 'Crate', reason: 'It isn’t a class’s imported model.' },
     ]);
   });
 
@@ -217,7 +217,7 @@ describe('the model pack (spec 17, section 5)', () => {
     const other = writeArchive([{ name: 'manifest.json', bytes: text('{}') }]);
     expect(await openModelPack(other, counting().tools)).toMatchObject({
       ok: false,
-      problem: { message: "This isn't a StoryStage model pack." },
+      problem: { message: 'This isn’t a StoryStage model pack.' },
     });
     const newer = writeArchive([
       {
