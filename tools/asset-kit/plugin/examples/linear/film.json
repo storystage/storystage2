@@ -121,7 +121,7 @@
           "model": "storystage/fireball",
           "at": [3.2, 1.0],
           "turn": 0,
-          "up": 0.28,
+          "up": 0,
           "height": 0.9
         },
         "rock 1": {
