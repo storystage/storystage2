@@ -26,6 +26,10 @@ export const isMarkerField = (field: FieldDecl): boolean =>
 const NAME = /^\p{L}[\p{L}\p{N}_]*$/u;
 const NAME_MAX = 60;
 
+/** Whether the code could have `name` as it is. */
+export const isCodeName = (name: string): boolean =>
+  NAME.test(name) && [...name].length <= NAME_MAX;
+
 /**
  * Numbers for new ids that are the same each time, so an older film opened twice, or on two
  * devices, gets the same fields with the same ids (mulberry32).
@@ -70,7 +74,7 @@ function sceneWithFields(
     // It has its field already: the first marker of that name does.
     if (free.delete(marker.id)) return marker;
     // Nothing could name a marker in code before, so one may have a name something else has.
-    const good = NAME.test(marker.id) && [...marker.id].length <= NAME_MAX && !used.has(marker.id);
+    const good = isCodeName(marker.id) && !used.has(marker.id);
     const name = good ? marker.id : freeName(marker.id, taken);
     taken.add(name);
     used.add(name);
