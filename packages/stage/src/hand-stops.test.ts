@@ -182,12 +182,12 @@ const off = (t: Timeline, who: typeof ann, p: Vec3) => {
     }),
   );
 };
-/** The furthest any joint of Ann's arms goes in a sixtieth of a second, in metres. */
-const quickest = (t: Timeline, from: number, to: number) => {
+/** The furthest any joint of Ann's arms goes in one step of `rate` a second, in metres. */
+const quickest = (t: Timeline, from: number, to: number, rate = 60) => {
   let most = 0;
   let last: Vec3[] | null = null;
-  for (let i = Math.round(from * 60); i <= to * 60; i++) {
-    t.seek(micros(i / 60));
+  for (let i = Math.round(from * rate); i <= to * rate; i++) {
+    t.seek(micros(i / rate));
     const now = ['leftLowerArm', 'leftHand', 'rightLowerArm', 'rightHand'].map((j) =>
       jointAt(t, ann, j),
     );
@@ -476,8 +476,12 @@ describe('a hand reaching for somebody', () => {
     });
 
     it.each(runs)("doesn't jump as %s", (_, benAt, who, to) => {
-      const now = 60 * quickest(scene(benAt, person, [...both(), go(who)], to), 0.4, 2.6);
-      expect(now).toBeLessThan(7);
+      const t = scene(benAt, person, [...both(), go(who)], to);
+      const step = quickest(t, 0.4, 2.6);
+      // In metres a second: quick, as they pass, but not out of nowhere.
+      expect(60 * step).toBeLessThan(8);
+      // A jump is as long however short the steps are. A quick move is about a quarter as long.
+      expect(quickest(t, 0.4, 2.6, 240)).toBeLessThan(0.5 * step);
     });
   });
 });
