@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { FileError } from '../files.ts';
-import { describeClassFoldersContract } from './conformance.ts';
-import { memoryClassFolders, memoryFilePicker } from './memory-files.ts';
+import { describeClassFoldersContract, describeUnreadFilmsContract } from './conformance.ts';
+import { memoryClassFolders, memoryFilePicker, memoryStore } from './memory-files.ts';
 
 describeClassFoldersContract('memoryClassFolders', () => memoryClassFolders());
+describeUnreadFilmsContract('memoryStore', memoryStore);
 
 describe('the size limit (S4, #191)', () => {
   const small = new Uint8Array(10);

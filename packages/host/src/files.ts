@@ -69,6 +69,29 @@ export interface BinnedProduction extends ProductionInfo {
   readonly binnedAt: string;
 }
 
+/**
+ * Why a film is there but not in the list (spec 05 section 6.2): `damaged`, its record can't be
+ * read; `held`, it can't be read just now, as when another program holds it, so it's probably
+ * fine; `newer`, a newer StoryStage saved it in a way this one can't read, so it isn't damaged.
+ */
+export type UnreadState = 'damaged' | 'held' | 'newer';
+
+/** One version of a film whose record can't be read, known only by its file's name. */
+export interface UnreadVersion {
+  readonly id: string;
+  /** When it was saved, as an ISO date and time. */
+  readonly savedAt: string;
+}
+
+/** A film that's there, but that `list()` or `bin()` leaves out because it can't be read. */
+export interface UnreadProduction {
+  readonly pupil: PupilId;
+  readonly key: ProductionKey;
+  readonly state: UnreadState;
+  /** Newest first. Empty if its folder can't be looked in just now. */
+  readonly versions: readonly UnreadVersion[];
+}
+
 /** A pupil removed from the class, kept until the bin is emptied. */
 export interface BinnedPupil {
   readonly pupil: Pupil;
@@ -149,6 +172,13 @@ export interface WriteOptions {
 export interface PupilFolder {
   readonly pupil: Pupil;
   list(): Promise<readonly ProductionInfo[]>;
+  /**
+   * The films in this folder that `list()` leaves out because they can't be read (spec 05 section
+   * 6.2). A first save that never finished isn't one. A film that can't be looked at counts as
+   * `held`; if the folder itself can't be looked in, it rejects, so say it couldn't be checked,
+   * never that there are none.
+   */
+  unread(): Promise<readonly UnreadProduction[]>;
   read(key: ProductionKey): Promise<Uint8Array>;
   /**
    * Saves a production. `key` is `null` for a new one, which gets a key. The write is atomic: a
@@ -299,6 +329,11 @@ export interface ClassFolders {
   close(): Promise<void>;
   /** For the teacher only (threat PS1): what pupils have deleted. */
   bin(): Promise<readonly BinnedProduction[]>;
+  /**
+   * The films in the bin that `bin()` leaves out because they can't be read, as
+   * `PupilFolder.unread()` gives a pupil's. `emptyBin` deletes these too, so ask again just before.
+   */
+  unreadInBin(): Promise<readonly UnreadProduction[]>;
   /**
    * Back from the bin. `not_found` while its pupil is out of the class list: `restorePupil`
    * first.

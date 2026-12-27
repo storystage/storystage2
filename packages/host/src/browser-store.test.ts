@@ -6,7 +6,10 @@ import {
   type WritableLike,
 } from './browser-store.ts';
 import { storedClassFolders } from './class-folders.ts';
-import { describeClassFoldersContract } from './testing/conformance.ts';
+import {
+  describeClassFoldersContract,
+  describeUnreadFilmsContract,
+} from './testing/conformance.ts';
 
 const domError = (name: string) => Object.assign(new Error(name), { name });
 
@@ -70,6 +73,11 @@ function fakeDirectory(): DirectoryHandleLike {
 describeClassFoldersContract('the browser store', () => {
   const root = fakeDirectory();
   return storedClassFolders(browserStore(async () => root));
+});
+
+describeUnreadFilmsContract('the browser store', () => {
+  const root = fakeDirectory();
+  return browserStore(async () => root);
 });
 
 describe('the browser store', () => {

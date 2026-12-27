@@ -19,6 +19,9 @@ import {
   type PupilFolder,
   type PupilId,
   type SavedProduction,
+  type UnreadProduction,
+  type UnreadState,
+  type UnreadVersion,
   type WriteOptions,
 } from './files.ts';
 import { storedClassBackstage } from './class-backstage.ts';
@@ -34,6 +37,8 @@ const META = 'meta.json';
 const ORIGINAL = 'original.storystage';
 /** How old a first save's file must be before a folder with no meta.json is swept away. */
 const UNFINISHED_AFTER_MS = 60_000;
+/** How many films' records are read at once. */
+const LOOK_AT_ONCE = 10;
 /** A version file's name: when it was written, in base 36, then random letters and digits. */
 const VERSION_FILE = /^v-([a-z0-9]{1,12})-[a-z0-9]+\.storystage$/;
 /**
@@ -142,6 +147,36 @@ function isMeta(value: unknown): value is Meta {
     value.backups.every(isVersion) &&
     (value.original === null || (typeof value.original === 'string' && isSafePart(value.original)))
   );
+}
+
+/** A film's record that can be read as JSON, or `undefined`. */
+function parsed(bytes: Uint8Array | null | undefined): unknown {
+  if (!bytes) return undefined;
+  try {
+    return JSON.parse(decoder.decode(bytes));
+  } catch {
+    return undefined;
+  }
+}
+
+/** A record in a layout after this build's, whatever else it holds. */
+const isNewer = (value: unknown) =>
+  isObject(value) &&
+  typeof value.layout === 'number' &&
+  Number.isSafeInteger(value.layout) &&
+  value.layout > LAYOUT;
+
+/** The versions among a folder's files, newest first, from their names alone. */
+function versionsIn(names: readonly string[]): readonly UnreadVersion[] {
+  return names
+    .flatMap((id) => {
+      const time = Number.parseInt(VERSION_FILE.exec(id)?.[1] ?? '', 36);
+      // Past what a date can hold, it isn't a time this app wrote.
+      const saved = new Date(time);
+      return Number.isNaN(saved.getTime()) ? [] : [{ id, time, savedAt: saved.toISOString() }];
+    })
+    .sort((a, b) => b.time - a.time)
+    .map(({ id, savedAt }) => ({ id, savedAt }));
 }
 
 function isPupil(value: unknown): value is Pupil {
@@ -311,15 +346,26 @@ export function storedClassFolders(
   };
 
   /**
-   * Whether a folder whose meta.json couldn't be read holds a film all the same (spec 05 section
-   * 6.2): the file is there with something in it, or can't be read just now, as when another
-   * program holds it, or there are two versions or more. A first save that never finished has no
-   * meta.json, or an empty one in the browser, and one version at most.
+   * What a production's folder holds (spec 05 section 6.2): its record; or, if that isn't a whole
+   * one, a film that can't be read; or `null` for a first save that never finished, which has no
+   * `meta.json`, or an empty one in the browser, and one version at most. It's a film if there's
+   * something in the file, or two versions or more, or if the file or its folder can't be read
+   * just now.
    */
-  const holdsFilm = async (folder: StorePath): Promise<boolean> => {
+  const lookIn = async (
+    folder: StorePath,
+  ): Promise<
+    { meta: Meta } | { state: UnreadState; versions: readonly UnreadVersion[] } | null
+  > => {
     const bytes = await store.read(checkPath([...folder, META])).catch(() => undefined);
-    if (bytes === undefined || (bytes !== null && bytes.length > 0)) return true;
-    return (await store.list(folder)).filter((name) => VERSION_FILE.test(name)).length > 1;
+    const meta = parsed(bytes);
+    if (isMeta(meta)) return { meta };
+    const names = await store.list(folder).catch(() => undefined);
+    const versions = versionsIn(names ?? []);
+    if (bytes === undefined || names === undefined) return { state: 'held', versions };
+    const written = bytes !== null && bytes.length > 0;
+    if (!written && names.filter((name) => VERSION_FILE.test(name)).length < 2) return null;
+    return { state: isNewer(meta) ? 'newer' : 'damaged', versions };
   };
 
   /**
@@ -329,18 +375,39 @@ export function storedClassFolders(
   const look = async (area: 'pupils' | 'bin', pupil?: PupilId) => {
     const pupils = pupil === undefined ? await store.list([area]) : [pupil];
     const found: { pupil: PupilId; key: ProductionKey; meta: Meta }[] = [];
-    const unread: { pupil: PupilId; key: ProductionKey }[] = [];
+    const unread: UnreadProduction[] = [];
     for (const each of pupils.filter(isSafePart)) {
-      for (const key of (await store.list(checkPath([area, each]))).filter(isSafePart)) {
-        try {
-          found.push({ pupil: each, key, meta: await readMeta([area, each, key]) });
-        } catch {
-          // Otherwise it's a first save that never finished: not a production.
-          if (await holdsFilm(checkPath([area, each, key]))) unread.push({ pupil: each, key });
-        }
+      const keys = (await store.list(checkPath([area, each]))).filter(isSafePart);
+      // A few at a time: a bin can hold a whole class's films, and one by one takes seconds.
+      for (let from = 0; from < keys.length; from += LOOK_AT_ONCE) {
+        const some = keys.slice(from, from + LOOK_AT_ONCE);
+        const films = await Promise.all(some.map((key) => lookIn(checkPath([area, each, key]))));
+        films.forEach((film, index) => {
+          const at = { pupil: each, key: some[index] ?? '' };
+          if (film === null) return;
+          if ('meta' in film) found.push({ ...at, ...film });
+          else unread.push({ ...at, ...film });
+        });
       }
     }
     return { found, unread };
+  };
+
+  /**
+   * The films that can't be read, without waiting for a save. Any it finds, it looks at again
+   * once the changes in progress are done, so a film that was being moved isn't called damaged.
+   */
+  const unreadIn = async (area: 'pupils' | 'bin', pupil?: PupilId) => {
+    const { unread } = await look(area, pupil);
+    if (unread.length === 0) return unread;
+    return queue(async () => {
+      const still: UnreadProduction[] = [];
+      for (const { pupil: owner, key } of unread) {
+        const film = await lookIn(checkPath([area, owner, key]));
+        if (film !== null && !('meta' in film)) still.push({ pupil: owner, key, ...film });
+      }
+      return still;
+    });
   };
 
   const productions = async (area: 'pupils' | 'bin', pupil?: PupilId) =>
@@ -522,6 +589,7 @@ export function storedClassFolders(
       async list() {
         return (await productions('pupils', pupil.id)).map(({ key, meta }) => info(key, meta));
       },
+      unread: () => unreadIn('pupils', pupil.id),
       // Reads go through the queue too, so a read never finds a file a save has just tidied away.
       read(key) {
         return queue(async () => {
@@ -726,6 +794,8 @@ export function storedClassFolders(
         binnedAt: meta.binnedAt ?? meta.current.savedAt,
       }));
     },
+
+    unreadInBin: () => unreadIn('bin'),
 
     restore(pupil, key) {
       return queue(async () => {

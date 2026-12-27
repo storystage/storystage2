@@ -5,7 +5,10 @@ import { FileError } from './files.ts';
 import type { Invoke } from './speech.ts';
 import { isSafePart, type StorePath } from './store.ts';
 import { CLASSES_COMMANDS, PATH_HEADER, tauriStore } from './tauri-store.ts';
-import { describeClassFoldersContract } from './testing/conformance.ts';
+import {
+  describeClassFoldersContract,
+  describeUnreadFilmsContract,
+} from './testing/conformance.ts';
 import { memoryStore } from './testing/memory-files.ts';
 
 interface Call {
@@ -55,6 +58,8 @@ function nativeCommands(calls: Call[] = []): Invoke {
 describeClassFoldersContract('the native store', () =>
   storedClassFolders(tauriStore(nativeCommands())),
 );
+
+describeUnreadFilmsContract('the native store', () => tauriStore(nativeCommands()));
 
 describe('the native store', () => {
   const bytes = new TextEncoder().encode('a film');

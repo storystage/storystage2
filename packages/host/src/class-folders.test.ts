@@ -662,3 +662,62 @@ describe('safe path parts (spec 05 section 6.1)', () => {
     expect(() => checkPath([])).toThrow(FileError);
   });
 });
+
+describe('counting films that can’t be read doesn’t hold up a save, or guess (issue 1496)', () => {
+  /** A store whose writes, or moves part-way, wait while their gate is shut. */
+  const setUp = async () => {
+    const inner = memoryStore();
+    const gates = { write: Promise.resolve(), move: Promise.resolve() };
+    let halfMoved = () => {};
+    const store: FileStore = {
+      ...inner,
+      write: async (path, data) => {
+        await gates.write;
+        return inner.write(path, data);
+      },
+      // The browser copies a folder file by file: for a moment its record isn't there yet.
+      move: async (from, to) => {
+        const meta = await inner.read([...from, 'meta.json']);
+        await inner.remove([...from, 'meta.json']);
+        await inner.move(from, to);
+        halfMoved();
+        await gates.move;
+        if (meta) await inner.write([...to, 'meta.json'], meta);
+      },
+    };
+    const folders = storedClassFolders(store);
+    const folder = await folders.open((await folders.addPupil('Ava')).id);
+    const { key } = await folder.write(null, 'Film', bytes('one'));
+    await folder.write(key, 'Film', bytes('two'));
+    const shut = (gate: keyof typeof gates) => {
+      let open = () => {};
+      gates[gate] = new Promise((resolve) => (open = resolve));
+      return () => open();
+    };
+    const partWay = new Promise<void>((resolve) => (halfMoved = resolve));
+    return { folders, folder, key, shut, partWay };
+  };
+
+  it('answers while a save is still going on', async () => {
+    const { folder, key, shut } = await setUp();
+    const open = shut('write');
+    const saving = folder.write(key, 'Film', bytes('three'));
+    expect(await folder.unread()).toEqual([]);
+    open();
+    await saving;
+  });
+
+  it('waits for a film that’s being moved, rather than call it damaged', async () => {
+    const { folders, folder, key, shut, partWay } = await setUp();
+    const open = shut('move');
+    const removing = folder.remove(key);
+    await partWay;
+    const counting = folders.unreadInBin();
+    // Time for its first look, which finds the half-moved film.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    open();
+    await removing;
+    expect(await counting).toEqual([]);
+    expect((await folders.bin()).map((film) => film.name)).toEqual(['Film']);
+  });
+});

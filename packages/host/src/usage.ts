@@ -88,6 +88,7 @@ export function countingFor(classes: ClassFolders, invoke: Invoke): ClassFolders
     folder: (id) => classes.folder(id),
     current: () => classes.current(),
     bin: () => classes.bin(),
+    unreadInBin: () => classes.unreadInBin(),
     restore: (pupil, key) => classes.restore(pupil, key),
     emptyBin: () => classes.emptyBin(),
     binnedPupils: () => classes.binnedPupils(),
