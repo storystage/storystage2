@@ -61,14 +61,16 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **It's never in a linear film or an export.** A film changed to linear keeps the setting, but doesn't show the score.
 - **It isn't in what the automatic check looks at,** as it isn't part of the story's picture.
 - **It stays on the device,** and is never compared with another player's (section 8).
+- **Only numbers, words, and yes or no can be shown.** The program check refuses a list or an object.
+- **How a change reaches the page (S2):** a new message from the worker, `shown`, gives each changed variable's id, its value and the scene time it changed. The worker runs about 0.1 s ahead, so the page holds each one until its clock gets there. Otherwise the score would change before the coin is picked up. Only the last value in each step is sent, so a loop that counts to 1,000 at one moment sends one message.
+- **A shown variable's start value is worked out as the scene starts,** in every kind of run. Today that happens when something first reads it, so without this rule, ticking "show on the screen" could change the film (S2).
 
 **In the program (spec 01):** a variable (`FieldDecl`) gains `shown`, left out when it's off. The program check refuses it on anything that isn't a variable. An older film has none, so nothing in it changes.
 
 **To settle:**
 - which corner, and how many fit on a small screen beside the captions, the strip of spec 23 and the buttons of 5.1 (S5). S6 suggests at most four in a scene;
 - how a yes or no reads: "Has the key: yes", or a tick (D, S5);
-- how many decimal places a number shows. S6 suggests two at most, and none for a whole number;
-- how a change reaches the page from the runtime's worker (S2).
+- how many decimal places a number shows. S6 suggests two at most, and none for a whole number.
 
 ## 3. Progress saved on the device (27.2, S8)
 
@@ -194,11 +196,13 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 - In an export and in a linear film, nobody answers. The answer is then no, empty text or 0, and the maker is told before exporting.
 - An answer in words can be used while playing and is never saved.
 - They come back to both editors' menus when they work.
+- **The scene's clock stops while a question is open,** with its speech, music and timers. Otherwise, after 20 seconds of thinking, the film would rush through 20 seconds at once. So a question has a pair of messages of its own, and can't use the way a program asks the stage for something: the worker sends everything up to that moment, the page plays up to it, and then all of it stops until the answer (S2).
+- **Two questions at one moment** come one after the other, in the runtime's usual order (S2).
 - **Its words are the learner's.** The question, and the choices in 7.1, are words the viewer reads, so the Prompter may use only the script's words or the learner's own (spec 04, section 6.5).
 
 **To settle:**
 
-- whether the scene's clock stops while a question is open, timers and speech included. S2 suggests that it does;
+- **what "ask until it's right" does when nobody can answer.** "While the answer isn't Paris, ask" is how most quizzes will be made. In an export, the automatic check and the measuring of scene lengths, the answer is empty for ever, so the run stops with "this loop never ends", or never finishes. S2 suggests, for all five questions, that a question gives its empty answer once. If the same block is then asked again by a `while` loop, that strand waits there for good, as a scene does for a click that never comes. "For each" and "count" loops carry on;
 - whether these and the trails' `ask question` block (25.7, multiple choice) share one question box. The owner has agreed to one box for all of them (27 Dec 2026), so 7.1 is written to serve both. S1 and S6 settle what a trail's stop adds.
 
 ### 7.1 A choice from a list (S6's design; S2 runs it, S5 draws it)
@@ -212,7 +216,7 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 - **It can be saved with a player's progress,** as its place in the list, which typed words never are (section 3).
 - **The menus offer the choices themselves.** Where an answer is compared with words, and its choices are fixed, Blocks and Tiles offer those choices, so a typing slip can't make an "if" that's never true (S7). The program check doesn't refuse other words: it runs at every edit, so it could lock a film while its choices are being changed. The Prompter's own check of a plan does refuse them.
 
-**In the catalogue (spec 02):** a function of `Thing`, as the four are: `getChoiceFromUser(message: Text, choices: Text[])`, which gives `Text`. The program check refuses an empty choice and two that are the same, when the choices are fixed words.
+**In the catalogue (spec 02):** a function of `Thing`, as the four are: `getChoiceFromUser(message: Text, choices: Text[])`, which gives `Text`. The program check refuses an empty choice and two that are the same, when the choices are fixed words. It can't see a list worked out while the film plays. There, the film stops with a message if the list is empty or has an empty choice, and a repeated choice is shown once (S2).
 
 **To settle:**
 - the fewest and most choices. S6 suggests 2 to 6, so that all of them fit on a small screen (S5);
@@ -223,14 +227,14 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 A typed quiz marks "Yes" wrong when the maker wrote "yes". "Is equal to" compares words exactly. Alice has a comparison that forgives capitals, but an imported world's becomes "is equal to", and the import's report says so.
 
 - **A seventh comparison,** beside "=", for words on both sides. It gives true or false, so "not" gives its opposite.
-- **It ignores** capitals, and spaces at either end.
+- **It ignores** capitals, and spaces at either end. Capitals are compared in the same way on every device, whatever its language: Turkish, for one, has its own small i (S2).
+- **It treats as the same** a curly and a straight apostrophe, and one space or several, the non-breaking space included. A tablet's keyboard types a curly apostrophe where the maker may have typed a straight one, and a child can't see why "don't" is wrong.
+- **"é" is always the same "é".** It can be stored in two ways that look alike but don't compare as equal, so both sides are put into one form first (Unicode's NFC). S2 tried it: "café" typed both ways matches, and "cafe" still doesn't.
 - **"Is equal to" stays exact,** so no film changes.
 - **An accent counts,** and so does spelling: it never guesses what somebody meant.
 - **It works in every film,** as it only compares words.
 
-**In the program (spec 01):** `sameWord`, one more of the comparisons (`COMPARE_OPS`). Python's text view shows what it does in full, as Python has no such comparison. An imported Alice world's own comparison then becomes this one, and its line in the report goes.
-
-**To settle:** whether it also treats a curly and a straight apostrophe as the same, and several spaces together as one. S6 suggests that it does both, as a tablet's keyboard types a curly apostrophe where the maker may have typed a straight one, and a child can't see why "don't" is wrong (S2, D).
+**In the program (spec 01):** `sameWord`, one more of the comparisons (`COMPARE_OPS`). Both sides must be words, and the program check says so. The runtime treats every comparison but = and ≠ as one of numbers, so this needs a case of its own there. Python has no such comparison, so its text view uses one named helper. An imported Alice world's own comparison then becomes this one, and its line in the report goes.
 
 ### 7.3 Chance anywhere (S6's design; S2 runs it)
 
@@ -242,9 +246,10 @@ A random number is a block of the scene today, so it's hard to find, and an obje
 | --- | --- |
 | Random whole number from {a} to {b} | A whole number, with both ends counted, as now |
 | Random number from {a} to {b} | Any number between the two |
-| One of {list} | One thing from a list: words, numbers or objects |
+| One of {list} | One thing from a list: words, numbers or objects. The program check refuses a list that's always empty, and one emptied while playing stops the film with a message, as "item 1 of" an empty list does |
 
 - **The same every time where it must be.** It uses the run's own seed, as the block does now, so a rehearsal can be repeated and two exports are the same.
+- **Each one has its own line of numbers (S2),** made from the run's seed, its own id, which visit to the scene this is, and how many times it has been used. Today all of them share one line, so adding a random block changes every later one. And when two characters meet is judged picture by picture, so an event's number could swap with another strand's between Rehearse and an export. Today's block keeps the shared line, so no film changes. A copied block has a new id, so its numbers differ from the first one's.
 - **It works in linear films,** as the block does now.
 - **Words in a "one of" list are the learner's,** as a question's are (7.1). "The owl says one of …" would otherwise let the Prompter write the lines (spec 04, section 6.5; S7).
 - **Today's block keeps working** in films that have it. The menus offer the new one instead, and no film is rewritten.
@@ -253,8 +258,8 @@ A random number is a block of the scene today, so it's hard to find, and an obje
 **In the program (spec 01):** a new kind of value, `random`, which says which of the three it is and holds its two ends or its list. The Prompter, spec 04's section 6.13, builds its random step in one place, so it changes there only once.
 
 **To settle:**
-- what "one of" does with an empty list. S6 suggests that the program check refuses a list that's always empty, and that one emptied while playing stops the film with a message, as "item 1 of" an empty list does (S2);
-- which order the numbers are drawn in when things run together, so that every device plays the same film (S2).
+- **for the owner: whether a game's chances are new each time it's played.** The seed never changes today, so a treasure hunt would hide its treasure in the same place every time. S2 suggests that an interactive film gets a new seed each time it's played from the beginning in the Screening room or the Player. Rehearse, the automatic check, the measuring and exports keep the fixed one, and so do linear films;
+- what happens when two strands use the same block at one moment, as in a method that two characters run together. They'd share its count, so their numbers could still swap (S2).
 
 ## 8. Safety
 
@@ -295,7 +300,10 @@ Each of these specs except 01, 05, 07 and 20 has a "planned" note now. Each lead
 | All of it can be built in Blocks and in Tiles by keyboard alone | End to end |
 | A score shown on the screen follows its variable in every scene, is read out by a screen reader, and is in no export and no linear film | End to end |
 | A choice from a list is answered by touch, by keyboard and with a screen reader, and gives the same answer each way | End to end |
-| "Yes", " yes " and "YES" are the same word as "yes", and "yes" is still not equal to "Yes" | Unit |
+| "Yes", " yes " and "YES" are the same word as "yes", and "yes" is still not equal to "Yes"; "café" matches however it's stored, and "cafe" doesn't match it | Unit |
+| A quiz that asks until the answer is right exports, is checked and is measured, and each one ends | Browser |
+| Ticking "show on the screen" changes nothing else in how a film plays | Unit |
+| Adding a chance to a film changes no other chance in it | Unit |
 | A film with every kind of chance plays the same twice with one seed, and exports the same twice | Browser |
 | A film made before any of this plays, checks and exports exactly as it did | Unit |
 | A scene made with named keys is played from start to finish with its on-screen buttons, none of them held | End to end |
