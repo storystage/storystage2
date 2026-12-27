@@ -136,9 +136,12 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **What counts as typed:** the answer to "ask for words", "ask for a number" or "ask for a whole number"; the number that "when a number key is pressed" gives; and a variable that holds one.
 
-**So does a variable that's changed while a loop looks for the answer** (S1): one that tests an answer against its own item, or anything worked out from it. Without this, "for each n from 1 to 100: if n = answer, set found to true; if found is false, add 1 to score" would save the typed number less 1, and that's an ordinary program: "how many goes did the computer need?"
-- **What's changed in the loop** includes what's changed in the methods it calls.
-- **It doesn't apply if the loop asks for that answer again every time round,** and not inside an "if" or another loop. So a times table quiz over a fixed list keeps its score.
+**What a loop finds out counts as typed too** (S1, S2). "For each n from 1 to 100: if n = answer, set found to true; if found is false, add 1 to score" would save the typed number less 1, and it's an ordinary program: "how many goes did the computer need?" So:
+- **The rule:** if a test of an answer in a loop can come out differently from one time round to the next, without that question being asked again, every variable changed in the loop counts as typed. The test can change because of the loop's item, a random number, or a variable that changes while the loop runs.
+- **It carries on from there.** A variable marked like this is an answer for this rule too. If one loop sets "found", and another beside it adds 1 to score until then, the score is marked as well.
+- **What counts as a loop:** anything that can run again. That's every loop block, an event's code, a method that calls itself, and a scene that the film can come back to. What's changed in the loop includes what's changed in the methods it calls.
+- **The stage counts too.** If such a loop runs any of the stage's blocks but say or think, every number read from the stage counts as typed. Otherwise a cat that moves 1 metre each time round would hold the number.
+- **"Asked again"** means every time round, not inside an "if" or an inner loop. For "found", it's the question that "found" came from.
 
 **The uses that are fine:**
 1. **Kept in a variable** that nothing sets but such questions and fixed words or numbers, such as setting it back to 0. That variable is never saved.
@@ -163,6 +166,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 | The score of a quiz with written answers, "what's {a} + {b}?" with random numbers, and times tables from a fixed list | Every number in a film that counts out as many coins as somebody typed |
 | The number of tries in a guessing game | A times table quiz whose own number goes up by 1 each time, as that number is set from itself |
 | The score of "name a planet", if the loop that looks through the list only sets "found", and the score goes up after it | The same quiz, if the score goes up inside that loop |
+| Wins at dice, if the player picks a number before each roll | Wins at dice, if the player picks one number for all the rolls |
 
 - **"Ask yes or no" and a choice from a list aren't typed.** Their answers can be saved, and the line about not asking about the player appears beside both blocks: "Ask about the story, not the player. Don't ask for somebody's name, age, health or anything else about them." (D)
 
@@ -184,7 +188,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **What this doesn't hide:** "if the answer = 'Sam', set who to 'Sam'" saves which way the story went, and that can show what was typed. So can a score. S8 accepts that.
 
-**What it can't stop:** a maker who sets out to keep a typed number, with a long row of "if"s, lists of numbers to count through, or a keypad of objects to click ("code = code × 10 + 3"), which asks no question at all. The rule is there so that nobody saves one by accident, and what's saved stays on the device. So the DPIA says (S8, D):
+**What it can't stop:** a maker who sets out to keep a typed number, with a long row of "if"s, a clock that runs beside a search until it ends, or a keypad of objects to click ("code = code × 10 + 3"), which asks no question at all. The rule is there so that nobody saves one by accident, and what's saved stays on the device. So the DPIA says (S8, D):
 - typed **words** are never saved, as the file has no place for them;
 - StoryStage is **built not to save** typed **numbers**, but a determined maker could get round it;
 - what the film did because of an answer, or of what somebody clicked, can be saved, and that can show what was typed or meant.
@@ -193,7 +197,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **In the runtime,** the message at a scene's end marks which film variables may be saved, and the saving code takes only those (S2, S8).
 
-**Agreed by S8, S2 and S1,** 27 Dec 2026, S2's four fixes, the timing of "You said 37" and the keypad included. **To settle:** the loop that looks for the answer, which S1 found and S2 is asked to test. S2 has run thirteen programs that show how a typed number gets through without the rule. The rule itself has only been reasoned through. When it's built, its tests are those thirteen, S1's one, S8's two (a random number and a list's item, each steered by the score), one with 3D text, and the four games it should keep. D's text for the DPIA and the teachers' guide is drafted. **The owner has to approve the DPIA's section on saved progress before any of that is built** (D).
+**Agreed by S8, S1 and S2,** 27 Dec 2026, S2's first four fixes, the timing of "You said 37" and the keypad included. The part about loops is S2's wording of S1's find, with a method that calls itself and a scene that comes back added by S6. **To settle:** those two, and S8's and S1's reading of that part. S2 has run seventeen programs that show how a typed number gets through without the rule. The rule itself has only been reasoned through. When it's built, its tests are those seventeen, S1's among them, S8's two (a random number and a list's item, each steered by the score), one with 3D text, and the four games it should keep. D's text for the DPIA and the teachers' guide is drafted. **The owner has to approve the DPIA's section on saved progress before any of that is built** (D).
 
 ## 4. Tracks (27.3, S3)
 
@@ -381,7 +385,7 @@ Each of these specs except 01, 05, 07 and 20 has a "planned" note now. Each lead
 | A three-scene treasure hunt keeps its score and items from scene to scene, and carries on after the app is closed and opened again | End to end |
 | "Start again" clears it, and a second pupil's folder doesn't show it | End to end |
 | The shared `.storystage` file, the export, the diagnostic bundle and the Prompter's request don't hold it | Unit |
-| A typed answer never reaches the device: S2's thirteen programs and S8's two, one test for each other use in 3.1, and one with a kind of block the check doesn't know | Unit |
+| A typed answer never reaches the device: S2's seventeen programs and S8's two, one test for each other use in 3.1, and one with a kind of block the check doesn't know | Unit |
 | A quiz's score and a guessing game's number of tries are still there after "Carry on" | End to end |
 | Damaged or out-of-date progress starts the film again, with a message | Unit |
 | A train goes round a looped track at a steady speed with a passenger and a camera on board, and two exports of it are the same | Browser |
