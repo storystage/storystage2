@@ -138,7 +138,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **The uses that are fine:**
 1. **Kept in a variable** that nothing sets but such questions and fixed words or numbers, such as setting it back to 0. That variable is never saved.
-2. **Tested, just as it was typed, against something the maker fixed:** words or numbers written in the blocks, random numbers, items of a fixed list, sums of those, or a variable that only those set. Never a variable that's set from itself, as a score is, directly or through another one.
+2. **Tested, just as it was typed, against something the maker fixed:** words or numbers written in the blocks, random numbers, items of a fixed list, sums of those, or a variable that only those set. Never a variable that's set from itself, as a score is, directly or through another one. **Every part of it must be fixed in the same way** (S8): a random number only if both its ends are, and an item of a list only if its place is, or is picked at random between fixed ends. Otherwise "random number from {score} to {score}" would be the score under another name.
 3. **In the words of a block that says, thinks or shows them:** "You said 37". How long that takes gives only a rough hint.
 
 **Everything else is another use,** a kind of block that the check doesn't know included: a "count" of that many times, a sum, a place in a list, a block's amount or time, an end of a random number, an input of the maker's own method, or a test against a score.
@@ -157,9 +157,11 @@ A film can ask for a number as well as for words, so an age or a phone number co
 | When | The line |
 | --- | --- |
 | It holds a typed answer, or is tested against one | "When a viewer carries on later, this goes back to its starting value, because it depends on something they type." |
-| It holds a number, or yes or no, and the film uses a typed answer in another way | To be written (D). The dialog can also show the block that does it |
+| It holds a number, or yes or no, and the film uses a typed answer in another way | To be written (D) |
 | It holds words that aren't all fixed | "When a viewer carries on later, this goes back to its starting value. StoryStage can only save words that are written in the blocks." |
 | The check can't tell why, or meets a kind of setting it doesn't know | "When a viewer carries on later, this goes back to its starting value." |
+
+**The dialog must also show the block that does it** (S8). One block elsewhere in the film can stop every number from being saved, so the maker has to be able to find it.
 
 **In the file:** the variable is named by its id, never by its name. A place must be one that exists in this film's words for that variable, or play starts again.
 
@@ -176,7 +178,9 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **In the runtime,** the message at a scene's end marks which film variables may be saved, and the saving code takes only those (S2, S8).
 
-**To settle:** this rule in place of the one that follows each number through the program (S8, S2). It's been reasoned through against S2's ten programs and the four games it should keep, and not run. All fourteen become tests when it's built. The DPIA's mention of a keypad, and the maker's new line (D).
+**Agreed by S8,** 27 Dec 2026, the timing of "You said 37" and the keypad included. It's been reasoned through against S2's ten programs, S8's two (a random number and a list's item, each steered by the score) and the four games it should keep, and not run. All sixteen become tests when it's built.
+
+**To settle:** S2's agreement; the DPIA's mention of a keypad, and the maker's new line (D).
 
 ## 4. Tracks (27.3, S3)
 
@@ -364,7 +368,7 @@ Each of these specs except 01, 05, 07 and 20 has a "planned" note now. Each lead
 | A three-scene treasure hunt keeps its score and items from scene to scene, and carries on after the app is closed and opened again | End to end |
 | "Start again" clears it, and a second pupil's folder doesn't show it | End to end |
 | The shared `.storystage` file, the export, the diagnostic bundle and the Prompter's request don't hold it | Unit |
-| A typed answer never reaches the device: S2's ten programs, one test for each other use in 3.1, and one with a kind of block the check doesn't know | Unit |
+| A typed answer never reaches the device: S2's ten programs and S8's two, one test for each other use in 3.1, and one with a kind of block the check doesn't know | Unit |
 | A quiz's score and a guessing game's number of tries are still there after "Carry on" | End to end |
 | Damaged or out-of-date progress starts the film again, with a message | Unit |
 | A train goes round a looped track at a steady speed with a passenger and a camera on board, and two exports of it are the same | Browser |
