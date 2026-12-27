@@ -417,6 +417,8 @@ export default function SceneView(props: SceneViewProps) {
     void rehearsal()?.toHere(node);
   };
   const running = state.status === 'playing' || state.status === 'paused';
+  // The stage is there before its set-up is: until then there's no camera to look with or move.
+  const ready = editable !== null && shown > 0;
   const unavailable = props.unavailable ?? (stage ? null : words.t('production.sceneView.loading'));
 
   return (
@@ -536,7 +538,7 @@ export default function SceneView(props: SceneViewProps) {
       <div className="pr-scene-tools">
         <Segmented
           label={words.t('production.view.label')}
-          isDisabled={!idle || !editable}
+          isDisabled={!idle || !ready}
           options={[
             { id: 'camera', label: words.t('production.view.camera') },
             { id: 'look', label: words.t('production.view.look') },
@@ -561,6 +563,7 @@ export default function SceneView(props: SceneViewProps) {
           <Button
             variant="secondary"
             icon="keep"
+            isDisabled={!ready}
             onPress={() => props.onAddMarker?.(editable.viewTransform())}
           >
             {words.t('production.view.addMarker')}
@@ -588,7 +591,7 @@ export default function SceneView(props: SceneViewProps) {
       </div>
       {/* Move the view: always there, so nothing below moves as the stage gets ready. */}
       <ViewPad
-        isDisabled={!editable || !idle || (!looking && !(canEdit && props.onCameraStepped))}
+        isDisabled={!ready || !idle || (!looking && !(canEdit && props.onCameraStepped))}
         onMove={(step) => {
           if (!editable) return;
           if (looking) {

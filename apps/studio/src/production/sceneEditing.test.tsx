@@ -59,7 +59,12 @@ const host = { program: () => exampleProduction().program } as unknown as Editor
 const example = exampleProduction();
 const PENGUIN = 'penguin' as ObjectId;
 
-async function stage(production: Production = example, source: ModelSourceHandle = models) {
+async function stage(
+  production: Production = example,
+  source: ModelSourceHandle = models,
+  /** Runs before the set-up has been shown. */
+  loading?: () => Promise<void>,
+) {
   let fake: FakeStage | null = null;
   let latest: Studio | null = null;
   const onAnnounce = vi.fn<(text: string) => void>();
@@ -92,6 +97,7 @@ async function stage(production: Production = example, source: ModelSourceHandle
     );
   }
   render(<View />);
+  await loading?.();
   // The set-up has been shown once In this shot says something.
   await screen.findByText(/^In this shot:/, {}, { timeout: 5_000 });
   return { fake: () => fake!, studio: () => latest!, onAnnounce };
@@ -123,6 +129,25 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     const { fake } = await stage();
     expect(fake().isEditingNow()).toBe(true);
     expect(screen.getByText('In this shot: penguin, fox')).toBeTruthy();
+  });
+
+  // A press before then threw "nothing called camera", and did nothing (27 Dec 2026).
+  it('leaves the view’s buttons off until the set-up is on the stage', async () => {
+    let arrive = () => {};
+    const held = new Promise<void>((resolve) => (arrive = resolve));
+    const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+    const look = () => screen.getByRole<HTMLInputElement>('radio', { name: 'Look around' });
+    await stage(example, { ...models, prepare: () => held }, async () => {
+      // The stage is made, and still empty.
+      await screen.findByRole('button', { name: 'Add a marker here' });
+      expect(look().disabled).toBe(true);
+      expect(button('Zoom in').disabled).toBe(true);
+      expect(button('Add a marker here').disabled).toBe(true);
+      arrive();
+    });
+    expect(look().disabled).toBe(false);
+    expect(button('Zoom in').disabled).toBe(false);
+    expect(button('Add a marker here').disabled).toBe(false);
   });
 
   it('adds a model from Backstage as of the class the learner made for it (0074)', async () => {
