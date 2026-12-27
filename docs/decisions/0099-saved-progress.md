@@ -15,7 +15,7 @@ The owner, 25 Dec 2026: "For games and AR experiences should be okay to save on 
 4. **It's kept until someone clears it** with "Start again", or until the film or trail is removed. There is no time limit.
 5. **A school can switch saving off** in its device settings. Saving is on by default. With it off, a game still plays, starts from the beginning each time, and says so.
 
-**Made narrower, 27 Dec 2026 (S8 and S6, in [spec 22](../spec/22-games-and-rides.md)'s draft):** a **number** that someone types, such as an age, isn't saved either. Scores, tries and choices still are. A maker who sets out to copy a typed number could still get round it, and the DPIA will say so.
+**Made narrower, 27 Dec 2026 (S8 and S6, in [spec 22](../spec/22-games-and-rides.md)'s draft):** a **number** that someone types, such as an age, isn't saved either. Choices still are, and so are scores and tries, unless the film uses a typed answer for more than checking it or saying it: then none of its numbers are saved, and the maker is told why. A maker who sets out to copy a typed number could still get round it, and the DPIA will say so.
 
 ## What never changes
 
