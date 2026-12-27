@@ -641,14 +641,20 @@ export function ProductionStage({
     const setup = now.scenes.find((s) => s.id === scene)?.setup;
     if (!setup) return;
     if (item.section === 'backdrops') {
-      const part = backdropPartOf(item.class);
+      // A shipped sky is of the class Scene, as the Story API has no sky class (spec 17).
+      const part = item.class === 'Scene' ? 'sky' : backdropPartOf(item.class);
       if (!part) return;
+      const set = withBackdrop(now, scene, part, item.id);
+      // It comes with a lighting of its own name, so the night isn't lit like noon.
+      const lighting = item.id.replace(/^storystage\/Sky\//, 'storystage/Lighting/');
       studio.commit(
         words.t('production.backstage.useStep', {
           name: item.displayName,
           part: words.t(`production.backstage.part.${part}`),
         }),
-        withBackdrop(now, scene, part, item.id),
+        part === 'sky' && lighting !== item.id
+          ? withBackdrop(set, scene, 'lighting', lighting)
+          : set,
       );
       setStageNote(null);
       return;
