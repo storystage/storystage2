@@ -1,6 +1,6 @@
 ---
 title: Get StoryStage
-description: StoryStage apps for Windows, iPad and Chromebook, and a browser version for any device, including a Mac.
+description: The StoryStage app for Windows, and a browser version for other computers and large tablets, including a Mac.
 order: 2
 ---
 
@@ -8,14 +8,14 @@ order: 2
 
 StoryStage is free on every device. The apps include the optional Prompter and talk to type; the browser version doesn't.
 
-**The Windows app** can be downloaded from this page. **The browser version** is open to anyone at [app.storystage.org](https://app.storystage.org/), with nothing to install. **The iPad and Chromebook apps** are coming next, in the UK app stores first (decision 0084). **[Open: the store links, when each listing is live (15.5).]**
+**The Windows app** can be downloaded from this page. **The browser version** is open to anyone at [app.storystage.org](https://app.storystage.org/), with nothing to install. **The app for Chromebooks and Android tablets** is coming next, and **the iPad app** will follow later. Until then, those devices can use the browser version.
 
 | Device | How to get it | The Prompter | Talk to type |
 |---|---|---|---|
 | **Windows** 10 or 11 | **[Download for Windows](https://github.com/storystage/storystage2/releases/download/v0.1.1/StoryStage-2_0.1.1_x64-setup.exe)** (version 0.1.1, 615 MB). Then see [Installing it on Windows](#installing-it-on-windows). For many school computers, IT staff use the MSI: see [IT requirements](it-requirements.md#installing-and-locking-it) | Yes | Yes |
-| **iPad** (iPadOS **[version]** or later) | Coming soon, in the App Store **[link, once it's live]** | Yes | Yes |
-| **Chromebook** that can run Android apps | Coming soon, in Google Play **[link, once it's live]**; schools will be able to use managed Google Play | Yes | Yes |
-| **Any other device**, including a Mac, or a Chromebook where Android apps are blocked | The browser version at **[app.storystage.org](https://app.storystage.org/)** in an up-to-date Chrome, Edge, Safari or Firefox | No | No |
+| **Chromebook** that can run Android apps, or an Android tablet | The app is coming next, in Google Play. For now, use the browser version | When the app is out | When the app is out |
+| **iPad** | The app will follow later, in the App Store. For now, use the browser version | When the app is out | When the app is out |
+| **Any other computer**, including a Mac, or a Chromebook where Android apps are blocked | The browser version at **[app.storystage.org](https://app.storystage.org/)** in an up-to-date Chrome, Edge, Safari or Firefox | No | No |
 
 ## Installing it on Windows
 
@@ -43,6 +43,7 @@ We plan to fix these in the next version. None of them loses any work.
 - **Skies in Backstage:** in **Backdrops**, choosing **Use** for Sunset, Night, Clear day or Cloudy does nothing.
 - **Looks in Backstage:** when you pick another look for a model, its card still shows the usual picture.
 - **The Balloon or the Boat?:** the rabbit sticks out of the balloon's basket.
+- **Finished scenes:** when you open a finished film, such as Splashdown, StoryStage may ask "Set up this scene from your storyboard?". Choose **Not now**, because **Place everything** would change the scene. If you choose it by mistake, use Undo.
 
 ## Updates on Windows
 
@@ -68,9 +69,9 @@ The Windows app looks for a new version when you open it, usually no more than o
 
 ## What you need
 
-- **A screen at least 1024 pixels wide.** That means a laptop, a Chromebook, or an iPad held sideways. On a narrower window StoryStage asks you to turn the iPad or widen the window.
-- **3D graphics (WebGL 2),** which every recent laptop, Chromebook and iPad has. StoryStage is tested on a 4 GB Chromebook and a standard iPad, not just fast computers.
-- **Room for the app:** on Windows, about 1.2 GB once it's installed, plus 615 MB for the file you download, which you can delete afterwards. The app is big because every model, sound and voice in Backstage comes with it, so nothing has to download in class. **[Open: the size on iPad and Chromebook, with those builds.]**
+- **A screen at least 1024 pixels wide.** That means a laptop, a Chromebook, or an iPad held sideways. On a narrower window StoryStage asks for more room. It doesn't work on a mobile phone.
+- **3D graphics (WebGL 2),** which every recent laptop, Chromebook and iPad has. StoryStage is tested on a 4 GB Chromebook, not just fast computers. We haven't tested it on a real iPad yet.
+- **Room for the app:** on Windows, about 1.2 GB once it's installed, plus 615 MB for the file you download, which you can delete afterwards. The app is big because every model, sound and voice in Backstage comes with it, so nothing has to download in class.
 - **The internet only for some things:** the apps work offline, except the Prompter and the daily update check. Talk to type works offline too: its speech model is built into the app. The browser version needs the internet to open.
 
 ## The browser version

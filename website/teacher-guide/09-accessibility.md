@@ -43,7 +43,7 @@ What the microphone hears stays on the device and is deleted once it has been tu
 
 ## Devices
 
-StoryStage needs a window at least 1024 pixels wide (an iPad held sideways, a laptop or a Chromebook). In a narrower window, it asks to turn the iPad or widen the window, rather than squashing the work.
+StoryStage needs a window at least 1024 pixels wide (an iPad held sideways, a laptop or a Chromebook). In a narrower window, it asks for more room, rather than squashing the work. It doesn't work on a mobile phone.
 
 ## Tell us
 

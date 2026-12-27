@@ -18,23 +18,23 @@ order: 13
 - **Films to keep:** an MP4 file with captions and end credits.
 - **The Prompter, an AI helper,** which is off unless an adult switches it on. It shows a plan the learner can change before anything is built, and it never writes the story.
 - **No accounts, and no StoryStage server holding pupils' work.** Work stays on the school's or family's own devices.
-- **Windows, iPad, and Chromebooks that can run Android apps,** with a browser version for any other device, including a Mac.
+- **An app for Windows, and a browser version** for other computers and large tablets, including Chromebooks, iPads and Macs. Apps for Chromebooks and iPads are to come.
 - **Free.** Only the Prompter costs anything: it uses a Claude key that the school or family pays Anthropic for.
 
 ## What StoryStage doesn't do yet
 
-- **It's new.** StoryStage 2 opened to everyone in the browser in December 2026, and its Windows app followed. The iPad and Chromebook apps are coming next, and schools start using it in a pilot in 2027. Other tools here have years of lessons and teachers' experience behind them.
+- **It's new.** StoryStage 2 opened to everyone in the browser in December 2026, and its Windows app followed. The app for Chromebooks and Android tablets is coming next, and the iPad app will follow later. Schools start using it in a pilot in 2027. Other tools here have years of lessons and teachers' experience behind them.
 - **No community inside the app.** Learners can't share or remix films in StoryStage. Our [Screening room](screening-room.md) is a playlist of films that schools and families publish themselves.
 - **No typed code.** Learners code with Blocks or Tiles. The text view is a bridge to typed code, not a place to write it.
 - **A smaller library** of models than the biggest platforms.
-- **No AR or game-engine export yet.** AR comes in release 1.1, and export to game engines later.
+- **No AR or game-engine export yet.** AR comes in a later release, and export to game engines after that.
 - **No Mac app.** On a Mac, use the browser version.
 
 ## At a glance
 
 | Tool | World | Runs on | Account | How you code | Cost |
 |---|---|---|---|---|---|
-| **StoryStage** | 3D | Windows, iPad, Chromebook (Android apps); any device in a browser | None | Blocks or Tiles; a text view to read | Free; the Prompter needs a paid Claude key |
+| **StoryStage** | 3D | A Windows app; other computers and large tablets in a browser | None | Blocks or Tiles; a text view to read | Free; the Prompter needs a paid Claude key |
 | **Alice 3** | 3D | Windows, Mac, Linux; Chromebook in beta | None | Blocks, with a Java view | Free |
 | **Scratch** | 2D | A browser, including Chromebook and iPad; an offline app for Windows, Mac, ChromeOS and Android | Needed to save online and share | Blocks | Free |
 | **Delightex Edu** (was CoSpaces Edu) | 3D, with AR and VR | A browser, including Chromebook; an iPad app | Yes | Blocks (CoBlocks); text scripting on Pro | A free Basic plan with limits; Pro from US$50 a year |
@@ -53,7 +53,7 @@ Prices are the products' own list prices on 4 December 2026, in the currency the
 
 Alice, from Carnegie Mellon University, has taught programming through 3D stories for over 20 years, and it's where StoryStage's ideas began. Alice 3 runs on Windows, Mac and Linux, and shows learners the Java version of their code beside the blocks, which suits older learners moving towards Java.
 
-**How StoryStage differs:** StoryStage is a new program, not a version of Alice. It adds the storyboard and the Screening room, runs on iPads and Chromebooks, and exports a film. StoryStage is not part of, or endorsed by, the Alice project.
+**How StoryStage differs:** StoryStage is a new program, not a version of Alice. It adds the storyboard and the Screening room, runs in a browser on Chromebooks and iPads, and exports a film. StoryStage is not part of, or endorsed by, the Alice project.
 
 ### Scratch
 
@@ -67,7 +67,7 @@ Scratch is free, runs almost anywhere, and has a very large community of young c
 Delightex Edu is the closest tool to StoryStage. Learners build 3D scenes and view them in AR and VR, and code them with CoBlocks. The Pro plan adds typed scripting.
 
 **Choose Delightex Edu** for AR and VR now, and for typed code in the same tool.
-**How StoryStage differs:** StoryStage starts from a storyboard and ends with a film, needs no accounts, and is free without plan limits. Delightex Edu records films from its phone and tablet app. StoryStage exports a film, with captions and credits, on every device.
+**How StoryStage differs:** StoryStage starts from a storyboard and ends with a film, needs no accounts, and is free without plan limits. Delightex Edu records films from its phone and tablet app. StoryStage exports a film with captions and credits, from a computer or a browser.
 
 ### Minecraft Education
 
@@ -81,7 +81,7 @@ Minecraft Education uses a game most children already love, with lessons across 
 Roblox Studio is a professional game-making tool, coded in a typed language, Luau, with an AI assistant and a huge live audience on Roblox.
 
 **Choose Roblox Studio** for older learners heading into game development, on Windows or Mac computers.
-**How StoryStage differs:** StoryStage is for younger learners (6 to 13), runs on iPads and Chromebooks, and needs no accounts. Nothing is published to a platform. Roblox's assistant can build on request. The Prompter shows its plan first, and leaves the story to the learner.
+**How StoryStage differs:** StoryStage is for younger learners (6 to 13), runs in a browser on Chromebooks and iPads, and needs no accounts. Nothing is published to a platform. Roblox's assistant can build on request. The Prompter shows its plan first, and leaves the story to the learner.
 
 ### Tynker
 

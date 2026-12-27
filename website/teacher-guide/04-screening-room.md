@@ -78,4 +78,4 @@ In Chrome and Edge, once the film is made, StoryStage asks where to keep it: the
 
 ## Projection shows
 
-StoryStage can't yet export a show for projecting onto a set, a model or a building. That's coming in stages, starting with an export for **MapMap**, a free projection mapping program, in the first update. For now, you can play a film full screen in the Screening room through an ordinary classroom projector.
+StoryStage can't yet export a show for projecting onto a set, a model or a building. That's coming in a later version, starting with an export for **MapMap**, a free projection mapping program. For now, you can play a film full screen in the Screening room through an ordinary classroom projector.

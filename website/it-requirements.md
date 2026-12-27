@@ -16,15 +16,15 @@ This page is for the people who look after a school's devices and network. In sh
 | Device | What it needs | How to get it |
 |---|---|---|
 | **Windows** | Windows 10 or 11 | The installer from [Get StoryStage](download.md) |
-| **iPad** | iPadOS **[Open: the minimum version, with the signed build (15.5)]** | The App Store |
-| **Chromebook** | Google Play allowed, so it can run Android apps | Google Play, or managed Google Play |
-| **Android tablet** | Android 7.0 or later | Google Play, or managed Google Play |
-| **Anything else**, including a Mac, or a Chromebook where Android apps are blocked | An up-to-date Chrome, Edge, Safari or Firefox | The browser version at **app.storystage.org**. Nothing to install |
+| **Chromebook** | Google Play allowed, so it can run Android apps | The app is coming next, in Google Play and managed Google Play. For now, use the browser version |
+| **Android tablet** | Android 7.0 or later | The same as a Chromebook |
+| **iPad** | An up-to-date Safari, for the browser version | The app will follow later, in the App Store. For now, use the browser version |
+| **Any other computer**, including a Mac, or a Chromebook where Android apps are blocked | An up-to-date Chrome, Edge, Safari or Firefox | The browser version at **app.storystage.org**. Nothing to install |
 
 **Every device also needs:**
-- **A screen or window at least 1024 pixels wide.** That means a laptop, a Chromebook, or an iPad held sideways.
+- **A screen or window at least 1024 pixels wide.** That means a laptop, a Chromebook, or an iPad held sideways. StoryStage doesn't work on a mobile phone.
 - **3D graphics (WebGL 2).** Every recent laptop, Chromebook and iPad has it.
-- **At least 4 GB of memory.** StoryStage is tested on a 4 GB school Chromebook and a standard (not Pro) iPad.
+- **At least 4 GB of memory.** StoryStage is tested on a 4 GB school Chromebook. We haven't tested it on a real iPad yet.
 - **Headphones** in class, so pupils can hear their characters' voices and music without disturbing each other.
 - **A microphone, for talk to type** (in the apps). The device must allow StoryStage to use it.
 
@@ -33,7 +33,7 @@ There is a Mac app only if schools ask for one. Until then, a Mac uses the brows
 ## Space on the device
 
 The apps carry everything with them: every model, sound and voice in Backstage, and the speech model for talk to type. So nothing has to download in class.
-- **The app:** on Windows, about 1.2 GB (1.19 GB in version 0.1.1), before any films. **[Open: the installed size on iPad and Chromebook, with those builds (15.5, 15.6).]**
+- **The app:** on Windows, about 1.2 GB (1.19 GB in version 0.1.1), before any films.
 - **Pupils' work:** a film is usually small. Films with imported models or sounds are bigger: an imported sound can be up to 25 MB.
 
 ## What StoryStage connects to
