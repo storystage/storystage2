@@ -127,6 +127,118 @@ describe('compareFrame', () => {
     expect(words).toContain('This frame lasts about 3 seconds, as planned');
   });
 
+  describe('several objects of one model (S3, 26 Dec)', () => {
+    const TREE = 'class/Prop/fir-tree' as BackstageId;
+    const tree = (n: number, x: number, over: Partial<Seen> = {}) =>
+      seen(`tree${n}`, TREE, at(x, 6), { name: `Tree ${n}`, ...over });
+    /** Sketches of trees at these places across the picture, and these trees in the scene. */
+    const trees = (sketches: readonly number[], characters: readonly Seen[]) =>
+      matching({
+        frame: frame({ sketches: sketches.map((x, i) => sketch(`t${i + 1}`, TREE, x)) }),
+        characters,
+        cast: [TREE],
+      });
+    const words = (run: FrameRun) => compareFrame(run).map((i) => i.words);
+
+    it("doesn't pair a sketch with one that's off screen, or hidden, while another is on", () => {
+      // Off the picture's left, and hidden in its middle: both were paired first, left to right.
+      const off = tree(1, 30, { seenDuring: false });
+      const hidden = tree(2, 0, { showing: false, seenDuring: false });
+      const run = trees([0.25, 0.75], [off, hidden, tree(3, 1), tree(4, -1)]);
+      expect(flags(run)).toEqual([]);
+      expect(words(run)).toContain('Tree 3 is on the left, as in your sketch');
+      expect(words(run)).toContain('Tree 4 is on the right, as in your sketch');
+    });
+
+    it('pairs a sketch with the nearest across the picture, and notes the others', () => {
+      const run = trees([0.75], [tree(1, 1.5), tree(2, 0), tree(3, -1)]);
+      expect(flags(run)).toEqual([]);
+      expect(words(run)).toContain('Tree 3 is on the right, as in your sketch');
+      expect(words(run)).toContain('Tree 1 is on screen, but not in your sketch');
+    });
+
+    it('still flags one on the wrong side', () => {
+      expect(flags(trees([0.25, 0.75], [tree(1, 1), tree(2, 1.9)])).map((i) => i.words)).toEqual([
+        'Tree 1 ends on the left; your sketch has it on the right',
+      ]);
+    });
+
+    it('still flags two swapped over, where their sketches tell them apart', () => {
+      // The left one is sketched facing us and the right one from behind; in the film it's the
+      // other way about.
+      const run = trees(
+        [0.25, 0.75],
+        [tree(1, -1), tree(2, 1, { transform: at(1, 6, IDENTITY.rotation) })],
+      );
+      const [left, right] = run.frame.sketches;
+      const swapped = {
+        ...run,
+        frame: { ...run.frame, sketches: [left!, { ...right!, facing: 'back' as const }] },
+      };
+      expect(flags(swapped).map((i) => i.words)).toEqual([
+        'Tree 2 faces away; your sketch has it facing the camera',
+        'Tree 1 faces the camera; your sketch has it facing away',
+      ]);
+    });
+
+    it("leaves the furthest sketch without one, when there aren't enough on screen", () => {
+      const run = trees([0.25, 0.75], [tree(1, -1), tree(2, 30, { seenDuring: false })]);
+      expect(flags(run)).toMatchObject([
+        { words: "Tree 2 isn't on screen at the end of this frame", sketch: 't1' },
+      ]);
+    });
+
+    it("gives the model's name when it can't tell which one is missing", () => {
+      const gone = { seenDuring: false };
+      const run = trees([0.25, 0.75], [tree(1, -1), tree(2, 30, gone), tree(3, -30, gone)]);
+      expect(flags(run).map((i) => i.words)).toEqual([
+        "Fir tree isn't on screen at the end of this frame",
+      ]);
+    });
+
+    it('says which one walked off, when only one did', () => {
+      const run = trees(
+        [0.25, 0.75],
+        [tree(1, -1), tree(2, 30), tree(3, -30, { seenDuring: false })],
+      );
+      expect(flags(run).map((i) => i.words)).toEqual(['Tree 2 walks off camera during this frame']);
+    });
+  });
+
+  it("doesn't say something walks off when it never moved, or was hidden (S3, 26 Dec)", () => {
+    const gone = (over: Partial<Seen>, x = -20) =>
+      flags(
+        matching({ characters: [seen('owl', OWL, at(1, 6)), seen('fox', FOX, at(x, 6), over)] }),
+      );
+    // The camera turned away from it.
+    expect(gone({ still: true })).toMatchObject([
+      { kind: 'onScreen', words: "Fox isn't on screen at the end of this frame" },
+    ]);
+    // It faded out where it was.
+    expect(gone({ showing: false }, -1)).toMatchObject([
+      { kind: 'onScreen', words: "Fox isn't on screen at the end of this frame" },
+    ]);
+  });
+
+  describe('a wide shot (S3, 26 Dec)', () => {
+    const wide = (characters: readonly Seen[]) =>
+      compareFrame(matching({ frame: frame({ shot: 'wide' }), characters })).filter(
+        (i) => i.kind === 'shot',
+      );
+
+    it('goes by people and animals, not buildings', () => {
+      const tower = seen('owl', OWL, at(1, 6), { height: 5, thing: true });
+      expect(wide([tower, seen('fox', FOX, at(-1, 6))])).toMatchObject([{ outcome: 'passed' }]);
+      expect(wide([tower, seen('fox', FOX, at(-1, 6), { height: 5 })])).toMatchObject([
+        { outcome: 'flag', words: 'The wide shot is too close to Fox' },
+      ]);
+    });
+
+    it("isn't judged with nobody in it", () => {
+      expect(wide([seen('owl', OWL, at(1, 6), { height: 5, thing: true })])).toEqual([]);
+    });
+  });
+
   it('flags a missing character', () => {
     const run = matching({ characters: [seen('owl', OWL, at(1, 6))] });
     expect(flags(run).map((i) => i.words)).toEqual([

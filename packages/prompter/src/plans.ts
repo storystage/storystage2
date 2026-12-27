@@ -39,6 +39,7 @@ import {
   listText,
   splitJoint,
   toValue,
+  valueFits,
   type ModelJoints,
 } from './values.ts';
 
@@ -299,6 +300,19 @@ function wordsProblem(
     : "Words in the film come from the script or the learner's own words. Ask the learner what they should be.";
 }
 
+/**
+ * Why a Story API block can't be given one of its step's settings, or null (section 6.3): the build
+ * would refuse it, such as an amount of "score", after the learner had agreed to it.
+ */
+function settingProblem(step: PlanStep, entry: ApiEntry, stage: Stage): string | null {
+  for (const { name, value } of step.details) {
+    const type = entry.params.find((p) => p.name === name)?.type ?? DETAILS[name]?.type;
+    if (type && !valueFits(value, type, (object) => stage.objects.get(object)))
+      return `A ${step.action} block's ${settingWords(name)} can't be ${value}.`;
+  }
+  return null;
+}
+
 /** Whether a step's value fits an input of a learner's procedure (section 6.9). */
 function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode): boolean {
   if (input.kind === 'object') {
@@ -426,6 +440,8 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
         step.details.find((d) => d.value.trim() === '')?.name ??
         entry.params.find((p) => !filled(p))?.name;
       if (needed) return `A ${step.action} block needs a value for ${settingWords(needed)}.`;
+      const unfit = settingProblem(step, entry, stage);
+      if (unfit) return unfit;
       return WORDED.has(step.action)
         ? wordsProblem(step.details.find((d) => d.name === 'text')?.value, step, true, world)
         : null;

@@ -6,6 +6,7 @@
   "roughCut.play": "Play",
   "roughCut.pause": "Pause",
   "roughCut.fullScreen": "Full screen",
+  "roughCut.leaveFullScreen": "Leave full screen",
   "roughCut.bar": "Where the film is",
   "roughCut.segment": "{n}. {heading}",
   "roughCut.noHeading": "No heading yet",
