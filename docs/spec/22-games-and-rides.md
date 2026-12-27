@@ -80,7 +80,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 | Saved | Not saved |
 | --- | --- |
 | The scene reached | Words someone typed |
-| Film variables that are numbers, or yes or no, unless a typed answer reaches them (3.1) | Any other text |
+| Film variables that are numbers, or yes or no, unless the film uses a typed answer for more than checking and showing it (3.1) | Any other text |
 | Choices from a list the maker wrote, and variables set only to the maker's own words (3.1) | Numbers someone typed, and anything about who is playing |
 | In a trail: finished stops, quiz answers and scores | Where the visitor is |
 
@@ -98,7 +98,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **One small file for each film,** `progress.json`, in the film's folder in the app's own storage. It goes to the bin and comes back with the film, and "Collect" doesn't carry it. Autosave removes any file there that it doesn't know (`tidy` in `class-folders.ts`), so this one needs an exemption and a test.
 - **The Player** has one store for the device.
 - **When:** at a change of scene or a finished stop, not each time a number changes, and only in a real play, never in Rehearse. A failed save never stops the film.
-- **A choice is saved as its place in the maker's list,** never as its words. No number or yes or no that a typed answer reaches is saved either (3.1). The runtime holds to that, as the storage can't tell.
+- **A choice is saved as its place in the maker's list,** never as its words. A number, or a yes or no, is saved only where 3.1 allows it. The runtime holds to that, as the storage can't tell.
 - **A fingerprint of the film** is saved with it. If the film has changed, play starts again and says so.
 - **The school's switch is `progress.save`:** on with no policy, off if the policy can't be read. A file that a learner made can turn it off but not on. A misspelt `progress.` key also means off. A school sets it for the Player separately, as that's another app.
 - **While it's off,** nothing is read or written.
@@ -130,17 +130,34 @@ A film can ask for a number as well as for words, so an age or a phone number co
 - **A kind of setting that the check doesn't know** means never saved, so a new block can't open a hole by being forgotten.
 - **It's saved as its place** among those words. As it's saved, its value is looked up among them, and if it isn't there, it isn't saved. "Nobody answered" gives empty text, so that has a place of its own.
 
-**A variable that holds a number, or yes or no,** is never saved if the value of a typed answer can reach it: directly, or through other variables, inputs, functions' answers, lists or sums.
-- **Testing an answer is fine.** "If the answer = 'Paris', add 1 to score" and "set right to answer = 'Paris'" are saved, so quizzes keep their scores.
-- **Counting up to an answer isn't (S6, S8).** "Count {answer} times: add 1 to score" copies the number exactly, and so does "count 100 times: if score is less than answer, add 1 to score". So a variable isn't saved if it's changed inside a loop whose count, or any test around the change, uses a typed number. The exception is a loop that asks for that number again, so a guessing game still keeps its number of tries.
-- **"A loop" here is any of them:** "count", "while", a "for each" over a list whose length comes from a typed number, and an event that repeats by itself, such as one that runs every second.
-- **"Ask yes or no"** counts as a choice of two, not as a typed answer. So its answer can be saved, and the line about not asking about the player appears beside that block as well as the choice from a list: "Ask about the story, not the player. Don't ask for somebody's name, age, health or anything else about them." (D)
+**Variables that hold a number, or yes or no,** are saved only if the film uses what somebody types for nothing but checking it and showing it (S6's proposal, 27 Dec 2026, after S2's tests). **One other use anywhere, and none of the film's numbers, or its yes or no, are saved.**
+
+*Why the whole film:* S2 ran ten small programs, each with a typed 37, and the score ended at 37 in all ten. A plain "if" was enough: "count 120 times: if score is less than answer, add 1 to score". So did a "return", a method that calls itself, a place in a list, two names for one list, and how long a block takes. Following each of those through a program is hard to get right. Every one of them starts with a use that isn't on this short list, so the check looks for that instead.
+
+**What counts as typed:** the answer to "ask for words", "ask for a number" or "ask for a whole number"; the number that "when a number key is pressed" gives; and a variable that holds one.
+
+**The uses that are fine:**
+1. **Kept in a variable** that nothing sets but such questions and fixed words or numbers, such as setting it back to 0. That variable is never saved.
+2. **Tested, just as it was typed, against something the maker fixed:** words or numbers written in the blocks, random numbers, items of a fixed list, sums of those, or a variable that only those set. Never a variable that's set from itself, as a score is, directly or through another one.
+3. **In the words of a block that says, thinks or shows them:** "You said 37". How long that takes gives only a rough hint.
+
+**Everything else is another use,** a kind of block that the check doesn't know included: a "count" of that many times, a sum, a place in a list, a block's amount or time, an end of a random number, an input of the maker's own method, or a test against a score.
+
+**What an answer is tested against** can end up the same as the answer: "while secret isn't answer: pick another". So a variable that's tested against one isn't saved, and any use of it but these three counts as another use too. It's saved after all if nothing sets it but its starting value, which comes before any answer.
+
+| Still saved | Not saved |
+| --- | --- |
+| The score of a quiz with written answers, "what's {a} + {b}?" with random numbers, and times tables from a fixed list | Every number in a film that counts out as many coins as somebody typed |
+| The number of tries in a guessing game | A times table quiz whose own number goes up by 1 each time, as that number is set from itself |
+
+- **"Ask yes or no" and a choice from a list aren't typed.** Their answers can be saved, and the line about not asking about the player appears beside both blocks: "Ask about the story, not the player. Don't ask for somebody's name, age, health or anything else about them." (D)
 
 **The maker is told,** where the variable is made, with the first of these that's true (D's words):
 
 | When | The line |
 | --- | --- |
-| A typed answer reaches it | "When a viewer carries on later, this goes back to its starting value, because it depends on something they type." |
+| It holds a typed answer, or is tested against one | "When a viewer carries on later, this goes back to its starting value, because it depends on something they type." |
+| It holds a number, or yes or no, and the film uses a typed answer in another way | To be written (D). The dialog can also show the block that does it |
 | It holds words that aren't all fixed | "When a viewer carries on later, this goes back to its starting value. StoryStage can only save words that are written in the blocks." |
 | The check can't tell why, or meets a kind of setting it doesn't know | "When a viewer carries on later, this goes back to its starting value." |
 
@@ -150,14 +167,16 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **What this doesn't hide:** "if the answer = 'Sam', set who to 'Sam'" saves which way the story went, and that can show what was typed. So can a score. S8 accepts that.
 
-**What it can't stop:** a maker who sets out to copy a typed number, with a long row of "if"s or a timer that runs through "wait {answer} seconds". The rule is there so that nobody saves one by accident, and what's saved stays on the device. So the DPIA says (S8, D):
+**What it can't stop:** a maker who sets out to keep a typed number, with a long row of "if"s, a long list of numbers, or a keypad of objects to click ("code = code × 10 + 3"), which asks no question at all. The rule is there so that nobody saves one by accident, and what's saved stays on the device. So the DPIA says (S8, D):
 - typed **words** are never saved, as the file has no place for them;
 - StoryStage is **built not to save** typed **numbers**, but a determined maker could get round it;
-- what the film did because of an answer can be saved, and that can show what was typed.
+- what the film did because of an answer, or of what somebody clicked, can be saved, and that can show what was typed or meant.
 
-**Where it lives:** one function in `@storystage/story-api` (S6), which the runtime uses as it saves, and the dialog as it tells the maker. It gives the reason as well as the answer.
+**Where it lives:** one function in `@storystage/story-api` (S6), which the runtime uses as it saves, and the dialog as it tells the maker. It gives the reason, and the block, as well as the answer.
 
-**To settle:** whether a typed answer can reach a variable by any route not named here (S2).
+**In the runtime,** the message at a scene's end marks which film variables may be saved, and the saving code takes only those (S2, S8).
+
+**To settle:** this rule in place of the one that follows each number through the program (S8, S2). It's been reasoned through against S2's ten programs and the four games it should keep, and not run. All fourteen become tests when it's built. The DPIA's mention of a keypad, and the maker's new line (D).
 
 ## 4. Tracks (27.3, S3)
 
@@ -345,7 +364,7 @@ Each of these specs except 01, 05, 07 and 20 has a "planned" note now. Each lead
 | A three-scene treasure hunt keeps its score and items from scene to scene, and carries on after the app is closed and opened again | End to end |
 | "Start again" clears it, and a second pupil's folder doesn't show it | End to end |
 | The shared `.storystage` file, the export, the diagnostic bundle and the Prompter's request don't hold it | Unit |
-| A variable that a typed answer reaches is never written to the device: one test for each route in 3.1, and one with a kind of block the check doesn't know | Unit |
+| A typed answer never reaches the device: S2's ten programs, one test for each other use in 3.1, and one with a kind of block the check doesn't know | Unit |
 | A quiz's score and a guessing game's number of tries are still there after "Carry on" | End to end |
 | Damaged or out-of-date progress starts the film again, with a message | Unit |
 | A train goes round a looped track at a steady speed with a passenger and a camera on board, and two exports of it are the same | Browser |
