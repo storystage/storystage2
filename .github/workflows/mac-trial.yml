@@ -5,25 +5,31 @@ on:
     branches: [s8/mac-probe]
 permissions:
   contents: read
+  actions: read
 concurrency:
-  group: mac-long
+  group: mac-app-look
   cancel-in-progress: true
 jobs:
-  webview:
-    name: web view (${{ matrix.os }})
+  app:
+    name: app (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26]
+        os: [macos-15-intel, macos-15, macos-26, xcode-27]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-      - run: pnpm --filter @storystage/export exec vite build --config mac-trial/vite.config.ts
-      - run: |
-          sw_vers; uname -m
-          swiftc .github/mac-trial/probe.swift -o probe
-          sysctl -n hw.memsize
-          (while true; do ps -axo rss,comm | grep -i "WebKit" | awk '{n=split($2,a,"/"); m[a[n]]+=$1} END {for (k in m) printf "%s %d MB  ", k, m[k]/1024; print ""}'; sleep 1; done) > memory.txt &
-          for s in 30 150 300; do : > memory.txt; ./probe "long2160&s=$s" 420 || true; echo "most memory:"; for k in WebContent GPU; do grep -o "WebKit.$k [0-9]* MB" memory.txt | sort -k2 -n | tail -n 1; done; done
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-trial
+          path: dmg
+          run-id: 52122120506
+          github-token: ${{ github.token }}
+      - run: bash .github/mac-trial/try.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: seen-${{ matrix.os }}
+          path: seen/
+          retention-days: 7
