@@ -64,10 +64,10 @@ describe('the instructions', () => {
   });
 
   it('send a character to a marker on foot, and say where the learner changes one (6.12)', () => {
-    expect(words(INSTRUCTIONS)).toMatch(/to one, use walkTo or runTo: moveTo would also lift them/);
+    expect(words(INSTRUCTIONS)).toMatch(/to one, use walkto or runto: moveto would also lift them/);
     expect(words(INSTRUCTIONS)).toMatch(/can't add, move, turn or rename one/);
     expect(words(INSTRUCTIONS)).toMatch(
-      /rename one, or put it on the ground, in Objects in this scene/,
+      /rename one, or put it on the ground, in objects in this scene/,
     );
   });
 
