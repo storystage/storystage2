@@ -11,7 +11,8 @@ import { shownHeight, type BackstageManifest } from '@storystage/backstage';
 import { facesOf } from '@storystage/stage/headless';
 import type { Shelf } from './backstage.ts';
 import { headStart, meshFromModel } from '@storystage/sketches';
-import { catalogueFrom, withoutNoAi, type CatalogueItem } from './film/catalogue.ts';
+import { bendingOf } from './film/bending.ts';
+import { catalogueFile, catalogueFrom, withoutNoAi, type CatalogueItem } from './film/catalogue.ts';
 
 const here = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const json = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
@@ -233,22 +234,27 @@ export async function buildKit(
       join(tools, 'backstage-list.json'),
       JSON.stringify(shelfList(manifest, backstage.commit)),
     );
-    const more = new Map<string, Pick<CatalogueItem, 'faces' | 'head' | 'backToFront'>>();
+    const more = new Map<string, Pick<CatalogueItem, 'faces' | 'head' | 'words'>>();
     for (const item of manifest.items) {
-      if (item.class !== 'Biped') continue;
+      if (!Array.isArray(item.joints)) continue;
       const bytes = readFileSync(join(backstage.folder, item.files.model));
-      const gltf = gltfOf(bytes) as { extensions?: { VRM?: unknown } };
+      const gltf = gltfOf(bytes);
+      const words = bendingOf(gltf, item.class, item.joints);
+      if (item.class !== 'Biped') {
+        more.set(item.id, { words });
+        continue;
+      }
       const faces = [...facesOf(gltf).keys()].sort();
       const head = headStart(await meshFromModel(new Uint8Array(bytes)));
       more.set(item.id, {
         ...(faces.length ? { faces } : {}),
         ...(head ? { head: +head.toFixed(2) } : {}),
-        ...(gltf.extensions?.VRM ? { backToFront: true as const } : {}),
+        words,
       });
     }
     writeFileSync(
       join(tools, 'film-catalogue.json'),
-      JSON.stringify(
+      catalogueFile(
         catalogueFrom(
           manifest,
           backstage,

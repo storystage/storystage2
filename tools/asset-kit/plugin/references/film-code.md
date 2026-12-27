@@ -43,11 +43,11 @@ export default {
 | `s.relax('Nan')` | Back to standing plainly |
 | `s.show('Ghost', 0.4, 1)` | See-through (0) to solid (1) |
 
-`s.pose` bends from how they are. For arms use `s.arms`. Some animals' joints turn the other way: **look at the picture, and change the sign if a head went up in place of down.**
+`s.pose` bends from how they are: `forward` tips the top of that part to the front, so a head nods down and a leg swings back; `right` tilts it to its owner's right; `turn` turns it to its owner's left. It's the same for everybody in Backstage. For arms use `s.arms`.
 
-**Some animals already move by themselves,** breathing, blinking or looking about, and that can win over a pose: Backstage's toy dragon opens its eyes again however you shut them. If a pose doesn't show in the picture, choose another animal. **To lay an animal down,** pick one with legs that bend, fold them, and lower it with `up`, as the bear in `examples/interactive` does.
+**Some animals already move by themselves,** breathing, blinking or looking about, and that can win over a pose: Backstage's toy dragon opens its eyes again however you shut them, and a joint may bend a little askew. If a pose doesn't show in the picture, or isn't what you meant, choose another animal. **To lay an animal down,** pick one with legs that bend, fold them, and lower it with `up`, as the bear in `examples/interactive` does.
 
-**If somebody opens the blocks:** on 95 of Backstage's people (`find` shows their ids starting `osa/`), StoryStage's own "turn forward" bends a joint backward, and "roll left" goes right. The tool writes the opposite word for them, so the picture is right and the words look wrong. Say so if they ask, or if they mean to change those blocks.
+**If somebody opens the blocks:** in StoryStage, a joint turns in its own way, which its maker chose. So on many people and animals "turn forward" bends a joint backward, or to one side. The tool picks the word that does what you asked for, so the picture is right even where the word looks wrong. Say so if they ask, or if they mean to change those blocks.
 
 ## Camera
 
