@@ -1377,7 +1377,7 @@ export class BabylonStage implements EditableStage {
     for (const [mesh, id] of this.owners) {
       if (!mesh.skeleton || !mesh.isEnabled() || this.skinned.get(mesh) === now) continue;
       const box = this.views.get(id)?.box;
-      if (ray && box && rayHitsBox(ray, grown(box), this.timeline.transform(id)) === null) continue;
+      if (ray && box && rayHitsBox(ray, grown(box), this.timeline.drawn(id)) === null) continue;
       mesh.skeleton.prepare(true);
       mesh.refreshBoundingInfo({ applySkeleton: true, applyMorph: true });
       this.skinned.set(mesh, now);
@@ -1534,7 +1534,7 @@ export class BabylonStage implements EditableStage {
     }
     const view = this.views.get(target.object);
     if (!view) return null;
-    const transform = this.timeline.transform(target.object);
+    const transform = this.timeline.drawn(target.object);
     // A light has no size of its own to change.
     const light = this.timeline.isLight(target.object);
     const at = light ? { ...transform, scale: v(1, 1, 1) } : transform;
@@ -1958,7 +1958,7 @@ function showScene(s: Showing): void {
   const state = s.timeline.current();
   for (const [id, view] of s.views) {
     const shown = s.timeline.shown(id);
-    view.show(state.get(id)!, s.timeline.transform(id), {
+    view.show(state.get(id)!, s.timeline.drawn(id), {
       ...(shown.human ? { human: shown.human } : {}),
       ...(shown.turns ? { turns: shown.turns } : {}),
       ...(shown.joints ? { joints: shown.joints } : {}),
@@ -1986,7 +1986,7 @@ function showScene(s: Showing): void {
 function reachOf(timeline: Timeline, views: ReadonlyMap<ObjectId, ObjectView>, from: Vec3): number {
   return reachFrom(
     from,
-    [...views].flatMap(([id, view]) => boxPoints(view.box, timeline.transform(id))),
+    [...views].flatMap(([id, view]) => boxPoints(view.box, timeline.drawn(id))),
   );
 }
 

@@ -8,6 +8,7 @@
   "position.passed": "{name} is on the {side}, as in your sketch",
   "position.flag": "{name} ends on the {side}; your sketch has it on the {planned}",
   "order.flag": "{left} and {right} are the other way round from your sketch",
+  "overlap.note": "{name} and {other} are partly inside each other at the end of this frame",
   "facing.passed": "{name} faces as in your sketch",
   "facing.flag": "{name} {now}; your sketch has it {planned}",
   "facing.now.away": "faces away",

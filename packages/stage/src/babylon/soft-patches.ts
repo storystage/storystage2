@@ -65,7 +65,7 @@ export class SoftPatches implements Shadows {
   fit(timeline: Timeline): void {
     for (const [object, { mesh, caster }] of this.patches) {
       const { opacity } = timeline.current().get(object)!;
-      const patch = opacity > 0 ? patchUnder(caster.box, timeline.transform(object)) : null;
+      const patch = opacity > 0 ? patchUnder(caster.box, timeline.drawn(object)) : null;
       mesh.setEnabled(patch !== null);
       if (!patch) continue;
       mesh.position.set(patch.x, 0.005, patch.z);

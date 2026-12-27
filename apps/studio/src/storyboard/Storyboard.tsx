@@ -37,7 +37,7 @@ export interface StoryboardProps {
   /** How long each scene is now, where that's known (0097). */
   lengths?: SceneLengths;
   /** The App's model source: Backstage's catalogue, for the Storyboard's Backstage (10.9). */
-  models?: Pick<ModelSourceHandle, 'catalogue' | 'thumbnail'>;
+  models?: Pick<ModelSourceHandle, 'catalogue' | 'thumbnail' | 'readThumbnail'>;
   /** Who may import models, from the school's policy. Default `off`. */
   importing?: BackstageImport;
   /**
@@ -174,6 +174,7 @@ export function Storyboard({
           film={studio.session}
           catalogue={models.catalogue}
           thumbnail={(id) => models.thumbnail(id)}
+          readThumbnail={models.readThumbnail}
           scene={current ? sceneNumber(p, current) : null}
           frame={frameNumber}
           readOnly={studio.readOnly !== null}
