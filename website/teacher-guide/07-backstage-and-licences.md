@@ -52,18 +52,19 @@ Sounds have licences too, chosen the same way: [Sound and voices](11-sound-and-v
 
 ## Getting your own things ready: the asset kit
 
-The **[StoryStage asset kit](https://storystage.org/resources/#asset-kit)** is a free add-on (a plugin) for Claude, Anthropic's AI assistant. It helps an adult get files ready before a lesson:
+The **[StoryStage asset kit](https://storystage.org/resources/#asset-kit)** is a free add-on (a plugin) for Claude, Anthropic's AI assistant. It helps an adult make an example film, or get files ready, before a lesson:
 
+- make a film to watch, or a story to play, from a script: Claude draws a storyboard first, and goes no further until you approve it, then you finish it in StoryStage;
 - turn a script typed in Word into one that **Import a script** opens, without changing the words;
 - turn children's drawings and paintings into stand-up characters and backdrops;
 - find models and sounds a school may use, with each one's licence, and compare them side by side;
 - fix a model's size and direction, or give a person-shaped character a skeleton so it can walk.
 
-**It's optional, and for adults only.** StoryStage works without it, and it isn't part of the app. You need a Claude account, and Anthropic's personal accounts are for people aged 18 or over. Learners choose from what you've checked.
+**It's optional, and for adults only.** StoryStage works without it, and it isn't part of the app. You need a Claude account, and Anthropic's personal accounts are for people aged 18 or over. Learners choose from what you've checked. Every scene Claude writes has a note at the top of its blocks saying it was made with AI. The note isn't shown when the film plays, or in an exported video.
 
 **Before you share pupils' work with it:**
 
-- **Claude reads what you give it,** and it goes to Anthropic. Follow your school's policy on AI tools.
+- **Claude reads what you give it,** and it goes to Anthropic. Making a film goes online to fetch StoryStage's own files, but your script and film aren't sent to StoryStage or GitHub. Follow your school's policy on AI tools.
 - **Use your school's own Claude plan** (such as Team or Enterprise). Use a personal account only if your school doesn't have a plan. A personal account opened with a school email address is still a personal account.
 - **If you have to use a personal account,** first turn off **Model Improvement** in Claude's privacy settings. When it's on, Anthropic can use your chats to improve its models.
 - **Photograph only the drawing.** Cover or crop out names, and leave out faces, voices and school badges, in file names too.
