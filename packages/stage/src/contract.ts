@@ -406,7 +406,9 @@ export interface EditableStage extends Stage {
 
   /**
    * Listens for a click or tap on the view while editing that didn't start a handle drag, with
-   * what was there, as `pick` gives it. Returns a function that stops listening.
+   * what was there, as `pick` gives it. A press on the turning ring or the resizing knob that never
+   * moves is one only if something other than the chosen thing shows there. Returns a function that
+   * stops listening.
    */
   onTap(listener: (picked: Picked) => void): () => void;
 

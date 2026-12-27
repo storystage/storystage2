@@ -1249,11 +1249,14 @@ export class BabylonStage implements EditableStage {
     }
     // A press that never became a drag is a tap; so is a press on the chosen object itself.
     // A press to pan (Shift or the right button) chooses nothing.
-    const tapped = (g.kind === 'press' && !g.pan) || (g.kind === 'drag' && g.handle === 'move');
-    if (tapped && this.isEditing) {
-      const picked = this.pick(x, y);
-      for (const l of [...this.tapListeners]) l(picked);
-    }
+    if (!this.isEditing || (g.kind === 'press' && g.pan)) return;
+    const picked = this.pick(x, y);
+    // On the ring or the knob, it's a tap on whatever else shows there: they cross other things
+    // (S5). Over bare ground, or its own object, nothing changes.
+    const { target } = picked;
+    const handle = g.kind === 'drag' && g.handle !== 'move';
+    if (handle && (!target || sameTarget(target, g.target))) return;
+    for (const l of [...this.tapListeners]) l(picked);
   }
 
   /** A pointer the browser took back: a drag ends where it got to. */
