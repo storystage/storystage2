@@ -1122,6 +1122,10 @@ A step can hold only plain values and the names of objects, so a learner can bui
 
 With its three sounds, as the film has them, it's 15 steps.
 
+**The owner's choices (27 Dec 2026, on S1's card):**
+1. **"Up to 16 steps"** in a plan from the Prompter that has an `if` step, and 12 in any other, as now. The Gate can't be made in two goes, as a later plan can't add to an event that's already there (6.10). The tool's own limit becomes 16, and the plan check holds a plan with no `if` to 12.
+2. **"Yes, as a step to agree":** the Prompter may suggest a variable the learner didn't ask for by name ("count the guesses"). It's a step they read, can change and agree to, as with adding a model.
+
 **Built in three parts, each useful by itself:** A, decisions; B, comparisons and variables; C, what an event gives.
 
 #### The shape: the same 12 fields
@@ -1215,8 +1219,6 @@ Nothing is built here until 27.6 is. Then:
 
 | Question | Who | S7 suggests |
 |---|---|---|
-| The Gate is 15 steps, and a plan from the Prompter has at most 12. It can't be made in two goes, as a later plan can't add to an event that's already there (6.10) | The owner, on S1's card | Up to 16 steps in a plan with a decision in it; 12 for the rest |
-| May the Prompter suggest a variable the learner didn't ask for by name ("count the guesses")? | The owner, on the same card | Yes, as a step the learner reads and agrees, as with adding a model |
 | "Otherwise" in a plan and "else" on the block: one word for both? | D, with S6 | "Otherwise", if it fits on the block |
 | How "Otherwise, if" reads and is changed on a small screen | S5 | |
 
