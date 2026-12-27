@@ -10,7 +10,7 @@
 2. **What worlds lose is something else:** blocks we kept but don't run yet, limits we added ourselves, and faults in the import.
 3. **For interactive stories, five things matter:** questions, a score the viewer can see, comparing typed words fairly, chance, and playing without a keyboard. Spec 22 plans the first and last. This paper adds the other three, and some detail to those two.
 4. **A block can come back to the editors before the Prompter can use it.** For interactive stories, the Prompter needs new kinds of plan step first (section 7).
-5. **Four faults in the import make worlds look or play worse than they should.** They need no new blocks. The worst: a world on Alice's ordinary grass opens with no ground at all (section 5).
+5. **Five faults make imported worlds look or play worse than they should.** They need no new blocks. The worst: a world on Alice's ordinary grass opens with no ground at all (section 5).
 
 ## 2. What was counted
 
@@ -60,14 +60,15 @@ These aren't on the list above. They're limits of ours, found by importing.
 - **Questions:** decision 0100 says that no Alice file needs them, from S1's search of 121 worlds. These two worlds do: both are quizzes.
 - **How the 10 interactive worlds are played:** six by keyboard, two by clicking and two by answering questions. **So six can't be played on a tablet without a keyboard.**
 
-## 5. Faults in the import (S6)
+## 5. Faults that spoil imported worlds
 
-These need no new blocks and no choice by the owner. S6 can put them right as one or two small pull requests when S1 says.
+None needs a new block. S6 can put the first four right as one or two small pull requests when S1 says. The fifth is in the stage, and S3 leads it.
 
 1. **No ground, in 12 of the 20.** `ALICE_GROUNDS` has 10 of Alice's 29 grounds, and ordinary grass isn't one of them, though the stage now has a match for all 29. The scene gets no ground, so things float in the sky, and the report wrongly says it has "the usual ground". S4 owns the table.
 2. **The wrong sizes, in 4 of the 20.** Worlds made in Alice 3.4 and 3.5 set sizes with `setScale`. The import leaves a note instead, so 100 objects are at their model's own size. Some should be seven times bigger. A ball's radius (1 world) is lost the same way.
 3. **Lists, variables and the room.** StoryStage can already loop through objects named in the loop, keep a number for a scene, and stand a scene in a room. The import doesn't use any of them yet.
 4. **The report is wrong about these.** For a size it says that "it's a block at the start of the scene instead", when it's a note that does nothing.
+5. **Joints turn the wrong way, in 6 of the 20** (44 blocks). On every Alice character, turning a joint forward bends it backward, and rolling it right rolls it left. Turning left and right is correct. S6 compared 7,827 joints on all 189 characters with Alice's own code: all of them are wrong today, and all would match with the half-turn S3 has planned (storystage/storystage2#1441). That fix was approved for 95 other people, so the owner decides whether it covers Alice's characters too.
 
 ## 6. What to bring back, change or leave out
 
