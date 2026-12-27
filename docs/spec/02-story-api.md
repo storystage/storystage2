@@ -57,7 +57,7 @@ The workplan asks for this spec to be generated from Alice's `PRIME_TIME` method
 3. **`Text` the class isn't `Text` the type.** `Text` is the type of words (`01-ast.md`), so a variable holding a piece of 3D text has the type `TextModel`. The class keeps its name in `STORY_CLASSES`, in Backstage and in `on`. **S2:** a type reference to one is `{kind: 'story', name: 'TextModel'}`.
 4. **A joint turns but doesn't move** (decision 0051). Alice's `SJoint` is movable, and her scene editor can save a moved joint. Here `Joint` extends `Turnable`, so `turn`, `roll` and `pointAt` work and `move` doesn't, because the shared animations, gestures and the stage's `joint` command all work by rotation. Adding `move` later breaks nothing; removing it after the open specification (4.8) would. The `.a3p` import reports a moved joint, including one in a world's set-up. A joint also has `getWidth`, `getHeight` and `getDepth`.
 5. **Shapes are Props.** Alice's box, sphere, cone, cylinder, disc, torus and axes become built-in Props in Backstage, so they can appear on a storyboard (rule 5). **S4:** they need Backstage entries (WP3.4).
-6. **Markers** are the camera and object markers of `SceneSetup`. A program can move to them and turn to face them, each by the scene's field of its name and of type `Marker` (`03-production-format.md` section 2, format 1.20.0). Nothing moves a marker while a film plays. All of Alice's marker classes and her `STarget` are one `Marker`.
+6. **Markers** are the camera and object markers of `SceneSetup`. A program can move to them and turn to face them, each by the scene's field of its name and of type `Marker` (`03-production-format.md` section 2, format 1.20.0). Nothing moves a marker while a film plays, and it never acts (section 2a). All of Alice's marker classes and her `STarget` are one `Marker`.
 7. **Props and transports** extend `JointedModel` as they do in Alice. They have no joint set of their own, but their moving parts (a propeller, an axle) are the model's own joints (`17-backstage.md`, 2a rule 6).
 8. **A learner's own class** extends a concrete class and has all of its blocks (`01-ast.md`).
 9. **`Light` is StoryStage's own** (`21-stage-effects.md`, section 5): a light the learner places. It moves, turns and rides on things, and its three values are its own blocks. It isn't a `Model`, as it's never seen: it has no size, paint or opacity, says nothing and makes no effect.
@@ -132,6 +132,19 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 3. **Relative to what.** `move`, `turn` and `roll` use the object's own axes unless `asSeenBy` says otherwise. `moveToward` and `moveAwayFrom` go in a straight line, worked out when they start.
 4. **Limits** are in brackets after a parameter: `portion` is 0 to 1, `positive` is above zero, and `positiveOrZero` is zero or more. The rules are Alice's, and `inRange` checks them. Fog follows the contract's 0 to 1, which Alice doesn't check, and `delay` takes no negative time. A value out of range stops the program with a plain-words error at that block (WP6.3).
 5. **`delay`** is on `Thing`, as in Alice, and the runtime handles it without the stage.
+
+### 2a. What a marker can do
+
+A marker is a place to go to or face. It never acts, it's never asked a question, and it's never a vehicle (agreed by S1, S6 and S7, 26 December 2026; issue 1393).
+
+1. **Never what acts, or is asked:** no block or question runs on a marker, though the catalogue gives `Marker` `move`, `turn`, `place` and the rest from `MovableTurnable`. That includes `moveWithArrowKeys` and, when it's built, `letViewerMove` (spec 23).
+2. **A target for:** `turnToFace`, `pointAt`, `orientTo`, `moveToward`, `moveAwayFrom`, `moveTo`, `moveAndOrientTo`, `place`, `walkTo`, `runTo`, `lookAt`, `reachFor`, `touch` and `focusOn`.
+3. **The other thing in two questions:** `getDistanceTo` and `isFacing`. The `isAbove`, `isBehind` and `getDistanceAbove` family needs the other thing's size, so the stage would stop the film.
+4. **For `asSeenBy` and `upAsSeenBy`:** yes.
+5. **Nowhere else:** not `setVehicle`, `sitOn`, `pickUp`, `putDown`, `moveAndOrientToAGoodVantagePointOf` or `frameShot`; not `isCollidingWith`; not in an event, or in a list of things.
+6. **A learner's own input or variable** takes a marker only if its type is `Marker`. Otherwise a marker could act under another name.
+
+**Where it lives:** `canAct(cls)` and `takesMarker(name, param)` (`src/catalog/markers.ts`), and rule 6 in `typeFits`. The program check refuses the rest in plain words, the editors' menus don't offer it, and the Alice import and the Prompter ask the same two.
 
 ## 3. Functions
 
