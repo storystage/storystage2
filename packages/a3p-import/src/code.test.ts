@@ -945,7 +945,16 @@ describe('comparing words (spec 19, 5.3)', () => {
       n('LocalDeclarationStatement', { local, initializer: text('blue'), isEnabled: true }),
       n('WhileLoop', {
         conditional: same,
-        body: n('BlockStatement', { statements: [] }),
+        body: n('BlockStatement', {
+          statements: [
+            statement(
+              invoke(on(cat), javaMethod('SMovableTurnable', 'move'), [
+                constant('MoveDirection', 'FORWARD'),
+                num(2),
+              ]),
+            ),
+          ],
+        }),
         isEnabled: true,
       }),
     ]);

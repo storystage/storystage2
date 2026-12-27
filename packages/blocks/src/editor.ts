@@ -551,10 +551,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       const box = drawn.getBoundingClientRect();
       if (box.top < view.top || box.bottom > view.bottom)
         ws.scroll(ws.scrollX, HINT_ROOM - at.y * ws.scale);
-      const still = drawn.ownerDocument.defaultView?.matchMedia?.(
-        '(prefers-reduced-motion: reduce)',
-      );
-      drawn.scrollIntoView?.({ block: 'nearest', behavior: still?.matches ? 'auto' : 'smooth' });
+      // At once: a smooth scroll starts late on a busy computer, and the page then slides as the
+      // learner presses the palette, so they pick up the block below (27 Dec 2026).
+      drawn.scrollIntoView?.({ block: 'nearest' });
     });
   }
 
