@@ -19,7 +19,7 @@ if until_says EXPORTING 90; then
     grep -q "LOOK exported" app.log && break
     panel=$(ask -e 'tell application "System Events" to tell process "storystage-desktop" to get {name, subrole} of windows' -e 'tell application "System Events" to tell process "storystage-desktop" to get count of sheets of windows')
     [ "$panel" != "$last" ] && echo "windows at $((i * 8)) s: $panel"; last="$panel"
-    if echo "$panel" | grep -qi "save\|dialog"; then sleep 2; limit 15 screencapture -x seen/save.png; front; ask -e 'tell application "System Events" to key code 36'; sleep 4; limit 15 screencapture -x seen/after-save.png; fi
+    if echo "$panel" | tail -n 1 | grep -q "^[1-9]"; then sleep 2; limit 15 screencapture -x seen/save.png; front; ask -e 'tell application "System Events" to key code 36'; sleep 4; limit 15 screencapture -x seen/after-save.png; fi
     sleep 7
   done
 fi
