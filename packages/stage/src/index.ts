@@ -32,4 +32,5 @@ export {
   inRoom,
   isRoom,
   type BackdropTemplate,
+  ROOM,
 } from './backdrops.ts';

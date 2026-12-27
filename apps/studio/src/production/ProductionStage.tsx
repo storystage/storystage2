@@ -714,6 +714,7 @@ export function ProductionStage({
           <div className="pr-top">
             {studio && models && scene !== null && (
               <BackstageRail
+                film={studio.session}
                 catalogue={models.catalogue}
                 thumbnail={(id) => models.thumbnail(id)}
                 canAdd={studio.readOnly === null}
