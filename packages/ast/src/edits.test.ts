@@ -4,7 +4,7 @@ import { nodeId, type NodeId } from './ids.ts';
 import type { Declaration, Expression, MethodDecl, Program, Statement, TypeDecl } from './nodes.ts';
 import { serializeProgram } from './serialize.ts';
 import { ids, sampleProgram } from './testing.ts';
-import { validateProgram } from './validate.ts';
+import { validateProgram, type Problem } from './validate.ts';
 import { indexProgram } from './walk.ts';
 
 const label = 'Change';
@@ -806,8 +806,10 @@ describe('retype', () => {
   });
 
   it('leaves whether the uses fit to the check a session runs', () => {
-    const check = () => [{ code: 'outside' as const, message: 'no', node: ids.cat }];
-    expect(() => applyEdit(withPet(), toPet, { check })).toThrow(EditRefused);
+    const start = withPet();
+    const check = (p: Program) =>
+      p === start ? [] : [{ code: 'outside' as const, message: 'no', node: ids.cat }];
+    expect(() => applyEdit(start, toPet, { check })).toThrow(EditRefused);
   });
 
   it('is labelled by the field', () => {
@@ -848,20 +850,91 @@ describe('applyEdit in general', () => {
   });
 
   it('passes a check from outside, with its reason in plain words', () => {
-    const check = () => [
-      {
-        code: 'outside' as const,
-        message: 'scene method',
-        node: ids.main,
-        reason: 'Every scene needs its first method.',
-      },
-    ];
+    const start = sampleProgram();
+    const check = (p: Program) =>
+      p === start
+        ? []
+        : [
+            {
+              code: 'outside' as const,
+              message: 'scene method',
+              node: ids.main,
+              reason: 'Every scene needs its first method.',
+            },
+          ];
     try {
-      applyEdit(sampleProgram(), { kind: 'remove', label, node: ids.note }, { check });
+      applyEdit(start, { kind: 'remove', label, node: ids.note }, { check });
       expect.unreachable();
     } catch (e) {
       expect((e as EditRefused).reason).toBe('Every scene needs its first method.');
     }
+  });
+});
+
+describe('a program with a problem the check from outside found before (issue 1394)', () => {
+  const problem = (node: NodeId, reason: string, name?: string): Problem => ({
+    code: 'outside',
+    message: reason,
+    node,
+    reason,
+    ...(name === undefined ? {} : { name }),
+  });
+  /** What the check says of the program at the start, and then of any other. */
+  const checked = (start: Program, before: Problem[], after: Problem[]) => ({
+    check: (p: Program) => (p === start ? before : after),
+  });
+  const note: EditOperation = { kind: 'remove', label, node: ids.note };
+  const tryIt = (before: Problem[], after: Problem[], edit: EditOperation = note) => {
+    const start = sampleProgram();
+    try {
+      applyEdit(start, edit, checked(start, before, after));
+      return 'made';
+    } catch (e) {
+      return (e as EditRefused).reason;
+    }
+  };
+  const old = problem(ids.say, 'Fill in the words.', 'text');
+
+  it('refuses an edit only for a problem it adds, and gives that one’s reason', () => {
+    expect(tryIt([old], [old])).toBe('made');
+    expect(tryIt([old], [])).toBe('made');
+    expect(tryIt([old], [old, problem(ids.cat, 'New.')])).toBe('New.');
+    expect(tryIt([], [old])).toBe('Fill in the words.');
+  });
+
+  it('tells two problems of one block apart, by their value or by counting them', () => {
+    expect(tryIt([old], [old, problem(ids.say, 'Fill in how long.', 'duration')])).toBe(
+      'Fill in how long.',
+    );
+    expect(tryIt([old], [old, old])).toBe('Fill in the words.');
+  });
+
+  it('knows an old problem by another name after a rename, but not a new one', () => {
+    const rename: EditOperation = { kind: 'rename', label, node: ids.cat, name: 'tom' };
+    const says = (name: string) => problem(ids.say, `${name} is wrong.`, name);
+    expect(tryIt([says('cat')], [says('tom')], rename)).toBe('made');
+    expect(tryIt([says('cat')], [says('tom'), problem(ids.cat, 'New.')], rename)).toBe('New.');
+  });
+
+  it('still refuses an edit that breaks one of the file’s own rules', () => {
+    const start = sampleProgram();
+    const options = checked(start, [old], [old]);
+    const cat: EditOperation = { kind: 'remove', label, node: ids.cat };
+    expect(() => applyEdit(start, cat, options)).toThrow('cat is still used');
+    expect(() => applyEdit(start, cat, { ...options, checkWholeShape: true })).toThrow(
+      'cat is still used',
+    );
+  });
+
+  it('looks at the program before only when there’s a problem after', () => {
+    const start = sampleProgram();
+    const seen: Program[] = [];
+    const look = (found: Problem[]) => (p: Program) => {
+      seen.push(p);
+      return found;
+    };
+    const { program } = applyEdit(start, note, { check: look([]) });
+    expect(seen).toEqual([program]);
   });
 });
 

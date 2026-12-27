@@ -87,5 +87,8 @@ jobs:
       - name: Replace it
         run: |
           gh release view "channel-$CHANNEL" > /dev/null 2>&1 || gh release create "channel-$CHANNEL" \
-            --title "Channel: $CHANNEL" --notes "Holds only this channel's manifest."
+            --latest=false --title "Channel: $CHANNEL" --notes "Holds only this channel's manifest."
           gh release upload "channel-$CHANNEL" channel/latest.json --clobber
+      - name: Say on GitHub which version is current
+        if: inputs.action == 'promote' || (inputs.action == 'rollback' && inputs.channel == 'stable')
+        run: gh release edit "v$VERSION" --prerelease=false --latest

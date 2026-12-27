@@ -247,24 +247,90 @@ describe('leaving the ground', () => {
 });
 
 describe('standing still', () => {
-  const head = (wave: boolean, s: number) => {
+  const bob = objectId('bob');
+  const crowd: SceneSetup = {
+    ...scene,
+    objects: [...scene.objects, { ...scene.objects[0]!, id: bob, transform: at(-3, 0, 2) }],
+  };
+  const standingAt = (s: number, id = ann, commands: Parameters<Timeline['schedule']>[0] = []) => {
     const t = timeline();
-    if (wave) t.schedule([cmd(0, 2, { object: ann, kind: 'gesture', gesture: 'wave' })]);
+    t.load(crowd, (o) =>
+      o.class === 'Biped' ? person : { joints: [], box: STAND_IN_BOX, jointPlaces: new Map() },
+    );
+    t.useHumanoids(library, navigation);
+    t.schedule(commands);
     t.seek(micros(s));
-    return jointAt(t, 'head');
+    return body.places(t.shown(id).human!);
+  };
+  const apart = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  /** Where a joint goes over 40 s: how far from end to end on each axis. */
+  const range = (joint: string) => {
+    const at = Array.from({ length: 200 }, (_, i) => standingAt(i / 5).get(jointName(joint))!);
+    return (['x', 'y', 'z'] as const).map(
+      (k) => Math.max(...at.map((p) => p[k])) - Math.min(...at.map((p) => p[k])),
+    );
   };
 
-  it('shifts its weight with the second idle after 8 s still, counted from its last move', () => {
-    expect(library.has('idleB')).toBe(true);
-    // Before 8 s, standing is standing however it got there.
-    const before = [head(false, 7.9), head(true, 7.9)];
-    for (const k of ['x', 'y', 'z'] as const) expect(before[0]![k]).toBeCloseTo(before[1]![k], 6);
-    // At 9 s one has stood still for 9 s and the other, which waved until 2 s, for 7 s.
-    const still = head(false, 9);
-    const waved = head(true, 9);
-    expect(Math.hypot(still.x - waved.x, still.y - waved.y, still.z - waved.z)).toBeGreaterThan(
-      0.005,
-    );
+  it('moves only very slightly: breathing, and its weight from side to side', () => {
+    const [across, up, along] = range('head') as [number, number, number];
+    expect(across).toBeGreaterThan(0.004);
+    expect(across).toBeLessThan(0.02);
+    expect(up).toBeLessThan(0.003);
+    expect(along).toBeLessThan(0.005);
+    // It breathes: the arms rise with the shoulders.
+    expect(range('leftUpperArm')[1]).toBeGreaterThan(0.002);
+    for (const hand of ['leftHand', 'rightHand'])
+      for (const far of range(hand)) expect(far).toBeLessThan(0.02);
+  });
+
+  it('keeps its feet where they are', () => {
+    for (const foot of ['leftFoot', 'rightFoot'])
+      for (const [i, far] of range(foot).entries())
+        // One foot is wider than the other, so they rock a hair up and down.
+        expect(far).toBeLessThan(i === 1 ? 0.002 : 0.0005);
+  });
+
+  it('keeps its elbows beside it, not behind its back', () => {
+    const p = standingAt(3);
+    for (const side of ['left', 'right']) {
+      const behind = p.get(jointName('chest'))!.z - p.get(jointName(`${side}LowerArm`))!.z;
+      expect(behind).toBeLessThan(0.03);
+    }
+  });
+
+  it('isn’t in step with anyone else, and is the same every time', () => {
+    const sway = (id: typeof ann, s: number) => standingAt(s, id).get(jointName('hips'))!.x;
+    const times = Array.from({ length: 40 }, (_, i) => i / 2);
+    const [one, other] = [ann, bob].map((id) => times.map((s) => sway(id, s)));
+    expect(times.map((s) => sway(ann, s))).toEqual(one);
+    expect(Math.max(...one!.map((x, i) => Math.abs(x - other![i]!)))).toBeGreaterThan(0.003);
+  });
+
+  it('goes into and out of everything else without a jump', () => {
+    const c = (at: number, length: number, action: object) =>
+      cmd(at, length, { object: ann, ...action } as Parameters<typeof cmd>[2]);
+    const acts = [
+      c(1, 2, { kind: 'gesture', gesture: 'wave' }),
+      c(4, 1.5, { kind: 'posture', posture: 'sit' }),
+      c(6, 1.5, { kind: 'posture', posture: 'stand' }),
+      c(8, 0.5, { kind: 'posture', posture: 'stand' }),
+      c(9, 1.5, { kind: 'clip', clip: 'cheer', own: false }),
+      c(11, 2, { kind: 'posture', posture: 'lie' }),
+      c(14, 2.5, { kind: 'posture', posture: 'stand' }),
+      c(18, 1, { kind: 'reach', target: spot, then: 'touch' }),
+    ];
+    const step = 1 / 60;
+    const joins = acts.flatMap((a) => [a.start, a.start + a.duration!].map((x) => x / 1_000_000));
+    for (const join of joins) {
+      let before = standingAt(join - 3 * step, ann, acts);
+      for (let k = -2; k <= 3; k++) {
+        const now = standingAt(join + k * step, ann, acts);
+        const furthest = Math.max(...[...now].map(([j, p]) => apart(p, before.get(j)!)));
+        // KayKit's elbows are 14 cm behind the back, so a jump there would be far more than this.
+        expect([join, k, furthest < 0.05]).toEqual([join, k, true]);
+        before = now;
+      }
+    }
   });
 });
 
@@ -360,19 +426,20 @@ describe('faces', () => {
 
   it('tip the head back a little for a surprise, and only then (S3, as S4 suggested)', () => {
     const t = timeline();
-    // The way the face looks: from the head towards a point a metre ahead of it, as posed.
-    const upward = () => {
-      const pose = t.shown(ann).human!;
-      return modelTurns(pose).get(jointName('head'))!;
-    };
-    const before = rotate(upward(), v(0, 0, 1)).y;
     t.schedule([face('surprised', 0), face('happy', 2)]);
-    t.seek(micros(1));
-    const surprised = rotate(upward(), v(0, 0, 1)).y;
+    const plain = timeline();
+    /** How far up the face looks at a moment, a metre ahead of the head: more than with no face. */
+    const lifted = (s: number) => {
+      const [up, usual] = [t, plain].map((one) => {
+        one.seek(micros(s));
+        const head = modelTurns(one.shown(ann).human!).get(jointName('head'))!;
+        return rotate(head, v(0, 0, 1)).y;
+      });
+      return up! - usual!;
+    };
     // About 9 degrees up.
-    expect(surprised - before).toBeCloseTo(Math.sin(0.025 * 2 * Math.PI), 2);
-    t.seek(micros(3));
-    expect(rotate(upward(), v(0, 0, 1)).y).toBeCloseTo(before, 6);
+    expect(lifted(1)).toBeCloseTo(Math.sin(0.025 * 2 * Math.PI), 2);
+    expect(lifted(3)).toBeCloseTo(0, 6);
   });
 
   it('go back to plain with neutral, over its duration (S6, #220)', () => {
