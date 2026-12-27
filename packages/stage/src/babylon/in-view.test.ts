@@ -7,7 +7,7 @@ import {
   type StageEvent,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { v } from '../math.ts';
+import { add, axisTurns, times, v } from '../math.ts';
 import { cmd } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
 import { showsInView, unlikeStanding, type Ball, type Side, type TurnedBox } from './in-view.ts';
@@ -110,9 +110,9 @@ describe('“comes into view”', () => {
     cmd(0, 1, { object: ann, kind: 'posture', posture: 'lie' }),
     { ...cmd(1.5, 1, { object: ann, kind: 'posture', posture: 'stand' }), seq: 2 },
   ];
-  const at = async () => {
+  const at = async (held: string[] = []) => {
     const stage = new BabylonStage(headlessEngine(), {
-      models: { find: () => ({ url: tinyHumanUrl(), joints: [] }) },
+      models: { find: () => ({ url: tinyHumanUrl({ held }), joints: [] }) },
     });
     await stage.load(setup);
     const heard: StageEvent[] = [];
@@ -137,4 +137,34 @@ describe('“comes into view”', () => {
     expect(played.stage.inShot()).toEqual([]);
     expect(jumped.stage.inShot()).toEqual([]);
   });
+
+  // Made only taller, their legs reach three times as far as they lie, not 1.44 (S1's review).
+  it.each([v(1, 1, 1), v(1, 3, 1), v(3, 1, 1), v(1, 1, 0.3)])(
+    'finds any part of somebody lying down, stretched by %o',
+    async (scale) => {
+      const { stage } = await at(['hips', 'head', 'leftFoot', 'rightHand']);
+      const objects = [{ ...setup.objects[0]!, transform: { ...IDENTITY, scale } }];
+      const lie = async (camera: SceneSetup['camera']) => {
+        await stage.load({ ...setup, objects, camera });
+        stage.schedule(lieThenStand);
+        stage.seek(micros(1.2));
+      };
+      await lie(setup.camera);
+      type View = { jointBoxes(): Iterable<TurnedBox> };
+      const boxes = [
+        ...(stage as unknown as { views: Map<string, View> }).views.get(ann)!.jointBoxes(),
+      ];
+      expect(boxes.length).toBe(4);
+      for (const { middle, halves } of boxes) {
+        // From straight above, with only the far side of it in the picture.
+        const out = halves.reduce((p, h) => add(p, times(h, v(0.9, 0.9, 0.9))), middle);
+        for (const { x, y, z } of [middle, out]) {
+          const rotation = axisTurns(v(1, 0, 0), 0.25);
+          const above = { ...IDENTITY, position: v(x, y + 3, z), rotation };
+          await lie({ transform: above, fieldOfViewDegrees: 3 });
+          expect(stage.inShot()).toEqual([ann]);
+        }
+      }
+    },
+  );
 });

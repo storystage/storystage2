@@ -394,7 +394,12 @@ export class ObjectView {
       lean: lean / (2 * Math.PI),
       tall,
       within: () => {
-        const grown = Math.cbrt(Math.abs(root.determinant()));
+        // The most it's stretched, any one way: somebody made only taller has longer legs.
+        const grown = Math.max(
+          ...[Vector3.Right(), Vector3.Up(), Vector3.Forward()].map((axis) =>
+            Vector3.TransformNormal(axis, root).length(),
+          ),
+        );
         const far = [...rods!.reaches()].map(([joint, reach]) => {
           const top = joint === null ? this.root : this.jointNodes.get(joint)!;
           return Vector3.Distance(at, placed(top).getTranslation()) + reach * grown;
