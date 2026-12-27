@@ -50,6 +50,30 @@ describe('which words bend a joint', () => {
     expect(bendingOf(gltf, 'Biped', ['head']).head).toEqual([-1, -3, 2]);
   });
 
+  test("a tail's too, which is only found once the avatar's own table has named its bones", () => {
+    const table = {
+      Hips: 'hips',
+      Spine: 'spine',
+      Head: 'head',
+      LeftArm: 'leftUpperArm',
+      RightArm: 'rightUpperArm',
+      LeftUpLeg: 'leftUpperLeg',
+      RightUpLeg: 'rightUpperLeg',
+    };
+    const nodes = [...Object.keys(table), 'Tail1', 'Tail2', 'Tail3'].map((name) => ({ name }));
+    const humanBones = Object.values(table).map((bone, node) => ({ bone, node }));
+    const gltf = { nodes, extensions: { VRM: { humanoid: { humanBones } } } };
+    const words = bendingOf(gltf, 'Biped', ['head', 'tail2', 'tail3']);
+    for (const joint of ['head', 'tail2', 'tail3'])
+      expect(words[joint], joint).toEqual([-1, -3, 2]);
+  });
+
+  test('and says so if a joint Backstage lists is nowhere in the file', () => {
+    expect(() => bendingOf(person(), 'Biped', ['head', 'tail'], 'test/person')).toThrow(
+      'test/person has no tail in its file.',
+    );
+  });
+
   test('the ones that swing an arm as it hangs, though its file holds it out', () => {
     // A left arm held out along +X hangs after a quarter turn. Its own X then points down, so
     // turning left and right swing it to and fro, and forward only twists it.

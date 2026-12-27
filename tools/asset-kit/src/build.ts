@@ -239,7 +239,7 @@ export async function buildKit(
       if (!Array.isArray(item.joints)) continue;
       const bytes = readFileSync(join(backstage.folder, item.files.model));
       const gltf = gltfOf(bytes);
-      const words = bendingOf(gltf, item.class, item.joints);
+      const words = bendingOf(gltf, item.class, item.joints, item.id);
       if (item.class !== 'Biped') {
         more.set(item.id, { words });
         continue;

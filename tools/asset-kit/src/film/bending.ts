@@ -120,6 +120,7 @@ export function bendingOf(
   gltf: unknown,
   cls: StoryClass,
   listed: readonly string[] | 'prop-only',
+  id = 'This model',
 ): Record<string, Words> {
   const { nodes = [], extensions } = gltf as {
     nodes?: readonly GltfNode[];
@@ -127,16 +128,26 @@ export function bendingOf(
   };
   const skeleton = skeletonOf(cls);
   if (listed === 'prop-only' || !skeleton) return {};
-  // Which node is which joint, as the stage finds them (`jointNodes`).
+  // Which node is which joint, as the stage finds them (`jointNodes`): by the avatar's own table,
+  // then by the names its maker gave, then by those names with the table's put in.
   const { bones } = vrmBoneTable(gltf);
   const nodeOf = new Map<string, number>();
+  const used = new Set<number>();
+  const take = (joint: string, node: number | undefined) => {
+    if (node === undefined || nodeOf.has(joint) || used.has(node)) return;
+    nodeOf.set(joint, node);
+    used.add(node);
+  };
   const ids = new Set<string>(jointsOf(skeleton).map((d) => d.id));
-  for (const [node, bone] of bones) if (ids.has(bone)) nodeOf.set(bone, node);
+  for (const [node, bone] of bones) if (ids.has(bone)) take(bone, node);
   const byName = new Map(nodes.flatMap((n, i) => (n.name ? [[n.name, i] as const] : [])));
+  const renamed = new Map([...byName].map(([name, i]) => [bones.get(i) ?? name, i] as const));
   for (const [joint, bone] of Object.entries(mapSkeleton([...byName.keys()], skeleton).bones))
-    if (!nodeOf.has(joint)) nodeOf.set(joint, byName.get(bone)!);
-  for (const joint of listed)
-    if (!nodeOf.has(joint) && byName.has(joint)) nodeOf.set(joint, byName.get(joint)!);
+    take(joint, byName.get(bone));
+  if (bones.size > 0)
+    for (const [joint, bone] of Object.entries(mapSkeleton([...renamed.keys()], skeleton).bones))
+      if (listed.includes(joint)) take(joint, renamed.get(bone));
+  for (const joint of listed) take(joint, byName.get(joint));
 
   const places = placesOf(nodes, extensions?.VRM !== undefined);
   const down = new Map<string, Q>();
@@ -158,7 +169,7 @@ export function bendingOf(
   const out: Record<string, Words> = {};
   for (const joint of listed) {
     const node = nodeOf.get(joint);
-    if (node === undefined) continue;
+    if (node === undefined) throw new Error(`${id} has no ${joint} in its file.`);
     const { turn } = places.get(node)!;
     const h = hung(joint);
     const words = wordsFor(h ? mul(h, turn) : turn);
