@@ -71,6 +71,8 @@ export interface ViewParts {
   readonly faceTextures?: ReadonlyMap<string, readonly FaceTexture[]>;
   /** A VRM's expressions that are all or nothing. */
   readonly binaryFaces?: ReadonlySet<string>;
+  /** Its file faces away, and was turned round (`isTurnedRound`). Not, if left out. */
+  readonly turnedRound?: boolean;
 }
 
 /** One of a model's clips, `time` seconds in, counting for `weight` of the pose. */
@@ -221,6 +223,9 @@ function placer(): (node: TransformNode) => Matrix {
   return placed;
 }
 
+/** Half a turn about Y. */
+const HALF_TURN: Quat = { x: 0, y: 1, z: 0, w: 0 };
+
 export class ObjectView {
   readonly box: Box;
   readonly meshes: readonly AbstractMesh[];
@@ -242,6 +247,8 @@ export class ObjectView {
   private readonly clipsByName: ReadonlyMap<string, Clip>;
   /** The rest of every node a clip moves, to blend with and to go back to. */
   private readonly rests: ReadonlyMap<TransformNode, NodeRest>;
+  /** It was turned round to face the front (`isTurnedRound`). */
+  private readonly turnedRound: boolean;
   /** Its humanoid bones, if it has them. */
   private readonly rig: HumanoidRig | null;
   private readonly modelRods: ModelRods | null;
@@ -280,7 +287,9 @@ export class ObjectView {
     faces = new Map(),
     faceTextures = new Map(),
     binaryFaces = new Set(),
+    turnedRound = false,
   }: ViewParts) {
+    this.turnedRound = turnedRound;
     this.root = root;
     this.meshes = meshes;
     // Babylon.js leaves out a mesh that isn't in the picture, but goes by where a skinned one is at
@@ -645,11 +654,26 @@ export class ObjectView {
       const turn = (motion.joints ?? state.joints).get(joint);
       // What the set-up's turn goes on top of, for drag posing (`reachingTurns`).
       this.bases.set(joint, base);
-      setRotation(node, turn ? mul(base, turn) : base);
+      setRotation(node, turn ? mul(base, this.inOwnAxes(turn)) : base);
     }
     for (const r of motion.reach ?? []) this.reach(r);
     for (const l of motion.look ?? []) this.look(l);
     this.posed = state.joints.size > 0 || moving;
+  }
+
+  /**
+   * A learner's turn of a joint, in the axes its bone has, and the other way: it's its own undoing.
+   * They're the same, but for a model that was turned round to face the front (issue 1441): there,
+   * half a turn about Y apart, so that forwards is forwards on everybody.
+   */
+  private inOwnAxes(turn: Quat): Quat {
+    return this.turnedRound ? { x: -turn.x, y: turn.y, z: -turn.z, w: turn.w } : turn;
+  }
+
+  /** Each joint's axes at rest, in the model's: those a learner's turns go by. */
+  jointTurns(): ReadonlyMap<JointName, Quat> {
+    if (!this.turnedRound) return this.restTurns;
+    return new Map([...this.restTurns].map(([joint, turn]) => [joint, mul(turn, HALF_TURN)]));
   }
 
   /** Puts every node a clip moves back where it rests. */
@@ -755,7 +779,7 @@ export class ObjectView {
     );
     const fromBase = (joint: JointName, node: TransformNode, local: Quat) => {
       const base = this.bases.get(joint) ?? this.restOf(node);
-      return unitQuat(mul(conjugate(base), local));
+      return this.inOwnAxes(unitQuat(mul(conjugate(base), local)));
     };
     return new Map([
       [limb.root, fromBase(limb.root, a, rootLocal)],

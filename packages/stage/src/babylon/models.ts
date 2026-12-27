@@ -23,6 +23,7 @@ import {
   jointsOf,
   mapSkeleton,
   skeletonOf,
+  isTurnedRound,
   vrmBoneTable,
   type BackstageItem,
   type BackstageManifest,
@@ -260,6 +261,7 @@ export class ModelLibrary {
       faces: faceTargets(facesOf(json), root.getChildMeshes()),
       faceTextures: faceTextures(faceShiftsOf(json), surfaces),
       binaryFaces: binaryFacesOf(json),
+      turnedRound: isTurnedRound(json),
     });
     // Its own clips, which the play animation block can name, and how long each is.
     const clips = new Map(
@@ -285,7 +287,7 @@ export class ModelLibrary {
         joints: file.joints === 'prop-only' ? [] : file.joints,
         box,
         jointPlaces,
-        jointTurns: view.restTurns,
+        jointTurns: view.jointTurns(),
         rods: () => rods.rods(),
         clips,
         ...(gaits ? { gaits } : {}),

@@ -7,10 +7,11 @@
  * It needs the fetched Backstage (`pnpm backstage:fetch`), which `BACKSTAGE_DIR` names: CI's
  * `check` sets it, and without it the test is skipped, and its name says why.
  */
-import { validateManifest, type BackstageItem } from '@storystage/backstage';
+import { isTurnedRound, validateManifest, type BackstageItem } from '@storystage/backstage';
+import { turnedRoundIn } from '@storystage/production';
 import { BabylonStage } from '@storystage/stage/babylon';
 import { headlessEngine, quietEngine } from '@storystage/stage/headless';
-import { IDENTITY, objectId } from '@storystage/story-api';
+import { IDENTITY, objectId, type Quat } from '@storystage/story-api';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -80,6 +81,7 @@ interface Inside {
         string,
         { computeWorldMatrix(force: boolean): { readonly m: ArrayLike<number> } }
       >;
+      inOwnAxes(turn: Quat): Quat;
     }
   >;
 }
@@ -131,19 +133,25 @@ async function wrongWay(items: readonly BackstageItem[]): Promise<string[]> {
   items.forEach((item, i) => {
     const file = files.get(item.id)!;
     const gltf: unknown = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)));
+    // An older film's joints are changed as it opens on just these models (`turned-round.ts`).
+    if (turnedRoundIn([], () => undefined)(item.id) !== isTurnedRound(gltf))
+      out.push(`${item.id} (turned round, or not, against its id)`);
     const words = bendingOf(gltf, item.class, item.joints, item.id);
     for (const joint of item.joints as readonly string[]) {
       if (item.class === 'Biped' && HANDS.test(joint)) continue;
-      const node = views.get(`it${i}`)!.jointNodes.get(joint);
+      const view = views.get(`it${i}`)!;
+      const node = view.jointNodes.get(joint);
       if (!node) {
         out.push(`${item.id} ${joint} (not found)`);
         continue;
       }
       const { m } = node.computeWorldMatrix(true);
-      // How far each of a joint's own axes, the rows of its matrix, points each way: 1 is exactly.
+      // How far each axis a word turns a joint about points each way: 1 is exactly. The stage puts
+      // a word's axis in its bone's own, which are the rows of its matrix.
       const along = WANTED.map((want) =>
-        [0, 4, 8].map((row) => {
-          const axis = [m[row]!, m[row + 1]!, m[row + 2]!];
+        (['x', 'y', 'z'] as const).map((word) => {
+          const { x, y, z } = view.inOwnAxes({ x: 0, y: 0, z: 0, w: 0, [word]: 1 });
+          const axis = [0, 1, 2].map((k) => x * m[k]! + y * m[k + 4]! + z * m[k + 8]!);
           return want.reduce((sum, w, k) => sum + w * axis[k]!, 0) / Math.hypot(...axis);
         }),
       );
