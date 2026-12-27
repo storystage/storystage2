@@ -1180,7 +1180,11 @@ Nothing is built here until 27.6 is. Then:
 - **Building (6.4, 6.10):** an `if` step is one `insert_control`, whose condition gains `is` and `value`. A plain `otherwise` builds nothing itself: it says that its steps go in the `if`'s other list. An `otherwise` with a question is an `if` in that list. The runner works out each step's one place, as now, so no tool needs a new field for it.
 - **`variable` and `set`** need a call each. S7 chooses between two new tools and new choices on the tools there are, by the grammar probe (`probe-grammar.ts`), as the plan tools are strict.
 - **Plan only (6.6):** an `if` ticks for the learner's own `if` with the same question and answer, either way round for "is equal to". A held step ticks inside it, in the right list.
-- **Kept with the frame (6.7):** four more kinds and the wider `holds` rule are a new format version (S4), so an older StoryStage opens the film to watch. No field is added, so no kept plan changes.
+- **Kept with the frame (6.7; agreed with S4, 27 Dec 2026).** `PLAN_STEP_KINDS` gains the four kinds, and no field is added, so no kept plan changes.
+    - **The format checks only `holds`:** on `repeat`, `if` and `otherwise`, at least 1 and within its own list; on every other kind, 0. The rest is the plan check's: where an `otherwise` may stand, what goes inside what, and `repeat` being 1 on the new kinds. So whatever shows a kept plan must show a stray `otherwise` without failing.
+    - **It has its own format version,** not shared with 27.1 or 27.6, so neither waits for the other. Its migration changes nothing, but without the raise an older StoryStage would open the film to edit, drop the plan, and lose it on the next save. If A comes out before B, B raises it again.
+    - **Part C needs no raise:** it adds no kind, and a kept plan doesn't come back into the panel, is never ticked or changed there, and is never sent (6.6), so an older StoryStage only keeps its words.
+    - **The Prompter gets its own list of kinds first.** `tools.ts` offers Claude `PLAN_STEP_KINDS` as it stands, so the format's new kinds would reach the Prompter before the plan check and the build know them. With its own list, the format can go in early and nothing changes until S7's part is ready.
 - **The plan's own words** for each new step are written by code (`stepWords`), from the words the menus use for each question and comparison.
 
 #### The panel (S5)
@@ -1203,7 +1207,6 @@ Nothing is built here until 27.6 is. Then:
 | The Gate is 15 steps, and a plan from the Prompter has at most 12. It can't be made in two goes, as a later plan can't add to an event that's already there (6.10) | The owner, on S1's card | Up to 16 steps in a plan with a decision in it; 12 for the rest |
 | May the Prompter suggest a variable the learner didn't ask for by name ("count the guesses")? | The owner, on the same card | Yes, as a step the learner reads and agrees, as with adding a model |
 | The words for each function as a question, and for each comparison | S6 | The menus' own words |
-| The format's rule for `holds`, and for an `otherwise` that has lost its `if` | S4 | Keep what makes a plan readable in the format, and the rest in the plan check, as 6.8 does |
 | How "Otherwise, if" reads and is changed on a small screen | S5 | |
 
 ## 7. Errors
