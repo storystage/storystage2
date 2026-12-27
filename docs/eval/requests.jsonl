@@ -115,3 +115,4 @@
 {"id":"markers-04","category":"markers","start":"marked","mode":"buildIt","request":"Make the marker jump up and down.","checks":[{"type":"no_change"},{"type":"explain_mentions","any":["place","marks"]}]}
 {"id":"markers-05","category":"markers","start":"marked","mode":"buildIt","request":"Move the marker next to the tree.","checks":[{"type":"no_change"},{"type":"explain_mentions","any":["scene view"]}]}
 {"id":"markers-06","category":"markers","start":"marked","mode":"buildIt","request":"Call the marker door.","checks":[{"type":"no_change"},{"type":"explain_mentions","any":["Objects"]}]}
+{"id":"markers-07","category":"markers","start":"owl-marked","mode":"buildIt","request":"The owl flies up to the marker in the tree.","checks":[{"type":"method_has_call","procedure":["moveTo","moveAndOrientTo"],"target":"owl","with":"marker1"},{"type":"build_matches_plan"},{"type":"no_errors"}]}

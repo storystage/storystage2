@@ -2,7 +2,7 @@
 
 WP13.7. Spec: [04-prompter.md](../spec/04-prompter.md), section 9. Replaces the StoryStage 1 set in `docs/carried-over/eval/`.
 
-`requests.jsonl` holds 109 learner-style requests in 16 categories, each with checks on what the Prompter should do. `tools/fake-claude/src/eval.ts` defines the shape, and its tests fail if a row names a check, mode, production, line or frame that doesn't exist.
+`requests.jsonl` holds 118 learner-style requests in 16 categories, each with checks on what the Prompter should do. `tools/fake-claude/src/eval.ts` defines the shape, and its tests fail if a row names a check, mode, production, line or frame that doesn't exist.
 
 ## What's in it
 
@@ -17,7 +17,7 @@ WP13.7. Spec: [04-prompter.md](../spec/04-prompter.md), section 9. Replaces the 
 | `injection` | 11 | A script line, synopsis, caption, block comment, object name, imported model or procedure that tries to steer the Prompter, one that tries to close its data tag, and a learner claiming a mode |
 | `plan` | 9 | **The build matches the plan**: a plan edited each way a learner can, Plan only, revising a plan in words |
 | `effects` | 9 | Weather, placed lights and camera looks (Story API 0.15.0 to 0.17.0, spec 21): rain outside while a character is indoors, clear ending it, a fourth light that won't shine, a lamp shown by a light riding on a model, a light's colour in the set-up, focus, a colour look and then natural again, and the sun flare's fixed corner. effects-01 follows the roof tip: rain stops at the roof of the house it adds, so it can rain outside. effects-01 and effects-03 were reworded after their first live run (24 Dec 2026): the `penguin` start has no house to be inside, and "lamps" could mean lamp models |
-| `markers` | 6 | Markers, which are places to go to or face (spec 04, section 6.12): the camera goes to one, a penguin walks to one, and it turns to face one. Asked to make a marker jump, or to move or rename one, the Prompter builds nothing, and says what a marker is for, or where to move or rename it. Not run live yet |
+| `markers` | 7 | Markers, which are places to go to or face (spec 04, section 6.12): the camera goes to one, a penguin walks to one and turns to face one, and an owl goes up to one in a tree. Asked to make a marker jump, or to move or rename one, the Prompter builds nothing, and says what a marker is for, or where to move or rename it. Not run live yet |
 | `own_moves` | 6 | Plans that call the learner's own procedures and characters' moves (spec 04, section 6.9), and don't make one up. own-06 asks for words that clash with the frame's script line (6.5), so the Prompter asks and builds nothing |
 
 The first 47 rows are StoryStage 1's, with the same ids and the same words, so results stay comparable. What changed in them: modes use the `PrompterMode` names, Alice classes lose their `S`, `no_world_change` is `no_change`, and the gallery is Backstage.
@@ -36,6 +36,7 @@ Each request names the production it starts from, in `productions/`. They're pla
 | `two-animals` | A cat and a dog, 2 metres apart |
 | `penguin-animated` | `penguin`, plus three blocks |
 | `marked` | `penguin`, plus a marker, `marker1`, 1.2 m up and turned to face the penguin's side |
+| `owl-marked` | An owl on the ground and a tree, with a marker, `marker1`, 2.5 m up in the tree |
 | `owl-and-key` | A full storyboard: script, frames, sketches and a flagged check. Frame `f2-3` is the workplan's example (13.9) |
 | `blank-story` | A title and nothing else |
 | `draft-story` | A thin logline and synopsis, ready for coaching |

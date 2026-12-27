@@ -1112,9 +1112,9 @@ The build matches the plan (6.4) on the joint too: a step for `penguin.head` isn
     - an event about one: "A proximityEnter event can't be about marker1, …".
 - **The build** is held to the plan as before, and the program check refuses the same things (`markerActs`, `noMarkerHere`).
 - **The step editor** never offers a marker as who does a step, and offers it as a block's object only where the block takes it.
-- **What the Prompter is told:** `<production_data>` gives each marker's id, position and turn, as it did. The system prompt says what a marker is for, and to use `moveAndOrientTo` to take the camera to one. It says to send a character with `walkTo` or `runTo`, as `moveTo` also lifts them to the marker's height, and a new marker is at the view's height (S4 saw this on the real stage, 26 Dec). It can't add, move, turn or rename one, so it tells the learner where to: the scene view, or Objects in this scene for **Rename** and **Put on the ground** (S5's part; the owner, 26 Dec 2026).
+- **What the Prompter is told:** `<production_data>` gives each marker's id, position and turn, as it did. The system prompt says what a marker is for, and to use `moveAndOrientTo` to take the camera to one. It says to send a character with `walkTo` or `runTo`, as `moveTo` also lifts them to the marker's height, and a new marker is at the view's height (S4 saw this on the real stage, 26 Dec). `moveTo` is for when the learner wants them up there, such as an owl on a branch, as a bird, a bee or a fish keeps the height it started from with `walkTo` (S6, 27 Dec). It can't add, move, turn or rename one, so it tells the learner where to: the scene view, or Objects in this scene for **Rename** and **Put on the ground** (S5's part; the owner, 26 Dec 2026).
 
-**Done when** the `markers` rows pass in a live run: markers-01 to markers-06 (`docs/eval/`).
+**Done when** the `markers` rows pass in a live run: markers-01 to markers-07 (`docs/eval/`).
 
 ### 6.13 Decisions, variables and what an event gives
 

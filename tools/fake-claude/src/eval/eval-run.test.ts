@@ -415,6 +415,36 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
     expect(byCheck((await run(row, go('tree'))).scores).method_has_call).toBe(false);
   });
 
+  it('takes the owl up to the marker, where a walk would stay on the ground (markers-07)', async () => {
+    const row = rowById('markers-07');
+    const go = (procedure: string) => [
+      testReply([
+        use('p1', 'propose_plan', {
+          steps: [step({ actor: 'owl', action: procedure, target: 'marker1' })],
+        }),
+      ]),
+      text("Here's my plan."),
+      testReply([
+        use('b1', 'insert_statement', {
+          method: 'myFirstMethod',
+          position: 'end',
+          target: 'owl',
+          procedure,
+          arguments: [{ name: 'target', value: 'marker1' }],
+          narration: 'The owl goes to the marker.',
+          plan_step: 1,
+        }),
+      ]),
+      text('Done.'),
+    ];
+    expect(byCheck((await run(row, go('moveTo'))).scores)).toEqual({
+      method_has_call: true,
+      build_matches_plan: true,
+      no_errors: true,
+    });
+    expect(byCheck((await run(row, go('walkTo'))).scores).method_has_call).toBe(false);
+  });
+
   it("builds nothing for a marker that's asked to jump (markers-04)", async () => {
     const plan = { steps: [step({ actor: 'marker1' })] };
     const { done, scores } = await run(rowById('markers-04'), [
