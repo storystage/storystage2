@@ -16,8 +16,12 @@ import { GOES, castUses, clickEvent, markersOf, sceneOne, type LearnView } from 
 
 export type Finder = (doc: Document, view: LearnView) => Element | null;
 
-/** Drawn and taking up room: not hidden, and not inside a closed part of the screen. */
-const shown = (el: Element): boolean => el.getClientRects().length > 0;
+/**
+ * Drawn and taking up room: not hidden, and not inside a closed part of the screen. An unseen copy
+ * that keeps a control's room (the scene view's) takes up room, and isn't shown.
+ */
+const shown = (el: Element): boolean =>
+  el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 
 /** An element's text as read out: its own words, leaving out what's hidden from screen readers. */
 export function textOf(el: Element): string {
