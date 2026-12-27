@@ -81,7 +81,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
     | `setOpacity` | `opacity` |
     | `setName` | Nothing: the field's name is the object's id |
     | The camera's vehicle, position and orientation | `camera.transform`, in the scene's space. A ride with the camera, either way round, is a `setVehicle` block at the start of the script method, reported, as a set-up has no place for it |
-    | `SGround.setPaint` (a `SurfaceAppearance`) | `backdrop.ground`: Backstage has all 29 of Alice's (`ALICE_GROUNDS`). A ground with a colour or picture of its own is left out, reported, so the maker can choose one in Backdrops |
+    | `SGround.setPaint` (a `SurfaceAppearance`) | `backdrop.ground`: Backstage has all 30 of Alice's (`ALICE_GROUNDS`). A ground with a colour or picture of its own is left out, reported, so the maker can choose one in Backdrops |
     | `SGround.setOpacity`, `SGround.setVehicle` | Nothing, at their defaults; reported otherwise. A ground at opacity 0 can't be seen, so the scene has none |
     | `SScene.setAtmosphereColor`, `setFromAboveLightColor`, `setFromBelowLightColor`, `setFogDensity` | `backdrop.sky` and `backdrop.lighting`, where Backstage has that very colour or pair of lights: it has those of Alice's own starting scenes (`ALICE_SKIES`, `ALICE_LIGHTING`). So the colour is exact, and it's there before the film plays. `backdrop.fog`, always. Any other colour is a statement at the start of the script method, in the nearest colour the Story API names (5.3). Not reported: nothing is lost |
     | `SMarker.setVehicle`, its position and orientation, `setColorId` | A marker in `markers`, named as the field. Its ride, or one on it, is left out, reported: markers stay where they are |
@@ -151,7 +151,7 @@ The report is a list the studio shows after an import, grouped by kind (models, 
 ## Needs from other sessions
 
 - **`StandIn.size`** (agreed with S4, 9 Nov 2026): a stand-in has no size of its own, so Alice's `setSize` has nowhere to go for a model not in Backstage. `StandIn` gains `size?: Vec3`, in metres, for its box (the contract, in `@storystage/story-api`). Then S4's production format 1.2.0 accepts it, and S3's stage draws and sizes the box from it. Both are in (#287, #288), so the import fills it in, each side clamped to at least 1 cm (Alice gives flat terrain a height of 0) and at most `STAND_IN_SIZE_MAX`.
-- **S4 (Backstage):** ground appearances (`SurfaceAppearance.MOON`) as backdrop items, so a world keeps its ground. Done for all 29.
+- **S4 (Backstage):** ground appearances (`SurfaceAppearance.MOON`) as backdrop items, so a world keeps its ground. Done for all 30.
 - **S4 (Backstage), after its story-starter models** (the owner, 4 Dec 2026): `alice` on each item of the Alice test packs and from the converter, from the key and variant its conversion list already has. Until then a pack's models aren't found, and an Alice world comes in with stand-ins.
 
 ## 9. Tests

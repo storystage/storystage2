@@ -6,7 +6,7 @@
  * colours for now, since Alice's own textures are CMU's and aren't ours to copy. CC0 textures
  * can replace the colours later (WP3b) under the same ids, so this table won't change.
  *
- * Keyed by all 29 of Alice's names (3.9), in her own spelling (`BROWN_SAVANA_GRASS`). A
+ * Keyed by all 30 of Alice's names (3.9), in her own spelling (`BROWN_SAVANA_GRASS`). A
  * world whose ground is a colour or picture of its own gets none, and the report says so.
  * `@storystage/backstage-import`'s tests check every id against the stage's `GROUND_TYPES`.
  */
@@ -26,6 +26,7 @@ export const ALICE_GROUNDS: Readonly<Record<string, BackstageId>> = {
   GOLD_COINS: ground('goldCoins'),
   GRASS: ground('grass'),
   GREEN_SAVANA_GRASS: ground('greenSavannaGrass'),
+  ICE: ground('ice'),
   JUNGLE: ground('jungle'),
   MARS: ground('mars'),
   MOON: ground('moon'),
