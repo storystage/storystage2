@@ -4,6 +4,7 @@
  * `rehearse` mode), its `LiveClock` and a runtime worker; the scene view draws and the Code editor
  * highlights from its state. Rehearse never changes the set-up: Stop loads it again.
  */
+import { logProblem } from '@storystage/diagnostics';
 import type { NodeId } from '@storystage/ast';
 import type * as Export from '@storystage/export';
 import {
@@ -366,12 +367,12 @@ export class Rehearsal {
     if (this.sounds === undefined) this.sounds = this.options.sounds?.() ?? null;
     const reading = this.sounds
       ?.prepare([scene])
-      .catch((e: unknown) => console.error('The scene’s sounds could not be read.', e));
+      .catch((e: unknown) => logProblem('The scene’s sounds could not be read.', e));
     const naming = this.captionsFor
       ? null
       : import('@storystage/export').then(
           (m) => void (this.captionsFor = m.captionsFor),
-          (e: unknown) => console.error('Rehearse’s captions can’t name who speaks.', e),
+          (e: unknown) => logProblem('Rehearse’s captions can’t name who speaks.', e),
         );
     // The script may have changed since the last run.
     this.named.clear();

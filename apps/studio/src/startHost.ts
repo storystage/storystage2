@@ -6,6 +6,7 @@
  * (`tauriTransport`, over S8's `prompter_send`), with the same `invoke` and `Channel` as speech;
  * the browser version's host keeps it off.
  */
+import { logProblem } from '@storystage/diagnostics';
 import {
   browserHost,
   tauriHost,
@@ -43,12 +44,15 @@ export async function startHost(
   options: { window?: object; load?: () => Promise<TauriCore> } = {},
 ): Promise<HostInterface> {
   if (!inTauri(options.window)) {
-    // A scripted Prompter, or study mode on, for the browser tests, in development only: a
+    // A scripted Prompter, study mode on, or updates to step through, for the browser tests, in development only: a
     // release build drops it.
     if (
       import.meta.env.DEV &&
       globalThis.window &&
-      ('__storystagePrompter' in globalThis.window || '__storystageStudy' in globalThis.window)
+      ('__storystagePrompter' in globalThis.window ||
+        '__storystageStudy' in globalThis.window ||
+        '__storystageUpdates' in globalThis.window ||
+        '__storystageClosing' in globalThis.window)
     ) {
       const { devAsked, devHost } = await import('./prompter/devPrompter.ts');
       if (devAsked()) return devHost();
@@ -59,7 +63,7 @@ export async function startHost(
     const { invoke, Channel } = await (options.load ?? loadTauri)();
     return await tauriHost(invoke, tauriTransport(invoke, Channel), Channel);
   } catch (e) {
-    console.error(
+    logProblem(
       'StoryStage could not reach the app’s native layer; it runs as the browser version.',
       e,
     );

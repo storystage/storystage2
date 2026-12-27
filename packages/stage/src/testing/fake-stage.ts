@@ -44,7 +44,15 @@ import type {
 } from '../contract.ts';
 import { reachTurns } from '../ik.ts';
 import { POSE_HANDLES, limbOf, poleFor } from '../posing.ts';
-import { MARKER_BOX, boxPoints, groundPoint, inViewOf, rayHitsBox, viewRay } from '../editing.ts';
+import {
+  MARKER_BOX,
+  boxPoints,
+  groundPoint,
+  inViewOf,
+  markerFillsView,
+  rayHitsBox,
+  viewRay,
+} from '../editing.ts';
 import type { Box } from '../hull.ts';
 import { conjugate, length, mul, sub, v } from '../math.ts';
 import { furthestFor, orbitFrom, orbitStep, orbitView, stepCamera } from '../orbit.ts';
@@ -282,7 +290,8 @@ export class FakeStage implements EditableStage {
     }
     if (this.isEditing)
       for (const [marker, pose] of this.timeline.markerPlaces())
-        consider({ marker }, MARKER_BOX, { ...pose, scale: v(1, 1, 1) });
+        if (!markerFillsView(this.viewTransform(), this.timeline.lens(), pose.position))
+          consider({ marker }, MARKER_BOX, { ...pose, scale: v(1, 1, 1) });
     const found = nearest as { target: EditTarget; distance: number } | null;
     return { target: found?.target ?? null, ground: groundPoint(ray, this.timeline.ground()) };
   }

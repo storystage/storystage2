@@ -27,13 +27,13 @@ A computing sequence in which the storyboard is the specification and StoryStage
 
 1. Look at the first frame together. Ask: "What has to happen, in order, to get from the start of the scene to this picture?"
 2. Pairs write the steps in plain words on paper (this is an algorithm).
-3. Build the steps as blocks: **move**, **turn**, **speak line**. Predict, rehearse, compare.
+3. Build the steps as blocks: **walk to**, **turn to face**, **speak line**. Predict, rehearse, compare.
 4. Check the scene against the storyboard: under **Automatic check**, press **Unfold**, then **Check this scene**. Read its plain-words report together ("Fox faces left; your sketch has it facing right").
 
 ## Lesson 2: loops and together
 
 1. Scene 2 has a character who hops three times. Ask pairs to do it with three blocks, then with **count up to 3**. Which is easier to change to five hops?
-2. Scene 2 also has two characters arriving together. Show the difference between **do in order** and **do together**: predict first, then rehearse both.
+2. Scene 2 also has two characters who set off at the same time. Show the difference between **do in order** and **do together**: predict first, then rehearse both.
 3. Open the **text view**: the same program as text. Which lines are the loop?
 4. Add a **play** block so a sound effect plays when the hopping character lands. Where does it go: before the hop, after it, or inside the loop? Predict, rehearse and listen.
 

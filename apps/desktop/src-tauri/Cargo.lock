@@ -3682,10 +3682,14 @@ name = "storystage-updates"
 version = "0.1.0"
 dependencies = [
  "futures-util",
+ "libc",
  "memmap2",
  "reqwest",
  "rustls",
+ "sha2",
  "tokio",
+ "windows",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

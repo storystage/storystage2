@@ -1,0 +1,18 @@
+{
+  "name": "@storystage/spike-film-quality",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike (throwaway): what picture improvements would cost the real stage, measured without changing it.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@babylonjs/core": "^9.31.1",
+    "@storystage/stage": "workspace:*",
+    "@storystage/story-api": "workspace:*",
+    "vite": "^8.3.7"
+  }
+}

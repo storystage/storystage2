@@ -293,6 +293,8 @@ const NOT_A_FILM = "This isn't a StoryStage film.";
 const TOO_BIG = 'This film is too big to open.';
 const NEWER =
   'This film was made with a newer StoryStage. You can watch it and read its code, but not change it. Update StoryStage to change it.';
+const TOO_NEW =
+  "This film was made with a newer StoryStage, and this one can't open it. Update StoryStage to open it.";
 
 /**
  * One step up the format's versions: from the version it's keyed by, `to` the next. `manifest`
@@ -650,6 +652,9 @@ export function openProduction(
   }
   const newer = order > 0;
   const shape = { allowExtra: newer };
+  // A newer file that doesn't pass this build's checks most likely has something new in it, so it
+  // isn't called damaged. If it is, the newer StoryStage will say so.
+  const unread = newer ? TOO_NEW : DAMAGED;
 
   const problems: string[] = [...checkManifestShape(upgraded, shape)];
   let manifest = upgraded as ProductionManifest;
@@ -695,7 +700,10 @@ export function openProduction(
   else {
     const opened = openProgram(programJson.value, options.program);
     if (opened.status === 'broken')
-      return broken(opened.message, [...problems, ...opened.problems.map((p) => p.message)]);
+      return broken(newer ? TOO_NEW : opened.message, [
+        ...problems,
+        ...opened.problems.map((p) => p.message),
+      ]);
     program = opened.program;
     programStatus = opened.status;
   }
@@ -720,7 +728,7 @@ export function openProduction(
     }
   }
 
-  if (problems.length > 0 || program === null) return broken(DAMAGED, problems);
+  if (problems.length > 0 || program === null) return broken(unread, problems);
   // The program of an older file is brought up to date as its frames were, with its scenes
   // beside it, before the references between them are checked.
   program = programSteps.reduce((prog, up) => up(prog, scenes), program);
@@ -758,7 +766,7 @@ export function openProduction(
     frames,
   };
   const references = checkReferences(production);
-  if (references.length > 0) return broken(DAMAGED, references);
+  if (references.length > 0) return broken(unread, references);
 
   // The files the manifest names, and nothing else.
   const audio = new Map<string, Uint8Array>();

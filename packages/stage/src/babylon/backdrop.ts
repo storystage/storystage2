@@ -4,6 +4,7 @@
  * fades to the sky colour.
  */
 import type { AssetContainer } from '@babylonjs/core/assetContainer.js';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
 import { Constants } from '@babylonjs/core/Engines/constants.js';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture.js';
@@ -217,6 +218,26 @@ function addLights(scene: Scene) {
 /** Makes an open ground `grow` times its size, its tiles kept as they are. */
 type GrowGround = (grow: number) => void;
 
+/**
+ * How much bigger the Room's floor, ceiling and side walls are than the Room, on each side, in
+ * metres. A new scene's camera stands on the line of the front wall, and where a surface ends
+ * exactly level with the camera, drawing without a graphics card (SwiftShader) gets its depth
+ * wrong: the floor covered people's feet. Past the walls, so nobody inside sees it.
+ */
+const ROOM_LIP = 0.02;
+
+/** Makes a flat surface bigger by `ROOM_LIP` on each side, with any texture on it where it was. */
+function addLip(mesh: Mesh, width: number, depth: number): void {
+  const across = 1 + (2 * ROOM_LIP) / width;
+  const along = 1 + (2 * ROOM_LIP) / depth;
+  const uvs = mesh.getVerticesData(VertexBuffer.UVKind)!;
+  mesh.setVerticesData(
+    VertexBuffer.UVKind,
+    [...uvs].map((c, i) => 0.5 + (c - 0.5) * (i % 2 ? along : across)),
+  );
+  mesh.scaling.set(across, 1, along);
+}
+
 function addGround(
   ground: Ground,
   scene: Scene,
@@ -247,6 +268,7 @@ function addGround(
       textured.texture.vScale = (size * grow) / textured.tile;
     };
   const { width, height, depth } = ROOM;
+  addLip(floor, width, depth);
   const paint = plainMaterial('walls', room.walls, scene);
   const sides = [
     [0, depth / 2, 0],
@@ -258,10 +280,12 @@ function addGround(
     const wall = CreatePlane('wall', { width, height, sideOrientation: Mesh.DOUBLESIDE }, scene);
     wall.position.set(x, height / 2, z);
     wall.rotation.y = turn;
+    wall.scaling.x = 1 + (2 * ROOM_LIP) / width;
     wall.material = paint;
     wall.isPickable = false;
   }
   const ceiling = CreateGround('ceiling', { width, height: depth }, scene);
+  addLip(ceiling, width, depth);
   ceiling.position.y = height;
   ceiling.rotation.x = Math.PI;
   ceiling.material = plainMaterial('ceiling', room.ceiling, scene);

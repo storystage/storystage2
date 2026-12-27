@@ -267,6 +267,62 @@ describe("the Babylon.js stage's scene view", () => {
     expect(stage.editMeshes()).toBe(0);
   });
 
+  it('draws nothing of a marker the view is inside, or that would fill it', async () => {
+    const here = { ...SETUP, markers: [{ id: 'here', transform: SETUP.camera.transform }] };
+    const stage = new BabylonStage(headlessEngine());
+    await stage.load(here);
+    stage.editing(true);
+    // Chosen, as a marker just added is: no box, nose, outline or ring round the view.
+    stage.choose({ marker: 'here' });
+    expect(stage.editMeshes()).toBe(0);
+    // Look around starts in the same place, and the marker shows once it has moved off.
+    stage.lookAround(true);
+    expect(stage.editMeshes()).toBe(0);
+    for (let i = 0; i < 3; i++) stage.viewStep('zoomOut');
+    expect(stage.editMeshes()).toBe(15);
+    stage.lookAround(false);
+    expect(stage.editMeshes()).toBe(0);
+    // Straight ahead, half a metre off it fills the view, and a metre off it doesn't.
+    stage.setMarker('here', at(0, 2, -5.5));
+    expect(stage.editMeshes()).toBe(0);
+    stage.setMarker('here', at(0, 2, -5));
+    expect(stage.editMeshes()).toBe(15);
+    stage.dispose();
+  });
+
+  it('hides only the marker the view is inside, and moves it once the view is off it', async () => {
+    const markers = [
+      { id: 'here', transform: SETUP.camera.transform },
+      { id: 'door', transform: at(0, 1, 0) },
+    ];
+    const { stage, edits, taps } = await editing({ ...SETUP, markers });
+    stage.choose({ marker: 'here' });
+    // The other one's box and nose.
+    expect(stage.editMeshes()).toBe(2);
+    // A drag there doesn't take hold of the hidden one, though it's chosen.
+    stage.pointerDown(320, 180);
+    stage.pointerMove(400, 180);
+    stage.pointerUp(400, 180);
+    expect(edits).toEqual([]);
+    // Off it and looking down a little, a tap finds it, and a drag moves it, as high as it was.
+    stage.lookAround(true);
+    for (let i = 0; i < 3; i++) stage.viewStep('zoomOut');
+    for (let i = 0; i < 2; i++) stage.viewStep('riseAndLookDown');
+    const { x, y } = onView(stage, SETUP.camera.transform.position);
+    stage.pointerDown(x, y);
+    stage.pointerUp(x, y);
+    expect(taps.at(-1)!.target).toEqual({ marker: 'here' });
+    stage.pointerDown(x, y);
+    stage.pointerMove(x - 30, y);
+    stage.pointerMove(x - 60, y);
+    stage.pointerUp(x - 60, y);
+    const last = edits.at(-1)!;
+    expect(last).toMatchObject({ target: { marker: 'here' }, final: true });
+    expect(last.transform.position.x).toBeGreaterThan(0.1);
+    expect(last.transform.position.y).toBeCloseTo(2, 9);
+    stage.dispose();
+  });
+
   it('draws a small lamp for each light, which can be chosen and has no size (26.5)', async () => {
     const lamp = objectId('lamp');
     // Inside the cat, so only what's drawn over everything can be chosen there.

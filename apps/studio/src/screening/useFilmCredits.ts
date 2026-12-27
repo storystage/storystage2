@@ -7,6 +7,7 @@
  *   seconds, and so may play music the rough cut's run doesn't reach;
  * - its voices are credited when one speaks a line, asked of the same cache as the export's.
  */
+import { logProblem } from '@storystage/diagnostics';
 import {
   filmCredits,
   heardIn,
@@ -79,7 +80,7 @@ export function useFilmCredits(options: FilmCreditsOptions): MandatoryCredits {
       }
     })().catch((e: unknown) => {
       if (stop.signal.aborted) return;
-      console.error('The film could not be measured for its credits.', e);
+      logProblem('The film could not be measured for its credits.', e);
       setMeasured({ of: timeline, is: null });
     });
     return () => stop.abort();

@@ -14,6 +14,8 @@ export interface DialogProps {
   width?: number;
   /** Whether Escape and a click outside close it. Off for steps that must be finished, such as set-up. */
   isDismissable?: boolean;
+  /** The id of the words a screen reader says after the title, for a dialog with nothing to press. */
+  describedBy?: string;
   children: ReactNode;
 }
 
@@ -28,6 +30,7 @@ export function Dialog({
   icon,
   width = 640,
   isDismissable = true,
+  describedBy,
   children,
 }: DialogProps) {
   // The dialog is drawn in a portal, outside ThemeRoot, so it carries the theme itself.
@@ -42,7 +45,7 @@ export function Dialog({
       isKeyboardDismissDisabled={!isDismissable}
     >
       <Modal className="ss-modal" style={{ width: `min(${width}px, calc(100vw - 32px))` }}>
-        <AriaDialog className="ss-dialog">
+        <AriaDialog className="ss-dialog" {...(describedBy && { 'aria-describedby': describedBy })}>
           {({ close }) => (
             <>
               <div className="ss-dialog-head">

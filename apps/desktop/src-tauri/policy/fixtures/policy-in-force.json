@@ -14,5 +14,5 @@
   "study": { "enabled": false },
   "speech": { "dictation": true },
   "backstage": { "import": "teacher", "search": true },
-  "update": { "channel": "stable", "pin": null }
+  "update": { "channel": "stable", "pin": null, "automatic": null }
 }

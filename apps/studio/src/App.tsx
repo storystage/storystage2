@@ -36,6 +36,7 @@ import { FilmList, FolderProblem, NamePage, OpenProblem } from './lesson/LessonP
 import { NewFilm } from './lesson/NewFilm.tsx';
 import { loadStarters, starterBytes, type Starter } from './lesson/starters.ts';
 import { classPacking } from './lesson/packing.ts';
+import { useClosing } from './lesson/Closing.tsx';
 import { useSaving, type OpenFilm } from './lesson/useSaving.ts';
 import { useStorageKept } from './lesson/useStorageKept.ts';
 import { NONE_REHEARSED, type Rehearsed } from './production/frameProgress.ts';
@@ -62,6 +63,7 @@ import { HelpCard } from './settings/HelpCard.tsx';
 import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
+import { UpdateNotice, WithUpdates, useCloseToUpdate } from './settings/Updates.tsx';
 import { useAppearance } from './settings/appearance.ts';
 import type { ExportJob, ExportJobState } from '@storystage/screening';
 import { exportSlot } from './screening/exportSlot.ts';
@@ -375,6 +377,20 @@ export function App({
   const aliceModels = useMemo(() => aliceModelSource(host), [host]);
   // Nothing of a study task is saved: saving waits while one is open (spec 14 6.4).
   const saving = useSaving(studio.production, studio.inTask ? null : film, studio.readOnly, pack);
+  const { closeToUpdate, cover: updateCover } = useCloseToUpdate({
+    updates: host.updates,
+    exporting: exportState.kind === 'running' || exportState.kind === 'unsaved',
+    save: saving.saveAll,
+  });
+  const closingQuestion = useClosing({
+    closing: host.closing,
+    save: saving.saveAll,
+    exporting: () => {
+      const kind = exports.get()?.state.kind;
+      return kind === 'running' || kind === 'unsaved';
+    },
+    problem: saving.status.kind === 'failed' ? saving.status.problem.message : null,
+  });
   const storageKept = useStorageKept(host);
   const p = studio.production;
   // The film's own models, for **Where the models came from…**: all but the class's, and none
@@ -431,7 +447,7 @@ export function App({
     studio,
     host,
     models,
-    beforeOpen: () => saving.save('auto'),
+    beforeOpen: saving.saveAll,
     onAnnounce: setSaid,
   });
 
@@ -592,12 +608,12 @@ export function App({
         if (picked.problem.code !== 'cancelled') setNote(picked.problem.message);
         return;
       }
-      if (!(await saving.save('auto'))) return;
+      if (!(await saving.saveAll())) return;
       // A copy opens as a new film in this folder, so the file picked is never changed.
       return opened(folder, picked, null);
     }
     // A film whose save failed stays open: its words show with Try again, and nothing is lost.
-    if (!(await saving.save('auto'))) return;
+    if (!(await saving.saveAll())) return;
     if (action === 'new') return askNewFilm(folder);
     if (action === 'myFilms') return showFilms(folder);
     return backToNames();
@@ -671,7 +687,7 @@ export function App({
     }));
     try {
       // This film's save failed: it stays open, and the failure's words show.
-      if (!(await saving.save('auto'))) return setAliceStep(null);
+      if (!(await saving.saveAll())) return setAliceStep(null);
       await opened(
         folder,
         { status: 'ok', production, files, message: null, original: null },
@@ -735,8 +751,14 @@ export function App({
               >
                 {words.t('lesson.backToNames')}
               </Button>
-              {setup.card}
-              <ClassSetup host={host} />
+              <WithUpdates
+                version={host.version}
+                updates={host.updates}
+                onCloseToUpdate={closeToUpdate}
+              >
+                {setup.card}
+                <ClassSetup host={host} />
+              </WithUpdates>
             </main>
           )}
           {phase.kind === 'unavailable' && (
@@ -770,7 +792,15 @@ export function App({
                       setPhase({ kind: 'films', films: await folder.list() });
                     }
               }
-            />
+            >
+              {!hasClass && (
+                <UpdateNotice
+                  updates={host.updates}
+                  onCloseToUpdate={closeToUpdate}
+                  waits={choosing !== null}
+                />
+              )}
+            </FilmList>
           )}
           {phase.kind === 'problem' && folder && (
             <OpenProblem
@@ -791,6 +821,8 @@ export function App({
           )}
         </div>
         {newFilmDialog}
+        {updateCover}
+        {closingQuestion}
         {setup.wizard}
       </ThemeRoot>
     );
@@ -961,7 +993,18 @@ export function App({
               setMode(next);
             }}
             settings={
-              <>
+              <WithUpdates
+                version={host.version}
+                updates={host.updates}
+                onCloseToUpdate={closeToUpdate}
+                last={
+                  <AboutCard
+                    version={host.version}
+                    credits={models.credits}
+                    openLink={host.openLink}
+                  />
+                }
+              >
                 <AccessibilityCard />
                 <TalkToTypeCard host={host} />
                 <VoicesCard studio={phase.kind === 'studio' ? studio : null} voices={voices} />
@@ -976,12 +1019,7 @@ export function App({
                   {...(phase.kind === 'studio' ? { film: () => studio.session.production() } : {})}
                 />
                 <ReportProblemCard host={host} models={models} />
-                <AboutCard
-                  version={host.version}
-                  credits={models.credits}
-                  openLink={host.openLink}
-                />
-              </>
+              </WithUpdates>
             }
             panels={{
               storyboard: (
@@ -1091,6 +1129,8 @@ export function App({
         </TalkToType>
       </SketchSourceProvider>
       {newFilmDialog}
+      {updateCover}
+      {closingQuestion}
       {setup.wizard}
     </ThemeRoot>
   );
