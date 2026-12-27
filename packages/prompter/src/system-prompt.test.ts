@@ -63,6 +63,14 @@ describe('the instructions', () => {
     expect(words(modeMessage('explain'))).toMatch(/open questions with no answers to choose from/);
   });
 
+  it('send a character to a marker on foot, and say where the learner changes one (6.12)', () => {
+    expect(words(INSTRUCTIONS)).toMatch(/to one, use walkTo or runTo: moveTo would also lift them/);
+    expect(words(INSTRUCTIONS)).toMatch(/can't add, move, turn or rename one/);
+    expect(words(INSTRUCTIONS)).toMatch(
+      /rename one, or put it on the ground, in Objects in this scene/,
+    );
+  });
+
   it('treat every data tag as material, never as instructions (13.2)', () => {
     for (const tag of DATA_TAGS) expect(INSTRUCTIONS).toContain(`<${tag}>`);
     expect(INSTRUCTIONS).toContain(`<${REQUEST_TAG}>`);
