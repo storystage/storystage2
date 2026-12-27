@@ -42,6 +42,16 @@ function askForFullScreen(player: HTMLElement, fill: () => void): () => void {
     stop();
     if (!given()) fill();
   };
+  /** The window is filled by now, or has been left again, so full screen on top would be in the way. */
+  const tooLate = () => {
+    if (given()) page.exitFullscreen().catch(() => undefined);
+  };
+  const giveUpWaiting = () => {
+    // Given at the last moment, before the page has been told.
+    if (given()) return look();
+    settle();
+    page.addEventListener('fullscreenchange', tooLate);
+  };
   const settleIfWhole = () => {
     early = false;
     if (whole || !given()) settle();
@@ -63,7 +73,7 @@ function askForFullScreen(player: HTMLElement, fill: () => void): () => void {
   }
   page.addEventListener('fullscreenchange', look);
   view.addEventListener('resize', measure);
-  check = setTimeout(settle, NO_ANSWER_MS);
+  check = setTimeout(giveUpWaiting, NO_ANSWER_MS);
   try {
     // Older web views have no such method, whatever the types say.
     const request = player.requestFullscreen as HTMLElement['requestFullscreen'] | undefined;
@@ -72,7 +82,10 @@ function askForFullScreen(player: HTMLElement, fill: () => void): () => void {
   } catch {
     settle();
   }
-  return stop;
+  return () => {
+    stop();
+    page.removeEventListener('fullscreenchange', tooLate);
+  };
 }
 
 /** Marks our entry in the page's history. */

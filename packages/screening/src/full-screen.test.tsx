@@ -214,6 +214,57 @@ describe('Full screen', () => {
     }
   });
 
+  it('turns down real full screen that comes after it stopped waiting', async () => {
+    const exit = vi.fn(async () => becomes(null));
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
+    let answer = () => undefined as void;
+    gives(function () {
+      return new Promise((done) => {
+        answer = () => {
+          becomes(this);
+          done();
+        };
+      });
+    });
+    film();
+    for (const leftFirst of [false, true]) {
+      await press();
+      await later(NO_ANSWER_MS + 100);
+      expect(filled()).toBe(true);
+      if (leftFirst) await userEvent.click(leaveButton()!);
+      await act(async () => answer());
+      // One thing to leave, not a filled window under a full screen; and none if it's been left.
+      expect(real).toBeNull();
+      expect(filled()).toBe(!leftFirst);
+      if (!leftFirst) await userEvent.click(leaveButton()!);
+      await later(20);
+    }
+    expect(exit).toHaveBeenCalledTimes(2);
+    // Asked again, full screen that comes in time is let be.
+    await press();
+    await act(async () => answer());
+    await later(20);
+    expect(exit).toHaveBeenCalledTimes(2);
+    expect(real).toBe(player());
+    Reflect.deleteProperty(document, 'exitFullscreen');
+  });
+
+  it('keeps real full screen given at the last moment, before the page is told', async () => {
+    const exit = vi.fn(async () => undefined);
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
+    gives(function () {
+      setTimeout(() => (real = this), NO_ANSWER_MS - 100);
+      setTimeout(() => becomes(this), NO_ANSWER_MS + 100);
+      return new Promise(() => undefined);
+    });
+    film();
+    await press();
+    await later(NO_ANSWER_MS + DROPPED_WITHIN_MS + 300);
+    expect(exit).not.toHaveBeenCalled();
+    expect(filled()).toBe(false);
+    Reflect.deleteProperty(document, 'exitFullscreen');
+  });
+
   it("fills the window at once where there's no full screen to ask for", async () => {
     film();
     await press();

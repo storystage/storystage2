@@ -72,7 +72,7 @@ test('the player fills the window where full screen is accepted and dropped', as
   const size = page.viewportSize()!;
   const filled = async () => {
     await expect(leave).toBeFocused();
-    expect(await isFullScreen(page)).toBe(false);
+    await expect.poll(() => isFullScreen(page)).toBe(false);
     expect(await player.boundingBox()).toEqual({ x: 0, y: 0, ...size });
   };
   const back = async () => {
