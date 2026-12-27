@@ -501,6 +501,13 @@ items:
     weeks: 0.2
     basis: release plan of 27 Dec
     after: [UPDATE1]
+  - id: WP8g
+    label: 'A film whose record is damaged is still listed, with its earlier versions (8.6)'
+    lane: Games and rides
+    who: C
+    weeks: 0.2
+    basis: release plan of 27 Dec
+    after: [UPDATE1]
   - id: WP4b
     label: Story API procedures, new blocks, shot types (4.3, 4.4, 4.10)
     lane: Language
@@ -1192,7 +1199,7 @@ items:
     who: —
     weeks: 0
     basis: release plan of 27 Dec
-    after: [WP27g, WP27l, WP7g, WP7i, WP11g, WP11h, WP4e, WP13d, WP15d, WP9e, WP16k]
+    after: [WP27g, WP27l, WP7g, WP7i, WP11g, WP11h, WP4e, WP13d, WP15d, WP9e, WP8g, WP16k]
   - id: R11
     label: 'Release 1.1: the Microsoft Store, the iPad app and AR (0105)'
     lane: AR and trails
@@ -1267,7 +1274,7 @@ sessions:
     brief: S8-apps-security-class-setup.md
     area: Apps, security and class set-up
     first_release: [WP15a, WP0s, WP15k, WP24a, WP15w, WP15b, WP24b, WP15c]
-    later: [WP15d, WP27c, WP21a, WP27e, WP25s, WP22c]
+    later: [WP8g, WP15d, WP27c, WP21a, WP27e, WP25s, WP22c]
   D:
     brief: D-documents.md
     area: 'Documents: curriculum, legal, privacy, website'
