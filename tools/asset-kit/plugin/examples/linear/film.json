@@ -118,10 +118,10 @@
           "up": 0.14
         },
         "flames": {
-          "model": "storystage/fireball",
+          "model": "polypizza/flame",
           "at": [3.2, 1.0],
           "turn": 0,
-          "up": 0,
+          "up": 0.12,
           "height": 0.9
         },
         "rock 1": {
@@ -265,7 +265,7 @@
           "caption": "Nan coaxes the damp wood to light.",
           "action": "Nan leans over the logs. A first spark, then smoke.",
           "cameraMove": "Swings round the logs.",
-          "effects": "Smoke, then embers and a first glow",
+          "effects": "Smoke, then embers and a first warm glow",
           "sound": "Fire catching"
         },
         {
