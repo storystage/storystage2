@@ -67,6 +67,21 @@ describe('RoughCut', () => {
     expect(bar.getAttribute('aria-valuetext')).toBe('0:38 of 1:12');
   });
 
+  it('is Pause as soon as Play is pressed, with how the voices are getting on', () => {
+    const { onPlayPause } = setup({ starting: { voices: { made: 3, of: 13 } } });
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(onPlayPause).toHaveBeenCalledOnce();
+    expect(screen.getByText(/^Getting your characters’ voices ready/)).toBeTruthy();
+    const bar = screen.getByRole('progressbar', { name: 'Voices ready' });
+    expect(bar.getAttribute('aria-valuetext')).toBe('3 of 13');
+    cleanup();
+    // Anything shorter needs no words.
+    setup({ starting: { voices: null } });
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
   it('names a segment for each scene, by number and heading', () => {
     setup();
     for (const name of ['1. Ice shelf, morning', '2. Forest, night', '3. Ice shelf, evening'])

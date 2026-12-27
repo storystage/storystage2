@@ -1101,9 +1101,11 @@ describe('ScreeningTab', () => {
       },
     };
     const prepared: VoicedLine[] = [];
+    let ready = () => {};
+    const making = new Promise<void>((r) => (ready = r));
     const voices: FilmVoices = {
       sampleRate: 24_000,
-      prepare: async (lines) => void prepared.push(...lines),
+      prepare: (lines) => (prepared.push(...lines), making),
       sound: (l) => new Float32Array(Math.round(l.seconds * 24_000)).fill(0.5),
     };
     const ctx = new FakeAudioContext();
@@ -1113,6 +1115,12 @@ describe('ScreeningTab', () => {
     await screen.findByRole('button', { name: 'Play' });
     expect(made).toBe(0);
     await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    // While the voices are made it's Pause already, which stops the film from starting.
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(ctx.sources).toHaveLength(0);
+    ready();
     await waitFor(() => expect(ctx.sources).toHaveLength(1));
     // The Credits section and the film each ask; the studio's cache makes a line once.
     expect([...new Set(prepared.map((l) => l.text))]).toEqual(['Wait for me!']);
