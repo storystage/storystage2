@@ -131,6 +131,23 @@ describe('a model’s rods', () => {
       });
     });
 
+  for (const skinned of [true, false])
+    it(`have boxes that leave nothing out, ${skinned ? 'with' : 'without'} a skin`, () => {
+      const { head, rods, view } = character(skinned);
+      const boxes = rods.boxes();
+      expect([...boxes.keys()].sort()).toEqual(['chest', 'head']);
+      // The pole on its back, half a metre behind it, is the chest's.
+      expect(boxes.get(jointName('chest'))!.min.z).toBeLessThan(-0.5);
+      const middle = (i: number) => {
+        const corners = view.jointBoxes()[i]!;
+        return corners.reduce((sum, p) => sum + p.y, 0) / corners.length;
+      };
+      const i = [...boxes.keys()].indexOf(jointName('head'));
+      const before = middle(i);
+      head.position.z -= 0.4;
+      expect(middle(i) - before).toBeCloseTo(0.4, 5);
+    });
+
   it('are none for a model with no joints', () => {
     const scene = new Scene(headlessEngine());
     const root = new TransformNode('crate', scene);

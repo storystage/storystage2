@@ -19,6 +19,7 @@ import type { Blend, ObjectState } from '../timeline.ts';
 import type { FaceTarget, FaceTexture } from './faces.ts';
 import { HumanoidRig } from './humanoid-rig.ts';
 import { color3 } from './materials.ts';
+import type { HipsOff } from './in-view.ts';
 import type { ModelRods } from './rods.ts';
 
 /** Metres between the top of an object and its label. */
@@ -204,6 +205,22 @@ export interface WingFrames {
   readonly furthest: WingFrame;
 }
 
+const HIPS = 'hips' as JointName;
+
+/** Asks where nodes are in the scene now, each worked out afresh, with all it hangs from, once. */
+function placer(): (node: TransformNode) => Matrix {
+  const fresh = new Set<Node>();
+  const placed = (node: TransformNode): Matrix => {
+    if (!fresh.has(node)) {
+      if (node.parent) placed(node.parent as TransformNode);
+      node.computeWorldMatrix(true);
+      fresh.add(node);
+    }
+    return node.getWorldMatrix();
+  };
+  return placed;
+}
+
 export class ObjectView {
   readonly box: Box;
   readonly meshes: readonly AbstractMesh[];
@@ -315,7 +332,7 @@ export class ObjectView {
     }
     this.rests = rests;
     this.clipsByName = clips;
-    this.rig = joints?.has('hips' as JointName) ? new HumanoidRig(root, joints) : null;
+    this.rig = joints?.has(HIPS) ? new HumanoidRig(root, joints) : null;
     this.faces = faces;
     this.faceManagers = new Set(
       faces.size === 0
@@ -339,23 +356,57 @@ export class ObjectView {
     return this.root.isEnabled();
   }
 
+  /** How its hips are, next to where standing has them. Null for anything but a person. */
+  hipsOff(): HipsOff | null {
+    const node = this.jointNodes.get(HIPS);
+    const from = node && this.modelRods?.toJoint.get(HIPS);
+    if (!from) return null;
+    const now = from.multiply(placer()(node));
+    const root = this.root.getWorldMatrix();
+    const rest = Vector3.TransformCoordinates(Vector3.Zero(), Matrix.Invert(from));
+    const at = (m: Matrix) => Vector3.TransformCoordinates(rest, m);
+    const up = (m: Matrix) => Vector3.TransformNormal(Vector3.Up(), m).normalize();
+    const tall = Vector3.TransformNormal(new Vector3(0, rest.y, 0), root).length();
+    const by = at(now).subtract(at(root));
+    const rise = Vector3.Dot(by, up(root));
+    const lean = Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(up(now), up(root)))));
+    return {
+      along: tall > 0 ? Math.sqrt(Math.max(0, by.lengthSquared() - rise * rise)) / tall : 0,
+      lean: lean / (2 * Math.PI),
+      tall,
+    };
+  }
+
+  /**
+   * The corners of a box round all that each joint carries, where it is in the scene now. The first
+   * time reads the model's points: about 5 ms.
+   */
+  jointBoxes(): Vec3[][] {
+    const placed = placer();
+    return [...(this.modelRods?.boxes() ?? [])].map(([joint, { min, max }]) => {
+      const now =
+        joint === null
+          ? placed(this.root)
+          : this.modelRods!.toJoint.get(joint)!.multiply(placed(this.jointNodes.get(joint)!));
+      const to = new Vector3();
+      return [min.x, max.x].flatMap((x) =>
+        [min.y, max.y].flatMap((y) =>
+          [min.z, max.z].map((z) => {
+            Vector3.TransformCoordinatesFromFloatsToRef(x, y, z, now, to);
+            return { x: to.x, y: to.y, z: to.z };
+          }),
+        ),
+      );
+    });
+  }
+
   /** Its body as rods, where they are in the scene as it's posed now. None if it has no joints. */
   rods(): Rod[] {
-    const fresh = new Set<Node>();
-    const refreshed = (node: TransformNode) => {
-      const chain: TransformNode[] = [];
-      for (let n: Node | null = node; n && !fresh.has(n); n = n.parent)
-        chain.unshift(n as TransformNode);
-      for (const n of chain) {
-        n.computeWorldMatrix(true);
-        fresh.add(n);
-      }
-      return node.getWorldMatrix();
-    };
+    const placed = placer();
     return (this.modelRods?.rods() ?? []).map((rod) => {
       const { joint } = rod;
       const node = joint === null ? this.root : this.jointNodes.get(joint)!;
-      const now = refreshed(node);
+      const now = placed(node);
       const moved = joint === null ? now : this.modelRods!.toJoint.get(joint)!.multiply(now);
       const place = (p: Vec3) => {
         const to = new Vector3();

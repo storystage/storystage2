@@ -114,6 +114,7 @@ import { MappedShadows, SHADOW, type Caster, type Shadows } from './shadows.ts';
 import { SoftPatches } from './soft-patches.ts';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { QUALITY, type Quality, type Renderer } from './quality.ts';
+import { showsInView, unlikeStanding } from './in-view.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildStandIn } from './stand-in.ts';
 import { setRotation, type ObjectView } from './view.ts';
@@ -634,6 +635,9 @@ export class BabylonStage implements EditableStage {
         throw new StageError('bad_argument', 'A distance is zero or more metres.');
     }
     this.watches = structuredClone(watches);
+    // Measured now, not in the middle of the film as they first sit down.
+    for (const w of watches)
+      if (w.kind === 'view') for (const id of w.objects) this.views.get(id)?.jointBoxes();
     this.notice(false);
   }
 
@@ -869,6 +873,7 @@ export class BabylonStage implements EditableStage {
     }
     const seen = this.visible(
       new Set(this.watches.flatMap((w) => (w.kind === 'view' ? w.objects : []))),
+      announce ? this.inView : undefined,
     );
     if (announce) {
       for (const [pair, [a, b]] of touching)
@@ -890,7 +895,7 @@ export class BabylonStage implements EditableStage {
   }
 
   /** Which of these objects the camera can see any part of. Faded away is out of sight. */
-  private visible(objects: ReadonlySet<ObjectId>): Set<ObjectId> {
+  private visible(objects: ReadonlySet<ObjectId>, held?: ReadonlySet<ObjectId>): Set<ObjectId> {
     const out = new Set<ObjectId>();
     if (!this.camera || objects.size === 0) return out;
     // Never nearer than it's drawn: Look around may have it see further. When an object has gone
@@ -906,13 +911,25 @@ export class BabylonStage implements EditableStage {
       this.camera.getViewMatrix(true).multiply(this.camera.getProjectionMatrix(true)),
     );
     for (const id of objects) {
-      const meshes = this.views.get(id)?.meshes ?? [];
-      const showing = (m: AbstractMesh) => {
-        if (!m.isEnabled() || m.visibility <= 0) return false;
-        m.computeWorldMatrix(true);
-        return m.isInFrustum(planes);
-      };
-      if (meshes.some(showing)) out.add(id);
+      const view = this.views.get(id);
+      const drawn = (view?.meshes ?? []).filter((m) => m.isEnabled() && m.visibility > 0);
+      if (!view || drawn.length === 0) continue;
+      for (const m of drawn) m.computeWorldMatrix(true);
+      const off = view.hipsOff();
+      const seen =
+        off && unlikeStanding(off) > 0
+          ? showsInView(
+              planes,
+              drawn.map((m) => {
+                const { centerWorld, radiusWorld } = m.getBoundingInfo().boundingSphere;
+                return { middle: centerWorld, radius: radiusWorld };
+              }),
+              view.jointBoxes(),
+              off,
+              held?.has(id),
+            )
+          : drawn.some((m) => m.isInFrustum(planes));
+      if (seen) out.add(id);
     }
     return out;
   }

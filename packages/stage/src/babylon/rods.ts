@@ -51,6 +51,7 @@ export class ModelRods {
   private readonly least: number;
   private readonly across: number;
   private fitted: readonly Rod[] | null = null;
+  private around: ReadonlyMap<JointName | null, Box> | null = null;
 
   /** The model must be at rest, with its root at the origin, unturned, as it's just been placed. */
   constructor(
@@ -108,7 +109,17 @@ export class ModelRods {
     return this.fitted;
   }
 
-  private fit(): Rod[] {
+  /**
+   * A box round everything each joint carries, as the model rests. Unlike a rod, it leaves nothing
+   * out, such as loose hair. None if it has no joints.
+   */
+  boxes(): ReadonlyMap<JointName | null, Box> {
+    this.around ??= new Map([...this.points().all].map(([j, points]) => [j, boxOf(points)]));
+    return this.around;
+  }
+
+  /** The model's points, as it rests, by the joint that moves each most: all, and its own only. */
+  private points() {
     const own = new Map<JointName | null, Vec3[]>();
     const all = new Map<JointName | null, Vec3[]>();
     const put = (to: typeof all, joint: JointName | null, p: Vec3) => {
@@ -143,6 +154,11 @@ export class ModelRods {
         if (by.own) put(own, by.joint, point);
       }
     }
+    return { own, all };
+  }
+
+  private fit(): Rod[] {
+    const { own, all } = this.points();
     return [...all].flatMap(([joint, points]) => {
       // What hangs off a joint by bones of its own isn't the joint: a robot arm on somebody's back.
       const mine = own.get(joint) ?? [];
@@ -150,6 +166,17 @@ export class ModelRods {
       return fitRods(joint, thinned(mine.length >= ENOUGH ? mine : points), { least, across });
     });
   }
+}
+
+function boxOf(points: readonly Vec3[]): Box {
+  const min = { x: Infinity, y: Infinity, z: Infinity };
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (const p of points)
+    for (const k of ['x', 'y', 'z'] as const) {
+      min[k] = Math.min(min[k], p[k]);
+      max[k] = Math.max(max[k], p[k]);
+    }
+  return { min, max };
 }
 
 /** Some of them, evenly, if there are too many. */
