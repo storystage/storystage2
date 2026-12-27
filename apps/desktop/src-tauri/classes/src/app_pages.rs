@@ -6,15 +6,19 @@
 /// `http://tauri.localhost` on Windows and Android (`https` if a build ever turns that on).
 pub const APP_ORIGINS: [&str; 3] = ["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"];
 
-/// Whether the window may go to `url`, as the webview gives it (parsed, so `http://tauri.localhost`
-/// comes as `http://tauri.localhost/`):
+/// Whether the window may go to `url`, as the webview gives it: parsed, so `http://tauri.localhost`
+/// comes as `http://tauri.localhost/`. `tauri://localhost` comes as it is, with no `/`, because
+/// only addresses like `http` are given one, and that's how the app's first page is asked for on a
+/// Mac and an iPad.
+///
+/// It may go to:
 /// - a page of the app itself, or of the dev server at `dev_origin` (only in `tauri dev`);
 /// - a `blob:` of one of those, such as the problem report's Save;
 /// - `about:blank` or `about:srcdoc`, which a frame inside the page may load on a Mac, an iPad or
 ///   Linux, where the check is asked for frames as well.
 ///
-/// The origin must be followed by `/`, so a port, a longer host or a user name (as in
-/// `http://tauri.localhost@example.org/`) isn't the app's.
+/// The origin must be the whole address or be followed by `/`, so a port, a longer host or a user
+/// name (as in `http://tauri.localhost@example.org/`) isn't the app's.
 pub fn may_navigate(url: &str, dev_origin: Option<&str>) -> bool {
     if url == "about:blank" || url == "about:srcdoc" {
         return true;
@@ -24,7 +28,7 @@ pub fn may_navigate(url: &str, dev_origin: Option<&str>) -> bool {
         .iter()
         .copied()
         .chain(dev_origin)
-        .any(|origin| page.strip_prefix(origin).is_some_and(|rest| rest.starts_with('/')))
+        .any(|origin| page.strip_prefix(origin).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')))
 }
 
 #[cfg(test)]
@@ -34,6 +38,7 @@ mod tests {
     #[test]
     fn the_apps_own_pages() {
         for url in [
+            "tauri://localhost",
             "tauri://localhost/",
             "tauri://localhost/index.html?example",
             "http://tauri.localhost/",
@@ -57,6 +62,10 @@ mod tests {
             "http://tauri.localhost.example.org/",
             "http://tauri.localhost:8080/",
             "tauri://localhostx/",
+            "tauri://localhostx",
+            "tauri://localhost.example.org",
+            "tauri://localhost@example.org",
+            "tauri://localhost:8080",
             "tauri://example.org/",
             "blob:https://example.org/0b0c3f1e",
             "http://localhost:5173/",
