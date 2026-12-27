@@ -295,20 +295,58 @@ export function storedClassFolders(
     }
   };
 
-  /** Every production in an area, with its pupil. */
-  const productions = async (area: 'pupils' | 'bin', pupil?: PupilId) => {
+  /**
+   * Whether a folder whose meta.json couldn't be read holds a film all the same (spec 05 section
+   * 6.2): the file is there with something in it, or can't be read just now, as when another
+   * program holds it, or there are two versions or more. A first save that never finished has no
+   * meta.json, or an empty one in the browser, and one version at most.
+   */
+  const holdsFilm = async (folder: StorePath): Promise<boolean> => {
+    const bytes = await store.read(checkPath([...folder, META])).catch(() => undefined);
+    if (bytes === undefined || (bytes !== null && bytes.length > 0)) return true;
+    return (await store.list(folder)).filter((name) => VERSION_FILE.test(name)).length > 1;
+  };
+
+  /**
+   * Every production in an area, with its pupil, and the films that are there but can't be read.
+   * Those are never deleted, and go wherever the pupil's other films go.
+   */
+  const look = async (area: 'pupils' | 'bin', pupil?: PupilId) => {
     const pupils = pupil === undefined ? await store.list([area]) : [pupil];
     const found: { pupil: PupilId; key: ProductionKey; meta: Meta }[] = [];
+    const unread: { pupil: PupilId; key: ProductionKey }[] = [];
     for (const each of pupils.filter(isSafePart)) {
       for (const key of (await store.list(checkPath([area, each]))).filter(isSafePart)) {
         try {
           found.push({ pupil: each, key, meta: await readMeta([area, each, key]) });
         } catch {
-          // A folder without a whole meta.json is a save that never finished: not a production.
+          // Otherwise it's a first save that never finished: not a production.
+          if (await holdsFilm(checkPath([area, each, key]))) unread.push({ pupil: each, key });
         }
       }
     }
-    return found;
+    return { found, unread };
+  };
+
+  const productions = async (area: 'pupils' | 'bin', pupil?: PupilId) =>
+    (await look(area, pupil)).found;
+
+  /**
+   * Moves films that can't be read, as they are, to a pupil's folder in an area. Nothing is ever
+   * deleted for one: if a move that was cut off left something in its place, it gets a new key.
+   */
+  const moveUnread = async (
+    films: readonly { pupil: PupilId; key: ProductionKey }[],
+    from: 'pupils' | 'bin',
+    to: 'pupils' | 'bin',
+    pupil: PupilId,
+  ) => {
+    for (const film of films) {
+      let place = home(to, pupil, film.key);
+      if ((await store.list(place)).length > 0) place = home(to, pupil, `production-${random()}`);
+      else await store.remove(place);
+      await store.move(home(from, film.pupil, film.key), place);
+    }
   };
 
   /** Changes run one after another, so two can't read and rewrite the same file at once. */
@@ -333,6 +371,8 @@ export function storedClassFolders(
       // An empty folder goes too, as it always has. A folder of kept files alone, which no save
       // leaves, has nothing to date it by, so it stays.
       const versions = names.filter((name) => !KEPT_FILE.test(name));
+      // A first save leaves one version at most: with more, it's a film that lost its meta.json.
+      if (versions.length > 1) continue;
       const old =
         (names.length === 0 || versions.length > 0) &&
         versions.every((name) => {
@@ -577,12 +617,14 @@ export function storedClassFolders(
       return queue(async () => {
         const pupils = await readClass();
         if (!pupils.some((each) => each.id === id)) throw new FileError('not_found');
-        for (const { key, meta } of await productions('pupils', id)) {
+        const { found, unread } = await look('pupils', id);
+        for (const { key, meta } of found) {
           const folder = home('pupils', id, key);
           await store.write(checkPath([...folder, META]), toJson({ ...meta, binnedAt: now() }));
           await store.remove(home('bin', id, key));
           await store.move(folder, home('bin', id, key));
         }
+        await moveUnread(unread, 'pupils', 'bin', id);
         await backstage.binOwnedBy(id);
         // Kept before the class list changes, so the pupil can always be put back.
         const removed = pupils.find((each) => each.id === id);
@@ -613,7 +655,9 @@ export function storedClassFolders(
         if (to === DEVICE_PUPIL.id) throw new FileError('not_found');
         await pupilById(to);
         let moved = 0;
-        for (const { key } of await productions('pupils', DEVICE_PUPIL.id)) {
+        const { found, unread } = await look('pupils', DEVICE_PUPIL.id);
+        await moveUnread(unread, 'pupils', 'pupils', to);
+        for (const { key } of found) {
           // Keys are random, so a pupil's folder never already has one.
           await store.move(home('pupils', DEVICE_PUPIL.id, key), home('pupils', to, key));
           moved += 1;
@@ -669,6 +713,9 @@ export function storedClassFolders(
         if (!entry) throw new FileError('not_found');
         const pupils = await readClass();
         if (!pupils.some((each) => each.id === id)) await writeClass([...pupils, entry.pupil]);
+        // The studio brings back each film it can list; these it can't, so they come back here.
+        const { unread } = await look('bin', id);
+        await moveUnread(unread, 'bin', 'pupils', id);
         await store.write(BINNED_PUPILS, toJson(binned.filter((each) => each.pupil.id !== id)));
         return entry.pupil;
       });
@@ -676,7 +723,18 @@ export function storedClassFolders(
 
     emptyBin() {
       return queue(async () => {
-        await store.remove(['bin']);
+        // The teacher was told of the films they could see. One that can't be read stays.
+        const { unread } = await look('bin');
+        if (unread.length === 0) await store.remove(['bin']);
+        else {
+          const stay = new Set(unread.map(({ pupil, key }) => `${pupil}/${key}`));
+          for (const pupil of (await store.list(['bin'])).filter(isSafePart)) {
+            const keys = (await store.list(checkPath(['bin', pupil]))).filter(isSafePart);
+            for (const key of keys) {
+              if (!stay.has(`${pupil}/${key}`)) await store.remove(home('bin', pupil, key));
+            }
+          }
+        }
         await store.remove(BINNED_PUPILS);
       });
     },

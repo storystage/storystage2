@@ -112,6 +112,126 @@ describe('first saves that never finished (S4’s review of #194)', () => {
   });
 });
 
+describe('a film that can’t be read is kept, never deleted (spec 05 section 6.2)', () => {
+  /** Ava has a film that's fine, and one with two versions whose meta.json is damaged by `how`. */
+  const setUp = async (how: 'cut short' | 'empty' | 'missing' | 'held') => {
+    const inner = memoryStore();
+    let held = '';
+    const store: FileStore = {
+      ...inner,
+      read: async (path) => {
+        if (path.join('/').endsWith(held) && held !== '') throw new FileError('locked');
+        return inner.read(path);
+      },
+    };
+    const folders = storedClassFolders(store);
+    const device = await folders.openDevice();
+    const own = await device.write(null, 'Device film', bytes('device'));
+    const ava = await folders.addPupil('Ava');
+    const folder = await folders.open(ava.id);
+    await folder.write(null, 'Fine', bytes('fine'));
+    const { key } = await folder.write(null, 'Damaged', bytes('one'));
+    await folder.write(key, 'Damaged', bytes('two'));
+    const damage = async (owner: string, film: string) => {
+      const meta = ['pupils', owner, film, 'meta.json'];
+      if (how === 'cut short') await inner.write(meta, bytes('{"layout":2,"na'));
+      if (how === 'empty') await inner.write(meta, new Uint8Array());
+      if (how === 'missing') await inner.remove(meta);
+      if (how === 'held') held = `${film}/meta.json`;
+    };
+    /** What's kept of a film, wherever it is: its place, and its versions' bytes. */
+    const where = (film: string) => {
+      const files = [...inner.files].filter(([name]) => name.includes(`/${film}/`));
+      return {
+        places: [...new Set(files.map(([name]) => name.split('/').slice(0, 2).join('/')))],
+        versions: files
+          .filter(([name]) => name.endsWith('.storystage'))
+          .map(([, data]) => text(data))
+          .sort(),
+      };
+    };
+    const letGo = () => (held = '');
+    return { store: inner, folders, ava, key, own, damage, where, letGo };
+  };
+
+  describe.each(['cut short', 'empty', 'missing', 'held'] as const)('its meta.json %s', (how) => {
+    it('goes to the bin with its pupil, stays when that is emptied, and comes back', async () => {
+      const { folders, ava, key, damage, where } = await setUp(how);
+      await damage(ava.id, key);
+      await folders.open(ava.id);
+
+      await folders.removePupil(ava.id);
+      expect((await folders.bin()).map((film) => film.name)).toEqual(['Fine']);
+      const kept = { places: [`bin/${ava.id}`], versions: ['one', 'two'] };
+      expect(where(key)).toEqual(kept);
+
+      await folders.restorePupil(ava.id);
+      expect(where(key)).toEqual({ ...kept, places: [`pupils/${ava.id}`] });
+
+      await folders.removePupil(ava.id);
+      await folders.emptyBin();
+      expect(await folders.bin()).toEqual([]);
+      expect(where(key)).toEqual(kept);
+    });
+  });
+
+  it('goes with the device’s other films to a pupil', async () => {
+    const { folders, ava, own, damage, where } = await setUp('cut short');
+    await damage('device', own.key);
+    expect(await folders.moveDeviceFilms(ava.id)).toBe(0);
+    expect(where(own.key)).toEqual({ places: [`pupils/${ava.id}`], versions: ['device'] });
+  });
+
+  it('is kept beside what a cut-off move left in its place, and deletes neither', async () => {
+    const { folders, ava, key, damage, where, store } = await setUp('cut short');
+    await damage(ava.id, key);
+    await store.write(['bin', ava.id, key, 'v-mabc-x.storystage'], bytes('left'));
+    await folders.removePupil(ava.id);
+    expect(where(key).versions).toEqual(['left']);
+    const all = [...store.files].filter(([name]) => name.startsWith(`bin/${ava.id}/`));
+    expect(all.map(([, data]) => text(data))).toEqual(expect.arrayContaining(['one', 'two']));
+  });
+
+  it('is listed again once another program lets go of it', async () => {
+    const { folders, ava, key, damage, letGo } = await setUp('held');
+    await damage(ava.id, key);
+    await folders.removePupil(ava.id);
+    letGo();
+    expect((await folders.bin()).map((film) => film.name).sort()).toEqual(['Damaged', 'Fine']);
+    await folders.restorePupil(ava.id);
+    await folders.restore(ava.id, key);
+    expect(text(await (await folders.open(ava.id)).read(key))).toBe('two');
+  });
+
+  it('isn’t swept away as a first save that never finished, however old', async () => {
+    let time = Date.parse('2026-12-27T10:00:00Z');
+    const store = memoryStore();
+    const folders = storedClassFolders(store, { clock: () => new Date(time) });
+    const ava = await folders.addPupil('Ava');
+    const folder = await folders.open(ava.id);
+    const { key } = await folder.write(null, 'Film', bytes('one'));
+    await folder.write(key, 'Film', bytes('two'));
+    await store.remove(['pupils', ava.id, key, 'meta.json']);
+    time += 3_600_000;
+    await folders.open(ava.id);
+    expect([...store.files.keys()].filter((name) => name.includes(key))).toHaveLength(2);
+  });
+
+  it.each([
+    ['no meta.json', null],
+    ['an empty one', new Uint8Array()],
+  ])('a first save that never finished, with %s, still goes with its pupil', async (_, meta) => {
+    const store = memoryStore();
+    const folders = storedClassFolders(store);
+    const ava = await folders.addPupil('Ava');
+    const film = ['pupils', ava.id, 'production-a'];
+    await store.write([...film, 'v-mabc-x.storystage'], bytes('half'));
+    if (meta) await store.write([...film, 'meta.json'], meta);
+    await folders.removePupil(ava.id);
+    expect([...store.files.keys()].filter((name) => name.includes('production-a'))).toEqual([]);
+  });
+});
+
 /** A sound to keep, named by its bytes' SHA-256 (spec 03 1.4.1). */
 const sound = async (content: string) => {
   const data = bytes(content);
