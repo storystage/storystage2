@@ -123,7 +123,7 @@ export function sortPicked(
       ok: false,
       problem: problem(
         'fbx',
-        "StoryStage can't open FBX files. The teacher guide shows how to turn one into a .glb file with Blender, which is free.",
+        'StoryStage can’t open FBX files. The teacher guide shows how to turn one into a .glb file with Blender, which is free.',
       ),
     };
   if (models.length > 1)
@@ -237,7 +237,7 @@ export function checkPicture(bytes: Uint8Array, name = ''): ImportProblem | null
   if (!size)
     return problem(
       'pictureKind',
-      `One of its pictures isn't a PNG, JPEG or WebP picture${quoted(name)}.`,
+      `One of its pictures isn’t a PNG, JPEG or WebP picture${quoted(name)}.`,
     );
   const { width, height } = size;
   if (
@@ -256,7 +256,7 @@ export function checkPicture(bytes: Uint8Array, name = ''): ImportProblem | null
 
 // ---- glTF --------------------------------------------------------------------------------------
 
-const DAMAGED = problem('damaged', "This file is damaged, or it isn't a model.");
+const DAMAGED = problem('damaged', 'This file is damaged, or it isn’t a model.');
 
 /**
  * A binary glTF (`.glb` or `.vrm`) split into its JSON and its binary chunk, checking every length
@@ -346,7 +346,7 @@ export function checkGltfJson(json: unknown, others: readonly string[] = []): Im
     problems.push(
       problem(
         'draco',
-        "This model is squeezed with Draco compression, which StoryStage can't open. In Blender, export it as .glb again with compression turned off.",
+        'This model is squeezed with Draco compression, which StoryStage can’t open. In Blender, export it as .glb again with compression turned off.',
       ),
     );
   const unknown = required.filter(
@@ -357,7 +357,7 @@ export function checkGltfJson(json: unknown, others: readonly string[] = []): Im
     problems.push(
       problem(
         'extension',
-        `This model needs something StoryStage doesn't support${quoted(unknown[0]!)}. In Blender, export it as .glb again.`,
+        `This model needs something StoryStage doesn’t support${quoted(unknown[0]!)}. In Blender, export it as .glb again.`,
       ),
     );
 
@@ -372,7 +372,7 @@ export function checkGltfJson(json: unknown, others: readonly string[] = []): Im
       problems.push(
         problem(
           'remoteFile',
-          "This model asks for a file from somewhere else, such as the internet. StoryStage only uses files you pick, so it can't be imported.",
+          'This model asks for a file from somewhere else, such as the internet. StoryStage only uses files you pick, so it can’t be imported.',
         ),
       );
       continue;
@@ -391,7 +391,7 @@ export function checkGltfJson(json: unknown, others: readonly string[] = []): Im
       problems.push(
         problem(
           'missingFile',
-          `This model needs a file you didn't pick${quoted(name)}. Pick it together with the model.`,
+          `This model needs a file you didn’t pick${quoted(name)}. Pick it together with the model.`,
         ),
       );
   }

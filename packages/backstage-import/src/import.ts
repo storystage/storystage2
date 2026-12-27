@@ -140,7 +140,7 @@ const thousands = (n: number) => n.toLocaleString('en-GB');
 const fail = (...problems: ImportProblem[]): ImportResult => ({ ok: false, problems });
 const DAMAGED: ImportProblem = {
   code: 'damaged',
-  message: "This file is damaged, or it isn't a model.",
+  message: 'This file is damaged, or it isn’t a model.',
 };
 
 /**
@@ -403,7 +403,7 @@ export async function buildModel(
       message:
         reduced.after.triangles > budget.triangles
           ? `Even simplified, this model is too detailed for StoryStage: ${thousands(reduced.after.triangles)} triangles, and this section allows ${thousands(budget.triangles)}. Try a simpler version of it.`
-          : `This model's pictures couldn't be made small enough for StoryStage. Try again, or try a simpler version of it.`,
+          : `This model’s pictures couldn’t be made small enough for StoryStage. Try again, or try a simpler version of it.`,
     });
 
   // Step 4: its skeleton.
@@ -494,7 +494,7 @@ export async function buildModel(
       const without =
         skeleton === 'biped'
           ? 'it can move and turn, but not walk or gesture'
-          : "it glides when it walks, and can't be posed";
+          : 'it glides when it walks, and can’t be posed';
       lines.push(
         mapping
           ? `Prop only: ${without}. Its skeleton has no ${missingWords(skeleton, mapping.missingRequired)}.`
@@ -503,7 +503,7 @@ export async function buildModel(
     }
   }
   const height = shownHeight(item);
-  lines.push(`It's ${height} ${height === 1 ? 'metre' : 'metres'} tall.`);
+  lines.push(`It’s ${height} ${height === 1 ? 'metre' : 'metres'} tall.`);
   if (leftOut.length > 0) lines.push(`Left out of the file: ${leftOut.join(', ')}.`);
   lines.push(`Credit: "${item.credit}".`);
   const distribute = mayDistribute(item);

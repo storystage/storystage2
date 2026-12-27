@@ -62,7 +62,7 @@ export interface ImportWorker {
 /** A refusal when the import fails without saying why. */
 export const IMPORT_BROKE: ImportProblem = {
   code: 'damaged',
-  message: "This model couldn't be imported. It may be damaged.",
+  message: 'This model couldn’t be imported. It may be damaged.',
 };
 
 const TOO_SLOW: ImportProblem = {
@@ -196,8 +196,8 @@ export function checkFilmInWorker(
         return d?.type === 'filmChecked' && d.result ? d.result : undefined;
       },
       timedOut: () =>
-        none("Its imported models took too long to check, so they're shown as outlines."),
-      failed: () => none("Its imported models couldn't be checked, so they're shown as outlines."),
+        none('Its imported models took too long to check, so they’re shown as outlines.'),
+      failed: () => none('Its imported models couldn’t be checked, so they’re shown as outlines.'),
       ...(options.timeLimitMs !== undefined ? { timeLimitMs: options.timeLimitMs } : {}),
     },
   );
