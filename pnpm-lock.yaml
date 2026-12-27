@@ -195,6 +195,10 @@ importers:
       '@storystage/story-api':
         specifier: workspace:*
         version: link:../story-api
+    devDependencies:
+      '@storystage/runtime':
+        specifier: workspace:*
+        version: link:../runtime
 
   packages/ar: {}
 

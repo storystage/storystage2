@@ -52,6 +52,7 @@ import {
   markerFillsView,
   rayHitsBox,
   viewRay,
+  type Ray,
 } from '../editing.ts';
 import type { Box } from '../hull.ts';
 import { conjugate, length, mul, sub, v } from '../math.ts';
@@ -125,7 +126,8 @@ export class FakeStage implements EditableStage {
 
   readonly viewer = new ViewerMover({
     timeline: () => this.timeline,
-    aspect: () => this.size().width / this.size().height,
+    size: () => this.size(),
+    drawn: (x, y) => this.nearest(x, y),
     fire: (event) => this.emit(event),
   });
 
@@ -209,6 +211,7 @@ export class FakeStage implements EditableStage {
   seek(t: Micros): void {
     this.record('seek', [t]);
     this.timeline.seek(t);
+    this.viewer.follow();
     this.viewer.frame();
   }
 
@@ -286,8 +289,25 @@ export class FakeStage implements EditableStage {
   }
 
   pick(x: number, y: number): Picked {
+    const ray = this.rayAt(x, y);
+    const target = this.hit(ray)?.target ?? null;
+    return { target, ground: groundPoint(ray, this.timeline.ground()) };
+  }
+
+  private rayAt(x: number, y: number): Ray {
     const { width, height } = this.size();
-    const ray = viewRay(this.viewTransform(), this.timeline.lens(), width, height, x, y);
+    return viewRay(this.viewTransform(), this.timeline.lens(), width, height, x, y);
+  }
+
+  /** What a press while a film plays would be on: an object, by its box. */
+  private nearest(x: number, y: number): { object: ObjectId; distance: number } | null {
+    const found = this.hit(this.rayAt(x, y));
+    return found && 'object' in found.target
+      ? { object: found.target.object, distance: found.distance }
+      : null;
+  }
+
+  private hit(ray: Ray): { target: EditTarget; distance: number } | null {
     let nearest: { target: EditTarget; distance: number } | null = null;
     const consider = (target: EditTarget, box: Box, t: Transform) => {
       const distance = rayHitsBox(ray, box, t);
@@ -305,8 +325,7 @@ export class FakeStage implements EditableStage {
       for (const [marker, pose] of this.timeline.markerPlaces())
         if (!markerFillsView(this.viewTransform(), this.timeline.lens(), pose.position))
           consider({ marker }, MARKER_BOX, { ...pose, scale: v(1, 1, 1) });
-    const found = nearest as { target: EditTarget; distance: number } | null;
-    return { target: found?.target ?? null, ground: groundPoint(ray, this.timeline.ground()) };
+    return nearest;
   }
 
   choose(target: EditTarget | null): void {

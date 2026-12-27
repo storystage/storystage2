@@ -10,12 +10,14 @@ import {
 import { describe, expect, it } from 'vitest';
 import { SETUP, cmd, describeStageContract } from './conformance.ts';
 import { describeEditableStageContract } from './editing-conformance.ts';
+import { describeViewerDragContract } from './viewer-drag-conformance.ts';
 import { describeViewerMovesContract } from './viewer-moves-conformance.ts';
 import { FakeStage } from './fake-stage.ts';
 import { Timeline, standInShape } from '../timeline.ts';
 
 describeStageContract('FakeStage', () => new FakeStage());
 describeViewerMovesContract('FakeStage', () => new FakeStage());
+describeViewerDragContract('FakeStage', () => new FakeStage());
 describeEditableStageContract('FakeStage', () => new FakeStage());
 
 const cat = objectId('cat');
@@ -300,5 +302,31 @@ describe("the viewer's own moves (spec 23)", () => {
     // Half of its move and turn are left when it's let go.
     timeline.seek(micros(4));
     expect(timeline.transform(cat).position.x).toBeCloseTo(-1, 6);
+  });
+});
+
+describe('ten minutes of dragging (spec 23, section 8)', () => {
+  it('leaves one entry, and its last minute is no slower than its first', async () => {
+    const stage = new FakeStage();
+    await stage.load(SETUP);
+    const cat = objectId('cat');
+    stage.watch([{ kind: 'viewerMove', objects: [cat] }]);
+    stage.seek(micros(0));
+    const { x, y } = stage.viewer.middle(cat)!;
+    stage.viewer.pointerDown(x, y);
+    const minute = (n: number) => {
+      const began = performance.now();
+      for (let i = 0; i < 1800; i++) {
+        // Three moves of the mouse for each frame.
+        for (let k = 0; k < 3; k++) stage.viewer.pointerMove(x + 20 + ((i + k) % 90), y + (i % 7));
+        stage.seek(micros(n * 60 + i / 30));
+      }
+      return performance.now() - began;
+    };
+    const took = Array.from({ length: 10 }, (_, n) => minute(n));
+    const timeline = (stage as unknown as { timeline: Timeline }).timeline;
+    expect(timeline.placingsKept()).toBe(1);
+    // A big allowance, as other programs share the computer: before joining it was 180 times.
+    expect(took[9]!).toBeLessThan(5 * Math.max(...took.slice(0, 3)));
   });
 });
