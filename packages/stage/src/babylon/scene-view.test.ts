@@ -13,7 +13,7 @@ import {
   type Transform,
 } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
-import type { EditEvent, Picked } from '../contract.ts';
+import type { EditEvent, EditTarget, Picked } from '../contract.ts';
 import { BACKDROP_TEMPLATES } from '../backdrops.ts';
 import { toView } from '../editing.ts';
 import { handlePlaces } from '../handles.ts';
@@ -60,6 +60,50 @@ describe("the Babylon.js stage's scene view", () => {
     expect(stage.transform(cat)).toEqual(put);
   });
 
+  it('moves a thing by any part of it, however small it is on the view (S5)', async () => {
+    // A mug, 12 cm tall, 6 m off: smaller than the knob, which used to take every press.
+    const mug = objectId('mug');
+    const small = { ...at(0, 0, 0), scale: v(0.12, 0.12, 0.12) };
+    const setup: SceneSetup = {
+      ...SETUP,
+      objects: [{ id: mug, model: { standIn: 'mug' }, class: 'Prop', transform: small }],
+      markers: [{ id: 'far', transform: at(2, 0, 14) }],
+    };
+    const drag = async (target: EditTarget, x: number, y: number, finger = false) => {
+      const { stage, edits } = await editing(setup);
+      stage.choose(target);
+      stage.pointerDown(x, y, { finger });
+      stage.pointerMove(x - 20, y + 8);
+      stage.pointerUp(x - 20, y + 8);
+      const last = edits.at(-1)?.transform;
+      const start = 'marker' in target ? at(2, 0, 14) : small;
+      stage.dispose();
+      if (!last) return 'nothing';
+      if (last.scale.x !== start.scale.x) return 'resized';
+      return last.position.x === start.position.x ? 'turned' : 'moved';
+    };
+    const { stage } = await editing(setup);
+    const m = onView(stage, v(0, 0.06, 0));
+    const f = onView(stage, v(2, 0, 14));
+    stage.dispose();
+    for (const [dx, dy] of [
+      [0, 0],
+      [4, 0],
+      [0, -8],
+      [-9, 9],
+    ] as const) {
+      expect(await drag({ object: mug }, m.x + dx, m.y + dy)).toBe('moved');
+      expect(await drag({ marker: 'far' }, f.x + dx, f.y + dy)).toBe('moved');
+    }
+    // A finger's middle is seldom where it's meant to be.
+    expect(await drag({ object: mug }, m.x + 18, m.y - 18, true)).toBe('moved');
+    // Its handles are clear of it: the knob above, and the ring at each side.
+    expect(await drag({ object: mug }, m.x, m.y - 28)).toBe('resized');
+    expect(await drag({ object: mug }, m.x + 24, m.y)).toBe('turned');
+    expect(await drag({ object: mug }, m.x, m.y - 44, true)).toBe('resized');
+    expect(await drag({ marker: 'far' }, f.x + 24, f.y)).toBe('turned');
+  });
+
   it('lifts it with Shift', async () => {
     const { stage, edits } = await editing();
     stage.choose({ object: cat });
@@ -74,7 +118,13 @@ describe("the Babylon.js stage's scene view", () => {
   it('turns it by its ring, and resizes it by its knob', async () => {
     const { stage, edits } = await editing();
     stage.choose({ object: cat });
-    const places = handlePlaces(STAND_IN_BOX, stage.transform(cat), true);
+    const view = {
+      pose: stage.viewTransform(),
+      lens: 0.5 / (2 * Math.PI),
+      width: 640,
+      height: 360,
+    };
+    const places = handlePlaces(STAND_IN_BOX, stage.transform(cat), true, view);
     const r = places.ring.radius;
     const front = onView(stage, v(-1, 0, -r));
     const side = onView(stage, v(-1 - r, 0, 0));
@@ -265,6 +315,62 @@ describe("the Babylon.js stage's scene view", () => {
     expect(stage.editMeshes()).toBe(2);
     stage.editing(false);
     expect(stage.editMeshes()).toBe(0);
+  });
+
+  it('draws nothing of a marker the view is inside, or that would fill it', async () => {
+    const here = { ...SETUP, markers: [{ id: 'here', transform: SETUP.camera.transform }] };
+    const stage = new BabylonStage(headlessEngine());
+    await stage.load(here);
+    stage.editing(true);
+    // Chosen, as a marker just added is: no box, nose, outline or ring round the view.
+    stage.choose({ marker: 'here' });
+    expect(stage.editMeshes()).toBe(0);
+    // Look around starts in the same place, and the marker shows once it has moved off.
+    stage.lookAround(true);
+    expect(stage.editMeshes()).toBe(0);
+    for (let i = 0; i < 3; i++) stage.viewStep('zoomOut');
+    expect(stage.editMeshes()).toBe(15);
+    stage.lookAround(false);
+    expect(stage.editMeshes()).toBe(0);
+    // Straight ahead, half a metre off it fills the view, and a metre off it doesn't.
+    stage.setMarker('here', at(0, 2, -5.5));
+    expect(stage.editMeshes()).toBe(0);
+    stage.setMarker('here', at(0, 2, -5));
+    expect(stage.editMeshes()).toBe(15);
+    stage.dispose();
+  });
+
+  it('hides only the marker the view is inside, and moves it once the view is off it', async () => {
+    const markers = [
+      { id: 'here', transform: SETUP.camera.transform },
+      { id: 'door', transform: at(0, 1, 0) },
+    ];
+    const { stage, edits, taps } = await editing({ ...SETUP, markers });
+    stage.choose({ marker: 'here' });
+    // The other one's box and nose.
+    expect(stage.editMeshes()).toBe(2);
+    // A drag there doesn't take hold of the hidden one, though it's chosen.
+    stage.pointerDown(320, 180);
+    stage.pointerMove(400, 180);
+    stage.pointerUp(400, 180);
+    expect(edits).toEqual([]);
+    // Off it and looking down a little, a tap finds it, and a drag moves it, as high as it was.
+    stage.lookAround(true);
+    for (let i = 0; i < 3; i++) stage.viewStep('zoomOut');
+    for (let i = 0; i < 2; i++) stage.viewStep('riseAndLookDown');
+    const { x, y } = onView(stage, SETUP.camera.transform.position);
+    stage.pointerDown(x, y);
+    stage.pointerUp(x, y);
+    expect(taps.at(-1)!.target).toEqual({ marker: 'here' });
+    stage.pointerDown(x, y);
+    stage.pointerMove(x - 30, y);
+    stage.pointerMove(x - 60, y);
+    stage.pointerUp(x - 60, y);
+    const last = edits.at(-1)!;
+    expect(last).toMatchObject({ target: { marker: 'here' }, final: true });
+    expect(last.transform.position.x).toBeGreaterThan(0.1);
+    expect(last.transform.position.y).toBeCloseTo(2, 9);
+    stage.dispose();
   });
 
   it('draws a small lamp for each light, which can be chosen and has no size (26.5)', async () => {

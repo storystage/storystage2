@@ -1,6 +1,6 @@
 # 0051 Joint moves and Alice's optional events
 
-- **Status:** settled (occlusion events on 23 Dec 2026, and dragging on 25 Dec 2026, below)
+- **Status:** settled (occlusion events on 23 Dec 2026, and dragging on 25 and 26 Dec 2026, below)
 - **Decided:** 1 Nov 2026, by the owner
 - **Source:** the owner's review of five choices in spec 02, on cards in the S6 session, after #105
 
@@ -31,6 +31,8 @@ The owner asked D to have dragging added back in, "with a keyboard way to do the
 - **What Alice does,** from its published code (D): the viewer drags objects along the ground, up or down with Shift, and turns them with Ctrl. The maker can name the objects; if not, every object can be dragged. Nothing runs after a drag, and Alice doesn't show what can be dragged.
 - **The two reasons for leaving it out become rules for the design:** a keyboard way to do the same thing, and no clash with the scene view's handles or Rehearse's controls.
 - **It's for interactive films only** ([0097](0097-scene-lengths-and-film-kind.md)). Nothing has to be won or finished by dragging alone (spec 22, rule 4).
+
+**On 26 Dec 2026** the owner chose, on a card in the S3 session, to have "when {this} is dropped on {that}" in the same update. It runs when the viewer lets go of one object on another. "When {this} touches {that}" runs as soon as they touch, even in passing. The design is [spec 23](../spec/23-dragging-in-play.md).
 
 ## What the owner was told
 

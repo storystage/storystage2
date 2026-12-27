@@ -314,7 +314,9 @@ test('a model’s looks open by keys, are found, added, and give focus back', as
   await page.keyboard.press('Enter');
   await expect(looks).toBeHidden();
   await expect(page.getByRole('button', { name: /^Undo/ })).toHaveText(/^Undo: Add terrain/);
-  await expect.poll(() => focused(page)).toEqual({ name: 'Terrain', inView: true });
+  // The card shows the look picked, by name too (the owner, 27 Dec).
+  await expect.poll(() => focused(page)).toEqual({ name: 'Terrain, beach', inView: true });
+  await expect(list.getByRole('button', { name: 'Add Terrain, beach to the scene' })).toBeVisible();
 });
 
 // Focus comes back on a drawn frame, which on a slow computer can take longer than any fixed wait:
@@ -348,7 +350,8 @@ test('a card is brought into view when focus comes back late from its looks', as
     });
     await close();
     await expect(looks).toBeHidden();
-    await expect.poll(() => focused(page), how).toEqual({ name: 'Terrain', inView: true });
+    const name = how === 'added' ? 'Terrain, beach' : 'Terrain';
+    await expect.poll(() => focused(page), how).toEqual({ name, inView: true });
     await page.evaluate(() => {
       const { frame } = window as unknown as { frame: typeof requestAnimationFrame };
       window.requestAnimationFrame = frame;

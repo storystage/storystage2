@@ -15,6 +15,8 @@ describe('the name nearest to a colour Alice mixed (spec 19, 5.3)', () => {
     ['teal', [0, 128, 128], 'cyan'],
     ['sky blue', [135, 206, 235], 'lightBlue'],
     ['a pale sky blue', [173, 216, 230], 'lightBlue'],
+    ['a clear sky blue', [97, 161, 255], 'lightBlue'],
+    ['a strong blue', [30, 90, 255], 'blue'],
     ['navy', [25, 25, 112], 'darkBlue'],
     ['violet', [148, 0, 211], 'purple'],
     ['hot pink', [255, 105, 180], 'pink'],

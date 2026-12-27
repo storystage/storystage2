@@ -12,6 +12,7 @@
 pub mod app_pages;
 pub mod backstage_files;
 pub mod class_zip;
+pub mod closing;
 pub mod credit_links;
 pub mod picked;
 pub mod report_email;

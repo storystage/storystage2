@@ -161,22 +161,22 @@ picture: production-stage.png
 
 > Timing: 5 minutes.
 > Do: open scene 3 (The straw house, evening). Accept the offer to set the stage from the storyboard.
-> Say: "StoryStage reads our frames and puts the characters and the houses on the stage, where we drew them."
+> Say: "The straw house and the trees are already here. StoryStage reads our frames and puts Pip and the wolf on the stage, where we drew them."
 > Ask: "Is everyone where we planned?"
 > Answer: yes. Pip is in front of the straw house facing the camera, and the wolf is at the right edge, as in frame 3.1.
-> Say: "StoryStage names each thing after its model, so in the blocks Pip is called pig, and the straw house roundhouseSimple. There is only one pig in this scene, so pig means Pip."
+> Say: "StoryStage names each thing it adds after its model, so in the blocks Pip is called pig. There is only one pig in this scene, so pig means Pip. The straw house is called straw."
 > In the finished class film the pigs are called pip, pod and peg; a scene set up from the storyboard names them after the model.
 
 ## blocks | Three blocks for the pig
 
-- move | pig move forward 1
+- move | pig walk to straw
 - move | pig turn to face wolf
 - speech | pig speak line "Not by the hair…"
 
 Each block is one instruction. They happen in order, from the top.
 
 > Timing: 10 minutes.
-> In the editor every block starts with "this": "this pig move forward 1".
+> In the editor every block starts with "this": "this pig walk to straw".
 > Do: drag the three blocks in, one at a time, reading each aloud as you add it. Don't press Rehearse yet: the class predicts first, on the next slide.
 > Say: "Each block is one instruction. StoryStage does them in order, from the top, one after another."
 > Use speak line for words in the script; StoryStage checks them against it. Press Hear it in Settings › Voices to check the pig sounds right.
@@ -186,9 +186,9 @@ Each block is one instruction. They happen in order, from the top.
 > Timing: 5 minutes for the class, then 15 for pairs in their own film.
 > Say: "Before we press Rehearse, tell your partner what Pip will do, in order."
 > Every pair predicts before rehearsing, then compares. Ask: "Did it do what you said? What was different?"
-> Answer: Pip moves forward one step (1 metre), then turns to face the wolf, then says "Not by the hair on my chinny chin chin!". The three things happen one after another, never at once.
+> Answer: Pip walks to the straw house and stops in front of it, then turns to face the wolf, then says "Not by the hair on my chinny chin chin!". The three things happen one after another, never at once.
 > Ask: "What if we put the speak line block at the top?"
-> Answer: Pip would say the line first, while still facing the camera, and then move and turn. The order of the blocks is the order things happen.
+> Answer: Pip would say the line first, while still facing the camera, and then walk and turn. The order of the blocks is the order things happen.
 
 ## blocks | Three tries: count up to 3
 
@@ -206,7 +206,7 @@ The wolf huffs and puffs three times. The blocks inside the count happen three t
 > Ask: "What if the play block were under the count, not inside it?"
 > Answer: the wolf would say "Huff!" three times in silence, and then the sound would play once, at the end.
 > Stretch: make the straw house fall down after the third huff.
-> Answer: under the count, add a do together block with two blocks inside: the straw house rolls over, and play a wooden thud. Then Pip turns to face left and moves forward, running away. This is how the finished class film does it.
+> Answer: under the count, add a do together block with two blocks inside: the straw house rolls over, and play a wooden thud. Under that, add pig run to bush, so Pip runs away. This is how the finished class film does it.
 
 ## steps | Check against the storyboard
 
@@ -221,8 +221,9 @@ picture: check-scene.png
 > The check compares the stage with each frame: who is there, where they stand and which way they face. It also checks that each spoken line matches the script.
 > Say: "Now StoryStage checks our film against our plan, frame by frame. A tick means it matches. Anything else tells us what to fix."
 > Answers (what the check might say, and the fix):
-> "Pig faces the camera; your sketch has it facing right": add a turn to face wolf block before the pig speaks, or check the block turns the pig to the wolf and not to something else.
-> "Pig walks off camera during this frame": make the move smaller (move forward 1 instead of 3), or add a frame for the pigs leaving.
+> "Pig faces away; your sketch has it facing sideways": the turn is missing, so the pig speaks to its house with its back to us. Add a turn to face wolf block before it speaks.
+> The check allows for small differences, so it doesn't find every mistake. Ask the class to look as well: "Who is Pip talking to?"
+> "Pig walks off camera during this frame": choose something nearer for it to walk to, or add a frame for the pigs leaving.
 > "Pig's words aren't the same as line 3.2 in the script": in the speak line block, choose the line from the script, so the words match.
 > "This frame lasts 12 seconds; you planned 4": fine if it looks right; change the frame's seconds in the storyboard to match.
 > Watch for: pairs who change the storyboard to match a mistake in the code. Either can be right, but they should say which one they meant.
@@ -284,4 +285,4 @@ picture: export-film.png
 > What to look for: scenes in order with a setting and a character; predicting before rehearsing; a clean check, or an explanation of the difference.
 > Stretch: a sixth scene with a new ending, or do together so two characters move at once.
 > Answer (sixth scene): any new ending that follows from the story, for example the wolf comes back hungry and the pigs invite him to tea. It needs its own scene card, a frame and at least one line.
-> Answer (do together): in scene 6, a do together block with a turn block inside for each of Pip, Pod and Peg, so all three turn to the camera at the same moment. In scene 4, a do together with a move block for Pip and one for Pod inside, so they run away side by side.
+> Answer (do together): in scene 6, a do together block with a turn block inside for each of Pip, Pod and Peg, so all three turn to the camera at the same moment. In scene 4, a do together with two blocks inside, Pip run to bush and Pod run to tree, so they run away at the same moment.

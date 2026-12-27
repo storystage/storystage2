@@ -171,6 +171,7 @@ export function Storyboard({
     <div className="sb">
       {models && (
         <StoryboardBackstage
+          film={studio.session}
           catalogue={models.catalogue}
           thumbnail={(id) => models.thumbnail(id)}
           scene={current ? sceneNumber(p, current) : null}

@@ -601,6 +601,71 @@ test('takes clicks and keys on the live canvas, and lets Tab move on', async ({ 
   expect(problems).toEqual([]);
 });
 
+test('moves something small on the view with the mouse or a finger, and never by its handles (S5)', async ({
+  page,
+}) => {
+  const problems = await open(page);
+  const still = { rotation: { x: 0, y: 0, z: 0, w: 1 }, scale: { x: 1, y: 1, z: 1 } };
+  // A box 10 cm across, 6 m off: smaller than the resize knob.
+  await call(page, 'sceneView', {
+    backdrop: {},
+    objects: [
+      {
+        id: 'cup',
+        model: { standIn: 'cup' },
+        class: 'Prop',
+        transform: { ...still, position: { x: 0, y: 1, z: 0 }, scale: { x: 0.1, y: 0.1, z: 0.1 } },
+      },
+    ],
+    camera: { transform: { ...still, position: { x: 0, y: 2, z: -6 } } },
+    markers: [],
+  });
+  const view = <T>(name: string, ...args: unknown[]) =>
+    page.evaluate(
+      ([name, args]) => {
+        type Calls = Record<string, (...args: unknown[]) => unknown>;
+        const { sceneView } = window as unknown as { sceneView: Calls };
+        return sceneView[name as string]!(...(args as unknown[]));
+      },
+      [name, args] as const,
+    ) as Promise<T>;
+  await expect.poll(() => view<number>('frames')).toBeGreaterThan(5);
+  const box = (await page.locator('#stage').boundingBox())!;
+  type Placed = { position: { x: number }; rotation: { y: number }; scale: { x: number } };
+  const cup = () => view<Placed>('transform', 'cup');
+  const middle = async () => {
+    const { x } = (await cup()).position;
+    const p = (await view<{ x: number; y: number }>('onView', x, 1.05, 0))!;
+    return { x: box.x + p.x, y: box.y + p.y };
+  };
+
+  const m = await middle();
+  await page.mouse.move(m.x, m.y - 3);
+  await page.mouse.down();
+  await page.mouse.move(m.x - 40, m.y - 3, { steps: 4 });
+  await page.mouse.up();
+  const byMouse = await cup();
+  expect(byMouse.position.x).toBeGreaterThan(0.2);
+  expect(byMouse).toMatchObject({ rotation: { y: 0 }, scale: { x: 0.1 } });
+
+  // A finger 18 pixels off its middle, which would be too far for a mouse.
+  const f = await middle();
+  const finger = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number) =>
+    finger.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y: f.y }],
+    });
+  await touch('touchStart', f.x + 18);
+  for (let i = 1; i <= 4; i++) await touch('touchMove', f.x + 18 + i * 10);
+  await touch('touchEnd', f.x + 58);
+  const byFinger = await cup();
+  expect(byFinger.position.x).toBeLessThan(byMouse.position.x - 0.2);
+  expect(byFinger).toMatchObject({ rotation: { y: 0 }, scale: { x: 0.1 } });
+  await view('stop');
+  expect(problems).toEqual([]);
+});
+
 test('draws the scene view on the live canvas, and moves things with the mouse (07-ux 7.2)', async ({
   page,
 }, info) => {
@@ -706,7 +771,67 @@ test('draws the scene view on the live canvas, and moves things with the mouse (
   const keyed = await view<View>('view');
   expect(keyed.rotation).toEqual(turned.rotation);
   expect(keyed.position).not.toEqual(shifted.position);
+
+  // A marker made where the view is doesn't cover it, and what's behind it can be clicked.
+  await view('lookAround', false);
+  await view('markerHere', 'door');
+  await view('choose', { marker: 'door' });
+  expect(await amberOnPage('scene-view-marker-here.png')).toBeLessThan(50);
+  await page.mouse.click(box.x + stand.x, box.y + stand.y);
+  expect((await view<{ target: unknown }[]>('taps')).at(-1)!.target).toEqual({ object: 'box' });
+  // Once the view moves off, the marker is there to see.
+  await view('lookAround', true);
+  await canvas.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('-');
+  expect(await amberOnPage('scene-view-marker-near.png')).toBeGreaterThan(300);
   await view('stop');
+  expect(problems).toEqual([]);
+});
+
+test('the Room’s floor doesn’t cover what stands on it, from a new scene’s camera', async ({
+  page,
+}, info) => {
+  const problems = await open(page);
+  // The camera is exactly on the line of the front wall, where the floor used to end: drawn
+  // without a graphics card, the floor came out in front of everything's lower half (S4).
+  const at = (x: number, y: number, z: number) => ({
+    position: { x, y, z },
+    rotation: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
+  });
+  await call(page, 'sceneView', {
+    backdrop: { ground: 'storystage/Ground/room' },
+    objects: [{ id: 'box', model: { standIn: 'box' }, class: 'Prop', transform: at(0, 0, 0) }],
+    camera: { transform: at(0, 1.6, -5) },
+    markers: [],
+  });
+  await page.waitForFunction(
+    () => (window as unknown as { sceneView: { frames(): number } }).sceneView.frames() > 5,
+  );
+  const shot = await page.locator('#stage').screenshot({ path: info.outputPath('room-floor.png') });
+  // The front of the stand-in, from its top to the bottom of the picture: grey, never brown.
+  const brown = await page.evaluate(
+    async (png) => {
+      const bitmap = await createImageBitmap(new Blob([new Uint8Array(png)]));
+      const g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+      g.drawImage(bitmap, 0, 0);
+      const { width: w, height: h } = bitmap;
+      const d = g.getImageData(
+        Math.round(w / 2),
+        Math.round(h * 0.8),
+        1,
+        Math.round(h * 0.18),
+      ).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i]! > d[i + 2]! + 30) n++;
+      return n;
+    },
+    [...shot],
+  );
+  expect(brown).toBe(0);
+  await page.evaluate(() =>
+    (window as unknown as { sceneView: { stop(): void } }).sceneView.stop(),
+  );
   expect(problems).toEqual([]);
 });
 
@@ -842,6 +967,19 @@ test('the back of a two-sided surface is lit as its front would be there', async
   // which is turned from the light here.
   expect(apart(await call<Sides>(page, 'twoSidedPanel', true))).toBeGreaterThan(10);
   expect(problems).toEqual([]);
+});
+
+test('a stage closed while it loads, or asked to load once closed, says nothing', async ({
+  page,
+}) => {
+  // "Cannot read properties of null (reading 'program')", or 'setVector2' with WebGPU, uncaught
+  // (found by S2, S4 and S6).
+  const problems = await open(page);
+  for (const after of [false, true]) {
+    const settled = await call<number>(page, 'closedEarly', after);
+    expect.soft({ after, settled, problems }).toEqual({ after, settled: 3, problems: [] });
+    problems.length = 0;
+  }
 });
 
 test("a cut-out's first faded draws in the live loop are already blended", async ({ page }) => {
