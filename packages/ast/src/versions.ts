@@ -46,8 +46,8 @@ export interface OpenOptions {
   readonly validate?: (json: unknown) => readonly Problem[];
 }
 
-const DAMAGED = "This file can't be opened: part of it is damaged.";
-const TOO_OLD = "This film was made with a very old StoryStage, so this one can't open it.";
+const DAMAGED = 'This file can’t be opened: part of it is damaged.';
+const TOO_OLD = 'This film was made with a very old StoryStage, so this one can’t open it.';
 const NEWER =
   'This film was made with a newer StoryStage. You can watch it and read its code, but not change it. Update StoryStage to change it.';
 

@@ -13,17 +13,17 @@ export const ERROR_WORDS: Readonly<Record<Exclude<RuntimeErrorCode, 'stage'>, st
     'This block keeps starting itself again, so StoryStage stopped it. Give it a way to stop.',
   time_slice:
     'Too much is happening at the same moment, so StoryStage stopped it. Let some of it take time.',
-  bad_value: "This block got something it can't use. Check what you've put in its spaces.",
-  not_built: "StoryStage can't do this block yet. Take it out, or put something else in its place.",
+  bad_value: 'This block got something it can’t use. Check what you’ve put in its spaces.',
+  not_built: 'StoryStage can’t do this block yet. Take it out, or put something else in its place.',
   protocol: 'Something went wrong inside StoryStage. Press Play to try again.',
   internal: 'Something went wrong inside StoryStage. Press Play to try again.',
 };
 
 export const STAGE_WORDS: Readonly<Record<StageErrorCode, string>> = {
-  unknown_object: "This block uses something that isn't in the scene. Add it, or choose another.",
-  unknown_joint: "This block uses a part the model hasn't got. Choose another part.",
-  unknown_model: "A model in this scene can't be found. Choose it again in Backstage.",
-  bad_argument: "The stage can't do what this block asks. Check what you've put in its spaces.",
+  unknown_object: 'This block uses something that isn’t in the scene. Add it, or choose another.',
+  unknown_joint: 'This block uses a part the model hasn’t got. Choose another part.',
+  unknown_model: 'A model in this scene can’t be found. Choose it again in Backstage.',
+  bad_argument: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
 };
 
 /** The error in plain words, for the learner. */

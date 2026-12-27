@@ -24,7 +24,7 @@ function checked(kept: string[] = []): Production {
         basis: basisFor(p, f),
         items:
           i === 0
-            ? [flag('onScreen:k1', "Pip isn't on screen at the end of this frame"), passed]
+            ? [flag('onScreen:k1', 'Pip isn’t on screen at the end of this frame'), passed]
             : [passed],
         kept: i === 0 ? kept : [],
       },
@@ -40,7 +40,7 @@ describe('filmFlags', () => {
         frame: 'f1',
         frameNumber: '1.1',
         id: 'onScreen:k1',
-        words: "Pip isn't on screen at the end of this frame",
+        words: 'Pip isn’t on screen at the end of this frame',
         kept: false,
       },
     ]);
@@ -94,7 +94,7 @@ describe('CheckPanel', () => {
     const onKeep = vi.fn();
     render(<CheckPanel production={checked()} running={null} onCheck={vi.fn()} onKeep={onKeep} />);
     expect(
-      screen.getByText("Frame 1.1: Pip isn't on screen at the end of this frame"),
+      screen.getByText('Frame 1.1: Pip isn’t on screen at the end of this frame'),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Keep this flag on frame 1.1' }));
     expect(onKeep).toHaveBeenCalledWith('f1', 'onScreen:k1', true);

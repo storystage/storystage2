@@ -552,7 +552,7 @@ describe('the runtime’s messages', () => {
       kind: 'error',
       scene: 's1',
       error: { code: 'bad_value', node: bad.id },
-      words: "This block got something it can't use. Check what you've put in its spaces.",
+      words: 'This block got something it can’t use. Check what you’ve put in its spaces.',
     });
     expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
   });
@@ -580,7 +580,7 @@ describe('the runtime’s messages', () => {
       kind: 'error',
       scene: 's1',
       error: { code: 'stage', stageCode: 'bad_argument', node: null },
-      words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+      words: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
     });
     expect(playback.ended()).toBe(true);
     expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
@@ -1155,7 +1155,7 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
       kind: 'error',
       scene: 's1',
       error: { code: 'stage', stageCode: 'bad_argument' },
-      words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+      words: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
     });
     expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
     // What came before it played; nothing after it did.

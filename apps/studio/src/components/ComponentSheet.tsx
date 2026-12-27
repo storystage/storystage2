@@ -208,7 +208,7 @@ function Sheet({ theme }: { theme: Theme }) {
             speech={{
               phase: 'idle',
               level: 0,
-              problem: "I didn't catch that. Try again, a little closer.",
+              problem: 'I didn’t catch that. Try again, a little closer.',
               toggle: () => {},
               cancel: () => {},
             }}

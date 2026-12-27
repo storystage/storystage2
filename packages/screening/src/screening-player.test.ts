@@ -205,7 +205,7 @@ describe('ScreeningPlayer', () => {
     });
     await player.prepare();
     expect(player.state.error).toEqual({
-      words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+      words: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
       node: null,
     });
   });
@@ -240,7 +240,7 @@ describe('ScreeningPlayer', () => {
     for (let i = 0; i < 10 && player.state.playing; i++) await after(100);
     expect(player.state.playing).toBe(false);
     expect(player.state.error).toMatchObject({ node: bad.id });
-    expect(player.state.error?.words).toMatch(/can't use/);
+    expect(player.state.error?.words).toMatch(/can’t use/);
   });
 
   it('draws a still the film has passed without moving, and moves to one in another scene first', async () => {

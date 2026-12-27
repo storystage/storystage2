@@ -198,7 +198,7 @@ describe('Compare', () => {
 
   it('says so when the scene does not play in the film', () => {
     setup({ still: { kind: 'notPlayed' } });
-    expect(screen.getByText(/doesn't play in the film/)).toBeTruthy();
+    expect(screen.getByText(/doesn’t play in the film/)).toBeTruthy();
   });
 
   it('says so when there are no frames yet', () => {

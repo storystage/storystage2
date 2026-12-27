@@ -253,7 +253,7 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
   });
   if (timeline.end.kind === 'error')
     throw new FilmRefused([
-      `The film stops with an error, so it can't be exported yet. ${timeline.end.words}`,
+      `The film stops with an error, so it can’t be exported yet. ${timeline.end.words}`,
     ]);
   if (timeline.end.kind === 'fault') throw new FilmRefused([timeline.end.message]);
 

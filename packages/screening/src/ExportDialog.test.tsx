@@ -364,8 +364,8 @@ describe('ExportDialog', () => {
   });
 
   it('says what went wrong, and offers to try again', () => {
-    setup({ job: { kind: 'failed', words: "This device can't make video files." } });
-    expect(screen.getByRole('alert').textContent).toBe("This device can't make video files.");
+    setup({ job: { kind: 'failed', words: 'This device can’t make video files.' } });
+    expect(screen.getByRole('alert').textContent).toBe('This device can’t make video files.');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 

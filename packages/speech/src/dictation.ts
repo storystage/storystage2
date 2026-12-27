@@ -34,11 +34,11 @@ export type DictationErrorCode = (typeof DICTATION_ERROR_CODES)[number];
 export const DICTATION_MESSAGES: Readonly<Record<DictationErrorCode, string | null>> = {
   no_microphone: 'No microphone found.',
   permission_denied:
-    "StoryStage can't use the microphone. You can let it in your device's settings.",
+    'StoryStage can’t use the microphone. You can let it in your device’s settings.',
   too_short: 'Tap the mic, talk, then tap it again.',
-  nothing_heard: "I didn't catch that. Try again, a little closer.",
-  out_of_memory: "There isn't enough memory to listen right now. Close other apps and try again.",
-  model_failed: "Talk to type isn't working right now. You can still type.",
+  nothing_heard: 'I didn’t catch that. Try again, a little closer.',
+  out_of_memory: 'There isn’t enough memory to listen right now. Close other apps and try again.',
+  model_failed: 'Talk to type isn’t working right now. You can still type.',
   busy: null,
   cancelled: null,
   internal: 'Talk to type stopped working. You can still type.',

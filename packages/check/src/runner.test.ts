@@ -283,7 +283,7 @@ describe('the automatic check (WP11 done-when)', () => {
         id: 'silentSound:sound1a',
         kind: 'missing',
         outcome: 'note',
-        words: "A sound played here isn't in this film, so it's silent",
+        words: 'A sound played here isn’t in this film, so it’s silent',
         node: 'sound1a',
       },
     ]);
@@ -292,7 +292,7 @@ describe('the automatic check (WP11 done-when)', () => {
 
   it('flags a missing character', async () => {
     expect(await flagsFor(film({ noFox: true }))).toMatchObject([
-      { kind: 'onScreen', words: "Fox isn't on screen at the end of this frame", sketch: 'k2' },
+      { kind: 'onScreen', words: 'Fox isn’t on screen at the end of this frame', sketch: 'k2' },
     ]);
   });
 
@@ -328,7 +328,7 @@ describe('the automatic check (WP11 done-when)', () => {
     } as Statement;
     expect(
       await flagsFor(film({ body: [fades, say('Here is the key.', 6)], planned: 7 })),
-    ).toMatchObject([{ kind: 'onScreen', words: "Fox isn't on screen at the end of this frame" }]);
+    ).toMatchObject([{ kind: 'onScreen', words: 'Fox isn’t on screen at the end of this frame' }]);
   });
 
   it("doesn't note a placed light, which can't be seen (S3, 26 Dec)", async () => {
@@ -492,7 +492,7 @@ describe('speak lines against the script (spec 06 section 4.1)', () => {
     expect(items).toMatchObject([
       {
         outcome: 'flag',
-        words: "Penguin's words aren't the same as line 1.2 in the script",
+        words: 'Penguin’s words aren’t the same as line 1.2 in the script',
         node: 'speakab',
         line: 'l2',
       },
@@ -504,7 +504,7 @@ describe('speak lines against the script (spec 06 section 4.1)', () => {
     expect(items).toMatchObject([
       {
         outcome: 'note',
-        words: "Penguin says a line that's no longer in the script",
+        words: 'Penguin says a line that’s no longer in the script',
         node: 'speakab',
       },
     ]);
@@ -522,7 +522,7 @@ describe('speak lines against the script (spec 06 section 4.1)', () => {
       {
         id: 'speak:speakab',
         outcome: 'note',
-        words: "Penguin says words that aren't in the script",
+        words: 'Penguin says words that aren’t in the script',
       },
       {
         id: 'speak:speakbb',
@@ -772,7 +772,7 @@ describe('traceScene, the run without the comparison (spec 14, 6.4)', () => {
       onPlayed: (scene) => void played.push(scene.scene),
       scene: S1,
     });
-    expect(JSON.stringify(results.get(F1))).toContain("StoryStage can't do this block yet");
+    expect(JSON.stringify(results.get(F1))).toContain('StoryStage can’t do this block yet');
     expect(played).toEqual([]);
   });
 
@@ -814,7 +814,7 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
     const items = [...results.values()].flatMap((r) => r.items);
     expect(items).toContainEqual(
       expect.objectContaining({
-        words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+        words: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
       }),
     );
     // On one frame, at the block, so Look at goes to it.

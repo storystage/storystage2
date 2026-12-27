@@ -114,7 +114,7 @@ describe('exportMp4', () => {
     let drawn = 0;
     const e = await error(exportMp4({ seconds: 1, backend, renderFrame: () => (drawn++, rgba()) }));
     expect(e.code).toBe('no_video_encoder');
-    expect(e.message).toMatch(/can't make video files/);
+    expect(e.message).toMatch(/can’t make video files/);
     expect(drawn).toBe(0);
     expect(log.config).toBeNull();
   });

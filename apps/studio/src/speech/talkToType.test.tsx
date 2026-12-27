@@ -85,7 +85,7 @@ describe('Takes: one take at a time across the studio', () => {
     await takes.toggle('logline', () => {});
     await takes.toggle('logline', () => {});
     expect(takes.forField('logline').problem).toBe(
-      "I didn't catch that. Try again, a little closer.",
+      'I didn’t catch that. Try again, a little closer.',
     );
     expect(takes.forField('synopsis').problem).toBeNull();
     reply(new DictationError('cancelled'));
@@ -101,7 +101,7 @@ describe('Takes: one take at a time across the studio', () => {
     await takes.toggle('logline', () => {});
     expect(takes.forField('logline')).toMatchObject({
       phase: 'idle',
-      problem: "StoryStage can't use the microphone. You can let it in your device's settings.",
+      problem: 'StoryStage can’t use the microphone. You can let it in your device’s settings.',
     });
   });
 });
