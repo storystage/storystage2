@@ -91,7 +91,7 @@ import {
 import { codedGait, LEG_SHARE, type CodedGait } from './coded-gait.ts';
 import { beatAt, heldSpans, isWornPair, type Span, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
-import { jointNow } from './joint-places.ts';
+import { backNow, jointNow } from './joint-places.ts';
 import {
   SCENE_MOST,
   TICK,
@@ -273,9 +273,9 @@ function along(delta: Vec3, bend: Bend | undefined, p: number): Vec3 {
 
 /** A command reduced to scene terms, worked out once at its start time. */
 type Resolved =
-  | { kind: 'translate'; delta: Vec3; bend?: Bend }
+  | { kind: 'translate'; delta: Vec3; bend?: Bend; flies?: boolean }
   | { kind: 'rotate'; axis: Vec3; turns: number }
-  | { kind: 'shift'; delta: Vec3; axis: Vec3; turns: number; bend?: Bend }
+  | { kind: 'shift'; delta: Vec3; axis: Vec3; turns: number; bend?: Bend; flies?: boolean }
   | { kind: 'resize'; factor: Vec3 }
   | { kind: 'joints'; turns: readonly { joint: JointName; axis: Vec3; turns: number }[] }
   | { kind: 'opacity'; from: number; to: number }
@@ -376,6 +376,12 @@ function scenePose(state: SceneState, id: ObjectId): Pose {
   return { position, rotation };
 }
 
+/** Where something at `pose` from `carrier` is, in whatever `carrier` is in. */
+const carriedBy = (carrier: Pose, pose: Pose): Pose => ({
+  position: add(carrier.position, rotate(carrier.rotation, pose.position)),
+  rotation: mul(carrier.rotation, pose.rotation),
+});
+
 /** The pose that puts something at `pose` when it's carried by `carrier`. */
 function relativeTo(carrier: Pose, pose: Pose): Pose {
   const back = conjugate(carrier.rotation);
@@ -412,6 +418,8 @@ export class Timeline {
   private markers = new Map<string, Pose>();
   private shapes = new Map<ObjectId, Shape>();
   private classes = new Map<ObjectId, StoryClass>();
+  /** Those that can walk, in the set-up's order. */
+  private movers: readonly ObjectId[] = [];
   private baseSky: Sky = skyOf({});
   private baseLens = ALICE_LENS;
   /** Whether you can see into the ground, as into the sea, so things may go under it. */
@@ -440,8 +448,15 @@ export class Timeline {
   private shining: ObjectId[] = [];
   /** Pairs of wings to wear, which beat while whoever they ride on moves (`worn-wings.ts`). */
   private wornPairs: ObjectId[] = [];
+  /** How far each worn pair's wearer has moved its back since it was put on (`withBack`). */
+  private backs = new WeakMap<SceneState, Map<ObjectId, Pose | null>>();
   /** How each bird that walks on the ground flies up in the air. */
   private flights = new Map<ObjectId, Flight>();
+  /**
+   * Those that fly in code when a block of their own moves them, and how long their legs are: the
+   * birds that fly up in the air in code, and flyers with wings and no legs, but no pair to wear.
+   */
+  private lifted = new Map<ObjectId, number>();
   private readonly world: World = this.makeWorld();
 
   /**
@@ -453,6 +468,7 @@ export class Timeline {
     this.library = library;
     this.makeNavigation = navigation;
     this.walkable.clear();
+    this.backs = new WeakMap();
   }
 
   /** What a character shows after the last `seek`: its pose, its own clips and its face. */
@@ -486,6 +502,7 @@ export class Timeline {
       navigation: (state, extra) => this.navigationAt(state as SceneState, extra),
       ground: () => (this.floor ? this.floor.max.y : 0),
       isObject: (target) => typeof target === 'string' && this.start.has(target),
+      mover: (object) => Math.max(0, this.movers.indexOf(object)),
     };
   }
 
@@ -518,6 +535,7 @@ export class Timeline {
     this.markers = new Map(setup.markers.map((m) => [m.id, m.transform]));
     this.shapes = shapes;
     this.classes = new Map(setup.objects.map((o) => [o.id, o.class]));
+    this.movers = setup.objects.filter((o) => ACTORS.includes(o.class)).map((o) => o.id);
     this.bodies = new Map(
       [...this.shapes].map(
         ([id, shape]) => [id, Body.of(shape.jointPlaces, shape.armHang)] as const,
@@ -542,6 +560,17 @@ export class Timeline {
           isWornPair(this.shapes.get(o.id)!.joints, this.codedGaits.get(o.id) ?? null),
       )
       .map((o) => o.id);
+    this.lifted = new Map(
+      setup.objects.flatMap(({ id, class: cls }) => {
+        const flight = this.flights.get(id);
+        if (flight) return flight.own ? [] : [[id, flight.legLength] as const];
+        const shape = this.shapes.get(id)!;
+        const coded = this.codedGaits.get(id);
+        const winged = cls === 'Flyer' && coded && coded.wings.length > 1 && !coded.legs.length;
+        if (!winged || shape.gaits?.move || this.wornPairs.includes(id)) return [];
+        return [[id, (shape.box.max.y - shape.box.min.y) * LEG_SHARE] as const];
+      }),
+    );
     this.walkable.clear();
     this.baseSky = skyOf(setup.backdrop);
     this.floor = isRoom(setup.backdrop) ? ROOM_FLOOR : null;
@@ -1057,7 +1086,7 @@ export class Timeline {
   ): Source {
     const s = state.get(c.object)!;
     const shape = this.shapes.get(c.object)!;
-    const pose = scenePose(state, c.object);
+    const pose = this.drawnPose(state, c.object, time);
     const inScene = (p: Vec3) => add(pose.position, rotate(pose.rotation, times(p, s.scale)));
     const size = times(extents(shape.box), s.scale);
     // What suits the object: the middle of its two longest sides, so a long boat's splash is big
@@ -1096,6 +1125,83 @@ export class Timeline {
   /** An object's transform in the scene after the last `seek`. */
   transform(object: ObjectId): Transform {
     return sceneTransform(this.state, this.require(this.state, object));
+  }
+
+  /**
+   * Where an object is drawn after the last `seek`: its `transform`, but for worn wings, which go
+   * with their wearer's back as it bows, sits or breathes (the owner's report, 26 Dec 2026).
+   * Distances, touching and blocks go by `transform`, as they always have.
+   */
+  drawn(object: ObjectId): Transform {
+    const pose = this.drawnPose(this.state, this.require(this.state, object), this.now);
+    return { ...pose, scale: this.state.get(object)!.scale };
+  }
+
+  private drawnPose(
+    state: SceneState,
+    id: ObjectId,
+    t: Micros,
+    limit = this.commands.length,
+  ): Pose {
+    const { position, rotation, vehicle } = state.get(id)!;
+    if (vehicle === null) return { position, rotation };
+    const back = this.withBack(state, id, t, limit);
+    const own = back ? carriedBy(back, { position, rotation }) : { position, rotation };
+    return carriedBy(this.drawnPose(state, vehicle, t, limit), own);
+  }
+
+  /**
+   * How a worn pair's wearer has moved its back since the pair was put on, in the wearer's own
+   * axes; null for anything else. So a pair stays just where it was put, on the wearer as it
+   * stood at that moment, however the scene is played or sought. The wearer's looking and
+   * reaching don't turn its back, so they're left out.
+   */
+  private withBack(state: SceneState, id: ObjectId, t: Micros, limit: number): Pose | null {
+    if (!this.wornPairs.includes(id)) return null;
+    let known = this.backs.get(state);
+    if (!known) this.backs.set(state, (known = new Map()));
+    if (known.has(id)) return known.get(id)!;
+    const wearer = state.get(id)!.vehicle!;
+    const now = this.back(state, wearer, t);
+    const then = now && this.backWhenPutOn(id, wearer, t, limit);
+    let moved: Pose | null = null;
+    if (now && then) {
+      const rotation = mul(now.rotation, conjugate(then.rotation));
+      moved = { position: sub(now.position, rotate(rotation, then.position)), rotation };
+    }
+    known.set(id, moved);
+    return moved;
+  }
+
+  /** The wearer's back at the moment `id` last got onto it, which may be the scene's start. */
+  private backWhenPutOn(id: ObjectId, wearer: ObjectId, t: Micros, limit: number): Pose | null {
+    for (let i = limit - 1; i >= 0; i--) {
+      const c = this.commands[i]!;
+      if (c.start > t || c.object !== id || c.kind !== 'vehicle') continue;
+      const r = this.resolve(i);
+      // A ride that would loop back changed nothing (`boarding`).
+      if (r.kind === 'vehicle' && r.vehicle === c.vehicle)
+        return this.back(this.evaluate(c.start, i), wearer, c.start);
+    }
+    return this.back(this.start, wearer, 0);
+  }
+
+  /** Where someone's upper back is from their own place, at their size; null if they've no body. */
+  private back(state: SceneState, wearer: ObjectId, t: Micros): Pose | null {
+    const body = this.bodies.get(wearer);
+    if (!body) return null;
+    const s = state.get(wearer)!;
+    const upright = s.body && { ...s.body, reach: null, look: null, holding: [] };
+    const shape = this.shapes.get(wearer)!;
+    const back = backNow({
+      cls: this.classes.get(wearer)!,
+      rest: shape.jointPlaces,
+      facing: shape.jointTurns ?? new Map(),
+      turned: s.joints,
+      body,
+      shown: bodyPose(this.world, state, wearer, { ...s, body: upright }, t),
+    });
+    return back && { position: times(back.position, s.scale), rotation: back.rotation };
   }
 
   speech(object: ObjectId): Speech | null {
@@ -1231,7 +1337,7 @@ export class Timeline {
       this.flying(state.get(c.object)!, r, t, c);
     }
     for (const id of this.wornPairs) this.beating(state.get(id)!, id, t, limit);
-    for (const [id, { own }] of this.flights) if (!own) this.airborne(state.get(id)!, id, t, limit);
+    for (const id of this.lifted.keys()) this.airborne(state.get(id)!, id, t, limit);
     return state;
   }
 
@@ -1302,36 +1408,55 @@ export class Timeline {
   /**
    * A bird walking, running, coming on or going off up in the air flies in code (the owner's
    * choice, 25 Dec): its legs trail, and its wings spread and beat, unless the learner's own
-   * spread, fold or turn has them, as with worn wings. One after another is one flight.
+   * spread, fold or turn has them, as with worn wings. So does one that a move takes through the
+   * air (`fliesBy`, issue 1477). One after another is one flight.
    */
   private airborne(s: ObjectState, id: ObjectId, t: Micros, limit: number): void {
     const flights: Span[] = [];
     for (let i = 0; i < limit; i++) {
       const c = this.commands[i]!;
       if (c.start > t) break;
-      if (c.object !== id || (c.kind !== 'walk' && c.kind !== 'enter')) continue;
+      if (c.object !== id || c.duration === 0) continue;
       const r = this.resolve(i);
-      if (r.kind === 'action' && r.action.kind === 'walk' && r.action.flies && r.action.total > 0)
+      const flies =
+        r.kind === 'translate' || r.kind === 'shift'
+          ? r.flies
+          : r.kind === 'action' && r.action.kind === 'walk' && r.action.flies && r.action.total > 0;
+      if (flies)
         flights.push({ start: c.start / 1_000_000, end: (c.start + c.duration) / 1_000_000 });
     }
     if (flights.length === 0) return;
-    const flight = this.flights.get(id)!;
-    if (flight.own) return;
+    const flight = this.flights.get(id);
+    // With no legs, its wings beat from where they rest, as they do on a `walk`: once if on both.
+    const { gait } = flight?.own === null ? flight : { gait: this.codedGaits.get(id)! };
+    if (!flight && s.body?.layers.some((l) => l.coded)) return;
     const now = t / 1_000_000;
     const layers = (s.body ??= freshBody()).layers;
-    const add = (clip: 'fly' | 'trail', beat: ReturnType<typeof beatAt>) => {
+    const add = (clip: 'fly' | 'trail' | 'walk', beat: ReturnType<typeof beatAt>) => {
       if (beat)
         layers.push({
           clip,
-          time: beat.elapsed * flight.gait.beat,
+          time: beat.elapsed * gait.beat,
           weight: beat.weight,
           whole: true,
           own: false,
           coded: true,
         });
     };
-    add('trail', beatAt(flights, [], now));
-    add('fly', beatAt(flights, this.heldWings(id, t, limit), now));
+    if (flight) add('trail', beatAt(flights, [], now));
+    add(flight ? 'fly' : 'walk', beatAt(flights, this.heldWings(id, t, limit), now));
+  }
+
+  /**
+   * Whether a move has a bird fly (issue 1477): one that starts up in the air, higher above the
+   * ground than its legs are long, or takes it up or down by more than that. So a nudge on the
+   * ground is no flight, nor is being carried, which is no move of its own.
+   */
+  private fliesBy(id: ObjectId, tall: number, from: Pose, move: Vec3): boolean {
+    const legs = this.lifted.get(id);
+    if (legs === undefined || length(move) < 1e-6) return false;
+    const ground = this.floor ? this.floor.max.y : 0;
+    return Math.max(from.position.y - ground, Math.abs(move.y)) > legs * tall;
   }
 
   /**
@@ -1380,6 +1505,18 @@ export class Timeline {
     const middle = add(pose.position, rotate(pose.rotation, times(centre(box), scaled)));
     const size = extents(box);
     return { middle, size: Math.max(size.x * scaled.x, size.y * scaled.y, size.z * scaled.z) };
+  }
+
+  /**
+   * What carries an object as it's drawn, so that worn wings taken off or handed to someone else
+   * in the middle of a bow stay where they are.
+   */
+  private carrierDrawn(before: SceneState, c: StageCommand, i: number): Pose {
+    const { vehicle } = before.get(c.object)!;
+    if (vehicle === null) return ORIGIN;
+    const back = this.withBack(before, c.object, c.start, i);
+    const carrier = scenePose(before, vehicle);
+    return back ? carriedBy(carrier, back) : carrier;
   }
 
   /** Works out what command `i` means in scene terms, from the scene just before it starts. */
@@ -1524,7 +1661,7 @@ export class Timeline {
             },
           };
         case 'vehicle':
-          return boarding(before, c.object, c.vehicle, carrier);
+          return boarding(before, c.object, c.vehicle, this.carrierDrawn(before, c, i));
         case 'shot': {
           const lens = self.lens ?? this.baseLens;
           const { pose, follow } = this.shotPose(before, here, c.shot, c.targets, lens);
@@ -1581,7 +1718,12 @@ export class Timeline {
       // Only the character actions are left (WP4c).
       return { kind: 'action', action: resolveAction(this.world, c, before, here) };
     };
-    const r = resolved();
+    let r = resolved();
+    if (
+      (r.kind === 'translate' || r.kind === 'shift') &&
+      this.fliesBy(c.object, self.scale.y, here, rotate(carrier.rotation, r.delta))
+    )
+      r = { ...r, flies: true };
     this.resolved.set(c.seq, r);
     return r;
   }

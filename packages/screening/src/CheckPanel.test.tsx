@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { CheckPanel, filmFlags } from './CheckPanel.tsx';
+import { words } from './strings.ts';
 
 const flag = (id: string, words: string): CheckItem => ({
   id,
@@ -32,6 +33,25 @@ function checked(kept: string[] = []): Production {
   };
 }
 
+const IN_IT = 'Pip and Fox are partly inside each other at the end of this frame';
+/** Nothing flagged, and two notes on the first frame. */
+function overlapping(): Production {
+  const p = checked();
+  const note = (id: string, kind: CheckItem['kind'], words: string): CheckItem => ({
+    ...{ id, kind, words },
+    outcome: 'note',
+  });
+  const items = [
+    note('overlap:pip+fox', 'position', IN_IT),
+    note('missing:owl', 'missing', 'Owl can’t be found'),
+    passed,
+  ];
+  return {
+    ...p,
+    frames: p.frames.map((f, i) => (i === 0 ? { ...f, check: { ...f.check!, items } } : f)),
+  };
+}
+
 describe('filmFlags', () => {
   it("lists each current flag with its frame's number, and counts the frames not checked", () => {
     const { flags, unchecked } = filmFlags(checked());
@@ -47,6 +67,19 @@ describe('filmFlags', () => {
     expect(unchecked).toBe(0);
   });
 
+  it('lists two characters in each other, which is only a note, and no other note', () => {
+    const { flags } = filmFlags(overlapping());
+    expect(flags).toEqual([
+      {
+        frame: 'f1',
+        frameNumber: '1.1',
+        ...{ id: 'overlap:pip+fox', words: IN_IT },
+        kept: false,
+        note: true,
+      },
+    ]);
+  });
+
   it('counts a frame with no result, or a stale one, as not checked', () => {
     const p = checked();
     const stale: Production = {
@@ -59,6 +92,16 @@ describe('filmFlags', () => {
 });
 
 describe('CheckPanel', () => {
+  it('shows an overlap with nothing to keep, and says there’s something to look at (S1)', () => {
+    render(
+      <CheckPanel production={overlapping()} running={null} onCheck={vi.fn()} onKeep={vi.fn()} />,
+    );
+    expect(screen.queryByText(`Frame 1.1: ${IN_IT}`)).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /flag on frame/ })).toBeNull();
+    expect(screen.queryByText(words.t('check.goodWithNotes'))).not.toBeNull();
+    expect(screen.queryByText(words.t('check.allGood'))).toBeNull();
+  });
+
   it('checks the whole film on request', async () => {
     const onCheck = vi.fn();
     render(
