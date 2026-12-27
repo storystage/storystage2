@@ -54,6 +54,7 @@ import {
   type FaceShift,
   type FaceTexture,
 } from './faces.ts';
+import { ModelRods } from './rods.ts';
 import { ObjectView, type WingFrames } from './view.ts';
 
 registerBuiltInLoaders();
@@ -190,7 +191,7 @@ export class ModelLibrary {
         },
       };
       const container = await LoadAssetContainerAsync(file.url, this.scene, options);
-      return { file, container, json, table };
+      return { file, container, json, table, rods: new Map() };
     } catch {
       throw noModel(id);
     }
@@ -220,7 +221,7 @@ export class ModelLibrary {
   private setUp(
     object: ObjectId,
     cls: StoryClass,
-    { file, json, table }: LoadedModel,
+    { file, json, table, rods: known }: LoadedModel,
     copy: InstantiatedEntries,
     root: TransformNode,
   ): PlacedModel {
@@ -245,11 +246,14 @@ export class ModelLibrary {
         return [joint, { x, y, z }] as const;
       }),
     );
+    const rods = known.get(cls) ?? new ModelRods(root, meshes, joints, box);
+    known.set(cls, rods);
     const view = new ObjectView({
       root,
       meshes,
       box,
       paintable,
+      rods,
       mainLightness: modelLightness(meshes),
       joints,
       animations: copy.animationGroups,
@@ -623,6 +627,8 @@ interface LoadedModel {
   readonly container: AssetContainer;
   readonly json: GltfJson;
   readonly table: BoneTable;
+  /** Its rods for each class it's been placed as, shared by its copies (`rods.ts`). */
+  readonly rods: Map<StoryClass, ModelRods>;
 }
 
 export interface PlacedModel {
