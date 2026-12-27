@@ -461,6 +461,8 @@ export class Timeline {
   private wornPairs: ObjectId[] = [];
   /** How far each worn pair's wearer has moved its back since it was put on (`withBack`). */
   private backs = new WeakMap<SceneState, Map<ObjectId, Pose | null>>();
+  private apart = new WeakMap<SceneState, { t: Micros; of: Map<ObjectId, JointsNow> }>();
+  private hands = new WeakMap<readonly Rod[], Map<Hand, HandSize>>();
   /** How each bird that walks on the ground flies up in the air. */
   private flights = new Map<ObjectId, Flight>();
   /**
@@ -480,6 +482,7 @@ export class Timeline {
     this.makeNavigation = navigation;
     this.walkable.clear();
     this.backs = new WeakMap();
+    this.apart = new WeakMap();
   }
 
   /** What a character shows after the last `seek`: its pose, its own clips and its face. */
@@ -534,11 +537,10 @@ export class Timeline {
     const joint = typeof target === 'string' ? null : target.joint;
     const rods = shape.rods().filter((r) => isCore(r) || r.joint === joint);
     if (rods.length === 0) return [];
-    const shown = bodyPose(this.world, state, object as ObjectId, { ...s, body: alone(s.body) }, t);
     const pose = scenePose(state, object as ObjectId);
     const inScene = (p: Vec3) => add(pose.position, rotate(pose.rotation, times(p, s.scale)));
     const size = Math.cbrt(s.scale.x * s.scale.y * s.scale.z);
-    return rodsNow(rods, this.jointsNow(object as ObjectId, s, shown)).map((r) => ({
+    return rodsNow(rods, this.aloneNow(state, object as ObjectId, t)).map((r) => ({
       ...{ joint: r.joint, from: inScene(r.from), to: inScene(r.to) },
       ...{ thick: r.thick * size, skin: r.skin * size },
     }));
@@ -564,8 +566,7 @@ export class Timeline {
     const ahead = level(sub(there.position, here.position));
     const [mine, facing] = [here, there].map((p) => level(rotate(p.rotation, v(0, 0, 1))));
     if (!ahead || !mine || !facing) return null;
-    const shown = bodyPose(this.world, state, who, { ...s, body: alone(s.body) }, t);
-    const now = this.jointsNow(who, s, shown);
+    const now = this.aloneNow(state, who, t);
     const inScene = (p: Vec3) => add(there.position, rotate(there.rotation, times(p, s.scale)));
     const [chest, neck] = (['chest', 'neck'] as JointName[]).map((j) => {
       const at = jointNow(j, now);
@@ -605,6 +606,10 @@ export class Timeline {
     const wrist = shape?.jointPlaces.get(`${hand}Hand` as JointName);
     if (!wrist || !shape?.rods) return { thick: 0, long: 0 };
     const all = shape.rods();
+    let known = this.hands.get(all);
+    if (!known) this.hands.set(all, (known = new Map()));
+    const before = known.get(hand);
+    if (before) return before;
     const thickest = (joint: string) =>
       Math.max(0, ...all.filter((r) => r.joint === joint).map((r) => r.skin));
     const own = new RegExp(`^${hand}(Hand|Thumb|Index|Middle|Ring|Little)`);
@@ -615,10 +620,25 @@ export class Timeline {
     const ends = all
       .filter((r) => r.joint !== null && own.test(r.joint))
       .flatMap((r) => [r.from, r.to].map((p) => length(sub(p, wrist)) + r.thick));
-    return {
+    const size = {
       thick: Math.max(palm, (palm + arm) / 2),
       long: Math.max(0, ...ends),
     };
+    known.set(hand, size);
+    return size;
+  }
+
+  /** How somebody stands apart from their looking and reaching, worked out once for a moment. */
+  private aloneNow(state: SceneState, object: ObjectId, t: Micros): JointsNow {
+    let known = this.apart.get(state);
+    if (known?.t !== t) this.apart.set(state, (known = { t, of: new Map() }));
+    let now = known.of.get(object);
+    if (!now) {
+      const s = state.get(object)!;
+      const shown = bodyPose(this.world, state, object, { ...s, body: alone(s.body) }, t);
+      known.of.set(object, (now = this.jointsNow(object, s, shown)));
+    }
+    return now;
   }
 
   private jointsNow(object: ObjectId, s: ObjectState, shown: Shown): JointsNow {
@@ -1310,8 +1330,7 @@ export class Timeline {
   private back(state: SceneState, wearer: ObjectId, t: Micros): Pose | null {
     if (!this.bodies.get(wearer)) return null;
     const s = state.get(wearer)!;
-    const shown = bodyPose(this.world, state, wearer, { ...s, body: alone(s.body) }, t);
-    const back = backNow(this.jointsNow(wearer, s, shown));
+    const back = backNow(this.aloneNow(state, wearer, t));
     return back && { position: times(back.position, s.scale), rotation: back.rotation };
   }
 

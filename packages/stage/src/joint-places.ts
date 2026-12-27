@@ -64,8 +64,18 @@ interface Frame {
   readonly turn: Quat;
 }
 
+type Frames = (joint: JointName) => Frame | null;
+/** Two people hugging ask for each other's joints several times a frame. */
+const known = new WeakMap<JointsNow, Frames>();
+
 /** Where each joint is, worked out as it's asked for. */
-function frames(now: JointsNow): (joint: JointName) => Frame | null {
+function frames(now: JointsNow): Frames {
+  let all = known.get(now);
+  if (!all) known.set(now, (all = placed(now)));
+  return all;
+}
+
+function placed(now: JointsNow): Frames {
   const pose = wholePose(now);
   if (!pose) return swung(now);
   const straight = restCorrections(now.rest);
@@ -80,7 +90,7 @@ function frames(now: JointsNow): (joint: JointName) => Frame | null {
 }
 
 /** From the joint up: each one above it that has turned swings it round. */
-function swung(now: JointsNow): (joint: JointName) => Frame | null {
+function swung(now: JointsNow): Frames {
   const { cls, rest, facing, turned, shown } = now;
   const skeleton = skeletonOf(cls);
   const parents = new Map((skeleton ? JOINT_MAP[skeleton] : []).map((d) => [d.id, d.parent]));
