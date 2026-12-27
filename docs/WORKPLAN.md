@@ -196,7 +196,7 @@ The tables in this section are the plan: estimates only, from week 0. This forec
 
 <!-- schedule:forecast -->
 
-**As of 27 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 69 of 131 items finished and 21 more started:
+**As of 27 Dec 2026** (`as_of` in `tools/plan/schedule.yaml`), with 69 of 132 items finished and 21 more started:
 
 - **Release candidate:** week 10.5 (1 Jan 2027). The plan above says week 18.5 (26 Feb 2027).
 - **Public launch: the browser version, 17 Dec 2026 (0080; 0084 point 4):** done 17 Dec 2026, due 18 Dec 2026: on time.
@@ -338,6 +338,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP27d | On-screen and gamepad controls (27.4) | Games and rides | UPDATE1, WP10e | 2.5 | wk 18.9 (28 Feb 2027) | 7.1 | forecast: 1 Jan to 18 Jan |
 | WP27h | DPIA, privacy wording and store answers for saved progress (27.2, 17.3) | Games and rides | UPDATE1 | 0.2 | wk 18.9 (28 Feb 2027) | 7.4 | forecast: 1 Jan to 2 Jan |
 | WP4e | Joints turn the right way, hands and wings stay put, animals’ feet, skylines (4.12 to 4.14, 5.10, 5.11) | Games and rides | UPDATE1 | 1 | wk 18.9 (28 Feb 2027) | 9.7 | forecast: 1 Jan to 7 Jan |
+| WP8g | A film whose record is damaged is still listed, with its earlier versions (8.6) | Games and rides | UPDATE1 | 0.2 | wk 18.9 (28 Feb 2027) | 11.4 | forecast: 1 Jan to 2 Jan |
 | WP9e | An interrupted import keeps its answers, and offers a short wait (9.8) | Games and rides | UPDATE1 | 0.2 | wk 18.9 (28 Feb 2027) | 11.4 | forecast: 1 Jan to 2 Jan |
 | WP7g | Dragging while a film plays, by mouse, touch and keyboard (7.19) | Interface | WP10e, UPDATE1 | 1 | wk 18.9 (28 Feb 2027) | 4.6 | forecast: 1 Jan to 7 Jan |
 | WP7i | "Made with AI" is saved with the film; markers and blocks easier to reach (7.22, 7.23) | Interface | UPDATE1 | 0.5 | wk 18.9 (28 Feb 2027) | 5.1 | forecast: 1 Jan to 4 Jan |
@@ -529,6 +530,7 @@ gantt
     WP27d On-screen and gamepad controls :WP27d, 2027-02-28, 18d
     WP27h DPIA, privacy wording and store answers for saved progress :WP27h, 2027-02-28, 1d
     WP4e Joints turn the right way, hands and wings stay put, animals’ feet, skylines :WP4e, 2027-02-28, 7d
+    WP8g A film whose record is damaged is still listed, with its earlier versions :WP8g, 2027-02-28, 1d
     WP9e An interrupted import keeps its answers, and offers a short wait :WP9e, 2027-02-28, 1d
     WP27c Progress saved on the device, with a switch for schools :WP27c, 2027-03-07, 14d
     WP27f The question blocks, built properly :WP27f, 2027-03-07, 7d
@@ -846,7 +848,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 **Objective:** several scenes in one production, played in the storyboard's order.
 **Depends on:** WP2 for the spec and data model (8.1), which unblocks WP10; WP5a, WP6 and the threat model (0.9) for scenes, playback and file handling (8.2–8.5); 24.2 for where saved work lives.
 <!-- schedule:wp8 -->
-**Schedule items** (`tools/plan/schedule.yaml`): WP8f after WP2; WP8 after WP8f, WP5a, WP6, WP0s.
+**Schedule items** (`tools/plan/schedule.yaml`): WP8f after WP2; WP8g after UPDATE1; WP8 after WP8f, WP5a, WP6, WP0s.
 <!-- /schedule:wp8 -->
 - [x] 8.1 Spec `docs/spec/03-production-format.md`:
     - zip layout: `manifest.json`, `program.json`, `scenes/*.json`, `storyboard.json`, `script.fountain`, `frames/*.json`, `audio/` and `models/` (class-imported models, decision 0049);
@@ -858,6 +860,7 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [x] 8.3 Running order with transitions (cut, fade to black, crossfade) and the go to scene block for branching stories. (C)
 - [x] 8.4 Local save and open (File System Access API in Chromium, Tauri file dialogs, download/upload fallback in Safari), autosave and backups, in the place decided in 24.2. **Import hardening** (from 0.9): normalise paths and reject `..` and absolute entries; cap file, entry and texture sizes; validate against the schema before loading. **Browser version:** a note, the first time a folder opens, that films are kept in this browser on this device, with Save a copy to keep one elsewhere (07-ux §9.2; the owner decided on 8 Nov 2026 that no download prompt at the end of a session is needed), and a request for persistent storage, because browsers can clear site data under storage pressure and Safari after a period without use. (C)
 - [ ] 8.5 Optional Google Drive and OneDrive save and open, behind a setting that is off by default. Use the narrowest scopes (Drive `drive.file`). (C; U registers the apps in WP15) **Not in the first release (0065):** on the roadmap (section 6b).
+- [ ] 8.6 **A film whose record can’t be read is still listed** (issue 1496; found by S8, 27 Dec 2026), in the bigger release. My films shows it as damaged and offers its earlier versions, the bin counts it, and Collect says how many films it couldn’t read. A first save that never finished stays unlisted, as there never was a film. S5 (My films), D (words) and S8 (reading the versions without the record). (C)
 
 **Done when:** a three-scene production saves, reopens identically (round-trip test) and plays through with each transition type.
 
@@ -1493,6 +1496,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 | 8K films, a trial | Whether the Windows app can make a 7680 × 4320 film, as HEVC or a folder of still frames: the encoder, its licence, the time, the file's size, and what it adds on a big screen ([0103](decisions/0103-4k-films-and-stories-to-play.md)) | 11.10 (4K); useful to 23.12 (Deep Space), whose surfaces are about 6,500 pixels wide | Release 1.1 |
 | Web page pack | A folder that a school puts on its own website, so an interactive production opens in any browser with nothing to install; perhaps a button to watch in a VR headset ([0103](decisions/0103-4k-films-and-stories-to-play.md)). To settle: its size, the licence rule for a film that leaves the school, what the page may hold about the makers, and older browsers | 22.5 (one shared player); headset viewing, for VR | Release 1.2, once designed |
 | Solid objects, driving, flying and physics | Objects that block the way; arcade driving and flying with a chase camera; a physics trial (Havok, if its licence, size and repeatability pass) | WP27.4. The owner decides after the pilot (0098) | Release 1.2, if adopted |
+| Films to DaVinci Resolve, to explore | Whether a linear film should also export for post-production in DaVinci Resolve (editing, colour, sound), beside the finished MP4: for example each scene as a video, the music, voices and sound effects as separate sounds, the captions, and a timeline file that puts them in order. The case first: who would use it (older learners, clubs, media courses), and what it teaches that the Screening room doesn’t. Then a small trial in the current free version: which timeline file it opens best (its manuals list EDL, AAF, Final Cut XML and OpenTimelineIO), what a school computer needs, and how credits and licences travel with the pieces. Interactive films stay out | 11.10 and 11.11 (films), 11.7 (the three tracks); it fits the pathway to industry tools (WP20) | To explore (the owner, 27 Dec 2026); no release yet |
 | Headset viewing | Watch productions in Quest's browser or on Vision Pro through WebXR | WP22.5 | Release 2 |
 | Making music | A simple loop maker, music from free tools such as Chrome Music Lab or BandLab, or AI-generated music; music shown in captions. To settle: commercial music (school licences may cover class use but not films shared beyond the school), AI music licences and safeguarding. The Backstage sound shelf, your own sound files and the three tracks are in this version (0076, 11.7) | 11.7 | Release 2 |
 | Voice-over and lip sync | Recorded voice per script line; Rhubarb Lip Sync | WP14.4 | Release 1.3; simple moving mouths in 1.1 |
