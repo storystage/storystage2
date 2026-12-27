@@ -115,12 +115,12 @@ export function jointNow(joint: JointName, now: JointsNow): Frame | null {
 
 /** What small joints a hand, a foot or a head carries with it, and counts as its own skin. */
 const CARRIED: readonly (readonly [RegExp, string])[] = [
-  [/^(.*)Hand$/, '$1(Thumb|Index|Middle|Ring|Little).*'],
-  [/^(.*)Foot$/, '$1Toes?'],
+  [/^(.*)Hand$/, '$1(Thumb|Index|Middle|Ring|Little|Pinky).*'],
+  [/^(.*)Foot$/, '$1Toes?\\d*'],
   // Not long hair or a trunk, which hang far below it.
   [
     /^head$/,
-    'jaw|jawTip|lowerLip|(left|right)(Eye|Eyelid|Eyebrow|Ear|EarMiddle|EarTip|Horn|HornTip)',
+    'jaw|jawTip|lowerLip|(left|right)(Eye|Eyelid|Eyebrow|Horn|HornTip|Ear((Middle|Tip)\\d*)?)',
   ],
 ];
 
