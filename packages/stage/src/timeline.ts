@@ -85,6 +85,7 @@ import { codedGait, LEG_SHARE, type CodedGait } from './coded-gait.ts';
 import { beatAt, heldSpans, isWornPair, type Span, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
 import { jointNow, rodsNow, type JointsNow } from './joint-places.ts';
+import { between, isHugged, type Hug } from './hug.ts';
 import { isCore, type HandSize, type Rod } from './rods.ts';
 import {
   SCENE_MOST,
@@ -389,6 +390,10 @@ const hex = ({ r, g, b }: Colour) =>
     )
     .join('')}`;
 
+/** What somebody's body is doing, but for its hands and where it looks. */
+const alone = (body: BodyState | null): BodyState | null =>
+  body && { ...body, reach: null, holding: [], look: null };
+
 export class Timeline {
   /** The set-up loaded, as the scene view has changed it since (`setObject`). */
   private setup: SceneSetup | null = null;
@@ -466,6 +471,7 @@ export class Timeline {
       ground: () => (this.floor ? this.floor.max.y : 0),
       rods: (state, target, t) => this.rodsOf(state as SceneState, target, t),
       handSize: (object, hand) => this.handSize(object, hand),
+      hug: (state, object, target, t) => this.hugOf(state as SceneState, object, target, t),
       isObject: (target) => typeof target === 'string' && this.start.has(target),
     };
   }
@@ -483,8 +489,7 @@ export class Timeline {
     const joint = typeof target === 'string' ? null : target.joint;
     const rods = shape.rods().filter((r) => isCore(r) || r.joint === joint);
     if (rods.length === 0) return [];
-    const body = s.body && { ...s.body, reach: null, holding: [], look: null };
-    const shown = bodyPose(this.world, state, object as ObjectId, { ...s, body }, t);
+    const shown = bodyPose(this.world, state, object as ObjectId, { ...s, body: alone(s.body) }, t);
     const pose = scenePose(state, object as ObjectId);
     const inScene = (p: Vec3) => add(pose.position, rotate(pose.rotation, times(p, s.scale)));
     const size = Math.cbrt(s.scale.x * s.scale.y * s.scale.z);
@@ -492,6 +497,58 @@ export class Timeline {
       ...{ joint: r.joint, from: inScene(r.from), to: inScene(r.to) },
       ...{ thick: r.thick * size, skin: r.skin * size },
     }));
+  }
+
+  /** Who `object` is hugging: who it reaches for, if they reach for it too (`hug.ts`). */
+  private hugOf(state: SceneState, object: ObjectId, target: Target, t: Micros): Hug | null {
+    const split = (at: Target) =>
+      typeof at === 'string'
+        ? { who: at as ObjectId, joint: null }
+        : { who: at.object as ObjectId, joint: at.joint };
+    const { who, joint } = split(target);
+    const s = state.get(who);
+    const [shape, own] = [this.shapes.get(who), this.shapes.get(object)];
+    const back = s?.body?.reach;
+    if (who === object || !s || !shape?.rods || !own?.rods || !back || 'x' in Object(back.target))
+      return null;
+    const theirs = split(back.target as Target);
+    if (theirs.who !== object || !isHugged(joint) || !isHugged(theirs.joint)) return null;
+    if (!this.bodies.get(who) || !this.bodies.get(object)) return null;
+    const [here, there] = [scenePose(state, object), scenePose(state, who)];
+    const level = (p: Vec3) => unit(v(p.x, 0, p.z));
+    const ahead = level(sub(there.position, here.position));
+    const [mine, facing] = [here, there].map((p) => level(rotate(p.rotation, v(0, 0, 1))));
+    if (!ahead || !mine || !facing) return null;
+    const shown = bodyPose(this.world, state, who, { ...s, body: alone(s.body) }, t);
+    const now = this.jointsNow(who, s, shown);
+    const inScene = (p: Vec3) => add(there.position, rotate(there.rotation, times(p, s.scale)));
+    const [chest, neck] = (['chest', 'neck'] as JointName[]).map((j) => {
+      const at = jointNow(j, now);
+      return at && inScene(at);
+    });
+    if (!chest || !neck) return null;
+    const upright = (neck.y - chest.y) / Math.max(1e-6, length(sub(neck, chest)));
+    // As they rest, so that nobody changes over as they move.
+    const tall = (id: ObjectId, of: Shape) =>
+      (of.jointPlaces.get('neck' as JointName)?.y ?? 0) * state.get(id)!.scale.y;
+    const [high, low] = [tall(object, own), tall(who, shape)];
+    const more = high - low;
+    const apart = length(
+      sub(v(there.position.x, 0, there.position.z), v(here.position.x, 0, here.position.z)),
+    );
+    const weight =
+      back.weight *
+      // Each in the other's place, there's no way round.
+      between(apart / Math.max(1e-6, Math.min(high, low)), 0.03, 0.17) *
+      between(upright, 0.6, 0.85) *
+      between(dot(mine, ahead), 0.3, 0.7) *
+      between(-dot(facing, ahead), 0.3, 0.7);
+    if (weight <= 0) return null;
+    return {
+      ...{ weight, chest, neck, ahead },
+      trunk: this.rodsOf(state, who, t),
+      over: Math.abs(more) > 1e-6 ? more > 0 : object < who,
+    };
   }
 
   /**

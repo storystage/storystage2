@@ -226,4 +226,48 @@ describe('a hand reaching for somebody', () => {
       expect(off(t, ben, jointAt(t, ann, 'leftHand'))).toBeGreaterThan(-0.005);
     }
   });
+
+  describe('who reaches for them too', () => {
+    const both = (joint = 'chest') => [
+      reach(joint),
+      { ...reach(joint, ben, ann), seq: 2 } as StageCommand,
+    ];
+    /** How far past Ben's middle Ann's hands are, or how far past Ann's middle Ben's are. */
+    const past = (t: Timeline, who: typeof ann) => {
+      const other = t.transform(who === ann ? ben : ann).position;
+      return ['leftHand', 'rightHand'].map(
+        (j) => (who === ann ? 1 : -1) * (jointAt(t, who, j).z - other.z),
+      );
+    };
+
+    it('puts both arms round them, outside them, one pair over the other', () => {
+      const t = scene(v(0, 0, 0.32), person, both());
+      t.seek(micros(0.6));
+      for (const who of [ann, ben])
+        for (const far of past(t, who)) expect(far).toBeGreaterThan(0.03);
+      for (const joint of ['leftHand', 'rightHand', 'leftLowerArm', 'rightLowerArm']) {
+        expect(off(t, ben, jointAt(t, ann, joint))).toBeGreaterThan(0);
+        expect(off(t, ann, jointAt(t, ben, joint))).toBeGreaterThan(0);
+      }
+      // The two of a height: the first of them by name goes over.
+      const least = Math.min(jointAt(t, ann, 'leftHand').y, jointAt(t, ann, 'rightHand').y);
+      const most = Math.max(jointAt(t, ben, 'leftHand').y, jointAt(t, ben, 'rightHand').y);
+      expect(least - most).toBeGreaterThan(0.03);
+    });
+
+    it("doesn't if they're too far, or reach for a hand or a face", () => {
+      const none = (t: Timeline) => {
+        t.seek(micros(0.6));
+        for (const far of past(t, ann)) expect(far).toBeLessThan(0);
+      };
+      none(scene(v(0, 0, 0.9), person, both()));
+      none(scene(v(0, 0, 0.32), person, both('head')));
+      none(scene(v(0, 0, 0.32), person, [reach('chest')]));
+    });
+
+    it.each(runs)("doesn't jump as %s", (_, benAt, who, to) => {
+      const now = 60 * quickest(scene(benAt, person, [...both(), go(who)], to), 0.4, 2.6);
+      expect(now).toBeLessThan(7);
+    });
+  });
 });

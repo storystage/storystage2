@@ -44,6 +44,7 @@ import {
   v,
 } from './math.ts';
 import { WALKER, type Navigation } from './navigation.ts';
+import { armRound, type Hug } from './hug.ts';
 import { stopAt, type HandSize, type Rod } from './rods.ts';
 import { GO_ROUND, animalWay, extraRoom, personWay, type Ground } from './walk-way.ts';
 
@@ -191,6 +192,11 @@ export interface World {
   isObject(target: Target): boolean;
   /** The body of the character a target is, or is a joint of, in the scene. None for a thing. */
   rods(state: unknown, target: Target, t: Micros): readonly Rod[];
+  /**
+   * Who `object` is hugging, if it reaches for somebody close who reaches for it too (`hug.ts`).
+   * Null if it isn't.
+   */
+  hug(state: unknown, object: ObjectId, target: Target, t: Micros): Hug | null;
   /** How big a character's hand is, at scale 1. Nothing if its model can't say. */
   handSize(object: ObjectId, hand: Hand): HandSize;
 }
@@ -1282,6 +1288,51 @@ function handTo(
   return { point: add(from, scale(way, free)), weight, on: { into, flat } };
 }
 
+/**
+ * Somebody's pose with both arms round who they're hugging, or `apart`, reaching with one hand, if
+ * they aren't. In between as they come together. A hand that holds something stays with it.
+ */
+function hugged(
+  world: World,
+  { state, object, scale: s, shape, pose, scene, t }: Omit<Reaching, 'hand' | 'target' | 'point'>,
+  { reach, holding }: BodyState,
+  apart: HumanPose,
+): HumanPose {
+  if (!reach || 'x' in Object(reach.target)) return apart;
+  const hug = world.hug(state, object, reach.target as Target, t);
+  if (!hug) return apart;
+  const here = world.pose(state, object);
+  const size = Math.cbrt(s.x * s.y * s.z);
+  // Level, and to their left.
+  const left = v(hug.ahead.z, 0, -hug.ahead.x);
+  const arms = (['left', 'right'] as const)
+    .filter((hand) => !holding.some((h) => (h.hand ?? 'right') === hand))
+    .map((hand) => {
+      const side = hand === 'left' ? 1 : -1;
+      const own = world.handSize(object, hand);
+      const thick = own.thick * size;
+      const round = armRound(hug, {
+        shoulder: scene(shape.shoulder(pose, hand)),
+        long: shape.armLength(hand) * size,
+        hand: { thick, long: own.long * size },
+        ...{ out: scale(left, side), lift: side * thick },
+      });
+      return { hand, round };
+    });
+  // Both arms or neither: one round and one in front is no hug.
+  const weight = hug.weight * Math.min(1, ...arms.map((a) => a.round?.weight ?? 0));
+  if (weight <= 0 || arms.length === 0) return apart;
+  let round = pose;
+  for (const { hand, round: to } of arms) {
+    const on = {
+      into: rotate(conjugate(here.rotation), to!.into),
+      ...{ flat: 1, pole: toModel(here, s, to!.pole) },
+    };
+    round = shape.reach(round, hand, toModel(here, s, to!.point), reach.weight, on);
+  }
+  return overlay(apart, round, weight, true);
+}
+
 /** A humanoid's pose at a moment, from what its body is doing. */
 export function bodyPose(
   world: World,
@@ -1367,7 +1418,8 @@ export function bodyPose(
       ...to.on,
       into: rotate(conjugate(here.rotation), to.on.into),
     };
-    pose = shape.reach(pose, hand, model(to.point), b.reach.weight * to.weight, on);
+    const apart = shape.reach(pose, hand, model(to.point), b.reach.weight * to.weight, on);
+    pose = hugged(world, { state, object, scale: s.scale, shape, pose, scene, t }, b, apart);
     reaching.add(hand);
   }
   for (const held of b.holding) {

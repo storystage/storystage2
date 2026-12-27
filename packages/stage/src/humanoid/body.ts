@@ -175,7 +175,7 @@ export class Body {
     hand: Hand,
     target: Vec3,
     weight: number,
-    on?: { readonly into: Vec3; readonly flat: number },
+    on?: { readonly into: Vec3; readonly flat: number; readonly pole?: Vec3 },
   ): HumanPose {
     if (weight <= 0) return pose;
     const upper = J(`${hand}UpperArm`);
@@ -183,10 +183,10 @@ export class Body {
     const places = this.places(pose);
     const turns = modelTurns(pose);
     const root = places.get(upper)!;
-    // The elbow bends out, down and back, as an arm does.
+    // The elbow bends out, down and back, as an arm does, unless it's told.
     const side = hand === 'left' ? 1 : -1;
     const h = this.hipsHeight;
-    const pole = add(root, v(side * 0.4 * h, -0.6 * h, -0.5 * h));
+    const pole = on?.pole ?? add(root, v(side * 0.4 * h, -0.6 * h, -0.5 * h));
     const limb = { root, middle: places.get(lower)!, end: places.get(J(`${hand}Hand`))! };
     const bend = reachTurns(limb, target, pole);
     const upperNow = mul(bend.root, turns.get(upper)!);
