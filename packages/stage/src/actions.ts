@@ -35,6 +35,7 @@ import {
   add,
   axisTurns,
   conjugate,
+  dot,
   heading,
   IDENTITY_Q,
   length,
@@ -195,8 +196,11 @@ export interface World {
   navigation(state: unknown, extra: number): Navigation | null;
   ground(): number;
   isObject(target: Target): boolean;
-  /** The body of the character a target is, or is a joint of, in the scene. None for a thing. */
-  rods(state: unknown, target: Target, t: Micros): readonly Rod[];
+  /**
+   * The body of the character a target is, or is a joint of, in the scene, with its arms and
+   * legs or without. None for a thing.
+   */
+  rods(state: unknown, target: Target, t: Micros, limbs?: boolean): readonly Rod[];
   /**
    * Who `object` is hugging, if it reaches for somebody close who reaches for it too (`hug.ts`).
    * Null if it isn't.
@@ -414,8 +418,41 @@ function destination(
   const clamp = (x: number, low: number, high: number) =>
     Math.min(Math.max(x, low - step), high + step);
   const at = v(clamp(from.x, box.min.x, box.max.x), from.y, clamp(from.z, box.min.z, box.max.z));
-  const middle = centre(box);
-  return { to: at, face: flat(middle, from.y) };
+  const middle = flat(centre(box), from.y);
+  return {
+    to: typeof to === 'string' ? at : beside(world, state, to, c.start, at, middle),
+    face: middle,
+  };
+}
+
+/**
+ * Where to stop by a joint without standing in whoever it belongs to: `at`, or else the nearest
+ * clear place as far round the joint. So a walk to the head of somebody lying down stops beside
+ * them, whichever way it came. If nowhere is clear, `at`.
+ */
+function beside(
+  world: World,
+  state: unknown,
+  target: Target,
+  t: Micros,
+  at: Vec3,
+  middle: Vec3,
+): Vec3 {
+  const rods = world.rods(state, target, t, true);
+  const level = (p: Vec3) => flat(p, 0);
+  const clear = (p: Vec3) =>
+    rods.every((r) => {
+      const [a, b] = [level(r.from), level(r.to)];
+      const along = sub(b, a);
+      const k = dot(sub(level(p), a), along) / Math.max(1e-9, dot(along, along));
+      const near = add(a, scale(along, Math.max(0, Math.min(1, k))));
+      return length(sub(level(p), near)) >= r.skin + 0.8 * WALKER.radius;
+    });
+  const out = sub(at, middle);
+  const round = (n: number) => add(middle, rotate(axisTurns(v(0, 1, 0), n / 24), out));
+  for (let n = 0; n <= 12; n++)
+    for (const p of [round(n), round(-n)]) if (clear(p)) return n === 0 ? at : p;
+  return at;
 }
 
 /**

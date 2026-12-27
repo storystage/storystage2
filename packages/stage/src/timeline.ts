@@ -527,7 +527,7 @@ export class Timeline {
       obstacles: (state) => this.areaOf(state as SceneState).obstacles,
       navigation: (state, extra) => this.navigationAt(state as SceneState, extra),
       ground: () => (this.floor ? this.floor.max.y : 0),
-      rods: (state, target, t) => this.rodsOf(state as SceneState, target, t),
+      rods: (state, target, t, limbs) => this.rodsOf(state as SceneState, target, t, limbs),
       handSize: (object, hand) => this.handSize(object, hand),
       hug: (state, object, target, t) => this.hugOf(state as SceneState, object, target, t),
       isObject: (target) => typeof target === 'string' && this.start.has(target),
@@ -540,14 +540,14 @@ export class Timeline {
    * neck and trunk, and the joint. As if it weren't reaching itself, or two people reaching for
    * each other would each wait on the other.
    */
-  private rodsOf(state: SceneState, target: Target, t: Micros): readonly Rod[] {
+  private rodsOf(state: SceneState, target: Target, t: Micros, limbs = false): readonly Rod[] {
     const object = typeof target === 'string' ? target : target.object;
     const s = state.get(object as ObjectId);
     const shape = this.shapes.get(object as ObjectId);
     // A cup or a door is held and pushed, with moving parts or without.
     if (!s || !shape?.rods || !ACTORS.includes(this.classes.get(object as ObjectId)!)) return [];
     const joint = typeof target === 'string' ? null : target.joint;
-    const rods = shape.rods().filter((r) => isCore(r) || r.joint === joint);
+    const rods = shape.rods().filter((r) => limbs || isCore(r) || r.joint === joint);
     if (rods.length === 0) return [];
     const pose = scenePose(state, object as ObjectId);
     const inScene = (p: Vec3) => add(pose.position, rotate(pose.rotation, times(p, s.scale)));

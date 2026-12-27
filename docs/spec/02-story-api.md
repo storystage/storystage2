@@ -157,12 +157,13 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
 5. **Which way is "in front of" a joint:** the way its object faces, so "above" a raised hand is up. A head has a front of its own, so there it's the way the head faces.
 6. **Only `lookAt`, `reachFor` and `touch` follow a joint that moves.** The others go by where it is as the block starts.
 7. **Two people who look at or reach for each other** each go by where the other would be without looking back, or without reaching. Otherwise each would wait for the other.
-8. **Limits.**
+8. **`walkTo` and `runTo` a joint stop beside whoever it belongs to,** never on them. Somebody who comes to the head of a person lying down stops at the nearest clear place as far from the head as usual. On the way there they may still step over an arm or a leg.
+9. **Limits.**
     - An animal moved by its own animation, such as a horse's own walk: the joint is where the learner's turns alone put it, as for particle effects.
     - `pointAt` and `turnToFace` written after a `place` that starts at the same moment aren't counted in rule 3. They go by where the thing will be, so each would wait for the other.
     - `moveTo` a joint goes to the joint itself, so a ball ends partly inside a hand. `place` rests something against it.
-9. **As before:** the camera's shots, `moveAndOrientToAGoodVantagePointOf`, `asSeenBy` and the questions in section 3.
-10. **Two differences from Alice in `place` beside a joint** (S1's choice, 27 December 2026). Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways; here only the head's own count. Alice lines the thing up with the joint; here it's with the middle of the joint's skin.
+10. **As before:** the camera's shots, `moveAndOrientToAGoodVantagePointOf`, `asSeenBy` and the questions in section 3.
+11. **Two differences from Alice in `place` beside a joint** (S1's choice, 27 December 2026). Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways; here only the head's own count. Alice lines the thing up with the joint; here it's with the middle of the joint's skin.
 
 ## 3. Functions
 
@@ -692,7 +693,7 @@ How each rule in this spec is tested, and at which level (`09-testing.md`).
 | Every `needs:` is explained; every entry has a crosswalk field (4.7) | `src/catalog/catalog.test.ts` | Unit |
 | The catalog text stays under the Prompter's budget (spec 04, section 3) | `src/catalog/catalog.test.ts` | Unit |
 | This spec's tables match the metadata | `scripts/spec.test.ts` | Unit |
-| Section 2b: each block goes to a raised hand where it's drawn; `place` touches, square on, side on and part turned, with a turn written before or after it; two people who look at or reach for each other look the same whichever moment came before | `packages/stage/src/joint-targets.test.ts` | Unit |
+| Section 2b: each block goes to a raised hand where it's drawn; `place` touches, square on, side on and part turned, with a turn written before or after it; two people who look at or reach for each other look the same whichever moment came before; a walk to somebody lying down stops beside them from any side | `packages/stage/src/joint-targets.test.ts` | Unit |
 | Every procedure on every model class reaches the expected end state (WP4 done-when) | With WP4.3, against the fake stage | Conformance |
 
 ## 12. Open points for other sessions

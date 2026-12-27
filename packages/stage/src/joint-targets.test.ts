@@ -21,6 +21,7 @@ import { loadHumanLibrary, type HumanLibrary } from './humanoid/library.ts';
 import { modelTurns } from './humanoid/pose.ts';
 import { add, axisTurns, dot, length, mul, rotate, sub, unit, v } from './math.ts';
 import { loadNavigation, type NavigationMaker } from './navigation.ts';
+import type { Rod } from './rods.ts';
 import { cmd } from './testing/conformance.ts';
 import { Timeline, type Shape } from './timeline.ts';
 
@@ -91,7 +92,11 @@ const SHAPES: Record<string, Shape> = {
   ...{ ball: thing(BALL), bench: thing(BENCH), sofa: thing(SOFA) },
 };
 type Place = { at: Vec3; turn?: number };
-function scene(objects: Record<string, Place>, commands: readonly object[]): Timeline {
+function scene(
+  objects: Record<string, Place>,
+  commands: readonly object[],
+  shapes: Record<string, Shape> = {},
+): Timeline {
   const setup: SceneSetup = {
     backdrop: {},
     objects: Object.entries(objects).map(([id, { at, turn = 0 }]) => ({
@@ -104,7 +109,7 @@ function scene(objects: Record<string, Place>, commands: readonly object[]): Tim
     markers: [],
   };
   const t = new Timeline();
-  t.load(setup, (o) => SHAPES[o.id]!);
+  t.load(setup, (o) => shapes[o.id] ?? SHAPES[o.id]!);
   t.useHumanoids(library, navigation);
   t.schedule(commands.map((c, i) => ({ ...c, seq: i + 1 }) as StageCommand));
   return t;
@@ -260,6 +265,42 @@ describe('walking to a joint', () => {
     expect(Math.hypot(x - hand.x, z - hand.z)).toBeLessThan(0.8);
     expect(Math.hypot(x - hand.x, z - hand.z)).toBeGreaterThan(0.3);
   });
+
+  /** From a joint to the next, 12 cm thick. */
+  const limb = (joint: string, to: Vec3): Rod => {
+    const from = places.get(J(joint))!;
+    return { joint: J(joint), from, to, thick: 0.12, skin: 0.12 };
+  };
+  const RODS = [
+    limb('hips', v(0, 1.3, 0)),
+    limb('chest', v(0, 1.5, 0)),
+    limb('head', v(0, 1.75, 0)),
+    ...['left', 'right'].flatMap((side) => {
+      const x = side === 'left' ? 0.1 : -0.1;
+      return [limb(`${side}UpperLeg`, v(x, 0.5, 0)), limb(`${side}LowerLeg`, v(x, 0.08, 0))];
+    }),
+  ];
+  const lie = cmd(0, 0.5, { object: ann, kind: 'posture', posture: 'lie' });
+  it.each([0, 45, 90, 135, 180, 225, 270, 315])(
+    'stops beside somebody lying down, never on them, coming from %i degrees',
+    (from) => {
+      const start = rotate(axisTurns(Y, from / 360), v(0, 0, 4));
+      const t = scene(
+        { ann: { at: v(0, 0, 0) }, ben: { at: start } },
+        [lie, cmd(AT, 2, { object: ben, kind: 'walk', to: HEAD, gait: 'walk' })],
+        { ann: { ...person, rods: () => RODS } },
+      );
+      t.seek(micros(AT + 2));
+      const { x, z } = t.transform(ben).position;
+      const near = (joint: string) => {
+        const { at } = drawn(t, ann, joint);
+        return Math.hypot(at.x - x, at.z - z);
+      };
+      expect(near('head')).toBeLessThan(0.75);
+      for (const [joint] of PERSON.filter(([j]) => !/Arm|Hand|Index|jaw/.test(j)))
+        expect(near(joint), joint).toBeGreaterThan(0.3);
+    },
+  );
 });
 
 describe('"place" beside a joint', () => {
