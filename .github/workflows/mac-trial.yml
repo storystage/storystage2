@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mac-probe
+  group: mac-export
   cancel-in-progress: true
 jobs:
   webview:
@@ -14,15 +14,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-15, macos-26-intel, macos-26, xcode-27]
+        os: [macos-26, xcode-27]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @storystage/export exec vite build --config mac-trial/vite.config.ts
       - run: |
-          sw_vers; uname -m; sysctl -n machdep.cpu.brand_string
+          sw_vers; uname -m
           swiftc .github/mac-trial/probe.swift -o probe
-          ./probe || true
-          mkdir -p page; python3 .github/mac-trial/serve.py & sleep 2
-          echo "--- from http://127.0.0.1"; ./probe http://127.0.0.1:8765/ || true
-          echo "--- from http://localhost"; ./probe http://localhost:8765/ | head -n 6 || true
+          ./probe
