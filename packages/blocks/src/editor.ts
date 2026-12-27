@@ -1207,7 +1207,11 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
 
   const selected = (): NodeId[] => {
     const s = Blockly.common.getSelected();
-    return s instanceof Blockly.BlockSvg && s.workspace === ws ? [s.id as NodeId] : [];
+    if (s instanceof Blockly.BlockSvg && s.workspace === ws) return [s.id as NodeId];
+    // Blockly selects a block only while the workspace has focus. Once a button outside it is
+    // pressed, such as Rehearse to here, the block that had it is still the learner's choice.
+    const had = ws && Blockly.FocusableTreeTraverser.findFocusedNode(ws);
+    return had instanceof Blockly.BlockSvg ? [had.id as NodeId] : [];
   };
 
   return {

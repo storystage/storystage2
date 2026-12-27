@@ -24,6 +24,7 @@ const report = () =>
   problemReport({
     when: '2026-12-26T09:00:00.000Z',
     version: null,
+    browserVersion: '0.1.3',
     environment: {
       userAgent: 'a browser',
       language: 'en-GB',

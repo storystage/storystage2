@@ -115,7 +115,8 @@ test('M7: a teacher sets up a class of 30, pupils find only their own films, and
   await page.getByRole('button', { name: 'Import class list' }).click();
   await page.getByRole('textbox', { name: 'Names, one a line' }).fill(CLASS.join('\n'));
   await page.getByRole('button', { name: /^Add \d+ pupils$/ }).click();
-  await expect(page.getByText(`${CLASS.length} pupils`)).toBeVisible();
+  // Exactly: the button says "Add 30 pupils" while they're still being saved.
+  await expect(page.getByText(`${CLASS.length} pupils`, { exact: true })).toBeVisible();
   // The studio opened on the device's own film, with no class yet; with a class, the next start
   // opens on the names.
   await page.reload();

@@ -88,6 +88,73 @@ test('without a class list, films are kept in the device’s own folder', async 
   await expect(page.getByRole('menuitem', { name: 'Switch pupil' })).toHaveCount(0);
 });
 
+/** Starts writing the class list, then leaves the page before it's closed. */
+async function leaveWhileWriting(page: Page, fresh: boolean) {
+  await page.goto('/?example');
+  await page.evaluate(async (first) => {
+    const root = await navigator.storage.getDirectory();
+    const classes = await root.getDirectoryHandle('classes');
+    if (first) await classes.removeEntry('class.json');
+    const file = await classes.getFileHandle('class.json', { create: true });
+    await (await file.createWritable()).write('{"version":1,"pupils":[]}');
+  }, fresh);
+  await page.goto('/');
+}
+
+/** Every file kept on the device but the class list, by its path, with its bytes as text. */
+function filmFiles(page: Page): Promise<Record<string, string>> {
+  return page.evaluate(async () => {
+    const found: Record<string, string> = {};
+    const look = async (folder: FileSystemDirectoryHandle, path: string) => {
+      const all = folder as unknown as {
+        values(): AsyncIterable<FileSystemFileHandle | FileSystemDirectoryHandle>;
+      };
+      for await (const each of all.values()) {
+        if (each.kind === 'directory') await look(each, `${path}${each.name}/`);
+        else if (each.name !== 'class.json') {
+          const bytes = new Uint8Array(await (await each.getFile()).arrayBuffer());
+          found[path + each.name] = bytes.join(',');
+        }
+      }
+    };
+    await look(await navigator.storage.getDirectory(), '');
+    return found;
+  });
+}
+
+const classListBytes = (page: Page) =>
+  page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const classes = await root.getDirectoryHandle('classes');
+    return (await (await classes.getFileHandle('class.json')).getFile()).size;
+  });
+
+test('a page closed during the class list’s first save leaves the films there to open', async ({
+  page,
+}) => {
+  await startWithClass(page, []);
+  await page.getByRole('textbox', { name: 'Title' }).fill('Owl Night');
+  await expect(page.getByRole('status')).toHaveText('Saved', { timeout: 10_000 });
+  const before = await filmFiles(page);
+  expect(Object.keys(before).some((name) => name.endsWith('.storystage'))).toBe(true);
+
+  await leaveWhileWriting(page, true);
+  expect(await classListBytes(page)).toBe(0);
+  await expect(page.getByRole('heading', { name: 'My films' })).toBeVisible();
+  await page.getByRole('row', { name: /Owl Night/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Owl Night');
+  expect(await filmFiles(page)).toEqual(before);
+});
+
+test('a page closed during a later save of the class list leaves the names as they were', async ({
+  page,
+}) => {
+  await startWithClass(page, ['Sam', 'Ana']);
+  await expect(page.getByRole('row', { name: 'Sam' })).toBeVisible();
+  await leaveWhileWriting(page, false);
+  await expect(page.getByRole('grid', { name: 'Names' }).getByRole('row')).toHaveCount(2);
+});
+
 // The owner's choice of 8 Dec (#1105): with no class list, My films moves a film to the bin, and
 // it comes back from Settings' bin. In a class only the teacher bins films (PS1).
 test('without a class list, a film goes to the bin from My films, and comes back', async ({

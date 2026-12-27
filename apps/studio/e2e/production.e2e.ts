@@ -438,6 +438,9 @@ test('Ctrl+Z changes nothing behind a dialog, and undoes again once it closes', 
 test('a marker is put on the ground and named, and the penguin turns to face it (7.21)', async ({
   page,
 }) => {
+  // 23 to 26 s on GitHub, most of it two accessibility checks and a rehearsal: a slower machine
+  // passed the usual 30 s.
+  test.setTimeout(90_000);
   await openCode(page);
   await page.getByRole('button', { name: 'Add a marker here' }).click();
   const fields = page.getByRole('group', { name: 'Where marker1 is' });
@@ -481,8 +484,9 @@ test('a marker is put on the ground and named, and the penguin turns to face it 
 
   // It plays.
   const view = page.getByRole('region', { name: 'Scene view' });
-  await view.getByRole('button', { name: 'Rehearse', exact: true }).click();
-  await page.waitForFunction(
+  // Watched from before the press: the scene takes 3 s, and can be over on a busy machine before a
+  // watch begun after it (27 Dec 2026).
+  const turned = page.waitForFunction(
     () =>
       document
         .querySelector('.pr-workspace .ss-highlight-rehearse')
@@ -490,6 +494,7 @@ test('a marker is put on the ground and named, and the penguin turns to face it 
     null,
     { polling: 'raf', timeout: 45_000 },
   );
+  await Promise.all([turned, view.getByRole('button', { name: 'Rehearse', exact: true }).click()]);
   await view.getByRole('button', { name: 'Stop' }).click();
   await expect(view.getByRole('button', { name: 'Rehearse', exact: true })).toBeVisible();
 });
@@ -879,6 +884,46 @@ test('with Show as text, Rehearse keeps the scene view in sight: only the text s
   await expect(view.getByRole('button', { name: 'Restart' })).toBeVisible();
   expect(await main.evaluate((m) => m.scrollTop)).toBe(0);
   await expect(view.locator('canvas')).toBeInViewport({ ratio: 1 });
+});
+
+// Blockly lets go of the chosen block as focus leaves it for the button, so this said "Choose a
+// block in the code first" to anyone who had (27 Dec 2026).
+for (const how of ['mouse', 'keyboard'] as const)
+  test(`Rehearse to here stops at the block chosen in Blocks, by ${how} (07-ux 7.4)`, async ({
+    page,
+  }) => {
+    await openCode(page);
+    const view = page.getByRole('region', { name: 'Scene view' });
+    const toHere = view.getByRole('button', { name: 'Rehearse to here' });
+    await expect(toHere).toBeEnabled();
+    const chosen = main.body[0]!.id;
+    await block(page, chosen).click({ position: { x: 8, y: 8 } });
+    if (how === 'mouse') await toHere.click();
+    else await toHere.press('Enter');
+    await expect(view.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    await expect(view.getByText(/^Choose a block in the code first/)).toHaveCount(0);
+    const marked = page.locator('.pr-workspace .ss-highlight-rehearse');
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveAttribute('data-id', chosen);
+    await view.getByRole('button', { name: 'Stop' }).click();
+
+    // Nothing is chosen once the empty part of the code is pressed.
+    const empty = page.locator('.pr-workspace .blocklyMainBackground');
+    const { width } = (await empty.boundingBox())!;
+    await empty.click({ position: { x: width - 40, y: 40 } });
+    await toHere.click();
+    await expect(view.getByText(/^Choose a block in the code first/)).toBeVisible();
+  });
+
+test('Rehearse to here stops at the statement chosen in Tiles (07-ux 7.4)', async ({ page }) => {
+  await openCode(page);
+  await page.locator('.pr-editor-switch .ss-segment', { hasText: 'Tiles' }).click();
+  await page.getByRole('button', { name: 'Show me Tiles' }).click();
+  await page.locator('.pr-tiles [data-statement]').first().focus();
+  const view = page.getByRole('region', { name: 'Scene view' });
+  await view.getByRole('button', { name: 'Rehearse to here' }).click();
+  await expect(view.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect(page.locator('.pr-tiles .tl-hl-rehearse')).toHaveCount(1);
 });
 
 test('Rehearse pauses, plays on at half speed and starts again (07-ux 7.4)', async ({ page }) => {
