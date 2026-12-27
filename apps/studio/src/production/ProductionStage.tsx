@@ -58,15 +58,14 @@ import { liveLinks, withLink } from './links.ts';
 import { MARKER_KEY, ObjectsPanel } from './ObjectsPanel.tsx';
 import { SceneSettings } from './SceneSettings.tsx';
 import { poseJoints } from './pose.ts';
+import { partOfBackdrop, withChosenBackdrop } from './backdrops.ts';
 import { BackstageRail } from './BackstageRail.tsx';
 import { refusalWords } from './refusals.ts';
 import {
-  backdropPartOf,
   dragKind,
   asNewLight,
   facingCamera,
   inFrontOfCamera,
-  withBackdrop,
   withCamera,
   withMarker,
   addMarker,
@@ -641,20 +640,15 @@ export function ProductionStage({
     const setup = now.scenes.find((s) => s.id === scene)?.setup;
     if (!setup) return;
     if (item.section === 'backdrops') {
-      // A shipped sky is of the class Scene, as the Story API has no sky class (spec 17).
-      const part = item.class === 'Scene' ? 'sky' : backdropPartOf(item.class);
-      if (!part) return;
-      const set = withBackdrop(now, scene, part, item.id);
-      // It comes with a lighting of its own name, so the night isn't lit like noon.
-      const lighting = item.id.replace(/^storystage\/Sky\//, 'storystage/Lighting/');
+      const part = partOfBackdrop(item);
+      // No shipped backdrop comes here (`backdrops.test.ts`); a new kind mustn't pass in silence.
+      if (!part) return setStageNote(words.t('production.objects.notDone'));
       studio.commit(
         words.t('production.backstage.useStep', {
           name: item.displayName,
           part: words.t(`production.backstage.part.${part}`),
         }),
-        part === 'sky' && lighting !== item.id
-          ? withBackdrop(set, scene, 'lighting', lighting)
-          : set,
+        withChosenBackdrop(now, scene, part, item.id),
       );
       setStageNote(null);
       return;

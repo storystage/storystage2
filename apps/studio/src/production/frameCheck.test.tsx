@@ -483,6 +483,17 @@ describe('Backstage on the Production stage (07-ux 7.1, 7.2)', () => {
     expect(backdrop()).toEqual(before);
   });
 
+  it('says so when a backdrop is of a kind it doesn’t know', async () => {
+    const odd = { ...grass, id: 'storystage/Odd/one', class: 'Prop', displayName: 'Odd' };
+    const user = userEvent.setup();
+    const { studio } = stage(example, host, [odd as BackstageItem]);
+    const before = studio().production;
+    await user.click(screen.getByRole('button', { name: 'Backdrops' }));
+    await user.click(screen.getByRole('button', { name: 'Use Odd in this scene' }));
+    expect(screen.getByText('That couldn’t be done.')).toBeTruthy();
+    expect(studio().production).toBe(before);
+  });
+
   it('says when Backstage’s models aren’t on this device', async () => {
     const user = userEvent.setup();
     stage(example);

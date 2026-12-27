@@ -954,6 +954,58 @@ test('an arrow key listener’s keys are chosen one at a time, added with “or 
   await expect.poll(() => focusedBlock(page)).toBeTruthy();
 });
 
+test('Use on a sky sets it, with its light, and Undo puts the old one back', async ({ page }) => {
+  // CI has no Backstage, so this one holds only the Night, as the build ships it: a sky is of the
+  // class Scene. Its picture isn't here, so the stage draws the colour it has for it.
+  const night = {
+    id: 'storystage/Sky/night',
+    section: 'backdrops',
+    class: 'Scene',
+    displayName: 'Night',
+    themes: ['night'],
+    files: { model: 'models/night.glb', thumbnail: 'thumbs/night.webp' },
+    joints: 'prop-only',
+    defaultSize: { height: 400 },
+    budget: { triangles: 960, textureMaxPx: 2048 },
+    licence: 'CC0-1.0',
+    credit: 'Night by StoryStage (CC0)',
+    source: { url: 'https://storystage.org', retrieved: '2026-12-24' },
+    origin: 'shipped',
+    sketches: [],
+  };
+  await page.route(
+    (url) => url.pathname.startsWith('/backstage/'),
+    (route) =>
+      route.request().url().endsWith('/backstage/backstage.json')
+        ? route.fulfill({ json: { manifestVersion: '2.5.0', items: [night], sounds: [] } })
+        : route.fulfill({ status: 404 }),
+  );
+  await openCode(page);
+  await expect(page.locator('.pr-in-shot')).toHaveText(/^In this shot: /);
+  /** The colour near the view's top right corner: sky, and clear of Backstage's panel. */
+  const sky = async () => {
+    const picture = (await page.locator('.pr-canvas canvas').screenshot()).toString('base64');
+    return page.evaluate(async (png) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      const on = canvas.getContext('2d')!;
+      on.drawImage(image, 20 - image.width, -20);
+      return on.getImageData(0, 0, 1, 1).data.slice(0, 3).join(' ');
+    }, picture);
+  };
+  const before = await sky();
+
+  await page.getByRole('button', { name: 'Backdrops', exact: true }).click();
+  await page.getByRole('button', { name: 'Use Night in this scene' }).click();
+  await expect(undoButton(page)).toHaveText('Undo: Use Night as the sky');
+  // The night's own colour, not only a change: `PICTURE_SKIES` in the stage.
+  await expect.poll(sky).toBe('28 38 71');
+  await undoButton(page).click();
+  await expect.poll(sky).toBe(before);
+});
+
 test('rain and snow in the Room backdrop say under the view why they aren’t seen (#1242)', async ({
   page,
 }) => {
