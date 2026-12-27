@@ -443,8 +443,9 @@ items:
     basis: chosen updates
     after: [WP15a]
     started: 2026-12-26
+    finished: 2026-12-27
   - id: WP15d
-    label: 'A signed installer, and smaller Windows updates (15.4, 15.11)'
+    label: 'A signed installer, smaller Windows updates, and the MSI’s own folder (15.4, 15.11, 15.13)'
     lane: Games and rides
     who: C+U
     weeks: 1
@@ -736,6 +737,8 @@ items:
     weeks: 0
     basis: release plan of 27 Dec
     after: [WP7h, WP7k, WP7n, WP15u]
+    started: 2026-12-27
+    finished: 2026-12-27
   - id: WP7i
     label: '"Made with AI" is saved with the film; markers and blocks easier to reach (7.22, 7.23)'
     lane: Interface
