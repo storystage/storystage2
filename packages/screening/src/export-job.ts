@@ -8,6 +8,7 @@
 import {
   ExportError,
   FilmRefused,
+  hasCaptions,
   type ExportProgress,
   type ExportStep,
   type FilmExport,
@@ -38,6 +39,8 @@ export type ExportJobState =
       readonly name: string;
       /** Why the last try to save it failed, in plain words; absent when nothing failed. */
       readonly words?: string;
+      /** Whether caption files go with it; always set here. */
+      readonly captions?: boolean;
     }
   | {
       readonly kind: 'done';
@@ -45,6 +48,8 @@ export type ExportJobState =
       readonly capped: boolean;
       /** The speak lines' sound, for the dialog's note (`FilmExport.sound`); always set here. */
       readonly sound?: FilmExport['sound'];
+      /** Whether it has captions, saved beside it; always set here. */
+      readonly captions?: boolean;
     }
   /** Refused before it started, each reason in plain words. */
   | { readonly kind: 'refused'; readonly reasons: readonly string[] }
@@ -112,7 +117,8 @@ export class ExportJob {
       async (film) => {
         if (this.stopping !== stopping) return;
         this.made = film;
-        if (this.options.saveOnClick) this.set({ kind: 'unsaved', name: film.name });
+        if (this.options.saveOnClick)
+          this.set({ kind: 'unsaved', name: film.name, captions: hasCaptions(film) });
         else await this.saveMade();
       },
       (e: unknown) => {
@@ -146,15 +152,16 @@ export class ExportJob {
     const film = this.made;
     if (!film || this.saving) return;
     this.saving = true;
+    const captions = hasCaptions(film);
     try {
       await this.options.save(film);
       this.stopping = null;
       this.made = null;
-      this.set({ kind: 'done', name: film.name, capped: film.capped, sound: film.sound });
+      this.set({ kind: 'done', name: film.name, capped: film.capped, sound: film.sound, captions });
     } catch (e) {
       // The film is kept either way, so Save it tries the same film again.
-      if (backedOut(e)) this.set({ kind: 'unsaved', name: film.name });
-      else this.set({ kind: 'unsaved', name: film.name, words: SAVE_WORDS });
+      if (backedOut(e)) this.set({ kind: 'unsaved', name: film.name, captions });
+      else this.set({ kind: 'unsaved', name: film.name, captions, words: SAVE_WORDS });
     } finally {
       this.saving = false;
     }

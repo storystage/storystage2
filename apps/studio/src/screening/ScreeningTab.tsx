@@ -10,8 +10,10 @@ import type { NodeId } from '@storystage/ast';
 import {
   RESOLUTIONS,
   canMake4K,
+  canMakeSound,
   distributionProblems,
   exportFilm,
+  hasSound,
   usedModels,
   type FilmExport,
   type FilmVoices,
@@ -588,6 +590,24 @@ export function ScreeningTab(props: ScreeningTabProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask4K]);
 
+  // Whether this device can put sound into a film, asked once, the first time the dialog opens for
+  // a film with some: where it can't, the dialog says so before a long export (spec 08 section 4).
+  const [canSound, setCanSound] = useState<boolean | null>(null);
+  const { timeline } = state;
+  const askSound =
+    exportOpen && canSound === null && timeline !== null && hasSound(production, timeline);
+  useEffect(() => {
+    if (!askSound) return;
+    let live = true;
+    const backend = props.exportOptions?.backend;
+    void canMakeSound(backend ? { backend } : {}).then((can) => live && setCanSound(can));
+    return () => {
+      live = false;
+    };
+    // How films are encoded lasts as long as the tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askSound]);
+
   // Check the whole film (WP11c, spec 08 section 9.1), on the studio's one check run: a hidden
   // stage for the run, results saved with `annotate` (no undo step), and Keep as an undo step.
   const readOnly = studio.readOnly !== null;
@@ -669,6 +689,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
           onCheck={() => void runFilmCheck()}
           credits={mandatory.kind === 'ready' ? mandatory.roll : null}
           fourK={fourK}
+          canSound={canSound}
           job={exportState}
           onExport={(chosen) => job.start(exportRun(chosen))}
           onStop={() => job.stop()}

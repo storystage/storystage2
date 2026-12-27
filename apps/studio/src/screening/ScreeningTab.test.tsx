@@ -95,6 +95,36 @@ const checkingWorker = (result: unknown) => (): ImportWorker => {
 
 const STILL_BUTTON = 'Show this frame’s still';
 
+/** The example film, with a speak line at the end of its first scene. */
+function withSpeakLine(): Production {
+  const p = exampleProduction();
+  const [type1, ...types] = p.program.types;
+  const [method, ...methods] = type1!.methods;
+  const speak: Statement = {
+    id: nodeId('speaktbb'),
+    kind: 'call',
+    target: {
+      id: nodeId('speaktbr'),
+      kind: 'fieldRef',
+      target: { id: nodeId('speaktbs'), kind: 'this' },
+      field: nodeId('scene1p'),
+    },
+    callee: { kind: 'story', name: 'speakLine' },
+    args: { text: { id: nodeId('speaktbx'), kind: 'text', value: 'Wait for me!' } },
+    details: {},
+  };
+  return {
+    ...p,
+    program: {
+      ...p.program,
+      types: [
+        { ...type1!, methods: [{ ...method!, body: [...method!.body, speak] }, ...methods] },
+        ...types,
+      ],
+    },
+  };
+}
+
 function harness(
   over: {
     stage?: StageMaker;
@@ -929,33 +959,40 @@ describe('ScreeningTab', () => {
     quiet.mockRestore();
   }, 20_000);
 
+  it('says before the export that this device can’t put sound into a film, asked once', async () => {
+    const canEncodeAudio = vi.fn(async () => false);
+    const exportOptions = {
+      ...FAKE_ENCODING,
+      backend: { ...FAKE_ENCODING.backend, canEncodeAudio },
+    };
+    harness({ production: withSpeakLine(), exportOptions });
+    await screen.findByRole('button', { name: 'Play' });
+    expect(canEncodeAudio).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+    expect(await within(dialog).findByText(/so this film will be silent/)).toBeTruthy();
+    expect(canEncodeAudio).toHaveBeenCalledTimes(1);
+  }, 15_000);
+
+  it('doesn’t ask about sound for a film with nothing to hear', async () => {
+    const canEncodeAudio = vi.fn(async () => false);
+    const exportOptions = {
+      ...FAKE_ENCODING,
+      backend: { ...FAKE_ENCODING.backend, canEncodeAudio },
+    };
+    harness({ exportOptions });
+    await screen.findByRole('button', { name: 'Play' });
+    await screen.findByRole('button', { name: STILL_BUTTON });
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+    // The film is measured by now, as its size is known.
+    expect(await within(dialog).findByText(/The file will be about/)).toBeTruthy();
+    expect(canEncodeAudio).not.toHaveBeenCalled();
+    expect(within(dialog).queryByText(/will be silent/)).toBeNull();
+  }, 15_000);
+
   it('voices an exported film’s speak lines with the studio’s voices, prepared first', async () => {
-    const p = exampleProduction();
-    const [type1, ...types] = p.program.types;
-    const [method, ...methods] = type1!.methods;
-    const speak: Statement = {
-      id: nodeId('speaktbb'),
-      kind: 'call',
-      target: {
-        id: nodeId('speaktbr'),
-        kind: 'fieldRef',
-        target: { id: nodeId('speaktbs'), kind: 'this' },
-        field: nodeId('scene1p'),
-      },
-      callee: { kind: 'story', name: 'speakLine' },
-      args: { text: { id: nodeId('speaktbx'), kind: 'text', value: 'Wait for me!' } },
-      details: {},
-    };
-    const production: Production = {
-      ...p,
-      program: {
-        ...p.program,
-        types: [
-          { ...type1!, methods: [{ ...method!, body: [...method!.body, speak] }, ...methods] },
-          ...types,
-        ],
-      },
-    };
+    const production = withSpeakLine();
     const prepared: VoicedLine[] = [];
     const voices: FilmVoices = {
       sampleRate: 24_000,

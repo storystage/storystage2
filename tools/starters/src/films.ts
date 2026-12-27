@@ -298,7 +298,7 @@ async function film(id: string) {
   const choose = dialog.getByRole('button', { name: 'Choose a folder…' });
   await exported(choose, 3_600_000);
   await choose.click();
-  await exported(dialog.getByText(/is saved, with its captions beside it\./));
+  await exported(dialog.getByText(/is saved(, with its captions beside it)?\./));
   step('saved');
   // What the export says about the film. A speak line it couldn't voice stops the run: a class
   // film with a silent line is broken, and a note in a long run's output is easily missed.

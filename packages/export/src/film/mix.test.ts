@@ -10,7 +10,7 @@ import {
 import { micros } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { SpokenLine } from './captions.ts';
-import { mixFilm, playedSounds, soundsToPrepare, type FilmSounds } from './mix.ts';
+import { hasSound, mixFilm, playedSounds, soundsToPrepare, type FilmSounds } from './mix.ts';
 import { FADE, TRACK_RATE, type FilmVoices } from './soundtrack.ts';
 
 // The film's three tracks (spec 08 section 4; decision 0076): speak lines, Sound FX and music, at
@@ -251,6 +251,28 @@ describe('soundsToPrepare', () => {
       'kenney/music/theme',
     ]);
     expect(soundsToPrepare(p, [], [scenes[0]!])).toEqual(['sn1']);
+  });
+});
+
+describe('hasSound', () => {
+  const line = (kind: 'caption' | 'say' | 'think') => ({
+    scene: s1,
+    object: 'owl',
+    text: 'Hello',
+    kind,
+    start: 0,
+    duration: 1_000_000,
+    length: 1_000_000,
+  });
+  it('is true for a speak line, a sound effect or a played scene’s music, and only those', () => {
+    expect(hasSound(full, { lines: [], sounds: [], scenes })).toBe(false);
+    expect(hasSound(full, { lines: [line('say'), line('think')], scenes })).toBe(false);
+    expect(hasSound(full, { lines: [line('caption')], scenes })).toBe(true);
+    expect(hasSound(full, { lines: [], sounds: [knock(1, 1)], scenes })).toBe(true);
+    const p = withSceneMusic(full, s2, [cue()]);
+    expect(hasSound(p, { lines: [], scenes })).toBe(true);
+    // Its scene isn't in the film.
+    expect(hasSound(p, { lines: [], scenes: [scenes[0]!] })).toBe(false);
   });
 });
 
