@@ -157,11 +157,12 @@ A film can ask for a number as well as for words, so an age or a phone number co
 | When | The line |
 | --- | --- |
 | It holds a typed answer, or is tested against one | "When a viewer carries on later, this goes back to its starting value, because it depends on something they type." |
-| It holds a number, or yes or no, and the film uses a typed answer in another way | To be written (D) |
+| It holds a number, and the film uses a typed answer in another way | "When a viewer carries on later, this goes back to its starting value. This film does more with a typed answer than check it or show it, so StoryStage doesn't save its numbers." |
+| The same, for yes or no | The same, ending "so StoryStage doesn't save its yes or no answers." |
 | It holds words that aren't all fixed | "When a viewer carries on later, this goes back to its starting value. StoryStage can only save words that are written in the blocks." |
 | The check can't tell why, or meets a kind of setting it doesn't know | "When a viewer carries on later, this goes back to its starting value." |
 
-**The dialog must also show the block that does it** (S8). One block elsewhere in the film can stop every number from being saved, so the maker has to be able to find it.
+**The dialog must also show the block that does it** (S8). One block elsewhere in the film can stop every number from being saved, so the maker has to be able to find it. It may be in another scene. The button is "Show me the block", or "Show me the blocks" if there's more than one (D).
 
 **In the file:** the variable is named by its id, never by its name. A place must be one that exists in this film's words for that variable, or play starts again.
 
@@ -180,7 +181,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **Agreed by S8,** 27 Dec 2026, the timing of "You said 37" and the keypad included. It's been reasoned through against S2's ten programs, S8's two (a random number and a list's item, each steered by the score) and the four games it should keep, and not run. All sixteen become tests when it's built.
 
-**To settle:** S2's agreement; the DPIA's mention of a keypad, and the maker's new line (D).
+**To settle:** S2's agreement. D's text for the DPIA and the teachers' guide is drafted, and waits for it.
 
 ## 4. Tracks (27.3, S3)
 
