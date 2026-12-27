@@ -19,19 +19,19 @@
 | --- | --- | --- |
 | A. A question with a choice from a list | 7.1 | First |
 | B. Show a score on the screen | 2.1 | First |
-| C. "Is the same word as" | 7.2 | First |
+| C. "Is the same word as", now called "=, ignoring capitals" | 7.2 | First |
 | D. Chance anywhere | 7.3 | First |
 | E. On-screen buttons for a scene's keys | 5.1 | Second |
 
 ## 1. Rules for every part
 
-1. **Games are interactive films.** In a linear film, nothing here is offered except variables, tracks, chance and "is the same word as".
+1. **Games are interactive films.** In a linear film, nothing here is offered except variables, tracks, chance and "=, ignoring capitals".
 2. **An export has no player.** It gives the same film every time: variables begin at their start values, and saved progress is never read.
 3. **Both editors, by keyboard alone.** Everything can be built in Blocks and in Tiles.
 4. **Every way to play has another.** Nothing needs a drag, a hold, a tilt or a gamepad.
 5. **Films already made don't change.**
 6. **`low` holds 30 frames a second** on the reference Chromebook and iPad.
-7. **Two releases of the Story API, not five** (S6), as each one moves the format, the Prompter's catalogue and S8's pins: film variables with the questions, the score on the screen, "is the same word as" and chance; then the rest, with the buttons for keys.
+7. **Two releases of the Story API, not five** (S6), as each one moves the format, the Prompter's catalogue and S8's pins: film variables with the questions, the score on the screen, "=, ignoring capitals" and chance; then the rest, with the buttons for keys.
 
 ## 2. Variables for the whole film (27.1, S2)
 
@@ -55,7 +55,9 @@ Today nothing carries over between scenes (spec 03, section 3.1; spec 18, sectio
 A film can count a score, but the viewer can't see it. One of the 20 worlds S6 counted keeps its score in 3D letters standing in the scene, which the camera can lose.
 
 - **It's a setting of a variable, not a block:** "show on the screen". It's off to start with. Scene variables and film variables both have it, in the dialog where the variable is made. So a quiz, a treasure hunt and a trail all show a score in the same way.
-- **What the viewer sees:** the variable's name and its value, in one corner, in the order the variables were made. The maker can't place it, so it never covers the captions or a scene's buttons.
+- **What the viewer sees:** a few words and the value, in one corner, in the order the variables were made. The maker can't place it, so it never covers the captions or a scene's buttons.
+- **The words are the maker's.** A variable's name is one word, so the viewer would read "hasKey: yes". When the setting is on, the dialog shows a second box, "Words the viewer sees", already filled in from the name: "hasKey" becomes "Has key" (D). The Prompter may use only the script's words or the learner's own there, as in a question (section 7).
+- **A yes or no is shown in words:** "Has the key: yes". It reads the same by eye and by ear, and an empty box or a cross could look like a mistake (D).
 - **A film variable shows in every scene. A scene variable shows only in its own.**
 - **For a screen reader,** a change is read out politely, without interrupting. If a value changes often, as a clock does, only the latest is read, and not more than once every few seconds.
 - **It's never in a linear film or an export.** A film changed to linear keeps the setting, but doesn't show the score.
@@ -65,11 +67,11 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **How a change reaches the page (S2):** a new message from the worker, `shown`, gives each changed variable's id, its value and the scene time it changed. The worker runs about 0.1 s ahead, so the page holds each one until its clock gets there. Otherwise the score would change before the coin is picked up. Only the last value in each step is sent, so a loop that counts to 1,000 at one moment sends one message.
 - **A shown variable's start value is worked out as the scene starts,** in every kind of run. Today that happens when something first reads it, so without this rule, ticking "show on the screen" could change the film (S2).
 
-**In the program (spec 01):** a variable (`FieldDecl`) gains `shown`, left out when it's off. The program check refuses it on anything that isn't a variable. An older film has none, so nothing in it changes.
+**In the program (spec 01):** a variable (`FieldDecl`) gains `shown`, which holds the words the viewer sees, and is left out when it's off. The program check refuses it on anything that isn't a variable. An older film has none, so nothing in it changes.
 
 **To settle:**
 - which corner, and how many fit on a small screen beside the captions, the strip of spec 23 and the buttons of 5.1 (S5). S6 suggests at most four in a scene;
-- how a yes or no reads: "Has the key: yes", or a tick (D, S5);
+- how long the words can be (S5);
 - how many decimal places a number shows. S6 suggests two at most, and none for a whole number.
 
 ## 3. Progress saved on the device (27.2, S8)
@@ -167,13 +169,13 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **A button is its key.** It goes in by the same way as a key press, so holding, letting go and pressing twice do just what they do on a keyboard (`heldKeyPolicy`, `multipleEventPolicy`).
 - **One layout** serves these, the joystick and the two buttons above. Each button is an ordinary button, named after its key, and reachable by keyboard and screen reader.
 - **Holding needs another way** (section 1, rule 4). Where an event repeats while a key is held, one press starts it and another stops it, if the viewer chooses that.
-- **The maker is told** when a scene uses more keys than fit, beside its events: "This scene uses 14 keys, so it can't be played without a keyboard."
+- **The maker is told** when a scene uses more keys than fit, beside its events: "This scene uses 14 keys, too many to show as buttons. Viewers need a keyboard for some of them." It doesn't say that the film can't be played, as two keys may do the same job: the arrows and W, A, S and D often do. If no key gets a button, it ends "Viewers need a keyboard." (D)
 - **In interactive films only,** wherever a film is played: Rehearse, the Screening room and the Player. Never in an export.
 
 **What the worlds need:** four of the six keyboard worlds need no more than one set of directions and one other key. The other two, which are nearly the same world, use two sets of directions and one other key.
 
 **To settle:**
-- how many fit, and how ten numbers look. "The Gate", the film of use case 9, uses the numbers 1 to 9 (S5);
+- how many fit, which keys get a button when they don't all fit, and how ten numbers look. "The Gate", the film of use case 9, uses the numbers 1 to 9 (S5);
 - when they show: on any touch screen, or when the viewer asks for them. A screen reader keeps some keys for itself, so S6 suggests that the viewer can always turn them on (S5);
 - whether the maker can name a button, such as "Jump" for the space key. S6 suggests not in the first version, as it would be a setting on the event.
 
@@ -218,15 +220,16 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 
 **In the catalogue (spec 02):** a function of `Thing`, as the four are: `getChoiceFromUser(message: Text, choices: Text[])`, which gives `Text`. The program check refuses an empty choice and two that are the same, when the choices are fixed words. It can't see a list worked out while the film plays. There, the film stops with a message if the list is empty or has an empty choice, and a repeated choice is shown once (S2).
 
-**To settle:**
-- the fewest and most choices. S6 suggests 2 to 6, so that all of them fit on a small screen (S5);
-- the block's words (D).
+**The block's words (D):** "ask to choose: {message} from {choices}".
 
-### 7.2 "Is the same word as" (S6's design; S2 runs it)
+**To settle:** the fewest and most choices. S6 suggests 2 to 6, so that all of them fit on a small screen (S5).
+
+### 7.2 "=, ignoring capitals" (S6's design; S2 runs it)
 
 A typed quiz marks "Yes" wrong when the maker wrote "yes". "Is equal to" compares words exactly. Alice has a comparison that forgives capitals, but an imported world's becomes "is equal to", and the import's report says so.
 
 - **A seventh comparison,** beside "=", for words on both sides. It gives true or false, so "not" gives its opposite.
+- **Its words (D): "{left} = {right}, ignoring capitals".** The owner agreed to it as "is the same word as". Beside "=" in the menu, that looks like the one for words, with "=" for numbers. It's also wrong for an answer of two words, such as "New York". **Its help says:** "Extra spaces and the shape of an apostrophe don't matter either. Spelling and accents do."
 - **It ignores** capitals, and spaces at either end. Capitals are compared in the same way on every device, whatever its language: Turkish, for one, has its own small i (S2).
 - **It treats as the same** a curly and a straight apostrophe, and one space or several, the non-breaking space included. A tablet's keyboard types a curly apostrophe where the maker may have typed a straight one, and a child can't see why "don't" is wrong.
 - **"é" is always the same "é".** It can be stored in two ways that look alike but don't compare as equal, so both sides are put into one form first (Unicode's NFC). S2 tried it: "café" typed both ways matches, and "cafe" still doesn't.
@@ -240,19 +243,20 @@ A typed quiz marks "Yes" wrong when the maker wrote "yes". "Is equal to" compare
 
 A random number is a block of the scene today, so it's hard to find, and an object's own method can't use one without naming the scene.
 
-- **Chance moves to the maths menu,** in a group of its own, where it belongs to no object. It can go wherever a value of its kind can.
+- **Chance moves to the maths menu,** where it belongs to no object. It can go wherever a value of its kind can.
 
 | Value | Gives |
 | --- | --- |
-| Random whole number from {a} to {b} | A whole number, with both ends counted, as now |
-| Random number from {a} to {b} | Any number between the two |
-| One of {list} | One thing from a list: words, numbers or objects. The program check refuses a list that's always empty, and one emptied while playing stops the film with a message, as "item 1 of" an empty list does |
+| random whole number from {a} to {b} | A whole number, with both ends counted, as now |
+| random number with decimals from {a} to {b} | Any number between the two |
+| random item from {list} | One thing from a list: words, numbers or objects. The program check refuses a list that's always empty, and one emptied while playing stops the film with a message, as "item 1 of" an empty list does |
 
 - **The same every time where it must be.** It uses the run's own seed, as the block does now, so a rehearsal can be repeated and two exports are the same.
 - **A game's chances are new each time it's played** (the owner, 27 Dec 2026). An interactive film gets a new seed each time it's played from the beginning in the Screening room or the Player, so a treasure isn't always hidden in the same place. Rehearse, the automatic check, the measuring and exports keep the fixed seed, and so do linear films.
 - **Each one has its own line of numbers (S2),** made from the run's seed, its own id, which visit to the scene this is, and how many times it has been used. Today all of them share one line, so adding a random block changes every later one. And when two characters meet is judged picture by picture, so an event's number could swap with another strand's between Rehearse and an export. Today's block keeps the shared line, so no film changes. A copied block has a new id, so its numbers differ from the first one's.
+- **Its words are D's.** All three start with "random", so they're found together, in a group called "random". Without "with decimals", someone making a dice would pick that one and get 3.72. "One of", the name the owner saw, doesn't say that it's chance.
 - **It works in linear films,** as the block does now.
-- **Words in a "one of" list are the learner's,** as a question's are (7.1). "The owl says one of …" would otherwise let the Prompter write the lines (spec 04, section 6.5; S7).
+- **Words in a list of chance are the learner's,** as a question's are (7.1). "The owl says a random item from …" would otherwise let the Prompter write the lines (spec 04, section 6.5; S7).
 - **Today's block keeps working** in films that have it. The menus offer the new one instead, and no film is rewritten.
 - **An imported Alice world's random numbers** come in as these, whichever object uses them.
 
