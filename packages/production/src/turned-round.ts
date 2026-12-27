@@ -8,8 +8,17 @@ import { isTurnedRound } from '@storystage/backstage';
 import type { JointName, Quat, SceneObjectSetup } from '@storystage/story-api';
 import { ZIP_LAYOUT, type PackedModel, type Scene } from './types.ts';
 
-/** Whether an object's model is one of them. */
-export type TurnedRound = (model: SceneObjectSetup['model']) => boolean;
+/** Whether an object's model is one of them; null if it can't be told. */
+export type TurnedRound = (model: SceneObjectSetup['model']) => boolean | null;
+
+/** Something a step couldn't change, so it may look different from before. For the opening message. */
+export interface LeftAsItWas {
+  /** The scene's id, and the name of the object in it. */
+  readonly scene: string;
+  readonly object: string;
+  /** Nobody can tell which way its model faces: its file isn't there, or can't be read. */
+  readonly why: 'unknownModel';
+}
 
 /**
  * Every character of these makers that was in Backstage by format 1.20.0 is one: 95 avatars and
@@ -33,50 +42,54 @@ function glbJson(bytes: Uint8Array): unknown {
 
 /**
  * Which of a film's models were turned round: Backstage's by their ids, and the film's own by their
- * files. Each file is read once, however many objects share it.
+ * files, each read once. It can't be told for one of a class's own that the film doesn't carry, or
+ * whose file can't be read.
  */
 export function turnedRoundIn(
   packed: readonly PackedModel[],
   file: (path: string) => Uint8Array | undefined,
 ): TurnedRound {
-  const own = new Set(
-    packed
-      .filter(({ folder, item }) => {
-        const bytes = file(ZIP_LAYOUT.model(folder, item.files.model));
-        return bytes !== undefined && isTurnedRound(glbJson(bytes));
-      })
-      .map(({ item }) => item.id as string),
+  const own = new Map(
+    packed.map(({ folder, item }) => {
+      const bytes = file(ZIP_LAYOUT.model(folder, item.files.model));
+      const json = bytes ? glbJson(bytes) : null;
+      return [item.id as string, json === null ? null : isTurnedRound(json)] as const;
+    }),
   );
-  return (model) => typeof model === 'string' && (own.has(model) || SHIPPED.test(model));
+  return (model) => {
+    if (typeof model !== 'string') return false;
+    if (own.has(model)) return own.get(model)!;
+    return model.startsWith('class/') ? null : SHIPPED.test(model);
+  };
 }
 
 /** A joint's turn that looks the same once its axes have been turned round. */
 const otherWay = ({ x, y, z, w }: Quat): Quat => ({ x: -x || 0, y, z: -z || 0, w });
 
-/** The scenes, with each saved pose of a model that was turned round looking as it did. */
+/**
+ * The scenes, with each saved pose of a model that was turned round looking as it did, and whose
+ * poses had to be left.
+ */
 export function posesTheOtherWay(
   scenes: readonly Scene[],
   turnedRound: TurnedRound,
-): readonly Scene[] {
-  const posed = (o: SceneObjectSetup) => o.joints !== undefined && turnedRound(o.model);
-  return scenes.map((scene) =>
-    scene.setup.objects.some(posed)
-      ? {
-          ...scene,
-          setup: {
-            ...scene.setup,
-            objects: scene.setup.objects.map((o) =>
-              posed(o)
-                ? {
-                    ...o,
-                    joints: Object.fromEntries(
-                      Object.entries(o.joints!).map(([j, q]) => [j as JointName, otherWay(q)]),
-                    ),
-                  }
-                : o,
-            ),
-          },
-        }
-      : scene,
-  );
+): { readonly scenes: readonly Scene[]; readonly left: readonly LeftAsItWas[] } {
+  const left: LeftAsItWas[] = [];
+  const changed = scenes.map((scene) => {
+    let any = false;
+    const objects = scene.setup.objects.map((o) => {
+      const posed = Object.entries(o.joints ?? {});
+      if (posed.length === 0) return o;
+      const turned = turnedRound(o.model);
+      if (turned === null) left.push({ scene: scene.id, object: o.id, why: 'unknownModel' });
+      if (!turned) return o;
+      any = true;
+      return {
+        ...o,
+        joints: Object.fromEntries(posed.map(([j, q]) => [j as JointName, otherWay(q)])),
+      };
+    });
+    return any ? { ...scene, setup: { ...scene.setup, objects } } : scene;
+  });
+  return { scenes: changed, left };
 }

@@ -32,7 +32,7 @@ describe('the models that were turned round', () => {
     const turned = film({});
     for (const id of ['osa/Biped/agnes', 'alice/Biped/pig', 'alice/Swimmer/blue-tang'])
       expect(turned(backstageId(id)), id).toBe(true);
-    for (const id of ['makehuman/Biped/p01', 'alice/Prop/wagon-bed', 'class/Biped/osa'])
+    for (const id of ['makehuman/Biped/p01', 'alice/Prop/wagon-bed', 'poly-google/Biped/osa'])
       expect(turned(backstageId(id)), id).toBe(false);
     expect(turned({ standIn: 'osa/Biped/agnes' })).toBe(false);
   });
@@ -43,7 +43,7 @@ describe('the models that were turned round', () => {
     expect(turned(backstageId('class/Biped/mia'))).toBe(false);
   });
 
-  it('are never a file that can’t be read, and it doesn’t stop the film opening', () => {
+  it('can’t be told from a file that can’t be read, and it doesn’t stop the film opening', () => {
     const whole = glb(TURNED);
     const files = {
       empty: new Uint8Array(),
@@ -54,11 +54,11 @@ describe('the models that were turned round', () => {
     };
     const turned = film(files);
     for (const name of Object.keys(files))
-      expect(turned(backstageId(`class/Biped/${name}`)), name).toBe(false);
-    // A file that isn't in the film at all.
-    expect(turnedRoundIn([packed('gone')], () => undefined)(backstageId('class/Biped/gone'))).toBe(
-      false,
-    );
+      expect(turned(backstageId(`class/Biped/${name}`)), name).toBeNull();
+    // Nor if the film names it and hasn't got it, or doesn't name it.
+    const gone = backstageId('class/Biped/gone');
+    expect(turnedRoundIn([packed('gone')], () => undefined)(gone)).toBeNull();
+    expect(film({})(gone)).toBeNull();
   });
 
   it('are read from a file that sits part-way through a bigger one', () => {
@@ -82,20 +82,29 @@ describe('a saved pose', () => {
 
   it('looks the same: forwards and rolling change about, and turning round stays', () => {
     const before = [scene(object('a', 'osa/Biped/agnes', pose))];
-    const once = posesTheOtherWay(before, film({}));
+    const { scenes: once, left } = posesTheOtherWay(before, film({}));
+    expect(left).toEqual([]);
     expect(once[0]!.setup.objects[0]!.joints).toEqual({
       head: { x: -0.1, y: 0.2, z: -0.3, w: 0.9 },
       neck: pose.neck,
     });
     // It changes nothing it was given, and twice is as it was.
     expect(before[0]!.setup.objects[0]!.joints).toEqual(pose);
-    expect(posesTheOtherWay(once, film({}))).toEqual(before);
+    expect(posesTheOtherWay(once, film({})).scenes).toEqual(before);
+  });
+
+  it('is left, and said so, if nobody can tell; not if there is no pose to change', () => {
+    const lost = 'class/Biped/lost';
+    const before = [scene(object('a', lost, pose), object('b', lost), object('c', lost, {}))];
+    const { scenes, left } = posesTheOtherWay(before, film({}));
+    expect(scenes).toEqual(before);
+    expect(left).toEqual([{ scene: 's', object: 'a', why: 'unknownModel' }]);
   });
 
   it('is left alone on everybody else, and so is a scene with none', () => {
     const plain = scene(object('b', 'makehuman/Biped/p01', pose), object('c', 'osa/Biped/agnes'));
     const mixed = scene(...plain.setup.objects, object('d', 'osa/Biped/agnes', pose));
-    const [first, second] = posesTheOtherWay([plain, mixed], film({}));
+    const [first, second] = posesTheOtherWay([plain, mixed], film({})).scenes;
     expect(first).toBe(plain);
     expect(second!.setup.objects.slice(0, 2)).toEqual(plain.setup.objects);
     expect(second!.setup.objects[2]!.joints).not.toEqual(pose);
