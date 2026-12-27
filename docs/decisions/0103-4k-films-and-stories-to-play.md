@@ -7,6 +7,7 @@
 ## Decision
 
 1. **Films can be exported in 4K (3840 × 2160) in this release, from the Windows app only** (11.10). The browser version, the iPad and the Chromebook keep 720p and 1080p. 720p stays the default.
+   - **Added on 27 December 2026** (the owner): a Mac app may offer 4K too, if possible, on Apple silicon with macOS 27 or later ([0106](0106-mac-app.md)).
 2. **A trial of 8K goes on the roadmap** (workplan section 6b). It comes before any promise of 8K.
 3. **A web page pack goes on the roadmap:** a folder that a school puts on its own website, so an interactive production opens in any browser. It could also offer VR in a headset.
 4. **Stories to play are made easier to find in this release** (10.13, 16.12). Choose-your-path stories and click-and-find mysteries already work, but the app hardly says so:
