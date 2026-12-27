@@ -320,7 +320,10 @@ export interface PoseEvent {
 
 /** What's at a point of the view. */
 export interface Picked {
-  /** The object or marker there, nearest first; null for the ground, the sky or nothing. */
+  /**
+   * What's there, by what's drawn: a marker, which shows through everything, then the nearest
+   * object; null for the ground, the sky or nothing.
+   */
   readonly target: EditTarget | null;
   /** Where the point meets the ground (y = 0, or a room's floor) within 256 m; null above it. */
   readonly ground: Vec3 | null;

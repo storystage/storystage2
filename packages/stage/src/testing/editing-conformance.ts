@@ -13,9 +13,11 @@ import {
   objectId,
   type SceneSetup,
   type Transform,
+  type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { EditableStage } from '../contract.ts';
+import { toView } from '../editing.ts';
 import { SETUP, cmd } from './conformance.ts';
 
 const cat = objectId('cat');
@@ -25,6 +27,9 @@ const WITH_MARKER: SceneSetup = { ...SETUP, markers: [{ id: 'door', transform: a
 
 /** Where the cat's body is on the view: right of the middle, since +X is on the picture's left. */
 const CAT = { x: 437, y: 327 };
+
+/** Where a point of the scene is on the view, through the scene's camera. */
+const onView = (p: Vec3) => toView(SETUP.camera.transform, 0.5 / (2 * Math.PI), 640, 360, p)!;
 
 export function describeEditableStageContract(
   name: string,
@@ -67,6 +72,31 @@ export function describeEditableStageContract(
       expect(stage.pick(320, y).target).toBeNull();
       stage.editing(true);
       expect(stage.pick(320, y).target).toEqual({ marker: 'door' });
+    });
+
+    it('picks a marker that shows through an object, and the object beside it', async () => {
+      const stage = await loaded();
+      // Inside the cat, as a character standing on its marker has it. It's drawn over the cat.
+      const { x, y } = onView({ x: -1, y: 0.7, z: 0 });
+      await stage.load({ ...SETUP, markers: [{ id: 'mark', transform: at(-1, 0.7, 0) }] });
+      expect(stage.pick(x, y).target).toEqual({ object: cat });
+      stage.editing(true);
+      expect(stage.pick(x, y).target).toEqual({ marker: 'mark' });
+      // The cat's top edge, clear of the marker.
+      const top = onView({ x: -1, y: 0.96, z: -0.25 });
+      expect(stage.pick(top.x, top.y).target).toEqual({ object: cat });
+    });
+
+    it('picks a marker by its nose, which is drawn too', async () => {
+      const stage = await loaded();
+      // Turned a quarter, so its nose sticks out to the side.
+      const side = { ...at(0, 1, 0), rotation: { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 } };
+      const { x, y } = onView({ x: 0.21, y: 1, z: 0 });
+      await stage.load({ ...SETUP, markers: [{ id: 'door', transform: side }] });
+      stage.editing(true);
+      expect(stage.pick(x, y).target).toEqual({ marker: 'door' });
+      stage.setMarker('door', at(0, 1, 0));
+      expect(stage.pick(x, y).target).toBeNull();
     });
 
     it('picks what is behind a marker the view is inside, until the view moves off', async () => {

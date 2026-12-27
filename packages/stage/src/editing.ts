@@ -134,6 +134,34 @@ export function boxPoints(box: Box, t: Transform): Vec3[] {
 
 /** What a marker is, to pick and to draw while editing: a box 30 cm across. */
 export const MARKER_BOX: Box = { min: v(-0.15, -0.15, -0.15), max: v(0.15, 0.15, 0.15) };
+/** How big a marker's nose is, on the front of its box: which way it faces. */
+export const MARKER_NOSE = 0.12;
+const NOSE_BOX: Box = {
+  min: v(-MARKER_NOSE / 2, -MARKER_NOSE / 2, MARKER_BOX.max.z),
+  max: v(MARKER_NOSE / 2, MARKER_NOSE / 2, MARKER_BOX.max.z + MARKER_NOSE),
+};
+
+/** How far along a ray a marker is, by its box and its nose, as drawn; null if it misses both. */
+export function rayHitsMarker(ray: Ray, marker: Pose): number | null {
+  const at = { position: marker.position, rotation: marker.rotation, scale: v(1, 1, 1) };
+  const box = rayHitsBox(ray, MARKER_BOX, at);
+  const nose = rayHitsBox(ray, NOSE_BOX, at);
+  return box === null ? nose : nose === null ? box : Math.min(box, nose);
+}
+
+/** The nearest of the markers shown along a ray. */
+export function nearestMarker(
+  ray: Ray,
+  markers: Iterable<readonly [string, Pose]>,
+): { readonly marker: string; readonly distance: number } | null {
+  let nearest: { marker: string; distance: number } | null = null;
+  for (const [marker, pose] of markers) {
+    const distance = rayHitsMarker(ray, pose);
+    if (distance !== null && (!nearest || distance < nearest.distance))
+      nearest = { marker, distance };
+  }
+  return nearest;
+}
 
 /**
  * Whether a marker at `at` is so near a view that it would fill it, top to bottom, or the view is

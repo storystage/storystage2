@@ -45,17 +45,17 @@ import type {
 import { reachTurns } from '../ik.ts';
 import { POSE_HANDLES, limbOf, poleFor } from '../posing.ts';
 import {
-  MARKER_BOX,
   boxPoints,
   groundPoint,
   inViewOf,
   markerFillsView,
+  nearestMarker,
   rayHitsBox,
   viewRay,
   type Ray,
 } from '../editing.ts';
 import type { Box } from '../hull.ts';
-import { conjugate, length, mul, sub, v } from '../math.ts';
+import { conjugate, length, mul, sub } from '../math.ts';
 import { furthestFor, orbitFrom, orbitStep, orbitView, stepCamera } from '../orbit.ts';
 import { checkPictureSize } from '../picture.ts';
 import { PLAIN_LIGHT, isLight } from '../lamps.ts';
@@ -314,18 +314,29 @@ export class FakeStage implements EditableStage {
       if (distance !== null && (!nearest || distance < nearest.distance))
         nearest = { target, distance };
     };
-    for (const object of this.objects()) {
-      const box = this.timeline.box(object);
-      // A light isn't seen but while editing, as a small lamp.
-      if (this.timeline.isLight(object) && !this.isEditing) continue;
-      if (object !== CAMERA && box && this.showing(object))
-        consider({ object }, box, this.timeline.transform(object));
+    const objects = (lights: boolean) => {
+      for (const object of this.objects()) {
+        const box = this.timeline.box(object);
+        if (this.timeline.isLight(object) !== lights) continue;
+        if (object !== CAMERA && box && this.showing(object))
+          consider({ object }, box, this.timeline.transform(object));
+      }
+      return nearest;
+    };
+    if (this.isEditing) {
+      // A light is seen only while editing, as a small lamp. The lamps and markers are drawn over
+      // everything, so they come first, as on the real stage.
+      const lamp = objects(true);
+      if (lamp) return lamp;
+      const on = nearestMarker(
+        ray,
+        [...this.timeline.markerPlaces()].filter(
+          ([, m]) => !markerFillsView(this.viewTransform(), this.timeline.lens(), m.position),
+        ),
+      );
+      if (on) return { target: { marker: on.marker }, distance: on.distance };
     }
-    if (this.isEditing)
-      for (const [marker, pose] of this.timeline.markerPlaces())
-        if (!markerFillsView(this.viewTransform(), this.timeline.lens(), pose.position))
-          consider({ marker }, MARKER_BOX, { ...pose, scale: v(1, 1, 1) });
-    return nearest;
+    return objects(false);
   }
 
   choose(target: EditTarget | null): void {

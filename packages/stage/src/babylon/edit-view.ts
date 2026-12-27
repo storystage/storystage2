@@ -18,7 +18,7 @@ import { UtilityLayerRenderer } from '@babylonjs/core/Rendering/utilityLayerRend
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { LightKind, Quat, Transform, Vec3 } from '@storystage/story-api';
 import type { Colour } from '../backdrops.ts';
-import { MARKER_BOX, boxPoints } from '../editing.ts';
+import { MARKER_BOX, MARKER_NOSE, boxPoints } from '../editing.ts';
 import {
   KNOB_SIZE,
   metresPerPixel,
@@ -42,8 +42,6 @@ const DARK = Color3.FromHexString('#7A7672');
 /** Widths on the view, in CSS pixels. */
 const LINE = 2.5;
 const RING = 3.5;
-/** A marker's nose: which way it faces. */
-const NOSE = 0.12;
 
 /** What to draw. */
 export interface EditDrawing {
@@ -249,9 +247,9 @@ export class EditView {
     const wanted = drawing?.markers ?? [];
     while (this.markers.length < wanted.length) {
       const body = CreateBox('marker', { size: MARKER_BOX.max.x - MARKER_BOX.min.x }, this.scene);
-      const nose = CreateBox('marker nose', { size: NOSE }, this.scene);
+      const nose = CreateBox('marker nose', { size: MARKER_NOSE }, this.scene);
       nose.parent = body;
-      nose.position.z = MARKER_BOX.max.z + NOSE / 2;
+      nose.position.z = MARKER_BOX.max.z + MARKER_NOSE / 2;
       body.rotationQuaternion = Quaternion.Identity();
       this.markers.push(body);
     }

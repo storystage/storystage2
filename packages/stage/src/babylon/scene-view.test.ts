@@ -11,6 +11,7 @@ import {
   objectId,
   type SceneSetup,
   type Transform,
+  type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
 import type { EditEvent, EditTarget, Picked } from '../contract.ts';
@@ -121,6 +122,36 @@ describe("the Babylon.js stage's scene view", () => {
     expect(await drag({ object: mug }, m.x + 24, m.y)).toBe('turned');
     expect(await drag({ object: mug }, m.x, m.y - 44, true)).toBe('resized');
     expect(await drag({ marker: 'far' }, f.x + 24, f.y)).toBe('turned');
+  });
+
+  it('takes hold of a marker behind or inside an object, wherever it shows (S5)', async () => {
+    const markers = [
+      { id: 'mark', transform: at(-1, 0.7, 0) },
+      { id: 'near', transform: at(-0.83, 0.92, -1) },
+    ];
+    const press = async (target: EditTarget | null, where: Vec3, across: number, all = markers) => {
+      const { stage, edits, taps } = await editing({ ...SETUP, markers: all });
+      stage.choose(target);
+      const { x, y } = onView(stage, where);
+      stage.pointerDown(x, y);
+      if (across) stage.pointerMove(x + across, y);
+      stage.pointerUp(x + across, y);
+      stage.dispose();
+      return { moved: edits.at(-1)?.target ?? null, tapped: taps.at(-1)?.target ?? null };
+    };
+    const mark = v(-1, 0.7, 0);
+    const only = markers.slice(0, 1);
+    // A tap where the marker shows chooses it, whether or not the cat is chosen already.
+    expect((await press(null, mark, 0, only)).tapped).toEqual({ marker: 'mark' });
+    expect((await press({ object: cat }, mark, 0, only)).tapped).toEqual({ marker: 'mark' });
+    // A tap on the cat, clear of the marker, chooses the cat.
+    expect((await press(null, v(-1, 0.96, -0.25), 0, only)).tapped).toEqual({ object: cat });
+    // A drag moves whichever of them is chosen.
+    expect((await press({ marker: 'mark' }, mark, -40, only)).moved).toEqual({ marker: 'mark' });
+    expect((await press({ object: cat }, mark, -40, only)).moved).toEqual({ object: cat });
+    // The chosen marker is held even where another is in front. A tap takes the one in front.
+    expect((await press({ marker: 'mark' }, mark, -40)).moved).toEqual({ marker: 'mark' });
+    expect((await press({ marker: 'mark' }, mark, 0)).tapped).toEqual({ marker: 'near' });
   });
 
   it('lifts it with Shift', async () => {

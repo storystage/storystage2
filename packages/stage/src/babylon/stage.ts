@@ -59,6 +59,8 @@ import {
   FAR as VIEW_FAR,
   MARKER_BOX,
   markerFillsView,
+  nearestMarker,
+  rayHitsMarker,
   boxPoints,
   groundPoint,
   rayHitsBox,
@@ -1466,8 +1468,11 @@ export class BabylonStage implements EditableStage {
     return viewRay(pose, lens, width, height, x, y);
   }
 
-  /** The nearest object (or, while editing, marker) along a ray, by what's drawn. */
-  private hit(ray: Ray): { target: EditTarget; distance: number } | null {
+  /**
+   * What a ray lands on, by what's drawn: while editing, a lamp and then a marker, as they're drawn
+   * over everything, and otherwise the nearest object. `past` the markers for what is behind them.
+   */
+  private hit(ray: Ray, past = false): { target: EditTarget; distance: number } | null {
     let nearest: { target: EditTarget; distance: number } | null = null;
     // The lamps first: they're drawn over everything, so one inside a lantern can be chosen.
     if (this.isEditing)
@@ -1477,18 +1482,26 @@ export class BabylonStage implements EditableStage {
           nearest = { target: { object }, distance };
       }
     if (nearest) return nearest;
-    if (this.scene) {
-      this.placeForPicking(this.scene, ray);
-      const hit = this.meshHit(this.scene, ray);
-      if (hit) nearest = { target: { object: hit.object }, distance: hit.distance };
+    const on = this.isEditing && !past ? nearestMarker(ray, this.markersShown()) : null;
+    if (on) return { target: { marker: on.marker }, distance: on.distance };
+    if (!this.scene) return null;
+    this.placeForPicking(this.scene, ray);
+    const hit = this.meshHit(this.scene, ray);
+    return hit && { target: { object: hit.object }, distance: hit.distance };
+  }
+
+  /**
+   * How far along a ray a press takes hold of the chosen thing, or null if it isn't on it. The
+   * chosen marker is held wherever it shows, and the chosen object through a marker over it, so
+   * somebody standing on their marker can still be dragged by the feet.
+   */
+  private holds(ray: Ray, chosen: EditTarget): number | null {
+    if ('marker' in chosen) {
+      const marker = this.markersShown().get(chosen.marker);
+      return marker ? rayHitsMarker(ray, marker) : null;
     }
-    if (this.isEditing)
-      for (const [marker, pose] of this.markersShown()) {
-        const distance = rayHitsBox(ray, MARKER_BOX, { ...pose, scale: v(1, 1, 1) });
-        if (distance !== null && (!nearest || distance < nearest.distance))
-          nearest = { target: { marker }, distance };
-      }
-    return nearest;
+    const hit = this.hit(ray, true);
+    return hit && sameTarget(hit.target, chosen) ? hit.distance : null;
   }
 
   /** The markers there are to see and to pick: not one that would fill the view. */
@@ -1554,9 +1567,8 @@ export class BabylonStage implements EditableStage {
     });
     // The knob as drawn, then the thing itself, then the handles' reach, from outside the thing.
     if (onKnob(chosen.places, view, x, y)) return begin('resize', chosen.places.ring.centre);
-    const hit = this.hit(ray);
-    if (hit && sameTarget(hit.target, target))
-      return begin('move', add(ray.origin, scale(ray.direction, hit.distance)));
+    const held = this.holds(ray, target);
+    if (held !== null) return begin('move', add(ray.origin, scale(ray.direction, held)));
     if (onSmall(chosen.box, chosen.transform, view, x, y, this.reach)) {
       const middle = boxPoints(chosen.box, chosen.transform)[8]!;
       const { x: dx, y: dy, z: dz } = sub(middle, ray.origin);
