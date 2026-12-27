@@ -38,6 +38,9 @@ function Room({ production, playing }: { production: Production; playing: boolea
       <div className="sr-controls">
         <button>Pause</button>
       </div>
+      <div className="sr-leave">
+        <button>Leave full screen</button>
+      </div>
       <button>Elsewhere</button>
       <input aria-label="notes" />
     </>
@@ -64,6 +67,13 @@ describe('useViewerKeys', () => {
     // An arrow would scroll the page too.
     expect(fireEvent.keyDown(document.body, { key: 'ArrowLeft' })).toBe(false);
     expect(heard).toEqual(['keydown g', 'keyup g', 'keydown 7', 'keydown ArrowLeft']);
+  });
+
+  it('passes them from the button that leaves a player filling the window', () => {
+    const { heard } = show(film('keyPress'));
+    fireEvent.keyDown(screen.getByText('Leave full screen'), { key: 'g' });
+    fireEvent.keyDown(screen.getByText('Leave full screen'), { key: ' ' });
+    expect(heard).toEqual(['keydown g']);
   });
 
   it('leaves the button its own keys, shortcuts theirs, and typing where it is', () => {

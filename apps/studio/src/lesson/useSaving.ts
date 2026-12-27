@@ -52,6 +52,11 @@ export interface Saving {
   readonly status: SaveStatus;
   /** Saves now, unless nothing changed since the last save (an asked save always runs). */
   save(kind: 'auto' | 'asked'): Promise<boolean>;
+  /**
+   * Saves until nothing has changed since, before the app closes: a save writes the film as it was
+   * when it started, and someone can still change it meanwhile. False if a save fails.
+   */
+  saveAll(): Promise<boolean>;
   /** The film as a save would write it, for Save a copy: models packed, files up to date. */
   packed(): Promise<Packed>;
 }
@@ -88,8 +93,11 @@ export function useSaving(
     status: { kind: 'idle' },
   });
   const status: SaveStatus = shown.film === film ? shown.status : { kind: 'idle' };
-  // The production as last saved (or as opened): a different one has changes to save.
+  // The production as last saved (or as opened): a different one has changes to save. `null` from
+  // when a save starts until the last one started has worked: what's on the disk is changing, so
+  // an Undo back to the film as last saved has to be saved again.
   const saved = useRef<Production | null>(null);
+  const saves = useRef(0);
   const latest = useRef(production);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The film's files and packed models as last written: they grow as class models are packed
@@ -98,6 +106,8 @@ export function useSaving(
   // film stops using is left out of the file but stays here, for Undo to bring back: one that came
   // with the film, as an Alice world's own do, is nowhere else.
   const files = useRef<ProductionFiles | null>(null);
+  // The film those are for: a save of the film before can end after this one has opened.
+  const filmNow = useRef<OpenFilm | null>(null);
   const models = useRef<Production['manifest']['models'] | null>(null);
 
   useEffect(() => {
@@ -106,7 +116,12 @@ export function useSaving(
 
   // A new film: what it opened with counts as saved, with the files it opened with.
   useEffect(() => {
+    // An autosave still waiting was for the film before, and would write this one over it.
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
     saved.current = latest.current;
+    saves.current++;
+    filmNow.current = film;
     files.current = film?.files ?? null;
     models.current = film ? latest.current.manifest.models : null;
   }, [film]);
@@ -145,14 +160,18 @@ export function useSaving(
         clearTimeout(timer.current);
         timer.current = null;
       }
+      saved.current = null;
+      const turn = ++saves.current;
       setShown({ film, status: { kind: 'saving' } });
       const toWrite = await packed();
       const outcome = await film.saver.save(toWrite.production, toWrite.files, kind);
       if (outcome.ok) {
-        saved.current = now;
-        const kept = keptWith(toWrite, models.current ?? [], files.current?.models);
-        files.current = kept.files;
-        models.current = kept.models;
+        if (turn === saves.current) saved.current = now;
+        if (filmNow.current === film) {
+          const kept = keptWith(toWrite, models.current ?? [], files.current?.models);
+          files.current = kept.files;
+          models.current = kept.models;
+        }
         setShown({
           film,
           status: { kind: 'saved', at: outcome.savedAt, missing: toWrite.missing },
@@ -164,6 +183,20 @@ export function useSaving(
     },
     [film, readOnly, packed],
   );
+
+  // The film can change hands while a save runs, so each turn asks the save now in use.
+  const saveNow = useRef(save);
+  useEffect(() => {
+    saveNow.current = save;
+  });
+  const saveAll = useCallback(async () => {
+    let asked: Production;
+    do {
+      asked = latest.current;
+      if (!(await saveNow.current('auto'))) return false;
+    } while (latest.current !== asked);
+    return true;
+  }, []);
 
   // Autosave a moment after the learner stops.
   useEffect(() => {
@@ -181,6 +214,15 @@ export function useSaving(
     },
     [],
   );
+
+  // Another app or tab in front: a tablet may end this one without a word, before the autosave.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') void saveAll();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [saveAll]);
 
   // Ctrl+S (Cmd+S) saves now; the browser's own Save page never opens.
   useEffect(() => {
@@ -206,5 +248,5 @@ export function useSaving(
     return () => window.removeEventListener('beforeunload', onLeave);
   }, [film, readOnly, failed]);
 
-  return { status, save, packed };
+  return { status, save, saveAll, packed };
 }

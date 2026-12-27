@@ -407,7 +407,7 @@ Places a scene's cast, props, set, backdrop and camera as its first frame shows 
 | `scene` | string | A scene id |
 | `narration`, `plan_step` | | |
 
-- It places only what the storyboard has and the stage doesn't. Cast who appear only in later frames wait just off stage, on the side they come in from. Stand-ins stay stand-ins. Anything else is `add_model` in a plan of its own.
+- It places only what the storyboard has and the stage doesn't. One backdrop sketch stands for several backdrops, so a ground, sky or lighting whose sketch is the one drawn stays: Grass isn't swapped for Brown savanna grass because "hills" was drawn (26 Dec). Cast who appear only in later frames wait just off stage, on the side they come in from. Stand-ins stay stand-ins. Anything else is `add_model` in a plan of its own.
 - It is one step, joined to the rest of the request's, labelled "Set up <heading> from the storyboard".
 - If there's nothing to place, it says so and changes nothing. A scene that doesn't exist is `unknown_object`. Too many objects is `limit_reached`.
 - Without the studio's step (a host that has no stage), it answers `not_allowed_here`.
@@ -679,7 +679,7 @@ Steps are flat, because strict mode allows no recursive schemas: a plan expresse
 
 ### 6.3 Checking a plan
 
-Before a plan is shown, and again when the learner presses **Build these steps**, code checks each step against the Story API and the production: the actor exists; the action exists on its class; the target exists; every setting the block needs is there, with a value (the step's `target` fills the block's object, and its `line` a say's words); the line and sketch exist; an `add` names a real Backstage item or a stand-in. A step that can't be built says so in plain words on the step, before building, not after ("There's no owl in this scene yet. Add one first, or change who does this.", "A move block needs a value for amount.").
+Before a plan is shown, and again when the learner presses **Build these steps**, code checks each step against the Story API and the production: the actor exists; the action exists on its class; the target exists; every setting the block needs is there, with a value (the step's `target` fills the block's object, and its `line` a say's words); each value is one the build can use, by the build's own rule (27 Dec 2026: a number, one of the block's choices, or an object that's there and of the right kind, so "score" isn't an amount); the line and sketch exist; an `add` names a real Backstage item or a stand-in. A step that can't be built says so in plain words on the step, before building, not after ("There's no owl in this scene yet. Add one first, or change who does this.", "A move block needs a value for amount.", "A move block's amount can't be score.").
 
 **A step's words and its side.** A plan the Prompter proposes or revises is also refused, to the Prompter, when a step's words put a model on one side of the picture and its position is on the other ("Add a fox on the left", at x -1). The owner's rerun of 22 Nov showed a learner that step, and the learner agrees to the words. The check reads plain phrases only: "on the left" before a stop or a comma, "the left side", "to the left of the picture". A side of another object or of a row isn't read, and nor is any plan while the camera isn't at the start's middle with no turn, or a step moves it. On the 261 plan steps in that day's and earlier runs, it refused that step and no other. It doesn't check the learner's own edits, whose words code writes.
 
@@ -990,6 +990,8 @@ Steps 1 and 2 go side by side in "When the scene starts". Step 3 is a listener, 
 
 A plan that puts an `add`, `change` or `stage` step after a when step isn't shown: "Steps that set up the scene go before any when step." Each sets how the scene starts, so inside an event it would read as something that happens on the event, and not be.
 
+**An event that holds no steps** (S7, 26 Dec 2026). The runtime moves the object itself for `moveWithArrowKeys`, and never runs a block inside it (spec 18). So a plan with a `do` or `repeat` step straight after one, before the next when step, isn't shown: "Nothing goes inside a moveWithArrowKeys event, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own." Such a step was built inside the event before, and never happened. The rule is one list in `plans.ts`, for any later event of this kind.
+
 **No other method.** Blocks go only in the scene's script method and the plan's listeners: never in another of the scene's methods, a learner's procedure or a character's move (7.14). Their bodies are the learner's (6.9).
 
 **A frame's listener.** `code_frame`'s place is always in the script method, so in a frame's plan, the steps after a when step go in that step's listener, not at that place. Each block built there is linked to the frame, as a block the frame built (10.8), though it's inside a listener the build made. The listener itself isn't linked, as links are blocks in a statement list. Until this is built, a block in a new listener isn't linked: the runner counts the new listener as covering it.
@@ -1096,6 +1098,141 @@ The build matches the plan (6.4) on the joint too: a step for `penguin.head` isn
 | S5 | A joint field in Blocks, the model's joints (`jointsOf`, `jointWord`) given to Blocks and Tiles, and a check of Tiles' menu (#804, merged); then the step editor's words for a joint actor ("penguin’s head", #813, merged) |
 | S6 | The possessive in the editors' words, "penguin’s head" (`joinPhrase`, Story API 0.12.1, #809, merged) |
 | S8 | Checks the pins |
+
+### 6.13 Decisions, variables and what an event gives
+
+**Draft by S7, 27 Dec 2026, for S1, S4, S5 and S6 to review. Not built, and no code before the first update is out.** It's for the bigger release after that. (Section 6.12, markers, is in #1409.)
+
+A step can hold only plain values and the names of objects, so a learner can build a scene that answers back in Blocks or Tiles, but can't ask the Prompter for one. S7's check of 27 Dec found that a step can't say "if", can't use a variable, and can't say "whichever one was clicked". The code can already hold all three. What's missing is a way for a step to say them, in words a child can read and change.
+
+**The test of this design is The Gate,** the finished film of use case 9 (`docs/curriculum/teacher-pack/class-films.md`): it remembers a secret number and counts the guesses, and answers "Higher!", "Lower!" or "Right!". The learner would read:
+
+> 1. Make a variable, secret, a whole number that starts at 0.
+> 2. Make a variable, guesses, a whole number that starts at 0.
+> 3. Set secret to a random whole number from 1 to 9.
+> 4. When you press a number key from 1 to 9…
+> 5. Add 1 to guesses.
+> 6. If the number pressed is equal to secret:
+> 7. &nbsp;&nbsp;&nbsp;The gatekeeper says "Right! You took {guesses} guesses."
+> 8. &nbsp;&nbsp;&nbsp;Go to Inside the castle.
+> 9. Otherwise, if the number pressed is less than secret:
+> 10. &nbsp;&nbsp;&nbsp;The gatekeeper says "Higher!"
+> 11. Otherwise:
+> 12. &nbsp;&nbsp;&nbsp;The gatekeeper says "Lower!"
+
+With its three sounds, as the film has them, it's 15 steps.
+
+**The owner's choices (27 Dec 2026, on S1's card):**
+1. **"Up to 16 steps"** in a plan from the Prompter that has an `if` step, and 12 in any other, as now. The Gate can't be made in two goes, as a later plan can't add to an event that's already there (6.10). The tool's own limit becomes 16, and the plan check holds a plan with no `if` to 12.
+2. **"Yes, as a step to agree":** the Prompter may suggest a variable the learner didn't ask for by name ("count the guesses"). It's a step they read, can change and agree to, as with adding a model.
+
+**Built in three parts, each useful by itself:** A, decisions; B, comparisons and variables; C, what an event gives.
+
+#### The shape: the same 12 fields
+
+A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). There are four new kinds:
+
+| Kind | Reads | `actor`, `action`, `target` | `details` | `holds` |
+|---|---|---|---|---|
+| `if` | "If the penguin is facing the tree:" | The question, as a block asks it: `penguin`, `isFacing`, `tree` | `is` and `value`, below | The steps inside, from 1 |
+| `otherwise` | "Otherwise:", or "Otherwise, if …:" | All `""`, or a question as for `if` | As for `if`, or empty | As for `if` |
+| `variable` | "Make a variable, score, a whole number that starts at 0." | `this`, the variable's name, `""` | `type` and `value` | 0 |
+| `set` | "Add 1 to score." | `this`, the variable's name, `""` | One of the three forms in part B | 0 |
+
+#### Part A: decisions
+
+- **A true-or-false question** is any function whose answer is `Boolean`: `isFacing`, `isCollidingWith` and the six about where things are. `is` is `true` or `false`, and `true` when it's left out. `false` is built with "not".
+- **`otherwise`** comes straight after the last step held by its `if`, or by an `otherwise` that has a question. One without a question ends the chain.
+- **Inside** are `do` and `set` steps, as inside a repeat. An `if` can stand in the script, in a when step's event, and nowhere else.
+- **Left for later,** each refused with a message: an `if` inside a repeat or another `if`, a repeat inside an `if`, "and" and "or", "while", and "for each". The Prompter can already write a step for each object. A "while" that never ends needs more care than a plan can show.
+
+**When, or if?** The mistake to expect is "If the penguin touches the tree, say ouch", built as an `if`: it asks once, as the scene starts, and the answer is no. The learner means *when*. So the prompt says: something that may happen at any time is a when step, and `if` is a question asked at one moment, inside an event or straight after something moves. A test row holds this.
+
+**The learner's own blocks are not looked into,** as now (6.9): an `if` can't ask one of their functions yet.
+
+#### Part B: comparisons and variables
+
+**A name in braces is a value to look up:** `{score}`. It can stand wherever a step gives a value, and inside words: `Right! You took {guesses} guesses.` Braces keep the word *score* and the variable apart. In words, braces around anything that isn't a name in scope stay as the learner typed them.
+
+- **Comparing:** `is` is one of `equal`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual`, as the code has them, or S6's `sameWord` once it's built ("is the same word as", whatever the capitals, with words on both sides; choice C, the owner's yes of 27 Dec 2026), and `value` is what it's compared with. The left side is a function that gives a value (`penguin`, `getDistanceTo`, `tree`, "is less than", `2`), or a name in braces as the `actor`, with no `action`.
+- **`variable`** makes a scene variable (spec 14, section 2.7): `type` is one of its four, and `value` a plain starting value. It sets the scene up, so it comes before the first when step. The name follows `sceneVariableNameProblem`. The learner sees it in the plan and can change it there. A step can also use a variable the scene already has. In an interactive film, a third setting, `shown`, puts it on the screen (spec 22, section 2.1): "Make a variable, score, a whole number that starts at 0, and show it on the screen." For a variable that's already there, that's a `change` step.
+- **`set`** takes one of three forms: `to`, a value or a name; `by`, a number to add; or `lowest` and `highest`, for a random whole number. The last is built in one place, as random numbers move from the scene's block to the maths menu, with "any number" and "one of" a list beside the whole number (S6's Alice review, choice D, the owner's yes of 27 Dec 2026). Those two come to a step after that is built.
+- **Types are checked in the plan,** by the build's own rule (6.3): words can't be added to, a number can't be set to true, and only numbers can be "less than" or "greater than", as the program check says. "Is equal to" needs two sides of the same kind: the program check lets a number stand beside a word, and the answer is then always no. Only the plan check refuses that (S6): the studio runs the program check on every edit, so a film that already has one could then not be edited at all. A whole number and a number are the same kind.
+- **Film variables** (27.1) are used the same way, once they're built.
+
+**Words stay the learner's.** Every value of type `Text` follows section 6.5: a variable's starting words, words it's set to, words it's compared with, the words in a "one of" list, and the words around a name in braces. Otherwise "Set reply to …, then say {reply}" would let the Prompter write a child's line. A question to the viewer (27.6) follows it too, with its choices. Today the blocks this covers are a list in `plans.ts` (`WORDED`). S6's review asks for a mark in the catalogue in its place.
+
+#### Part C: what an event gives
+
+- **The names are the catalogue's** (`EventDef.gives`): `{model}` for a click, `{a}` and `{b}` for touching, `{number}` for a number key, and so on. The build already makes the listener with them. They're in scope only for the steps in that when step's event.
+- **One name, one thing (S6).** A variable called `number` and a number key's `{number}` would look the same in the plan and in both editors, and `sceneVariableNameProblem` can't see it, as a plan makes its variable before its event. So these are refused, in any mix of capitals:
+    - a `variable` step named after a value that any event in the plan gives: "A number key event already gives a value called number. Choose another name.";
+    - a step in an event that uses such a name, where the scene already has a variable called that: "This scene has a variable called number, and this event gives a number too. Rename the variable first."
+- **As who acts:** "Whichever one is clicked says ouch" is one when step about several objects, and a step whose `actor` is `{model}`.
+- **What it can do** is what its type can, so `{model}`, a `Model`, can say, move and turn, but not walk. The message says why: "Whatever is clicked could be a thing or a person, so it can't walk. Name who walks." A learner who wants that gets a when step for each.
+- **As a value:** `{number}` in an `if` or a `set`.
+- **Comparing objects:** `{model}`, `equal`, `tree`.
+
+#### Questions to the viewer (27.6)
+
+Nothing is built here until 27.6 is. Then:
+
+- a yes-or-no question is part A's `if`, with `getBooleanFromUser` as its question and the words as `message`;
+- the others are a fourth form of `set`: "Set answer to what the viewer types", or "Set door to the viewer's choice: the left door, or the right door" (`getChoiceFromUser`, spec 22, section 7.1);
+- each choice is a setting of its own (`choice1`, `choice2` and so on), not one list, as a step's lists are split at commas and a choice may have one ("Yes, please");
+- a plan that compares such an answer with words that aren't one of its choices is refused, as that `if` could never be true: "'the let door' isn't one of the choices.";
+- a linear film refuses them, as it does a click (`isViewerQuestion`, `LINEAR_FILM`), and still takes `if`, variables and chance;
+- the prompt says to offer a choice before a typed answer, and never to ask about the player.
+
+#### Building, ticks and keeping
+
+- **Building (6.4, 6.10):** an `if` step is one `insert_control`, whose condition gains `is` and `value`. A plain `otherwise` builds nothing itself: it says that its steps go in the `if`'s other list. An `otherwise` with a question is an `if` in that list. The runner works out each step's one place, as now, so no tool needs a new field for it.
+- **`variable` and `set`** need a call each. S7 chooses between two new tools and new choices on the tools there are, by the grammar probe (`probe-grammar.ts`), as the plan tools are strict.
+- **Plan only (6.6):** an `if` ticks for the learner's own `if` with the same question and answer, either way round for "is equal to". A held step ticks inside it, in the right list.
+- **Kept with the frame (6.7; agreed with S4, 27 Dec 2026).** `PLAN_STEP_KINDS` gains the four kinds, and no field is added, so no kept plan changes.
+    - **The format checks only `holds`:** on `repeat`, `if` and `otherwise`, at least 1 and within its own list; on every other kind, 0. The rest is the plan check's: where an `otherwise` may stand, what goes inside what, and `repeat` being 1 on the new kinds. So whatever shows a kept plan must show a stray `otherwise` without failing.
+    - **It has its own format version,** not shared with 27.1 or 27.6, so neither waits for the other. Its migration changes nothing, but without the raise an older StoryStage would open the film to edit, drop the plan, and lose it on the next save. If A comes out before B, B raises it again.
+    - **Part C needs no raise:** it adds no kind, and a kept plan doesn't come back into the panel, is never ticked or changed there, and is never sent (6.6), so an older StoryStage only keeps its words.
+    - **The Prompter gets its own list of kinds first.** `tools.ts` offers Claude `PLAN_STEP_KINDS` as it stands, so the format's new kinds would reach the Prompter before the plan check and the build know them. With its own list, the format can go in early and nothing changes until S7's part is ready.
+- **The plan's own words** for each new step are written by code (`stepWords`), from one set of words in the catalogue, which screen readers can use too. The questions about objects have theirs ("is facing the tree"). S6 adds the rest, and D checks them, as the menus show only symbols and code names:
+    - each comparison ("is equal to", "is less than");
+    - each question with the answer no ("If the penguin isn't facing the tree:");
+    - each value an event gives ("the number pressed", "whichever was clicked");
+    - a yes-or-no question to the viewer, after "If";
+    - help on the block that joins the two words: "else means otherwise: what happens when the answer is no." The plan says "Otherwise" and the block says "else", on purpose (D, 27 Dec 2026): Lesson 9 plans in plain words and then teaches "if" and "else" as the coding words, which Python uses too.
+- **A learner's braces are never a phrase.** The catalogue's `fill()` turns a name it doesn't know into "???", so words such as "You took {guesses} guesses" are only ever passed to it as a value. A test holds this in `stepWords` and in everything that wraps its result.
+
+#### The panel (S5 draws it; agreed on 27 Dec 2026; the edits' rules are S7's, in `repeats.ts`)
+
+- **The look:** an `if` and an `otherwise` are drawn as a repeat is, their steps indented once. A when step's steps aren't indented, as now, so there is never a second level: the panel is 320 to 340 px wide. The rows of a chain (`if`, "Otherwise, if …", "Otherwise") share a left edge, and one line runs down the whole chain, in the colour questions have. S5 tries the longest sentence at 150% text and with the browser's zoom.
+- **For screen readers (D's words):** "Step 6: If the number pressed is equal to secret, with steps 7 and 8 inside", "Step 7, inside step 6: …" and "Step 12, inside step 11: …". The number says which, as a plan can have more than one "Otherwise". `heldBy` says who holds a step.
+- **Change step** is a form of plain lists, as now, with the editors' choices and words but not their menus:
+    - **Who or what:** objects, variables, then what the event gives, as three groups in one list;
+    - **Question**, and **On what** where it needs one;
+    - **Yes or no** for a true-or-false question, or **Comparison** and **Value** for the rest;
+    - **Value** is typed, or a name picked from a list, so nobody types braces;
+    - **Steps inside**, as for a repeat;
+    - an "Otherwise, if" has one more question, "No question: just “Otherwise”", which makes it a plain one;
+    - a `set` step asks which of its forms, then its one or two values.
+- **S7 gives the panel** the questions each actor can be asked, as `stepBlocks` gives blocks, and the names in scope at a step.
+- **Moving:**
+    - an `if` carries its whole chain;
+    - an `otherwise` can't be moved by itself, and nothing can stand between a chain's parts, so a step dropped there goes inside the part above;
+    - moving the last step out of an `otherwise` removes it, as with a repeat. Moving the last out of an `if` that has an `otherwise` is refused: "An “If” needs at least one step inside. Move another step in first, or delete the “If”."
+- **Deleting asks first when steps would go too,** as nothing in the panel brings a deleted step back. D's words, with the buttons **Delete** and **Keep**:
+    - an `if` with no `otherwise` goes at once and keeps its steps, as a repeat does, and the panel says "Step 6 deleted. Steps 7 and 8 will always happen.";
+    - an `if` with an `otherwise` keeps its own steps: "Delete step 6?", then "Steps 9 to 12 go too. Steps 7 and 8 stay, and will always happen. You can't undo this.";
+    - an `otherwise` goes with its steps: "Delete step 11?", then "Step 12 goes too. To keep it, move it out first. You can't undo this." Kept, they would always happen: The Gate would say "Lower!" after a right answer;
+    - an "Otherwise, if" deleted from above a plain "Otherwise" adds "Step 11, Otherwise, will cover those answers too." In The Gate, a guess that's too low would then be told "Lower!".
+
+  "You can't undo this" goes if the panel ever gets an undo.
+- **Left for later:** adding an `if` or an "Otherwise" by hand. Learners can change, move and delete what the Prompter suggested.
+
+#### Tests and test rows
+
+1. Unit tests for each rule, and The Gate as a whole: its plan is shown, builds, and gives code that `checkProgram` passes and that plays as the class film does.
+2. About ten rows, each for one thing: a question that's true, one that's false, an "otherwise", *when* rather than *if* (above), a distance, a score that counts, a random number, "whichever is clicked", a request in a linear film, and The Gate.
+3. One paid run, which the owner approves on a card first.
 
 ## 7. Errors
 

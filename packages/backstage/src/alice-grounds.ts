@@ -6,8 +6,8 @@
  * colours for now, since Alice's own textures are CMU's and aren't ours to copy. CC0 textures
  * can replace the colours later (WP3b) under the same ids, so this table won't change.
  *
- * Keyed by the names Alice's 34 starter worlds use (S6 counted them), in Alice's own spelling
- * (`BROWN_SAVANA_GRASS`). A name not here gives the default ground, and the import reports it.
+ * Keyed by all 30 of Alice's names (3.9), in her own spelling (`BROWN_SAVANA_GRASS`). A
+ * world whose ground is a colour or picture of its own gets none, and the report says so.
  * `@storystage/backstage-import`'s tests check every id against the stage's `GROUND_TYPES`.
  */
 import { backstageId, type BackstageId } from '@storystage/story-api';
@@ -15,14 +15,34 @@ import { backstageId, type BackstageId } from '@storystage/story-api';
 const ground = (name: string) => backstageId(`storystage/Ground/${name}`);
 
 export const ALICE_GROUNDS: Readonly<Record<string, BackstageId>> = {
+  BRICK: ground('brick'),
   BROWN_SAVANA_GRASS: ground('brownSavannaGrass'),
-  JUNGLE: ground('jungle'),
-  DRY_GRASS: ground('dryGrass'),
-  SWAMP: ground('swamp'),
-  MARS: ground('mars'),
-  SNOW: ground('snow'),
-  SANDY_DESERT: ground('sandyDesert'),
+  DARK_FOREST_FLOOR: ground('darkForestFloor'),
   DARK_GRASS: ground('darkGrass'),
+  DESERT: ground('desert'),
+  DIRT: ground('dirt'),
+  DRY_GRASS: ground('dryGrass'),
+  FOREST_FLOOR: ground('forestFloor'),
+  GOLD_COINS: ground('goldCoins'),
+  GRASS: ground('grass'),
+  GREEN_SAVANA_GRASS: ground('greenSavannaGrass'),
+  ICE: ground('ice'),
+  JUNGLE: ground('jungle'),
+  MARS: ground('mars'),
   MOON: ground('moon'),
   OCEAN: ground('ocean'),
+  OCEAN_FLOOR: ground('oceanFloor'),
+  OCEAN_NIGHT: ground('oceanNight'),
+  POISON_SWAMP: ground('poisonSwamp'),
+  RED_FOREST_FLOOR: ground('redForestFloor'),
+  ROCKY_BROWN: ground('rockyBrown'),
+  ROCKY_RED: ground('rockyRed'),
+  ROCKY_SAND: ground('rockySand'),
+  SAND: ground('sand'),
+  SANDY_DESERT: ground('sandyDesert'),
+  SNOW: ground('snow'),
+  SWAMP: ground('swamp'),
+  SWAMP_WATER: ground('swampWater'),
+  WATER: ground('water'),
+  WOOD: ground('wood'),
 };

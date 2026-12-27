@@ -164,6 +164,47 @@ export function listText(value: string): string {
   return listItems(value).join(', ');
 }
 
+/** A scene with nothing in it: for a value that names no object. */
+const NOWHERE: SceneObjects = {
+  type: {
+    id: 'nowhere' as NodeId,
+    kind: 'type',
+    name: 'Nowhere',
+    extends: { kind: 'story', name: 'Scene' },
+    fields: [],
+    methods: [],
+    listeners: [],
+  },
+  classOf: () => null,
+};
+
+/**
+ * Whether a plan's value can be built as the given type (section 6.3), by `toValue`'s own rule.
+ * `classOf` gives an object's class: null when it isn't known yet, undefined when it isn't there.
+ */
+export function valueFits(
+  value: string,
+  type: TypeName,
+  classOf: (name: string) => ApiClass | null | undefined,
+): boolean {
+  const list = type.endsWith('[]');
+  const itemType = (list ? type.slice(0, -2) : type) as TypeName;
+  const items = list ? listItems(value) : [value];
+  const wanted = classOfType(itemType);
+  if (wanted === null)
+    return (
+      items.length > 0 &&
+      items.every((v) => toValue(v, itemType, NOWHERE, () => NOWHERE.type.id).ok)
+    );
+  return (
+    items.length > 0 &&
+    items.every((name) => {
+      const cls = name === 'this' ? 'Scene' : classOf(name);
+      return cls === null || (cls !== undefined && isKindOf(cls, wanted));
+    })
+  );
+}
+
 /** A value given as text, for a parameter or detail of the given type. */
 export function toValue(
   value: string,

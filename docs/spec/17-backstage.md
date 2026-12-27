@@ -94,7 +94,7 @@ The grounds, skies and lighting are built into the stage (`packages/stage/src/ba
 
 **Sketches and the Prompter:** each item gets the backdrop sketch of section 7 (rule 6), and the Prompter's catalogue lists it under Backdrops with its description, as for any item.
 
-**Alice's grounds** (`ALICE_GROUNDS`, `@storystage/backstage`): each `SGround.SurfaceAppearance` an Alice world uses, mapped to its ground, so an imported world keeps its ground (spec 19, S6). It covers the ten that Alice's 34 starter worlds use, in Alice's own spelling (`BROWN_SAVANA_GRASS`). Any other gives the default ground, and the import reports it. A test checks every id against the stage's `GROUND_TYPES`.
+**Alice's grounds** (`ALICE_GROUNDS`, `@storystage/backstage`): each of Alice's 30 `SGround.SurfaceAppearance`s, in Alice's own spelling (`BROWN_SAVANA_GRASS`), mapped to its ground, so an imported world keeps its ground (spec 19, S6). A ground with a colour or picture of its own is left out, and the import reports it. `ALICE_SKIES` and `ALICE_LIGHTING` do the same for the skies and lights of Alice's own starting scenes, which the stage's tests check against its own. A test checks every id against the stage's `GROUND_TYPES`.
 
 ## 2a. The joint map
 

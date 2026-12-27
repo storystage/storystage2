@@ -158,6 +158,8 @@ export interface BuiltProgram {
   readonly sceneType: NodeId;
   readonly sceneMethod: NodeId;
   readonly gaps: readonly ImportGap[];
+  /** Which of the set-up's calls (`WorldSetUp.asCode`) no block could hold, so they're notes. */
+  readonly noted: ReadonlySet<AliceNode>;
   /** Whether the viewer could drag things with the mouse, which is one of the gaps. */
   readonly dragged: boolean;
 }
@@ -1230,7 +1232,12 @@ export function buildProgram(
   where = `${world.sceneName}, set-up`;
   // `importSetUp` has already reported each of these, so only what's new about a value is kept.
   const reportedBefore = gaps.length;
-  const startCode = statements(world.asCode);
+  const noted = new Set<AliceNode>();
+  const startCode = world.asCode.flatMap((s) => {
+    const made = statements([s]);
+    if (s.type !== 'Comment' && made.some((m) => m.kind === 'comment')) noted.add(s);
+    return made;
+  });
   for (let i = gaps.length - 1; i >= reportedBefore; i--)
     if (gaps[i]!.kind === 'block' || gaps[i]!.kind === 'unknown') gaps.splice(i, 1);
   const custom = listProp(scene, 'methods').find(
@@ -1403,6 +1410,7 @@ export function buildProgram(
     sceneType: sceneTypeId,
     sceneMethod: sceneMethodId,
     gaps,
+    noted,
     dragged,
   };
 }

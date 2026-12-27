@@ -95,10 +95,10 @@ IT managers can fix the settings so they can't be changed on the device: with a 
 | `backstage.search` | Teachers' search of Poly Pizza's free models from inside StoryStage: on unless the lock switches it off. Learners never see it, and models about guns are screened out |
 | `storyboard.allowImportedWithoutStoryboard` | Let imported Alice worlds be coded before they are storyboarded |
 | `study.enabled` | The editor study, in pilot schools only |
-| `update.channel`, `update.pin` | Stable or pilot updates, or none; and holding a version through a term |
+| `update.channel`, `update.automatic`, `update.pin` | On Windows: stable or pilot updates, or none; whether they install automatically or wait for someone to choose them; and holding a version through a term. [More on updates](it-requirements.md#updates) |
 
 The Prompter's four levels come from the first three: off, Explain only, Plan only, or Full. A lock only ever narrows what's allowed: it can't switch the Prompter on for a learner, who still needs an adult to set it up. If the policy can't be read, the Prompter stays off. **[Open: a ready-made example for each platform, with the release (WP15.3).]**
 
 ## Something wrong?
 
-**Report a problem** (in Settings) makes a report about the device: the versions, the settings in force and a self-test, with the Claude key and pupils' names left out. Copy it into an email to **feedback@storystage.org**, or save it and attach it. Nothing is sent automatically. If the Prompter ever says something worrying, stop, keep a note of the words, follow your school's safeguarding procedure, and tell us. How to send it, and what to leave out: [Feedback and problems](feedback.md).
+**Report a problem** (in Settings) makes a report about the device: the versions, the settings in force, a self-test and any recent problems. It leaves out the Claude key, pupils' names and films. Copy it into an email to **feedback@storystage.org**, or save it and attach it. Nothing is sent automatically. If the Prompter ever says something worrying, stop, keep a note of the words, follow your school's safeguarding procedure, and tell us. How to send it, and what to leave out: [Feedback and problems](feedback.md).

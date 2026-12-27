@@ -9,14 +9,15 @@
 mod android_assets;
 mod backstage;
 mod classes;
+mod closing;
 mod key_dialog;
 mod links;
 mod picker;
 mod prompter;
 mod speech;
 mod speech_files;
-#[cfg(desktop)]
 mod updates;
+mod writing;
 
 use storystage_policy::PolicyInForce;
 use tauri::{AppHandle, Manager, State};
@@ -86,17 +87,29 @@ pub fn run() {
             app.manage(speech::Speech::default());
             app.manage(classes::Classes::new(app.handle()));
             app.manage(picker::Picker::default());
+            app.manage(writing::Writing::default());
             // The cache copies of bundled files that builds before WP15c's reader left behind.
             #[cfg(target_os = "android")]
             android_assets::remove_old_copies(app.handle());
             #[cfg(desktop)]
             {
-                app.manage(updates::Pending::default());
+                app.manage(closing::Closing::default());
                 updates::start(app.handle());
             }
             // Last, once every command's state is managed (links.rs).
             links::main_window(app)?;
             Ok(())
+        })
+        .on_window_event(|_window, _event| {
+            #[cfg(desktop)]
+            match _event {
+                // A close waits for the film to be saved (closing.rs).
+                tauri::WindowEvent::CloseRequested { api, .. } => closing::requested(_window, api),
+                tauri::WindowEvent::Destroyed if _window.label() == "main" => {
+                    updates::window_closed(_window.app_handle());
+                }
+                _ => {}
+            }
         })
         .invoke_handler(tauri::generate_handler![
             policy_in_force,
@@ -132,13 +145,24 @@ pub fn run() {
             picker::picker_hand_back_start,
             picker::picker_hand_back_read,
             picker::picker_end,
+            updates::update_watch,
+            updates::update_check,
+            updates::update_download,
+            updates::update_cancel,
+            updates::update_not_now,
+            updates::update_install_now,
+            updates::update_install_on_close,
+            updates::update_automatic,
+            closing::close_watch,
+            closing::close_answer,
+            closing::close_now,
         ])
         .build(context)
         .expect("error while running StoryStage 2")
         .run(|_app, _event| {
             #[cfg(desktop)]
             if let tauri::RunEvent::Exit = _event {
-                updates::install_pending(_app);
+                updates::install_on_exit(_app);
             }
         });
 }

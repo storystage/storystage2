@@ -201,6 +201,85 @@ describe('models', () => {
     expect(stage.missing()).toEqual([{ kind: 'model', object: bob, model: ghost }]);
   });
 
+  it('show the same picture played to and gone to, as walks and clips fade in and out (S2, 27 Dec)', async () => {
+    // As Backstage's wolf: no walk of its own, so its legs are walked in code, but an idle that
+    // moves them. Where the idle fades in, what's left of the code's last picture must not show.
+    const animal = backstageId('test/Quadruped/wolf');
+    const legs = ['frontLeft', 'frontRight', 'backLeft', 'backRight'];
+    const upper = (leg: string) => leg + (leg.startsWith('front') ? 'Shoulder' : 'Hip');
+    const file = tinySkeletonUrl(
+      [
+        { name: 'ground' },
+        { name: 'spineBase', parent: 'ground', at: [0, 1, 0] },
+        { name: 'head', parent: 'spineBase', at: [0, 0.2, 0.6] },
+        ...legs.flatMap((leg) => [
+          {
+            name: upper(leg),
+            parent: 'spineBase',
+            at: [
+              leg.endsWith('Left') ? 0.2 : -0.2,
+              0,
+              leg.startsWith('front') ? 0.4 : -0.4,
+            ] as const,
+          },
+          { name: `${leg}Knee`, parent: upper(leg), at: [0, -0.5, 0] as const },
+        ]),
+      ],
+      {
+        clips: [
+          { name: 'iddle', bone: 'backLeftHip', axis: [1, 0, 0], turns: 0.02 },
+          { name: 'nod', bone: 'head', axis: [1, 0, 0], turns: 0.02 },
+        ],
+      },
+    );
+    const joints = ['spineBase', 'head', ...legs.flatMap((l) => [upper(l), `${l}Knee`])];
+    const spot = objectId('spot');
+    const scene: SceneSetup = {
+      ...SETUP,
+      objects: [{ ...place(ann, 0, animal), class: 'Quadruped' as const }],
+      markers: [{ id: spot, transform: { ...IDENTITY, position: { x: 0, y: 0, z: 2 } } }],
+    };
+    const axis = { x: 0, y: 1, z: 0 };
+    const told = [
+      cmd(0.2, 0.3, { object: ann, kind: 'joint', joint: head, axis, turns: 0.1 }),
+      cmd(1, 2, { object: ann, kind: 'walk', to: spot, gait: 'walk' }),
+      cmd(3.5, 1, { object: ann, kind: 'clip', clip: 'nod' }),
+    ];
+    const stage = async () => {
+      const made = new BabylonStage(headlessEngine(), {
+        models: {
+          find: (id) => (id === animal ? { url: file, joints: joints.map(jointName) } : null),
+        },
+      });
+      await made.load(scene);
+      made.schedule(told);
+      const root = (made as unknown as { scene: Scene }).scene.getTransformNodeByName(ann)!;
+      const nodes = root.getDescendants(false).filter((n) => joints.includes(n.name));
+      return (at: number) => {
+        made.seek(micros(at));
+        return nodes.flatMap((n) => {
+          const m = (n as TransformNode).computeWorldMatrix(true);
+          return [...m.toArray()];
+        });
+      };
+    };
+    const played = await stage();
+    const goneTo = await stage();
+    let walked = 0;
+    const still = goneTo(0);
+    for (let i = 0; i <= 150; i++) {
+      const at = i / 30;
+      const picture = played(at);
+      // Gone to from the start each time, where nothing of the walk or the clip is left.
+      goneTo(0);
+      const fresh = goneTo(at);
+      const off = Math.max(...picture.map((x, k) => Math.abs(x - fresh[k]!)));
+      expect(off, `at ${at.toFixed(2)} s`).toBeLessThan(1e-6);
+      walked = Math.max(walked, ...picture.map((x, k) => Math.abs(x - still[k]!)));
+    }
+    expect(walked).toBeGreaterThan(1);
+  });
+
   it('are found through a manifest', () => {
     const manifest = {
       items: [{ id: robot, files: { model: 'robot.glb' }, joints: 'prop-only' }],
@@ -362,6 +441,19 @@ describe('a mesh on several nodes', () => {
       [false, 0.5],
     ]);
     expect(parts(inside, bob).map((m) => m.visibility)).toEqual([1, 1]);
+  });
+});
+
+describe('somebody who sits or kneels', () => {
+  it("is drawn whole, though Babylon.js thinks they're where they stood", async () => {
+    const scene = new Scene(headlessEngine());
+    const library = new ModelLibrary(scene, { find: () => ({ url: tinyHumanUrl(), joints: [] }) });
+    const { view } = await library.place(ann, robot, 'Biped');
+    const skinned = view.meshes.filter((m) => m.skeleton);
+    expect(skinned.length).toBeGreaterThan(0);
+    for (const mesh of skinned) expect(mesh.alwaysSelectAsActiveMesh).toBe(true);
+    for (const mesh of view.meshes)
+      if (!mesh.skeleton) expect(mesh.alwaysSelectAsActiveMesh).toBe(false);
   });
 });
 
