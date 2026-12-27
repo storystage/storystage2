@@ -91,7 +91,7 @@ Call `resize()` when the canvas changes size. Clicks and keys on the canvas reac
 
 These are the parts WP4.5–4.6's commands use ("Character actions", below).
 
-- **Ways round things.** `buildNavigation(timeline.navigationArea())` makes a scene's walkable area with Recast and Detour, through `recast-navigation`, which loads only when it's first asked for. `path(from, to)` gives the corners of the shortest way, or null if there isn't one. It has no graphics, so both stages find the same way.
+- **Ways round things.** `buildNavigation(timeline.navigationArea())` makes a scene's walkable area with Recast and Detour, through `recast-navigation`, which loads only for a scene with someone in it who goes round things: anyone who acts but a swimmer. `path(from, to)` gives the corners of the shortest way, or null if there isn't one. It has no graphics, so both stages find the same way.
 - **Clips.** The stage blends a model's own animations itself, not through Babylon.js's scene, so a film is posed the same way at the same moment. `ObjectView.show(state, where, motion)` takes the clips:
   - `name`;
   - `time`, in seconds;
@@ -129,6 +129,8 @@ The contract's `walk`, `enter`, `posture`, `reach`, `pickUp`, `putDown`, `clip`,
   - Its pose is its resting clip (standing, sitting, sitting on the floor or lying), with the clips of the actions going on laid over it, kept on the ground, then its hands and head turned to what they reach for and look at (`bodyPose`).
   - A body stands at rest from the start, with KayKit's `idle`.
 - **Walking.** A walk goes the shortest way round what's in the way where things are when it starts (5.8's walkable area, made again only when something that stays put has moved). Something being carried isn't in the way.
+  - **Animals go round too** (`walk-way.ts`, S1's decision of 26 Dec 2026), whoever else is in the scene. They leave room for half their own width, never less than a person's 25 cm, and squeeze through as a person would where nothing that wide gets through. The width is never taken as more than the length, as wings can be held out in a model. They stop where they'd have stopped anyway. A bird up in the air and a fish go straight.
+  - An animal with a clear way walks straight without a walkable area being made, as making one takes a while.
   - To a thing, it stops a step (0.35 m) from its box, facing it; to a marker, on it.
   - An animal stops with its nose up to 15 cm short of the thing, and goes past the picture's edge by its own length ahead or behind, whichever is more, so none of it still shows.
   - Past an edge, it ends 1.5 m out of the picture, as the camera sees it when the walk starts: `back` is 15 m further away, `front` is behind the camera. `enter` is the same, the other way.
